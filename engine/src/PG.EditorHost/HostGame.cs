@@ -91,6 +91,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     EditMaterials(m);
                     EditModels(m);
                     EditClips(m);
+                    EditControllers(m);
                     UseActions(m);
                     SceneView.Apply(m.GetProperty("entities"));
                     SceneLoaded();
@@ -102,6 +103,12 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                 case "models":
                     EditModels(m);
                     SceneView.Refresh("MeshRenderer");
+                    return false;
+                case "controllers":
+                    EditControllers(m);
+                    return false;
+                case "watch":
+                    Watch(new ComponentReader(m).Text("id", ""));
                     return false;
                 case "clips":
                     EditClips(m);
@@ -178,6 +185,18 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         if (message.TryGetProperty("clips", out var all))
             foreach (var clip in all.EnumerateObject()) Assets.EditClip(clip.Name, clip.Value);
     }
+
+    private void EditControllers(JsonElement message)
+    {
+        if (message.TryGetProperty("controllers", out var all))
+            foreach (var one in all.EnumerateObject()) Assets.EditController(one.Name, one.Value);
+        ControllersChanged();
+    }
+
+    protected virtual void ControllersChanged() { }
+
+    /// <summary>Редактор хочет видеть, что делает аниматор этого объекта.</summary>
+    protected virtual void Watch(string id) { }
 
     /// <summary>Показать объект в какой-то момент анимации.</summary>
     protected virtual void Preview(ComponentReader request) { }

@@ -50,12 +50,14 @@ public sealed class GpuAnimationFeature : SubRenderFeature
             if (place.DescriptorEntryStart == -1 || Of(node.RenderObject) is not { } batch) continue;
             var shapes = batch.ShapesOf(((RenderMesh)node.RenderObject).Mesh);
             batch.Upload(context.CommandList);
+            batch.Poses.Upload(context.CommandList);
             node.Resources.DescriptorSet.SetShaderResourceView(place.DescriptorEntryStart, batch.Poses.Buffer);
             node.Resources.DescriptorSet.SetShaderResourceView(place.DescriptorEntryStart + 1, batch.Instances);
             node.Resources.DescriptorSet.SetShaderResourceView(place.DescriptorEntryStart + 2, shapes?.Buffer ?? batch.Poses.Buffer);
+            node.Resources.DescriptorSet.SetShaderResourceView(place.DescriptorEntryStart + 3, batch.Poses.Mixed);
             int at = layout.GetConstantBufferOffset(meshInfo);
             if (at != -1) *(Vector4*)((byte*)node.Resources.ConstantBuffer.Data + at) =
-                new Vector4(batch.Poses.Bones, shapes?.Vertices ?? 0, shapes is null ? 0 : 1, 0);
+                new Vector4(batch.Poses.Bones, shapes?.Vertices ?? 0, shapes is null ? 0 : 1, batch.Detailed ? 1 : 0);
         }
     }
 }

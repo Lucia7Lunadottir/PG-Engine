@@ -8,6 +8,7 @@ from ..core import presets
 from ..core.document import Document
 from ..core.prefabs import PrefabError
 from ..kit import call, qt, tr
+from .animator import AnimatorActions
 from .animation import AnimationActions
 from .assets import AssetActions
 from .code_editor import find_component, open_script
@@ -16,6 +17,7 @@ from .game_dock import GamePlace
 from .menus import Menus
 from .my_panels import MyPanels
 from ..panels.animation import AnimationPanel
+from ..panels.animator import AnimatorPanel
 from ..panels.console import ConsolePanel, log
 from ..panels.graph import GraphEditor
 from ..panels.hierarchy import HierarchyPanel
@@ -48,6 +50,7 @@ class MainWindow(QMainWindow):
         self.assets = AssetActions(self.doc, self.workspace, self.viewport)
         self.play = PlayController(self.doc, self.workspace, self.game_view, preview=self.engine is not None)
         self.clips = AnimationActions(self.doc, self.workspace, self.animation, self.viewport, self.engine)
+        self.animators = AnimatorActions(self)
         self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
         self.panels, self.renames = MyPanels(self), Renames(self.doc, self.workspace, self.files)
         self.search = SearchActions(self)
@@ -66,9 +69,9 @@ class MainWindow(QMainWindow):
         self.tabs.tabBar().setDrawBase(False)
         self.scene_page = ScenePage(self.doc, self.engine)
         self.viewport = self.scene_page.viewport
-        self.game_view, self.input_editor = GameView(), InputEditor(self.doc)
+        self.game_view, self.input_editor, self.animator = GameView(), InputEditor(self.doc), AnimatorPanel(self.doc)
         for page, key in ((self.scene_page, "tab.scene"), (self.game_view, "tab.game"), (UiDesigner(self.doc), "tab.ui"), (self.input_editor, "tab.input"),
-                          (GraphEditor(self.doc, "shader"), "tab.shader"), (GraphEditor(self.doc, "vfx"), "tab.vfx")):
+                          (GraphEditor(self.doc, "shader"), "tab.shader"), (GraphEditor(self.doc, "vfx"), "tab.vfx"), (self.animator, "tab.animator")):
             call(self.tabs.addTab, page, tr(key))
         self.setCentralWidget(self.tabs)
 
@@ -98,6 +101,7 @@ class MainWindow(QMainWindow):
         self.files.failed.connect(lambda text: self.workspace.error("file.save_failed", text))
         self.workspace.project_opened.connect(self.files.set_root)
         self.files.script_requested.connect(self.workspace.ask_script)
+        self.files.open_controller.connect(self.animators.open_file)
         self.files.open_script.connect(lambda path: open_script(path, self.workspace.project))
         self.files.entity_dropped.connect(self._prefab_from)
         self.inspector.file_wanted.connect(lambda key: self.assets.open_settings(Path(self.workspace.project) / key))

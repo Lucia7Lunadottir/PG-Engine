@@ -24,6 +24,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         public bool HasFaces;
         public SkinPose? Pose;
         public BatchedModel? Model;
+        public ControllerActor? Controller;
         public Friflo.Engine.ECS.Entity Entity;
         public Vector3? Place;
         public float Air, Speed;
@@ -44,7 +45,11 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     public void Update(string id)
     {
         if (view.Records.IsActive(id) && view.Records.All.TryGetValue(id, out var record) && record.Components.TryGetValue(Animators.Name, out var json))
-            actors[id] = new Actor(AnimatorSettings.Read(new ComponentReader(json)));
+        {
+            var c = new ComponentReader(json);
+            var controller = assets.Controller(c.Text("Controller", ""));
+            actors[id] = new Actor(AnimatorSettings.Read(c)) { Controller = controller is null ? null : new ControllerActor(controller, assets) };
+        }
         else actors.Remove(id);
     }
 
@@ -91,8 +96,18 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         actor.Place = t.Position;       // своё движение — не повод считать, что объект «идёт»
     }
 
-    private static void Play(Actor actor, float delta)
+    /// <summary>За кем следит окно «Аниматор».</summary>
+    public ControllerPlayer? Watch(string id) => actors.GetValueOrDefault(id)?.Controller?.Player;
+
+    private void Play(Actor actor, float delta)
     {
+        if (actor.Controller is { } controller)
+        {
+            var parameters = actor.Entity.GetComponent<Animator>().Parameters;
+            controller.Feed(parameters, actor.Entity, world.Input);
+            controller.Step(actor.Model!, parameters, delta);
+            return;
+        }
         Choose(actor, actor.Entity, delta);
         Show(actor, actor.Pose!, delta);
     }
@@ -133,7 +148,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         actor.Player.Play(range, actor.Settings.BlendTime, restart: action && actor.Player.Clip != range);
         actor.Player.Step(delta, actor.Settings.Rate(actor.Activity));
         var p = actor.Player;
-        (pose.Now, pose.NowLast, pose.Before, pose.BeforeLast, pose.Fade) = (p.Frame, p.Last, p.FrameBefore, p.LastBefore, p.Fade);
+        pose.Show(p.Frame, p.FrameBefore, p.Fade);
         if (actor.HasFaces && range.Frames > 1)
             actor.Model!.ShowShapes(actor.Faces[(int)actor.Activity], (p.Frame - range.First) / (range.Frames - 1));
     }
@@ -141,6 +156,11 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     /// <summary>Клипы сразу готовятся все, чтобы игра не вздрогнула на первом прыжке. Не подошли — сказать об этом.</summary>
     private void Prepare(Actor actor, SkinPose pose)
     {
+        if (actor.Controller is { } controller)
+        {
+            controller.Prepare(pose.Bank, (key, file) => Problem?.Invoke(key, file));
+            return;
+        }
         foreach (var name in actor.Settings.Clips.Values)
         {
             if (assets.Clip(name) is not { } clip) Problem?.Invoke("anim.missing", name);

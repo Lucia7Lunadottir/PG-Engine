@@ -76,7 +76,7 @@ class ModelSource(Source):
         yield Group("Model", (), schema.MODEL, None)
 
 
-SOURCES = {"models": ModelSource(), "input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "ui": UiSource(),
+SOURCES = {"controllers": NoSource(), "models": ModelSource(), "input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "ui": UiSource(),
            "shader": GraphSource("shader"), "vfx": GraphSource("vfx")}
 
 

@@ -99,7 +99,8 @@ public sealed class AnimationTests
                 outSlope: {x: Infinity, y: 0, z: 0}
             path: Armature
           m_FloatCurves:
-          - curve:
+          - serializedVersion: 2
+            curve:
               m_Curve:
               - serializedVersion: 3
                 time: 0

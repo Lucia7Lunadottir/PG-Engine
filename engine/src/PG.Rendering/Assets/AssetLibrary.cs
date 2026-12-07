@@ -17,6 +17,8 @@ public sealed class AssetLibrary
     private readonly Dictionary<string, JsonElement> edited = [];
     private readonly Dictionary<string, ModelSettings> editedModels = [];
     private readonly Dictionary<string, Clip> editedClips = [];
+    private readonly FileCache<JsonDocument> controllerFiles;
+    private readonly Dictionary<string, Controller> editedControllers = [];
 
     public AssetLibrary(GraphicsDevice device, Materials materials)
     {
@@ -25,6 +27,7 @@ public sealed class AssetLibrary
         textures = new(files, (_, path) => TextureLoader.Load(device, File.ReadAllBytes(path)));
         clips = new(files, (_, path) => ClipFiles.Read(path));
         materialFiles = new(files, (_, path) => JsonDocument.Parse(File.ReadAllBytes(path)));
+        controllerFiles = new(files, (_, path) => JsonDocument.Parse(File.ReadAllBytes(path)));
         modelFiles = new(files, (_, path) => JsonDocument.Parse(File.ReadAllBytes(path)));
         models = new(files, (name, path) =>
         {
@@ -50,6 +53,8 @@ public sealed class AssetLibrary
         edited.Clear();
         editedModels.Clear();
         editedClips.Clear();
+        controllerFiles.Clear();
+        editedControllers.Clear();
     }
 
     /// <summary>Настройки модели правят в редакторе.</summary>
@@ -87,6 +92,15 @@ public sealed class AssetLibrary
         if (changed) models.Clear();        // позы модели посчитаны по старым клипам
         return changed;
     }
+
+    /// <summary>Контроллер анимаций; null — нет такого файла.</summary>
+    public Controller? Controller(string name)
+    {
+        if (editedControllers.TryGetValue(name, out var now)) return now;
+        return controllerFiles.Get(name) is { } file ? PG.Core.Animation.Controller.Read(file.RootElement) : null;
+    }
+
+    public void EditController(string name, JsonElement values) => editedControllers[name] = PG.Core.Animation.Controller.Read(values);
 
     /// <summary>Клип правят в окне «Анимация».</summary>
     public void EditClip(string name, JsonElement values) => editedClips[name] = PgClip.Read(name, values);

@@ -40,7 +40,7 @@ public class CameraTests
         // пони смотрит вправо (+X) и кувыркается: камера должна быть слева за ней и стоять ровно
         var right = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI / 2);
         places["pony"] = new(Vector3.Zero, right * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 1f));
-        var pose = Director(new VirtualCamera("cam") { Follow = "pony", LookAt = "pony", Offset = new(0, 3, 6), TurnWithTarget = true }).Step(.1f)!.Value;
+        var pose = Director(new VirtualCamera("cam") { Follow = "pony", LookAt = "pony", Offset = new(0, 3, 6), Binding = Binding.LockToTargetNoRoll }).Step(.1f)!.Value;
         Assert.Equal(-6f, pose.Position.X, 3);
         Assert.Equal(3f, pose.Position.Y, 3);
     }
@@ -50,7 +50,7 @@ public class CameraTests
     [InlineData(100)]
     public void DampingDoesNotDependOnFrameRate(int frames)
     {
-        var director = Director(new VirtualCamera("cam") { Follow = "pony", Offset = Vector3.Zero, Damping = .5f });
+        var director = Director(new VirtualCamera("cam") { Follow = "pony", Offset = Vector3.Zero, Damping = new(.5f) });
         director.Step(.01f);
         places["pony"] = new(new(10, 0, 0), Quaternion.Identity);
         CameraPose pose = default;
@@ -88,9 +88,168 @@ public class CameraTests
     [Fact]
     public void ShakeMovesALittle()
     {
-        var director = Director(new VirtualCamera("cam") { Shake = 1 });
+        var director = Director(new VirtualCamera("cam") { Noise = NoiseKind.Shake });
         director.Step(.1f);
         var distance = (director.Step(.1f)!.Value.Position - places["cam"].Position).Length();
         Assert.InRange(distance, .0001f, .3f);
+    }
+
+    // --- как у Cinemachine ---------------------------------------------------------------------------
+    private CameraWorld World() => new(id => places.TryGetValue(id, out var p) ? p : null);
+
+    private static CameraPose Run(CameraDirector director, float seconds, Action<float>? each = null)
+    {
+        CameraPose pose = default;
+        for (float t = 0; t < seconds; t += 1f / 60)
+        {
+            each?.Invoke(t);
+            pose = director.Step(1f / 60)!.Value;
+        }
+        return pose;
+    }
+
+    /// <summary>Где цель на экране: 0 — середина, ±0.5 — край.</summary>
+    private static Vector2 OnScreen(CameraPose pose, Vector3 target, float aspect = 16f / 9f)
+    {
+        var v = Vector3.Transform(target - pose.Position, Quaternion.Inverse(pose.Rotation));
+        float tan = MathF.Tan(pose.FieldOfView * MathF.PI / 360);
+        return new Vector2(v.X / -v.Z / tan / aspect, v.Y / -v.Z / tan) / 2;
+    }
+
+    private static CameraDirector With(CameraWorld world, params VirtualCamera[] cameras)
+    {
+        var director = new CameraDirector(world);
+        director.Use(cameras);
+        return director;
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(.25f, 0)]
+    [InlineData(-.3f, .2f)]
+    public void ComposerKeepsTargetAtScreenPoint(float x, float y)
+    {
+        var pose = Run(With(World(), new VirtualCamera("cam") { Position = PositionControl.None, LookAt = "pony", Screen = new(x, y) }), 1);
+        var at = OnScreen(pose, Vector3.Zero);
+        Assert.Equal(x, at.X, .06f);
+        Assert.Equal(y, at.Y, .06f);
+    }
+
+    [Fact]
+    public void DeadZoneHoldsStillAndSoftZoneNeverLosesTarget()
+    {
+        var director = With(World(), new VirtualCamera("cam") { Position = PositionControl.None, LookAt = "pony", DeadZone = new(.3f, .3f), SoftZone = new(.6f, .6f), AimDamping = 50 });
+        var still = Run(director, .5f);
+        places["pony"] = new(new(1, 0, 0), Quaternion.Identity);
+        Assert.True(Quaternion.Dot(still.Rotation, Run(director, 1).Rotation) > .99999f);        // внутри мёртвой зоны
+        places["pony"] = new(new(30, 0, 0), Quaternion.Identity);
+        Assert.InRange(MathF.Abs(OnScreen(Run(director, .1f), new(30, 0, 0)).X), 0, .36f);       // убежать за мягкую нельзя
+    }
+
+    [Theory]
+    [InlineData(OrbitStyle.Sphere)]
+    [InlineData(OrbitStyle.ThreeRing)]
+    public void OrbitIsTurnedByMouseAndLooksAtTarget(OrbitStyle style)
+    {
+        var world = World();
+        var director = With(world, new VirtualCamera("cam") { Position = PositionControl.OrbitalFollow, Follow = "pony", Orbit = style });
+        var first = Run(director, .2f);
+        world.Look = new(90, 0);
+        director.Step(1f / 60);
+        world.Look = default;
+        var after = Run(director, .2f);
+        Assert.Equal(first.Position.Z, -after.Position.X, .05f);        // взгляд вправо — камера слева
+        Assert.True(Vector3.Dot(Forward(after), Vector3.Normalize(-after.Position)) > .99f);
+        world.Look = new(0, -500);
+        director.Step(1f / 60);
+        Assert.True(director.Step(1f / 60)!.Value.Position.Y > first.Position.Y);       // взгляд вниз — камера выше
+    }
+
+    [Fact]
+    public void OrbitReturnsBehindTarget()
+    {
+        var world = World();
+        var director = With(world, new VirtualCamera("cam") { Position = PositionControl.OrbitalFollow, Follow = "pony", RecenterWait = .5f, RecenterTime = .5f });
+        world.Look = new(120, 0);
+        director.Step(1f / 60);
+        world.Look = default;
+        var late = Run(director, 4);
+        Assert.Equal(0, late.Position.X, .1f);
+        Assert.True(late.Position.Z > 4);
+    }
+
+    [Fact]
+    public void ThirdPersonIsOverTheShoulder()
+    {
+        var right = Run(With(World(), new VirtualCamera("cam") { Position = PositionControl.ThirdPersonFollow, Rotation = RotationControl.None, Follow = "pony", CameraSide = 1 }), .2f);
+        var left = Run(With(World(), new VirtualCamera("cam") { Position = PositionControl.ThirdPersonFollow, Rotation = RotationControl.None, Follow = "pony", CameraSide = 0 }), .2f);
+        Assert.True(right.Position.X > .3f && left.Position.X < -.3f && right.Position.Z > 4);
+    }
+
+    [Fact]
+    public void PositionComposerMovesWithoutTurning()
+    {
+        var director = With(World(), new VirtualCamera("cam") { Position = PositionControl.PositionComposer, Rotation = RotationControl.None, Follow = "pony", Distance = 8 });
+        Run(director, .1f);
+        places["pony"] = new(new(7, 2, 1), Quaternion.Identity);
+        var pose = Run(director, 1);
+        Assert.True(Vector3.Distance(pose.Position, new(7, 2, 9)) < .05f, $"{pose.Position}");
+        Assert.Equal(Quaternion.Identity, pose.Rotation);
+    }
+
+    [Fact]
+    public void ObstaclePullsCameraForward()
+    {
+        var world = new CameraWorld(id => places.TryGetValue(id, out var p) ? p : null) { Sweep = (_, self, _, _) => self == "pony" ? .5f : 1f };
+        var pose = Run(With(world, new VirtualCamera("cam") { Follow = "pony", LookAt = "pony", Offset = new(0, 0, 8), AvoidObstacles = true }), .2f);
+        Assert.Equal(4, pose.Position.Z, 2);
+    }
+
+    [Fact]
+    public void DollyRidesNearTargetAndConfinerHolds()
+    {
+        places["a"] = new(new(-10, 5, 5), Quaternion.Identity);
+        places["b"] = new(new(0, 5, 5), Quaternion.Identity);
+        places["c"] = new(new(10, 5, 5), Quaternion.Identity);
+        places["rail"] = new(default, Quaternion.Identity);
+        places["pony"] = new(new(6, 0, 0), Quaternion.Identity);
+        var world = new CameraWorld(id => places.TryGetValue(id, out var p) ? p : null) { Children = id => id == "rail" ? ["a", "b", "c"] : [], Size = _ => new(4, 100, 100) };
+        var rail = new VirtualCamera("cam") { Position = PositionControl.SplineDolly, Spline = "rail", Follow = "pony" };
+        Assert.Equal(6, Run(With(world, rail), .2f).Position.X, .5f);
+        Assert.Equal(2, Run(With(world, rail with { ConfineTo = "rail" }), .2f).Position.X, .01f);
+    }
+
+    [Fact]
+    public void GroupIsSeenInTheMiddle()
+    {
+        places["a"] = new(new(-4, 0, 0), Quaternion.Identity);
+        places["b"] = new(new(8, 0, 0), Quaternion.Identity);
+        places["g"] = new(new(99, 0, 0), Quaternion.Identity);
+        var world = new CameraWorld(id => places.TryGetValue(id, out var p) ? p : null) { Children = _ => ["a", "b"], Groups = new HashSet<string> { "g" } };
+        Assert.Equal(2, Run(With(world, new VirtualCamera("cam") { Follow = "g", Offset = new(0, 0, 5) }), .2f).Position.X, 2);
+    }
+
+    [Fact]
+    public void BlendFollowsBothLivingCameras()
+    {
+        var a = new VirtualCamera("cam") { Priority = 5, Position = PositionControl.None, Blend = BlendStyle.Linear };
+        var b = new VirtualCamera("cam2") { Priority = 0, Position = PositionControl.None, Blend = BlendStyle.Linear, BlendTime = 1 };
+        var director = Director(a, b);
+        director.Step(.1f);
+        director.Use([a with { Priority = -1 }, b]);
+        places["cam"] = new(new(-100, 2, 10), Quaternion.Identity);     // прежняя камера уехала уже во время перехода
+        Assert.Equal(-25, director.Step(.5f)!.Value.Position.X, 1);
+    }
+
+    [Fact]
+    public void CutIsInstantAndEveryModeSurvivesNonsense()
+    {
+        foreach (var position in Enum.GetValues<PositionControl>())
+            foreach (var rotation in Enum.GetValues<RotationControl>())
+                foreach (var target in new[] { "", "pony", "none", "cam" })
+                {
+                    var pose = Run(With(World(), new VirtualCamera("cam") { Position = position, Rotation = rotation, Follow = target, LookAt = target, Noise = NoiseKind.Shake, FollowZoom = true, Lookahead = 1 }), .1f);
+                    Assert.True(float.IsFinite(pose.Position.LengthSquared()) && MathF.Abs(pose.Rotation.Length() - 1) < .01f && float.IsFinite(pose.FieldOfView), $"{position} {rotation} {target}");
+                }
     }
 }

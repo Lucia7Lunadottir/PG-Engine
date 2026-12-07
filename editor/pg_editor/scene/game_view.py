@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import QComboBox, QWidget
 
 from ..kit import call, qt, tr
 from ..widgets.keys import button_name, key_name
+from . import camera_guides
 from .mouse_grab import MouseGrab
 
 MAX_FPS = 240
@@ -26,6 +27,7 @@ class GameView(QWidget):
         self.session, self.playing, self.image, self.fps, self.count, self.busy_until = None, False, None, 0, 0, 0.0
         self.pressed, self.mouse = set(), None
         self.screen_size, self.grab_mouse = None, MouseGrab(self)
+        self.camera_shown = lambda: None        # настройки выделенной виртуальной камеры
         self.wants_mouse = lambda: False        # есть ли в игре герой, который смотрит мышью
         self.clock, self.pace, self.timer = QElapsedTimer(), QElapsedTimer(), QTimer(self)
         self.pace.start()
@@ -186,6 +188,8 @@ class GameView(QWidget):
             p.fillRect(self.rect(), qt.theme_color("crust"))
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         p.drawImage(area, self.image)
+        if camera := self.camera_shown():
+            camera_guides.paint(p, area, camera)
         p.setPen(qt.theme_color("white"))
         corner = area.adjusted(14, 10, -14, -10)
         text = f"{self.image.width()}×{self.image.height()}   {self.fps} FPS" if self.playing else str(tr("play.preview"))

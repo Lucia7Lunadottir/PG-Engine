@@ -150,10 +150,13 @@ def test_material_lives_in_its_own_file(project, tmp_path):     # noqa: F811
 
 
 def _drop_file(editor, path):
-    from PyQt6.QtCore import QMimeData, QUrl
+    from PyQt6.QtCore import QMimeData, Qt, QUrl
+    from PyQt6.QtGui import QDropEvent
     mime = QMimeData()
     mime.setUrls([QUrl.fromLocalFile(str(path))])
-    return editor.dropped(mime)
+    event = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    editor.eventFilter(editor.button, event)
+    return event.isAccepted()
 
 
 def test_file_field_accepts_only_project_files(project, tmp_path):      # noqa: F811

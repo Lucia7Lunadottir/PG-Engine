@@ -45,6 +45,58 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
         return result;
     }
 
+    private readonly Dictionary<Clip, List<Bound>> bindings = new(ReferenceEqualityComparer.Instance);
+
+    private List<Bound> Known(Clip clip) => bindings.TryGetValue(clip, out var list) ? list : bindings[clip] = Bind(clip);
+
+    /// <summary>Двигает ли клип хоть одну кость.</summary>
+    public bool MovesBones(Clip clip) => Known(clip).Count > 0;
+
+    /// <summary>
+    /// Смешать слои прямо по костям: рука машет, пока ноги идут. Слой меняет только те кости, которые есть в его клипах и маске.
+    /// </summary>
+    public void Mix(IReadOnlyList<MixLayer> layers, Span<Matrix4x4> result)
+    {
+        var locals = RestLocals();
+        var turns = new Quaternion[nodes.Count];
+        var moves = new Vector3[nodes.Count];
+        var turned = new float[nodes.Count];
+        var moved = new float[nodes.Count];
+        foreach (var layer in layers)
+        {
+            Array.Clear(turns);
+            Array.Clear(moves);
+            Array.Clear(turned);
+            Array.Clear(moved);
+            foreach (var (clip, part, weight) in layer.Clips)
+                foreach (var (node, track, rotations) in Known(clip))
+                {
+                    if (layer.Mask is not null && !layer.Mask.Contains(nodes[node].Name)) continue;
+                    float at = part * (clip.Frames - 1);
+                    int low = Math.Clamp((int)at, 0, clip.Frames - 1), high = Math.Min(low + 1, clip.Frames - 1);
+                    if (rotations is not null || track.Turns is not null)
+                    {
+                        var q = rotations is not null ? Quaternion.Slerp(rotations[low], rotations[high], at - low) : nodes[node].Rotation;
+                        if (track.Turns is { } turn) q *= Quaternion.Slerp(turn[low], turn[high], at - low);
+                        if (Quaternion.Dot(q, locals[node].Rotation) < 0) q = -q;       // один и тот же поворот бывает записан двумя способами
+                        turns[node] += q * weight;
+                        turned[node] += weight;
+                    }
+                    if (track.Positions is { } p)
+                    {
+                        moves[node] += Vector3.Lerp(p[low], p[high], at - low) * weight;
+                        moved[node] += weight;
+                    }
+                }
+            for (int i = 0; i < locals.Length; i++)
+            {
+                if (turned[i] > 1e-4f) locals[i].Rotation = Quaternion.Slerp(locals[i].Rotation, Quaternion.Normalize(turns[i]), Math.Min(1, turned[i]) * layer.Weight);
+                if (moved[i] > 1e-4f) locals[i].Position = Vector3.Lerp(locals[i].Position, moves[i] / moved[i], Math.Min(1, moved[i]) * layer.Weight);
+            }
+        }
+        Solve(locals, result);
+    }
+
     /// <summary>Названия костей, от корня к концам.</summary>
     public IEnumerable<string> Joints => nodes.Where(n => n.Joint).Select(n => n.Name);
 

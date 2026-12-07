@@ -37,7 +37,7 @@ public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame
         if (model is not null)
         {
             model.Pose.Bank.Preview(clip, frame);
-            model.Pose.Now = model.Pose.NowLast = PoseBank.PreviewFrame;
+            model.Pose.Show(PoseBank.PreviewFrame);
             model.ShowShapes(clip.Shapes.Select(s => (Shape: IndexOf(model.File.Shapes, s.Key), s.Value)).Where(s => s.Shape >= 0).ToList(), (float)frame / (clip.Frames - 1));
         }
         if (clip.Own.Positions is { } p) entity.Transform.Position = p[frame].ToStride();
@@ -50,7 +50,7 @@ public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame
     {
         if (model is not null)
         {
-            model.Pose.Now = model.Pose.NowLast = 0;
+            model.Pose.Show(0);
             model.ShowShapes([], 0);
         }
         SceneView.PlaceBack(id);

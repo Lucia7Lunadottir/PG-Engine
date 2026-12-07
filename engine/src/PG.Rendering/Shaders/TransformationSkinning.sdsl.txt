@@ -14,7 +14,7 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
     cbuffer PerDraw
     {
         stage float4x4 BlendMatrixArray[SkinningMaxBones];      // для Stride; сами не читаем
-        stage float4 PgMesh;        // костей в модели, вершин в детали
+        stage float4 PgMesh;        // костей в модели, вершин в детали, есть ли мимика, подробно ли считать
     }
 
     rgroup PerDraw.PgAnimation
@@ -22,6 +22,7 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         stage StructuredBuffer<Row> PgPoses;        // кадр за кадром, в кадре по три строки матрицы на кость
         stage StructuredBuffer<Row> PgInstances;    // по 7 строк на копию, см. InstanceData
         stage StructuredBuffer<Row> PgShapes;       // мимика: на каждую вершину сдвиг и поправка нормали
+        stage StructuredBuffer<Row> PgMixed;        // позы, которые посчитал процессор: слои и маски
     }
 
     stage stream float4 BlendWeights : BLENDWEIGHT;
@@ -41,29 +42,43 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
 
     float4 Pose(float frame, uint bone, uint row)
     {
+        if (frame < 0)
+        {
+            return PgMixed[((uint)((-frame - 1) * PgMesh.x + 0.5f) + bone) * 3 + row].V;
+        }
         return PgPoses[((uint)(frame * PgMesh.x + 0.5f) + bone) * 3 + row].V;
     }
 
-    float4 Bone(uint bone, uint row, float4 frames, float4 mixing)
+    float4 Between(float frame, uint bone, uint row)
     {
-        float4 result = lerp(Pose(frames.x, bone, row), Pose(frames.y, bone, row), mixing.x);
-        if (mixing.z > 0)
+        float low = floor(frame);
+        return lerp(Pose(low, bone, row), Pose(ceil(frame), bone, row), frame - low);
+    }
+
+    float4 Bone(uint bone, uint row, float4 frames, float4 weights)
+    {
+        float4 result = Between(frames.x, bone, row) * weights.x;
+        if (weights.y > 0)
         {
-            result = lerp(result, lerp(Pose(frames.z, bone, row), Pose(frames.w, bone, row), mixing.y), mixing.z);
+            result += Between(frames.y, bone, row) * weights.y;
+        }
+        if (weights.z > 0)
+        {
+            result += Between(frames.z, bone, row) * weights.z + Between(frames.w, bone, row) * weights.w;
         }
         return result;
     }
 
-    float4 Skin(uint row, float4 frames, float4 mixing)
+    float4 Skin(uint row, float4 frames, float4 weights)
     {
-        if (mixing.w < 0.5f)        // далеко: хватит одной кости и ближайшего кадра
+        if (PgMesh.w < 0.5f)        // далеко: хватит одной кости и ближайшего кадра
         {
-            return Pose(frames.x, streams.BlendIndices[0], row);
+            return Pose(floor(frames.x + 0.001f), streams.BlendIndices[0], row);
         }
-        return Bone(streams.BlendIndices[0], row, frames, mixing) * streams.BlendWeights[0]
-             + Bone(streams.BlendIndices[1], row, frames, mixing) * streams.BlendWeights[1]
-             + Bone(streams.BlendIndices[2], row, frames, mixing) * streams.BlendWeights[2]
-             + Bone(streams.BlendIndices[3], row, frames, mixing) * streams.BlendWeights[3];
+        return Bone(streams.BlendIndices[0], row, frames, weights) * streams.BlendWeights[0]
+             + Bone(streams.BlendIndices[1], row, frames, weights) * streams.BlendWeights[1]
+             + Bone(streams.BlendIndices[2], row, frames, weights) * streams.BlendWeights[2]
+             + Bone(streams.BlendIndices[3], row, frames, weights) * streams.BlendWeights[3];
     }
 
     void Shape(float number, float weight)

@@ -28,6 +28,15 @@ public sealed class BatchedModel : EntityComponent
         ShowShapes([], 0);
     }
 
+    /// <summary>Мимика от контроллера анимаций поверх мимики из «Свойств».</summary>
+    public void ShowFace(IReadOnlyDictionary<string, float> values)
+    {
+        Span<float> all = stackalloc float[File.Shapes.Count];
+        face?.CopyTo(all);
+        for (int i = 0; i < all.Length; i++) all[i] += values.GetValueOrDefault(File.Shapes[i]);
+        TakeStrongest(all);
+    }
+
     /// <summary>Мимика из клипа (номер фигуры и кадры) поверх мимики из «Свойств». Видеокарта берёт четыре самые сильные.</summary>
     public void ShowShapes(IReadOnlyList<(int Shape, float[] Frames)> clip, float part)
     {
@@ -39,6 +48,11 @@ public sealed class BatchedModel : EntityComponent
             int low = Math.Clamp((int)at, 0, clip[i].Frames.Length - 1), high = Math.Min(low + 1, clip[i].Frames.Length - 1);
             all[clip[i].Shape] += clip[i].Frames[low] + (clip[i].Frames[high] - clip[i].Frames[low]) * (at - low);
         }
+        TakeStrongest(all);
+    }
+
+    private void TakeStrongest(Span<float> all)
+    {
         var (numbers, weights) = (new System.Numerics.Vector4(-1), System.Numerics.Vector4.Zero);
         for (int slot = 0; slot < 4; slot++)
         {
@@ -59,7 +73,7 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
     private const float ShadowFrom = .05f;      // кто мельче этой доли экрана, тень не бросает: её всё равно не видно
     private const int ShadowSkip = 2;           // тени хватает модели на столько уровней проще
     private const float Calm = 1.2f;            // обратно к подробной — чуть позже, чтобы не мигала
-    private const int FullBones = 4;            // дальше этого уровня хватит одной кости на вершину
+    internal const int FullBones = 4;            // дальше этого уровня хватит одной кости на вершину
 
     private readonly List<BatchedModel> members = [];
     private readonly Vector3 center = ((file.Min + file.Max) / 2).ToStride();
@@ -90,7 +104,6 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
             var data = Data(world, model.Pose, model.Level < FullBones);
             levels[model.Level].Add(data, size * 1.5f);
             if (shadows.Length == 0 || part < ShadowFrom) continue;
-            data.Mix.W = 0;             // тени хватит одной кости на вершину
             data.Weights = default;
             shadows[Math.Min(model.Level + ShadowSkip, shadows.Length - 1)].Add(data, size * 1.5f);
         }
@@ -114,12 +127,10 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
 
     private static InstanceData Data(in Matrix m, SkinPose pose, bool full)
     {
-        float now = MathF.Floor(pose.Now), before = MathF.Floor(pose.Before);
         return new InstanceData
         {
             X = new(m.M11, m.M21, m.M31, m.M41), Y = new(m.M12, m.M22, m.M32, m.M42), Z = new(m.M13, m.M23, m.M33, m.M43),
-            Frames = new(now, Math.Min(now + 1, pose.NowLast), before, Math.Min(before + 1, pose.BeforeLast)),
-            Mix = new(pose.Now - now, pose.Before - before, pose.Fade, full ? 1 : 0),
+            Frames = pose.Frames, Mix = pose.FrameWeights,
             Shapes = pose.Shapes, Weights = full ? pose.Weights : default,
         };
     }
@@ -175,7 +186,7 @@ public sealed class ModelBatches(GraphicsDevice device, Scene scene)
                 model.Meshes.Add(new Mesh(mesh) { MaterialIndex = model.Materials.Count });
                 model.Materials.Add(looks[i]);
             }
-            return new ModelBatch(device, scene, model, file.Poses!, shapes, shadowOnly);
+            return new ModelBatch(device, scene, model, file.Poses!, shapes, shadowOnly) { Detailed = !shadowOnly && level < BatchGroup.FullBones };
         }).ToArray();
         return new BatchGroup(file, All(false), shadows ? All(true) : []);
     }

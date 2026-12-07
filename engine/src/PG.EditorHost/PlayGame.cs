@@ -22,6 +22,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
     private JsonElement actions;
     private string? cameraId;
     private CameraDirector? director;
+    private CameraWorld? cameras;
 
     protected override void SceneLoaded()
     {
@@ -99,7 +100,8 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
     private void FindCamera()
     {
         var records = SceneView.Records;
-        director ??= new CameraDirector(PlaceOf);
+        director ??= new CameraDirector(cameras = new CameraWorld(PlaceOf) { Children = ChildrenOf, Size = SizeOf, Sweep = SweepFrom });
+        cameras!.Groups = records.With("TargetGroup").Select(r => r.Key).ToHashSet();
         director.Use(records.All.Where(e => records.IsActive(e.Key) && e.Value.Components.ContainsKey("VirtualCamera"))
             .Select(e => VirtualCamera.Read(e.Key, new ComponentReader(e.Value.Components["VirtualCamera"]))));
         cameraId = records.All.Keys.FirstOrDefault(id => records.IsActive(id) && records.All[id].Components.ContainsKey("Camera"));
@@ -115,7 +117,13 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         if (paused && !preview) camera = delta;
         gamepads.Update(world.Input.Now);
         if (!preview && (!paused || oneStep)) world.Step(delta);
+        if (cameras is not null)
+        {
+            cameras.Look = preview || paused ? default : LookInput(delta);
+            cameras.Aspect = (float)GraphicsDevice.Presenter.BackBuffer.Width / GraphicsDevice.Presenter.BackBuffer.Height;
+        }
         animators?.Step(delta);
+        TellWatched();
         oneStep = false;
         EndMouseMove();
         foreach (var (id, entity) in world.Entities())
@@ -136,6 +144,46 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         shown.Transform.Rotation = new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);
         shown.Transform.Scale = new Vector3(t.Scale.X, t.Scale.Y, t.Scale.Z);
     }
+
+    private string watched = "";
+    private int quiet;
+
+    protected override void Watch(string id) => watched = id;
+
+    protected override void ControllersChanged()
+    {
+        foreach (var (id, _) in SceneView.Records.With(Animators.Name)) animators?.Update(id);
+    }
+
+    /// <summary>Окну «Аниматор» хватает десятка сообщений в секунду.</summary>
+    private void TellWatched()
+    {
+        if (watched.Length == 0 || ++quiet < 8 || animators?.Watch(watched) is not { } player) return;
+        quiet = 0;
+        Messages.Send(new
+        {
+            type = "animator", id = watched, values = player.Values,
+            layers = Enumerable.Range(0, player.Controller.Layers.Count).Select(i => new { state = player.StateOf(i), next = player.NextOf(i), progress = player.ProgressOf(i) }),
+        });
+    }
+
+    private IReadOnlyList<string> ChildrenOf(string id) =>
+        SceneView.Records.All.Where(r => r.Value.Parent == id).Select(r => r.Key).ToList();
+
+    private System.Numerics.Vector3? SizeOf(string id)
+    {
+        if (SceneView.Find(id) is not { } entity) return null;
+        var box = SceneView.BoxOf(id) is { } b ? b.Extent * 2 : Vector3.One;
+        var size = box * entity.Transform.Scale;
+        return new(size.X, size.Y, size.Z);
+    }
+
+    private float SweepFrom(System.Numerics.Vector3 from, string self, System.Numerics.Vector3 way, float radius) =>
+        world?.Physics?.Sweep(world.Find(self) ?? default, from, way, radius)?.Fraction ?? 1f;
+
+    /// <summary>Мышь сообщает, на сколько сдвинулась, а стик — как сильно отклонён.</summary>
+    private System.Numerics.Vector2 LookInput(float delta) =>
+        world is null ? default : world.Input.Vector("Look") * (world.Input.Now.Device == DeviceKind.Keyboard ? 1f : 180f * delta);
 
     private Place? PlaceOf(string id)
     {

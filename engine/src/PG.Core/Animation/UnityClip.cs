@@ -16,7 +16,8 @@ public static class UnityClip
 
     public static Clip Read(string name, IEnumerable<string> lines)
     {
-        var (curves, length, loop) = Parse(lines);
+        var (curves, length, loop, others) = Parse(lines);
+        if (curves.Count == 0 && others) return new Clip(name, Math.Max(length, 1f / Clip.Rate), loop, []) { FromUnity = true };       // двигает только материалы
         if (curves.Count == 0) throw new InvalidDataException("no bone curves (a Humanoid clip or not a Unity text .anim)");
         if (length <= 0) length = Math.Max(1f / Clip.Rate, curves.Max(c => c.Keys.Count == 0 ? 0 : c.Keys[^1].Time));
         var shapes = curves.Where(c => c.Attribute.StartsWith(ShapePrefix, StringComparison.Ordinal) && c.Keys.Count > 0)
@@ -71,7 +72,7 @@ public static class UnityClip
         return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * outSlope + (3 * t2 - 2 * t3) * b + (t3 - t2) * inSlope;
     }
 
-    private static (List<Curve> Curves, float Length, bool Loop) Parse(IEnumerable<string> lines)
+    private static (List<Curve> Curves, float Length, bool Loop, bool Others) Parse(IEnumerable<string> lines)
     {
         var curves = new List<Curve>();
         string section = "";
@@ -92,12 +93,13 @@ public static class UnityClip
             if (text.StartsWith("m_StopTime:", StringComparison.Ordinal)) length = Number(text);
             else if (text.StartsWith("m_LoopTime:", StringComparison.Ordinal)) loop = Number(text) > 0;
             if (section is not ("m_RotationCurves" or "m_EulerCurves" or "m_PositionCurves" or "m_FloatCurves")) continue;
-            if (text.StartsWith("- curve:", StringComparison.Ordinal)) curves.Add(curve = new Curve { Section = section });
+            if (text is "- curve:" or "curve:") curves.Add(curve = new Curve { Section = section });
             else if (curve is not null) path = ReadLine(curve, text);
         }
         foreach (var c in curves) c.Path = c.Path.Trim('\'', '"');
+        int all = curves.Count;
         curves.RemoveAll(c => c.Section == "m_FloatCurves" && !c.Attribute.StartsWith(ShapePrefix, StringComparison.Ordinal));
-        return (curves, length, loop);
+        return (curves, length, loop, all > 0);
     }
 
     /// <summary>true, если строка — путь к кости: у него бывает продолжение.</summary>

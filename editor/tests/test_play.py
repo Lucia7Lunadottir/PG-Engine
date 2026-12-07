@@ -226,7 +226,7 @@ def test_virtual_camera_follows_moving_pony(game):
     editor.picker.chosen.emit(found)
     editor.picker.close()
     game.doc.patch("x", "scene", camera, ["components", "VirtualCamera", "LookAt"], target)
-    game.doc.patch("x", "scene", camera, ["components", "VirtualCamera", "Damping"], 0.05)
+    game.doc.patch("x", "scene", camera, ["components", "VirtualCamera", "PositionDamping"], [.05, .05, .05])
     play(game)
     wait(lambda: pony_pixel(game.game_view.image) is not None)
     pause(2500)                                         # без камеры пони уехала бы на 10 метров, за край экрана

@@ -5,7 +5,7 @@
 from abc import ABC, abstractmethod
 from copy import deepcopy
 
-from . import schema
+from . import migrations, schema
 
 
 class Section(ABC):
@@ -57,7 +57,7 @@ class SceneSection(Section):
                 components.setdefault("Transform", {})
             for name, fields in schema.COMPONENTS.items():
                 if name in components:          # неизвестные компоненты сохраняем как есть
-                    components[name] = schema.fill(components[name], fields)
+                    components[name] = schema.fill(migrations.upgrade(name, components[name]), fields)
         for start, item in items.items():
             self._break_bad_parent(items, start, item)
 
@@ -153,6 +153,10 @@ class ClipSection(MaterialSection):
     """Открытые анимации: у каждой свой файл .pganim."""
 
 
+class ControllerSection(MaterialSection):
+    """Открытые контроллеры анимаций: у каждого свой файл .pgcontroller."""
+
+
 class InputSection(Section):
     """Управление: одно на весь проект, в своём файле."""
     in_scene_file = False
@@ -164,5 +168,5 @@ class InputSection(Section):
         items.clear()
 
 
-SECTIONS = {"clips": ClipSection(), "models": ModelSection(), "input": InputSection(), "materials": MaterialSection(), "scene": SceneSection(), "prefabs": PrefabSection(), "ui": UiSection(),
+SECTIONS = {"controllers": ControllerSection(), "clips": ClipSection(), "models": ModelSection(), "input": InputSection(), "materials": MaterialSection(), "scene": SceneSection(), "prefabs": PrefabSection(), "ui": UiSection(),
             **{name: GraphSection(types) for name, types in schema.GRAPHS.items()}}

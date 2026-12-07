@@ -12,8 +12,7 @@ namespace PG.Rendering.Animation;
 public struct InstanceData
 {
     public Vector4 X, Y, Z;             // место в мире
-    public Vector4 Frames;              // кадр и следующий: нового клипа, прежнего
-    public Vector4 Mix;                 // доли между кадрами, вес прежнего клипа, подробно ли считать
+    public Vector4 Frames, Mix;         // четыре кадра с долями и их веса; первый кадр меньше нуля — поза посчитана процессором
     public Vector4 Shapes, Weights;     // мимика: номера и силы
 }
 
@@ -42,6 +41,9 @@ public sealed class ModelBatch
 
     /// <summary>Объекты этой группы видит только свет: сами они не рисуются, а тень бросают.</summary>
     public const RenderGroup ShadowOnly = RenderGroup.Group30;
+
+    /// <summary>Считать все кости и плавность между кадрами; вдали и для тени хватит одной кости.</summary>
+    public bool Detailed { get; init; }
 
     public PoseBank Poses { get; }
     public Buffer Instances { get; private set; }

@@ -107,7 +107,12 @@ class ComponentCard(QFrame):
         self.form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         for field in self.group.fields:
-            if field.kind not in EDITORS:       # скрытые данные, например высоты ландшафта
+            if field.kind not in EDITORS and field.kind != "header":       # скрытые данные, например высоты ландшафта
+                continue
+            if field.kind == "header":
+                title = QLabel(field.name)
+                title.setObjectName("fieldsTitle")
+                self.form.addRow(title)
                 continue
             editor = EDITORS[field.kind](field)
             editor.attach(context)

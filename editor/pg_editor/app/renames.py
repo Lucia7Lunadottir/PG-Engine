@@ -7,7 +7,7 @@ from ..core import asset_meta
 from ..kit import tr
 from ..panels.console import log
 
-SECTIONS = ("materials", "models", "clips")     # разделы документа, где ключ — путь к файлу
+SECTIONS = ("materials", "models", "clips", "controllers")     # разделы документа, где ключ — путь к файлу
 
 
 class Renames(QObject):

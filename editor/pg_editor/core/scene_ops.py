@@ -145,5 +145,10 @@ def paste_text(doc, section, text):
 
 
 def has_hero(doc):
-    """Есть ли в сцене герой, которым управляет игрок."""
-    return any(presets.HEROES & item["components"].keys() - set(item.get("off", ())) for item in doc.data["scene"].values())
+    """Есть ли в сцене герой или камера, которые слушаются мыши."""
+    for item in doc.data["scene"].values():
+        on = {n: v for n, v in item["components"].items() if n not in item.get("off", ())}
+        camera = on.get("VirtualCamera", {})
+        if presets.HEROES & on.keys() or camera.get("PositionControl") in ("OrbitalFollow", "ThirdPersonFollow") or camera.get("RotationControl") == "PanTilt":
+            return True
+    return False

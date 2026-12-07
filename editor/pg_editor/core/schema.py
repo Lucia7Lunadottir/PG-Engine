@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 @dataclass(frozen=True)
 class Field:
     name: str
-    kind: str                 # float, int, bool, str, vec3, color, enum, hidden (не показывать)
+    kind: str                 # float, int, bool, str, vec3, color, enum, header (заголовок), hidden (не показывать)
     default: object
     min: float = -1e6
     max: float = 1e6
@@ -61,7 +61,7 @@ def visible(field, values):
 
 
 def defaults(fields):
-    return {f.name: deepcopy(f.default) for f in fields}
+    return {f.name: deepcopy(f.default) for f in fields if f.kind != "header"}
 
 
 def compatible(source, target):
@@ -81,7 +81,7 @@ def fill(values, fields):
     """Недостающие и неправильные значения заменить на значения по умолчанию."""
     result = dict(values) if isinstance(values, dict) else {}
     for f in fields:
-        if not valid(result.get(f.name), f):
+        if f.kind != "header" and not valid(result.get(f.name), f):
             result[f.name] = deepcopy(f.default)
     return result
 

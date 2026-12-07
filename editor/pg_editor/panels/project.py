@@ -34,6 +34,7 @@ class ProjectPanel(QWidget):
     place_prefab = pyqtSignal(str)
     script_requested = pyqtSignal(str)
     open_script = pyqtSignal(str)
+    open_controller = pyqtSignal(str)
     picked = pyqtSignal(str)                    # щёлкнули по файлу
     files_dropped = pyqtSignal(list, str)       # файлы снаружи, в какую папку
     place_model = pyqtSignal(str)
@@ -260,6 +261,8 @@ class ProjectPanel(QWidget):
             self.place_model.emit(str(path))
         elif path.suffix.lower() in CONVERTIBLE:
             self.convert_requested.emit(str(path))
+        elif path.suffix.lower() in (".pgcontroller", ".controller"):
+            self.open_controller.emit(str(path))
         elif path.suffix == ".cs":
             self.open_script.emit(str(path))
         else:
