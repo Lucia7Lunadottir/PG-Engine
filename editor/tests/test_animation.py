@@ -76,7 +76,9 @@ def test_bone_bends_the_model_in_game(game, tmp_path, pole, animated):          
     win.inspector.add_component("Animator")
     if animated:
         editor = next(e for p, e in win.inspector.editors if p[-1] == "Idle")
-        assert [editor.box.itemData(i) for i in range(editor.box.count())] == ["", "Models/Pole.glb#Bend"]
+        editor.search()
+        assert [f.key for f in editor.picker.everything["asset"]] == ["Models/Pole.glb#Bend"]
+        editor.picker.close()
         editor.edited.emit("Models/Pole.glb#Bend")
         assert win.doc.data["scene"][item]["components"]["Animator"]["Idle"] == "Models/Pole.glb#Bend"
     play(win)
@@ -120,7 +122,7 @@ def test_drop_anim_on_field(game, tmp_path):                     # noqa: F811
     mime = QMimeData()
     mime.setUrls([QUrl.fromLocalFile(str(tmp_path / "Animations/Walk.anim"))])
     drop = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
-    editor.eventFilter(editor.box, drop)
+    editor.eventFilter(editor.button, drop)
     assert win.doc.data["scene"][cube]["components"]["Animator"]["Walk"] == "Animations/Walk.anim"
 
 

@@ -149,13 +149,20 @@ def test_material_lives_in_its_own_file(project, tmp_path):     # noqa: F811
     assert win.told
 
 
+def _drop_file(editor, path):
+    from PyQt6.QtCore import QMimeData, QUrl
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(path))])
+    return editor.dropped(mime)
+
+
 def test_file_field_accepts_only_project_files(project, tmp_path):      # noqa: F811
     win = project
     place(win, "cube", 0, .5, 0)
     editor = next(e for p, e in win.inspector.editors if p[-1] == "Model")
     for wrong in ("/etc/passwd", str(tmp_path / "a.txt"), str(tmp_path.parent / "x.glb")):
-        assert not editor._use(wrong)
-    assert editor._use(str(tmp_path / "Models/a.glb"))
+        assert not _drop_file(editor, wrong)
+    assert _drop_file(editor, str(tmp_path / "Models/a.glb"))
     i = win.doc.selection["scene"][0]
     assert win.doc.data["scene"][i]["components"]["MeshRenderer"]["Model"] == "Models/a.glb"
 

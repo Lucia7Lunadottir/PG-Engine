@@ -2,15 +2,12 @@
 
 У каждого редактора одинаковый интерфейс: set_value(value) и сигнал edited(value).
 """
-from pathlib import Path
-
-from PyQt6.QtCore import QEvent, Qt, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QFileDialog, QHBoxLayout, QLabel,
-                             QLineEdit, QPushButton, QToolButton, QWidget)
+from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QWidget)
 
-from ..core import clips
 from .shapes_field import ShapesEditor
+from .reference_fields import ClipEditor, EntityEditor, FileEditor
 from .number_box import DragLabel, FloatBox, IntBox
 
 
@@ -151,131 +148,6 @@ class ColorEditor(FieldEditor):
         dark = QColor(value).lightnessF() < .55
         self.button.setText(value)
         self.button.setStyleSheet(f"background: {QColor(value).name()}; color: {'white' if dark else 'black'};")
-
-
-class FileEditor(FieldEditor):
-    """Файл проекта: выбрать в окне или перетащить сюда мышью. options — расширения."""
-
-    def build(self):
-        self.context, self.value = None, ""
-        self.button, clear = QPushButton(), QToolButton()
-        self.button.setAcceptDrops(True)
-        self.button.installEventFilter(self)
-        self.button.clicked.connect(self._pick)
-        clear.setText("✕")
-        clear.clicked.connect(lambda: self.value and self.edited.emit(""))
-        self.row.addWidget(self.button, 1)
-        self.row.addWidget(clear)
-
-    def attach(self, context):
-        self.context = context
-
-    def set_value(self, value):
-        self.value = value
-        self.button.setText(Path(value).name if value else "…")
-        self.button.setToolTip(value)
-
-    def _use(self, path):
-        """Запомнить файл, если он подходит и лежит в проекте."""
-        project = self.context and self.context.project
-        path = Path(path).resolve()
-        if project and path.suffix[1:].lower() in self.field.options and path.is_relative_to(Path(project).resolve()):
-            self.edited.emit(path.relative_to(Path(project).resolve()).as_posix())
-            return True
-        return False
-
-    def _pick(self):
-        if self.context and self.context.project:
-            kinds = " ".join(f"*.{e}" for e in self.field.options)
-            path, _ = QFileDialog.getOpenFileName(self.window(), self.field.name, str(self.context.project), f"{kinds} ({kinds})")
-            if path:
-                self._use(path)
-
-    def eventFilter(self, watched, event):
-        if event.type() == QEvent.Type.DragEnter and event.mimeData().hasUrls():
-            event.acceptProposedAction()
-            return True
-        if event.type() == QEvent.Type.Drop:
-            any(self._use(url.toLocalFile()) for url in event.mimeData().urls())
-            event.setDropAction(Qt.DropAction.CopyAction)
-            event.accept()
-            return True
-        return super().eventFilter(watched, event)
-
-
-class EntityEditor(FieldEditor):
-    """Другой объект сцены."""
-
-    def build(self):
-        self.context, self.value = None, ""
-        self.box = _Combo()
-        self.box.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.box.activated.connect(lambda i: self.edited.emit(self.box.itemData(i)))
-        self.row.addWidget(self.box)
-
-    def attach(self, context):
-        self.context = context
-
-    def set_value(self, value):
-        self.value = value
-        self.box.clear()
-        self.box.addItem("—", "")
-        for item_id, entity in self.context.doc.ordered("scene") if self.context else ():
-            if not entity["folder"]:
-                self.box.addItem(entity["name"], item_id)
-        self.box.setCurrentIndex(max(0, self.box.findData(value)))
-
-
-class ClipEditor(FieldEditor):
-    """Анимация: выбрать из списка или перетащить файл."""
-
-    def build(self):
-        self.context, self.value = None, ""
-        self.box = _Combo()
-        self.box.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.box.setMinimumContentsLength(8)
-        self.box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.box.setAcceptDrops(True)
-        self.box.installEventFilter(self)
-        self.box.activated.connect(lambda i: self.edited.emit(self.box.itemData(i)))
-        self.row.addWidget(self.box)
-
-    def attach(self, context):
-        self.context = context
-
-    def set_value(self, value):
-        self.value = value
-        self._fill()
-
-    def _fill(self):
-        project = self.context and self.context.project
-        found = clips.in_project(project) if project else []
-        if self.value and self.value not in found:
-            found.insert(0, self.value)         # файл пропал, но выбор не теряем
-        self.box.clear()
-        self.box.addItem("—", "")
-        for clip in found:
-            self.box.addItem(clips.title(clip), clip)
-        self.box.setCurrentIndex(max(0, self.box.findData(self.value)))
-        self.box.setToolTip(self.value)
-
-    def _use(self, path):
-        project, path = self.context and self.context.project, Path(path)
-        if project and path.is_relative_to(project) and (found := clips.in_file(Path(project), path)):
-            self.edited.emit(found[0])
-
-    def eventFilter(self, watched, event):
-        if event.type() == QEvent.Type.MouseButtonPress:
-            self._fill()                        # вдруг добавили новые файлы
-        if event.type() == QEvent.Type.DragEnter and event.mimeData().hasUrls():
-            event.acceptProposedAction()
-            return True
-        if event.type() == QEvent.Type.Drop:
-            self._use(event.mimeData().urls()[0].toLocalFile())
-            event.setDropAction(Qt.DropAction.CopyAction)
-            event.accept()
-            return True
-        return super().eventFilter(watched, event)
 
 
 EDITORS = {"float": FloatEditor, "int": IntEditor, "vec3": Vec3Editor, "bool": BoolEditor,

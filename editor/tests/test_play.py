@@ -220,9 +220,11 @@ def test_virtual_camera_follows_moving_pony(game):
     target = pony(game)
     camera = presets.create(game.doc, "vcam")
     editor = next(e for p, e in game.inspector.editors if p[-1] == "Follow")
-    row = editor.box.findData(target)
-    assert editor.box.itemText(row) == "Pony"
-    editor.box.activated.emit(row)                      # выбрали пони в списке
+    editor.search()                                     # окно поиска
+    found = next(f for f in editor.picker.everything["scene"] if f.key == target)
+    assert found.name == "Pony"
+    editor.picker.chosen.emit(found)
+    editor.picker.close()
     game.doc.patch("x", "scene", camera, ["components", "VirtualCamera", "LookAt"], target)
     game.doc.patch("x", "scene", camera, ["components", "VirtualCamera", "Damping"], 0.05)
     play(game)

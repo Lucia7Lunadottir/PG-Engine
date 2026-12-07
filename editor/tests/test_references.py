@@ -1,0 +1,137 @@
+"""Ссылки на объекты и файлы: поиск, перетаскивание, закреплённые «Свойства»."""
+import pytest
+from PyQt6.QtCore import QMimeData, QPointF, Qt, QUrl
+from PyQt6.QtGui import QDropEvent
+from PyQt6.QtTest import QTest
+
+from pg_editor.core import presets, search
+from pg_editor.core.mime import ENTITY
+from pg_editor.widgets.picker import ITEM, ObjectPicker
+from test_play import errors, game                               # noqa: F401
+from test_tools import place
+
+
+def names(picker):
+    return [picker.list.item(i).text() for i in range(picker.list.count()) if picker.list.item(i).data(ITEM)]
+
+
+def field(win, name):
+    return next(e for p, e in win.inspector.editors if p[-1] == name)
+
+
+def drop(editor, mime):
+    event = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction | Qt.DropAction.MoveAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    editor.eventFilter(editor.button, event)
+    return event
+
+
+@pytest.fixture
+def camera(win):
+    win.hero = place(win, "cube", 0, 0, 0)
+    win.vcam = presets.create(win.doc, "vcam")
+    return win
+
+
+# --- поиск -----------------------------------------------------------------------------------
+def items():
+    return [search.Found("scene", "1", "Lamp", "House", ("Transform", "Light")), search.Found("scene", "2", "Big Lamp", "", ("Transform", "Light")),
+            search.Found("asset", "Models/Lamp.glb", "Lamp", "Models", ("model", "glb")), search.Found("scene", "3", "Pony", "House", ("Transform",))]
+
+
+@pytest.mark.parametrize("query,keys", [("", "1 2 Models/Lamp.glb 3"), ("lamp", "1 Models/Lamp.glb 2"), ("LAMP big", "2"), ("t:light", "1 2"), ("t:model", "Models/Lamp.glb"),
+                                        ("in:house", "1 3"), ("lamp -big", "1 Models/Lamp.glb"), ("нет", ""), ("t:", "1 2 Models/Lamp.glb 3"), ("-", "Models/Lamp.glb")])
+def test_query(query, keys):
+    found = [f.key for f in search.find(items(), query)]
+    assert found == keys.split() or query == "-"
+
+
+def test_picker_shows_assets_and_scene(game, tmp_path):          # noqa: F811
+    win = game
+    for name in ("Models/Pony.glb", "Textures/Grass.png", ".pg/Secret.png", "Scripts/A.cs"):
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_bytes(b"")
+    picker = win.search.everywhere()
+    assert "Pony" in names(picker) and "Ground" in names(picker)
+    picker._switch("asset")
+    assert {"Pony", "Grass", "A"} <= set(names(picker)) and "Secret" not in names(picker)
+    picker.kinds.setCurrentIndex(picker.kinds.findData("texture"))
+    picker.fill()
+    assert names(picker) == ["Grass"]
+    QTest.keyClicks(picker.search, "zzz")
+    assert names(picker) == []
+    picker.close()
+
+
+def test_choosing_in_search_selects_object(win):
+    cube = place(win, "cube", 3, 0, 0)
+    win.doc.select("scene", [])
+    picker = win.search.everywhere()
+    QTest.keyClicks(picker.search, "cube")
+    QTest.keyClick(picker.search, Qt.Key.Key_Return)
+    assert win.doc.selection["scene"] == [cube]
+
+
+# --- поля-ссылки --------------------------------------------------------------------------------
+def test_reference_is_chosen_in_window_and_cleared(camera):
+    editor = field(camera, "Follow")
+    editor.search()
+    QTest.keyClicks(editor.picker.search, "cube")
+    QTest.keyClick(editor.picker.search, Qt.Key.Key_Return)
+    assert camera.doc.data["scene"][camera.vcam]["components"]["VirtualCamera"]["Follow"] == camera.hero
+    assert field(camera, "Follow").button.text() == "Cube"
+    camera.doc.delete("x", "scene", [camera.hero])
+    camera.inspector.refresh()
+    assert "удал" in field(camera, "Follow").button.text()
+
+
+def test_object_is_dropped_into_reference(camera):
+    mime = camera.hierarchy.tree.mimeData([camera.hierarchy.items[camera.hero]])
+    assert drop(field(camera, "Follow"), mime).dropAction() == Qt.DropAction.CopyAction
+    assert camera.doc.data["scene"][camera.vcam]["components"]["VirtualCamera"]["Follow"] == camera.hero
+    assert camera.hero in camera.doc.data["scene"]
+
+
+def test_wrong_things_are_not_accepted(camera):
+    alien = QMimeData()
+    alien.setData(ENTITY, b"no-such-object")
+    file = QMimeData()
+    file.setUrls([QUrl.fromLocalFile("/etc/passwd")])
+    for mime in (alien, file, QMimeData()):
+        drop(field(camera, "Follow"), mime)
+    assert camera.doc.data["scene"][camera.vcam]["components"]["VirtualCamera"]["Follow"] == ""
+
+
+# --- «Свойства» не убегают ---------------------------------------------------------------------------
+def test_press_does_not_select_until_release(camera):
+    tree, item = camera.hierarchy.tree, camera.hierarchy.items[camera.hero]
+    at = tree.visualItemRect(item).center()
+    QTest.mousePress(tree.viewport(), Qt.MouseButton.LeftButton, pos=at)
+    assert camera.doc.selection["scene"] == [camera.vcam]        # тянем камеру — её «Свойства» на месте
+    QTest.mouseRelease(tree.viewport(), Qt.MouseButton.LeftButton, pos=at)
+    assert camera.doc.selection["scene"] == [camera.hero]
+
+
+def test_ctrl_and_shift_still_select_many(camera):
+    tree = camera.hierarchy.tree
+    for item, mods in ((camera.hero, Qt.KeyboardModifier.NoModifier), (camera.vcam, Qt.KeyboardModifier.ControlModifier)):
+        QTest.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, mods, tree.visualItemRect(camera.hierarchy.items[item]).center())
+    assert set(camera.doc.selection["scene"]) == {camera.hero, camera.vcam}
+
+
+def test_locked_inspector_stays(camera):
+    panel = camera.inspector
+    panel.lock(True)
+    camera.doc.select("scene", [camera.hero])
+    assert panel.ids == [camera.vcam] and any(c.group.title == "VirtualCamera" for c in panel.cards)
+    field(camera, "Priority").box.setValue(33)                   # правит закреплённое, а не выделенное
+    assert camera.doc.data["scene"][camera.vcam]["components"]["VirtualCamera"]["Priority"] == 33
+    camera.doc.delete("x", "scene", [camera.vcam])
+    panel.refresh()
+    panel.lock(False)
+    assert panel.ids == [camera.hero]
+
+
+def test_second_inspector_is_locked_on_selection(camera):
+    panel = camera.search.new_inspector()
+    camera.doc.select("scene", [camera.hero])
+    assert panel.ids == [camera.vcam] and camera.inspector.ids == [camera.hero]

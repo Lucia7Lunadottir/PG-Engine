@@ -1,11 +1,12 @@
 """Дерево объектов сцены с папками и поиском."""
-from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QItemSelectionModel, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QDrag, QMouseEvent
 from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLineEdit, QMenu, QToolButton, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import commands
 from ..core import presets, scene_ops
-from ..core.mime import ENTITY
+from ..core.mime import ENTITY, entity_ids
 from ..kit import call, qt, tr
 from ..widgets.create_menu import fill_create_menu
 from ..widgets.component_icons import entity_icon
@@ -16,7 +17,7 @@ Drop = QAbstractItemView.DropIndicatorPosition
 
 
 class EntityTree(QTreeWidget):
-    dropped = pyqtSignal(object, str)           # на какой объект, куда именно
+    dropped = pyqtSignal(list, object, str)     # кого, на какой объект, куда именно
 
     def __init__(self):
         super().__init__()
@@ -26,11 +27,42 @@ class EntityTree(QTreeWidget):
         self.setEditTriggers(QAbstractItemView.EditTrigger.EditKeyPressed)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.setExpandsOnDoubleClick(False)
+        self.pressed_item = None
 
     def mimeData(self, items):
         data = super().mimeData(items)
-        data.setData(ENTITY, b"1")              # по этой метке панель проекта узнаёт объект сцены
+        data.setData(ENTITY, ",".join(i.data(0, ID) for i in items).encode())
         return data
+
+    def selectionCommand(self, index, event=None):
+        """Нажали на невыделенный объект — выделим, только когда отпустят: иначе при перетаскивании в поле
+        «Свойства» успели бы переключиться."""
+        plain = event is not None and isinstance(event, QMouseEvent) and event.button() == Qt.MouseButton.LeftButton \
+            and not event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
+        if plain and event.type() == QMouseEvent.Type.MouseButtonPress and index.isValid():
+            return QItemSelectionModel.SelectionFlag.NoUpdate
+        if plain and event.type() == QMouseEvent.Type.MouseButtonRelease and index.isValid():
+            return QItemSelectionModel.SelectionFlag.ClearAndSelect | QItemSelectionModel.SelectionFlag.Rows
+        return super().selectionCommand(index, event)
+
+    def mousePressEvent(self, event):
+        self.pressed_item = self.itemAt(event.position().toPoint())
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        item = self.itemAt(event.position().toPoint())
+        super().mouseReleaseEvent(event)
+        plain = event.button() == Qt.MouseButton.LeftButton and not event.modifiers()
+        if plain and item is not None and item is self.pressed_item and self.selectedItems() != [item]:
+            self.setCurrentItem(item, 0, QItemSelectionModel.SelectionFlag.ClearAndSelect | QItemSelectionModel.SelectionFlag.Rows)
+
+    def startDrag(self, _actions):
+        items = self.selectedItems()
+        if self.pressed_item is not None and self.pressed_item not in items:
+            items = [self.pressed_item]
+        drag = QDrag(self)
+        drag.setMimeData(self.mimeData(items))
+        drag.exec(Qt.DropAction.CopyAction | Qt.DropAction.MoveAction, Qt.DropAction.MoveAction)
 
     def supportedDropActions(self):
         return Qt.DropAction.MoveAction | Qt.DropAction.CopyAction
@@ -40,7 +72,8 @@ class EntityTree(QTreeWidget):
         place = {Drop.AboveItem: "above", Drop.BelowItem: "below"}.get(self.dropIndicatorPosition(), "into")
         event.setDropAction(Qt.DropAction.IgnoreAction)     # иначе Qt ещё и удалит строки сам
         event.accept()
-        self.dropped.emit(target.data(0, ID) if target else None, place if target else "into")
+        ids = entity_ids(event.mimeData()) if event.mimeData().hasFormat(ENTITY) else []
+        self.dropped.emit(ids, target.data(0, ID) if target else None, place if target else "into")
 
 
 class HierarchyPanel(QWidget):
@@ -174,8 +207,8 @@ class HierarchyPanel(QWidget):
             self.doc.patch("edit.rename", "scene", item_id, ["name"], name)
         self.rebuild()
 
-    def _dropped(self, target, place):
-        ids = list(self.doc.selection["scene"])
+    def _dropped(self, ids, target, place):
+        ids = [i for i in ids if i in self.doc.data["scene"]]
         QTimer.singleShot(0, lambda: scene_ops.reparent(self.doc, ids, target, place))
 
     def _menu(self, pos):

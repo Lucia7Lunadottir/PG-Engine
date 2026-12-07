@@ -1,0 +1,139 @@
+"""Поля-ссылки: объект сцены, файл, анимация. Выбрать в окне поиска или перетащить мышью."""
+from pathlib import Path
+
+from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QToolButton, QWidget
+
+from ..core import clips, search
+from ..core.mime import ENTITY, entity_ids
+from ..kit import call, tr
+from .component_icons import entity_icon
+from .icons import set_icon
+from .picker import ObjectPicker
+
+
+class ReferenceEditor(QWidget):
+    """Кнопка с названием, кружок поиска и крестик. Что можно выбрать, решает наследник."""
+    edited = pyqtSignal(object)
+    scope = search.ASSET
+
+    def __init__(self, field):
+        super().__init__()
+        self.field, self.context, self.value, self.picker = field, None, "", None
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(3)
+        self.button, find, clear = QPushButton(), QToolButton(), QToolButton()
+        self.button.setObjectName("reference")
+        self.button.setAcceptDrops(True)
+        self.button.installEventFilter(self)
+        self.button.setIconSize(QSize(16, 16))
+        set_icon(find, "search")
+        clear.setText("✕")
+        call(find.setToolTip, tr("picker.title"))
+        for button in (self.button, find):
+            button.clicked.connect(lambda _=False: self.search())
+        clear.clicked.connect(lambda: self.value and self.edited.emit(""))
+        row.addWidget(self.button, 1)
+        row.addWidget(find)
+        row.addWidget(clear)
+
+    def label(self):
+        return QLabel(self.field.name)
+
+    def attach(self, context):
+        self.context = context
+
+    def set_value(self, value):
+        self.value = value
+        self.button.setText(self.title() if value else str(tr("picker.none")))
+        self.button.setToolTip(value)
+
+    # --- отвечает наследник -------------------------------------------------------------
+    def title(self):
+        raise NotImplementedError
+
+    def allows(self, found):
+        """Можно ли выбрать это."""
+        raise NotImplementedError
+
+    def dropped(self, mime):
+        """Что бросили: значение поля или None."""
+        raise NotImplementedError
+
+    # --- общее ------------------------------------------------------------------------------
+    def search(self):
+        if self.context:
+            self.picker = ObjectPicker(self.window(), self.context, (self.scope,), self.allows, self.value)
+            self.picker.chosen.connect(lambda found: self.edited.emit(found.key if found else ""))
+            self.picker.show()
+
+    def eventFilter(self, watched, event):
+        if event.type() in (QEvent.Type.DragEnter, QEvent.Type.DragMove, QEvent.Type.Drop) and self.context:
+            value = self.dropped(event.mimeData())
+            event.setDropAction(Qt.DropAction.CopyAction)       # исходное остаётся на месте
+            event.setAccepted(value is not None)
+            if event.type() == QEvent.Type.Drop and value is not None:
+                self.edited.emit(value)
+            return True
+        return super().eventFilter(watched, event)
+
+    def file_from(self, mime):
+        """Первый брошенный файл внутри проекта."""
+        project = self.context.project
+        for url in mime.urls() if project else ():
+            path = Path(url.toLocalFile()).resolve()
+            if path.is_relative_to(Path(project).resolve()):
+                return path, path.relative_to(Path(project).resolve()).as_posix()
+        return None, None
+
+
+class EntityEditor(ReferenceEditor):
+    """Другой объект сцены. options — какие компоненты у него должны быть."""
+    scope = search.SCENE
+
+    def title(self):
+        entity = self.context.doc.data["scene"].get(self.value) if self.context else None
+        if entity is None:
+            return str(tr("picker.lost"))
+        self.button.setIcon(entity_icon(entity))
+        return entity["name"]
+
+    def allows(self, found):
+        return all(name in found.types for name in self.field.options)
+
+    def dropped(self, mime):
+        scene = self.context.doc.data["scene"]
+        for item in entity_ids(mime) if mime.hasFormat(ENTITY) else ():
+            if item in scene and not scene[item]["folder"] and all(n in scene[item]["components"] for n in self.field.options):
+                return item
+        return None
+
+
+class FileEditor(ReferenceEditor):
+    """Файл проекта. options — расширения."""
+
+    def title(self):
+        return Path(self.value).name
+
+    def allows(self, found):
+        return Path(found.key).suffix[1:].lower() in self.field.options and "#" not in found.key
+
+    def dropped(self, mime):
+        path, key = self.file_from(mime)
+        return key if path and path.suffix[1:].lower() in self.field.options else None
+
+
+class ClipEditor(ReferenceEditor):
+    """Анимация: файл или клип внутри модели."""
+
+    def title(self):
+        return clips.title(self.value)
+
+    def allows(self, found):
+        return "clip" in found.types
+
+    def dropped(self, mime):
+        path, _key = self.file_from(mime)
+        found = clips.in_file(Path(self.context.project).resolve(), path) if path else []
+        return found[0] if found else None

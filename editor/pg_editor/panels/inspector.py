@@ -3,14 +3,15 @@ from collections import namedtuple
 from pathlib import Path
 import time
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
 from ..core import component_ops as ops, schema
 from ..core.document import replaced
 from ..kit import call, tr
 from ..widgets.component_icons import entity_icon
+from ..widgets.icons import set_icon
 from .add_component import AddComponentPopup
 from .component_card import ComponentCard
 from .model_contents import ModelContents
@@ -86,6 +87,7 @@ class InspectorPanel(QScrollArea):
     def __init__(self, doc):
         super().__init__()
         self.doc, self.section, self.ids, self.project = doc, "scene", [], None
+        self.locked = None                  # (раздел, [объекты]), если закрепили
         self.signature, self.cards, self.folded, self.merge = None, [], set(), (None, 0.0, 0)
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -107,13 +109,15 @@ class InspectorPanel(QScrollArea):
         return [(card.form, editor, editor.field, card.group.path) for card in self.cards for _path, editor in card.editors]
 
     def show_section(self, section):
+        if self.locked:
+            return
         self.section = section
         self.refresh()
 
     # --- данные -> экран -----------------------------------------------------------
     def refresh(self):
         records = self.doc.data[self.section]
-        self.ids = [i for i in self.doc.selection[self.section] if i in records]
+        self.ids = [i for i in (self.locked[1] if self.locked else self.doc.selection[self.section]) if i in records]
         items = [records[i] for i in self.ids]
         source = SOURCES[self.section]
         groups = list(source.groups(items)) if items else []
@@ -142,6 +146,11 @@ class InspectorPanel(QScrollArea):
             column.addLayout(self._header())
             self.prefab = PrefabBar(self.doc, self.item_id)
             column.addWidget(self.prefab)
+        elif self.ids:
+            row = QHBoxLayout()
+            row.addStretch()
+            row.addWidget(self._lock())
+            column.addLayout(row)
         for group in groups:
             column.addWidget(self._card(group))
         if header and not any(item["folder"] for item in items):
@@ -192,7 +201,23 @@ class InspectorPanel(QScrollArea):
             lambda box=self.name: box.isModified() and box.text().strip() and self._patch(ids, ("name",), box.text().strip()))
         row.addWidget(self.active)
         row.addWidget(self.name, 1)
+        row.addWidget(self._lock())
         return row
+
+    def _lock(self):
+        """Замок: «Свойства» не переключаются, что бы ни выделили."""
+        button = QToolButton()
+        button.setCheckable(True)
+        button.setChecked(self.locked is not None)
+        set_icon(button, "lock" if self.locked else "unlock")
+        call(button.setToolTip, tr("inspector.lock"))
+        button.clicked.connect(lambda on: QTimer.singleShot(0, lambda: self.lock(on)))
+        return button
+
+    def lock(self, on):
+        self.locked = (self.section, list(self.ids)) if on and self.ids else None
+        self.signature = None
+        self.refresh()
 
     def _card(self, group):
         card, ids = ComponentCard(group, self, group.title in self.folded), list(self.ids)

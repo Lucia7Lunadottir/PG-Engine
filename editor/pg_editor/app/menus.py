@@ -85,6 +85,7 @@ class Menus:
         menu.addSeparator()
         self._commands(menu, commands.EDIT)
         menu.addSeparator()
+        self._action(menu, "picker.everywhere", self.window.search.everywhere, "Ctrl+K")
         self._action(menu, "edit.focus", self.window.viewport.focus_selection, "F")
 
     def _view(self):
@@ -93,6 +94,7 @@ class Menus:
             menu.addAction(dock.toggleViewAction())
         self.mine = self._menu("panels.menu", menu)
         self.mine.aboutToShow.connect(self._fill_mine)
+        self._action(menu, "inspector.another", self.window.search.new_inspector)
         self._action(menu, "panels.new", self.window.panels.new)
         self._action(menu, "view.reset", self.window.reset_layout)
         place = self.window.game_place

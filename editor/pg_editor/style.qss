@@ -73,3 +73,5 @@ QScrollBar:horizontal { background: transparent; height: 10px; }
 QScrollBar::handle { background: @surface1@; border-radius: 5px; min-height: 30px; min-width: 30px; }
 QScrollBar::handle:hover { background: @accent@; }
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QPushButton#reference { background: @mantle@; border: 1px solid @surface1@; text-align: left; padding: 4px 6px; }
+QPushButton#reference:hover { border-color: @accent@; }

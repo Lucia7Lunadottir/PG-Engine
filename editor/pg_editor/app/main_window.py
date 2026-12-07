@@ -27,6 +27,7 @@ from ..scene.game_view import GameView
 from ..scene.page import ScenePage
 from .play import PlayController
 from .renames import Renames
+from .search_window import SearchActions
 from .workspace import Workspace
 
 LEFT, RIGHT, BOTTOM = (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea,
@@ -49,6 +50,7 @@ class MainWindow(QMainWindow):
         self.clips = AnimationActions(self.doc, self.workspace, self.animation, self.viewport, self.engine)
         self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
         self.panels, self.renames = MyPanels(self), Renames(self.doc, self.workspace, self.files)
+        self.search = SearchActions(self)
         self.menus = Menus(self)
         self._connect()
         self._title()
@@ -97,7 +99,7 @@ class MainWindow(QMainWindow):
         self.workspace.project_opened.connect(self.files.set_root)
         self.files.script_requested.connect(self.workspace.ask_script)
         self.files.open_script.connect(lambda path: open_script(path, self.workspace.project))
-        self.files.entity_dropped.connect(self.workspace.create_prefab)
+        self.files.entity_dropped.connect(self._prefab_from)
         self.inspector.file_wanted.connect(lambda key: self.assets.open_settings(Path(self.workspace.project) / key))
         self.console.open_code.connect(self._open_place)
         self.inspector.code_wanted.connect(self._open_component)
@@ -134,6 +136,10 @@ class MainWindow(QMainWindow):
     def _open_component(self, name):
         if found := find_component(self.workspace.project, name):
             open_script(found[0], self.workspace.project, found[1])
+
+    def _prefab_from(self, ids):
+        self.doc.select("scene", [i for i in ids if i in self.doc.data["scene"]])
+        self.workspace.create_prefab()
 
     def _open_place(self, file, line):
         """Двойной щелчок по ошибке: открыть файл на этой строке."""

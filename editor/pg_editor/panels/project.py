@@ -6,7 +6,7 @@ from PyQt6.QtGui import QAction, QDesktopServices
 from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QLineEdit, QListView, QMenu, QSlider, QSplitter, QStackedWidget,
                              QToolButton, QTreeView, QVBoxLayout, QWidget)
 
-from ..core.mime import ENTITY
+from ..core.mime import ENTITY, entity_ids
 from ..kit import call, qt, tr
 from ..widgets.file_icons import FileIcons
 from ..widgets.icons import set_icon
@@ -39,7 +39,7 @@ class ProjectPanel(QWidget):
     place_model = pyqtSignal(str)
     convert_requested = pyqtSignal(str)
     material_requested = pyqtSignal(str)
-    entity_dropped = pyqtSignal()
+    entity_dropped = pyqtSignal(list)           # объекты сцены: сделать префаб
     failed = pyqtSignal(str)
 
     def __init__(self):
@@ -92,7 +92,8 @@ class ProjectPanel(QWidget):
             event.setDropAction(Qt.DropAction.CopyAction)       # не Move: иначе дерево сцены удалит строку
             event.accept()
             if event.type() == kinds.Drop:
-                QTimer.singleShot(0, self.entity_dropped.emit)  # когда перетаскивание совсем закончится
+                ids = entity_ids(event.mimeData())
+                QTimer.singleShot(0, lambda: self.entity_dropped.emit(ids))  # когда перетаскивание совсем закончится
             return True
         return super().eventFilter(watched, event)
 
@@ -226,6 +227,14 @@ class ProjectPanel(QWidget):
             self._hide_service(index, 0, rows - 1)
         self.where.setText(" / ".join((self.root.name, *folder.relative_to(self.root).parts)))
         self.up.setEnabled(folder != self.root)
+
+    def reveal(self, path):
+        """Показать файл: открыть его папку и выделить."""
+        path = Path(path).resolve()
+        self.enter(path.parent)
+        index = self.model.index(str(path))
+        self.tiles.setCurrentIndex(index)
+        self.tiles.scrollTo(index)
 
     def new_folder(self, where):
         path = free_path(where, str(tr("folder.name")))
