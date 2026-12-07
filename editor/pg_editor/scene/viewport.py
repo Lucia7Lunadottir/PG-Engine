@@ -8,21 +8,22 @@ from PyQt6.QtWidgets import QWidget
 from ..core import transforms as tf
 from ..kit import qt, tr
 from .camera import OrbitCamera
-from .drawers import DRAWERS as SIMPLE_DRAWERS
+from .drawers import OVERLAY, SKETCH
 from .terrain_drawer import TerrainDrawer
 from .tools import TOOLS
 from .tools.base import ToolContext
 
 GRID_LINES = 20
-DRAWERS = {"Terrain": TerrainDrawer(), **SIMPLE_DRAWERS}
+FULL_SKETCH = {"Terrain": TerrainDrawer(), **SKETCH}
 
 
 class Viewport(QWidget):
     file_dropped = pyqtSignal(str, object)      # путь, точка земли или None
 
-    def __init__(self, doc):
+    def __init__(self, doc, engine=None):
         super().__init__()
         self.doc, self.camera = doc, OrbitCamera()
+        self.engine, self.image, self.version, self.requested = engine, None, 0, None
         self.context = ToolContext(doc, self.camera, lambda: (self.width(), self.height()))
         self.tools = {t.name: t(self.context) for t in TOOLS}
         self.tool, self.button, self.last = self.tools["move"], None, None
@@ -30,13 +31,37 @@ class Viewport(QWidget):
         self.setMouseTracking(True)
         self.setAcceptDrops(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        doc.changed.connect(lambda section, _ids: section == "scene" and self.update())
+        doc.changed.connect(lambda section, _ids: section == "scene" and self._scene_changed())
         doc.selected.connect(lambda _section: self.update())
         doc.loaded.connect(self._reset)
+        if engine:
+            engine.frame.connect(self._show_frame)
+            engine.ready.connect(lambda _device: self._scene_changed())
+            engine.lost.connect(lambda _reason: self._show_frame(None))
 
     def _reset(self):
         self.tool.cancel()
+        self._scene_changed()
+
+    # --- картинка движка --------------------------------------------------------
+    def _scene_changed(self):
+        self.version += 1
         self.update()
+
+    def _show_frame(self, image):
+        self.image = image
+        self.update()
+
+    def _request_frame(self):
+        """Попросить новый кадр, если с прошлого раза что-то изменилось."""
+        if not self.engine:
+            return
+        eye, target, scale = self.camera.position(), self.camera.target, self.devicePixelRatioF()
+        view = {"eye": [eye.x(), eye.y(), eye.z()], "target": [target.x(), target.y(), target.z()], "fov": 60,
+                "width": round(self.width() * scale), "height": round(self.height() * scale)}
+        if (self.version, view) != self.requested:
+            self.requested = (self.version, view)
+            self.engine.request(**view)
 
     def use(self, name):
         self.tool.cancel()
@@ -58,11 +83,17 @@ class Viewport(QWidget):
         if self.button is not None:             # вторая кнопка посреди действия не мешает первой
             return
         self.button, self.last = e.button(), e.position()
+        self._watch_ctrl(e)
         if e.button() == Qt.MouseButton.LeftButton:
-            self.tool.press(e.position(), bool(e.modifiers() & Qt.KeyboardModifier.ControlModifier))
+            self.tool.press(e.position(), bool(e.modifiers() & (
+                Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)))
         self.update()
 
+    def _watch_ctrl(self, e):
+        self.context.snap.held = bool(e.modifiers() & Qt.KeyboardModifier.ControlModifier)
+
     def mouseMoveEvent(self, e):
+        self._watch_ctrl(e)
         if self.button in (Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton):
             d, self.last = e.position() - self.last, e.position()
             if self.button == Qt.MouseButton.RightButton:
@@ -101,9 +132,13 @@ class Viewport(QWidget):
     def paintEvent(self, _event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.fillRect(self.rect(), qt.theme_color("crust"))
+        self._request_frame()
         projector = self.context.projector()
-        self._grid(p, projector)
+        if self.image:
+            p.drawImage(self.rect(), self.image)
+        else:
+            p.fillRect(self.rect(), qt.theme_color("crust"))
+            self._grid(p, projector)
         # ландшафт первым: остальное стоит на нём
         for item_id, entity in sorted(self.doc.data["scene"].items(), key=lambda e: "Terrain" not in e[1]["components"]):
             if not entity["folder"] and tf.visible(self.doc.data["scene"], item_id):
@@ -124,7 +159,7 @@ class Viewport(QWidget):
     def _entity(self, p, projector, item_id, entity):
         matrix = tf.world_matrix(self.doc.data["scene"], item_id)
         highlight = qt.theme_color("accent") if item_id in self.doc.selection["scene"] else None
-        for name, drawer in DRAWERS.items():
+        for name, drawer in (OVERLAY if self.image else FULL_SKETCH).items():
             if name in entity["components"]:
                 drawer.draw(p, projector, matrix, entity["components"][name], highlight)
         at = projector.point(matrix.map(tf.ZERO))

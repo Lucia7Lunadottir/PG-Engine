@@ -6,6 +6,8 @@ from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLineEdit, QMenu, Q
 from .. import commands
 from ..core import presets, scene_ops
 from ..kit import call, qt, tr
+from ..widgets.create_menu import fill_create_menu
+from ..widgets.icons import set_icon
 
 ID = Qt.ItemDataRole.UserRole
 Drop = QAbstractItemView.DropIndicatorPosition
@@ -57,7 +59,7 @@ class HierarchyPanel(QWidget):
         self.search.setClearButtonEnabled(True)
         call(self.search.setPlaceholderText, tr("hierarchy.search"))
         folder = QToolButton()
-        folder.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogNewFolder))
+        set_icon(folder, "new_folder")
         call(folder.setToolTip, tr("folder.new"))
         folder.clicked.connect(lambda: self.command.emit(commands.ORGANIZE[0]))
         row = QHBoxLayout()
@@ -156,8 +158,7 @@ class HierarchyPanel(QWidget):
         menu, picked = QMenu(self), self.tree.itemAt(pos)
         parent = picked.data(0, ID) if picked else None
         create = menu.addMenu(str(tr("menu.create")))
-        for preset in presets.PRESETS:
-            create.addAction(str(tr(f"preset.{preset}")), lambda p=preset: presets.create(self.doc, p, parent))
+        keep = fill_create_menu(create, lambda p: presets.create(self.doc, p, parent))      # noqa: F841 — живёт до закрытия
         if picked:
             menu.addAction(str(tr("prefab.create")), self.prefab_requested.emit)
             menu.addAction(str(tr("edit.rename")), lambda: self.tree.editItem(picked, 0))

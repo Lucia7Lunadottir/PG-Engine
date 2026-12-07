@@ -23,9 +23,10 @@ LEFT, RIGHT, BOTTOM = (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.R
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, theme_manager=None):
+    def __init__(self, theme_manager=None, engine=None):
         super().__init__()
         self.themes, self.doc = theme_manager, Document()
+        self.engine = engine(self.doc) if engine else None
         self.settings = QSettings("PG Engine", "Editor")
         self.doc.reset(presets.starter(self.doc))
         self.workspace = Workspace(self.doc, self)
@@ -44,7 +45,7 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
         self.tabs.tabBar().setDrawBase(False)
-        self.scene_page = ScenePage(self.doc)
+        self.scene_page = ScenePage(self.doc, self.engine)
         self.viewport = self.scene_page.viewport
         for page, key in ((self.scene_page, "tab.scene"), (UiDesigner(self.doc), "tab.ui"),
                           (GraphEditor(self.doc, "shader"), "tab.shader"), (GraphEditor(self.doc, "vfx"), "tab.vfx")):
@@ -79,6 +80,10 @@ class MainWindow(QMainWindow):
         self.files.place_prefab.connect(lambda path: self.workspace.place_prefab(path, self.viewport.camera.target))
         self.viewport.file_dropped.connect(self.workspace.place_prefab)
         self.hierarchy.focus_requested.connect(self.viewport.focus_selection)
+        if self.engine:
+            self.engine.ready.connect(lambda device: log.info("%s %s", tr("engine.ready"), device))
+            self.engine.lost.connect(lambda key: log.warning(str(tr(key))))
+            self.engine.start()
         self.doc.path_changed.connect(self._title)
         self.doc.undo.cleanChanged.connect(self._title)
 
@@ -121,4 +126,6 @@ class MainWindow(QMainWindow):
         self.settings.setValue("layout", self.saveState())
         self.doc.undo.blockSignals(True)        # иначе стек отмены сообщит о себе уже закрытому окну
         log.removeHandler(self.console.handler)
+        if self.engine:
+            self.engine.stop()
         event.accept()

@@ -5,6 +5,7 @@ import math
 from PyQt6.QtCore import QRectF, Qt
 from PyQt6.QtGui import QColor, QMatrix4x4, QPen, QPolygonF, QVector3D
 
+from ..core.schema import MESHES
 from ..core.transforms import ZERO, vector
 
 CUBE = [QVector3D(x, y, z) for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)]
@@ -42,7 +43,20 @@ class MeshDrawer(Drawer):
         color = QColor(values["Color"])
         fill = QColor(color)
         fill.setAlpha(70)
-        draw_box(p, projector, matrix, QPen(highlight or color, 2.4 if highlight else 1.4), fill)
+        draw_box(p, projector, _sized(matrix, values), QPen(highlight or color, 2.4 if highlight else 1.4), fill)
+
+
+def _sized(matrix, values):
+    result = QMatrix4x4(matrix)
+    result.scale(vector(MESHES.get(values["Mesh"], (1, 1, 1))))
+    return result
+
+
+class OutlineDrawer(Drawer):
+    """Поверх картинки движка: только рамка выделенного."""
+    def draw(self, p, projector, matrix, values, highlight):
+        if highlight:
+            draw_box(p, projector, _sized(matrix, values), QPen(highlight, 2), Qt.BrushStyle.NoBrush)
 
 
 class ZoneDrawer(Drawer):
@@ -77,5 +91,8 @@ class MarkDrawer(Drawer):
             p.drawText(QRectF(at.x() - 14, at.y() - 14, 28, 28), Qt.AlignmentFlag.AlignCenter, self.mark)
 
 
-DRAWERS = {"LightZone": ZoneDrawer(), "MeshRenderer": MeshDrawer(), "Crowd": RingDrawer(),
+# поверх картинки движка
+OVERLAY = {"LightZone": ZoneDrawer(), "MeshRenderer": OutlineDrawer(), "Crowd": RingDrawer(),
            "Camera": MarkDrawer("▣"), "Light": MarkDrawer("☀"), "VolumetricFog": MarkDrawer("☁")}
+# когда движка нет
+SKETCH = {**OVERLAY, "MeshRenderer": MeshDrawer()}

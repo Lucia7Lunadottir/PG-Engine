@@ -19,10 +19,11 @@ def run(argv):
     app.setStyle("Fusion")
     sys.excepthook = _report
     from .. import kit
+    from ..engine.link import EngineLink
     from .main_window import MainWindow
     manager = kit.qt.ThemeManager(app, (kit.ROOT / "style.qss").read_text(encoding="utf-8"))
     kit.catalog.set_language(kit.catalog.lang, persist=False)
-    window = MainWindow(manager)
+    window = MainWindow(manager, EngineLink)
     if len(argv) > 1:
         window.workspace.show_project(argv[1])
     window.show()

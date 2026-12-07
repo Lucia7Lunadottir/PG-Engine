@@ -7,9 +7,10 @@ import math
 from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QColor, QPen, QQuaternion, QVector3D
 
-from ...core import scene_ops, transforms as tf
+from ...core import picking, scene_ops, transforms as tf
 from ..drawers import circle
 from .base import Tool
+from .placers import PLACERS, UP
 from .select import SelectTool
 
 AXES = {"x": (QVector3D(1, 0, 0), "#f0616d"), "y": (QVector3D(0, 1, 0), "#7bd88f"), "z": (QVector3D(0, 0, 1), "#5ca8ff")}
@@ -52,6 +53,9 @@ class HandleTool(Tool):
     def changed(self, item, start, now):
         """Новая запись объекта; item — каким он был в начале перетаскивания."""
 
+    def began(self):
+        """Перетаскивание началось: запомнить, что нужно."""
+
     # --- общее ---
     def pivot(self):
         ids = self.ids()
@@ -78,6 +82,7 @@ class HandleTool(Tool):
         self.start, self.merge = pos, (self.name, next(_gesture))
         self.before = {i: self.ctx.doc.copy("scene", i) for i in self.ids()}
         self.center, self.reach = self.pivot(), self.length()
+        self.began()
 
     def move(self, pos):
         if self.drag is None:
@@ -127,9 +132,21 @@ class MoveTool(HandleTool):
     GAP = .25
 
     def handles(self):
-        return list(self.axis_handles({n: a for n, (a, _c) in AXES.items()}, self.GAP))
+        result = list(self.axis_handles({n: a for n, (a, _c) in AXES.items()}, self.GAP))
+        if hub := self.ctx.projector().point(self.pivot()):
+            result.append(Handle("free", "#e8dcf4", [(hub - QPointF(7, 0), hub + QPointF(7, 0)),
+                                                     (hub - QPointF(0, 7), hub + QPointF(0, 7))], tip=False))
+        return result
+
+    def began(self):
+        anchor = list(self.before)[-1]
+        self.up = tf.world_rotation(self.ctx.scene, anchor).rotatedVector(UP)
+        self.corners = picking.corners(self.ctx.scene, anchor) if picking.mesh_size(self.ctx.scene[anchor]) else [self.center]
 
     def changed(self, item, start, now):
+        if self.drag.name == "free":
+            snap = self.ctx.snap
+            return PLACERS[snap.target if snap.active else "grid"].place(self.ctx, self, item, now)
         way = self.along(start, now) * self.reach * (1 - self.GAP)
         return tf.moved(self.ctx.scene, item, AXES[self.drag.name][0] * self.ctx.snap.apply(way, self.ctx.snap.step))
 

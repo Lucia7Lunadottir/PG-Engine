@@ -1,52 +1,76 @@
-"""Вкладка «Сцена»: панель инструментов, их настройки и само окно сцены."""
-from PyQt6.QtCore import Qt
+"""Вкладка «Сцена»: полоса инструментов, их настройки и само окно сцены."""
+from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QAction, QActionGroup, QKeySequence
-from PyQt6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
 from ..core.schema import Field
+from ..kit import call, live_i18n, tr
 from ..widgets.fields import EDITORS
-from ..kit import call, tr
+from ..widgets.icons import set_icon
 from .camera import VIEWS
+from .tools.placers import PLACERS
 from .viewport import Viewport
 
 SNAP_STEP = Field("step", "float", .5, min=.01, max=100)
+ICON = QSize(24, 24)
 
 
 class ScenePage(QWidget):
     section = "scene"
 
-    def __init__(self, doc):
+    def __init__(self, doc, engine=None):
         super().__init__()
-        self.viewport = Viewport(doc)
+        self.viewport = Viewport(doc, engine)
+        self.snap = self.viewport.context.snap
         self.buttons, self.group = {}, QActionGroup(self)
+        options = self._option_row()
+        options.setContentsMargins(12, 8, 12, 8)
+        options.setSpacing(8)
+        body = QHBoxLayout()
+        body.setSpacing(0)
+        body.addLayout(self._tool_strip())
+        body.addWidget(self.viewport, 1)
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
-        for row in (self._tool_row(), self._option_row()):
-            row.setContentsMargins(12, 8, 12, 8)
-            row.setSpacing(8)
-            column.addLayout(row)
-        column.addWidget(self.viewport, 1)
+        column.addLayout(options)
+        column.addLayout(body, 1)
         self.use("move")
 
-    def _tool_row(self):
-        row = QHBoxLayout()
+    def _icon_button(self, action):
+        button = QToolButton()
+        button.setObjectName("tool")
+        button.setIconSize(ICON)
+        button.setDefaultAction(action)
+        return button
+
+    def _tool_strip(self):
+        """Иконки слева, как в 3D-редакторах."""
+        strip = QVBoxLayout()
+        strip.setContentsMargins(8, 8, 8, 8)
+        strip.setSpacing(6)
         for name, tool in self.viewport.tools.items():
             action = QAction(self, checkable=True)
+            set_icon(action, name)
             call(action.setText, tr(f"tool.{name}"))
-            call(action.setToolTip, tr(f"tool.{name}.hint") + f"  ({tool.shortcut})")
+            call(action.setToolTip, live_i18n.format_text("<b>{}</b>&nbsp;&nbsp;({})<br>{}", tr(f"tool.{name}"),
+                                                          tool.shortcut, tr(f"tool.{name}.hint")))
             action.setShortcut(QKeySequence(tool.shortcut))
             action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             action.triggered.connect(lambda _=False, n=name: self.use(n))
             self.addAction(action)              # буквы работают, только когда фокус на вкладке сцены
             self.group.addAction(action)
-            button = QToolButton()
-            button.setObjectName("tool")
-            button.setDefaultAction(action)
-            row.addWidget(button)
+            strip.addWidget(self._icon_button(action))
             self.buttons[name] = action
-        row.addStretch()
-        return row
+        strip.addStretch()
+        return strip
+
+    def _toggle(self, icon_name, key, field):
+        action = QAction(self, checkable=True)
+        set_icon(action, icon_name)
+        call(action.setToolTip, tr(key))
+        action.toggled.connect(lambda on: setattr(self.snap, field, on))
+        return action
 
     def _option_row(self):
         row = QHBoxLayout()
@@ -54,20 +78,22 @@ class ScenePage(QWidget):
         QHBoxLayout(self.options).setContentsMargins(0, 0, 0, 0)
         row.addWidget(self.options)
         row.addStretch()
-        snap = self.viewport.context.snap
-        box = QCheckBox()
-        call(box.setText, tr("snap.enabled"))
-        box.toggled.connect(lambda on: setattr(snap, "enabled", on))
+        self.snap_box = self._toggle("magnet", "snap.enabled", "enabled")
+        self.align_box = self._toggle("align", "snap.align", "align")
+        self.targets, views = QComboBox(), QComboBox()
+        for name in PLACERS:
+            call(self.targets.addItem, tr(f"snap.{name}"), name)
+        call(self.targets.setToolTip, tr("snap.target"))
+        self.targets.activated.connect(lambda i: setattr(self.snap, "target", self.targets.itemData(i)))
         step = EDITORS["float"](SNAP_STEP)
-        step.set_value(snap.step)
-        step.edited.connect(lambda value: setattr(snap, "step", value))
-        step.setFixedWidth(70)
-        self.snap_box = box
-        views = QComboBox()
+        step.set_value(self.snap.step)
+        step.edited.connect(lambda value: setattr(self.snap, "step", value))
+        step.setFixedWidth(64)
+        call(step.setToolTip, tr("snap.step"))
         for name in VIEWS:
             call(views.addItem, tr(f"view.{name}"), name)
         views.activated.connect(lambda i: self.viewport.look_from(views.itemData(i)))
-        for widget in (box, step, views):
+        for widget in (self._icon_button(self.snap_box), self.targets, step, self._icon_button(self.align_box), views):
             row.addWidget(widget)
         return row
 

@@ -1,11 +1,16 @@
-"""Файлы проекта."""
+"""Файлы проекта: плиткой или списком, с сортировкой."""
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QUrl, pyqtSignal
-from PyQt6.QtGui import QDesktopServices, QFileSystemModel
-from PyQt6.QtWidgets import QAbstractItemView, QLabel, QMenu, QStackedLayout, QTreeView, QWidget
+from PyQt6.QtCore import QSize, Qt, QUrl, pyqtSignal
+from PyQt6.QtGui import QAction, QDesktopServices, QFileSystemModel
+from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QListView, QMenu, QStackedWidget,
+                             QToolButton, QTreeView, QVBoxLayout, QWidget)
 
 from ..kit import call, tr
+from ..widgets.icons import set_icon
+
+SORTS = {"name": (0, Qt.SortOrder.AscendingOrder), "type": (2, Qt.SortOrder.AscendingOrder),
+         "date": (3, Qt.SortOrder.DescendingOrder)}
 
 
 def free_path(folder, name):
@@ -23,43 +28,101 @@ class ProjectPanel(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.root, self.model = None, None
-        self.empty, self.tree = QLabel(), QTreeView()
+        self.root = self.folder = None
+        self.model = QFileSystemModel(self)
+        self.model.setReadOnly(False)           # переименование по F2
+        self.tree, self.tiles, self.empty = QTreeView(), QListView(), QLabel()
+        self.views, self.stack = QStackedWidget(), QStackedWidget()
         self.empty.setObjectName("hint")
         self.empty.setWordWrap(True)
         self.empty.setMargin(16)
         call(self.empty.setText, tr("project.none"))
-        self.tree.setHeaderHidden(True)
-        self.tree.setDragEnabled(True)          # префаб можно перетащить в сцену
-        self.tree.setDragDropMode(QAbstractItemView.DragDropMode.DragOnly)
-        self.tree.setDefaultDropAction(Qt.DropAction.CopyAction)
-        self.tree.setEditTriggers(QAbstractItemView.EditTrigger.EditKeyPressed)     # F2
-        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.tree.customContextMenuRequested.connect(self._menu)
-        self.tree.doubleClicked.connect(self._open)
-        self.stack = QStackedLayout(self)
+        self._setup_views()
+        page = QWidget()
+        column = QVBoxLayout(page)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        column.addLayout(self._bar())
+        column.addWidget(self.views)
         self.stack.addWidget(self.empty)
-        self.stack.addWidget(self.tree)
+        self.stack.addWidget(page)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(self.stack)
+        self.tiles_action.setChecked(True)
 
+    def _setup_views(self):
+        self.tree.setHeaderHidden(True)
+        self.tree.setModel(self.model)
+        for column in (1, 2, 3):
+            self.tree.hideColumn(column)
+        self.tiles.setModel(self.model)
+        self.tiles.setViewMode(QListView.ViewMode.IconMode)
+        self.tiles.setResizeMode(QListView.ResizeMode.Adjust)
+        self.tiles.setMovement(QListView.Movement.Static)
+        self.tiles.setUniformItemSizes(True)
+        self.tiles.setWordWrap(True)
+        self.tiles.setIconSize(QSize(48, 48))
+        self.tiles.setGridSize(QSize(116, 100))
+        for view in (self.tree, self.tiles):
+            view.setEditTriggers(QAbstractItemView.EditTrigger.EditKeyPressed)
+            view.setDragEnabled(True)           # префаб можно перетащить в сцену
+            view.setDragDropMode(QAbstractItemView.DragDropMode.DragOnly)
+            view.setDefaultDropAction(Qt.DropAction.CopyAction)
+            view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            view.customContextMenuRequested.connect(lambda pos, v=view: self._menu(v, pos))
+            view.doubleClicked.connect(lambda index, v=view: self._open(v, index))
+            self.views.addWidget(view)
+
+    def _bar(self):
+        row = QHBoxLayout()
+        row.setContentsMargins(10, 8, 10, 8)
+        self.up, self.where, self.sort = QToolButton(), QLabel(), QComboBox()
+        set_icon(self.up, "up")
+        call(self.up.setToolTip, tr("project.up"))
+        self.up.clicked.connect(lambda: self.enter(self.folder.parent))
+        for name in SORTS:
+            call(self.sort.addItem, tr(f"project.sort_{name}"), name)
+        call(self.sort.setToolTip, tr("project.sort"))
+        self.sort.activated.connect(lambda i: self._sort(self.sort.itemData(i)))
+        self.tiles_action = QAction(self, checkable=True)
+        set_icon(self.tiles_action, "grid")
+        call(self.tiles_action.setToolTip, tr("project.tiles"))
+        self.tiles_action.toggled.connect(self._show_tiles)
+        tiles = QToolButton()
+        tiles.setObjectName("tool")
+        tiles.setDefaultAction(self.tiles_action)
+        row.addWidget(self.up)
+        row.addWidget(self.where, 1)
+        row.addWidget(self.sort)
+        row.addWidget(tiles)
+        return row
+
+    def _sort(self, name):
+        self.model.sort(*SORTS[name])
+
+    def _show_tiles(self, on):
+        self.views.setCurrentWidget(self.tiles if on else self.tree)
+        self.up.setVisible(on)
+        self.where.setVisible(on)
+
+    # --- папки ----------------------------------------------------------------
     def set_root(self, folder):
-        self.root = Path(folder)
-        if self.model is None:
-            self.model = QFileSystemModel(self)
-            self.model.setReadOnly(False)       # переименование по F2
-            self.tree.setModel(self.model)
-            for column in (1, 2, 3):
-                self.tree.hideColumn(column)
-        self.tree.setRootIndex(self.model.setRootPath(str(folder)))
-        self.stack.setCurrentWidget(self.tree)
+        self.root = Path(folder).resolve()
+        self.tree.setRootIndex(self.model.setRootPath(str(self.root)))
+        self._sort("name")
+        self.enter(self.root)
+        self.stack.setCurrentIndex(1)
 
-    def _open(self, index):
-        path = Path(self.model.filePath(index))
-        if path.suffix == ".pgscene":
-            self.open_scene.emit(str(path))
-        elif path.suffix == ".pgprefab":
-            self.place_prefab.emit(str(path))
-        elif path.is_file():            # C#-файлы откроются в UniPy Studio, если она назначена в системе
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+    def enter(self, folder):
+        """Открыть папку плиткой; выше папки проекта не поднимаемся."""
+        folder = Path(folder)
+        if folder != self.root and self.root not in folder.parents:
+            return
+        self.folder = folder
+        self.tiles.setRootIndex(self.model.index(str(folder)))
+        self.where.setText(" / ".join((self.root.name, *folder.relative_to(self.root).parts)))
+        self.up.setEnabled(folder != self.root)
 
     def new_folder(self, where):
         path = free_path(where, str(tr("folder.name")))
@@ -70,13 +133,25 @@ class ProjectPanel(QWidget):
             return None
         return path
 
-    def _menu(self, pos):
-        index = self.tree.indexAt(pos)
-        path = Path(self.model.filePath(index)) if index.isValid() else self.root
+    def _open(self, view, index):
+        path = Path(self.model.filePath(index))
+        if path.is_dir():
+            if view is self.tiles:
+                self.enter(path)
+        elif path.suffix == ".pgscene":
+            self.open_scene.emit(str(path))
+        elif path.suffix == ".pgprefab":
+            self.place_prefab.emit(str(path))
+        else:                   # C#-файлы откроются в UniPy Studio, если она назначена в системе
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
+    def _menu(self, view, pos):
+        index = view.indexAt(pos)
+        path = Path(self.model.filePath(index)) if index.isValid() else (self.folder if view is self.tiles else self.root)
+        folder = path if path.is_dir() else path.parent
         menu = QMenu(self)
-        menu.addAction(str(tr("folder.new")), lambda: self.new_folder(path if path.is_dir() else path.parent))
+        menu.addAction(str(tr("folder.new")), lambda: self.new_folder(folder))
         if index.isValid():
-            menu.addAction(str(tr("edit.rename")), lambda: self.tree.edit(index))
-        menu.addAction(str(tr("project.show")), lambda: QDesktopServices.openUrl(
-            QUrl.fromLocalFile(str(path if path.is_dir() else path.parent))))
-        menu.exec(self.tree.viewport().mapToGlobal(pos))
+            menu.addAction(str(tr("edit.rename")), lambda: view.edit(index))
+        menu.addAction(str(tr("project.show")), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))))
+        menu.exec(view.viewport().mapToGlobal(pos))

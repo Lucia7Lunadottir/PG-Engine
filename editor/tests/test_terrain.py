@@ -52,6 +52,7 @@ def test_undo_restores_flat(land):
 
 
 def test_smooth_and_flatten(land):
+    land.viewport.camera.pitch = 60.0
     hill(land)
     rough = np.abs(np.diff(heights(land), axis=0)).max()
     for _ in range(3):

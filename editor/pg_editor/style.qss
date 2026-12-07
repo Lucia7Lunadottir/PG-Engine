@@ -15,6 +15,12 @@ QToolButton, QPushButton { background: @surface0@; color: @text@; border: 1px so
 QToolButton:hover, QPushButton:hover { background: @surface1@; border-color: @accent@; }
 QToolButton:pressed, QPushButton:pressed { background: @accent@; color: @on_accent@; }
 QToolButton:disabled, QPushButton:disabled { color: @surface2@; border-color: @surface0@; }
+QToolTip { background: @mantle@; color: @text@; border: 1px solid @accent@; padding: 8px 10px; }
+QToolButton#tool { padding: 7px; }
+QListView { background: @base@; color: @text@; border: none; outline: none; padding: 8px; }
+QListView::item { border-radius: 8px; padding: 6px; }
+QListView::item:hover { background: @surface0@; }
+QListView::item:selected { background: @accent%35@; color: @text@; }
 QToolButton#tool:checked { background: @accent@; color: @on_accent@; border-color: @accent@; }
 #card QToolButton { padding: 2px 8px; background: transparent; border: none; }
 #card QToolButton:hover { background: @red@; color: @on_red@; }

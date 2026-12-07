@@ -1,10 +1,12 @@
 """Меню и панель кнопок главного окна."""
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QAction, QActionGroup, QKeySequence
 from PyQt6.QtWidgets import QMenu, QSizePolicy, QToolButton, QWidget
 
 from .. import commands, kit
-from ..core import presets
-from ..kit import call, qt, themes, tr
+from ..kit import call, live_i18n, qt, themes, tr
+from ..widgets.create_menu import fill_create_menu
+from ..widgets.icons import set_icon
 
 
 class Menus:
@@ -16,8 +18,7 @@ class Menus:
         self.create = self._menu("menu.create")
         self._commands(self.create, commands.ORGANIZE[:1])
         self.create.addSeparator()
-        for preset in presets.PRESETS:
-            self._action(self.create, f"preset.{preset}", lambda p=preset: window.create(p))
+        self.keep += fill_create_menu(self.create, window.create)
         arrange = self._menu("menu.arrange")
         for group in (commands.ORGANIZE[1:], commands.ARRANGE):
             self._commands(arrange, group)
@@ -100,10 +101,16 @@ class Menus:
         bar = self.window.addToolBar("main")
         bar.setObjectName("main")
         bar.setMovable(False)
-        for action in (self.save, self.undo, self.redo):
+        for action, name in ((self.save, "save"), (self.undo, "undo"), (self.redo, "redo")):
+            set_icon(action, name)
+            keys = action.shortcut().toString()
+            call(action.setToolTip, live_i18n.format_text("<b>{}</b>&nbsp;&nbsp;({})", tr(f"{'file' if name == 'save' else 'edit'}.{name}"), keys))
             bar.addAction(action)
         create, play, space = QToolButton(), QToolButton(), QWidget()
-        call(create.setText, tr("menu.create_button"))
+        for button, name in ((create, "plus"), (play, "play")):
+            set_icon(button, name)
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        call(create.setText, tr("menu.create"))
         create.setMenu(self.create)
         create.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         space.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)

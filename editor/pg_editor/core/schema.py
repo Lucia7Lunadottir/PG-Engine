@@ -45,6 +45,7 @@ def _nodes(filename):
             for name, spec in _load(filename).items()}
 
 
+MESHES = {name: tuple(size) for name, size in _load("meshes.json").items()}
 COMPONENTS = {name: _fields(raw) for name, raw in _load("components.json").items()}
 UI_TYPES = {name: _fields(raw) for name, raw in _load("ui.json").items()}
 GRAPHS = {"shader": _nodes("shader_nodes.json"), "vfx": _nodes("vfx_nodes.json")}

@@ -8,23 +8,31 @@ from typing import Callable
 
 from PyQt6.QtGui import QVector3D
 
-from ...core import ground, transforms as tf
+from ...core import ground, picking, transforms as tf
 from ...core.document import Document
 from ..camera import OrbitCamera, Projector
 
-PICK_RADIUS = 26
+PICK_RADIUS = 18
 RAY_LIMIT = 5000.0
+NO_MARK = {"Terrain", "Sky"}       # по ним щёлкают только в списке объектов
 
 
 @dataclass
 class Snap:
-    enabled: bool = False
+    enabled: bool = False       # магнит включён
+    held: bool = False          # зажат Ctrl: на это время магнит наоборот
+    target: str = "grid"        # к чему липнуть: ключ из placers.PLACERS
+    align: bool = False         # поворачивать по наклону поверхности
     step: float = 0.5
     angle: float = 15.0
     scale: float = 0.1
 
+    @property
+    def active(self):
+        return self.enabled != self.held
+
     def apply(self, value, step):
-        return round(value / step) * step if self.enabled and step > 0 else value
+        return round(value / step) * step if self.active and step > 0 else value
 
 
 @dataclass
@@ -50,15 +58,21 @@ class ToolContext:
                     yield i, at
 
     def pick(self, pos):
-        near = [((at - pos).x() ** 2 + (at - pos).y() ** 2, i) for i, at in self.visible_points()]
-        best = min(near, default=None)
-        return best[1] if best and best[0] < PICK_RADIUS ** 2 else None
+        """Объект под курсором: сначала значки, потом тела."""
+        projector = self.projector()
+        near = [((at - pos).manhattanLength(), i) for i, at in self.visible_points()
+                if picking.mesh_size(self.scene[i]) is None and not NO_MARK & set(self.scene[i]["components"])]
+        distance, mark = min(near, default=(PICK_RADIUS, None))
+        if distance < PICK_RADIUS:
+            return mark
+        hit = picking.cast(self.scene, projector.eye, projector.direction(pos))
+        return hit.item_id if hit else None
 
     def ground(self, pos, snap=True):
         """Точка земли под курсором или None."""
         projector = self.projector()
         point = ground.raycast(self.scene, projector.eye, projector.direction(pos), RAY_LIMIT)
-        if point is None or not (snap and self.snap.enabled):
+        if point is None or not (snap and self.snap.active):
             return point
         x, z = (self.snap.apply(v, self.snap.step) for v in (point.x(), point.z()))
         return self.on_ground(x, z)

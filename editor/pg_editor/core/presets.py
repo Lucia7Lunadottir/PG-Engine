@@ -2,19 +2,33 @@
 from . import schema
 from .document import new_id
 
-PRESETS = {
-    "empty": ("Entity", {}),
-    "cube": ("Cube", {"MeshRenderer": {}, "Collider": {}}),
-    "tree": ("Tree", {"MeshRenderer": {"Mesh": "Tree", "Color": "#5fa36a"}, "ShadowProxy": {"Shape": "Tree"}}),
-    "terrain": ("Terrain", {"Terrain": {}}),
-    "camera": ("Camera", {"Camera": {}}),
-    "light": ("Light", {"Light": {"GodRays": True}}),
-    "light_zone": ("Light Zone", {"LightZone": {}}),
-    "dark_zone": ("Darkness Zone", {"LightZone": {"Mode": "Darkness", "Color": "#5a5f9e"}}),
-    "fog": ("Volumetric Fog", {"VolumetricFog": {}}),
-    "pony": ("Pony", {"MeshRenderer": {"Mesh": "Pony"}, "Rig": {}, "Collider": {"Shape": "Capsule"}}),
-    "crowd": ("Crowd", {"Crowd": {}, "MeshRenderer": {"Mesh": "Pony"}, "VatAnimation": {}}),
+
+def _primitive(mesh):
+    return mesh, {"MeshRenderer": {"Mesh": mesh}, "Collider": {"Shape": {"Sphere": "Sphere", "Capsule": "Capsule"}.get(mesh, "Box")}}
+
+
+# группа меню -> {имя: (название объекта, компоненты)}
+GROUPS = {
+    "primitive": {mesh.lower(): _primitive(mesh) for mesh in ("Cube", "Sphere", "Capsule", "Cylinder", "Cone", "Torus", "Plane")},
+    "light": {
+        "light": ("Light", {"Light": {"GodRays": True}}),
+        "sky": ("Sky", {"Sky": {}}),
+        "light_zone": ("Light Zone", {"LightZone": {}}),
+        "dark_zone": ("Darkness Zone", {"LightZone": {"Mode": "Darkness", "Color": "#5a5f9e"}}),
+        "fog": ("Volumetric Fog", {"VolumetricFog": {}}),
+    },
+    "world": {
+        "terrain": ("Terrain", {"Terrain": {}}),
+        "tree": ("Tree", {"MeshRenderer": {"Mesh": "Tree", "Color": "#5fa36a"}, "ShadowProxy": {"Shape": "Tree"}}),
+    },
+    "game": {
+        "empty": ("Entity", {}),
+        "camera": ("Camera", {"Camera": {}}),
+        "pony": ("Pony", {"MeshRenderer": {"Mesh": "Pony"}, "Rig": {}, "Collider": {"Shape": "Capsule"}}),
+        "crowd": ("Crowd", {"Crowd": {}, "MeshRenderer": {"Mesh": "Pony"}, "VatAnimation": {}}),
+    },
 }
+PRESETS = {name: preset for group in GROUPS.values() for name, preset in group.items()}
 
 
 def _record(doc, name, parent, components, folder=False):
@@ -49,9 +63,13 @@ def starter(doc):
     data = {"scene": {}}
     for order, (preset, pos, rot) in enumerate((("camera", [0, 3, 8], [-15, 0, 0]),
                                                 ("light", [3, 6, 2], [-50, 30, 0]),
+                                                ("sky", [0, 0, 0], [0, 0, 0]),
+                                                ("plane", [0, 0, 0], [0, 0, 0]),
                                                 ("pony", [0, 0.5, 0], [0, 0, 0]))):
         item = make(doc, preset)
         item["order"] = order
         item["components"]["Transform"].update(Position=pos, Rotation=rot)
+        if preset == "plane":
+            item["name"], item["components"]["MeshRenderer"]["Color"] = "Ground", "#8a9a7b"
         data["scene"][new_id()] = item
     return data
