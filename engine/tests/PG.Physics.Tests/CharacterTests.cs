@@ -3,7 +3,7 @@ using System.Text.Json;
 using PG.Core;
 using Xunit;
 
-namespace PG.Physics.Tests;
+namespace PG.Simulation.Tests;
 
 /// <summary>Персонаж ходит по настоящей физике.</summary>
 public sealed class CharacterTests

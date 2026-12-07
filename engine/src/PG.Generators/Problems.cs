@@ -24,7 +24,10 @@ namespace PG.Generators
             "«{0}» должен быть public, вместе с классом, внутри которого он лежит");
 
         public static readonly DiagnosticDescriptor NotPartial = Make("PG007",
-            "Напиши «public partial struct {0}»: без слова partial движок не сможет вызвать Update");
+            "Напиши «public partial struct {0}»: без слова partial движок не сможет вызвать его методы");
+
+        public static readonly DiagnosticDescriptor OnlyContact = Make("PG008",
+            "Contact бывает только у OnTriggerEnter, OnCollisionEnter и похожих методов");
 
         private static DiagnosticDescriptor Make(string id, string text, DiagnosticSeverity severity = DiagnosticSeverity.Error) =>
             new DiagnosticDescriptor(id, "PG Engine", text, "PG", severity, isEnabledByDefault: true);

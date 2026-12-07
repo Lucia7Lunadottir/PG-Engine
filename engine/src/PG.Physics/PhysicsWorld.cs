@@ -1,7 +1,7 @@
 using System.Numerics;
 using Friflo.Engine.ECS;
 
-namespace PG.Physics;
+namespace PG.Simulation;
 
 /// <summary>
 /// Физика на Box3D. Системы игры двигают Transform и Velocity, физика замечает это и отвечает тем же.
@@ -10,13 +10,14 @@ namespace PG.Physics;
 public sealed unsafe class PhysicsWorld : IPhysics
 {
     public const float FixedStep = 1f / 120f;
-    private const int SubSteps = 2, MaxStepsPerFrame = 12, MaxThreads = 4, MaxTouches = 4096;
+    private const int SubSteps = 2, MaxStepsPerFrame = 12, MaxThreads = 4, MaxTouches = 4096, MaxInside = 256;
     private const float Earth = -9.81f;
 
     private readonly nint world;
     private readonly List<Body?> bodies = [];
     private readonly Dictionary<int, int> byEntity = [];
     private readonly List<Entity> touched = [];
+    private readonly ContactList contacts = new();
     private readonly Native.Touch[] touches = new Native.Touch[MaxTouches];
     private Native.Move[] moves = new Native.Move[256];
     private float rest;
@@ -51,15 +52,21 @@ public sealed unsafe class PhysicsWorld : IPhysics
     public void Remove(Entity entity)
     {
         if (!byEntity.Remove(entity.Id, out int index)) return;
-        Native.pg_body_destroy(bodies[index]!.Id);
-        bodies[index] = null;
+        Forget(index);
     }
 
-    public RayHit? Ray(Vector3 from, Vector3 way)
+    public IReadOnlyList<Entity> Inside(Vector3 center, float radius)
     {
-        var hit = Native.pg_ray(world, &from, &way);
-        return hit.Found != 0 && BodyOf(hit.User) is { } body ? new RayHit(body.Entity, hit.Point, hit.Normal) : null;
+        Span<int> found = stackalloc int[MaxInside];
+        int count;
+        fixed (int* list = found) count = Native.pg_inside(world, &center, radius, list, MaxInside);
+        var result = new List<Entity>(count);
+        for (int i = 0; i < count; i++)
+            if (BodyOf(found[i]) is { } body && !body.Entity.IsNull) result.Add(body.Entity);
+        return result;
     }
+
+    public IEnumerable<ContactEvent> Contacts(ContactKind kind, bool trigger) => contacts.Of(kind, trigger);
 
     public void Slide(Entity self, ref Vector3 position, ref Vector3 velocity, in Capsule shape, float force, float delta)
     {
@@ -71,7 +78,7 @@ public sealed unsafe class PhysicsWorld : IPhysics
     public SweepHit? Sweep(Entity self, Vector3 from, Vector3 way, float radius)
     {
         var hit = Native.pg_sweep(world, IdOf(self), &from, &way, radius);
-        return hit.Found != 0 ? new SweepHit(hit.Point, hit.Normal, hit.Fraction) : null;
+        return hit.Found != 0 ? new SweepHit(hit.Point, hit.Normal, hit.Fraction, BodyOf(hit.User)?.Entity ?? default) : null;
     }
 
     private ulong IdOf(Entity entity) => byEntity.TryGetValue(entity.Id, out int index) && bodies[index] is { } body ? body.Id : 0;
@@ -81,6 +88,7 @@ public sealed unsafe class PhysicsWorld : IPhysics
         foreach (var entity in touched)
             if (!entity.IsNull) entity.RemoveComponent<Touched>();
         touched.Clear();
+        contacts.NextFrame();
 
         rest += delta;
         int steps = Math.Min((int)(rest / FixedStep), MaxStepsPerFrame);
@@ -97,6 +105,14 @@ public sealed unsafe class PhysicsWorld : IPhysics
         WriteGame();
     }
 
+    private void Forget(int index)
+    {
+        if (bodies[index] is not { } body) return;
+        contacts.Forget(index);
+        Native.pg_body_destroy(body.Id);
+        bodies[index] = null;
+    }
+
     private Body? BodyOf(int index) => index >= 0 && index < bodies.Count ? bodies[index] : null;
 
     /// <summary>Что код игры изменил с прошлого раза.</summary>
@@ -107,8 +123,9 @@ public sealed unsafe class PhysicsWorld : IPhysics
             if (bodies[i] is not { } body) continue;
             if (body.Entity.IsNull || !body.Entity.HasComponent<Transform>())
             {
-                Native.pg_body_destroy(body.Id);
-                bodies[i] = null;
+                // номер удалённого объекта мог достаться новому
+                if (byEntity.TryGetValue(body.EntityId, out int own) && own == i) byEntity.Remove(body.EntityId);
+                Forget(i);
                 continue;
             }
             ref var t = ref body.Entity.GetComponent<Transform>();
@@ -159,6 +176,12 @@ public sealed unsafe class PhysicsWorld : IPhysics
         {
             var touch = touches[i];
             if (BodyOf(touch.A) is not { } a || BodyOf(touch.B) is not { } b) continue;
+            if (touch.End != 0)
+            {
+                contacts.End(touch.A, touch.B, touch.Sensor != 0);
+                continue;
+            }
+            contacts.Begin(touch.A, a.Entity, touch.B, b.Entity, touch.Sensor != 0);
             Mark(a.Entity, b.Entity, touch.Sensor != 0);
             Mark(b.Entity, a.Entity, touch.Sensor != 0);
         }

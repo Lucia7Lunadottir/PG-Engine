@@ -1,4 +1,5 @@
 using System.Numerics;
+using Friflo.Engine.ECS;
 
 namespace PG;
 
@@ -9,37 +10,95 @@ public struct Velocity : IComponent
 }
 
 /// <summary>
-/// Объекта только что коснулись. Висит на нём ровно один кадр: система с <c>in Touched touched</c>
-/// сработает только для тех, кого задели (как OnCollisionEnter и OnTriggerEnter в Unity).
+/// Объекта только что коснулись. Висит на нём ровно один кадр. Удобнее метод OnTriggerEnter внутри компонента.
 /// </summary>
 public struct Touched : IComponent
 {
     /// <summary>Кто коснулся.</summary>
-    public Friflo.Engine.ECS.Entity Other;
+    public Entity Other;
 
     /// <summary>Касание зоны (IsTrigger), а не удар.</summary>
     public bool Trigger;
 }
 
+/// <summary>Касание: параметр методов OnTriggerEnter, OnCollisionEnter и похожих.</summary>
+public readonly struct Contact(ObjectLink other)
+{
+    /// <summary>Кого коснулись.</summary>
+    public ObjectLink Other => other;
+}
+
 /// <summary>Куда попал луч.</summary>
-public readonly record struct RayHit(Friflo.Engine.ECS.Entity Entity, Vector3 Point, Vector3 Normal);
+public readonly struct RayHit(ObjectLink found, Vector3 point, Vector3 normal, float distance)
+{
+    /// <summary>В кого попал.</summary>
+    public ObjectLink Object => found;
+
+    public Vector3 Point => point;
+
+    /// <summary>Куда смотрит поверхность.</summary>
+    public Vector3 Normal => normal;
+
+    /// <summary>Сколько метров пролетел.</summary>
+    public float Distance => distance;
+}
+
+/// <summary>Физика из кода игры, как в Unity: <c>if (Physics.Raycast(from, direction, out var hit, 10)) …</c>. Зоны (IsTrigger) луч не замечает.</summary>
+public static class Physics
+{
+    /// <summary>Пустить луч. ignore — кого не замечать: обычно себя.</summary>
+    public static bool Raycast(Vector3 from, Vector3 direction, out RayHit hit, float distance = 1000, ObjectLink ignore = default) =>
+        SphereCast(from, 0, direction, out hit, distance, ignore);
+
+    /// <summary>Есть ли что-нибудь на пути.</summary>
+    public static bool Raycast(Vector3 from, Vector3 direction, float distance = 1000, ObjectLink ignore = default) =>
+        Raycast(from, direction, out _, distance, ignore);
+
+    /// <summary>Толстый луч: катим шар.</summary>
+    public static bool SphereCast(Vector3 from, float radius, Vector3 direction, out RayHit hit, float distance = 1000, ObjectLink ignore = default)
+    {
+        hit = default;
+        if (World.Current?.Physics is not { } physics || direction.LengthSquared() < 1e-12f || !(distance > 0)) return false;
+        if (physics.Sweep(ignore.Entity, from, Vector3.Normalize(direction) * distance, Math.Max(0, radius)) is not { } found) return false;
+        hit = new RayHit(new ObjectLink(found.Entity), found.Point, found.Normal, found.Fraction * distance);
+        return true;
+    }
+
+    /// <summary>Кто есть внутри шара: взрыв, радиус атаки.</summary>
+    public static IReadOnlyList<ObjectLink> OverlapSphere(Vector3 center, float radius) =>
+        World.Current?.Physics is { } physics && radius > 0 ? physics.Inside(center, radius).Select(e => new ObjectLink(e)).ToList() : [];
+
+    /// <summary>Есть ли кто-нибудь внутри шара.</summary>
+    public static bool CheckSphere(Vector3 center, float radius) => OverlapSphere(center, radius).Count > 0;
+}
 
 /// <summary>Во что упёрся шар. Fraction — какую долю пути он прошёл.</summary>
-public readonly record struct SweepHit(Vector3 Point, Vector3 Normal, float Fraction);
+public readonly record struct SweepHit(Vector3 Point, Vector3 Normal, float Fraction, Entity Entity);
 
 /// <summary>Капсула персонажа: на какой высоте над его точкой середины её концов.</summary>
 public readonly record struct Capsule(float Bottom, float Top, float Radius);
+
+public enum ContactKind { Enter, Stay, Exit }
+
+/// <summary>Касание глазами одного из двоих.</summary>
+public readonly record struct ContactEvent(Entity Self, Entity Other, ContactKind Kind, bool Trigger);
 
 /// <summary>Физика мира. Мир о её устройстве ничего не знает.</summary>
 public interface IPhysics : IDisposable
 {
     void Step(float delta);
 
-    RayHit? Ray(Vector3 from, Vector3 way);
+    /// <summary>Объект сейчас удалят.</summary>
+    void Remove(Entity entity);
+
+    /// <summary>Кто кого коснулся с прошлого кадра; Stay — кто касается сейчас.</summary>
+    IEnumerable<ContactEvent> Contacts(ContactKind kind, bool trigger);
+
+    IReadOnlyList<Entity> Inside(Vector3 center, float radius);
 
     /// <summary>Провести капсулу; упёрлась — скользит вдоль. force — с какой силой толкает предметы.</summary>
-    void Slide(Friflo.Engine.ECS.Entity self, ref Vector3 position, ref Vector3 velocity, in Capsule shape, float force, float delta);
+    void Slide(Entity self, ref Vector3 position, ref Vector3 velocity, in Capsule shape, float force, float delta);
 
     /// <summary>Провести шар (радиус 0 — луч), не замечая самого себя.</summary>
-    SweepHit? Sweep(Friflo.Engine.ECS.Entity self, Vector3 from, Vector3 way, float radius);
+    SweepHit? Sweep(Entity self, Vector3 from, Vector3 way, float radius);
 }

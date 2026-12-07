@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace PG.Physics;
+namespace PG.Simulation;
 
 /// <summary>Вызовы engine/native/pg_physics.c. Порядок полей обязан совпадать.</summary>
 internal static unsafe partial class Native
@@ -24,7 +24,7 @@ internal static unsafe partial class Native
     public struct Move { public int User; public Vector3 Position; public Quaternion Rotation; public Vector3 Velocity; }
 
     [StructLayout(LayoutKind.Sequential)]
-    public struct Touch { public int A, B, Sensor; }
+    public struct Touch { public int A, B, Sensor, End; }
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Hit { public int Found, User; public Vector3 Point, Normal; public float Fraction; }
@@ -42,5 +42,5 @@ internal static unsafe partial class Native
     [LibraryImport(Library)] public static partial void pg_slide(nint world, ulong self, Vector3* position, Vector3* velocity,
                                                                  float bottom, float top, float radius, float force, float step);
     [LibraryImport(Library)] public static partial Hit pg_sweep(nint world, ulong self, Vector3* from, Vector3* way, float radius);
-    [LibraryImport(Library)] public static partial Hit pg_ray(nint world, Vector3* origin, Vector3* way);
+    [LibraryImport(Library)] public static partial int pg_inside(nint world, Vector3* center, float radius, int* result, int max);
 }

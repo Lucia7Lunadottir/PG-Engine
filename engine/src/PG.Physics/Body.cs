@@ -1,7 +1,7 @@
 using System.Numerics;
 using Friflo.Engine.ECS;
 
-namespace PG.Physics;
+namespace PG.Simulation;
 
 public enum Motion { Static, Kinematic, Dynamic }
 
@@ -38,6 +38,7 @@ internal sealed class Body(ulong id, Entity entity, Motion motion, Vector3 offse
     public readonly bool Follows = follows;
     public readonly ulong Id = id;
     public readonly Entity Entity = entity;
+    public readonly int EntityId = entity.Id;
     public readonly Motion Motion = motion;
     /// <summary>В прошлый раз тело вели: если больше не ведут, его надо остановить.</summary>
     public bool Driven;

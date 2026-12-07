@@ -13,6 +13,11 @@ public sealed class GameCode
     private readonly List<GameComponent> components = [];
     private readonly List<Func<ISystem>> systems = [];
 
+    private readonly Dictionary<string, Type> behaviours = [];
+
+    /// <summary>Скрипты состояний аниматора по именам классов.</summary>
+    public IReadOnlyDictionary<string, Type> Behaviours => behaviours;
+
     public IReadOnlyList<GameComponent> Components => components;
     public IReadOnlyList<Func<ISystem>> Systems => systems;
 
@@ -38,6 +43,8 @@ public sealed class GameCode
         code ??= new GameCode();
         var list = game.GetType("PG.Generated.GameCodeList");
         list?.GetMethod("Fill", BindingFlags.Public | BindingFlags.Static)?.CreateDelegate<Action<GameCode>>()(code);
+        foreach (var type in game.GetTypes())
+            if (type.IsSubclassOf(typeof(StateMachineBehaviour)) && !type.IsAbstract && type.GetConstructor(Type.EmptyTypes) is not null) code.behaviours[type.Name] = type;
         return code;
     }
 }

@@ -6,7 +6,7 @@ import pytest
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtTest import QTest
 
-from pg_editor.core import controller as ctl, unity_controller
+from pg_editor.core import controller as ctl, controller_groups as groups, unity_controller
 from test_animation import blender, pole, red_width              # noqa: F401
 from test_engine import built, wait
 from test_play import errors, game, pause, play                  # noqa: F401
@@ -29,6 +29,8 @@ AnimatorState:
 --- !u!1102 &13
 AnimatorState:
   m_Name: Fly
+  m_StateMachineBehaviours:
+  - {fileID: 51}
   m_Transitions:
   - {fileID: 33}
   m_Motion: {fileID: 7400000, guid: zzz, type: 2}
@@ -63,6 +65,24 @@ AnimatorStateTransition:
   m_DstState: {fileID: 0}
   m_IsExit: 1
   m_HasExitTime: 1
+--- !u!1109 &34
+AnimatorTransition:
+  m_Conditions: []
+  m_DstStateMachine: {fileID: 0}
+  m_DstState: {fileID: 13}
+--- !u!1109 &35
+AnimatorTransition:
+  m_Conditions: []
+  m_DstStateMachine: {fileID: 0}
+  m_DstState: {fileID: 12}
+--- !u!114 &51
+MonoBehaviour:
+  m_Script: {fileID: 11500000, guid: c5, type: 3}
+  m_EditorClassIdentifier: Assembly-CSharp::HitBox
+  _name: Spear
+  _min: 0.15
+  _on: 1
+  _skip: {fileID: 0}
 --- !u!206 &41
 BlendTree:
   m_Name: Blend Tree
@@ -92,6 +112,11 @@ AnimatorStateMachine:
     m_StateMachine: {fileID: 22}
     m_Position: {x: 500, y: 0, z: 0}
   m_AnyStateTransitions: []
+  m_EntryTransitions: []
+  m_StateMachineTransitions:
+  - first: {fileID: 22}
+    second:
+    - {fileID: 35}
   m_DefaultState: {fileID: 11}
 --- !u!1107 &22
 AnimatorStateMachine:
@@ -102,6 +127,9 @@ AnimatorStateMachine:
     m_Position: {x: 0, y: 0, z: 0}
   m_ChildStateMachines: []
   m_AnyStateTransitions: []
+  m_EntryTransitions:
+  - {fileID: 34}
+  m_StateMachineTransitions: {}
   m_DefaultState: {fileID: 13}
 --- !u!91 &9100000
 AnimatorController:
@@ -142,14 +170,15 @@ def test_unity_controller_is_converted(unity, tmp_path):
     assert [(p["name"], p["type"], p["default"]) for p in controller["parameters"]] == [("Fly Direction", "Float", .25), ("Ground", "Bool", 1), ("Hit", "Trigger", 0)]
     base = controller["layers"][0]
     names = {s["name"]: s for s in base["states"].values()}
-    assert set(names) == {"Idle", "Run", "Air/Fly"} and base["states"][base["default"]]["name"] == "Idle"
+    assert set(names) == {"Idle", "Run", "Fly"} and base["groups"]["22"]["name"] == "Air" and names["Fly"]["group"] == "22" and base["groups"]["22"]["x"] == 500 and base["states"][base["default"]]["name"] == "Idle"
     assert names["Run"]["blend"] == "Fly Direction" and [(m["clip"], m["threshold"], m["speed"]) for m in names["Run"]["motions"]] == [
         ("Animations/Stand.anim", 0, 1), ("Animations/Run Fast.anim", 1, 2.5)]
     assert names["Run"]["y"] == -40.5 and names["Run"]["speed"] == 2
-    links = {(base["states"][t["from"]]["name"], base["states"][t["to"]]["name"]): t for t in base["transitions"]}
-    assert set(links) == {("Idle", "Run"), ("Run", "Air/Fly"), ("Air/Fly", "Idle")}          # выход из вложенного — к началу
+    links = {tuple((base["states"].get(t[e]) or base["groups"].get(t[e]) or {"name": t[e]})["name"] for e in ("from", "to")): t for t in base["transitions"]}
+    assert set(links) == {("Idle", "Run"), ("Run", "Air"), ("Fly", "exit"), ("entry:22", "Fly"), ("Air", "Run")}
+    assert names["Fly"]["behaviours"] == [{"type": "HitBox", "values": {"_name": "Spear", "_min": .15, "_on": 1}}]
     assert links["Idle", "Run"]["conditions"] == [{"parameter": "Fly Direction", "mode": "Greater", "value": .5}, {"parameter": "Ground", "mode": "IfNot", "value": 0}]
-    assert links["Idle", "Run"]["exitTime"] is None and links["Run", "Air/Fly"]["exitTime"] == .8 and not links["Run", "Air/Fly"]["fixed"]
+    assert links["Idle", "Run"]["exitTime"] is None and links["Run", "Air"]["exitTime"] == .8 and not links["Run", "Air"]["fixed"]
     assert lost == {"1 clips"}                                   # zzz в проекте нет
 
 
@@ -253,6 +282,77 @@ def test_double_click_on_unity_file_opens_it_once(game, tmp_path, unity):       
     assert json.loads(made.read_text()) == ctl.empty()
 
 
+# --- группы -------------------------------------------------------------------------------------
+def test_groups_by_mouse(window):
+    panel, graph = window.animator, window.animator.graph
+    for n in range(3):
+        graph.add_state(QPointF(n * 300, 0))
+    a, b, c = layer(window)["states"]
+    graph.connect_to(a, b)
+    graph.connect_to(b, c)
+    for key in (b, c):
+        graph.states[key].setSelected(True)
+    graph.gather()
+    g = next(iter(layer(window)["groups"]))
+    assert set(graph.states) & {a, b, c, g} == {a, g} and set(graph.arrows) == {(a, g)}       # стрелка к b видна стрелкой к группе
+    graph.scene().clearSelection()
+    graph.states[g].setSelected(True)
+    assert panel.kind == "group" and panel.side.ids == [g]
+    graph.fit()
+    QTest.mouseDClick(graph.viewport(), Qt.MouseButton.LeftButton, pos=graph.mapFromScene(graph.states[g].middle()))
+    pause(50)
+    assert graph.group == g and {b, c, "up", "exit"} <= set(graph.states) and {("up", b), (b, c)} == set(graph.arrows)
+    graph.connect_to(c, "exit")
+    graph.connect_to("entry:", c)
+    graph.connect_to("entry:", "exit")                           # так нельзя
+    graph.connect_to("any", "exit")
+    assert {(c, "exit"), ("entry:", c)} <= set(graph.arrows) and len(layer(window)["transitions"]) == 4
+    graph.arrows["entry:", c].setSelected(True)
+    assert panel.side.ids
+    graph.add_state(QPointF(0, 300))
+    assert list(layer(window)["states"].values())[-1]["group"] == g
+    graph.show_live(list(layer(window)["states"]), 1, -1, .5)
+    assert graph.states[b].live == .5
+    panel.path.itemAt(0).widget().click()
+    assert graph.group == ""
+    graph.show_live(list(layer(window)["states"]), 1, -1, .5)
+    assert graph.states[g].live == .5
+    window.doc.undo.undo()
+    panel._write_layer(groups.dissolve(layer(window), g))
+    assert not layer(window)["groups"] and {a, b, c} <= set(graph.states) and {(a, b), (b, c)} <= set(graph.arrows)
+    window.doc.undo.undo()
+    panel._write_layer(groups.remove(layer(window), g))
+    assert list(layer(window)["states"]) == [a] and not layer(window)["transitions"]
+
+
+@pytest.mark.parametrize("raw", [{"a": {"parent": "b"}, "b": {"parent": "a"}}, {"a": {"parent": "a"}}, {"a": {"parent": "нет", "default": "нет"}}])
+def test_looped_groups_do_not_hang(tmp_path, raw):
+    text = {"parameters": [], "layers": [{"name": "L", "groups": raw, "states": {"s": {"name": "S", "group": "a"}}, "transitions": [{"from": "s", "to": "exit"}, {"from": "entry:?", "to": "s"}]}]}
+    (tmp_path / "a.pgcontroller").write_text(json.dumps(text))
+    one = ctl.load(tmp_path / "a.pgcontroller")["layers"][0]
+    assert len(one["transitions"]) == 1 and groups.chain(one, "s") and groups.ends(one, one["transitions"][0], "a")
+    groups.remove(one, "a"), groups.dissolve(one, "a")
+
+
+def test_state_scripts_in_side_panel(window):
+    from pg_editor.core import schema
+    from pg_editor.panels.animator_scripts import StateScriptList
+    panel = window.animator
+    schema.set_project_components({"state:HitBox": {"_min": {"kind": "float", "default": .5}, "_on": {"kind": "bool", "default": False}, "Who": {"kind": "entity", "default": ""}}})
+    assert "state:HitBox" not in schema.COMPONENTS and "HitBox" not in schema.COMPONENTS
+    panel.graph.add_state(QPointF(0, 0))
+    a = next(iter(layer(window)["states"]))
+    panel.graph.states[a].setSelected(True)
+    panel.side.findChild(StateScriptList).add("HitBox")
+    panel.side.findChildren(StateScriptList)[-1].change(0, "_min", .2)
+    panel.side.findChildren(StateScriptList)[-1].change(0, "_on", 1)         # так приходит из Unity
+    assert layer(window)["states"][a]["behaviours"] == [{"type": "HitBox", "values": {"_min": .2, "_on": 1}}]
+    panel.side._set_state(a, behaviours=[{"type": "Unknown", "values": {"_x": 1}}])
+    panel.side.findChildren(StateScriptList)[-1].remove(0)
+    assert layer(window)["states"][a]["behaviours"] == []
+    schema.set_project_components({})
+
+
 # --- в игре -----------------------------------------------------------------------------------------
 @blender
 @built
@@ -267,6 +367,7 @@ def test_controller_switches_by_game_code(game, tmp_path, pole):                
     one, a = ctl.add_state({**ctl.layer("Base")}, {**ctl.state("Still"), "motions": []})
     one, b = ctl.add_state(one, ctl.state("Bend", 300, 0, "Models/Pole.glb#Bend"))
     one, t = ctl.connect(one, a, b)
+    one = ctl.set_state(one, a, behaviours=[{"type": "Told", "values": {"word": "сюда", "Loud": 1}}, {"type": "Lost", "values": {}}])
     one = ctl.set_transition(one, t, conditions=[{"parameter": "On", "mode": "If", "value": 0}], exitTime=None, duration=.1)
     (tmp_path / "Animations").mkdir()
     (tmp_path / "Animations/P.pgcontroller").write_text(json.dumps({"parameters": [{"name": "On", "type": "Bool", "default": 0}], "layers": [one]}))
@@ -280,8 +381,19 @@ public static class TurnerSystem
     public static void Run(ref Animator animator, in Turner turner, in Time time) => animator.SetBool("On", time.Total > turner.After);
 }
 """)
+    (tmp_path / "Scripts/Told.cs").write_text("""
+public sealed class Told : StateMachineBehaviour
+{
+    [SerializeField] private string word = "?";
+    public bool Loud;
+    public override void OnStateEnter(Animator animator, AnimatorStateInfo info, int layer) => Console.WriteLine($"ENTER {word} {Loud} {info.Name} {animator.Object.Name}");
+    public override void OnStateExit(Animator animator, AnimatorStateInfo info, int layer) => throw new Exception("сломался");
+}
+""")
     win.play.build()
     wait(lambda: not win.play.building, 60000)
+    from pg_editor.core import schema
+    assert [f.name for f in schema.BEHAVIOURS["Told"]] == ["word", "Loud"]
     win.inspector.add_component("Turner")
     win.doc.patch("x", "scene", item, ["components", "Turner", "After"], 2.5)
     win.animators.open("Animations/P.pgcontroller")
@@ -297,4 +409,6 @@ public static class TurnerSystem
         widths.append(red_width(win.game_view.image))
     assert widths[0] < still * 1.4 and max(widths) > still * 1.8, (still, widths)
     assert {0, 1} <= set(seen), set(seen)
-    assert not errors(win), errors(win)
+    heard = [text for _level, text in win.lines]
+    assert any("ENTER сюда True Still" in line for line in heard) and any(line.endswith("Lost") for line in heard), heard
+    assert any("Told: сломался" in line for line in heard), heard    # и игра при этом не упала

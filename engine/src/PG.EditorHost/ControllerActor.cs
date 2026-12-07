@@ -29,6 +29,19 @@ public sealed class ControllerActor
 
     public ControllerPlayer Player => player;
 
+    /// <summary>Скрипты состояний; null — в этом контроллере их нет.</summary>
+    public StateScripts? Scripts { get; private set; }
+
+    /// <summary>Подготовить скрипты состояний и рассказать о себе компоненту Animator.</summary>
+    public void Attach(AnimatorParameters parameters, ObjectLink owner, GameCode code, Action<string> missing, Action<string, Exception> failed)
+    {
+        parameters.Attach(owner, player.Controller.Layers.Select(l => l.Name).ToList(), player.Weights);
+        var scripts = new StateScripts(player, code.Behaviours, missing);
+        if (!scripts.Any) return;
+        scripts.Failed += failed;
+        Scripts = scripts;
+    }
+
     private Clip? ClipOf(string name) => clips.TryGetValue(name, out var clip) ? clip : clips[name] = assets.Clip(name);
 
     /// <summary>Клипы готовятся заранее, чтобы игра не вздрогнула на первом ударе.</summary>

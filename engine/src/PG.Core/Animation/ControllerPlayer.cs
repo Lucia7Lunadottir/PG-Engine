@@ -3,6 +3,9 @@ namespace PG.Core.Animation;
 /// <summary>Кусочек итоговой позы: клип, где он сейчас (0–1) и сколько весит.</summary>
 public readonly record struct MotionSample(string Clip, float Part, float Weight);
 
+/// <summary>Вошли в состояние или группу или вышли. Group — −1, если это состояние.</summary>
+public readonly record struct StateEvent(int Layer, int State, int Group, bool Enter, float Time);
+
 /// <summary>Проигрывает контроллер одного персонажа. Про кости и файлы не знает: длину клипа спрашивает.</summary>
 public sealed class ControllerPlayer
 {
@@ -15,12 +18,16 @@ public sealed class ControllerPlayer
     private readonly Func<string, (float Length, bool Loop)> clipInfo;
     private readonly float[] values;
     private readonly Layer[] layers;
+    private readonly Router router;
+    private readonly List<StateEvent> events = [];
+    private bool started;
 
     public ControllerPlayer(Controller controller, Func<string, (float Length, bool Loop)> clipInfo)
     {
         (Controller, this.clipInfo) = (controller, clipInfo);
         values = controller.Parameters.Select(p => p.Default).ToArray();
-        layers = controller.Layers.Select(l => new Layer { State = l.States.Count == 0 ? -1 : l.Start }).ToArray();
+        router = new Router(Holds);
+        layers = controller.Layers.Select(l => new Layer { State = l.States.Count == 0 ? -1 : Math.Max(0, router.Enter(l, 0)) }).ToArray();
         Weights = controller.Layers.Select((l, i) => i == 0 ? 1f : l.Weight).ToArray();
     }
 
@@ -35,6 +42,20 @@ public sealed class ControllerPlayer
     public int NextOf(int layer) => layers[layer].Next;
     public float ProgressOf(int layer) => layers[layer].Next >= 0 ? layers[layer].Progress : layers[layer].Time - MathF.Floor(layers[layer].Time);
 
+    /// <summary>Запоминать ли входы и выходы: нужны, только если есть скрипты состояний.</summary>
+    public bool Remember { get; set; }
+
+    /// <summary>Что случилось с прошлого раза.</summary>
+    public IReadOnlyList<StateEvent> TakeEvents()
+    {
+        var list = events.ToArray();
+        events.Clear();
+        return list;
+    }
+
+    /// <summary>Сколько раз проиграно состояние слоя: целая часть — полные круги.</summary>
+    public float TimeOf(int layer, bool next) => next ? layers[layer].NextTime : layers[layer].Time;
+
     public void Set(int parameter, float value) => values[parameter] = value;
 
     public void Set(string parameter, float value)
@@ -45,12 +66,31 @@ public sealed class ControllerPlayer
 
     public void Step(float delta)
     {
+        if (!started)
+        {
+            started = true;
+            for (int i = 0; i < layers.Length; i++)
+                if (layers[i].State >= 0) Say(i, -1, layers[i].State, 0, true);
+        }
         for (int i = 0; i < layers.Length; i++)
-            if (layers[i].State >= 0) Step(Controller.Layers[i], layers[i], delta);
+            if (layers[i].State >= 0) Step(i, layers[i], delta);
     }
 
-    private void Step(ControllerLayer layer, Layer now, float delta)
+    /// <summary>Вошли (enter) в state, придя из other, или вышли из state, уйдя в other. Заодно — в группы и из групп.</summary>
+    private void Say(int layer, int other, int state, float time, bool enter)
     {
+        if (!Remember) return;
+        var all = Controller.Layers[layer];
+        var around = other >= 0 ? Router.Around(all, all.States[other].Group) : [];
+        var changed = Router.Around(all, all.States[state].Group).Where(g => !around.Contains(g));
+        if (!enter) events.Add(new StateEvent(layer, state, -1, false, time));
+        foreach (int g in enter ? changed.Reverse() : changed) events.Add(new StateEvent(layer, state, g, enter, time));
+        if (enter) events.Add(new StateEvent(layer, state, -1, true, time));
+    }
+
+    private void Step(int index, Layer now, float delta)
+    {
+        var layer = Controller.Layers[index];
         float before = now.Time;
         now.Time += Rate(layer.States[now.State]) * delta;
         if (now.Next >= 0)
@@ -58,30 +98,36 @@ public sealed class ControllerPlayer
             now.NextTime += Rate(layer.States[now.Next]) * delta;
             now.Progress += now.Duration <= 0 ? 1 : delta / now.Duration;
             if (now.Progress < 1) return;
+            Say(index, now.Next, now.State, now.Time, false);
             (now.State, now.Time, now.Next) = (now.Next, now.NextTime, -1);
             return;
         }
         foreach (var t in layer.Any)
-            if (t.To != now.State && Fires(t, before, now.Time))
+            if (Fires(t, before, now.Time) && router.Find(layer, t.To, 0) is var to && to >= 0 && to != now.State)
             {
-                Start(layer, now, t);
+                Start(index, now, t, to);
                 return;
             }
         foreach (var t in layer.States[now.State].Out)
-            if (Fires(t, before, now.Time))
+            if (Fires(t, before, now.Time) && router.Find(layer, t.To, layer.States[now.State].Group) is var to && to >= 0)
             {
-                Start(layer, now, t);
+                Start(index, now, t, to);
                 return;
             }
     }
 
-    private void Start(ControllerLayer layer, Layer now, Transition t)
+    private void Start(int index, Layer now, Transition t, int to)
     {
-        foreach (var c in t.Conditions)
+        var layer = Controller.Layers[index];
+        // по дороге через группы тоже могли сработать условия
+        foreach (var c in t.Conditions.Concat(router.Passed))
             if (Controller.Parameters[c.Parameter].Kind == ParameterKind.Trigger) values[c.Parameter] = 0;
+        Say(index, now.State, to, t.Offset, true);
         float duration = t.Fixed ? t.Duration : t.Duration * LengthOf(layer.States[now.State]);
-        (now.Next, now.NextTime, now.Progress, now.Duration) = (t.To, t.Offset, 0, duration);
-        if (duration <= 0) (now.State, now.Time, now.Next) = (t.To, t.Offset, -1);
+        (now.Next, now.NextTime, now.Progress, now.Duration) = (to, t.Offset, 0, duration);
+        if (duration > 0) return;
+        Say(index, to, now.State, now.Time, false);
+        (now.State, now.Time, now.Next) = (to, t.Offset, -1);
     }
 
     private bool Fires(Transition t, float before, float time)
@@ -152,7 +198,9 @@ public sealed class ControllerPlayer
         return i == high ? t : i == high - 1 ? 1 - t : 0;
     }
 
-    private float LengthOf(ControllerState state)
+    public bool LoopOf(ControllerState state) => state.Motions.Count > 1 || (state.Motions.Count == 1 && state.Motions[0].Clip.Length > 0 && clipInfo(state.Motions[0].Clip).Loop);
+
+    public float LengthOf(ControllerState state)
     {
         float length = 0, weight = 0;
         for (int i = 0; i < state.Motions.Count; i++)

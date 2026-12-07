@@ -36,9 +36,9 @@ namespace PG.Generators
             var model = ComponentModel.From(type, problems);
             if (model is null) return new Found("", "", problems);
             var update = UpdateModel.From(type, (StructDeclarationSyntax)context.Node, problems);
-            var system = update?.System;
-            return new Found(model.Registration + (system is null ? "" : $"        code.AddSystem<{system.ClassName}>();\n"),
-                             model.Source + (system is null ? "" : system.Source), problems, update?.Part ?? "");
+            var systems = update?.Systems ?? (IReadOnlyList<SystemModel>)System.Array.Empty<SystemModel>();
+            return new Found(model.Registration + string.Concat(systems.Select(s => $"        code.AddSystem<{s.ClassName}>();\n")),
+                             model.Source + string.Concat(systems.Select(s => s.Source)), problems, update?.Part ?? "");
         }
 
         private static Found ReadSystem(GeneratorAttributeSyntaxContext context, CancellationToken stop)

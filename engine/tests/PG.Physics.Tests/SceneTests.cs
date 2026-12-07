@@ -4,7 +4,7 @@ using Friflo.Engine.ECS;
 using PG.Core;
 using Xunit;
 
-namespace PG.Physics.Tests;
+namespace PG.Simulation.Tests;
 
 /// <summary>От файла сцены до физики: здесь 07.12 пряталась ошибка, которой не видели тесты самой физики.</summary>
 public sealed class SceneTests
@@ -97,5 +97,78 @@ public sealed class SceneTests
         world.Find("rolls")!.Value.GetComponent<Velocity>().Linear = new(3, 0, 0);
         Assert.True(After(world, 1.5f, "rolls").X > 7, "не катится");
         Assert.Equal(1, world.Find("stands")!.Value.GetComponent<Transform>().Position.Y, 1);
+    }
+
+    // --- касания, лучи, удаление ------------------------------------------------------------------------
+    private const string ZoneAndFloor = """
+        "zone":{"name":"Zone","components":{"Transform":{"Position":[0,4,0],"Scale":[4,1,4]},"Collider":{"IsTrigger":true}}},
+        "floor":{"name":"Floor","components":{"Transform":{"Position":[0,-0.5,0],"Scale":[20,1,20]},"Collider":{}}}
+        """;
+
+    [Fact]
+    public void EnterStayExit()
+    {
+        using var world = Load(ZoneAndFloor, ("ball", new(0, 8, 0)));
+        var ball = world.Find("ball")!.Value;
+        var log = new List<string>();
+        for (int i = 0; i < 400; i++)
+        {
+            world.Step(1f / 240);                   // физика реже кадров: событие не должно прийти дважды
+            foreach (var trigger in new[] { true, false })
+                foreach (var kind in Enum.GetValues<ContactKind>())
+                    foreach (var e in world.Physics!.Contacts(kind, trigger).Where(e => e.Self == ball))
+                        if (kind != ContactKind.Stay || log.LastOrDefault() != $"{trigger}{kind}") log.Add($"{trigger}{kind}");
+        }
+        var events = log.Where(x => !x.EndsWith("Stay")).ToList();
+        Assert.Equal(["TrueEnter", "TrueExit", "FalseEnter"], events.Take(3));
+        Assert.Contains("TrueStay", log);
+        Assert.Equal("FalseStay", log[^1]);         // лежит на полу
+    }
+
+    [Fact]
+    public void RaysFromGameCode()
+    {
+        using var world = World.Current = Load(ZoneAndFloor, ("ball", new(0, 1, 0)));
+        Assert.True(Physics.Raycast(new(0, 10, 0), -Vector3.UnitY * 7, out var hit));       // зону луч не замечает
+        Assert.Equal(("8,5", true), (hit.Distance.ToString("0.0", new System.Globalization.CultureInfo("ru")), hit.Normal.Y > .9f));
+        Assert.True(Physics.Raycast(new(0, 10, 0), -Vector3.UnitY, out hit, 100, new ObjectLink("ball")));
+        Assert.Equal(("Floor", 10f), (hit.Object.Name, MathF.Round(hit.Distance, 2)));
+        Assert.False(Physics.Raycast(new(0, 10, 0), -Vector3.UnitY, 5));
+        Assert.False(Physics.Raycast(default, default, out _));
+        Assert.True(Physics.SphereCast(new(.8f, 10, 0), .5f, -Vector3.UnitY, out hit) && hit.Distance < 9);
+        Assert.Equal(2, Physics.OverlapSphere(new(0, .5f, 0), 1).Count);
+        Assert.False(Physics.CheckSphere(new(50, 50, 50), 3));
+        World.Current = null;
+        Assert.False(Physics.Raycast(new(0, 10, 0), -Vector3.UnitY));
+    }
+
+    [Fact]
+    public void DestroyedObjectLeavesWithChildrenAndContacts()
+    {
+        using var world = World.Current = Load("""
+            "floor":{"name":"Floor","components":{"Transform":{"Position":[0,-0.5,0],"Scale":[20,1,20]},"Collider":{}}},
+            "kid":{"parent":"ball","components":{"Transform":{}}}
+            """, ("ball", new(0, .5f, 0)));
+        After(world, .5f, "ball");
+        var gone = new List<string>();
+        world.Destroyed += gone.AddRange;
+        var link = new ObjectLink("ball");
+        link.Destroy();
+        link.Destroy();
+        Assert.True(link.Exists);                   // исчезнет в конце кадра
+        int exits = 0;
+        for (int i = 0; i < 10; i++)
+        {
+            world.Step(1f / 60);
+            exits += world.Physics!.Contacts(ContactKind.Exit, false).Count(e => e.Self == world.Find("floor"));
+        }
+        Assert.Equal(["ball", "kid"], gone);
+        Assert.Equal((1, false), (exits, link.Exists));
+        Assert.False(Physics.CheckSphere(new(0, .5f, 0), .3f));
+        // номер удалённого достаётся новому объекту: физика не должна перепутать
+        world.Put("new", EntityRecord.Parse(JsonDocument.Parse("""{"components":{"Transform":{"Position":[0,3,0]}}}""").RootElement));
+        ((PhysicsWorld)world.Physics!).Add(world.Find("new")!.Value, new BodySetup { Motion = Motion.Dynamic, Position = new(0, 3, 0) });
+        Assert.Equal(.5f, After(world, 2, "new").Y, 1);
+        World.Current = null;
     }
 }

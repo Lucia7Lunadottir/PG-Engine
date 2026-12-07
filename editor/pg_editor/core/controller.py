@@ -1,6 +1,7 @@
 """Контроллер анимаций (.pgcontroller). Данные неизменяемые: каждая функция возвращает новый контроллер.
 
 {"parameters": [{"name", "type", "default"}], "layers": [{"name", "weight", "mask", "default", "states": {id: {...}}, "transitions": [{...}]}]}
+"groups" — вложенные группы состояний: controller_groups.py. behaviours — скрипты состояния [{type, values}].
 Состояние: name, x, y, motions [{clip, threshold, speed}], blend (параметр Blend Tree), speed, speedParameter.
 Стрелка: id, from (или "any"), to, conditions [{parameter, mode, value}], exitTime (или null), duration, fixed, offset.
 """
@@ -16,7 +17,7 @@ ANY = "any"
 
 
 def layer(name, weight=1.0):
-    return {"name": name, "weight": weight, "mask": None, "default": "", "states": {}, "transitions": []}
+    return {"name": name, "weight": weight, "mask": None, "default": "", "states": {}, "groups": {}, "transitions": []}
 
 
 def empty():
@@ -24,11 +25,12 @@ def empty():
 
 
 def state(name, x=0.0, y=0.0, clip=""):
-    return {"name": name, "x": x, "y": y, "motions": [{"clip": clip, "threshold": 0.0, "speed": 1.0}], "blend": "", "speed": 1.0, "speedParameter": ""}
+    return {"name": name, "x": x, "y": y, "motions": [{"clip": clip, "threshold": 0.0, "speed": 1.0}], "blend": "", "speed": 1.0, "speedParameter": "",
+            "group": "", "behaviours": []}
 
 
 def transition(start, end):
-    return {"id": new_id(), "from": start, "to": end, "conditions": [], "exitTime": .9 if start != ANY else None, "duration": .2, "fixed": True, "offset": 0.0}
+    return {"id": new_id(), "from": start, "to": end, "conditions": [], "exitTime": None if start == ANY or start.startswith("entry:") else .9, "duration": .2, "fixed": True, "offset": 0.0}
 
 
 def load(path):
@@ -44,9 +46,12 @@ def load(path):
 
 def _layer(raw):
     states = {str(i): {**state(str(s.get("name", i))), **s} for i, s in raw.get("states", {}).items()}
-    links = [{**transition(t["from"], t["to"]), **t} for t in raw.get("transitions", ()) if t.get("to") in states and (t.get("from") == ANY or t.get("from") in states)]
-    return {**layer(str(raw.get("name", ""))), **raw, "states": states, "transitions": links,
-            "default": raw.get("default") if raw.get("default") in states else next(iter(states), "")}
+    boxes = {str(i): {**groups.group(str(g.get("name", i))), **g} for i, g in raw.get("groups", {}).items()}
+    for item, field in [(s, "group") for s in states.values()] + [(g, "parent") for g in boxes.values()]:
+        item[field] = item[field] if item[field] in boxes else ""
+    one = {**layer(str(raw.get("name", ""))), **raw, "states": states, "groups": boxes, "transitions": []}
+    links = [{**transition(t["from"], t["to"]), **t} for t in raw.get("transitions", ()) if groups.known(one, t)]
+    return groups.clean({**one, "transitions": links})
 
 
 # --- слой ------------------------------------------------------------------------------------
@@ -57,7 +62,7 @@ def with_layer(controller, number, new):
 def add_state(one, new):
     """Возвращает слой и id нового состояния."""
     i = new_id()
-    return {**one, "states": {**one["states"], i: new}, "default": one["default"] or i}, i
+    return groups.clean({**one, "states": {**one["states"], i: new}}), i
 
 
 def set_state(one, i, **values):
@@ -66,8 +71,7 @@ def set_state(one, i, **values):
 
 def remove_state(one, i):
     states = {k: v for k, v in one["states"].items() if k != i}
-    links = [t for t in one["transitions"] if i not in (t["from"], t["to"])]
-    return {**one, "states": states, "transitions": links, "default": one["default"] if one["default"] in states else next(iter(states), "")}
+    return groups.clean({**one, "states": states})
 
 
 def connect(one, start, end):
@@ -128,3 +132,6 @@ def new_condition(controller):
         return None
     first = controller["parameters"][0]
     return {"parameter": first["name"], "mode": MODES[first["type"]][0], "value": 0.0}
+
+
+from . import controller_groups as groups  # noqa: E402  группы сами пользуются этим файлом

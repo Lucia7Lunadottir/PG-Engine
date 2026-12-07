@@ -340,3 +340,54 @@ def test_script_names(game):
     assert len(list(folder.iterdir())) == 1 and len(game.told) == 6
     game.workspace.new_script(game.script.parents[1], "Other")  # мимо Scripts — всё равно в Scripts
     assert (folder / "Other.cs").exists()
+
+
+@built
+def test_trigger_raycast_destroy_in_game(game, tmp_path):
+    """Пони падает в зону: OnTriggerEnter, луч вниз и удаление видны в игре."""
+    win = game
+    item = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    from pg_editor.core import presets
+    zone = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", zone, ["name"], "Zone")
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Faller.cs").write_text("""
+public partial struct Faller : IComponent
+{
+    public int Seen;
+
+    void Update(ObjectLink self, ref Transform transform, in Time time)
+    {
+        if (time.Total > 1) transform.Position.X += 2 * time.Delta;
+        if (Seen++ == 30) Console.WriteLine("RAY " + (Physics.Raycast(transform.Position + Vector3.UnitY * 9, -Vector3.UnitY, out var hit, 50) ? hit.Object.Name : "нет"));
+    }
+
+    void OnTriggerEnter(Contact contact, ObjectLink self) => Console.WriteLine($"ENTER {self.Name} {contact.Other.Name}");
+
+    void OnTriggerExit(Contact contact, ObjectLink self)
+    {
+        Console.WriteLine($"EXIT {contact.Other.Name}");
+        self.Destroy();
+    }
+}
+""")
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    assert not errors(win), errors(win)
+    win.doc.select("scene", [item])
+    for name in ("Faller", "RigidBody"):
+        win.inspector.add_component(name)
+    win.doc.patch("x", "scene", item, ["components", "RigidBody", "Kinematic"], True)
+    win.doc.patch("x", "scene", zone, ["components", "Transform", "Position"], win.doc.data["scene"][item]["components"]["Transform"]["Position"])
+    win.doc.patch("x", "scene", zone, ["components", "Transform", "Scale"], [2, 2, 2])
+    win.doc.patch("x", "scene", zone, ["components", "Collider", "IsTrigger"], True)
+    win.doc.select("scene", [])
+    win.doc.patch("x", "scene", zone, ["components", "MeshRenderer", "Color"], "#20a020")
+    play(win)
+    wait(lambda: any("EXIT Zone" in x for _l, x in win.lines), 20000)
+    pause(500)
+    heard = [x for _l, x in win.lines]
+    assert any("ENTER Pony Zone" in x for x in heard) and any("RAY Pony" in x for x in heard), heard
+    assert pony_pixel(win.game_view.image) is None               # исчезла с экрана
+    assert not errors(win), errors(win)
+    assert item in win.doc.data["scene"]                         # сцена редактора цела

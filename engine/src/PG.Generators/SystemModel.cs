@@ -9,6 +9,14 @@ namespace PG.Generators
     {
         private const int MaxComponents = 5;
 
+        /// <summary>Методы компонента, которые зовёт движок -> чьё касание; у Update его нет.</summary>
+        public static readonly Dictionary<string, string> Calls = new Dictionary<string, string>
+        {
+            ["Update"] = "",
+            ["OnTriggerEnter"] = "Enter, true", ["OnTriggerStay"] = "Stay, true", ["OnTriggerExit"] = "Exit, true",
+            ["OnCollisionEnter"] = "Enter, false", ["OnCollisionStay"] = "Stay, false", ["OnCollisionExit"] = "Exit, false",
+        };
+
         private SystemModel(string className, string source)
         {
             ClassName = className;
@@ -33,15 +41,34 @@ namespace PG.Generators
                 return null;
             }
 
+            var contact = owner is null ? "" : Calls[method.Name];
+            bool isEvent = contact.Length > 0;
             var components = new List<string>();
             var arguments = new List<string>();
             if (owner is not null)
             {
                 components.Add(owner);
-                arguments.Add("ref s0[i]");
+                arguments.Add(isEvent ? $"ref self.GetComponent<{owner}>()" : "ref s0[i]");
             }
             foreach (var p in method.Parameters)
             {
+                var kind = p.Type.ToDisplayString();
+                if (kind == "PG.Contact" && !isEvent)
+                {
+                    problems.Add(Diagnostic.Create(Problems.OnlyContact, p.Locations[0]));
+                    return null;
+                }
+                if (kind is "PG.Contact" or "PG.ObjectLink")
+                {
+                    if (p.RefKind == RefKind.Ref)
+                    {
+                        problems.Add(Diagnostic.Create(Problems.NoRef, p.Locations[0], p.Type.Name));
+                        return null;
+                    }
+                    arguments.Add(kind == "PG.Contact" ? "new global::PG.Contact(new global::PG.ObjectLink(e.Other))"
+                        : isEvent ? "new global::PG.ObjectLink(self)" : "new global::PG.ObjectLink(entities.EntityAt(i))");
+                    continue;
+                }
                 bool isTime = p.Type.ToDisplayString() == "PG.Time", isInput = ComponentModel.IsInput(p.Type);
                 if (!isTime && !isInput && !ComponentModel.IsComponent(p.Type))
                 {
@@ -63,8 +90,9 @@ namespace PG.Generators
                 else if (isInput) arguments.Add($"in global::PG.InputValue<{p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}>.Current");
                 else
                 {
-                    arguments.Add($"{word} s{components.Count}[i]");
-                    components.Add(p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
+                    var full_ = p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                    arguments.Add(isEvent ? $"{word} self.GetComponent<{full_}>()" : $"{word} s{components.Count}[i]");
+                    components.Add(full_);
                 }
             }
             if (components.Count > MaxComponents)
@@ -75,16 +103,24 @@ namespace PG.Generators
             // имя из полного имени метода: у разных классов бывают системы с одинаковым названием
             var full = method.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
             var className = "System_" + new string(full.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
-            return new SystemModel(className, Write(className, method, components, arguments, owner is not null));
+            return new SystemModel(className, Write(className, method, components, arguments, owner is not null, contact));
         }
 
-        private static string Write(string className, IMethodSymbol method, List<string> components, List<string> arguments, bool isUpdate)
+        private static string Write(string className, IMethodSymbol method, List<string> components, List<string> arguments, bool isOwned, string contact)
         {
-            var target = method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + (isUpdate ? ".PgUpdate" : "." + method.Name);
+            var target = method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + (isOwned ? ".Pg" : ".") + method.Name;
             var call = $"{target}({string.Join(", ", arguments)});";
             var order = method.GetAttributes().Where(IsSystem).SelectMany(a => a.NamedArguments).Where(a => a.Key == "Order").Select(a => a.Value.Value).FirstOrDefault() ?? 0;
             string body;
-            if (components.Count == 0)
+            if (contact.Length > 0)
+            {
+                var missing = string.Concat(components.Select(c => $" || !self.HasComponent<{c}>()"));
+                body = "    private global::PG.World world = null!;\n    public void Start(global::PG.World w) => world = w;\n"
+                     + "    public void Run()\n    {\n        if (world.Physics is not { } physics) return;\n"
+                     + $"        foreach (var e in physics.Contacts(global::PG.ContactKind.{contact}))\n        {{\n            var self = e.Self;\n"
+                     + $"            if (self.IsNull{missing}) continue;\n            {call}\n        }}\n    }}\n";
+            }
+            else if (components.Count == 0)
             {
                 body = $"    private global::PG.World world = null!;\n    public void Start(global::PG.World w) => world = w;\n    public void Run() => {call}\n";
             }

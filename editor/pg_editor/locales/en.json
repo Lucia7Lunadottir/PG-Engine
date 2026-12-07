@@ -397,5 +397,15 @@
  "input.gesture_MultiTap": "Multi tap",
  "input.gesture_time": "Seconds",
  "input.gesture_count": "How many times",
- "play.input_monitor": "Show what is pressed in the game"
+ "play.input_monitor": "Show what is pressed in the game",
+ "animator.scripts": "State scripts",
+ "animator.add_script": "＋ Script",
+ "animator.no_scripts": "No scripts yet. Write “public sealed class Name : StateMachineBehaviour” in Scripts and press Ctrl+B.",
+ "animator.script_missing": "There is no such class in Scripts yet. The values are kept for it.",
+ "animator.group": "Group",
+ "animator.new_group": "New sub-state machine",
+ "animator.open_group": "Open",
+ "animator.gather": "Put into a group",
+ "animator.dissolve": "Ungroup",
+ "anim.no_script": "Animator state scripts are missing, add these classes to Scripts:"
 }

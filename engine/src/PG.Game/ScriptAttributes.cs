@@ -22,6 +22,10 @@ public sealed class TooltipAttribute(string text) : Attribute
     public string Text => text;
 }
 
+/// <summary>Показать в редакторе закрытое поле. Для скриптов состояний аниматора.</summary>
+[AttributeUsage(AttributeTargets.Field)]
+public sealed class SerializeFieldAttribute : Attribute;
+
 /// <summary>Не показывать поле в «Свойствах».</summary>
 [AttributeUsage(AttributeTargets.Field)]
 public sealed class HideInInspectorAttribute : Attribute;

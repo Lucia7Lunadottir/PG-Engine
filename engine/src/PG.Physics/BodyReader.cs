@@ -1,7 +1,7 @@
 using System.Numerics;
 using PG.Core;
 
-namespace PG.Physics;
+namespace PG.Simulation;
 
 /// <summary>Коробка модели в её собственных координатах.</summary>
 public readonly record struct ModelBox(Vector3 Center, Vector3 Size);

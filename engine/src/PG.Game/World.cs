@@ -15,6 +15,8 @@ public sealed class World : IDisposable
     private readonly Dictionary<string, GameComponent> known;
     private readonly Dictionary<string, Entity> entities = [];
     private readonly Dictionary<string, EntityRecord> shown = [];
+    private readonly Dictionary<int, string> ids = [];
+    private readonly System.Collections.Concurrent.ConcurrentQueue<Entity> doomed = new();      // системы работают в нескольких потоках
 
     /// <summary>Время. Поле, а не свойство: системы читают его по ссылке.</summary>
     public Time Time;
@@ -34,6 +36,9 @@ public sealed class World : IDisposable
     /// <summary>Система упала: её имя и ошибка. После этого она больше не запускается.</summary>
     public event Action<string, Exception>? Failed;
 
+    /// <summary>Игра сама убрала эти объекты.</summary>
+    public event Action<IReadOnlyList<string>>? Destroyed;
+
     public World(GameCode code)
     {
         readInput = code.ReadInput;
@@ -45,6 +50,29 @@ public sealed class World : IDisposable
     }
 
     public Entity? Find(string id) => entities.TryGetValue(id, out var entity) ? entity : null;
+
+    public string NameOf(Entity entity) => !entity.IsNull && ids.TryGetValue(entity.Id, out var id) && shown.TryGetValue(id, out var record) ? record.Name : "";
+
+    /// <summary>Убрать объект в конце кадра.</summary>
+    public void Destroy(Entity entity) => doomed.Enqueue(entity);
+
+    private void DestroyDoomed()
+    {
+        if (doomed.IsEmpty) return;
+        var gone = new List<string>();
+        while (doomed.TryDequeue(out var entity))
+            if (!entity.IsNull && ids.TryGetValue(entity.Id, out var id) && !gone.Contains(id)) AddTree(id, gone);
+        if (gone.Count == 0) return;
+        foreach (var id in gone) Put(id, null);
+        Destroyed?.Invoke(gone);
+    }
+
+    private void AddTree(string id, List<string> list)
+    {
+        list.Add(id);
+        foreach (var (child, record) in shown)
+            if (record.Parent == id && !list.Contains(child)) AddTree(child, list);
+    }
 
     public void Load(SceneRecords scene)
     {
@@ -61,13 +89,19 @@ public sealed class World : IDisposable
         var old = shown.GetValueOrDefault(id);
         if (record is null || !record.Components.ContainsKey("Transform"))
         {
-            if (entities.Remove(id, out var gone) && !gone.IsNull) gone.DeleteEntity();
+            if (entities.Remove(id, out var gone) && !gone.IsNull)
+            {
+                Physics?.Remove(gone);
+                ids.Remove(gone.Id);
+                gone.DeleteEntity();
+            }
             shown.Remove(id);
             return;
         }
         if (!entities.TryGetValue(id, out var entity))
         {
             entity = entities[id] = Store.CreateEntity();
+            ids[entity.Id] = id;
             old = null;
         }
         if (entity.IsNull) return;          // игра сама удалила этот объект
@@ -110,6 +144,7 @@ public sealed class World : IDisposable
                 Failed?.Invoke(broken.Name, e);
             }
         }
+        DestroyDoomed();
         Physics?.Step(delta);
     }
 

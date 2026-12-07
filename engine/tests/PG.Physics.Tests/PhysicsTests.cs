@@ -4,7 +4,7 @@ using Friflo.Engine.ECS;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace PG.Physics.Tests;
+namespace PG.Simulation.Tests;
 
 public sealed class PhysicsTests(ITestOutputHelper log) : IDisposable
 {
@@ -145,10 +145,10 @@ public sealed class PhysicsTests(ITestOutputHelper log) : IDisposable
         Floor();
         var e = Make(new BodySetup { Motion = Motion.Dynamic, Position = new(0, .5f, 0) });
         Run(.5f);
-        var hit = physics.Ray(new(0, 10, 0), new(0, -20, 0))!.Value;
+        var hit = physics.Sweep(default, new(0, 10, 0), new(0, -20, 0), 0)!.Value;
         Assert.Equal(e.Id, hit.Entity.Id);
         Assert.Equal(1f, hit.Point.Y, 1);
-        Assert.Null(physics.Ray(new(0, 10, 0), new(0, 5, 0)));
+        Assert.Null(physics.Sweep(default, new(0, 10, 0), new(0, 5, 0), 0));
     }
 
     [Fact]

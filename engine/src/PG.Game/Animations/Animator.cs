@@ -27,6 +27,15 @@ public sealed class AnimatorParameters
         changed.Clear();
     }
 
+    /// <summary>Чей это аниматор.</summary>
+    public ObjectLink Object { get; private set; }
+
+    internal float[] Weights { get; private set; } = [];
+    internal IReadOnlyList<string> Layers { get; private set; } = [];
+
+    /// <summary>Движок начал играть контроллер.</summary>
+    public void Attach(ObjectLink owner, IReadOnlyList<string> layers, float[] weights) => (Object, Layers, Weights) = (owner, layers, weights);
+
     public void Remember(string name, float value) => Now[name] = value;
 }
 
@@ -42,6 +51,25 @@ public struct Animator : IComponent
     public readonly void SetFloat(string name, float value) => Parameters?.Set(name, value);
     public readonly void SetInt(string name, int value) => Parameters?.Set(name, value);
     public readonly void SetBool(string name, bool value) => Parameters?.Set(name, value ? 1 : 0);
+    public readonly void SetInteger(string name, int value) => SetInt(name, value);
+    public readonly int GetInteger(string name) => (int)GetFloat(name);
+    public readonly void ResetTrigger(string name) => Parameters?.Set(name, 0);
+
+    /// <summary>Объект, на котором висит аниматор.</summary>
+    public readonly ObjectLink Object => Parameters?.Object ?? default;
+
+    public readonly int LayerCount => Parameters?.Weights.Length ?? 0;
+
+    /// <summary>Номер слоя по имени; −1, если такого нет.</summary>
+    public readonly int GetLayerIndex(string name) => Parameters?.Layers.ToList().IndexOf(name) ?? -1;
+
+    public readonly float GetLayerWeight(int layer) => layer >= 0 && layer < LayerCount ? Parameters.Weights[layer] : 0;
+
+    public readonly void SetLayerWeight(int layer, float weight)
+    {
+        if (layer >= 0 && layer < LayerCount) Parameters.Weights[layer] = Math.Clamp(weight, 0, 1);
+    }
+
     public readonly void SetTrigger(string name) => Parameters?.Set(name, 1);
     public readonly float GetFloat(string name) => Parameters?.Get(name) ?? 0;
     public readonly bool GetBool(string name) => GetFloat(name) > .5f;

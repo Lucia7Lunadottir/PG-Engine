@@ -2,9 +2,9 @@
 from pathlib import Path
 
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPushButton, QSplitter, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPushButton, QSplitter, QToolButton, QVBoxLayout, QWidget
 
-from ..core import controller as ctl
+from ..core import controller as ctl, controller_groups as groups
 from ..kit import call, tr
 from .animator_graph import AnimatorGraph
 from .animator_lists import AnimatorLists
@@ -21,9 +21,14 @@ class AnimatorPanel(QWidget):
         super().__init__()
         self.doc, self.project, self.key, self.layer, self.kind, self.ids = doc, None, "", 0, "", []
         self.graph, self.lists, self.side, self.combo, self.note = AnimatorGraph(), AnimatorLists(), AnimatorSide(), QComboBox(), QLabel()
-        self.side.context = self
+        self.side.context, self.path, self.path_shown = self, QHBoxLayout(), None
         split = QSplitter()
-        for widget in (self.lists, self.graph, self.side):
+        middle, middle_column = QWidget(), QVBoxLayout()
+        middle.setLayout(middle_column)
+        middle_column.setContentsMargins(0, 0, 0, 0)
+        middle_column.addLayout(self.path)
+        middle_column.addWidget(self.graph, 1)
+        for widget in (self.lists, middle, self.side):
             split.addWidget(widget)
         split.setSizes([240, 800, 320])
         split.setStretchFactor(1, 1)
@@ -37,6 +42,7 @@ class AnimatorPanel(QWidget):
         self.graph.edited.connect(self._write_layer)
         self.side.edited.connect(self._write_layer)
         self.graph.picked.connect(self._pick)
+        self.graph.entered.connect(self._show_path)
         doc.changed.connect(lambda s, ids: s == "controllers" and self.key in ids and self.refresh())
         self.refresh()
 
@@ -74,7 +80,7 @@ class AnimatorPanel(QWidget):
         self.combo.setCurrentIndex(max(0, self.combo.findData(self.key)))
 
     def open(self, key):
-        self.key, self.layer, self.kind, self.ids = key, 0, "", []
+        self.key, self.layer, self.kind, self.ids, self.graph.group = key, 0, "", [], ""
         self.combo.setCurrentIndex(max(0, self.combo.findData(key)))
         self.refresh()
         self.graph.fit()
@@ -86,12 +92,32 @@ class AnimatorPanel(QWidget):
         self.lists.show_controller(controller, self.layer)
         self.graph.show_layer(layer)
         self.side.show_item(controller, layer, self.kind, self.ids)
+        self._show_path()
         if not controller:
             call(self.note.setText, tr("animator.empty"))
         self.note.setVisible(not controller)
 
+    def _show_path(self):
+        """Где мы: «Base Layer › Air › Fall». По каждому слову можно щёлкнуть."""
+        layer = self.controller["layers"][self.layer] if self.controller else None
+        names = [(g, layer["groups"][g]["name"] if g else layer["name"]) for g in groups.chain(layer, self.graph.group)] if layer else []
+        if names == self.path_shown:
+            return
+        self.path_shown = names
+        while self.path.count():
+            if old := self.path.takeAt(0).widget():
+                old.hide()
+                old.deleteLater()           # не сразу: сигнал мог прийти от неё
+        for n, (key, name) in enumerate(names):
+            button = QToolButton()
+            button.setText(("› " if n else "") + name)
+            button.setAutoRaise(True)
+            button.clicked.connect(lambda _=False, k=key: self.graph.enter(k))
+            self.path.addWidget(button)
+        self.path.addStretch()
+
     def _choose_layer(self, number):
-        self.layer, self.kind, self.ids = number, "", []
+        self.layer, self.kind, self.ids, self.graph.group = number, "", [], ""
         self.refresh()
         self.graph.fit()
 

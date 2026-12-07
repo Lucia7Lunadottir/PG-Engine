@@ -138,4 +138,95 @@ public sealed class ControllerTests
         Assert.True(Vector3.Distance(bones[1].Translation, -Vector3.UnitZ) < 1e-4f);                                // рука не оторвалась
         Assert.True(Quaternion.Dot(Quaternion.CreateFromRotationMatrix(bones[1]), Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2 + 1)) > .999f);
     }
+
+    // --- группы -----------------------------------------------------------------------------------------
+    private const string Groups = """
+        {"parameters":[{"name":"Fly","type":"Bool"},{"name":"Fast","type":"Bool"},{"name":"Dash","type":"Trigger"},{"name":"Land","type":"Bool"}],
+         "layers":[{"name":"Base","default":"idle","states":{
+            "idle":{"name":"Idle","motions":[{"clip":"a"}]},
+            "walk":{"name":"Walk","motions":[{"clip":"a"}]},
+            "hover":{"name":"Hover","group":"air","behaviours":[{"type":"X","values":{}}],"motions":[{"clip":"a"}]},
+            "soar":{"name":"Soar","group":"air","motions":[{"clip":"a"}]},
+            "dive":{"name":"Dive","group":"fall","motions":[{"clip":"a"}]}},
+          "groups":{"air":{"name":"Air","default":"hover"},"fall":{"name":"Fall","parent":"air","default":"dive"}},
+          "transitions":[
+            {"from":"idle","to":"air","conditions":[{"parameter":"Fly","mode":"If"}],"duration":0},
+            {"from":"entry:air","to":"soar","conditions":[{"parameter":"Fast","mode":"If"}]},
+            {"from":"entry:air","to":"fall","conditions":[{"parameter":"Dash","mode":"If"}]},
+            {"from":"hover","to":"exit","conditions":[{"parameter":"Fly","mode":"IfNot"}],"duration":0},
+            {"from":"dive","to":"exit","conditions":[{"parameter":"Fly","mode":"IfNot"}],"duration":0},
+            {"from":"air","to":"walk","conditions":[{"parameter":"Land","mode":"If"}]}]}]}
+        """;
+
+    [Theory]
+    [InlineData("", "Hover")]
+    [InlineData("Fast", "Soar")]
+    [InlineData("Dash", "Dive")]            // группа внутри группы
+    public void GroupStartsFromEntry(string on, string expected)
+    {
+        var p = Make(Groups);
+        if (on.Length > 0) p.Set(on, 1);
+        p.Set("Fly", 1);
+        p.Step(.01f);
+        Assert.Equal(expected, State(p));
+        Assert.Equal(0, p.Values[p.Controller.Find("Dash")]);       // триггер погас, хотя сработал по дороге
+    }
+
+    [Theory]
+    [InlineData("", "Idle")]                // стрелок из группы нет — в начало того, что снаружи
+    [InlineData("Land", "Walk")]
+    public void ExitLeavesGroup(string on, string expected)
+    {
+        var p = Make(Groups);
+        p.Set("Fly", 1);
+        p.Step(.01f);
+        if (on.Length > 0) p.Set(on, 1);
+        p.Set("Fly", 0);
+        p.Step(.01f);
+        Assert.Equal(expected, State(p));
+    }
+
+    [Fact]
+    public void InnerExitGoesToOuterGroup()
+    {
+        var p = Make(Groups);
+        p.Set("Dash", 1);
+        p.Set("Fly", 1);
+        p.Step(.01f);
+        p.Set("Fly", 0);
+        p.Step(.01f);
+        Assert.Equal("Hover", State(p));
+    }
+
+    [Fact]
+    public void EventsCoverStatesAndGroups()
+    {
+        var p = Make(Groups);
+        p.Remember = true;
+        string Log() => string.Join(' ', p.TakeEvents().Select(e => (e.Enter ? "+" : "-") + (e.Group >= 0 ? "#" + p.Controller.Layers[0].Groups[e.Group].Name : p.Controller.Layers[0].States[e.State].Name)));
+        p.Step(.01f);
+        Assert.Equal("+Idle", Log());
+        p.Set("Dash", 1);
+        p.Set("Fly", 1);
+        p.Step(.01f);
+        Assert.Equal("+#Air +#Fall +Dive -Idle", Log());
+        p.Set("Fly", 0);
+        p.Step(.01f);
+        Assert.Equal("+Hover -Dive -#Fall", Log());                 // из Air не выходили
+        p.Step(.01f);
+        Assert.Equal("+Idle -Hover -#Air", Log());
+        Assert.Equal("X", p.Controller.Layers[0].States[2].Scripts[0].Type);
+    }
+
+    [Theory]
+    [InlineData("""{"a":{"parent":"b","default":"b"},"b":{"parent":"a","default":"a"}}""")]
+    [InlineData("""{"a":{"parent":"a","default":"exit"}}""")]
+    [InlineData("""{"a":5,"b":null,"c":{"default":7}}""")]
+    public void BrokenGroupsDoNotHang(string groups)
+    {
+        var p = Make("{\"layers\":[{\"default\":\"a\",\"groups\":" + groups + ",\"states\":{\"s\":{\"name\":\"S\",\"group\":\"a\"},\"z\":{\"name\":\"Z\"}},\"transitions\":[{\"from\":\"s\",\"to\":\"exit\",\"exitTime\":0.5},{\"from\":\"any\",\"to\":\"a\",\"exitTime\":0.1},{\"from\":\"z\",\"to\":\"exit\",\"exitTime\":0.5}]}]}");
+        p.Remember = true;
+        Run(p, 3);
+        Assert.True(p.StateOf(0) >= 0);
+    }
 }

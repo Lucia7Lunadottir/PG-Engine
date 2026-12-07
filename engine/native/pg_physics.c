@@ -32,7 +32,7 @@ typedef struct
 } pg_body_desc;
 
 typedef struct { int user; float position[3], rotation[4], velocity[3]; } pg_move;
-typedef struct { int a, b, sensor; } pg_touch;
+typedef struct { int a, b, sensor, end; } pg_touch;
 typedef struct { int hit, user; float point[3], normal[3], fraction; } pg_hit;
 
 static b3Vec3 vec( const float* v ) { return (b3Vec3){ v[0], v[1], v[2] }; }
@@ -216,26 +216,41 @@ PG_API int pg_moves( pg_world* w, pg_move* out, int max )
 	return n;
 }
 
+// Сначала начала, потом концы: коснулись и тут же отлетели — будет и то, и другое.
 PG_API int pg_touches( pg_world* w, pg_touch* out, int max )
 {
 	int n = 0;
-	b3ContactEvents contacts = b3World_GetContactEvents( w->id );
-	for ( int i = 0; i < contacts.beginCount && n < max; ++i )
-		out[n++] = (pg_touch){ user_of( contacts.beginEvents[i].shapeIdA ), user_of( contacts.beginEvents[i].shapeIdB ), 0 };
-	b3SensorEvents sensors = b3World_GetSensorEvents( w->id );
-	for ( int i = 0; i < sensors.beginCount && n < max; ++i )
-		out[n++] = (pg_touch){ user_of( sensors.beginEvents[i].sensorShapeId ), user_of( sensors.beginEvents[i].visitorShapeId ), 1 };
+	b3ContactEvents c = b3World_GetContactEvents( w->id );
+	b3SensorEvents s = b3World_GetSensorEvents( w->id );
+	for ( int i = 0; i < c.beginCount && n < max; ++i )
+		out[n++] = (pg_touch){ user_of( c.beginEvents[i].shapeIdA ), user_of( c.beginEvents[i].shapeIdB ), 0, 0 };
+	for ( int i = 0; i < s.beginCount && n < max; ++i )
+		out[n++] = (pg_touch){ user_of( s.beginEvents[i].sensorShapeId ), user_of( s.beginEvents[i].visitorShapeId ), 1, 0 };
+	for ( int i = 0; i < c.endCount && n < max; ++i )
+		out[n++] = (pg_touch){ user_of( c.endEvents[i].shapeIdA ), user_of( c.endEvents[i].shapeIdB ), 0, 1 };
+	for ( int i = 0; i < s.endCount && n < max; ++i )
+		out[n++] = (pg_touch){ user_of( s.endEvents[i].sensorShapeId ), user_of( s.endEvents[i].visitorShapeId ), 1, 1 };
 	return n;
 }
 
-PG_API pg_hit pg_ray( pg_world* w, const float* origin, const float* way )
+typedef struct { int* list; int count, max; } pg_found;
+
+static bool add_found( b3ShapeId shape, void* context )
 {
-	b3RayResult r = b3World_CastRayClosest( w->id, pos( origin ), vec( way ), b3DefaultQueryFilter() );
-	if ( !r.hit ) return (pg_hit){ 0 };
-	return (pg_hit){ 1, user_of( r.shapeId ), { (float)r.point.x, (float)r.point.y, (float)r.point.z },
-					 { r.normal.x, r.normal.y, r.normal.z }, r.fraction };
+	pg_found* f = context;
+	if ( !b3Shape_IsSensor( shape ) && f->count < f->max ) f->list[f->count++] = user_of( shape );
+	return f->count < f->max;
 }
 
+// Кто внутри шара.
+PG_API int pg_inside( pg_world* w, const float* center, float radius, int* out, int max )
+{
+	pg_found found = { out, 0, max };
+	b3Vec3 zero = { 0, 0, 0 };
+	b3ShapeProxy ball = { &zero, 1, radius };
+	b3World_OverlapShape( w->id, pos( center ), &ball, b3DefaultQueryFilter(), add_found, &found );
+	return found.count;
+}
 
 // --- персонаж ------------------------------------------------------------------------------
 #define PG_PLANES 24

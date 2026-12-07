@@ -1,17 +1,18 @@
 """Читает Animator Controller из Unity (.controller, сохранённый текстом) и переводит в .pgcontroller.
 
 Переводится: параметры, слои, состояния, стрелки с условиями, Blend Tree по одному параметру, вложенные автоматы
-(они становятся обычными состояниями с именем «Автомат/Состояние»). Не переводятся скрипты состояний и 2D Blend Tree.
+(группы) и скрипты состояний: имя класса и значения полей, сам C# переносится отдельно. Не переводится 2D Blend Tree.
 """
 from pathlib import Path
 import re
 
-from . import controller as c
+from . import controller as c, controller_groups as groups
 
 DOCUMENT = re.compile(r"^--- !u!(\d+) &(-?\d+).*\n", re.M)
 KINDS = {"1": "Float", "3": "Int", "4": "Bool", "9": "Trigger"}
 MODES = {"1": "If", "2": "IfNot", "3": "Greater", "4": "Less", "6": "Equals", "7": "NotEqual"}
 STATE, TRANSITION, MACHINE, ENTRY, TREE, CONTROLLER = "1102", "1101", "1107", "1109", "206", "91"
+SCRIPT = "114"
 DEPTH = 8                       # вложенность автоматов и деревьев
 
 
@@ -60,6 +61,14 @@ def _items(block):
     return [p for p in re.split(rf"^ {{{indent}}}- ", block, flags=re.M) if p.strip()]
 
 
+def _value(text):
+    text = text.strip().strip("'\"")
+    try:
+        return float(text) if "." in text or "e" in text.lower() else int(text)
+    except ValueError:
+        return text
+
+
 class _Reader:
     def __init__(self, text, clips):
         parts = DOCUMENT.split(text)
@@ -87,45 +96,63 @@ class _Reader:
         if _ref(item, "m_Mask")[1]:
             self.lost.add(f"AvatarMask ({one['name']})")
         root = self.root = _ref(item, "m_StateMachine")[0]
-        self._machine(one, root, "", 0, 0, 0)
-        one["default"] = self._default(root) if self._default(root) in one["states"] else next(iter(one["states"]), "")
-        one["transitions"] = [t for t in one["transitions"] if t["to"] in one["states"] and (t["from"] == c.ANY or t["from"] in one["states"])]
-        return one
+        self._machine(one, root, "", 0)
+        one["default"] = _ref(self._text(root, MACHINE), "m_DefaultState")[0]
+        return groups.clean(one)
 
-    def _default(self, machine, depth=0):
-        """Первое состояние автомата; если оно во вложенном — внутрь."""
-        text = self._text(machine, MACHINE)
-        own = _ref(text, "m_DefaultState")[0]
-        if self._text(own, STATE) or depth > DEPTH:
-            return own
-        children = [_ref(i, "m_StateMachine")[0] for i in _items(_block(text, "m_ChildStateMachines"))]
-        return next((d for child in children if self._text(d := self._default(child, depth + 1), STATE)), "0")
-
-    def _machine(self, one, i, prefix, x, y, depth):
+    def _machine(self, one, i, where, depth):
+        """where — id группы, в которую он превратился; у самого слоя — пусто."""
         text = self._text(i, MACHINE)
         if not text or depth > DEPTH:
             return
         for item in _items(_block(text, "m_ChildStates")):
-            at = re.search(r"m_Position: \{x: ([-\d.]+), y: ([-\d.]+)", item)
-            self._state(one, _ref(item, "m_State")[0], prefix, x + float(at[1]) if at else x, y + float(at[2]) if at else y)
+            self._state(one, _ref(item, "m_State")[0], where, *self._place(item))
         for ref in re.findall(r"fileID: (-?\d+)", _block(text, "m_AnyStateTransitions")):
             self._transition(one, ref, c.ANY)
+        for ref in re.findall(r"fileID: (-?\d+)", _block(text, "m_EntryTransitions")):
+            self._transition(one, ref, groups.ENTRY + where)
         for item in _items(_block(text, "m_ChildStateMachines")):
-            at = re.search(r"m_Position: \{x: ([-\d.]+), y: ([-\d.]+)", item)
             child = _ref(item, "m_StateMachine")[0]
-            name = _field(self._text(child, MACHINE), "m_Name")
-            self._machine(one, child, f"{prefix}{name}/", x + (float(at[1]) if at else 0) + 260, y + (float(at[2]) if at else 0), depth + 1)
+            inner = self._text(child, MACHINE)
+            if inner and child not in one["groups"]:
+                one["groups"][child] = {**groups.group(_field(inner, "m_Name"), *self._place(item), where), "default": _ref(inner, "m_DefaultState")[0], "behaviours": self._scripts(inner)}
+                self._machine(one, child, child, depth + 1)
+        start = None            # стрелки от групп: «first: группа, second: стрелки»
+        for word, ref in re.findall(r"(first: |- )\{fileID: (-?\d+)", _block(text, "m_StateMachineTransitions").replace("- first", "first")):
+            if word == "first: ":
+                start = ref
+            elif start in one["groups"]:
+                self._transition(one, ref, start)
 
-    def _state(self, one, i, prefix, x, y):
+    @staticmethod
+    def _place(item):
+        at = re.search(r"m_Position: \{x: ([-\d.]+), y: ([-\d.]+)", item)
+        return (float(at[1]), float(at[2])) if at else (0.0, 0.0)
+
+    def _state(self, one, i, where, x, y):
         text = self._text(i, STATE)
         if not text:
             return
         motions, blend = self._motion(_ref(text, "m_Motion"), 0)
         on = _field(text, "m_SpeedParameterActive") == "1"
-        one["states"][i] = {"name": prefix + _field(text, "m_Name"), "x": x, "y": y, "motions": motions, "blend": blend,
+        one["states"][i] = {**c.state(_field(text, "m_Name"), x, y), "motions": motions, "blend": blend, "group": where, "behaviours": self._scripts(text),
                             "speed": _number(text, "m_Speed", 1.0), "speedParameter": _field(text, "m_SpeedParameter") if on else ""}
         for ref in re.findall(r"fileID: (-?\d+)", _block(text, "m_Transitions")):
             self._transition(one, ref, i)
+
+    def _scripts(self, text):
+        """Скрипты состояния: имя класса и простые поля. Сам класс на C# надо перенести отдельно."""
+        result = []
+        for ref in re.findall(r"fileID: (-?\d+)", _block(text, "m_StateMachineBehaviours")):
+            body = self._text(ref, SCRIPT)
+            name = _field(body, "m_EditorClassIdentifier").rpartition("::")[2]
+            if not name:
+                self.lost.add("StateMachineBehaviour")
+                continue
+            fields = body[body.index("m_EditorClassIdentifier"):].splitlines()[1:]
+            pairs = (re.match(r"^  (\w+): ([^{\[].*)$", line) for line in fields)
+            result.append({"type": name, "values": {p[1]: _value(p[2]) for p in pairs if p}})
+        return result
 
     def _motion(self, ref, depth):
         """([клипы], параметр Blend Tree)."""
@@ -147,12 +174,12 @@ class _Reader:
         return motions, _field(text, "m_BlendParameter")
 
     def _transition(self, one, i, start):
-        text = self._text(i, TRANSITION)
+        text = self._text(i, TRANSITION) or self._text(i, ENTRY)
         if not text or _field(text, "m_Mute") == "1":
             return
         end, machine = _ref(text, "m_DstState")[0], _ref(text, "m_DstStateMachine")[0]
         if not self._text(end, STATE):
-            end = self._default(machine if self._text(machine, MACHINE) else self.root)         # выход из вложенного автомата — к началу слоя
+            end = _ref(self._text(machine, MACHINE), "m_DefaultState")[0] if machine == self.root else machine if self._text(machine, MACHINE) else groups.EXIT
         conditions = [{"parameter": _field(item, "m_ConditionEvent"), "mode": MODES.get(_field(item, "m_ConditionMode"), "If"), "value": _number(item, "m_EventTreshold")}
                       for item in _items(_block(text, "m_Conditions"))]
         one["transitions"].append({**c.transition(start, end), "conditions": conditions, "duration": _number(text, "m_TransitionDuration"),
@@ -167,6 +194,4 @@ def convert(path, project):
     lost = set(reader.lost)
     if reader.missing:
         lost.add(f"{len(reader.missing)} clips")
-    if any(kind == "114" for kind, _t in reader.docs.values()):
-        lost.add("StateMachineBehaviour")
     return result, lost

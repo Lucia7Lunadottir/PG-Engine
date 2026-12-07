@@ -1,112 +1,24 @@
 """Холст «Аниматора»: состояния-плашки и стрелки между ними."""
-import math
-
 from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainterPath, QPainterPathStroker, QPen, QPolygonF
-from PyQt6.QtWidgets import QGraphicsItem, QMenu
+from PyQt6.QtWidgets import QMenu
 
-from ..core import controller as ctl
-from ..kit import qt, tr
+from ..core import controller as ctl, controller_groups as groups
+from ..kit import tr
+from .animator_items import FIXED, HEIGHT, WIDTH, ArrowItem, StateItem
 from .canvas import CanvasView
 
-WIDTH, HEIGHT, SIDE = 180, 42, 7        # SIDE — на сколько расходятся встречные стрелки
 MIN_SCALE = .6                          # мельче надписи не видно
-ANY_AT = QPointF(-260, -120)
-
-
-class StateItem(QGraphicsItem):
-    def __init__(self, view, key):
-        super().__init__()
-        self.view, self.key, self.data, self.first, self.live = view, key, {"name": ""}, False, None
-        flags = QGraphicsItem.GraphicsItemFlag
-        self.setFlags(flags.ItemIsMovable | flags.ItemIsSelectable | flags.ItemSendsGeometryChanges)
-
-    def boundingRect(self):
-        return QRectF(-3, -3, WIDTH + 6, HEIGHT + 6)
-
-    def middle(self):
-        return self.pos() + QPointF(WIDTH / 2, HEIGHT / 2)
-
-    def show(self, data, first):
-        self.data, self.first = data, first
-        self.setToolTip(data["name"])
-        self.update()
-
-    def paint(self, p, _option, _widget=None):
-        color = QColor("#45a89a") if self.key == ctl.ANY else QColor("#c9822f") if self.first else qt.theme_color("surface1")
-        p.setPen(QPen(qt.theme_color("accent") if self.isSelected() else qt.theme_color("crust"), 3 if self.isSelected() else 1.5))
-        p.setBrush(color)
-        box = QRectF(0, 0, WIDTH, HEIGHT)
-        p.drawRoundedRect(box, 6, 6)
-        if self.live is not None:               # играет сейчас
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor("#4aa3ff"))
-            p.drawRoundedRect(QRectF(4, HEIGHT - 9, (WIDTH - 8) * min(1.0, max(.03, self.live)), 5), 2, 2)
-        p.setPen(QColor("white") if color.lightnessF() < .6 else QColor("black"))
-        name = p.fontMetrics().elidedText(self.data["name"], Qt.TextElideMode.ElideMiddle, WIDTH - 14)
-        p.drawText(box, Qt.AlignmentFlag.AlignCenter, name)
-
-    def itemChange(self, change, value):
-        if change == QGraphicsItem.GraphicsItemChange.ItemPositionHasChanged:
-            self.view.place_arrows()
-        return super().itemChange(change, value)
-
-    def mouseReleaseEvent(self, e):
-        super().mouseReleaseEvent(e)
-        self.view.commit_positions()
-
-
-class ArrowItem(QGraphicsItem):
-    """Все стрелки между двумя состояниями в одну сторону: как в Unity, рисуются одной, с тремя наконечниками."""
-
-    def __init__(self, view, start, end):
-        super().__init__()
-        self.view, self.start, self.end, self.ids, self.a, self.b, self.live = view, start, end, [], QPointF(), QPointF(), None
-        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
-        self.setZValue(-1)
-
-    def place(self):
-        a, b = self.view.states[self.start].middle(), self.view.states[self.end].middle()
-        way = b - a
-        length = math.hypot(way.x(), way.y())
-        side = QPointF(-way.y(), way.x()) / length * SIDE if length > 1 else QPointF(0, -HEIGHT)
-        self.prepareGeometryChange()
-        self.a, self.b = a + side, b + side
-
-    def _line(self):
-        path = QPainterPath(self.a)
-        path.lineTo(self.b)
-        return path
-
-    def boundingRect(self):
-        return QRectF(self.a, self.b).normalized().adjusted(-12, -12, 12, 12)
-
-    def shape(self):
-        stroker = QPainterPathStroker()
-        stroker.setWidth(13)
-        return stroker.createStroke(self._line())
-
-    def paint(self, p, _option, _widget=None):
-        color = qt.theme_color("accent") if self.isSelected() else QColor("#4aa3ff") if self.live else qt.theme_color("subtext")
-        p.setPen(QPen(color, 3 if self.isSelected() or self.live else 2))
-        p.drawLine(self.a, self.b)
-        way = self.b - self.a
-        length = math.hypot(way.x(), way.y()) or 1
-        way, side = way / length, QPointF(-way.y(), way.x()) / length
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(color)
-        for n in range(min(3, len(self.ids))):
-            tip = (self.a + self.b) / 2 + way * (8 + (n - (min(3, len(self.ids)) - 1) / 2) * 13)
-            p.drawPolygon(QPolygonF([tip, tip - way * 14 + side * 7, tip - way * 14 - side * 7]))
+GAP = 60
 
 
 class AnimatorGraph(CanvasView):
-    picked = pyqtSignal(str, list)          # "state", "transition" или "" и их id
+    picked = pyqtSignal(str, list)          # "state", "group", "transition" или "" и их id
     edited = pyqtSignal(object)             # новый слой
+    entered = pyqtSignal()                  # открыли другую группу
 
     def __init__(self):
         super().__init__()
-        self.layer, self.states, self.arrows, self.busy, self.wire = None, {}, {}, False, None
+        self.layer, self.states, self.arrows, self.busy, self.wire, self.group = None, {}, {}, False, None, ""
         self.setSceneRect(-8000, -8000, 16000, 16000)
         self.setMouseTracking(True)
         self.scene().selectionChanged.connect(self._selected)
@@ -114,33 +26,66 @@ class AnimatorGraph(CanvasView):
     # --- данные -> холст --------------------------------------------------------------
     def show_layer(self, layer):
         self.busy, self.layer = True, layer
-        wanted = {ctl.ANY: {"name": "Any State"}, **layer["states"]} if layer else {}
-        for key in [k for k in self.states if k not in wanted]:
+        if not layer or self.group not in layer["groups"]:
+            self.group = ""
+        inside = {k: v for kind in ("states", "groups") for k, v in layer[kind].items() if groups.home(layer, k) == self.group} if layer else {}
+        fixed = [k for k in FIXED if layer and (self.group or k != groups.UP)]
+        for key in [k for k in self.states if k not in inside and k not in fixed]:
             self.scene().removeItem(self.states.pop(key))
-        for key, data in wanted.items():
-            if key not in self.states:
-                self.states[key] = StateItem(self, key)
-                self.scene().addItem(self.states[key])
-                if key == ctl.ANY:
-                    self.states[key].setPos(ANY_AT)
-            self.states[key].show(data, bool(layer) and key == layer["default"])
-            if key != ctl.ANY:
-                self.states[key].setPos(data["x"], data["y"])
+        first = (layer["groups"][self.group]["default"] if self.group else layer["default"]) if layer else ""
+        for key, data in inside.items():
+            self._item(key).show(data, key == first or (bool(first) and groups.shown(layer, first, self.group) == key), key in layer["groups"])
+            self.states[key].setPos(data["x"], data["y"])
+        self._fixed(fixed, inside)
         self._arrows(layer["transitions"] if layer else ())
         self.busy = False
         self.place_arrows()
 
+    def _item(self, key):
+        if key not in self.states:
+            self.states[key] = StateItem(self, key)
+            self.scene().addItem(self.states[key])
+        return self.states[key]
+
+    def _fixed(self, keys, inside):
+        """Entry, Any State и Exit — по краям, чтобы не накрыть состояния."""
+        left = min((d["x"] for d in inside.values()), default=0) - WIDTH - GAP
+        right = max((d["x"] for d in inside.values()), default=0) + WIDTH + GAP
+        top = min((d["y"] for d in inside.values()), default=0)
+        for n, key in enumerate(keys):
+            new = key not in self.states
+            outside = groups.home(self.layer, self.group)
+            name = f"↑ {self.layer['groups'][outside]['name'] if outside else self.layer['name']}" if key == groups.UP else FIXED[key][0]
+            self._item(key).show({"name": name}, False, False)
+            if new:
+                self.states[key].setPos(right if key == groups.EXIT else left, top + n * (HEIGHT + 18))
+
+    def enter(self, key):
+        """Открыть группу; UP — выйти наружу, "" — сам слой."""
+        if not self.layer:
+            return
+        self.group = groups.home(self.layer, self.group) if key == groups.UP else key
+        for item in self.states.values():
+            self.scene().removeItem(item)
+        for arrow in self.arrows.values():
+            self.scene().removeItem(arrow)
+        self.states, self.arrows = {}, {}
+        self.show_layer(self.layer)
+        self.fit()
+        self.entered.emit()
+
     def _arrows(self, transitions):
-        groups = {}
+        found = {}
         for t in transitions:
-            groups.setdefault((t["from"], t["to"]), []).append(t["id"])
-        for ends in [e for e in self.arrows if e not in groups]:
-            self.scene().removeItem(self.arrows.pop(ends))
-        for ends, ids in groups.items():
-            if ends not in self.arrows:
-                self.arrows[ends] = ArrowItem(self, *ends)
-                self.scene().addItem(self.arrows[ends])
-            self.arrows[ends].ids = ids
+            if (pair := groups.ends(self.layer, t, self.group)) and pair[0] in self.states and pair[1] in self.states:
+                found.setdefault(pair, []).append(t["id"])
+        for pair in [e for e in self.arrows if e not in found]:
+            self.scene().removeItem(self.arrows.pop(pair))
+        for pair, ids in found.items():
+            if pair not in self.arrows:
+                self.arrows[pair] = ArrowItem(self, *pair)
+                self.scene().addItem(self.arrows[pair])
+            self.arrows[pair].ids = ids
 
     def place_arrows(self):
         if not self.busy:
@@ -165,31 +110,50 @@ class AnimatorGraph(CanvasView):
     def show_live(self, order, state, next_state, progress):
         """Что сейчас играет. order — id состояний по порядку, как их нумерует движок."""
         def key(n):
-            return order[n] if 0 <= n < len(order) else None
+            i = order[n] if 0 <= n < len(order) else None
+            return groups.shown(self.layer, i, self.group) if i and self.layer and i in self.layer["states"] else None
+        now, then = key(state), key(next_state)
         for name, item in self.states.items():
-            item.live = progress if name == key(state) and next_state < 0 else (1 - progress if name == key(state) else progress if name == key(next_state) else None)
+            item.live = progress if name == now and then in (None, now) else 1 - progress if name == now else progress if name == then else None
             item.update()
         for ends, arrow in self.arrows.items():
-            arrow.live = next_state >= 0 and ends[1] == key(next_state) and ends[0] in (key(state), ctl.ANY)
+            arrow.live = then is not None and ends[1] == then and ends[0] in (now, ctl.ANY)
         self.viewport().update()
 
     # --- действия человека -------------------------------------------------------------------
     def _selected(self):
         items = self.scene().selectedItems()
-        kind = "state" if items and isinstance(items[-1], StateItem) else "transition" if items else ""
-        self.picked.emit(kind, [items[-1].key] if kind == "state" else list(items[-1].ids) if items else [])
+        if not items:
+            return self.picked.emit("", [])
+        one = items[-1]
+        if isinstance(one, ArrowItem):
+            return self.picked.emit("transition", list(one.ids))
+        self.picked.emit("group" if one.group else "state", [one.key] if one.key not in FIXED else [])
+
+    def chosen(self):
+        """Выделенные состояния и группы."""
+        return [i.key for i in self.scene().selectedItems() if isinstance(i, StateItem) and i.key not in FIXED]
 
     def commit_positions(self):
         layer = self.layer
         for key, item in self.states.items():
-            if key in layer["states"] and (layer["states"][key]["x"], layer["states"][key]["y"]) != (item.x(), item.y()):
-                layer = ctl.set_state(layer, key, x=item.x(), y=item.y())
+            data = layer["states"].get(key) or layer["groups"].get(key)
+            if data and (data["x"], data["y"]) != (item.x(), item.y()):
+                layer = groups.move(layer, key, x=item.x(), y=item.y())
         if layer is not self.layer:
             self.edited.emit(layer)
 
     def add_state(self, at, clip=""):
         name = clip.rsplit("/", 1)[-1].rsplit("#", 1)[-1].rsplit(".", 1)[0] if clip else str(tr("animator.state"))
-        self.edited.emit(ctl.add_state(self.layer, ctl.state(name, at.x(), at.y(), clip))[0])
+        self.edited.emit(ctl.add_state(self.layer, {**ctl.state(name, at.x(), at.y(), clip), "group": self.group})[0])
+
+    def add_group(self, at):
+        self.edited.emit(groups.add(self.layer, groups.group(str(tr("animator.group")), at.x(), at.y(), self.group))[0])
+
+    def gather(self):
+        """Выделенное — в новую группу."""
+        if keys := self.chosen():
+            self.edited.emit(groups.gather(self.layer, keys, self.group, str(tr("animator.group")))[0])
 
     def remove_selected(self):
         layer = self.layer
@@ -197,7 +161,9 @@ class AnimatorGraph(CanvasView):
             if isinstance(item, ArrowItem):
                 for i in item.ids:
                     layer = ctl.remove_transition(layer, i)
-            elif item.key != ctl.ANY:
+            elif item.key in layer["groups"]:
+                layer = groups.remove(layer, item.key)
+            elif item.key in layer["states"]:
                 layer = ctl.remove_state(layer, item.key)
         self.edited.emit(layer)
 
@@ -224,11 +190,17 @@ class AnimatorGraph(CanvasView):
         menu, item, at = QMenu(self), self.state_at(e.pos()), self.mapToScene(e.pos())
         if item is None:
             menu.addAction(str(tr("animator.new_state")), lambda: self.add_state(at))
-        else:
+            menu.addAction(str(tr("animator.new_group")), lambda: self.add_group(at))
+        elif item.key not in (groups.EXIT, groups.UP):
             menu.addAction(str(tr("animator.new_transition")), lambda: self.start_wire(item))
-            if item.key != ctl.ANY:
-                menu.addAction(str(tr("animator.make_default")), lambda: self.edited.emit({**self.layer, "default": item.key}))
-        if self.scene().selectedItems():
+        if item is not None and item.key not in FIXED:
+            menu.addAction(str(tr("animator.make_default")), lambda: self.edited.emit(groups.set_default(self.layer, self.group, item.key)))
+        if item is not None and item.group:
+            menu.addAction(str(tr("animator.open_group")), lambda: self.enter(item.key))
+            menu.addAction(str(tr("animator.dissolve")), lambda: self.edited.emit(groups.dissolve(self.layer, item.key)))
+        if self.chosen():
+            menu.addAction(str(tr("animator.gather")), self.gather)
+        if self.chosen() or any(isinstance(i, ArrowItem) for i in self.scene().selectedItems()):
             menu.addAction(str(tr("edit.delete")), self.remove_selected)
         menu.exec(e.globalPos())
 
@@ -242,7 +214,26 @@ class AnimatorGraph(CanvasView):
             start, self.wire = self.wire, None
             self.viewport().unsetCursor()
             end = self.state_at(e.position().toPoint())
-            if end is not None and end.key not in (ctl.ANY, start):
-                self.edited.emit(ctl.connect(self.layer, start, end.key)[0])
+            if end is not None:
+                self.connect_to(start, end.key, e.globalPosition().toPoint())
             return
         super().mousePressEvent(e)
+
+    def connect_to(self, start, end, at=None):
+        """Стрелка между двумя плашками. Ведём наружу — спросить, куда именно."""
+        if end == groups.UP:
+            return self._ask_outside(start, at)
+        if end == groups.ENTRY:
+            return None
+        begin = groups.ENTRY + self.group if start == groups.ENTRY else start
+        if end != start and groups.known(self.layer, {"from": begin, "to": end}):
+            self.edited.emit(ctl.connect(self.layer, begin, end)[0])
+
+    def _ask_outside(self, start, at):
+        menu, layer = QMenu(self), self.layer
+        for key in [k for k in (*layer["states"], *layer["groups"]) if groups.shown(layer, k, self.group) == groups.UP and k not in groups.chain(layer, self.group)]:
+            path = [layer["groups"][g]["name"] for g in groups.chain(layer, groups.home(layer, key))[1:]]
+            name = (layer["states"].get(key) or layer["groups"][key])["name"]
+            menu.addAction(" / ".join([*path, name]), lambda k=key: self.connect_to(start, k))
+        if not menu.isEmpty():
+            menu.exec(at)

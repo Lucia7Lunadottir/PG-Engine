@@ -7,23 +7,30 @@ namespace PG.EditorHost;
 /// <summary>Рассказывает редактору, какие компоненты есть в коде игры и какие у них поля.</summary>
 public static class Describer
 {
+    /// <summary>Так редактор отличает скрипт состояния от компонента.</summary>
+    private const string StatePrefix = "state:";
+
     public static string Describe(GameCode code)
     {
         var result = new Dictionary<string, Dictionary<string, object>>();
         foreach (var component in code.Components)
-        {
-            var fields = new Dictionary<string, object>();
-            var sample = Activator.CreateInstance(component.Type)!;
-            foreach (var field in component.Type.GetFields(BindingFlags.Public | BindingFlags.Instance))
-            {
-                if (field.IsInitOnly || field.GetCustomAttribute<HideInInspectorAttribute>() is not null || Field(field, field.GetValue(sample)) is not { } about) continue;
-                if (field.GetCustomAttribute<HeaderAttribute>() is { } header) fields[header.Text] = new Dictionary<string, object> { ["kind"] = "header", ["default"] = "" };
-                if (field.GetCustomAttribute<TooltipAttribute>() is { } tip) about["tip"] = tip.Text;
-                fields[field.Name] = about;
-            }
-            result[component.Name] = fields;
-        }
+            result[component.Name] = Fields(component.Type, component.Type.GetFields(BindingFlags.Public | BindingFlags.Instance));
+        foreach (var (name, type) in code.Behaviours) result[StatePrefix + name] = Fields(type, StateMachineBehaviour.FieldsOf(type));
         return JsonSerializer.Serialize(result);
+    }
+
+    private static Dictionary<string, object> Fields(Type type, IEnumerable<FieldInfo> list)
+    {
+        var fields = new Dictionary<string, object>();
+        var sample = Activator.CreateInstance(type)!;
+        foreach (var field in list)
+        {
+            if (field.IsInitOnly || field.GetCustomAttribute<HideInInspectorAttribute>() is not null || Field(field, field.GetValue(sample)) is not { } about) continue;
+            if (field.GetCustomAttribute<HeaderAttribute>() is { } header) fields[header.Text] = new Dictionary<string, object> { ["kind"] = "header", ["default"] = "" };
+            if (field.GetCustomAttribute<TooltipAttribute>() is { } tip) about["tip"] = tip.Text;
+            fields[field.Name] = about;
+        }
+        return fields;
     }
 
     private static Dictionary<string, object>? Field(FieldInfo field, object? value)

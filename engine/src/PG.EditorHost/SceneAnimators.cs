@@ -9,7 +9,7 @@ using Stride.Engine;
 namespace PG.EditorHost;
 
 /// <summary>Выбирает анимации объектов с Animator. Сами кости считает видеокарта.</summary>
-public sealed class SceneAnimators(World world, SceneView view, AssetLibrary assets)
+public sealed class SceneAnimators(World world, SceneView view, AssetLibrary assets, GameCode? code)
 {
     private const float AirAfter = .12f, DefaultRun = 4.5f, SpeedTime = .08f;      // на кочке герой не успевает «полететь»
 
@@ -21,7 +21,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         public readonly ClipPlayer Player = new();
         public readonly ClipRange[] Ranges = new ClipRange[Enum.GetValues<Activity>().Length];
         public readonly List<(int Shape, float[] Frames)>[] Faces = Enum.GetValues<Activity>().Select(_ => new List<(int, float[])>()).ToArray();
-        public bool HasFaces;
+        public bool HasFaces, Attached;
         public SkinPose? Pose;
         public BatchedModel? Model;
         public ControllerActor? Controller;
@@ -62,6 +62,11 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
             {
                 actor.Model = view.Find(id)?.Get<BatchedModel>();
                 actor.Entity = world.Find(id) ?? default;
+                if (code is not null && !actor.Attached && !actor.Entity.IsNull && actor.Controller is { } c)
+                {
+                    actor.Attached = true;
+                    c.Attach(actor.Entity.GetComponent<Animator>().Parameters, new ObjectLink(actor.Entity), code, Missing, (name, e) => Failed?.Invoke(name, e));
+                }
             }
             if (actor.Entity.IsNull) continue;
             if (actor.Model?.Pose is not { } pose)
@@ -76,6 +81,11 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         if (ready.Count < Many)
             foreach (var actor in ready) Play(actor, delta);
         else Parallel.For(0, ready.Count, Threads, i => Play(ready[i], delta));
+        if (!told && missing.Count > 0) Problem?.Invoke("anim.no_script", string.Join(", ", missing.Order()));
+        told = true;
+        if (delta <= 0) return;
+        foreach (var actor in ready)
+            if (!actor.Entity.IsNull) actor.Controller?.Scripts?.Run(actor.Entity.GetComponent<Animator>());
     }
 
     /// <summary>Дверь, лифт, монетка: костей нет, движется сам объект.</summary>
@@ -187,6 +197,15 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
             actor.HasFaces |= list.Count > 0;
         }
     }
+
+    private readonly HashSet<string> missing = [];
+
+    private bool told;
+
+    private void Missing(string script) => told &= !missing.Add(script);
+
+    /// <summary>Сломался скрипт состояния.</summary>
+    public event Action<string, Exception>? Failed;
 
     /// <summary>Ключ сообщения и файл.</summary>
     public event Action<string, string>? Problem;

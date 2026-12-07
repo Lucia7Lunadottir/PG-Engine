@@ -28,6 +28,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         world?.Dispose();
         world = World.Current = new World(code);
         world.Failed += (system, e) => Messages.Send(new { type = "error", text = $"{system}: {e.Message}\n{UserLines(e)}" });
+        world.Destroyed += Gone;
         world.Input.Load(actions);
         if (!preview) input.Start(world.Input, Assets.Folder);
         world.Load(SceneView.Records);
@@ -38,12 +39,26 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
             physics = new ScenePhysics(world, SceneView);
             physics.Start();
         }
-        animators = new SceneAnimators(world, SceneView, Assets);
+        animators = new SceneAnimators(world, SceneView, Assets, preview ? null : code);
+        animators.Failed += (name, e) => Messages.Send(new { type = "error", text = $"{name}: {e.Message}\n{UserLines(e)}" });
         if (!preview) animators.Problem += (key, file) => Messages.Send(new { type = "error", key, text = file });
         animators.Load();
         FindCamera();
         if (cameraId is null && !preview && !Characters.Any(world)) Messages.Send(new { type = "error", key = "play.no_camera" });
         clock.Restart();
+    }
+
+    /// <summary>Код игры убрал объекты: пусть исчезнут и с экрана.</summary>
+    private void Gone(IReadOnlyList<string> ids)
+    {
+        using var changes = JsonSerializer.SerializeToDocument(ids.ToDictionary(id => id, _ => (string?)null));
+        SceneView.Apply(changes.RootElement);
+        foreach (var id in ids)
+        {
+            physics?.Update(id);
+            animators?.Update(id);
+        }
+        FindCamera();
     }
 
     protected override void SceneChanged(IEnumerable<string> ids)

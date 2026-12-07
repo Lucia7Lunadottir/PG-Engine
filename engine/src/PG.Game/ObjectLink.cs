@@ -3,13 +3,23 @@ using Friflo.Engine.ECS;
 
 namespace PG;
 
-/// <summary>Ссылка на другой объект сцены. В «Свойствах» — поле, куда объект перетаскивают.</summary>
-public readonly struct ObjectLink(string id)
+/// <summary>Ссылка на объект сцены. В «Свойствах» — поле, куда объект перетаскивают. Параметр метода — «я сам».</summary>
+public readonly struct ObjectLink
 {
-    private Entity Entity => World.Current is { } world && id is { Length: > 0 } && world.Find(id) is { IsNull: false } found ? found : default;
+    private readonly string? id;
+    private readonly Entity direct;
+
+    public ObjectLink(string id) => this.id = id;
+
+    public ObjectLink(Entity entity) => direct = entity;
+
+    internal Entity Entity => !direct.IsNull ? direct : World.Current is { } world && id is { Length: > 0 } && world.Find(id) is { IsNull: false } found ? found : default;
 
     /// <summary>Объект выбран и ещё жив.</summary>
     public bool Exists => !Entity.IsNull;
+
+    /// <summary>Имя в списке объектов.</summary>
+    public string Name => World.Current?.NameOf(Entity) ?? "";
 
     /// <summary>Где он; ноль, если его нет.</summary>
     public Vector3 Position => Has<Transform>() ? Entity.GetComponent<Transform>().Position : Vector3.Zero;
@@ -18,4 +28,13 @@ public readonly struct ObjectLink(string id)
 
     /// <summary>Компонент объекта: <c>Target.Get&lt;Health&gt;().Value</c>. Сначала проверь Has или Exists.</summary>
     public T Get<T>() where T : struct, IComponent => Has<T>() ? Entity.GetComponent<T>() : default;
+
+    /// <summary>Записать компонент обратно: <c>var h = link.Get&lt;Health&gt;(); h.Value -= 1; link.Set(h);</c>. Нет такого — ничего не делает.</summary>
+    public void Set<T>(T value) where T : struct, IComponent
+    {
+        if (Has<T>()) Entity.GetComponent<T>() = value;
+    }
+
+    /// <summary>Убрать объект из игры вместе с детьми. Исчезнет в конце кадра; сцена в редакторе не меняется.</summary>
+    public void Destroy() => World.Current?.Destroy(Entity);
 }

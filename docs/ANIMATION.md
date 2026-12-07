@@ -40,8 +40,29 @@
 
 Из кода: `animator.SetFloat("Move", 1)`, `SetBool`, `SetTrigger`; `animator.State` — что играет.
 
-Не переводится: скрипты на состояниях, маски слоёв (Avatar Mask), 2D Blend Tree. Вложенные автоматы становятся
-обычными состояниями с именем через черту.
+Не переводится: маски слоёв (Avatar Mask) и 2D Blend Tree.
+
+**Группы (Sub-State Machine).** Правая кнопка → «Новая группа», или выдели состояния → «Сложить в группу». Двойной щелчок
+открывает группу, строка над холстом возвращает назад. Стрелка в группу попадает на Entry; Exit выводит наружу.
+
+**Скрипты состояний (StateMachineBehaviour).** Класс пишется в Scripts, вешается справа на состояние или группу:
+
+```csharp
+public sealed class Attack : StateMachineBehaviour
+{
+    [SerializeField] private float minTime = .15f;
+
+    public override void OnStateUpdate(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
+    {
+        if (stateInfo.NormalizedTime > minTime) animator.SetTrigger("Hit");
+    }
+}
+```
+
+Методы называются как в Unity: `OnStateEnter`, `OnStateUpdate`, `OnStateExit`, `OnStateMachineEnter`, `OnStateMachineExit`.
+При переводе `.controller` имена классов и значения полей сохраняются. Сам C# переносишь ты; когда класс с таким именем
+появится в Scripts, значения встанут на место. Отличия: `animator.gameObject` → `animator.Object`,
+`stateInfo.normalizedTime` → `stateInfo.NormalizedTime`. У каждого персонажа свой экземпляр скрипта.
 
 Обычно всё считает видеокарта. Если поверх играет слой, который двигает кости, позу этого персонажа смешивает процессор.
 
