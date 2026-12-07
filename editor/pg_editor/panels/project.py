@@ -6,6 +6,7 @@ from PyQt6.QtGui import QAction, QDesktopServices
 from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QLineEdit, QListView, QMenu, QSlider, QSplitter, QStackedWidget,
                              QToolButton, QTreeView, QVBoxLayout, QWidget)
 
+from ..core import schema
 from ..core.mime import ENTITY, entity_ids
 from ..kit import call, qt, tr
 from ..widgets.file_icons import FileIcons
@@ -40,6 +41,7 @@ class ProjectPanel(QWidget):
     place_model = pyqtSignal(str)
     convert_requested = pyqtSignal(str)
     material_requested = pyqtSignal(str)
+    data_requested = pyqtSignal(str, str)       # в какой папке, какого класса
     entity_dropped = pyqtSignal(list)           # объекты сцены: сделать префаб
     failed = pyqtSignal(str)
 
@@ -255,7 +257,7 @@ class ProjectPanel(QWidget):
             self.open_scene.emit(str(path))
         elif path.suffix == ".pgprefab":
             self.place_prefab.emit(str(path))
-        elif path.suffix == ".pgmat":
+        elif path.suffix in (".pgmat", ".pgdata"):
             self.picked.emit(str(path))
         elif path.suffix.lower() in (".glb", ".gltf"):
             self.place_model.emit(str(path))
@@ -274,6 +276,11 @@ class ProjectPanel(QWidget):
         menu = QMenu(self)
         menu.addAction(str(tr("folder.new")), lambda: self.new_folder(folder))
         menu.addAction(str(tr("material.new")), lambda: self.material_requested.emit(str(folder)))
+        data = menu.addMenu(str(tr("data.new")))
+        for kind in sorted(schema.DATA):
+            data.addAction(kind, lambda k=kind: self.data_requested.emit(str(folder), k))
+        if not schema.DATA:
+            data.addAction(str(tr("data.none"))).setEnabled(False)
         if path.suffix.lower() in CONVERTIBLE:
             menu.addAction(str(tr("model.convert")), lambda: self.convert_requested.emit(str(path)))
         menu.addAction(str(tr("scripts.new")), lambda: self.script_requested.emit(str(folder)))

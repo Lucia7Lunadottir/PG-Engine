@@ -39,6 +39,8 @@ namespace PG.Generators
                 if (field.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "PG.HideInInspectorAttribute")) continue;
                 if (kind is "string" or "string?") body += $"        c.{field.Name} = r.Text(\"{field.Name}\", c.{field.Name} ?? \"\");\n";
                 else if (kind == "PG.ObjectLink") body += $"        c.{field.Name} = new global::PG.ObjectLink(r.Text(\"{field.Name}\", \"\"));\n";
+                else if (kind.StartsWith("PG.DataLink<", System.StringComparison.Ordinal))
+                    body += $"        c.{field.Name} = new {field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}(r.Text(\"{field.Name}\", \"\"));\n";
                 else if (kind == "PG.PrefabLink") body += $"        c.{field.Name} = new global::PG.PrefabLink(r.Text(\"{field.Name}\", \"\"));\n";
                 else if (field.Type.TypeKind == TypeKind.Enum)
                 {

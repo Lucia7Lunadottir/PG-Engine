@@ -420,5 +420,7 @@
  "project.migrate_sure": "Project files will move to Assets, settings to ProjectSettings, cache to Library. Nothing is deleted. Proceed?",
  "project.already_new": "This project already uses Assets, ProjectSettings and Library, or these folders are taken.",
  "project.migrate_failed": "Could not move the project, everything stays as it was.",
- "preset.door": "Door"
+ "preset.door": "Door",
+ "data.new": "New data (.pgdata)",
+ "data.none": "First write a class: public sealed class EnemyData : GameData"
 }

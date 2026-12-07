@@ -8,7 +8,7 @@ namespace PG.EditorHost;
 /// <summary>Управление идущей игрой: клавиши из окна редактора, геймпады, кнопки, которые игрок поменял.</summary>
 public sealed class PlayInput(Messages messages) : IDisposable
 {
-    private const string SaveFile = "PlayerControls.json", Mark = "ProjectSettings/Project.pgproject";
+    private const string SaveFile = "PlayerControls.json";
     private const int TellEvery = 6;
 
     private readonly Gamepads gamepads = new();
@@ -24,7 +24,7 @@ public sealed class PlayInput(Messages messages) : IDisposable
     public void Start(InputActions list, string? folder)
     {
         actions = list;
-        save = folder is null ? null : Path.Combine(Library(folder), SaveFile);
+        save = folder is null ? null : Path.Combine(ProjectFolders.Library(folder), SaveFile);
         try
         {
             if (File.Exists(save)) actions.Rebinds.Text = File.ReadAllText(save);
@@ -35,10 +35,6 @@ public sealed class PlayInput(Messages messages) : IDisposable
         }
         actions.Rebinds.Changed += Save;
     }
-
-    /// <summary>Кэш проекта: рядом с Assets лежит Library, у старых проектов — .pg внутри.</summary>
-    private static string Library(string folder) =>
-        Path.GetFileName(folder) == "Assets" && Path.GetDirectoryName(folder) is { } root && File.Exists(Path.Combine(root, Mark)) ? Path.Combine(root, "Library") : Path.Combine(folder, ".pg");
 
     private void Save()
     {

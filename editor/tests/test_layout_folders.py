@@ -151,3 +151,18 @@ public partial struct Spawner : IComponent
     text = [x for _l, x in win.lines]
     assert any("COIN Coin 30 True True True" in x for x in text) and any("LEFT 0" in x for x in text), text
     assert not errors(win), errors(win)
+
+
+@built
+def test_shader_cache_lives_in_library(tmp_path):
+    import conftest
+    from pg_editor.app.main_window import MainWindow
+    from pg_editor.engine.link import EngineLink
+    w = MainWindow(conftest._themes, EngineLink)
+    w.show()
+    w.workspace.make_project(tmp_path, like_unity=True)
+    w.tabs.setCurrentWidget(w.game_view)
+    wait(lambda: w.game_view.image is not None and any((tmp_path / "Library/Shaders").rglob("*.spv")), 30000)
+    assert [p.name for p in (tmp_path / "Library/Shaders").iterdir()] == ["linux-x64-vulkan"]
+    w.doc.undo.setClean()
+    w.close()

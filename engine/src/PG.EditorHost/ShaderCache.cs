@@ -1,0 +1,77 @@
+using System.Runtime.InteropServices;
+using Stride.Core.IO;
+
+namespace PG.EditorHost;
+
+/// <summary>
+/// Где лежат готовые шейдеры: Library/Shaders/платформа. Имя файла — отпечаток содержимого, а не время: пересборка движка
+/// и смена платформы кэш не сбрасывают. У движка есть и общий запас на все проекты.
+/// </summary>
+public static class ShaderCache
+{
+    private const string Mount = "/cache", Graphics = "vulkan", Half = ".tmp";
+
+    public static string Platform => $"{(OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsAndroid() ? "android" : "linux")}-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}-{Graphics}";
+
+    /// <summary>Общий запас: новый проект не собирает шейдеры движка заново.</summary>
+    private static string Shared => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "pg-engine", "Shaders", Platform);
+
+    private static string? current;
+
+    /// <summary>project — папка файлов игры; null — проекта ещё нет.</summary>
+    public static void Use(string? project)
+    {
+        var folder = project is null ? Shared : Path.Combine(ProjectFolders.Library(project), "Shaders", Platform);
+        if (folder == current) return;
+        try
+        {
+            Directory.CreateDirectory(folder);
+            Copy(Shared, folder);
+            VirtualFileSystem.RemountFileSystem(Mount, folder);
+            current = folder;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"shader cache: {e.Message}");      // не вышло — останется прежнее место
+        }
+    }
+
+    /// <summary>Движок закрывается: новые шейдеры — в общий запас.</summary>
+    public static void Share()
+    {
+        try
+        {
+            if (current is { } folder) Copy(folder, Shared);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"shader cache: {e.Message}");
+        }
+    }
+
+    /// <summary>Только то, чего там ещё нет. Файл появляется под своим именем уже целым: сбой посреди записи кэш не испортит.</summary>
+    private static void Copy(string from, string to)
+    {
+        if (from == to || !Directory.Exists(from)) return;
+        Directory.CreateDirectory(to);
+        foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(to, Path.GetRelativePath(from, file));
+            if (File.Exists(target) || file.EndsWith(Half, StringComparison.Ordinal)) continue;
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            var draft = $"{target}.{Environment.ProcessId}{Half}";
+            File.Copy(file, draft, true);
+            File.Move(draft, target, true);
+        }
+    }
+}
+
+/// <summary>Папки проекта, как в editor/pg_editor/core/layout.py.</summary>
+public static class ProjectFolders
+{
+    private const string Mark = "ProjectSettings/Project.pgproject";
+
+    /// <summary>Кэш: рядом с Assets лежит Library, у старых проектов — .pg внутри.</summary>
+    public static string Library(string folder) =>
+        Path.GetFileName(folder) == "Assets" && Path.GetDirectoryName(folder) is { } root && File.Exists(Path.Combine(root, Mark)) ? Path.Combine(root, "Library") : Path.Combine(folder, ".pg");
+}

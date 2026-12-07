@@ -33,6 +33,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         world.Destroyed += Gone;
         world.Spawning += Appear;
         world.Layers = layers;
+        world.Data.Read = Spawner.Find;
         world.Input.Load(actions);
         if (!preview) input.Start(world.Input, Assets.Folder);
         world.Load(SceneView.Records);
@@ -94,6 +95,13 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
     private PlaySpawner Spawner => spawner ??= new PlaySpawner(() => Assets.Folder, Messages);
 
     protected override void PrefabsChanged(JsonElement prefabs) => Spawner.Use(prefabs);
+
+    protected override void DataChanged(JsonElement files)
+    {
+        Spawner.Use(files);
+        if (world is not null && files.ValueKind == JsonValueKind.Object)
+            foreach (var file in files.EnumerateObject()) world.Data.Change(file.Name, file.Value.Clone());
+    }
 
     protected override void LayersChanged(JsonElement json)
     {

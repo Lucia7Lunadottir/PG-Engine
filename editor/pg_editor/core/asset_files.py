@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from . import model_import, schema
+from . import data_files, model_import, schema
 from .document import write_file
 
 SUFFIX = ".pgmat"
@@ -38,8 +38,17 @@ class MaterialFiles:
             doc.data["models"][key] = model_import.read_settings(path)
         return key
 
+    def open_data(self, doc, path):
+        """Показать документу файл данных. Возвращает его имя."""
+        key = self.key(path)
+        if key not in doc.data["data"]:
+            doc.data["data"][key] = data_files.load(path)
+        return key
+
     def save(self, doc):
         if self.project:
+            for key, item in doc.data["data"].items():
+                data_files.save(self.project / key, item)
             for key, values in doc.data["materials"].items():
                 write_file(self.project / key, values)
             for key, values in doc.data["models"].items():

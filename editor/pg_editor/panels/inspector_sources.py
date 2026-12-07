@@ -60,5 +60,11 @@ class ModelSource(Source):
         yield Group("Model", (), schema.MODEL, None)
 
 
-SOURCES = {"controllers": NoSource(), "models": ModelSource(), "input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "ui": UiSource(),
+class DataSource(Source):
+    def groups(self, items):
+        if len({item["type"] for item in items}) == 1:
+            yield Group(items[-1]["type"], ("values",), schema.DATA.get(items[-1]["type"], ()), None)
+
+
+SOURCES = {"data": DataSource(), "controllers": NoSource(), "models": ModelSource(), "input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "ui": UiSource(),
            "shader": GraphSource("shader"), "vfx": GraphSource("vfx")}

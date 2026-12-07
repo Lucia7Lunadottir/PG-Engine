@@ -3,7 +3,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..core import scene_ops
+from ..core import data_files, scene_ops
 from ..core.sections import SECTIONS
 from ..engine import scripts
 from ..engine.play import PlaySession
@@ -103,6 +103,9 @@ class PlayController(QObject):
         """В коде появились новые поля: дописать их объектам сцены."""
         scene = self.doc.data["scene"]
         SECTIONS["scene"].repair(scene)
+        if data := data_files.refresh(self.doc):
+            self.doc.data["data"].update(data)
+            self.doc.changed.emit("data", set(data))
         self.doc.changed.emit("scene", set(scene))
 
     # --- игра -------------------------------------------------------------------

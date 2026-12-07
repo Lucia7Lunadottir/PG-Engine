@@ -81,3 +81,28 @@ def test_flying_in_russian_layout_is_not_tools(win, keys):
     QTest.mouseRelease(view, Qt.MouseButton.RightButton)
     keys(view, U)
     assert view.tool.name == "rotate"                            # отпустили — снова инструменты
+
+
+# --- развернуть панель ---------------------------------------------------------------------------
+def test_panel_maximizes_and_comes_back(win):
+    from PyQt6.QtCore import QPoint, Qt
+    from PyQt6.QtTest import QTest
+    QApplication.processEvents()
+    before = {name: d.isVisible() for name, d in win.docks.items()}
+    bar, big = win.tabs.tabBar(), win.maximizer
+    QTest.mouseDClick(bar, Qt.MouseButton.LeftButton, pos=bar.tabRect(0).center())
+    QApplication.processEvents()
+    assert big.shown is win.tabs and win.tabs.isVisible() and not any(d.isVisible() for d in win.docks.values())
+    QTest.mouseDClick(bar, Qt.MouseButton.LeftButton, pos=bar.tabRect(0).center())
+    QApplication.processEvents()
+    assert {name: d.isVisible() for name, d in win.docks.items()} == before
+    dock = win.docks["inspector"]
+    QTest.mouseDClick(dock, Qt.MouseButton.LeftButton, pos=QPoint(20, 5))
+    QApplication.processEvents()
+    assert dock.isVisible() and not dock.isFloating() and not win.tabs.isVisible() and dock.width() > win.width() * .9
+    win.reset_layout()
+    QApplication.processEvents()
+    assert win.tabs.isVisible() and {name: d.isVisible() for name, d in win.docks.items()} == before
+    big.toggle(win.docks["hierarchy"])
+    big.toggle_under_mouse()                                     # мышь где угодно: развёрнутое сворачивается
+    assert big.saved is None and win.tabs.isVisible()

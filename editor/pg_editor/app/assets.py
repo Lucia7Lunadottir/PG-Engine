@@ -4,7 +4,7 @@ import shutil
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..core import model_import, presets, schema
+from ..core import data_files, model_import, presets, schema
 from ..core.asset_files import SUFFIX, MaterialFiles
 from ..core.document import write_file
 from ..core.shapes import learn_model
@@ -72,12 +72,23 @@ class AssetActions(QObject):
             return self.workspace.error("file.save_failed", error)
         self.open_settings(path)
 
+    def new_data(self, folder, kind):
+        """Новый файл данных класса kind."""
+        path = free_path(folder, kind, data_files.SUFFIX)
+        try:
+            data_files.save(path, data_files.make(kind))
+        except OSError as error:
+            return self.workspace.error("file.save_failed", error)
+        self.open_settings(path)
+
     def open_settings(self, path):
         """Щёлкнули по файлу: показать в «Свойствах» его настройки."""
         suffix = Path(path).suffix.lower()
         try:
             if suffix == SUFFIX:
                 section, key = "materials", self.files.open(self.doc, path)
+            elif suffix == data_files.SUFFIX:
+                section, key = "data", self.files.open_data(self.doc, path)
             elif suffix in MODELS:
                 section, key = "models", self.files.open_model(self.doc, path)
             else:

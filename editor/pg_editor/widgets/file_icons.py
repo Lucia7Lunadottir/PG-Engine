@@ -4,13 +4,13 @@ from PyQt6.QtWidgets import QFileIconProvider
 
 from .icons import picture
 
-BY_SUFFIX = {"pgscene": "scene", "pgprefab": "prefab", "cs": "script", "pgmat": "material", "anim": "animation", "controller": "hero", "pgcontroller": "hero", "pganim": "animation",
+BY_SUFFIX = {"pgscene": "scene", "pgprefab": "prefab", "cs": "script", "pgmat": "material", "pgdata": "data", "anim": "animation", "controller": "hero", "pgcontroller": "hero", "pganim": "animation",
              **dict.fromkeys(("png", "jpg", "jpeg", "webp", "svg"), "image"),
              **dict.fromkeys(("wav", "ogg", "mp3", "flac"), "audio"),
              **dict.fromkeys(("glb", "gltf", "fbx", "blend", "obj"), "mesh")}
 
 
-COLORS = {"folder": "#d9a94a", "script": "#6cbf6c", "scene": "#5c9ded", "prefab": "#5c9ded", "animation": "#45b8ac", "hero": "#b07ee0", "material": "#e8925a"}
+COLORS = {"folder": "#d9a94a", "script": "#6cbf6c", "scene": "#5c9ded", "prefab": "#5c9ded", "animation": "#45b8ac", "hero": "#b07ee0", "material": "#e8925a", "data": "#d9c84a"}
 
 
 class FileIcons(QFileIconProvider):

@@ -94,8 +94,9 @@ def fill(values, fields):
     return result
 
 
+DATA = {}                       # классы файлов .pgdata: имя -> поля
 BEHAVIOURS = {}                 # скрипты состояний аниматора из C#-кода проекта: имя класса -> поля
-_STATE = "state:"
+_STATE, _DATA = "state:", "data:"
 _BUILT_IN = frozenset(COMPONENTS)
 
 
@@ -107,12 +108,15 @@ def is_project_component(name):
 def set_project_components(raw):
     """Компоненты из C#-кода проекта; прежние компоненты проекта забываются. Встроенные главнее."""
     try:
-        new = {name: _fields(fields) for name, fields in raw.items() if name not in _BUILT_IN and not name.startswith(_STATE)}
+        new = {name: _fields(fields) for name, fields in raw.items() if name not in _BUILT_IN and not name.startswith((_STATE, _DATA))}
+        data = {name.removeprefix(_DATA): _fields(fields) for name, fields in raw.items() if name.startswith(_DATA)}
         states = {name.removeprefix(_STATE): _fields(fields) for name, fields in raw.items() if name.startswith(_STATE)}
     except (AttributeError, TypeError) as error:
         raise ValueError(f"bad component list: {error}") from error
     for name in set(COMPONENTS) - _BUILT_IN:
         del COMPONENTS[name]
     COMPONENTS.update(new)
+    DATA.clear()
+    DATA.update(data)
     BEHAVIOURS.clear()
     BEHAVIOURS.update(states)

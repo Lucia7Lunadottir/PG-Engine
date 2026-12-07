@@ -4,7 +4,7 @@ using PG.Core;
 
 namespace PG.EditorHost;
 
-/// <summary>Находит префабы и готовит их копии для идущей игры.</summary>
+/// <summary>Находит префабы и файлы данных для идущей игры.</summary>
 public sealed class PlaySpawner(Func<string?> folder, Messages messages)
 {
     private readonly Dictionary<string, JsonElement?> known = [];
@@ -14,7 +14,8 @@ public sealed class PlaySpawner(Func<string?> folder, Messages messages)
     public void Use(JsonElement prefabs)
     {
         if (prefabs.ValueKind != JsonValueKind.Object) return;
-        foreach (var p in prefabs.EnumerateObject()) known[p.Name] = p.Value.ValueKind == JsonValueKind.Object ? p.Value.Clone() : null;
+        lock (known)
+            foreach (var p in prefabs.EnumerateObject()) known[p.Name] = p.Value.ValueKind == JsonValueKind.Object ? p.Value.Clone() : null;
     }
 
     /// <summary>Все копии разом: {id: запись}.</summary>
@@ -34,9 +35,14 @@ public sealed class PlaySpawner(Func<string?> folder, Messages messages)
         return all;
     }
 
-    private JsonElement? Find(string name)
+    /// <summary>Содержимое файла проекта; null — нет или испорчен.</summary>
+    public JsonElement? Find(string name)
     {
-        if (known.TryGetValue(name, out var found)) return found;
+        lock (known) return known.TryGetValue(name, out var found) ? found : known[name] = Read(name);      // данные просят из разных потоков
+    }
+
+    private JsonElement? Read(string name)
+    {
         var files = new PG.Rendering.Assets.ProjectFiles();
         if (folder() is { } home) files.Open(home);
         try
@@ -44,13 +50,13 @@ public sealed class PlaySpawner(Func<string?> folder, Messages messages)
             if (files.Find(name) is { } path)
             {
                 using var json = JsonDocument.Parse(File.ReadAllBytes(path));
-                return known[name] = json.RootElement.Clone();
+                return json.RootElement.Clone();
             }
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"{name}: {e.Message}");
         }
-        return known[name] = null;
+        return null;
     }
 }

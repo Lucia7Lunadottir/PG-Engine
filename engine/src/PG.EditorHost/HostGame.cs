@@ -87,7 +87,11 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
             {
                 case "reset":
                     SceneView.Clear();
-                    if (m.TryGetProperty("project", out var project) && project.GetString() is { } folder) Assets.Open(folder);
+                    if (m.TryGetProperty("project", out var project) && project.GetString() is { } folder)
+                    {
+                        Assets.Open(folder);
+                        ShaderCache.Use(Assets.Folder);
+                    }
                     EditMaterials(m);
                     EditModels(m);
                     EditClips(m);
@@ -187,11 +191,15 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     private void UseProject(JsonElement message)
     {
         if (message.TryGetProperty("prefabs", out var prefabs)) PrefabsChanged(prefabs);
+        if (message.TryGetProperty("data", out var data)) DataChanged(data);
         if (message.TryGetProperty("layers", out var layers) && layers.ValueKind == JsonValueKind.Object) LayersChanged(layers);
     }
 
     /// <summary>Префабы, открытые в редакторе.</summary>
     protected virtual void PrefabsChanged(JsonElement prefabs) { }
+
+    /// <summary>Файлы .pgdata, открытые в редакторе.</summary>
+    protected virtual void DataChanged(JsonElement files) { }
 
     /// <summary>Слои проекта.</summary>
     protected virtual void LayersChanged(JsonElement layers) { }

@@ -8,14 +8,15 @@ namespace PG.EditorHost;
 public static class Describer
 {
     /// <summary>Так редактор отличает скрипт состояния от компонента.</summary>
-    private const string StatePrefix = "state:";
+    private const string StatePrefix = "state:", DataPrefix = "data:";
 
     public static string Describe(GameCode code)
     {
         var result = new Dictionary<string, Dictionary<string, object>>();
         foreach (var component in code.Components)
             result[component.Name] = Fields(component.Type, component.Type.GetFields(BindingFlags.Public | BindingFlags.Instance));
-        foreach (var (name, type) in code.Behaviours) result[StatePrefix + name] = Fields(type, StateMachineBehaviour.FieldsOf(type));
+        foreach (var (name, type) in code.Behaviours) result[StatePrefix + name] = Fields(type, ScriptFields.Of(type));
+        foreach (var (name, type) in code.DataTypes) result[DataPrefix + name] = Fields(type, ScriptFields.Of(type));
         return JsonSerializer.Serialize(result);
     }
 
@@ -40,6 +41,7 @@ public static class Describer
             return field.GetCustomAttribute<AssetAttribute>() is { } asset
                 ? new Dictionary<string, object>(About("file", value ?? "")) { ["options"] = asset.Extensions } : About("str", value ?? "");
         if (field.FieldType.IsEnum) return new Dictionary<string, object>(About("enum", value!.ToString()!)) { ["options"] = Enum.GetNames(field.FieldType) };
+        if (ScriptFields.IsDataLink(field.FieldType)) return new Dictionary<string, object>(About("file", "")) { ["options"] = new[] { "pgdata" } };
         var about = value switch
         {
             float f => About("float", f),

@@ -16,6 +16,7 @@ from .controls import ControlsActions
 from .extensions import Extensions
 from .game_dock import GamePlace
 from .layers_window import LayersWindow
+from .maximize import Maximizer
 from .menus import Menus
 from .my_panels import MyPanels
 from ..panels.animation import AnimationPanel
@@ -56,7 +57,7 @@ class MainWindow(QMainWindow):
         self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
         self.panels, self.renames = MyPanels(self), Renames(self.doc, self.workspace, self.files)
         self.search, self.extensions = SearchActions(self), Extensions(self)
-        self.menus = Menus(self)
+        self.menus, self.maximizer = Menus(self), Maximizer(self)
         self._connect()
         self._title()
         for key, restore in (("geometry", self.restoreGeometry), ("layout", self.restoreState)):
@@ -98,31 +99,19 @@ class MainWindow(QMainWindow):
         self.default_layout = self.saveState()
 
     def _connect(self):
+        self._connect_files()
         self.tabs.currentChanged.connect(lambda _i: self.inspector.show_section(self.section))
-        self.files.open_scene.connect(self.workspace.open_scene)
-        self.files.failed.connect(lambda text: self.workspace.error("file.save_failed", text))
         self.workspace.project_opened.connect(self.files.set_root)
-        self.files.script_requested.connect(self.workspace.ask_script)
-        self.files.open_controller.connect(self.animators.open_file)
-        self.files.open_script.connect(lambda path: open_script(path, self.workspace.project))
-        self.files.entity_dropped.connect(self._prefab_from)
         self.inspector.layers_wanted.connect(self.show_layers)
         self.inspector.file_wanted.connect(lambda key: self.assets.open_settings(Path(self.workspace.project) / key))
         self.console.open_code.connect(self._open_place)
         self.inspector.script_wanted.connect(lambda path: open_script(path, self.workspace.project))
-        self.files.picked.connect(lambda path: path.endswith(".cs") and Path(path).is_file() and self.inspector.show_script(path))
         self.inspector.code_wanted.connect(self._open_component)
         self.doc.selected.connect(lambda _section: self._count())
         self.tabs.currentChanged.connect(lambda _i: self._count())
         self.hierarchy.command.connect(self.run_in_scene)
         self.hierarchy.prefab_requested.connect(self.workspace.create_prefab)
-        self.files.place_prefab.connect(lambda path: self.workspace.place_prefab(path, self.viewport.camera.target))
         self.viewport.file_dropped.connect(self.assets.drop)
-        self.files.place_model.connect(lambda path: self.assets.place_model(path, self.viewport.camera.target))
-        self.files.picked.connect(self.assets.open_settings)
-        self.files.files_dropped.connect(self.assets.bring_all)
-        self.files.material_requested.connect(self.assets.new_material)
-        self.files.convert_requested.connect(lambda path: self.assets.convert(path, self.viewport.camera.target))
         self.assets.settings_opened.connect(self.inspector.show_section)
         self.workspace.project_opened.connect(lambda folder: setattr(self.inspector, "project", folder))
         self.doc.selected.connect(self._back_from_material)
@@ -137,6 +126,23 @@ class MainWindow(QMainWindow):
             self.engine.start()
         self.doc.path_changed.connect(self._title)
         self.doc.undo.cleanChanged.connect(self._title)
+
+    def _connect_files(self):
+        """Панель «Проект»."""
+        self.files.open_scene.connect(self.workspace.open_scene)
+        self.files.failed.connect(lambda text: self.workspace.error("file.save_failed", text))
+        self.files.script_requested.connect(self.workspace.ask_script)
+        self.files.open_controller.connect(self.animators.open_file)
+        self.files.open_script.connect(lambda path: open_script(path, self.workspace.project))
+        self.files.entity_dropped.connect(self._prefab_from)
+        self.files.picked.connect(lambda path: path.endswith(".cs") and Path(path).is_file() and self.inspector.show_script(path))
+        self.files.place_prefab.connect(lambda path: self.workspace.place_prefab(path, self.viewport.camera.target))
+        self.files.place_model.connect(lambda path: self.assets.place_model(path, self.viewport.camera.target))
+        self.files.picked.connect(self.assets.open_settings)
+        self.files.files_dropped.connect(self.assets.bring_all)
+        self.files.data_requested.connect(self.assets.new_data)
+        self.files.material_requested.connect(self.assets.new_material)
+        self.files.convert_requested.connect(lambda path: self.assets.convert(path, self.viewport.camera.target))
 
     @property
     def section(self):
@@ -216,6 +222,7 @@ class MainWindow(QMainWindow):
             self.docks["console"].raise_()
 
     def reset_layout(self):
+        self.maximizer.restore()
         self.restoreState(self.default_layout)
         self.game_place.put(self.game_place.beside)
 
@@ -227,6 +234,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         if not self.workspace.can_discard():
             return event.ignore()
+        self.maximizer.restore()            # развёрнутую панель в раскладку не записываем
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("layout", self.saveState())
         self.doc.undo.blockSignals(True)        # иначе стек отмены сообщит о себе уже закрытому окну

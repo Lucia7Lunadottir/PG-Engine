@@ -43,11 +43,15 @@ public sealed class World : IDisposable
     /// <summary>Игра просит поставить копии префабов.</summary>
     public event Action<IReadOnlyList<SpawnOrder>>? Spawning;
 
+    /// <summary>Файлы .pgdata.</summary>
+    public DataStore Data { get; }
+
     public LayerSet Layers { get; set; } = new([], []);
 
     public World(GameCode code)
     {
         readInput = code.ReadInput;
+        Data = new DataStore(code.DataTypes);
         known = [];
         foreach (var component in code.Components) known.TryAdd(component.Name, component);      // движок главнее, как и в «Свойствах»
         Store = new EntityStore { JobRunner = threads };

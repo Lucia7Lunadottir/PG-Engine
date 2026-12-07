@@ -38,7 +38,7 @@ public sealed class StateScripts
                 continue;
             }
             var made = (StateMachineBehaviour)Activator.CreateInstance(type)!;
-            made.Fill(new ComponentReader(script.Values));
+            ScriptFields.Fill(made, new ComponentReader(script.Values));
             if (!where.TryGetValue(key, out var list)) where[key] = list = [];
             list.Add(made);
         }

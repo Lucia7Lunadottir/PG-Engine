@@ -53,7 +53,9 @@ switch (args)
 
 static void Run(FrameMemory memory, Func<FrameMemory, HostGame> create)
 {
+    ShaderCache.Use(null);
     using (memory)
     using (var game = create(memory))
         game.Run(new GameContextHeadless(1280, 720));
+    ShaderCache.Share();
 }

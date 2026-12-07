@@ -161,6 +161,10 @@ class ControllerSection(MaterialSection):
     """Открытые контроллеры анимаций: у каждого свой файл .pgcontroller."""
 
 
+class DataSection(MaterialSection):
+    """Открытые файлы данных .pgdata."""
+
+
 class InputSection(Section):
     """Управление: одно на весь проект, в своём файле."""
     in_scene_file = False
@@ -172,5 +176,5 @@ class InputSection(Section):
         items.clear()
 
 
-SECTIONS = {"controllers": ControllerSection(), "clips": ClipSection(), "models": ModelSection(), "input": InputSection(), "materials": MaterialSection(), "scene": SceneSection(), "prefabs": PrefabSection(), "ui": UiSection(),
+SECTIONS = {"data": DataSection(), "controllers": ControllerSection(), "clips": ClipSection(), "models": ModelSection(), "input": InputSection(), "materials": MaterialSection(), "scene": SceneSection(), "prefabs": PrefabSection(), "ui": UiSection(),
             **{name: GraphSection(types) for name, types in schema.GRAPHS.items()}}
