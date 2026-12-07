@@ -1,4 +1,5 @@
 """Процесс движка, который повторяет за документом: сцена, материалы, папка проекта."""
+from ..core import layers
 from ..core.input_model import ordered
 from .process import HOST, EngineProcess
 
@@ -24,6 +25,7 @@ class SceneSync(EngineProcess):
     def _reset(self):
         self.pending.clear()
         self.send(type="reset", actions=self._actions(), entities=self.doc.data["scene"], materials=self.doc.data["materials"], models=self.doc.data["models"], clips=self.doc.data["clips"], controllers=self.doc.data["controllers"],
+                  prefabs=self.doc.data["prefabs"], layers=layers.load(self.project),
                   **({"project": self.project} if self.project else {}))
 
     def flush(self):
@@ -45,6 +47,8 @@ class SceneSync(EngineProcess):
             self.pending |= ids             # отправим разом перед кадром: мышь двигается чаще, чем рисуются кадры
         elif section == "input":
             self.send(type="actions", actions=self._actions())
+        elif section == "prefabs":
+            self.send(type="prefabs", prefabs=items)
         elif section == "models":
             self.send(type="models", models={i: v for i, v in items.items() if v})
         elif section == "controllers":

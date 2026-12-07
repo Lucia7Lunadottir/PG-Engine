@@ -6,6 +6,7 @@ import shutil
 from PyQt6.QtCore import QProcess, QUrl
 from PyQt6.QtGui import QDesktopServices
 
+from ..core import layout
 from ..engine.scripts import write_project
 
 PROGRAM = "unipy-studio"
@@ -14,7 +15,7 @@ PROGRAM = "unipy-studio"
 def open_script(path, project, line=1):
     write_project(project)
     program = shutil.which(PROGRAM)
-    if not (program and QProcess.startDetached(program, ["--project", str(project), "--file", str(path), "--line", str(line)])[0]):
+    if not (program and QProcess.startDetached(program, ["--project", str(layout.root(project)), "--file", str(path), "--line", str(line)])[0]):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
 

@@ -1,4 +1,4 @@
-"""Сборка C#-скриптов проекта: <проект>/Scripts/*.cs -> <проект>/.pg/bin/Game.dll."""
+"""Сборка C#-скриптов проекта: Scripts/*.cs -> Library/bin/Game.dll (у старых проектов вместо Library — .pg)."""
 import hashlib
 import json
 from pathlib import Path
@@ -7,7 +7,7 @@ from xml.sax.saxutils import escape
 
 from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, pyqtSignal
 
-from ..core import schema
+from ..core import layers, layout, schema
 from .process import HOST
 
 PROBLEM = re.compile(r"^(?P<file>.+?)\((?P<line>\d+),\d+\): (?P<kind>error|warning) (?P<code>\w+): (?P<text>.+?)(?: \[.*)?$")
@@ -44,7 +44,7 @@ ENGINE = """<Project>
     <Reference Include="{folder}/PG.Game.dll" Private="false" />
     <Reference Include="{folder}/PG.Core.dll" Private="false" />
     <Reference Include="{folder}/Friflo.Engine.ECS.dll" Private="false" />
-    <Compile Include="$(MSBuildThisFileDirectory)GameInput.g.cs" Condition="Exists('$(MSBuildThisFileDirectory)GameInput.g.cs')" />
+    <Compile Include="$(MSBuildThisFileDirectory)*.g.cs" />
     <Analyzer Include="{folder}/PG.Generators.dll" />
   </ItemGroup>
 </Project>
@@ -77,12 +77,13 @@ def script_text(name):
 
 def write_project(project, host=HOST):
     """Файлы, по которым C# и UniPy Studio понимают код игры. Существующий Game.csproj не трогаем."""
-    project = Path(project)
-    (project / ".pg").mkdir(exist_ok=True)
-    for name, text in (("Game.csproj", PROJECT), ("Game.slnx", SOLUTION)):
-        if not (project / name).exists():
-            (project / name).write_text(text, encoding="utf-8")
-    engine = project / ".pg/Engine.props"
+    home, library = layout.root(project), layout.library(project)
+    library.mkdir(exist_ok=True)
+    layers.write_code(project)
+    for name, text in (("Game.csproj", layout.rewritten(PROJECT) if layout.is_new(project) else PROJECT), ("Game.slnx", SOLUTION)):
+        if not (home / name).exists():
+            (home / name).write_text(text, encoding="utf-8")
+    engine = library / "Engine.props"
     text = ENGINE.format(folder=escape(str(Path(host).parent), {'"': "&quot;"}))
     if not engine.exists() or engine.read_text(encoding="utf-8") != text:
         engine.write_text(text, encoding="utf-8")
@@ -95,7 +96,7 @@ def has_scripts(project):
 def fingerprint(project, host=HOST):
     """Отпечаток кода: тот же — собирать нечего. Файлы не читаются, хватает имени, времени и размера."""
     project = Path(project)
-    files = [*sorted((project / "Scripts").rglob("*.cs")), project / "Game.csproj", project / ".pg/GameInput.g.cs",
+    files = [*sorted((project / "Scripts").rglob("*.cs")), layout.root(project) / "Game.csproj", *sorted(layout.library(project).glob("*.g.cs")),
              Path(host).parent / "PG.Game.dll", Path(host).parent / "PG.Generators.dll"]
     lines = []
     for path in files:
@@ -106,13 +107,13 @@ def fingerprint(project, host=HOST):
 
 
 def game_dll(project):
-    return Path(project) / ".pg/bin/Game.dll"
+    return layout.library(project) / "bin/Game.dll"
 
 
 def load_components(project):
     """Компоненты, известные с прошлой сборки: код проекта при этом не запускается."""
     try:
-        raw = json.loads((Path(project) / ".pg/components.json").read_text(encoding="utf-8"))
+        raw = json.loads((layout.library(project) / "components.json").read_text(encoding="utf-8"))
         schema.set_project_components(raw)
     except (OSError, ValueError):
         schema.set_project_components({})
@@ -143,13 +144,16 @@ class ScriptBuilder(QObject):
         except OSError as error:
             return self._fail(str(error))
         # пакеты у игры не меняются: искать их заново при каждой сборке незачем
-        known = ["--no-restore"] if (self.project / ".pg/obj/project.assets.json").exists() else []
+        known = ["--no-restore"] if (layout.library(self.project) / "obj/project.assets.json").exists() else []
         self._run(["build", "Game.csproj", "-c", "Release", "-v", "quiet", "--nologo", "-clp:NoSummary", "-p:RunAnalyzers=false", *known], self._compiled)
 
     def _is_fresh(self):
         """С прошлой удачной сборки ничего не изменилось."""
-        mark = self.project / ".pg/built"
+        mark = layout.library(self.project) / "built"
         return game_dll(self.project).exists() and mark.exists() and mark.read_text() == self.print
+
+    def _folder(self):
+        return layout.root(self.project)
 
     def stop(self):
         if self.process:
@@ -164,7 +168,7 @@ class ScriptBuilder(QObject):
         environment.insert("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
         environment.insert("DOTNET_NOLOGO", "1")
         self.process.setProcessEnvironment(environment)
-        self.process.setWorkingDirectory(str(self.project))
+        self.process.setWorkingDirectory(str(self._folder()))
         self.process.finished.connect(lambda code, _status: self._done(code, done))
         self.process.errorOccurred.connect(
             lambda error: error == QProcess.ProcessError.FailedToStart and self._fail("dotnet?"))
@@ -188,7 +192,8 @@ class ScriptBuilder(QObject):
         found = list(dict.fromkeys(m.groups() for m in map(PROBLEM.match, (out + err).splitlines()) if m))
         for file, line, kind, number, text in found:
             path = Path(file)
-            name = path.relative_to(self.project) if path.is_relative_to(self.project) else path.name
+            home = layout.root(self.project)
+            name = path.relative_to(home) if path.is_relative_to(home) else path.name
             self.problem.emit(kind == "error", f"{name}:{line}  {text}  ({number})")
         if code != 0:
             known = any(kind == "error" for _f, _l, kind, _n, _t in found)
@@ -203,8 +208,8 @@ class ScriptBuilder(QObject):
         try:
             raw = json.loads(out)
             schema.set_project_components(raw)
-            (self.project / ".pg/components.json").write_text(json.dumps(raw, indent=1), encoding="utf-8")
-            (self.project / ".pg/built").write_text(self.print)
+            (layout.library(self.project) / "components.json").write_text(json.dumps(raw, indent=1), encoding="utf-8")
+            (layout.library(self.project) / "built").write_text(self.print)
         except (ValueError, OSError) as error:
             return self._fail(err.strip()[-1500:] or str(error))
         self.built.emit()

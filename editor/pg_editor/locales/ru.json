@@ -407,5 +407,17 @@
  "animator.open_group": "Открыть группу",
  "animator.gather": "Сложить в группу",
  "animator.dissolve": "Разобрать группу",
- "anim.no_script": "Нет скриптов состояний аниматора, нужны классы в Scripts:"
+ "anim.no_script": "Нет скриптов состояний аниматора, нужны классы в Scripts:",
+ "layers.title": "Слои и теги…",
+ "layers.layer": "Слой",
+ "layers.layers": "Слои",
+ "layers.layers_hint": "У объекта один слой. По слоям решается, кто с кем сталкивается и кого видит луч.",
+ "layers.tags": "Теги",
+ "layers.tags_hint": "Тегов у объекта может быть сколько угодно. По ним его находят в коде.",
+ "layers.matrix": "Кто с кем сталкивается",
+ "layers.edit": "Изменить список…",
+ "project.migrate": "Перенести в Assets, ProjectSettings, Library…",
+ "project.migrate_sure": "Файлы проекта переедут в папку Assets, настройки — в ProjectSettings, кэш — в Library. Ничего не удаляется. Переносим?",
+ "project.already_new": "Этот проект уже разложен по Assets, ProjectSettings и Library, или такие папки в нём заняты.",
+ "project.migrate_failed": "Перенести не получилось, всё осталось как было."
 }

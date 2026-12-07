@@ -5,7 +5,7 @@ import re
 from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox
 
-from ..core import presets, prefabs
+from ..core import layout, presets, prefabs
 from ..core.document import Document
 from ..core.prefab_files import SUFFIX, PrefabFiles
 from ..engine.scripts import script_text, write_project
@@ -100,17 +100,18 @@ class Workspace(QObject):
     def new_project(self):
         folder = QFileDialog.getExistingDirectory(self.window, str(tr("file.new_project")))
         if folder and self.can_discard():
-            self.make_project(folder)
+            self.make_project(folder, like_unity=True)
 
     def open_project(self):
         folder = QFileDialog.getExistingDirectory(self.window, str(tr("file.open_project")))
         if folder and self.can_discard():
             self.show_project(folder)
 
-    def make_project(self, folder):
+    def make_project(self, folder, like_unity=False):
         """Создать папки и первую сцену; существующие файлы не трогаем."""
-        scene = Path(folder) / "Scenes" / "Main.pgscene"
         try:
+            folder = layout.prepare(folder) if like_unity else layout.content(folder)
+            scene = Path(folder) / "Scenes" / "Main.pgscene"
             for name in FOLDERS:
                 (Path(folder) / name).mkdir(exist_ok=True)
             if not scene.exists():
@@ -122,7 +123,7 @@ class Workspace(QObject):
         self.show_project(folder)
 
     def show_project(self, folder):
-        folder = Path(folder)                   # окно выбора папки KDE дописывает черту на конце, Path её убирает
+        folder = layout.content(folder)         # окно выбора папки KDE дописывает черту на конце, Path её убирает
         self.project = str(folder)
         self.prefabs.open_project(folder)
         try:
@@ -133,6 +134,19 @@ class Workspace(QObject):
         main = Path(folder) / "Scenes" / "Main.pgscene"
         if not (main.exists() and self.load(main)):
             self.doc.reset(presets.starter(self.doc))   # чтобы Ctrl+S не записал сцену прошлого проекта
+
+    def migrate(self):
+        """Старый проект — в Assets, ProjectSettings и Library."""
+        if not self.project or not layout.can_migrate(self.project):
+            return self.explain("project.already_new" if self.project else "assets.no_project")
+        sure = QMessageBox.question(self.window, "PG Engine", str(tr("project.migrate_sure")))
+        if sure != QMessageBox.StandardButton.Yes or not self.can_discard():
+            return
+        try:
+            layout.migrate(self.project)
+        except (OSError, ValueError) as error:
+            return self.error("project.migrate_failed", error)
+        self.show_project(self.project)
 
     # --- префабы --------------------------------------------------------------
     def create_prefab(self):

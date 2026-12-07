@@ -49,6 +49,10 @@ class SceneSection(Section):
             if source is not None and not (isinstance(source, dict) and all(
                     isinstance(source.get(k), str) for k in ("prefab", "id"))):
                 del item["source"]
+            if not isinstance(item.get("layer", ""), str):
+                del item["layer"]
+            if "tags" in item and not (isinstance(item["tags"], list) and all(isinstance(t, str) for t in item["tags"])):
+                del item["tags"]
             components = item["components"]
             off = item.pop("off", None)
             if isinstance(off, list) and (off := sorted(n for n in off if isinstance(n, str) and n in components and n != "Transform")):

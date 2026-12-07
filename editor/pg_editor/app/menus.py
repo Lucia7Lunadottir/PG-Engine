@@ -72,6 +72,7 @@ class Menus:
         self._action(menu, "file.new_scene", work.new_scene, "Ctrl+N")
         self.save = self._action(menu, "file.save", work.save, "Ctrl+S")
         self._action(menu, "file.save_as", work.save_as, "Ctrl+Shift+S")
+        self._action(menu, "project.migrate", work.migrate)
         menu.addSeparator()
         self._action(menu, "file.quit", self.window.close, "Ctrl+Q")
 
@@ -85,6 +86,7 @@ class Menus:
         menu.addSeparator()
         self._commands(menu, commands.EDIT)
         menu.addSeparator()
+        self._action(menu, "layers.title", self.window.show_layers)
         self._action(menu, "picker.everywhere", self.window.search.everywhere, "Ctrl+K")
         self._action(menu, "edit.focus", self.window.viewport.focus_selection, "F")
 

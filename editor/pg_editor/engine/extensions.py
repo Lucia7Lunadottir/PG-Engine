@@ -9,6 +9,7 @@ from xml.sax.saxutils import escape
 
 from PyQt6.QtCore import QObject, QProcess, pyqtSignal
 
+from ..core import layout
 from .process import HOST
 from .scripts import ScriptBuilder
 
@@ -83,17 +84,17 @@ def has_extensions(project):
 
 
 def dll(project):
-    return Path(project) / ".pg/editor/Editor.dll"
+    return layout.library(project) / "editor/Editor.dll"
 
 
 def write_project(project, host=HOST):
     """Файлы, по которым C# и UniPy Studio понимают расширения. Свой Editor.csproj не затираем."""
     project = Path(project)
-    (project / ".pg").mkdir(exist_ok=True)
+    layout.library(project).mkdir(exist_ok=True)
     (project / "Editor").mkdir(exist_ok=True)
     if not (project / "Editor/Editor.csproj").exists():
-        (project / "Editor/Editor.csproj").write_text(PROJECT, encoding="utf-8")
-    text, path = ENGINE.format(folder=escape(str(Path(host).parent), {'"': "&quot;"})), project / ".pg/Editor.props"
+        (project / "Editor/Editor.csproj").write_text(layout.rewritten(PROJECT) if layout.is_new(project) else PROJECT, encoding="utf-8")
+    text, path = ENGINE.format(folder=escape(str(Path(host).parent), {'"': "&quot;"})), layout.library(project) / "Editor.props"
     if not path.exists() or path.read_text(encoding="utf-8") != text:
         path.write_text(text, encoding="utf-8")
 
@@ -117,13 +118,16 @@ def trust_mark(project):
 
 
 class ExtensionBuilder(ScriptBuilder):
+    def _folder(self):
+        return self.project
+
     def build(self, project):
         if self.busy:
             return
         self.project = Path(project)
         try:
             write_project(self.project, self.host)
-            self.print, mark = fingerprint(self.project, self.host), self.project / ".pg/editor-built"
+            self.print, mark = fingerprint(self.project, self.host), layout.library(self.project) / "editor-built"
             if dll(self.project).exists() and mark.exists() and mark.read_text() == self.print:
                 return self.built.emit()
         except OSError as error:
@@ -131,7 +135,7 @@ class ExtensionBuilder(ScriptBuilder):
         self._run(["build", "Editor/Editor.csproj", "-c", "Release", "-v", "quiet", "--nologo", "-clp:NoSummary", "-p:RunAnalyzers=false"], self._compiled)
 
     def _after(self):
-        (self.project / ".pg/editor-built").write_text(self.print)
+        (layout.library(self.project) / "editor-built").write_text(self.print)
         self.built.emit()
 
 

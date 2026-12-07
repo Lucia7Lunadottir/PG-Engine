@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QEvent, QSettings, Qt
 from PyQt6.QtWidgets import QDockWidget, QMainWindow, QTabWidget
 
-from ..core import presets
+from ..core import layout, presets
 from ..core.document import Document
 from ..core.prefabs import PrefabError
 from ..kit import call, qt, tr
@@ -15,6 +15,7 @@ from .code_editor import find_component, open_script
 from .controls import ControlsActions
 from .extensions import Extensions
 from .game_dock import GamePlace
+from .layers_window import LayersWindow
 from .menus import Menus
 from .my_panels import MyPanels
 from ..panels.animation import AnimationPanel
@@ -105,6 +106,7 @@ class MainWindow(QMainWindow):
         self.files.open_controller.connect(self.animators.open_file)
         self.files.open_script.connect(lambda path: open_script(path, self.workspace.project))
         self.files.entity_dropped.connect(self._prefab_from)
+        self.inspector.layers_wanted.connect(self.show_layers)
         self.inspector.file_wanted.connect(lambda key: self.assets.open_settings(Path(self.workspace.project) / key))
         self.console.open_code.connect(self._open_place)
         self.inspector.script_wanted.connect(lambda path: open_script(path, self.workspace.project))
@@ -140,6 +142,15 @@ class MainWindow(QMainWindow):
     def section(self):
         return self.tabs.currentWidget().section
 
+    def show_layers(self):
+        if not self.workspace.project:
+            return self.workspace.explain("assets.no_project")
+        window = LayersWindow(self.workspace.project, self)
+        window.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        window.changed.connect(self.inspector.refresh)
+        window.open()
+        return window
+
     def _open_component(self, name):
         if found := find_component(self.workspace.project, name):
             open_script(found[0], self.workspace.project, found[1])
@@ -150,7 +161,7 @@ class MainWindow(QMainWindow):
 
     def _open_place(self, file, line):
         """Двойной щелчок по ошибке: открыть файл на этой строке."""
-        path = Path(self.workspace.project or "") / file
+        path = layout.root(self.workspace.project or "") / file
         if path.is_file():
             open_script(str(path), self.workspace.project, line)
 

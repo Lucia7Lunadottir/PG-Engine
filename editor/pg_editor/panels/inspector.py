@@ -15,6 +15,7 @@ from ..widgets.code_view import CodeView
 from .add_component import AddComponentPopup
 from .component_card import ComponentCard
 from .inspector_sources import SOURCES
+from .layer_row import LayerRow
 from .model_contents import ModelContents
 from .prefab_bar import PrefabBar
 
@@ -24,6 +25,7 @@ MERGE_TIME = .8                 # секунд: правки одного пол
 class InspectorPanel(QScrollArea):
     code_wanted = pyqtSignal(str)
     script_wanted = pyqtSignal(str)     # открыть скрипт в редакторе кода
+    layers_wanted = pyqtSignal()        # настроить слои и теги
     file_wanted = pyqtSignal(str)       # открыть настройки файла проекта
 
     def __init__(self, doc):
@@ -76,6 +78,7 @@ class InspectorPanel(QScrollArea):
             if not self.name.hasFocus() or self.name.text() != items[-1]["name"]:
                 self.name.setText(items[-1]["name"])
             self.active.setChecked(items[-1]["active"])
+            self.layer_row.show_item(items[-1])
             self.prefab.refresh()
 
     def _build(self, items, groups, header):
@@ -88,6 +91,11 @@ class InspectorPanel(QScrollArea):
             column.addWidget(note)
         if header:
             column.addLayout(self._header())
+            self.layer_row, ids = LayerRow(self.project), list(self.ids)
+            self.layer_row.edited.connect(lambda what, value: self._patch(ids, (what,), value))
+            self.layer_row.settings_wanted.connect(self.layers_wanted)
+            if not any(item["folder"] for item in items):
+                column.addWidget(self.layer_row)
             self.prefab = PrefabBar(self.doc, self.item_id)
             column.addWidget(self.prefab)
         elif self.ids:

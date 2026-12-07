@@ -1,0 +1,153 @@
+"""Папки Assets / ProjectSettings / Library, слои, теги и префабы из кода."""
+import json
+import os
+
+import pytest
+
+from helpers import pony
+from pg_editor.app.layers_window import LayersWindow
+from pg_editor.core import layers, layout, prefabs, presets
+from pg_editor.engine import scripts
+from test_engine import built, wait
+from test_play import build, errors, game, pause, play          # noqa: F401
+
+
+def old_project(win, folder):
+    win.workspace.make_project(folder)
+    win.input_editor.add()
+    (folder / "Models/Deep").mkdir()
+    (folder / "Models/Deep/a.txt").write_text("модель")
+    (folder / "Scripts/Mover.cs").write_text(scripts.script_text("Mover"))
+    (folder / ".git").mkdir()
+    win.workspace.save()
+
+
+def tree(folder):
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file() and not any(x in (".pg", "Library") for x in p.relative_to(folder).parts)}
+
+
+def test_migration_keeps_every_file(win, tmp_path, monkeypatch):
+    old_project(win, tmp_path)
+    before = tree(tmp_path)
+    monkeypatch.setattr("pg_editor.app.workspace.QMessageBox.question", lambda *a: __import__("PyQt6.QtWidgets", fromlist=["QMessageBox"]).QMessageBox.StandardButton.Yes)
+    scene = json.dumps(win.doc.data["scene"], sort_keys=True)
+    win.workspace.migrate()
+    assert win.workspace.project == str(tmp_path / "Assets") and json.dumps(win.doc.data["scene"], sort_keys=True) == scene
+    after = tree(tmp_path)
+    for name, data in before.items():
+        home = name if name in ("Game.csproj", "Game.slnx") else f"ProjectSettings/{name}" if name == "Input.pginput" else f"Assets/{name}"
+        assert home in after and (after[home] == data or name == "Game.csproj"), name
+    text = after["Game.csproj"].decode()
+    assert 'Include="Assets/Scripts/**/*.cs"' in text and "Library/bin/" in text and ".pg/" not in text
+    assert (tmp_path / ".git").is_dir() and "/Library/" in (tmp_path / ".gitignore").read_text()
+    assert any(a["name"] == "Action1" for a in win.doc.data["input"].values())
+    told = []
+    monkeypatch.setattr("pg_editor.app.workspace.QMessageBox.information", lambda *a: told.append(a[-1]))
+    win.workspace.migrate()
+    assert told                                                  # второй раз не переносится
+    win.workspace.show_project(str(tmp_path) + "/")              # и открывается, какую папку ни выбери
+    assert win.workspace.project == str(tmp_path / "Assets")
+    win.workspace.show_project(tmp_path / "Assets")
+    assert win.workspace.project == str(tmp_path / "Assets")
+
+
+def test_failed_migration_puts_everything_back(win, tmp_path, monkeypatch):
+    old_project(win, tmp_path)
+    before, real, count = tree(tmp_path), os.rename, [0]
+
+    def rename(a, b):
+        count[0] += 1
+        if count[0] == 4:
+            raise OSError("диск полон")
+        real(a, b)
+    monkeypatch.setattr("pg_editor.core.layout.os.rename", rename)
+    with pytest.raises(OSError):
+        layout.migrate(tmp_path)
+    assert tree(tmp_path) == before and layout.can_migrate(tmp_path)
+
+
+def test_unity_project_is_not_mistaken_for_ours(tmp_path):
+    for name in ("Assets", "ProjectSettings", "Library"):
+        (tmp_path / name).mkdir()
+    assert layout.content(tmp_path) == tmp_path and not layout.can_migrate(tmp_path)
+    assert layout.library(tmp_path / "Assets") == tmp_path / "Assets/.pg"
+
+
+# --- слои и теги ---------------------------------------------------------------------------------
+def test_layers_window_and_inspector(win, tmp_path, monkeypatch):
+    win.workspace.make_project(tmp_path, like_unity=True)
+    window = win.show_layers()
+    for name in ("Enemy", "Wall"):
+        window.layer_list.added.emit(name)
+    window.tag_list.added.emit("Player")
+    window.boxes["Enemy", "Wall"].click()
+    assert json.loads((tmp_path / "ProjectSettings/Layers.pglayers").read_text()) == {"layers": ["Enemy", "Wall"], "ignore": [["Enemy", "Wall"]], "tags": ["Player"]}
+    code = (tmp_path / "Library/GameLayers.g.cs").read_text()
+    assert 'PG.Layer Enemy = new("Enemy")' in code and 'PG.Tag Player = new("Player")' in code
+    window.layer_list.removed.emit("Wall")
+    assert layers.load(tmp_path / "Assets")["ignore"] == []
+    win.doc.select("scene", [pony(win)])
+    row = win.inspector.layer_row
+    row._chosen(row.box.findText("Enemy"))
+    row.toggle("Player", True)
+    item = win.doc.data["scene"][pony(win)]
+    assert item["layer"] == "Enemy" and item["tags"] == ["Player"] and win.inspector.layer_row.tags.text() == "Player"
+    win.workspace.save()
+    win.workspace.load(tmp_path / "Assets/Scenes/Main.pgscene")
+    assert win.doc.data["scene"][pony(win)]["layer"] == "Enemy"
+    window.close()
+
+
+@pytest.mark.parametrize("raw", ["", "[]", '{"layers": 5}', '{"layers": ["bad name", 7, "Good", "Good"], "ignore": [["Good", "Lost"], 3], "tags": [null]}'])
+def test_broken_layers_file(tmp_path, raw):
+    (tmp_path / layers.FILE).write_text(raw)
+    assert layers.load(tmp_path)["layers"] in ([], ["Good"]) and layers.load(tmp_path)["ignore"] == []
+    assert not any(layers.valid_name(n) for n in ("Default", "враг", "a", "A B", ""))
+
+
+# --- игра ------------------------------------------------------------------------------------------
+@built
+def test_spawn_layers_tags_in_new_layout(win, tmp_path, game):   # noqa: F811
+    """Весь путь в новой раскладке: сборка, префаб из кода, слой, тег, удаление копии."""
+    folder = tmp_path / "Новый проект"
+    folder.mkdir()
+    win.workspace.make_project(folder, like_unity=True)
+    project = folder / "Assets"
+    layers.save(project, {"layers": ["Coin"], "ignore": [], "tags": ["Gold"]})
+    cube = presets.create(win.doc, "cube")
+    win.doc.edit("x", "scene", {cube: {**win.doc.copy("scene", cube), "name": "Coin", "layer": "Coin", "tags": ["Gold"]}})
+    prefabs.create(win.doc, cube, "Prefabs/Coin.pgprefab")       # ещё не сохранён на диск
+    win.doc.edit("x", "scene", {cube: None})
+    (project / "Scripts/Spawner.cs").write_text("""
+public partial struct Spawner : IComponent
+{
+    public PrefabLink What;
+    [HideInInspector] public int Step;
+
+    void Update(in Time time)
+    {
+        Step++;
+        if (Step == 5) What.Instantiate(new Vector3(0, 30, 0));
+        if (Step == 20)
+        {
+            var coin = Tags.Gold.Find();
+            var seen = Physics.Raycast(new Vector3(0, 60, 0), -Vector3.UnitY, out var hit, 100, Layers.Coin);
+            Console.WriteLine($"COIN {coin.Name} {coin.Position.Y} {coin.Layer == Layers.Coin} {seen} {hit.Object.HasTag(Tags.Gold)}");
+            coin.Destroy();
+        }
+        if (Step == 40) Console.WriteLine($"LEFT {Tags.Gold.FindAll().Count}");
+    }
+}
+""")
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    assert not errors(win), errors(win)
+    assert (folder / "Library/bin/Game.dll").exists() and not (project / ".pg").exists()
+    win.doc.select("scene", [pony(win)])
+    win.inspector.add_component("Spawner")
+    win.doc.patch("x", "scene", pony(win), ["components", "Spawner", "What"], "Prefabs/Coin.pgprefab")
+    play(win)
+    wait(lambda: any("LEFT" in x for _l, x in win.lines), 15000)
+    text = [x for _l, x in win.lines]
+    assert any("COIN Coin 30 True True True" in x for x in text) and any("LEFT 0" in x for x in text), text
+    assert not errors(win), errors(win)

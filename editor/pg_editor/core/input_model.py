@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import re
 
+from . import layout
 from .document import write_file
 
 FILE, FORMAT = "Input.pginput", 1
@@ -105,7 +106,7 @@ class InputFiles:
 
     def load(self):
         """Действия проекта; файла нет — обычный набор. ValueError, если файл испорчен."""
-        path = self.project / FILE
+        path = layout.settings(self.project) / FILE
         if not path.exists():
             return defaults()
         try:
@@ -118,12 +119,12 @@ class InputFiles:
 
     def save(self, items):
         if self.project and items:
-            write_file(self.project / FILE, {"format": FORMAT, "actions": [
+            write_file(layout.settings(self.project) / FILE, {"format": FORMAT, "actions": [
                 {k: v for k, v in action.items() if k != "order"} for action in ordered(items)]})
             self.write_code(items)
 
     def write_code(self, items):
-        path, text = self.project / ".pg/GameInput.g.cs", csharp(items)
+        path, text = layout.library(self.project) / "GameInput.g.cs", csharp(items)
         path.parent.mkdir(exist_ok=True)
         if not path.exists() or path.read_text(encoding="utf-8") != text:       # лишняя запись — лишняя пересборка
             path.write_text(text, encoding="utf-8")

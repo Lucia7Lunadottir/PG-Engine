@@ -407,5 +407,17 @@
  "animator.open_group": "Open",
  "animator.gather": "Put into a group",
  "animator.dissolve": "Ungroup",
- "anim.no_script": "Animator state scripts are missing, add these classes to Scripts:"
+ "anim.no_script": "Animator state scripts are missing, add these classes to Scripts:",
+ "layers.title": "Layers and tags…",
+ "layers.layer": "Layer",
+ "layers.layers": "Layers",
+ "layers.layers_hint": "An object has one layer. Layers decide what collides and what a ray sees.",
+ "layers.tags": "Tags",
+ "layers.tags_hint": "An object can have any number of tags. Code finds it by them.",
+ "layers.matrix": "What collides with what",
+ "layers.edit": "Edit the list…",
+ "project.migrate": "Move to Assets, ProjectSettings, Library…",
+ "project.migrate_sure": "Project files will move to Assets, settings to ProjectSettings, cache to Library. Nothing is deleted. Proceed?",
+ "project.already_new": "This project already uses Assets, ProjectSettings and Library, or these folders are taken.",
+ "project.migrate_failed": "Could not move the project, everything stays as it was."
 }
