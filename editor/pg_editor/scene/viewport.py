@@ -150,9 +150,11 @@ class Viewport(QWidget):
         text = f"{tr(f'tool.{self.tool.name}.hint')}\n{tr('viewport.hint')}"
         flags = Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap
         area = self.rect().adjusted(24, 10, -24, -22)
+        p.setPen(qt.theme_color("text"))        # без пера Qt считает, что текста нет
+        plate = p.boundingRect(area, flags, text)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(qt.theme_color("crust", 190))
-        p.drawRoundedRect(p.boundingRect(area, flags, text).adjusted(-12, -8, 12, 8), 10, 10)
+        p.drawRoundedRect(plate.adjusted(-12, -8, 12, 8), 10, 10)
         p.setPen(qt.theme_color("text"))
         p.drawText(area, flags, text)
 

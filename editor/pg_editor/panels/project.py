@@ -6,7 +6,8 @@ from PyQt6.QtGui import QAction, QDesktopServices, QFileSystemModel
 from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QListView, QMenu, QStackedWidget,
                              QToolButton, QTreeView, QVBoxLayout, QWidget)
 
-from ..kit import call, tr
+from ..kit import call, qt, tr
+from ..widgets.file_icons import FileIcons
 from ..widgets.icons import set_icon
 
 SORTS = {"name": (0, Qt.SortOrder.AscendingOrder), "type": (2, Qt.SortOrder.AscendingOrder),
@@ -30,6 +31,8 @@ class ProjectPanel(QWidget):
         super().__init__()
         self.root = self.folder = None
         self.model = QFileSystemModel(self)
+        self._icons()
+        qt.on_theme_change(lambda _theme: self._icons())
         self.model.setReadOnly(False)           # переименование по F2
         self.tree, self.tiles, self.empty = QTreeView(), QListView(), QLabel()
         self.views, self.stack = QStackedWidget(), QStackedWidget()
@@ -50,6 +53,10 @@ class ProjectPanel(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(self.stack)
         self.tiles_action.setChecked(True)
+
+    def _icons(self):
+        self.icons = FileIcons()                # храним сами: модель её не держит
+        self.model.setIconProvider(self.icons)
 
     def _setup_views(self):
         self.tree.setHeaderHidden(True)
@@ -77,6 +84,7 @@ class ProjectPanel(QWidget):
     def _bar(self):
         row = QHBoxLayout()
         row.setContentsMargins(10, 8, 10, 8)
+        row.setSpacing(10)
         self.up, self.where, self.sort = QToolButton(), QLabel(), QComboBox()
         set_icon(self.up, "up")
         call(self.up.setToolTip, tr("project.up"))

@@ -56,7 +56,7 @@
  "project.none": "No project open. File → New Project.",
  "console.clear": "Clear",
  "console.ready": "Editor ready.",
- "play.button": "▶ Play",
+ "play.button": "Play",
  "play.no_engine": "The engine is not connected yet",
  "save.question": "Save changes to the scene?",
  "save.yes": "Save",

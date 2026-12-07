@@ -56,7 +56,7 @@
  "project.none": "Проект не открыт. Файл → Новый проект.",
  "console.clear": "Очистить",
  "console.ready": "Редактор готов.",
- "play.button": "▶ Играть",
+ "play.button": "Играть",
  "play.no_engine": "Движок ещё не подключён",
  "save.question": "Сохранить изменения в сцене?",
  "save.yes": "Сохранить",
