@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Text.Json;
 using PG.Cameras;
 using PG.Core;
+using PG.Devices;
 using Stride.Core.Mathematics;
 using Entity = Stride.Engine.Entity;
 
@@ -11,7 +13,9 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
 {
     private const float LongestStep = .1f;      // после зависания мир не прыгает далеко вперёд
     private readonly Stopwatch clock = new();
+    private readonly Gamepads gamepads = new();
     private World? world;
+    private JsonElement actions;
     private string? cameraId;
     private CameraDirector? director;
 
@@ -20,6 +24,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         world?.Dispose();
         world = new World(code);
         world.Failed += (system, e) => Messages.Send(new { type = "error", text = $"{system}: {e.Message}\n{UserLines(e)}" });
+        world.Input.Load(actions);
         world.Load(SceneView.Records);
         FindCamera();
         if (cameraId is null) Messages.Send(new { type = "error", key = "play.no_camera" });
@@ -31,6 +36,41 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         foreach (var id in ids)
             world?.Put(id, SceneView.Records.IsActive(id) ? SceneView.Records.All.GetValueOrDefault(id) : null);
         FindCamera();
+    }
+
+    protected override void ActionsChanged(JsonElement list)
+    {
+        actions = list;
+        world?.Input.Load(list);
+    }
+
+    /// <summary>keys и buttons — всё, что нажато сейчас; dx, dy, wheel — сколько сдвинулось с прошлого сообщения.</summary>
+    protected override void InputChanged(JsonElement state)
+    {
+        if (world is null) return;
+        var now = world.Input.Now;
+        now.Clear("Key/");
+        foreach (var name in new[] { "Left", "Right", "Middle" }) now.Set($"Mouse/{name}", 0f);
+        bool used = false;
+        if (state.TryGetProperty("pressed", out var pressed) && pressed.ValueKind == JsonValueKind.Array)
+            foreach (var name in pressed.EnumerateArray())
+                if (name.GetString() is { } control && (control.StartsWith("Key/", StringComparison.Ordinal) || control.StartsWith("Mouse/", StringComparison.Ordinal)))
+                {
+                    now.Set(control, 1f);
+                    used = true;
+                }
+        var c = new ComponentReader(state);
+        var move = new System.Numerics.Vector2(c.Float("dx", 0), -c.Float("dy", 0));
+        now.Set("Mouse/Delta", now.Vector("Mouse/Delta") + move);       // до кадра может прийти несколько движений
+        now.Set("Mouse/Wheel", now.Value("Mouse/Wheel") + c.Float("wheel", 0));
+        if (used || move != default) now.Device = DeviceKind.Keyboard;
+    }
+
+    /// <summary>Кадр мышь уже увидел: дальше она стоит, пока не сдвинут снова.</summary>
+    private void EndMouseMove()
+    {
+        world!.Input.Now.Set("Mouse/Delta", System.Numerics.Vector2.Zero);
+        world.Input.Now.Set("Mouse/Wheel", 0f);
     }
 
     private void FindCamera()
@@ -47,7 +87,9 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         if (world is null) return;
         float delta = Math.Min((float)clock.Elapsed.TotalSeconds, LongestStep);
         clock.Restart();
+        gamepads.Update(world.Input.Now);
         world.Step(delta);
+        EndMouseMove();
         foreach (var (id, entity) in world.Entities())
             if (SceneView.Find(id) is { } shown) Place(shown, entity.GetComponent<Transform>());
         LookThroughCamera(delta);
@@ -103,6 +145,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
     protected override void Destroy()
     {
         world?.Dispose();
+        gamepads.Dispose();
         base.Destroy();
     }
 }

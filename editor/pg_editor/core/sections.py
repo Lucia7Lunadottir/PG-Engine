@@ -142,5 +142,16 @@ class MaterialSection(Section):
         items.clear()
 
 
-SECTIONS = {"materials": MaterialSection(), "scene": SceneSection(), "prefabs": PrefabSection(), "ui": UiSection(),
+class InputSection(Section):
+    """Управление: одно на весь проект, в своём файле."""
+    in_scene_file = False
+
+    def clone(self, items, ids, make_id):
+        return {}, {}
+
+    def repair(self, items):
+        items.clear()
+
+
+SECTIONS = {"input": InputSection(), "materials": MaterialSection(), "scene": SceneSection(), "prefabs": PrefabSection(), "ui": UiSection(),
             **{name: GraphSection(types) for name, types in schema.GRAPHS.items()}}

@@ -1,0 +1,69 @@
+"""Русская раскладка: всё работает без переключения на английскую."""
+import pytest
+from PyQt6.QtCore import QEvent, Qt
+from PyQt6.QtGui import QKeyEvent
+from PyQt6.QtWidgets import QApplication
+
+from helpers import pony
+from pg_editor.app.layout_keys import LayoutKeys
+from pg_editor.widgets.keys import latin_key
+
+CTRL, NONE = Qt.KeyboardModifier.ControlModifier, Qt.KeyboardModifier.NoModifier
+# русская буква, место клавиши, английская на этом месте
+TS, U, K, YI, VE, ES, YA = (0x0426, 25), (0x0423, 26), (0x041A, 27), (0x042B, 39), (0x0412, 40), (0x0421, 54), (0x042F, 52)
+
+
+@pytest.fixture
+def keys(win):
+    app = QApplication.instance()
+    keeper = LayoutKeys(app)
+    app.installEventFilter(keeper)
+    win.activateWindow()
+    QApplication.processEvents()
+    yield lambda widget, key, mods=NONE: press(widget, key, mods)
+    app.removeEventFilter(keeper)
+
+
+def press(widget, key, mods):
+    widget.setFocus()
+    QApplication.processEvents()
+    assert QApplication.focusWidget() is widget
+    code, scan = key
+    QApplication.sendEvent(widget, QKeyEvent(QEvent.Type.KeyPress, code, mods, scan, 0, 0, "" if mods else chr(code).lower()))
+
+
+def test_tools(win, keys):
+    for key, tool in ((U, "rotate"), (K, "scale"), (TS, "move"), (YA, "zone")):
+        keys(win.viewport, key)
+        assert win.viewport.tool.name == tool
+
+
+def test_commands(win, keys, monkeypatch):
+    saved = []
+    monkeypatch.setattr(win.workspace, "save_to", lambda path: saved.append(path) or True)
+    win.doc.path = "x.pgscene"
+    keys(win.viewport, YI, CTRL)                                  # Ctrl+Ы
+    assert saved
+    win.doc.select("scene", [pony(win)])
+    n = len(win.doc.data["scene"])
+    keys(win.viewport, VE, CTRL)                                  # Ctrl+В = дублировать
+    assert len(win.doc.data["scene"]) == n + 1
+    keys(win.viewport, YA, CTRL)                                  # Ctrl+Я = отменить
+    assert len(win.doc.data["scene"]) == n
+
+
+def test_typing_russian_stays_typing(win, keys):
+    box = win.hierarchy.search
+    for key in (TS, U, K):
+        keys(box, key)
+    assert box.text() == "цук" and win.viewport.tool.name == "move"
+    box.selectAll()
+    keys(box, ES, CTRL)                                           # Ctrl+С копирует текст, а не объект
+    assert QApplication.clipboard().text() == "цук"
+    box.clear()
+
+
+def test_english_layout_is_left_to_qt():
+    """Иначе команда сработала бы дважды."""
+    for key in (Qt.Key.Key_W, Qt.Key.Key_F5, Qt.Key.Key_Delete):
+        assert latin_key(QKeyEvent(QEvent.Type.KeyPress, int(key), NONE, 25, 0, 0)) is None

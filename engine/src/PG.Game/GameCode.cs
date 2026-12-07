@@ -16,12 +16,18 @@ public sealed class GameCode
     public IReadOnlyList<GameComponent> Components => components;
     public IReadOnlyList<Func<ISystem>> Systems => systems;
 
+    /// <summary>Обновить управление в начале кадра.</summary>
+    public Action<InputActions> ReadInput { get; private set; } = static _ => { };
+
     public void AddComponent<T>(string name, Func<ComponentReader, T> read) where T : struct, IComponent =>
         components.Add(new GameComponent(name, typeof(T), 
             (entity, values) => entity.AddComponent(read(values)),
             entity => entity.RemoveComponent<T>()));
 
     public void AddSystem<T>() where T : ISystem, new() => systems.Add(static () => new T());
+
+    public void AddInput<T>() where T : struct, IGameInput<T> =>
+        ReadInput += static actions => InputValue<T>.Current = T.Read(actions);
 
     /// <summary>Генератор кладёт в каждую игру класс PG.Generated.GameCodeList с методом Fill.</summary>
     public static GameCode Load(Assembly game)

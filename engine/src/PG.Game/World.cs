@@ -11,6 +11,7 @@ public sealed class World : IDisposable
 
     private readonly ParallelJobRunner threads = new(Math.Clamp(Environment.ProcessorCount / 2, 1, MaxThreads));
     private readonly List<ISystem> systems;
+    private readonly Action<InputActions> readInput;
     private readonly Dictionary<string, GameComponent> known;
     private readonly Dictionary<string, Entity> entities = [];
     private readonly Dictionary<string, EntityRecord> shown = [];
@@ -20,11 +21,14 @@ public sealed class World : IDisposable
 
     public EntityStore Store { get; }
 
+    public InputActions Input { get; } = new();
+
     /// <summary>Система упала: её имя и ошибка. После этого она больше не запускается.</summary>
     public event Action<string, Exception>? Failed;
 
     public World(GameCode code)
     {
+        readInput = code.ReadInput;
         known = code.Components.ToDictionary(c => c.Name);
         Store = new EntityStore { JobRunner = threads };
         systems = code.Systems.Select(create => create()).OrderBy(s => s.Order).ThenBy(s => s.Name, StringComparer.Ordinal).ToList();
@@ -82,6 +86,8 @@ public sealed class World : IDisposable
     {
         Time.Delta = delta;
         Time.Total += delta;
+        Input.Update(delta);
+        readInput(Input);
         for (int i = 0; i < systems.Count; i++)
         {
             try

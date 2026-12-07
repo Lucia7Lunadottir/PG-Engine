@@ -43,6 +43,7 @@ ENGINE = """<Project>
     <Reference Include="{folder}/PG.Game.dll" Private="false" />
     <Reference Include="{folder}/PG.Core.dll" Private="false" />
     <Reference Include="{folder}/Friflo.Engine.ECS.dll" Private="false" />
+    <Compile Include="$(MSBuildThisFileDirectory)GameInput.g.cs" Condition="Exists('$(MSBuildThisFileDirectory)GameInput.g.cs')" />
     <Analyzer Include="{folder}/PG.Generators.dll" />
   </ItemGroup>
 </Project>
@@ -72,6 +73,9 @@ public static class {name}System
     {{
         // Твой код. Например, сдвинуть объект вправо:
         //     transform.Position.X += {variable}.Speed * time.Delta;
+        //
+        // Нужно управление? Добавь в скобки наверху «in GameInput input» и пиши input.Move.X,
+        // input.Jump.Pressed — всё, что есть на вкладке «Управление».
     }}
 }}
 """

@@ -10,11 +10,17 @@ from ..panels.console import log
 
 class PlayController(QObject):
     changed = pyqtSignal()              # началось, закончилось или собирается
+    building_soon = pyqtSignal()        # сейчас начнётся сборка: дописать файлы
 
-    def __init__(self, doc, workspace, view):
-        super().__init__(view)
+    def __init__(self, doc, workspace, view, preview=False):
+        """preview — показывать вид из камеры, пока игра стоит."""
+        super().__init__(workspace)
         self.doc, self.workspace, self.view = doc, workspace, view
         self.session, self.play_after_build = None, False
+        self.preview, self.preview_allowed = None, preview
+        view.visibility.connect(self._update_preview)
+        doc.changed.connect(lambda _section, _ids: view.wake())
+        doc.loaded.connect(view.wake)
         self.builder = scripts.ScriptBuilder()
         self.builder.problem.connect(lambda bad, text: (log.error if bad else log.warning)(text))
         self.builder.built.connect(self._built)
@@ -53,6 +59,7 @@ class PlayController(QObject):
     def _build(self, play):
         self.play_after_build = play
         log.info(str(tr("scripts.building")))
+        self.building_soon.emit()
         self.builder.build(self.workspace.project)
         self.changed.emit()
 
@@ -69,6 +76,7 @@ class PlayController(QObject):
 
     def _project_opened(self, project):
         self.stop()
+        self._stop_preview()
         self.builder.stop()
         scripts.load_components(project)        # код проекта при открытии не запускается
 
@@ -79,7 +87,27 @@ class PlayController(QObject):
         self.doc.changed.emit("scene", set(scene))
 
     # --- игра -------------------------------------------------------------------
+    def _update_preview(self):
+        """Вид из камеры: живёт, только пока его видно и игра не идёт."""
+        wanted = self.preview_allowed and self.view.isVisible() and not self.playing
+        if wanted and not self.preview:
+            self.preview = PlaySession(self.doc, "none", self.workspace.project)
+            self.preview.ended.connect(self._stop_preview)
+            self.view.show_session(self.preview, playing=False)
+            self.preview.start()
+        elif not wanted:
+            self._stop_preview()
+
+    def _stop_preview(self):
+        if self.preview:
+            session, self.preview = self.preview, None
+            if self.view.session is session:
+                self.view.show_session(None)
+            session.stop()
+            session.deleteLater()
+
     def _start(self):
+        self._stop_preview()
         project = self.workspace.project
         game = scripts.game_dll(project) if self._has_scripts() else "none"
         self.session = PlaySession(self.doc, game, project)
@@ -102,7 +130,10 @@ class PlayController(QObject):
             session.stop()
             session.deleteLater()
             self.changed.emit()
+            self._update_preview()
 
     def close(self):
+        self.preview_allowed = False
         self.stop()
+        self._stop_preview()
         self.builder.stop()

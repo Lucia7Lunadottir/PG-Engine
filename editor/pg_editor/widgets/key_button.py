@@ -1,0 +1,54 @@
+"""Кнопка «нажми клавишу»: щёлкнуть и нажать то, что назначаем."""
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtWidgets import QPushButton
+
+from ..kit import tr
+from .keys import button_name, key_name
+
+
+class KeyButton(QPushButton):
+    picked = pyqtSignal(str)
+
+    def __init__(self, value=""):
+        super().__init__()
+        self.value, self.listening = value, False
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._show()
+
+    def _show(self):
+        self.setText(str(tr("input.press")) if self.listening else self.value.split("/")[-1] or "…")
+
+    def _listen(self, on):
+        self.listening = on
+        self._show()
+
+    def _pick(self, name):
+        if name:
+            self._listen(False)
+            self.value = name
+            self._show()
+            self.picked.emit(name)
+
+    def event(self, e):
+        # пока слушаем, клавиши не должны срабатывать как команды редактора
+        if self.listening and e.type() == e.Type.ShortcutOverride:
+            e.accept()
+            return True
+        if self.listening and e.type() == e.Type.KeyPress:      # раньше, чем Qt заберёт Tab на смену фокуса
+            self._pick(key_name(e))
+            return True
+        return super().event(e)
+
+    def mousePressEvent(self, e):
+        if self.listening:
+            self._pick(button_name(e))
+        else:
+            self.setFocus()
+            self._listen(True)
+
+    def mouseReleaseEvent(self, _e):
+        pass
+
+    def focusOutEvent(self, e):
+        self._listen(False)
+        super().focusOutEvent(e)

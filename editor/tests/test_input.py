@@ -1,0 +1,236 @@
+import json
+
+import pytest
+from PyQt6.QtCore import QEvent, Qt
+from PyQt6.QtGui import QKeyEvent
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication
+
+from pg_editor.app.main_window import MainWindow
+from pg_editor.core import input_model as model
+from pg_editor.engine.link import EngineLink
+from pg_editor.panels.input_rows import NEW, KeyRow, KeysRow, MouseRow, PadRow, StickRow, make_row
+from pg_editor.widgets.keys import key_name
+from test_engine import built, wait
+from test_play import build, errors, game, give_mover, pause, play, pony_pixel  # noqa: F401
+from test_prefabs import project  # noqa: F401
+from helpers import pony
+
+NONE = Qt.KeyboardModifier.NoModifier
+
+
+def key(widget, qt_key, down, scan=0, text=""):
+    kind = QEvent.Type.KeyPress if down else QEvent.Type.KeyRelease
+    QApplication.sendEvent(widget, QKeyEvent(kind, qt_key, NONE, scan, 0, 0, text))
+
+
+# --- клавиши ------------------------------------------------------------------------------
+@pytest.mark.parametrize("qt_key,scan,expected", [
+    (Qt.Key.Key_W, 25, "Key/W"), (0x0426, 25, "Key/W"),            # «Ц» в русской раскладке — та же клавиша W
+    (0x0424, 38, "Key/A"), (Qt.Key.Key_Space, 65, "Key/Space"), (Qt.Key.Key_Up, 111, "Key/Up"),
+    (Qt.Key.Key_Return, 0, "Key/Enter"), (Qt.Key.Key_J, 0, "Key/J")])
+def test_key_names_ignore_layout(qt_key, scan, expected):
+    assert key_name(QKeyEvent(QEvent.Type.KeyPress, int(qt_key), NONE, scan, 0, 0)) == expected
+
+
+# --- файл и код ---------------------------------------------------------------------------
+def test_default_file_and_code(project, tmp_path):              # noqa: F811
+    win = project
+    assert [a["name"] for a in model.ordered(win.doc.data["input"])][:3] == ["Move", "Look", "Jump"]
+    code = (tmp_path / ".pg/GameInput.g.cs").read_text()
+    assert "public Vector2 Move;" in code and "public Button Jump;" in code
+    win.input_editor.add()
+    assert win.isWindowModified()
+    win.workspace.save()
+    saved = json.loads((tmp_path / model.FILE).read_text())
+    assert saved["actions"][-1]["name"] == "Action1" and "Action1" in (tmp_path / ".pg/GameInput.g.cs").read_text()
+    win.workspace.new_scene()                                    # новая сцена управление не стирает
+    assert any(a["name"] == "Action1" for a in win.doc.data["input"].values())
+
+
+@pytest.mark.parametrize("bad", ["мусор", "{}", '{"actions":[{}]}', '{"actions":[{"name":"A","type":"?","bindings":[]}]}', '{"actions":[{"name":"A","type":"Button","bindings":[1]}]}'])
+def test_bad_file_is_reported_and_kept(project, tmp_path, bad):  # noqa: F811
+    win = project
+    (tmp_path / model.FILE).write_text(bad)
+    win.workspace.load(tmp_path / "Scenes/Main.pgscene")
+    assert win.doc.data["input"] == {}
+    win.workspace.save()
+    assert (tmp_path / model.FILE).read_text() == bad            # чужой испорченный файл не затираем
+
+
+def test_names_become_csharp_words():
+    for good in ("Jump", "Fire2"):
+        assert model.valid_name(good, ())
+    for bad in ("", "jump", "Прыжок", "Two words", "Device", "Read", "X;", "Jump"):
+        assert not model.valid_name(bad, {"Jump"})
+    assert "Прыжок" not in model.csharp({"a": {"name": "Прыжок", "type": "Button", "order": 0, "bindings": []}})
+
+
+# --- вкладка --------------------------------------------------------------------------------
+def choose(win, name):
+    editor = win.input_editor
+    row = next(i for i in range(editor.actions.count()) if editor.actions.item(i).text() == name)
+    editor.actions.setCurrentRow(row)
+    return editor
+
+
+def current(win):
+    return win.doc.data["input"][win.input_editor.current]
+
+
+def test_editor_add_rename_bind_undo(project):                   # noqa: F811
+    win = project
+    win.tabs.setCurrentWidget(win.input_editor)
+    editor = choose(win, "Jump")
+    assert [type(r) for r in editor.rows] == [KeyRow, PadRow]
+    editor.rows[0].button.mousePressEvent(None)                  # «нажмите клавишу»
+    assert editor.rows[0].button.listening
+    key(editor.rows[0].button, Qt.Key.Key_J, True)
+    assert current(win)["bindings"][0]["path"] == "Key/J"
+    editor.rows[1].listen.setChecked(True)                       # «нажать на геймпаде»
+    editor.show_gamepads([{"name": "DualSense", "kind": "PlayStation"}], ["Pad/North"])
+    assert current(win)["bindings"][1]["path"] == "Pad/North" and "DualSense" in editor.pads.text()
+    editor.rows[0].removed.emit()
+    assert len(current(win)["bindings"]) == 1
+    editor.name.setText("Hop")
+    editor.name.editingFinished.emit()
+    assert current(win)["name"] == "Hop"
+    editor.name.setText("Move")                                  # такое уже есть
+    editor.name.editingFinished.emit()
+    assert current(win)["name"] == "Hop" and editor.name.text() == "Hop"
+    for _ in range(4):
+        win.doc.undo.undo()
+    assert current(win)["name"] == "Jump" and current(win)["bindings"][0]["path"] == "Key/Space"
+
+
+def test_every_binding_kind_has_row(win):
+    assert [type(make_row(b)) for b in NEW.values()] == [KeyRow, PadRow, KeysRow, StickRow, MouseRow]
+
+
+def test_editor_delete_last_action(project):                     # noqa: F811
+    win = project
+    for _ in range(len(win.doc.data["input"])):
+        win.input_editor.remove()
+    assert win.doc.data["input"] == {} and not win.input_editor.name.isEnabled()
+    win.input_editor.remove()
+    win.input_editor.add()
+    assert current(win)["name"] == "Action1"
+
+
+def test_delete_key_on_input_tab_does_not_touch_scene(project):  # noqa: F811
+    from pg_editor import commands
+    win = project
+    win.doc.select("scene", [pony(win)])
+    win.tabs.setCurrentWidget(win.input_editor)
+    win.run(next(c for c in commands.EDIT if c.key == "edit.delete"))
+    assert pony(win) in win.doc.data["scene"]
+
+
+# --- игра ---------------------------------------------------------------------------------------
+@built
+def test_keyboard_moves_pony(game):                              # noqa: F811
+    """Весь путь: клавиша в окне игры -> действие Move -> код на C# -> картинка."""
+    game.workspace.new_script(game.script.parent, "mover")
+    text = game.script.read_text().replace("in Time time", "in Time time, in GameInput input").replace(
+        "        // Твой код", "        transform.Position.X += input.Move.X * mover.Speed * time.Delta;\n"
+        "        if (input.Jump.Pressed) transform.Position.Y += 1f;\n        // Твой код")
+    game.script.write_text(text)
+    build(game)
+    assert not errors(game), errors(game)
+    give_mover(game, Speed=1.5)
+    play(game)
+    view = game.game_view
+    wait(lambda: pony_pixel(view.image) is not None)
+    still = pony_pixel(view.image)
+    pause(400)
+    assert abs(pony_pixel(view.image) - still) < 6               # ничего не нажато — стоит
+    key(view, 0x0412, True, 40)                                  # «В» русской раскладки = D
+    pause(800)
+    key(view, 0x0412, False, 40)
+    right = pony_pixel(view.image)
+    assert right > still + 15
+    pause(400)
+    assert abs(pony_pixel(view.image) - right) < 12              # отпустили — остановилась
+    key(view, Qt.Key.Key_A, True, 38)
+    pause(300)
+    QApplication.sendEvent(view, __import__("PyQt6.QtGui", fromlist=["QFocusEvent"]).QFocusEvent(QEvent.Type.FocusOut))
+    pause(300)
+    left = pony_pixel(view.image)
+    pause(400)
+    assert abs(pony_pixel(view.image) - left) < 6                # ушли из окна — клавиша не залипла
+    assert not errors(game), errors(game)
+
+
+def test_game_keys_do_not_trigger_editor(win):
+    """Во время игры буквы, Tab, Esc и Delete достаются игре, а F5 и Ctrl+S — редактору."""
+    class Fake:
+        waiting, sent = True, []
+        frame = type("S", (), {"connect": lambda *a: None, "disconnect": lambda *a: None})()
+
+        def send(self, **m):
+            self.sent.append(m)
+    view = win.game_view
+    win.tabs.setCurrentWidget(view)
+    view.show_session(Fake())
+    for qt_key, mods, for_game in ((Qt.Key.Key_W, NONE, True), (Qt.Key.Key_Delete, NONE, True), (Qt.Key.Key_F5, NONE, False),
+                                   (Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier, False)):
+        e = QKeyEvent(QEvent.Type.ShortcutOverride, int(qt_key), mods)
+        e.ignore()
+        QApplication.sendEvent(view, e)
+        assert e.isAccepted() is for_game, qt_key
+    QTest.keyPress(view, Qt.Key.Key_Tab)
+    assert "Key/Tab" in view.pressed
+    QTest.mousePress(view, Qt.MouseButton.RightButton)
+    assert "Mouse/Right" in Fake.sent[-1]["pressed"]
+    view.show_session(None)
+    n = len(Fake.sent)
+    QTest.keyPress(view, Qt.Key.Key_W)
+    assert len(Fake.sent) == n and not view.pressed
+
+
+@pytest.fixture
+def live(tmp_path):
+    """Окно с настоящим движком."""
+    import conftest
+    w = MainWindow(conftest._themes, EngineLink)
+    w.show()
+    w.workspace.make_project(tmp_path)
+    yield w
+    w.doc.undo.setClean()
+    w.close()
+
+
+@built
+def test_game_window_shows_camera_and_follows_edits(live):
+    """Игра стоит, а окно «Игра» всё равно показывает вид из камеры и замечает правки."""
+    live.tabs.setCurrentWidget(live.game_view)
+    view = live.game_view
+    wait(lambda: view.image is not None and pony_pixel(view.image) is not None)
+    first = pony_pixel(view.image)
+    live.doc.patch("x", "scene", pony(live), ["components", "Transform", "Position"], [2, .5, 0])
+    wait(lambda: pony_pixel(view.image) is not None and pony_pixel(view.image) > first + 30)
+    assert not view.playing
+    live.tabs.setCurrentWidget(live.scene_page)
+    assert live.play.preview is None                             # не видно — не тратим видеокарту
+    live.play.toggle()
+    wait(lambda: view.playing and view.image is not None)
+    live.play.toggle()
+    live.tabs.setCurrentWidget(view)
+    wait(lambda: live.play.preview and view.image is not None)
+    live.workspace.show_project(live.workspace.project)          # открыли проект заново прямо на этой вкладке
+    QApplication.processEvents()
+
+
+@built
+def test_game_beside_scene(live):
+    live.game_place.put(True)
+    assert live.game_place.beside and live.game_view.isVisible() and live.scene_page.isVisible()
+    wait(lambda: live.game_view.image is not None)
+    live.reset_layout()
+    assert live.game_view.isVisible()
+    live.play.toggle()
+    wait(lambda: live.game_view.playing)
+    assert live.tabs.currentWidget() is live.scene_page          # сцена остаётся на виду
+    live.play.toggle()
+    live.game_place.put(False)
+    assert not live.game_place.beside and live.tabs.tabText(1) == "Игра"

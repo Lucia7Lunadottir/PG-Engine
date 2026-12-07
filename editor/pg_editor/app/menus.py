@@ -86,6 +86,8 @@ class Menus:
         for dock in self.window.docks.values():
             menu.addAction(dock.toggleViewAction())
         self._action(menu, "view.reset", self.window.reset_layout)
+        place = self.window.game_place
+        self._action(menu, "view.game_beside", lambda: place.put(not place.beside))
         menu.addSeparator()
         self.themes = self._menu("view.theme", menu)
         self.themes.aboutToShow.connect(self._fill_themes)

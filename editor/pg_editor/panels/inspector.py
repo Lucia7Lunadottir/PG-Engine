@@ -51,7 +51,14 @@ class MaterialSource(Source):
         yield Group("Material", (), schema.MATERIAL, None)
 
 
-SOURCES = {"materials": MaterialSource(), "scene": SceneSource(), "ui": UiSource(),
+class NoSource(Source):
+    """У вкладки «Управление» всё на ней самой."""
+
+    def groups(self, item):
+        return ()
+
+
+SOURCES = {"input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "ui": UiSource(),
            "shader": GraphSource("shader"), "vfx": GraphSource("vfx")}
 
 

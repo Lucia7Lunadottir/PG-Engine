@@ -10,10 +10,13 @@ from ..core.prefabs import PrefabError
 from ..kit import call, qt, tr
 from .assets import AssetActions
 from .code_editor import open_script
+from .controls import ControlsActions
+from .game_dock import GamePlace
 from .menus import Menus
 from ..panels.console import ConsolePanel, log
 from ..panels.graph import GraphEditor
 from ..panels.hierarchy import HierarchyPanel
+from ..panels.input_editor import InputEditor
 from ..panels.inspector import InspectorPanel
 from ..panels.project import ProjectPanel
 from ..panels.ui_designer import UiDesigner
@@ -38,13 +41,15 @@ class MainWindow(QMainWindow):
         self._build_tabs()
         self._build_docks()
         self.assets = AssetActions(self.doc, self.workspace, self.viewport)
-        self.play = PlayController(self.doc, self.workspace, self.game_view)
+        self.play = PlayController(self.doc, self.workspace, self.game_view, preview=self.engine is not None)
+        self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
         self.menus = Menus(self)
         self._connect()
         self._title()
         for key, restore in (("geometry", self.restoreGeometry), ("layout", self.restoreState)):
             if saved := self.settings.value(key):
                 restore(saved)
+        self.game_place.restore()
         log.info(str(tr("console.ready")))
 
     def _build_tabs(self):
@@ -53,8 +58,8 @@ class MainWindow(QMainWindow):
         self.tabs.tabBar().setDrawBase(False)
         self.scene_page = ScenePage(self.doc, self.engine)
         self.viewport = self.scene_page.viewport
-        self.game_view = GameView()
-        for page, key in ((self.scene_page, "tab.scene"), (self.game_view, "tab.game"), (UiDesigner(self.doc), "tab.ui"),
+        self.game_view, self.input_editor = GameView(), InputEditor(self.doc)
+        for page, key in ((self.scene_page, "tab.scene"), (self.game_view, "tab.game"), (UiDesigner(self.doc), "tab.ui"), (self.input_editor, "tab.input"),
                           (GraphEditor(self.doc, "shader"), "tab.shader"), (GraphEditor(self.doc, "vfx"), "tab.vfx")):
             call(self.tabs.addTab, page, tr(key))
         self.setCentralWidget(self.tabs)
@@ -75,6 +80,7 @@ class MainWindow(QMainWindow):
         self.docks["project"].raise_()
         self.resizeDocks([self.docks["hierarchy"], self.docks["inspector"]], [270, 380], Qt.Orientation.Horizontal)
         self.resizeDocks([self.docks["project"]], [190], Qt.Orientation.Vertical)
+        self.game_place = GamePlace(self)
         self.default_layout = self.saveState()
 
     def _connect(self):
@@ -98,6 +104,7 @@ class MainWindow(QMainWindow):
         self.doc.selected.connect(self._back_from_material)
         self.hierarchy.focus_requested.connect(self.viewport.focus_selection)
         self.play.changed.connect(self._play_changed)
+        self.play.building_soon.connect(self.controls.write_code)
         if self.engine:
             self.engine.ready.connect(lambda device: log.info("%s %s", tr("engine.ready"), device))
             self.engine.lost.connect(lambda key: log.warning(str(tr(key))))
@@ -150,14 +157,15 @@ class MainWindow(QMainWindow):
     def _play_changed(self):
         self.menus.show_play(self.play.playing, self.play.building)
         if self.play.playing:
-            self.tabs.setCurrentWidget(self.game_view)
-        elif self.tabs.currentWidget() is self.game_view:
-            self.tabs.setCurrentWidget(self.scene_page)
+            self.game_place.bring()
+        else:
+            self.game_place.leave()
         if self.play.building:
             self.docks["console"].raise_()
 
     def reset_layout(self):
         self.restoreState(self.default_layout)
+        self.game_place.put(self.game_place.beside)
 
     def _title(self, *_):
         name = Path(self.doc.path).name if self.doc.path else str(tr("file.untitled"))
@@ -173,6 +181,7 @@ class MainWindow(QMainWindow):
         log.removeHandler(self.console.handler)
         self.play.close()
         self.assets.converter.stop()
+        self.controls.watch.stop()
         if self.engine:
             self.engine.stop()
         event.accept()

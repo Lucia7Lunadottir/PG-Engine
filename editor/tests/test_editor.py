@@ -102,7 +102,7 @@ def test_ui_mouse_move_resize_and_screen(win):
 
 
 def test_graph_rules(win):
-    win.tabs.setCurrentIndex(3)
+    win.tabs.setCurrentIndex(4)
     QApplication.processEvents()
     view = win.tabs.currentWidget().view
     color, out = view.add("Color", QPointF(-300, 0)), view.add("Surface", QPointF(100, 0))
@@ -130,7 +130,7 @@ def test_save_load_and_bad_files(win, tmp_path, monkeypatch):
     assert scene.exists() and win.doc.path == str(scene) and not win.isWindowModified()
     for name in presets.PRESETS:
         presets.create(win.doc, name)
-    for tab in (2, 3, 4):
+    for tab in (2, 4, 5):
         view = win.tabs.widget(tab).view
         kinds = schema.UI_TYPES if tab == 2 else schema.GRAPHS[view.section]
         for k in kinds:

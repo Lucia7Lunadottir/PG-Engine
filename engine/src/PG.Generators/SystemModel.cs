@@ -36,8 +36,8 @@ namespace PG.Generators
             var arguments = new List<string>();
             foreach (var p in method.Parameters)
             {
-                bool isTime = p.Type.ToDisplayString() == "PG.Time";
-                if (!isTime && !ComponentModel.IsComponent(p.Type))
+                bool isTime = p.Type.ToDisplayString() == "PG.Time", isInput = ComponentModel.IsInput(p.Type);
+                if (!isTime && !isInput && !ComponentModel.IsComponent(p.Type))
                 {
                     problems.Add(Diagnostic.Create(Problems.NotComponent, p.Locations[0], p.Type.Name));
                     return null;
@@ -49,6 +49,12 @@ namespace PG.Generators
                 }
                 var word = p.RefKind == RefKind.Ref ? "ref" : "in";
                 if (isTime) arguments.Add("in world.Time");
+                else if (isInput && p.RefKind == RefKind.Ref)
+                {
+                    problems.Add(Diagnostic.Create(Problems.NoRef, p.Locations[0], p.Type.Name));
+                    return null;
+                }
+                else if (isInput) arguments.Add($"in global::PG.InputValue<{p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}>.Current");
                 else
                 {
                     arguments.Add($"{word} s{components.Count}[i]");

@@ -44,6 +44,26 @@ transform.Position.Y = 0.5f + MathF.Abs(MathF.Sin(time.Total * 4));   // 3
 
 </details>
 
+## Управлять пони самой
+
+1. Допиши в скобки `in GameInput input`:
+
+   ```csharp
+   public static void Run(ref Transform transform, in Mover mover, in Time time, in GameInput input)
+   ```
+
+2. Вместо прежней строки:
+
+   ```csharp
+   transform.Position.X += input.Move.X * mover.Speed * time.Delta;
+   transform.Position.Z -= input.Move.Y * mover.Speed * time.Delta;
+   ```
+
+3. **F5**. WASD, стрелки или левый стик геймпада. Раскладка не важна.
+
+`input.Jump.Pressed` — прыжок именно в этом кадре, `input.Jump.Held` — пока держат. Остальное — на
+вкладке «Управление».
+
 ## Если не вышло
 
 Красный текст в «Консоли» называет файл и строку: `Scripts/Mover.cs:22`.

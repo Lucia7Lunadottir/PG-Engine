@@ -42,6 +42,11 @@ namespace PG.Generators
             type.TypeKind == TypeKind.Struct
             && type.AllInterfaces.Any(i => i.ToDisplayString() == "PG.IComponent");
 
+        /// <summary>Управление игры: struct, который написал редактор.</summary>
+        public static bool IsInput(ITypeSymbol type) =>
+            type.TypeKind == TypeKind.Struct
+            && type.AllInterfaces.Any(i => i.OriginalDefinition.ToDisplayString() == "PG.IGameInput<TSelf>");
+
         public static bool IsPublic(INamedTypeSymbol? type)
         {
             for (; type != null; type = type.ContainingType)

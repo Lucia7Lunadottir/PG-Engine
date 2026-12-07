@@ -84,6 +84,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     SceneView.Clear();
                     if (m.TryGetProperty("project", out var project) && project.GetString() is { } folder) Assets.Open(folder);
                     EditMaterials(m);
+                    UseActions(m);
                     SceneView.Apply(m.GetProperty("entities"));
                     SceneLoaded();
                     return false;
@@ -94,6 +95,12 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                 case "materials":
                     EditMaterials(m);
                     SceneView.Refresh("MeshRenderer");
+                    return false;
+                case "actions":
+                    UseActions(m);
+                    return false;
+                case "input":
+                    InputChanged(m);
                     return false;
                 case "refresh":
                     if (Assets.Refresh()) SceneView.Refresh("MeshRenderer");
@@ -112,6 +119,17 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
             return false;
         }
     }
+
+    private void UseActions(JsonElement message)
+    {
+        if (message.TryGetProperty("actions", out var actions)) ActionsChanged(actions.Clone());
+    }
+
+    /// <summary>Изменились действия на вкладке «Управление».</summary>
+    protected virtual void ActionsChanged(JsonElement actions) { }
+
+    /// <summary>Клавиатура и мышь из окна редактора.</summary>
+    protected virtual void InputChanged(JsonElement state) { }
 
     private void EditMaterials(JsonElement message)
     {

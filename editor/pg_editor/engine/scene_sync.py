@@ -1,4 +1,5 @@
 """Процесс движка, который повторяет за документом: сцена, материалы, папка проекта."""
+from ..core.input_model import ordered
 from .process import HOST, EngineProcess
 
 
@@ -21,13 +22,18 @@ class SceneSync(EngineProcess):
         self.send(type="refresh")
 
     def _reset(self):
-        self.send(type="reset", entities=self.doc.data["scene"], materials=self.doc.data["materials"],
+        self.send(type="reset", actions=self._actions(), entities=self.doc.data["scene"], materials=self.doc.data["materials"],
                   **({"project": self.project} if self.project else {}))
+
+    def _actions(self):
+        return ordered(self.doc.data["input"])
 
     def _changed(self, section, ids):
         items = {i: self.doc.data[section].get(i) for i in ids}
         if section == "scene":
             self.send(type="change", entities=items)
+        elif section == "input":
+            self.send(type="actions", actions=self._actions())
         elif section == "materials":
             self.send(type="materials", materials={i: v for i, v in items.items() if v})
 
