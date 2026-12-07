@@ -69,4 +69,33 @@ public sealed class SceneTests
         Assert.Equal(5f, After(world, 3, "a").Y, 1);
         Assert.Equal(5f, After(world, 0, "b").Y, 1);
     }
+
+    /// <summary>Шарик падает рядом с углом: у коробки он на крыше, у цилиндра угла нет.</summary>
+    [Theory]
+    [InlineData("Box", true)]
+    [InlineData("Cylinder", false)]
+    public void CylinderHasNoCorners(string shape, bool lands)
+    {
+        using var world = Load("""
+            {"p":{"components":{"Transform":{"Position":[0,1,0],"Scale":[4,2,4]},"Collider":{"Shape":"SHAPE"}}},
+            "ball":{"components":{"Transform":{"Position":[1.75,5,1.75],"Scale":[0.2,0.2,0.2]},"Collider":{"Shape":"Sphere"},"RigidBody":{}}},
+            "top":{"components":{"Transform":{"Position":[0,5,0],"Scale":[0.2,0.2,0.2]},"Collider":{"Shape":"Sphere"},"RigidBody":{}}}}
+            """.Replace("SHAPE", shape));
+        Assert.Equal(lands, After(world, 1.5f, "ball").Y > 1.9f);
+        Assert.Equal(2.1f, world.Find("top")!.Value.GetComponent<Transform>().Position.Y, 1);       // а крыша плоская у обоих
+    }
+
+    [Fact]
+    public void CylinderStandsOnEndAndRollsOnSide()
+    {
+        using var world = Load("""
+            {"land":{"components":{"Transform":{},"Terrain":{"Size":100,"Heights":""}}},
+            "stands":{"components":{"Transform":{"Position":[-5,1,0],"Scale":[1,2,1]},"Collider":{"Shape":"Cylinder"},"RigidBody":{}}},
+            "rolls":{"components":{"Transform":{"Position":[5,0.5,0],"Rotation":[90,0,0],"Scale":[1,2,1]},"Collider":{"Shape":"Cylinder"},"RigidBody":{}}}}
+            """);
+        After(world, .5f, "rolls");
+        world.Find("rolls")!.Value.GetComponent<Velocity>().Linear = new(3, 0, 0);
+        Assert.True(After(world, 1.5f, "rolls").X > 7, "не катится");
+        Assert.Equal(1, world.Find("stands")!.Value.GetComponent<Transform>().Position.Y, 1);
+    }
 }

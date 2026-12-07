@@ -219,10 +219,19 @@ class InspectorPanel(QScrollArea):
 
     def _add_menu(self, button):
         scene = self.doc.data["scene"]
-        popup = AddComponentPopup(self, [n for n in schema.COMPONENTS if not all(n in scene[i]["components"] for i in self.ids)])
+        owned = [n for n in schema.COMPONENTS if all(n in scene[i]["components"] for i in self.ids)]
+        popup = AddComponentPopup(self, [n for n in schema.COMPONENTS if n != "Transform"], owned)
         popup.chosen.connect(self.add_component)
+        popup.present.connect(self.reveal)
         popup.move(button.mapToGlobal(button.rect().bottomLeft()))
         popup.show()
+
+    def reveal(self, name):
+        """Показать компонент, который уже есть."""
+        card = next((c for c in self.cards if c.group.title == name), None)
+        if card:
+            card.fold(False)
+            QTimer.singleShot(0, lambda: self.verticalScrollBar().setValue(card.y()))
 
     def add_component(self, name):
         ops.add(self.doc, self.ids, name)

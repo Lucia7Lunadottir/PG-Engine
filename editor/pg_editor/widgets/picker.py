@@ -43,6 +43,10 @@ class ObjectPicker(QDialog):
         self.search.setFocus()
 
     def _load(self, scope):
+        if scope == search.ALL:
+            return [f for one in (search.SCENE, search.COMMAND, search.ASSET) for f in self._load(one)]
+        if scope == search.COMMAND:
+            return self.context.command_items()
         project = self.context.project
         items = search.scene_items(self.context.doc) if scope == search.SCENE else search.asset_items(project) if project else ()
         return [f for f in items if self.allow is None or self.allow(f)]
@@ -122,6 +126,8 @@ class ObjectPicker(QDialog):
     def _icon(self, found):
         if found.where == search.SCENE:
             return entity_icon(self.context.doc.data["scene"][found.key])
+        if found.where == search.COMMAND:
+            return picture("grid", "accent")
         file = QFileInfo(str(Path(self.context.project) / found.key.partition("#")[0]))
         return self.thumbnails.icon(file) or picture(ICONS.get(found.types[0], "file"))
 

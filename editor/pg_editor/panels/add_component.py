@@ -25,7 +25,9 @@ def group_of(name):
 class AddComponentPopup(QFrame):
     chosen = pyqtSignal(str)
 
-    def __init__(self, parent, names):
+    present = pyqtSignal(str)           # выбрали то, что уже есть: показать его
+
+    def __init__(self, parent, names, owned=()):
         super().__init__(parent, Qt.WindowType.Popup)
         self.setObjectName("popup")
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -37,6 +39,7 @@ class AddComponentPopup(QFrame):
         self.tree.setIconSize(QSize(18, 18))
         self.tree.itemActivated.connect(self._pick)
         self.tree.itemClicked.connect(self._clicked)
+        self.owned = set(owned)
         self._fill(names)
         column = QVBoxLayout(self)
         column.setContentsMargins(8, 8, 8, 8)
@@ -52,7 +55,7 @@ class AddComponentPopup(QFrame):
                 top = QTreeWidgetItem(self.tree, [str(tr(f"component.group_{group}"))])
                 top.setFlags(Qt.ItemFlag.ItemIsEnabled)
                 for name in sorted(inside):
-                    item = QTreeWidgetItem(top, [name])
+                    item = QTreeWidgetItem(top, [f"{schema.label(name)}   ✓ {tr('component.owned')}" if name in self.owned else schema.label(name)])
                     item.setIcon(0, component_icon(name))
                     item.setData(0, NAME, name)
 
@@ -67,7 +70,7 @@ class AddComponentPopup(QFrame):
         for i in range(self.tree.topLevelItemCount()):
             top, shown = self.tree.topLevelItem(i), 0
             for k in range(top.childCount()):
-                fits = text in top.child(k).text(0).casefold()
+                fits = text in f"{top.child(k).text(0)} {top.child(k).data(0, NAME)}".casefold()
                 top.child(k).setHidden(not fits)
                 shown += fits
             top.setHidden(not shown)
@@ -95,4 +98,4 @@ class AddComponentPopup(QFrame):
     def _pick(self, item, _column=0):
         if item and (name := item.data(0, NAME)):
             self.close()
-            self.chosen.emit(name)
+            (self.present if name in self.owned else self.chosen).emit(name)

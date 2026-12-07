@@ -302,3 +302,15 @@ def test_bad_glb_is_survived(project, tmp_path, data):           # noqa: F811
     (tmp_path / "Models/bad.glb").write_bytes(data)
     project.workspace.show_project(tmp_path)
     project.assets.place_model(tmp_path / "Models/bad.glb", QVector3D())
+
+
+@blender
+@built
+def test_model_is_found_when_folder_ends_with_slash(real, tmp_path, painted_glb):        # noqa: F811
+    """Из-за лишней черты движок не видел ни одного файла проекта, и модель становилась кубом."""
+    (tmp_path / "Models").mkdir()
+    shutil.copy(painted_glb, tmp_path / "Models/Pony.glb")
+    told = []
+    real.model.connect(told.append)
+    show(real, f"{tmp_path}/", Model="Models/Pony.glb")
+    assert told

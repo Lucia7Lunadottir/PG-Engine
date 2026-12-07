@@ -23,7 +23,7 @@ public static class BodyReader
         var box = boxOf(id) ?? new ModelBox(Vector3.Zero, Vector3.One);
         var setup = new BodySetup
         {
-            Shape = collider.Text("Shape", "Box") switch { "Sphere" => Shape.Sphere, "Capsule" => Shape.Capsule, _ => Shape.Box },
+            Shape = collider.Text("Shape", "Box") switch { "Sphere" => Shape.Sphere, "Capsule" => Shape.Capsule, "Cylinder" => Shape.Cylinder, _ => Shape.Box },
             Follows = !hasParent,
             Position = place.Position,
             Rotation = place.Rotation,

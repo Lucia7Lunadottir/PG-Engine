@@ -371,5 +371,9 @@
  "ext.made": "Extension created. Press Ctrl+B to build:",
  "ext.failed": "Editor extensions did not build. See errors above.",
  "ext.ended": "Editor extensions closed unexpectedly. Ctrl+B starts them again.",
- "ext.hung": "An extension has not responded for 10 seconds. View → Restart extensions."
+ "ext.hung": "An extension has not responded for 10 seconds. View → Restart extensions.",
+ "component.owned": "added",
+ "picker.all": "All",
+ "picker.command": "Commands",
+ "picker.windows": "Windows"
 }

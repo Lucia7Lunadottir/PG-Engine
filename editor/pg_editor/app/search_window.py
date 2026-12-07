@@ -13,20 +13,44 @@ from ..widgets.picker import ObjectPicker
 class SearchActions(QObject):
     def __init__(self, window):
         super().__init__(window)
-        self.window, self.doc, self.picker, self.extra = window, window.doc, None, []
+        self.window, self.doc, self.picker, self.extra, self.actions = window, window.doc, None, [], {}
 
     @property
     def project(self):
         return self.window.workspace.project
 
     def everywhere(self):
-        self.picker = ObjectPicker(self.window, self, empty=False)
+        self.picker = ObjectPicker(self.window, self, (search.ALL, search.SCENE, search.ASSET, search.COMMAND), empty=False)
         self.picker.chosen.connect(self.go)
         self.picker.show()
         return self.picker
 
+    def command_items(self):
+        """Вкладки, панели и все пункты меню."""
+        self.actions, items, window = {}, [], self.window
+
+        def put(name, place, run):
+            key = f"{place}/{name}"
+            self.actions[key] = run
+            items.append(search.Found(search.COMMAND, key, name, place, ("command",)))
+        for i in range(window.tabs.count()):
+            put(window.tabs.tabText(i), str(tr("picker.windows")), lambda n=i: window.tabs.setCurrentIndex(n))
+        for dock in window.docks.values():
+            put(dock.windowTitle(), str(tr("picker.windows")), lambda d=dock: (d.show(), d.raise_()))
+
+        def walk(menu, place):
+            for action in menu.actions():
+                if action.menu():
+                    walk(action.menu(), f"{place} / {action.text()}".strip(" /"))
+                elif action.text() and action.isEnabled():
+                    put(action.text(), place, action.trigger)
+        walk(window.menuBar(), "")
+        return items
+
     def go(self, found):
-        """Показать найденное: объект выделить, файл открыть в «Проекте»."""
+        """Показать найденное: объект выделить, файл открыть в «Проекте», команду выполнить."""
+        if found.where == search.COMMAND:
+            return self.actions[found.key]()
         if found.where == search.SCENE:
             self.window.tabs.setCurrentWidget(self.window.scene_page)
             self.doc.select("scene", [found.key])

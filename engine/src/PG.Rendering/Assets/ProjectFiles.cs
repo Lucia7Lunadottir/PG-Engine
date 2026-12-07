@@ -5,7 +5,7 @@ public sealed class ProjectFiles
 {
     private string? root;
 
-    public void Open(string folder) => root = Path.GetFullPath(folder);
+    public void Open(string folder) => root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));      // окно выбора папки бывает дописывает черту на конце
 
     /// <summary>Полный путь или null, если файла нет либо имя ведёт за пределы проекта.</summary>
     public string? Find(string name)

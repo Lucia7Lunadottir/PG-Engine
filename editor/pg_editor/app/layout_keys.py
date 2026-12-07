@@ -17,10 +17,11 @@ class LayoutKeys(QObject):
     def eventFilter(self, watched, event):
         if event.type() == QEvent.Type.KeyPress and isinstance(watched, QWidget) and watched is QApplication.focusWidget():
             key = latin_key(event)
-            if key is not None:
+            if key is not None and not getattr(watched, "owns_keys", bool)():
                 return self._handle(watched, event, key)
         return False
 
+    # owns_keys() у окна — «клавиши сейчас мои»: полёт по сцене, идущая игра
     def _handle(self, widget, event, key):
         typing = isinstance(widget, TEXT) or (isinstance(widget, QComboBox) and widget.isEditable())
         if typing and not event.modifiers() & COMMAND:

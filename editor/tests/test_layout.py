@@ -67,3 +67,17 @@ def test_english_layout_is_left_to_qt():
     """Иначе команда сработала бы дважды."""
     for key in (Qt.Key.Key_W, Qt.Key.Key_F5, Qt.Key.Key_Delete):
         assert latin_key(QKeyEvent(QEvent.Type.KeyPress, int(key), NONE, 25, 0, 0)) is None
+
+
+def test_flying_in_russian_layout_is_not_tools(win, keys):
+    """Правая кнопка зажата: Ц, У, Й — полёт, а не смена инструмента."""
+    from PyQt6.QtTest import QTest
+    view, tool = win.viewport, win.viewport.tool.name
+    QTest.mousePress(view, Qt.MouseButton.RightButton)
+    for key, name in ((TS, "Key/W"), (U, "Key/E")):
+        keys(view, key)
+        assert name in view.fly.held
+    assert view.tool.name == tool
+    QTest.mouseRelease(view, Qt.MouseButton.RightButton)
+    keys(view, U)
+    assert view.tool.name == "rotate"                            # отпустили — снова инструменты

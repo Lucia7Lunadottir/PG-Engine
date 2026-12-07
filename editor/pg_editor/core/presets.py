@@ -7,7 +7,7 @@ HEROES = {"ThirdPersonMovement", "FirstPersonMovement"}
 
 
 def _primitive(mesh):
-    return mesh, {"MeshRenderer": {"Mesh": mesh}, "Collider": {"Shape": {"Sphere": "Sphere", "Capsule": "Capsule"}.get(mesh, "Box")}}
+    return mesh, {"MeshRenderer": {"Mesh": mesh}, "Collider": {"Shape": {"Sphere": "Sphere", "Capsule": "Capsule", "Cylinder": "Cylinder"}.get(mesh, "Box")}}
 
 
 # группа меню -> {имя: (название объекта, компоненты)}

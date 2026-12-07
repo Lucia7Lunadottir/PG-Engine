@@ -34,6 +34,7 @@ class Viewport(QWidget):
         self.tools = {t.name: t(self.context) for t in TOOLS}
         self.cube, self.fly = ViewCube(self.camera), FlyMode(self.camera, self)
         self.fly.moved.connect(self.update)
+        self.owns_keys = lambda: self.fly.active     # LayoutKeys: пока летим, клавиши — полёту
         self.tool, self.button, self.last = self.tools["move"], None, None
         self.setMinimumSize(320, 240)
         self.setMouseTracking(True)

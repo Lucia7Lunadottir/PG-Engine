@@ -5,7 +5,7 @@ namespace PG.Physics;
 
 public enum Motion { Static, Kinematic, Dynamic }
 
-public enum Shape { Box, Sphere, Capsule, Land }
+public enum Shape { Box, Sphere, Capsule, Land, Cylinder }
 
 /// <summary>Из чего сделать тело.</summary>
 public sealed record BodySetup

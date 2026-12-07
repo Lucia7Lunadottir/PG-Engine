@@ -23,6 +23,7 @@ class AnimatorActions(QObject):
         self.panel.list_wanted.connect(self._list)
         self.doc.selected.connect(lambda s: s == "scene" and self._selected())
         window.play.changed.connect(self._play_changed)
+        self.doc.changed.connect(lambda section, ids: section == "scene" and self._translate(ids))
 
     @property
     def project(self):
@@ -77,6 +78,20 @@ class AnimatorActions(QObject):
         if lost:
             log.warning("%s %s", tr("animator.lost"), ", ".join(sorted(lost)))
         return target
+
+    def _translate(self, ids):
+        """В поле Controller выбрали контроллер Unity: перевести и подставить перевод."""
+        for i in ids:
+            item = self.doc.data["scene"].get(i)
+            key = item["components"].get("Animator", {}).get("Controller", "") if item else ""
+            if isinstance(key, str) and key.endswith(UNITY) and self.project and (self.project / key).exists():
+                QTimer.singleShot(0, lambda i=i, key=key: self._put_translated(i, key))
+
+    def _put_translated(self, i, key):
+        path = self.bring_unity(self.project / key)
+        item = self.doc.data["scene"].get(i)
+        if path and item and item["components"].get("Animator", {}).get("Controller") == key:
+            component_ops.write(self.doc, [i], "Animator", {"Controller": path.relative_to(self.project).as_posix()})
 
     def new(self):
         if not self.project:

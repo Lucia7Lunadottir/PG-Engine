@@ -2,6 +2,7 @@
 // не сломает C#: сломается (и будет видно при сборке) только этот файл.
 #include "box3d/box3d.h"
 #include "box3d/collision.h"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -14,7 +15,7 @@ typedef struct
 	int fieldCount;
 } pg_world;
 
-enum { PG_BOX, PG_SPHERE, PG_CAPSULE, PG_LAND };
+enum { PG_BOX, PG_SPHERE, PG_CAPSULE, PG_LAND, PG_CYLINDER };
 
 typedef struct
 {
@@ -71,7 +72,26 @@ static float volume( const pg_body_desc* d )
 		float body = y - 2.0f * r > 0 ? y - 2.0f * r : 0;
 		return pi * r * r * ( body + 4.0f / 3.0f * r );
 	}
+	if ( d->shape == PG_CYLINDER ) return pi * 0.25f * x * y * z;
 	return x * y * z;
+}
+
+// Стенка из PG_SIDES граней: круглее, чем видно глазу. Если x и z разные, получится овал.
+#define PG_SIDES 24
+
+static void add_cylinder( b3BodyId body, const b3ShapeDef* shape, b3Vec3 c, float hx, float hy, float hz )
+{
+	b3Vec3 points[2 * PG_SIDES];
+	for ( int i = 0; i < PG_SIDES; ++i )
+	{
+		float angle = 6.2831853f * i / PG_SIDES, x = c.x + hx * cosf( angle ), z = c.z + hz * sinf( angle );
+		points[2 * i] = (b3Vec3){ x, c.y - hy, z };
+		points[2 * i + 1] = (b3Vec3){ x, c.y + hy, z };
+	}
+	b3HullData* hull = b3CreateHull( points, 2 * PG_SIDES, 2 * PG_SIDES );
+	if ( hull == NULL ) return;
+	b3CreateHullShape( body, shape, hull );
+	b3DestroyHull( hull );
 }
 
 static void add_land( pg_world* w, b3BodyId body, const b3ShapeDef* shape, const pg_body_desc* d )
@@ -137,6 +157,7 @@ PG_API uint64_t pg_body_create( pg_world* w, const pg_body_desc* d )
 		b3Capsule capsule = { { c.x, c.y - h, c.z }, { c.x, c.y + h, c.z }, r };
 		b3CreateCapsuleShape( id, &shape, &capsule );
 	}
+	else if ( d->shape == PG_CYLINDER ) add_cylinder( id, &shape, c, hx, hy, hz );
 	else if ( d->shape == PG_LAND ) add_land( w, id, &shape, d );
 	else
 	{

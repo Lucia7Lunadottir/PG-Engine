@@ -86,7 +86,7 @@ def test_add_popup_finds_by_typing(win):
     popup.chosen.connect(win.inspector.add_component)
     popup.show()
     QTest.keyClicks(popup.search, "rigid")
-    assert [i.text(0) for i in popup.leaves()] == ["RigidBody"]
+    assert [i.text(0) for i in popup.leaves()] == ["Rigid Body"]
     QTest.keyClick(popup.search, Qt.Key.Key_Return)
     assert "RigidBody" in names(win, cube)
 

@@ -122,6 +122,7 @@ class Workspace(QObject):
         self.show_project(folder)
 
     def show_project(self, folder):
+        folder = Path(folder)                   # окно выбора папки KDE дописывает черту на конце, Path её убирает
         self.project = str(folder)
         self.prefabs.open_project(folder)
         try:

@@ -121,6 +121,9 @@ class GameView(QWidget):
     def focusNextPrevChild(self, forward):
         return False if self.playing else super().focusNextPrevChild(forward)   # Tab — тоже клавиша игры
 
+    def owns_keys(self):
+        return self.playing
+
     def keyPressEvent(self, e):
         if e.key() == Qt.Key.Key_Escape:
             self.grab_mouse.stop()

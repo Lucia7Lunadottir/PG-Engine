@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import clips
 
-SCENE, ASSET = "scene", "asset"
+SCENE, ASSET, COMMAND, ALL = "scene", "asset", "command", "all"      # ALL — искать сразу везде
 # тип файла -> расширения
 FILE_TYPES = {"model": ("glb", "gltf"), "material": ("pgmat",), "texture": ("png", "jpg", "jpeg", "bmp", "tga"), "clip": ("anim", "pganim"),
               "controller": ("pgcontroller", "controller"), "prefab": ("pgprefab",), "scene": ("pgscene",), "script": ("cs",),

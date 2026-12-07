@@ -152,3 +152,46 @@ def test_project_shows_own_files_without_suffix(game, tmp_path):         # noqa:
     wait(lambda: model.index(str(tmp_path / "Scripts/Hero.cs")).isValid())
     index = model.index(str(tmp_path / "Scripts/Hero.cs"))
     assert model.data(index) == "Hero" and model.data(index, Qt.ItemDataRole.EditRole) == "Hero.cs" and model.fileName(index) == "Hero.cs"
+
+
+def test_search_finds_windows_and_commands(win):
+    picker = win.search.everywhere()
+    picker.search.setText("аниматор")
+    assert "Аниматор" in names(picker)
+    QTest.keyClick(picker.search, Qt.Key.Key_Return)
+    assert win.tabs.currentWidget() is win.animator
+
+
+def test_component_already_there_is_found_and_shown(win):
+    from pg_editor.panels.add_component import AddComponentPopup
+    cube = place(win, "cube", 0, 0, 0)
+    win.doc.select("scene", [cube])
+    win.inspector.add_component("Animator")
+    popup, shown = AddComponentPopup(win, ["Animator", "Light"], ["Animator"]), []
+    popup.present.connect(shown.append)
+    QTest.keyClicks(popup.search, "animator")
+    assert "уже есть" in next(popup.leaves()).text(0)
+    QTest.keyClick(popup.search, Qt.Key.Key_Return)
+    assert shown == ["Animator"]
+    win.inspector.reveal("Animator")
+
+
+def test_unity_controller_can_be_chosen_in_field(game, tmp_path):        # noqa: F811
+    from test_animator import UNITY
+    from test_engine import wait
+    (tmp_path / "Animations").mkdir(exist_ok=True)
+    (tmp_path / "Animations/T.controller").write_text(UNITY)
+    cube = place(game, "cube", 0, 0, 0)
+    game.doc.select("scene", [cube])
+    game.inspector.add_component("Animator")
+    editor = field(game, "Controller")
+    editor.search()
+    assert [f.key for f in editor.picker.everything["asset"]] == ["Animations/T.controller"]
+    editor.picker.chosen.emit(editor.picker.everything["asset"][0])
+    editor.picker.close()
+    wait(lambda: game.doc.data["scene"][cube]["components"]["Animator"]["Controller"] == "Animations/T.pgcontroller")
+
+
+def test_project_folder_with_slash_at_the_end(game, tmp_path):           # noqa: F811
+    game.workspace.show_project(f"{tmp_path}/")                  # так папку отдаёт окно выбора KDE
+    assert game.workspace.project == str(tmp_path)
