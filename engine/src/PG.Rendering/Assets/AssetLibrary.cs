@@ -63,7 +63,9 @@ public sealed class AssetLibrary
     public ModelSettings Settings(string name)
     {
         if (editedModels.TryGetValue(name, out var now)) return now;
-        return modelFiles.Get(name + ".pgmodel") is { } file ? ModelSettings.Read(file.RootElement) : new ModelSettings();
+        if (modelFiles.Get(name + ".meta") is { } meta && meta.RootElement.ValueKind == JsonValueKind.Object && meta.RootElement.TryGetProperty("import", out var values))
+            return ModelSettings.Read(values);
+        return modelFiles.Get(name + ".pgmodel") is { } old ? ModelSettings.Read(old.RootElement) : new ModelSettings();
     }
 
     /// <summary>Материал правят в редакторе, в файл он ещё не записан.</summary>

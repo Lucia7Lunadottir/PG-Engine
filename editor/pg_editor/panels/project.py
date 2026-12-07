@@ -17,6 +17,7 @@ SORTS = {"name": (0, Qt.SortOrder.AscendingOrder), "type": (2, Qt.SortOrder.Asce
          "date": (3, Qt.SortOrder.DescendingOrder)}
 
 
+SERVICE = (".meta", ".pgmodel")
 CONVERTIBLE = (".blend", ".fbx", ".obj")       # превращает в .glb Blender
 
 
@@ -46,6 +47,7 @@ class ProjectPanel(QWidget):
         self.root = self.folder = None
         self.model = ProjectModel(self)
         self.thumbnails = Thumbnails(self)
+        self.model.rowsInserted.connect(self._hide_service)
         self.thumbnails.ready.connect(self._thumbnail)
         self.folders = FolderTree()
         self.folders.entered.connect(self.enter)
@@ -103,6 +105,14 @@ class ProjectPanel(QWidget):
         index = view.indexAt(pos)
         path = Path(self.model.filePath(index)) if index.isValid() else (self.folder if view is self.tiles else self.root)
         return path if path.is_dir() else path.parent
+
+    def _hide_service(self, parent, first, last):
+        """Паспорта файлов нужны движку, а не глазам."""
+        for row in range(first, last + 1):
+            if self.model.fileName(self.model.index(row, 0, parent)).endswith(SERVICE):
+                self.tree.setRowHidden(row, parent, True)
+                if self.model.filePath(parent) == str(self.folder):
+                    self.tiles.setRowHidden(row, True)
 
     def _thumbnail(self, path):
         index = self.model.index(path)
@@ -211,6 +221,9 @@ class ProjectPanel(QWidget):
         self.folder = folder
         self.folders.show_folder(folder)
         self.tiles.setRootIndex(self.model.index(str(folder)))
+        index = self.model.index(str(folder))
+        if rows := self.model.rowCount(index):
+            self._hide_service(index, 0, rows - 1)
         self.where.setText(" / ".join((self.root.name, *folder.relative_to(self.root).parts)))
         self.up.setEnabled(folder != self.root)
 

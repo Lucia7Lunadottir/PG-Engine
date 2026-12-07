@@ -34,7 +34,7 @@ class AssetActions(QObject):
     def _project_opened(self, folder):
         self.files.open_project(folder)
         for model in sorted((Path(folder) / "Models").rglob("*.glb")):
-            if not model.name.startswith(".") and not model_import.settings_path(model).exists():
+            if not model.name.startswith(".") and not model_import.imported(model):
                 self._import(model)
 
     # --- снаружи — в проект -------------------------------------------------------------
@@ -133,7 +133,7 @@ class AssetActions(QObject):
         if point is None or not self.workspace.project:
             return
         path = Path(path)
-        if not model_import.settings_path(path).exists():
+        if not model_import.imported(path):
             self._import(path)
         item, settings = presets.make(self.doc, "model"), model_import.read_settings(path)
         item["name"] = path.stem

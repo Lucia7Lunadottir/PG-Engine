@@ -14,6 +14,7 @@ from .code_editor import find_component, open_script
 from .controls import ControlsActions
 from .game_dock import GamePlace
 from .menus import Menus
+from .my_panels import MyPanels
 from ..panels.animation import AnimationPanel
 from ..panels.console import ConsolePanel, log
 from ..panels.graph import GraphEditor
@@ -25,6 +26,7 @@ from ..panels.ui_designer import UiDesigner
 from ..scene.game_view import GameView
 from ..scene.page import ScenePage
 from .play import PlayController
+from .renames import Renames
 from .workspace import Workspace
 
 LEFT, RIGHT, BOTTOM = (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea,
@@ -46,6 +48,7 @@ class MainWindow(QMainWindow):
         self.play = PlayController(self.doc, self.workspace, self.game_view, preview=self.engine is not None)
         self.clips = AnimationActions(self.doc, self.workspace, self.animation, self.viewport, self.engine)
         self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
+        self.panels, self.renames = MyPanels(self), Renames(self.doc, self.workspace, self.files)
         self.menus = Menus(self)
         self._connect()
         self._title()
@@ -95,6 +98,7 @@ class MainWindow(QMainWindow):
         self.files.script_requested.connect(self.workspace.ask_script)
         self.files.open_script.connect(lambda path: open_script(path, self.workspace.project))
         self.files.entity_dropped.connect(self.workspace.create_prefab)
+        self.inspector.file_wanted.connect(lambda key: self.assets.open_settings(Path(self.workspace.project) / key))
         self.console.open_code.connect(self._open_place)
         self.inspector.code_wanted.connect(self._open_component)
         self.doc.selected.connect(lambda _section: self._count())

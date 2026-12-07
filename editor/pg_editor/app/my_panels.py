@@ -1,0 +1,98 @@
+"""Свои панели проекта: файлы Editor/*.pgpanel. Сохранили файл — панель обновилась."""
+from pathlib import Path
+
+from PyQt6.QtCore import QFileSystemWatcher, QObject, Qt, QTimer, pyqtSignal
+from PyQt6.QtWidgets import QDockWidget
+
+from ..core import panel_file as pf
+from ..kit import tr
+from ..panels.console import log
+from ..panels.project import free_path
+from ..panels.xml_panel import XmlPanel
+from .remote_commands import RemoteCommands, RemoteError
+
+FOLDER = "Editor"
+
+
+class MyPanels(QObject):
+    changed = pyqtSignal()
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.window, self.docks, self.folder = window, {}, None
+        self.commands = RemoteCommands(window)
+        self.watch, self.later = QFileSystemWatcher(self), QTimer(self)
+        self.later.setSingleShot(True)
+        self.later.setInterval(150)             # редакторы пишут файл в несколько приёмов
+        self.later.timeout.connect(self.reload)
+        for signal in (self.watch.fileChanged, self.watch.directoryChanged):
+            signal.connect(lambda _path: self.later.start())
+        window.workspace.project_opened.connect(self._opened)
+
+    def _opened(self, folder):
+        self.folder = Path(folder) / FOLDER
+        for path in list(self.docks):
+            self._remove(path)
+        self.reload()
+
+    def reload(self):
+        if self.folder is None:
+            return
+        found = sorted(self.folder.glob(f"*{pf.SUFFIX}")) if self.folder.is_dir() else []
+        for path in [p for p in self.docks if p not in found]:
+            self._remove(path)
+        for path in found:
+            self._show(path)
+        watched = [str(p) for p in (self.folder.parent, *([self.folder] if self.folder.is_dir() else []), *found, *self.folder.glob("*.qss"))]
+        if new := [p for p in watched if p not in self.watch.files() + self.watch.directories()]:
+            self.watch.addPaths(new)
+        self.changed.emit()
+
+    def _show(self, path):
+        dock = self.docks.get(path) or self._make(path)
+        panel, style = dock.widget(), path.with_suffix(".qss")
+        try:
+            node = pf.parse(path.read_text(encoding="utf-8"))
+            dock.setWindowTitle(node.values.get("title", path.stem))
+            panel.show_panel(node, style.read_text(encoding="utf-8") if style.exists() else "")
+        except (OSError, ValueError) as error:
+            panel.show_error(str(error))
+
+    def _make(self, path):
+        dock, panel = QDockWidget(path.stem), XmlPanel(self.window.doc)
+        dock.setObjectName(f"my:{path.stem}")
+        panel.project = self.folder.parent
+        panel.run.connect(self.run)
+        dock.setWidget(panel)
+        self.docks[path] = dock
+        self.window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+        self.window.tabifyDockWidget(self.window.docks["inspector"], dock)
+        return dock
+
+    def _remove(self, path):
+        dock = self.docks.pop(path)
+        self.window.removeDockWidget(dock)
+        dock.deleteLater()
+
+    def new(self):
+        """Новая панель с примером внутри."""
+        if self.folder is None:
+            return self.window.workspace.explain("assets.no_project")
+        try:
+            self.folder.mkdir(exist_ok=True)
+            path = free_path(self.folder, str(tr("panels.name")), pf.SUFFIX)
+            path.write_text(pf.TEMPLATE, encoding="utf-8")
+        except OSError as error:
+            return self.window.workspace.error("file.save_failed", error)
+        self.reload()
+        self.docks[path].raise_()
+        log.info("%s %s", tr("panels.made"), path.relative_to(self.folder.parent))
+
+    def run(self, text):
+        """Нажали кнопку панели."""
+        doc = self.window.doc
+        try:
+            for name, values in pf.commands(text, [i for i in doc.selection["scene"] if i in doc.data["scene"]]):
+                self.commands.run(name, values)
+        except (RemoteError, pf.PanelError) as error:
+            log.error(str(error))

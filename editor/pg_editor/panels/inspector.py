@@ -1,5 +1,6 @@
 """Свойства выделенного. Выделено несколько — правка меняет все сразу."""
 from collections import namedtuple
+from pathlib import Path
 import time
 
 from PyQt6.QtCore import QSize, Qt, pyqtSignal
@@ -12,6 +13,7 @@ from ..kit import call, tr
 from ..widgets.component_icons import entity_icon
 from .add_component import AddComponentPopup
 from .component_card import ComponentCard
+from .model_contents import ModelContents
 from .prefab_bar import PrefabBar
 
 MERGE_TIME = .8                 # секунд: правки одного поля подряд (колесо, перетаскивание) — одна отмена
@@ -79,6 +81,7 @@ SOURCES = {"models": ModelSource(), "input": NoSource(), "materials": MaterialSo
 
 class InspectorPanel(QScrollArea):
     code_wanted = pyqtSignal(str)
+    file_wanted = pyqtSignal(str)       # открыть настройки файла проекта
 
     def __init__(self, doc):
         super().__init__()
@@ -148,6 +151,8 @@ class InspectorPanel(QScrollArea):
             add.clicked.connect(lambda: self._add_menu(add))
             column.addSpacing(14)
             column.addWidget(add, 0, Qt.AlignmentFlag.AlignHCenter)
+        if self.section == "models" and self.ids and self.project:
+            column.addWidget(ModelContents(Path(self.project) / self.item_id, self.doc.data["models"][self.item_id]["Materials"], self.file_wanted.emit))
         column.addStretch()
         old = self.takeWidget()
         self.setWidget(page)

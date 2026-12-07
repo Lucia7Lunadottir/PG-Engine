@@ -1,6 +1,6 @@
 """Импорт модели: рядом с Models/Pony.glb появляются настройки, материалы и картинки.
 
-  Models/Pony.glb.pgmodel        настройки импорта
+  Models/Pony.glb.meta           паспорт: номер, настройки импорта и что внутри
   Materials/Pony/Body.pgmat      материалы: их можно править
   Textures/Pony/Body.png         картинки из модели
 Готовое не перезаписывается: правки человека главнее.
@@ -8,14 +8,28 @@
 import json
 from pathlib import Path
 
-from . import glb, schema
+from . import asset_meta, glb, schema
 from .document import write_file
 
-SUFFIX = ".pgmodel"
+OLD_SUFFIX = ".pgmodel"         # так настройки назывались до паспортов
 
 
-def settings_path(model):
-    return Path(f"{model}{SUFFIX}")
+def imported(model):
+    return asset_meta.path_of(model).exists()
+
+
+def _raw(model):
+    meta = asset_meta.read(model)
+    if "import" in meta:
+        return meta["import"]
+    try:
+        return json.loads(Path(f"{model}{OLD_SUFFIX}").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def write_settings(model, settings):
+    asset_meta.write(model, **{"import": settings})
 
 
 def safe(name):
@@ -24,10 +38,7 @@ def safe(name):
 
 def read_settings(model):
     """Настройки модели. Файла нет или он испорчен — обычные."""
-    try:
-        raw = json.loads(settings_path(model).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        raw = {}
+    raw = _raw(model)
     raw = raw if isinstance(raw, dict) else {}
     links = raw.get("Materials")
     links = {str(k): v for k, v in links.items() if isinstance(v, str)} if isinstance(links, dict) else {}
@@ -51,7 +62,8 @@ def import_model(project, model):
             write_file(path, values)
             made.append(path)
         settings["Materials"][material.name] = path.relative_to(project).as_posix()
-    write_file(settings_path(model), settings)
+    write_settings(model, settings)
+    asset_meta.write(model, contents=glb.contents(model))
     return made
 
 

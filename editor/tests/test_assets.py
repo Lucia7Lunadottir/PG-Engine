@@ -192,7 +192,9 @@ def test_model_from_file_manager_brings_materials_and_textures(project, tmp_path
     skin, body = (json.loads((tmp_path / f"Materials/Pony/{n}.pgmat").read_text()) for n in ("Skin", "Body"))
     assert skin["Texture"] == "Textures/Pony/Skin.png" and (tmp_path / skin["Texture"]).read_bytes()[:4] == b"\x89PNG"
     assert body["Color"] == "#0000ff" and abs(body["Roughness"] - .3) < .01 and body["Texture"] == ""
-    links = json.loads((tmp_path / "Models/Pony.glb.pgmodel").read_text())["Materials"]
+    meta = json.loads((tmp_path / "Models/Pony.glb.meta").read_text())
+    links = meta["import"]["Materials"]
+    assert len(meta["guid"]) == 32 and len(meta["contents"]["meshes"]) == 2
     assert links == {"Body": "Materials/Pony/Body.pgmat", "Skin": "Materials/Pony/Skin.pgmat"}
     # повторный импорт правки человека не трогает
     (tmp_path / "Materials/Pony/Body.pgmat").write_text(json.dumps({**body, "Color": "#123456"}))
@@ -281,7 +283,7 @@ def test_click_on_model_shows_its_settings(project, tmp_path, painted_glb):     
     assert win.inspector.section == "models"
     next(e for p, e in win.inspector.editors if p[-1] == "Scale").box.setValue(2)
     win.workspace.save()
-    saved = json.loads((tmp_path / "Models/Pony.glb.pgmodel").read_text())
+    saved = json.loads((tmp_path / "Models/Pony.glb.meta").read_text())["import"]
     assert saved["Scale"] == 2 and "Body" in saved["Materials"]
 
 

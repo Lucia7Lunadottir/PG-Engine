@@ -43,4 +43,4 @@ class MaterialFiles:
             for key, values in doc.data["materials"].items():
                 write_file(self.project / key, values)
             for key, values in doc.data["models"].items():
-                write_file(model_import.settings_path(self.project / key), values)
+                model_import.write_settings(self.project / key, values)

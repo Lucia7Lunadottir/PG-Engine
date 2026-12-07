@@ -84,6 +84,22 @@ def shapes(path):
     return list(dict.fromkeys(names))
 
 
+def contents(path):
+    """Что внутри модели: для паспорта и «Свойств»."""
+    tree = _tree(path)
+
+    def size(primitive):
+        at = primitive.get("indices", primitive["attributes"]["POSITION"])
+        return tree["accessors"][at]["count"] // 3
+    try:
+        return {"meshes": {m.get("name") or f"Mesh {n + 1}": sum(map(size, m["primitives"])) for n, m in enumerate(tree.get("meshes", []))},
+                "materials": [m.get("name") or f"Material {n + 1}" for n, m in enumerate(tree.get("materials", []))],
+                "bones": max((len(s["joints"]) for s in tree.get("skins", [])), default=0),
+                "clips": animations(path), "shapes": shapes(path)}
+    except (KeyError, IndexError, TypeError, AttributeError) as error:
+        raise ValueError(f"bad .glb: {error!r}") from error
+
+
 def animations(path):
     """Названия клипов."""
     try:

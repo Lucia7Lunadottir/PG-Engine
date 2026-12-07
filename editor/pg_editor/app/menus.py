@@ -91,6 +91,9 @@ class Menus:
         menu = self._menu("menu.view")
         for dock in self.window.docks.values():
             menu.addAction(dock.toggleViewAction())
+        self.mine = self._menu("panels.menu", menu)
+        self.mine.aboutToShow.connect(self._fill_mine)
+        self._action(menu, "panels.new", self.window.panels.new)
         self._action(menu, "view.reset", self.window.reset_layout)
         place = self.window.game_place
         self._action(menu, "view.game_beside", lambda: place.put(not place.beside))
@@ -104,6 +107,11 @@ class Menus:
             action.triggered.connect(lambda _=False, c=code: kit.catalog.set_language(c))
             group.addAction(action)
             languages.addAction(action)
+
+    def _fill_mine(self):
+        self.mine.clear()
+        for dock in self.window.panels.docks.values():
+            self.mine.addAction(dock.toggleViewAction())
 
     def _fill_themes(self):
         self.themes.clear()
