@@ -1,5 +1,6 @@
 using System.Text.Json;
 using PG.Core;
+using PG.Core.Animation;
 using Stride.Graphics;
 
 namespace PG.Rendering.Assets;
@@ -10,6 +11,7 @@ public sealed class AssetLibrary
     private readonly ProjectFiles files = new();
     private readonly FileCache<Texture> textures;
     private readonly FileCache<LoadedModel> models;
+    private readonly FileCache<IReadOnlyList<Clip>> clips;
     private readonly FileCache<JsonDocument> materialFiles;
     private readonly FileCache<JsonDocument> modelFiles;
     private readonly Dictionary<string, JsonElement> edited = [];
@@ -20,6 +22,7 @@ public sealed class AssetLibrary
         var loader = new ModelLoader(device, materials);
         Materials = materials;
         textures = new(files, (_, path) => TextureLoader.Load(device, File.ReadAllBytes(path)));
+        clips = new(files, (_, path) => ClipFiles.Read(path));
         materialFiles = new(files, (_, path) => JsonDocument.Parse(File.ReadAllBytes(path)));
         modelFiles = new(files, (_, path) => JsonDocument.Parse(File.ReadAllBytes(path)));
         models = new(files, (name, path) =>
@@ -40,6 +43,7 @@ public sealed class AssetLibrary
         files.Open(project);
         textures.Clear();
         models.Clear();
+        clips.Clear();
         materialFiles.Clear();
         modelFiles.Clear();
         edited.Clear();
@@ -64,13 +68,28 @@ public sealed class AssetLibrary
     public void Edit(string name, JsonElement values) => edited[name] = values.Clone();
 
     /// <summary>Проверить, не пересохранили ли файлы в других программах.</summary>
-    public bool Refresh() => textures.ForgetChanged() | models.ForgetChanged() | materialFiles.ForgetChanged() | RefreshSettings();
+    public bool Refresh() => textures.ForgetChanged() | models.ForgetChanged() | materialFiles.ForgetChanged() | RefreshSettings() | RefreshClips();
 
     private bool RefreshSettings()
     {
         bool changed = modelFiles.ForgetChanged();
         if (changed) models.Clear();        // настройки влияют на то, как модель прочитана
         return changed;
+    }
+
+    private bool RefreshClips()
+    {
+        bool changed = clips.ForgetChanged();
+        if (changed) models.Clear();        // позы модели посчитаны по старым клипам
+        return changed;
+    }
+
+    /// <summary>«Animations/Walk.anim» или «Models/Pony.glb#Walk»; без названия — первый клип файла.</summary>
+    public Clip? Clip(string name)
+    {
+        int cut = name.LastIndexOf('#');
+        var list = clips.Get(cut < 0 ? name : name[..cut]);
+        return cut < 0 ? list?.FirstOrDefault() : list?.FirstOrDefault(c => c.Name == name[(cut + 1)..]);
     }
 
     public LoadedModel? Model(string name) => models.Get(name);

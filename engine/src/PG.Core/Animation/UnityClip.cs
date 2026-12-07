@@ -1,0 +1,127 @@
+using System.Globalization;
+using System.Numerics;
+
+namespace PG.Core.Animation;
+
+/// <summary>
+/// Читает анимации Unity: файлы .anim, сохранённые текстом. Humanoid-клипы (мышцы вместо костей) не подходят.
+/// </summary>
+public static class UnityClip
+{
+    private struct Key { public float Time; public float[] Value, In, Out; }
+
+    private sealed class Curve { public string Section = "", Path = ""; public int Order = 4; public List<Key> Keys = []; }
+
+    public static Clip Read(string name, IEnumerable<string> lines)
+    {
+        var (curves, length, loop) = Parse(lines);
+        if (curves.Count == 0) throw new InvalidDataException("no bone curves (a Humanoid clip or not a Unity text .anim)");
+        if (length <= 0) length = Math.Max(1f / Clip.Rate, curves.Max(c => c.Keys.Count == 0 ? 0 : c.Keys[^1].Time));
+        var tracks = curves.Where(c => c.Keys.Count > 0).GroupBy(c => c.Path).Select(group => new ClipTrack(group.Key)
+        {
+            Rotations = Sample(group, length, "m_RotationCurves", (_, v) => Turn(new Quaternion(v[0], v[1], v[2], v[3])))
+                     ?? Sample(group, length, "m_EulerCurves", (c, v) => Turn(Euler(v, c.Order))),
+            Positions = Sample(group, length, "m_PositionCurves", (_, v) => new Vector3(-v[0], v[1], v[2])),
+        }).ToList();
+        return new Clip(name, length, loop, tracks) { FromUnity = true };
+    }
+
+    /// <summary>Unity зеркальна по X.</summary>
+    private static Quaternion Turn(Quaternion q) => Quaternion.Normalize(new Quaternion(q.X, -q.Y, -q.Z, q.W));
+
+    private static Quaternion Euler(float[] degrees, int order)
+    {
+        const float Radians = MathF.PI / 180f;
+        var x = Quaternion.CreateFromAxisAngle(Vector3.UnitX, degrees[0] * Radians);
+        var y = Quaternion.CreateFromAxisAngle(Vector3.UnitY, degrees[1] * Radians);
+        var z = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, degrees[2] * Radians);
+        // порядок Unity: XYZ, XZY, YZX, YXZ, ZXY (обычный), ZYX — что поворачивает первым, то справа
+        return order switch { 0 => z * y * x, 1 => y * z * x, 2 => x * z * y, 3 => z * x * y, 5 => x * y * z, _ => y * x * z };
+    }
+
+    private static T[]? Sample<T>(IEnumerable<Curve> curves, float length, string section, Func<Curve, float[], T> make)
+    {
+        if (curves.FirstOrDefault(c => c.Section == section) is not { } curve) return null;
+        return Enumerable.Range(0, Clip.FramesIn(length)).Select(i => make(curve, At(curve.Keys, Clip.TimeOf(i, length)))).ToArray();
+    }
+
+    private static float[] At(List<Key> keys, float time)
+    {
+        if (time <= keys[0].Time) return keys[0].Value;
+        for (int i = 1; i < keys.Count; i++)
+        {
+            if (time > keys[i].Time) continue;
+            Key a = keys[i - 1], b = keys[i];
+            float span = b.Time - a.Time, t = span > 1e-6f ? (time - a.Time) / span : 1f;
+            var result = new float[a.Value.Length];
+            for (int n = 0; n < result.Length; n++) result[n] = Hermite(a.Value[n], a.Out[n] * span, b.Value[n], b.In[n] * span, t);
+            return result;
+        }
+        return keys[^1].Value;
+    }
+
+    private static float Hermite(float a, float outSlope, float b, float inSlope, float t)
+    {
+        if (!float.IsFinite(outSlope) || !float.IsFinite(inSlope)) return t < 1 ? a : b;      // ступенька
+        float t2 = t * t, t3 = t2 * t;
+        return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * outSlope + (3 * t2 - 2 * t3) * b + (t3 - t2) * inSlope;
+    }
+
+    private static (List<Curve> Curves, float Length, bool Loop) Parse(IEnumerable<string> lines)
+    {
+        var curves = new List<Curve>();
+        string section = "";
+        Curve? curve = null;
+        float length = 0;
+        bool loop = false, path = false;
+        foreach (var line in lines)
+        {
+            var text = line.Trim();
+            // длинный путь Unity переносит на следующую строку
+            if (path && !text.Contains(": ", StringComparison.Ordinal) && !text.StartsWith('-') && !text.EndsWith(':')) { curve!.Path += " " + text; continue; }
+            path = false;
+            if (line.StartsWith("  m_", StringComparison.Ordinal))
+            {
+                section = text[..text.IndexOf(':')];
+                curve = null;
+            }
+            if (text.StartsWith("m_StopTime:", StringComparison.Ordinal)) length = Number(text);
+            else if (text.StartsWith("m_LoopTime:", StringComparison.Ordinal)) loop = Number(text) > 0;
+            if (section is not ("m_RotationCurves" or "m_EulerCurves" or "m_PositionCurves")) continue;
+            if (text.StartsWith("- curve:", StringComparison.Ordinal)) curves.Add(curve = new Curve { Section = section });
+            else if (curve is not null) path = ReadLine(curve, text);
+        }
+        foreach (var c in curves) c.Path = c.Path.Trim('\'', '"');
+        return (curves, length, loop);
+    }
+
+    /// <summary>true, если строка — путь к кости: у него бывает продолжение.</summary>
+    private static bool ReadLine(Curve curve, string text)
+    {
+        int last = curve.Keys.Count - 1;
+        if (text.StartsWith("time:", StringComparison.Ordinal)) curve.Keys.Add(new Key { Time = Number(text), Value = [], In = [], Out = [] });
+        else if (text.StartsWith("value:", StringComparison.Ordinal)) curve.Keys[last] = curve.Keys[last] with { Value = Numbers(text) };
+        else if (text.StartsWith("inSlope:", StringComparison.Ordinal)) curve.Keys[last] = curve.Keys[last] with { In = Numbers(text) };
+        else if (text.StartsWith("outSlope:", StringComparison.Ordinal)) curve.Keys[last] = curve.Keys[last] with { Out = Numbers(text) };
+        else if (text.StartsWith("m_RotationOrder:", StringComparison.Ordinal)) curve.Order = (int)Number(text);
+        else if (text.StartsWith("path:", StringComparison.Ordinal))
+        {
+            curve.Path = text[5..].Trim();
+            return true;
+        }
+        return false;
+    }
+
+    private static float Number(string text) => Parse(text[(text.IndexOf(':') + 1)..]);
+
+    /// <summary>value: {x: 1, y: 2, z: 3}</summary>
+    private static float[] Numbers(string text) =>
+        text[(text.IndexOf('{') + 1)..].TrimEnd('}').Split(',').Select(part => Parse(part[(part.IndexOf(':') + 1)..])).ToArray();
+
+    private static float Parse(string text) => text.Trim() switch
+    {
+        "Infinity" or "inf" => float.PositiveInfinity,
+        "-Infinity" or "-inf" => float.NegativeInfinity,
+        var number => float.Parse(number, CultureInfo.InvariantCulture),
+    };
+}

@@ -9,6 +9,7 @@ from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QFileDialog, QHBoxLayout, QLabel,
                              QLineEdit, QPushButton, QToolButton, QWidget)
 
+from ..core import clips
 from .number_box import DragLabel, FloatBox, IntBox
 
 
@@ -224,5 +225,57 @@ class EntityEditor(FieldEditor):
         self.box.setCurrentIndex(max(0, self.box.findData(value)))
 
 
+class ClipEditor(FieldEditor):
+    """Анимация: выбрать из списка или перетащить файл."""
+
+    def build(self):
+        self.context, self.value = None, ""
+        self.box = _Combo()
+        self.box.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.box.setMinimumContentsLength(8)
+        self.box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.box.setAcceptDrops(True)
+        self.box.installEventFilter(self)
+        self.box.activated.connect(lambda i: self.edited.emit(self.box.itemData(i)))
+        self.row.addWidget(self.box)
+
+    def attach(self, context):
+        self.context = context
+
+    def set_value(self, value):
+        self.value = value
+        self._fill()
+
+    def _fill(self):
+        project = self.context and self.context.project
+        found = clips.in_project(project) if project else []
+        if self.value and self.value not in found:
+            found.insert(0, self.value)         # файл пропал, но выбор не теряем
+        self.box.clear()
+        self.box.addItem("—", "")
+        for clip in found:
+            self.box.addItem(clips.title(clip), clip)
+        self.box.setCurrentIndex(max(0, self.box.findData(self.value)))
+        self.box.setToolTip(self.value)
+
+    def _use(self, path):
+        project, path = self.context and self.context.project, Path(path)
+        if project and path.is_relative_to(project) and (found := clips.in_file(Path(project), path)):
+            self.edited.emit(found[0])
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.MouseButtonPress:
+            self._fill()                        # вдруг добавили новые файлы
+        if event.type() == QEvent.Type.DragEnter and event.mimeData().hasUrls():
+            event.acceptProposedAction()
+            return True
+        if event.type() == QEvent.Type.Drop:
+            self._use(event.mimeData().urls()[0].toLocalFile())
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+            return True
+        return super().eventFilter(watched, event)
+
+
 EDITORS = {"float": FloatEditor, "int": IntEditor, "vec3": Vec3Editor, "bool": BoolEditor,
-           "str": StrEditor, "enum": EnumEditor, "color": ColorEditor, "file": FileEditor, "entity": EntityEditor}
+           "str": StrEditor, "enum": EnumEditor, "color": ColorEditor, "file": FileEditor, "clip": ClipEditor, "entity": EntityEditor}

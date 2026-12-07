@@ -1,0 +1,65 @@
+// Замена встроенного шейдера Stride: анимация целиком на видеокарте.
+// Все позы модели лежат в PgPoses: кадр за кадром, в кадре — по три строки матрицы на кость.
+#ifndef SkinningMaxBones
+# define SkinningMaxBones 1
+#endif
+
+shader TransformationSkinning : TransformationBase, PositionStream4, Transformation
+{
+    struct PoseRow
+    {
+        float4 V;
+    };
+
+    cbuffer PerDraw
+    {
+        stage float4x4 BlendMatrixArray[SkinningMaxBones];      // [0] — место объекта в мире
+        stage float4 PgFrames;      // кадр и следующий за ним: у нового клипа, у прежнего
+        stage float4 PgMix;         // доля между кадрами нового и прежнего, вес прежнего, сколько костей
+    }
+
+    rgroup PerDraw.PgAnimation
+    {
+        stage StructuredBuffer<PoseRow> PgPoses;
+    }
+
+    stage stream float4 BlendWeights : BLENDWEIGHT;
+    stage stream uint4 BlendIndices : BLENDINDICES;
+    stage stream float4x4 skinningBlendMatrix;
+
+    float4x4 GetBlendMatrix(int index)
+    {
+        return BlendMatrixArray[0];
+    }
+
+    float4 Row(float frame, uint bone, uint row)
+    {
+        return PgPoses[((uint)(frame * PgMix.w + 0.5f) + bone) * 3 + row].V;
+    }
+
+    float4 BoneRow(uint bone, uint row)
+    {
+        float4 result = lerp(Row(PgFrames.x, bone, row), Row(PgFrames.y, bone, row), PgMix.x);
+        if (PgMix.z > 0)
+        {
+            result = lerp(result, lerp(Row(PgFrames.z, bone, row), Row(PgFrames.w, bone, row), PgMix.y), PgMix.z);
+        }
+        return result;
+    }
+
+    float4 SkinRow(uint row)
+    {
+        return BoneRow(streams.BlendIndices[0], row) * streams.BlendWeights[0]
+             + BoneRow(streams.BlendIndices[1], row) * streams.BlendWeights[1]
+             + BoneRow(streams.BlendIndices[2], row) * streams.BlendWeights[2]
+             + BoneRow(streams.BlendIndices[3], row) * streams.BlendWeights[3];
+    }
+
+    override stage void PreTransformPosition()
+    {
+        base.PreTransformPosition();
+        float4x4 pose = transpose(float4x4(SkinRow(0), SkinRow(1), SkinRow(2), float4(0, 0, 0, 1)));
+        streams.skinningBlendMatrix = mul(pose, BlendMatrixArray[0]);
+        streams.PositionWS = mul(float4(streams.Position.xyz, 1.0f), streams.skinningBlendMatrix);
+    }
+};

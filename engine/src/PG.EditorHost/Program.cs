@@ -19,6 +19,7 @@ static GameCode Engine()
 {
     var code = new GameCode();
     Characters.AddTo(code);
+    Animators.AddTo(code);
     return code;
 }
 

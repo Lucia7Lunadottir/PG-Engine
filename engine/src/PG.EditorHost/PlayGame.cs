@@ -17,6 +17,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
     private readonly Gamepads gamepads = new();
     private World? world;
     private ScenePhysics? physics;
+    private SceneAnimators? animators;
     private bool paused, oneStep;
     private JsonElement actions;
     private string? cameraId;
@@ -36,6 +37,9 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
             physics = new ScenePhysics(world, SceneView);
             physics.Start();
         }
+        animators = new SceneAnimators(world, SceneView, Assets);
+        if (!preview) animators.Problem += (key, file) => Messages.Send(new { type = "error", key, text = file });
+        animators.Load();
         FindCamera();
         if (cameraId is null && !preview && !Characters.Any(world)) Messages.Send(new { type = "error", key = "play.no_camera" });
         clock.Restart();
@@ -48,6 +52,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
             world?.Put(id, SceneView.Records.IsActive(id) ? SceneView.Records.All.GetValueOrDefault(id) : null);
             if (world is not null) ScenePhysics.MeasureCharacter(world, SceneView, id);
             physics?.Update(id);
+            animators?.Update(id);
         }
         FindCamera();
     }
@@ -110,6 +115,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         if (paused && !preview) camera = delta;
         gamepads.Update(world.Input.Now);
         if (!preview && (!paused || oneStep)) world.Step(delta);
+        animators?.Step(delta);
         oneStep = false;
         EndMouseMove();
         foreach (var (id, entity) in world.Entities())

@@ -1,0 +1,122 @@
+"""Анимации: от файла до движения на экране."""
+import shutil
+import subprocess
+
+import pytest
+from PyQt6.QtCore import QMimeData, QPointF, Qt, QUrl
+from PyQt6.QtGui import QDropEvent
+
+from pg_editor.core import clips, glb
+from test_assets import blender
+from test_engine import built, wait
+from test_play import errors, game, pause, play                  # noqa: F401
+from test_tools import place
+
+# столб из одной кости: клип Bend наклоняет его вбок
+SCRIPT = """
+import bpy, math
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.object.armature_add(); rig = bpy.context.object
+bone = rig.data.bones[0].name
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 1)); cube = bpy.context.object
+cube.scale = (.3, .3, 2); bpy.ops.object.transform_apply(location=True, scale=True)
+m = bpy.data.materials.new("Red"); m.use_nodes = True
+next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (1, 0, 0, 1)
+cube.data.materials.append(m)
+cube.vertex_groups.new(name=bone).add(range(len(cube.data.vertices)), 1, "REPLACE")
+cube.modifiers.new("a", "ARMATURE").object = rig
+cube.parent = rig
+bpy.context.scene.render.fps = 30
+pose = rig.pose.bones[bone]; pose.rotation_mode = "XYZ"
+rig.animation_data_create(); rig.animation_data.action = bpy.data.actions.new("Bend")
+for frame, angle in ((1, 0), (16, 80), (31, 80)):
+    pose.rotation_euler = (0, 0, 0); pose.rotation_euler[2] = math.radians(angle)
+    pose.keyframe_insert("rotation_euler", frame=frame)
+bpy.ops.export_scene.gltf(filepath=%r, export_format="GLB")
+"""
+
+
+@pytest.fixture(scope="module")
+def pole(tmp_path_factory):
+    path = tmp_path_factory.mktemp("glb") / "Pole.glb"
+    subprocess.run(["blender", "--background", "--factory-startup", "--python-expr", SCRIPT % str(path)], check=True, capture_output=True, timeout=60)
+    return path
+
+
+def red_width(image):
+    xs = [x for y in range(0, image.height(), 4) for x in range(0, image.width(), 4)
+          if (c := image.pixelColor(x, y)).red() > 70 and c.green() < c.red() / 2 and c.blue() < c.red() / 2]
+    return max(xs) - min(xs) if xs else 0
+
+
+@blender
+def test_clips_are_listed(tmp_path, pole):
+    assert glb.animations(pole) == ["Bend"]
+    for name in ("Models", "Animations", ".pg"):
+        (tmp_path / name).mkdir()
+    shutil.copy(pole, tmp_path / "Models/Pole.glb")
+    (tmp_path / "Models/bad.glb").write_bytes(b"junk")
+    (tmp_path / "Animations/Walk.anim").write_text("")
+    (tmp_path / ".pg/Hidden.anim").write_text("")
+    assert clips.in_project(tmp_path) == ["Animations/Walk.anim", "Models/Pole.glb#Bend"]
+
+
+@blender
+@built
+@pytest.mark.parametrize("animated", [True, False])
+def test_bone_bends_the_model_in_game(game, tmp_path, pole, animated):           # noqa: F811
+    win = game
+    shutil.copy(pole, tmp_path / "Models/Pole.glb")
+    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+        win.doc.edit("x", "scene", {item: None})
+    win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
+    item = win.doc.selection["scene"][0]
+    win.inspector.add_component("Animator")
+    if animated:
+        editor = next(e for p, e in win.inspector.editors if p[-1] == "Idle")
+        assert [editor.box.itemData(i) for i in range(editor.box.count())] == ["", "Models/Pole.glb#Bend"]
+        editor.edited.emit("Models/Pole.glb#Bend")
+        assert win.doc.data["scene"][item]["components"]["Animator"]["Idle"] == "Models/Pole.glb#Bend"
+    play(win)
+    wait(lambda: red_width(win.game_view.image) > 0)
+    widths = []
+    for _ in range(12):
+        pause(150)
+        widths.append(red_width(win.game_view.image))
+    if animated:
+        assert max(widths) > min(widths) * 2, widths
+    else:
+        assert max(widths) - min(widths) <= 8, widths
+    assert not errors(win), errors(win)
+
+
+@blender
+@built
+@pytest.mark.parametrize("clip,word", [("Animations/Bad.anim", "Bad.anim"), ("Animations/None.anim", "None.anim"), ("Models/Pole.glb#Nope", "Nope")])
+def test_bad_animation_is_explained(game, tmp_path, pole, clip, word):           # noqa: F811
+    win = game
+    shutil.copy(pole, tmp_path / "Models/Pole.glb")
+    (tmp_path / "Animations").mkdir()
+    (tmp_path / "Animations/Bad.anim").write_text("  m_RotationCurves:\n  - curve:\n      value: {x: ")
+    win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
+    item = win.doc.selection["scene"][0]
+    win.inspector.add_component("Animator")
+    win.doc.patch("x", "scene", item, ["components", "Animator", "Idle"], clip)
+    play(win)
+    wait(lambda: any(word in e for e in errors(win)))
+    assert win.play.playing                                      # игра идёт дальше
+
+
+def test_drop_anim_on_field(game, tmp_path):                     # noqa: F811
+    win = game
+    (tmp_path / "Animations").mkdir()
+    (tmp_path / "Animations/Walk.anim").write_text("")
+    cube = place(win, "cube", 0, 0, 0)
+    win.doc.select("scene", [cube])
+    win.inspector.add_component("Animator")
+    editor = next(e for p, e in win.inspector.editors if p[-1] == "Walk")
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(tmp_path / "Animations/Walk.anim"))])
+    drop = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    editor.eventFilter(editor.box, drop)
+    assert win.doc.data["scene"][cube]["components"]["Animator"]["Walk"] == "Animations/Walk.anim"

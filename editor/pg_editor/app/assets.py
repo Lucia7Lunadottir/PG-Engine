@@ -16,7 +16,7 @@ from ..panels.project import CONVERTIBLE, free_path
 MODELS, TEXTURES = (".glb", ".gltf"), (".png", ".jpg", ".jpeg", ".bmp", ".tga")
 # куда кладём файл, брошенный снаружи
 HOMES = {**dict.fromkeys(MODELS + CONVERTIBLE, "Models"), **dict.fromkeys(TEXTURES, "Textures"), SUFFIX: "Materials",
-         **dict.fromkeys((".wav", ".ogg", ".mp3", ".flac"), "Audio"), ".cs": "Scripts"}
+         **dict.fromkeys((".wav", ".ogg", ".mp3", ".flac"), "Audio"), ".cs": "Scripts", ".anim": "Animations"}
 
 
 class AssetActions(QObject):

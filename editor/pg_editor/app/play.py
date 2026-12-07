@@ -114,7 +114,7 @@ class PlayController(QObject):
         game = scripts.game_dll(project) if self._has_scripts() else "none"
         self.session = PlaySession(self.doc, game, project)
         self.session.printed.connect(log.info)
-        self.session.error.connect(lambda m: log.error(str(tr(m["key"])) if "key" in m else m.get("text", "")))
+        self.session.error.connect(lambda m: log.error(f"{tr(m['key'])} {m.get('text', '')}".strip() if "key" in m else m.get("text", "")))
         self.session.missing.connect(lambda: self._ended("engine.missing"))
         self.session.ended.connect(lambda: self._ended("play.crashed"))
         self.view.show_session(self.session)

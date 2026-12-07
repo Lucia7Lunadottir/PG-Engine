@@ -183,6 +183,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     private void SetupDrawing()
     {
         var compositor = SceneSystem.GraphicsCompositor = GraphicsCompositorHelper.CreateDefault(true);
+        PG.Rendering.Animation.GpuAnimationFeature.AddTo(compositor);
         var forward = (ForwardRenderer)compositor.SingleView;
         forward.LightShafts = new Stride.Rendering.Images.LightShafts();
         Camera.Slot = compositor.Cameras[0].ToSlotId();

@@ -1,5 +1,7 @@
 using PG.Core;
+using PG.Rendering.Animation;
 using PG.Rendering.Assets;
+using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Rendering;
 
@@ -28,9 +30,10 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
     {
         var looks = file.Parts.Select(part =>
             own ?? (settings.Materials.TryGetValue(part.MaterialName, out var link) ? assets.Look(link) : null)).ToArray();
+        var box = new BoundingBox(file.Min.ToStride(), file.Max.ToStride());
         var levels = Enumerable.Range(0, file.LevelCount).Select(level =>
         {
-            var model = new Model();
+            var model = new Model { BoundingBox = box };
             for (int i = 0; i < file.Parts.Count; i++)
             {
                 var part = file.Parts[i];
@@ -39,6 +42,7 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
             return model;
         }).ToArray();
         var component = new ModelComponent(levels[0]) { IsShadowCaster = shadows };
+        if (file.Poses is not null) GpuAnimationFeature.Attach(component, new SkinPose(file.Poses));
         entity.Add(component);
         if (levels.Length > 1) lods.Add(component, levels, (file.Max - file.Min).Length() / 2);
     }

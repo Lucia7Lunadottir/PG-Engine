@@ -260,5 +260,7 @@
  "preset.hero3": "Third-person hero",
  "preset.hero1": "First-person hero",
  "play.mouse_take": "Click the game to look with the mouse",
- "play.mouse_free": "Esc — release the mouse"
+ "play.mouse_free": "Esc — release the mouse",
+ "anim.missing": "Animation is missing or unreadable (Unity Humanoid clips are not supported):",
+ "anim.other_bones": "Animation is for another skeleton, no bones match:"
 }

@@ -111,6 +111,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     public BoundingBox? BoxOf(string id)
     {
         if (entities.GetValueOrDefault(id)?.Get<ModelComponent>()?.Model is not { Meshes.Count: > 0 } model) return null;
+        if (model.BoundingBox.Maximum != model.BoundingBox.Minimum && model.BoundingBox.Maximum.X >= model.BoundingBox.Minimum.X) return model.BoundingBox;
         var box = model.Meshes[0].BoundingBox;
         foreach (var mesh in model.Meshes) box = BoundingBox.Merge(box, mesh.BoundingBox);
         return box;
