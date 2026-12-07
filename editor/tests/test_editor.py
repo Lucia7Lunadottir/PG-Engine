@@ -124,7 +124,7 @@ def test_graph_rules(win):
 
 
 def test_save_load_and_bad_files(win, tmp_path, monkeypatch):
-    monkeypatch.setattr("pg_editor.workspace.QMessageBox.warning", lambda *a: None)
+    monkeypatch.setattr("pg_editor.app.workspace.QMessageBox.warning", lambda *a: None)
     win.workspace.make_project(tmp_path)
     scene = tmp_path / "Scenes/Main.pgscene"
     assert scene.exists() and win.doc.path == str(scene) and not win.isWindowModified()

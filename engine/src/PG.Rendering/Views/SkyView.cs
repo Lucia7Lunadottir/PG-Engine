@@ -1,0 +1,78 @@
+using PG.Core;
+using Stride.Core.Mathematics;
+using Stride.Engine;
+using Stride.Graphics;
+using Stride.Rendering.Colors;
+using Stride.Rendering.Lights;
+
+namespace PG.Rendering.Views;
+
+/// <summary>Небо: плавный переход цветов и рассеянный свет от него.</summary>
+public sealed class SkyView(GraphicsDevice device) : IComponentView
+{
+    private const int FaceSize = 128;
+    private readonly Dictionary<(Vector3, Vector3, Vector3), Texture> cache = [];
+
+    public string Component => "Sky";
+
+    public void Show(Entity entity, ComponentReader c)
+    {
+        var top = c.Color("TopColor", new(.25f, .5f, .9f)).ToStride();
+        var horizon = c.Color("HorizonColor", new(.8f, .88f, .95f)).ToStride();
+        var ground = c.Color("GroundColor", new(.4f, .4f, .4f)).ToStride();
+        var key = (top, horizon, ground);
+        if (!cache.TryGetValue(key, out var texture)) cache[key] = texture = Paint(top, horizon, ground);
+
+        float power = Math.Max(0f, c.Float("Intensity", 1f));
+        var average = (top + horizon * 2 + ground) / 4;
+        entity.Add(new BackgroundComponent { Texture = texture, Intensity = power * 1.4f });
+        entity.Add(new LightComponent
+        {
+            Type = new LightAmbient { Color = new ColorRgbProvider(new Color3(average.X, average.Y, average.Z)) },
+            Intensity = power * .8f,
+        });
+    }
+
+    private Texture Paint(Vector3 top, Vector3 horizon, Vector3 ground)
+    {
+        var faces = new DataBox[6];
+        var pixels = new Color[6][];
+        var handles = new System.Runtime.InteropServices.GCHandle[6];
+        for (int face = 0; face < 6; face++)
+        {
+            pixels[face] = new Color[FaceSize * FaceSize];
+            for (int y = 0; y < FaceSize; y++)
+            for (int x = 0; x < FaceSize; x++)
+                pixels[face][y * FaceSize + x] = At(Direction(face, x, y).Y, top, horizon, ground);
+            handles[face] = System.Runtime.InteropServices.GCHandle.Alloc(pixels[face], System.Runtime.InteropServices.GCHandleType.Pinned);
+            faces[face] = new DataBox(handles[face].AddrOfPinnedObject(), FaceSize * 4, FaceSize * FaceSize * 4);
+        }
+        try
+        {
+            return Texture.New(device, TextureDescription.NewCube(FaceSize, PixelFormat.R8G8B8A8_UNorm_SRgb, TextureFlags.ShaderResource), faces);
+        }
+        finally
+        {
+            foreach (var handle in handles) handle.Free();
+        }
+    }
+
+    private static Color At(float height, Vector3 top, Vector3 horizon, Vector3 ground)
+    {
+        var c = height >= 0
+            ? Vector3.Lerp(horizon, top, MathF.Pow(height, .55f))
+            : Vector3.Lerp(horizon, ground, MathF.Min(1f, -height * 6f));
+        return new Color(c.X, c.Y, c.Z, 1f);
+    }
+
+    private static Vector3 Direction(int face, int x, int y)
+    {
+        float u = (x + .5f) / FaceSize * 2 - 1, v = 1 - (y + .5f) / FaceSize * 2;
+        return Vector3.Normalize(face switch
+        {
+            0 => new Vector3(1, v, -u), 1 => new Vector3(-1, v, u),
+            2 => new Vector3(u, 1, -v), 3 => new Vector3(u, -1, v),
+            4 => new Vector3(u, v, 1), _ => new Vector3(-u, v, -1),
+        });
+    }
+}

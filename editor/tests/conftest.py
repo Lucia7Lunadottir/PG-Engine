@@ -9,7 +9,7 @@ for name in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
     os.environ[name] = _box
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["EQUESTRIA_LANG"] = "ru"
-sys.path.insert(0, str(Path(__file__).parents[1] / "editor"))
+sys.path.insert(0, str(Path(__file__).parents[1]))
 
 import pytest  # noqa: E402
 from PyQt6.QtCore import QSettings  # noqa: E402
@@ -28,7 +28,7 @@ _themes = kit.qt.ThemeManager(_app, (kit.ROOT / "style.qss").read_text())
 
 @pytest.fixture
 def win():
-    from pg_editor.main_window import MainWindow
+    from pg_editor.app.main_window import MainWindow
     _errors.clear()
     w = MainWindow(_themes)
     w.show()

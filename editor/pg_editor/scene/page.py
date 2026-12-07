@@ -4,7 +4,7 @@ from PyQt6.QtGui import QAction, QActionGroup, QKeySequence
 from PyQt6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
 from ..core.schema import Field
-from ..fields import EDITORS
+from ..widgets.fields import EDITORS
 from ..kit import call, tr
 from .camera import VIEWS
 from .viewport import Viewport

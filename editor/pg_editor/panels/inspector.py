@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import (QCheckBox, QFormLayout, QFrame, QHBoxLayout, QLabel
                              QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget)
 
 from ..core import schema
-from ..fields import EDITORS
+from ..widgets.fields import EDITORS
 from ..kit import call, tr
 from .prefab_bar import PrefabBar
 

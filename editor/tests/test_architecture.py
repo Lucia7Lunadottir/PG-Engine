@@ -4,15 +4,17 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).parents[1] / "editor/pg_editor"
+ROOT = Path(__file__).parents[1] / "pg_editor"
 FILES = sorted(ROOT.rglob("*.py"))
 MAX_FILE, MAX_FUNCTION, MAX_METHODS, MAX_DEPTH = 300, 40, 25, 3
 
 # слой -> чего ему знать нельзя
 FORBIDDEN = {
-    "core": ("kit", "panels", "scene", "main_window", "menus", "commands", "workspace", "fields"),
-    "scene": ("panels", "main_window", "menus", "commands", "workspace"),
-    "panels": ("scene", "main_window", "menus", "workspace"),
+    "core": ("kit", "app", "panels", "scene", "widgets", "engine", "commands"),
+    "engine": ("app", "panels", "scene", "widgets", "commands"),
+    "widgets": ("app", "panels", "scene", "engine", "commands"),
+    "scene": ("app", "panels", "commands"),
+    "panels": ("app", "scene", "engine"),
 }
 
 
@@ -65,6 +67,6 @@ def test_inheritance_is_shallow():
 
 def test_guard_really_sees_imports():
     """Проверка самой проверки: относительные импорты распознаются."""
-    assert "pg_editor.core.document" in set(imports(ROOT / "main_window.py"))
+    assert "pg_editor.core.document" in set(imports(ROOT / "app/main_window.py"))
     assert "pg_editor.core.schema" in set(imports(ROOT / "core/sections.py"))
     assert "pg_editor.kit" in set(imports(ROOT / "scene/tools/ground.py"))

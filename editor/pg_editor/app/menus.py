@@ -2,9 +2,9 @@
 from PyQt6.QtGui import QAction, QActionGroup, QKeySequence
 from PyQt6.QtWidgets import QMenu, QSizePolicy, QToolButton, QWidget
 
-from . import commands, kit
-from .core import presets
-from .kit import call, qt, themes, tr
+from .. import commands, kit
+from ..core import presets
+from ..kit import call, qt, themes, tr
 
 
 class Menus:

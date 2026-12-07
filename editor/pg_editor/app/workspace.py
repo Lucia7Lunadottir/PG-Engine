@@ -4,11 +4,11 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
-from .core import presets, prefabs
-from .core.document import Document
-from .core.prefab_files import SUFFIX, PrefabFiles
-from .kit import tr
-from .panels.console import log
+from ..core import presets, prefabs
+from ..core.document import Document
+from ..core.prefab_files import SUFFIX, PrefabFiles
+from ..kit import tr
+from ..panels.console import log
 
 SCENE_FILTER = "PG Scene (*.pgscene)"
 FOLDERS = ("Scenes", "Prefabs", "Scripts", "Models", "Textures", "Audio")

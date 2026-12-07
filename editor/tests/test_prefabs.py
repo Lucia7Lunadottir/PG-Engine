@@ -13,8 +13,8 @@ from test_tools import at, place
 @pytest.fixture
 def project(win, tmp_path, monkeypatch):
     win.told = []
-    monkeypatch.setattr("pg_editor.workspace.QMessageBox.information", lambda *a: win.told.append(a[-1]))
-    monkeypatch.setattr("pg_editor.workspace.QMessageBox.warning", lambda *a: win.told.append(a[-1]))
+    monkeypatch.setattr("pg_editor.app.workspace.QMessageBox.information", lambda *a: win.told.append(a[-1]))
+    monkeypatch.setattr("pg_editor.app.workspace.QMessageBox.warning", lambda *a: win.told.append(a[-1]))
     win.workspace.make_project(tmp_path)
     return win
 

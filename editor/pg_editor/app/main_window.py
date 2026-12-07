@@ -4,18 +4,18 @@ from pathlib import Path
 from PyQt6.QtCore import QSettings, Qt
 from PyQt6.QtWidgets import QDockWidget, QMainWindow, QTabWidget
 
-from .core import presets
-from .core.document import Document
-from .core.prefabs import PrefabError
-from .kit import call, qt, tr
+from ..core import presets
+from ..core.document import Document
+from ..core.prefabs import PrefabError
+from ..kit import call, qt, tr
 from .menus import Menus
-from .panels.console import ConsolePanel, log
-from .panels.graph import GraphEditor
-from .panels.hierarchy import HierarchyPanel
-from .panels.inspector import InspectorPanel
-from .panels.project import ProjectPanel
-from .panels.ui_designer import UiDesigner
-from .scene.page import ScenePage
+from ..panels.console import ConsolePanel, log
+from ..panels.graph import GraphEditor
+from ..panels.hierarchy import HierarchyPanel
+from ..panels.inspector import InspectorPanel
+from ..panels.project import ProjectPanel
+from ..panels.ui_designer import UiDesigner
+from ..scene.page import ScenePage
 from .workspace import Workspace
 
 LEFT, RIGHT, BOTTOM = (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea,

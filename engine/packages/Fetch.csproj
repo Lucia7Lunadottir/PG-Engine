@@ -1,0 +1,12 @@
+<!-- Только скачивает зависимости сборщика ресурсов Stride.
+     Его собственный загрузчик на Linux не доверяет подписям старых пакетов; обычный dotnet restore
+     проверяет их правильно и кладёт в общий кэш, где сборщик находит уже готовое. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RestoreEnablePackagePruning>false</RestoreEnablePackagePruning>
+    <RuntimeIdentifiers>linux-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Stride.AssetCompiler" Version="$(StrideVersion)" IncludeAssets="none" />
+  </ItemGroup>
+</Project>

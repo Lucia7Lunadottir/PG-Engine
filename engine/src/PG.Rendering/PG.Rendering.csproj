@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../PG.Core/PG.Core.csproj" />
+    <PackageReference Include="Stride.Engine" Version="$(StrideVersion)" />
+    <PackageReference Include="Stride.Rendering" Version="$(StrideVersion)" />
+  </ItemGroup>
+</Project>
