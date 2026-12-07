@@ -10,6 +10,9 @@ BY_SUFFIX = {"pgscene": "scene", "pgprefab": "prefab", "cs": "script", "pgmat": 
              **dict.fromkeys(("glb", "gltf", "fbx", "blend", "obj"), "mesh")}
 
 
+COLORS = {"folder": "#d9a94a", "script": "#6cbf6c", "scene": "#5c9ded", "prefab": "#5c9ded", "animation": "#45b8ac", "hero": "#b07ee0", "material": "#e8925a"}
+
+
 class FileIcons(QFileIconProvider):
     def __init__(self, thumbnails=None):
         super().__init__()
@@ -22,5 +25,5 @@ class FileIcons(QFileIconProvider):
             return small
         name = "folder" if info.isDir() else BY_SUFFIX.get(info.suffix().lower(), "file")
         if name not in self.cache:
-            self.cache[name] = picture(name, "#d9a94a" if name == "folder" else "text")
+            self.cache[name] = picture(name, COLORS.get(name, "text"))
         return self.cache[name]

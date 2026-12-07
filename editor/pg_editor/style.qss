@@ -73,6 +73,12 @@ QScrollBar:horizontal { background: transparent; height: 10px; }
 QScrollBar::handle { background: @surface1@; border-radius: 5px; min-height: 30px; min-width: 30px; }
 QScrollBar::handle:hover { background: @accent@; }
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
-QPushButton#reference { background: @mantle@; border: 1px solid @surface1@; text-align: left; padding: 4px 6px; }
-QPushButton#reference:hover { border-color: @accent@; }
-#card QLabel#fieldsTitle { color: @text@; font-weight: 600; padding-top: 8px; }
+#card QPushButton { padding: 3px 8px; min-height: 19px; }
+QPushButton#fieldsTitle, #card QPushButton#fieldsTitle { background: transparent; border: none; border-bottom: 1px solid @surface1@; border-radius: 0; color: @text@; font-weight: 600; text-align: left; padding: 7px 0 3px 0; }
+QPushButton#fieldsTitle:hover { color: @accent@; }
+QPushButton#reference { background: @mantle@; border: 1px solid @surface1@; border-right: none; border-radius: 0; border-top-left-radius: 3px; border-bottom-left-radius: 3px; text-align: left; padding: 3px 6px; min-height: 19px; }
+QPushButton#reference[empty="true"] { color: @subtext@; }
+QPushButton#reference:hover, QPushButton#reference:focus { border-color: @accent@; }
+QToolButton#referenceFind { background: @mantle@; border: 1px solid @surface1@; border-left: none; border-radius: 0; border-top-right-radius: 3px; border-bottom-right-radius: 3px; padding: 3px 4px; min-height: 19px; }
+QToolButton#referenceFind:hover { background: @surface1@; }
+#card QDoubleSpinBox[axis="X"], #card QDoubleSpinBox[axis="Y"], #card QDoubleSpinBox[axis="Z"] { padding: 3px 2px 3px 4px; }

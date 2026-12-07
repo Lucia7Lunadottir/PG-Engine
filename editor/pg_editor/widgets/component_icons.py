@@ -17,7 +17,7 @@ _PLAIN = [name for name in COMPONENTS if name not in _MINOR]
 
 def component_icon(name):
     """Свои компоненты из C# — значок скрипта."""
-    return picture(*COMPONENTS.get(name, ("script", "accent")))
+    return picture(*COMPONENTS.get(name, ("script", "#6cbf6c")))
 
 
 def entity_icon(entity):

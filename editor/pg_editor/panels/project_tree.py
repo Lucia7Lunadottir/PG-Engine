@@ -9,6 +9,9 @@ from ..kit import qt
 from ..widgets.file_icons import FileIcons
 
 
+OWN = (".cs", ".pgmat", ".pgscene", ".pgprefab", ".pganim", ".anim", ".pgcontroller", ".pgpanel")     # вид понятен по значку, расширение не нужно
+
+
 class ProjectModel(QFileSystemModel):
     """Файлы проекта. Миниатюры приходят позже, чем сам файл."""
 
@@ -18,7 +21,10 @@ class ProjectModel(QFileSystemModel):
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
         if role == Qt.ItemDataRole.DecorationRole and index.column() == 0 and self.iconProvider():
             return self.iconProvider().icon(self.fileInfo(index))
-        return super().data(index, role)
+        text = super().data(index, role)
+        if role == Qt.ItemDataRole.DisplayRole and index.column() == 0 and isinstance(text, str) and text.endswith(OWN):
+            return text.rsplit(".", 1)[0]
+        return text
 
 
 class FolderTree(QTreeView):

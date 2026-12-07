@@ -53,7 +53,7 @@ class FloatEditor(FieldEditor):
     def build(self):
         self.box = self.box_type(self.field.min, self.field.max)
         self.box.valueChanged.connect(self._changed)
-        self.slider = QSlider(Qt.Orientation.Horizontal) if self.field.slider else None
+        self.slider = QSlider(Qt.Orientation.Horizontal) if self.field.slider or (self.field.min, self.field.max) == (0, 1) else None
         if self.slider:
             self.slider.setRange(0, SLIDER_STEPS)
             self.slider.valueChanged.connect(lambda v: self.box.setValue(self.box.kind(self.field.min + (self.field.max - self.field.min) * v / SLIDER_STEPS)))
@@ -89,6 +89,8 @@ class Vec3Editor(FieldEditor):
         self.value, self.boxes = [0, 0, 0], []
         for i, axis in enumerate("XYZ"):
             box = FloatBox(self.field.min, self.field.max)
+            box.setDecimals(3)
+            box.setMinimumWidth(38)
             box.setProperty("axis", axis)
             box.valueChanged.connect(lambda v, n=i: self._edit(n, v))
             label = DragLabel(axis, box)

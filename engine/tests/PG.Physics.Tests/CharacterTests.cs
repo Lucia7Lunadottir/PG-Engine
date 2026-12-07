@@ -263,7 +263,7 @@ public sealed class CharacterTests
         var folder = AppContext.BaseDirectory;
         while (!Directory.Exists(Path.Combine(folder, "editor"))) folder = Path.GetDirectoryName(folder)!;
         var fields = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "editor/pg_editor/data/components.json"))).RootElement.GetProperty(name);
-        var values = fields.EnumerateObject().ToDictionary(f => f.Name, f => f.Value.GetProperty("default"));
+        var values = fields.EnumerateObject().Where(f => f.Value.GetProperty("kind").GetString() != "header").ToDictionary(f => f.Name, f => f.Value.GetProperty("default"));
         var filled = Character.Read(new ComponentReader(JsonSerializer.SerializeToElement(values)), view);
         Assert.Equal(Character.Read(new ComponentReader(JsonDocument.Parse("{}").RootElement), view), filled);
         Assert.All(values.Keys, key => Assert.NotNull(typeof(Character).GetField(key)));

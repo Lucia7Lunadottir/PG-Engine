@@ -361,5 +361,8 @@
  "animator.edit": "Edit animator",
  "animator.bad": "Could not read the controller.",
  "animator.converted": "Unity controller converted:",
- "animator.lost": "Not converted:"
+ "animator.lost": "Not converted:",
+ "picker.kind_file": "file",
+ "picker.kind_entity": "object",
+ "picker.kind_clip": "animation"
 }

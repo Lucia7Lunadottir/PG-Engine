@@ -153,3 +153,31 @@ def test_console_counts_filters_and_collapses(win):
     console.open_code.connect(lambda *a: opened.append(a))
     console._open(console.list.item(1))
     assert opened == [("Scripts/A.cs", 7)]
+
+
+def test_section_folds_and_stays_folded(win):
+    cube = place(win, "cube", 0, 0, 0)
+    win.doc.select("scene", [cube])
+    win.inspector.add_component("ThirdPersonMovement")
+    hero = card(win, "ThirdPersonMovement")
+    visible = lambda c, name: next(c.form.isRowVisible(e) for p, e in c.editors if p[-1] == name)      # noqa: E731
+    jump = next(h for h in hero.headers if h.field.name == "Jump")
+    assert [r.field.name for r in jump.rows] == ["JumpHeight", "Gravity", "CoyoteTime"] and visible(hero, "Gravity")
+    jump.click()
+    assert not visible(hero, "Gravity") and visible(hero, "WalkSpeed")
+    win.doc.patch("x", "scene", cube, ["components", "ThirdPersonMovement", "WalkSpeed"], 4.0)
+    assert not visible(hero, "Gravity")                          # правка не разворачивает
+    win.doc.select("scene", [])
+    win.doc.select("scene", [cube])
+    assert not visible(card(win, "ThirdPersonMovement"), "Gravity")
+
+
+def test_section_without_visible_fields_disappears(win):
+    cube = place(win, "cube", 0, 0, 0)
+    win.doc.select("scene", [cube])
+    win.inspector.add_component("Animator")
+    animator = card(win, "Animator")
+    shown = lambda: [h.field.name for h in card(win, "Animator").headers if animator.form.isRowVisible(h)]    # noqa: E731
+    assert "Action Clips" in shown()
+    win.doc.patch("x", "scene", cube, ["components", "Animator", "Controller"], "a.pgcontroller")
+    assert shown() == []

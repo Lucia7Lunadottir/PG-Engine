@@ -29,6 +29,7 @@ class InspectorPanel(QScrollArea):
     def __init__(self, doc):
         super().__init__()
         self.doc, self.section, self.ids, self.project = doc, "scene", [], None
+        self.folded_headers = set()         # свёрнутые разделы компонентов
         self.locked = None                  # (раздел, [объекты]), если закрепили
         self.signature, self.cards, self.folded, self.merge = None, [], set(), (None, 0.0, 0)
         self.setWidgetResizable(True)

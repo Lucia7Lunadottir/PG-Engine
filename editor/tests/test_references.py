@@ -135,3 +135,20 @@ def test_second_inspector_is_locked_on_selection(camera):
     panel = camera.search.new_inspector()
     camera.doc.select("scene", [camera.hero])
     assert panel.ids == [camera.vcam] and camera.inspector.ids == [camera.hero]
+
+
+def test_delete_key_clears_reference_not_object(camera):
+    camera.doc.patch("x", "scene", camera.vcam, ["components", "VirtualCamera", "Follow"], camera.hero)
+    button = field(camera, "Follow").button
+    button.setFocus()
+    QTest.keyClick(button, Qt.Key.Key_Delete)
+    assert camera.doc.data["scene"][camera.vcam]["components"]["VirtualCamera"]["Follow"] == "" and camera.hero in camera.doc.data["scene"]
+
+
+def test_project_shows_own_files_without_suffix(game, tmp_path):         # noqa: F811
+    from test_engine import wait
+    (tmp_path / "Scripts/Hero.cs").write_text("")
+    model = game.files.model
+    wait(lambda: model.index(str(tmp_path / "Scripts/Hero.cs")).isValid())
+    index = model.index(str(tmp_path / "Scripts/Hero.cs"))
+    assert model.data(index) == "Hero" and model.data(index, Qt.ItemDataRole.EditRole) == "Hero.cs" and model.fileName(index) == "Hero.cs"

@@ -361,5 +361,8 @@
  "animator.edit": "Правка аниматора",
  "animator.bad": "Не удалось прочитать контроллер.",
  "animator.converted": "Контроллер Unity переведён:",
- "animator.lost": "Не перевелось:"
+ "animator.lost": "Не перевелось:",
+ "picker.kind_file": "файл",
+ "picker.kind_entity": "объект",
+ "picker.kind_clip": "анимация"
 }

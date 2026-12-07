@@ -2,7 +2,8 @@
 from pathlib import Path
 
 from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QToolButton, QWidget
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QToolButton, QWidget
 
 from ..core import clips, schema, search
 from ..core.mime import ENTITY, entity_ids
@@ -15,28 +16,28 @@ from .picker import ObjectPicker
 class ReferenceEditor(QWidget):
     """Кнопка с названием, кружок поиска и крестик. Что можно выбрать, решает наследник."""
     edited = pyqtSignal(object)
-    scope = search.ASSET
+    scope, kind = search.ASSET, "picker.kind_file"
 
     def __init__(self, field):
         super().__init__()
         self.field, self.context, self.value, self.picker = field, None, "", None
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(3)
-        self.button, find, clear = QPushButton(), QToolButton(), QToolButton()
+        row.setSpacing(0)
+        self.button, find = QPushButton(), QToolButton()
         self.button.setObjectName("reference")
         self.button.setAcceptDrops(True)
         self.button.installEventFilter(self)
-        self.button.setIconSize(QSize(16, 16))
-        set_icon(find, "search")
-        clear.setText("✕")
+        self.button.setIconSize(QSize(15, 15))
+        self.button.setMinimumWidth(40)
+        self.button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        find.setObjectName("referenceFind")
+        set_icon(find, "target")
         call(find.setToolTip, tr("picker.title"))
         for button in (self.button, find):
             button.clicked.connect(lambda _=False: self.search())
-        clear.clicked.connect(lambda: self.value and self.edited.emit(""))
         row.addWidget(self.button, 1)
         row.addWidget(find)
-        row.addWidget(clear)
 
     def label(self):
         return QLabel(schema.label(self.field.name))
@@ -46,7 +47,10 @@ class ReferenceEditor(QWidget):
 
     def set_value(self, value):
         self.value = value
-        self.button.setText(self.title() if value else str(tr("picker.none")))
+        self.button.setIcon(QIcon())
+        self.button.setText(self.title() if value else f"{tr('picker.none')} ({tr(self.kind)})")
+        self.button.setProperty("empty", not value)
+        self.button.style().polish(self.button)         # пустая ссылка — серая
         self.button.setToolTip(value)
 
     # --- отвечает наследник -------------------------------------------------------------
@@ -69,6 +73,13 @@ class ReferenceEditor(QWidget):
             self.picker.show()
 
     def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.KeyPress and event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+            if self.value:
+                self.edited.emit("")            # как в Unity: Delete очищает ссылку
+            return True
+        if event.type() == QEvent.Type.ShortcutOverride and event.key() == Qt.Key.Key_Delete:
+            event.accept()                      # иначе Delete удалил бы объект сцены
+            return True
         if event.type() in (QEvent.Type.DragEnter, QEvent.Type.DragMove, QEvent.Type.Drop) and self.context:
             value = self.dropped(event.mimeData())
             event.setDropAction(Qt.DropAction.CopyAction)       # исходное остаётся на месте
@@ -90,7 +101,7 @@ class ReferenceEditor(QWidget):
 
 class EntityEditor(ReferenceEditor):
     """Другой объект сцены. options — какие компоненты у него должны быть."""
-    scope = search.SCENE
+    scope, kind = search.SCENE, "picker.kind_entity"
 
     def title(self):
         entity = self.context.doc.data["scene"].get(self.value) if self.context else None
@@ -126,6 +137,7 @@ class FileEditor(ReferenceEditor):
 
 class ClipEditor(ReferenceEditor):
     """Анимация: файл или клип внутри модели."""
+    kind = "picker.kind_clip"
 
     def title(self):
         return clips.title(self.value)
