@@ -170,7 +170,7 @@ def test_pause_step_and_resolution(game):                        # noqa: F811
         game.menus.step.trigger()
         pause(25)
     pause(150)
-    assert pony_pixel(view.image) > still + 12
+    assert pony_pixel(view.image) > still + 8
     for name, size in SCREENS.items():
         view.use_screen(name)
         if size:

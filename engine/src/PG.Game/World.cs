@@ -23,6 +23,8 @@ public sealed class World : IDisposable
 
     public InputActions Input { get; } = new();
 
+    public IPhysics? Physics { get; set; }
+
     /// <summary>Система упала: её имя и ошибка. После этого она больше не запускается.</summary>
     public event Action<string, Exception>? Failed;
 
@@ -101,6 +103,7 @@ public sealed class World : IDisposable
                 Failed?.Invoke(broken.Name, e);
             }
         }
+        Physics?.Step(delta);
     }
 
     /// <summary>Обойти объекты сцены, которые ещё живы.</summary>
@@ -110,5 +113,9 @@ public sealed class World : IDisposable
             if (!entity.IsNull) yield return (id, entity);
     }
 
-    public void Dispose() => threads.Dispose();
+    public void Dispose()
+    {
+        Physics?.Dispose();
+        threads.Dispose();
+    }
 }

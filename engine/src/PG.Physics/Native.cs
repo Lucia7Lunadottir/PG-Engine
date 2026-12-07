@@ -1,0 +1,43 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+namespace PG.Physics;
+
+/// <summary>Вызовы engine/native/pg_physics.c. Порядок полей обязан совпадать.</summary>
+internal static unsafe partial class Native
+{
+    private const string Library = "pgphysics";
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BodyDesc
+    {
+        public int Motion, Shape, Sensor, LockRotation, User;
+        public Vector3 Position;
+        public Quaternion Rotation;
+        public Vector3 Velocity, Size, Center;
+        public float Mass, Friction, Bounce, Gravity;
+        public float* Heights;
+        public int Count;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Move { public int User; public Vector3 Position; public Quaternion Rotation; public Vector3 Velocity; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Touch { public int A, B, Sensor; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Hit { public int Found, User; public Vector3 Point, Normal; public float Fraction; }
+
+    [LibraryImport(Library)] public static partial nint pg_create(float gravity, int threads);
+    [LibraryImport(Library)] public static partial void pg_destroy(nint world);
+    [LibraryImport(Library)] public static partial ulong pg_body_create(nint world, BodyDesc* desc);
+    [LibraryImport(Library)] public static partial void pg_body_destroy(ulong body);
+    [LibraryImport(Library)] public static partial void pg_body_place(ulong body, Vector3* position, Quaternion* rotation);
+    [LibraryImport(Library)] public static partial void pg_body_drive(ulong body, Vector3* position, Quaternion* rotation, float step);
+    [LibraryImport(Library)] public static partial void pg_body_velocity(ulong body, Vector3* velocity);
+    [LibraryImport(Library)] public static partial void pg_step(nint world, float step, int parts);
+    [LibraryImport(Library)] public static partial int pg_moves(nint world, Move* result, int max);
+    [LibraryImport(Library)] public static partial int pg_touches(nint world, Touch* result, int max);
+    [LibraryImport(Library)] public static partial Hit pg_ray(nint world, Vector3* origin, Vector3* way);
+}

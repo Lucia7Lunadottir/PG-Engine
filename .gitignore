@@ -4,3 +4,4 @@ bin/
 obj/
 *.log
 .pg/
+engine/native/build/

@@ -8,14 +8,15 @@ using Entity = Stride.Engine.Entity;
 
 namespace PG.EditorHost;
 
-/// <summary>Вкладка «Игра»: работают системы, смотрим из камеры сцены.</summary>
-public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode code) : HostGame(messages, memory)
+/// <summary>Окно «Игра»: работают системы и физика, смотрим из камеры сцены. preview — мир стоит, виден только кадр.</summary>
+public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode code, bool preview) : HostGame(messages, memory)
 {
     private const float PausedStep = 1f / 60f;
     private const float LongestStep = .1f;      // после зависания мир не прыгает далеко вперёд
     private readonly Stopwatch clock = new();
     private readonly Gamepads gamepads = new();
     private World? world;
+    private ScenePhysics? physics;
     private bool paused, oneStep;
     private JsonElement actions;
     private string? cameraId;
@@ -28,15 +29,24 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         world.Failed += (system, e) => Messages.Send(new { type = "error", text = $"{system}: {e.Message}\n{UserLines(e)}" });
         world.Input.Load(actions);
         world.Load(SceneView.Records);
+        physics = null;
+        if (!preview)
+        {
+            physics = new ScenePhysics(world, SceneView);
+            physics.Start();
+        }
         FindCamera();
-        if (cameraId is null) Messages.Send(new { type = "error", key = "play.no_camera" });
+        if (cameraId is null && !preview) Messages.Send(new { type = "error", key = "play.no_camera" });
         clock.Restart();
     }
 
     protected override void SceneChanged(IEnumerable<string> ids)
     {
         foreach (var id in ids)
+        {
             world?.Put(id, SceneView.Records.IsActive(id) ? SceneView.Records.All.GetValueOrDefault(id) : null);
+            physics?.Update(id);
+        }
         FindCamera();
     }
 
@@ -93,14 +103,16 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         if (world is null) return;
         float delta = Math.Min((float)clock.Elapsed.TotalSeconds, LongestStep);
         clock.Restart();
-        if (paused) delta = oneStep ? PausedStep : 0f;
+        float camera = delta;           // в предпросмотре мир стоит, а камера плавно доезжает
+        if (paused || preview) delta = oneStep ? PausedStep : 0f;
+        if (paused && !preview) camera = delta;
         gamepads.Update(world.Input.Now);
-        if (!paused || oneStep) world.Step(delta);
+        if (!preview && (!paused || oneStep)) world.Step(delta);
         oneStep = false;
         EndMouseMove();
         foreach (var (id, entity) in world.Entities())
             if (SceneView.Find(id) is { } shown) Place(shown, entity.GetComponent<Transform>());
-        LookThroughCamera(delta);
+        LookThroughCamera(camera);
     }
 
     private static void Place(Entity shown, in Transform t)

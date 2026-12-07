@@ -91,7 +91,7 @@ class PlayController(QObject):
         """Вид из камеры: живёт, только пока его видно и игра не идёт."""
         wanted = self.preview_allowed and self.view.isVisible() and not self.playing
         if wanted and not self.preview:
-            self.preview = PlaySession(self.doc, "none", self.workspace.project)
+            self.preview = PlaySession(self.doc, None, self.workspace.project)
             self.preview.ended.connect(self._stop_preview)
             self.view.show_session(self.preview, playing=False)
             self.preview.start()

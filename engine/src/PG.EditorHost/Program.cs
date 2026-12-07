@@ -5,6 +5,7 @@ using Stride.Games;
 
 // PG.EditorHost <файл картинки>                 — рисовать сцену для редактора
 // PG.EditorHost <файл картинки> --play <игра>   — запустить игру
+// PG.EditorHost <файл картинки> --preview         — вид из камеры, игра стоит
 // PG.EditorHost --describe <игра>               — перечислить компоненты игры
 // PG.EditorHost --gamepads                      — следить за геймпадами
 // Разговор — через stdin и stdout, журнал — в stderr. См. docs/PROTOCOL.md.
@@ -25,11 +26,14 @@ switch (args)
     case [var frame]:
         Run(new FrameMemory(frame), m => new EditorGame(new Messages(Console.In, answers), m));
         return 0;
+    case [var frame, "--preview"]:
+        Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, new GameCode(), preview: true));
+        return 0;
     case [var frame, "--play", var path]:
-        Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, LoadGame(path)));
+        Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, LoadGame(path), preview: false));
         return 0;
     default:
-        Console.Error.WriteLine("usage: PG.EditorHost <frame file> [--play <game.dll>] | --describe <game.dll> | --gamepads");
+        Console.Error.WriteLine("usage: PG.EditorHost <frame file> [--play <game.dll> | --preview] | --describe <game.dll> | --gamepads");
         return 2;
 }
 

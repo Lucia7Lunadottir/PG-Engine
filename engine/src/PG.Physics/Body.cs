@@ -1,0 +1,36 @@
+using System.Numerics;
+using Friflo.Engine.ECS;
+
+namespace PG.Physics;
+
+public enum Motion { Static, Kinematic, Dynamic }
+
+public enum Shape { Box, Sphere, Capsule, Land }
+
+/// <summary>Из чего сделать тело.</summary>
+public sealed record BodySetup
+{
+    public Motion Motion { get; init; }
+    public Shape Shape { get; init; }
+    public Vector3 Position { get; init; }
+    public Quaternion Rotation { get; init; } = Quaternion.Identity;
+    public Vector3 Size { get; init; } = Vector3.One;
+    public Vector3 Center { get; init; }
+    public bool Sensor { get; init; }
+    public bool LockRotation { get; init; }
+    public float Mass { get; init; } = 1f;
+    public float Friction { get; init; } = .6f;
+    public float Bounce { get; init; }
+    public float Gravity { get; init; } = 1f;
+    public float[]? Heights { get; init; }
+}
+
+/// <summary>Тело объекта и то, что физика записала ему в прошлый раз: так видно, что изменил код игры.</summary>
+internal sealed class Body(ulong id, Entity entity, Motion motion)
+{
+    public readonly ulong Id = id;
+    public readonly Entity Entity = entity;
+    public readonly Motion Motion = motion;
+    public Vector3 Position, Velocity;
+    public Quaternion Rotation;
+}

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PG.Game/PG.Game.csproj" />
+    <!-- собирает engine/build.sh из engine/native -->
+    <None Include="../../native/build/libpgphysics.so" Link="libpgphysics.so" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

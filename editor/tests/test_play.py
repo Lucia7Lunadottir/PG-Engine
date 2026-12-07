@@ -220,6 +220,69 @@ def test_virtual_camera_follows_moving_pony(game):
     assert not errors(game), errors(game)
 
 
+def purple_y(image):
+    """Средний y фиолетовых точек."""
+    ys = [y for y in range(0, image.height(), 4) for x in range(0, image.width(), 4)
+          if (c := image.pixelColor(x, y)).blue() > c.green() + 30 and c.red() > c.green() + 10]
+    return sum(ys) / len(ys) if ys else None
+
+
+@built
+def test_physics_falls_and_rests_on_ground(game):
+    """Пони с RigidBody падает и остаётся на земле; сцена в редакторе не меняется."""
+    i = pony(game)
+    game.doc.patch("x", "scene", i, ["components", "Transform", "Position"], [0, 4, 0])
+    game.doc.select("scene", [i])
+    game.inspector.add_component("RigidBody")
+    game.doc.patch("x", "scene", i, ["components", "RigidBody", "LockRotation"], True)
+    play(game)
+    wait(lambda: purple_y(game.game_view.image) is not None)
+    pause(2000)
+    low = purple_y(game.game_view.image)
+    pause(500)
+    assert low is not None and abs(purple_y(game.game_view.image) - low) < 4           # лежит
+    game.play.toggle()
+    assert game.doc.data["scene"][i]["components"]["Transform"]["Position"] == [0, 4, 0]
+    # там, где лежит пони, стоящая на земле (y = 0.5)
+    game.doc.patch("x", "scene", i, ["components", "Transform", "Position"], [0, .5, 0])
+    play(game)
+    wait(lambda: purple_y(game.game_view.image) is not None)
+    pause(500)
+    assert abs(purple_y(game.game_view.image) - low) < 6
+    assert not errors(game), errors(game)
+
+
+@built
+def test_trigger_reaches_game_code(game):
+    """Шар упал в зону — сработала система с Touched."""
+    from pg_editor.core import presets
+    game.workspace.new_script(game.script.parent, "mover")
+    game.script.write_text("""
+public struct Mover : IComponent { public float Speed; }
+public static class MoverSystem
+{
+    [System]
+    public static void Run(in Mover mover, in Touched touched) => Console.WriteLine($"задели {touched.Trigger}");
+}
+""")
+    build(game)
+    assert not errors(game), errors(game)
+    zone = presets.create(game.doc, "cube")
+    game.doc.patch("x", "scene", zone, ["components", "Collider", "IsTrigger"], True)
+    game.doc.patch("x", "scene", zone, ["components", "Transform", "Position"], [2, 2, 0])
+    game.doc.select("scene", [zone])
+    game.inspector.add_component("Mover")
+    ball = presets.create(game.doc, "sphere")
+    game.doc.patch("x", "scene", ball, ["components", "Transform", "Position"], [2, 6, 0])
+    game.doc.select("scene", [ball])
+    game.inspector.add_component("RigidBody")
+    play(game)
+    wait(lambda: ("INFO", "задели True") in game.lines)
+    pause(500)
+    assert game.lines.count(("INFO", "задели True")) == 1
+    assert not errors(game), errors(game)
+
+
 @built
 def test_edit_while_playing_reaches_the_game(game):
     """Подкрутили скорость — поехала быстрее с того же места; перекрасили — перекрасилась; удалили — исчезла."""

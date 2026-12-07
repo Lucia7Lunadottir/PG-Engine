@@ -8,4 +8,5 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 dotnet test engine/tests/PG.Core.Tests -v quiet --nologo
 dotnet test engine/tests/PG.Game.Tests -v quiet --nologo
 dotnet test engine/tests/PG.Devices.Tests -v quiet --nologo
+dotnet test engine/tests/PG.Physics.Tests -v quiet --nologo
 echo "Всё в порядке."

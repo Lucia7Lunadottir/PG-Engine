@@ -1,0 +1,161 @@
+using System.Numerics;
+using Friflo.Engine.ECS;
+
+namespace PG.Physics;
+
+/// <summary>Куда попал луч.</summary>
+public readonly record struct RayHit(Entity Entity, Vector3 Point, Vector3 Normal);
+
+/// <summary>
+/// Физика на Box3D. Системы игры двигают Transform и Velocity, физика замечает это и отвечает тем же.
+/// Считает ровными шагами, поэтому на слабом и мощном компьютере всё падает одинаково.
+/// </summary>
+public sealed unsafe class PhysicsWorld : IPhysics
+{
+    public const float FixedStep = 1f / 120f;
+    private const int SubSteps = 2, MaxStepsPerFrame = 12, MaxThreads = 4, MaxTouches = 4096;
+    private const float Earth = -9.81f;
+
+    private readonly nint world;
+    private readonly List<Body?> bodies = [];
+    private readonly Dictionary<int, int> byEntity = [];
+    private readonly List<Entity> touched = [];
+    private readonly Native.Touch[] touches = new Native.Touch[MaxTouches];
+    private Native.Move[] moves = new Native.Move[256];
+    private float rest;
+
+    public PhysicsWorld() => world = Native.pg_create(Earth, Math.Clamp(Environment.ProcessorCount / 2, 1, MaxThreads));
+
+    public void Add(Entity entity, BodySetup setup)
+    {
+        Remove(entity);
+        var desc = new Native.BodyDesc
+        {
+            Motion = (int)setup.Motion, Shape = (int)setup.Shape, Sensor = setup.Sensor ? 1 : 0, LockRotation = setup.LockRotation ? 1 : 0,
+            User = bodies.Count, Position = setup.Position, Rotation = Quaternion.Normalize(setup.Rotation),
+            // совсем плоское тело проваливается, слишком лёгкое — дрожит
+            Size = setup.Shape == Shape.Land ? setup.Size : Vector3.Max(Vector3.Abs(setup.Size), new Vector3(.02f)), Center = setup.Center,
+            Mass = Math.Max(.001f, setup.Mass), Friction = Math.Max(0f, setup.Friction), Bounce = Math.Clamp(setup.Bounce, 0f, 1f), Gravity = setup.Gravity,
+        };
+        ulong id;
+        fixed (float* heights = setup.Heights)
+        {
+            desc.Heights = heights;
+            desc.Count = setup.Heights is null ? 0 : (int)Math.Sqrt(setup.Heights.Length);
+            id = Native.pg_body_create(world, &desc);
+        }
+        byEntity[entity.Id] = bodies.Count;
+        bodies.Add(new Body(id, entity, setup.Motion) { Position = setup.Position, Rotation = desc.Rotation });
+        if (setup.Motion == Motion.Dynamic && !entity.HasComponent<Velocity>()) entity.AddComponent(new Velocity());
+    }
+
+    public void Remove(Entity entity)
+    {
+        if (!byEntity.Remove(entity.Id, out int index)) return;
+        Native.pg_body_destroy(bodies[index]!.Id);
+        bodies[index] = null;
+    }
+
+    public RayHit? Ray(Vector3 from, Vector3 way)
+    {
+        var hit = Native.pg_ray(world, &from, &way);
+        return hit.Found != 0 && BodyOf(hit.User) is { } body ? new RayHit(body.Entity, hit.Point, hit.Normal) : null;
+    }
+
+    public void Step(float delta)
+    {
+        foreach (var entity in touched)
+            if (!entity.IsNull) entity.RemoveComponent<Touched>();
+        touched.Clear();
+
+        rest += delta;
+        int steps = Math.Min((int)(rest / FixedStep), MaxStepsPerFrame);
+        rest = steps == MaxStepsPerFrame ? 0f : rest - steps * FixedStep;      // не успеваем — замедляемся, а не зависаем
+        if (steps == 0) return;
+
+        ReadGame(steps * FixedStep);
+        for (int i = 0; i < steps; i++)
+        {
+            Native.pg_step(world, FixedStep, SubSteps);
+            ReadMoves();
+            ReadTouches();
+        }
+        WriteGame();
+    }
+
+    private Body? BodyOf(int index) => index >= 0 && index < bodies.Count ? bodies[index] : null;
+
+    /// <summary>Что код игры изменил с прошлого раза.</summary>
+    private void ReadGame(float time)
+    {
+        for (int i = 0; i < bodies.Count; i++)
+        {
+            if (bodies[i] is not { } body) continue;
+            if (body.Entity.IsNull || !body.Entity.HasComponent<Transform>())
+            {
+                Native.pg_body_destroy(body.Id);
+                bodies[i] = null;
+                continue;
+            }
+            ref var t = ref body.Entity.GetComponent<Transform>();
+            if (t.Position != body.Position || t.Rotation != body.Rotation)
+            {
+                var (p, q) = (t.Position, Quaternion.Normalize(t.Rotation));
+                if (body.Motion == Motion.Kinematic) Native.pg_body_drive(body.Id, &p, &q, time);
+                else Native.pg_body_place(body.Id, &p, &q);
+                (body.Position, body.Rotation) = (t.Position, t.Rotation);
+            }
+            if (body.Motion != Motion.Dynamic || !body.Entity.HasComponent<Velocity>()) continue;
+            var v = body.Entity.GetComponent<Velocity>().Linear;
+            if (v == body.Velocity) continue;
+            Native.pg_body_velocity(body.Id, &v);
+            body.Velocity = v;
+        }
+    }
+
+    private void ReadMoves()
+    {
+        if (moves.Length < bodies.Count) moves = new Native.Move[bodies.Count * 2];
+        int count;
+        fixed (Native.Move* list = moves) count = Native.pg_moves(world, list, moves.Length);
+        for (int i = 0; i < count; i++)
+        {
+            ref var move = ref moves[i];
+            if (BodyOf(move.User) is not { Motion: Motion.Dynamic } body) continue;
+            (body.Position, body.Rotation, body.Velocity) = (move.Position, move.Rotation, move.Velocity);
+        }
+    }
+
+    private void ReadTouches()
+    {
+        int count;
+        fixed (Native.Touch* list = touches) count = Native.pg_touches(world, list, touches.Length);
+        for (int i = 0; i < count; i++)
+        {
+            var touch = touches[i];
+            if (BodyOf(touch.A) is not { } a || BodyOf(touch.B) is not { } b) continue;
+            Mark(a.Entity, b.Entity, touch.Sensor != 0);
+            Mark(b.Entity, a.Entity, touch.Sensor != 0);
+        }
+    }
+
+    private void Mark(Entity entity, Entity other, bool trigger)
+    {
+        if (entity.IsNull) return;
+        entity.AddComponent(new Touched { Other = other, Trigger = trigger });
+        touched.Add(entity);
+    }
+
+    private void WriteGame()
+    {
+        foreach (var body in bodies)
+        {
+            if (body is not { Motion: Motion.Dynamic } || body.Entity.IsNull) continue;
+            ref var t = ref body.Entity.GetComponent<Transform>();
+            (t.Position, t.Rotation) = (body.Position, body.Rotation);
+            if (body.Entity.HasComponent<Velocity>()) body.Entity.GetComponent<Velocity>().Linear = body.Velocity;
+        }
+    }
+
+    public void Dispose() => Native.pg_destroy(world);
+}

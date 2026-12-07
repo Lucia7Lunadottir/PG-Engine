@@ -1,0 +1,1 @@
+Box3D, Erin Catto, MIT. https://github.com/erincatto/box3d, commit c49bcc6 (2026-11-30). Без изменений.
