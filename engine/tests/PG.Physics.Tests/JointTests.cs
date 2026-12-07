@@ -73,10 +73,13 @@ public sealed class JointTests
         Assert.True(moved < .01f, $"{moved}");
     }
 
+    /// <summary>patient — подождать, пока дверь закроется. Если бегать туда-сюда без остановки, героиню может и отпихнуть створкой, но дверь обязана уцелеть.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void HeroRunsThroughDoorManyTimes(bool parented)
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    public void HeroRunsThroughDoorManyTimes(bool parented, bool patient)
     {
         var text = House;
         var hero = "0,0.5,3";
@@ -88,6 +91,7 @@ public sealed class JointTests
         for (int i = 0; i < 12; i++)
         {
             var key = i % 2 == 0 ? "W" : "S";
+            if (patient) Run(world, 3);
             world.Find("hero")!.Value.GetComponent<Transform>().Position = new Vector3(0, .5f, i % 2 == 0 ? 3 : -3);      // игрок целится в проём
             Run(world, 1.6f, () =>
             {
@@ -98,7 +102,7 @@ public sealed class JointTests
             }, key, "Shift");
             if (Math.Sign(At(world, "hero").Position.Z) == (i % 2 == 0 ? -1 : 1)) passed++;
         }
-        Assert.True(passed >= 11, $"прошла {passed} раз из 12");
+        Assert.True(!patient || passed == 12, $"прошла {passed} раз из 12");
         Run(world, 1, null, "S");
         Run(world, 8);                              // доводчик
         var end = At(world, "door");

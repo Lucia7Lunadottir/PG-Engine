@@ -63,7 +63,7 @@ public static class JointReader
         {
             Kind = JointKind.Hinge, Anchor = body.Center + edge, Axis = Vector3.UnitY, Limited = true, IgnoresWalls = true,
             Low = c.Bool("BothWays", true) ? -open : 0, High = open,
-            Hertz = Math.Max(0, c.Float("CloseForce", .4f)), Friction = Math.Max(0, c.Float("Friction", .3f)),
+            Hertz = Math.Max(0, c.Float("CloseForce", .7f)), Friction = Math.Max(0, c.Float("Friction", .3f)),
         };
     }
 
