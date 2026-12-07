@@ -11,9 +11,10 @@ from ...core import picking, scene_ops, transforms as tf
 from ..drawers import circle
 from .base import Tool
 from .placers import PLACERS, UP
+from .spaces import SPACES
 from .select import SelectTool
 
-AXES = {"x": (QVector3D(1, 0, 0), "#f0616d"), "y": (QVector3D(0, 1, 0), "#7bd88f"), "z": (QVector3D(0, 0, 1), "#5ca8ff")}
+COLORS = {"x": "#f0616d", "y": "#7bd88f", "z": "#5ca8ff"}
 _gesture = itertools.count(1)
 
 
@@ -64,6 +65,10 @@ class HandleTool(Tool):
     def ids(self):
         return scene_ops.movable(self.ctx.doc, [i for i in self.ctx.doc.selection["scene"] if i in self.ctx.scene])
 
+    def directions(self):
+        """Куда смотрят оси x, y, z у ручек."""
+        return self.ctx.space.axes(self.ctx.scene, self.ids()[-1])
+
     def length(self):
         return max(.3, (self.pivot() - self.ctx.camera.position()).length() * .14)
 
@@ -82,6 +87,7 @@ class HandleTool(Tool):
         self.start, self.merge = pos, (self.name, next(_gesture))
         self.before = {i: self.ctx.doc.copy("scene", i) for i in self.ids()}
         self.center, self.reach = self.pivot(), self.length()
+        self.axes = self.directions()           # запоминаем: при вращении свои оси поедут вместе с объектом
         self.began()
 
     def move(self, pos):
@@ -124,7 +130,7 @@ class HandleTool(Tool):
         for name, direction in directions.items():
             ends = projector.point(center + direction * (length * gap)), projector.point(center + direction * length)
             if all(ends) and (ends[1] - ends[0]).manhattanLength() > 8:     # ось не смотрит прямо в камеру
-                yield Handle(name, AXES[name][1], [ends])
+                yield Handle(name, COLORS[name], [ends])
 
 
 class MoveTool(HandleTool):
@@ -132,7 +138,7 @@ class MoveTool(HandleTool):
     GAP = .25
 
     def handles(self):
-        result = list(self.axis_handles({n: a for n, (a, _c) in AXES.items()}, self.GAP))
+        result = list(self.axis_handles(self.directions(), self.GAP))
         if hub := self.ctx.projector().point(self.pivot()):
             result.append(Handle("free", "#e8dcf4", [(hub - QPointF(7, 0), hub + QPointF(7, 0)),
                                                      (hub - QPointF(0, 7), hub + QPointF(0, 7))], tip=False))
@@ -148,16 +154,18 @@ class MoveTool(HandleTool):
             snap = self.ctx.snap
             return PLACERS[snap.target if snap.active else "grid"].place(self.ctx, self, item, now)
         way = self.along(start, now) * self.reach * (1 - self.GAP)
-        return tf.moved(self.ctx.scene, item, AXES[self.drag.name][0] * self.ctx.snap.apply(way, self.ctx.snap.step))
+        axis = self.axes[self.drag.name]
+        way = self.ctx.space.distance(self.ctx.snap, QVector3D.dotProduct(self.center, axis), way)
+        return tf.moved(self.ctx.scene, item, axis * way)
 
 
 class RotateTool(HandleTool):
     name, shortcut = "rotate", "E"
 
     def handles(self):
-        x, y, z = (a for a, _c in AXES.values())
+        x, y, z = self.directions().values()
         projector, center = self.ctx.projector(), self.pivot()
-        return [Handle(n, AXES[n][1], projector.polyline(circle(center, self.length(), *plane)), tip=False)
+        return [Handle(n, COLORS[n], projector.polyline(circle(center, self.length(), *plane)), tip=False)
                 for n, plane in (("x", (y, z)), ("y", (z, x)), ("z", (x, y)))]
 
     def changed(self, item, start, now):
@@ -165,10 +173,10 @@ class RotateTool(HandleTool):
         if hub is None:
             return None
         angle = math.degrees(_angle(hub, now) - _angle(hub, start))
-        axis = AXES[self.drag.name][0]
+        axis = self.axes[self.drag.name]
         if QVector3D.dotProduct(axis, self.ctx.camera.position() - self.center) < 0:
             angle = -angle                      # на ось смотрим сзади
-        turn = self.ctx.snap.apply((angle + 180) % 360 - 180, self.ctx.snap.angle)
+        turn = self.ctx.space.angle(self.ctx.snap, (angle + 180) % 360 - 180)
         return tf.rotated(self.ctx.scene, item, QQuaternion.fromAxisAndAngle(axis, turn))
 
 
@@ -180,9 +188,12 @@ class ScaleTool(HandleTool):
     name, shortcut = "scale", "R"
     GAP = .25
 
+    def directions(self):
+        """Растягивать можно только по осям самого объекта, режим тут не влияет (как в Unity)."""
+        return SPACES["local"].axes(self.ctx.scene, self.ids()[-1])
+
     def handles(self):
-        q = tf.world_rotation(self.ctx.scene, self.ids()[-1])      # растягиваем по осям самого объекта
-        result = list(self.axis_handles({n: q.rotatedVector(a) for n, (a, _c) in AXES.items()}, self.GAP))
+        result = list(self.axis_handles(self.directions(), self.GAP))
         if hub := self.ctx.projector().point(self.pivot()):
             result.append(Handle("all", "#e8dcf4", [(hub + QPointF(-26, 26), hub + QPointF(-62, 62))]))
         return result

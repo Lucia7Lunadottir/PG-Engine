@@ -9,6 +9,7 @@ from ..widgets.fields import EDITORS
 from ..widgets.icons import set_icon
 from .camera import VIEWS
 from .tools.placers import PLACERS
+from .tools.spaces import SPACES
 from .viewport import Viewport
 
 SNAP_STEP = Field("step", "float", .5, min=.01, max=100)
@@ -78,6 +79,17 @@ class ScenePage(QWidget):
         QHBoxLayout(self.options).setContentsMargins(0, 0, 0, 0)
         row.addWidget(self.options)
         row.addStretch()
+        self.spaces = QComboBox()
+        for name in SPACES:
+            call(self.spaces.addItem, tr(f"space.{name}"), name)
+        call(self.spaces.setToolTip, tr("space.hint"))
+        self.spaces.activated.connect(lambda i: self.use_space(self.spaces.itemData(i)))
+        self.use_space("global")
+        cycle = QAction(self)
+        cycle.setShortcut(QKeySequence("X"))
+        cycle.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        cycle.triggered.connect(self._next_space)
+        self.addAction(cycle)
         self.snap_box = self._toggle("magnet", "snap.enabled", "enabled")
         self.align_box = self._toggle("align", "snap.align", "align")
         self.targets, views = QComboBox(), QComboBox()
@@ -93,9 +105,18 @@ class ScenePage(QWidget):
         for name in VIEWS:
             call(views.addItem, tr(f"view.{name}"), name)
         views.activated.connect(lambda i: self.viewport.look_from(views.itemData(i)))
-        for widget in (self._icon_button(self.snap_box), self.targets, step, self._icon_button(self.align_box), views):
+        for widget in (self.spaces, self._icon_button(self.snap_box), self.targets, step, self._icon_button(self.align_box), views):
             row.addWidget(widget)
         return row
+
+    def use_space(self, name):
+        self.viewport.context.space_name = name
+        self.spaces.setCurrentIndex(self.spaces.findData(name))
+        self.viewport.update()
+
+    def _next_space(self):
+        names = list(SPACES)
+        self.use_space(names[(names.index(self.viewport.context.space_name) + 1) % len(names)])
 
     def use(self, name):
         self.buttons[name].setChecked(True)

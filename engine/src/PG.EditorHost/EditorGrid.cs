@@ -43,7 +43,8 @@ public sealed class EditorGrid
         {
             Attributes =
             {
-                Emissive = new MaterialEmissiveMapFeature(new ComputeColor(new Color4(.18f, .18f, .2f, 1f))),
+                // только свечение: материал со светом и прозрачностью на линиях даёт чёрный кадр
+                Emissive = new MaterialEmissiveMapFeature(new ComputeColor(new Color4(.82f, .84f, .88f, 1f))),
             },
         }));
         entity = new Entity("Editor grid") { new ModelComponent(model) { IsShadowCaster = false } };

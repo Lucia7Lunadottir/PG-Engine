@@ -160,5 +160,9 @@
  "engine.ready": "Engine ready:",
  "engine.missing": "The engine is not built. Showing a simplified scene.",
  "engine.restarting": "The engine stopped; restarting.",
- "engine.crashed": "The engine will not start. Showing a simplified scene."
+ "engine.crashed": "The engine will not start. Showing a simplified scene.",
+ "space.local": "Local",
+ "space.global": "Global",
+ "space.grid": "Grid",
+ "space.hint": "<b>Tool axes</b>&nbsp;&nbsp;(X)<br>Local: the object's own axes<br>Global: world axes<br>Grid: world axes, snapped exactly to grid lines"
 }

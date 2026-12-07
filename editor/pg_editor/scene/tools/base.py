@@ -11,6 +11,7 @@ from PyQt6.QtGui import QVector3D
 from ...core import ground, picking, transforms as tf
 from ...core.document import Document
 from ..camera import OrbitCamera, Projector
+from .spaces import SPACES
 
 PICK_RADIUS = 18
 RAY_LIMIT = 5000.0
@@ -41,6 +42,11 @@ class ToolContext:
     camera: OrbitCamera
     size: Callable                          # () -> (ширина, высота) окна
     snap: Snap = field(default_factory=Snap)
+    space_name: str = "global"
+
+    @property
+    def space(self):
+        return SPACES[self.space_name]
 
     @property
     def scene(self):

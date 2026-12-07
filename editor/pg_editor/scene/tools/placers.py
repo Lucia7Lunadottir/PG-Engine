@@ -26,7 +26,7 @@ class PlanePlacer(Placer):
         k = QVector3D.dotProduct(drag.center - projector.eye, forward) / projector.focal
         d = (now - drag.start) * k
         shift = projector.view.row(0).toVector3D() * d.x() - projector.view.row(1).toVector3D() * d.y()
-        return tf.moved(ctx.scene, item, QVector3D(*(snap.apply(shift[i], snap.step) for i in range(3))))
+        return tf.moved(ctx.scene, item, QVector3D(*(ctx.space.distance(snap, drag.center[i], shift[i]) for i in range(3))))
 
 
 class SurfacePlacer(Placer):

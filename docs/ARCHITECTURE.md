@@ -43,6 +43,7 @@ docs/
 | инструмент сцены | класс `Tool` + строка в `scene/tools/__init__.py` | нет |
 | вид компонента в 3D | класс `IComponentView` + строка в `EditorGame` | нет |
 | значок или рамка поверх 3D | класс `Drawer` + строка в `OVERLAY` | нет |
+| оси инструментов | класс в `scene/tools/spaces.py` + строка в `SPACES` | нет |
 | способ привязки | класс `Placer` + строка в `PLACERS` | нет |
 | форма | `data/meshes.json`, список в `components.json` и `Primitives.cs` | — |
 | иконка | `widgets/icons/имя.svg` | нет |

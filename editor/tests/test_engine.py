@@ -203,3 +203,33 @@ def test_many_requests_collapse_to_last(tmp_path):
     assert len(frames) == 2
     engine.stop()
     assert not engine.memory.exists()
+
+
+@built
+def test_vulnerable_image_library_is_not_shipped():
+    """ImageSharp исключён из движка нарочно: docs/PLAN.md."""
+    assert not list(link.HOST.parent.glob("*ImageSharp*"))
+    assert "ImageSharp" not in link.HOST.with_suffix(".deps.json").read_text()
+
+
+@built
+def test_grid_is_visible_light_and_spoils_nothing(real):
+    """Сетка светлее земли под ней, а всё остальное с ней и без неё одинаково."""
+    real.doc.reset(scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("light", [0, 5, 0], [-60, 20, 0], [1] * 3),
+                         ("cube", [0, 1, 0], [0] * 3, [1] * 3)))
+    camera = OrbitCamera()
+    plain = shoot(real, camera)
+    count = len(real.frames)
+    for _ in range(3):
+        real.request(**{**view(camera), "grid": True})
+        wait(lambda: len(real.frames) > count)
+        count = len(real.frames)
+    gridded = real.frames[-1]
+    assert is_red(gridded, QPointF(200, 150))
+    lighter = darker = 0
+    for y in range(300):
+        for x in range(400):
+            d = QColor(gridded.pixel(x, y)).lightness() - QColor(plain.pixel(x, y)).lightness()
+            lighter += d > 8
+            darker += d < -8
+    assert lighter > 1000 and darker < lighter / 20, (lighter, darker)
