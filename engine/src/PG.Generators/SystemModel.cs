@@ -1,0 +1,94 @@
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+
+namespace PG.Generators
+{
+    /// <summary>Система, описанная в коде игры, и класс, который её вызывает.</summary>
+    internal sealed class SystemModel
+    {
+        private const int MaxComponents = 5;
+
+        private SystemModel(string className, string source)
+        {
+            ClassName = className;
+            Source = source;
+        }
+
+        public string ClassName { get; }
+        public string Source { get; }
+
+        public static SystemModel? From(IMethodSymbol method, int number, ICollection<Diagnostic> problems)
+        {
+            var where = method.Locations[0];
+            if (!method.IsStatic || !method.ReturnsVoid || method.IsGenericMethod || method.DeclaredAccessibility != Accessibility.Public)
+            {
+                problems.Add(Diagnostic.Create(Problems.NotStatic, where, method.Name));
+                return null;
+            }
+            if (!ComponentModel.IsPublic(method.ContainingType))
+            {
+                problems.Add(Diagnostic.Create(Problems.Hidden, where, method.ContainingType.Name));
+                return null;
+            }
+
+            var components = new List<string>();
+            var arguments = new List<string>();
+            foreach (var p in method.Parameters)
+            {
+                bool isTime = p.Type.ToDisplayString() == "PG.Time";
+                if (!isTime && !ComponentModel.IsComponent(p.Type))
+                {
+                    problems.Add(Diagnostic.Create(Problems.NotComponent, p.Locations[0], p.Type.Name));
+                    return null;
+                }
+                if (p.RefKind != RefKind.Ref && p.RefKind != RefKind.In)
+                {
+                    problems.Add(Diagnostic.Create(Problems.NoRef, p.Locations[0], p.Type.Name));
+                    return null;
+                }
+                var word = p.RefKind == RefKind.Ref ? "ref" : "in";
+                if (isTime) arguments.Add("in world.Time");
+                else
+                {
+                    arguments.Add($"{word} s{components.Count}[i]");
+                    components.Add(p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
+                }
+            }
+            if (components.Count > MaxComponents)
+            {
+                problems.Add(Diagnostic.Create(Problems.TooMany, where, method.Name));
+                return null;
+            }
+            var className = $"System{number}_{method.Name}";
+            return new SystemModel(className, Write(className, method, components, arguments));
+        }
+
+        private static string Write(string className, IMethodSymbol method, List<string> components, List<string> arguments)
+        {
+            var target = method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + "." + method.Name;
+            var call = $"{target}({string.Join(", ", arguments)});";
+            var order = method.GetAttributes().First(IsSystem).NamedArguments.Where(a => a.Key == "Order").Select(a => a.Value.Value).FirstOrDefault() ?? 0;
+            string body;
+            if (components.Count == 0)
+            {
+                body = $"    private global::PG.World world = null!;\n    public void Start(global::PG.World w) => world = w;\n    public void Run() => {call}\n";
+            }
+            else
+            {
+                var types = string.Join(", ", components);
+                var names = string.Join(", ", components.Select((_, n) => $"c{n}"));
+                var spans = string.Concat(components.Select((_, n) => $"            var s{n} = c{n}.Span;\n"));
+                body = $"    private global::Friflo.Engine.ECS.QueryJob<{types}> job = null!;\n"
+                     + "    public void Run() => job.RunParallel();\n"
+                     + "    public void Start(global::PG.World world) =>\n"
+                     + $"        job = world.Store.Query<{types}>().ForEach(({names}, entities) =>\n        {{\n{spans}"
+                     + $"            for (int i = 0; i < s0.Length; i++) {call}\n        }});\n";
+            }
+            return $"internal sealed class {className} : global::PG.ISystem\n{{\n"
+                 + $"    public string Name => \"{method.ContainingType.Name}.{method.Name}\";\n    public int Order => {order};\n{body}}}\n";
+        }
+
+        public static bool IsSystem(AttributeData a) => a.AttributeClass?.ToDisplayString() == "PG.SystemAttribute";
+    }
+}

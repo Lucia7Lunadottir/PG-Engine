@@ -10,10 +10,10 @@ from PyQt6.QtWidgets import QApplication
 from helpers import pony
 from pg_editor.core import presets
 from pg_editor.core.document import Document
-from pg_editor.engine import link
+from pg_editor.engine import link, process
 from pg_editor.scene.camera import OrbitCamera, Projector
 
-built = pytest.mark.skipif(not link.HOST.exists(), reason="движок не собран: engine/build.sh")
+built = pytest.mark.skipif(not process.HOST.exists(), reason="движок не собран: engine/build.sh")
 
 
 def wait(condition, ms=15000):
@@ -116,8 +116,8 @@ def test_engine_survives_every_preset_resize_and_bad_data(real):
     for size in ({"w": 640, "h": 480}, {"w": 333, "h": 777}, {"w": 16, "h": 16}):
         image = shoot(real, OrbitCamera(), 2, **size)
         assert (image.width(), image.height()) == (size["w"], size["h"])
-    real._send(type="change", entities={"x": {"components": {"MeshRenderer": {"Mesh": 5, "Color": None}, "Transform": []}}})
-    real._send(type="nonsense")
+    real.send(type="change", entities={"x": {"components": {"MeshRenderer": {"Mesh": 5, "Color": None}, "Transform": []}}})
+    real.send(type="nonsense")
     real.process.write(b"garbage\n")
     shoot(real, OrbitCamera(), 1)
 
@@ -208,8 +208,8 @@ def test_many_requests_collapse_to_last(tmp_path):
 @built
 def test_vulnerable_image_library_is_not_shipped():
     """ImageSharp исключён из движка нарочно: docs/PLAN.md."""
-    assert not list(link.HOST.parent.glob("*ImageSharp*"))
-    assert "ImageSharp" not in link.HOST.with_suffix(".deps.json").read_text()
+    assert not list(process.HOST.parent.glob("*ImageSharp*"))
+    assert "ImageSharp" not in process.HOST.with_suffix(".deps.json").read_text()
 
 
 @built

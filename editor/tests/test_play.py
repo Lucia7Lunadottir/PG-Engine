@@ -1,0 +1,218 @@
+"""«Играть» целиком: настоящая сборка C# и настоящий движок."""
+import logging
+
+import pytest
+from PyQt6.QtCore import QElapsedTimer
+
+from helpers import pony
+from pg_editor import kit
+from pg_editor.core import schema
+from pg_editor.engine import scripts
+from pg_editor.panels.console import log
+from test_engine import built, wait
+
+LINE = "//     transform.Position.X += mover.Speed * time.Delta;"
+
+
+@pytest.fixture
+def game(win, tmp_path, monkeypatch):
+    win.told, win.lines = [], []
+    for kind in ("information", "warning"):
+        monkeypatch.setattr(f"pg_editor.app.workspace.QMessageBox.{kind}", lambda *a: win.told.append(a[-1]))
+
+    class Catch(logging.Handler):
+        def emit(self, record):
+            win.lines.append((record.levelname, record.getMessage()))
+    handler = Catch()
+    log.addHandler(handler)
+    win.workspace.make_project(tmp_path)
+    win.script = tmp_path / "Scripts/Mover.cs"
+    yield win
+    win.play.close()
+    log.removeHandler(handler)
+    schema.set_project_components({})
+
+
+def write(win, code):
+    """Скрипт Mover с этим кодом внутри системы."""
+    if not win.script.exists():
+        win.workspace.new_script(win.script.parent, "mover")
+    text = scripts.script_text("Mover")
+    assert LINE in text
+    win.script.write_text(text.replace(LINE, code))
+
+
+def build(win):
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+
+
+def give_mover(win, **values):
+    win.doc.select("scene", [pony(win)])
+    win.inspector.add_component("Mover")
+    for name, value in values.items():
+        win.doc.patch("x", "scene", pony(win), ["components", "Mover", name], value)
+
+
+def play(win):
+    win.play.toggle()
+    wait(lambda: win.play.playing or not win.play.building, 60000)
+    wait(lambda: win.game_view.image is not None or not win.play.playing, 20000)
+
+
+def pause(ms):
+    timer = QElapsedTimer()
+    timer.start()
+    wait(lambda: timer.elapsed() > ms)
+
+
+def pony_pixel(image):
+    """Средний x фиолетовых точек — где сейчас пони."""
+    xs = [x for y in range(0, image.height(), 4) for x in range(0, image.width(), 4)
+          if (c := image.pixelColor(x, y)).blue() > c.green() + 30 and c.red() > c.green() + 10]
+    return sum(xs) / len(xs) if xs else None
+
+
+def errors(win):
+    return [text for level, text in win.lines if level == "ERROR"]
+
+
+@built
+def test_whole_path_from_script_to_moving_pony(game):
+    write(game, "transform.Position.X += mover.Speed * time.Delta;")
+    build(game)
+    assert not errors(game), errors(game)
+    assert "Mover" in schema.COMPONENTS
+    give_mover(game, Speed=1.0)
+    QSpeed = next(e for p, e in game.inspector.editors if p[-1] == "Speed")
+    assert QSpeed.box.value() == 1.0
+    before = game.doc.copy("scene", pony(game))
+    play(game)
+    assert game.tabs.currentWidget() is game.game_view
+    pause(600)
+    first = pony_pixel(game.game_view.image)
+    pause(1000)
+    second = pony_pixel(game.game_view.image)
+    assert first and second and second > first + 20, (first, second)
+    assert game.game_view.fps > 20
+    game.play.toggle()
+    assert not game.play.playing and game.tabs.currentWidget() is game.scene_page
+    assert game.doc.data["scene"][pony(game)] == before         # сцена не изменилась
+    assert not errors(game), errors(game)
+
+
+@built
+def test_default_value_from_code(game):
+    write(game, "")
+    build(game)
+    give_mover(game)
+    assert game.doc.data["scene"][pony(game)]["components"]["Mover"] == {"Speed": 2.0}
+
+
+@built
+def test_compile_error_names_file_and_line(game):
+    write(game, "transform.Positon.X += 1;")
+    game.play.toggle()
+    wait(lambda: not game.play.building, 60000)
+    assert not game.play.playing
+    number = game.script.read_text().splitlines().index(next(l for l in game.script.read_text().splitlines() if "Positon" in l)) + 1
+    assert any(e.startswith(f"Scripts/Mover.cs:{number} ") and "Positon" in e for e in errors(game)), errors(game)
+
+
+@built
+def test_friendly_error_about_ref(game):
+    write(game, "")
+    game.script.write_text(game.script.read_text().replace("in Mover mover", "Mover mover"))
+    build(game)
+    assert any("напиши ref" in e for e in errors(game)), errors(game)
+
+
+@built
+def test_runtime_error_is_shown_and_game_goes_on(game):
+    write(game, 'throw new Exception("ой");')
+    build(game)
+    give_mover(game)
+    play(game)
+    wait(lambda: errors(game))
+    assert "MoverSystem.Run" in errors(game)[0] and "ой" in errors(game)[0] and "Mover.cs" in errors(game)[0]
+    pause(500)
+    assert game.play.playing and len(errors(game)) == 1
+
+
+@built
+def test_print_goes_to_console(game):
+    write(game, 'if (time.Total < 0.2f) Console.WriteLine("привет");')
+    build(game)
+    give_mover(game)
+    play(game)
+    wait(lambda: ("INFO", "привет") in game.lines)
+
+
+@built
+def test_endless_loop_can_be_stopped(game):
+    write(game, "while (time.Delta < 100) { }")
+    build(game)
+    give_mover(game)
+    game.play.toggle()
+    wait(lambda: game.play.playing, 60000)
+    pause(2500)
+    timer = QElapsedTimer()
+    timer.start()
+    game.play.toggle()
+    assert not game.play.playing and timer.elapsed() < 4000
+
+
+@built
+def test_game_process_death_is_survived(game):
+    write(game, "Environment.Exit(5);")
+    build(game)
+    give_mover(game)
+    game.play.toggle()
+    wait(lambda: game.play.playing, 60000)
+    wait(lambda: not game.play.playing)
+    assert str(kit.tr("play.crashed")) in errors(game)
+
+
+@built
+def test_play_without_scripts_and_camera(game):
+    camera = next(i for i, e in game.doc.data["scene"].items() if "Camera" in e["components"])
+    game.doc.delete("x", "scene", [camera])
+    play(game)
+    wait(lambda: str(kit.tr("play.no_camera")) in errors(game))
+    assert game.game_view.image is not None
+
+
+@built
+def test_new_field_in_code_reaches_old_objects(game):
+    write(game, "")
+    build(game)
+    give_mover(game)
+    game.script.write_text(game.script.read_text().replace("public float Speed;", "public float Speed; public int Jumps;"))
+    build(game)
+    assert game.doc.data["scene"][pony(game)]["components"]["Mover"]["Jumps"] == 0
+    assert any(p[-1] == "Jumps" for p, _e in game.inspector.editors)
+    while game.doc.undo.canUndo():              # старые записи без нового поля не роняют свойства
+        game.doc.undo.undo()
+    while game.doc.undo.canRedo():
+        game.doc.undo.redo()
+
+
+def test_opening_project_runs_no_code(game):
+    (game.script.parent / "X.cs").write_text("мусор")
+    game.workspace.show_project(game.workspace.project)
+    assert not game.play.building and not (game.script.parents[1] / ".pg").exists()
+
+
+def test_script_names(game):
+    folder = game.script.parent
+    game.workspace.new_script(folder, "mover")
+    assert game.script.exists()
+    old = game.script.read_text() + "// моё"
+    game.script.write_text(old)
+    game.workspace.new_script(folder, "Mover")                  # не затираем
+    assert game.script.read_text() == old
+    for bad in ("", "два слова", "1x", "a/b", "Пони"):
+        game.workspace.new_script(folder, bad)
+    assert len(list(folder.iterdir())) == 1 and len(game.told) == 6
+    game.workspace.new_script(game.script.parents[1], "Other")  # мимо Scripts — всё равно в Scripts
+    assert (folder / "Other.cs").exists()

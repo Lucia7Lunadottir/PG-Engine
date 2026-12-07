@@ -1,0 +1,115 @@
+"""Процесс движка: запуск, сообщения и картинка через общую память. Описание — docs/PROTOCOL.md."""
+import json
+import os
+from pathlib import Path
+import tempfile
+
+from PyQt6.QtCore import QObject, QProcess, pyqtSignal
+from PyQt6.QtGui import QImage
+
+from ..kit import ROOT
+
+HOST = ROOT.parents[1] / "engine/src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll"
+STOP_TIMEOUT = 2000             # мс: сколько ждать, пока движок закончит сам
+
+
+class EngineProcess(QObject):
+    frame = pyqtSignal(QImage)
+    ready = pyqtSignal(str)     # название видеокарты
+    ended = pyqtSignal()        # процесс закончился сам, без нашей просьбы
+    missing = pyqtSignal()      # движок не собран или нет dotnet
+    printed = pyqtSignal(str)   # строка журнала
+    error = pyqtSignal(dict)    # ошибка в коде игры
+
+    def __init__(self, host=HOST, program="dotnet", arguments=()):
+        super().__init__()
+        self.host, self.program, self.arguments = Path(host), program, list(arguments)
+        self.process, self.alive, self.waiting, self.wanted, self.closing = None, False, False, None, False
+        # XDG_RUNTIME_DIR — в памяти и закрыта от других пользователей
+        self.folder = tempfile.TemporaryDirectory(prefix="pg-engine-", dir=os.environ.get("XDG_RUNTIME_DIR"))
+        self.memory = Path(self.folder.name) / "frame"
+
+    # --- жизнь ------------------------------------------------------------------
+    def start(self):
+        if not self.host.exists():
+            return self.missing.emit()
+        self.process = QProcess(self)
+        self.process.readyReadStandardOutput.connect(self._read)
+        self.process.readyReadStandardError.connect(self._read_log)
+        self.process.finished.connect(self._finished)
+        self.process.errorOccurred.connect(self._failed)
+        self.process.start(self.program, [str(self.host), str(self.memory), *self.arguments])
+
+    def stop(self):
+        """Попросить движок закончить; если завис — остановить свой же процесс."""
+        if self.closing:
+            return
+        self.closing, self.alive = True, False
+        if self.process and self.process.state() != QProcess.ProcessState.NotRunning:
+            self.process.closeWriteChannel()
+            if not self.process.waitForFinished(STOP_TIMEOUT):
+                self.process.kill()
+                self.process.waitForFinished(1000)
+        self.folder.cleanup()
+
+    def _failed(self, error):
+        if error == QProcess.ProcessError.FailedToStart and not self.closing:
+            self.missing.emit()
+
+    def _finished(self, *_):
+        self.alive = self.waiting = False
+        if not self.closing:
+            self.process.deleteLater()
+            self.ended.emit()
+
+    # --- туда ---------------------------------------------------------------------
+    def send(self, **message):
+        if self.alive:
+            self.process.write(json.dumps(message).encode() + b"\n")
+
+    def request(self, **view):
+        """Нужен кадр. Пока движок рисует прошлый, запоминаем только последнюю просьбу."""
+        if not self.alive:
+            return
+        if self.waiting:
+            self.wanted = view
+            return
+        self.waiting, self.wanted = True, None
+        self.send(type="frame", **view)
+
+    # --- оттуда ---------------------------------------------------------------------
+    def _read_log(self):
+        for line in bytes(self.process.readAllStandardError()).decode(errors="replace").splitlines():
+            if line.strip():
+                self.printed.emit(line)
+
+    def _read(self):
+        while self.process and self.process.canReadLine():
+            try:
+                message = json.loads(bytes(self.process.readLine()))
+            except ValueError:
+                continue
+            handler = {"ready": self._on_ready, "frame": self._on_frame, "error": self.error.emit}.get(message.get("type"))
+            if handler:
+                handler(message)
+
+    def _on_ready(self, message):
+        self.alive = True
+        self.started()
+        self.ready.emit(message.get("device", ""))
+
+    def started(self):
+        """Движок готов принимать сообщения: наследник отправляет ему сцену."""
+
+    def _on_frame(self, message):
+        w, h = message["width"], message["height"]
+        try:
+            with open(self.memory, "rb") as f:
+                pixels = f.read(w * h * 4)
+        except OSError:
+            pixels = b""
+        self.waiting = False
+        if len(pixels) == w * h * 4:
+            self.frame.emit(QImage(pixels, w, h, w * 4, QImage.Format.Format_RGBX8888).copy())
+        if self.wanted:
+            self.request(**self.wanted)

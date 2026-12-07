@@ -73,14 +73,14 @@ class InspectorPanel(QScrollArea):
         item = items.get(self.item_id)
         groups = list(SOURCES[self.section].groups(item)) if item else []
         header = bool(item) and SOURCES[self.section].entity_header
-        signature = (self.section, self.item_id, tuple(g.title for g in groups))
+        signature = (self.section, self.item_id, tuple((g.title, tuple(f.name for f in g.fields)) for g in groups))
         if signature != self.signature:
             self.signature = signature
             self._build(item, groups, header)
         for path, editor in self.editors:
             value = item
-            for key in path:
-                value = value[key]
+            for key in path:                    # поле могло появиться в коде позже, чем объект в сцене
+                value = value.get(key, editor.field.default)
             editor.set_value(value)
         if header:
             if not self.name.hasFocus() or self.name.text() != item["name"]:

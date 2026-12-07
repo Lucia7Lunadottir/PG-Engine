@@ -15,7 +15,9 @@ from ..panels.hierarchy import HierarchyPanel
 from ..panels.inspector import InspectorPanel
 from ..panels.project import ProjectPanel
 from ..panels.ui_designer import UiDesigner
+from ..scene.game_view import GameView
 from ..scene.page import ScenePage
+from .play import PlayController
 from .workspace import Workspace
 
 LEFT, RIGHT, BOTTOM = (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea,
@@ -33,6 +35,7 @@ class MainWindow(QMainWindow):
         self.resize(1500, 920)
         self._build_tabs()
         self._build_docks()
+        self.play = PlayController(self.doc, self.workspace, self.game_view)
         self.menus = Menus(self)
         self._connect()
         self._title()
@@ -47,7 +50,8 @@ class MainWindow(QMainWindow):
         self.tabs.tabBar().setDrawBase(False)
         self.scene_page = ScenePage(self.doc, self.engine)
         self.viewport = self.scene_page.viewport
-        for page, key in ((self.scene_page, "tab.scene"), (UiDesigner(self.doc), "tab.ui"),
+        self.game_view = GameView()
+        for page, key in ((self.scene_page, "tab.scene"), (self.game_view, "tab.game"), (UiDesigner(self.doc), "tab.ui"),
                           (GraphEditor(self.doc, "shader"), "tab.shader"), (GraphEditor(self.doc, "vfx"), "tab.vfx")):
             call(self.tabs.addTab, page, tr(key))
         self.setCentralWidget(self.tabs)
@@ -75,11 +79,13 @@ class MainWindow(QMainWindow):
         self.files.open_scene.connect(self.workspace.open_scene)
         self.files.failed.connect(lambda text: self.workspace.error("file.save_failed", text))
         self.workspace.project_opened.connect(self.files.set_root)
+        self.files.script_requested.connect(self.workspace.ask_script)
         self.hierarchy.command.connect(self.run_in_scene)
         self.hierarchy.prefab_requested.connect(self.workspace.create_prefab)
         self.files.place_prefab.connect(lambda path: self.workspace.place_prefab(path, self.viewport.camera.target))
         self.viewport.file_dropped.connect(self.workspace.place_prefab)
         self.hierarchy.focus_requested.connect(self.viewport.focus_selection)
+        self.play.changed.connect(self._play_changed)
         if self.engine:
             self.engine.ready.connect(lambda device: log.info("%s %s", tr("engine.ready"), device))
             self.engine.lost.connect(lambda key: log.warning(str(tr(key))))
@@ -111,6 +117,15 @@ class MainWindow(QMainWindow):
         if self.themes:
             self.themes.apply(qt.pick_theme(choice))
 
+    def _play_changed(self):
+        self.menus.show_play(self.play.playing, self.play.building)
+        if self.play.playing:
+            self.tabs.setCurrentWidget(self.game_view)
+        elif self.tabs.currentWidget() is self.game_view:
+            self.tabs.setCurrentWidget(self.scene_page)
+        if self.play.building:
+            self.docks["console"].raise_()
+
     def reset_layout(self):
         self.restoreState(self.default_layout)
 
@@ -126,6 +141,7 @@ class MainWindow(QMainWindow):
         self.settings.setValue("layout", self.saveState())
         self.doc.undo.blockSignals(True)        # иначе стек отмены сообщит о себе уже закрытому окну
         log.removeHandler(self.console.handler)
+        self.play.close()
         if self.engine:
             self.engine.stop()
         event.accept()

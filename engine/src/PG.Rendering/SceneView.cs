@@ -7,39 +7,40 @@ namespace PG.Rendering;
 /// <summary>Держит сцену Stride такой же, как сцена PG Engine.</summary>
 public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
 {
-    private readonly Dictionary<string, EntityRecord> records = [];
     private readonly Dictionary<string, Entity> entities = [];
+
+    public SceneRecords Records { get; } = new();
+
+    public Entity? Find(string id) => entities.GetValueOrDefault(id);
 
     public void Clear()
     {
         foreach (var entity in entities.Values) Detach(entity);
-        records.Clear();
         entities.Clear();
+        Records.Clear();
     }
 
-    /// <summary>changes: {id: запись или null для удаления}.</summary>
     public void Apply(JsonElement changes)
     {
+        Records.Apply(changes);
         foreach (var change in changes.EnumerateObject())
         {
-            if (change.Value.ValueKind == JsonValueKind.Null) Remove(change.Name);
-            else Put(change.Name, EntityRecord.Parse(change.Value));
+            if (Records.All.TryGetValue(change.Name, out var record)) Show(change.Name, record);
+            else Remove(change.Name);
         }
         // родитель может прийти позже ребёнка, поэтому связываем в конце
-        foreach (var (id, entity) in entities) Attach(entity, records[id]);
+        foreach (var (id, entity) in entities) Attach(id, entity);
     }
 
-    private void Remove(string id)
+    public void Remove(string id)
     {
-        records.Remove(id);
         if (!entities.Remove(id, out var entity)) return;
         foreach (var child in entity.GetChildren().ToArray()) child.Transform.Parent = null;
         Detach(entity);
     }
 
-    private void Put(string id, EntityRecord record)
+    private void Show(string id, EntityRecord record)
     {
-        records[id] = record;
         if (!entities.TryGetValue(id, out var entity)) entities[id] = entity = new Entity(id);
 
         var t = record.Components.TryGetValue("Transform", out var json)
@@ -55,22 +56,19 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
                 view.Show(entity, new ComponentReader(values));
     }
 
-    private void Attach(Entity entity, EntityRecord record)
+    private void Attach(string id, Entity entity)
     {
-        var parent = record.Parent is not null ? entities.GetValueOrDefault(record.Parent) : null;
-        if (!IsActive(record)) Detach(entity);
-        else if (parent is not null) { if (entity.Transform.Parent != parent.Transform) { Detach(entity); entity.Transform.Parent = parent.Transform; } }
-        else if (entity.Scene != scene || entity.Transform.Parent is not null) { Detach(entity); entity.Scene = scene; }
-    }
+        var parentId = Records.All[id].Parent;
+        var parent = parentId is null ? null : entities.GetValueOrDefault(parentId)?.Transform;
+        var home = parent is null ? scene : null;
 
-    private bool IsActive(EntityRecord? record)
-    {
-        for (int depth = 0; record is not null && depth < 1000; depth++)
+        if (!Records.IsActive(id)) Detach(entity);
+        else if (entity.Transform.Parent != parent || (home is not null && entity.Scene != home))
         {
-            if (!record.Active) return false;
-            record = record.Parent is null ? null : records.GetValueOrDefault(record.Parent);
+            Detach(entity);
+            if (parent is not null) entity.Transform.Parent = parent;
+            else entity.Scene = home;
         }
-        return true;
     }
 
     private static void Detach(Entity entity)

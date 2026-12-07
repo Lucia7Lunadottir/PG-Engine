@@ -1,12 +1,14 @@
 """Проект и файл сцены: создать, открыть, сохранить. Спрашивает и показывает ошибки."""
 from pathlib import Path
+import re
 
 from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
+from PyQt6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox
 
 from ..core import presets, prefabs
 from ..core.document import Document
 from ..core.prefab_files import SUFFIX, PrefabFiles
+from ..engine.scripts import script_text
 from ..kit import tr
 from ..panels.console import log
 
@@ -152,3 +154,24 @@ class Workspace(QObject):
         except (OSError, ValueError) as error:
             return self.error("prefab.bad", error)
         prefabs.instantiate(self.doc, key, content, point)
+
+    # --- скрипты --------------------------------------------------------------
+    def ask_script(self, folder):
+        name, ok = QInputDialog.getText(self.window, str(tr("scripts.new")), str(tr("scripts.name")), text="Mover")
+        if ok:
+            self.new_script(folder, name)
+
+    def new_script(self, folder, name):
+        """Файл с заготовкой компонента и системы. Скрипты собираются только из папки Scripts."""
+        name = name.strip()[:1].upper() + name.strip()[1:]
+        if not re.fullmatch(r"[A-Z][A-Za-z0-9]*", name):
+            return self.explain("scripts.bad_name")
+        home = Path(self.project) / "Scripts"
+        folder = Path(folder) if home in (Path(folder), *Path(folder).parents) else home
+        try:
+            folder.mkdir(exist_ok=True)
+            with open(folder / f"{name}.cs", "x", encoding="utf-8") as f:       # "x": существующий файл не затрём
+                f.write(script_text(name))
+        except OSError as error:
+            return self.error("file.save_failed", error)
+        log.info("%s %s", tr("scripts.created"), folder / f"{name}.cs")

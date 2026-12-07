@@ -78,7 +78,7 @@ def test_anchor_roundtrip(anchor):
 
 
 def test_ui_mouse_move_resize_and_screen(win):
-    win.tabs.setCurrentIndex(1)
+    win.tabs.setCurrentIndex(2)
     QApplication.processEvents()
     view = win.tabs.currentWidget().view
     i = view.add("Button")
@@ -102,7 +102,7 @@ def test_ui_mouse_move_resize_and_screen(win):
 
 
 def test_graph_rules(win):
-    win.tabs.setCurrentIndex(2)
+    win.tabs.setCurrentIndex(3)
     QApplication.processEvents()
     view = win.tabs.currentWidget().view
     color, out = view.add("Color", QPointF(-300, 0)), view.add("Surface", QPointF(100, 0))
@@ -130,11 +130,11 @@ def test_save_load_and_bad_files(win, tmp_path, monkeypatch):
     assert scene.exists() and win.doc.path == str(scene) and not win.isWindowModified()
     for name in presets.PRESETS:
         presets.create(win.doc, name)
-    for tab in (1, 2, 3):
+    for tab in (2, 3, 4):
         view = win.tabs.widget(tab).view
-        kinds = schema.UI_TYPES if tab == 1 else schema.GRAPHS[view.section]
+        kinds = schema.UI_TYPES if tab == 2 else schema.GRAPHS[view.section]
         for k in kinds:
-            view.add(k) if tab == 1 else view.add(k, QPointF())
+            view.add(k) if tab == 2 else view.add(k, QPointF())
     assert win.isWindowModified() and win.workspace.save() and not win.isWindowModified()
     expected = json.loads(json.dumps(win.doc.data))
     win.doc.reset()

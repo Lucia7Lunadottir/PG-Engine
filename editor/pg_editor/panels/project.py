@@ -25,6 +25,7 @@ def free_path(folder, name):
 class ProjectPanel(QWidget):
     open_scene = pyqtSignal(str)
     place_prefab = pyqtSignal(str)
+    script_requested = pyqtSignal(str)
     failed = pyqtSignal(str)
 
     def __init__(self):
@@ -159,6 +160,7 @@ class ProjectPanel(QWidget):
         folder = path if path.is_dir() else path.parent
         menu = QMenu(self)
         menu.addAction(str(tr("folder.new")), lambda: self.new_folder(folder))
+        menu.addAction(str(tr("scripts.new")), lambda: self.script_requested.emit(str(folder)))
         if index.isValid():
             menu.addAction(str(tr("edit.rename")), lambda: view.edit(index))
         menu.addAction(str(tr("project.show")), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))))

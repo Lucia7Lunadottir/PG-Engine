@@ -21,6 +21,7 @@ QListView { background: @base@; color: @text@; border: none; outline: none; padd
 QListView::item { border-radius: 8px; padding: 6px; }
 QListView::item:hover { background: @surface0@; }
 QListView::item:selected { background: @accent%35@; color: @text@; }
+QToolButton#play:enabled { background: @accent@; color: @on_accent@; font-weight: 600; }
 QToolButton#tool:checked { background: @accent@; color: @on_accent@; border-color: @accent@; }
 #card QToolButton { padding: 2px 8px; background: transparent; border: none; }
 #card QToolButton:hover { background: @red@; color: @on_red@; }

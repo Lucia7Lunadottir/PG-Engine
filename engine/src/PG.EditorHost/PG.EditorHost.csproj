@@ -8,6 +8,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../PG.Rendering/PG.Rendering.csproj" />
+    <ProjectReference Include="../PG.Game/PG.Game.csproj" />
+    <!-- не подключаем, а только собираем и кладём рядом: генератор нужен проектам игр -->
+    <ProjectReference Include="../PG.Generators/PG.Generators.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
     <!-- Не нужен во время работы: движок не читает картинки через Stride. Исключаем, чтобы не
          поставлять библиотеку с известными уязвимостями. См. docs/PLAN.md -->
     <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" ExcludeAssets="all" />

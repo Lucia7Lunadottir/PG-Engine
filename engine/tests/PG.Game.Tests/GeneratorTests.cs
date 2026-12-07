@@ -1,0 +1,48 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using PG.Generators;
+using Xunit;
+
+namespace PG.Game.Tests;
+
+/// <summary>Ошибки в коде игры должны быть понятными, а правильный код — проходить без ошибок.</summary>
+public class GeneratorTests
+{
+    private const string Start = "using PG; using System.Numerics;\npublic struct A : IComponent { public float X; }\n";
+
+    private static string[] Check(string code)
+    {
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+            .Select(p => MetadataReference.CreateFromFile(p));
+        var compilation = CSharpCompilation.Create("g", [CSharpSyntaxTree.ParseText(Start + code)], references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        CSharpGeneratorDriver.Create(new GameCodeGenerator()).RunGeneratorsAndUpdateCompilation(compilation, out var result, out var found);
+        return found.Concat(result.GetDiagnostics()).Where(d => d.Severity >= DiagnosticSeverity.Warning).Select(d => d.Id).Distinct().ToArray();
+    }
+
+    [Theory]
+    [InlineData("public static class S { [System] public static void M(ref Transform t, in A a, in Time time) {} }")]
+    [InlineData("namespace Game { public static class S { [System(Order = -2)] public static void M(in A a) {} [System] public static void M2() {} } }")]
+    [InlineData("public static class S { [System] public static void M(ref A a) {} } public static class S2 { [System] public static void M(ref A a) {} }")]
+    [InlineData("public struct B : IComponent { public int N; public bool F; public Vector3 V; private string hidden; }")]
+    [InlineData("")]
+    public void GoodCode(string code) => Assert.DoesNotContain(Check(code), id => id is not ("CS0169" or "CS8618" or "CS0649"));
+
+    [Theory]
+    [InlineData("PG001", "public class S { [System] public void M(ref A a) {} }")]
+    [InlineData("PG001", "public static class S { [System] static void M(ref A a) {} }")]
+    [InlineData("PG002", "public static class S { [System] public static void M(A a) {} }")]
+    [InlineData("PG003", "public static class S { [System] public static void M(ref int a) {} }")]
+    [InlineData("PG005", "public struct B : IComponent { public string Name; }")]
+    [InlineData("PG006", "static class S { [System] public static void M(ref A a) {} }")]
+    [InlineData("PG006", "struct B : IComponent { public float X; }")]
+    public void BadCode(string id, string code) => Assert.Contains(id, Check(code));
+
+    [Fact]
+    public void TooManyComponents()
+    {
+        var structs = string.Concat(Enumerable.Range(0, 6).Select(i => $"public struct B{i} : IComponent {{}} "));
+        var list = string.Join(", ", Enumerable.Range(0, 6).Select(i => $"in B{i} b{i}"));
+        Assert.Contains("PG004", Check($"{structs} public static class S {{ [System] public static void M({list}) {{}} }}"));
+    }
+}

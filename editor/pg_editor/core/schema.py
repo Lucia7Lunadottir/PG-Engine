@@ -75,3 +75,17 @@ def fill(values, fields):
         if not _valid(result.get(f.name), f):
             result[f.name] = deepcopy(f.default)
     return result
+
+
+_BUILT_IN = frozenset(COMPONENTS)
+
+
+def set_project_components(raw):
+    """Компоненты из C#-кода проекта; прежние компоненты проекта забываются. Встроенные главнее."""
+    try:
+        new = {name: _fields(fields) for name, fields in raw.items() if name not in _BUILT_IN}
+    except (AttributeError, TypeError) as error:
+        raise ValueError(f"bad component list: {error}") from error
+    for name in set(COMPONENTS) - _BUILT_IN:
+        del COMPONENTS[name]
+    COMPONENTS.update(new)

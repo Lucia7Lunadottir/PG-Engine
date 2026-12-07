@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import QMenu, QSizePolicy, QToolButton, QWidget
 from .. import commands, kit
 from ..kit import call, live_i18n, qt, themes, tr
 from ..widgets.create_menu import fill_create_menu
-from ..widgets.icons import set_icon
+from ..widgets.icons import icon, set_icon
 
 
 class Menus:
@@ -27,8 +27,12 @@ class Menus:
         prefab = self._menu("menu.prefab")
         self._action(prefab, "prefab.create", window.workspace.create_prefab, "Ctrl+Shift+P")
         self._commands(prefab, commands.PREFAB)
+        play = self._menu("menu.play")
+        self.play = self._action(play, "play.start", window.play.toggle, "F5")
+        self.build = self._action(play, "scripts.build", window.play.build, "Ctrl+B")
         self._view()
         self._toolbar()
+        self.show_play(False, False)
 
     def _menu(self, key, parent=None):
         menu = QMenu(self.window)
@@ -107,15 +111,22 @@ class Menus:
             call(action.setToolTip, live_i18n.format_text("<b>{}</b>&nbsp;&nbsp;({})", tr(f"{'file' if name == 'save' else 'edit'}.{name}"), keys))
             bar.addAction(action)
         create, play, space = QToolButton(), QToolButton(), QWidget()
-        for button, name in ((create, "plus"), (play, "play")):
-            set_icon(button, name)
-            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        play.setObjectName("play")
+        play.setDefaultAction(self.play)
+        play.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        set_icon(create, "plus")
+        create.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         call(create.setText, tr("menu.create"))
         create.setMenu(self.create)
         create.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         space.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        call(play.setText, tr("play.button"))
-        call(play.setToolTip, tr("play.no_engine"))
-        play.setEnabled(False)                  # включится, когда появится C#-движок
         for widget in (create, space, play):
             bar.addWidget(widget)
+
+    def show_play(self, playing, building):
+        key = "play.stop" if playing else "play.building" if building else "play.start"
+        call(self.play.setText, tr(key))
+        call(self.play.setToolTip, live_i18n.format_text("<b>{}</b>&nbsp;&nbsp;(F5)", tr(key)))
+        self.play.setIcon(icon("stop" if playing else "play"))
+        self.play.setEnabled(not building)
+        self.build.setEnabled(not playing and not building)

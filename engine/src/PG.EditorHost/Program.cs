@@ -1,10 +1,37 @@
+using System.Reflection;
+using PG;
 using PG.EditorHost;
 using Stride.Games;
 
-// Аргумент: файл общей памяти для картинки. Команды — через stdin, ответы — через stdout.
+// PG.EditorHost <файл картинки>                 — рисовать сцену для редактора
+// PG.EditorHost <файл картинки> --play <игра>   — запустить игру
+// PG.EditorHost --describe <игра>               — перечислить компоненты игры
+// Разговор — через stdin и stdout, журнал — в stderr. См. docs/PROTOCOL.md.
 var answers = Console.Out;
-Console.SetOut(Console.Error);      // сообщения библиотек не должны попасть в разговор с редактором
+Console.SetOut(Console.Error);      // Console.WriteLine игры и библиотек не должен попасть в разговор
 
-using var memory = new FrameMemory(args[0]);
-using var game = new EditorGame(new Messages(Console.In, answers), memory);
-game.Run(new GameContextHeadless(1280, 720));
+static GameCode LoadGame(string path) =>
+    File.Exists(path) ? GameCode.Load(Assembly.LoadFrom(Path.GetFullPath(path))) : new GameCode();
+
+switch (args)
+{
+    case ["--describe", var path]:
+        answers.WriteLine(Describer.Describe(LoadGame(path)));
+        return 0;
+    case [var frame]:
+        Run(new FrameMemory(frame), m => new EditorGame(new Messages(Console.In, answers), m));
+        return 0;
+    case [var frame, "--play", var path]:
+        Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, LoadGame(path)));
+        return 0;
+    default:
+        Console.Error.WriteLine("usage: PG.EditorHost <frame file> [--play <game.dll>] | --describe <game.dll>");
+        return 2;
+}
+
+static void Run(FrameMemory memory, Func<FrameMemory, HostGame> create)
+{
+    using (memory)
+    using (var game = create(memory))
+        game.Run(new GameContextHeadless(1280, 720));
+}

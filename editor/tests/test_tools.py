@@ -296,7 +296,7 @@ def test_search_shows_parents(win):
 
 
 def test_ui_pin_and_restack(win):
-    win.tabs.setCurrentIndex(1)
+    win.tabs.setCurrentIndex(2)
     view = win.tabs.currentWidget().view
     a, b = view.add("Panel"), view.add("Button")
     win.doc.select("ui", [a])
