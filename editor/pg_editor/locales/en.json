@@ -375,5 +375,10 @@
  "component.owned": "added",
  "picker.all": "All",
  "picker.command": "Commands",
- "picker.windows": "Windows"
+ "picker.windows": "Windows",
+ "preset.vcam_rail": "Camera rail",
+ "preset.clear_shot": "Clear Shot",
+ "preset.state_cameras": "State-driven cameras",
+ "preset.camera_sequence": "Camera sequence",
+ "group.camera": "Cameras"
 }

@@ -33,6 +33,22 @@ public sealed class CameraWorld(Func<string, Place?> where)
         return members.Count == 0 ? own : own with { Position = members.Aggregate(Vector3.Zero, (sum, m) => sum + m.Position) / members.Count };
     }
 
+    /// <summary>Имя объекта и состояние его аниматора.</summary>
+    public Func<string, string> NameOf { get; init; } = id => id;
+    public Func<string, string> StateOf { get; init; } = _ => "";
+
+    /// <summary>Где сейчас стоит камера; null — ещё не двигалась.</summary>
+    internal Func<string, Vector3?> PoseOf { get; set; } = _ => null;
+
+    /// <summary>Насколько широка группа: расстояние от середины до самого дальнего участника с его радиусом.</summary>
+    public float GroupRadius(string id) => Target(id) is not { } middle ? 0
+        : Children(id).Select(Where).OfType<Place>().Select(m => Vector3.Distance(m.Position, middle.Position)).DefaultIfEmpty(0).Max() + MemberRadius(id);
+
+    /// <summary>Рельсы замкнуты в кольцо.</summary>
+    public Func<string, bool> IsClosed { get; init; } = _ => false;
+
+    public Func<string, float> MemberRadius { get; init; } = _ => 1;
+
     /// <summary>Объекты с компонентом TargetGroup.</summary>
     public IReadOnlySet<string> Groups { get; set; } = new HashSet<string>();
 }

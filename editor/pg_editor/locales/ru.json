@@ -375,5 +375,10 @@
  "component.owned": "уже есть",
  "picker.all": "Всё",
  "picker.command": "Команды",
- "picker.windows": "Окна"
+ "picker.windows": "Окна",
+ "preset.vcam_rail": "Рельсы камеры",
+ "preset.clear_shot": "Лучший ракурс (ClearShot)",
+ "preset.state_cameras": "Камеры по анимации (StateDriven)",
+ "preset.camera_sequence": "Камеры по очереди (Sequencer)",
+ "group.camera": "Камеры"
 }

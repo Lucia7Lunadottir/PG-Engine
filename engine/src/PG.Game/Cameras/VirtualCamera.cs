@@ -16,6 +16,8 @@ public enum OrbitStyle { Sphere, ThreeRing }
 
 public enum NoiseKind { None, Handheld, HandheldStrong, Shake, Earthquake }
 
+public enum GroupFraming { None, Dolly, Zoom }
+
 public enum BlendStyle { Cut, EaseInOut, EaseIn, EaseOut, HardIn, HardOut, Linear }
 
 /// <summary>Настройки виртуальной камеры. Названия — как в Cinemachine, код — свой.</summary>
@@ -70,6 +72,19 @@ public sealed record VirtualCamera(string Id)
     public BlendStyle Blend { get; init; } = BlendStyle.EaseInOut;
     public float BlendTime { get; init; } = 1;
 
+    /// <summary>Переход именно от этой камеры — свой.</summary>
+    public string BlendFrom { get; init; } = "";
+    public BlendStyle BlendFromStyle { get; init; } = BlendStyle.Cut;
+    public float BlendFromTime { get; init; }
+
+    /// <summary>Управляющий, чья это камера; пусто — сама по себе. И сколько секунд она снимает в последовательности.</summary>
+    public string Manager { get; init; } = "";
+    public float Hold { get; init; } = 2;
+
+    /// <summary>Вместить в кадр всю группу целей: отъехать или изменить угол обзора.</summary>
+    public GroupFraming Framing { get; init; }
+    public float FramingSize { get; init; } = .8f;
+
     public static VirtualCamera Read(string id, ComponentReader c)
     {
         T Choice<T>(string name, T fallback) where T : struct, Enum => Enum.TryParse<T>(c.Text(name, ""), out var v) ? v : fallback;
@@ -94,6 +109,8 @@ public sealed record VirtualCamera(string Id)
             Noise = Choice("Noise", NoiseKind.None), NoiseAmplitude = Math.Max(0, c.Float("NoiseAmplitude", 1)), NoiseFrequency = Math.Max(0, c.Float("NoiseFrequency", 1)),
             AvoidObstacles = c.Bool("AvoidObstacles", false), ObstacleRadius = Math.Max(.01f, c.Float("ObstacleRadius", .2f)), ConfineTo = c.Text("ConfineTo", ""),
             Blend = Choice("BlendStyle", BlendStyle.EaseInOut), BlendTime = Math.Max(0, c.Float("BlendTime", 1)),
+            BlendFrom = c.Text("BlendFrom", ""), BlendFromStyle = Choice("BlendFromStyle", BlendStyle.Cut), BlendFromTime = Math.Max(0, c.Float("BlendFromTime", 0)),
+            Hold = Math.Max(0, c.Float("HoldTime", 2)), Framing = Choice("GroupFraming", GroupFraming.None), FramingSize = Math.Clamp(c.Float("FramingSize", .8f), .05f, 2),
         };
     }
 

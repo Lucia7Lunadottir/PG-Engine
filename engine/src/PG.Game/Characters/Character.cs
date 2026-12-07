@@ -14,7 +14,6 @@ public struct Character : IComponent
     public float JumpHeight, Gravity, CoyoteTime, StepHeight, MaxSlope, PushForce;
     public float DashSpeed, DashTime, DashCooldown;
     public float Distance, LookHeight, LookSpeed, MinPitch, MaxPitch, FieldOfView, RunFieldOfView;
-    public int Priority;
     public bool HideBody;
 
     /// <summary>Значения по умолчанию — те же, что в editor/pg_editor/data/components.json: за этим следит тест.</summary>
@@ -32,7 +31,6 @@ public struct Character : IComponent
             Distance = third ? Math.Max(0, c.Float("Distance", 5)) : 0, LookHeight = c.Float("LookHeight", .9f), LookSpeed = c.Float("LookSpeed", 1),
             MinPitch = c.Float("MinPitch", third ? -70 : -89), MaxPitch = c.Float("MaxPitch", third ? 60 : 89),
             FieldOfView = Math.Clamp(c.Float("FieldOfView", 60), 1, 179), RunFieldOfView = Math.Clamp(c.Float("RunFieldOfView", 68), 1, 179),
-            Priority = (int)c.Float("Priority", 20),
             HideBody = !third && c.Bool("HideBody", true),
         };
     }

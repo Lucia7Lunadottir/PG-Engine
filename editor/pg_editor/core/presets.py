@@ -27,14 +27,20 @@ GROUPS = {
         "terrain": ("Terrain", {"Terrain": {}}),
         "tree": ("Tree", {"MeshRenderer": {"Mesh": "Tree", "Color": "#5fa36a"}, "ShadowProxy": {"Shape": "Tree"}}),
     },
-    "game": {
-        "empty": ("Entity", {}),
-        "model": ("Model", {"MeshRenderer": {"Color": "#ffffff"}}),
+    "camera": {
         "camera": ("Camera", {"Camera": {}}),
         "vcam": ("Virtual Camera", {"VirtualCamera": {}}),
         "vcam_orbit": ("Free Look Camera", {"VirtualCamera": {"PositionControl": "OrbitalFollow", "OrbitStyle": "ThreeRing", "AvoidObstacles": True}}),
         "vcam_third": ("Third Person Camera", {"VirtualCamera": {"PositionControl": "ThirdPersonFollow", "RotationControl": "None", "AvoidObstacles": True}}),
+        "vcam_rail": ("Camera Rail", {"CameraPath": {}}),
+        "clear_shot": ("Clear Shot", {"CameraManager": {"Mode": "ClearShot"}}),
+        "state_cameras": ("State Cameras", {"CameraManager": {"Mode": "StateDriven"}}),
+        "camera_sequence": ("Camera Sequence", {"CameraManager": {"Mode": "Sequencer"}}),
         "target_group": ("Target Group", {"TargetGroup": {}}),
+    },
+    "game": {
+        "empty": ("Entity", {}),
+        "model": ("Model", {"MeshRenderer": {"Color": "#ffffff"}}),
         "pony": ("Pony", {"MeshRenderer": {"Mesh": "Pony"}, "Rig": {}, "Collider": {"Shape": "Capsule"}}),
         "hero3": ("Hero", {"MeshRenderer": {"Mesh": "Pony"}, "ThirdPersonMovement": {}}),
         "hero1": ("Hero", {"MeshRenderer": {"Mesh": "Pony"}, "FirstPersonMovement": {}}),
@@ -67,8 +73,24 @@ def add(doc, record):
     return item_id
 
 
+# заготовки из нескольких объектов: имя -> [(заготовка ребёнка, имя, место)]
+CHILDREN = {"vcam_rail": [("empty", f"Point {n + 1}", [n * 4 - 6, 3, 8 - abs(n * 2 - 3)]) for n in range(4)],
+            **{name: [("vcam", f"Camera {n + 1}", [n * 4 - 2, 3, 8]) for n in range(2)] for name in ("clear_shot", "state_cameras", "camera_sequence")}}
+
+
 def create(doc, preset, parent=None):
-    return add(doc, make(doc, preset, parent))
+    if preset not in CHILDREN:
+        return add(doc, make(doc, preset, parent))
+    root, records = new_id(), {}
+    records[root] = make(doc, preset, parent)
+    for n, (child, name, place) in enumerate(CHILDREN[preset], 1):
+        item = make(doc, child, root)
+        item["name"], item["order"] = name, records[root]["order"] + n
+        item["components"]["Transform"]["Position"] = [float(v) for v in place]
+        records[new_id()] = item
+    doc.edit("edit.create", "scene", records)
+    doc.select("scene", [root])
+    return root
 
 
 def find_or_create(doc, preset):

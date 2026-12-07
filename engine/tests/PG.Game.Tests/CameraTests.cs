@@ -252,4 +252,116 @@ public class CameraTests
                     Assert.True(float.IsFinite(pose.Position.LengthSquared()) && MathF.Abs(pose.Rotation.Length() - 1) < .01f && float.IsFinite(pose.FieldOfView), $"{position} {rotation} {target}");
                 }
     }
+
+    // --- управляющие ------------------------------------------------------------------------------------
+    private static VirtualCamera Child(string id, int priority = 0, float hold = 1) => new(id) { Manager = "m", Position = PositionControl.None, Rotation = RotationControl.None, LookAt = "pony", Priority = priority, Hold = hold, Blend = BlendStyle.Cut };
+
+    private CameraDirector Managed(CameraWorld world, CameraManager manager, params VirtualCamera[] cameras)
+    {
+        var director = new CameraDirector(world);
+        director.Use(cameras, [manager]);
+        return director;
+    }
+
+    private static CameraManager Manager(ManagerMode mode, bool loop = true, float min = 0) => new("m", mode, 10, "pony", loop, min);
+
+    [Fact]
+    public void ClearShotTakesCameraThatSeesTarget()
+    {
+        bool blocked = true;
+        var world = new CameraWorld(id => places.TryGetValue(id, out var p) ? p : null) { Sweep = (_, _, way, _) => blocked && way.X < 1 ? .4f : 1f };
+        var director = Managed(world, Manager(ManagerMode.ClearShot, min: .5f), Child("cam", 5), Child("cam2", 1));
+        Assert.Equal(50, Run(director, .2f).Position.X, 1);      // главной мешает стена
+        blocked = false;
+        Assert.Equal(50, Run(director, .1f).Position.X, 1);      // не мельтешит
+        Assert.Equal(0, Run(director, .6f).Position.X, 1);       // стену убрали
+    }
+
+    [Fact]
+    public void StateDrivenFollowsAnimator()
+    {
+        var state = "Idle";
+        var world = new CameraWorld(id => places.TryGetValue(id, out var p) ? p : null) { StateOf = _ => state, NameOf = id => id == "cam2" ? "Run" : "Обычная" };
+        var director = Managed(world, Manager(ManagerMode.StateDriven), Child("cam"), Child("cam2"));
+        Assert.Equal(0, Run(director, .1f).Position.X, 1);
+        state = "Run";
+        Assert.Equal(50, Run(director, .1f).Position.X, 1);
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 50)]
+    public void SequencePlaysInTurn(bool loop, float end)
+    {
+        var director = Managed(World(), Manager(ManagerMode.Sequencer, loop), Child("cam", hold: .5f), Child("cam2", hold: .5f));
+        Assert.Equal(0, Run(director, .3f).Position.X, 1);
+        Assert.Equal(50, Run(director, .5f).Position.X, 1);
+        Assert.Equal(end, Run(director, .4f).Position.X, 1);
+    }
+
+    [Fact]
+    public void ManagerCompetesByItsOwnPriority()
+    {
+        var other = new VirtualCamera("pony") { Priority = 11, Position = PositionControl.None, Rotation = RotationControl.None };
+        var director = Managed(World(), Manager(ManagerMode.ClearShot), Child("cam", 999), other);
+        director.Step(.1f);
+        Assert.Equal("pony", director.Main!.Id);                 // важность ребёнка снаружи не видна
+        director.Use([Child("cam", 999), other with { Priority = 9 }], [Manager(ManagerMode.ClearShot)]);
+        director.Step(.1f);
+        Assert.Equal("cam", director.Main!.Id);
+    }
+
+    [Theory]
+    [InlineData(GroupFraming.Dolly)]
+    [InlineData(GroupFraming.Zoom)]
+    public void GroupFitsTheFrame(GroupFraming framing)
+    {
+        places["a"] = new(new(-1, 0, 0), Quaternion.Identity);
+        places["b"] = new(new(1, 0, 0), Quaternion.Identity);
+        places["g"] = new(default, Quaternion.Identity);
+        var world = new CameraWorld(id => places.TryGetValue(id, out var p) ? p : null) { Children = id => id == "g" ? ["a", "b"] : [], Groups = new HashSet<string> { "g" } };
+        var director = With(world, new VirtualCamera("cam") { Follow = "g", LookAt = "g", Offset = new(0, 0, 10), LookOffset = default, Framing = framing });
+        Run(director, 1);
+        (places["a"], places["b"]) = (new(new(-15, 0, 0), Quaternion.Identity), new(new(15, 0, 0), Quaternion.Identity));
+        var pose = Run(director, 4);
+        Assert.InRange(MathF.Abs(OnScreen(pose, new(15, 0, 0)).X), .1f, .45f);
+    }
+
+    [Fact]
+    public void SoloImpulseAndHero()
+    {
+        var director = With(World(), new VirtualCamera("cam") { Priority = 1, Position = PositionControl.None, Rotation = RotationControl.None }, new VirtualCamera("cam2") { Priority = 9, Position = PositionControl.None, Rotation = RotationControl.None });
+        director.Solo = "cam";
+        Assert.Equal(0, director.Step(.1f)!.Value.Position.X, 2);
+        director.Solo = "";
+        Assert.Equal(50, Run(director, 2).Position.X, 2);
+        CameraImpulse.At(new(50, 2, 10), 2);
+        float far = 0;
+        for (int i = 0; i < 20; i++) far = Math.Max(far, (director.Step(1f / 60)!.Value.Position - new Vector3(50, 2, 10)).Length());
+        Assert.True(far > .02f);
+        Assert.Equal(50, Run(director, 1).Position.X, 4);        // утихло
+        CameraImpulse.At(new(900, 0, 0), 9);
+        Assert.Equal(50, director.Step(.02f)!.Value.Position.X, 4);      // далёкий взрыв не виден
+        var hero = new HeroCamera(new CameraPose(new(-7, 0, 0), Quaternion.Identity, 60), 0, 0);
+        Assert.Equal("cam2", StepMain(director, hero));          // виртуальная важнее своей камеры героя
+        director.PriorityOf = (_, _) => -1;
+        Assert.Equal(HeroCamera.Id, StepMain(director, hero));   // усыпили кодом — снимает героиня
+    }
+
+    private static string StepMain(CameraDirector director, HeroCamera hero)
+    {
+        director.Step(.1f, hero);
+        return director.Main!.Id;
+    }
+
+    [Fact]
+    public void BlendFromOneCameraIsSpecial()
+    {
+        var a = new VirtualCamera("cam") { Priority = 5, Position = PositionControl.None };
+        var b = new VirtualCamera("cam2") { Priority = 0, Position = PositionControl.None, BlendTime = 9, BlendFrom = "cam", BlendFromStyle = BlendStyle.Cut };
+        var director = Director(a, b);
+        director.Step(.1f);
+        director.Use([a with { Priority = -1 }, b]);
+        Assert.Equal(50, director.Step(.01f)!.Value.Position.X, 2);
+    }
 }

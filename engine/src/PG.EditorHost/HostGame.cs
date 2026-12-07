@@ -107,6 +107,9 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                 case "controllers":
                     EditControllers(m);
                     return false;
+                case "solo":
+                    Solo(new ComponentReader(m).Text("id", ""));
+                    return false;
                 case "watch":
                     Watch(new ComponentReader(m).Text("id", ""));
                     return false;
@@ -194,6 +197,8 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     }
 
     protected virtual void ControllersChanged() { }
+
+    protected virtual void Solo(string id) { }
 
     /// <summary>Редактор хочет видеть, что делает аниматор этого объекта.</summary>
     protected virtual void Watch(string id) { }

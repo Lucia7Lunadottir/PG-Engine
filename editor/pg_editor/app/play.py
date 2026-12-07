@@ -23,7 +23,7 @@ class PlayController(QObject):
         self.preview, self.preview_allowed = None, preview
         view.visibility.connect(self._update_preview)
         view.camera_shown = self._selected_camera
-        doc.selected.connect(lambda _s: view.update())
+        doc.selected.connect(lambda _s: (view.update(), self._solo()))
         view.wants_mouse = lambda: scene_ops.has_hero(doc)
         doc.changed.connect(lambda _section, _ids: view.wake())
         doc.loaded.connect(view.wake)
@@ -36,6 +36,13 @@ class PlayController(QObject):
     def _selected_camera(self):
         items = [self.doc.data["scene"][i] for i in self.doc.selection["scene"] if i in self.doc.data["scene"]]
         return items[-1]["components"].get("VirtualCamera") if items else None
+
+    def _solo(self):
+        """Игра стоит, выделили виртуальную камеру — «Игра» показывает, что видит она."""
+        if self.preview:
+            ids = [i for i in self.doc.selection["scene"] if "VirtualCamera" in self.doc.data["scene"].get(i, {"components": ()})["components"]]
+            self.preview.send(type="solo", id=ids[-1] if ids else "")
+            self.view.wake()
 
     @property
     def playing(self):
@@ -107,6 +114,7 @@ class PlayController(QObject):
             self.preview.ended.connect(self._stop_preview)
             self.view.show_session(self.preview, playing=False)
             self.preview.start()
+            self.preview.ready.connect(lambda _device: self._solo())
         elif not wanted:
             self._stop_preview()
 

@@ -37,7 +37,7 @@ public static class Characters
         {
             ref var state = ref entity.GetComponent<CharacterState>();
             var pose = Look(world, entity, entity.GetComponent<Character>(), ref state, entity.GetComponent<CharacterBody>(), entity.GetComponent<Transform>(), delta);
-            return new HeroCamera(pose, entity.GetComponent<Character>().Priority, 1f);
+            return new HeroCamera(pose, 0, 1f);         // любая виртуальная камера с Priority от нуля важнее
         }
         return null;
     }

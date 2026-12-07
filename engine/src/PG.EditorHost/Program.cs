@@ -21,6 +21,7 @@ static GameCode Engine()
     var code = new GameCode();
     Characters.AddTo(code);
     Animators.AddTo(code);
+    PG.Cameras.CameraComponents.AddTo(code);
     return code;
 }
 

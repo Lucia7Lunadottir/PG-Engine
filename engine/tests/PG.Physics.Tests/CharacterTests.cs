@@ -213,6 +213,15 @@ public sealed class CharacterTests
     }
 
     [Fact]
+    public void HeroWalksWhereVirtualCameraLooks()
+    {
+        using var world = Load();
+        world.ViewYaw = -MathF.PI / 2;          // камера смотрит вправо
+        Run(world, 1.5f, "W");
+        Assert.True(At(world).X > 2 && MathF.Abs(At(world).Z) < .2f, $"{At(world)}");
+    }
+
+    [Fact]
     public void CameraDoesNotEnterWall()
     {
         using var world = Load(Block("wall", "0,2,2.5", "20,8,1"));

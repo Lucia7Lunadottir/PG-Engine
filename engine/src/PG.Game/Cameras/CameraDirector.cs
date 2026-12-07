@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace PG.Cameras;
 
 /// <summary>Выбирает главную камеру (с наибольшим Priority) и плавно переходит от одной к другой.</summary>
@@ -5,7 +7,11 @@ public sealed class CameraDirector(CameraWorld world)
 {
     private readonly Dictionary<string, CameraRig> rigs = [];
     private readonly Dictionary<string, CameraPose> poses = [];
+    private readonly Dictionary<string, ManagerState> states = [];
     private IReadOnlyList<VirtualCamera> cameras = [];
+    private IReadOnlyList<CameraManager> managers = [];
+    private BlendStyle blendStyle;
+    private float blendTime = 1;
     private CameraPose output, frozen;
     private string? active, before;         // before — камера, от которой уходим; пока переход идёт, она тоже живёт
     private float blend = 1;
@@ -15,28 +21,37 @@ public sealed class CameraDirector(CameraWorld world)
     /// <summary>Какая камера сейчас снимает.</summary>
     public VirtualCamera? Main { get; private set; }
 
-    public void Use(IEnumerable<VirtualCamera> list)
+    /// <summary>Показывать только эту камеру: её выделили в редакторе, а игра стоит.</summary>
+    public string Solo { get; set; } = "";
+
+    /// <summary>Код игры может менять важность камер на ходу.</summary>
+    public Func<string, int, int> PriorityOf { get; set; } = (_, own) => own;
+
+    /// <summary>managers — управляющие; их камеры узнаются по VirtualCamera.Manager.</summary>
+    public void Use(IEnumerable<VirtualCamera> list, IEnumerable<CameraManager>? managerList = null)
     {
         cameras = list.ToList();
+        managers = managerList?.ToList() ?? [];
         foreach (var gone in rigs.Keys.Except(cameras.Select(c => c.Id)).ToList())
         {
             rigs.Remove(gone);
             poses.Remove(gone);
         }
+        foreach (var gone in states.Keys.Except(managers.Select(m => m.Id)).ToList()) states.Remove(gone);
+        world.PoseOf = id => poses.TryGetValue(id, out var pose) ? pose.Position : null;
     }
 
-    /// <summary>null, если виртуальных камер нет: тогда работает обычная. hero — камера героя, она спорит с ними по Priority.</summary>
+    /// <summary>null, если виртуальных камер нет: тогда работает обычная. hero — своя камера героя: снимает, пока нет виртуальных с Priority от нуля.</summary>
     public CameraPose? Step(float delta, HeroCamera? hero = null)
     {
-        VirtualCamera? main = null;
         foreach (var camera in cameras)
         {
             if (world.Where(camera.Id) is not { } home) continue;
             if (!rigs.TryGetValue(camera.Id, out var rig)) rigs[camera.Id] = rig = new CameraRig(world);
             poses[camera.Id] = rig.Step(camera, home, delta);
-            if (main is null || camera.Priority > main.Priority) main = camera;
         }
-        if (hero is { } h && (main is null || h.Priority >= main.Priority))
+        var main = Pick(delta);
+        if (hero is { } h && Solo.Length == 0 && (main is null || PriorityOf(main.Id, main.Priority) < h.Priority))
         {
             main = new VirtualCamera(HeroCamera.Id) { Priority = h.Priority, BlendTime = h.BlendTime };
             poses[main.Id] = h.Pose;
@@ -48,18 +63,47 @@ public sealed class CameraDirector(CameraWorld world)
             return null;
         }
         if (active != main.Id) Switch(main);
-        if (blend < 1) blend = Math.Min(1, blend + delta / main.BlendTime);
-        if (blend >= 1) return output = poses[main.Id];
-        var from = before is not null && poses.TryGetValue(before, out var live) ? live : frozen;
-        return output = CameraPose.Blend(from, poses[main.Id], Ease(main.Blend, blend));
+        if (blend < 1) blend = Math.Min(1, blend + delta / blendTime);
+        if (blend >= 1) output = poses[main.Id];
+        else
+        {
+            var from = before is not null && poses.TryGetValue(before, out var live) ? live : frozen;
+            output = CameraPose.Blend(from, poses[main.Id], Ease(blendStyle, blend));
+        }
+        var (shift, turn) = CameraImpulse.Feel(output.Position, delta);
+        return output with { Position = output.Position + Vector3.Transform(shift, output.Rotation), Rotation = Quaternion.Normalize(output.Rotation * turn) };
+    }
+
+    private VirtualCamera? Pick(float delta)
+    {
+        if (Solo.Length > 0 && cameras.FirstOrDefault(c => c.Id == Solo && poses.ContainsKey(c.Id)) is { } alone) return alone with { Blend = BlendStyle.Cut };
+        VirtualCamera? best = null;
+        int top = int.MinValue;
+        void Offer(VirtualCamera? c, int priority)
+        {
+            if (c is null || !poses.ContainsKey(c.Id) || priority <= top) return;
+            (best, top) = (c, priority);
+        }
+        var known = managers.Select(m => m.Id).ToHashSet();
+        foreach (var c in cameras)
+            if (!known.Contains(c.Manager)) Offer(c, PriorityOf(c.Id, c.Priority));
+        foreach (var m in managers)
+        {
+            if (!states.TryGetValue(m.Id, out var state)) states[m.Id] = state = new ManagerState(world);
+            var own = cameras.Where(c => c.Manager == m.Id && poses.ContainsKey(c.Id)).ToList();
+            var chosen = state.Choose(m, own, own.Any(c => c.Id == active), delta);
+            Offer(own.FirstOrDefault(c => c.Id == chosen), PriorityOf(m.Id, m.Priority));
+        }
+        return best;
     }
 
     private void Switch(VirtualCamera main)
     {
+        (blendStyle, blendTime) = main.BlendFrom.Length > 0 && main.BlendFrom == active ? (main.BlendFromStyle, main.BlendFromTime) : (main.Blend, main.BlendTime);
         // прервали переход на полпути — уходим с того места, где камера сейчас
         before = blend < 1 ? null : active;
         frozen = output;
-        blend = active is null || main.BlendTime <= 0 || main.Blend == BlendStyle.Cut ? 1 : 0;     // самая первая включается сразу
+        blend = active is null || blendTime <= 0 || blendStyle == BlendStyle.Cut ? 1 : 0;     // самая первая включается сразу
         active = main.Id;
     }
 

@@ -64,6 +64,7 @@ public sealed class CharacterSystem : ISystem
         else if (sprint.Pressed) s.RunToggled = !s.RunToggled;
         if (move.LengthSquared() < .01f) s.RunToggled = false;
         s.Running = world.Input.Now.Device == DeviceKind.Keyboard ? sprint.Held : s.RunToggled;
+        if (world.ViewYaw is { } view) s.Yaw = view;
         var (sin, cos) = MathF.SinCos(s.Yaw);
         var wish = new Vector3(cos, 0, -sin) * move.X + new Vector3(-sin, 0, -cos) * move.Y;
         return wish.LengthSquared() > 1 ? Vector3.Normalize(wish) : wish;

@@ -26,7 +26,7 @@ internal sealed class CameraRig(CameraWorld world)
         if (c.Position == PositionControl.PositionComposer && follow is { } framed) position = Frame(c, framed, delta);
         started = true;
         var eye = Confined(c, Unblocked(c, seen ?? follow, delta));
-        return Finish(c, eye, seen ?? follow);
+        return Finish(c, eye, seen ?? follow, delta);
     }
 
     /// <summary>Вид сзади по умолчанию: камере от третьего лица и орбите нужна цель взгляда, даже если её не указали.</summary>
@@ -129,6 +129,7 @@ internal sealed class CameraRig(CameraWorld world)
     private Vector3 Dolly(VirtualCamera c, Place home, Place? follow, float delta)
     {
         var points = world.Children(c.Spline).Select(world.Where).OfType<Place>().Select(p => p.Position).ToArray();
+        if (world.IsClosed(c.Spline) && points.Length > 2) points = [.. points, points[0]];
         if (points.Length == 0) return home.Position;
         float goal = c.AutoDolly && follow is { } target ? Rail.Nearest(points, target.Position) : c.SplinePosition;
         dolly = started ? dolly + (goal - dolly) * Part(delta, c.Damping.Z) : goal;
@@ -216,9 +217,25 @@ internal sealed class CameraRig(CameraWorld world)
         return box.Position + Vector3.Transform(Vector3.Clamp(local, -size / 2, size / 2), box.Rotation);
     }
 
-    private CameraPose Finish(VirtualCamera c, Vector3 eye, Place? target)
+    private float groupRadius;
+
+    /// <summary>Группа расходится — камера отъезжает или шире открывает объектив.</summary>
+    private void FrameGroup(VirtualCamera c, ref Vector3 eye, ref float lens, float delta)
+    {
+        var group = world.Groups.Contains(c.LookAt) ? c.LookAt : c.Follow;
+        if (c.Framing == GroupFraming.None || !world.Groups.Contains(group) || world.Target(group) is not { } middle) return;
+        float radius = world.GroupRadius(group);
+        groupRadius = groupRadius <= 0 ? radius : groupRadius + (radius - groupRadius) * Part(delta, .4f);
+        var way = eye - middle.Position;
+        float distance = Math.Max(.1f, way.Length()), fit = groupRadius / c.FramingSize / Math.Min(1, world.Aspect);
+        if (c.Framing == GroupFraming.Zoom) lens = Math.Clamp(2 * MathF.Atan(fit / distance) / Degrees, 5, 120);
+        else eye = middle.Position + way / distance * Math.Max(.5f, fit / MathF.Tan(lens * Degrees / 2));
+    }
+
+    private CameraPose Finish(VirtualCamera c, Vector3 eye, Place? target, float delta)
     {
         float lens = c.FieldOfView;
+        FrameGroup(c, ref eye, ref lens, delta);
         if (c.FollowZoom && target is { } t)
             lens = Math.Clamp(2 * MathF.Atan(c.ZoomWidth / world.Aspect / 2 / Math.Max(.1f, (t.Position - eye).Length())) / Degrees, 3, 120);
         var turned = rotation * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -c.Dutch * Degrees);

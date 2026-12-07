@@ -26,6 +26,9 @@ public sealed class World : IDisposable
     /// <summary>Мир, в котором сейчас играют: по нему ObjectLink находит объекты.</summary>
     public static World? Current { get; set; }
 
+    /// <summary>Куда смотрит виртуальная камера, в радианах вокруг вертикали: герой идёт относительно неё. null — снимает своя камера героя.</summary>
+    public float? ViewYaw { get; set; }
+
     public IPhysics? Physics { get; set; }
 
     /// <summary>Система упала: её имя и ошибка. После этого она больше не запускается.</summary>

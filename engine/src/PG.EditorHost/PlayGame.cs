@@ -97,13 +97,52 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
 
     protected override void Step() => oneStep = true;
 
+    private CameraDirector MakeDirector()
+    {
+        cameras = new CameraWorld(PlaceOf)
+        {
+            Children = ChildrenOf, Size = SizeOf, Sweep = SweepFrom,
+            NameOf = id => SceneView.Records.All.TryGetValue(id, out var r) ? r.Name : "",
+            StateOf = id => world?.Find(id) is { IsNull: false } e && e.HasComponent<Animator>() ? e.GetComponent<Animator>().State : "",
+            IsClosed = id => SceneView.Records.All.TryGetValue(id, out var r) && r.Components.TryGetValue("CameraPath", out var rail) && new ComponentReader(rail).Bool("Closed", false),
+            MemberRadius = id => SceneView.Records.All.TryGetValue(id, out var r) && r.Components.TryGetValue("TargetGroup", out var g) ? new ComponentReader(g).Float("MemberRadius", 1) : 1,
+        };
+        return new CameraDirector(cameras)
+        {
+            PriorityOf = (id, own) => world?.Find(id) is { IsNull: false } e && e.HasComponent<CameraControl>() ? e.GetComponent<CameraControl>().Priority : own,
+        };
+    }
+
+    /// <summary>Игра стоит, а камеру выделили: показать, что видит именно она.</summary>
+    protected override void Solo(string id)
+    {
+        if (preview && director is not null) director.Solo = id;
+    }
+
+    /// <summary>Сказать коду игры, какая камера снимает, а герою — куда она смотрит.</summary>
+    private void TellCameras()
+    {
+        var main = director?.Main;
+        foreach (var (id, _) in SceneView.Records.With("VirtualCamera"))
+        {
+            if (world!.Find(id) is not { IsNull: false } entity || !entity.HasComponent<CameraControl>()) continue;
+            ref var control = ref entity.GetComponent<CameraControl>();
+            bool live = id == main?.Id;
+            (control.JustStarted, control.IsLive) = (live && !control.IsLive, live);
+        }
+        world!.ViewYaw = main is null || main.Id == HeroCamera.Id ? null : lookYaw;
+    }
+
+    private float lookYaw;
+
     private void FindCamera()
     {
         var records = SceneView.Records;
-        director ??= new CameraDirector(cameras = new CameraWorld(PlaceOf) { Children = ChildrenOf, Size = SizeOf, Sweep = SweepFrom });
-        cameras!.Groups = records.With("TargetGroup").Select(r => r.Key).ToHashSet();
-        director.Use(records.All.Where(e => records.IsActive(e.Key) && e.Value.Components.ContainsKey("VirtualCamera"))
-            .Select(e => VirtualCamera.Read(e.Key, new ComponentReader(e.Value.Components["VirtualCamera"]))));
+        director ??= MakeDirector();
+        cameras!.Groups = records.With("TargetGroup").Where(r => records.IsActive(r.Key)).Select(r => r.Key).ToHashSet();
+        var managers = records.With("CameraManager").Where(r => records.IsActive(r.Key)).Select(r => CameraManager.Read(r.Key, new ComponentReader(r.Value.Components["CameraManager"]))).ToList();
+        director.Use(records.With("VirtualCamera").Where(r => records.IsActive(r.Key))
+            .Select(r => VirtualCamera.Read(r.Key, new ComponentReader(r.Value.Components["VirtualCamera"])) with { Manager = r.Value.Parent ?? "" }), managers);
         cameraId = records.All.Keys.FirstOrDefault(id => records.IsActive(id) && records.All[id].Components.ContainsKey("Camera"));
     }
 
@@ -168,7 +207,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
     }
 
     private IReadOnlyList<string> ChildrenOf(string id) =>
-        SceneView.Records.All.Where(r => r.Value.Parent == id).Select(r => r.Key).ToList();
+        SceneView.Records.All.Where(r => r.Value.Parent == id).OrderBy(r => r.Value.Order).Select(r => r.Key).ToList();
 
     private System.Numerics.Vector3? SizeOf(string id)
     {
@@ -190,7 +229,11 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         if (SceneView.Find(id) is not { Scene: not null } entity) return null;
         entity.Transform.UpdateWorldMatrix();
         entity.Transform.WorldMatrix.Decompose(out _, out Quaternion q, out var p);
-        return new Place(new(p.X, p.Y, p.Z), new(q.X, q.Y, q.Z, q.W));
+        var turn = new System.Numerics.Quaternion(q.X, q.Y, q.Z, q.W);
+        // у героя «вперёд» — туда, куда смотрит лицо, а не файл модели
+        if (world?.Find(id) is { IsNull: false } hero && hero.HasComponent<CharacterBody>() && hero.GetComponent<CharacterBody>().Front is var front and not 0)
+            turn *= System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitY, -front);
+        return new Place(new(p.X, p.Y, p.Z), turn);
     }
 
     private void Look(in CameraPose pose)
@@ -202,9 +245,19 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
 
     private void LookThroughCamera(float delta)
     {
+        world!.ViewYaw = null;
+        if (cameraId is not null && SceneView.Records.All.TryGetValue(cameraId, out var brain) && brain.Components.TryGetValue("Camera", out var lens))
+        {
+            var about = new ComponentReader(lens);
+            Camera.NearClipPlane = Math.Max(.001f, about.Float("Near", .1f));
+            Camera.FarClipPlane = Math.Max(Camera.NearClipPlane + 1, about.Float("Far", 500));
+        }
         if (director?.Step(delta, Characters.Camera(world!, delta)) is { } pose)
         {
             Look(pose);
+            var ahead = System.Numerics.Vector3.Transform(-System.Numerics.Vector3.UnitZ, pose.Rotation);
+            lookYaw = MathF.Atan2(-ahead.X, -ahead.Z);
+            TellCameras();
             return;
         }
         if (cameraId is null || SceneView.Find(cameraId) is not { } entity)
@@ -214,8 +267,6 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         }
         var values = new ComponentReader(SceneView.Records.All[cameraId].Components["Camera"]);
         Camera.VerticalFieldOfView = Math.Clamp(values.Float("FieldOfView", 60), 1, 179);
-        Camera.NearClipPlane = Math.Max(.001f, values.Float("Near", .1f));
-        Camera.FarClipPlane = Math.Max(Camera.NearClipPlane + 1, values.Float("Far", 500));
         entity.Transform.UpdateWorldMatrix();
         entity.Transform.WorldMatrix.Decompose(out _, out Quaternion rotation, out var position);
         Camera.ViewMatrix = Matrix.Invert(Matrix.RotationQuaternion(rotation) * Matrix.Translation(position));

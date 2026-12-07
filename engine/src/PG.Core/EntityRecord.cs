@@ -4,10 +4,14 @@ namespace PG.Core;
 
 /// <summary>Объект сцены в том виде, в каком он лежит в файле .pgscene.</summary>
 public sealed record EntityRecord(
+    string Name,
     string? Parent,
     bool Active,
     IReadOnlyDictionary<string, JsonElement> Components)
 {
+    /// <summary>Место среди братьев в дереве объектов.</summary>
+    public double Order { get; init; }
+
     public static EntityRecord Parse(JsonElement json)
     {
         var components = new Dictionary<string, JsonElement>();
@@ -21,6 +25,7 @@ public sealed record EntityRecord(
 
         string? parent = json.TryGetProperty("parent", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
         bool active = !json.TryGetProperty("active", out var a) || a.ValueKind != JsonValueKind.False;
-        return new EntityRecord(parent, active, components);
+        string title = json.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString()! : "";
+        return new EntityRecord(title, parent, active, components) { Order = json.TryGetProperty("order", out var o) && o.ValueKind == JsonValueKind.Number ? o.GetDouble() : 0 };
     }
 }
