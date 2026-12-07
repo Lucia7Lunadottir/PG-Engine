@@ -56,6 +56,7 @@ public abstract class StateMachineBehaviour
                 int v => (int)r.Float(f.Name, v),
                 bool v => r.Bool(f.Name, r.Float(f.Name, v ? 1 : 0) > .5f),      // из Unity «да» приходит числом
                 Vector3 v => r.Vector(f.Name, v),
+                PrefabLink => new PrefabLink(r.Text(f.Name, "")),
                 ObjectLink => new ObjectLink(r.Text(f.Name, "")),
                 Enum v => Enum.TryParse(f.FieldType, r.Text(f.Name, ""), out var chosen) ? chosen : v,
                 var v when f.FieldType == typeof(string) => r.Text(f.Name, v as string ?? ""),

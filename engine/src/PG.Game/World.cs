@@ -16,6 +16,7 @@ public sealed class World : IDisposable
     private readonly Dictionary<string, Entity> entities = [];
     private readonly Dictionary<string, EntityRecord> shown = [];
     private readonly Dictionary<int, string> ids = [];
+    private readonly System.Collections.Concurrent.ConcurrentQueue<SpawnOrder> spawns = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<Entity> doomed = new();      // системы работают в нескольких потоках
 
     /// <summary>Время. Поле, а не свойство: системы читают его по ссылке.</summary>
@@ -39,6 +40,11 @@ public sealed class World : IDisposable
     /// <summary>Игра сама убрала эти объекты.</summary>
     public event Action<IReadOnlyList<string>>? Destroyed;
 
+    /// <summary>Игра просит поставить копии префабов.</summary>
+    public event Action<IReadOnlyList<SpawnOrder>>? Spawning;
+
+    public LayerSet Layers { get; set; } = new([], []);
+
     public World(GameCode code)
     {
         readInput = code.ReadInput;
@@ -51,10 +57,31 @@ public sealed class World : IDisposable
 
     public Entity? Find(string id) => entities.TryGetValue(id, out var entity) ? entity : null;
 
-    public string NameOf(Entity entity) => !entity.IsNull && ids.TryGetValue(entity.Id, out var id) && shown.TryGetValue(id, out var record) ? record.Name : "";
+    public string NameOf(Entity entity) => RecordOf(entity)?.Name ?? "";
 
     /// <summary>Убрать объект в конце кадра.</summary>
     public void Destroy(Entity entity) => doomed.Enqueue(entity);
+
+    /// <summary>Поставить копию префаба в конце кадра.</summary>
+    public void Spawn(SpawnOrder order) => spawns.Enqueue(order);
+
+    private void SpawnAsked()
+    {
+        if (spawns.IsEmpty) return;
+        var list = new List<SpawnOrder>();
+        while (spawns.TryDequeue(out var order)) list.Add(order);
+        Spawning?.Invoke(list);
+    }
+
+    public string LayerOf(Entity entity) => RecordOf(entity)?.Layer ?? Layer.Usual;
+
+    public IReadOnlyList<string> TagsOf(Entity entity) => RecordOf(entity)?.Tags ?? [];
+
+    /// <summary>Объекты с меткой, в порядке списка объектов.</summary>
+    public IReadOnlyList<ObjectLink> Tagged(string tag) =>
+        shown.Where(r => r.Value.Tags.Contains(tag)).OrderBy(r => r.Value.Order).Select(r => new ObjectLink(r.Key)).Where(l => l.Exists).ToList();
+
+    private EntityRecord? RecordOf(Entity entity) => !entity.IsNull && ids.TryGetValue(entity.Id, out var id) ? shown.GetValueOrDefault(id) : null;
 
     private void DestroyDoomed()
     {
@@ -144,6 +171,7 @@ public sealed class World : IDisposable
                 Failed?.Invoke(broken.Name, e);
             }
         }
+        SpawnAsked();
         DestroyDoomed();
         Physics?.Step(delta);
     }

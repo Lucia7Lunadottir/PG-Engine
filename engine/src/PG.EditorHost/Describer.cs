@@ -47,6 +47,7 @@ public static class Describer
             bool b => About("bool", b),
             Vector3 v => About("vec3", new[] { v.X, v.Y, v.Z }),
             ObjectLink => About("entity", ""),
+            PrefabLink => new Dictionary<string, object>(About("file", "")) { ["options"] = new[] { "pgprefab" } },
             _ => null,
         };
         if (about is not null && field.GetCustomAttribute<RangeAttribute>() is { } range) (about["min"], about["max"], about["slider"]) = (range.Min, range.Max, true);

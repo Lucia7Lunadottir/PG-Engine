@@ -5,7 +5,16 @@ namespace PG.Simulation;
 /// <summary>Кто с кем соприкасается. Номера — тела в PhysicsWorld.</summary>
 internal sealed class ContactList
 {
-    private readonly Dictionary<(int A, int B, bool Trigger), (Entity A, Entity B)> pairs = [];
+    private const float PushMemory = .1f;       // герой прижался к стене: мелкая дрожь — не повод выходить и входить снова
+
+    private sealed class Pair(Entity a, Entity b)
+    {
+        public readonly Entity A = a, B = b;
+        public bool Solid;                      // касание видит сама физика
+        public float Pushed = float.MinValue;   // когда на него последний раз наткнулся герой
+    }
+
+    private readonly Dictionary<(int A, int B, bool Trigger), Pair> pairs = [];
     private readonly List<ContactEvent> events = [], late = [];
 
     /// <summary>Игра прошлые события уже видела.</summary>
@@ -16,14 +25,30 @@ internal sealed class ContactList
         late.Clear();
     }
 
-    public void Begin(int a, Entity first, int b, Entity second, bool trigger)
-    {
-        if (pairs.TryAdd((a, b, trigger), (first, second))) Say(events, first, second, ContactKind.Enter, trigger);
-    }
+    public void Begin(int a, Entity first, int b, Entity second, bool trigger) => Get(a, first, b, second, trigger, events).Solid = true;
 
     public void End(int a, int b, bool trigger)
     {
-        if (pairs.Remove((a, b, trigger), out var pair)) Say(events, pair.A, pair.B, ContactKind.Exit, trigger);
+        var key = Key(a, b, trigger);
+        if (!pairs.TryGetValue(key, out var pair)) return;
+        pair.Solid = false;
+        if (pair.Pushed > float.MinValue) return;       // герой ещё стоит вплотную: закончит EndPushes
+        pairs.Remove(key);
+        Say(events, pair, ContactKind.Exit, trigger);
+    }
+
+    /// <summary>Герой упёрся: он ходит сам, без физики, поэтому она таких касаний не видит.</summary>
+    public void Push(int a, Entity first, int b, Entity second, float now) => Get(a, first, b, second, false, late).Pushed = now;
+
+    public void EndPushes(float now)
+    {
+        foreach (var (key, pair) in pairs.Where(p => p.Value.Pushed > float.MinValue && now - p.Value.Pushed > PushMemory).ToList())
+        {
+            pair.Pushed = float.MinValue;
+            if (pair.Solid) continue;
+            pairs.Remove(key);
+            Say(events, pair, ContactKind.Exit, key.Trigger);
+        }
     }
 
     /// <summary>Тела больше нет: кто его касался, узнает в следующем кадре.</summary>
@@ -32,7 +57,7 @@ internal sealed class ContactList
         foreach (var (key, pair) in pairs.Where(p => p.Key.A == body || p.Key.B == body).ToList())
         {
             pairs.Remove(key);
-            Say(late, pair.A, pair.B, ContactKind.Exit, key.Trigger);
+            Say(late, pair, ContactKind.Exit, key.Trigger);
         }
     }
 
@@ -45,9 +70,20 @@ internal sealed class ContactList
         });
     }
 
-    private static void Say(List<ContactEvent> list, Entity a, Entity b, ContactKind kind, bool trigger)
+    private Pair Get(int a, Entity first, int b, Entity second, bool trigger, List<ContactEvent> list)
     {
-        list.Add(new ContactEvent(a, b, kind, trigger));
-        list.Add(new ContactEvent(b, a, kind, trigger));
+        var key = Key(a, b, trigger);
+        if (pairs.TryGetValue(key, out var pair)) return pair;
+        pair = pairs[key] = new Pair(first, second);
+        Say(list, pair, ContactKind.Enter, trigger);
+        return pair;
+    }
+
+    private static (int, int, bool) Key(int a, int b, bool trigger) => (Math.Min(a, b), Math.Max(a, b), trigger);
+
+    private static void Say(List<ContactEvent> list, Pair pair, ContactKind kind, bool trigger)
+    {
+        list.Add(new ContactEvent(pair.A, pair.B, kind, trigger));
+        list.Add(new ContactEvent(pair.B, pair.A, kind, trigger));
     }
 }

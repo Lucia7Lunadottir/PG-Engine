@@ -65,4 +65,30 @@ public class CoreTests
         Assert.True(e.Active);
         Assert.Contains("Light", e.Components.Keys);
     }
+
+    [Fact]
+    public void PrefabCopyHasOwnIdsAndLinks()
+    {
+        const string text = """
+            {"root":"r","items":{"r":{"name":"Root","parent":null,"components":{"Transform":{"Position":[9,9,9],"Scale":[2,2,2]},"Chaser":{"Target":"k","Other":"outside"}}},
+             "k":{"name":"Kid","parent":"r","components":{"Transform":{}}}}}
+            """;
+        var copy = PrefabCopy.Make(JsonDocument.Parse(text).RootElement, "new", new(1, 2, 3))!;
+        var scene = new SceneRecords();
+        scene.Apply(JsonDocument.Parse(copy.ToJsonString()).RootElement);
+        var kid = scene.All.Keys.Single(k => k != "new");
+        Assert.Equal("new", scene.All[kid].Parent);
+        Assert.Null(scene.All["new"].Parent);
+        var chaser = new ComponentReader(scene.All["new"].Components["Chaser"]);
+        Assert.Equal((kid, "outside"), (chaser.Text("Target", ""), chaser.Text("Other", "")));
+        var place = new ComponentReader(scene.All["new"].Components["Transform"]);
+        Assert.Equal((new Vector3(1, 2, 3), new Vector3(2)), (place.Vector("Position", default), place.Vector("Scale", default)));
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{"root":"x","items":{}}""")]
+    [InlineData("""{"root":"r","items":{"r":5}}""")]
+    public void BrokenPrefabIsNotCopied(string text) => Assert.Null(PrefabCopy.Make(JsonDocument.Parse(text).RootElement, "n", default));
 }

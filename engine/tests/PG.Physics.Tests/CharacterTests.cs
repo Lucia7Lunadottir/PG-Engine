@@ -277,4 +277,25 @@ public sealed class CharacterTests
         Assert.Equal(Character.Read(new ComponentReader(JsonDocument.Parse("{}").RootElement), view), filled);
         Assert.All(values.Keys, key => Assert.NotNull(typeof(Character).GetField(key)));
     }
+
+    [Fact]
+    public void HeroHitsWallOnceAndLeavesOnce()
+    {
+        using var world = Load(Block("wall", "0,1,-3", "6,3,1"));
+        var log = new List<string>();
+        void Walk(float seconds, string key)
+        {
+            for (float t = 0; t < seconds; t += 1f / 60)
+            {
+                Run(world, 1f / 60, key);
+                foreach (var kind in new[] { ContactKind.Enter, ContactKind.Exit })
+                    foreach (var e in world.Physics!.Contacts(kind, false).Where(e => e.Self == world.Find("hero") && e.Other == world.Find("wall"))) log.Add($"{kind}");
+            }
+        }
+        Walk(2, "W");
+        Assert.Equal(["Enter"], log);               // прижалась и дрожит — но вошла один раз
+        Assert.Contains(world.Physics!.Contacts(ContactKind.Stay, false), e => e.Self == world.Find("wall"));
+        Walk(1, "S");
+        Assert.Equal(["Enter", "Exit"], log);
+    }
 }

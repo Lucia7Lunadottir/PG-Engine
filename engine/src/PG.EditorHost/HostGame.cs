@@ -93,6 +93,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     EditClips(m);
                     EditControllers(m);
                     UseActions(m);
+                    UseProject(m);
                     SceneView.Apply(m.GetProperty("entities"));
                     SceneLoaded();
                     return false;
@@ -106,6 +107,9 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     return false;
                 case "controllers":
                     EditControllers(m);
+                    return false;
+                case "prefabs":
+                    UseProject(m);
                     return false;
                 case "solo":
                     Solo(new ComponentReader(m).Text("id", ""));
@@ -179,6 +183,18 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     {
         if (message.TryGetProperty("actions", out var actions)) ActionsChanged(actions.Clone());
     }
+
+    private void UseProject(JsonElement message)
+    {
+        if (message.TryGetProperty("prefabs", out var prefabs)) PrefabsChanged(prefabs);
+        if (message.TryGetProperty("layers", out var layers) && layers.ValueKind == JsonValueKind.Object) LayersChanged(layers);
+    }
+
+    /// <summary>Префабы, открытые в редакторе.</summary>
+    protected virtual void PrefabsChanged(JsonElement prefabs) { }
+
+    /// <summary>Слои проекта.</summary>
+    protected virtual void LayersChanged(JsonElement layers) { }
 
     /// <summary>Изменились действия на вкладке «Управление».</summary>
     protected virtual void ActionsChanged(JsonElement actions) { }

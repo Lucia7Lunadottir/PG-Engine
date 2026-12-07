@@ -9,16 +9,17 @@ namespace PG.Simulation.Tests;
 /// <summary>От файла сцены до физики: здесь 07.12 пряталась ошибка, которой не видели тесты самой физики.</summary>
 public sealed class SceneTests
 {
-    private static World Load(string entities)
+    private static World Load(string entities, LayerSet? layers = null)
     {
         var scene = new SceneRecords();
         scene.Apply(JsonDocument.Parse(entities).RootElement);
         var world = new World(new GameCode());
+        world.Layers = layers ?? world.Layers;
         world.Load(scene);
         var physics = new PhysicsWorld();
         world.Physics = physics;
         foreach (var id in scene.All.Keys)
-            if (world.Find(id) is { } e && BodyReader.Read(scene, id, _ => null) is { } setup) physics.Add(e, setup);
+            if (world.Find(id) is { } e && BodyReader.Read(scene, id, _ => null, world.Layers) is { } setup) physics.Add(e, setup);
         return world;
     }
 
@@ -169,6 +170,44 @@ public sealed class SceneTests
         world.Put("new", EntityRecord.Parse(JsonDocument.Parse("""{"components":{"Transform":{"Position":[0,3,0]}}}""").RootElement));
         ((PhysicsWorld)world.Physics!).Add(world.Find("new")!.Value, new BodySetup { Motion = Motion.Dynamic, Position = new(0, 3, 0) });
         Assert.Equal(.5f, After(world, 2, "new").Y, 1);
+        World.Current = null;
+    }
+
+    private const string Layered = """
+        {"floor":{"name":"Floor","layer":"Ground","components":{"Transform":{"Position":[0,-0.5,0],"Scale":[20,1,20]},"Collider":{}}},
+         "ghost":{"name":"Ghost","layer":"Ghost","tags":["Enemy","Boss"],"order":2,"components":{"Transform":{"Position":[0,3,0]},"Collider":{},"RigidBody":{}}},
+         "pony":{"name":"Pony","layer":"Pony","tags":["Enemy"],"order":1,"components":{"Transform":{"Position":[5,3,0]},"Collider":{},"RigidBody":{}}}}
+        """;
+
+    [Fact]
+    public void LayersChooseWhoCollides()
+    {
+        var layers = new LayerSet(["Ground", "Ghost", "Pony"], [("Ghost", "Ground"), ("нет", "Ground")]);
+        using var world = World.Current = Load(Layered, layers);
+        Assert.Equal(.5f, After(world, 2, "pony").Y, 1);
+        Assert.True(After(world, 0, "ghost").Y < -5);           // сквозь пол
+        Assert.Equal(new Layer("Pony"), new ObjectLink("pony").Layer);
+        Assert.Equal(["Pony", "Ghost"], new Tag("Enemy").FindAll().Select(l => l.Name));
+        Assert.Equal("Ghost", new Tag("Boss").Find().Name);
+        Assert.False(new Tag("Nobody").Find().Exists);
+        Assert.True(new ObjectLink("ghost").HasTag(new Tag("Boss")) && !new ObjectLink("pony").HasTag(new Tag("Boss")));
+        Assert.Equal(["Default", "Ground", "Ghost"], Layer.AllExcept(new Layer("Pony")).Select(l => l.Name));
+        World.Current = null;
+    }
+
+    [Fact]
+    public void RaySeesOnlyItsLayers()
+    {
+        using var world = World.Current = Load(Layered, new LayerSet(["Ground", "Ghost", "Pony"], []));
+        var (from, down) = (new Vector3(5, 10, 0), -Vector3.UnitY);
+        Assert.True(Physics.Raycast(from, down, out var hit, 50) && hit.Object.Name == "Pony");
+        Assert.True(Physics.Raycast(from, down, out hit, 50, new Layer("Ground")) && hit.Object.Name == "Floor");
+        Assert.True(Physics.Raycast(from, down, out hit, 50, new Layer("Pony"), new Layer("Ground")) && hit.Object.Name == "Pony");
+        Assert.True(Physics.Raycast(from, down, out hit, 50, new ObjectLink("pony"), new Layer("Pony"), new Layer("Ground")) && hit.Object.Name == "Floor");
+        Assert.False(Physics.Raycast(from, down, out hit, 50, new Layer("Ghost")));
+        Assert.False(Physics.Raycast(from, down, out hit, 50, new Layer("Опечатка")));
+        Assert.Single(Physics.OverlapSphere(new(5, 3, 0), 1, new Layer("Pony")));
+        Assert.Empty(Physics.OverlapSphere(new(5, 3, 0), 1, new Layer("Ghost")));
         World.Current = null;
     }
 }

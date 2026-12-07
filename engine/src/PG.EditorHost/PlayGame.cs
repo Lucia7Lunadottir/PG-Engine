@@ -19,6 +19,8 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
     private SceneAnimators? animators;
     private bool paused, oneStep;
     private JsonElement actions;
+    private LayerSet layers = new([], []);
+    private PlaySpawner? spawner;
     private string? cameraId;
     private CameraDirector? director;
     private CameraWorld? cameras;
@@ -29,6 +31,8 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         world = World.Current = new World(code);
         world.Failed += (system, e) => Messages.Send(new { type = "error", text = $"{system}: {e.Message}\n{UserLines(e)}" });
         world.Destroyed += Gone;
+        world.Spawning += Appear;
+        world.Layers = layers;
         world.Input.Load(actions);
         if (!preview) input.Start(world.Input, Assets.Folder);
         world.Load(SceneView.Records);
@@ -71,6 +75,33 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
             animators?.Update(id);
         }
         FindCamera();
+    }
+
+    /// <summary>Код игры попросил копии префабов.</summary>
+    private void Appear(IReadOnlyList<SpawnOrder> orders)
+    {
+        using var made = JsonSerializer.SerializeToDocument(Spawner.Make(orders));
+        SceneView.Apply(made.RootElement);
+        foreach (var item in made.RootElement.EnumerateObject())
+            if (SceneView.Records.IsActive(item.Name)) world!.Put(item.Name, SceneView.Records.All[item.Name]);
+        foreach (var order in orders)
+            if (order.Rotation is { } turn && world!.Find(order.Id) is { IsNull: false } root) root.GetComponent<Transform>().Rotation = turn;
+        SceneChanged(made.RootElement.EnumerateObject().Select(i => i.Name));
+        foreach (var order in orders)
+            if (order.Velocity != default && world!.Find(order.Id) is { IsNull: false } root && root.HasComponent<Velocity>()) root.GetComponent<Velocity>().Linear = order.Velocity;
+    }
+
+    private PlaySpawner Spawner => spawner ??= new PlaySpawner(() => Assets.Folder, Messages);
+
+    protected override void PrefabsChanged(JsonElement prefabs) => Spawner.Use(prefabs);
+
+    protected override void LayersChanged(JsonElement json)
+    {
+        IEnumerable<string[]> Pairs(string name) => json.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Where(p => p.ValueKind == JsonValueKind.Array).Select(p => p.EnumerateArray().Select(x => x.ToString()).ToArray()) : [];
+        var names = json.TryGetProperty("layers", out var l) && l.ValueKind == JsonValueKind.Array ? l.EnumerateArray().Select(x => x.ToString()) : [];
+        layers = new LayerSet(names, Pairs("ignore").Where(p => p.Length == 2).Select(p => (p[0], p[1])));
+        if (world is not null) world.Layers = layers;
     }
 
     protected override void ActionsChanged(JsonElement list)

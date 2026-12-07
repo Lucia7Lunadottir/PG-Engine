@@ -10,7 +10,7 @@ namespace PG.Simulation;
 public sealed unsafe class PhysicsWorld : IPhysics
 {
     public const float FixedStep = 1f / 120f;
-    private const int SubSteps = 2, MaxStepsPerFrame = 12, MaxThreads = 4, MaxTouches = 4096, MaxInside = 256;
+    private const int SubSteps = 2, MaxStepsPerFrame = 12, MaxThreads = 4, MaxTouches = 4096, MaxInside = 256, MaxHits = 24;
     private const float Earth = -9.81f;
 
     private readonly nint world;
@@ -20,7 +20,7 @@ public sealed unsafe class PhysicsWorld : IPhysics
     private readonly ContactList contacts = new();
     private readonly Native.Touch[] touches = new Native.Touch[MaxTouches];
     private Native.Move[] moves = new Native.Move[256];
-    private float rest;
+    private float rest, clock;
 
     public PhysicsWorld() => world = Native.pg_create(Earth, Math.Clamp(Environment.ProcessorCount / 2, 1, MaxThreads));
 
@@ -34,6 +34,7 @@ public sealed unsafe class PhysicsWorld : IPhysics
             // совсем плоское тело проваливается, слишком лёгкое — дрожит
             Size = setup.Shape == Shape.Land ? setup.Size : Vector3.Max(Vector3.Abs(setup.Size), new Vector3(.02f)), Center = setup.Center,
             Mass = Math.Max(.001f, setup.Mass), Friction = Math.Max(0f, setup.Friction), Bounce = Math.Clamp(setup.Bounce, 0f, 1f), Gravity = setup.Gravity,
+            Layer = setup.Layer, CollidesWith = setup.CollidesWith,
         };
         ulong id;
         fixed (float* heights = setup.Heights)
@@ -45,7 +46,7 @@ public sealed unsafe class PhysicsWorld : IPhysics
         byEntity[entity.Id] = bodies.Count;
         // сравнивать будем с тем, что сейчас записано в объекте, иначе первый же кадр «поправит» тело не туда
         var now = entity.GetComponent<Transform>();
-        bodies.Add(new Body(id, entity, setup.Motion, setup.Offset, setup.Follows) { Position = now.Position, Rotation = now.Rotation });
+        bodies.Add(new Body(id, entity, setup.Motion, setup.Offset, setup.Follows) { CollidesWith = setup.CollidesWith, Position = now.Position, Rotation = now.Rotation });
         if (setup.Motion == Motion.Dynamic && !entity.HasComponent<Velocity>()) entity.AddComponent(new Velocity());
     }
 
@@ -55,11 +56,11 @@ public sealed unsafe class PhysicsWorld : IPhysics
         Forget(index);
     }
 
-    public IReadOnlyList<Entity> Inside(Vector3 center, float radius)
+    public IReadOnlyList<Entity> Inside(Vector3 center, float radius, ulong layers)
     {
         Span<int> found = stackalloc int[MaxInside];
         int count;
-        fixed (int* list = found) count = Native.pg_inside(world, &center, radius, list, MaxInside);
+        fixed (int* list = found) count = Native.pg_inside(world, &center, radius, layers, list, MaxInside);
         var result = new List<Entity>(count);
         for (int i = 0; i < count; i++)
             if (BodyOf(found[i]) is { } body && !body.Entity.IsNull) result.Add(body.Entity);
@@ -71,13 +72,19 @@ public sealed unsafe class PhysicsWorld : IPhysics
     public void Slide(Entity self, ref Vector3 position, ref Vector3 velocity, in Capsule shape, float force, float delta)
     {
         var (p, v) = (position, velocity);
-        Native.pg_slide(world, IdOf(self), &p, &v, shape.Bottom, shape.Top, shape.Radius, force, delta);
+        Span<int> found = stackalloc int[MaxHits];
+        int index = byEntity.GetValueOrDefault(self.Id, -1), count;
+        var body = BodyOf(index);
+        fixed (int* list = found)
+            count = Native.pg_slide(world, body?.Id ?? 0, &p, &v, shape.Bottom, shape.Top, shape.Radius, force, delta, body?.CollidesWith ?? ulong.MaxValue, list, MaxHits);
+        for (int i = 0; body is not null && i < count; i++)
+            if (found[i] != index && BodyOf(found[i]) is { } other) contacts.Push(index, body.Entity, found[i], other.Entity, clock);
         (position, velocity) = (p, v);
     }
 
-    public SweepHit? Sweep(Entity self, Vector3 from, Vector3 way, float radius)
+    public SweepHit? Sweep(Entity self, Vector3 from, Vector3 way, float radius, ulong layers = ulong.MaxValue)
     {
-        var hit = Native.pg_sweep(world, IdOf(self), &from, &way, radius);
+        var hit = Native.pg_sweep(world, IdOf(self), &from, &way, radius, layers);
         return hit.Found != 0 ? new SweepHit(hit.Point, hit.Normal, hit.Fraction, BodyOf(hit.User)?.Entity ?? default) : null;
     }
 
@@ -89,6 +96,8 @@ public sealed unsafe class PhysicsWorld : IPhysics
             if (!entity.IsNull) entity.RemoveComponent<Touched>();
         touched.Clear();
         contacts.NextFrame();
+        clock += delta;
+        contacts.EndPushes(clock);
 
         rest += delta;
         int steps = Math.Min((int)(rest / FixedStep), MaxStepsPerFrame);

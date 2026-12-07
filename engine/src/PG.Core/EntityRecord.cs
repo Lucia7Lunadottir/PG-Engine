@@ -12,6 +12,10 @@ public sealed record EntityRecord(
     /// <summary>Место среди братьев в дереве объектов.</summary>
     public double Order { get; init; }
 
+    public string Layer { get; init; } = "Default";
+
+    public IReadOnlyList<string> Tags { get; init; } = [];
+
     public static EntityRecord Parse(JsonElement json)
     {
         var components = new Dictionary<string, JsonElement>();
@@ -26,6 +30,11 @@ public sealed record EntityRecord(
         string? parent = json.TryGetProperty("parent", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
         bool active = !json.TryGetProperty("active", out var a) || a.ValueKind != JsonValueKind.False;
         string title = json.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString()! : "";
-        return new EntityRecord(title, parent, active, components) { Order = json.TryGetProperty("order", out var o) && o.ValueKind == JsonValueKind.Number ? o.GetDouble() : 0 };
+        return new EntityRecord(title, parent, active, components) {
+            Order = json.TryGetProperty("order", out var o) && o.ValueKind == JsonValueKind.Number ? o.GetDouble() : 0,
+            Layer = json.TryGetProperty("layer", out var l) && l.ValueKind == JsonValueKind.String ? l.GetString()! : "Default",
+            Tags = json.TryGetProperty("tags", out var t) && t.ValueKind == JsonValueKind.Array
+                ? t.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToArray() : [],
+        };
     }
 }

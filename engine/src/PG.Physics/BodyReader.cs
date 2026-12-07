@@ -10,7 +10,14 @@ public readonly record struct ModelBox(Vector3 Center, Vector3 Size);
 public static class BodyReader
 {
     /// <summary>null, если объект в физике не участвует.</summary>
-    public static BodySetup? Read(SceneRecords scene, string id, Func<string, ModelBox?> boxOf)
+    public static BodySetup? Read(SceneRecords scene, string id, Func<string, ModelBox?> boxOf, LayerSet? layers = null)
+    {
+        var setup = Body(scene, id, boxOf);
+        var layer = scene.All[id].Layer;
+        return setup is null || layers is null ? setup : setup with { Layer = layers.Bit(layer), CollidesWith = layers.Mask(layer) };
+    }
+
+    private static BodySetup? Body(SceneRecords scene, string id, Func<string, ModelBox?> boxOf)
     {
         var record = scene.All[id];
         if (!record.Components.ContainsKey("Transform")) return null;

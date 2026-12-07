@@ -27,9 +27,10 @@ public sealed class ScenePhysics(World world, SceneView view)
         }
         var look = string.Join('|', Matters.Select(name => record.Components.TryGetValue(name, out var c) ? c.GetRawText() : ""))
                    + (record.Components.TryGetValue("Transform", out var t) ? new ComponentReader(t).Vector("Scale", System.Numerics.Vector3.One) : "");
+        look += record.Layer;
         if (known.TryGetValue(id, out var before) && before == look) return;
         known[id] = look;
-        if (BodyReader.Read(view.Records, id, BoxOf) is { } setup)
+        if (BodyReader.Read(view.Records, id, BoxOf, world.Layers) is { } setup)
         {
             var now = entity.GetComponent<Transform>();
             // в игре объект мог уже уехать: тело ставим туда, где он сейчас

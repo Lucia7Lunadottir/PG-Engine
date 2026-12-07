@@ -21,6 +21,12 @@ public readonly struct ObjectLink
     /// <summary>Имя в списке объектов.</summary>
     public string Name => World.Current?.NameOf(Entity) ?? "";
 
+    /// <summary>Слой: <c>if (link.Layer == Layers.Enemy)</c>.</summary>
+    public Layer Layer => new(World.Current?.LayerOf(Entity) ?? PG.Layer.Usual);
+
+    /// <summary>Есть ли метка: <c>link.HasTag(Tags.Player)</c>.</summary>
+    public bool HasTag(Tag tag) => World.Current?.TagsOf(Entity).Contains(tag.Name) == true;
+
     /// <summary>Где он; ноль, если его нет.</summary>
     public Vector3 Position => Has<Transform>() ? Entity.GetComponent<Transform>().Position : Vector3.Zero;
 

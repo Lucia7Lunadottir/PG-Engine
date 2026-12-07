@@ -16,6 +16,9 @@ public sealed record BodySetup
     public Quaternion Rotation { get; init; } = Quaternion.Identity;
     public Vector3 Size { get; init; } = Vector3.One;
     public Vector3 Center { get; init; }
+    /// <summary>Слой тела и с кем оно сталкивается, битами.</summary>
+    public ulong Layer { get; init; } = 1;
+    public ulong CollidesWith { get; init; } = ulong.MaxValue;
     public bool Sensor { get; init; }
     public bool LockRotation { get; init; }
     public float Mass { get; init; } = 1f;
@@ -34,6 +37,7 @@ public sealed record BodySetup
 /// <summary>Тело объекта и то, что физика записала ему в прошлый раз: так видно, что изменил код игры.</summary>
 internal sealed class Body(ulong id, Entity entity, Motion motion, Vector3 offset, bool follows)
 {
+    public ulong CollidesWith = ulong.MaxValue;
     public readonly Vector3 Offset = offset;
     public readonly bool Follows = follows;
     public readonly ulong Id = id;

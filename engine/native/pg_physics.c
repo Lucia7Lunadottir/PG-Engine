@@ -29,11 +29,20 @@ typedef struct
 	float mass, friction, bounce, gravity;
 	const float* heights; // PG_LAND: countX * countX
 	int count;
+	uint64_t layer, collides; // слой и с кем сталкивается
 } pg_body_desc;
 
 typedef struct { int user; float position[3], rotation[4], velocity[3]; } pg_move;
 typedef struct { int a, b, sensor, end; } pg_touch;
 typedef struct { int hit, user; float point[3], normal[3], fraction; } pg_hit;
+
+static b3QueryFilter only( uint64_t layers )
+{
+	b3QueryFilter filter = b3DefaultQueryFilter();
+	filter.categoryBits = UINT64_MAX;
+	filter.maskBits = layers;
+	return filter;
+}
 
 static b3Vec3 vec( const float* v ) { return (b3Vec3){ v[0], v[1], v[2] }; }
 static b3Pos pos( const float* v ) { return (b3Pos){ v[0], v[1], v[2] }; }
@@ -141,6 +150,8 @@ PG_API uint64_t pg_body_create( pg_world* w, const pg_body_desc* d )
 	shape.baseMaterial.friction = d->friction;
 	shape.baseMaterial.restitution = d->bounce;
 	shape.isSensor = d->sensor != 0;
+	shape.filter.categoryBits = d->layer;
+	shape.filter.maskBits = d->collides;
 	shape.enableSensorEvents = true;
 	shape.enableContactEvents = true;
 
@@ -243,12 +254,12 @@ static bool add_found( b3ShapeId shape, void* context )
 }
 
 // Кто внутри шара.
-PG_API int pg_inside( pg_world* w, const float* center, float radius, int* out, int max )
+PG_API int pg_inside( pg_world* w, const float* center, float radius, uint64_t layers, int* out, int max )
 {
 	pg_found found = { out, 0, max };
 	b3Vec3 zero = { 0, 0, 0 };
 	b3ShapeProxy ball = { &zero, 1, radius };
-	b3World_OverlapShape( w->id, pos( center ), &ball, b3DefaultQueryFilter(), add_found, &found );
+	b3World_OverlapShape( w->id, pos( center ), &ball, only( layers ), add_found, &found );
 	return found.count;
 }
 
@@ -299,20 +310,33 @@ static void push_bodies( const pg_query* q, b3Vec3 v, float force, float step )
 	}
 }
 
-// Провести капсулу: упёрлась — скользит вдоль. bottom и top — середины её концов над position.
-PG_API void pg_slide( pg_world* w, uint64_t self, float* position, float* velocity, float bottom, float top, float radius, float force, float step )
+static int add_hit( b3BodyId body, int* hits, int count, int max )
 {
+	if ( !b3Body_IsValid( body ) ) return count;
+	int user = (int)(intptr_t)b3Body_GetUserData( body );
+	for ( int i = 0; i < count; ++i )
+		if ( hits[i] == user ) return count;
+	if ( count < max ) hits[count++] = user;
+	return count;
+}
+
+// Провести капсулу: упёрлась — скользит вдоль. bottom и top — середины её концов над position.
+PG_API int pg_slide( pg_world* w, uint64_t self, float* position, float* velocity, float bottom, float top, float radius, float force, float step,
+					 uint64_t layers, int* hits, int max )
+{
+	int found = 0;
 	pg_query q = { 0 };
 	q.self = b3LoadBodyId( self );
 	b3Capsule mover = { { 0, bottom, 0 }, { 0, top, 0 }, radius };
 	b3Vec3 v = vec( velocity ), at = vec( position );
 	b3Vec3 goal = { at.x + v.x * step, at.y + v.y * step, at.z + v.z * step };
-	b3QueryFilter filter = b3DefaultQueryFilter();
+	b3QueryFilter filter = only( layers );
 	for ( int i = 0; i < 5; ++i )
 	{
 		q.count = 0;
 		float here[3] = { at.x, at.y, at.z };
 		b3World_CollideMover( w->id, pos( here ), &mover, filter, add_plane, &q );
+		for ( int n = 0; n < q.count; ++n ) found = add_hit( q.bodies[n], hits, found, max );
 		b3Vec3 d = b3SolvePlanes( (b3Vec3){ goal.x - at.x, goal.y - at.y, goal.z - at.z }, q.planes, q.count ).delta;
 		float f = b3World_CastMover( w->id, pos( here ), &mover, d, filter, mover_filter, &q );
 		at = (b3Vec3){ at.x + d.x * f, at.y + d.y * f, at.z + d.z * f };
@@ -322,6 +346,7 @@ PG_API void pg_slide( pg_world* w, uint64_t self, float* position, float* veloci
 	v = b3ClipVector( v, q.planes, q.count );
 	position[0] = at.x, position[1] = at.y, position[2] = at.z;
 	velocity[0] = v.x, velocity[1] = v.y, velocity[2] = v.z;
+	return found;
 }
 
 static float nearest( b3ShapeId shape, b3Pos point, b3Vec3 normal, float fraction, uint64_t material, int triangle, int child, void* context )
@@ -334,13 +359,13 @@ static float nearest( b3ShapeId shape, b3Pos point, b3Vec3 normal, float fractio
 }
 
 // Провести шар (радиус 0 — луч), не замечая себя.
-PG_API pg_hit pg_sweep( pg_world* w, uint64_t self, const float* from, const float* way, float radius )
+PG_API pg_hit pg_sweep( pg_world* w, uint64_t self, const float* from, const float* way, float radius, uint64_t layers )
 {
 	pg_query q = { 0 };
 	q.self = b3LoadBodyId( self );
 	b3Vec3 zero = { 0, 0, 0 };
 	b3ShapeProxy ball = { &zero, 1, radius };
-	if ( radius > 0.0f ) b3World_CastShape( w->id, pos( from ), &ball, vec( way ), b3DefaultQueryFilter(), nearest, &q );
-	else b3World_CastRay( w->id, pos( from ), vec( way ), b3DefaultQueryFilter(), nearest, &q );
+	if ( radius > 0.0f ) b3World_CastShape( w->id, pos( from ), &ball, vec( way ), only( layers ), nearest, &q );
+	else b3World_CastRay( w->id, pos( from ), vec( way ), only( layers ), nearest, &q );
 	return q.hit;
 }
