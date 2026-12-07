@@ -23,11 +23,19 @@ public sealed record BodySetup
     public float Bounce { get; init; }
     public float Gravity { get; init; } = 1f;
     public float[]? Heights { get; init; }
+
+    /// <summary>На сколько тело сдвинуто от точки объекта. У земли: её тело начинается в углу.</summary>
+    public Vector3 Offset { get; init; }
+
+    /// <summary>Тело едет за Transform объекта. Нет — у детей: их Transform считается от родителя, а не от мира.</summary>
+    public bool Follows { get; init; } = true;
 }
 
 /// <summary>Тело объекта и то, что физика записала ему в прошлый раз: так видно, что изменил код игры.</summary>
-internal sealed class Body(ulong id, Entity entity, Motion motion)
+internal sealed class Body(ulong id, Entity entity, Motion motion, Vector3 offset, bool follows)
 {
+    public readonly Vector3 Offset = offset;
+    public readonly bool Follows = follows;
     public readonly ulong Id = id;
     public readonly Entity Entity = entity;
     public readonly Motion Motion = motion;

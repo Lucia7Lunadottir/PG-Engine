@@ -23,6 +23,7 @@ public static class BodyReader
         var setup = new BodySetup
         {
             Shape = collider.Text("Shape", "Box") switch { "Sphere" => Shape.Sphere, "Capsule" => Shape.Capsule, _ => Shape.Box },
+            Follows = !hasParent,
             Position = place.Position,
             Rotation = place.Rotation,
             Size = box.Size * collider.Vector("Size", Vector3.One) * place.Scale,
@@ -49,7 +50,8 @@ public static class BodyReader
         return new BodySetup
         {
             Shape = Shape.Land,
-            Position = center - new Vector3(size / 2, 0, size / 2),        // у физики земля начинается в углу
+            Position = center,
+            Offset = new Vector3(-size / 2, 0, -size / 2),                  // у физики земля начинается в углу
             Size = new Vector3(size, 1, size),
             Heights = TerrainData.Heights(c.Text("Heights", "")),
             Friction = .8f,

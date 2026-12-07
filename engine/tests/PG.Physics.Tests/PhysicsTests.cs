@@ -131,8 +131,7 @@ public sealed class PhysicsTests(ITestOutputHelper log) : IDisposable
         var heights = new float[n * n];
         for (int z = 0; z < n; z++)
             for (int x = 0; x < n; x++) heights[z * n + x] = x > 96 ? 5 : 0;        // справа (x > 25 м) — плато
-        // земля у Box3D начинается в углу, а не в середине
-        Make(new BodySetup { Shape = Shape.Land, Position = new(-50, 0, -50), Size = new(100, 1, 100), Heights = heights });
+        Make(new BodySetup { Shape = Shape.Land, Offset = new(-50, 0, -50), Size = new(100, 1, 100), Heights = heights });
         var low = Make(new BodySetup { Motion = Motion.Dynamic, Shape = Shape.Sphere, Position = new(-20, 8, 13) });
         var high = Make(new BodySetup { Motion = Motion.Dynamic, Shape = Shape.Sphere, Position = new(40, 12, -7) });
         Run(4);

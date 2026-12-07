@@ -32,7 +32,7 @@ public sealed unsafe class PhysicsWorld : IPhysics
         var desc = new Native.BodyDesc
         {
             Motion = (int)setup.Motion, Shape = (int)setup.Shape, Sensor = setup.Sensor ? 1 : 0, LockRotation = setup.LockRotation ? 1 : 0,
-            User = bodies.Count, Position = setup.Position, Rotation = Quaternion.Normalize(setup.Rotation),
+            User = bodies.Count, Position = setup.Position + setup.Offset, Rotation = Quaternion.Normalize(setup.Rotation),
             // совсем плоское тело проваливается, слишком лёгкое — дрожит
             Size = setup.Shape == Shape.Land ? setup.Size : Vector3.Max(Vector3.Abs(setup.Size), new Vector3(.02f)), Center = setup.Center,
             Mass = Math.Max(.001f, setup.Mass), Friction = Math.Max(0f, setup.Friction), Bounce = Math.Clamp(setup.Bounce, 0f, 1f), Gravity = setup.Gravity,
@@ -45,7 +45,9 @@ public sealed unsafe class PhysicsWorld : IPhysics
             id = Native.pg_body_create(world, &desc);
         }
         byEntity[entity.Id] = bodies.Count;
-        bodies.Add(new Body(id, entity, setup.Motion) { Position = setup.Position, Rotation = desc.Rotation });
+        // сравнивать будем с тем, что сейчас записано в объекте, иначе первый же кадр «поправит» тело не туда
+        var now = entity.GetComponent<Transform>();
+        bodies.Add(new Body(id, entity, setup.Motion, setup.Offset, setup.Follows) { Position = now.Position, Rotation = now.Rotation });
         if (setup.Motion == Motion.Dynamic && !entity.HasComponent<Velocity>()) entity.AddComponent(new Velocity());
     }
 
@@ -98,9 +100,9 @@ public sealed unsafe class PhysicsWorld : IPhysics
                 continue;
             }
             ref var t = ref body.Entity.GetComponent<Transform>();
-            if (t.Position != body.Position || t.Rotation != body.Rotation)
+            if (body.Follows && (t.Position != body.Position || t.Rotation != body.Rotation))
             {
-                var (p, q) = (t.Position, Quaternion.Normalize(t.Rotation));
+                var (p, q) = (t.Position + body.Offset, Quaternion.Normalize(t.Rotation));
                 if (body.Motion == Motion.Kinematic) Native.pg_body_drive(body.Id, &p, &q, time);
                 else Native.pg_body_place(body.Id, &p, &q);
                 (body.Position, body.Rotation) = (t.Position, t.Rotation);
