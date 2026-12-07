@@ -1,0 +1,81 @@
+"""Как выглядит каждый компонент в окне сцены. Новый вид = новый класс + строка в DRAWERS."""
+from abc import ABC, abstractmethod
+import math
+
+from PyQt6.QtCore import QRectF, Qt
+from PyQt6.QtGui import QColor, QMatrix4x4, QPen, QPolygonF, QVector3D
+
+from ..core.transforms import ZERO, vector
+
+CUBE = [QVector3D(x, y, z) for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)]
+EDGES = [(a, b) for a in range(8) for b in range(a + 1, 8) if (a ^ b).bit_count() == 1]
+FACES = ((0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5))
+
+
+def circle(center, radius, across=QVector3D(1, 0, 0), up=QVector3D(0, 0, 1), steps=48):
+    return [center + (across * math.cos(a) + up * math.sin(a)) * radius
+            for a in (math.tau * i / steps for i in range(steps + 1))]
+
+
+def draw_box(p, projector, matrix, pen, fill):
+    points = [matrix.map(v) for v in CUBE]
+    flat = [projector.point(v) for v in points]
+    if all(flat):
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(fill)
+        for face in FACES:
+            p.drawPolygon(QPolygonF([flat[i] for i in face]))
+    p.setPen(pen)
+    for a, b in EDGES:
+        if line := projector.segment(points[a], points[b]):
+            p.drawLine(*line)
+
+
+class Drawer(ABC):
+    @abstractmethod
+    def draw(self, p, projector, matrix, values, highlight):
+        """highlight — цвет выделения или None."""
+
+
+class MeshDrawer(Drawer):
+    def draw(self, p, projector, matrix, values, highlight):
+        color = QColor(values["Color"])
+        fill = QColor(color)
+        fill.setAlpha(70)
+        draw_box(p, projector, matrix, QPen(highlight or color, 2.4 if highlight else 1.4), fill)
+
+
+class ZoneDrawer(Drawer):
+    """Зона света или темноты."""
+    def draw(self, p, projector, matrix, values, highlight):
+        color = QColor(values["Color"])
+        dark = values["Mode"] == "Darkness"
+        fill = QColor("#05050f") if dark else QColor(color)
+        fill.setAlpha(80 if dark else 22)
+        box = QMatrix4x4(matrix)
+        box.scale(vector(values["Size"]))
+        style = Qt.PenStyle.DashLine if dark else Qt.PenStyle.SolidLine
+        draw_box(p, projector, box, QPen(highlight or color, 2, style), fill)
+
+
+class RingDrawer(Drawer):
+    """Область, по которой расходится толпа."""
+    def draw(self, p, projector, matrix, values, highlight):
+        p.setPen(QPen(highlight or QColor("#c8b0e8"), 1.4, Qt.PenStyle.DashLine))
+        for line in projector.polyline(circle(matrix.map(ZERO), values["Radius"])):
+            p.drawLine(*line)
+
+
+class MarkDrawer(Drawer):
+    """Значок для того, у чего нет тела."""
+    def __init__(self, mark):
+        self.mark = mark
+
+    def draw(self, p, projector, matrix, _values, highlight):
+        if at := projector.point(matrix.map(ZERO)):
+            p.setPen(highlight or QColor("#d8cfe0"))
+            p.drawText(QRectF(at.x() - 14, at.y() - 14, 28, 28), Qt.AlignmentFlag.AlignCenter, self.mark)
+
+
+DRAWERS = {"LightZone": ZoneDrawer(), "MeshRenderer": MeshDrawer(), "Crowd": RingDrawer(),
+           "Camera": MarkDrawer("▣"), "Light": MarkDrawer("☀"), "VolumetricFog": MarkDrawer("☁")}

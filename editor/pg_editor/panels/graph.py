@@ -4,8 +4,8 @@ from PyQt6.QtGui import QColor, QCursor, QPainterPath, QPainterPathStroker, QPen
 from PyQt6.QtWidgets import (QGraphicsItem, QGraphicsPathItem, QHBoxLayout, QLabel, QMenu, QPushButton,
                              QVBoxLayout, QWidget)
 
-from .. import schema
-from ..document import new_id
+from ..core import schema
+from ..core.document import new_id
 from ..kit import call, qt, tr
 from .canvas import SectionView
 
@@ -144,12 +144,12 @@ class GraphView(SectionView):
             data = self.doc.data[self.section].get(item_id)
             if data and (data["x"], data["y"]) != (node.x(), node.y()):
                 changes[item_id] = {**self.doc.copy(self.section, item_id), "x": node.x(), "y": node.y()}
-        self.doc.edit(tr("edit.move"), self.section, changes)
+        self.doc.edit("edit.move", self.section, changes)
 
     # --- узлы ---------------------------------------------------------------
     def add(self, kind, pos):
         item_id = new_id()
-        self.doc.edit(tr("edit.create"), self.section, {item_id: {
+        self.doc.edit("edit.create", self.section, {item_id: {
             "type": kind, "x": pos.x(), "y": pos.y(),
             "values": schema.defaults(schema.GRAPHS[self.section][kind].fields)}})
         self.doc.select(self.section, [item_id])
@@ -183,7 +183,7 @@ class GraphView(SectionView):
         links = {i: v for i, v in items.items() if v["type"] == "link"}
         changes = {i: None for i, v in links.items() if v["to"] == [target, inp]}   # во вход — один провод
         changes[new_id()] = {"type": "link", "from": [source, output], "to": [target, inp]}
-        self.doc.edit(tr("graph.connect"), self.section, changes)
+        self.doc.edit("graph.connect", self.section, changes)
         return True
 
     def _reaches(self, start, goal):

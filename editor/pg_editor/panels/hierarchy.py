@@ -1,127 +1,153 @@
-"""Дерево объектов сцены."""
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtWidgets import QAbstractItemView, QMenu, QTreeWidget, QTreeWidgetItem
+"""Дерево объектов сцены с папками и поиском."""
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLineEdit, QMenu, QStyle, QToolButton, QTreeWidget,
+                             QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from ..kit import tr
-from ..presets import PRESETS, create
+from .. import commands
+from ..core import presets, scene_ops
+from ..kit import call, tr
 
 ID = Qt.ItemDataRole.UserRole
+Drop = QAbstractItemView.DropIndicatorPosition
 
 
-class HierarchyPanel(QTreeWidget):
-    def __init__(self, doc):
+class EntityTree(QTreeWidget):
+    dropped = pyqtSignal(object, str)           # на какой объект, куда именно
+
+    def __init__(self):
         super().__init__()
-        self.doc, self.busy, self.items = doc, False, {}
         self.setHeaderHidden(True)
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.setEditTriggers(QAbstractItemView.EditTrigger.EditKeyPressed)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.customContextMenuRequested.connect(self._menu)
-        self.itemSelectionChanged.connect(self._picked)
-        self.itemChanged.connect(self._renamed)
+        self.setExpandsOnDoubleClick(False)
+
+    def dropEvent(self, event):
+        target = self.itemAt(event.position().toPoint())
+        place = {Drop.AboveItem: "above", Drop.BelowItem: "below"}.get(self.dropIndicatorPosition(), "into")
+        event.setDropAction(Qt.DropAction.IgnoreAction)     # иначе Qt ещё и удалит строки сам
+        event.accept()
+        self.dropped.emit(target.data(0, ID) if target else None, place if target else "into")
+
+
+class HierarchyPanel(QWidget):
+    command = pyqtSignal(object)
+    focus_requested = pyqtSignal()
+
+    def __init__(self, doc):
+        super().__init__()
+        self.doc, self.busy, self.items, self.closed = doc, False, {}, set()
+        self.tree, self.search = EntityTree(), QLineEdit()
+        self._layout()
+        self.search.textChanged.connect(self._filter)
+        self.tree.customContextMenuRequested.connect(self._menu)
+        self.tree.itemSelectionChanged.connect(self._picked)
+        self.tree.itemChanged.connect(self._renamed)
+        self.tree.itemDoubleClicked.connect(lambda _item: self.focus_requested.emit())
+        self.tree.dropped.connect(self._dropped)
         doc.changed.connect(lambda section, _ids: section == "scene" and self.rebuild())
-        doc.loaded.connect(self.rebuild)
         doc.selected.connect(lambda section: section == "scene" and self._show_selection())
+        doc.loaded.connect(self.rebuild)
         self.rebuild()
 
+    def _layout(self):
+        self.search.setClearButtonEnabled(True)
+        call(self.search.setPlaceholderText, tr("hierarchy.search"))
+        folder = QToolButton()
+        folder.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogNewFolder))
+        call(folder.setToolTip, tr("folder.new"))
+        folder.clicked.connect(lambda: self.command.emit(commands.ORGANIZE[0]))
+        row = QHBoxLayout()
+        row.setContentsMargins(10, 10, 10, 6)
+        row.addWidget(self.search)
+        row.addWidget(folder)
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.addLayout(row)
+        column.addWidget(self.tree)
+
+    # --- данные -> дерево -----------------------------------------------------
     def rebuild(self):
         self.busy = True
-        closed = {i for i, item in self.items.items() if not item.isExpanded() and item.childCount()}
-        scroll = self.verticalScrollBar().value()
-        self.clear()
-        self.items = {}
+        self.closed = {i for i, item in self.items.items() if item.childCount() and not item.isExpanded()}
+        scroll = self.tree.verticalScrollBar().value()
+        self.tree.clear()
         ordered = self.doc.ordered("scene")
+        self.items = {item_id: self._make_item(item_id, entity) for item_id, entity in ordered}
         for item_id, entity in ordered:
-            item = QTreeWidgetItem([entity["name"]])
-            item.setData(0, ID, item_id)
-            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
-            if not entity["active"]:
-                font = item.font(0)
-                font.setItalic(True)
-                item.setFont(0, font)
-            self.items[item_id] = item
-        for item_id, entity in ordered:
-            parent = self.items.get(entity["parent"], self.invisibleRootItem())
-            parent.addChild(self.items[item_id])
+            self.items.get(entity["parent"], self.tree.invisibleRootItem()).addChild(self.items[item_id])
         for item_id, item in self.items.items():
-            item.setExpanded(item_id not in closed)
-        self.verticalScrollBar().setValue(scroll)
+            item.setExpanded(item_id not in self.closed)
+        self._filter(self.search.text())
+        self.tree.verticalScrollBar().setValue(scroll)
         self.busy = False
         self._show_selection()
+
+    def _make_item(self, item_id, entity):
+        item = QTreeWidgetItem([entity["name"]])
+        item.setData(0, ID, item_id)
+        item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
+        font = item.font(0)
+        font.setItalic(not entity["active"])
+        font.setBold(entity["folder"])
+        item.setFont(0, font)
+        if entity["folder"]:
+            item.setIcon(0, self.style().standardIcon(QStyle.StandardPixmap.SP_DirIcon))
+        return item
+
+    def _filter(self, text):
+        """Показать подходящие и всех их родителей."""
+        text, shown = text.strip().casefold(), set()
+        for item in self.items.values():
+            if text in item.text(0).casefold():
+                while item is not None:
+                    shown.add(item.data(0, ID))
+                    item = item.parent()
+        for item_id, item in self.items.items():
+            item.setHidden(bool(text) and item_id not in shown)
 
     def _show_selection(self):
         if self.busy:
             return
         self.busy = True
-        self.clearSelection()
+        self.tree.clearSelection()
         for item_id in self.doc.selection["scene"]:
             if item_id in self.items:
                 self.items[item_id].setSelected(True)
         self.busy = False
 
+    # --- действия человека -> данные ---------------------------------------------
     def _picked(self):
         if not self.busy:
             self.busy = True
-            self.doc.select("scene", [i.data(0, ID) for i in self.selectedItems()])
+            self.doc.select("scene", [i.data(0, ID) for i in self.tree.selectedItems()])
             self.busy = False
 
     def _renamed(self, item):
-        if self.busy:
-            return
-        name = item.text(0).strip()
-        item_id = item.data(0, ID)
-        # после того как Qt закроет поле ввода: правка перестраивает дерево
-        if name:
-            QTimer.singleShot(0, lambda: item_id in self.doc.data["scene"] and self.doc.patch(
-                tr("edit.rename"), "scene", item_id, ["name"], name))
-        else:
-            QTimer.singleShot(0, self.rebuild)
+        if not self.busy:
+            item_id, name = item.data(0, ID), item.text(0).strip()
+            # чуть позже, когда Qt закроет поле ввода: правка перестраивает дерево
+            QTimer.singleShot(0, lambda: self._rename(item_id, name))
+
+    def _rename(self, item_id, name):
+        if name and item_id in self.doc.data["scene"]:
+            self.doc.patch("edit.rename", "scene", item_id, ["name"], name)
+        self.rebuild()
+
+    def _dropped(self, target, place):
+        ids = list(self.doc.selection["scene"])
+        QTimer.singleShot(0, lambda: scene_ops.reparent(self.doc, ids, target, place))
 
     def _menu(self, pos):
-        menu = QMenu(self)
-        picked = self.itemAt(pos)
+        menu, picked = QMenu(self), self.tree.itemAt(pos)
         parent = picked.data(0, ID) if picked else None
-        for preset in PRESETS:
-            menu.addAction(str(tr(f"preset.{preset}")),
-                           lambda p=preset: create(self.doc, p, parent))
+        create = menu.addMenu(str(tr("menu.create")))
+        for preset in presets.PRESETS:
+            create.addAction(str(tr(f"preset.{preset}")), lambda p=preset: presets.create(self.doc, p, parent))
         if picked:
-            menu.addSeparator()
-            menu.addAction(str(tr("edit.rename")), lambda: self.editItem(picked, 0))
-            menu.addAction(str(tr("edit.duplicate")), lambda: self.doc.duplicate(
-                tr("edit.duplicate"), "scene", self.doc.selection["scene"]))
-            menu.addAction(str(tr("edit.delete")), lambda: self.doc.delete(
-                tr("edit.delete"), "scene", self.doc.selection["scene"]))
-        menu.exec(self.viewport().mapToGlobal(pos))
-
-    # --- перетаскивание: сами меняем данные, дерево перестроится следом ----
-    def dropEvent(self, event):
-        target = self.itemAt(event.position().toPoint())
-        where = self.dropIndicatorPosition()
-        event.setDropAction(Qt.DropAction.IgnoreAction)   # иначе Qt ещё и удалит строки сам
-        event.accept()
-        place = {QAbstractItemView.DropIndicatorPosition.AboveItem: "above",
-                 QAbstractItemView.DropIndicatorPosition.BelowItem: "below"}.get(where, "into")
-        ids, target_id = list(self.doc.selection["scene"]), target.data(0, ID) if target else None
-        QTimer.singleShot(0, lambda: self.move(ids, target_id, place))
-
-    def move(self, ids, target, where):
-        scene = self.doc.data["scene"]
-        ids = [i for i, _ in self.doc.ordered("scene") if i in ids
-               and not any(i in self.doc.descendants([o]) for o in ids if o != i)]
-        if not ids or (target and target in self.doc.descendants(ids)):
-            return      # объект нельзя положить в самого себя
-        parent = target if where == "into" else scene[target]["parent"]
-        siblings = [i for i, e in self.doc.ordered("scene") if e["parent"] == parent and i not in ids]
-        index = len(siblings)
-        if where != "into":
-            index = siblings.index(target) + (where == "below")
-        siblings[index:index] = ids
-        changes = {}
-        for order, item_id in enumerate(siblings):
-            item = self.doc.copy("scene", item_id)
-            item["order"] = order
-            if item_id in ids:
-                item["parent"] = parent
-            changes[item_id] = item
-        self.doc.edit(tr("edit.move"), "scene", changes)
+            menu.addAction(str(tr("edit.rename")), lambda: self.tree.editItem(picked, 0))
+        for command in commands.ORGANIZE + commands.EDIT:
+            if picked or not command.needs_selection:
+                menu.addAction(str(tr(command.key)), lambda c=command: self.command.emit(c))
+        menu.exec(self.tree.viewport().mapToGlobal(pos))

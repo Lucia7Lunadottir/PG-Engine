@@ -4,34 +4,15 @@ from PyQt6.QtGui import QColor, QPen
 from PyQt6.QtWidgets import (QComboBox, QGraphicsItem, QGraphicsRectItem, QHBoxLayout, QPushButton,
                              QVBoxLayout, QWidget)
 
-from .. import schema
-from ..document import new_id
+from ..core import schema
+from ..core.document import new_id
+from ..core.ui_ops import layout_axis, offset_axis
 from ..kit import call, qt, tr
 from .canvas import SectionView
 
 SCREENS = (("Steam Deck", 1280, 800), ("Full HD", 1920, 1080), ("Android", 2400, 1080))
 SNAP = 8
 HANDLE = 12
-
-
-def layout_axis(anchor, offset, size, screen):
-    """(начало, размер) по одной оси. Stretch: offset — отступ с обеих сторон."""
-    if anchor == "Stretch":
-        return offset, max(8.0, screen - 2 * offset)
-    if anchor == "Center":
-        return (screen - size) / 2 + offset, size
-    if anchor in ("Right", "Bottom"):
-        return screen - size - offset, size
-    return offset, size
-
-
-def offset_axis(anchor, start, size, screen):
-    """Обратно: экранное положение -> отступ от якоря."""
-    if anchor == "Center":
-        return start - (screen - size) / 2
-    if anchor in ("Right", "Bottom"):
-        return screen - size - start
-    return start
 
 
 class UiItem(QGraphicsItem):
@@ -161,7 +142,7 @@ class UiView(SectionView):
                     new[size] = length
                 new[pos] = offset_axis(new[anchor], start, length, screen)
             changes[item.item_id] = new
-        self.doc.edit(tr("edit.move"), "ui", changes)
+        self.doc.edit("edit.move", "ui", changes)
         self.sync()
 
     def add(self, kind):
@@ -169,7 +150,7 @@ class UiView(SectionView):
         data = {"type": kind, "order": self.doc.next_order("ui"), **schema.defaults(schema.UI_TYPES[kind])}
         data["x"] = round((self.screen_size[0] - data["w"]) / 2 / SNAP) * SNAP
         data["y"] = round((self.screen_size[1] - data["h"]) / 2 / SNAP) * SNAP
-        self.doc.edit(tr("edit.create"), "ui", {item_id: data})
+        self.doc.edit("edit.create", "ui", {item_id: data})
         self.doc.select("ui", [item_id])
         return item_id
 

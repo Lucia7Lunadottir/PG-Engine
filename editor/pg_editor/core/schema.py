@@ -7,7 +7,9 @@ from copy import deepcopy
 from dataclasses import dataclass
 import json
 
-from .kit import ROOT
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @dataclass(frozen=True)
@@ -55,3 +57,20 @@ def defaults(fields):
 def compatible(source, target):
     """Число можно подключить к вектору; остальные типы должны совпадать."""
     return source == target or (source == "float" and target in ("vec2", "vec3", "vec4"))
+
+
+def _valid(value, field):
+    number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    if field.kind == "vec3":
+        return isinstance(value, list) and len(value) == 3 and all(
+            isinstance(n, (int, float)) and not isinstance(n, bool) for n in value)
+    return number if field.kind == "float" else type(value) is type(field.default)
+
+
+def fill(values, fields):
+    """Недостающие и неправильные значения заменить на значения по умолчанию."""
+    result = dict(values) if isinstance(values, dict) else {}
+    for f in fields:
+        if not _valid(result.get(f.name), f):
+            result[f.name] = deepcopy(f.default)
+    return result

@@ -2,32 +2,15 @@ import json
 import re
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, Qt
-from PyQt6.QtTest import QTest
+from PyQt6.QtCore import QPoint, QPointF
 from PyQt6.QtWidgets import QApplication
 
-from pg_editor import kit, presets, schema
-from pg_editor.document import validate
-from pg_editor.panels.ui_designer import layout_axis, offset_axis
-
-L, R = Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton
-
-
-def drag(widget, a, b, button=L):
-    a, b = (p.toPoint() if isinstance(p, QPointF) else p for p in (a, b))
-    QTest.mousePress(widget, button, pos=a)
-    for i in range(1, 6):
-        QTest.mouseMove(widget, a + (b - a) * i / 5)
-        # offscreen: нужное состояние кнопок передаём сами
-        from PyQt6.QtGui import QMouseEvent
-        pos = QPointF(a + (b - a) * i / 5)
-        QApplication.sendEvent(widget, QMouseEvent(QMouseEvent.Type.MouseMove, pos, QPointF(widget.mapToGlobal(pos.toPoint())),
-                                                   Qt.MouseButton.NoButton, button, Qt.KeyboardModifier.NoModifier))
-    QTest.mouseRelease(widget, button, pos=b)
-
-
-def pony(win):
-    return next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+from pg_editor import commands, kit
+from pg_editor.core import presets, scene_ops as so, schema
+from pg_editor.core.document import validate
+from pg_editor.scene.tools import TOOLS
+from helpers import drag, pony
+from pg_editor.core.ui_ops import layout_axis, offset_axis
 
 
 def test_create_undo_redo(win):
@@ -63,53 +46,16 @@ def test_vec3_edit_keeps_hidden_precision(win):
     assert win.doc.data["scene"][i]["components"]["Transform"]["Position"] == [0.123456789, 2, 0]
 
 
-def test_viewport_click_and_drag_arrow_is_one_undo(win):
-    v, i = win.viewport, pony(win)
-    QTest.mouseClick(v, L, pos=v.project(v.origin(i)).toPoint())
-    assert win.doc.selection["scene"] == [i]
-    a, b, _ = v.gizmo()["Y"]
-    before, count = v.origin(i), win.doc.undo.count()
-    grab = a + (b - a) * .7
-    drag(v, grab, grab + (b - a))
-    after = v.origin(i)
-    assert after.y() > before.y() + .3 and abs(after.x() - before.x()) < 1e-4
-    assert win.doc.undo.count() == count + 1
-    win.doc.undo.undo()
-    assert (v.origin(i) - before).length() < 1e-5
-
-
-def test_viewport_empty_click_deselects_and_orbit(win):
-    v = win.viewport
-    win.doc.select("scene", [pony(win)])
-    QTest.mouseClick(v, L, pos=QPoint(3, 3))
-    assert win.doc.selection["scene"] == []
-    yaw = v.camera.yaw
-    drag(v, QPoint(100, 100), QPoint(160, 100), R)
-    assert v.camera.yaw != yaw and not win.doc.undo.canUndo()
-
-
-def test_child_follows_rotated_parent_and_moves_in_world(win):
-    parent = presets.create(win.doc, "empty")
-    win.doc.patch("x", "scene", parent, ["components", "Transform", "Rotation"], [0, 90, 0])
-    child = presets.create(win.doc, "cube", parent)
-    win.doc.patch("x", "scene", child, ["components", "Transform", "Position"], [1, 0, 0])
-    v = win.viewport
-    assert abs(v.origin(child).z() + 1) < 1e-4
-    old = v.origin(child)
-    v._move("X", v.gizmo()["X"][1] - v.gizmo()["X"][0])
-    assert v.origin(child).x() > old.x() + .2 and abs(v.origin(child).z() - old.z()) < 1e-3
-
-
 def test_reparent_refuses_cycle_and_delete_takes_children(win):
     a = presets.create(win.doc, "empty")
     b = presets.create(win.doc, "cube", a)
-    win.hierarchy.move([a], b, "into")
+    so.reparent(win.doc, [a], b, "into")
     assert win.doc.data["scene"][a]["parent"] is None
-    win.hierarchy.move([b], pony(win), "above")
+    so.reparent(win.doc, [b], pony(win), "above")
     assert win.doc.data["scene"][b]["parent"] is None
     names = [i for i, e in win.doc.ordered("scene") if e["parent"] is None]
     assert names.index(b) == names.index(pony(win)) - 1
-    win.hierarchy.move([b], a, "into")
+    so.reparent(win.doc, [b], a, "into")
     win.doc.delete("x", "scene", [a])
     assert b not in win.doc.data["scene"]
     win.doc.undo.undo()
@@ -177,8 +123,8 @@ def test_graph_rules(win):
 
 
 def test_save_load_and_bad_files(win, tmp_path, monkeypatch):
-    monkeypatch.setattr("pg_editor.main_window.QMessageBox.warning", lambda *a: None)
-    win.make_project(tmp_path)
+    monkeypatch.setattr("pg_editor.workspace.QMessageBox.warning", lambda *a: None)
+    win.workspace.make_project(tmp_path)
     scene = tmp_path / "Scenes/Main.pgscene"
     assert scene.exists() and win.doc.path == str(scene) and not win.isWindowModified()
     for name in presets.PRESETS:
@@ -188,14 +134,14 @@ def test_save_load_and_bad_files(win, tmp_path, monkeypatch):
         kinds = schema.UI_TYPES if tab == 1 else schema.GRAPHS[view.section]
         for k in kinds:
             view.add(k) if tab == 1 else view.add(k, QPointF())
-    assert win.isWindowModified() and win.save() and not win.isWindowModified()
+    assert win.isWindowModified() and win.workspace.save() and not win.isWindowModified()
     expected = json.loads(json.dumps(win.doc.data))
     win.doc.reset()
-    assert win._load(scene) and win.doc.data == expected
+    assert win.workspace.load(scene) and win.doc.data == expected
     for bad in ("", "[]", '{"format":99}', '{"format":1,"scene":{"a":{}}}', '{"format":1,"ui":{"a":{"type":"Nope"}}}'):
         f = tmp_path / "bad.pgscene"
         f.write_text(bad)
-        assert not win._load(f) and win.doc.data == expected
+        assert not win.workspace.load(f) and win.doc.data == expected
 
 
 def test_validate_repairs_cycles_and_missing_fields():
@@ -217,7 +163,7 @@ def test_language_switch(win):
         assert win.tabs.tabText(0) == "Сцена"
         kit.catalog.set_language("en", persist=False)
         assert win.tabs.tabText(0) == "Scene" and win.docks["inspector"].windowTitle() == "Inspector"
-        assert win.create_menu.title() == "Create" and win.undo_action.text() == "Undo"
+        assert win.menus.create.title() == "Create" and win.menus.undo.text() == "Undo"
     finally:
         kit.catalog.set_language("ru", persist=False)
 
@@ -227,7 +173,10 @@ def test_locales_complete():
     assert tables["ru"] == tables["en"]
     used = set()
     for f in kit.ROOT.rglob("*.py"):
-        used |= set(re.findall(r'"((?:menu|file|edit|preset|view|tab|panel|inspector|viewport|ui|graph|project|console|play|save)\.[a-z_]+)"', f.read_text()))
+        used |= set(re.findall(r'tr\(f?"([a-z_]+\.[a-z_.]+)"', f.read_text()))
     used |= {f"preset.{p}" for p in presets.PRESETS} | {f"ui.{k}" for k in schema.UI_TYPES}
-    used.discard("ui.json")
-    assert used <= tables["en"], used - tables["en"]
+    used |= {c.key for c in commands.EDIT + commands.ORGANIZE + commands.ARRANGE + commands.UI_ARRANGE}
+    for tool in TOOLS:
+        used |= {f"tool.{tool.name}", f"tool.{tool.name}.hint"} | {f"option.{f.name}" for f in tool.options}
+    missing = {k for k in used if not k.endswith(".")} - tables["en"]
+    assert not missing

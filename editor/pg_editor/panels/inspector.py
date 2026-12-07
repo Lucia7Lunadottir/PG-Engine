@@ -5,7 +5,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (QCheckBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu,
                              QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget)
 
-from .. import schema
+from ..core import schema
 from ..fields import EDITORS
 from ..kit import call, tr
 
@@ -13,8 +13,16 @@ from ..kit import call, tr
 Group = namedtuple("Group", "title path fields removable")
 
 
-class SceneSource:
-    section = "scene"
+class Source:
+    """Что показывать для одного раздела."""
+    entity_header = False           # имя, галочка и кнопка «Добавить компонент»
+
+    def groups(self, item):
+        raise NotImplementedError
+
+
+class SceneSource(Source):
+    entity_header = True
 
     def groups(self, item):
         for name in item["components"]:
@@ -23,14 +31,12 @@ class SceneSource:
                 yield Group(name, ("components", name), fields, None if name == "Transform" else name)
 
 
-class UiSource:
-    section = "ui"
-
+class UiSource(Source):
     def groups(self, item):
         yield Group(item["type"], (), schema.UI_TYPES[item["type"]], None)
 
 
-class GraphSource:
+class GraphSource(Source):
     def __init__(self, section):
         self.section = section
 
@@ -65,21 +71,22 @@ class InspectorPanel(QScrollArea):
         self.item_id = chosen[-1] if chosen and chosen[-1] in items else None
         item = items.get(self.item_id)
         groups = list(SOURCES[self.section].groups(item)) if item else []
+        header = bool(item) and SOURCES[self.section].entity_header
         signature = (self.section, self.item_id, tuple(g.title for g in groups))
         if signature != self.signature:
             self.signature = signature
-            self._build(item, groups)
+            self._build(item, groups, header)
         for path, editor in self.editors:
             value = item
             for key in path:
                 value = value[key]
             editor.set_value(value)
-        if item and self.section == "scene":
+        if header:
             if not self.name.hasFocus() or self.name.text() != item["name"]:
                 self.name.setText(item["name"])
             self.active.setChecked(item["active"])
 
-    def _build(self, item, groups):
+    def _build(self, item, groups, header):
         self.editors = []
         page = QWidget()
         page.setObjectName("inspectorPage")
@@ -92,11 +99,11 @@ class InspectorPanel(QScrollArea):
             hint.setObjectName("hint")
             call(hint.setText, tr("inspector.empty"))
             column.addWidget(hint)
-        if item and self.section == "scene":
+        if header:
             column.addLayout(self._header())
         for group in groups:
             column.addWidget(self._group(group))
-        if item and self.section == "scene":
+        if header and not item["folder"]:
             add = QPushButton()
             call(add.setText, tr("inspector.add_component"))
             add.clicked.connect(lambda: self._add_menu(add))
@@ -154,7 +161,7 @@ class InspectorPanel(QScrollArea):
 
     def _patch(self, item_id, path, value):
         if item_id in self.doc.data[self.section]:
-            self.doc.patch(tr("edit.change", path[-1]), self.section, item_id, path, value)
+            self.doc.patch(f"change {path[-1]}", self.section, item_id, path, value)
 
     def _add_menu(self, button):
         menu = QMenu(self)
@@ -170,4 +177,4 @@ class InspectorPanel(QScrollArea):
     def _remove(self, name):
         item = self.doc.copy("scene", self.item_id)
         item["components"].pop(name, None)
-        self.doc.edit(tr("inspector.remove_component"), "scene", {self.item_id: item})
+        self.doc.edit("inspector.remove_component", "scene", {self.item_id: item})

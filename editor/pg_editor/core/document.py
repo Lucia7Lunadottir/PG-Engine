@@ -10,7 +10,8 @@ import uuid
 from PyQt6.QtCore import QIODevice, QObject, QSaveFile, pyqtSignal
 from PyQt6.QtGui import QUndoCommand, QUndoStack
 
-SECTIONS = ("scene", "ui", "shader", "vfx")
+from .sections import SECTIONS
+
 FORMAT = 1
 
 
@@ -99,54 +100,23 @@ class Document(QObject):
     def next_order(self, section):
         return max((v.get("order", 0) for v in self.data[section].values()), default=0) + 1
 
-    # --- иерархия сцены -----------------------------------------------
-    def descendants(self, ids):
-        result, scene = set(ids), self.data["scene"]
-        grew = True
-        while grew:
-            more = {i for i, e in scene.items() if e["parent"] in result} - result
-            result |= more
-            grew = bool(more)
-        return result
-
     def delete(self, text, section, ids):
-        ids = set(ids)
-        items = self.data[section]
-        if section == "scene":
-            ids = self.descendants(ids)
-        elif section in ("shader", "vfx"):      # вместе с узлом исчезают его провода
-            ids |= {i for i, v in items.items() if v["type"] == "link"
-                    and (v["from"][0] in ids or v["to"][0] in ids)}
-        if ids:
-            self.edit(text, section, {i: None for i in ids})
+        gone = SECTIONS[section].with_dependents(self.data[section], ids)
+        self.edit(text, section, {i: None for i in gone})
 
     def duplicate(self, text, section, ids):
-        items = self.data[section]
-        source = self.descendants(ids) if section == "scene" else set(ids)
-        source = {i for i in source if items[i].get("type") != "link"}
-        ids_map = {i: new_id() for i in source}
-        order, changes = self.next_order(section), {}
-        for old, item in self.ordered(section):
-            if old not in source:
-                continue
-            copy = deepcopy(item)
-            if section == "scene":
-                copy["parent"] = ids_map.get(item["parent"], item["parent"])
-            else:
-                copy["x"] += 24
-                copy["y"] += 24
-            copy["order"] = order
+        return self.insert_copies(text, section, self.data[section], ids)
+
+    def insert_copies(self, text, section, items, ids):
+        """Вставить копии записей items (своих или из буфера обмена) и выделить их."""
+        copies, mapping = SECTIONS[section].clone(items, ids, new_id)
+        order = self.next_order(section)
+        for item in sorted(copies.values(), key=lambda v: v.get("order", 0)):
+            item["order"] = order
             order += 1
-            changes[ids_map[old]] = copy
-        if section in ("shader", "vfx"):
-            for item in list(items.values()):
-                if item["type"] == "link" and item["from"][0] in source and item["to"][0] in source:
-                    changes[new_id()] = {"type": "link",
-                                         "from": [ids_map[item["from"][0]], item["from"][1]],
-                                         "to": [ids_map[item["to"][0]], item["to"][1]]}
-        if changes:
-            self.edit(text, section, changes)
-            self.select(section, [ids_map[i] for i in ids if i in ids_map])
+        self.edit(text, section, copies)
+        self.select(section, [mapping[i] for i in ids if i in mapping])
+        return mapping
 
     # --- файл ---------------------------------------------------------
     def reset(self, data=None, path=None):
@@ -178,65 +148,18 @@ class Document(QObject):
         self.path_changed.emit()
 
 
-def _fill(values, fields):
-    """Недостающие поля получают значения по умолчанию, значения неверного вида — тоже."""
-    result = dict(values) if isinstance(values, dict) else {}
-    for f in fields:
-        value = result.get(f.name)
-        good = type(value) is type(f.default) or (
-            f.kind == "float" and isinstance(value, (int, float)) and not isinstance(value, bool))
-        if f.kind == "vec3":
-            good = isinstance(value, list) and len(value) == 3 and all(
-                isinstance(n, (int, float)) and not isinstance(n, bool) for n in value)
-        if not good:
-            result[f.name] = deepcopy(f.default)
-    return result
-
-
 def validate(raw):
-    from . import schema
+    """Данные из файла -> проверенные данные документа. ValueError, если файл испорчен."""
     if not isinstance(raw, dict) or raw.get("format") != FORMAT:
         raise ValueError("unknown scene format")
     data = {}
-    for section in SECTIONS:
-        items = raw.get(section, {})
+    for name, section in SECTIONS.items():
+        items = deepcopy(raw.get(name, {}))
         if not isinstance(items, dict) or not all(isinstance(v, dict) for v in items.values()):
-            raise ValueError(f"bad section: {section}")
-        data[section] = deepcopy(items)
-    try:
-        scene = data["scene"]
-        for item in scene.values():
-            item.setdefault("parent", None)
-            item.setdefault("active", True)
-            item.setdefault("order", 0)
-            item["name"] = str(item["name"])
-            components = item["components"]
-            components.setdefault("Transform", {})
-            for name, fields in schema.COMPONENTS.items():
-                if name in components:          # неизвестные компоненты сохраняем как есть
-                    components[name] = _fill(components[name], fields)
-        for start, item in scene.items():       # потерянные родители и круги
-            seen, parent = {start}, item["parent"]
-            while parent is not None:
-                if parent not in scene or parent in seen:
-                    item["parent"] = None
-                    break
-                seen.add(parent)
-                parent = scene[parent]["parent"]
-        for i, item in data["ui"].items():
-            data["ui"][i] = {"order": 0, **_fill(item, schema.UI_TYPES[item["type"]])}
-        for section in ("shader", "vfx"):
-            items, types = data[section], schema.GRAPHS[section]
-            for item in items.values():
-                if item["type"] != "link":
-                    item["x"], item["y"] = float(item["x"]), float(item["y"])
-                    item["values"] = _fill(item.get("values"), types[item["type"]].fields)
-            for i, item in list(items.items()):
-                if item["type"] == "link":
-                    (a, out), (b, inp) = item["from"], item["to"]
-                    if not (a in items and b in items and out in types[items[a]["type"]].outputs
-                            and inp in types[items[b]["type"]].inputs):
-                        del items[i]
-    except (KeyError, TypeError, AttributeError) as error:
-        raise ValueError(f"bad scene data: {error!r}") from error
+            raise ValueError(f"bad section: {name}")
+        try:
+            section.repair(items)
+        except (KeyError, TypeError, AttributeError, ValueError) as error:
+            raise ValueError(f"bad data in {name}: {error!r}") from error
+        data[name] = items
     return data

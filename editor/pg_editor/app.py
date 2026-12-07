@@ -24,6 +24,6 @@ def run(argv):
     kit.catalog.set_language(kit.catalog.lang, persist=False)
     window = MainWindow(manager)
     if len(argv) > 1:
-        window.show_project(argv[1])
+        window.workspace.show_project(argv[1])
     window.show()
     return app.exec()

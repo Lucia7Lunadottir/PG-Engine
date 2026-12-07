@@ -15,6 +15,7 @@ QToolButton, QPushButton { background: @surface0@; color: @text@; border: 1px so
 QToolButton:hover, QPushButton:hover { background: @surface1@; border-color: @accent@; }
 QToolButton:pressed, QPushButton:pressed { background: @accent@; color: @on_accent@; }
 QToolButton:disabled, QPushButton:disabled { color: @surface2@; border-color: @surface0@; }
+QToolButton#tool:checked { background: @accent@; color: @on_accent@; border-color: @accent@; }
 #card QToolButton { padding: 2px 8px; background: transparent; border: none; }
 #card QToolButton:hover { background: @red@; color: @on_red@; }
 QDockWidget { color: @text@; font-weight: 600; }

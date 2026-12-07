@@ -1,0 +1,117 @@
+"""Проект и файл сцены: создать, открыть, сохранить. Спрашивает и показывает ошибки."""
+from pathlib import Path
+
+from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
+
+from .core import presets
+from .core.document import Document
+from .kit import tr
+from .panels.console import log
+
+SCENE_FILTER = "PG Scene (*.pgscene)"
+FOLDERS = ("Scenes", "Scripts", "Models", "Textures", "Audio")
+
+
+class Workspace(QObject):
+    project_opened = pyqtSignal(str)
+
+    def __init__(self, doc, window):
+        super().__init__(window)
+        self.doc, self.window, self.project = doc, window, None
+
+    def error(self, key, error):
+        log.error("%s %s", tr(key), error)
+        QMessageBox.warning(self.window, "PG Engine", f"{tr(key)}\n\n{error}")
+
+    @staticmethod
+    def finish_typing():
+        """Дописать значение из поля, которое ещё редактируют."""
+        if focus := QApplication.focusWidget():
+            focus.clearFocus()
+
+    def can_discard(self):
+        """Спросить про несохранённое. False — остаёмся в текущей сцене."""
+        self.finish_typing()
+        if self.doc.undo.isClean():
+            return True
+        box = QMessageBox(QMessageBox.Icon.Question, "PG Engine", str(tr("save.question")), parent=self.window)
+        save = box.addButton(str(tr("save.yes")), QMessageBox.ButtonRole.AcceptRole)
+        drop = box.addButton(str(tr("save.no")), QMessageBox.ButtonRole.DestructiveRole)
+        box.setEscapeButton(box.addButton(str(tr("save.cancel")), QMessageBox.ButtonRole.RejectRole))
+        box.setDefaultButton(save)
+        box.exec()
+        return box.clickedButton() is drop or (box.clickedButton() is save and self.save())
+
+    # --- сцена ----------------------------------------------------------------
+    def new_scene(self):
+        if self.can_discard():
+            self.doc.reset(presets.starter(self.doc))
+
+    def open_scene(self, path):
+        if self.can_discard():
+            self.load(path)
+
+    def load(self, path):
+        try:
+            self.doc.load(path)
+        except (OSError, ValueError) as error:
+            self.error("file.open_failed", error)
+            return False
+        log.info("%s %s", tr("file.opened"), path)
+        return True
+
+    def save(self):
+        return self.save_to(self.doc.path) if self.doc.path else self.save_as()
+
+    def save_as(self):
+        start = str(Path(self.project or Path.home()) / "Scene.pgscene")
+        path, _ = QFileDialog.getSaveFileName(self.window, str(tr("file.save_as")), start, SCENE_FILTER)
+        if path and not path.endswith(".pgscene"):
+            path += ".pgscene"
+            if Path(path).exists():             # о замене этого имени диалог не спрашивал
+                self.error("file.save_failed", f"{path}: {tr('file.exists')}")
+                return False
+        return bool(path) and self.save_to(path)
+
+    def save_to(self, path):
+        self.finish_typing()
+        try:
+            self.doc.save(path)
+        except OSError as error:
+            self.error("file.save_failed", error)
+            return False
+        log.info("%s %s", tr("file.saved"), path)
+        return True
+
+    # --- проект ---------------------------------------------------------------
+    def new_project(self):
+        folder = QFileDialog.getExistingDirectory(self.window, str(tr("file.new_project")))
+        if folder and self.can_discard():
+            self.make_project(folder)
+
+    def open_project(self):
+        folder = QFileDialog.getExistingDirectory(self.window, str(tr("file.open_project")))
+        if folder and self.can_discard():
+            self.show_project(folder)
+
+    def make_project(self, folder):
+        """Создать папки и первую сцену; существующие файлы не трогаем."""
+        scene = Path(folder) / "Scenes" / "Main.pgscene"
+        try:
+            for name in FOLDERS:
+                (Path(folder) / name).mkdir(exist_ok=True)
+            if not scene.exists():
+                fresh = Document()
+                fresh.reset(presets.starter(fresh))
+                fresh.save(scene)
+        except OSError as error:
+            return self.error("file.save_failed", error)
+        self.show_project(folder)
+
+    def show_project(self, folder):
+        self.project = str(folder)
+        self.project_opened.emit(self.project)
+        main = Path(folder) / "Scenes" / "Main.pgscene"
+        if not (main.exists() and self.load(main)):
+            self.doc.reset(presets.starter(self.doc))   # чтобы Ctrl+S не записал сцену прошлого проекта

@@ -4,6 +4,8 @@
  "Camera": {"FieldOfView": {"kind":"float","default":60,"min":1,"max":179}, "Near": {"kind":"float","default":0.1,"min":0.001}, "Far": {"kind":"float","default":500,"min":1}},
  "Light": {"Type": {"kind":"enum","default":"Directional","options":["Directional","Point","Spot"]}, "Color": {"kind":"color","default":"#fff2cc"}, "Intensity": {"kind":"float","default":1,"min":0,"max":100}, "GodRays": {"kind":"bool","default":false}},
  "VolumetricFog": {"Color": {"kind":"color","default":"#b8c6e0"}, "Density": {"kind":"float","default":0.02,"min":0,"max":1}, "Distance": {"kind":"float","default":80,"min":1}},
+ "LightZone": {"Mode": {"kind":"enum","default":"Light","options":["Light","Darkness"]}, "Size": {"kind":"vec3","default":[10,4,10]}, "Color": {"kind":"color","default":"#ffd27a"}, "Intensity": {"kind":"float","default":1,"min":0,"max":100}, "EdgeBlend": {"kind":"float","default":1,"min":0,"max":100}, "Priority": {"kind":"int","default":0,"min":-100,"max":100}},
+ "ShadowProxy": {"Shape": {"kind":"enum","default":"Auto","options":["Auto","Box","Sphere","Capsule","Tree"]}, "UpdateEveryFrames": {"kind":"int","default":4,"min":1,"max":240}, "MaxDistance": {"kind":"float","default":2000,"min":1,"max":20000}},
  "Crowd": {"Count": {"kind":"int","default":10000,"min":1,"max":1000000}, "Radius": {"kind":"float","default":50,"min":0}, "Speed": {"kind":"float","default":3,"min":0}, "Movement": {"kind":"enum","default":"Gpu","options":["Gpu","Cpu"]}},
  "VatAnimation": {"Clip": {"kind":"str","default":""}, "Speed": {"kind":"float","default":1,"min":0}, "RandomOffset": {"kind":"bool","default":true}},
  "Rig": {"Type": {"kind":"enum","default":"Pony","options":["Pony","Humanoid","Quadruped","Bird"]}, "FootIK": {"kind":"bool","default":true}},
