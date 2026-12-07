@@ -142,6 +142,10 @@ class MaterialSection(Section):
         items.clear()
 
 
+class ModelSection(MaterialSection):
+    """Открытые настройки моделей: у каждой свой файл .pgmodel."""
+
+
 class InputSection(Section):
     """Управление: одно на весь проект, в своём файле."""
     in_scene_file = False
@@ -153,5 +157,5 @@ class InputSection(Section):
         items.clear()
 
 
-SECTIONS = {"input": InputSection(), "materials": MaterialSection(), "scene": SceneSection(), "prefabs": PrefabSection(), "ui": UiSection(),
+SECTIONS = {"models": ModelSection(), "input": InputSection(), "materials": MaterialSection(), "scene": SceneSection(), "prefabs": PrefabSection(), "ui": UiSection(),
             **{name: GraphSection(types) for name, types in schema.GRAPHS.items()}}

@@ -48,6 +48,7 @@ def _nodes(filename):
 
 MESHES = {name: tuple(size) for name, size in _load("meshes.json").items()}
 MATERIAL = _fields(_load("material.json"))
+MODEL = _fields(_load("model.json"))
 COMPONENT_PRESETS = _load("component_presets.json")      # готовые наборы значений: кнопки в «Свойствах»
 COMPONENTS = {name: _fields(raw) for name, raw in _load("components.json").items()}
 UI_TYPES = {name: _fields(raw) for name, raw in _load("ui.json").items()}

@@ -10,36 +10,43 @@ using Texture = Stride.Graphics.Texture;
 
 namespace PG.Rendering.Assets;
 
+/// <summary>Часть модели с одним материалом. Levels[0] — полная, дальше всё проще.</summary>
+public sealed record ModelPart(Mesh[] Levels, Material Material, string MaterialName);
+
 /// <summary>Модель из файла: её части и габариты.</summary>
-public sealed record LoadedModel(IReadOnlyList<(Mesh Mesh, Material Material)> Parts, Vector3 Min, Vector3 Max);
+public sealed record LoadedModel(IReadOnlyList<ModelPart> Parts, Vector3 Min, Vector3 Max)
+{
+    public int LevelCount => Parts.Max(p => p.Levels.Length);
+}
 
 /// <summary>Читает .glb и .gltf. Скелет и анимации пока пропускает: модель стоит в исходной позе.</summary>
 public sealed class ModelLoader(GraphicsDevice device, Materials materials)
 {
-    public LoadedModel Load(string path)
+    public LoadedModel Load(string path, ModelSettings settings)
     {
         var file = ModelRoot.Load(path, new ReadSettings { Validation = ValidationMode.TryFix });
         var scene = file.DefaultScene ?? file.LogicalScenes.FirstOrDefault() ?? throw new InvalidDataException("no scene in the model");
         var textures = new Dictionary<int, Texture?>();
         var made = new Dictionary<int, Material>();
-        var parts = new List<(Mesh, Material)>();
+        var parts = new List<ModelPart>();
+        var adjust = Matrix4x4.CreateScale(settings.Scale) * Matrix4x4.CreateFromQuaternion(settings.Rotation);
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
         foreach (var node in SharpGLTF.Schema2.Node.Flatten(scene))
         {
             if (node.Mesh is null) continue;
             foreach (var primitive in node.Mesh.Primitives)
             {
-                if (Build(primitive, node.WorldMatrix, ref min, ref max) is not { } mesh) continue;
+                if (Build(primitive, node.WorldMatrix * adjust, settings, ref min, ref max) is not { } levels) continue;
                 int key = primitive.Material?.LogicalIndex ?? -1;
                 if (!made.TryGetValue(key, out var material)) made[key] = material = Convert(primitive.Material, textures);
-                parts.Add((mesh, material));
+                parts.Add(new ModelPart(levels, material, primitive.Material?.Name ?? $"Material {key + 1}"));
             }
         }
         if (parts.Count == 0) throw new InvalidDataException("no triangles in the model");
         return new LoadedModel(parts, min, max);
     }
 
-    private Mesh? Build(MeshPrimitive primitive, Matrix4x4 world, ref Vector3 min, ref Vector3 max)
+    private Mesh[]? Build(MeshPrimitive primitive, Matrix4x4 world, ModelSettings settings, ref Vector3 min, ref Vector3 max)
     {
         var positions = primitive.GetVertexAccessor("POSITION")?.AsVector3Array();
         var triangles = primitive.GetTriangleIndices().ToArray();
@@ -74,18 +81,19 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
             indices[i * 3 + 2] = mirrored ? c : b;
         }
         var box = new Stride.Core.Mathematics.BoundingBox(new(low.X, low.Y, low.Z), new(high.X, high.Y, high.Z));
-        return new Mesh
+        var points = new VertexBufferBinding(Buffer.Vertex.New(device, vertices), VertexPositionNormalTexture.Layout, vertices.Length);
+        return MeshSimplifier.Levels(vertices, indices, settings.LodLevels, settings.LodQuality).Prepend(indices).Select(level => new Mesh
         {
             Draw = new MeshDraw
             {
                 PrimitiveType = Stride.Graphics.PrimitiveType.TriangleList,
-                VertexBuffers = [new VertexBufferBinding(Buffer.Vertex.New(device, vertices), VertexPositionNormalTexture.Layout, vertices.Length)],
-                IndexBuffer = new IndexBufferBinding(Buffer.Index.New(device, indices), true, indices.Length),
-                DrawCount = indices.Length,
+                VertexBuffers = [points],
+                IndexBuffer = new IndexBufferBinding(Buffer.Index.New(device, level), true, level.Length),
+                DrawCount = level.Length,
             },
             BoundingBox = box,
             BoundingSphere = Stride.Core.Mathematics.BoundingSphere.FromBox(box),
-        };
+        }).ToArray();
     }
 
     private Material Convert(SharpGLTF.Schema2.Material? source, Dictionary<int, Texture?> textures)

@@ -6,20 +6,41 @@ using Stride.Rendering;
 namespace PG.Rendering.Views;
 
 /// <summary>Готовая форма или модель из файла.</summary>
-public sealed class MeshView(Primitives primitives, AssetLibrary assets) : IComponentView
+public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwitch lods) : IComponentView
 {
     public string Component => "MeshRenderer";
 
     public void Show(Entity entity, ComponentReader c)
     {
-        var own = assets.Look(c.Text("Material", ""));      // материал из файла главнее цвета объекта
-        var file = assets.Model(c.Text("Model", ""));
-        var model = new Model();
-        if (file is null) Add(model, primitives.Get(c.Text("Mesh", "Cube")), assets.Materials.Create(own ?? Plain(c)));
+        var own = assets.Look(c.Text("Material", ""));      // материал объекта главнее материалов модели
+        var name = c.Text("Model", "");
+        bool shadows = c.Bool("CastShadows", true);
+        if (assets.Model(name) is { } file) ShowModel(entity, file, assets.Settings(name), own, shadows);
         else
-            foreach (var (mesh, material) in file.Parts)
-                Add(model, mesh, own is null ? material : assets.Materials.Create(own));
-        entity.Add(new ModelComponent(model) { IsShadowCaster = c.Bool("CastShadows", true) });
+        {
+            var model = new Model();
+            Add(model, primitives.Get(c.Text("Mesh", "Cube")), assets.Materials.Create(own ?? Plain(c)));
+            entity.Add(new ModelComponent(model) { IsShadowCaster = shadows });
+        }
+    }
+
+    private void ShowModel(Entity entity, LoadedModel file, ModelSettings settings, MaterialLook? own, bool shadows)
+    {
+        var looks = file.Parts.Select(part =>
+            own ?? (settings.Materials.TryGetValue(part.MaterialName, out var link) ? assets.Look(link) : null)).ToArray();
+        var levels = Enumerable.Range(0, file.LevelCount).Select(level =>
+        {
+            var model = new Model();
+            for (int i = 0; i < file.Parts.Count; i++)
+            {
+                var part = file.Parts[i];
+                Add(model, part.Levels[Math.Min(level, part.Levels.Length - 1)], looks[i] is { } look ? assets.Materials.Create(look) : part.Material);
+            }
+            return model;
+        }).ToArray();
+        var component = new ModelComponent(levels[0]) { IsShadowCaster = shadows };
+        entity.Add(component);
+        if (levels.Length > 1) lods.Add(component, levels, (file.Max - file.Min).Length() / 2);
     }
 
     private static MaterialLook Plain(ComponentReader c) => new()

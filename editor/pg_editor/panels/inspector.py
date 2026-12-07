@@ -65,7 +65,12 @@ class MaterialSource(Source):
         yield Group("Material", (), schema.MATERIAL, None)
 
 
-SOURCES = {"input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "ui": UiSource(),
+class ModelSource(Source):
+    def groups(self, items):
+        yield Group("Model", (), schema.MODEL, None)
+
+
+SOURCES = {"models": ModelSource(), "input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "ui": UiSource(),
            "shader": GraphSource("shader"), "vfx": GraphSource("vfx")}
 
 
@@ -155,7 +160,7 @@ class InspectorPanel(QScrollArea):
         elif len(self.ids) > 1:
             note.setObjectName("cardTitle")
             call(note.setText, tr("inspector.many", len(self.ids)))
-        elif self.section == "materials":
+        elif self.section in ("materials", "models"):
             note.setText(self.item_id)
         else:
             return None

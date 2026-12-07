@@ -3,6 +3,7 @@ using PG.Core;
 using PG.Rendering;
 using PG.Rendering.Assets;
 using PG.Rendering.Views;
+using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Games;
 using Stride.Graphics;
@@ -15,6 +16,7 @@ namespace PG.EditorHost;
 public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.Engine.Game
 {
     private const int MaxSize = 4096;
+    private readonly LodSwitch lods = new();
     private Texture? staging;
 
     protected Messages Messages => messages;
@@ -52,7 +54,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         });
         SceneView = new SceneView(Scene,
         [
-            new MeshView(new Primitives(GraphicsDevice), Assets),
+            new MeshView(new Primitives(GraphicsDevice), Assets, lods),
             new LightView(GraphicsDevice),
             new TerrainView(GraphicsDevice, materials),
             new SkyView(GraphicsDevice),
@@ -83,6 +85,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     SceneView.Clear();
                     if (m.TryGetProperty("project", out var project) && project.GetString() is { } folder) Assets.Open(folder);
                     EditMaterials(m);
+                    EditModels(m);
                     UseActions(m);
                     SceneView.Apply(m.GetProperty("entities"));
                     SceneLoaded();
@@ -90,6 +93,10 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                 case "change":
                     SceneView.Apply(m.GetProperty("entities"));
                     SceneChanged(m.GetProperty("entities").EnumerateObject().Select(e => e.Name));
+                    return false;
+                case "models":
+                    EditModels(m);
+                    SceneView.Refresh("MeshRenderer");
                     return false;
                 case "materials":
                     EditMaterials(m);
@@ -116,6 +123,8 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                 case "frame":
                     Resize(new ComponentReader(m));
                     Prepare(new ComponentReader(m));
+                    var eye = Matrix.Invert(Camera.ViewMatrix).TranslationVector;
+                    lods.Update(eye, Camera.VerticalFieldOfView);
                     return true;
                 default:
                     return false;
@@ -146,6 +155,12 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
 
     /// <summary>Клавиатура и мышь из окна редактора.</summary>
     protected virtual void InputChanged(JsonElement state) { }
+
+    private void EditModels(JsonElement message)
+    {
+        if (message.TryGetProperty("models", out var all))
+            foreach (var model in all.EnumerateObject()) Assets.EditModel(model.Name, model.Value);
+    }
 
     private void EditMaterials(JsonElement message)
     {

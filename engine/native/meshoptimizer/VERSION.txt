@@ -1,0 +1,1 @@
+meshoptimizer, Arseny Kapoulkine, MIT. https://github.com/zeux/meshoptimizer, commit a225a57. Только упрощение моделей, без изменений.

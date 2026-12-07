@@ -140,6 +140,19 @@ class HierarchyPanel(QWidget):
             if item_id in self.items:
                 self.items[item_id].setSelected(True)
         self.busy = False
+        self._reveal()
+
+    def _reveal(self):
+        """Выделили в сцене — в дереве раскрыть папки и прокрутить к объекту."""
+        chosen = [i for i in self.doc.selection["scene"] if i in self.items]
+        if not chosen:
+            return
+        item = self.items[chosen[-1]]
+        parent = item.parent()
+        while parent is not None:
+            parent.setExpanded(True)
+            parent = parent.parent()
+        self.tree.scrollToItem(item)
 
     # --- действия человека -> данные ---------------------------------------------
     def _picked(self):

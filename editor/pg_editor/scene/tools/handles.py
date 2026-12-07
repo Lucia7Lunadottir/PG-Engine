@@ -11,6 +11,7 @@ from ...core import picking, scene_ops, shapes, transforms as tf
 from ..drawers import circle
 from .base import Tool
 from .placers import PLACERS, UP
+from .plane_handles import PLANES, plane_handles, slide
 from .spaces import SPACES
 from .select import SelectTool
 
@@ -27,6 +28,15 @@ class Handle:
 
     def distance(self, pos):
         return min((_to_segment(pos, a, b) for a, b in self.lines), default=1e9)
+
+    def draw(self, p, active):
+        color = QColor(self.color)
+        p.setPen(QPen(color.lighter(140) if active else color, 5 if active else 3))
+        for a, b in self.lines:
+            p.drawLine(a, b)
+        if self.tip and self.lines:
+            p.setBrush(color)
+            p.drawEllipse(self.lines[-1][1], 6, 6)
 
 
 def _to_segment(p, a, b):
@@ -108,14 +118,11 @@ class HandleTool(Tool):
     def paint(self, p):
         self.selector.paint(p)
         for handle in self.all_handles():
-            color = QColor(handle.color)
-            active = self.drag and self.drag.name == handle.name
-            p.setPen(QPen(color.lighter(140) if active else color, 5 if active else 3))
-            for a, b in handle.lines:
-                p.drawLine(a, b)
-            if handle.tip and handle.lines:
-                p.setBrush(color)
-                p.drawEllipse(handle.lines[-1][1], 6, 6)
+            handle.draw(p, bool(self.drag) and self.drag.name == handle.name)
+
+    def squares(self):
+        """Квадратики между стрелками."""
+        return list(plane_handles(self.ctx.projector(), self.pivot(), self.directions(), self.length(), COLORS))
 
     def along(self, start, now):
         """На сколько длин ручки сдвинули мышь вдоль неё."""
@@ -138,7 +145,7 @@ class MoveTool(HandleTool):
     GAP = .25
 
     def handles(self):
-        result = list(self.axis_handles(self.directions(), self.GAP))
+        result = [*self.axis_handles(self.directions(), self.GAP), *self.squares()]
         if hub := self.ctx.projector().point(self.pivot()):
             result.append(Handle("free", "#e8dcf4", [(hub - QPointF(7, 0), hub + QPointF(7, 0)),
                                                      (hub - QPointF(0, 7), hub + QPointF(0, 7))], tip=False))
@@ -153,10 +160,24 @@ class MoveTool(HandleTool):
         if self.drag.name == "free":
             snap = self.ctx.snap
             return PLACERS[snap.target if snap.active else "grid"].place(self.ctx, self, item, now)
+        if self.drag.name in PLANES:
+            return self._slid(item, start, now)
         way = self.along(start, now) * self.reach * (1 - self.GAP)
         axis = self.axes[self.drag.name]
         way = self.ctx.space.distance(self.ctx.snap, QVector3D.dotProduct(self.center, axis), way)
         return tf.moved(self.ctx.scene, item, axis * way)
+
+
+    def _slid(self, item, start, now):
+        """Сдвиг сразу по двум осям."""
+        shift = slide(self.ctx.projector(), self.center, self.axes[PLANES[self.drag.name]], start, now)
+        if shift is None:
+            return None
+        total = QVector3D()
+        for name in self.drag.name:
+            axis = self.axes[name]
+            total += axis * self.ctx.space.distance(self.ctx.snap, QVector3D.dotProduct(self.center, axis), QVector3D.dotProduct(shift, axis))
+        return tf.moved(self.ctx.scene, item, total)
 
 
 class RotateTool(HandleTool):
@@ -193,7 +214,7 @@ class ScaleTool(HandleTool):
         return SPACES["local"].axes(self.ctx.scene, self.ids()[-1])
 
     def handles(self):
-        result = list(self.axis_handles(self.directions(), self.GAP))
+        result = [*self.axis_handles(self.directions(), self.GAP), *self.squares()]
         if hub := self.ctx.projector().point(self.pivot()):
             result.append(Handle("all", "#e8dcf4", [(hub + QPointF(-26, 26), hub + QPointF(-62, 62))]))
         return result
@@ -201,7 +222,16 @@ class ScaleTool(HandleTool):
     def changed(self, item, start, now):
         result = {**item, "components": {**item["components"]}}
         t = result["components"]["Transform"] = {**item["components"]["Transform"]}
-        factor = self.ctx.snap.apply(max(.01, 1 + self.along(start, now)), self.ctx.snap.scale) or self.ctx.snap.scale
-        t["Scale"] = [round(v * factor, 5) if self.drag.name in ("all", n) else v
+        stretch = self._outward(start, now) if self.drag.name in PLANES else self.along(start, now)
+        factor = self.ctx.snap.apply(max(.01, 1 + stretch), self.ctx.snap.scale) or self.ctx.snap.scale
+        t["Scale"] = [round(v * factor, 5) if self.drag.name == "all" or n in self.drag.name else v
                       for n, v in zip("xyz", t["Scale"])]
         return result
+
+    def _outward(self, start, now):
+        """На сколько курсор отодвинулся от середины объекта, в долях исходного расстояния."""
+        hub = self.ctx.projector().point(self.center)
+        if hub is None:
+            return 0.0
+        before = math.hypot(start.x() - hub.x(), start.y() - hub.y())
+        return math.hypot(now.x() - hub.x(), now.y() - hub.y()) / max(before, 1.0) - 1

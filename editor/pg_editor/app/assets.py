@@ -1,76 +1,151 @@
-"""Файлы проекта в сцене: материалы и модели."""
+"""Файлы проекта в сцене: модели, материалы, картинки. Перетаскивание откуда угодно."""
 from pathlib import Path
+import shutil
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..core import presets
+from ..core import model_import, presets, schema
 from ..core.asset_files import SUFFIX, MaterialFiles
+from ..core.document import write_file
 from ..core.shapes import learn_model
 from ..engine.blender import ModelConverter
 from ..kit import tr
 from ..panels.console import log
 from ..panels.project import CONVERTIBLE, free_path
 
-MODELS = (".glb", ".gltf")
+MODELS, TEXTURES = (".glb", ".gltf"), (".png", ".jpg", ".jpeg", ".bmp", ".tga")
+# куда кладём файл, брошенный снаружи
+HOMES = {**dict.fromkeys(MODELS + CONVERTIBLE, "Models"), **dict.fromkeys(TEXTURES, "Textures"), SUFFIX: "Materials",
+         **dict.fromkeys((".wav", ".ogg", ".mp3", ".flac"), "Audio"), ".cs": "Scripts"}
 
 
 class AssetActions(QObject):
-    material_opened = pyqtSignal()
+    settings_opened = pyqtSignal(str)       # раздел: materials или models
 
     def __init__(self, doc, workspace, viewport):
         super().__init__(workspace)
         self.doc, self.workspace, self.viewport = doc, workspace, viewport
-        self.files, self.converter = MaterialFiles(), ModelConverter()
-        workspace.project_opened.connect(self.files.open_project)
+        self.files, self.converter, self.place_at = MaterialFiles(), ModelConverter(), None
+        workspace.project_opened.connect(self._project_opened)
         workspace.saving.connect(lambda: self.files.save(doc))
-        self.place_at = None            # куда поставить модель, когда Blender её приготовит
         self.converter.done.connect(self._converted)
         self.converter.failed.connect(lambda key: log.error(str(tr(key))))
 
-    # --- материалы --------------------------------------------------------------
+    def _project_opened(self, folder):
+        self.files.open_project(folder)
+        for model in sorted((Path(folder) / "Models").rglob("*.glb")):
+            if not model.name.startswith(".") and not model_import.settings_path(model).exists():
+                self._import(model)
+
+    # --- снаружи — в проект -------------------------------------------------------------
+    def bring(self, path, folder=None):
+        """Файл проекта: свой — как есть, чужой — копия. None, если скопировать не вышло."""
+        path, project = Path(path), Path(self.workspace.project)
+        if path.resolve().is_relative_to(project.resolve()):
+            return path
+        home = Path(folder) if folder else project / HOMES.get(path.suffix.lower(), "")
+        try:
+            home.mkdir(parents=True, exist_ok=True)
+            target = free_path(home, path.stem, path.suffix)
+            shutil.copy2(path, target)
+        except OSError as error:
+            self.workspace.error("file.save_failed", error)
+            return None
+        log.info("%s %s", tr("assets.added"), target.relative_to(project))
+        return target
+
+    def bring_all(self, paths, folder):
+        """Бросили файлы в панель «Проект»."""
+        for path in map(Path, paths):
+            copy = self.bring(path, folder) if path.is_file() and self.workspace.project else None
+            if copy and copy.suffix.lower() == ".glb":
+                self._import(copy)
+            elif copy and copy.suffix.lower() in CONVERTIBLE:
+                self.convert(copy)
+
+    # --- материалы ------------------------------------------------------------------------
     def new_material(self, folder):
         path = free_path(folder, str(tr("material.name")), SUFFIX)
         try:
             self.files.create(path)
         except OSError as error:
             return self.workspace.error("file.save_failed", error)
-        self.open_material(path)
+        self.open_settings(path)
 
-    def open_material(self, path):
+    def open_settings(self, path):
+        """Щёлкнули по файлу: показать в «Свойствах» его настройки."""
+        suffix = Path(path).suffix.lower()
         try:
-            key = self.files.open(self.doc, path)
+            if suffix == SUFFIX:
+                section, key = "materials", self.files.open(self.doc, path)
+            elif suffix in MODELS:
+                section, key = "models", self.files.open_model(self.doc, path)
+            else:
+                return
         except (OSError, ValueError) as error:
             return self.workspace.error("material.bad", error)
-        self.doc.select("materials", [key])
-        self.material_opened.emit()
+        self.doc.select(section, [key])
+        self.settings_opened.emit(section)
 
-    # --- бросили файл на сцену ------------------------------------------------------
+    def material_for(self, texture):
+        """Материал с этой картинкой; второй раз тот же самый."""
+        path = Path(self.workspace.project) / "Materials" / f"{model_import.safe(texture.stem)}{SUFFIX}"
+        if not path.exists():
+            path.parent.mkdir(exist_ok=True)
+            write_file(path, {**schema.defaults(schema.MATERIAL), "Texture": self.files.key(texture)})
+        return path
+
+    # --- бросили файл на сцену ------------------------------------------------------------------
     def drop(self, path, point, pos):
-        suffix = Path(path).suffix.lower()
+        if not self.workspace.project:
+            return self.workspace.explain("assets.no_project")
+        path = self.bring(path)
+        if path is None:
+            return
+        suffix = path.suffix.lower()
         if suffix in MODELS:
             self.place_model(path, point)
         elif suffix in CONVERTIBLE:
             self.convert(path, point)
+        elif suffix in TEXTURES:
+            self._paint(self.material_for(path), self.viewport.context.pick(pos))
         elif suffix == SUFFIX:
             self._paint(path, self.viewport.context.pick(pos))
         else:
-            self.workspace.place_prefab(path, point)
+            self.workspace.place_prefab(str(path), point)
 
-    def _paint(self, path, target):
+    def _paint(self, material, target):
         if target and "MeshRenderer" in self.doc.data["scene"][target]["components"]:
-            self.doc.patch("edit.material", "scene", target, ["components", "MeshRenderer", "Material"], self.files.key(path))
+            self.doc.patch("edit.material", "scene", target, ["components", "MeshRenderer", "Material"], self.files.key(material))
+
+    # --- модели ---------------------------------------------------------------------------------
+    def _import(self, model):
+        if model.suffix.lower() != ".glb":
+            return
+        try:
+            made = model_import.import_model(self.workspace.project, model)
+        except (OSError, ValueError) as error:
+            return log.error("%s: %s", model.name, error)
+        if made:
+            log.info(str(tr("model.imported", model.name, len(made))))
 
     def place_model(self, path, point):
         if point is None or not self.workspace.project:
             return
-        item = presets.make(self.doc, "model")
-        item["name"] = Path(path).stem
+        path = Path(path)
+        if not model_import.settings_path(path).exists():
+            self._import(path)
+        item, settings = presets.make(self.doc, "model"), model_import.read_settings(path)
+        item["name"] = path.stem
         item["components"]["MeshRenderer"]["Model"] = self.files.key(path)
         item["components"]["Transform"]["Position"] = [round(n, 3) for n in (point.x(), point.y(), point.z())]
+        if settings["Collider"] != "None":
+            item["components"]["Collider"] = {**schema.defaults(schema.COMPONENTS["Collider"]), "Shape": settings["Collider"]}
         presets.add(self.doc, item)
 
     def _converted(self, path):
         log.info("%s %s", tr("model.ready"), path)
+        self._import(Path(path))
         point, self.place_at = self.place_at, None
         if point is not None:
             self.place_model(path, point)

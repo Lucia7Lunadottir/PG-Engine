@@ -1,0 +1,70 @@
+"""Что лежит внутри .glb: материалы и картинки. Саму модель читает движок."""
+from dataclasses import dataclass, field
+import json
+import struct
+
+JSON_CHUNK, BIN_CHUNK = 0x4E4F534A, 0x004E4942
+SUFFIX = {"image/png": ".png", "image/jpeg": ".jpg"}
+
+
+@dataclass
+class GlbMaterial:
+    name: str
+    values: dict                # значения для .pgmat, без картинки
+    image: int | None = None
+
+
+@dataclass
+class Glb:
+    materials: list = field(default_factory=list)
+    images: dict = field(default_factory=dict)      # номер -> (расширение, байты)
+
+
+def _hex(rgb):
+    """Цвет glTF линейный, а «#rrggbb» — нет."""
+    def channel(v):
+        v = min(1.0, max(0.0, float(v)))
+        return round(255 * (v * 12.92 if v <= .0031308 else 1.055 * v ** (1 / 2.4) - .055))
+    return "#{:02x}{:02x}{:02x}".format(*(channel(v) for v in rgb))
+
+
+def _chunks(data):
+    magic, _version, size = struct.unpack_from("<III", data)
+    if magic != 0x46546C67 or size > len(data):
+        raise ValueError("not a .glb file")
+    at, result = 12, {}
+    while at + 8 <= size:
+        length, kind = struct.unpack_from("<II", data, at)
+        result.setdefault(kind, data[at + 8:at + 8 + length])
+        at += 8 + length
+    return json.loads(result[JSON_CHUNK]), result.get(BIN_CHUNK, b"")
+
+
+def read(path):
+    """ValueError, если файл испорчен."""
+    try:
+        with open(path, "rb") as f:
+            tree, binary = _chunks(f.read())
+        result = Glb()
+        for number, image in enumerate(tree.get("images", [])):
+            if "bufferView" in image and image.get("mimeType") in SUFFIX:
+                view = tree["bufferViews"][image["bufferView"]]
+                start = view.get("byteOffset", 0)
+                result.images[number] = (SUFFIX[image["mimeType"]], binary[start:start + view["byteLength"]])
+        for number, material in enumerate(tree.get("materials", [])):
+            result.materials.append(_material(tree, number, material))
+        return result
+    except (KeyError, IndexError, TypeError, struct.error, UnicodeDecodeError) as error:
+        raise ValueError(f"bad .glb: {error!r}") from error
+
+
+def _material(tree, number, material):
+    look = material.get("pbrMetallicRoughness", {})
+    color, glow = look.get("baseColorFactor", [1, 1, 1, 1]), material.get("emissiveFactor", [0, 0, 0])
+    values = {"Color": _hex(color[:3]), "Metallic": float(look.get("metallicFactor", 1)), "Roughness": float(look.get("roughnessFactor", 1)),
+              "Opacity": float(color[3]) if material.get("alphaMode") == "BLEND" else 1.0}
+    if any(glow):
+        values |= {"Emission": _hex(glow), "EmissionPower": 1.0}
+    texture = look.get("baseColorTexture")
+    image = tree["textures"][texture["index"]].get("source") if texture else None
+    return GlbMaterial(material.get("name") or f"Material {number + 1}", values, image)

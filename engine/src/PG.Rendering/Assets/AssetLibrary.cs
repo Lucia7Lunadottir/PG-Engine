@@ -11,7 +11,9 @@ public sealed class AssetLibrary
     private readonly FileCache<Texture> textures;
     private readonly FileCache<LoadedModel> models;
     private readonly FileCache<JsonDocument> materialFiles;
+    private readonly FileCache<JsonDocument> modelFiles;
     private readonly Dictionary<string, JsonElement> edited = [];
+    private readonly Dictionary<string, ModelSettings> editedModels = [];
 
     public AssetLibrary(GraphicsDevice device, Materials materials)
     {
@@ -19,9 +21,10 @@ public sealed class AssetLibrary
         Materials = materials;
         textures = new(files, (_, path) => TextureLoader.Load(device, File.ReadAllBytes(path)));
         materialFiles = new(files, (_, path) => JsonDocument.Parse(File.ReadAllBytes(path)));
+        modelFiles = new(files, (_, path) => JsonDocument.Parse(File.ReadAllBytes(path)));
         models = new(files, (name, path) =>
         {
-            var model = loader.Load(path);
+            var model = loader.Load(path, Settings(name));
             ModelLoaded?.Invoke(name, model);
             return model;
         });
@@ -38,14 +41,37 @@ public sealed class AssetLibrary
         textures.Clear();
         models.Clear();
         materialFiles.Clear();
+        modelFiles.Clear();
         edited.Clear();
+        editedModels.Clear();
+    }
+
+    /// <summary>Настройки модели правят в редакторе.</summary>
+    public void EditModel(string name, JsonElement values)
+    {
+        var settings = ModelSettings.Read(values);
+        if (!settings.SameShape(Settings(name))) models.Forget(name);
+        editedModels[name] = settings;
+    }
+
+    public ModelSettings Settings(string name)
+    {
+        if (editedModels.TryGetValue(name, out var now)) return now;
+        return modelFiles.Get(name + ".pgmodel") is { } file ? ModelSettings.Read(file.RootElement) : new ModelSettings();
     }
 
     /// <summary>Материал правят в редакторе, в файл он ещё не записан.</summary>
     public void Edit(string name, JsonElement values) => edited[name] = values.Clone();
 
     /// <summary>Проверить, не пересохранили ли файлы в других программах.</summary>
-    public bool Refresh() => textures.ForgetChanged() | models.ForgetChanged() | materialFiles.ForgetChanged();
+    public bool Refresh() => textures.ForgetChanged() | models.ForgetChanged() | materialFiles.ForgetChanged() | RefreshSettings();
+
+    private bool RefreshSettings()
+    {
+        bool changed = modelFiles.ForgetChanged();
+        if (changed) models.Clear();        // настройки влияют на то, как модель прочитана
+        return changed;
+    }
 
     public LoadedModel? Model(string name) => models.Get(name);
 

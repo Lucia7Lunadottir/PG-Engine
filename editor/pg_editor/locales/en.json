@@ -253,5 +253,8 @@
  "inspector.code": "Open the component's code",
  "play.pause": "Pause",
  "play.step": "Step One Frame",
- "play.free": "Free Aspect"
+ "play.free": "Free Aspect",
+ "assets.added": "Added to the project:",
+ "assets.no_project": "Open a project first: files live in its folder.",
+ "model.imported": "{0}: created {1} materials and textures."
 }

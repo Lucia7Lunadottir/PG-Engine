@@ -145,7 +145,7 @@ def test_material_lives_in_its_own_file(project, tmp_path):     # noqa: F811
     assert "Color" not in shown and "Material" in shown          # цвет теперь в материале
     bad = tmp_path / "bad.pgmat"
     bad.write_text("мусор")
-    win.assets.open_material(bad)
+    win.assets.open_settings(bad)
     assert win.told
 
 
@@ -158,3 +158,135 @@ def test_file_field_accepts_only_project_files(project, tmp_path):      # noqa: 
     assert editor._use(str(tmp_path / "Models/a.glb"))
     i = win.doc.selection["scene"][0]
     assert win.doc.data["scene"][i]["components"]["MeshRenderer"]["Model"] == "Models/a.glb"
+
+
+# --- импорт модели ---------------------------------------------------------------------------
+@pytest.fixture(scope="module")
+def painted_glb(tmp_path_factory):
+    """Модель из Blender с двумя материалами, у одного картинка."""
+    folder = tmp_path_factory.mktemp("glb")
+    png(folder / "red.png", (255, 0, 0))
+    script = f"""
+import bpy
+bpy.ops.wm.read_factory_settings(use_empty=True)
+for n, (name, color) in enumerate((("Body", (0, 0, 1, 1)), ("Skin", (1, 1, 1, 1)))):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=48, location=(n * 3, 0, 1))
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    b = next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
+    b.inputs["Base Color"].default_value = color; b.inputs["Roughness"].default_value = .3
+    if name == "Skin":
+        t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load({str(folder / "red.png")!r})
+        m.node_tree.links.new(t.outputs["Color"], b.inputs["Base Color"])
+    bpy.context.object.data.materials.append(m)
+bpy.ops.export_scene.gltf(filepath={str(folder / "Pony.glb")!r}, export_format="GLB")
+"""
+    subprocess.run(["blender", "--background", "--factory-startup", "--python-expr", script], check=True, capture_output=True, timeout=60)
+    return folder / "Pony.glb"
+
+
+@blender
+def test_model_from_file_manager_brings_materials_and_textures(project, tmp_path, painted_glb):      # noqa: F811
+    win = project
+    win.assets.drop(str(painted_glb), QVector3D(0, 0, 0), QPointF())
+    assert (tmp_path / "Models/Pony.glb").exists()               # скопировалась в проект
+    skin, body = (json.loads((tmp_path / f"Materials/Pony/{n}.pgmat").read_text()) for n in ("Skin", "Body"))
+    assert skin["Texture"] == "Textures/Pony/Skin.png" and (tmp_path / skin["Texture"]).read_bytes()[:4] == b"\x89PNG"
+    assert body["Color"] == "#0000ff" and abs(body["Roughness"] - .3) < .01 and body["Texture"] == ""
+    links = json.loads((tmp_path / "Models/Pony.glb.pgmodel").read_text())["Materials"]
+    assert links == {"Body": "Materials/Pony/Body.pgmat", "Skin": "Materials/Pony/Skin.pgmat"}
+    # повторный импорт правки человека не трогает
+    (tmp_path / "Materials/Pony/Body.pgmat").write_text(json.dumps({**body, "Color": "#123456"}))
+    win.workspace.show_project(tmp_path)
+    win.assets.place_model(tmp_path / "Models/Pony.glb", QVector3D())
+    assert json.loads((tmp_path / "Materials/Pony/Body.pgmat").read_text())["Color"] == "#123456"
+
+
+@blender
+@built
+def test_editing_model_material_changes_picture(real, tmp_path, painted_glb):            # noqa: F811
+    from pg_editor.core import model_import
+    (tmp_path / "Models").mkdir()
+    shutil.copy(painted_glb, tmp_path / "Models/Pony.glb")
+    model_import.import_model(tmp_path, tmp_path / "Models/Pony.glb")
+    assert not is_red(show(real, tmp_path, Model="Models/Pony.glb"), CENTRE)             # синий шар
+    key = "Materials/Pony/Body.pgmat"
+    real.doc.data["materials"][key] = json.loads((tmp_path / key).read_text())
+    real.doc.patch("x", "materials", key, ["Color"], "#ff0000")
+    assert is_red(shoot(real, OrbitCamera(), 2), CENTRE)
+
+
+@blender
+@built
+def test_model_settings_scale_and_lod(real, tmp_path, painted_glb):                      # noqa: F811
+    from pg_editor.core import model_import
+    (tmp_path / "Models").mkdir()
+    shutil.copy(painted_glb, tmp_path / "Models/Pony.glb")
+    model_import.import_model(tmp_path, tmp_path / "Models/Pony.glb")
+    key, told = "Models/Pony.glb", []
+    real.model.connect(told.append)
+    show(real, tmp_path, Model=key)
+    real.doc.data["models"][key] = model_import.read_settings(tmp_path / key)
+    real.doc.patch("x", "models", key, ["Scale"], 3.0)
+    shoot(real, OrbitCamera(), 2)
+    height = [m["max"][1] - m["min"][1] for m in told]
+    assert abs(height[-1] / height[0] - 3) < .01
+    # далеко и близко, туда и обратно: не падает и модель на месте
+    camera = OrbitCamera()
+    for distance in (4, 40, 300, 12, 900, 12):
+        camera.distance = float(distance)
+        image = shoot(real, camera, 2)
+    assert QColor(image.pixel(200, 150)).blue() > 40
+    for levels in (0, 5):
+        real.doc.patch("x", "models", key, ["LodLevels"], levels)
+        shoot(real, camera, 2)
+
+
+def test_texture_on_object_makes_material(project, tmp_path):    # noqa: F811
+    win = project
+    outside = tmp_path.parent / f"{tmp_path.name}-desk"
+    png(outside / "Grass.png", (0, 255, 0))
+    cube = place(win, "cube", 0, .5, 0)
+    win.viewport.camera.target = QVector3D(0, .5, 0)
+    win.assets.drop(str(outside / "Grass.png"), None, screen(win, QVector3D(0, .5, 0)))
+    material = win.doc.data["scene"][cube]["components"]["MeshRenderer"]["Material"]
+    assert material == "Materials/Grass.pgmat"
+    assert json.loads((tmp_path / material).read_text())["Texture"] == "Textures/Grass.png"
+    win.doc.undo.undo()
+    assert win.doc.data["scene"][cube]["components"]["MeshRenderer"]["Material"] == ""
+    shutil.rmtree(outside)
+
+
+def test_files_dropped_into_project_panel_are_copied(project, tmp_path):                 # noqa: F811
+    from PyQt6.QtCore import QMimeData, Qt, QUrl
+    from PyQt6.QtGui import QDropEvent
+    win = project
+    outside = tmp_path.parent / f"{tmp_path.name}-desk"
+    png(outside / "A.png", (1, 2, 3))
+    win.files.enter(tmp_path / "Textures")
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(outside / "A.png"))])
+    for _ in range(2):                                           # второй раз не затирает, а даёт новое имя
+        drop = QDropEvent(QPointF(400, 300), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        assert win.files.eventFilter(win.files.tiles.viewport(), drop)
+    assert sorted(p.name for p in (tmp_path / "Textures").iterdir()) == ["A 2.png", "A.png"]
+    assert (outside / "A.png").exists()                          # исходник остался на месте
+    shutil.rmtree(outside)
+
+
+@blender
+def test_click_on_model_shows_its_settings(project, tmp_path, painted_glb):              # noqa: F811
+    win = project
+    win.assets.bring_all([str(painted_glb)], str(tmp_path / "Models"))
+    win.files.picked.emit(str(tmp_path / "Models/Pony.glb"))
+    assert win.inspector.section == "models"
+    next(e for p, e in win.inspector.editors if p[-1] == "Scale").box.setValue(2)
+    win.workspace.save()
+    saved = json.loads((tmp_path / "Models/Pony.glb.pgmodel").read_text())
+    assert saved["Scale"] == 2 and "Body" in saved["Materials"]
+
+
+@pytest.mark.parametrize("data", [b"", b"junk" * 10, struct.pack("<III", 0x46546C67, 2, 20) + struct.pack("<II", 4, 0x4E4F534A) + b"{}  "])
+def test_bad_glb_is_survived(project, tmp_path, data):           # noqa: F811
+    (tmp_path / "Models/bad.glb").write_bytes(data)
+    project.workspace.show_project(tmp_path)
+    project.assets.place_model(tmp_path / "Models/bad.glb", QVector3D())

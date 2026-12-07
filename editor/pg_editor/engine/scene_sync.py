@@ -23,7 +23,7 @@ class SceneSync(EngineProcess):
 
     def _reset(self):
         self.pending.clear()
-        self.send(type="reset", actions=self._actions(), entities=self.doc.data["scene"], materials=self.doc.data["materials"],
+        self.send(type="reset", actions=self._actions(), entities=self.doc.data["scene"], materials=self.doc.data["materials"], models=self.doc.data["models"],
                   **({"project": self.project} if self.project else {}))
 
     def request(self, **view):
@@ -41,6 +41,8 @@ class SceneSync(EngineProcess):
             self.pending |= ids             # отправим разом перед кадром: мышь двигается чаще, чем рисуются кадры
         elif section == "input":
             self.send(type="actions", actions=self._actions())
+        elif section == "models":
+            self.send(type="models", models={i: v for i, v in items.items() if v})
         elif section == "materials":
             self.send(type="materials", materials={i: v for i, v in items.items() if v})
 

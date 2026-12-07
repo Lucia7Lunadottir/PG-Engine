@@ -1,0 +1,39 @@
+using System.Numerics;
+using System.Text.Json;
+using PG.Core;
+
+namespace PG.Rendering.Assets;
+
+/// <summary>Настройки импорта модели: файл .pgmodel рядом с ней.</summary>
+public sealed record ModelSettings
+{
+    public float Scale { get; init; } = 1f;
+    public Quaternion Rotation { get; init; } = Quaternion.Identity;
+    public int LodLevels { get; init; } = 3;
+    public float LodQuality { get; init; } = .5f;
+
+    /// <summary>Название материала внутри модели -> файл .pgmat.</summary>
+    public IReadOnlyDictionary<string, string> Materials { get; init; } = new Dictionary<string, string>();
+
+    public static ModelSettings Read(JsonElement json)
+    {
+        var c = new ComponentReader(json);
+        var links = new Dictionary<string, string>();
+        if (json.ValueKind == JsonValueKind.Object && json.TryGetProperty("Materials", out var all) && all.ValueKind == JsonValueKind.Object)
+            foreach (var pair in all.EnumerateObject())
+                if (pair.Value.ValueKind == JsonValueKind.String) links[pair.Name] = pair.Value.GetString()!;
+        var turn = c.Vector("Rotation", Vector3.Zero) * (MathF.PI / 180f);
+        return new ModelSettings
+        {
+            Scale = Math.Max(.0001f, c.Float("Scale", 1f)),
+            Rotation = Quaternion.CreateFromYawPitchRoll(turn.Y, turn.X, turn.Z),
+            LodLevels = Math.Clamp((int)c.Float("LodLevels", 3), 0, 5),
+            LodQuality = Math.Clamp(c.Float("LodQuality", .5f), .1f, .9f),
+            Materials = links,
+        };
+    }
+
+    /// <summary>Изменилось то, из-за чего модель надо читать заново.</summary>
+    public bool SameShape(ModelSettings other) =>
+        Scale == other.Scale && Rotation == other.Rotation && LodLevels == other.LodLevels && LodQuality == other.LodQuality;
+}

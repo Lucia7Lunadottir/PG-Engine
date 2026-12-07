@@ -12,13 +12,16 @@ class SelectTool(Tool):
     def __init__(self, context):
         super().__init__(context)
         self.start = self.now = None
-        self.additive = False
+        self.kept = []
 
     def press(self, pos, additive):
-        self.start, self.now, self.additive = pos, pos, additive
+        self.start, self.now = pos, pos
+        self.kept = list(self.ctx.doc.selection["scene"]) if additive else []
 
     def move(self, pos):
         self.now = pos
+        if self.start is not None and (pos - self.start).manhattanLength() > 6:
+            self._select_box(pos)               # видно сразу, не отпуская мышь
 
     def release(self, pos):
         if self.start is None:
@@ -26,15 +29,17 @@ class SelectTool(Tool):
         if (pos - self.start).manhattanLength() <= 6:
             self._click(pos)
         else:
-            box = QRectF(self.start, pos).normalized()
-            inside = [i for i, at in self.ctx.visible_points() if box.contains(at)]
-            old = self.ctx.doc.selection["scene"] if self.additive else []
-            self.ctx.doc.select("scene", old + [i for i in inside if i not in old])
+            self._select_box(pos)
         self.cancel()
+
+    def _select_box(self, pos):
+        box = QRectF(self.start, pos).normalized()
+        inside = [i for i, at in self.ctx.visible_points() if box.contains(at)]
+        self.ctx.doc.select("scene", self.kept + [i for i in inside if i not in self.kept])
 
     def _click(self, pos):
         hit = self.ctx.pick(pos)
-        chosen = list(self.ctx.doc.selection["scene"]) if self.additive else []
+        chosen = list(self.kept)
         if hit in chosen:
             chosen.remove(hit)
         elif hit:

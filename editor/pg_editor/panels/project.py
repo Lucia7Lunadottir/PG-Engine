@@ -31,7 +31,8 @@ class ProjectPanel(QWidget):
     place_prefab = pyqtSignal(str)
     script_requested = pyqtSignal(str)
     open_script = pyqtSignal(str)
-    open_material = pyqtSignal(str)
+    picked = pyqtSignal(str)                    # щёлкнули по файлу
+    files_dropped = pyqtSignal(list, str)       # файлы снаружи, в какую папку
     place_model = pyqtSignal(str)
     convert_requested = pyqtSignal(str)
     material_requested = pyqtSignal(str)
@@ -67,6 +68,13 @@ class ProjectPanel(QWidget):
 
     def eventFilter(self, watched, event):
         kinds = QEvent.Type
+        if event.type() in (kinds.DragEnter, kinds.DragMove, kinds.Drop) and self._is_foreign(event):
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+            if event.type() == kinds.Drop:
+                view = self.tiles if watched is self.tiles.viewport() else self.tree
+                self.files_dropped.emit([u.toLocalFile() for u in event.mimeData().urls()], str(self._folder_at(view, event.position().toPoint())))
+            return True
         if event.type() in (kinds.DragEnter, kinds.DragMove, kinds.Drop) and event.mimeData().hasFormat(ENTITY):
             event.setDropAction(Qt.DropAction.CopyAction)       # не Move: иначе дерево сцены удалит строку
             event.accept()
@@ -74,6 +82,16 @@ class ProjectPanel(QWidget):
                 QTimer.singleShot(0, self.entity_dropped.emit)  # когда перетаскивание совсем закончится
             return True
         return super().eventFilter(watched, event)
+
+    def _is_foreign(self, event):
+        """Файлы из проводника, а не из самой этой панели."""
+        paths = [Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()]
+        return bool(self.root and paths) and not any(p.is_relative_to(self.root) for p in paths)
+
+    def _folder_at(self, view, pos):
+        index = view.indexAt(pos)
+        path = Path(self.model.filePath(index)) if index.isValid() else (self.folder if view is self.tiles else self.root)
+        return path if path.is_dir() else path.parent
 
     def _icons(self):
         self.icons = FileIcons()                # храним сами: модель её не держит
@@ -101,6 +119,7 @@ class ProjectPanel(QWidget):
             view.viewport().installEventFilter(self)
             view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             view.customContextMenuRequested.connect(lambda pos, v=view: self._menu(v, pos))
+            view.clicked.connect(lambda index: self.picked.emit(self.model.filePath(index)))
             view.doubleClicked.connect(lambda index, v=view: self._open(v, index))
             self.views.addWidget(view)
 
@@ -174,7 +193,7 @@ class ProjectPanel(QWidget):
         elif path.suffix == ".pgprefab":
             self.place_prefab.emit(str(path))
         elif path.suffix == ".pgmat":
-            self.open_material.emit(str(path))
+            self.picked.emit(str(path))
         elif path.suffix.lower() in (".glb", ".gltf"):
             self.place_model.emit(str(path))
         elif path.suffix.lower() in CONVERTIBLE:
@@ -185,9 +204,8 @@ class ProjectPanel(QWidget):
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def _menu(self, view, pos):
-        index = view.indexAt(pos)
-        path = Path(self.model.filePath(index)) if index.isValid() else (self.folder if view is self.tiles else self.root)
-        folder = path if path.is_dir() else path.parent
+        index, folder = view.indexAt(pos), self._folder_at(view, pos)
+        path = Path(self.model.filePath(index)) if index.isValid() else folder
         menu = QMenu(self)
         menu.addAction(str(tr("folder.new")), lambda: self.new_folder(folder))
         menu.addAction(str(tr("material.new")), lambda: self.material_requested.emit(str(folder)))

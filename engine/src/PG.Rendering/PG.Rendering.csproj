@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../PG.Core/PG.Core.csproj" />
+    <None Include="../../native/build/libpgmesh.so" Link="libpgmesh.so" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="SharpGLTF.Core" Version="1.0.7" />
     <PackageReference Include="StbImageSharp" Version="2.30.16" />
     <PackageReference Include="Stride.Engine" Version="$(StrideVersion)" />
