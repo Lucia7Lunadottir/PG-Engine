@@ -1,4 +1,6 @@
 """Кнопка «Играть»: собрать скрипты, запустить игру, остановить."""
+from pathlib import Path
+
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from ..core import scene_ops
@@ -58,6 +60,8 @@ class PlayController(QObject):
             return
         if self._has_scripts():
             self._build(play=False)
+        elif self.workspace.project and any((Path(self.workspace.project) / "Editor").rglob("*.cs")):
+            self.builder.built.emit()       # кода игры нет, но есть расширения редактора
         else:
             log.warning(str(tr("scripts.none")))
 

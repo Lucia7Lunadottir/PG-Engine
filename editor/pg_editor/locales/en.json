@@ -364,5 +364,12 @@
  "animator.lost": "Not converted:",
  "picker.kind_file": "file",
  "picker.kind_entity": "object",
- "picker.kind_clip": "animation"
+ "picker.kind_clip": "animation",
+ "ext.menu": "Extensions",
+ "ext.new": "New C# extension",
+ "ext.restart": "Restart extensions",
+ "ext.made": "Extension created. Press Ctrl+B to build:",
+ "ext.failed": "Editor extensions did not build. See errors above.",
+ "ext.ended": "Editor extensions closed unexpectedly. Ctrl+B starts them again.",
+ "ext.hung": "An extension has not responded for 10 seconds. View → Restart extensions."
 }

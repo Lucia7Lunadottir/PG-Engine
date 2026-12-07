@@ -9,7 +9,8 @@ from ..kit import tr
 from ..panels.console import log
 from ..panels.project import free_path
 from ..panels.xml_panel import XmlPanel
-from .remote_commands import RemoteCommands, RemoteError
+from .remote_base import RemoteError
+from .remote_commands import RemoteCommands
 
 FOLDER = "Editor"
 

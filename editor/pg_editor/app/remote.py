@@ -10,7 +10,8 @@ from PyQt6.QtCore import QObject
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 
 from ..panels.console import log
-from .remote_commands import RemoteCommands, RemoteError, announce, describe
+from .remote_base import RemoteError
+from .remote_commands import RemoteCommands, announce, describe
 
 MAX_REQUEST = 1 << 20
 

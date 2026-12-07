@@ -29,6 +29,7 @@ class InspectorPanel(QScrollArea):
     def __init__(self, doc):
         super().__init__()
         self.doc, self.section, self.ids, self.project = doc, "scene", [], None
+        self.extensions = None              # расширения на C#: рисуют своё под полями компонента
         self.folded_headers = set()         # свёрнутые разделы компонентов
         self.locked = None                  # (раздел, [объекты]), если закрепили
         self.signature, self.cards, self.folded, self.merge = None, [], set(), (None, 0.0, 0)
@@ -187,6 +188,8 @@ class InspectorPanel(QScrollArea):
         card.code_wanted.connect(self.code_wanted)
         card.folded.connect(lambda name, on: (self.folded.add if on else self.folded.discard)(name))
         self.cards.append(card)
+        if self.extensions and len(ids) == 1 and group.path[:1] == ("components",) and (view := self.extensions.inspector_view(group.title, ids[0])):
+            card.body.layout().addWidget(view)
         return card
 
     # --- экран -> данные ------------------------------------------------------------

@@ -9,6 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="../PG.Rendering/PG.Rendering.csproj" />
     <ProjectReference Include="../PG.Game/PG.Game.csproj" />
+    <ProjectReference Include="../PG.Editor/PG.Editor.csproj" />
     <ProjectReference Include="../PG.Devices/PG.Devices.csproj" />
     <ProjectReference Include="../PG.Physics/PG.Physics.csproj" />
     <!-- не подключаем, а только собираем и кладём рядом: генератор нужен проектам игр -->

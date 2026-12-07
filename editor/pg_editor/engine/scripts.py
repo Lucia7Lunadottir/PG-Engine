@@ -193,6 +193,10 @@ class ScriptBuilder(QObject):
         if code != 0:
             known = any(kind == "error" for _f, _l, kind, _n, _t in found)
             return self._fail("" if known else (out + err).strip()[-1500:])
+        self._after()
+
+    def _after(self):
+        """Собралось: узнать, какие в игре компоненты."""
         self._run([str(self.host), "--describe", str(game_dll(self.project))], self._described)
 
     def _described(self, code, out, err):

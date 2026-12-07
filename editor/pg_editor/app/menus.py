@@ -95,6 +95,8 @@ class Menus:
         self.mine = self._menu("panels.menu", menu)
         self.mine.aboutToShow.connect(self._fill_mine)
         self._action(menu, "inspector.another", self.window.search.new_inspector)
+        self._action(menu, "ext.new", self.window.extensions.new)
+        self._action(menu, "ext.restart", lambda: self.window.extensions.project and self.window.extensions.process and self.window.extensions.start())
         self._action(menu, "panels.new", self.window.panels.new)
         self._action(menu, "view.reset", self.window.reset_layout)
         place = self.window.game_place

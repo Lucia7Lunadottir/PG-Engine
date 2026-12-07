@@ -57,6 +57,7 @@ class Document(QObject):
     def __init__(self):
         super().__init__()
         self.undo = QUndoStack(self)
+        self.quiet, self.unsaid_changes, self.unsaid_selection = False, {}, set()
         self.path = None
         self.data = {s: {} for s in SECTIONS}
         self.selection = {s: [] for s in SECTIONS}
@@ -85,16 +86,42 @@ class Document(QObject):
                 items.pop(item_id, None)
             else:
                 items[item_id] = value
-        self.changed.emit(section, set(values))
+        self._tell_changed(section, set(values))
         kept = [i for i in self.selection[section] if i in items]
         if kept != self.selection[section]:
             self.select(section, kept)
+
+    # --- много правок разом -------------------------------------------
+    def hold(self):
+        """Дальше пойдёт много правок: панели узнают о них разом, в release()."""
+        self.quiet = True
+
+    def release(self):
+        self.quiet = False
+        changes, self.unsaid_changes = self.unsaid_changes, {}
+        chosen, self.unsaid_selection = self.unsaid_selection, set()
+        for section, ids in changes.items():
+            self.changed.emit(section, ids)
+        for section in chosen:
+            self.selected.emit(section)
+
+    def _tell_changed(self, section, ids):
+        if self.quiet:
+            self.unsaid_changes.setdefault(section, set()).update(ids)
+        else:
+            self.changed.emit(section, ids)
+
+    def _tell_selected(self, section):
+        if self.quiet:
+            self.unsaid_selection.add(section)
+        else:
+            self.selected.emit(section)
 
     def select(self, section, ids):
         ids = list(ids)
         if ids != self.selection[section]:
             self.selection[section] = ids
-            self.selected.emit(section)
+            self._tell_selected(section)
 
     def ordered(self, section):
         return sorted(self.data[section].items(), key=lambda pair: pair[1].get("order", 0))

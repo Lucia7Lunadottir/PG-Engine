@@ -1,0 +1,109 @@
+"""Команды пульта, которые меняют сцену. Все идут через документ: отменяются Ctrl+Z."""
+from ..core import component_ops, presets, scene_ops, schema
+from ..core.document import replaced
+from .remote_base import RemoteError, command, edit
+
+
+class EditCommands:
+    doc = window = None             # даёт RemoteCommands
+
+    def _entity(self, id):
+        if id not in self.doc.data["scene"]:
+            raise RemoteError(f"no entity {id!r}")
+        return self.doc.data["scene"][id]
+
+    @edit
+    def create(self, preset, name=None, position=None, parent=None):
+        """Create an entity from a preset. Returns its id."""
+        if preset not in presets.PRESETS:
+            raise RemoteError(f"unknown preset {preset!r}; known: {', '.join(presets.PRESETS)}")
+        if parent is not None:
+            self._entity(parent)
+        item = presets.make(self.doc, preset, parent)
+        if name:
+            item["name"] = str(name)
+        if position is not None:
+            item["components"]["Transform"]["Position"] = self._checked("Transform", "Position", position)
+        return presets.add(self.doc, item)
+
+    @staticmethod
+    def _checked(component, field, value):
+        spec = next((f for f in schema.COMPONENTS.get(component, ()) if f.name == field), None)
+        if spec is None:
+            raise RemoteError(f"no field {component}.{field}")
+        if spec.kind == "int" and isinstance(value, float) and value.is_integer():
+            value = int(value)
+        if spec.kind == "vec3" and isinstance(value, list):
+            value = [round(v, 5) if isinstance(v, float) else v for v in value]      # из C# числа приходят с хвостами
+        if not schema.valid(value, spec) or (spec.options and spec.kind == "enum" and value not in spec.options):
+            raise RemoteError(f"{component}.{field} is {spec.kind}" + (f", one of {list(spec.options)}" if spec.options else ""))
+        return value
+
+    @edit
+    def set(self, id, component, field, value):
+        """Change one field of a component."""
+        entity = self._entity(id)
+        if component not in entity["components"]:
+            raise RemoteError(f"entity has no {component}; use add_component")
+        self.doc.patch("agent", "scene", id, ("components", component, field), self._checked(component, field, value))
+
+    @edit
+    def add_component(self, id, component):
+        """Add a component with default values."""
+        if component not in schema.COMPONENTS:
+            raise RemoteError(f"unknown component {component!r}")
+        if component not in self._entity(id)["components"]:
+            self.doc.edit("agent", "scene", {id: replaced(self._entity(id), ("components", component), schema.defaults(schema.COMPONENTS[component]))})
+
+    @command
+    def selection(self):
+        """Ids of selected entities."""
+        return [i for i in self.doc.selection["scene"] if i in self.doc.data["scene"] and not self.doc.data["scene"][i]["folder"]]
+
+    @command
+    def exists(self, id):
+        """Whether the entity is in the scene."""
+        return id in self.doc.data["scene"]
+
+    @edit
+    def remove_component(self, id, component):
+        """Remove a component (not Transform)."""
+        if component == "Transform" or component not in self._entity(id)["components"]:
+            raise RemoteError(f"cannot remove {component}")
+        component_ops.remove(self.doc, [id], component)
+
+    @edit
+    def set_active(self, id, active):
+        """Switch an entity on or off."""
+        self._entity(id)
+        self.doc.patch("agent", "scene", id, ("active",), bool(active))
+
+    @edit
+    def set_parent(self, id, parent=None):
+        """Move an entity inside another one (or to the root)."""
+        self._entity(id)
+        if parent is not None:
+            self._entity(parent)
+        scene_ops.reparent(self.doc, [id], parent, "into")
+
+    @command
+    def menu(self, path):
+        """Run a menu item of a C# editor extension, e.g. 'Мои/MyWindow'."""
+        self.window.extensions.run_menu(path)
+
+    @edit
+    def rename(self, id, name):
+        """Rename an entity."""
+        self._entity(id)
+        self.doc.patch("agent", "scene", id, ("name",), str(name))
+
+    @edit
+    def delete(self, id):
+        """Delete an entity and its children. Undoable."""
+        self._entity(id)
+        self.doc.delete("agent", "scene", [id])
+
+    @command
+    def select(self, ids):
+        """Select entities so the person sees them."""
+        self.doc.select("scene", [i for i in ids if self._entity(i)])

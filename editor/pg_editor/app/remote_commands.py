@@ -8,20 +8,9 @@ import tempfile
 import uuid
 
 from ..core import presets, schema
-from ..core.document import replaced
 from ..panels.console import log
-
-COMMANDS = {}
-
-
-class RemoteError(ValueError):
-    """Понятная агенту причина отказа."""
-
-
-def command(method):
-    COMMANDS[method.__name__] = method
-    return method
-
+from .remote_base import COMMANDS, RemoteError, command
+from .remote_edits import EditCommands
 
 def describe():
     """[{name, description, parameters: {имя: обязателен}}]"""
@@ -30,7 +19,7 @@ def describe():
             for name, method in COMMANDS.items()]
 
 
-class RemoteCommands:
+class RemoteCommands(EditCommands):
     def __init__(self, window):
         self.window, self.doc, self.history = window, window.doc, []
         window.console.written.connect(lambda level, text: self.history.append({"level": level, "text": text}))
@@ -43,11 +32,6 @@ class RemoteCommands:
         except TypeError as error:
             raise RemoteError(str(error)) from error
         return COMMANDS[name](self, **arguments)
-
-    def _entity(self, id):
-        if id not in self.doc.data["scene"]:
-            raise RemoteError(f"no entity {id!r}")
-        return self.doc.data["scene"][id]
 
     # --- смотреть ---------------------------------------------------------------
     @command
@@ -96,63 +80,7 @@ class RemoteCommands:
         views[what].grab().save(str(path))
         return str(path)
 
-    # --- менять -----------------------------------------------------------------
-    @command
-    def create(self, preset, name=None, position=None, parent=None):
-        """Create an entity from a preset. Returns its id."""
-        if preset not in presets.PRESETS:
-            raise RemoteError(f"unknown preset {preset!r}; known: {', '.join(presets.PRESETS)}")
-        if parent is not None:
-            self._entity(parent)
-        item = presets.make(self.doc, preset, parent)
-        if name:
-            item["name"] = str(name)
-        if position is not None:
-            item["components"]["Transform"]["Position"] = self._checked("Transform", "Position", position)
-        return presets.add(self.doc, item)
-
-    @staticmethod
-    def _checked(component, field, value):
-        spec = next((f for f in schema.COMPONENTS.get(component, ()) if f.name == field), None)
-        if spec is None:
-            raise RemoteError(f"no field {component}.{field}")
-        if not schema.valid(value, spec) or (spec.options and spec.kind == "enum" and value not in spec.options):
-            raise RemoteError(f"{component}.{field} is {spec.kind}" + (f", one of {list(spec.options)}" if spec.options else ""))
-        return value
-
-    @command
-    def set(self, id, component, field, value):
-        """Change one field of a component."""
-        entity = self._entity(id)
-        if component not in entity["components"]:
-            raise RemoteError(f"entity has no {component}; use add_component")
-        self.doc.patch("agent", "scene", id, ("components", component, field), self._checked(component, field, value))
-
-    @command
-    def add_component(self, id, component):
-        """Add a component with default values."""
-        if component not in schema.COMPONENTS:
-            raise RemoteError(f"unknown component {component!r}")
-        if component not in self._entity(id)["components"]:
-            self.doc.edit("agent", "scene", {id: replaced(self._entity(id), ("components", component), schema.defaults(schema.COMPONENTS[component]))})
-
-    @command
-    def rename(self, id, name):
-        """Rename an entity."""
-        self._entity(id)
-        self.doc.patch("agent", "scene", id, ("name",), str(name))
-
-    @command
-    def delete(self, id):
-        """Delete an entity and its children. Undoable."""
-        self._entity(id)
-        self.doc.delete("agent", "scene", [id])
-
-    @command
-    def select(self, ids):
-        """Select entities so the person sees them."""
-        self.doc.select("scene", [i for i in ids if self._entity(i)])
-
+    # --- остальное ---------------------------------------------------------------
     @command
     def undo(self):
         """Undo the last edit."""

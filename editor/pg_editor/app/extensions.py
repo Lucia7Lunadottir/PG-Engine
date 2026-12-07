@@ -1,0 +1,181 @@
+"""Расширения редактора на C#: собрать, запустить, выполнять их просьбы."""
+from pathlib import Path
+
+from PyQt6.QtCore import QObject, QSettings, QTimer
+from PyQt6.QtWidgets import QMessageBox
+
+from ..engine import extensions as ext
+from ..kit import tr
+from ..panels.console import log
+from ..panels.project import free_path
+from .extension_windows import ExtensionWindows
+from .remote_base import COMMANDS, RemoteError
+from .remote_commands import RemoteCommands
+
+# нельзя посреди действия расширения: пусть сначала закончит
+LATER = {"undo", "save", "play", "stop", "build"}
+HUNG = 10000                    # мс: столько молчания считаем зависанием
+
+
+class Extensions(QObject):
+    def __init__(self, window):
+        super().__init__(window)
+        self.window, self.doc, self.workspace = window, window.doc, window.workspace
+        self.process, self.macro, self.busy, self.later = None, False, 0, []
+        self.windows = ExtensionWindows(window)
+        self.windows.said.connect(lambda message: self._say(**message))
+        self.windows.menu_chosen.connect(self.run_menu)
+        self.commands, self.builder, self.settings = RemoteCommands(window), ext.ExtensionBuilder(), QSettings("PG Engine", "Editor")
+        self.builder.problem.connect(lambda bad, text: (log.error if bad else log.warning)(text))
+        self.builder.built.connect(self._built)
+        self.builder.failed.connect(lambda: log.error(str(tr("ext.failed"))))
+        self.news, self.patience = QTimer(self), QTimer(self)
+        self.pending = set()                # что сказать расширениям: "selection", "changed"
+        for timer, time, slot in ((self.news, 120, self._tell_news), (self.patience, HUNG, lambda: log.warning(str(tr("ext.hung"))))):
+            timer.setSingleShot(True)
+            timer.setInterval(time)
+            timer.timeout.connect(slot)
+        self.doc.selected.connect(lambda section: section == "scene" and self._note("selection"))
+        self.doc.changed.connect(lambda section, _ids: section == "scene" and self._note("changed"))
+        self.workspace.project_opened.connect(self._opened)
+        window.play.builder.built.connect(self.build)
+
+    @property
+    def project(self):
+        return Path(self.workspace.project) if self.workspace.project else None
+
+    # --- собрать и запустить --------------------------------------------------------------
+    def _opened(self, _folder):
+        """Чужой код при открытии проекта не запускаем; свой, уже собранный здесь, — можно."""
+        self.builder.stop()
+        self.stop()
+        mark = ext.trust_mark(self.project) if ext.has_extensions(self.project) else ""
+        if mark and self.settings.value(f"extensions/{self.project}") == mark:
+            self.start()
+
+    def build(self):
+        if self.project and ext.has_extensions(self.project):
+            self.builder.build(self.project)
+
+    def _built(self):
+        mark = ext.trust_mark(self.project)
+        if self.process and self.settings.value(f"extensions/{self.project}") == mark:
+            return                          # уже работает эта самая сборка
+        self.settings.setValue(f"extensions/{self.project}", mark)
+        self.start()
+
+    def start(self):
+        self.stop()
+        self.process = ext.ExtensionProcess(self.project)
+        self.process.heard.connect(self._heard)
+        self.process.ended.connect(self._ended)
+
+    def stop(self):
+        if self.process:
+            process, self.process = self.process, None
+            process.stop()
+            process.deleteLater()
+        self._finish_action(everything=True)
+        self.windows.clear()
+
+    def _ended(self):
+        log.error(str(tr("ext.ended")))
+        self.stop()
+
+    def new(self):
+        """Новое расширение с примером."""
+        if not self.project:
+            return self.workspace.explain("assets.no_project")
+        try:
+            ext.write_project(self.project)
+            path = free_path(self.project / "Editor", "MyWindow", ".cs")
+            path = path.with_name(path.name.replace(" ", ""))
+            path.write_text(ext.TEMPLATE.format(name=path.stem), encoding="utf-8")
+        except OSError as error:
+            return self.workspace.error("file.save_failed", error)
+        self.window.files.reveal(path)
+        log.info("%s %s", tr("ext.made"), path.relative_to(self.project))
+
+    # --- туда ----------------------------------------------------------------------------------
+    def _say(self, **message):
+        if self.process:
+            self.busy += 1
+            self.patience.start()
+            self.process.send(**message)
+
+    def run_menu(self, path):
+        if not self.process:
+            raise RemoteError("extensions are not running: press Ctrl+B")
+        self._say(type="menu", path=path)
+
+    def _note(self, what):
+        """Редактор меняет сцену десятки раз в секунду — расширениям хватит нескольких."""
+        if self.process and self.windows.views:
+            self.pending.add(what)
+            if not self.news.isActive():
+                self.news.start()
+
+    def _tell_news(self):
+        if self.busy:                       # изменил сам: скажем, когда закончит
+            return self.news.start()
+        for what in sorted(self.pending):
+            self._say(type=what)
+        self.pending.clear()
+
+    # --- оттуда -----------------------------------------------------------------------------------
+    def _heard(self, message):
+        handler = {"hello": self.windows.open, "call": self._call, "tree": self.windows.update, "show": self.windows.show, "hide": lambda m: self.windows.close_dock(m["view"]),
+                   "done": lambda _m: self._done(), "error": lambda m: log.error(m["text"]), "log": lambda m: log.info(m["text"])}.get(message.get("type"))
+        if handler:
+            handler(message)
+
+    def _done(self):
+        self.busy = max(0, self.busy - 1)
+        if not self.busy:
+            self.patience.stop()
+            self._finish_action()
+
+    # --- просьбы к редактору ---------------------------------------------------------------------------
+    def _call(self, message):
+        self.patience.start()               # жив, работает
+        answer = {"type": "reply", "id": message["id"]}
+        try:
+            answer |= {"ok": True, "result": self._do(message["do"], message["with"])}
+        except RemoteError as error:
+            answer |= {"ok": False, "error": str(error)}
+        except (KeyError, TypeError, ValueError) as error:
+            answer |= {"ok": False, "error": repr(error)}
+        if self.process:
+            self.process.send(**answer)
+
+    def _do(self, name, arguments):
+        if name in ("message", "ask"):
+            self._finish_action()           # пока человек думает, он должен видеть, что уже сделано
+        if name == "message":
+            return QMessageBox.information(self.window, "PG Engine", arguments["text"]) and None
+        if name == "ask":
+            return QMessageBox.question(self.window, "PG Engine", arguments["text"]) == QMessageBox.StandardButton.Yes
+        if name in LATER:
+            self.later.append((name, arguments))
+            return None
+        if name in COMMANDS and not self.macro and getattr(COMMANDS[name], "edits", False):
+            self.macro = True               # всё, что сделает это нажатие, отменится одним Ctrl+Z
+            self.doc.undo.beginMacro("extension")
+            self.doc.hold()
+        return self.commands.run(name, arguments)
+
+    def _finish_action(self, everything=False):
+        if self.macro:
+            self.macro = False
+            self.doc.undo.endMacro()
+            self.doc.release()
+        if everything:
+            self.busy = 0
+            self.patience.stop()
+            self.later.clear()
+        later, self.later = self.later, []
+        for name, arguments in later:
+            try:
+                self.commands.run(name, arguments)
+            except RemoteError as error:
+                log.error(str(error))

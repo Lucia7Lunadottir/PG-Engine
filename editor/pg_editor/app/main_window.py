@@ -13,6 +13,7 @@ from .animation import AnimationActions
 from .assets import AssetActions
 from .code_editor import find_component, open_script
 from .controls import ControlsActions
+from .extensions import Extensions
 from .game_dock import GamePlace
 from .menus import Menus
 from .my_panels import MyPanels
@@ -53,7 +54,7 @@ class MainWindow(QMainWindow):
         self.animators = AnimatorActions(self)
         self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
         self.panels, self.renames = MyPanels(self), Renames(self.doc, self.workspace, self.files)
-        self.search = SearchActions(self)
+        self.search, self.extensions = SearchActions(self), Extensions(self)
         self.menus = Menus(self)
         self._connect()
         self._title()
@@ -220,6 +221,8 @@ class MainWindow(QMainWindow):
         self.doc.undo.blockSignals(True)        # иначе стек отмены сообщит о себе уже закрытому окну
         log.removeHandler(self.console.handler)
         self.play.close()
+        self.extensions.builder.stop()
+        self.extensions.stop()
         self.assets.converter.stop()
         self.controls.watch.stop()
         if self.engine:
