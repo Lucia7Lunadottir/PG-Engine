@@ -1,4 +1,5 @@
 """Сборка C#-скриптов проекта: <проект>/Scripts/*.cs -> <проект>/.pg/bin/Game.dll."""
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -102,6 +103,19 @@ def has_scripts(project):
     return any((Path(project) / "Scripts").rglob("*.cs"))
 
 
+def fingerprint(project, host=HOST):
+    """Отпечаток кода: тот же — собирать нечего. Файлы не читаются, хватает имени, времени и размера."""
+    project = Path(project)
+    files = [*sorted((project / "Scripts").rglob("*.cs")), project / "Game.csproj", project / ".pg/GameInput.g.cs",
+             Path(host).parent / "PG.Game.dll", Path(host).parent / "PG.Generators.dll"]
+    lines = []
+    for path in files:
+        if path.exists():
+            info = path.stat()
+            lines.append(f"{path} {info.st_mtime_ns} {info.st_size}")
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
+
+
 def game_dll(project):
     return Path(project) / ".pg/bin/Game.dll"
 
@@ -122,7 +136,7 @@ class ScriptBuilder(QObject):
 
     def __init__(self, host=HOST):
         super().__init__()
-        self.host, self.process, self.project = Path(host), None, None
+        self.host, self.process, self.project, self.print = Path(host), None, None, ""
 
     @property
     def busy(self):
@@ -134,9 +148,19 @@ class ScriptBuilder(QObject):
         self.project = Path(project)
         try:
             write_project(self.project, self.host)
+            self.print = fingerprint(self.project, self.host)
+            if self._is_fresh():
+                return self.built.emit()
         except OSError as error:
             return self._fail(str(error))
-        self._run(["build", "Game.csproj", "-c", "Release", "-v", "quiet", "--nologo", "-clp:NoSummary"], self._compiled)
+        # пакеты у игры не меняются: искать их заново при каждой сборке незачем
+        known = ["--no-restore"] if (self.project / ".pg/obj/project.assets.json").exists() else []
+        self._run(["build", "Game.csproj", "-c", "Release", "-v", "quiet", "--nologo", "-clp:NoSummary", "-p:RunAnalyzers=false", *known], self._compiled)
+
+    def _is_fresh(self):
+        """С прошлой удачной сборки ничего не изменилось."""
+        mark = self.project / ".pg/built"
+        return game_dll(self.project).exists() and mark.exists() and mark.read_text() == self.print
 
     def stop(self):
         if self.process:
@@ -187,6 +211,7 @@ class ScriptBuilder(QObject):
             raw = json.loads(out)
             schema.set_project_components(raw)
             (self.project / ".pg/components.json").write_text(json.dumps(raw, indent=1), encoding="utf-8")
+            (self.project / ".pg/built").write_text(self.print)
         except (ValueError, OSError) as error:
             return self._fail(err.strip()[-1500:] or str(error))
         self.built.emit()

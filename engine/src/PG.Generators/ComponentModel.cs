@@ -14,10 +14,15 @@ namespace PG.Generators
 
         private ComponentModel(string name, string fullName, string body)
         {
-            Registration = $"        code.AddComponent<{fullName}>(\"{name}\", static r =>\n        {{\n            var c = new {fullName}();\n{body}            return c;\n        }});\n";
+            // по маленькому классу на компонент: один метод на все тысячи компонентов компилируется очень долго
+            var className = "Component_" + new string(fullName.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
+            Registration = $"        code.AddComponent<{fullName}>(\"{name}\", {className}.Read);\n";
+            Source = $"internal static class {className}\n{{\n    public static {fullName} Read(global::PG.Core.ComponentReader r)\n    {{\n"
+                   + $"        var c = new {fullName}();\n{body}        return c;\n    }}\n}}\n";
         }
 
         public string Registration { get; }
+        public string Source { get; }
 
         public static ComponentModel? From(INamedTypeSymbol type, ICollection<Diagnostic> problems)
         {
@@ -31,8 +36,8 @@ namespace PG.Generators
             {
                 if (field.IsStatic || field.IsConst || field.IsReadOnly || field.DeclaredAccessibility != Accessibility.Public) continue;
                 var kind = field.Type.ToDisplayString();
-                if (kind == "int") body += $"            c.{field.Name} = (int)r.Float(\"{field.Name}\", c.{field.Name});\n";
-                else if (Readers.TryGetValue(kind, out var reader)) body += $"            c.{field.Name} = r.{reader}(\"{field.Name}\", c.{field.Name});\n";
+                if (kind == "int") body += $"        c.{field.Name} = (int)r.Float(\"{field.Name}\", c.{field.Name});\n";
+                else if (Readers.TryGetValue(kind, out var reader)) body += $"        c.{field.Name} = r.{reader}(\"{field.Name}\", c.{field.Name});\n";
                 else problems.Add(Diagnostic.Create(Problems.BadField, field.Locations[0], field.Name));
             }
             return new ComponentModel(type.Name, type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), body);

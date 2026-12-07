@@ -18,7 +18,7 @@ namespace PG.Generators
         public string ClassName { get; }
         public string Source { get; }
 
-        public static SystemModel? From(IMethodSymbol method, int number, ICollection<Diagnostic> problems)
+        public static SystemModel? From(IMethodSymbol method, ICollection<Diagnostic> problems)
         {
             var where = method.Locations[0];
             if (!method.IsStatic || !method.ReturnsVoid || method.IsGenericMethod || method.DeclaredAccessibility != Accessibility.Public)
@@ -66,7 +66,9 @@ namespace PG.Generators
                 problems.Add(Diagnostic.Create(Problems.TooMany, where, method.Name));
                 return null;
             }
-            var className = $"System{number}_{method.Name}";
+            // имя из полного имени метода: у разных классов бывают системы с одинаковым названием
+            var full = method.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+            var className = "System_" + new string(full.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
             return new SystemModel(className, Write(className, method, components, arguments));
         }
 
