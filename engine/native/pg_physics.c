@@ -13,6 +13,7 @@ typedef struct
 	b3WorldId id;
 	b3HeightFieldData** fields; // земля: Box3D её не копирует, храним до конца мира
 	int fieldCount;
+	b3BodyId ground; // неподвижная точка, к которой крепят двери и верёвки
 } pg_world;
 
 enum { PG_BOX, PG_SPHERE, PG_CAPSULE, PG_LAND, PG_CYLINDER };
@@ -56,6 +57,9 @@ PG_API pg_world* pg_create( float gravity, int threads )
 	def.workerCount = (uint32_t)threads;
 	pg_world* w = calloc( 1, sizeof( pg_world ) );
 	w->id = b3CreateWorld( &def );
+	b3BodyDef ground = b3DefaultBodyDef();
+	ground.userData = (void*)(intptr_t)-1;
+	w->ground = b3CreateBody( w->id, &ground );
 	return w;
 }
 
@@ -261,6 +265,114 @@ PG_API int pg_inside( pg_world* w, const float* center, float radius, uint64_t l
 	b3ShapeProxy ball = { &zero, 1, radius };
 	b3World_OverlapShape( w->id, pos( center ), &ball, only( layers ), add_found, &found );
 	return found.count;
+}
+
+// --- соединения ----------------------------------------------------------------------------
+enum { PG_FIXED, PG_HINGE, PG_SLIDER, PG_SPRING, PG_ROPE };
+
+typedef struct
+{
+	int kind, user, limited;
+	uint64_t a, b; // a == 0 — мир
+	float anchorA[3], rotationA[4], anchorB[3], rotationB[4];
+	float low, high, hertz, damping, friction, length, force;
+} pg_joint_desc;
+
+static void joint_base( pg_world* w, b3JointDef* base, const pg_joint_desc* d )
+{
+	base->userData = (void*)(intptr_t)d->user;
+	base->bodyIdA = d->a ? b3LoadBodyId( d->a ) : w->ground;
+	base->bodyIdB = b3LoadBodyId( d->b );
+	base->localFrameA = (b3Transform){ vec( d->anchorA ), quat( d->rotationA ) };
+	base->localFrameB = (b3Transform){ vec( d->anchorB ), quat( d->rotationB ) };
+	if ( d->force > 0 ) base->forceThreshold = d->force;
+}
+
+static b3JointId make_distance( pg_world* w, const pg_joint_desc* d )
+{
+	b3DistanceJointDef j = b3DefaultDistanceJointDef();
+	joint_base( w, &j.base, d );
+	j.base.collideConnected = true;
+	j.length = d->length;
+	j.enableSpring = true;
+	j.hertz = d->kind == PG_SPRING ? d->hertz : 0.0f;
+	j.dampingRatio = d->damping;
+	j.enableLimit = d->kind == PG_ROPE; // верёвка только не пускает дальше
+	j.minLength = 0.0f;
+	j.maxLength = d->length;
+	return b3CreateDistanceJoint( w->id, &j );
+}
+
+static b3JointId make_hinge( pg_world* w, const pg_joint_desc* d )
+{
+	b3RevoluteJointDef j = b3DefaultRevoluteJointDef();
+	joint_base( w, &j.base, d );
+	j.enableSpring = d->hertz > 0;
+	j.hertz = d->hertz;
+	j.dampingRatio = d->damping;
+	j.enableLimit = d->limited != 0;
+	j.lowerAngle = d->low;
+	j.upperAngle = d->high;
+	j.enableMotor = d->friction > 0; // мотор с нулевой скоростью — это трение
+	j.maxMotorTorque = d->friction;
+	return b3CreateRevoluteJoint( w->id, &j );
+}
+
+static b3JointId make_slider( pg_world* w, const pg_joint_desc* d )
+{
+	b3PrismaticJointDef j = b3DefaultPrismaticJointDef();
+	joint_base( w, &j.base, d );
+	j.enableSpring = d->hertz > 0;
+	j.hertz = d->hertz;
+	j.dampingRatio = d->damping;
+	j.enableLimit = d->limited != 0;
+	j.lowerTranslation = d->low;
+	j.upperTranslation = d->high;
+	j.enableMotor = d->friction > 0;
+	j.maxMotorForce = d->friction;
+	return b3CreatePrismaticJoint( w->id, &j );
+}
+
+PG_API uint64_t pg_joint_create( pg_world* w, const pg_joint_desc* d )
+{
+	if ( d->kind == PG_HINGE ) return b3StoreJointId( make_hinge( w, d ) );
+	if ( d->kind == PG_SLIDER ) return b3StoreJointId( make_slider( w, d ) );
+	if ( d->kind == PG_SPRING || d->kind == PG_ROPE ) return b3StoreJointId( make_distance( w, d ) );
+	b3WeldJointDef j = b3DefaultWeldJointDef();
+	joint_base( w, &j.base, d );
+	return b3StoreJointId( b3CreateWeldJoint( w->id, &j ) );
+}
+
+PG_API void pg_joint_destroy( uint64_t joint )
+{
+	b3JointId id = b3LoadJointId( joint );
+	if ( b3Joint_IsValid( id ) ) b3DestroyJoint( id, true );
+}
+
+// Двое больше не сталкиваются.
+PG_API void pg_ignore( pg_world* w, uint64_t a, uint64_t b )
+{
+	b3FilterJointDef j = b3DefaultFilterJointDef();
+	j.base.bodyIdA = b3LoadBodyId( a );
+	j.base.bodyIdB = b3LoadBodyId( b );
+	if ( b3Body_IsValid( j.base.bodyIdA ) && b3Body_IsValid( j.base.bodyIdB ) ) b3CreateFilterJoint( w->id, &j );
+}
+
+// Что не выдержало: рвём и сообщаем чьё.
+PG_API int pg_broken( pg_world* w, int* out, int max )
+{
+	b3JointEvents events = b3World_GetJointEvents( w->id );
+	b3JointId ids[64];
+	int n = 0;
+	for ( int i = 0; i < events.count && n < max && n < 64; ++i ) ids[n++] = events.jointEvents[i].jointId;
+	int found = 0;
+	for ( int i = 0; i < n; ++i )
+	{
+		if ( !b3Joint_IsValid( ids[i] ) ) continue;
+		out[found++] = (int)(intptr_t)b3Joint_GetUserData( ids[i] );
+		b3DestroyJoint( ids[i], true );
+	}
+	return found;
 }
 
 // --- персонаж ------------------------------------------------------------------------------

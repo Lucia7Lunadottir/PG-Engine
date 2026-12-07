@@ -24,7 +24,7 @@ public static class BodyReader
         var place = World(scene, id, out bool hasParent);
         if (record.Components.TryGetValue("Terrain", out var land)) return Land(new ComponentReader(land), place.Position);
         if (!hasParent && CharacterShape(scene, id, boxOf) is { } hero) return Character(hero, place);
-        if (!record.Components.TryGetValue("Collider", out var json)) return null;
+        if (!record.Components.TryGetValue("Collider", out var json) && !record.Components.ContainsKey("Door")) return null;
 
         var collider = new ComponentReader(json);
         var box = boxOf(id) ?? new ModelBox(Vector3.Zero, Vector3.One);
@@ -40,16 +40,28 @@ public static class BodyReader
             Friction = collider.Float("Friction", .6f),
             Bounce = collider.Float("Bounce", 0f),
         };
-        // ребёнка двигает родитель, а не физика
-        if (hasParent || !record.Components.TryGetValue("RigidBody", out var rigid)) return setup;
+        if (record.Components.TryGetValue("Door", out var door))
+            return Free(scene, id, setup) with { Mass = Math.Max(.1f, new ComponentReader(door).Float("Mass", 20)), Gravity = 0 };
+        if (!record.Components.TryGetValue("RigidBody", out var rigid)) return setup;
         var body = new ComponentReader(rigid);
-        return setup with
+        bool driven = body.Bool("Kinematic", false);
+        if (driven && hasParent) return setup;          // такого ребёнка ведёт родитель
+        return (driven ? setup with { Motion = Motion.Kinematic } : Free(scene, id, setup)) with
         {
-            Motion = body.Bool("Kinematic", false) ? Motion.Kinematic : Motion.Dynamic,
             Mass = body.Float("Mass", 1f),
             Gravity = body.Bool("UseGravity", true) ? 1f : 0f,
             LockRotation = body.Bool("LockRotation", false),
         };
+    }
+
+    /// <summary>Тело, которое двигает физика, хотя бы у него и был родитель.</summary>
+    private static BodySetup Free(SceneRecords scene, string id, BodySetup setup)
+    {
+        var parent = scene.All[id].Parent;
+        while (parent is not null && scene.All.TryGetValue(parent, out var record) && !record.Components.ContainsKey("Transform")) parent = record.Parent;
+        var home = parent is not null && scene.All.ContainsKey(parent) ? World(scene, parent, out _) : PG.Core.Transform.Identity;
+        bool flat = home.Scale.X == 0 || home.Scale.Y == 0 || home.Scale.Z == 0;
+        return setup with { Motion = Motion.Dynamic, Follows = true, Home = flat ? PG.Core.Transform.Identity : home };
     }
 
     /// <summary>Размеры персонажа по его модели; null, если объект — не персонаж.</summary>

@@ -30,6 +30,22 @@ internal static unsafe partial class Native
     [StructLayout(LayoutKind.Sequential)]
     public struct Hit { public int Found, User; public Vector3 Point, Normal; public float Fraction; }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct JointDesc
+    {
+        public int Kind, User, Limited;
+        public ulong A, B;
+        public Vector3 AnchorA;
+        public Quaternion RotationA;
+        public Vector3 AnchorB;
+        public Quaternion RotationB;
+        public float Low, High, Hertz, Damping, Friction, Length, Force;
+    }
+
+    [LibraryImport(Library)] public static partial ulong pg_joint_create(nint world, JointDesc* desc);
+    [LibraryImport(Library)] public static partial void pg_joint_destroy(ulong joint);
+    [LibraryImport(Library)] public static partial void pg_ignore(nint world, ulong a, ulong b);
+    [LibraryImport(Library)] public static partial int pg_broken(nint world, int* result, int max);
     [LibraryImport(Library)] public static partial nint pg_create(float gravity, int threads);
     [LibraryImport(Library)] public static partial void pg_destroy(nint world);
     [LibraryImport(Library)] public static partial ulong pg_body_create(nint world, BodyDesc* desc);

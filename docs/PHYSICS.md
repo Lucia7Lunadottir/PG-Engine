@@ -36,7 +36,60 @@ if (Physics.Raycast(transform.Position, transform.Forward, out var hit, 10, self
 
 Зоны лучи не замечают.
 
+## Создавать и удалять объекты
+
+```csharp
+public partial struct Gun : IComponent
+{
+    public PrefabLink Bullet;       // сюда перетаскивают .pgprefab
+
+    void Update(in Transform transform, in GameInput input)
+    {
+        if (input.Attack.Performed) Bullet.Instantiate(transform.Position, null, transform.Forward * 30);
+    }
+}
+```
+
+Копия появляется в конце кадра. Ссылкой, которую вернул `Instantiate`, можно пользоваться сразу: она оживёт вместе с копией.
+`self.Destroy()` убирает объект вместе с детьми. Сцена в редакторе не меняется.
+
+## Слои и теги
+
+«Правка → Слои и теги…». Слой у объекта один, тегов сколько угодно; выбираются вверху «Свойств».
+
+```csharp
+if (Physics.Raycast(from, way, out var hit, 10, Layers.Enemy, Layers.Wall)) { }     // луч видит только эти слои
+if (Physics.Raycast(from, way, out hit, 10, Layer.AllExcept(Layers.Player))) { }    // все, кроме
+if (contact.Other.HasTag(Tags.Player)) { }
+var hero = Tags.Player.Find();
+```
+
+Никаких битов, а опечатку в имени поймает компилятор. Там же таблица, кто с кем сталкивается.
+
+## Двери и соединения
+
+**Дверь:** «Создать → Мир → Дверь» или компонент `Door`. Петля сама встаёт на край, о раму и пол дверь не бьётся.
+
+| Поле | Что делает |
+|---|---|
+| `Hinge` | с какой стороны петля |
+| `OpenAngle`, `BothWays` | на сколько и в обе ли стороны открывается |
+| `CloseForce` | доводчик; 0 — остаётся открытой |
+| `Friction` | тугая ли |
+
+**Joint:** нужен `RigidBody` на том же объекте. `Connected` пусто — крепится к миру.
+
+| Kind | Что это |
+|---|---|
+| `Fixed` | склеить |
+| `Hinge` | петля |
+| `Slider` | ползёт по оси: лифт, ящик стола |
+| `Spring` | пружина |
+| `Rope` | верёвка: держит, но не толкает |
+
+`BreakForce` — с какой силы рвётся; 0 — никогда. Объект с `RigidBody` внутри другого объекта теперь тоже двигает физика;
+родитель при этом двигаться не должен.
+
 ## Чего нет
 
-Слоёв физики (LayerMask), точки удара в `Contact`, соединений (Joint), формы по сетке модели. Герой скользит вдоль стен
-без `OnCollisionEnter`: твёрдая стена его не «ударяет». Создавать объекты из кода (Instantiate) пока нельзя.
+Точки удара в `Contact`, формы по сетке модели, тряпичной куклы.

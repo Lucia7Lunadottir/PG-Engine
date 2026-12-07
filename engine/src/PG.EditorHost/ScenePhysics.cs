@@ -7,36 +7,58 @@ namespace PG.EditorHost;
 /// <summary>Держит тела физики такими же, как объекты сцены.</summary>
 public sealed class ScenePhysics(World world, SceneView view)
 {
-    private static readonly string[] Matters = ["Collider", "RigidBody", "Terrain", "MeshRenderer", .. Characters.Names];
+    private static readonly string[] Matters = ["Collider", "RigidBody", "Terrain", "MeshRenderer", .. JointReader.Names, .. Characters.Names];
     private readonly PhysicsWorld physics = new();
     private readonly Dictionary<string, string> known = [];
 
     public void Start()
     {
         world.Physics = physics;
-        foreach (var id in view.Records.All.Keys) Update(id);
+        foreach (var id in view.Records.All.Keys) UpdateBody(id);
+        foreach (var id in view.Records.All.Keys) Connect(id);          // когда тела есть у всех
     }
 
     /// <summary>Объект изменили в редакторе. Тело пересоздаётся, только если изменилось само тело, а не его место.</summary>
     public void Update(string id)
     {
+        if (!UpdateBody(id)) return;
+        Connect(id);
+        foreach (var (other, record) in view.Records.With("Joint"))
+            if (new ComponentReader(record.Components["Joint"]).Text("Connected", "") == id) Connect(other);
+    }
+
+    private void Connect(string id)
+    {
+        if (world.Find(id) is not { IsNull: false } entity || !view.Records.All.TryGetValue(id, out var record)) return;
+        if (BodyReader.Read(view.Records, id, BoxOf) is not { } body || JointReader.Read(record, body) is not { } joint)
+        {
+            physics.Disconnect(entity);
+            return;
+        }
+        physics.Connect(entity, joint, joint.Connected.Length > 0 ? world.Find(joint.Connected) ?? default : default);
+    }
+
+    /// <summary>true — тело пришлось сделать заново.</summary>
+    private bool UpdateBody(string id)
+    {
         if (world.Find(id) is not { } entity || !view.Records.All.TryGetValue(id, out var record))
         {
             known.Remove(id);
-            return;
+            return false;
         }
         var look = string.Join('|', Matters.Select(name => record.Components.TryGetValue(name, out var c) ? c.GetRawText() : ""))
                    + (record.Components.TryGetValue("Transform", out var t) ? new ComponentReader(t).Vector("Scale", System.Numerics.Vector3.One) : "");
         look += record.Layer;
-        if (known.TryGetValue(id, out var before) && before == look) return;
+        if (known.TryGetValue(id, out var before) && before == look) return false;
         known[id] = look;
         if (BodyReader.Read(view.Records, id, BoxOf, world.Layers) is { } setup)
         {
             var now = entity.GetComponent<Transform>();
             // в игре объект мог уже уехать: тело ставим туда, где он сейчас
-            physics.Add(entity, setup.Motion == Motion.Static ? setup : setup with { Position = now.Position, Rotation = now.Rotation });
+            physics.Add(entity, setup.Motion == Motion.Static ? setup : setup with { Position = setup.Place(now.Position), Rotation = setup.Home.Rotation * now.Rotation });
         }
         else physics.Remove(entity);
+        return true;
     }
 
     /// <summary>Размеры персонажей — по их моделям. Нужны и без физики: от них зависит, откуда смотрит камера.</summary>

@@ -419,5 +419,6 @@
  "project.migrate": "Move to Assets, ProjectSettings, Library…",
  "project.migrate_sure": "Project files will move to Assets, settings to ProjectSettings, cache to Library. Nothing is deleted. Proceed?",
  "project.already_new": "This project already uses Assets, ProjectSettings and Library, or these folders are taken.",
- "project.migrate_failed": "Could not move the project, everything stays as it was."
+ "project.migrate_failed": "Could not move the project, everything stays as it was.",
+ "preset.door": "Door"
 }

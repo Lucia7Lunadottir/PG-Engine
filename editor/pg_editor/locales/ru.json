@@ -419,5 +419,6 @@
  "project.migrate": "Перенести в Assets, ProjectSettings, Library…",
  "project.migrate_sure": "Файлы проекта переедут в папку Assets, настройки — в ProjectSettings, кэш — в Library. Ничего не удаляется. Переносим?",
  "project.already_new": "Этот проект уже разложен по Assets, ProjectSettings и Library, или такие папки в нём заняты.",
- "project.migrate_failed": "Перенести не получилось, всё осталось как было."
+ "project.migrate_failed": "Перенести не получилось, всё осталось как было.",
+ "preset.door": "Дверь"
 }

@@ -7,7 +7,7 @@ namespace PG.Simulation;
 /// Физика на Box3D. Системы игры двигают Transform и Velocity, физика замечает это и отвечает тем же.
 /// Считает ровными шагами, поэтому на слабом и мощном компьютере всё падает одинаково.
 /// </summary>
-public sealed unsafe class PhysicsWorld : IPhysics
+public sealed unsafe partial class PhysicsWorld : IPhysics
 {
     public const float FixedStep = 1f / 120f;
     private const int SubSteps = 2, MaxStepsPerFrame = 12, MaxThreads = 4, MaxTouches = 4096, MaxInside = 256, MaxHits = 24;
@@ -46,7 +46,7 @@ public sealed unsafe class PhysicsWorld : IPhysics
         byEntity[entity.Id] = bodies.Count;
         // сравнивать будем с тем, что сейчас записано в объекте, иначе первый же кадр «поправит» тело не туда
         var now = entity.GetComponent<Transform>();
-        bodies.Add(new Body(id, entity, setup.Motion, setup.Offset, setup.Follows) { CollidesWith = setup.CollidesWith, Position = now.Position, Rotation = now.Rotation });
+        bodies.Add(new Body(id, entity, setup.Motion, setup.Offset, setup.Follows) { CollidesWith = setup.CollidesWith, Home = setup.Home, Position = now.Position, Rotation = now.Rotation });
         if (setup.Motion == Motion.Dynamic && !entity.HasComponent<Velocity>()) entity.AddComponent(new Velocity());
     }
 
@@ -110,6 +110,7 @@ public sealed unsafe class PhysicsWorld : IPhysics
             Native.pg_step(world, FixedStep, SubSteps);
             ReadMoves();
             ReadTouches();
+            ReadBroken();
         }
         WriteGame();
     }
@@ -117,6 +118,7 @@ public sealed unsafe class PhysicsWorld : IPhysics
     private void Forget(int index)
     {
         if (bodies[index] is not { } body) return;
+        joints.Remove(body.EntityId);       // само соединение физика уберёт вместе с телом
         contacts.Forget(index);
         Native.pg_body_destroy(body.Id);
         bodies[index] = null;
@@ -142,7 +144,7 @@ public sealed unsafe class PhysicsWorld : IPhysics
             body.Driven = false;
             if (body.Follows && (t.Position != body.Position || t.Rotation != body.Rotation))
             {
-                var (p, q) = (t.Position + body.Offset, Quaternion.Normalize(t.Rotation));
+                var (p, q) = PoseOf(body);
                 if (body.Motion == Motion.Kinematic)
                 {
                     Native.pg_body_drive(body.Id, &p, &q, time);
@@ -153,7 +155,7 @@ public sealed unsafe class PhysicsWorld : IPhysics
             }
             else if (driven)
             {
-                var (p, q) = (t.Position + body.Offset, Quaternion.Normalize(t.Rotation));
+                var (p, q) = PoseOf(body);
                 Native.pg_body_drive(body.Id, &p, &q, time);       // доехали: иначе тело поедет дальше само
             }
             if (body.Motion != Motion.Dynamic || !body.Entity.HasComponent<Velocity>()) continue;
@@ -173,8 +175,17 @@ public sealed unsafe class PhysicsWorld : IPhysics
         {
             ref var move = ref moves[i];
             if (BodyOf(move.User) is not { Motion: Motion.Dynamic } body) continue;
-            (body.Position, body.Rotation, body.Velocity) = (move.Position, move.Rotation, move.Velocity);
+            (body.Position, body.Rotation, body.Velocity) = (body.ToLocal(move.Position), Quaternion.Inverse(body.Home.Rotation) * move.Rotation, move.Velocity);
         }
+    }
+
+    /// <summary>Не выдержавшие соединения.</summary>
+    private void ReadBroken()
+    {
+        Span<int> found = stackalloc int[MaxHits];
+        int count;
+        fixed (int* list = found) count = Native.pg_broken(world, list, MaxHits);
+        for (int i = 0; i < count; i++) joints.Remove(found[i]);
     }
 
     private void ReadTouches()
