@@ -121,7 +121,7 @@ class Document(QObject):
     # --- файл ---------------------------------------------------------
     def reset(self, data=None, path=None):
         self.undo.clear()
-        self.data = data or {s: {} for s in SECTIONS}
+        self.data = {s: {} for s in SECTIONS} | (data or {})
         self.selection = {s: [] for s in SECTIONS}
         self.path = path
         self.loaded.emit()
@@ -136,16 +136,20 @@ class Document(QObject):
         self.reset(validate(raw), str(path))
 
     def save(self, path):
-        raw = {"format": FORMAT, **self.data}
-        out = QSaveFile(str(path))        # пишет рядом и подменяет: сбой не портит старый файл
-        if not out.open(QIODevice.OpenModeFlag.WriteOnly):
-            raise OSError(out.errorString())
-        out.write(json.dumps(raw, ensure_ascii=False, indent=1).encode())
-        if not out.commit():
-            raise OSError(out.errorString())
+        write_file(path, {"format": FORMAT, **self.data})
         self.path = str(path)
         self.undo.setClean()
         self.path_changed.emit()
+
+
+def write_file(path, raw):
+    """Записать JSON рядом и подменить: сбой не портит старый файл."""
+    out = QSaveFile(str(path))
+    if not out.open(QIODevice.OpenModeFlag.WriteOnly):
+        raise OSError(out.errorString())
+    out.write(json.dumps(raw, ensure_ascii=False, indent=1).encode())
+    if not out.commit():
+        raise OSError(out.errorString())
 
 
 def validate(raw):

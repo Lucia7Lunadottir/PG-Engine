@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLineEdit, QMenu, Q
 
 from .. import commands
 from ..core import presets, scene_ops
-from ..kit import call, tr
+from ..kit import call, qt, tr
 
 ID = Qt.ItemDataRole.UserRole
 Drop = QAbstractItemView.DropIndicatorPosition
@@ -34,6 +34,7 @@ class EntityTree(QTreeWidget):
 class HierarchyPanel(QWidget):
     command = pyqtSignal(object)
     focus_requested = pyqtSignal()
+    prefab_requested = pyqtSignal()
 
     def __init__(self, doc):
         super().__init__()
@@ -46,9 +47,10 @@ class HierarchyPanel(QWidget):
         self.tree.itemChanged.connect(self._renamed)
         self.tree.itemDoubleClicked.connect(lambda _item: self.focus_requested.emit())
         self.tree.dropped.connect(self._dropped)
-        doc.changed.connect(lambda section, _ids: section == "scene" and self.rebuild())
+        doc.changed.connect(lambda section, _ids: section == "scene" and self.refresh())
         doc.selected.connect(lambda section: section == "scene" and self._show_selection())
         doc.loaded.connect(self.rebuild)
+        qt.on_theme_change(lambda _theme: self.rebuild())
         self.rebuild()
 
     def _layout(self):
@@ -68,8 +70,17 @@ class HierarchyPanel(QWidget):
         column.addWidget(self.tree)
 
     # --- данные -> дерево -----------------------------------------------------
+    def refresh(self):
+        """Перетаскивание меняет сцену десятки раз в секунду, а дерево при этом то же."""
+        shape = self._shape()
+        if shape != self.shape:
+            self.rebuild()
+
+    def _shape(self):
+        return [(i, e["name"], e["parent"], e["active"], e["folder"], "source" in e) for i, e in self.doc.ordered("scene")]
+
     def rebuild(self):
-        self.busy = True
+        self.busy, self.shape = True, self._shape()
         self.closed = {i for i, item in self.items.items() if item.childCount() and not item.isExpanded()}
         scroll = self.tree.verticalScrollBar().value()
         self.tree.clear()
@@ -92,6 +103,8 @@ class HierarchyPanel(QWidget):
         font.setItalic(not entity["active"])
         font.setBold(entity["folder"])
         item.setFont(0, font)
+        if "source" in entity:
+            item.setForeground(0, qt.text_color("accent"))      # копия префаба
         if entity["folder"]:
             item.setIcon(0, self.style().standardIcon(QStyle.StandardPixmap.SP_DirIcon))
         return item
@@ -146,8 +159,9 @@ class HierarchyPanel(QWidget):
         for preset in presets.PRESETS:
             create.addAction(str(tr(f"preset.{preset}")), lambda p=preset: presets.create(self.doc, p, parent))
         if picked:
+            menu.addAction(str(tr("prefab.create")), self.prefab_requested.emit)
             menu.addAction(str(tr("edit.rename")), lambda: self.tree.editItem(picked, 0))
-        for command in commands.ORGANIZE + commands.EDIT:
+        for command in commands.ORGANIZE + commands.PREFAB + commands.EDIT:
             if picked or not command.needs_selection:
                 menu.addAction(str(tr(command.key)), lambda c=command: self.command.emit(c))
         menu.exec(self.tree.viewport().mapToGlobal(pos))

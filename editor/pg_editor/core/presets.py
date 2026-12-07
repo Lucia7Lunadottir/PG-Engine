@@ -6,6 +6,7 @@ PRESETS = {
     "empty": ("Entity", {}),
     "cube": ("Cube", {"MeshRenderer": {}, "Collider": {}}),
     "tree": ("Tree", {"MeshRenderer": {"Mesh": "Tree", "Color": "#5fa36a"}, "ShadowProxy": {"Shape": "Tree"}}),
+    "terrain": ("Terrain", {"Terrain": {}}),
     "camera": ("Camera", {"Camera": {}}),
     "light": ("Light", {"Light": {"GodRays": True}}),
     "light_zone": ("Light Zone", {"LightZone": {}}),
@@ -45,7 +46,7 @@ def create(doc, preset, parent=None):
 
 def starter(doc):
     """Сцена, с которой начинается новый проект."""
-    data = {"scene": {}, "ui": {}, "shader": {}, "vfx": {}}
+    data = {"scene": {}}
     for order, (preset, pos, rot) in enumerate((("camera", [0, 3, 8], [-15, 0, 0]),
                                                 ("light", [3, 6, 2], [-50, 30, 0]),
                                                 ("pony", [0, 0.5, 0], [0, 0, 0]))):

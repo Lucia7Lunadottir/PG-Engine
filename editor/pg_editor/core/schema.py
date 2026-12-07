@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 @dataclass(frozen=True)
 class Field:
     name: str
-    kind: str                 # float, int, bool, str, vec3, color, enum
+    kind: str                 # float, int, bool, str, vec3, color, enum, hidden (не показывать)
     default: object
     min: float = -1e6
     max: float = 1e6

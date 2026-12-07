@@ -70,12 +70,8 @@ class Projector:
     def polyline(self, points):
         return [line for pair in zip(points, points[1:]) if (line := self.segment(*pair))]
 
-    def ground(self, pos, limit=5000.0):
-        """Точка земли (y = 0) под курсором; None, если курсор смотрит в небо."""
+    def direction(self, pos):
+        """Куда смотрит курсор."""
         inverse, _ok = self.view.inverted()
-        d = inverse.mapVector(QVector3D((pos.x() - self.width / 2) / self.focal,
-                                        (self.height / 2 - pos.y()) / self.focal, -1))
-        if abs(d.y()) < 1e-6:
-            return None
-        t = -self.eye.y() / d.y()
-        return self.eye + d * t if 0 < t * d.length() < limit else None
+        return inverse.mapVector(QVector3D((pos.x() - self.width / 2) / self.focal,
+                                           (self.height / 2 - pos.y()) / self.focal, -1)).normalized()

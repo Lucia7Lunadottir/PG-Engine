@@ -43,6 +43,10 @@ class SceneSection(Section):
             for key, default in (("parent", None), ("active", True), ("order", 0), ("folder", False)):
                 item.setdefault(key, default)
             item["name"] = str(item["name"])
+            source = item.get("source")
+            if source is not None and not (isinstance(source, dict) and all(
+                    isinstance(source.get(k), str) for k in ("prefab", "id"))):
+                del item["source"]
             components = item["components"]
             if not item["folder"]:
                 components.setdefault("Transform", {})
@@ -110,5 +114,20 @@ class GraphSection(UiSection):
                 and inp in self.types[items[b]["type"]].inputs)
 
 
-SECTIONS = {"scene": SceneSection(), "ui": UiSection(),
+class PrefabSection(Section):
+    """Образцы префабов, которые использует сцена: {путь: {root, items}}."""
+    scene = SceneSection()
+
+    def clone(self, items, ids, make_id):
+        return {}, {}
+
+    def repair(self, items):
+        for prefab in items.values():
+            self.scene.repair(prefab["items"])
+            roots = [i for i, v in prefab["items"].items() if v["parent"] is None]
+            if roots != [prefab["root"]] or prefab["items"][prefab["root"]]["folder"]:
+                raise ValueError("prefab must have one root")
+
+
+SECTIONS = {"scene": SceneSection(), "prefabs": PrefabSection(), "ui": UiSection(),
             **{name: GraphSection(types) for name, types in schema.GRAPHS.items()}}

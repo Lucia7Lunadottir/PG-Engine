@@ -23,6 +23,9 @@ class Menus:
             self._commands(arrange, group)
             arrange.addSeparator()
         self._commands(self._menu("arrange.ui", arrange), commands.UI_ARRANGE)
+        prefab = self._menu("menu.prefab")
+        self._action(prefab, "prefab.create", window.workspace.create_prefab, "Ctrl+Shift+P")
+        self._commands(prefab, commands.PREFAB)
         self._view()
         self._toolbar()
 

@@ -29,7 +29,8 @@ def test_every_component_has_working_inspector(win):
         if name not in win.doc.data["scene"][pony(win)]["components"]:
             win.inspector.add_component(name)
     QApplication.processEvents()
-    assert len(win.inspector.editors) == sum(map(len, schema.COMPONENTS.values()))
+    assert len(win.inspector.editors) == sum(
+        f.kind != "hidden" for fields in schema.COMPONENTS.values() for f in fields)
     path, editor = next(e for e in win.inspector.editors if e[0][-1] == "Mass")
     editor.box.setValue(7.5)
     assert win.doc.data["scene"][pony(win)]["components"]["RigidBody"]["Mass"] == 7.5
@@ -175,7 +176,7 @@ def test_locales_complete():
     for f in kit.ROOT.rglob("*.py"):
         used |= set(re.findall(r'tr\(f?"([a-z_]+\.[a-z_.]+)"', f.read_text()))
     used |= {f"preset.{p}" for p in presets.PRESETS} | {f"ui.{k}" for k in schema.UI_TYPES}
-    used |= {c.key for c in commands.EDIT + commands.ORGANIZE + commands.ARRANGE + commands.UI_ARRANGE}
+    used |= {c.key for c in commands.EDIT + commands.ORGANIZE + commands.ARRANGE + commands.UI_ARRANGE + commands.PREFAB}
     for tool in TOOLS:
         used |= {f"tool.{tool.name}", f"tool.{tool.name}.hint"} | {f"option.{f.name}" for f in tool.options}
     missing = {k for k in used if not k.endswith(".")} - tables["en"]

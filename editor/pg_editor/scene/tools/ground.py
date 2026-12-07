@@ -66,7 +66,7 @@ class ZoneTool(GroundDragTool):
     def paint(self, p):
         if self.a is not None:
             a, b = self.a, self.b
-            self.line(p, [a, QVector3D(b.x(), 0, a.z()), b, QVector3D(a.x(), 0, b.z()), a], qt.theme_color("accent"))
+            self.line(p, self.ctx.draped([a, QVector3D(b.x(), 0, a.z()), b, QVector3D(a.x(), 0, b.z()), a]), qt.theme_color("accent"))
 
 
 class MeasureTool(GroundDragTool):
@@ -103,12 +103,12 @@ class BrushTool(Tool):
         self.move(pos)
 
     def move(self, pos):
-        self.cursor = self.ctx.projector().ground(pos)
+        self.cursor = self.ctx.ground(pos, snap=False)
         if self.sample is None or self.cursor is None:
             return
         for _ in range(self.TRIES):
             angle, r = self.rng.uniform(0, math.tau), self.values["Radius"] * math.sqrt(self.rng.random())
-            point = self.cursor + QVector3D(math.cos(angle) * r, 0, math.sin(angle) * r)
+            point = self.ctx.on_ground(self.cursor.x() + math.cos(angle) * r, self.cursor.z() + math.sin(angle) * r)
             if all((point - other).length() >= self.values["Spacing"] for other in self.placed):
                 self._place(point)
 
@@ -141,5 +141,5 @@ class BrushTool(Tool):
     def paint(self, p):
         if self.cursor is not None:
             p.setPen(QPen(qt.theme_color("accent"), 2))
-            for line in self.ctx.projector().polyline(circle(self.cursor, self.values["Radius"])):
+            for line in self.ctx.projector().polyline(self.ctx.draped(circle(self.cursor, self.values["Radius"]))):
                 p.drawLine(*line)

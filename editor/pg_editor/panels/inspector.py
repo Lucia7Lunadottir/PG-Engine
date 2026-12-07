@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (QCheckBox, QFormLayout, QFrame, QHBoxLayout, QLabel
 from ..core import schema
 from ..fields import EDITORS
 from ..kit import call, tr
+from .prefab_bar import PrefabBar
 
 # title — заголовок; path — где лежат значения внутри записи; removable — имя компонента или None
 Group = namedtuple("Group", "title path fields removable")
@@ -85,6 +86,7 @@ class InspectorPanel(QScrollArea):
             if not self.name.hasFocus() or self.name.text() != item["name"]:
                 self.name.setText(item["name"])
             self.active.setChecked(item["active"])
+            self.prefab.refresh()
 
     def _build(self, item, groups, header):
         self.editors = []
@@ -101,6 +103,8 @@ class InspectorPanel(QScrollArea):
             column.addWidget(hint)
         if header:
             column.addLayout(self._header())
+            self.prefab = PrefabBar(self.doc, self.item_id)
+            column.addWidget(self.prefab)
         for group in groups:
             column.addWidget(self._group(group))
         if header and not item["folder"]:
@@ -151,6 +155,8 @@ class InspectorPanel(QScrollArea):
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         target = self.item_id
         for field in group.fields:
+            if field.kind not in EDITORS:       # скрытые данные, например высоты ландшафта
+                continue
             editor = EDITORS[field.kind](field)
             path = group.path + (field.name,)
             editor.edited.connect(lambda value, p=path: self._patch(target, list(p), value))

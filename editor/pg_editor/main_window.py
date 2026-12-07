@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QDockWidget, QMainWindow, QTabWidget
 
 from .core import presets
 from .core.document import Document
+from .core.prefabs import PrefabError
 from .kit import call, qt, tr
 from .menus import Menus
 from .panels.console import ConsolePanel, log
@@ -74,6 +75,9 @@ class MainWindow(QMainWindow):
         self.files.failed.connect(lambda text: self.workspace.error("file.save_failed", text))
         self.workspace.project_opened.connect(self.files.set_root)
         self.hierarchy.command.connect(self.run_in_scene)
+        self.hierarchy.prefab_requested.connect(self.workspace.create_prefab)
+        self.files.place_prefab.connect(lambda path: self.workspace.place_prefab(path, self.viewport.camera.target))
+        self.viewport.file_dropped.connect(self.workspace.place_prefab)
         self.hierarchy.focus_requested.connect(self.viewport.focus_selection)
         self.doc.path_changed.connect(self._title)
         self.doc.undo.cleanChanged.connect(self._title)
@@ -83,10 +87,16 @@ class MainWindow(QMainWindow):
         return self.tabs.currentWidget().section
 
     def run(self, command):
-        command.trigger(self.doc, self.section)
+        self._trigger(command, self.section)
 
     def run_in_scene(self, command):
-        command.trigger(self.doc, "scene")
+        self._trigger(command, "scene")
+
+    def _trigger(self, command, section):
+        try:
+            command.trigger(self.doc, section)
+        except PrefabError as error:            # правило нарушено — объясняем словами
+            self.workspace.explain(str(error))
 
     def create(self, preset):
         self.tabs.setCurrentWidget(self.scene_page)

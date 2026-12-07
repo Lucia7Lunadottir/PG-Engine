@@ -4,6 +4,7 @@ import json
 from PyQt6.QtGui import QVector3D
 
 from . import presets, transforms as tf
+from .ground import height_at
 from .sections import SECTIONS
 
 AXES = {"x": QVector3D(1, 0, 0), "y": QVector3D(0, 1, 0), "z": QVector3D(0, 0, 1)}
@@ -115,8 +116,12 @@ def distribute(doc, ids, axis):
 
 def drop_to_ground(doc, ids):
     scene = doc.data["scene"]
-    _shift_each(doc, {i: QVector3D(0, tf.half_height(scene, i) - tf.origin(scene, i).y(), 0)
-                      for i in movable(doc, ids)})
+    shifts = {}
+    for i in movable(doc, ids):
+        if "Terrain" not in scene[i]["components"]:
+            at = tf.origin(scene, i)
+            shifts[i] = QVector3D(0, height_at(scene, at.x(), at.z()) + tf.half_height(scene, i) - at.y(), 0)
+    _shift_each(doc, shifts)
 
 
 # --- буфер обмена -----------------------------------------------------------------

@@ -8,11 +8,12 @@ from typing import Callable
 
 from PyQt6.QtGui import QVector3D
 
-from ...core import transforms as tf
+from ...core import ground, transforms as tf
 from ...core.document import Document
 from ..camera import OrbitCamera, Projector
 
 PICK_RADIUS = 26
+RAY_LIMIT = 5000.0
 
 
 @dataclass
@@ -53,11 +54,23 @@ class ToolContext:
         best = min(near, default=None)
         return best[1] if best and best[0] < PICK_RADIUS ** 2 else None
 
-    def ground(self, pos):
-        point = self.projector().ground(pos)
-        if point is None:
-            return None
-        return QVector3D(self.snap.apply(point.x(), self.snap.step), 0, self.snap.apply(point.z(), self.snap.step))
+    def ground(self, pos, snap=True):
+        """Точка земли под курсором или None."""
+        projector = self.projector()
+        point = ground.raycast(self.scene, projector.eye, projector.direction(pos), RAY_LIMIT)
+        if point is None or not (snap and self.snap.enabled):
+            return point
+        x, z = (self.snap.apply(v, self.snap.step) for v in (point.x(), point.z()))
+        return self.on_ground(x, z)
+
+    def on_ground(self, x, z):
+        return QVector3D(x, ground.height_at(self.scene, x, z), z)
+
+    def draped(self, points):
+        """Линия, лежащая на земле."""
+        found = ground.terrains(self.scene)
+        ys = ground.heights(found, [p.x() for p in points], [p.z() for p in points])
+        return [QVector3D(p.x(), float(y), p.z()) for p, y in zip(points, ys)]
 
 
 class Tool(ABC):

@@ -18,6 +18,7 @@ def free_path(folder, name):
 
 class ProjectPanel(QWidget):
     open_scene = pyqtSignal(str)
+    place_prefab = pyqtSignal(str)
     failed = pyqtSignal(str)
 
     def __init__(self):
@@ -29,6 +30,9 @@ class ProjectPanel(QWidget):
         self.empty.setMargin(16)
         call(self.empty.setText, tr("project.none"))
         self.tree.setHeaderHidden(True)
+        self.tree.setDragEnabled(True)          # префаб можно перетащить в сцену
+        self.tree.setDragDropMode(QAbstractItemView.DragDropMode.DragOnly)
+        self.tree.setDefaultDropAction(Qt.DropAction.CopyAction)
         self.tree.setEditTriggers(QAbstractItemView.EditTrigger.EditKeyPressed)     # F2
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._menu)
@@ -52,6 +56,8 @@ class ProjectPanel(QWidget):
         path = Path(self.model.filePath(index))
         if path.suffix == ".pgscene":
             self.open_scene.emit(str(path))
+        elif path.suffix == ".pgprefab":
+            self.place_prefab.emit(str(path))
         elif path.is_file():            # C#-файлы откроются в UniPy Studio, если она назначена в системе
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 

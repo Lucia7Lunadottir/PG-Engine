@@ -1,21 +1,25 @@
 """Окно сцены: рисует мир и передаёт мышь инструменту. Камера — правая, средняя кнопка и колесо."""
 import math
 
-from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtCore import QPointF, Qt, pyqtSignal
 from PyQt6.QtGui import QPainter, QVector3D
 from PyQt6.QtWidgets import QWidget
 
 from ..core import transforms as tf
 from ..kit import qt, tr
 from .camera import OrbitCamera
-from .drawers import DRAWERS
+from .drawers import DRAWERS as SIMPLE_DRAWERS
+from .terrain_drawer import TerrainDrawer
 from .tools import TOOLS
 from .tools.base import ToolContext
 
 GRID_LINES = 20
+DRAWERS = {"Terrain": TerrainDrawer(), **SIMPLE_DRAWERS}
 
 
 class Viewport(QWidget):
+    file_dropped = pyqtSignal(str, object)      # путь, точка земли или None
+
     def __init__(self, doc):
         super().__init__()
         self.doc, self.camera = doc, OrbitCamera()
@@ -24,6 +28,7 @@ class Viewport(QWidget):
         self.tool, self.button, self.last = self.tools["move"], None, None
         self.setMinimumSize(320, 240)
         self.setMouseTracking(True)
+        self.setAcceptDrops(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         doc.changed.connect(lambda section, _ids: section == "scene" and self.update())
         doc.selected.connect(lambda _section: self.update())
@@ -80,6 +85,18 @@ class Viewport(QWidget):
         self.camera.zoom(e.angleDelta().y() / 120)
         self.update()
 
+    # --- файлы, брошенные из панели проекта ---
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls():
+            e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        for url in e.mimeData().urls():
+            if url.isLocalFile():
+                self.file_dropped.emit(url.toLocalFile(), self.context.ground(e.position()))
+        e.setDropAction(Qt.DropAction.CopyAction)       # файл остаётся на месте
+        e.accept()
+
     # --- рисование --------------------------------------------------------------
     def paintEvent(self, _event):
         p = QPainter(self)
@@ -87,14 +104,22 @@ class Viewport(QWidget):
         p.fillRect(self.rect(), qt.theme_color("crust"))
         projector = self.context.projector()
         self._grid(p, projector)
-        for item_id, entity in self.doc.data["scene"].items():
+        # ландшафт первым: остальное стоит на нём
+        for item_id, entity in sorted(self.doc.data["scene"].items(), key=lambda e: "Terrain" not in e[1]["components"]):
             if not entity["folder"] and tf.visible(self.doc.data["scene"], item_id):
                 self._entity(p, projector, item_id, entity)
         self.tool.paint(p)
-        p.setPen(qt.text_color("subtext"))
-        p.drawText(self.rect().adjusted(14, 10, -14, -12),
-                   Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap,
-                   f"{tr(f'tool.{self.tool.name}.hint')}\n{tr('viewport.hint')}")
+        self._hint(p)
+
+    def _hint(self, p):
+        text = f"{tr(f'tool.{self.tool.name}.hint')}\n{tr('viewport.hint')}"
+        flags = Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap
+        area = self.rect().adjusted(24, 10, -24, -22)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(qt.theme_color("crust", 190))
+        p.drawRoundedRect(p.boundingRect(area, flags, text).adjusted(-12, -8, 12, 8), 10, 10)
+        p.setPen(qt.theme_color("text"))
+        p.drawText(area, flags, text)
 
     def _entity(self, p, projector, item_id, entity):
         matrix = tf.world_matrix(self.doc.data["scene"], item_id)

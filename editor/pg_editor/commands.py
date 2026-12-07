@@ -4,7 +4,7 @@ from typing import Callable
 
 from PyQt6.QtGui import QGuiApplication
 
-from .core import scene_ops as so, ui_ops as uo
+from .core import prefabs, scene_ops as so, ui_ops as uo
 from .core.sections import SECTIONS
 from .kit import tr
 
@@ -52,6 +52,21 @@ ORGANIZE = (
     Command("folder.new", lambda d, _s, ids: so.create_folder(d, str(tr("folder.name")), ids), SCENE, "Ctrl+G", False),
     Command("folder.ungroup", lambda d, _s, ids: so.ungroup(d, ids), SCENE, "Ctrl+Shift+G"),
     Command("edit.active", lambda d, _s, ids: so.toggle_active(d, ids), SCENE, "Ctrl+H"),
+)
+
+def _each_prefab(action):
+    """Один раз на копию, даже если выделено несколько её частей."""
+    def run(doc, _section, ids):
+        roots = dict.fromkeys(instance.root for i in ids if (instance := prefabs.find(doc, i)))
+        for root in roots:
+            action(doc, root)
+    return run
+
+
+PREFAB = (
+    Command("prefab.apply", _each_prefab(prefabs.apply), SCENE),
+    Command("prefab.revert", _each_prefab(prefabs.revert), SCENE),
+    Command("prefab.unpack", _each_prefab(prefabs.unpack), SCENE),
 )
 
 ARRANGE = (

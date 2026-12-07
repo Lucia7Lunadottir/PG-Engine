@@ -4,13 +4,14 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
-from .core import presets
+from .core import presets, prefabs
 from .core.document import Document
+from .core.prefab_files import SUFFIX, PrefabFiles
 from .kit import tr
 from .panels.console import log
 
 SCENE_FILTER = "PG Scene (*.pgscene)"
-FOLDERS = ("Scenes", "Scripts", "Models", "Textures", "Audio")
+FOLDERS = ("Scenes", "Prefabs", "Scripts", "Models", "Textures", "Audio")
 
 
 class Workspace(QObject):
@@ -19,10 +20,14 @@ class Workspace(QObject):
     def __init__(self, doc, window):
         super().__init__(window)
         self.doc, self.window, self.project = doc, window, None
+        self.prefabs = PrefabFiles()
 
     def error(self, key, error):
         log.error("%s %s", tr(key), error)
         QMessageBox.warning(self.window, "PG Engine", f"{tr(key)}\n\n{error}")
+
+    def explain(self, key):
+        QMessageBox.information(self.window, "PG Engine", str(tr(key)))
 
     @staticmethod
     def finish_typing():
@@ -59,6 +64,8 @@ class Workspace(QObject):
             self.error("file.open_failed", error)
             return False
         log.info("%s %s", tr("file.opened"), path)
+        for problem in self.prefabs.refresh(self.doc):
+            log.warning("%s %s", tr("prefab.bad"), problem)
         return True
 
     def save(self):
@@ -77,6 +84,7 @@ class Workspace(QObject):
     def save_to(self, path):
         self.finish_typing()
         try:
+            self.prefabs.save(self.doc)
             self.doc.save(path)
         except OSError as error:
             self.error("file.save_failed", error)
@@ -111,7 +119,36 @@ class Workspace(QObject):
 
     def show_project(self, folder):
         self.project = str(folder)
+        self.prefabs.open_project(folder)
         self.project_opened.emit(self.project)
         main = Path(folder) / "Scenes" / "Main.pgscene"
         if not (main.exists() and self.load(main)):
             self.doc.reset(presets.starter(self.doc))   # чтобы Ctrl+S не записал сцену прошлого проекта
+
+    # --- префабы --------------------------------------------------------------
+    def create_prefab(self):
+        chosen = self.doc.selection["scene"]
+        if not chosen:
+            return self.explain("prefab.select")
+        if not self.project:
+            return self.explain("prefab.no_project")
+        key = self.prefabs.free_key(self.doc.data["scene"][chosen[-1]]["name"], self.doc.data["prefabs"])
+        try:
+            prefabs.create(self.doc, chosen[-1], key)
+            self.prefabs.write(key, self.doc.data["prefabs"][key])
+        except prefabs.PrefabError as error:
+            return self.explain(str(error))
+        except OSError as error:
+            return self.error("file.save_failed", error)
+        log.info("%s %s", tr("prefab.created"), key)
+
+    def place_prefab(self, path, point):
+        if not path.endswith(SUFFIX) or point is None or not self.project:
+            return
+        try:
+            key = self.prefabs.key(path)
+            # если образец уже правили в этой сцене, он новее файла
+            content = self.doc.data["prefabs"].get(key) or self.prefabs.read(key)
+        except (OSError, ValueError) as error:
+            return self.error("prefab.bad", error)
+        prefabs.instantiate(self.doc, key, content, point)

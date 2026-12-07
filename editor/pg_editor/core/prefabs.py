@@ -1,0 +1,238 @@
+"""Префабы: образец и его копии в сцене.
+
+Копия — обычные объекты с пометкой source: {"prefab": путь, "id": кто это в образце}.
+Образец лежит в разделе документа prefabs, поэтому правки префаба тоже отменяются по Ctrl+Z.
+Образец изменился -> в копиях меняется всё, кроме того, что в них поправили вручную.
+"""
+from copy import deepcopy
+
+from . import transforms as tf
+from .document import new_id
+from .sections import SECTIONS
+
+OWN_KEYS = ("parent", "order", "source")        # место в дереве у каждой копии своё
+PLACE = ("Position", "Rotation")                # корень копии стоит там, куда его поставили
+_MISSING = object()
+
+
+class PrefabError(ValueError):
+    """Текст — ключ перевода."""
+
+
+def merge(base, new, mine):
+    """Трёхсторонне: нетронутое в mine получает новое значение, тронутое остаётся."""
+    if all(isinstance(v, dict) for v in (base, new, mine)):
+        result = {}
+        for key in [*mine, *(k for k in new if k not in mine)]:
+            value = merge(*(d.get(key, _MISSING) for d in (base, new, mine)))
+            if value is not _MISSING:
+                result[key] = value
+        return result
+    return deepcopy(new if mine == base else mine)
+
+
+class Instance:
+    """Одна копия префаба в сцене."""
+
+    def __init__(self, doc, root):
+        self.doc, self.root = doc, root
+        self.path = doc.data["scene"][root]["source"]["prefab"]
+        self.prefab = doc.data["prefabs"][self.path]
+
+    def members(self):
+        """{id в образце: id в сцене} и [добавленные вручную объекты]."""
+        scene, known, extra = self.doc.data["scene"], {}, []
+        for i in SECTIONS["scene"].with_dependents(scene, [self.root]):
+            source = scene[i].get("source") or {}
+            inner = source.get("id") if source.get("prefab") == self.path else None
+            if inner in self.prefab["items"] and inner not in known and (inner != self.prefab["root"] or i == self.root):
+                known[inner] = i
+            else:
+                extra.append(i)
+        known[self.prefab["root"]] = self.root
+        return known, [i for i in extra if i != self.root]
+
+    def comparable(self, inner, item):
+        """Запись без того, что у каждой копии своё."""
+        result = {k: deepcopy(v) for k, v in item.items() if k not in OWN_KEYS}
+        if inner == self.prefab["root"]:
+            result.pop("name", None)
+            transform = result["components"].get("Transform", {})
+            for key in PLACE:
+                transform.pop(key, None)
+        return result
+
+    def is_modified(self):
+        known, extra = self.members()
+        items, scene = self.prefab["items"], self.doc.data["scene"]
+        return bool(extra) or set(known) != set(items) or any(
+            self.comparable(p, scene[i]) != self.comparable(p, items[p]) for p, i in known.items())
+
+    def changes_for(self, new):
+        """Правки сцены, переводящие эту копию с нынешнего образца на new."""
+        scene, old = self.doc.data["scene"], self.prefab["items"]
+        known, _extra = self.members()
+        deleted_here = set(old) - set(known)
+        ids = {**known, **{p: new_id() for p in new["items"] if p not in known and p not in deleted_here}}
+        changes = {}
+        for inner, record in new["items"].items():
+            if inner in known:
+                i = known[inner]
+                merged = merge(self.comparable(inner, old[inner]), self.comparable(inner, record),
+                               self.comparable(inner, scene[i]))
+                changes[i] = _put_back(scene[i], merged)
+            elif inner in ids and record["parent"] in ids:
+                changes[ids[inner]] = {**deepcopy(record), "parent": ids[record["parent"]],
+                                       "source": {"prefab": self.path, "id": inner}}
+        removed = {i for p, i in known.items() if p not in new["items"]}
+        changes.update({i: None for i in SECTIONS["scene"].with_dependents(scene, removed)})
+        return changes
+
+
+def _put_back(item, compared):
+    """Вернуть в запись сравнённую часть, сохранив своё место."""
+    result = {**deepcopy(item), **deepcopy({k: v for k, v in compared.items() if k != "components"})}
+    result["components"] = deepcopy(compared["components"])
+    for key in PLACE:
+        mine = item["components"].get("Transform", {})
+        if key in mine and "Transform" in result["components"]:
+            result["components"]["Transform"].setdefault(key, deepcopy(mine[key]))
+    return result
+
+
+# --- поиск копий ------------------------------------------------------------------
+def is_root(doc, item_id):
+    source = doc.data["scene"][item_id].get("source")
+    prefab = source and doc.data["prefabs"].get(source["prefab"])
+    return bool(prefab) and source["id"] == prefab["root"]
+
+
+def find(doc, item_id):
+    """Копия, в которую входит объект, или None."""
+    scene = doc.data["scene"]
+    while item_id in scene:
+        if is_root(doc, item_id):
+            return Instance(doc, item_id)
+        item_id = scene[item_id]["parent"]
+    return None
+
+
+def instances(doc, path):
+    return [Instance(doc, i) for i in doc.data["scene"] if is_root(doc, i) and doc.data["scene"][i]["source"]["prefab"] == path]
+
+
+# --- действия -----------------------------------------------------------------------
+def _snapshot(scene, root, ids):
+    """Образец из объектов сцены; ids: {id в сцене: id в образце}."""
+    items = {}
+    for i, inner in ids.items():
+        record = {k: deepcopy(v) for k, v in scene[i].items() if k != "source"}
+        record["parent"] = ids[record["parent"]] if i != root else None
+        items[inner] = record
+    return {"root": ids[root], "items": items}
+
+
+def create(doc, root, path):
+    """Сделать объект префабом; сам он становится первой копией."""
+    scene = doc.data["scene"]
+    members = SECTIONS["scene"].with_dependents(scene, [root])
+    if scene[root]["folder"]:
+        raise PrefabError("prefab.folder")
+    if find(doc, root) or any(is_root(doc, i) for i in members):
+        raise PrefabError("prefab.nested")
+    ids = {i: new_id() for i in members}
+    content = _snapshot(scene, root, ids)
+    doc.undo.beginMacro("prefab.create")
+    doc.edit("prefab.create", "prefabs", {path: content})
+    doc.edit("prefab.create", "scene", {i: {**doc.copy("scene", i), "source": {"prefab": path, "id": inner}}
+                                        for i, inner in ids.items()})
+    doc.undo.endMacro()
+
+
+def instantiate(doc, path, content, position=None):
+    """Поставить копию в сцену."""
+    ids = {inner: new_id() for inner in content["items"]}
+    changes = {ids[inner]: {**deepcopy(record), "parent": ids.get(record["parent"]),
+                            "source": {"prefab": path, "id": inner}} for inner, record in content["items"].items()}
+    root = ids[content["root"]]
+    changes[root]["order"] = doc.next_order("scene")
+    if position is not None:
+        changes[root]["components"]["Transform"]["Position"] = tf.numbers(position)
+    doc.undo.beginMacro("prefab.place")
+    if doc.data["prefabs"].get(path) != content:
+        update(doc, path, content)
+    doc.edit("prefab.place", "scene", changes)
+    doc.undo.endMacro()
+    doc.select("scene", [root])
+    return root
+
+
+def update(doc, path, content):
+    """Новый образец: обновить все копии в сцене."""
+    changes = {}
+    for instance in instances(doc, path):
+        changes.update(instance.changes_for(content))
+    doc.undo.beginMacro("prefab.update")
+    doc.edit("prefab.update", "prefabs", {path: content})
+    doc.edit("prefab.update", "scene", changes)
+    doc.undo.endMacro()
+
+
+def apply(doc, item_id):
+    """Изменения этой копии — в образец, а оттуда во все остальные."""
+    instance = find(doc, item_id)
+    if instance is None:
+        return
+    scene = doc.data["scene"]
+    known, extra = instance.members()
+    if any(is_root(doc, i) for i in extra):
+        raise PrefabError("prefab.nested")
+    ids = {i: inner for inner, i in known.items()} | {i: new_id() for i in extra}
+    content = _snapshot(scene, instance.root, ids)
+    old_root, new_root = instance.prefab["items"][instance.prefab["root"]], content["items"][content["root"]]
+    new_root["name"], new_root["order"] = old_root["name"], old_root["order"]
+    for key in PLACE:
+        new_root["components"]["Transform"][key] = deepcopy(old_root["components"]["Transform"][key])
+    doc.undo.beginMacro("prefab.apply")
+    doc.edit("prefab.apply", "scene", {i: {**doc.copy("scene", i), "source": {"prefab": instance.path, "id": ids[i]}}
+                                       for i in extra})
+    update_others(doc, instance, content)
+    doc.undo.endMacro()
+
+
+def update_others(doc, instance, content):
+    changes = {}
+    for other in instances(doc, instance.path):
+        if other.root != instance.root:
+            changes.update(other.changes_for(content))
+    doc.edit("prefab.apply", "prefabs", {instance.path: content})
+    doc.edit("prefab.apply", "scene", changes)
+
+
+def revert(doc, item_id):
+    """Вернуть копию к образцу. Добавленные в неё объекты остаются."""
+    instance = find(doc, item_id)
+    if instance is None:
+        return
+    scene, (known, _extra) = doc.data["scene"], instance.members()
+    ids = {inner: known.get(inner) or new_id() for inner in instance.prefab["items"]}
+    changes = {}
+    for inner, record in instance.prefab["items"].items():
+        i = ids[inner]
+        if inner in known:
+            changes[i] = _put_back(scene[i], instance.comparable(inner, record))
+            if inner != instance.prefab["root"]:
+                changes[i]["components"] = deepcopy(record["components"])
+                changes[i]["parent"] = ids[record["parent"]]
+        else:
+            changes[i] = {**deepcopy(record), "parent": ids[record["parent"]],
+                          "source": {"prefab": instance.path, "id": inner}}
+    doc.edit("prefab.revert", "scene", changes)
+
+
+def unpack(doc, item_id):
+    """Отвязать копию от префаба: дальше это обычные объекты."""
+    if instance := find(doc, item_id):
+        known, _extra = instance.members()
+        doc.edit("prefab.unpack", "scene", {
+            i: {k: v for k, v in doc.copy("scene", i).items() if k != "source"} for i in known.values()})
