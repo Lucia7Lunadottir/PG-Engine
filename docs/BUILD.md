@@ -14,6 +14,11 @@
 - Шейдеры Stride: SDSL → SPIR-V → HLSL → DXBC. Последний шаг делает `d3dcompiler_47.dll`, он только для Windows:
   с Linux — через Wine или на самом Windows.
 
+- Android: у Stride, SDL3 и .NET сборки под Android есть. Нужны `dotnet workload android`, Android SDK и NDK (не установлены,
+  без её «да» не ставить) и сборка Box3D под arm64. Не пробовали.
+- VR: в Stride 4.4.3 OpenXR умеет **только DirectX 11**, даже в сборках Vulkan и Android (видно по самим библиотекам).
+  Для Quest показ в шлем через Vulkan придётся писать самим.
+
 ## Порядок
 
 1. Папки проекта: `Assets/` (всё, что делает человек), `ProjectSettings/`, `Library/` (кэш, не в git, можно удалить).
