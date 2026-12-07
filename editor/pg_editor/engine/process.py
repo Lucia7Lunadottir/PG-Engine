@@ -19,6 +19,7 @@ class EngineProcess(QObject):
     ended = pyqtSignal()        # процесс закончился сам, без нашей просьбы
     missing = pyqtSignal()      # движок не собран или нет dotnet
     printed = pyqtSignal(str)   # строка журнала
+    clip = pyqtSignal(dict)     # что за клип: длина, дорожки
     model = pyqtSignal(dict)    # размеры прочитанной модели
     error = pyqtSignal(dict)    # ошибка в коде игры
 
@@ -92,7 +93,7 @@ class EngineProcess(QObject):
             except ValueError:
                 continue
             handler = {"ready": self._on_ready, "frame": self._on_frame, "error": self.error.emit,
-                       "model": self.model.emit}.get(message.get("type"))
+                       "model": self.model.emit, "clip": self.clip.emit}.get(message.get("type"))
             if handler:
                 handler(message)
 

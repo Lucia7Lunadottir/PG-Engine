@@ -56,6 +56,10 @@ class Viewport(QWidget):
         self.version += 1
         self.update()
 
+    def refresh(self):
+        """Движок покажет что-то новое, хотя сцена та же."""
+        self._scene_changed()
+
     def _show_frame(self, image):
         self.image = image
         self.update()

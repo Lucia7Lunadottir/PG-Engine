@@ -33,18 +33,32 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
     {
         var bound = Bind(clip);
         var result = new Matrix4x4[clip.Frames * bones.Count];
-        for (int frame = 0; frame < clip.Frames; frame++)
-        {
-            var locals = RestLocals();
-            foreach (var (node, track, rotations) in bound)
-            {
-                if (rotations is not null) locals[node].Rotation = rotations[frame];
-                if (track.Positions is { } p) locals[node].Position = p[frame];
-                if (track.Scales is { } s) locals[node].Scale = s[frame];
-            }
-            Solve(locals, result.AsSpan(frame * bones.Count, bones.Count));
-        }
+        for (int frame = 0; frame < clip.Frames; frame++) Pose(bound, frame, result.AsSpan(frame * bones.Count, bones.Count));
         return result;
+    }
+
+    /// <summary>Один кадр клипа.</summary>
+    public Matrix4x4[] Bake(Clip clip, int frame)
+    {
+        var result = new Matrix4x4[bones.Count];
+        Pose(Bind(clip), Math.Clamp(frame, 0, clip.Frames - 1), result);
+        return result;
+    }
+
+    /// <summary>Названия костей, от корня к концам.</summary>
+    public IEnumerable<string> Joints => nodes.Where(n => n.Joint).Select(n => n.Name);
+
+    private void Pose(List<Bound> bound, int frame, Span<Matrix4x4> result)
+    {
+        var locals = RestLocals();
+        foreach (var (node, track, rotations) in bound)
+        {
+            if (rotations is not null) locals[node].Rotation = rotations[frame];
+            if (track.Turns is { } turns) locals[node].Rotation *= turns[frame];
+            if (track.Positions is { } p) locals[node].Position = p[frame];
+            if (track.Scales is { } s) locals[node].Scale = s[frame];
+        }
+        Solve(locals, result);
     }
 
     /// <summary>Сколько дорожек клипа нашли себе кость.</summary>

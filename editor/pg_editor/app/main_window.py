@@ -8,11 +8,13 @@ from ..core import presets
 from ..core.document import Document
 from ..core.prefabs import PrefabError
 from ..kit import call, qt, tr
+from .animation import AnimationActions
 from .assets import AssetActions
 from .code_editor import find_component, open_script
 from .controls import ControlsActions
 from .game_dock import GamePlace
 from .menus import Menus
+from ..panels.animation import AnimationPanel
 from ..panels.console import ConsolePanel, log
 from ..panels.graph import GraphEditor
 from ..panels.hierarchy import HierarchyPanel
@@ -42,6 +44,7 @@ class MainWindow(QMainWindow):
         self._build_docks()
         self.assets = AssetActions(self.doc, self.workspace, self.viewport)
         self.play = PlayController(self.doc, self.workspace, self.game_view, preview=self.engine is not None)
+        self.clips = AnimationActions(self.doc, self.workspace, self.animation, self.viewport, self.engine)
         self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
         self.menus = Menus(self)
         self._connect()
@@ -66,9 +69,9 @@ class MainWindow(QMainWindow):
 
     def _build_docks(self):
         self.hierarchy, self.inspector = HierarchyPanel(self.doc), InspectorPanel(self.doc)
-        self.files, self.console, self.docks = ProjectPanel(), ConsolePanel(), {}
+        self.files, self.console, self.animation, self.docks = ProjectPanel(), ConsolePanel(), AnimationPanel(self.doc), {}
         for name, widget, area in (("hierarchy", self.hierarchy, LEFT), ("inspector", self.inspector, RIGHT),
-                                   ("project", self.files, BOTTOM), ("console", self.console, BOTTOM)):
+                                   ("project", self.files, BOTTOM), ("console", self.console, BOTTOM), ("animation", self.animation, BOTTOM)):
             dock = QDockWidget()
             dock.setObjectName(name)
             call(dock.setWindowTitle, tr(f"panel.{name}"))
@@ -77,6 +80,7 @@ class MainWindow(QMainWindow):
             self.docks[name] = dock
         self.setCorner(Qt.Corner.BottomRightCorner, RIGHT)
         self.tabifyDockWidget(self.docks["project"], self.docks["console"])
+        self.tabifyDockWidget(self.docks["console"], self.docks["animation"])
         self.docks["project"].raise_()
         self.resizeDocks([self.docks["hierarchy"], self.docks["inspector"]], [270, 380], Qt.Orientation.Horizontal)
         self.resizeDocks([self.docks["project"]], [190], Qt.Orientation.Vertical)

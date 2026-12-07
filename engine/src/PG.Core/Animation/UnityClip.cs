@@ -8,22 +8,26 @@ namespace PG.Core.Animation;
 /// </summary>
 public static class UnityClip
 {
+    private const string ShapePrefix = "blendShape.";
+
     private struct Key { public float Time; public float[] Value, In, Out; }
 
-    private sealed class Curve { public string Section = "", Path = ""; public int Order = 4; public List<Key> Keys = []; }
+    private sealed class Curve { public string Section = "", Path = "", Attribute = ""; public int Order = 4; public List<Key> Keys = []; }
 
     public static Clip Read(string name, IEnumerable<string> lines)
     {
         var (curves, length, loop) = Parse(lines);
         if (curves.Count == 0) throw new InvalidDataException("no bone curves (a Humanoid clip or not a Unity text .anim)");
         if (length <= 0) length = Math.Max(1f / Clip.Rate, curves.Max(c => c.Keys.Count == 0 ? 0 : c.Keys[^1].Time));
-        var tracks = curves.Where(c => c.Keys.Count > 0).GroupBy(c => c.Path).Select(group => new ClipTrack(group.Key)
+        var shapes = curves.Where(c => c.Attribute.StartsWith(ShapePrefix, StringComparison.Ordinal) && c.Keys.Count > 0)
+            .GroupBy(c => c.Attribute[ShapePrefix.Length..]).ToDictionary(g => g.Key, g => Sample(g, length, "m_FloatCurves", (_, v) => v[0] / 100f)!);
+        var tracks = curves.Where(c => c.Keys.Count > 0 && c.Section != "m_FloatCurves").GroupBy(c => c.Path).Select(group => new ClipTrack(group.Key)
         {
             Rotations = Sample(group, length, "m_RotationCurves", (_, v) => Turn(new Quaternion(v[0], v[1], v[2], v[3])))
                      ?? Sample(group, length, "m_EulerCurves", (c, v) => Turn(Euler(v, c.Order))),
             Positions = Sample(group, length, "m_PositionCurves", (_, v) => new Vector3(-v[0], v[1], v[2])),
         }).ToList();
-        return new Clip(name, length, loop, tracks) { FromUnity = true };
+        return new Clip(name, length, loop, tracks) { FromUnity = true, Shapes = shapes };
     }
 
     /// <summary>Unity зеркальна по X.</summary>
@@ -87,23 +91,27 @@ public static class UnityClip
             }
             if (text.StartsWith("m_StopTime:", StringComparison.Ordinal)) length = Number(text);
             else if (text.StartsWith("m_LoopTime:", StringComparison.Ordinal)) loop = Number(text) > 0;
-            if (section is not ("m_RotationCurves" or "m_EulerCurves" or "m_PositionCurves")) continue;
+            if (section is not ("m_RotationCurves" or "m_EulerCurves" or "m_PositionCurves" or "m_FloatCurves")) continue;
             if (text.StartsWith("- curve:", StringComparison.Ordinal)) curves.Add(curve = new Curve { Section = section });
             else if (curve is not null) path = ReadLine(curve, text);
         }
         foreach (var c in curves) c.Path = c.Path.Trim('\'', '"');
+        curves.RemoveAll(c => c.Section == "m_FloatCurves" && !c.Attribute.StartsWith(ShapePrefix, StringComparison.Ordinal));
         return (curves, length, loop);
     }
 
     /// <summary>true, если строка — путь к кости: у него бывает продолжение.</summary>
     private static bool ReadLine(Curve curve, string text)
     {
+        text = text.TrimStart('-', ' ');
         int last = curve.Keys.Count - 1;
+        if (last < 0 && (text.StartsWith("value:", StringComparison.Ordinal) || text.Contains("Slope:", StringComparison.Ordinal))) return false;
         if (text.StartsWith("time:", StringComparison.Ordinal)) curve.Keys.Add(new Key { Time = Number(text), Value = [], In = [], Out = [] });
         else if (text.StartsWith("value:", StringComparison.Ordinal)) curve.Keys[last] = curve.Keys[last] with { Value = Numbers(text) };
         else if (text.StartsWith("inSlope:", StringComparison.Ordinal)) curve.Keys[last] = curve.Keys[last] with { In = Numbers(text) };
         else if (text.StartsWith("outSlope:", StringComparison.Ordinal)) curve.Keys[last] = curve.Keys[last] with { Out = Numbers(text) };
         else if (text.StartsWith("m_RotationOrder:", StringComparison.Ordinal)) curve.Order = (int)Number(text);
+        else if (text.StartsWith("attribute:", StringComparison.Ordinal)) curve.Attribute = text[10..].Trim().Trim('\'', '"');
         else if (text.StartsWith("path:", StringComparison.Ordinal))
         {
             curve.Path = text[5..].Trim();
@@ -116,7 +124,7 @@ public static class UnityClip
 
     /// <summary>value: {x: 1, y: 2, z: 3}</summary>
     private static float[] Numbers(string text) =>
-        text[(text.IndexOf('{') + 1)..].TrimEnd('}').Split(',').Select(part => Parse(part[(part.IndexOf(':') + 1)..])).ToArray();
+        !text.Contains('{') ? [Number(text)] : text[(text.IndexOf('{') + 1)..].TrimEnd('}').Split(',').Select(part => Parse(part[(part.IndexOf(':') + 1)..])).ToArray();
 
     private static float Parse(string text) => text.Trim() switch
     {

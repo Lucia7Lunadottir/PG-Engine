@@ -18,6 +18,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     private const int MaxSize = 4096;
     private readonly LodSwitch lods = new();
     private PG.Rendering.Animation.ModelBatches batches = null!;
+    private PG.Rendering.Animation.SceneFaces faces = null!;
     private Texture? staging;
 
     protected Messages Messages => messages;
@@ -61,6 +62,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
             new TerrainView(GraphicsDevice, materials),
             new SkyView(GraphicsDevice),
         ]);
+        faces = new PG.Rendering.Animation.SceneFaces(SceneView);
         SetupDrawing();
         messages.Send(new { type = "ready", device = GraphicsDevice.Adapter.Description });
     }
@@ -88,6 +90,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     if (m.TryGetProperty("project", out var project) && project.GetString() is { } folder) Assets.Open(folder);
                     EditMaterials(m);
                     EditModels(m);
+                    EditClips(m);
                     UseActions(m);
                     SceneView.Apply(m.GetProperty("entities"));
                     SceneLoaded();
@@ -99,6 +102,15 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                 case "models":
                     EditModels(m);
                     SceneView.Refresh("MeshRenderer");
+                    return false;
+                case "clips":
+                    EditClips(m);
+                    return false;
+                case "preview":
+                    Preview(new ComponentReader(m));
+                    return false;
+                case "clip":
+                    TellClip(new ComponentReader(m));
                     return false;
                 case "materials":
                     EditMaterials(m);
@@ -128,6 +140,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     var eye = Matrix.Invert(Camera.ViewMatrix).TranslationVector;
                     lods.Update(eye, Camera.VerticalFieldOfView);
                     var back = GraphicsDevice.Presenter.BackBuffer;
+                    faces.Update();
                     batches.Collect(new PG.Rendering.Animation.CameraCone(Camera.ViewMatrix, Camera.VerticalFieldOfView, (float)back.Width / back.Height, Camera.FarClipPlane));
                     return true;
                 default:
@@ -159,6 +172,28 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
 
     /// <summary>Клавиатура и мышь из окна редактора.</summary>
     protected virtual void InputChanged(JsonElement state) { }
+
+    private void EditClips(JsonElement message)
+    {
+        if (message.TryGetProperty("clips", out var all))
+            foreach (var clip in all.EnumerateObject()) Assets.EditClip(clip.Name, clip.Value);
+    }
+
+    /// <summary>Показать объект в какой-то момент анимации.</summary>
+    protected virtual void Preview(ComponentReader request) { }
+
+    /// <summary>Рассказать редактору о клипе: длина и что в нём движется.</summary>
+    private void TellClip(ComponentReader request)
+    {
+        var name = request.Text("name", "");
+        var clip = Assets.Clip(name);
+        var joints = Assets.Model(request.Text("model", ""))?.Poses?.Joints ?? [];
+        messages.Send(new
+        {
+            type = "clip", name, found = clip is not null, length = clip?.Length ?? 0, loop = clip?.Loop ?? false, joints,
+            tracks = clip?.Tracks.Select(t => t.Path.Split('/')[^1]).Concat(clip.Shapes.Keys) ?? [],
+        });
+    }
 
     private void EditModels(JsonElement message)
     {

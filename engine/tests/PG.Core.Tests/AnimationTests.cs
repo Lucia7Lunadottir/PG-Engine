@@ -98,6 +98,28 @@ public sealed class AnimationTests
                 inSlope: {x: 0, y: 0, z: 0}
                 outSlope: {x: Infinity, y: 0, z: 0}
             path: Armature
+          m_FloatCurves:
+          - curve:
+              m_Curve:
+              - serializedVersion: 3
+                time: 0
+                value: 0
+                inSlope: 100
+                outSlope: 100
+              - serializedVersion: 3
+                time: 1
+                value: 100
+                inSlope: 100
+                outSlope: 0
+            attribute: blendShape.Close Left Eye
+            path: Body
+            classID: 137
+          - curve:
+              m_Curve:
+              - time: 0
+                value: 3
+            attribute: m_Enabled
+            path: Body
           m_AnimationClipSettings:
             m_StopTime: 1
             m_LoopTime: 1
@@ -120,6 +142,8 @@ public sealed class AnimationTests
         // Unity зеркальна: поворот на 90° вправо там — на 90° влево здесь, и на полпути 45°
         Assert.True(MathF.Abs(Quaternion.Dot(turned[^1], Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI / 2))) > .9999f);
         Assert.True(MathF.Abs(Quaternion.Dot(turned[15], Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI / 4))) > .9999f);
+        Assert.Equal(["Close Left Eye"], clip.Shapes.Keys);
+        Assert.Equal((0f, .5f, 1f), (clip.Shapes["Close Left Eye"][0], MathF.Round(clip.Shapes["Close Left Eye"][15], 3), clip.Shapes["Close Left Eye"][^1]));
         Assert.Equal(new Vector3(-2, .1f, 3), clip.Tracks[2].Positions![7]);
     }
 

@@ -62,7 +62,7 @@ public sealed class MeshShape
     }
 
     /// <summary>Blender кладёт названия в extras.targetNames.</summary>
-    private static string NameOf(SharpGLTF.Schema2.Mesh mesh, int number) =>
+    public static string NameOf(SharpGLTF.Schema2.Mesh mesh, int number) =>
         mesh.Extras is System.Text.Json.Nodes.JsonObject extras && extras["targetNames"] is System.Text.Json.Nodes.JsonArray names && number < names.Count
             ? names[number]?.ToString() ?? $"Shape {number + 1}" : $"Shape {number + 1}";
 

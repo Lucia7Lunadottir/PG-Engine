@@ -7,11 +7,11 @@ COMPONENTS = {
     "VolumetricFog": ("fog", "subtext"), "PostProcessing": ("sparkle", "#b07ee0"), "Terrain": ("terrain", "#5fb56a"),
     "LightZone": ("zone", "#e0b030"), "Crowd": ("crowd", "#e8925a"), "ThirdPersonMovement": ("hero", "#5fb56a"),
     "FirstPersonMovement": ("hero", "#5fb56a"), "AudioSource": ("audio", "#e8925a"), "Animator": ("animation", "#45b8ac"),
-    "MeshRenderer": ("cube", "text"), "RigidBody": ("body", "#e5626e"), "Collider": ("collider", "#5fb56a"),
+    "BlendShapes": ("hero", "#b07ee0"), "MeshRenderer": ("cube", "text"), "RigidBody": ("body", "#e5626e"), "Collider": ("collider", "#5fb56a"),
     "Transform": ("transform", "text"), "ShadowProxy": ("tree", "subtext"), "VatAnimation": ("animation", "#45b8ac"), "Rig": ("hero", "#45b8ac"),
     "Material": ("material", "#b07ee0"), "Model": ("mesh", "#5c9ded"),
 }
-_MINOR = {"Transform", "Animator", "RigidBody", "Collider", "Rig", "ShadowProxy", "VatAnimation"}
+_MINOR = {"Transform", "Animator", "RigidBody", "Collider", "Rig", "BlendShapes", "ShadowProxy", "VatAnimation"}
 _PLAIN = [name for name in COMPONENTS if name not in _MINOR]
 
 

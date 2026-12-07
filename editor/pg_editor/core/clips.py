@@ -3,7 +3,7 @@ from pathlib import Path
 
 from . import glb
 
-ANIM, MODEL = ".anim", ".glb"
+ANIM, MODEL = (".anim", ".pganim"), ".glb"
 _known = {}                     # файл -> (время, названия клипов): модели большие, читаем один раз
 
 
@@ -22,14 +22,14 @@ def in_file(project, path):
     """Клипы одного файла так, как их называют компоненты."""
     path = Path(path)
     key = path.relative_to(project).as_posix()
-    if path.suffix.lower() == ANIM:
+    if path.suffix.lower() in ANIM:
         return [key]
     return [f"{key}#{name}" for name in _names(path)] if path.suffix.lower() == MODEL else []
 
 
 def in_project(project):
     project = Path(project)
-    files = sorted(p for p in project.rglob("*") if p.suffix.lower() in (ANIM, MODEL)
+    files = sorted(p for p in project.rglob("*") if p.suffix.lower() in (*ANIM, MODEL)
                    and not any(part.startswith(".") for part in p.relative_to(project).parts))
     return [clip for path in files for clip in in_file(project, path)]
 

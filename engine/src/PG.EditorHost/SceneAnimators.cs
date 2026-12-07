@@ -20,6 +20,8 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         public readonly AnimatorSettings Settings = settings;
         public readonly ClipPlayer Player = new();
         public readonly ClipRange[] Ranges = new ClipRange[Enum.GetValues<Activity>().Length];
+        public readonly List<(int Shape, float[] Frames)>[] Faces = Enum.GetValues<Activity>().Select(_ => new List<(int, float[])>()).ToArray();
+        public bool HasFaces;
         public SkinPose? Pose;
         public BatchedModel? Model;
         public Friflo.Engine.ECS.Entity Entity;
@@ -56,7 +58,12 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
                 actor.Model = view.Find(id)?.Get<BatchedModel>();
                 actor.Entity = world.Find(id) ?? default;
             }
-            if (actor.Model?.Pose is not { } pose || actor.Entity.IsNull) continue;
+            if (actor.Entity.IsNull) continue;
+            if (actor.Model?.Pose is not { } pose)
+            {
+                MoveObject(actor, delta);
+                continue;
+            }
             if (actor.Pose?.Bank != pose.Bank) Prepare(actor, pose);
             actor.Pose = pose;
             ready.Add(actor);
@@ -64,6 +71,24 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         if (ready.Count < Many)
             foreach (var actor in ready) Play(actor, delta);
         else Parallel.For(0, ready.Count, Threads, i => Play(ready[i], delta));
+    }
+
+    /// <summary>Дверь, лифт, монетка: костей нет, движется сам объект.</summary>
+    private void MoveObject(Actor actor, float delta)
+    {
+        Choose(actor, actor.Entity, delta);
+        if (actor.Settings.ClipFor(actor.Activity) is not { } name || assets.Clip(name) is not { } clip) return;
+        bool action = actor.Activity >= Activity.Action1;
+        var range = new ClipRange(0, clip.Frames, clip.Length, clip.Loop && !action);
+        actor.Player.Play(range, 0, restart: action && actor.Player.Clip != range);
+        actor.Player.Step(delta, 1);
+        ref var t = ref actor.Entity.GetComponent<Transform>();
+        float at = actor.Player.Frame;
+        int low = (int)at, high = Math.Min(low + 1, clip.Frames - 1);
+        if (clip.Own.Positions is { } p) t.Position = Vector3.Lerp(p[low], p[high], at - low);
+        if (clip.Own.Rotations is { } r) t.Rotation = Quaternion.Slerp(r[low], r[high], at - low);
+        if (clip.Own.Scales is { } s) t.Scale = Vector3.Lerp(s[low], s[high], at - low);
+        actor.Place = t.Position;       // своё движение — не повод считать, что объект «идёт»
     }
 
     private static void Play(Actor actor, float delta)
@@ -109,6 +134,8 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         actor.Player.Step(delta, actor.Settings.Rate(actor.Activity));
         var p = actor.Player;
         (pose.Now, pose.NowLast, pose.Before, pose.BeforeLast, pose.Fade) = (p.Frame, p.Last, p.FrameBefore, p.LastBefore, p.Fade);
+        if (actor.HasFaces && range.Frames > 1)
+            actor.Model!.ShowShapes(actor.Faces[(int)actor.Activity], (p.Frame - range.First) / (range.Frames - 1));
     }
 
     /// <summary>Клипы сразу готовятся все, чтобы игра не вздрогнула на первом прыжке. Не подошли — сказать об этом.</summary>
@@ -120,10 +147,25 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
             else if (pose.Bank.Matches(clip) == 0) Problem?.Invoke("anim.other_bones", name);
             else pose.Bank.Get(clip);
         }
+        PrepareFaces(actor);
         foreach (var activity in Enum.GetValues<Activity>())
             actor.Ranges[(int)activity] = actor.Settings.ClipFor(activity) is { } name && assets.Clip(name) is { } clip
                 ? pose.Bank.Get(clip) with { Loop = clip.Loop && activity < Activity.Action1 }
                 : new ClipRange(0, 1, 0, true);
+    }
+
+    private void PrepareFaces(Actor actor)
+    {
+        var names = actor.Model!.File.Shapes;
+        foreach (var activity in Enum.GetValues<Activity>())
+        {
+            var list = actor.Faces[(int)activity];
+            list.Clear();
+            if (actor.Settings.ClipFor(activity) is not { } name || assets.Clip(name) is not { } clip) continue;
+            for (int n = 0; n < names.Count; n++)
+                if (clip.Shapes.TryGetValue(names[n], out var frames)) list.Add((n, frames));
+            actor.HasFaces |= list.Count > 0;
+        }
     }
 
     /// <summary>Ключ сообщения и файл.</summary>

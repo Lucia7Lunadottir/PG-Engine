@@ -95,6 +95,12 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
         return hasA == hasB && (!hasA || x.GetRawText() == y.GetRawText());
     }
 
+    /// <summary>Поставить объект туда, где он стоит в сцене.</summary>
+    public void PlaceBack(string id)
+    {
+        if (entities.TryGetValue(id, out var entity) && Records.All.TryGetValue(id, out var record)) Place(entity, record);
+    }
+
     private static void Place(Entity entity, EntityRecord record)
     {
         var t = record.Components.TryGetValue("Transform", out var json)

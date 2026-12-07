@@ -27,6 +27,8 @@ cube.vertex_groups.new(name=bone).add(range(len(cube.data.vertices)), 1, "REPLAC
 cube.modifiers.new("a", "ARMATURE").object = rig
 cube.parent = rig
 bpy.context.scene.render.fps = 30
+cube.shape_key_add(name="Basis"); fat = cube.shape_key_add(name="Fat")
+for k in fat.data: k.co.x *= 8
 pose = rig.pose.bones[bone]; pose.rotation_mode = "XYZ"
 rig.animation_data_create(); rig.animation_data.action = bpy.data.actions.new("Bend")
 for frame, angle in ((1, 0), (16, 80), (31, 80)):
@@ -120,3 +122,28 @@ def test_drop_anim_on_field(game, tmp_path):                     # noqa: F811
     drop = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
     editor.eventFilter(editor.box, drop)
     assert win.doc.data["scene"][cube]["components"]["Animator"]["Walk"] == "Animations/Walk.anim"
+
+
+@blender
+@built
+def test_blend_shape_slider_changes_the_model(game, tmp_path, pole):             # noqa: F811
+    win = game
+    shutil.copy(pole, tmp_path / "Models/Pole.glb")
+    assert glb.shapes(tmp_path / "Models/Pole.glb") == ["Fat"]
+    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+        win.doc.edit("x", "scene", {item: None})
+    win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
+    win.inspector.add_component("BlendShapes")
+    editor = next(e for p, e in win.inspector.editors if p[-1] == "Weights")
+    assert list(editor.sliders) == ["Fat"]
+    play(win)
+    wait(lambda: red_width(win.game_view.image) > 0)
+    pause(300)
+    thin = red_width(win.game_view.image)
+    editor.sliders["Fat"].setValue(100)                          # прямо во время игры
+    pause(500)
+    assert red_width(win.game_view.image) > thin * 3
+    editor.sliders["Fat"].setValue(0)
+    pause(500)
+    assert abs(red_width(win.game_view.image) - thin) <= 12
+    assert not errors(win), errors(win)

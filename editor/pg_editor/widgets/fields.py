@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QFileDialog, QH
                              QLineEdit, QPushButton, QToolButton, QWidget)
 
 from ..core import clips
+from .shapes_field import ShapesEditor
 from .number_box import DragLabel, FloatBox, IntBox
 
 
@@ -278,4 +279,4 @@ class ClipEditor(FieldEditor):
 
 
 EDITORS = {"float": FloatEditor, "int": IntEditor, "vec3": Vec3Editor, "bool": BoolEditor,
-           "str": StrEditor, "enum": EnumEditor, "color": ColorEditor, "file": FileEditor, "clip": ClipEditor, "entity": EntityEditor}
+           "str": StrEditor, "enum": EnumEditor, "color": ColorEditor, "file": FileEditor, "clip": ClipEditor, "shapes": ShapesEditor, "entity": EntityEditor}

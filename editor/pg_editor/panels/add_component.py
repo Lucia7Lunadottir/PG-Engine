@@ -10,7 +10,7 @@ NAME = Qt.ItemDataRole.UserRole
 GROUPS = {
     "render": ("MeshRenderer", "Camera", "VirtualCamera", "Light", "Sky", "VolumetricFog", "PostProcessing", "LightZone", "ShadowProxy", "Terrain"),
     "physics": ("RigidBody", "Collider"),
-    "hero": ("ThirdPersonMovement", "FirstPersonMovement", "Animator", "Rig", "NavAgent"),
+    "hero": ("ThirdPersonMovement", "FirstPersonMovement", "Animator", "BlendShapes", "Rig", "NavAgent"),
     "crowd": ("Crowd", "VatAnimation"),
     "audio": ("AudioSource",),
 }

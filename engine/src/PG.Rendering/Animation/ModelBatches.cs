@@ -19,6 +19,37 @@ public sealed class BatchedModel : EntityComponent
     [DataMemberIgnore] public SkinPose Pose { get; } = null!;
     [DataMemberIgnore] public bool Visible { get; set; } = true;
     [DataMemberIgnore] internal int Level;
+    private float[]? face;
+
+    /// <summary>Мимика из «Свойств»: название -> сила.</summary>
+    public void SetFace(IReadOnlyDictionary<string, float> values)
+    {
+        face = File.Shapes.Select(name => values.GetValueOrDefault(name)).ToArray();
+        ShowShapes([], 0);
+    }
+
+    /// <summary>Мимика из клипа (номер фигуры и кадры) поверх мимики из «Свойств». Видеокарта берёт четыре самые сильные.</summary>
+    public void ShowShapes(IReadOnlyList<(int Shape, float[] Frames)> clip, float part)
+    {
+        Span<float> all = stackalloc float[File.Shapes.Count];
+        face?.CopyTo(all);
+        for (int i = 0; i < clip.Count; i++)
+        {
+            float at = part * (clip[i].Frames.Length - 1);
+            int low = Math.Clamp((int)at, 0, clip[i].Frames.Length - 1), high = Math.Min(low + 1, clip[i].Frames.Length - 1);
+            all[clip[i].Shape] += clip[i].Frames[low] + (clip[i].Frames[high] - clip[i].Frames[low]) * (at - low);
+        }
+        var (numbers, weights) = (new System.Numerics.Vector4(-1), System.Numerics.Vector4.Zero);
+        for (int slot = 0; slot < 4; slot++)
+        {
+            int best = -1;
+            for (int n = 0; n < all.Length; n++)
+                if (MathF.Abs(all[n]) > .001f && (best < 0 || MathF.Abs(all[n]) > MathF.Abs(all[best]))) best = n;
+            if (best < 0) break;
+            (numbers[slot], weights[slot], all[best]) = (best, all[best], 0);
+        }
+        (Pose.Shapes, Pose.Weights) = (numbers, weights);
+    }
 }
 
 /// <summary>Одинаковые модели с одинаковыми материалами: по пачке на каждый уровень подробности.</summary>

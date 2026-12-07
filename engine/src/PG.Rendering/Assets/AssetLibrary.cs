@@ -16,6 +16,7 @@ public sealed class AssetLibrary
     private readonly FileCache<JsonDocument> modelFiles;
     private readonly Dictionary<string, JsonElement> edited = [];
     private readonly Dictionary<string, ModelSettings> editedModels = [];
+    private readonly Dictionary<string, Clip> editedClips = [];
 
     public AssetLibrary(GraphicsDevice device, Materials materials)
     {
@@ -48,6 +49,7 @@ public sealed class AssetLibrary
         modelFiles.Clear();
         edited.Clear();
         editedModels.Clear();
+        editedClips.Clear();
     }
 
     /// <summary>Настройки модели правят в редакторе.</summary>
@@ -84,9 +86,13 @@ public sealed class AssetLibrary
         return changed;
     }
 
+    /// <summary>Клип правят в окне «Анимация».</summary>
+    public void EditClip(string name, JsonElement values) => editedClips[name] = PgClip.Read(name, values);
+
     /// <summary>«Animations/Walk.anim» или «Models/Pony.glb#Walk»; без названия — первый клип файла.</summary>
     public Clip? Clip(string name)
     {
+        if (editedClips.TryGetValue(name, out var now)) return now;
         int cut = name.LastIndexOf('#');
         var list = clips.Get(cut < 0 ? name : name[..cut]);
         return cut < 0 ? list?.FirstOrDefault() : list?.FirstOrDefault(c => c.Name == name[(cut + 1)..]);

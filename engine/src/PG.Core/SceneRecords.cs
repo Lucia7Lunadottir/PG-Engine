@@ -10,11 +10,25 @@ public sealed class SceneRecords
 
     public IReadOnlyDictionary<string, EntityRecord> All => records;
 
-    public void Clear() => records.Clear();
+    private readonly Dictionary<string, List<KeyValuePair<string, EntityRecord>>> found = [];
+
+    /// <summary>Все объекты с этим компонентом. Список помнится до следующей правки сцены: спрашивать можно каждый кадр.</summary>
+    public IReadOnlyList<KeyValuePair<string, EntityRecord>> With(string component)
+    {
+        if (!found.TryGetValue(component, out var list)) found[component] = list = records.Where(r => r.Value.Components.ContainsKey(component)).ToList();
+        return list;
+    }
+
+    public void Clear()
+    {
+        records.Clear();
+        found.Clear();
+    }
 
     /// <summary>changes: {id: запись или null для удаления}.</summary>
     public void Apply(JsonElement changes)
     {
+        found.Clear();
         foreach (var change in changes.EnumerateObject())
         {
             if (change.Value.ValueKind == JsonValueKind.Null) records.Remove(change.Name);

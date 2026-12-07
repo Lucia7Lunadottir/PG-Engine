@@ -1,4 +1,6 @@
 using PG.Core;
+using PG.Rendering;
+using PG.Rendering.Animation;
 using Stride.Core.Mathematics;
 
 namespace PG.EditorHost;
@@ -14,6 +16,51 @@ public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame
     {
         selected = ids.ToArray();
         outline?.Select(selected);
+    }
+
+    private (string Id, BatchedModel? Model)? previewed;
+
+    protected override void Preview(ComponentReader request)
+    {
+        var id = request.Text("id", "");
+        if (previewed is { } old && old.Id != id) Restore(old.Id, old.Model);
+        previewed = null;
+        if (SceneView.Find(id) is not { } entity) return;
+        var model = entity.Get<BatchedModel>();
+        if (Assets.Clip(request.Text("clip", "")) is not { } clip)
+        {
+            Restore(id, model);
+            return;
+        }
+        previewed = (id, model);
+        int frame = (int)MathF.Round(Math.Clamp(request.Float("time", 0) / clip.Length, 0, 1) * (clip.Frames - 1));
+        if (model is not null)
+        {
+            model.Pose.Bank.Preview(clip, frame);
+            model.Pose.Now = model.Pose.NowLast = PoseBank.PreviewFrame;
+            model.ShowShapes(clip.Shapes.Select(s => (Shape: IndexOf(model.File.Shapes, s.Key), s.Value)).Where(s => s.Shape >= 0).ToList(), (float)frame / (clip.Frames - 1));
+        }
+        if (clip.Own.Positions is { } p) entity.Transform.Position = p[frame].ToStride();
+        if (clip.Own.Rotations is { } r) entity.Transform.Rotation = r[frame].ToStride();
+        if (clip.Own.Scales is { } s) entity.Transform.Scale = s[frame].ToStride();
+    }
+
+    /// <summary>Вернуть объект таким, какой он в сцене.</summary>
+    private void Restore(string id, BatchedModel? model)
+    {
+        if (model is not null)
+        {
+            model.Pose.Now = model.Pose.NowLast = 0;
+            model.ShowShapes([], 0);
+        }
+        SceneView.PlaceBack(id);
+    }
+
+    private static int IndexOf(IReadOnlyList<string> list, string name)
+    {
+        for (int i = 0; i < list.Count; i++)
+            if (list[i] == name) return i;
+        return -1;
     }
 
     protected override void Prepare(ComponentReader request)

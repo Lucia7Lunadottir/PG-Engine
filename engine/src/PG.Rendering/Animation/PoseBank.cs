@@ -20,6 +20,21 @@ public sealed class PoseBank
         this.device = device;
         this.rig = rig;
         Append(rig.Rest());
+        Append(rig.Rest());     // кадр 1 — для просмотра в окне «Анимация»
+    }
+
+    public const int PreviewFrame = 1;
+
+    public IEnumerable<string> Joints => rig.Joints;
+
+    /// <summary>Записать в кадр просмотра позу клипа.</summary>
+    public void Preview(Clip clip, int frame)
+    {
+        int start = rows.Count;
+        Append(rig.Bake(clip, frame));
+        for (int i = 0; i < Bones * 3; i++) rows[PreviewFrame * Bones * 3 + i] = rows[start + i];
+        rows.RemoveRange(start, rows.Count - start);
+        buffer = null;
     }
 
     public int Bones => rig.BoneCount;

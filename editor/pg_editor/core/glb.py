@@ -58,17 +58,37 @@ def read(path):
         raise ValueError(f"bad .glb: {error!r}") from error
 
 
-def animations(path):
-    """Названия клипов. Читается только оглавление: сама модель бывает огромной."""
+def _tree(path):
+    """Оглавление файла. Сама модель не читается: она бывает огромной."""
     try:
         with open(path, "rb") as f:
             head = f.read(20)
             size, kind = struct.unpack_from("<II", head, 12)
             if head[:4] != b"glTF" or kind != JSON_CHUNK:
                 raise ValueError("not a .glb file")
-            tree = json.loads(f.read(size))
-        return [a.get("name") or f"Clip {n + 1}" for n, a in enumerate(tree.get("animations", []))]
-    except (struct.error, AttributeError, TypeError) as error:
+            return json.loads(f.read(size))
+    except struct.error as error:
+        raise ValueError(f"bad .glb: {error!r}") from error
+
+
+def shapes(path):
+    """Названия фигур мимики (BlendShapes) в том же порядке, что и в движке."""
+    names = []
+    try:
+        for mesh in _tree(path).get("meshes", []):
+            count = max((len(p.get("targets", ())) for p in mesh["primitives"]), default=0)
+            own = (mesh.get("extras") or {}).get("targetNames") or []
+            names += [own[n] if n < len(own) else f"Shape {n + 1}" for n in range(count)]
+    except (KeyError, AttributeError, TypeError) as error:
+        raise ValueError(f"bad .glb: {error!r}") from error
+    return list(dict.fromkeys(names))
+
+
+def animations(path):
+    """Названия клипов."""
+    try:
+        return [a.get("name") or f"Clip {n + 1}" for n, a in enumerate(_tree(path).get("animations", []))]
+    except (AttributeError, TypeError) as error:
         raise ValueError(f"bad .glb: {error!r}") from error
 
 
