@@ -1,0 +1,15 @@
+{
+ "Spawn": {"category": "Flow", "in": {"Rate": "float"}, "out": {"Particles": "particles"}, "fields": {"Rate": {"kind": "float", "default": 100, "min": 0}}},
+ "Burst": {"category": "Flow", "in": {}, "out": {"Particles": "particles"}, "fields": {"Count": {"kind": "int", "default": 50, "min": 1}}},
+ "Initialize": {"category": "Flow", "in": {"Particles": "particles", "Position": "vec3", "Velocity": "vec3"}, "out": {"Particles": "particles"}, "fields": {"Lifetime": {"kind": "float", "default": 2, "min": 0}}},
+ "Update": {"category": "Flow", "in": {"Particles": "particles", "Force": "vec3"}, "out": {"Particles": "particles"}, "fields": {"Drag": {"kind": "float", "default": 0, "min": 0}}},
+ "OutputBillboard": {"category": "Output", "in": {"Particles": "particles", "Color": "vec3", "Size": "float"}, "out": {}, "fields": {"Texture": {"kind": "str", "default": ""}}},
+ "OutputMesh": {"category": "Output", "in": {"Particles": "particles", "Color": "vec3", "Size": "float"}, "out": {}, "fields": {"Mesh": {"kind": "str", "default": ""}}},
+ "Sphere": {"category": "Shape", "in": {}, "out": {"Position": "vec3"}, "fields": {"Radius": {"kind": "float", "default": 1, "min": 0}}},
+ "Box": {"category": "Shape", "in": {}, "out": {"Position": "vec3"}, "fields": {"Size": {"kind": "vec3", "default": [1, 1, 1]}}},
+ "Gravity": {"category": "Force", "in": {}, "out": {"Force": "vec3"}, "fields": {"Value": {"kind": "vec3", "default": [0, -9.81, 0]}}},
+ "Turbulence": {"category": "Force", "in": {}, "out": {"Force": "vec3"}, "fields": {"Strength": {"kind": "float", "default": 1}, "Scale": {"kind": "float", "default": 1, "min": 0}}},
+ "RandomVelocity": {"category": "Force", "in": {}, "out": {"Velocity": "vec3"}, "fields": {"Min": {"kind": "vec3", "default": [-1, 2, -1]}, "Max": {"kind": "vec3", "default": [1, 4, 1]}}},
+ "Float": {"category": "Input", "in": {}, "out": {"Value": "float"}, "fields": {"Value": {"kind": "float", "default": 1}}},
+ "Color": {"category": "Input", "in": {}, "out": {"RGB": "vec3"}, "fields": {"Color": {"kind": "color", "default": "#ffb86c"}}}
+}

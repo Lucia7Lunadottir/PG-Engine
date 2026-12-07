@@ -1,0 +1,40 @@
+"""Тесты не трогают настоящие настройки и ничего не показывают на экране."""
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+_box = tempfile.mkdtemp(prefix="pg-tests-")
+for name in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
+    os.environ[name] = _box
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["EQUESTRIA_LANG"] = "ru"
+sys.path.insert(0, str(Path(__file__).parents[1] / "editor"))
+
+import pytest  # noqa: E402
+from PyQt6.QtCore import QSettings  # noqa: E402
+from PyQt6.QtWidgets import QApplication  # noqa: E402
+
+QSettings.setPath(QSettings.Format.NativeFormat, QSettings.Scope.UserScope, _box)
+_app = QApplication([])
+_app.setApplicationName("pg-engine-tests")
+_app.setStyle("Fusion")
+_errors = []
+sys.excepthook = lambda *e: _errors.append(e)
+
+from pg_editor import kit  # noqa: E402
+_themes = kit.qt.ThemeManager(_app, (kit.ROOT / "style.qss").read_text())
+
+
+@pytest.fixture
+def win():
+    from pg_editor.main_window import MainWindow
+    _errors.clear()
+    w = MainWindow(_themes)
+    w.show()
+    _app.processEvents()
+    yield w
+    _app.processEvents()
+    w.doc.undo.setClean()
+    w.close()
+    assert not _errors, _errors       # ошибка внутри обработчика Qt = провал теста

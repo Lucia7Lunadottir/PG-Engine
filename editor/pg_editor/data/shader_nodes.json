@@ -1,0 +1,19 @@
+{
+ "Surface": {"category": "Output", "in": {"Color": "vec3", "Normal": "vec3", "Metallic": "float", "Roughness": "float", "Emission": "vec3", "Alpha": "float", "VertexOffset": "vec3"}, "out": {}, "fields": {}},
+ "Float": {"category": "Input", "in": {}, "out": {"Value": "float"}, "fields": {"Value": {"kind": "float", "default": 1}}},
+ "Color": {"category": "Input", "in": {}, "out": {"RGB": "vec3"}, "fields": {"Color": {"kind": "color", "default": "#b48ce8"}}},
+ "Time": {"category": "Input", "in": {}, "out": {"Time": "float"}, "fields": {}},
+ "UV": {"category": "Input", "in": {}, "out": {"UV": "vec2"}, "fields": {}},
+ "WorldPosition": {"category": "Input", "in": {}, "out": {"Position": "vec3"}, "fields": {}},
+ "WorldNormal": {"category": "Input", "in": {}, "out": {"Normal": "vec3"}, "fields": {}},
+ "Texture": {"category": "Texture", "in": {}, "out": {"Texture": "texture"}, "fields": {"File": {"kind": "str", "default": ""}}},
+ "SampleTexture": {"category": "Texture", "in": {"Texture": "texture", "UV": "vec2"}, "out": {"RGB": "vec3", "Alpha": "float"}, "fields": {}},
+ "SampleVAT": {"category": "Texture", "in": {"Texture": "texture", "Time": "float"}, "out": {"Offset": "vec3", "Normal": "vec3"}, "fields": {}},
+ "Add": {"category": "Math", "in": {"A": "vec3", "B": "vec3"}, "out": {"Result": "vec3"}, "fields": {}},
+ "Multiply": {"category": "Math", "in": {"A": "vec3", "B": "vec3"}, "out": {"Result": "vec3"}, "fields": {}},
+ "Lerp": {"category": "Math", "in": {"A": "vec3", "B": "vec3", "T": "float"}, "out": {"Result": "vec3"}, "fields": {}},
+ "Sine": {"category": "Math", "in": {"X": "float"}, "out": {"Result": "float"}, "fields": {}},
+ "MultiplyFloat": {"category": "Math", "in": {"A": "float", "B": "float"}, "out": {"Result": "float"}, "fields": {}},
+ "Noise": {"category": "Procedural", "in": {"UV": "vec2"}, "out": {"Value": "float"}, "fields": {"Scale": {"kind": "float", "default": 10, "min": 0}}},
+ "Fresnel": {"category": "Procedural", "in": {"Normal": "vec3"}, "out": {"Value": "float"}, "fields": {"Power": {"kind": "float", "default": 3, "min": 0}}}
+}

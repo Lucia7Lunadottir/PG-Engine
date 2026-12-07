@@ -1,0 +1,173 @@
+"""Свойства выделенного. Откуда взять поля, решает источник (Source) своего раздела."""
+from collections import namedtuple
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (QCheckBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu,
+                             QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget)
+
+from .. import schema
+from ..fields import EDITORS
+from ..kit import call, tr
+
+# title — заголовок; path — где лежат значения внутри записи; removable — имя компонента или None
+Group = namedtuple("Group", "title path fields removable")
+
+
+class SceneSource:
+    section = "scene"
+
+    def groups(self, item):
+        for name in item["components"]:
+            fields = schema.COMPONENTS.get(name)
+            if fields is not None:
+                yield Group(name, ("components", name), fields, None if name == "Transform" else name)
+
+
+class UiSource:
+    section = "ui"
+
+    def groups(self, item):
+        yield Group(item["type"], (), schema.UI_TYPES[item["type"]], None)
+
+
+class GraphSource:
+    def __init__(self, section):
+        self.section = section
+
+    def groups(self, item):
+        if item["type"] != "link":
+            yield Group(item["type"], ("values",), schema.GRAPHS[self.section][item["type"]].fields, None)
+
+
+SOURCES = {"scene": SceneSource(), "ui": UiSource(),
+           "shader": GraphSource("shader"), "vfx": GraphSource("vfx")}
+
+
+class InspectorPanel(QScrollArea):
+    def __init__(self, doc):
+        super().__init__()
+        self.doc, self.section, self.item_id = doc, "scene", None
+        self.signature, self.editors = None, []
+        self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        doc.selected.connect(lambda s: s == self.section and self.refresh())
+        doc.changed.connect(lambda s, ids: s == self.section and self.item_id in ids and self.refresh())
+        doc.loaded.connect(self.refresh)
+        self.refresh()
+
+    def show_section(self, section):
+        self.section = section
+        self.refresh()
+
+    def refresh(self):
+        chosen = self.doc.selection[self.section]
+        items = self.doc.data[self.section]
+        self.item_id = chosen[-1] if chosen and chosen[-1] in items else None
+        item = items.get(self.item_id)
+        groups = list(SOURCES[self.section].groups(item)) if item else []
+        signature = (self.section, self.item_id, tuple(g.title for g in groups))
+        if signature != self.signature:
+            self.signature = signature
+            self._build(item, groups)
+        for path, editor in self.editors:
+            value = item
+            for key in path:
+                value = value[key]
+            editor.set_value(value)
+        if item and self.section == "scene":
+            if not self.name.hasFocus() or self.name.text() != item["name"]:
+                self.name.setText(item["name"])
+            self.active.setChecked(item["active"])
+
+    def _build(self, item, groups):
+        self.editors = []
+        page = QWidget()
+        page.setObjectName("inspectorPage")
+        column = QVBoxLayout(page)
+        column.setContentsMargins(14, 14, 14, 14)
+        column.setSpacing(14)
+        if item is None:
+            hint = QLabel()
+            hint.setWordWrap(True)
+            hint.setObjectName("hint")
+            call(hint.setText, tr("inspector.empty"))
+            column.addWidget(hint)
+        if item and self.section == "scene":
+            column.addLayout(self._header())
+        for group in groups:
+            column.addWidget(self._group(group))
+        if item and self.section == "scene":
+            add = QPushButton()
+            call(add.setText, tr("inspector.add_component"))
+            add.clicked.connect(lambda: self._add_menu(add))
+            column.addWidget(add)
+        column.addStretch()
+        old = self.takeWidget()
+        self.setWidget(page)
+        if old:
+            old.hide()
+            old.deleteLater()      # не сразу: сигнал мог прийти от виджета внутри неё
+
+    def _header(self):
+        row = QHBoxLayout()
+        self.active, self.name = QCheckBox(), QLineEdit()
+        call(self.active.setToolTip, tr("inspector.active"))
+        target = self.item_id
+        self.active.clicked.connect(lambda on: self._patch(target, ["active"], on))
+        self.name.editingFinished.connect(
+            lambda box=self.name: box.text().strip() and self._patch(target, ["name"], box.text().strip()))
+        row.addWidget(self.active)
+        row.addWidget(self.name, 1)
+        return row
+
+    def _group(self, group):
+        frame = QFrame()
+        frame.setObjectName("card")
+        box = QVBoxLayout(frame)
+        box.setContentsMargins(14, 10, 14, 14)
+        box.setSpacing(10)
+        head = QHBoxLayout()
+        title = QLabel(group.title)
+        title.setObjectName("cardTitle")
+        head.addWidget(title, 1)
+        if group.removable:
+            remove = QToolButton()
+            remove.setText("✕")
+            call(remove.setToolTip, tr("inspector.remove_component"))
+            remove.clicked.connect(lambda: self._remove(group.removable))
+            head.addWidget(remove)
+        box.addLayout(head)
+        form = QFormLayout()
+        form.setVerticalSpacing(9)
+        form.setHorizontalSpacing(12)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        target = self.item_id
+        for field in group.fields:
+            editor = EDITORS[field.kind](field)
+            path = group.path + (field.name,)
+            editor.edited.connect(lambda value, p=path: self._patch(target, list(p), value))
+            form.addRow(field.name, editor)
+            self.editors.append((path, editor))
+        box.addLayout(form)
+        return frame
+
+    def _patch(self, item_id, path, value):
+        if item_id in self.doc.data[self.section]:
+            self.doc.patch(tr("edit.change", path[-1]), self.section, item_id, path, value)
+
+    def _add_menu(self, button):
+        menu = QMenu(self)
+        have = self.doc.data["scene"][self.item_id]["components"]
+        for name in schema.COMPONENTS:
+            if name not in have:
+                menu.addAction(name, lambda n=name: self.add_component(n))
+        menu.exec(button.mapToGlobal(button.rect().bottomLeft()))
+
+    def add_component(self, name):
+        self._patch(self.item_id, ["components", name], schema.defaults(schema.COMPONENTS[name]))
+
+    def _remove(self, name):
+        item = self.doc.copy("scene", self.item_id)
+        item["components"].pop(name, None)
+        self.doc.edit(tr("inspector.remove_component"), "scene", {self.item_id: item})

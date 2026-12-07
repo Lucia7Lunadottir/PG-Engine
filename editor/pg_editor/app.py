@@ -1,0 +1,29 @@
+import sys
+import traceback
+
+from PyQt6.QtWidgets import QApplication
+
+
+def _report(kind, error, trace):
+    """Ошибка в редакторе попадает в консоль, а не закрывает программу."""
+    text = "".join(traceback.format_exception(kind, error, trace))
+    sys.stderr.write(text)
+    from .panels.console import log
+    log.error(text)
+
+
+def run(argv):
+    app = QApplication(argv)
+    app.setApplicationName("pg-engine")
+    app.setDesktopFileName("pg-engine")
+    app.setStyle("Fusion")
+    sys.excepthook = _report
+    from . import kit
+    from .main_window import MainWindow
+    manager = kit.qt.ThemeManager(app, (kit.ROOT / "style.qss").read_text(encoding="utf-8"))
+    kit.catalog.set_language(kit.catalog.lang, persist=False)
+    window = MainWindow(manager)
+    if len(argv) > 1:
+        window.show_project(argv[1])
+    window.show()
+    return app.exec()
