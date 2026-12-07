@@ -39,5 +39,8 @@ internal static unsafe partial class Native
     [LibraryImport(Library)] public static partial void pg_step(nint world, float step, int parts);
     [LibraryImport(Library)] public static partial int pg_moves(nint world, Move* result, int max);
     [LibraryImport(Library)] public static partial int pg_touches(nint world, Touch* result, int max);
+    [LibraryImport(Library)] public static partial void pg_slide(nint world, ulong self, Vector3* position, Vector3* velocity,
+                                                                 float bottom, float top, float radius, float force, float step);
+    [LibraryImport(Library)] public static partial Hit pg_sweep(nint world, ulong self, Vector3* from, Vector3* way, float radius);
     [LibraryImport(Library)] public static partial Hit pg_ray(nint world, Vector3* origin, Vector3* way);
 }

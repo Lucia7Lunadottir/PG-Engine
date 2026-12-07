@@ -16,6 +16,7 @@ public static class BodyReader
         if (!record.Components.ContainsKey("Transform")) return null;
         var place = World(scene, id, out bool hasParent);
         if (record.Components.TryGetValue("Terrain", out var land)) return Land(new ComponentReader(land), place.Position);
+        if (!hasParent && CharacterShape(scene, id, boxOf) is { } hero) return Character(hero, place);
         if (!record.Components.TryGetValue("Collider", out var json)) return null;
 
         var collider = new ComponentReader(json);
@@ -43,6 +44,29 @@ public static class BodyReader
             LockRotation = body.Bool("LockRotation", false),
         };
     }
+
+    /// <summary>Размеры персонажа по его модели; null, если объект — не персонаж.</summary>
+    public static CharacterBody? CharacterShape(SceneRecords scene, string id, Func<string, ModelBox?> boxOf)
+    {
+        if (!Characters.Names.Any(scene.All[id].Components.ContainsKey)) return null;
+        bool file = scene.All[id].Components.TryGetValue("MeshRenderer", out var mesh) && new ComponentReader(mesh).Text("Model", "").Length > 0;
+        var box = boxOf(id) ?? new ModelBox(Vector3.Zero, Vector3.One);
+        var scale = Vector3.Abs(World(scene, id, out _).Scale);
+        var size = box.Size * scale;
+        float height = Math.Max(.2f, size.Y);
+        return new CharacterBody
+        {
+            Feet = box.Center.Y * scale.Y - size.Y / 2, Height = height,
+            Radius = Math.Clamp(Math.Min(size.X, size.Z) / 2, .05f, height * .45f),
+            Front = file ? MathF.PI : 0f,
+        };
+    }
+
+    private static BodySetup Character(CharacterBody hero, PG.Core.Transform place) => new()
+    {
+        Shape = Shape.Capsule, Motion = Motion.Kinematic, Position = place.Position, Rotation = place.Rotation,
+        Size = new Vector3(hero.Radius * 2, hero.Height, hero.Radius * 2), Center = new Vector3(0, hero.Feet + hero.Height / 2, 0),
+    };
 
     private static BodySetup Land(ComponentReader c, Vector3 center)
     {

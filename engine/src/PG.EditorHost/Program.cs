@@ -12,8 +12,15 @@ using Stride.Games;
 var answers = Console.Out;
 Console.SetOut(Console.Error);      // Console.WriteLine игры и библиотек не должен попасть в разговор
 
-static GameCode LoadGame(string path) =>
-    File.Exists(path) ? GameCode.Load(Assembly.LoadFrom(Path.GetFullPath(path))) : new GameCode();
+static GameCode LoadGame(string path, GameCode? code = null) =>
+    File.Exists(path) ? GameCode.Load(Assembly.LoadFrom(Path.GetFullPath(path)), code) : code ?? new GameCode();
+
+static GameCode Engine()
+{
+    var code = new GameCode();
+    Characters.AddTo(code);
+    return code;
+}
 
 switch (args)
 {
@@ -27,10 +34,10 @@ switch (args)
         Run(new FrameMemory(frame), m => new EditorGame(new Messages(Console.In, answers), m));
         return 0;
     case [var frame, "--preview"]:
-        Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, new GameCode(), preview: true));
+        Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, Engine(), preview: true));
         return 0;
     case [var frame, "--play", var path]:
-        Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, LoadGame(path), preview: false));
+        Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, LoadGame(path, Engine()), preview: false));
         return 0;
     default:
         Console.Error.WriteLine("usage: PG.EditorHost <frame file> [--play <game.dll> | --preview] | --describe <game.dll> | --gamepads");

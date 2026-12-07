@@ -23,8 +23,8 @@ public sealed class CameraDirector(Func<string, Place?> where)
         foreach (var gone in poses.Keys.Except(cameras.Select(c => c.Id)).ToList()) poses.Remove(gone);
     }
 
-    /// <summary>null, если виртуальных камер нет: тогда работает обычная.</summary>
-    public CameraPose? Step(float delta)
+    /// <summary>null, если виртуальных камер нет: тогда работает обычная. hero — камера героя, она спорит с ними по Priority.</summary>
+    public CameraPose? Step(float delta, HeroCamera? hero = null)
     {
         time += delta;
         VirtualCamera? main = null;
@@ -33,6 +33,11 @@ public sealed class CameraDirector(Func<string, Place?> where)
             if (where(camera.Id) is not { } home) continue;
             poses[camera.Id] = Move(camera, home, delta);
             if (main is null || camera.Priority > main.Priority) main = camera;
+        }
+        if (hero is { } h && (main is null || h.Priority >= main.Priority))
+        {
+            main = new VirtualCamera(HeroCamera.Id) { Priority = h.Priority, BlendTime = h.BlendTime };
+            poses[main.Id] = h.Pose;
         }
         if (main is null)
         {

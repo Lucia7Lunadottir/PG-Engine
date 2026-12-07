@@ -29,6 +29,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         world.Failed += (system, e) => Messages.Send(new { type = "error", text = $"{system}: {e.Message}\n{UserLines(e)}" });
         world.Input.Load(actions);
         world.Load(SceneView.Records);
+        foreach (var id in SceneView.Records.All.Keys) ScenePhysics.MeasureCharacter(world, SceneView, id);
         physics = null;
         if (!preview)
         {
@@ -36,7 +37,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
             physics.Start();
         }
         FindCamera();
-        if (cameraId is null && !preview) Messages.Send(new { type = "error", key = "play.no_camera" });
+        if (cameraId is null && !preview && !Characters.Any(world)) Messages.Send(new { type = "error", key = "play.no_camera" });
         clock.Restart();
     }
 
@@ -45,6 +46,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         foreach (var id in ids)
         {
             world?.Put(id, SceneView.Records.IsActive(id) ? SceneView.Records.All.GetValueOrDefault(id) : null);
+            if (world is not null) ScenePhysics.MeasureCharacter(world, SceneView, id);
             physics?.Update(id);
         }
         FindCamera();
@@ -111,7 +113,11 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         oneStep = false;
         EndMouseMove();
         foreach (var (id, entity) in world.Entities())
-            if (SceneView.Find(id) is { } shown) Place(shown, entity.GetComponent<Transform>());
+            if (SceneView.Find(id) is { } shown)
+            {
+                Place(shown, entity.GetComponent<Transform>());
+                if (shown.Get<Stride.Engine.ModelComponent>() is { } body) body.Enabled = !Characters.HidesBody(entity);
+            }
         LookThroughCamera(camera);
     }
 
@@ -139,7 +145,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
 
     private void LookThroughCamera(float delta)
     {
-        if (director?.Step(delta) is { } pose)
+        if (director?.Step(delta, Characters.Camera(world!, delta)) is { } pose)
         {
             Look(pose);
             return;

@@ -3,9 +3,6 @@ using Friflo.Engine.ECS;
 
 namespace PG.Physics;
 
-/// <summary>Куда попал луч.</summary>
-public readonly record struct RayHit(Entity Entity, Vector3 Point, Vector3 Normal);
-
 /// <summary>
 /// Физика на Box3D. Системы игры двигают Transform и Velocity, физика замечает это и отвечает тем же.
 /// Считает ровными шагами, поэтому на слабом и мощном компьютере всё падает одинаково.
@@ -64,6 +61,21 @@ public sealed unsafe class PhysicsWorld : IPhysics
         return hit.Found != 0 && BodyOf(hit.User) is { } body ? new RayHit(body.Entity, hit.Point, hit.Normal) : null;
     }
 
+    public void Slide(Entity self, ref Vector3 position, ref Vector3 velocity, in Capsule shape, float force, float delta)
+    {
+        var (p, v) = (position, velocity);
+        Native.pg_slide(world, IdOf(self), &p, &v, shape.Bottom, shape.Top, shape.Radius, force, delta);
+        (position, velocity) = (p, v);
+    }
+
+    public SweepHit? Sweep(Entity self, Vector3 from, Vector3 way, float radius)
+    {
+        var hit = Native.pg_sweep(world, IdOf(self), &from, &way, radius);
+        return hit.Found != 0 ? new SweepHit(hit.Point, hit.Normal, hit.Fraction) : null;
+    }
+
+    private ulong IdOf(Entity entity) => byEntity.TryGetValue(entity.Id, out int index) && bodies[index] is { } body ? body.Id : 0;
+
     public void Step(float delta)
     {
         foreach (var entity in touched)
@@ -100,12 +112,23 @@ public sealed unsafe class PhysicsWorld : IPhysics
                 continue;
             }
             ref var t = ref body.Entity.GetComponent<Transform>();
+            bool driven = body.Driven;
+            body.Driven = false;
             if (body.Follows && (t.Position != body.Position || t.Rotation != body.Rotation))
             {
                 var (p, q) = (t.Position + body.Offset, Quaternion.Normalize(t.Rotation));
-                if (body.Motion == Motion.Kinematic) Native.pg_body_drive(body.Id, &p, &q, time);
+                if (body.Motion == Motion.Kinematic)
+                {
+                    Native.pg_body_drive(body.Id, &p, &q, time);
+                    body.Driven = true;
+                }
                 else Native.pg_body_place(body.Id, &p, &q);
                 (body.Position, body.Rotation) = (t.Position, t.Rotation);
+            }
+            else if (driven)
+            {
+                var (p, q) = (t.Position + body.Offset, Quaternion.Normalize(t.Rotation));
+                Native.pg_body_drive(body.Id, &p, &q, time);       // доехали: иначе тело поедет дальше само
             }
             if (body.Motion != Motion.Dynamic || !body.Entity.HasComponent<Velocity>()) continue;
             var v = body.Entity.GetComponent<Velocity>().Linear;

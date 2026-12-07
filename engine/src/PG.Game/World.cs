@@ -31,7 +31,8 @@ public sealed class World : IDisposable
     public World(GameCode code)
     {
         readInput = code.ReadInput;
-        known = code.Components.ToDictionary(c => c.Name);
+        known = [];
+        foreach (var component in code.Components) known.TryAdd(component.Name, component);      // движок главнее, как и в «Свойствах»
         Store = new EntityStore { JobRunner = threads };
         systems = code.Systems.Select(create => create()).OrderBy(s => s.Order).ThenBy(s => s.Name, StringComparer.Ordinal).ToList();
         foreach (var system in systems) system.Start(this);

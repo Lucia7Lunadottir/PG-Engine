@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import QComboBox, QWidget
 
 from ..kit import call, qt, tr
 from ..widgets.keys import button_name, key_name
+from .mouse_grab import MouseGrab
 
 MAX_FPS = 144
 # название -> (ширина, высота); None — по размеру окна
@@ -24,7 +25,8 @@ class GameView(QWidget):
         super().__init__()
         self.session, self.playing, self.image, self.fps, self.count, self.busy_until = None, False, None, 0, 0, 0.0
         self.pressed, self.mouse = set(), None
-        self.screen_size = None
+        self.screen_size, self.grab_mouse = None, MouseGrab(self)
+        self.wants_mouse = lambda: False        # есть ли в игре герой, который смотрит мышью
         self.clock, self.pace, self.timer = QElapsedTimer(), QElapsedTimer(), QTimer(self)
         self.pace.start()
         self.timer.setInterval(1)
@@ -48,6 +50,7 @@ class GameView(QWidget):
         self.session, self.playing, self.fps, self.count = session, playing and session is not None, 0, 0
         self.image = self.image if keep else None       # при остановке картинка не мигает чёрным
         self.pressed, self.mouse = set(), None
+        self.grab_mouse.stop()
         if session:
             session.frame.connect(self._show)
             self.clock.start()
@@ -117,6 +120,9 @@ class GameView(QWidget):
         return False if self.playing else super().focusNextPrevChild(forward)   # Tab — тоже клавиша игры
 
     def keyPressEvent(self, e):
+        if e.key() == Qt.Key.Key_Escape:
+            self.grab_mouse.stop()
+            self.update()
         if not e.isAutoRepeat():
             self._press(key_name(e), True)
 
@@ -126,13 +132,19 @@ class GameView(QWidget):
 
     def mousePressEvent(self, e):
         self.setFocus()
+        if self.playing and not self.grab_mouse.active and self.wants_mouse():
+            self.grab_mouse.start()             # первый щелчок только берёт мышь
+            return
         self._press(button_name(e), True)
 
     def mouseReleaseEvent(self, e):
         self._press(button_name(e), False)
 
     def mouseMoveEvent(self, e):
-        if self.mouse is not None:
+        if self.grab_mouse.active:
+            d = self.grab_mouse.moved(e.position())
+            self._send(dx=d.x(), dy=d.y())
+        elif self.mouse is not None:
             d = e.position() - self.mouse
             self._send(dx=d.x(), dy=d.y())
         self.mouse = e.position()
@@ -144,6 +156,7 @@ class GameView(QWidget):
         self._send(wheel=e.angleDelta().y() / 120)
 
     def focusOutEvent(self, e):
+        self.grab_mouse.stop()
         self.pressed.clear()            # ушли из окна — ничего не залипло
         self._send()
         super().focusOutEvent(e)
@@ -177,3 +190,6 @@ class GameView(QWidget):
         corner = area.adjusted(14, 10, -14, -10)
         text = f"{self.image.width()}×{self.image.height()}   {self.fps} FPS" if self.playing else str(tr("play.preview"))
         p.drawText(corner, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight, text)
+        if self.playing and self.wants_mouse():
+            hint = tr("play.mouse_free" if self.grab_mouse.active else "play.mouse_take")
+            p.drawText(corner, Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignHCenter, str(hint))

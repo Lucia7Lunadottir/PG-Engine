@@ -7,7 +7,7 @@ namespace PG.EditorHost;
 /// <summary>Держит тела физики такими же, как объекты сцены.</summary>
 public sealed class ScenePhysics(World world, SceneView view)
 {
-    private static readonly string[] Matters = ["Collider", "RigidBody", "Terrain", "MeshRenderer"];
+    private static readonly string[] Matters = ["Collider", "RigidBody", "Terrain", "MeshRenderer", .. Characters.Names];
     private readonly PhysicsWorld physics = new();
     private readonly Dictionary<string, string> known = [];
 
@@ -38,7 +38,16 @@ public sealed class ScenePhysics(World world, SceneView view)
         else physics.Remove(entity);
     }
 
-    private ModelBox? BoxOf(string id) => view.BoxOf(id) is { } box
+    /// <summary>Размеры персонажей — по их моделям. Нужны и без физики: от них зависит, откуда смотрит камера.</summary>
+    public static void MeasureCharacter(World world, SceneView view, string id)
+    {
+        if (world.Find(id) is { } entity && view.Records.All.ContainsKey(id)
+            && BodyReader.CharacterShape(view.Records, id, i => BoxOf(view, i)) is { } shape) entity.AddComponent(shape);
+    }
+
+    private ModelBox? BoxOf(string id) => BoxOf(view, id);
+
+    private static ModelBox? BoxOf(SceneView view, string id) => view.BoxOf(id) is { } box
         ? new ModelBox(new(box.Center.X, box.Center.Y, box.Center.Z), new(box.Extent.X * 2, box.Extent.Y * 2, box.Extent.Z * 2))
         : null;
 }

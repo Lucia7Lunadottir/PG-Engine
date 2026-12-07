@@ -32,6 +32,12 @@ public sealed record VirtualCamera(string Id)
     };
 }
 
+/// <summary>Камера, которой управляет игрок.</summary>
+public readonly record struct HeroCamera(CameraPose Pose, int Priority, float BlendTime)
+{
+    public const string Id = "\0hero";
+}
+
 /// <summary>Где камера, куда смотрит и какой у неё угол обзора.</summary>
 public readonly record struct CameraPose(Vector3 Position, Quaternion Rotation, float FieldOfView)
 {

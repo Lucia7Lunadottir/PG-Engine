@@ -256,5 +256,9 @@
  "play.free": "Free Aspect",
  "assets.added": "Added to the project:",
  "assets.no_project": "Open a project first: files live in its folder.",
- "model.imported": "{0}: created {1} materials and textures."
+ "model.imported": "{0}: created {1} materials and textures.",
+ "preset.hero3": "Third-person hero",
+ "preset.hero1": "First-person hero",
+ "play.mouse_take": "Click the game to look with the mouse",
+ "play.mouse_free": "Esc — release the mouse"
 }

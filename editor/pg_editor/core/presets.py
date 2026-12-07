@@ -3,6 +3,9 @@ from . import schema
 from .document import new_id
 
 
+HEROES = {"ThirdPersonMovement", "FirstPersonMovement"}
+
+
 def _primitive(mesh):
     return mesh, {"MeshRenderer": {"Mesh": mesh}, "Collider": {"Shape": {"Sphere": "Sphere", "Capsule": "Capsule"}.get(mesh, "Box")}}
 
@@ -30,6 +33,8 @@ GROUPS = {
         "camera": ("Camera", {"Camera": {}}),
         "vcam": ("Virtual Camera", {"VirtualCamera": {}}),
         "pony": ("Pony", {"MeshRenderer": {"Mesh": "Pony"}, "Rig": {}, "Collider": {"Shape": "Capsule"}}),
+        "hero3": ("Hero", {"MeshRenderer": {"Mesh": "Pony"}, "ThirdPersonMovement": {}}),
+        "hero1": ("Hero", {"MeshRenderer": {"Mesh": "Pony"}, "FirstPersonMovement": {}}),
         "crowd": ("Crowd", {"Crowd": {}, "MeshRenderer": {"Mesh": "Pony"}, "VatAnimation": {}}),
     },
 }

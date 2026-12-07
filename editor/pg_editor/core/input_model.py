@@ -39,6 +39,7 @@ def defaults():
         ("Attack", "Button", control("Mouse/Left"), control("Pad/West")),
         ("Interact", "Button", control("Key/E"), control("Pad/North")),
         ("Sprint", "Button", control("Key/Shift"), control("Pad/LeftStickPress")),
+        ("Dash", "Button", control("Key/Q"), control("Pad/East")),
         ("Pause", "Button", control("Key/Escape"), control("Pad/Start")),
     )
     return {str(n): _action(n, name, kind, *bindings) for n, (name, kind, *bindings) in enumerate(actions)}

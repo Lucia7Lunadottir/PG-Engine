@@ -214,3 +214,97 @@ PG_API pg_hit pg_ray( pg_world* w, const float* origin, const float* way )
 	return (pg_hit){ 1, user_of( r.shapeId ), { (float)r.point.x, (float)r.point.y, (float)r.point.z },
 					 { r.normal.x, r.normal.y, r.normal.z }, r.fraction };
 }
+
+
+// --- персонаж ------------------------------------------------------------------------------
+#define PG_PLANES 24
+
+typedef struct
+{
+	b3BodyId self;
+	b3CollisionPlane planes[PG_PLANES];
+	b3BodyId bodies[PG_PLANES];
+	int count;
+	pg_hit hit;
+} pg_query;
+
+static bool solid( b3ShapeId shape, const pg_query* q )
+{
+	return !b3Shape_IsSensor( shape ) && !B3_ID_EQUALS( b3Shape_GetBody( shape ), q->self );
+}
+
+static bool mover_filter( b3ShapeId shape, void* context ) { return solid( shape, context ); }
+
+static bool add_plane( b3ShapeId shape, const b3PlaneResult* found, int count, void* context )
+{
+	pg_query* q = context;
+	if ( !solid( shape, q ) ) return true;
+	for ( int i = 0; i < count && q->count < PG_PLANES; ++i )
+	{
+		q->bodies[q->count] = b3Shape_GetBody( shape );
+		q->planes[q->count++] = (b3CollisionPlane){ found[i].plane, 1e6f, 0.0f, true };
+	}
+	return true;
+}
+
+// Толкнуть предметы, в которые упёрлись: ящик сдвинется, дом — нет.
+static void push_bodies( const pg_query* q, b3Vec3 v, float force, float step )
+{
+	for ( int i = 0; i < q->count; ++i )
+	{
+		b3BodyId body = q->bodies[i];
+		b3Vec3 n = q->planes[i].plane.normal;
+		if ( !b3Body_IsValid( body ) || b3Body_GetType( body ) != b3_dynamicBody || n.y > 0.7f ) continue;
+		b3Vec3 u = b3Body_GetLinearVelocity( body );
+		float closing = -( ( v.x - u.x ) * n.x + ( v.z - u.z ) * n.z );
+		if ( closing <= 0.0f ) continue;
+		float wanted = b3Body_GetMass( body ) * closing, j = wanted < force * step ? wanted : force * step;
+		b3Body_ApplyLinearImpulseToCenter( body, (b3Vec3){ -n.x * j, 0.0f, -n.z * j }, true );
+	}
+}
+
+// Провести капсулу: упёрлась — скользит вдоль. bottom и top — середины её концов над position.
+PG_API void pg_slide( pg_world* w, uint64_t self, float* position, float* velocity, float bottom, float top, float radius, float force, float step )
+{
+	pg_query q = { 0 };
+	q.self = b3LoadBodyId( self );
+	b3Capsule mover = { { 0, bottom, 0 }, { 0, top, 0 }, radius };
+	b3Vec3 v = vec( velocity ), at = vec( position );
+	b3Vec3 goal = { at.x + v.x * step, at.y + v.y * step, at.z + v.z * step };
+	b3QueryFilter filter = b3DefaultQueryFilter();
+	for ( int i = 0; i < 5; ++i )
+	{
+		q.count = 0;
+		float here[3] = { at.x, at.y, at.z };
+		b3World_CollideMover( w->id, pos( here ), &mover, filter, add_plane, &q );
+		b3Vec3 d = b3SolvePlanes( (b3Vec3){ goal.x - at.x, goal.y - at.y, goal.z - at.z }, q.planes, q.count ).delta;
+		float f = b3World_CastMover( w->id, pos( here ), &mover, d, filter, mover_filter, &q );
+		at = (b3Vec3){ at.x + d.x * f, at.y + d.y * f, at.z + d.z * f };
+		if ( f * f * ( d.x * d.x + d.y * d.y + d.z * d.z ) < 1e-6f ) break;
+	}
+	push_bodies( &q, v, force, step );
+	v = b3ClipVector( v, q.planes, q.count );
+	position[0] = at.x, position[1] = at.y, position[2] = at.z;
+	velocity[0] = v.x, velocity[1] = v.y, velocity[2] = v.z;
+}
+
+static float nearest( b3ShapeId shape, b3Pos point, b3Vec3 normal, float fraction, uint64_t material, int triangle, int child, void* context )
+{
+	pg_query* q = context;
+	(void)material, (void)triangle, (void)child;
+	if ( !solid( shape, q ) ) return -1.0f;
+	q->hit = (pg_hit){ 1, user_of( shape ), { (float)point.x, (float)point.y, (float)point.z }, { normal.x, normal.y, normal.z }, fraction };
+	return fraction;
+}
+
+// Провести шар (радиус 0 — луч), не замечая себя.
+PG_API pg_hit pg_sweep( pg_world* w, uint64_t self, const float* from, const float* way, float radius )
+{
+	pg_query q = { 0 };
+	q.self = b3LoadBodyId( self );
+	b3Vec3 zero = { 0, 0, 0 };
+	b3ShapeProxy ball = { &zero, 1, radius };
+	if ( radius > 0.0f ) b3World_CastShape( w->id, pos( from ), &ball, vec( way ), b3DefaultQueryFilter(), nearest, &q );
+	else b3World_CastRay( w->id, pos( from ), vec( way ), b3DefaultQueryFilter(), nearest, &q );
+	return q.hit;
+}

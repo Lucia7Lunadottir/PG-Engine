@@ -102,6 +102,19 @@ def test_whole_path_from_script_to_moving_pony(game):
 
 
 @built
+def test_unchanged_scripts_are_not_built_again(game):
+    write(game, "")
+    build(game)
+    started, run = [], game.play.builder._run
+    game.play.builder._run = lambda *a: started.append(a) or run(*a)
+    build(game)
+    assert not started                                           # ничего не менялось
+    write(game, "transform.Position.X += 1;")
+    build(game)
+    assert started
+
+
+@built
 def test_default_value_from_code(game):
     write(game, "")
     build(game)

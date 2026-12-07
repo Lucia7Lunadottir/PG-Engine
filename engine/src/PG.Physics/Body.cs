@@ -39,6 +39,8 @@ internal sealed class Body(ulong id, Entity entity, Motion motion, Vector3 offse
     public readonly ulong Id = id;
     public readonly Entity Entity = entity;
     public readonly Motion Motion = motion;
+    /// <summary>В прошлый раз тело вели: если больше не ведут, его надо остановить.</summary>
+    public bool Driven;
     public Vector3 Position, Velocity;
     public Quaternion Rotation;
 }

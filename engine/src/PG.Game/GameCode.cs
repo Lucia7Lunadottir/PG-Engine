@@ -24,15 +24,18 @@ public sealed class GameCode
             (entity, values) => entity.AddComponent(read(values)),
             entity => entity.RemoveComponent<T>()));
 
+    /// <summary>Компонент самого движка.</summary>
+    public void Add(GameComponent component) => components.Add(component);
+
     public void AddSystem<T>() where T : ISystem, new() => systems.Add(static () => new T());
 
     public void AddInput<T>() where T : struct, IGameInput<T> =>
         ReadInput += static actions => InputValue<T>.Current = T.Read(actions);
 
     /// <summary>Генератор кладёт в каждую игру класс PG.Generated.GameCodeList с методом Fill.</summary>
-    public static GameCode Load(Assembly game)
+    public static GameCode Load(Assembly game, GameCode? code = null)
     {
-        var code = new GameCode();
+        code ??= new GameCode();
         var list = game.GetType("PG.Generated.GameCodeList");
         list?.GetMethod("Fill", BindingFlags.Public | BindingFlags.Static)?.CreateDelegate<Action<GameCode>>()(code);
         return code;

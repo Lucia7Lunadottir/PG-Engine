@@ -1,6 +1,7 @@
 """Кнопка «Играть»: собрать скрипты, запустить игру, остановить."""
 from PyQt6.QtCore import QObject, pyqtSignal
 
+from ..core import scene_ops
 from ..core.sections import SECTIONS
 from ..engine import scripts
 from ..engine.play import PlaySession
@@ -19,6 +20,7 @@ class PlayController(QObject):
         self.session, self.play_after_build = None, False
         self.preview, self.preview_allowed = None, preview
         view.visibility.connect(self._update_preview)
+        view.wants_mouse = lambda: scene_ops.has_hero(doc)
         doc.changed.connect(lambda _section, _ids: view.wake())
         doc.loaded.connect(view.wake)
         self.builder = scripts.ScriptBuilder()
