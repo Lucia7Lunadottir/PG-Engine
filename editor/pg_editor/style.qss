@@ -39,6 +39,8 @@ QTreeView::item:selected { background: @accent%35@; color: @text@; }
 #card { background: @surface0@; border-radius: 12px; }
 #card QLabel { background: transparent; color: @subtext@; }
 #card #cardTitle { color: @text@; font-size: 11.5pt; font-weight: 600; }
+#card QPushButton#ready { padding: 6px 8px; background: @surface1@; }
+#card QPushButton#ready:hover { background: @accent@; color: @on_accent@; }
 #hint { color: @subtext@; }
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox { background: @mantle@; color: @text@; border: 1px solid @surface1@; border-radius: 7px; padding: 6px 8px; selection-background-color: @accent@; selection-color: @on_accent@; }
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus { border-color: @accent@; }

@@ -28,25 +28,28 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     /// <summary>Сцена загружена целиком.</summary>
     protected virtual void SceneLoaded() { }
 
+    /// <summary>В редакторе изменили объекты.</summary>
+    protected virtual void SceneChanged(IEnumerable<string> ids) { }
+
     protected override void BeginRun()
     {
         base.BeginRun();
+        new ShaderSources(EffectSystem).AddBuiltIn();
         IsFixedTimeStep = false;        // темп задаёт редактор
         TreatNotFocusedLikeMinimized = false;
         Scene = new Scene();
         SceneSystem.SceneInstance = new SceneInstance(Services, Scene);
-        SceneSystem.GraphicsCompositor = GraphicsCompositorHelper.CreateDefault(true);
-        Camera.Slot = SceneSystem.GraphicsCompositor.Cameras[0].ToSlotId();
         Scene.Entities.Add(new Entity("Camera") { Camera });
 
         var materials = new Materials(GraphicsDevice);
         SceneView = new SceneView(Scene,
         [
             new MeshView(new Primitives(GraphicsDevice), materials),
-            new LightView(),
+            new LightView(GraphicsDevice),
             new TerrainView(GraphicsDevice, materials),
             new SkyView(GraphicsDevice),
         ]);
+        SetupDrawing();
         messages.Send(new { type = "ready", device = GraphicsDevice.Adapter.Description });
     }
 
@@ -75,6 +78,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     return false;
                 case "change":
                     SceneView.Apply(m.GetProperty("entities"));
+                    SceneChanged(m.GetProperty("entities").EnumerateObject().Select(e => e.Name));
                     return false;
                 case "frame":
                     Resize(new ComponentReader(m));
@@ -100,6 +104,21 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         GraphicsDeviceManager.PreferredBackBufferWidth = width;
         GraphicsDeviceManager.PreferredBackBufferHeight = height;
         GraphicsDeviceManager.ApplyChanges();
+    }
+
+    /// <summary>Собрать всё, что превращает сцену в картинку: камеру, свет, эффекты.</summary>
+    private void SetupDrawing()
+    {
+        var compositor = SceneSystem.GraphicsCompositor = GraphicsCompositorHelper.CreateDefault(true);
+        var forward = (ForwardRenderer)compositor.SingleView;
+        forward.LightShafts = new Stride.Rendering.Images.LightShafts();
+        Camera.Slot = compositor.Cameras[0].ToSlotId();
+        SceneView.UseWorldViews(
+        [
+            new FogView((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects),
+            new PostProcessingView(forward),
+            new LampShadowLimit(Scene),
+        ]);
     }
 
     protected override void EndDraw(bool present)

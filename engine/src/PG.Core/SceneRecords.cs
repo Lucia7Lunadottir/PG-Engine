@@ -22,6 +22,15 @@ public sealed class SceneRecords
         }
     }
 
+    /// <summary>Компонент первого включённого объекта, у которого он есть.</summary>
+    public ComponentReader? First(string component)
+    {
+        foreach (var (id, record) in records)
+            if (record.Components.TryGetValue(component, out var values) && IsActive(id))
+                return new ComponentReader(values);
+        return null;
+    }
+
     /// <summary>Включён сам объект и все его родители.</summary>
     public bool IsActive(string id)
     {

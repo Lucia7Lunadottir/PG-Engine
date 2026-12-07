@@ -93,6 +93,6 @@ class MarkDrawer(Drawer):
 
 # поверх картинки движка
 OVERLAY = {"LightZone": ZoneDrawer(), "MeshRenderer": OutlineDrawer(), "Crowd": RingDrawer(),
-           "Camera": MarkDrawer("▣"), "Light": MarkDrawer("☀"), "VolumetricFog": MarkDrawer("☁")}
+           "VolumetricFog": MarkDrawer("☁")}
 # когда движка нет
 SKETCH = {**OVERLAY, "MeshRenderer": MeshDrawer()}

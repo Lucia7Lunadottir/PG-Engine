@@ -5,6 +5,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLineEdit, QMenu, Q
 
 from .. import commands
 from ..core import presets, scene_ops
+from ..core.mime import ENTITY
 from ..kit import call, qt, tr
 from ..widgets.create_menu import fill_create_menu
 from ..widgets.icons import set_icon
@@ -24,6 +25,14 @@ class EntityTree(QTreeWidget):
         self.setEditTriggers(QAbstractItemView.EditTrigger.EditKeyPressed)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.setExpandsOnDoubleClick(False)
+
+    def mimeData(self, items):
+        data = super().mimeData(items)
+        data.setData(ENTITY, b"1")              # по этой метке панель проекта узнаёт объект сцены
+        return data
+
+    def supportedDropActions(self):
+        return Qt.DropAction.MoveAction | Qt.DropAction.CopyAction
 
     def dropEvent(self, event):
         target = self.itemAt(event.position().toPoint())

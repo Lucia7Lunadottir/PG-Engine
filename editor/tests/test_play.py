@@ -89,7 +89,7 @@ def test_whole_path_from_script_to_moving_pony(game):
     before = game.doc.copy("scene", pony(game))
     play(game)
     assert game.tabs.currentWidget() is game.game_view
-    pause(600)
+    wait(lambda: pony_pixel(game.game_view.image) is not None)      # шейдеры догружаются в первые доли секунды
     first = pony_pixel(game.game_view.image)
     pause(1000)
     second = pony_pixel(game.game_view.image)
@@ -197,10 +197,33 @@ def test_new_field_in_code_reaches_old_objects(game):
         game.doc.undo.redo()
 
 
+@built
+def test_edit_while_playing_reaches_the_game(game):
+    """Подкрутили скорость — поехала быстрее с того же места; перекрасили — перекрасилась; удалили — исчезла."""
+    write(game, "transform.Position.X += mover.Speed * time.Delta;")
+    build(game)
+    give_mover(game, Speed=0.0)
+    play(game)
+    wait(lambda: pony_pixel(game.game_view.image) is not None)
+    still = pony_pixel(game.game_view.image)
+    pause(500)
+    assert abs(pony_pixel(game.game_view.image) - still) < 6
+    game.doc.patch("x", "scene", pony(game), ["components", "Mover", "Speed"], 1.0)
+    pause(900)
+    moved = pony_pixel(game.game_view.image)
+    assert moved > still + 15
+    game.doc.patch("x", "scene", pony(game), ["components", "Mover", "Speed"], 0.0)
+    pause(400)
+    assert pony_pixel(game.game_view.image) >= moved - 6        # не прыгнула обратно
+    game.doc.delete("x", "scene", [pony(game)])
+    wait(lambda: pony_pixel(game.game_view.image) is None)
+    assert not errors(game), errors(game)
+
+
 def test_opening_project_runs_no_code(game):
     (game.script.parent / "X.cs").write_text("мусор")
     game.workspace.show_project(game.workspace.project)
-    assert not game.play.building and not (game.script.parents[1] / ".pg").exists()
+    assert not game.play.building and not (game.script.parents[1] / ".pg/bin").exists()
 
 
 def test_script_names(game):

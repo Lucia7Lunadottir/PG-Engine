@@ -1,0 +1,74 @@
+{
+ "Sky": {
+  "day": {
+   "TopColor": "#3d7fe0",
+   "HorizonColor": "#cfe4f5",
+   "GroundColor": "#7a7f86",
+   "Intensity": 1
+  },
+  "sunset": {
+   "TopColor": "#4a4a8c",
+   "HorizonColor": "#ff9d5c",
+   "GroundColor": "#5c4038",
+   "Intensity": 0.9
+  },
+  "night": {
+   "TopColor": "#05081c",
+   "HorizonColor": "#1b2550",
+   "GroundColor": "#080a14",
+   "Intensity": 0.5
+  },
+  "magic": {
+   "TopColor": "#6a3fc0",
+   "HorizonColor": "#ff9ee0",
+   "GroundColor": "#4a3a6a",
+   "Intensity": 1
+  }
+ },
+ "VolumetricFog": {
+  "light": {
+   "Color": "#c8d4e6",
+   "Density": 0.01,
+   "Start": 5
+  },
+  "thick": {
+   "Color": "#b8c6e0",
+   "Density": 0.06,
+   "Start": 1
+  },
+  "magic": {
+   "Color": "#c79ae8",
+   "Density": 0.03,
+   "Start": 2
+  }
+ },
+ "PostProcessing": {
+  "clean": {
+   "Exposure": 0,
+   "Contrast": 0,
+   "Bloom": 0.3,
+   "BloomThreshold": 1,
+   "Vignette": 0,
+   "FilmGrain": 0,
+   "AmbientOcclusion": false
+  },
+  "fairy": {
+   "Exposure": 0.3,
+   "Contrast": 0.1,
+   "Bloom": 1.2,
+   "BloomThreshold": 0.6,
+   "Vignette": 0.2,
+   "FilmGrain": 0,
+   "AmbientOcclusion": true
+  },
+  "cinema": {
+   "Exposure": 0,
+   "Contrast": 0.4,
+   "Bloom": 0.5,
+   "BloomThreshold": 0.9,
+   "Vignette": 0.5,
+   "FilmGrain": 0.2,
+   "AmbientOcclusion": true
+  }
+ }
+}

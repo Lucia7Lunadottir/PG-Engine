@@ -8,7 +8,7 @@ from PyQt6.QtGui import QColor, QVector3D
 from PyQt6.QtWidgets import QApplication
 
 from helpers import pony
-from pg_editor.core import presets
+from pg_editor.core import presets, schema
 from pg_editor.core.document import Document
 from pg_editor.engine import link, process
 from pg_editor.scene.camera import OrbitCamera, Projector
@@ -233,3 +233,69 @@ def test_grid_is_visible_light_and_spoils_nothing(real):
             lighter += d > 8
             darker += d < -8
     assert lighter > 1000 and darker < lighter / 20, (lighter, darker)
+
+
+@built
+def test_many_shadow_lamps_do_not_crash(real):
+    """Карта теней не резиновая: солнце, 30 ламп и 30 прожекторов, и всё это при смене размера."""
+    items = [("light", [0, 9, 0], [-50, 0, 0], [1] * 3), ("plane", [0] * 3, [0] * 3, [4, 1, 4])]
+    items += [(kind, [n % 6 * 3 - 8, 2, n // 6 * 3 - 8], [-70, 0, 0], [1] * 3) for n in range(30) for kind in ("lamp", "spot")]
+    real.doc.reset(scene(*items))
+    for size in ({"w": 300, "h": 200}, {"w": 900, "h": 500}):
+        shoot(real, OrbitCamera(), 2, **size)
+
+
+def brightness(image, at):
+    return QColor(image.pixel(at.toPoint())).lightness()
+
+
+def lit(doc, name, **values):
+    item = presets.make(doc, name)
+    item["components"]["Transform"]["Position"] = [0, 1.5, 0]
+    for component, fields in values.items():
+        item["components"].setdefault(component, schema.defaults(schema.COMPONENTS[component])).update(fields)
+    return item
+
+
+@built
+def test_lamp_range_matters(real):
+    camera = OrbitCamera()
+    far = Projector(camera, 400, 300).point(QVector3D(4, 0, 0))
+    seen = []
+    for distance in (2.0, 30.0):
+        real.doc.reset({"scene": {"l": lit(real.doc, "lamp", Light={"Range": distance}),
+                                  **scene(("plane", [0] * 3, [0] * 3, [1] * 3))["scene"]}})
+        seen.append(brightness(shoot(real, camera), far))
+    assert seen[0] < 5 < seen[1]
+
+
+@built
+def test_light_does_not_burn_nearby_surface(real):
+    """Наш шейдер света правда подключился: рядом с лампой яркость растёт не бесконечно."""
+    camera = OrbitCamera()
+    under = Projector(camera, 400, 300).point(QVector3D(0, 0, 0))
+    lamp = lit(real.doc, "lamp", Light={"Range": 40.0, "Intensity": .4, "Color": "#ffffff"})
+    lamp["components"]["Transform"]["Position"] = [0, .15, 0]
+    real.doc.reset({"scene": {"l": lamp, **scene(("plane", [0] * 3, [0] * 3, [1] * 3))["scene"]}})
+    near = shoot(real, camera).pixelColor(under.toPoint())
+    assert 10 < near.lightness() < 250
+
+
+@built
+@pytest.mark.parametrize("component,values", [("VolumetricFog", {"Density": .3}), ("PostProcessing", {"Exposure": 3.0}),
+                                              ("PostProcessing", {"Vignette": 1.0}), ("PostProcessing", {"AmbientOcclusion": True, "DepthOfField": True, "Bloom": 3.0, "LensFlare": True, "FilmGrain": .5, "AutoExposure": True})])
+def test_world_effects_change_picture_and_turn_off(real, component, values):
+    items = scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("light", [0, 5, 0], [-50, 20, 0], [1] * 3), ("plane", [0] * 3, [0] * 3, [1] * 3), ("cube", [0, .5, 0], [0, 30, 0], [1] * 3))
+    real.doc.reset(items)
+    camera = OrbitCamera()
+    plain = shoot(real, camera, 8)
+    assert sum(brightness(plain, QPointF(x, y)) for x in range(0, 400, 40) for y in range(0, 300, 30)) > 1000     # не чёрный кадр
+    real.doc.edit("x", "scene", {"fx": lit(real.doc, "empty", **{component: values})})
+    changed = shoot(real, camera, 8)
+    assert changed != plain
+    assert sum(brightness(changed, QPointF(x, y)) for x in range(0, 400, 40) for y in range(0, 300, 30)) > 1000
+    real.doc.undo.undo()
+    again = shoot(real, camera, 8)
+    differ = sum(abs(brightness(again, QPointF(x, y)) - brightness(plain, QPointF(x, y))) for x in range(0, 400, 20) for y in range(0, 300, 20))
+    assert differ / 300 < 4
+

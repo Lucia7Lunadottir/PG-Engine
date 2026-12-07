@@ -20,6 +20,7 @@ class Field:
     min: float = -1e6
     max: float = 1e6
     options: tuple = ()
+    when: dict = None         # показывать, только если другие поля равны одному из значений
 
 
 @dataclass(frozen=True)
@@ -46,9 +47,15 @@ def _nodes(filename):
 
 
 MESHES = {name: tuple(size) for name, size in _load("meshes.json").items()}
+COMPONENT_PRESETS = _load("component_presets.json")      # готовые наборы значений: кнопки в «Свойствах»
 COMPONENTS = {name: _fields(raw) for name, raw in _load("components.json").items()}
 UI_TYPES = {name: _fields(raw) for name, raw in _load("ui.json").items()}
 GRAPHS = {"shader": _nodes("shader_nodes.json"), "vfx": _nodes("vfx_nodes.json")}
+
+
+def visible(field, values):
+    """Нужно ли сейчас это поле: угол конуса есть только у прожектора."""
+    return all(values.get(name) in allowed for name, allowed in (field.when or {}).items())
 
 
 def defaults(fields):

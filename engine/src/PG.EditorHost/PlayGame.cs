@@ -18,11 +18,23 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         world?.Dispose();
         world = new World(code);
         world.Failed += (system, e) => Messages.Send(new { type = "error", text = $"{system}: {e.Message}\n{UserLines(e)}" });
-        world.Load(SceneView.Records, code);
-        var records = SceneView.Records;
-        cameraId = records.All.Keys.FirstOrDefault(id => records.IsActive(id) && records.All[id].Components.ContainsKey("Camera"));
+        world.Load(SceneView.Records);
+        FindCamera();
         if (cameraId is null) Messages.Send(new { type = "error", key = "play.no_camera" });
         clock.Restart();
+    }
+
+    protected override void SceneChanged(IEnumerable<string> ids)
+    {
+        foreach (var id in ids)
+            world?.Put(id, SceneView.Records.IsActive(id) ? SceneView.Records.All.GetValueOrDefault(id) : null);
+        FindCamera();
+    }
+
+    private void FindCamera()
+    {
+        var records = SceneView.Records;
+        cameraId = records.All.Keys.FirstOrDefault(id => records.IsActive(id) && records.All[id].Components.ContainsKey("Camera"));
     }
 
     protected override void Prepare(ComponentReader request)

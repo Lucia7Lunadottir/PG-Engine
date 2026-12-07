@@ -4,6 +4,7 @@ from PyQt6.QtGui import QAction, QActionGroup, QKeySequence
 from PyQt6.QtWidgets import QMenu, QSizePolicy, QToolButton, QWidget
 
 from .. import commands, kit
+from ..core import presets
 from ..kit import call, live_i18n, qt, themes, tr
 from ..widgets.create_menu import fill_create_menu
 from ..widgets.icons import icon, set_icon
@@ -24,6 +25,9 @@ class Menus:
             self._commands(arrange, group)
             arrange.addSeparator()
         self._commands(self._menu("arrange.ui", arrange), commands.UI_ARRANGE)
+        world = self._menu("menu.environment")
+        for preset in presets.ENVIRONMENT:
+            self._action(world, f"preset.{preset}", lambda p=preset: window.show_environment(p))
         prefab = self._menu("menu.prefab")
         self._action(prefab, "prefab.create", window.workspace.create_prefab, "Ctrl+Shift+P")
         self._commands(prefab, commands.PREFAB)

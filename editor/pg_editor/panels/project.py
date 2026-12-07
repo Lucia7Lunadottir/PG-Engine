@@ -1,11 +1,12 @@
 """Файлы проекта: плиткой или списком, с сортировкой."""
 from pathlib import Path
 
-from PyQt6.QtCore import QSize, Qt, QUrl, pyqtSignal
+from PyQt6.QtCore import QEvent, QSize, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QAction, QDesktopServices, QFileSystemModel
 from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QListView, QMenu, QStackedWidget,
                              QToolButton, QTreeView, QVBoxLayout, QWidget)
 
+from ..core.mime import ENTITY
 from ..kit import call, qt, tr
 from ..widgets.file_icons import FileIcons
 from ..widgets.icons import set_icon
@@ -26,6 +27,8 @@ class ProjectPanel(QWidget):
     open_scene = pyqtSignal(str)
     place_prefab = pyqtSignal(str)
     script_requested = pyqtSignal(str)
+    open_script = pyqtSignal(str)
+    entity_dropped = pyqtSignal()
     failed = pyqtSignal(str)
 
     def __init__(self):
@@ -55,6 +58,16 @@ class ProjectPanel(QWidget):
         outer.addWidget(self.stack)
         self.tiles_action.setChecked(True)
 
+    def eventFilter(self, watched, event):
+        kinds = QEvent.Type
+        if event.type() in (kinds.DragEnter, kinds.DragMove, kinds.Drop) and event.mimeData().hasFormat(ENTITY):
+            event.setDropAction(Qt.DropAction.CopyAction)       # не Move: иначе дерево сцены удалит строку
+            event.accept()
+            if event.type() == kinds.Drop:
+                QTimer.singleShot(0, self.entity_dropped.emit)  # когда перетаскивание совсем закончится
+            return True
+        return super().eventFilter(watched, event)
+
     def _icons(self):
         self.icons = FileIcons()                # храним сами: модель её не держит
         self.model.setIconProvider(self.icons)
@@ -77,6 +90,8 @@ class ProjectPanel(QWidget):
             view.setDragEnabled(True)           # префаб можно перетащить в сцену
             view.setDragDropMode(QAbstractItemView.DragDropMode.DragOnly)
             view.setDefaultDropAction(Qt.DropAction.CopyAction)
+            view.viewport().setAcceptDrops(True)        # а объект из дерева сцены — сюда: станет префабом
+            view.viewport().installEventFilter(self)
             view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             view.customContextMenuRequested.connect(lambda pos, v=view: self._menu(v, pos))
             view.doubleClicked.connect(lambda index, v=view: self._open(v, index))
@@ -151,7 +166,9 @@ class ProjectPanel(QWidget):
             self.open_scene.emit(str(path))
         elif path.suffix == ".pgprefab":
             self.place_prefab.emit(str(path))
-        else:                   # C#-файлы откроются в UniPy Studio, если она назначена в системе
+        elif path.suffix == ".cs":
+            self.open_script.emit(str(path))
+        else:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def _menu(self, view, pos):

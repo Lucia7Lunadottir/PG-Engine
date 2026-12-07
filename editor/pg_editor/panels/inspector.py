@@ -54,7 +54,7 @@ class InspectorPanel(QScrollArea):
     def __init__(self, doc):
         super().__init__()
         self.doc, self.section, self.item_id = doc, "scene", None
-        self.signature, self.editors = None, []
+        self.signature, self.editors, self.rows = None, [], []
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         doc.selected.connect(lambda s: s == self.section and self.refresh())
@@ -82,6 +82,11 @@ class InspectorPanel(QScrollArea):
             for key in path:                    # поле могло появиться в коде позже, чем объект в сцене
                 value = value.get(key, editor.field.default)
             editor.set_value(value)
+        for form, row_editor, field, path in self.rows:
+            values = item
+            for key in path:
+                values = values.get(key, {})
+            form.setRowVisible(row_editor, schema.visible(field, values))
         if header:
             if not self.name.hasFocus() or self.name.text() != item["name"]:
                 self.name.setText(item["name"])
@@ -89,7 +94,7 @@ class InspectorPanel(QScrollArea):
             self.prefab.refresh()
 
     def _build(self, item, groups, header):
-        self.editors = []
+        self.editors, self.rows = [], []
         page = QWidget()
         page.setObjectName("inspectorPage")
         column = QVBoxLayout(page)
@@ -148,6 +153,8 @@ class InspectorPanel(QScrollArea):
             remove.clicked.connect(lambda: self._remove(group.removable))
             head.addWidget(remove)
         box.addLayout(head)
+        if ready := schema.COMPONENT_PRESETS.get(group.title):
+            box.addLayout(self._ready_sets(group, ready))
         form = QFormLayout()
         form.setVerticalSpacing(9)
         form.setHorizontalSpacing(12)
@@ -161,9 +168,29 @@ class InspectorPanel(QScrollArea):
             path = group.path + (field.name,)
             editor.edited.connect(lambda value, p=path: self._patch(target, list(p), value))
             form.addRow(field.name, editor)
+            self.rows.append((form, editor, field, group.path))
             self.editors.append((path, editor))
         box.addLayout(form)
         return frame
+
+    def _ready_sets(self, group, ready):
+        """Кнопки готовых наборов значений: «День», «Закат»…"""
+        row, target = QHBoxLayout(), self.item_id
+        row.setSpacing(6)
+        for name, values in ready.items():
+            button = QPushButton()
+            button.setObjectName("ready")
+            call(button.setText, tr(f"ready.{name}"))
+            button.clicked.connect(lambda _=False, v=values: self._patch(
+                target, list(group.path), {**self._at(target, group.path), **v}))
+            row.addWidget(button)
+        return row
+
+    def _at(self, item_id, path):
+        value = self.doc.data[self.section][item_id]
+        for key in path:
+            value = value[key]
+        return value
 
     def _patch(self, item_id, path, value):
         if item_id in self.doc.data[self.section]:

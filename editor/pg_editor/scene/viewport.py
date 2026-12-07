@@ -8,13 +8,16 @@ from PyQt6.QtWidgets import QWidget
 from ..core import transforms as tf
 from ..kit import qt, tr
 from .camera import OrbitCamera
-from .drawers import OVERLAY, SKETCH
+from .drawers import OVERLAY as SHAPES, SKETCH
+from .gizmos import CameraDrawer, LightDrawer
 from .terrain_drawer import TerrainDrawer
 from .tools import TOOLS
 from .tools.base import ToolContext
 
 GRID_LINES = 20
-FULL_SKETCH = {"Terrain": TerrainDrawer(), **SKETCH}
+GIZMOS = {"Light": LightDrawer(), "Camera": CameraDrawer()}
+OVERLAY = {**SHAPES, **GIZMOS}
+FULL_SKETCH = {"Terrain": TerrainDrawer(), **SKETCH, **GIZMOS}
 
 
 class Viewport(QWidget):

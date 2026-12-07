@@ -25,7 +25,7 @@
  "preset.empty": "Empty Entity",
  "preset.cube": "Cube",
  "preset.camera": "Camera",
- "preset.light": "Light",
+ "preset.light": "Sun",
  "preset.fog": "Volumetric Fog",
  "preset.pony": "Pony",
  "preset.crowd": "Crowd",
@@ -180,5 +180,18 @@
  "scripts.new": "New C# Script",
  "scripts.name": "Name, for example Mover:",
  "scripts.bad_name": "Use Latin letters and digits without spaces. For example: Mover.",
- "scripts.created": "Script created:"
+ "scripts.created": "Script created:",
+ "menu.environment": "Environment",
+ "preset.post": "Post Processing",
+ "preset.lamp": "Point Light",
+ "preset.spot": "Spotlight",
+ "ready.day": "Day",
+ "ready.sunset": "Sunset",
+ "ready.night": "Night",
+ "ready.magic": "Magic",
+ "ready.light": "Light",
+ "ready.thick": "Thick",
+ "ready.clean": "Clean",
+ "ready.fairy": "Fairy",
+ "ready.cinema": "Cinema"
 }

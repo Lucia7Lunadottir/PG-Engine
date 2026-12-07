@@ -25,7 +25,7 @@
  "preset.empty": "Пустой объект",
  "preset.cube": "Куб",
  "preset.camera": "Камера",
- "preset.light": "Свет",
+ "preset.light": "Солнце",
  "preset.fog": "Объёмный туман",
  "preset.pony": "Пони",
  "preset.crowd": "Толпа",
@@ -180,5 +180,18 @@
  "scripts.new": "Новый C#-скрипт",
  "scripts.name": "Название латинскими буквами, например Mover:",
  "scripts.bad_name": "Название — латинские буквы и цифры, без пробелов. Например: Mover.",
- "scripts.created": "Создан скрипт:"
+ "scripts.created": "Создан скрипт:",
+ "menu.environment": "Окружение",
+ "preset.post": "Постобработка",
+ "preset.lamp": "Лампа",
+ "preset.spot": "Прожектор",
+ "ready.day": "День",
+ "ready.sunset": "Закат",
+ "ready.night": "Ночь",
+ "ready.magic": "Магия",
+ "ready.light": "Лёгкий",
+ "ready.thick": "Густой",
+ "ready.clean": "Чисто",
+ "ready.fairy": "Сказка",
+ "ready.cinema": "Кино"
 }

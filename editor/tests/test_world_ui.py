@@ -1,0 +1,85 @@
+from PyQt6.QtCore import QMimeData, QPointF, Qt
+from PyQt6.QtGui import QDropEvent
+from PyQt6.QtWidgets import QApplication, QPushButton
+
+from pg_editor.core import presets, schema
+from pg_editor.core.mime import ENTITY
+from pg_editor.kit import tr
+from test_prefabs import project  # noqa: F401
+from test_tools import place
+
+
+def shown(win):
+    """Имена видимых полей в «Свойствах»."""
+    return {field.name for form, editor, field, _path in win.inspector.rows if form.isRowVisible(editor)}
+
+
+def test_light_shows_only_useful_fields(win):
+    i = presets.create(win.doc, "light")
+    assert "Range" not in shown(win) and "Angle" not in shown(win)
+    win.doc.patch("x", "scene", i, ["components", "Light", "Type"], "Point")
+    assert "Range" in shown(win) and "Angle" not in shown(win)
+    win.doc.patch("x", "scene", i, ["components", "Light", "Type"], "Spot")
+    assert {"Range", "Angle", "Softness"} <= shown(win)
+    win.doc.patch("x", "scene", i, ["components", "Light", "GodRays"], True)
+    assert "RaysDensity" in shown(win)
+    win.doc.patch("x", "scene", i, ["components", "Light", "GodRays"], False)
+    assert "RaysDensity" not in shown(win)
+
+
+def test_environment_menu_finds_or_creates(win):
+    n = len(win.doc.data["scene"])
+    win.show_environment("sky")
+    assert len(win.doc.data["scene"]) == n                      # небо уже было
+    assert "Sky" in win.doc.data["scene"][win.doc.selection["scene"][0]]["components"]
+    for _ in range(2):
+        win.show_environment("post")
+    assert len(win.doc.data["scene"]) == n + 1
+
+
+def test_sky_button_changes_colors_in_one_undo(win):
+    win.show_environment("sky")
+    i, count = win.doc.selection["scene"][0], win.doc.undo.count()
+    button = next(b for b in win.inspector.findChildren(QPushButton) if b.text() == str(tr("ready.sunset")))
+    button.click()
+    assert win.doc.data["scene"][i]["components"]["Sky"]["HorizonColor"] == "#ff9d5c" and win.doc.undo.count() == count + 1
+    win.doc.undo.undo()
+    assert win.doc.data["scene"][i]["components"]["Sky"]["HorizonColor"] == "#cfe4f5"
+
+
+def test_ready_sets_are_valid():
+    for component, ready in schema.COMPONENT_PRESETS.items():
+        fields = {f.name for f in schema.COMPONENTS[component]}
+        for values in ready.values():
+            assert set(values) <= fields and schema.fill(dict(values), schema.COMPONENTS[component]).items() >= values.items()
+
+
+def test_gizmos_draw_for_every_light_and_camera(win):
+    for kind in ("Directional", "Point", "Spot"):
+        i = place(win, "light", 1, 2, 1)
+        win.doc.patch("x", "scene", i, ["components", "Light", "Type"], kind)
+        empty = win.viewport.grab().toImage()
+        win.doc.select("scene", [])
+        assert win.viewport.grab().toImage() != empty            # выделенный виден иначе
+    win.viewport.camera.target = win.viewport.camera.position()  # камера внутри значков
+    win.viewport.grab()
+
+
+def test_drag_object_to_project_makes_prefab(project):          # noqa: F811
+    win = project
+    cube = place(win, "cube", 0, .5, 0)
+    win.doc.select("scene", [cube])
+    mime = win.hierarchy.tree.mimeData([win.hierarchy.items[cube]])
+    assert mime.hasFormat(ENTITY)
+    drop = QDropEvent(QPointF(5, 5), win.hierarchy.tree.supportedDropActions(), mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    assert win.files.eventFilter(win.files.tiles.viewport(), drop)
+    assert drop.dropAction() != Qt.DropAction.MoveAction         # иначе дерево удалило бы объект
+    QApplication.processEvents()
+    assert win.doc.data["scene"][cube]["source"]["prefab"] == "Prefabs/Cube.pgprefab"
+    foreign = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, QMimeData(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    assert not win.files.eventFilter(win.files.tiles.viewport(), foreign)
+
+
+def test_project_files_for_code_hints(project, tmp_path):       # noqa: F811
+    for name in ("Game.csproj", "Game.slnx", ".pg/Engine.props"):
+        assert (tmp_path / name).exists()

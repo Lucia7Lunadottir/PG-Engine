@@ -19,7 +19,8 @@ public sealed class FrameMemory(string path) : IDisposable
     private void Grow(long size)
     {
         Dispose();
-        capacity = size;
+        // файл мог остаться от прошлого запуска и быть больше: уменьшать его нельзя
+        capacity = Math.Max(size, File.Exists(path) ? new FileInfo(path).Length : 0);
         file = MemoryMappedFile.CreateFromFile(path, FileMode.OpenOrCreate, null, capacity);
         view = file.CreateViewAccessor(0, capacity);
     }

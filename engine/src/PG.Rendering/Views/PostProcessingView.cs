@@ -1,0 +1,54 @@
+using PG.Core;
+using Stride.Graphics;
+using Stride.Rendering.Compositing;
+using Stride.Rendering.Images;
+
+namespace PG.Rendering.Views;
+
+/// <summary>Обработка готовой картинки: свечение, яркость, виньетка, сглаживание.</summary>
+public sealed class PostProcessingView : IWorldView
+{
+    private const float BaseExposure = -.6f;        // чтобы ноль в редакторе выглядел нормально
+    private const float ContrastScale = .2f;
+    private readonly PostProcessingEffects effects;
+    private readonly ToneMap tone;
+    private readonly Vignetting vignette = new() { Enabled = false };
+    private readonly FilmGrain grain = new() { Enabled = false, Animate = true };
+
+    public PostProcessingView(ForwardRenderer renderer)
+    {
+        // сглаживание MSAA; FXAA (effects.Antialiasing) в Stride 4.4.3 под Vulkan даёт чёрный кадр
+        renderer.MSAALevel = MultisampleCount.X4;
+        effects = (PostProcessingEffects)renderer.PostEffects;
+        effects.Antialiasing.Enabled = false;
+        tone = effects.ColorTransforms.Transforms.Get<ToneMap>() ?? new ToneMap();
+        if (!effects.ColorTransforms.Transforms.Contains(tone)) effects.ColorTransforms.Transforms.Add(tone);
+        effects.ColorTransforms.Transforms.Add(vignette);
+        effects.ColorTransforms.Transforms.Add(grain);
+    }
+
+    public string Component => "PostProcessing";
+
+    public void Show(ComponentReader? values)
+    {
+        var c = values ?? new ComponentReader();        // пустой: все значения по умолчанию
+        float bloom = c.Float("Bloom", .3f), shade = c.Float("Vignette", 0f), noise = c.Float("FilmGrain", 0f);
+        effects.Bloom.Enabled = effects.BrightFilter.Enabled = bloom > 0f;
+        effects.Bloom.Amount = bloom;
+        effects.BrightFilter.Threshold = c.Float("BloomThreshold", 1f);
+        tone.AutoExposure = c.Bool("AutoExposure", false);
+        tone.Exposure = c.Float("Exposure", 0f) + BaseExposure;
+        tone.Contrast = c.Float("Contrast", 0f) * ContrastScale;
+        tone.Brightness = c.Float("Brightness", 0f);
+        vignette.Enabled = shade > 0f;
+        vignette.Amount = shade;
+        grain.Enabled = noise > 0f;
+        grain.Amount = noise;
+        effects.AmbientOcclusion.Enabled = c.Bool("AmbientOcclusion", false);
+        effects.DepthOfField.Enabled = c.Bool("DepthOfField", false);
+        effects.DepthOfField.AutoFocus = true;
+        effects.LightStreak.Enabled = effects.LensFlare.Enabled = c.Bool("LensFlare", false);
+        effects.LocalReflections.Enabled = false;
+        effects.Outline.Enabled = false;
+    }
+}

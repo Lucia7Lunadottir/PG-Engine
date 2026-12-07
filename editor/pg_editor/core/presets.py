@@ -11,11 +11,14 @@ def _primitive(mesh):
 GROUPS = {
     "primitive": {mesh.lower(): _primitive(mesh) for mesh in ("Cube", "Sphere", "Capsule", "Cylinder", "Cone", "Torus", "Plane")},
     "light": {
-        "light": ("Light", {"Light": {"GodRays": True}}),
+        "light": ("Light", {"Light": {}}),
         "sky": ("Sky", {"Sky": {}}),
         "light_zone": ("Light Zone", {"LightZone": {}}),
         "dark_zone": ("Darkness Zone", {"LightZone": {"Mode": "Darkness", "Color": "#5a5f9e"}}),
         "fog": ("Volumetric Fog", {"VolumetricFog": {}}),
+        "post": ("Post Processing", {"PostProcessing": {}}),
+        "lamp": ("Lamp", {"Light": {"Type": "Point"}}),
+        "spot": ("Spotlight", {"Light": {"Type": "Spot", "Range": 20}}),
     },
     "world": {
         "terrain": ("Terrain", {"Terrain": {}}),
@@ -56,6 +59,19 @@ def add(doc, record):
 
 def create(doc, preset, parent=None):
     return add(doc, make(doc, preset, parent))
+
+
+def find_or_create(doc, preset):
+    """Выделить то, что в сцене одно на всех (небо, туман); нет — создать."""
+    component = next(iter(PRESETS[preset][1]))
+    found = next((i for i, e in doc.data["scene"].items() if component in e["components"]), None)
+    if found is None:
+        return create(doc, preset)
+    doc.select("scene", [found])
+    return found
+
+
+ENVIRONMENT = ("sky", "fog", "post")
 
 
 def starter(doc):

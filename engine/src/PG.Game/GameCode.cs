@@ -5,7 +5,7 @@ using Entity = Friflo.Engine.ECS.Entity;
 namespace PG;
 
 /// <summary>Компонент игры: как добавить его объекту из файла сцены.</summary>
-public sealed record GameComponent(string Name, Type Type, Action<Entity, ComponentReader> Add);
+public sealed record GameComponent(string Name, Type Type, Action<Entity, ComponentReader> Put, Action<Entity> Remove);
 
 /// <summary>Компоненты и системы, найденные в коде игры.</summary>
 public sealed class GameCode
@@ -17,7 +17,9 @@ public sealed class GameCode
     public IReadOnlyList<Func<ISystem>> Systems => systems;
 
     public void AddComponent<T>(string name, Func<ComponentReader, T> read) where T : struct, IComponent =>
-        components.Add(new GameComponent(name, typeof(T), (entity, values) => entity.AddComponent(read(values))));
+        components.Add(new GameComponent(name, typeof(T), 
+            (entity, values) => entity.AddComponent(read(values)),
+            entity => entity.RemoveComponent<T>()));
 
     public void AddSystem<T>() where T : ISystem, new() => systems.Add(static () => new T());
 

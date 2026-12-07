@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox
 from ..core import presets, prefabs
 from ..core.document import Document
 from ..core.prefab_files import SUFFIX, PrefabFiles
-from ..engine.scripts import script_text
+from ..engine.scripts import script_text, write_project
 from ..kit import tr
 from ..panels.console import log
 
@@ -122,6 +122,10 @@ class Workspace(QObject):
     def show_project(self, folder):
         self.project = str(folder)
         self.prefabs.open_project(folder)
+        try:
+            write_project(folder)               # чтобы UniPy Studio сразу подсказывала
+        except OSError as error:
+            log.warning("%s", error)
         self.project_opened.emit(self.project)
         main = Path(folder) / "Scenes" / "Main.pgscene"
         if not (main.exists() and self.load(main)):

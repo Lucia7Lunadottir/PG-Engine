@@ -3,5 +3,7 @@
     <ProjectReference Include="../PG.Core/PG.Core.csproj" />
     <PackageReference Include="Stride.Engine" Version="$(StrideVersion)" />
     <PackageReference Include="Stride.Rendering" Version="$(StrideVersion)" />
+    <!-- .txt: файл с расширением .sdsl сборщик Stride взял бы сам и поспорил со встроенным -->
+    <EmbeddedResource Include="Shaders/*.sdsl.txt" LogicalName="%(Filename)" />
   </ItemGroup>
 </Project>

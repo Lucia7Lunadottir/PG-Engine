@@ -48,6 +48,11 @@ ENGINE = """<Project>
 </Project>
 """
 
+SOLUTION = """<Solution>
+  <Project Path="Game.csproj" />
+</Solution>
+"""
+
 SCRIPT = """// Компонент: данные, которые можно повесить на объект.
 // Собери скрипты (Ctrl+B), и «{name}» появится в «Добавить компонент».
 public struct {name} : IComponent
@@ -74,6 +79,19 @@ public static class {name}System
 
 def script_text(name):
     return SCRIPT.format(name=name, variable=name[0].lower() + name[1:])
+
+
+def write_project(project, host=HOST):
+    """Файлы, по которым C# и UniPy Studio понимают код игры. Существующий Game.csproj не трогаем."""
+    project = Path(project)
+    (project / ".pg").mkdir(exist_ok=True)
+    for name, text in (("Game.csproj", PROJECT), ("Game.slnx", SOLUTION)):
+        if not (project / name).exists():
+            (project / name).write_text(text, encoding="utf-8")
+    engine = project / ".pg/Engine.props"
+    text = ENGINE.format(folder=escape(str(Path(host).parent), {'"': "&quot;"}))
+    if not engine.exists() or engine.read_text(encoding="utf-8") != text:
+        engine.write_text(text, encoding="utf-8")
 
 
 def has_scripts(project):
@@ -111,7 +129,7 @@ class ScriptBuilder(QObject):
             return
         self.project = Path(project)
         try:
-            self._write_files()
+            write_project(self.project, self.host)
         except OSError as error:
             return self._fail(str(error))
         self._run(["build", "Game.csproj", "-c", "Release", "-v", "quiet", "--nologo", "-clp:NoSummary"], self._compiled)
@@ -122,17 +140,6 @@ class ScriptBuilder(QObject):
             process.blockSignals(True)
             process.kill()
             process.waitForFinished(1000)
-
-    def _write_files(self):
-        hidden = self.project / ".pg"
-        hidden.mkdir(exist_ok=True)
-        game = self.project / "Game.csproj"
-        if not game.exists():
-            game.write_text(PROJECT, encoding="utf-8")
-        engine = hidden / "Engine.props"
-        text = ENGINE.format(folder=escape(str(self.host.parent), {'"': "&quot;"}))
-        if not engine.exists() or engine.read_text(encoding="utf-8") != text:
-            engine.write_text(text, encoding="utf-8")
 
     def _run(self, arguments, done):
         self.process = QProcess(self)

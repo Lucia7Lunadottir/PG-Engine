@@ -8,6 +8,7 @@ namespace PG.Rendering;
 public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
 {
     private readonly Dictionary<string, Entity> entities = [];
+    private IReadOnlyList<IWorldView> worldViews = [];
 
     public SceneRecords Records { get; } = new();
 
@@ -30,6 +31,18 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
         }
         // родитель может прийти позже ребёнка, поэтому связываем в конце
         foreach (var (id, entity) in entities) Attach(id, entity);
+        ShowWorld();
+    }
+
+    public void UseWorldViews(IReadOnlyList<IWorldView> value)
+    {
+        worldViews = value;
+        ShowWorld();
+    }
+
+    private void ShowWorld()
+    {
+        foreach (var view in worldViews) view.Show(Records.First(view.Component));
     }
 
     public void Remove(string id)

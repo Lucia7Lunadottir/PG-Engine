@@ -8,6 +8,7 @@ from ..core import presets
 from ..core.document import Document
 from ..core.prefabs import PrefabError
 from ..kit import call, qt, tr
+from .code_editor import open_script
 from .menus import Menus
 from ..panels.console import ConsolePanel, log
 from ..panels.graph import GraphEditor
@@ -80,6 +81,8 @@ class MainWindow(QMainWindow):
         self.files.failed.connect(lambda text: self.workspace.error("file.save_failed", text))
         self.workspace.project_opened.connect(self.files.set_root)
         self.files.script_requested.connect(self.workspace.ask_script)
+        self.files.open_script.connect(lambda path: open_script(path, self.workspace.project))
+        self.files.entity_dropped.connect(self.workspace.create_prefab)
         self.hierarchy.command.connect(self.run_in_scene)
         self.hierarchy.prefab_requested.connect(self.workspace.create_prefab)
         self.files.place_prefab.connect(lambda path: self.workspace.place_prefab(path, self.viewport.camera.target))
@@ -112,6 +115,11 @@ class MainWindow(QMainWindow):
     def create(self, preset):
         self.tabs.setCurrentWidget(self.scene_page)
         presets.create(self.doc, preset)
+
+    def show_environment(self, preset):
+        self.tabs.setCurrentWidget(self.scene_page)
+        presets.find_or_create(self.doc, preset)
+        self.docks["inspector"].raise_()
 
     def set_theme(self, choice):
         if self.themes:

@@ -11,7 +11,9 @@ public sealed class World : IDisposable
 
     private readonly ParallelJobRunner threads = new(Math.Clamp(Environment.ProcessorCount / 2, 1, MaxThreads));
     private readonly List<ISystem> systems;
+    private readonly Dictionary<string, GameComponent> known;
     private readonly Dictionary<string, Entity> entities = [];
+    private readonly Dictionary<string, EntityRecord> shown = [];
 
     /// <summary>Время. Поле, а не свойство: системы читают его по ссылке.</summary>
     public Time Time;
@@ -23,6 +25,7 @@ public sealed class World : IDisposable
 
     public World(GameCode code)
     {
+        known = code.Components.ToDictionary(c => c.Name);
         Store = new EntityStore { JobRunner = threads };
         systems = code.Systems.Select(create => create()).OrderBy(s => s.Order).ThenBy(s => s.Name, StringComparer.Ordinal).ToList();
         foreach (var system in systems) system.Start(this);
@@ -30,19 +33,48 @@ public sealed class World : IDisposable
 
     public Entity? Find(string id) => entities.TryGetValue(id, out var entity) ? entity : null;
 
-    public void Load(SceneRecords scene, GameCode code)
+    public void Load(SceneRecords scene)
     {
-        var known = code.Components.ToDictionary(c => c.Name);
         foreach (var (id, record) in scene.All)
+            if (scene.IsActive(id)) Put(id, record);
+    }
+
+    /// <summary>
+    /// Объект добавили, изменили или убрали (null) в редакторе. Меняются только те компоненты, которые
+    /// правда изменились: если подкрутили скорость, объект не прыгнет на старое место.
+    /// </summary>
+    public void Put(string id, EntityRecord? record)
+    {
+        var old = shown.GetValueOrDefault(id);
+        if (record is null || !record.Components.ContainsKey("Transform"))
         {
-            if (!scene.IsActive(id) || !record.Components.TryGetValue("Transform", out var place)) continue;
-            var t = PG.Core.Transform.Read(new ComponentReader(place));
-            var entity = entities[id] = Store.CreateEntity();
-            entity.AddComponent(new Transform { Position = t.Position, Rotation = t.Rotation, Scale = t.Scale });
-            foreach (var (name, values) in record.Components)
-                if (known.TryGetValue(name, out var component))
-                    component.Add(entity, new ComponentReader(values));
+            if (entities.Remove(id, out var gone) && !gone.IsNull) gone.DeleteEntity();
+            shown.Remove(id);
+            return;
         }
+        if (!entities.TryGetValue(id, out var entity))
+        {
+            entity = entities[id] = Store.CreateEntity();
+            old = null;
+        }
+        if (entity.IsNull) return;          // игра сама удалила этот объект
+        foreach (var (name, values) in record.Components)
+            if (old is null || !old.Components.TryGetValue(name, out var before) || before.GetRawText() != values.GetRawText())
+                PutComponent(entity, name, new ComponentReader(values));
+        foreach (var name in old?.Components.Keys ?? [])
+            if (!record.Components.ContainsKey(name) && known.TryGetValue(name, out var component))
+                component.Remove(entity);
+        shown[id] = record;
+    }
+
+    private void PutComponent(Entity entity, string name, ComponentReader values)
+    {
+        if (name == "Transform")
+        {
+            var t = PG.Core.Transform.Read(values);
+            entity.AddComponent(new Transform { Position = t.Position, Rotation = t.Rotation, Scale = t.Scale });
+        }
+        else if (known.TryGetValue(name, out var component)) component.Put(entity, values);
     }
 
     /// <summary>Один кадр игры.</summary>

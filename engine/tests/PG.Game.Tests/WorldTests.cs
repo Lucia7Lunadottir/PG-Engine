@@ -46,7 +46,7 @@ public class WorldTests
         var code = GameCode.Load(typeof(WorldTests).Assembly);
         var world = new World(code);
         world.Failed += (name, e) => failures?.Add($"{name}: {e.Message}");
-        world.Load(scene, code);
+        world.Load(scene);
         return world;
     }
 
@@ -109,5 +109,29 @@ public class WorldTests
         for (int i = 0; i < 100; i++) world.Step(.01f);
         Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 4096);
         Assert.All(world.Entities(), e => Assert.Equal(4f, e.Entity.GetComponent<Transform>().Position.X, 2));
+    }
+
+    private static EntityRecord Record(string components) =>
+        EntityRecord.Parse(JsonDocument.Parse($$"""{"components":{{components}}}""").RootElement);
+
+    [Fact]
+    public void LiveEditChangesOnlyWhatWasEdited()
+    {
+        using var world = Build("{}");
+        world.Put("a", Record(Walker));
+        world.Step(1f);                                             // уехал в x = 3
+        world.Put("a", Record(Walker.Replace("\"Speed\":2", "\"Speed\":5")));
+        var entity = world.Find("a")!.Value;
+        Assert.Equal(5f, entity.GetComponent<Mover>().Speed);
+        Assert.Equal(3f, entity.GetComponent<Transform>().Position.X);
+        world.Put("a", Record(Walker.Replace("[1,2,3]", "[9,2,3]")));   // а место подвинули нарочно
+        Assert.Equal(9f, entity.GetComponent<Transform>().Position.X);
+        world.Put("a", Record("""{"Transform":{"Position":[9,2,3]}}"""));
+        Assert.False(entity.HasComponent<Mover>());
+        world.Put("a", null);
+        Assert.Null(world.Find("a"));
+        world.Step(.1f);
+        world.Put("a", Record(Walker));
+        Assert.True(world.Find("a")!.Value.HasComponent<Mover>());
     }
 }
