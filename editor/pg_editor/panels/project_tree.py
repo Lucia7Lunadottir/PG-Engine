@@ -1,0 +1,53 @@
+"""Папки проекта слева и модель файлов."""
+from pathlib import Path
+
+from PyQt6.QtCore import QDir, QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QFileSystemModel
+from PyQt6.QtWidgets import QTreeView
+
+from ..kit import qt
+from ..widgets.file_icons import FileIcons
+
+
+class ProjectModel(QFileSystemModel):
+    """Файлы проекта. Миниатюры приходят позже, чем сам файл."""
+
+    def refresh_icon(self, index):
+        self.dataChanged.emit(index, index, [Qt.ItemDataRole.DecorationRole])
+
+    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+        if role == Qt.ItemDataRole.DecorationRole and index.column() == 0 and self.iconProvider():
+            return self.iconProvider().icon(self.fileInfo(index))
+        return super().data(index, role)
+
+
+class FolderTree(QTreeView):
+    entered = pyqtSignal(object)
+
+    def __init__(self):
+        super().__init__()
+        self.files = QFileSystemModel(self)
+        self.files.setFilter(QDir.Filter.Dirs | QDir.Filter.NoDotAndDotDot)
+        self._icons()
+        qt.on_theme_change(lambda _theme: self._icons())
+        self.setModel(self.files)
+        self.setHeaderHidden(True)
+        self.setIndentation(14)
+        self.setIconSize(QSize(16, 16))
+        for column in (1, 2, 3):
+            self.hideColumn(column)
+        self.clicked.connect(lambda index: self.entered.emit(Path(self.files.filePath(index))))
+
+    def _icons(self):
+        self.icons = FileIcons()
+        self.files.setIconProvider(self.icons)
+
+    def set_root(self, root):
+        """Сама папка проекта — первая строка, внутри неё остальные."""
+        self.files.setRootPath(str(root.parent))
+        self.setRootIndex(self.files.index(str(root)))
+
+    def show_folder(self, folder):
+        index = self.files.index(str(folder))
+        self.setCurrentIndex(index)
+        self.scrollTo(index)

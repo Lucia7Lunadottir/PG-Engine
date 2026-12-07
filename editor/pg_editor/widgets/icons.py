@@ -25,12 +25,17 @@ def _pixmap(name, color):
 
 
 def icon(name, role="text"):
-    """role — цвет темы для обычного состояния."""
+    """role — цвет темы или «#rrggbb» для обычного состояния."""
     result = QIcon()
     for mode, state, role in ((QIcon.Mode.Normal, QIcon.State.Off, role), (QIcon.Mode.Normal, QIcon.State.On, "on_accent"),
                               (QIcon.Mode.Active, QIcon.State.On, "on_accent"), (QIcon.Mode.Disabled, QIcon.State.Off, "surface2")):
-        result.addPixmap(_pixmap(name, qt.theme_color(role).name()), mode, state)
+        result.addPixmap(_pixmap(name, role if role.startswith("#") else qt.theme_color(role).name()), mode, state)
     return result
+
+
+def picture(name, role="text"):
+    """Значок, который выглядит одинаково всегда: и в раскрытой строке дерева, и в выделенной."""
+    return QIcon(_pixmap(name, role if role.startswith("#") else qt.theme_color(role).name()))
 
 
 def set_icon(target, name):

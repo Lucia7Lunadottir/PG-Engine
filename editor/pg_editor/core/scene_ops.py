@@ -146,4 +146,4 @@ def paste_text(doc, section, text):
 
 def has_hero(doc):
     """Есть ли в сцене герой, которым управляет игрок."""
-    return any(presets.HEROES & item["components"].keys() for item in doc.data["scene"].values())
+    return any(presets.HEROES & item["components"].keys() - set(item.get("off", ())) for item in doc.data["scene"].values())

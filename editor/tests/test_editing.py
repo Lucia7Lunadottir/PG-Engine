@@ -54,7 +54,7 @@ def test_many_show_common_components_and_count(win):
     win.inspector.add_component("RigidBody")
     assert all("RigidBody" in win.doc.data["scene"][i]["components"] for i in (cube, lamp))
     card = next(c for c in win.inspector.cards if c.group.title == "RigidBody")
-    card.removed.emit("RigidBody")
+    card.action.emit("remove", "RigidBody")
     assert not any("RigidBody" in win.doc.data["scene"][i]["components"] for i in (cube, lamp))
     win.doc.select("scene", [])
     assert win.statusBar().currentMessage() == ""

@@ -1,15 +1,22 @@
-"""Карточка компонента в «Свойствах»: сворачивается, убирается, открывает свой код."""
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QFormLayout, QFrame, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout, QWidget
+"""Компонент в «Свойствах», как в Unity: стрелка, значок, выключатель, название, меню «⋮»."""
+from PyQt6.QtCore import QSize, Qt, pyqtSignal
+from PyQt6.QtWidgets import QCheckBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QToolButton, QVBoxLayout, QWidget
 
 from ..core import schema
 from ..kit import call, tr
+from ..widgets.component_icons import component_icon
 from ..widgets.fields import EDITORS
+from ..widgets.icons import set_icon
+
+LABEL_WIDTH = 118
+# пункты меню: имя и есть ли черта перед ним
+ACTIONS = (("reset", False), ("up", True), ("down", False), ("copy", True), ("paste", False), ("remove", True))
 
 
 class ComponentCard(QFrame):
     edited = pyqtSignal(tuple, object)          # путь внутри записи, значение
-    removed = pyqtSignal(str)
+    action = pyqtSignal(str, str)               # что сделать, имя компонента
+    switched = pyqtSignal(str, bool)
     ready_set = pyqtSignal(tuple, dict)         # путь, готовый набор значений
     code_wanted = pyqtSignal(str)
     folded = pyqtSignal(str, bool)
@@ -19,14 +26,14 @@ class ComponentCard(QFrame):
         self.group, self.editors = group, []
         self.setObjectName("card")
         box = QVBoxLayout(self)
-        box.setContentsMargins(14, 8, 14, 10)
-        box.setSpacing(8)
-        box.addLayout(self._head())
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(0)
+        box.addWidget(self._head())
         self.body = QWidget()
         self.body.setObjectName("cardBody")
         inside = QVBoxLayout(self.body)
-        inside.setContentsMargins(0, 0, 0, 4)
-        inside.setSpacing(10)
+        inside.setContentsMargins(16, 4, 12, 12)
+        inside.setSpacing(8)
         if ready := schema.COMPONENT_PRESETS.get(group.title):
             inside.addLayout(self._ready(ready))
         inside.addLayout(self._fields(context))
@@ -34,28 +41,52 @@ class ComponentCard(QFrame):
         self.fold(folded)
 
     def _head(self):
-        head = QHBoxLayout()
-        self.arrow = QToolButton()
+        head = QWidget()
+        head.setObjectName("cardHead")
+        head.mousePressEvent = lambda e: self._pressed(e)
+        row = QHBoxLayout(head)
+        row.setContentsMargins(6, 3, 6, 3)
+        row.setSpacing(6)
+        self.arrow, picture, self.switch = QToolButton(), QLabel(), QCheckBox()
         self.arrow.clicked.connect(self._toggle)
-        head.addWidget(self.arrow)
+        picture.setPixmap(component_icon(self.group.title).pixmap(QSize(18, 18)))
+        call(self.switch.setToolTip, tr("component.switch"))
+        self.switch.clicked.connect(lambda on: self.switched.emit(self.group.title, on))
+        if not self.group.removable:            # показывать явно нельзя: пока нет родителя, это отдельное окно
+            self.switch.hide()
         title = QLabel(self.group.title)
         title.setObjectName("cardTitle")
-        title.setCursor(Qt.CursorShape.PointingHandCursor)
-        title.mousePressEvent = lambda _e: self._toggle()
-        head.addWidget(title, 1)
-        if schema.is_project_component(self.group.title):
-            self._button(head, "C#", "inspector.code", lambda: self.code_wanted.emit(self.group.title))
-        if self.group.removable:
-            self._button(head, "✕", "inspector.remove_component", lambda: self.removed.emit(self.group.removable))
+        for widget in (self.arrow, picture, self.switch):
+            row.addWidget(widget)
+        row.addWidget(title, 1)
+        if self.group.path and self.group.path[0] == "components":
+            more = QToolButton()
+            set_icon(more, "more")
+            more.clicked.connect(lambda: self._menu(more.mapToGlobal(more.rect().bottomLeft())))
+            row.addWidget(more)
         return head
 
-    @staticmethod
-    def _button(row, text, key, slot):
-        button = QToolButton()
-        button.setText(text)
-        call(button.setToolTip, tr(key))
-        button.clicked.connect(lambda _=False: slot())
-        row.addWidget(button)
+    def _pressed(self, event):
+        if event.button() == Qt.MouseButton.RightButton and self.group.path[:1] == ("components",):
+            self._menu(event.globalPosition().toPoint())
+        elif event.button() == Qt.MouseButton.LeftButton:
+            self._toggle()
+
+    def build_menu(self):
+        menu, name = QMenu(self), self.group.title
+        for what, line in ACTIONS:
+            if what in ("up", "down", "remove") and not self.group.removable:
+                continue
+            if line:
+                menu.addSeparator()
+            menu.addAction(str(tr(f"component.{what}")), lambda w=what: self.action.emit(w, name))
+        if schema.is_project_component(name):
+            menu.addSeparator()
+            menu.addAction(str(tr("inspector.code")), lambda: self.code_wanted.emit(name))
+        return menu
+
+    def _menu(self, at):
+        self.build_menu().exec(at)
 
     def _ready(self, ready):
         """Кнопки готовых наборов значений: «День», «Закат»…"""
@@ -71,9 +102,9 @@ class ComponentCard(QFrame):
 
     def _fields(self, context):
         self.form = QFormLayout()
-        self.form.setVerticalSpacing(9)
-        self.form.setHorizontalSpacing(12)
-        self.form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        self.form.setVerticalSpacing(5)
+        self.form.setHorizontalSpacing(8)
+        self.form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         for field in self.group.fields:
             if field.kind not in EDITORS:       # скрытые данные, например высоты ландшафта
@@ -82,7 +113,9 @@ class ComponentCard(QFrame):
             editor.attach(context)
             path = (*self.group.path, field.name)
             editor.edited.connect(lambda value, p=path: self.edited.emit(p, value))
-            self.form.addRow(editor.label(), editor)
+            label = editor.label()
+            label.setMinimumWidth(LABEL_WIDTH)
+            self.form.addRow(label, editor)
             self.editors.append((path, editor))
         return self.form
 
@@ -90,6 +123,9 @@ class ComponentCard(QFrame):
         values = item
         for key in self.group.path:
             values = values.get(key, {})
+        on = self.group.title not in item.get("off", ())
+        self.switch.setChecked(on)
+        self.body.setEnabled(on)
         for _path, editor in self.editors:
             # поле могло появиться в коде позже, чем объект в сцене
             editor.set_value(values.get(editor.field.name, editor.field.default))

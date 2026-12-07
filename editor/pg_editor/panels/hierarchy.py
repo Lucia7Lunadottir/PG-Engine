@@ -1,6 +1,6 @@
 """Дерево объектов сцены с папками и поиском."""
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLineEdit, QMenu, QStyle, QToolButton, QTreeWidget,
+from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLineEdit, QMenu, QToolButton, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import commands
@@ -8,6 +8,7 @@ from ..core import presets, scene_ops
 from ..core.mime import ENTITY
 from ..kit import call, qt, tr
 from ..widgets.create_menu import fill_create_menu
+from ..widgets.component_icons import entity_icon
 from ..widgets.icons import set_icon
 
 ID = Qt.ItemDataRole.UserRole
@@ -67,12 +68,14 @@ class HierarchyPanel(QWidget):
     def _layout(self):
         self.search.setClearButtonEnabled(True)
         call(self.search.setPlaceholderText, tr("hierarchy.search"))
+        self.tree.setIndentation(16)
+        self.tree.setIconSize(QSize(16, 16))
         folder = QToolButton()
         set_icon(folder, "new_folder")
         call(folder.setToolTip, tr("folder.new"))
         folder.clicked.connect(lambda: self.command.emit(commands.ORGANIZE[0]))
         row = QHBoxLayout()
-        row.setContentsMargins(10, 10, 10, 6)
+        row.setContentsMargins(8, 6, 8, 6)
         row.addWidget(self.search)
         row.addWidget(folder)
         column = QVBoxLayout(self)
@@ -88,7 +91,7 @@ class HierarchyPanel(QWidget):
             self.rebuild()
 
     def _shape(self):
-        return [(i, e["name"], e["parent"], e["active"], e["folder"], "source" in e) for i, e in self.doc.ordered("scene")]
+        return [(i, e["name"], e["parent"], e["active"], e["folder"], "source" in e, tuple(e["components"])) for i, e in self.doc.ordered("scene")]
 
     def rebuild(self):
         self.busy, self.shape = True, self._shape()
@@ -116,8 +119,7 @@ class HierarchyPanel(QWidget):
         item.setFont(0, font)
         if "source" in entity:
             item.setForeground(0, qt.text_color("accent"))      # копия префаба
-        if entity["folder"]:
-            item.setIcon(0, self.style().standardIcon(QStyle.StandardPixmap.SP_DirIcon))
+        item.setIcon(0, entity_icon(entity))
         return item
 
     def _filter(self, text):

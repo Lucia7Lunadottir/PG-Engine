@@ -1,62 +1,75 @@
-* { font-size: 10.5pt; }
+* { font-size: 10pt; }
 QMainWindow, QDialog, #inspectorPage { background: @base@; color: @text@; }
-QMainWindow::separator { background: @crust@; width: 6px; height: 6px; }
+QMainWindow::separator { background: @crust@; width: 4px; height: 4px; }
 QMainWindow::separator:hover { background: @accent@; }
-QMenuBar { background: @mantle@; color: @text@; padding: 4px 8px; }
-QMenuBar::item { padding: 7px 13px; border-radius: 6px; background: transparent; }
+QSplitter::handle { background: @crust@; }
+QSplitter::handle:horizontal { width: 2px; }
+QSplitter::handle:vertical { height: 2px; }
+QMenuBar { background: @mantle@; color: @text@; padding: 1px 6px; }
+QMenuBar::item { padding: 5px 11px; border-radius: 3px; background: transparent; }
 QMenuBar::item:selected { background: @surface1@; }
-QMenu { background: @mantle@; color: @text@; border: 1px solid @surface1@; padding: 8px; }
-QMenu::item { padding: 8px 28px 8px 24px; border-radius: 6px; }
+QMenu, #popup { background: @mantle@; color: @text@; border: 1px solid @surface2@; padding: 4px; }
+QMenu::item { padding: 6px 26px 6px 22px; border-radius: 3px; }
 QMenu::item:selected { background: @accent@; color: @on_accent@; }
 QMenu::item:disabled { color: @surface2@; }
-QMenu::separator { height: 1px; background: @surface1@; margin: 6px 10px; }
-QToolBar { background: @mantle@; border: none; padding: 8px 12px; spacing: 8px; }
-QToolButton, QPushButton { background: @surface0@; color: @text@; border: 1px solid @surface1@; border-radius: 8px; padding: 7px 14px; }
-QToolButton:hover, QPushButton:hover { background: @surface1@; border-color: @accent@; }
-QToolButton:pressed, QPushButton:pressed { background: @accent@; color: @on_accent@; }
-QToolButton:disabled, QPushButton:disabled { color: @surface2@; border-color: @surface0@; }
-QToolTip { background: @mantle@; color: @text@; border: 1px solid @accent@; padding: 8px 10px; }
-QToolButton#tool { padding: 7px; }
-QListView { background: @base@; color: @text@; border: none; outline: none; padding: 8px; }
-QListView::item { border-radius: 8px; padding: 6px; }
+QMenu::separator { height: 1px; background: @surface1@; margin: 4px 8px; }
+QToolBar { background: @mantle@; border: none; border-bottom: 1px solid @crust@; padding: 3px 8px; spacing: 3px; }
+QToolButton, QPushButton { background: @surface0@; color: @text@; border: 1px solid @crust@; border-radius: 4px; padding: 4px 9px; }
+QToolButton:hover, QPushButton:hover { background: @surface1@; }
+QToolButton:pressed, QPushButton:pressed, QToolButton:checked { background: @accent@; color: @on_accent@; }
+QToolButton:disabled, QPushButton:disabled { color: @surface2@; background: @base@; }
+QToolTip { background: @mantle@; color: @text@; border: 1px solid @accent@; padding: 6px 8px; }
+QToolButton#tool { padding: 5px; }
+QToolButton#tool:checked { background: @accent@; color: @on_accent@; }
+QToolButton#filter { background: transparent; border: none; padding: 3px 6px; color: @surface2@; }
+QToolButton#filter:checked { background: @surface0@; color: @text@; }
+QToolButton#play { padding: 4px 16px; }
+QListView { background: @base@; alternate-background-color: @mantle@; color: @text@; border: none; outline: none; padding: 2px; }
+QListView::item { border-radius: 3px; padding: 4px; }
 QListView::item:hover { background: @surface0@; }
 QListView::item:selected { background: @accent%35@; color: @text@; }
-QToolButton#play:enabled { background: @accent@; color: @on_accent@; font-weight: 600; }
-QToolButton#tool:checked { background: @accent@; color: @on_accent@; border-color: @accent@; }
-#card QToolButton { padding: 2px 8px; background: transparent; border: none; }
-#card QToolButton:hover { background: @red@; color: @on_red@; }
 QDockWidget { color: @text@; font-weight: 600; }
-QDockWidget::title { background: @mantle@; padding: 9px 14px; }
+QDockWidget::title { background: @mantle@; padding: 5px 10px; border-bottom: 1px solid @crust@; }
 QTabWidget::pane { border: none; }
-QTabBar { background: @mantle@; }
-QTabBar::tab { background: @mantle@; color: @subtext@; padding: 10px 20px; border: none; border-bottom: 3px solid transparent; }
-QTabBar::tab:selected { color: @text@; background: @base@; border-bottom-color: @accent@; }
+QTabBar { background: @crust@; }
+QTabBar::tab { background: @crust@; color: @subtext@; padding: 6px 15px; border: none; border-top: 2px solid transparent; }
+QTabBar::tab:selected { color: @text@; background: @base@; border-top-color: @accent@; }
 QTabBar::tab:hover { color: @text@; }
 QTreeView, QPlainTextEdit, QScrollArea { background: @base@; color: @text@; border: none; outline: none; }
-QTreeView::item { padding: 6px 4px; border-radius: 5px; }
+QTreeView::item { padding: 3px 2px; }
 QTreeView::item:hover { background: @surface0@; }
-QTreeView::item:selected { background: @accent%35@; color: @text@; }
-#card { background: @surface0@; border-radius: 12px; }
+QTreeView::item:selected, QTreeView::branch:selected { background: @accent%35@; color: @text@; }
+#card { background: @base@; border: none; border-top: 1px solid @crust@; }
+#cardHead { background: @surface0@; }
+#cardHead:hover { background: @surface1@; }
+#cardHead QToolButton { padding: 1px 4px; background: transparent; border: none; }
+#cardHead QToolButton:hover { background: @surface2@; }
 #card QLabel { background: transparent; color: @subtext@; }
+#card QLabel:disabled { color: @surface2@; }
 #card #cardBody { background: transparent; }
 #axis { color: @subtext@; }
-#cardTitle, #card #cardTitle { color: @text@; font-size: 11.5pt; font-weight: 600; }
-#card QPushButton#ready { padding: 6px 8px; background: @surface1@; }
+#cardTitle, #card #cardTitle { color: @text@; font-size: 10.5pt; font-weight: 600; }
+#card QPushButton#ready { padding: 4px 8px; background: @surface1@; }
 #card QPushButton#ready:hover { background: @accent@; color: @on_accent@; }
+QPushButton#addComponent { padding: 6px 34px; }
 #hint { color: @subtext@; }
-QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox { background: @mantle@; color: @text@; border: 1px solid @surface1@; border-radius: 7px; padding: 6px 8px; selection-background-color: @accent@; selection-color: @on_accent@; }
+QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox { background: @mantle@; color: @text@; border: 1px solid @surface1@; border-radius: 3px; padding: 3px 6px; min-height: 19px; selection-background-color: @accent@; selection-color: @on_accent@; }
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus { border-color: @accent@; }
+QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QComboBox:disabled { color: @surface2@; }
 #card QDoubleSpinBox[axis="X"] { border-left: 3px solid #f0616d; }
 #card QDoubleSpinBox[axis="Y"] { border-left: 3px solid #7bd88f; }
 #card QDoubleSpinBox[axis="Z"] { border-left: 3px solid #5ca8ff; }
-QComboBox::drop-down { border: none; width: 24px; }
-QComboBox::down-arrow { image: url(@icon:arrow_down@); width: 12px; height: 12px; }
+QComboBox::drop-down { border: none; width: 20px; }
+QComboBox::down-arrow { image: url(@icon:arrow_down@); width: 11px; height: 11px; }
 QComboBox QAbstractItemView { background: @mantle@; color: @text@; selection-background-color: @accent@; selection-color: @on_accent@; }
-QCheckBox::indicator { width: 18px; height: 18px; image: url(@icon:cb_unchecked@); }
+QCheckBox::indicator { width: 16px; height: 16px; image: url(@icon:cb_unchecked@); }
 QCheckBox::indicator:checked { image: url(@icon:cb_checked@); }
-QStatusBar { background: @mantle@; color: @subtext@; }
-QScrollBar:vertical { background: transparent; width: 11px; }
-QScrollBar:horizontal { background: transparent; height: 11px; }
+QSlider::groove:horizontal { height: 4px; background: @surface1@; border-radius: 2px; }
+QSlider::handle:horizontal { width: 12px; margin: -4px 0; border-radius: 6px; background: @subtext@; }
+QSlider::handle:horizontal:hover { background: @accent@; }
+QStatusBar { background: @mantle@; color: @subtext@; border-top: 1px solid @crust@; }
+QScrollBar:vertical { background: transparent; width: 10px; }
+QScrollBar:horizontal { background: transparent; height: 10px; }
 QScrollBar::handle { background: @surface1@; border-radius: 5px; min-height: 30px; min-width: 30px; }
 QScrollBar::handle:hover { background: @accent@; }
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }

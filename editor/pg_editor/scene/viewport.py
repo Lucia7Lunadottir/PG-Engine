@@ -1,7 +1,7 @@
 """Окно сцены: рисует мир и передаёт мышь инструменту. Камера — правая, средняя кнопка и колесо."""
 import math
 
-from PyQt6.QtCore import QPointF, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QPointF, Qt, pyqtSignal
 from PyQt6.QtGui import QPainter, QVector3D
 from PyQt6.QtWidgets import QWidget
 
@@ -12,7 +12,10 @@ from .drawers import OVERLAY, SKETCH
 from .gizmos import CameraDrawer, LightDrawer
 from .terrain_drawer import TerrainDrawer
 from .tools import TOOLS
+from .fly import FlyMode
 from .tools.base import ToolContext
+from .view_cube import ViewCube
+from ..widgets.keys import key_name
 
 GRID_LINES = 20
 GIZMOS = {"Light": LightDrawer(), "Camera": CameraDrawer(), "VirtualCamera": CameraDrawer("#8bd5ca")}
@@ -29,6 +32,8 @@ class Viewport(QWidget):
         self.engine, self.image, self.version, self.requested = engine, None, 0, None
         self.context = ToolContext(doc, self.camera, lambda: (self.width(), self.height()))
         self.tools = {t.name: t(self.context) for t in TOOLS}
+        self.cube, self.fly = ViewCube(self.camera), FlyMode(self.camera, self)
+        self.fly.moved.connect(self.update)
         self.tool, self.button, self.last = self.tools["move"], None, None
         self.setMinimumSize(320, 240)
         self.setMouseTracking(True)
@@ -85,8 +90,12 @@ class Viewport(QWidget):
     def mousePressEvent(self, e):
         if self.button is not None:             # вторая кнопка посреди действия не мешает первой
             return
+        if e.button() == Qt.MouseButton.LeftButton and self.cube.press(e.position(), self.width()):
+            return self.update()
         self.button, self.last = e.button(), e.position()
         self._watch_ctrl(e)
+        if e.button() == Qt.MouseButton.RightButton:
+            self.fly.start()
         if e.button() == Qt.MouseButton.LeftButton:
             self.tool.press(e.position(), bool(e.modifiers() & (
                 Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)))
@@ -100,7 +109,7 @@ class Viewport(QWidget):
         if self.button in (Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton):
             d, self.last = e.position() - self.last, e.position()
             if self.button == Qt.MouseButton.RightButton:
-                self.camera.orbit(d.x(), d.y())
+                (self.camera.orbit if e.modifiers() & Qt.KeyboardModifier.AltModifier else self.fly.look)(d.x(), d.y())
             else:
                 self.camera.pan(d.x(), d.y(), self.height())
         else:
@@ -113,7 +122,27 @@ class Viewport(QWidget):
         if e.button() == Qt.MouseButton.LeftButton:
             self.tool.release(e.position())
         self.button = None
+        self.fly.stop()
         self.update()
+
+    def event(self, e):
+        # пока летим, W и E — это полёт, а не смена инструмента
+        if e.type() == QEvent.Type.ShortcutOverride and self.fly.active and key_name(e):
+            e.accept()
+            return True
+        return super().event(e)
+
+    def keyPressEvent(self, e):
+        if not self.fly.key(key_name(e), True, e.modifiers()):
+            super().keyPressEvent(e)
+
+    def keyReleaseEvent(self, e):
+        if not e.isAutoRepeat() and not self.fly.key(key_name(e), False, e.modifiers()):
+            super().keyReleaseEvent(e)
+
+    def focusOutEvent(self, e):
+        self.fly.stop()
+        super().focusOutEvent(e)
 
     def wheelEvent(self, e):
         self.camera.zoom(e.angleDelta().y() / 120)
@@ -149,6 +178,7 @@ class Viewport(QWidget):
                 self._entity(p, projector, item_id, entity, drawers)
         self._name(p, projector)
         self.tool.paint(p)
+        self.cube.paint(p, self.width())
         self._hint(p)
 
     def _hint(self, p):

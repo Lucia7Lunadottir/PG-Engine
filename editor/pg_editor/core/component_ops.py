@@ -1,0 +1,82 @@
+"""Что можно сделать с компонентом: выключить, сбросить, переставить, перенести значения.
+
+Выключенные перечислены в записи объекта: "off": ["RigidBody"]. Значения при этом целы, а движок их не видит.
+"""
+import json
+
+from . import schema
+from .document import replaced
+
+NEVER_OFF = {"Transform"}
+CLIP_KIND = "pg-component"
+
+
+def is_on(item, name):
+    return name not in item.get("off", ())
+
+
+def switch(doc, ids, name, on):
+    scene, changes = doc.data["scene"], {}
+    for i in ids:
+        if i in scene and name in scene[i]["components"] and name not in NEVER_OFF:
+            off = [n for n in scene[i].get("off", ()) if n != name] + ([] if on else [name])
+            changes[i] = {**{k: v for k, v in scene[i].items() if k != "off"}, **({"off": sorted(off)} if off else {})}
+    doc.edit("component.switch", "scene", changes)
+
+
+def add(doc, ids, name):
+    scene = doc.data["scene"]
+    doc.edit("add component", "scene", {
+        i: replaced(scene[i], ("components", name), schema.defaults(schema.COMPONENTS[name]))
+        for i in ids if name not in scene[i]["components"]})
+
+
+def remove(doc, ids, name):
+    switch_off = {i: doc.data["scene"][i] for i in ids if i in doc.data["scene"]}
+    changes = {}
+    for i, item in switch_off.items():
+        off = [n for n in item.get("off", ()) if n != name]
+        changes[i] = {**{k: v for k, v in item.items() if k != "off"}, **({"off": off} if off else {}),
+                      "components": {n: v for n, v in item["components"].items() if n != name}}
+    doc.edit("inspector.remove_component", "scene", changes)
+
+
+def write(doc, ids, name, values):
+    """Подменить значения; те, что не показывают (высоты ландшафта), остаются."""
+    scene = doc.data["scene"]
+    doc.edit("change", "scene", {i: replaced(scene[i], ("components", name), {**scene[i]["components"][name], **values})
+                                 for i in ids if i in scene and name in scene[i]["components"]})
+
+
+def reset(doc, ids, name):
+    write(doc, ids, name, schema.defaults([f for f in schema.COMPONENTS[name] if f.kind != "hidden"]))
+
+
+def move(doc, ids, name, step):
+    """Выше или ниже в списке; Transform всегда первый."""
+    scene, changes = doc.data["scene"], {}
+    for i in ids:
+        names = list(scene[i]["components"])
+        at = names.index(name)
+        to = at + step
+        if 0 < to < len(names) and at:
+            names[at], names[to] = names[to], names[at]
+            changes[i] = {**scene[i], "components": {n: scene[i]["components"][n] for n in names}}
+    if changes:
+        doc.edit("component.move", "scene", changes, force=True)
+
+
+def to_text(item, name):
+    return json.dumps({CLIP_KIND: name, "values": item["components"][name]})
+
+
+def from_text(text, name):
+    """Значения из буфера обмена для такого же компонента или None."""
+    try:
+        raw = json.loads(text)
+        if raw.get(CLIP_KIND) == name:
+            known = {f.name for f in schema.COMPONENTS[name] if f.kind != "hidden"}
+            return {k: v for k, v in schema.fill(raw["values"], schema.COMPONENTS[name]).items() if k in known}
+    except (ValueError, KeyError, AttributeError, TypeError):
+        pass
+    return None

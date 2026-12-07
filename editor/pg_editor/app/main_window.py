@@ -91,6 +91,7 @@ class MainWindow(QMainWindow):
         self.files.script_requested.connect(self.workspace.ask_script)
         self.files.open_script.connect(lambda path: open_script(path, self.workspace.project))
         self.files.entity_dropped.connect(self.workspace.create_prefab)
+        self.console.open_code.connect(self._open_place)
         self.inspector.code_wanted.connect(self._open_component)
         self.doc.selected.connect(lambda _section: self._count())
         self.tabs.currentChanged.connect(lambda _i: self._count())
@@ -125,6 +126,12 @@ class MainWindow(QMainWindow):
     def _open_component(self, name):
         if found := find_component(self.workspace.project, name):
             open_script(found[0], self.workspace.project, found[1])
+
+    def _open_place(self, file, line):
+        """Двойной щелчок по ошибке: открыть файл на этой строке."""
+        path = Path(self.workspace.project or "") / file
+        if path.is_file():
+            open_script(str(path), self.workspace.project, line)
 
     def _count(self):
         """Внизу окна: сколько выделено."""

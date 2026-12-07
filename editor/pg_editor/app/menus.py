@@ -85,7 +85,7 @@ class Menus:
         menu.addSeparator()
         self._commands(menu, commands.EDIT)
         menu.addSeparator()
-        self._action(menu, "edit.focus", self.window.viewport.focus_selection, "Ctrl+F")
+        self._action(menu, "edit.focus", self.window.viewport.focus_selection, "F")
 
     def _view(self):
         menu = self._menu("menu.view")
@@ -122,27 +122,35 @@ class Menus:
             keys = action.shortcut().toString()
             call(action.setToolTip, live_i18n.format_text("<b>{}</b>&nbsp;&nbsp;({})", tr(f"{'file' if name == 'save' else 'edit'}.{name}"), keys))
             bar.addAction(action)
-        create, play, space = QToolButton(), QToolButton(), QWidget()
+        create, play = QToolButton(), QToolButton()
         play.setObjectName("play")
         play.setDefaultAction(self.play)
-        play.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         set_icon(create, "plus")
         create.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         call(create.setText, tr("menu.create"))
         create.setMenu(self.create)
         create.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        space.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         bar.addWidget(create)
-        bar.addWidget(space)
+        self._middle(bar, play)
+
+    def _middle(self, bar, play):
+        """Игра — ровно посередине, как в Unity: справа столько же места, сколько слева занимают кнопки."""
+        left, right, balance = QWidget(), QWidget(), QWidget()
+        for space in (left, right):
+            space.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        bar.addWidget(left)
         bar.addWidget(play)
         for action in (self.pause, self.step):
             bar.addAction(action)
+        bar.addWidget(right)
+        balance.setFixedWidth(230)
+        bar.addWidget(balance)
 
     def show_play(self, play):
         key = "play.stop" if play.playing else "play.building" if play.building else "play.start"
         call(self.play.setText, tr(key))
         call(self.play.setToolTip, live_i18n.format_text("<b>{}</b>&nbsp;&nbsp;(F5)", tr(key)))
-        self.play.setIcon(icon("stop" if play.playing else "play", "on_accent"))
+        self.play.setIcon(icon("stop" if play.playing else "play", "accent"))
         self.play.setEnabled(not play.building)
         self.build.setEnabled(not play.playing and not play.building)
         for action in (self.pause, self.step):

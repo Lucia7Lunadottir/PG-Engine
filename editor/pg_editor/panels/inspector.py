@@ -2,12 +2,15 @@
 from collections import namedtuple
 import time
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PyQt6.QtCore import QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
-from ..core import schema
+from ..core import component_ops as ops, schema
 from ..core.document import replaced
 from ..kit import call, tr
+from ..widgets.component_icons import entity_icon
+from .add_component import AddComponentPopup
 from .component_card import ComponentCard
 from .prefab_bar import PrefabBar
 
@@ -128,8 +131,8 @@ class InspectorPanel(QScrollArea):
         self.cards, page = [], QWidget()
         page.setObjectName("inspectorPage")
         column = QVBoxLayout(page)
-        column.setContentsMargins(14, 14, 14, 14)
-        column.setSpacing(10)
+        column.setContentsMargins(0, 0, 0, 12)
+        column.setSpacing(0)
         if note := self._note():
             column.addWidget(note)
         if header:
@@ -140,9 +143,11 @@ class InspectorPanel(QScrollArea):
             column.addWidget(self._card(group))
         if header and not any(item["folder"] for item in items):
             add = QPushButton()
+            add.setObjectName("addComponent")
             call(add.setText, tr("inspector.add_component"))
             add.clicked.connect(lambda: self._add_menu(add))
-            column.addWidget(add)
+            column.addSpacing(14)
+            column.addWidget(add, 0, Qt.AlignmentFlag.AlignHCenter)
         column.addStretch()
         old = self.takeWidget()
         self.setWidget(page)
@@ -154,6 +159,7 @@ class InspectorPanel(QScrollArea):
         """Строка сверху: ничего не выделено, выделено несколько или имя файла."""
         note = QLabel()
         note.setWordWrap(True)
+        note.setContentsMargins(14, 12, 14, 8)
         note.setObjectName("hint")
         if not self.ids:
             call(note.setText, tr("inspector.empty"))
@@ -168,6 +174,11 @@ class InspectorPanel(QScrollArea):
 
     def _header(self):
         row = QHBoxLayout()
+        row.setContentsMargins(12, 10, 12, 10)
+        row.setSpacing(8)
+        picture = QLabel()
+        picture.setPixmap(entity_icon(self.doc.data["scene"][self.item_id]).pixmap(QSize(28, 28)))
+        row.addWidget(picture)
         self.active, self.name = QCheckBox(), QLineEdit()
         call(self.active.setToolTip, tr("inspector.active"))
         ids = list(self.ids)
@@ -182,7 +193,8 @@ class InspectorPanel(QScrollArea):
         card, ids = ComponentCard(group, self, group.title in self.folded), list(self.ids)
         card.edited.connect(lambda path, value: self._patch(ids, path, value))
         card.ready_set.connect(lambda path, values: self._apply_set(ids, path, values))
-        card.removed.connect(lambda name: self._remove(ids, name))
+        card.action.connect(lambda what, name: self._component_action(ids, what, name))
+        card.switched.connect(lambda name, on: ops.switch(self.doc, ids, name, on))
         card.code_wanted.connect(self.code_wanted)
         card.folded.connect(lambda name, on: (self.folded.add if on else self.folded.discard)(name))
         self.cards.append(card)
@@ -214,22 +226,28 @@ class InspectorPanel(QScrollArea):
         self.doc.edit("change", self.section, {i: replaced(records[i], path, {**_at(records[i], path), **values}) for i in ids if i in records})
 
     def _add_menu(self, button):
-        menu, scene = QMenu(self), self.doc.data["scene"]
-        for name in schema.COMPONENTS:
-            if not all(name in scene[i]["components"] for i in self.ids):
-                menu.addAction(name, lambda n=name: self.add_component(n))
-        menu.exec(button.mapToGlobal(button.rect().bottomLeft()))
+        scene = self.doc.data["scene"]
+        popup = AddComponentPopup(self, [n for n in schema.COMPONENTS if not all(n in scene[i]["components"] for i in self.ids)])
+        popup.chosen.connect(self.add_component)
+        popup.move(button.mapToGlobal(button.rect().bottomLeft()))
+        popup.show()
 
     def add_component(self, name):
-        scene = self.doc.data["scene"]
-        self.doc.edit("add component", "scene", {
-            i: replaced(scene[i], ("components", name), schema.defaults(schema.COMPONENTS[name]))
-            for i in self.ids if name not in scene[i]["components"]})
+        ops.add(self.doc, self.ids, name)
 
-    def _remove(self, ids, name):
-        scene = self.doc.data["scene"]
-        self.doc.edit("inspector.remove_component", "scene", {
-            i: {**scene[i], "components": {n: v for n, v in scene[i]["components"].items() if n != name}} for i in ids if i in scene})
+    def _component_action(self, ids, what, name):
+        ids = [i for i in ids if i in self.doc.data["scene"]]
+        clipboard = QGuiApplication.clipboard()
+        if what == "remove":
+            ops.remove(self.doc, ids, name)
+        elif what == "reset":
+            ops.reset(self.doc, ids, name)
+        elif what in ("up", "down"):
+            ops.move(self.doc, ids, name, -1 if what == "up" else 1)
+        elif what == "copy":
+            clipboard.setText(ops.to_text(self.doc.data["scene"][ids[-1]], name))
+        elif what == "paste" and (values := ops.from_text(clipboard.text(), name)):
+            ops.write(self.doc, ids, name, values)
 
 
 def _at(record, path):

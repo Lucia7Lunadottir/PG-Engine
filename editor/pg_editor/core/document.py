@@ -62,13 +62,13 @@ class Document(QObject):
         self.selection = {s: [] for s in SECTIONS}
 
     # --- правки -------------------------------------------------------
-    def edit(self, text, section, changes, merge=None):
+    def edit(self, text, section, changes, merge=None, force=False):
         """changes: {id: новая запись или None для удаления}. Записи после этого не меняют: ими
         пользуется и отмена. Нужно изменить — берут copy() или replaced().
         merge — одинаковая метка склеивает подряд идущие правки (перетаскивание) в одну отмену."""
         items = self.data[section]
         before, after = {i: items.get(i) for i in changes}, dict(changes)
-        if before != after:
+        if before != after or force:            # порядок ключей Python при сравнении не замечает
             self.undo.push(_Edit(self, str(text), section, before, after, merge))
 
     def patch(self, text, section, item_id, keys, value, merge=None):

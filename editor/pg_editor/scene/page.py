@@ -13,7 +13,7 @@ from .tools.spaces import SPACES
 from .viewport import Viewport
 
 SNAP_STEP = Field("step", "float", .5, min=.01, max=100)
-ICON = QSize(24, 24)
+ICON = QSize(20, 20)
 
 
 class ScenePage(QWidget):
@@ -25,8 +25,8 @@ class ScenePage(QWidget):
         self.snap = self.viewport.context.snap
         self.buttons, self.group = {}, QActionGroup(self)
         options = self._option_row()
-        options.setContentsMargins(12, 8, 12, 8)
-        options.setSpacing(8)
+        options.setContentsMargins(8, 4, 8, 4)
+        options.setSpacing(6)
         body = QHBoxLayout()
         body.setSpacing(0)
         body.addLayout(self._tool_strip())
@@ -48,8 +48,8 @@ class ScenePage(QWidget):
     def _tool_strip(self):
         """Иконки слева, как в 3D-редакторах."""
         strip = QVBoxLayout()
-        strip.setContentsMargins(8, 8, 8, 8)
-        strip.setSpacing(6)
+        strip.setContentsMargins(5, 5, 5, 5)
+        strip.setSpacing(3)
         for name, tool in self.viewport.tools.items():
             action = QAction(self, checkable=True)
             set_icon(action, name)

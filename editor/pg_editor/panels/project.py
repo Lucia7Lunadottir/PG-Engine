@@ -2,14 +2,16 @@
 from pathlib import Path
 
 from PyQt6.QtCore import QEvent, QSize, Qt, QTimer, QUrl, pyqtSignal
-from PyQt6.QtGui import QAction, QDesktopServices, QFileSystemModel
-from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QListView, QMenu, QStackedWidget,
+from PyQt6.QtGui import QAction, QDesktopServices
+from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QLineEdit, QListView, QMenu, QSlider, QSplitter, QStackedWidget,
                              QToolButton, QTreeView, QVBoxLayout, QWidget)
 
 from ..core.mime import ENTITY
 from ..kit import call, qt, tr
 from ..widgets.file_icons import FileIcons
 from ..widgets.icons import set_icon
+from ..widgets.thumbnails import Thumbnails
+from .project_tree import FolderTree, ProjectModel
 
 SORTS = {"name": (0, Qt.SortOrder.AscendingOrder), "type": (2, Qt.SortOrder.AscendingOrder),
          "date": (3, Qt.SortOrder.DescendingOrder)}
@@ -42,7 +44,11 @@ class ProjectPanel(QWidget):
     def __init__(self):
         super().__init__()
         self.root = self.folder = None
-        self.model = QFileSystemModel(self)
+        self.model = ProjectModel(self)
+        self.thumbnails = Thumbnails(self)
+        self.thumbnails.ready.connect(self._thumbnail)
+        self.folders = FolderTree()
+        self.folders.entered.connect(self.enter)
         self._icons()
         qt.on_theme_change(lambda _theme: self._icons())
         self.model.setReadOnly(False)           # переименование по F2
@@ -58,7 +64,12 @@ class ProjectPanel(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
         column.addLayout(self._bar())
-        column.addWidget(self.views)
+        self.split = QSplitter()
+        self.split.addWidget(self.folders)
+        self.split.addWidget(self.views)
+        self.split.setSizes([190, 700])
+        self.split.setStretchFactor(1, 1)
+        column.addWidget(self.split)
         self.stack.addWidget(self.empty)
         self.stack.addWidget(page)
         outer = QVBoxLayout(self)
@@ -93,8 +104,13 @@ class ProjectPanel(QWidget):
         path = Path(self.model.filePath(index)) if index.isValid() else (self.folder if view is self.tiles else self.root)
         return path if path.is_dir() else path.parent
 
+    def _thumbnail(self, path):
+        index = self.model.index(path)
+        if index.isValid():
+            self.model.refresh_icon(index)
+
     def _icons(self):
-        self.icons = FileIcons()                # храним сами: модель её не держит
+        self.icons = FileIcons(self.thumbnails)                # храним сами: модель её не держит
         self.model.setIconProvider(self.icons)
 
     def _setup_views(self):
@@ -108,8 +124,7 @@ class ProjectPanel(QWidget):
         self.tiles.setMovement(QListView.Movement.Static)
         self.tiles.setUniformItemSizes(True)
         self.tiles.setWordWrap(True)
-        self.tiles.setIconSize(QSize(48, 48))
-        self.tiles.setGridSize(QSize(116, 100))
+        self.resize_tiles(56)
         for view in (self.tree, self.tiles):
             view.setEditTriggers(QAbstractItemView.EditTrigger.EditKeyPressed)
             view.setDragEnabled(True)           # префаб можно перетащить в сцену
@@ -125,9 +140,17 @@ class ProjectPanel(QWidget):
 
     def _bar(self):
         row = QHBoxLayout()
-        row.setContentsMargins(10, 8, 10, 8)
-        row.setSpacing(10)
-        self.up, self.where, self.sort = QToolButton(), QLabel(), QComboBox()
+        row.setContentsMargins(8, 4, 8, 4)
+        row.setSpacing(8)
+        self.up, self.where, self.sort, self.search, size = QToolButton(), QLabel(), QComboBox(), QLineEdit(), QSlider(Qt.Orientation.Horizontal)
+        self.search.setClearButtonEnabled(True)
+        self.search.setMaximumWidth(240)
+        call(self.search.setPlaceholderText, tr("hierarchy.search"))
+        self.search.textChanged.connect(self._find)
+        size.setRange(32, 96)
+        size.setValue(56)
+        size.setFixedWidth(90)
+        size.valueChanged.connect(self.resize_tiles)
         set_icon(self.up, "up")
         call(self.up.setToolTip, tr("project.up"))
         self.up.clicked.connect(lambda: self.enter(self.folder.parent))
@@ -144,9 +167,24 @@ class ProjectPanel(QWidget):
         tiles.setDefaultAction(self.tiles_action)
         row.addWidget(self.up)
         row.addWidget(self.where, 1)
+        row.addWidget(self.search)
         row.addWidget(self.sort)
         row.addWidget(tiles)
+        row.addWidget(size)
         return row
+
+    def resize_tiles(self, size):
+        self.tiles.setIconSize(QSize(size, size))
+        self.tiles.setGridSize(QSize(size + 48, size + 44))
+
+    def _find(self, text):
+        """Поиск по всему проекту: показывает список."""
+        text = text.strip()
+        self.model.setNameFilters([f"*{text}*"] if text else [])
+        self.model.setNameFilterDisables(False)
+        self.views.setCurrentWidget(self.tree if text else self.tiles if self.tiles_action.isChecked() else self.tree)
+        if text:
+            self.tree.expandAll()
 
     def _sort(self, name):
         self.model.sort(*SORTS[name])
@@ -160,6 +198,7 @@ class ProjectPanel(QWidget):
     def set_root(self, folder):
         self.root = Path(folder).resolve()
         self.tree.setRootIndex(self.model.setRootPath(str(self.root)))
+        self.folders.set_root(self.root)
         self._sort("name")
         self.enter(self.root)
         self.stack.setCurrentIndex(1)
@@ -170,6 +209,7 @@ class ProjectPanel(QWidget):
         if folder != self.root and self.root not in folder.parents:
             return
         self.folder = folder
+        self.folders.show_folder(folder)
         self.tiles.setRootIndex(self.model.index(str(folder)))
         self.where.setText(" / ".join((self.root.name, *folder.relative_to(self.root).parts)))
         self.up.setEnabled(folder != self.root)

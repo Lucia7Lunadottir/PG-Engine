@@ -50,6 +50,9 @@ class SceneSection(Section):
                     isinstance(source.get(k), str) for k in ("prefab", "id"))):
                 del item["source"]
             components = item["components"]
+            off = item.pop("off", None)
+            if isinstance(off, list) and (off := sorted(n for n in off if isinstance(n, str) and n in components and n != "Transform")):
+                item["off"] = off
             if not item["folder"]:
                 components.setdefault("Transform", {})
             for name, fields in schema.COMPONENTS.items():
