@@ -1,0 +1,38 @@
+"""Процесс движка, который повторяет за документом: сцена, материалы, папка проекта."""
+from .process import HOST, EngineProcess
+
+
+class SceneSync(EngineProcess):
+    def __init__(self, doc, project=None, host=HOST, program="dotnet", arguments=()):
+        super().__init__(host, program, arguments)
+        self.doc, self.project = doc, project
+        doc.changed.connect(self._changed)
+        doc.loaded.connect(self._reset)
+
+    def started(self):
+        self._reset()
+
+    def open_project(self, folder):
+        self.project = str(folder)
+        self._reset()
+
+    def refresh_files(self):
+        """Файлы могли пересохранить в Blender или другой программе."""
+        self.send(type="refresh")
+
+    def _reset(self):
+        self.send(type="reset", entities=self.doc.data["scene"], materials=self.doc.data["materials"],
+                  **({"project": self.project} if self.project else {}))
+
+    def _changed(self, section, ids):
+        items = {i: self.doc.data[section].get(i) for i in ids}
+        if section == "scene":
+            self.send(type="change", entities=items)
+        elif section == "materials":
+            self.send(type="materials", materials={i: v for i, v in items.items() if v})
+
+    def stop(self):
+        if not self.closing:
+            self.doc.changed.disconnect(self._changed)
+            self.doc.loaded.disconnect(self._reset)
+        super().stop()

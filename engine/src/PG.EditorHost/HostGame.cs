@@ -1,6 +1,7 @@
 using System.Text.Json;
 using PG.Core;
 using PG.Rendering;
+using PG.Rendering.Assets;
 using PG.Rendering.Views;
 using Stride.Engine;
 using Stride.Games;
@@ -19,6 +20,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
 
     protected Messages Messages => messages;
     protected Scene Scene { get; private set; } = null!;
+    protected AssetLibrary Assets { get; private set; } = null!;
     protected SceneView SceneView { get; private set; } = null!;
     protected CameraComponent Camera { get; } = new() { NearClipPlane = .1f, FarClipPlane = 3000f, UseCustomViewMatrix = true };
 
@@ -42,9 +44,16 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         Scene.Entities.Add(new Entity("Camera") { Camera });
 
         var materials = new Materials(GraphicsDevice);
+        Assets = new AssetLibrary(GraphicsDevice, materials);
+        Assets.ModelLoaded += (name, model) => messages.Send(new
+        {
+            type = "model", name,
+            min = new[] { model.Min.X, model.Min.Y, model.Min.Z },
+            max = new[] { model.Max.X, model.Max.Y, model.Max.Z },
+        });
         SceneView = new SceneView(Scene,
         [
-            new MeshView(new Primitives(GraphicsDevice), materials),
+            new MeshView(new Primitives(GraphicsDevice), Assets),
             new LightView(GraphicsDevice),
             new TerrainView(GraphicsDevice, materials),
             new SkyView(GraphicsDevice),
@@ -73,12 +82,21 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
             {
                 case "reset":
                     SceneView.Clear();
+                    if (m.TryGetProperty("project", out var project) && project.GetString() is { } folder) Assets.Open(folder);
+                    EditMaterials(m);
                     SceneView.Apply(m.GetProperty("entities"));
                     SceneLoaded();
                     return false;
                 case "change":
                     SceneView.Apply(m.GetProperty("entities"));
                     SceneChanged(m.GetProperty("entities").EnumerateObject().Select(e => e.Name));
+                    return false;
+                case "materials":
+                    EditMaterials(m);
+                    SceneView.Refresh("MeshRenderer");
+                    return false;
+                case "refresh":
+                    if (Assets.Refresh()) SceneView.Refresh("MeshRenderer");
                     return false;
                 case "frame":
                     Resize(new ComponentReader(m));
@@ -93,6 +111,12 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
             Console.Error.WriteLine($"message failed: {e.Message}");
             return false;
         }
+    }
+
+    private void EditMaterials(JsonElement message)
+    {
+        if (message.TryGetProperty("materials", out var all))
+            foreach (var material in all.EnumerateObject()) Assets.Edit(material.Name, material.Value);
     }
 
     private void Resize(ComponentReader request)

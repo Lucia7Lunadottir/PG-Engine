@@ -1,0 +1,37 @@
+"""Материалы на диске: *.pgmat. Правятся через документ, поэтому работает Ctrl+Z; пишутся вместе со сценой."""
+import json
+from pathlib import Path
+
+from . import schema
+from .document import write_file
+
+SUFFIX = ".pgmat"
+
+
+class MaterialFiles:
+    def __init__(self):
+        self.project = None
+
+    def open_project(self, folder):
+        self.project = Path(folder).resolve()
+
+    def key(self, path):
+        return Path(path).resolve().relative_to(self.project).as_posix()
+
+    def create(self, path):
+        write_file(path, schema.defaults(schema.MATERIAL))
+
+    def open(self, doc, path):
+        """Показать материал документу. Возвращает его имя. ValueError, если файл испорчен."""
+        key = self.key(path)
+        if key not in doc.data["materials"]:
+            raw = json.loads(Path(path).read_text(encoding="utf-8"))
+            if not isinstance(raw, dict):
+                raise ValueError("bad material")
+            doc.data["materials"][key] = schema.fill(raw, schema.MATERIAL)
+        return key
+
+    def save(self, doc):
+        if self.project:
+            for key, values in doc.data["materials"].items():
+                write_file(self.project / key, values)

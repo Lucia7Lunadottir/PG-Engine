@@ -193,5 +193,16 @@
  "ready.thick": "Густой",
  "ready.clean": "Чисто",
  "ready.fairy": "Сказка",
- "ready.cinema": "Кино"
+ "ready.cinema": "Кино",
+ "preset.model": "Модель из файла",
+ "material.new": "Новый материал",
+ "material.name": "Материал",
+ "material.bad": "Не удалось прочитать материал.",
+ "model.convert": "Сделать .glb через Blender",
+ "model.converting": "Blender готовит модель:",
+ "model.ready": "Модель готова:",
+ "model.busy": "Blender ещё готовит прошлую модель.",
+ "model.no_blender": "Для этого файла нужен Blender, а он не найден.",
+ "model.failed": "Blender не смог превратить файл в модель.",
+ "preset.vcam": "Виртуальная камера"
 }

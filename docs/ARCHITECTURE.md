@@ -44,6 +44,9 @@ docs/
 | компонент, узел графа | `data/*.json` | нет |
 | инструмент сцены | класс `Tool` + строка в `scene/tools/__init__.py` | нет |
 | вид компонента в 3D | класс `IComponentView` + строка в `EditorGame` | нет |
+| то, что в мире одно (туман) | класс `IWorldView` + строка в `HostGame.SetupDrawing` | нет |
+| вид света в редакторе | класс `LightGizmo` + строка в `LIGHTS` | нет |
+| готовые наборы значений | `data/component_presets.json` | нет |
 | значок или рамка поверх 3D | класс `Drawer` + строка в `OVERLAY` | нет |
 | оси инструментов | класс в `scene/tools/spaces.py` + строка в `SPACES` | нет |
 | способ привязки | класс `Placer` + строка в `PLACERS` | нет |

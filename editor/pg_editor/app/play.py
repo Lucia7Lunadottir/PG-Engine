@@ -82,7 +82,7 @@ class PlayController(QObject):
     def _start(self):
         project = self.workspace.project
         game = scripts.game_dll(project) if self._has_scripts() else "none"
-        self.session = PlaySession(self.doc, game)
+        self.session = PlaySession(self.doc, game, project)
         self.session.printed.connect(log.info)
         self.session.error.connect(lambda m: log.error(str(tr(m["key"])) if "key" in m else m.get("text", "")))
         self.session.missing.connect(lambda: self._ended("engine.missing"))

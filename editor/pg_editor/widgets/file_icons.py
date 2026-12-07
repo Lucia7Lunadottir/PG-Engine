@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import QFileIconProvider
 
 from .icons import icon
 
-BY_SUFFIX = {"pgscene": "scene", "pgprefab": "prefab", "cs": "script",
+BY_SUFFIX = {"pgscene": "scene", "pgprefab": "prefab", "cs": "script", "pgmat": "material",
              **dict.fromkeys(("png", "jpg", "jpeg", "webp", "svg"), "image"),
              **dict.fromkeys(("wav", "ogg", "mp3", "flac"), "audio"),
              **dict.fromkeys(("glb", "gltf", "fbx", "blend", "obj"), "scene")}

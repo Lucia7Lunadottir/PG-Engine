@@ -13,11 +13,12 @@ from ..kit import tr
 from ..panels.console import log
 
 SCENE_FILTER = "PG Scene (*.pgscene)"
-FOLDERS = ("Scenes", "Prefabs", "Scripts", "Models", "Textures", "Audio")
+FOLDERS = ("Scenes", "Prefabs", "Materials", "Scripts", "Models", "Textures", "Audio")
 
 
 class Workspace(QObject):
     project_opened = pyqtSignal(str)
+    saving = pyqtSignal()               # сцену сейчас запишут: записать и всё остальное
 
     def __init__(self, doc, window):
         super().__init__(window)
@@ -87,6 +88,7 @@ class Workspace(QObject):
         self.finish_typing()
         try:
             self.prefabs.save(self.doc)
+            self.saving.emit()
             self.doc.save(path)
         except OSError as error:
             self.error("file.save_failed", error)

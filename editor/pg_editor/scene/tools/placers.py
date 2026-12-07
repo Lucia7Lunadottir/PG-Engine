@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 
 from PyQt6.QtGui import QQuaternion, QVector3D
 
-from ...core import picking, scene_ops, transforms as tf
+from ...core import picking, scene_ops, shapes, transforms as tf
 
 VERTEX_REACH = 40               # пикселей
 UP = QVector3D(0, 1, 0)
@@ -64,7 +64,7 @@ class VertexPlacer(Placer):
         own = min(drag.corners, key=gap)
         pos = now
         skip = scene_ops.descendants(ctx.doc, drag.before)
-        others = [c for i, e in ctx.scene.items() if i not in skip and picking.mesh_size(e) and tf.visible(ctx.scene, i)
+        others = [c for i, e in ctx.scene.items() if i not in skip and shapes.of(e) and tf.visible(ctx.scene, i)
                   for c in picking.corners(ctx.scene, i)]
         target = min(others, key=gap, default=None)
         if target is None or gap(target) > VERTEX_REACH:

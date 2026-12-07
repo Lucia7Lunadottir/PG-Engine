@@ -3,7 +3,7 @@ from copy import deepcopy
 
 from PyQt6.QtGui import QMatrix4x4, QQuaternion, QVector3D
 
-from . import schema
+from . import shapes
 
 ZERO = QVector3D(0, 0, 0)
 
@@ -102,9 +102,10 @@ def half_height(scene, item_id):
 
 
 def extent(scene, item_id, direction):
-    """Сколько от центра объекта до его края в направлении direction (единичном)."""
-    mesh = scene[item_id]["components"].get("MeshRenderer")
-    if mesh is None:
+    """Сколько от точки объекта до его края в сторону, обратную direction (единичному)."""
+    body = shapes.of(scene[item_id])
+    if body is None:
         return 0.0
-    size, matrix = schema.MESHES.get(mesh["Mesh"], (1, 1, 1)), world_matrix(scene, item_id)
-    return sum(abs(QVector3D.dotProduct(matrix.column(i).toVector3D(), direction)) * size[i] for i in range(3)) / 2
+    (middle, size), matrix = body, world_matrix(scene, item_id)
+    half = sum(abs(QVector3D.dotProduct(matrix.column(i).toVector3D(), direction)) * size[i] for i in range(3)) / 2
+    return half - QVector3D.dotProduct(matrix.mapVector(middle), direction)

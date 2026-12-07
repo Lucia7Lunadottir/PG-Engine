@@ -9,6 +9,8 @@ from . import schema
 
 
 class Section(ABC):
+    in_scene_file = True        # хранить ли раздел внутри файла сцены
+
     def with_dependents(self, _items, ids):
         """Что ещё исчезнет вместе с ids."""
         return set(ids)
@@ -129,5 +131,16 @@ class PrefabSection(Section):
                 raise ValueError("prefab must have one root")
 
 
-SECTIONS = {"scene": SceneSection(), "prefabs": PrefabSection(), "ui": UiSection(),
+class MaterialSection(Section):
+    """Открытые материалы: у каждого свой файл, в сцену они не пишутся."""
+    in_scene_file = False
+
+    def clone(self, items, ids, make_id):
+        return {}, {}
+
+    def repair(self, items):
+        items.clear()
+
+
+SECTIONS = {"materials": MaterialSection(), "scene": SceneSection(), "prefabs": PrefabSection(), "ui": UiSection(),
             **{name: GraphSection(types) for name, types in schema.GRAPHS.items()}}

@@ -2,10 +2,12 @@
 
 У каждого редактора одинаковый интерфейс: set_value(value) и сигнал edited(value).
 """
-from PyQt6.QtCore import Qt, pyqtSignal
+from pathlib import Path
+
+from PyQt6.QtCore import QEvent, Qt, pyqtSignal
 from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QHBoxLayout,
-                             QLineEdit, QPushButton, QSpinBox, QWidget)
+from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayout,
+                             QLineEdit, QPushButton, QSpinBox, QToolButton, QWidget)
 
 
 class _NoWheel:
@@ -45,6 +47,9 @@ class FieldEditor(QWidget):
 
     def build(self):
         raise NotImplementedError
+
+    def attach(self, context):
+        """Редактор поставили в «Свойства»: context знает документ (doc) и папку проекта (project)."""
 
     def set_value(self, value):
         raise NotImplementedError
@@ -165,5 +170,78 @@ class ColorEditor(FieldEditor):
         self.button.setStyleSheet(f"background: {QColor(value).name()}; color: {'white' if dark else 'black'};")
 
 
+class FileEditor(FieldEditor):
+    """Файл проекта: выбрать в окне или перетащить сюда мышью. options — расширения."""
+
+    def build(self):
+        self.context, self.value = None, ""
+        self.button, clear = QPushButton(), QToolButton()
+        self.button.setAcceptDrops(True)
+        self.button.installEventFilter(self)
+        self.button.clicked.connect(self._pick)
+        clear.setText("✕")
+        clear.clicked.connect(lambda: self.value and self.edited.emit(""))
+        self.row.addWidget(self.button, 1)
+        self.row.addWidget(clear)
+
+    def attach(self, context):
+        self.context = context
+
+    def set_value(self, value):
+        self.value = value
+        self.button.setText(Path(value).name if value else "…")
+        self.button.setToolTip(value)
+
+    def _use(self, path):
+        """Запомнить файл, если он подходит и лежит в проекте."""
+        project = self.context and self.context.project
+        path = Path(path).resolve()
+        if project and path.suffix[1:].lower() in self.field.options and path.is_relative_to(Path(project).resolve()):
+            self.edited.emit(path.relative_to(Path(project).resolve()).as_posix())
+            return True
+        return False
+
+    def _pick(self):
+        if self.context and self.context.project:
+            kinds = " ".join(f"*.{e}" for e in self.field.options)
+            path, _ = QFileDialog.getOpenFileName(self.window(), self.field.name, str(self.context.project), f"{kinds} ({kinds})")
+            if path:
+                self._use(path)
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.DragEnter and event.mimeData().hasUrls():
+            event.acceptProposedAction()
+            return True
+        if event.type() == QEvent.Type.Drop:
+            any(self._use(url.toLocalFile()) for url in event.mimeData().urls())
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+            return True
+        return super().eventFilter(watched, event)
+
+
+class EntityEditor(FieldEditor):
+    """Другой объект сцены."""
+
+    def build(self):
+        self.context, self.value = None, ""
+        self.box = _Combo()
+        self.box.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.box.activated.connect(lambda i: self.edited.emit(self.box.itemData(i)))
+        self.row.addWidget(self.box)
+
+    def attach(self, context):
+        self.context = context
+
+    def set_value(self, value):
+        self.value = value
+        self.box.clear()
+        self.box.addItem("—", "")
+        for item_id, entity in self.context.doc.ordered("scene") if self.context else ():
+            if not entity["folder"]:
+                self.box.addItem(entity["name"], item_id)
+        self.box.setCurrentIndex(max(0, self.box.findData(value)))
+
+
 EDITORS = {"float": FloatEditor, "int": IntEditor, "vec3": Vec3Editor, "bool": BoolEditor,
-           "str": StrEditor, "enum": EnumEditor, "color": ColorEditor}
+           "str": StrEditor, "enum": EnumEditor, "color": ColorEditor, "file": FileEditor, "entity": EntityEditor}

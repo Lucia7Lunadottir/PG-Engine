@@ -193,5 +193,16 @@
  "ready.thick": "Thick",
  "ready.clean": "Clean",
  "ready.fairy": "Fairy",
- "ready.cinema": "Cinema"
+ "ready.cinema": "Cinema",
+ "preset.model": "Model from File",
+ "material.new": "New Material",
+ "material.name": "Material",
+ "material.bad": "Could not read the material.",
+ "model.convert": "Convert to .glb with Blender",
+ "model.converting": "Blender is converting:",
+ "model.ready": "Model ready:",
+ "model.busy": "Blender is still busy with the previous model.",
+ "model.no_blender": "This file needs Blender, which was not found.",
+ "model.failed": "Blender could not convert the file.",
+ "preset.vcam": "Virtual Camera"
 }

@@ -198,6 +198,29 @@ def test_new_field_in_code_reaches_old_objects(game):
 
 
 @built
+def test_virtual_camera_follows_moving_pony(game):
+    """Пони уезжает, а на картинке остаётся в середине."""
+    from pg_editor.core import presets
+    write(game, "transform.Position.X += mover.Speed * time.Delta;")
+    build(game)
+    give_mover(game, Speed=4.0)
+    target = pony(game)
+    camera = presets.create(game.doc, "vcam")
+    editor = next(e for p, e in game.inspector.editors if p[-1] == "Follow")
+    row = editor.box.findData(target)
+    assert editor.box.itemText(row) == "Pony"
+    editor.box.activated.emit(row)                      # выбрали пони в списке
+    game.doc.patch("x", "scene", camera, ["components", "VirtualCamera", "LookAt"], target)
+    game.doc.patch("x", "scene", camera, ["components", "VirtualCamera", "Damping"], 0.05)
+    play(game)
+    wait(lambda: pony_pixel(game.game_view.image) is not None)
+    pause(2500)                                         # без камеры пони уехала бы на 10 метров, за край экрана
+    x, middle = pony_pixel(game.game_view.image), game.game_view.image.width() / 2
+    assert x is not None and abs(x - middle) < middle * .25, (x, middle)
+    assert not errors(game), errors(game)
+
+
+@built
 def test_edit_while_playing_reaches_the_game(game):
     """Подкрутили скорость — поехала быстрее с того же места; перекрасили — перекрасилась; удалили — исчезла."""
     write(game, "transform.Position.X += mover.Speed * time.Delta;")

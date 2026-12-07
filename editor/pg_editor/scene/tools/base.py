@@ -8,7 +8,7 @@ from typing import Callable
 
 from PyQt6.QtGui import QVector3D
 
-from ...core import ground, picking, transforms as tf
+from ...core import ground, picking, shapes, transforms as tf
 from ...core.document import Document
 from ..camera import OrbitCamera, Projector
 from .spaces import SPACES
@@ -67,7 +67,7 @@ class ToolContext:
         """Объект под курсором: сначала значки, потом тела."""
         projector = self.projector()
         near = [((at - pos).manhattanLength(), i) for i, at in self.visible_points()
-                if picking.mesh_size(self.scene[i]) is None and not NO_MARK & set(self.scene[i]["components"])]
+                if shapes.of(self.scene[i]) is None and not NO_MARK & set(self.scene[i]["components"])]
         distance, mark = min(near, default=(PICK_RADIUS, None))
         if distance < PICK_RADIUS:
             return mark

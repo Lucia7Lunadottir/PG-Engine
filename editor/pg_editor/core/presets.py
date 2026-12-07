@@ -26,7 +26,9 @@ GROUPS = {
     },
     "game": {
         "empty": ("Entity", {}),
+        "model": ("Model", {"MeshRenderer": {"Color": "#ffffff"}}),
         "camera": ("Camera", {"Camera": {}}),
+        "vcam": ("Virtual Camera", {"VirtualCamera": {}}),
         "pony": ("Pony", {"MeshRenderer": {"Mesh": "Pony"}, "Rig": {}, "Collider": {"Shape": "Capsule"}}),
         "crowd": ("Crowd", {"Crowd": {}, "MeshRenderer": {"Mesh": "Pony"}, "VatAnimation": {}}),
     },

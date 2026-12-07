@@ -5,10 +5,9 @@ from typing import Callable
 from PyQt6.QtGui import QGuiApplication
 
 from .core import prefabs, scene_ops as so, ui_ops as uo
-from .core.sections import SECTIONS
 from .kit import tr
 
-ANY = tuple(SECTIONS)
+ANY = ("scene", "ui", "shader", "vfx")          # вкладки, где выделяют и удаляют
 SCENE, UI = ("scene",), ("ui",)
 
 

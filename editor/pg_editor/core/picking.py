@@ -4,9 +4,8 @@ import math
 
 from PyQt6.QtGui import QVector3D
 
-from . import schema, transforms as tf
+from . import shapes, transforms as tf
 
-NONE = (1.0, 1.0, 1.0)
 
 
 @dataclass(frozen=True)
@@ -17,17 +16,12 @@ class Hit:
     distance: float             # доля луча, только для сравнения
 
 
-def mesh_size(entity):
-    """Размер формы объекта или None, если формы нет."""
-    mesh = entity["components"].get("MeshRenderer")
-    return None if mesh is None else schema.MESHES.get(mesh["Mesh"], NONE)
-
-
 def corners(scene, item_id):
     """Углы коробки объекта в мире."""
-    x, y, z = (n / 2 for n in mesh_size(scene[item_id]))
+    middle, size = shapes.of(scene[item_id])
+    x, y, z = (n / 2 for n in size)
     matrix = tf.world_matrix(scene, item_id)
-    return [matrix.map(QVector3D(a, b, c)) for a in (-x, x) for b in (-y, y) for c in (-z, z)]
+    return [matrix.map(middle + QVector3D(a, b, c)) for a in (-x, x) for b in (-y, y) for c in (-z, z)]
 
 
 def _box(start, direction, size):
@@ -63,15 +57,17 @@ def cast(scene, start, direction, skip=()):
     """Ближайший объект на луче или None."""
     best = None
     for i, entity in scene.items():
-        size = mesh_size(entity)
-        if size is None or i in skip or not tf.visible(scene, i):
+        body = shapes.of(entity)
+        if body is None or i in skip or not tf.visible(scene, i):
             continue
         matrix = tf.world_matrix(scene, i)
         inverse, ok = matrix.inverted()
         if not ok:
             continue
-        shape = SHAPES.get(entity["components"]["MeshRenderer"]["Mesh"], _box)
-        found = shape(inverse.map(start), inverse.mapVector(direction), size)
+        middle, size = body
+        mesh = entity["components"]["MeshRenderer"]
+        shape = _box if mesh.get("Model") else SHAPES.get(mesh["Mesh"], _box)
+        found = shape(inverse.map(start) - middle, inverse.mapVector(direction), size)
         if found and (best is None or found[0] < best.distance):
             normal = inverse.transposed().mapVector(found[1]).normalized()
             best = Hit(i, start + direction * found[0], normal, found[0])

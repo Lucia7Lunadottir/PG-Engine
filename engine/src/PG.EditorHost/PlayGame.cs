@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using PG.Cameras;
 using PG.Core;
 using Stride.Core.Mathematics;
 using Entity = Stride.Engine.Entity;
@@ -12,6 +13,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
     private readonly Stopwatch clock = new();
     private World? world;
     private string? cameraId;
+    private CameraDirector? director;
 
     protected override void SceneLoaded()
     {
@@ -34,6 +36,9 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
     private void FindCamera()
     {
         var records = SceneView.Records;
+        director ??= new CameraDirector(PlaceOf);
+        director.Use(records.All.Where(e => records.IsActive(e.Key) && e.Value.Components.ContainsKey("VirtualCamera"))
+            .Select(e => VirtualCamera.Read(e.Key, new ComponentReader(e.Value.Components["VirtualCamera"]))));
         cameraId = records.All.Keys.FirstOrDefault(id => records.IsActive(id) && records.All[id].Components.ContainsKey("Camera"));
     }
 
@@ -45,7 +50,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         world.Step(delta);
         foreach (var (id, entity) in world.Entities())
             if (SceneView.Find(id) is { } shown) Place(shown, entity.GetComponent<Transform>());
-        LookThroughCamera();
+        LookThroughCamera(delta);
     }
 
     private static void Place(Entity shown, in Transform t)
@@ -55,8 +60,28 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         shown.Transform.Scale = new Vector3(t.Scale.X, t.Scale.Y, t.Scale.Z);
     }
 
-    private void LookThroughCamera()
+    private Place? PlaceOf(string id)
     {
+        if (SceneView.Find(id) is not { Scene: not null } entity) return null;
+        entity.Transform.UpdateWorldMatrix();
+        entity.Transform.WorldMatrix.Decompose(out _, out Quaternion q, out var p);
+        return new Place(new(p.X, p.Y, p.Z), new(q.X, q.Y, q.Z, q.W));
+    }
+
+    private void Look(in CameraPose pose)
+    {
+        Camera.VerticalFieldOfView = pose.FieldOfView;
+        var rotation = new Quaternion(pose.Rotation.X, pose.Rotation.Y, pose.Rotation.Z, pose.Rotation.W);
+        Camera.ViewMatrix = Matrix.Invert(Matrix.RotationQuaternion(rotation) * Matrix.Translation(pose.Position.X, pose.Position.Y, pose.Position.Z));
+    }
+
+    private void LookThroughCamera(float delta)
+    {
+        if (director?.Step(delta) is { } pose)
+        {
+            Look(pose);
+            return;
+        }
         if (cameraId is null || SceneView.Find(cameraId) is not { } entity)
         {
             Camera.ViewMatrix = Matrix.LookAtRH(new Vector3(6, 5, 9), Vector3.UnitY, Vector3.UnitY);

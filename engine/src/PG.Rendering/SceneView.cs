@@ -34,6 +34,13 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
         ShowWorld();
     }
 
+    /// <summary>Показать заново всё с этим компонентом: изменился материал или модель.</summary>
+    public void Refresh(string component)
+    {
+        foreach (var (id, record) in Records.All)
+            if (record.Components.ContainsKey(component)) Show(id, record);
+    }
+
     public void UseWorldViews(IReadOnlyList<IWorldView> value)
     {
         worldViews = value;

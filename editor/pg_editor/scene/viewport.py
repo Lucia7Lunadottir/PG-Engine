@@ -15,13 +15,13 @@ from .tools import TOOLS
 from .tools.base import ToolContext
 
 GRID_LINES = 20
-GIZMOS = {"Light": LightDrawer(), "Camera": CameraDrawer()}
+GIZMOS = {"Light": LightDrawer(), "Camera": CameraDrawer(), "VirtualCamera": CameraDrawer("#8bd5ca")}
 OVERLAY = {**SHAPES, **GIZMOS}
 FULL_SKETCH = {"Terrain": TerrainDrawer(), **SKETCH, **GIZMOS}
 
 
 class Viewport(QWidget):
-    file_dropped = pyqtSignal(str, object)      # путь, точка земли или None
+    file_dropped = pyqtSignal(str, object, object)      # путь, точка земли или None, место на экране
 
     def __init__(self, doc, engine=None):
         super().__init__()
@@ -127,7 +127,7 @@ class Viewport(QWidget):
     def dropEvent(self, e):
         for url in e.mimeData().urls():
             if url.isLocalFile():
-                self.file_dropped.emit(url.toLocalFile(), self.context.ground(e.position()))
+                self.file_dropped.emit(url.toLocalFile(), self.context.ground(e.position()), e.position())
         e.setDropAction(Qt.DropAction.CopyAction)       # файл остаётся на месте
         e.accept()
 

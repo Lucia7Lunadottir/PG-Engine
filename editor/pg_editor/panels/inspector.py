@@ -46,14 +46,19 @@ class GraphSource(Source):
             yield Group(item["type"], ("values",), schema.GRAPHS[self.section][item["type"]].fields, None)
 
 
-SOURCES = {"scene": SceneSource(), "ui": UiSource(),
+class MaterialSource(Source):
+    def groups(self, item):
+        yield Group("Material", (), schema.MATERIAL, None)
+
+
+SOURCES = {"materials": MaterialSource(), "scene": SceneSource(), "ui": UiSource(),
            "shader": GraphSource("shader"), "vfx": GraphSource("vfx")}
 
 
 class InspectorPanel(QScrollArea):
     def __init__(self, doc):
         super().__init__()
-        self.doc, self.section, self.item_id = doc, "scene", None
+        self.doc, self.section, self.item_id, self.project = doc, "scene", None, None
         self.signature, self.editors, self.rows = None, [], []
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -100,6 +105,10 @@ class InspectorPanel(QScrollArea):
         column = QVBoxLayout(page)
         column.setContentsMargins(14, 14, 14, 14)
         column.setSpacing(14)
+        if item is not None and self.section == "materials":
+            name = QLabel(self.item_id)
+            name.setObjectName("hint")
+            column.addWidget(name)
         if item is None:
             hint = QLabel()
             hint.setWordWrap(True)
@@ -165,6 +174,7 @@ class InspectorPanel(QScrollArea):
             if field.kind not in EDITORS:       # скрытые данные, например высоты ландшафта
                 continue
             editor = EDITORS[field.kind](field)
+            editor.attach(self)
             path = group.path + (field.name,)
             editor.edited.connect(lambda value, p=path: self._patch(target, list(p), value))
             form.addRow(field.name, editor)

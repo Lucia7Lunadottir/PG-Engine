@@ -15,11 +15,14 @@ SORTS = {"name": (0, Qt.SortOrder.AscendingOrder), "type": (2, Qt.SortOrder.Asce
          "date": (3, Qt.SortOrder.DescendingOrder)}
 
 
-def free_path(folder, name):
+CONVERTIBLE = (".blend", ".fbx", ".obj")       # превращает в .glb Blender
+
+
+def free_path(folder, name, suffix=""):
     """Имя, которого ещё нет: «Папка», «Папка 2», «Папка 3»…"""
-    path, number = Path(folder) / name, 2
+    path, number = Path(folder) / f"{name}{suffix}", 2
     while path.exists():
-        path, number = Path(folder) / f"{name} {number}", number + 1
+        path, number = Path(folder) / f"{name} {number}{suffix}", number + 1
     return path
 
 
@@ -28,6 +31,10 @@ class ProjectPanel(QWidget):
     place_prefab = pyqtSignal(str)
     script_requested = pyqtSignal(str)
     open_script = pyqtSignal(str)
+    open_material = pyqtSignal(str)
+    place_model = pyqtSignal(str)
+    convert_requested = pyqtSignal(str)
+    material_requested = pyqtSignal(str)
     entity_dropped = pyqtSignal()
     failed = pyqtSignal(str)
 
@@ -166,6 +173,12 @@ class ProjectPanel(QWidget):
             self.open_scene.emit(str(path))
         elif path.suffix == ".pgprefab":
             self.place_prefab.emit(str(path))
+        elif path.suffix == ".pgmat":
+            self.open_material.emit(str(path))
+        elif path.suffix.lower() in (".glb", ".gltf"):
+            self.place_model.emit(str(path))
+        elif path.suffix.lower() in CONVERTIBLE:
+            self.convert_requested.emit(str(path))
         elif path.suffix == ".cs":
             self.open_script.emit(str(path))
         else:
@@ -177,6 +190,9 @@ class ProjectPanel(QWidget):
         folder = path if path.is_dir() else path.parent
         menu = QMenu(self)
         menu.addAction(str(tr("folder.new")), lambda: self.new_folder(folder))
+        menu.addAction(str(tr("material.new")), lambda: self.material_requested.emit(str(folder)))
+        if path.suffix.lower() in CONVERTIBLE:
+            menu.addAction(str(tr("model.convert")), lambda: self.convert_requested.emit(str(path)))
         menu.addAction(str(tr("scripts.new")), lambda: self.script_requested.emit(str(folder)))
         if index.isValid():
             menu.addAction(str(tr("edit.rename")), lambda: view.edit(index))

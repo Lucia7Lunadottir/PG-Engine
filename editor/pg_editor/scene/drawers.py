@@ -5,7 +5,7 @@ import math
 from PyQt6.QtCore import QRectF, Qt
 from PyQt6.QtGui import QColor, QMatrix4x4, QPen, QPolygonF, QVector3D
 
-from ..core.schema import MESHES
+from ..core.shapes import box
 from ..core.transforms import ZERO, vector
 
 CUBE = [QVector3D(x, y, z) for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)]
@@ -48,7 +48,9 @@ class MeshDrawer(Drawer):
 
 def _sized(matrix, values):
     result = QMatrix4x4(matrix)
-    result.scale(vector(MESHES.get(values["Mesh"], (1, 1, 1))))
+    middle, size = box(values)
+    result.translate(middle)
+    result.scale(vector(size))
     return result
 
 

@@ -7,7 +7,7 @@ import math
 from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QColor, QPen, QQuaternion, QVector3D
 
-from ...core import picking, scene_ops, transforms as tf
+from ...core import picking, scene_ops, shapes, transforms as tf
 from ..drawers import circle
 from .base import Tool
 from .placers import PLACERS, UP
@@ -147,7 +147,7 @@ class MoveTool(HandleTool):
     def began(self):
         anchor = list(self.before)[-1]
         self.up = tf.world_rotation(self.ctx.scene, anchor).rotatedVector(UP)
-        self.corners = picking.corners(self.ctx.scene, anchor) if picking.mesh_size(self.ctx.scene[anchor]) else [self.center]
+        self.corners = picking.corners(self.ctx.scene, anchor) if shapes.of(self.ctx.scene[anchor]) else [self.center]
 
     def changed(self, item, start, now):
         if self.drag.name == "free":

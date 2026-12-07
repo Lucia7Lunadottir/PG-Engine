@@ -97,9 +97,12 @@ class LightDrawer(Drawer):
 class CameraDrawer(Drawer):
     """Пирамида того, что видит камера; треугольник сверху показывает, где у неё верх."""
 
+    def __init__(self, color="#d8cfe0"):
+        self.color = color
+
     def draw(self, p, projector, matrix, values, highlight):
         pose = Pose(matrix)
-        pencil = Pencil(p, projector, highlight or QColor("#d8cfe0"), 2 if highlight else 1.4)
+        pencil = Pencil(p, projector, highlight or QColor(self.color), 2 if highlight else 1.4)
         half = CAMERA_LENGTH * math.tan(math.radians(min(150, values["FieldOfView"]) / 2))
         wide = half * 16 / 9
         corners = [pose.at(CAMERA_LENGTH, x * wide, y * half) for x, y in ((-1, 1), (1, 1), (1, -1), (-1, -1))]

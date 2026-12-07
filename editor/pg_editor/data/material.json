@@ -1,0 +1,8 @@
+{"Color": {"kind": "color", "default": "#ffffff"},
+ "Texture": {"kind": "file", "default": "", "options": ["png", "jpg", "jpeg", "bmp", "tga"]},
+ "Tiling": {"kind": "float", "default": 1, "min": 0.01, "max": 1000},
+ "Metallic": {"kind": "float", "default": 0, "min": 0, "max": 1},
+ "Roughness": {"kind": "float", "default": 0.6, "min": 0, "max": 1},
+ "Emission": {"kind": "color", "default": "#ffffff"},
+ "EmissionPower": {"kind": "float", "default": 0, "min": 0, "max": 100},
+ "Opacity": {"kind": "float", "default": 1, "min": 0, "max": 1}}

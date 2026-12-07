@@ -1,13 +1,14 @@
 """Главное окно: только собирает части вместе."""
 from pathlib import Path
 
-from PyQt6.QtCore import QSettings, Qt
+from PyQt6.QtCore import QEvent, QSettings, Qt
 from PyQt6.QtWidgets import QDockWidget, QMainWindow, QTabWidget
 
 from ..core import presets
 from ..core.document import Document
 from ..core.prefabs import PrefabError
 from ..kit import call, qt, tr
+from .assets import AssetActions
 from .code_editor import open_script
 from .menus import Menus
 from ..panels.console import ConsolePanel, log
@@ -36,6 +37,7 @@ class MainWindow(QMainWindow):
         self.resize(1500, 920)
         self._build_tabs()
         self._build_docks()
+        self.assets = AssetActions(self.doc, self.workspace, self.viewport)
         self.play = PlayController(self.doc, self.workspace, self.game_view)
         self.menus = Menus(self)
         self._connect()
@@ -86,12 +88,21 @@ class MainWindow(QMainWindow):
         self.hierarchy.command.connect(self.run_in_scene)
         self.hierarchy.prefab_requested.connect(self.workspace.create_prefab)
         self.files.place_prefab.connect(lambda path: self.workspace.place_prefab(path, self.viewport.camera.target))
-        self.viewport.file_dropped.connect(self.workspace.place_prefab)
+        self.viewport.file_dropped.connect(self.assets.drop)
+        self.files.place_model.connect(lambda path: self.assets.place_model(path, self.viewport.camera.target))
+        self.files.open_material.connect(self.assets.open_material)
+        self.files.material_requested.connect(self.assets.new_material)
+        self.files.convert_requested.connect(lambda path: self.assets.convert(path, self.viewport.camera.target))
+        self.assets.material_opened.connect(lambda: self.inspector.show_section("materials"))
+        self.workspace.project_opened.connect(lambda folder: setattr(self.inspector, "project", folder))
+        self.doc.selected.connect(self._back_from_material)
         self.hierarchy.focus_requested.connect(self.viewport.focus_selection)
         self.play.changed.connect(self._play_changed)
         if self.engine:
             self.engine.ready.connect(lambda device: log.info("%s %s", tr("engine.ready"), device))
             self.engine.lost.connect(lambda key: log.warning(str(tr(key))))
+            self.engine.model.connect(self.assets.model_loaded)
+            self.workspace.project_opened.connect(self.engine.open_project)
             self.engine.start()
         self.doc.path_changed.connect(self._title)
         self.doc.undo.cleanChanged.connect(self._title)
@@ -99,6 +110,17 @@ class MainWindow(QMainWindow):
     @property
     def section(self):
         return self.tabs.currentWidget().section
+
+    def _back_from_material(self, section):
+        """Выделили что-то в сцене — «Свойства» снова показывают сцену."""
+        if section == self.section and self.doc.selection[section]:
+            self.inspector.show_section(section)
+
+    def changeEvent(self, event):
+        """Вернулись в окно: вдруг модель пересохранили в Blender."""
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.ActivationChange and self.isActiveWindow() and self.engine:
+            self.engine.refresh_files()
 
     def run(self, command):
         self._trigger(command, self.section)
@@ -150,6 +172,7 @@ class MainWindow(QMainWindow):
         self.doc.undo.blockSignals(True)        # иначе стек отмены сообщит о себе уже закрытому окну
         log.removeHandler(self.console.handler)
         self.play.close()
+        self.assets.converter.stop()
         if self.engine:
             self.engine.stop()
         event.accept()

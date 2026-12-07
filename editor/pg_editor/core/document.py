@@ -136,7 +136,7 @@ class Document(QObject):
         self.reset(validate(raw), str(path))
 
     def save(self, path):
-        write_file(path, {"format": FORMAT, **self.data})
+        write_file(path, {"format": FORMAT, **{name: items for name, items in self.data.items() if SECTIONS[name].in_scene_file}})
         self.path = str(path)
         self.undo.setClean()
         self.path_changed.emit()

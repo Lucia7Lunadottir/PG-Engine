@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../PG.Core/PG.Core.csproj" />
+    <PackageReference Include="SharpGLTF.Core" Version="1.0.7" />
+    <PackageReference Include="StbImageSharp" Version="2.30.16" />
     <PackageReference Include="Stride.Engine" Version="$(StrideVersion)" />
     <PackageReference Include="Stride.Rendering" Version="$(StrideVersion)" />
     <!-- .txt: файл с расширением .sdsl сборщик Stride взял бы сам и поспорил со встроенным -->

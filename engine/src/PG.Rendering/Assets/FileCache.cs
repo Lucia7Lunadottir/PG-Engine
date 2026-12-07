@@ -1,0 +1,42 @@
+namespace PG.Rendering.Assets;
+
+/// <summary>Загруженные файлы. Помнит время файла, чтобы заметить, что его пересохранили.</summary>
+public sealed class FileCache<T>(ProjectFiles files, Func<string, string, T?> load) where T : class
+{
+    private readonly Dictionary<string, (T? Value, DateTime Time)> loaded = [];
+
+    /// <summary>null, если файла нет или он испорчен. load получает имя и полный путь.</summary>
+    public T? Get(string name)
+    {
+        if (loaded.TryGetValue(name, out var known)) return known.Value;
+        T? value = null;
+        var path = files.Find(name);
+        if (path is not null)
+        {
+            try
+            {
+                value = load(name, path);
+            }
+            catch (Exception e)     // чужой файл может быть испорчен как угодно, движок из-за него падать не должен
+            {
+                Console.Error.WriteLine($"{name}: {e.Message}");
+            }
+        }
+        loaded[name] = (value, TimeOf(path));
+        return value;
+    }
+
+    public void Forget(string name) => loaded.Remove(name);
+
+    public void Clear() => loaded.Clear();
+
+    /// <summary>Забыть файлы, которые изменились на диске. true, если такие были.</summary>
+    public bool ForgetChanged()
+    {
+        var stale = loaded.Where(pair => TimeOf(files.Find(pair.Key)) != pair.Value.Time).Select(pair => pair.Key).ToList();
+        stale.ForEach(Forget);
+        return stale.Count > 0;
+    }
+
+    private static DateTime TimeOf(string? path) => path is null ? default : File.GetLastWriteTimeUtc(path);
+}
