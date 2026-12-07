@@ -76,7 +76,8 @@ def test_drag_object_to_project_makes_prefab(project):          # noqa: F811
     assert drop.dropAction() != Qt.DropAction.MoveAction         # иначе дерево удалило бы объект
     QApplication.processEvents()
     assert win.doc.data["scene"][cube]["source"]["prefab"] == "Prefabs/Cube.pgprefab"
-    foreign = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, QMimeData(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    empty = QMimeData()         # событие данные не хранит: держим сами
+    foreign = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, empty, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
     assert not win.files.eventFilter(win.files.tiles.viewport(), foreign)
 
 
