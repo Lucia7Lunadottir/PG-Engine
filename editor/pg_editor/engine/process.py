@@ -5,16 +5,16 @@ from pathlib import Path
 import tempfile
 
 from PyQt6.QtCore import QObject, QProcess, pyqtSignal
-from PyQt6.QtGui import QImage
 
 from ..kit import ROOT
+from .frames import FrameReader
 
 HOST = ROOT.parents[1] / "engine/src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll"
 STOP_TIMEOUT = 2000             # мс: сколько ждать, пока движок закончит сам
 
 
 class EngineProcess(QObject):
-    frame = pyqtSignal(QImage)
+    frame = pyqtSignal(object)  # FrameImage
     ready = pyqtSignal(str)     # название видеокарты
     ended = pyqtSignal()        # процесс закончился сам, без нашей просьбы
     missing = pyqtSignal()      # движок не собран или нет dotnet
@@ -29,6 +29,7 @@ class EngineProcess(QObject):
         # XDG_RUNTIME_DIR — в памяти и закрыта от других пользователей
         self.folder = tempfile.TemporaryDirectory(prefix="pg-engine-", dir=os.environ.get("XDG_RUNTIME_DIR"))
         self.memory = Path(self.folder.name) / "frame"
+        self.reader = FrameReader(self.memory)
 
     # --- жизнь ------------------------------------------------------------------
     def start(self):
@@ -104,14 +105,9 @@ class EngineProcess(QObject):
         """Движок готов принимать сообщения: наследник отправляет ему сцену."""
 
     def _on_frame(self, message):
-        w, h = message["width"], message["height"]
-        try:
-            with open(self.memory, "rb") as f:
-                pixels = f.read(w * h * 4)
-        except OSError:
-            pixels = b""
+        image = self.reader.read(message["width"], message["height"], message.get("offset", 0))
         self.waiting = False
-        if len(pixels) == w * h * 4:
-            self.frame.emit(QImage(pixels, w, h, w * 4, QImage.Format.Format_RGBX8888).copy())
+        if image is not None:
+            self.frame.emit(image)
         if self.wanted:
             self.request(**self.wanted)

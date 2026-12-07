@@ -34,7 +34,7 @@ def real():
     doc = Document()
     engine = link.EngineLink(doc)
     frames, lost = [], []
-    engine.frame.connect(frames.append)
+    engine.frame.connect(lambda image: frames.append(image.copy()))     # память общая: следующий кадр её перепишет
     engine.lost.connect(lost.append)
     engine.start()
     wait(lambda: engine.alive or lost)
@@ -171,7 +171,7 @@ def test_crash_between_frames_recovers(tmp_path, monkeypatch):
                 print(json.dumps({"type": "frame", "width": m["width"], "height": m["height"]}), flush=True)
     """)
     frames, ready = [], []
-    engine.frame.connect(frames.append)
+    engine.frame.connect(lambda image: frames.append(image.copy()))     # память общая: следующий кадр её перепишет
     engine.ready.connect(ready.append)
     engine.start()
     wait(lambda: engine.alive)
@@ -194,7 +194,7 @@ def test_many_requests_collapse_to_last(tmp_path):
                 print(json.dumps({"type": "frame", "width": m["width"], "height": m["height"]}), flush=True)
     """)
     frames = []
-    engine.frame.connect(frames.append)
+    engine.frame.connect(lambda image: frames.append(image.copy()))     # память общая: следующий кадр её перепишет
     engine.start()
     wait(lambda: engine.alive)
     for w in range(10, 60):

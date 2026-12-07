@@ -33,10 +33,16 @@ class Menus:
         self._commands(prefab, commands.PREFAB)
         play = self._menu("menu.play")
         self.play = self._action(play, "play.start", window.play.toggle, "F5")
+        self.pause = self._action(play, "play.pause", window.play.toggle_pause, "F6")
+        self.pause.setCheckable(True)
+        self.step = self._action(play, "play.step", window.play.step, "F7")
+        for action, name in ((self.pause, "pause"), (self.step, "step")):
+            set_icon(action, name)
+            call(action.setToolTip, live_i18n.format_text("<b>{}</b>&nbsp;&nbsp;({})", tr(f"play.{name}"), action.shortcut().toString()))
         self.build = self._action(play, "scripts.build", window.play.build, "Ctrl+B")
         self._view()
         self._toolbar()
-        self.show_play(False, False)
+        self.show_play(window.play)
 
     def _menu(self, key, parent=None):
         menu = QMenu(self.window)
@@ -126,13 +132,19 @@ class Menus:
         create.setMenu(self.create)
         create.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         space.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        for widget in (create, space, play):
-            bar.addWidget(widget)
+        bar.addWidget(create)
+        bar.addWidget(space)
+        bar.addWidget(play)
+        for action in (self.pause, self.step):
+            bar.addAction(action)
 
-    def show_play(self, playing, building):
-        key = "play.stop" if playing else "play.building" if building else "play.start"
+    def show_play(self, play):
+        key = "play.stop" if play.playing else "play.building" if play.building else "play.start"
         call(self.play.setText, tr(key))
         call(self.play.setToolTip, live_i18n.format_text("<b>{}</b>&nbsp;&nbsp;(F5)", tr(key)))
-        self.play.setIcon(icon("stop" if playing else "play", "on_accent"))
-        self.play.setEnabled(not building)
-        self.build.setEnabled(not playing and not building)
+        self.play.setIcon(icon("stop" if play.playing else "play", "on_accent"))
+        self.play.setEnabled(not play.building)
+        self.build.setEnabled(not play.playing and not play.building)
+        for action in (self.pause, self.step):
+            action.setEnabled(play.playing)
+        self.pause.setChecked(play.paused)

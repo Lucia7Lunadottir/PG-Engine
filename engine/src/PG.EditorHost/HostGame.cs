@@ -16,7 +16,6 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
 {
     private const int MaxSize = 4096;
     private Texture? staging;
-    private byte[] pixels = [];
 
     protected Messages Messages => messages;
     protected Scene Scene { get; private set; } = null!;
@@ -102,6 +101,15 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                 case "input":
                     InputChanged(m);
                     return false;
+                case "pause":
+                    Paused(new ComponentReader(m).Bool("on", true));
+                    return false;
+                case "step":
+                    Step();
+                    return false;
+                case "select":
+                    Selected(m.GetProperty("ids").EnumerateArray().Select(i => i.GetString() ?? ""));
+                    return false;
                 case "refresh":
                     if (Assets.Refresh()) SceneView.Refresh("MeshRenderer");
                     return false;
@@ -119,6 +127,14 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
             return false;
         }
     }
+
+    protected virtual void Paused(bool on) { }
+
+    /// <summary>Один кадр на паузе.</summary>
+    protected virtual void Step() { }
+
+    /// <summary>В редакторе выделили объекты.</summary>
+    protected virtual void Selected(IEnumerable<string> ids) { }
 
     private void UseActions(JsonElement message)
     {
@@ -170,12 +186,12 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         {
             staging?.Dispose();
             staging = back.ToStaging();
-            pixels = new byte[back.Width * back.Height * 4];
         }
         GraphicsContext.CommandList.Copy(back, staging);
-        staging.GetData(GraphicsContext.CommandList, staging, pixels);
-        memory.Write(pixels);
-        messages.Send(new { type = "frame", width = back.Width, height = back.Height });
+        var mapped = GraphicsContext.CommandList.MapSubResource(staging, 0, MapMode.Read);
+        long offset = memory.Write(mapped.DataBox.DataPointer, mapped.DataBox.RowPitch, back.Width * 4, back.Height);
+        GraphicsContext.CommandList.UnmapSubResource(mapped);
+        messages.Send(new { type = "frame", width = back.Width, height = back.Height, offset });
         base.EndDraw(present);
     }
 }

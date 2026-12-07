@@ -42,8 +42,6 @@ public sealed class TerrainView(GraphicsDevice device, Materials materials) : IC
         var model = new Model { mesh };
         model.Materials.Add(material.Value);
         entity.Add(new ModelComponent(model));
-        entity.Transform.Rotation = Quaternion.Identity;      // ландшафт всегда стоит ровно
-        entity.Transform.Scale = Vector3.One;
     }
 
     private static Vertex[] Vertices(ComponentReader c, out BoundingBox box)

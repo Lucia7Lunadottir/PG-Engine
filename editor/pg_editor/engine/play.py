@@ -5,3 +5,12 @@ from .scene_sync import SceneSync
 class PlaySession(SceneSync):
     def __init__(self, doc, game_dll, project=None):
         super().__init__(doc, project, arguments=["--play", str(game_dll)])
+        self.paused = False
+
+    def pause(self, on):
+        self.paused = on
+        self.send(type="pause", on=on)
+
+    def step(self):
+        """Один кадр игры на паузе."""
+        self.send(type="step")

@@ -88,6 +88,11 @@ def fill(values, fields):
 _BUILT_IN = frozenset(COMPONENTS)
 
 
+def is_project_component(name):
+    """Описан в C#-коде проекта, а не встроен в движок."""
+    return name in COMPONENTS and name not in _BUILT_IN
+
+
 def set_project_components(raw):
     """Компоненты из C#-кода проекта; прежние компоненты проекта забываются. Встроенные главнее."""
     try:

@@ -9,7 +9,7 @@ from ..core.document import Document
 from ..core.prefabs import PrefabError
 from ..kit import call, qt, tr
 from .assets import AssetActions
-from .code_editor import open_script
+from .code_editor import find_component, open_script
 from .controls import ControlsActions
 from .game_dock import GamePlace
 from .menus import Menus
@@ -91,6 +91,9 @@ class MainWindow(QMainWindow):
         self.files.script_requested.connect(self.workspace.ask_script)
         self.files.open_script.connect(lambda path: open_script(path, self.workspace.project))
         self.files.entity_dropped.connect(self.workspace.create_prefab)
+        self.inspector.code_wanted.connect(self._open_component)
+        self.doc.selected.connect(lambda _section: self._count())
+        self.tabs.currentChanged.connect(lambda _i: self._count())
         self.hierarchy.command.connect(self.run_in_scene)
         self.hierarchy.prefab_requested.connect(self.workspace.create_prefab)
         self.files.place_prefab.connect(lambda path: self.workspace.place_prefab(path, self.viewport.camera.target))
@@ -117,6 +120,15 @@ class MainWindow(QMainWindow):
     @property
     def section(self):
         return self.tabs.currentWidget().section
+
+    def _open_component(self, name):
+        if found := find_component(self.workspace.project, name):
+            open_script(found[0], self.workspace.project, found[1])
+
+    def _count(self):
+        """Внизу окна: сколько выделено."""
+        n = len(self.doc.selection[self.section])
+        self.statusBar().showMessage(str(tr("status.selected", n)) if n else "")
 
     def _back_from_material(self, section):
         """Выделили что-то в сцене — «Свойства» снова показывают сцену."""
@@ -155,7 +167,7 @@ class MainWindow(QMainWindow):
             self.themes.apply(qt.pick_theme(choice))
 
     def _play_changed(self):
-        self.menus.show_play(self.play.playing, self.play.building)
+        self.menus.show_play(self.play)
         if self.play.playing:
             self.game_place.bring()
         else:

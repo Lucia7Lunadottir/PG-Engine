@@ -14,10 +14,18 @@ class EngineLink(SceneSync):
     def __init__(self, doc, host=HOST, program="dotnet"):
         super().__init__(doc, None, host, program)
         self.restarts = 0
+        doc.selected.connect(lambda section: section == "scene" and self._select())
         self.frame.connect(lambda _image: setattr(self, "restarts", 0))
         self.missing.connect(lambda: self.lost.emit("engine.missing"))
         self.printed.connect(print)
         self.ended.connect(self._restart)
+
+    def _reset(self):
+        super()._reset()
+        self._select()
+
+    def _select(self):
+        self.send(type="select", ids=self.doc.selection["scene"])
 
     def _restart(self):
         self.restarts += 1

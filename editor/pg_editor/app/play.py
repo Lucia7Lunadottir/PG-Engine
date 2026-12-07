@@ -123,6 +123,21 @@ class PlayController(QObject):
         log.error(str(tr(key)))
         self.stop()
 
+    def toggle_pause(self):
+        if self.session:
+            self.session.pause(not self.session.paused)
+            self.changed.emit()
+
+    def step(self):
+        if self.session:
+            if not self.session.paused:
+                self.toggle_pause()
+            self.session.step()
+
+    @property
+    def paused(self):
+        return self.session is not None and self.session.paused
+
     def stop(self):
         if self.session:
             session, self.session = self.session, None

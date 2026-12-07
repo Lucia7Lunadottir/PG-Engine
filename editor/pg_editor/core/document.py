@@ -15,6 +15,13 @@ from .sections import SECTIONS
 FORMAT = 1
 
 
+def replaced(record, keys, value):
+    """Копия записи с одним изменённым значением. Всё нетронутое — общее со старой записью."""
+    if not keys:
+        return value
+    return {**record, keys[0]: replaced(record.get(keys[0], {}), keys[1:], value)}
+
+
 def new_id():
     return uuid.uuid4().hex[:12]
 
@@ -56,22 +63,17 @@ class Document(QObject):
 
     # --- правки -------------------------------------------------------
     def edit(self, text, section, changes, merge=None):
-        """changes: {id: новая запись или None для удаления}.
+        """changes: {id: новая запись или None для удаления}. Записи после этого не меняют: ими
+        пользуется и отмена. Нужно изменить — берут copy() или replaced().
         merge — одинаковая метка склеивает подряд идущие правки (перетаскивание) в одну отмену."""
         items = self.data[section]
-        before = {i: deepcopy(items.get(i)) for i in changes}
-        after = deepcopy(changes)
+        before, after = {i: items.get(i) for i in changes}, dict(changes)
         if before != after:
             self.undo.push(_Edit(self, str(text), section, before, after, merge))
 
     def patch(self, text, section, item_id, keys, value, merge=None):
         """Изменить одно значение: keys — путь внутри записи."""
-        item = self.copy(section, item_id)
-        target = item
-        for k in keys[:-1]:
-            target = target[k]
-        target[keys[-1]] = value
-        self.edit(text, section, {item_id: item}, merge)
+        self.edit(text, section, {item_id: replaced(self.data[section][item_id], keys, value)}, merge)
 
     def copy(self, section, item_id):
         return deepcopy(self.data[section][item_id])
@@ -82,7 +84,7 @@ class Document(QObject):
             if value is None:
                 items.pop(item_id, None)
             else:
-                items[item_id] = deepcopy(value)
+                items[item_id] = value
         self.changed.emit(section, set(values))
         kept = [i for i in self.selection[section] if i in items]
         if kept != self.selection[section]:

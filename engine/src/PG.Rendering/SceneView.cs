@@ -1,6 +1,8 @@
 using System.Text.Json;
 using PG.Core;
+using Stride.Core.Mathematics;
 using Stride.Engine;
+using Stride.Rendering;
 
 namespace PG.Rendering;
 
@@ -8,6 +10,8 @@ namespace PG.Rendering;
 public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
 {
     private readonly Dictionary<string, Entity> entities = [];
+    private readonly Dictionary<string, EntityRecord> shown = [];
+    private readonly Dictionary<(string, IComponentView), EntityComponent[]> parts = [];
     private IReadOnlyList<IWorldView> worldViews = [];
 
     public SceneRecords Records { get; } = new();
@@ -18,6 +22,8 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     {
         foreach (var entity in entities.Values) Detach(entity);
         entities.Clear();
+        shown.Clear();
+        parts.Clear();
         Records.Clear();
     }
 
@@ -38,7 +44,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     public void Refresh(string component)
     {
         foreach (var (id, record) in Records.All)
-            if (record.Components.ContainsKey(component)) Show(id, record);
+            if (record.Components.ContainsKey(component)) Show(id, record, everything: true);
     }
 
     public void UseWorldViews(IReadOnlyList<IWorldView> value)
@@ -54,26 +60,60 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
 
     public void Remove(string id)
     {
+        shown.Remove(id);
+        foreach (var view in views) parts.Remove((id, view));
         if (!entities.Remove(id, out var entity)) return;
         foreach (var child in entity.GetChildren().ToArray()) child.Transform.Parent = null;
         Detach(entity);
     }
 
-    private void Show(string id, EntityRecord record)
+    /// <summary>
+    /// Пересоздаётся только то, что правда изменилось: если объект просто двигают, его модель остаётся той же,
+    /// и видеокарте не приходится готовить её заново.
+    /// </summary>
+    private void Show(string id, EntityRecord record, bool everything = false)
     {
         if (!entities.TryGetValue(id, out var entity)) entities[id] = entity = new Entity(id);
+        var old = shown.GetValueOrDefault(id);
+        if (everything || old is null || !Same(old, record, "Transform")) Place(entity, record);
+        foreach (var view in views)
+        {
+            if (!everything && old is not null && Same(old, record, view.Component)) continue;
+            if (parts.Remove((id, view), out var gone))
+                foreach (var part in gone) entity.Remove(part);
+            if (!record.Components.TryGetValue(view.Component, out var values)) continue;
+            var before = entity.Components.ToHashSet();
+            view.Show(entity, new ComponentReader(values));
+            parts[(id, view)] = entity.Components.Where(c => !before.Contains(c)).ToArray();
+        }
+        shown[id] = record;
+    }
 
+    private static bool Same(EntityRecord a, EntityRecord b, string component)
+    {
+        bool hasA = a.Components.TryGetValue(component, out var x), hasB = b.Components.TryGetValue(component, out var y);
+        return hasA == hasB && (!hasA || x.GetRawText() == y.GetRawText());
+    }
+
+    private static void Place(Entity entity, EntityRecord record)
+    {
         var t = record.Components.TryGetValue("Transform", out var json)
             ? PG.Core.Transform.Read(new ComponentReader(json))
             : PG.Core.Transform.Identity;
         entity.Transform.Position = t.Position.ToStride();
-        entity.Transform.Rotation = t.Rotation.ToStride();
-        entity.Transform.Scale = t.Scale.ToStride();
+        // ландшафт всегда стоит ровно
+        bool flat = record.Components.ContainsKey("Terrain");
+        entity.Transform.Rotation = flat ? Quaternion.Identity : t.Rotation.ToStride();
+        entity.Transform.Scale = flat ? Vector3.One : t.Scale.ToStride();
+    }
 
-        foreach (var old in entity.Components.Where(c => c is not TransformComponent).ToArray()) entity.Remove(old);
-        foreach (var view in views)
-            if (record.Components.TryGetValue(view.Component, out var values))
-                view.Show(entity, new ComponentReader(values));
+    /// <summary>Габариты модели объекта в его собственных координатах.</summary>
+    public BoundingBox? BoxOf(string id)
+    {
+        if (entities.GetValueOrDefault(id)?.Get<ModelComponent>()?.Model is not { Meshes.Count: > 0 } model) return null;
+        var box = model.Meshes[0].BoundingBox;
+        foreach (var mesh in model.Meshes) box = BoundingBox.Merge(box, mesh.BoundingBox);
+        return box;
     }
 
     private void Attach(string id, Entity entity)

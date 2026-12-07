@@ -247,5 +247,11 @@
  "control.PadDPadRight": "D-pad right",
  "control.PadLeftStick": "Left stick",
  "control.PadRightStick": "Right stick",
- "control.PadDPad": "D-pad"
+ "control.PadDPad": "D-pad",
+ "status.selected": "Selected: {0}",
+ "inspector.many": "Selected: {0}. Edits apply to all of them.",
+ "inspector.code": "Open the component's code",
+ "play.pause": "Pause",
+ "play.step": "Step One Frame",
+ "play.free": "Free Aspect"
 }

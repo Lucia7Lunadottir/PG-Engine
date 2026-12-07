@@ -11,10 +11,12 @@ namespace PG.EditorHost;
 /// <summary>Вкладка «Игра»: работают системы, смотрим из камеры сцены.</summary>
 public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode code) : HostGame(messages, memory)
 {
+    private const float PausedStep = 1f / 60f;
     private const float LongestStep = .1f;      // после зависания мир не прыгает далеко вперёд
     private readonly Stopwatch clock = new();
     private readonly Gamepads gamepads = new();
     private World? world;
+    private bool paused, oneStep;
     private JsonElement actions;
     private string? cameraId;
     private CameraDirector? director;
@@ -73,6 +75,10 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         world.Input.Now.Set("Mouse/Wheel", 0f);
     }
 
+    protected override void Paused(bool on) => paused = on;
+
+    protected override void Step() => oneStep = true;
+
     private void FindCamera()
     {
         var records = SceneView.Records;
@@ -87,8 +93,10 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         if (world is null) return;
         float delta = Math.Min((float)clock.Elapsed.TotalSeconds, LongestStep);
         clock.Restart();
+        if (paused) delta = oneStep ? PausedStep : 0f;
         gamepads.Update(world.Input.Now);
-        world.Step(delta);
+        if (!paused || oneStep) world.Step(delta);
+        oneStep = false;
         EndMouseMove();
         foreach (var (id, entity) in world.Entities())
             if (SceneView.Find(id) is { } shown) Place(shown, entity.GetComponent<Transform>());

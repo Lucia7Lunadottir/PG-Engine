@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QWidget
 from ..core import transforms as tf
 from ..kit import qt, tr
 from .camera import OrbitCamera
-from .drawers import OVERLAY as SHAPES, SKETCH
+from .drawers import OVERLAY, SKETCH
 from .gizmos import CameraDrawer, LightDrawer
 from .terrain_drawer import TerrainDrawer
 from .tools import TOOLS
@@ -16,7 +16,7 @@ from .tools.base import ToolContext
 
 GRID_LINES = 20
 GIZMOS = {"Light": LightDrawer(), "Camera": CameraDrawer(), "VirtualCamera": CameraDrawer("#8bd5ca")}
-OVERLAY = {**SHAPES, **GIZMOS}
+OVERLAY = {**OVERLAY, **GIZMOS}
 FULL_SKETCH = {"Terrain": TerrainDrawer(), **SKETCH, **GIZMOS}
 
 
@@ -35,7 +35,7 @@ class Viewport(QWidget):
         self.setAcceptDrops(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         doc.changed.connect(lambda section, _ids: section == "scene" and self._scene_changed())
-        doc.selected.connect(lambda _section: self.update())
+        doc.selected.connect(lambda _section: self._scene_changed())
         doc.loaded.connect(self._reset)
         if engine:
             engine.frame.connect(self._show_frame)
@@ -143,9 +143,11 @@ class Viewport(QWidget):
             p.fillRect(self.rect(), qt.theme_color("crust"))
             self._grid(p, projector)
         # ландшафт первым: остальное стоит на нём
+        drawers = OVERLAY if self.image else FULL_SKETCH
         for item_id, entity in sorted(self.doc.data["scene"].items(), key=lambda e: "Terrain" not in e[1]["components"]):
-            if not entity["folder"] and tf.visible(self.doc.data["scene"], item_id):
-                self._entity(p, projector, item_id, entity)
+            if drawers.keys() & entity["components"].keys() and tf.visible(self.doc.data["scene"], item_id):
+                self._entity(p, projector, item_id, entity, drawers)
+        self._name(p, projector)
         self.tool.paint(p)
         self._hint(p)
 
@@ -161,16 +163,22 @@ class Viewport(QWidget):
         p.setPen(qt.theme_color("text"))
         p.drawText(area, flags, text)
 
-    def _entity(self, p, projector, item_id, entity):
+    def _entity(self, p, projector, item_id, entity, drawers):
         matrix = tf.world_matrix(self.doc.data["scene"], item_id)
         highlight = qt.theme_color("accent") if item_id in self.doc.selection["scene"] else None
-        for name, drawer in (OVERLAY if self.image else FULL_SKETCH).items():
+        for name, drawer in drawers.items():
             if name in entity["components"]:
                 drawer.draw(p, projector, matrix, entity["components"][name], highlight)
-        at = projector.point(matrix.map(tf.ZERO))
-        if at and highlight:                    # имена всех сразу сливались бы в кашу
-            p.setPen(highlight)
-            p.drawText(at + QPointF(14, -14), entity["name"])
+
+    def _name(self, p, projector):
+        """Подпись у последнего выделенного и сколько их всего."""
+        chosen = [i for i in self.doc.selection["scene"] if i in self.doc.data["scene"]]
+        if not chosen or self.doc.data["scene"][chosen[-1]]["folder"]:
+            return
+        if at := projector.point(tf.origin(self.doc.data["scene"], chosen[-1])):
+            p.setPen(qt.theme_color("accent"))
+            more = f"  (+{len(chosen) - 1})" if len(chosen) > 1 else ""
+            p.drawText(at + QPointF(14, -14), self.doc.data["scene"][chosen[-1]]["name"] + more)
 
     def _grid(self, p, projector):
         step = 10 ** max(0, math.floor(math.log10(max(1, self.camera.distance / 8))))

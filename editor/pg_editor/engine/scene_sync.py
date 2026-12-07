@@ -6,7 +6,7 @@ from .process import HOST, EngineProcess
 class SceneSync(EngineProcess):
     def __init__(self, doc, project=None, host=HOST, program="dotnet", arguments=()):
         super().__init__(host, program, arguments)
-        self.doc, self.project = doc, project
+        self.doc, self.project, self.pending = doc, project, set()
         doc.changed.connect(self._changed)
         doc.loaded.connect(self._reset)
 
@@ -22,8 +22,15 @@ class SceneSync(EngineProcess):
         self.send(type="refresh")
 
     def _reset(self):
+        self.pending.clear()
         self.send(type="reset", actions=self._actions(), entities=self.doc.data["scene"], materials=self.doc.data["materials"],
                   **({"project": self.project} if self.project else {}))
+
+    def request(self, **view):
+        if self.pending and self.alive:
+            ids, self.pending = self.pending, set()
+            self.send(type="change", entities={i: self.doc.data["scene"].get(i) for i in ids})
+        super().request(**view)
 
     def _actions(self):
         return ordered(self.doc.data["input"])
@@ -31,7 +38,7 @@ class SceneSync(EngineProcess):
     def _changed(self, section, ids):
         items = {i: self.doc.data[section].get(i) for i in ids}
         if section == "scene":
-            self.send(type="change", entities=items)
+            self.pending |= ids             # отправим разом перед кадром: мышь двигается чаще, чем рисуются кадры
         elif section == "input":
             self.send(type="actions", actions=self._actions())
         elif section == "materials":

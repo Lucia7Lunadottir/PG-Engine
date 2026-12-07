@@ -1,14 +1,17 @@
 """Окно «Игра»: идущая игра, а пока она стоит — то, что видит камера."""
 import time
 
-from PyQt6.QtCore import QElapsedTimer, QEvent, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QElapsedTimer, QEvent, QPoint, QRect, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QPainter
-from PyQt6.QtWidgets import QWidget
+from PyQt6.QtWidgets import QComboBox, QWidget
 
-from ..kit import qt, tr
+from ..kit import call, qt, tr
 from ..widgets.keys import button_name, key_name
 
-FRAME_TIME = 8                  # мс между просьбами о кадре: не больше ~120 кадров в секунду
+MAX_FPS = 144
+# название -> (ширина, высота); None — по размеру окна
+SCREENS = {"free": None, "Steam Deck 1280×800": (1280, 800), "HD 1280×720": (1280, 720), "Full HD 1920×1080": (1920, 1080),
+           "2K 2560×1440": (2560, 1440), "Android 2400×1080": (2400, 1080)}
 FPS_PERIOD = 500
 SETTLE = 2.0                    # сколько секунд после правки ещё перерисовывать: камера доезжает плавно
 
@@ -21,13 +24,21 @@ class GameView(QWidget):
         super().__init__()
         self.session, self.playing, self.image, self.fps, self.count, self.busy_until = None, False, None, 0, 0, 0.0
         self.pressed, self.mouse = set(), None
-        self.clock, self.timer = QElapsedTimer(), QTimer(self)
-        self.timer.setInterval(FRAME_TIME)
+        self.screen_size = None
+        self.clock, self.pace, self.timer = QElapsedTimer(), QElapsedTimer(), QTimer(self)
+        self.pace.start()
+        self.timer.setInterval(1)
         self.timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.timer.timeout.connect(self._ask)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
         self.setMinimumSize(160, 120)
+        self.screens = QComboBox(self)
+        for name in SCREENS:
+            (call(self.screens.addItem, tr("play.free"), name) if name == "free" else self.screens.addItem(name, name))
+        self.screens.setFocusPolicy(Qt.FocusPolicy.NoFocus)     # клавиши должны оставаться у игры
+        self.screens.move(10, 10)
+        self.screens.activated.connect(lambda i: self.use_screen(self.screens.itemData(i)))
 
     def show_session(self, session, playing=True):
         """Показывать этот процесс; None — показывать нечего."""
@@ -48,6 +59,21 @@ class GameView(QWidget):
             self.setFocus()
         self.update()
 
+    def use_screen(self, name):
+        """Разрешение, в котором рисуется игра."""
+        self.screen_size = SCREENS[name]
+        self.wake()
+        self.update()
+
+    def area(self):
+        """Где на виджете картинка: пропорции не искажаются, по краям поля."""
+        if not self.screen_size:
+            return self.rect()
+        size = QSize(*self.screen_size).scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio)
+        area = QRect(QPoint(0, 0), size)
+        area.moveCenter(self.rect().center())
+        return area
+
     def wake(self):
         """Что-то изменилось: нужен свежий кадр."""
         self.busy_until = time.monotonic() + SETTLE
@@ -55,9 +81,11 @@ class GameView(QWidget):
     def _ask(self):
         if not self.session or self.session.waiting or not self.isVisible():
             return
-        if self.playing or time.monotonic() < self.busy_until:
+        if (self.playing or time.monotonic() < self.busy_until) and self.pace.elapsed() >= 1000 // MAX_FPS:
+            self.pace.restart()
             scale = self.devicePixelRatioF()
-            self.session.request(width=round(self.width() * scale), height=round(self.height() * scale))
+            w, h = self.screen_size or (round(self.width() * scale), round(self.height() * scale))
+            self.session.request(width=w, height=h)
 
     def _show(self, image):
         self.image = image
@@ -140,8 +168,12 @@ class GameView(QWidget):
             p.setPen(qt.text_color("subtext"))
             p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, str(tr("play.starting" if self.session else "play.hint")))
             return
-        p.drawImage(self.rect(), self.image)
+        area = self.area()
+        if area != self.rect():
+            p.fillRect(self.rect(), qt.theme_color("crust"))
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        p.drawImage(area, self.image)
         p.setPen(qt.theme_color("white"))
-        corner = self.rect().adjusted(14, 10, -14, -10)
-        text = f"{self.fps} FPS" if self.playing else str(tr("play.preview"))
+        corner = area.adjusted(14, 10, -14, -10)
+        text = f"{self.image.width()}×{self.image.height()}   {self.fps} FPS" if self.playing else str(tr("play.preview"))
         p.drawText(corner, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight, text)

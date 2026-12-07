@@ -54,13 +54,6 @@ def _sized(matrix, values):
     return result
 
 
-class OutlineDrawer(Drawer):
-    """Поверх картинки движка: только рамка выделенного."""
-    def draw(self, p, projector, matrix, values, highlight):
-        if highlight:
-            draw_box(p, projector, _sized(matrix, values), QPen(highlight, 2), Qt.BrushStyle.NoBrush)
-
-
 class ZoneDrawer(Drawer):
     """Зона света или темноты."""
     def draw(self, p, projector, matrix, values, highlight):
@@ -94,7 +87,7 @@ class MarkDrawer(Drawer):
 
 
 # поверх картинки движка
-OVERLAY = {"LightZone": ZoneDrawer(), "MeshRenderer": OutlineDrawer(), "Crowd": RingDrawer(),
+OVERLAY = {"LightZone": ZoneDrawer(), "Crowd": RingDrawer(),
            "VolumetricFog": MarkDrawer("☁")}
 # когда движка нет
 SKETCH = {**OVERLAY, "MeshRenderer": MeshDrawer()}

@@ -6,32 +6,17 @@ from pathlib import Path
 
 from PyQt6.QtCore import QEvent, Qt, pyqtSignal
 from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayout,
-                             QLineEdit, QPushButton, QSpinBox, QToolButton, QWidget)
+from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QFileDialog, QHBoxLayout, QLabel,
+                             QLineEdit, QPushButton, QToolButton, QWidget)
+
+from .number_box import DragLabel, FloatBox, IntBox
 
 
-class _NoWheel:
-    """Прокрутка панели колесом не должна случайно менять числа."""
+class _Combo(QComboBox):
+    """Прокрутка панели колесом не должна случайно менять выбор."""
+
     def wheelEvent(self, event):
-        if self.hasFocus():
-            super().wheelEvent(event)
-        else:
-            event.ignore()
-
-
-class _Double(_NoWheel, QDoubleSpinBox):
-    def textFromValue(self, value):
-        text = super().textFromValue(value)
-        point = self.locale().decimalPoint()
-        return text.rstrip("0").rstrip(point) if point in text else text
-
-
-class _Int(_NoWheel, QSpinBox):
-    pass
-
-
-class _Combo(_NoWheel, QComboBox):
-    pass
+        event.ignore()
 
 
 class FieldEditor(QWidget):
@@ -54,27 +39,21 @@ class FieldEditor(QWidget):
     def set_value(self, value):
         raise NotImplementedError
 
-    def number(self, kind=_Double):
-        box = kind()
-        box.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        box.setKeyboardTracking(False)          # «12.5» — одна правка, а не четыре
-        if kind is _Double:
-            box.setDecimals(4)
-            box.setSingleStep(0.1)
-        low, high = self.field.min, self.field.max
-        box.setRange(int(low), int(high)) if kind is _Int else box.setRange(low, high)
-        box.setButtonSymbols(box.ButtonSymbols.NoButtons)
-        box.setMinimumWidth(46)
-        self.row.addWidget(box, 1)
-        return box
+    def label(self):
+        """Подпись поля слева."""
+        return QLabel(self.field.name)
 
 
 class FloatEditor(FieldEditor):
-    box_type = _Double
+    box_type = FloatBox
 
     def build(self):
-        self.box = self.number(self.box_type)
+        self.box = self.box_type(self.field.min, self.field.max)
         self.box.valueChanged.connect(self.edited.emit)
+        self.row.addWidget(self.box, 1)
+
+    def label(self):
+        return DragLabel(self.field.name, self.box)
 
     def set_value(self, value):
         self.box.blockSignals(True)
@@ -83,18 +62,20 @@ class FloatEditor(FieldEditor):
 
 
 class IntEditor(FloatEditor):
-    box_type = _Int
+    box_type = IntBox
 
 
 class Vec3Editor(FieldEditor):
     def build(self):
-        self.value = [0, 0, 0]
-        self.boxes = []
-        for axis in "XYZ":
-            box = self.number()
-            box.setPrefix(axis + " ")
+        self.value, self.boxes = [0, 0, 0], []
+        for i, axis in enumerate("XYZ"):
+            box = FloatBox(self.field.min, self.field.max)
             box.setProperty("axis", axis)
-            box.valueChanged.connect(lambda v, i=len(self.boxes): self._edit(i, v))
+            box.valueChanged.connect(lambda v, n=i: self._edit(n, v))
+            label = DragLabel(axis, box)
+            label.setObjectName("axis")
+            self.row.addWidget(label)
+            self.row.addWidget(box, 1)
             self.boxes.append(box)
 
     def _edit(self, index, number):

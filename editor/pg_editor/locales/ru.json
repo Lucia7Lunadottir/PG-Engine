@@ -247,5 +247,11 @@
  "control.PadDPadRight": "Крестовина вправо",
  "control.PadLeftStick": "Левый стик",
  "control.PadRightStick": "Правый стик",
- "control.PadDPad": "Крестовина"
+ "control.PadDPad": "Крестовина",
+ "status.selected": "Выделено: {0}",
+ "inspector.many": "Выделено: {0}. Правка меняет все сразу.",
+ "inspector.code": "Открыть код компонента",
+ "play.pause": "Пауза",
+ "play.step": "Один кадр",
+ "play.free": "По размеру окна"
 }

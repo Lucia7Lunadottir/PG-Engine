@@ -85,7 +85,7 @@ class HandleTool(Tool):
             return self.selector.press(pos, additive)
         self.drag = handle
         self.start, self.merge = pos, (self.name, next(_gesture))
-        self.before = {i: self.ctx.doc.copy("scene", i) for i in self.ids()}
+        self.before = {i: self.ctx.scene[i] for i in self.ids()}
         self.center, self.reach = self.pivot(), self.length()
         self.axes = self.directions()           # запоминаем: при вращении свои оси поедут вместе с объектом
         self.began()

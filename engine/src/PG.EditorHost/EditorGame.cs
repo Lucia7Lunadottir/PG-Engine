@@ -7,12 +7,26 @@ namespace PG.EditorHost;
 public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame(messages, memory)
 {
     private EditorGrid? grid;
+    private SelectionOutline? outline;
+    private string[] selected = [];
+
+    protected override void Selected(IEnumerable<string> ids)
+    {
+        selected = ids.ToArray();
+        outline?.Select(selected);
+    }
 
     protected override void Prepare(ComponentReader request)
     {
         Vector3 eye = ToVector(request, "eye"), target = ToVector(request, "target");
         Camera.VerticalFieldOfView = request.Float("fov", 60);
         Camera.ViewMatrix = Matrix.LookAtRH(eye, target, Vector3.UnitY);
+        if (outline is null)
+        {
+            outline = new SelectionOutline(GraphicsDevice);
+            outline.Select(selected);
+        }
+        outline.Update(SceneView);
         grid ??= new EditorGrid(GraphicsDevice, Scene);
         grid.Follow(target, (eye - target).Length(), request.Bool("grid", true));
     }

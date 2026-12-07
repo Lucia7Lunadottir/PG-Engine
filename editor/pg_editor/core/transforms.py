@@ -58,25 +58,28 @@ def visible(scene, item_id):
     return True
 
 
+def _with(item, **values):
+    """Копия записи с новыми значениями Transform."""
+    parts = item["components"]
+    return {**item, "components": {**parts, "Transform": {**parts["Transform"], **values}}}
+
+
 def moved(scene, item, shift):
     """Копия записи, сдвинутая в мире на shift. None, если у родителя масштаб 0."""
-    inverse, ok = world_matrix(scene, item["parent"]).inverted()
-    if not ok:
-        return None
-    result = deepcopy(item)
-    t = result["components"]["Transform"]
-    t["Position"] = numbers(vector(t["Position"]) + inverse.mapVector(shift))
-    return result
+    if item["parent"] in scene:
+        inverse, ok = world_matrix(scene, item["parent"]).inverted()
+        if not ok:
+            return None
+        shift = inverse.mapVector(shift)
+    x, y, z = item["components"]["Transform"]["Position"]
+    return _with(item, Position=[round(x + shift.x(), 5), round(y + shift.y(), 5), round(z + shift.z(), 5)])
 
 
 def rotated(scene, item, turn):
     """Копия записи, повёрнутая в мире на кватернион turn вокруг своей точки."""
-    result = deepcopy(item)
-    t = result["components"]["Transform"]
     parent = world_rotation(scene, item["parent"])
-    local = QQuaternion.fromEulerAngles(vector(t["Rotation"]))
-    t["Rotation"] = euler((parent.conjugated() * turn * parent * local).normalized())
-    return result
+    local = QQuaternion.fromEulerAngles(vector(item["components"]["Transform"]["Rotation"]))
+    return _with(item, Rotation=euler((parent.conjugated() * turn * parent * local).normalized()))
 
 
 def with_parent(scene, item_id, parent):
