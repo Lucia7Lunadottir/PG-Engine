@@ -1,0 +1,114 @@
+"""Пульт для агентов."""
+import json
+import os
+from pathlib import Path
+import stat
+
+import pytest
+from PyQt6.QtCore import QProcess, QProcessEnvironment
+
+from helpers import pony
+from pg_editor.app.remote import Remote
+from test_engine import wait
+
+PGCTL = str(Path(__file__).parents[2] / "pgctl")
+
+
+@pytest.fixture
+def agent(win, tmp_path):
+    remote = Remote(win, str(tmp_path / "s.sock"))
+    assert remote.start()
+    win.agent_path = remote.path
+
+    def ask(do, **arguments):
+        return remote._answer(json.dumps({"do": do, "with": arguments}).encode())
+    yield ask
+    remote.stop()
+
+
+def good(answer):
+    assert answer["ok"], answer
+    return answer["result"]
+
+
+def test_look_and_edit_with_undo(win, agent):
+    assert any(e["name"] == "Pony" for e in good(agent("scene")))
+    i = good(agent("create", preset="cube", name="Box", position=[1, 2, 3]))
+    assert good(agent("get", id=i))["components"]["Transform"]["Position"] == [1, 2, 3]
+    good(agent("add_component", id=i, component="RigidBody"))
+    good(agent("set", id=i, component="RigidBody", field="Mass", value=5))
+    assert win.doc.data["scene"][i]["components"]["RigidBody"]["Mass"] == 5
+    good(agent("delete", id=i))
+    for _ in range(4):
+        win.doc.undo.undo()                                      # человек отменил всё, что сделал агент
+    assert i not in win.doc.data["scene"]
+
+
+@pytest.mark.parametrize("do,arguments", [
+    ("nope", {}), ("get", {}), ("get", {"id": "zzz"}), ("create", {"preset": "nope"}), ("get", {"id": "x", "extra": 1}),
+    ("screenshot", {"what": "/etc/passwd"}), ("save", {}), ("create", {"preset": "cube", "position": "here"}), ("create", {"preset": "cube", "parent": "zzz"})])
+def test_mistakes_are_explained_and_change_nothing(win, agent, do, arguments):
+    before = dict(win.doc.data["scene"])
+    answer = agent(do, **arguments)
+    assert not answer["ok"] and answer["error"]
+    assert win.doc.data["scene"] == before
+
+
+@pytest.mark.parametrize("field,value", [("Position", [1, 2]), ("Position", "x"), ("Nope", 1)])
+def test_wrong_values_are_refused(win, agent, field, value):
+    assert not agent("set", id=pony(win), component="Transform", field=field, value=value)["ok"]
+    assert not agent("set", id=pony(win), component="MeshRenderer", field="Mesh", value="Nope")["ok"]
+
+
+@pytest.mark.parametrize("line", [b"", b"[]", b"junk", b'{"do": 5}', b'{"with": {}}', b'{"do":"scene","with":[1]}'])
+def test_junk_does_not_crash(win, agent, line):
+    remote = win.findChild(Remote)
+    assert remote._answer(line)["ok"] is False
+
+
+def test_screenshot_and_console(win, agent):
+    path = good(agent("screenshot", what="scene"))
+    assert Path(path).stat().st_size > 1000
+    Path(path).unlink()
+    good(agent("rename", id=pony(win), name="Twilight"))
+    assert any("🤖" in m["text"] and "Twilight" in m["text"] for m in good(agent("console")))      # человек это видит
+
+
+def run(path, *arguments, stdin=None):
+    p = QProcess()
+    env = QProcessEnvironment.systemEnvironment()
+    env.insert("PG_SOCKET", path)
+    p.setProcessEnvironment(env)
+    p.start(PGCTL, list(arguments))
+    if stdin:
+        p.write(stdin)
+        p.closeWriteChannel()
+    wait(lambda: p.state() == QProcess.ProcessState.NotRunning)
+    return p.exitCode(), bytes(p.readAllStandardOutput()).decode()
+
+
+def test_command_line_and_privacy(win, agent):
+    assert stat.S_IMODE(os.stat(win.agent_path).st_mode) & 0o077 == 0        # чужим пользователям нельзя
+    code, out = run(win.agent_path, "create", "preset=sphere", "position=[0, 5, 0]")
+    assert code == 0 and json.loads(out) in win.doc.data["scene"]
+    code, out = run(win.agent_path, "get", "id=zzz")
+    assert code == 1 and "no entity" in out
+    assert run(win.agent_path + "x", "scene")[0] == 1                        # редактор не запущен
+
+
+def test_mcp(win, agent):
+    lines = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}, {"jsonrpc": "2.0", "method": "notifications/initialized"},
+             {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+             {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "create", "arguments": {"preset": "cube"}}},
+             {"jsonrpc": "2.0", "id": 4, "method": "nope"}]
+    code, out = run(win.agent_path, "mcp", stdin="".join(json.dumps(m) + "\n" for m in lines).encode())
+    replies = {r["id"]: r for r in map(json.loads, out.splitlines())}
+    assert replies[1]["result"]["serverInfo"]["name"] == "pg-engine"
+    tools = {t["name"]: t for t in replies[2]["result"]["tools"]}
+    assert tools["set"]["inputSchema"]["required"] == ["id", "component", "field", "value"]
+    assert json.loads(replies[3]["result"]["content"][0]["text"]) in win.doc.data["scene"]
+    assert "error" in replies[4]
+
+
+def test_second_editor_does_not_steal(win, agent):
+    assert not Remote(win, win.agent_path).start()

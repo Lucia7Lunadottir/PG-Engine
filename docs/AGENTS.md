@@ -1,0 +1,28 @@
+# Пульт для агентов
+
+Пока редактор открыт, им можно управлять: `./pgctl help` покажет команды.
+
+```
+./pgctl status
+./pgctl scene
+./pgctl create preset=cube name=Box position=[0,1,0]
+./pgctl set id=… component=RigidBody field=Mass value=5
+./pgctl play
+./pgctl console
+./pgctl screenshot what=game
+```
+
+Для агентов с MCP (Claude Code и другие): `claude mcp add pg-engine -- "<папка проекта>/pgctl" mcp`
+
+## Правила для агентов
+
+- Сначала `status` и `scene`: человек может работать в редакторе прямо сейчас.
+- Правки видны человеку в «Консоли» (🤖) и отменяются Ctrl+Z. Не отменяй чужое: `undo` отменяет последнее
+  действие, даже если его сделал человек.
+- `save`, `play`, `delete` — только если человек об этом просил.
+- Не править файлы открытой сцены на диске: редактор о них не узнает. Править через пульт.
+
+## Устройство
+
+Локальный сокет в `XDG_RUNTIME_DIR`, доступен только этому пользователю, в сеть не смотрит. Новая команда —
+метод с `@command` в `editor/pg_editor/app/remote_commands.py`.

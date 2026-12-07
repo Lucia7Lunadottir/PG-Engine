@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Пульт PG Engine для агентов и скриптов. Редактор должен быть запущен.
+
+  pgctl help                                  что умеет
+  pgctl scene                                 объекты сцены
+  pgctl create preset=cube position=[0,1,0]   значения — JSON, остальное — просто текст
+  pgctl mcp                                   сервер MCP (stdin/stdout) для Claude и других агентов
+"""
+import json
+import os
+import socket
+import sys
+
+PATH = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/pg-engine-{os.getuid()}", "pg-engine.sock")
+
+
+def ask(do, arguments):
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(30)
+            s.connect(os.environ.get("PG_SOCKET", PATH))
+            s.sendall(json.dumps({"do": do, "with": arguments}).encode() + b"\n")
+            return json.loads(s.makefile().readline())
+    except OSError as error:
+        return {"ok": False, "error": f"the editor is not running ({error})"}
+
+
+def value(text):
+    try:
+        return json.loads(text)
+    except ValueError:
+        return text
+
+
+def tools():
+    answer = ask("help", {})
+    return [{"name": c["name"], "description": c["description"],
+             "inputSchema": {"type": "object", "properties": {p: {} for p in c["parameters"]},
+                             "required": [p for p, needed in c["parameters"].items() if needed]}}
+            for c in answer.get("result", [])]
+
+
+def call(params):
+    answer = ask(params["name"], params.get("arguments") or {})
+    text = json.dumps(answer["result"], ensure_ascii=False) if answer["ok"] else answer["error"]
+    return {"content": [{"type": "text", "text": text}], "isError": not answer["ok"]}
+
+
+def mcp():
+    handlers = {
+        "initialize": lambda p: {"protocolVersion": p.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}},
+                                 "serverInfo": {"name": "pg-engine", "version": "1"}},
+        "ping": lambda p: {}, "tools/list": lambda p: {"tools": tools()}, "tools/call": call}
+    for line in sys.stdin:
+        try:
+            message = json.loads(line)
+        except ValueError:
+            continue
+        if "id" not in message:
+            continue
+        reply = {"jsonrpc": "2.0", "id": message["id"]}
+        handler = handlers.get(message.get("method"))
+        if handler:
+            reply["result"] = handler(message.get("params") or {})
+        else:
+            reply["error"] = {"code": -32601, "message": "method not found"}
+        print(json.dumps(reply, ensure_ascii=False), flush=True)
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        sys.exit(__doc__)
+    if sys.argv[1] == "mcp":
+        return mcp()
+    answer = ask(sys.argv[1], {k: value(v) for k, _, v in (a.partition("=") for a in sys.argv[2:])})
+    print(json.dumps(answer.get("result"), ensure_ascii=False, indent=1) if answer["ok"] else f"error: {answer['error']}")
+    sys.exit(not answer["ok"])
+
+
+main()

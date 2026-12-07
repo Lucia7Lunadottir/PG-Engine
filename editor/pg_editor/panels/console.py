@@ -27,6 +27,8 @@ class _Handler(logging.Handler):
 
 
 class ConsolePanel(QWidget):
+    written = pyqtSignal(str, str)      # уровень, текст
+
     def __init__(self):
         super().__init__()
         self.text = QPlainTextEdit()
@@ -54,5 +56,6 @@ class ConsolePanel(QWidget):
         form.setForeground(qt.text_color(role))
         self.text.setCurrentCharFormat(form)
         self.text.appendPlainText(message)
+        self.written.emit(logging.getLevelName(level).lower(), message)
         bar = self.text.verticalScrollBar()
         bar.setValue(bar.maximum())             # новое сообщение всегда видно

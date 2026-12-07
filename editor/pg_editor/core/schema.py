@@ -68,7 +68,7 @@ def compatible(source, target):
     return source == target or (source == "float" and target in ("vec2", "vec3", "vec4"))
 
 
-def _valid(value, field):
+def valid(value, field):
     number = isinstance(value, (int, float)) and not isinstance(value, bool)
     if field.kind == "vec3":
         return isinstance(value, list) and len(value) == 3 and all(
@@ -80,7 +80,7 @@ def fill(values, fields):
     """Недостающие и неправильные значения заменить на значения по умолчанию."""
     result = dict(values) if isinstance(values, dict) else {}
     for f in fields:
-        if not _valid(result.get(f.name), f):
+        if not valid(result.get(f.name), f):
             result[f.name] = deepcopy(f.default)
     return result
 

@@ -28,6 +28,8 @@ engine/            движок (C#)
   src/PG.Core/         данные сцены, без графики
   src/PG.Rendering/    рисование через Stride, Views/ — виды компонентов
   src/PG.Game/         то, чем пользуется код игры: World, [System], Transform
+  native/              Box3D на C и прослойка pg_physics.c
+  src/PG.Physics/      физика для игры
   src/PG.Devices/      геймпады через SDL3
   src/PG.Generators/   понимает [System] и пишет связующий код; понятные ошибки PG001–PG006
   src/PG.EditorHost/   программа, которая рисует для редактора
