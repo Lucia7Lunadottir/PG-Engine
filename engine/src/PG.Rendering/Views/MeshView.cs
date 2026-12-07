@@ -8,7 +8,7 @@ using Stride.Rendering;
 namespace PG.Rendering.Views;
 
 /// <summary>Готовая форма или модель из файла.</summary>
-public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwitch lods) : IComponentView
+public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwitch lods, ModelBatches batches) : IComponentView
 {
     public string Component => "MeshRenderer";
 
@@ -30,6 +30,11 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
     {
         var looks = file.Parts.Select(part =>
             own ?? (settings.Materials.TryGetValue(part.MaterialName, out var link) ? assets.Look(link) : null)).ToArray();
+        if (file.Poses is not null)
+        {
+            entity.Add(batches.Create(file, file.Parts.Select((part, i) => looks[i] is { } l ? assets.Materials.Create(l) : part.Material).ToArray(), shadows));
+            return;
+        }
         var box = new BoundingBox(file.Min.ToStride(), file.Max.ToStride());
         var levels = Enumerable.Range(0, file.LevelCount).Select(level =>
         {
@@ -42,7 +47,6 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
             return model;
         }).ToArray();
         var component = new ModelComponent(levels[0]) { IsShadowCaster = shadows };
-        if (file.Poses is not null) GpuAnimationFeature.Attach(component, new SkinPose(file.Poses));
         entity.Add(component);
         if (levels.Length > 1) lods.Add(component, levels, (file.Max - file.Min).Length() / 2);
     }

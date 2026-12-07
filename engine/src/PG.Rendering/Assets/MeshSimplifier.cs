@@ -8,14 +8,19 @@ namespace PG.Rendering.Assets;
 public static unsafe partial class MeshSimplifier
 {
     private const float WorthIt = .85f;         // уровень, который почти не проще прежнего, не нужен
+    private static readonly float[] CrowdParts = [.06f, .02f, .006f];    // доли от полной модели
     private const float FirstError = .01f;      // насколько можно исказить форму: доля размера модели
 
     [LibraryImport("pgmesh")]
     private static partial nuint meshopt_simplify(uint* result, uint* indices, nuint count, float* positions, nuint vertices, nuint stride,
                                                   nuint target, float error, uint options, float* resultError);
 
+    [LibraryImport("pgmesh")]
+    private static partial nuint meshopt_simplifySloppy(uint* result, uint* indices, nuint count, float* positions, nuint vertices, nuint stride,
+                                                        byte* locked, nuint target, float error, float* resultError);
+
     /// <summary>Наборы треугольников от почти полного к самому простому. Самого полного среди них нет.</summary>
-    public static List<int[]> Levels(VertexPositionNormalTexture[] vertices, int[] indices, int levels, float quality)
+    public static List<int[]> Levels(VertexPositionNormalTexture[] vertices, int[] indices, int levels, float quality, bool crowd = false)
     {
         var result = new List<int[]>();
         var current = indices;
@@ -32,6 +37,22 @@ public static unsafe partial class MeshSimplifier
             current = buffer[..(int)count];
             result.Add(current);
         }
+        if (crowd && levels > 0)
+            foreach (float part in CrowdParts)
+                if (Rough(vertices, indices, (int)(indices.Length * part / 3) * 3) is { } rough && rough.Length < (result.Count == 0 ? indices : result[^1]).Length * WorthIt)
+                    result.Add(rough);
         return result;
+    }
+
+    /// <summary>Для толпы вдали: важен только силуэт.</summary>
+    private static int[]? Rough(VertexPositionNormalTexture[] vertices, int[] indices, int target)
+    {
+        var buffer = new int[indices.Length];
+        nuint count;
+        fixed (VertexPositionNormalTexture* v = vertices)
+        fixed (int* from = indices, to = buffer)
+            count = meshopt_simplifySloppy((uint*)to, (uint*)from, (nuint)indices.Length, (float*)v, (nuint)vertices.Length,
+                (nuint)Unsafe.SizeOf<VertexPositionNormalTexture>(), null, (nuint)Math.Max(target, 12), float.MaxValue, null);
+        return count == 0 ? null : buffer[..(int)count];
     }
 }

@@ -9,7 +9,7 @@ from ..kit import call, qt, tr
 from ..widgets.keys import button_name, key_name
 from .mouse_grab import MouseGrab
 
-MAX_FPS = 144
+MAX_FPS = 240
 # название -> (ширина, высота); None — по размеру окна
 SCREENS = {"free": None, "Steam Deck 1280×800": (1280, 800), "HD 1280×720": (1280, 720), "Full HD 1920×1080": (1920, 1080),
            "2K 2560×1440": (2560, 1440), "Android 2400×1080": (2400, 1080)}

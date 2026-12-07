@@ -31,6 +31,9 @@ public sealed class MeshShape
     public int[] Indices { get; }
     public SkinVertex[]? Skin { get; }
 
+    /// <summary>Мимика: название -> сдвиги вершин.</summary>
+    public Dictionary<string, (Vector3 Position, Vector3 Normal)[]> Shapes { get; } = [];
+
     /// <summary>null, если в детали нет треугольников.</summary>
     public static MeshShape? Read(MeshPrimitive primitive, SharpGLTF.Schema2.Node node, RigReader? rig, Matrix4x4 adjust)
     {
@@ -40,9 +43,28 @@ public sealed class MeshShape
         // подвижную модель ставит на место скелет
         var world = rig is null ? node.WorldMatrix * adjust : Matrix4x4.Identity;
         bool mirrored = node.Skin is null && node.WorldMatrix.GetDeterminant() < 0;
-        return new MeshShape(ReadVertices(primitive, positions, world), ReadTriangles(triangles, mirrored),
-                             rig is null ? null : ReadSkin(primitive, positions.Count, rig.BonesOf(node)));
+        var result = new MeshShape(ReadVertices(primitive, positions, world), ReadTriangles(triangles, mirrored),
+                                   rig is null ? null : ReadSkin(primitive, positions.Count, rig.BonesOf(node)));
+        result.ReadShapes(primitive, node.Mesh);
+        return result;
     }
+
+    private void ReadShapes(MeshPrimitive primitive, SharpGLTF.Schema2.Mesh mesh)
+    {
+        for (int n = 0; n < primitive.MorphTargetsCount; n++)
+        {
+            var target = primitive.GetMorphTargetAccessors(n);
+            if (!target.TryGetValue("POSITION", out var accessor)) continue;
+            var positions = accessor.AsVector3Array();
+            var normals = target.TryGetValue("NORMAL", out var other) ? other.AsVector3Array() : null;
+            Shapes[NameOf(mesh, n)] = Enumerable.Range(0, positions.Count).Select(i => (positions[i], normals is null ? Vector3.Zero : normals[i])).ToArray();
+        }
+    }
+
+    /// <summary>Blender кладёт названия в extras.targetNames.</summary>
+    private static string NameOf(SharpGLTF.Schema2.Mesh mesh, int number) =>
+        mesh.Extras is System.Text.Json.Nodes.JsonObject extras && extras["targetNames"] is System.Text.Json.Nodes.JsonArray names && number < names.Count
+            ? names[number]?.ToString() ?? $"Shape {number + 1}" : $"Shape {number + 1}";
 
     /// <summary>Расширить коробку так, чтобы деталь в исходной позе в неё влезла.</summary>
     public void Measure(Matrix4x4[]? pose, ref Vector3 min, ref Vector3 max)
@@ -104,10 +126,14 @@ public sealed class MeshShape
             var w = joints is null || weights is null ? Vector4.Zero : weights[i];
             float sum = w.X + w.Y + w.Z + w.W;
             var j = joints is null ? Vector4.Zero : joints[i];
+            // самая сильная кость — первой: вдали считается только она
+            Span<(float Weight, float Joint)> four = [(w.X, j.X), (w.Y, j.Y), (w.Z, j.Z), (w.W, j.W)];
+            if (sum > 1e-5f) four.Sort(static (a, b) => b.Weight.CompareTo(a.Weight));
+            else (sum, four[0].Weight) = (1, 1);
             result[i] = new SkinVertex
             {
-                Bone0 = Bone(j.X), Bone1 = Bone(j.Y), Bone2 = Bone(j.Z), Bone3 = Bone(j.W),
-                Weights = sum > 1e-5f ? w / sum : Vector4.UnitX,
+                Bone0 = Bone(four[0].Joint), Bone1 = Bone(four[1].Joint), Bone2 = Bone(four[2].Joint), Bone3 = Bone(four[3].Joint),
+                Weights = new Vector4(four[0].Weight, four[1].Weight, four[2].Weight, four[3].Weight) / sum,
             };
         }
         return result;

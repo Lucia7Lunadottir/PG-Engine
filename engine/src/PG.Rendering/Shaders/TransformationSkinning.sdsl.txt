@@ -1,30 +1,32 @@
-// Замена встроенного шейдера Stride: анимация целиком на видеокарте.
-// Все позы модели лежат в PgPoses: кадр за кадром, в кадре — по три строки матрицы на кость.
+// Замена встроенного шейдера Stride: анимация, мимика и место каждой копии — целиком на видеокарте.
+// Одинаковые модели рисуются пачкой за один вызов; номер копии — InstanceID.
 #ifndef SkinningMaxBones
 # define SkinningMaxBones 1
 #endif
 
-shader TransformationSkinning : TransformationBase, PositionStream4, Transformation
+shader TransformationSkinning : TransformationBase, PositionStream4, NormalStream, Transformation
 {
-    struct PoseRow
+    struct Row
     {
         float4 V;
     };
 
     cbuffer PerDraw
     {
-        stage float4x4 BlendMatrixArray[SkinningMaxBones];      // [0] — место объекта в мире
-        stage float4 PgFrames;      // кадр и следующий за ним: у нового клипа, у прежнего
-        stage float4 PgMix;         // доля между кадрами нового и прежнего, вес прежнего, сколько костей
+        stage float4x4 BlendMatrixArray[SkinningMaxBones];      // для Stride; сами не читаем
+        stage float4 PgMesh;        // костей в модели, вершин в детали
     }
 
     rgroup PerDraw.PgAnimation
     {
-        stage StructuredBuffer<PoseRow> PgPoses;
+        stage StructuredBuffer<Row> PgPoses;        // кадр за кадром, в кадре по три строки матрицы на кость
+        stage StructuredBuffer<Row> PgInstances;    // по 7 строк на копию, см. InstanceData
+        stage StructuredBuffer<Row> PgShapes;       // мимика: на каждую вершину сдвиг и поправка нормали
     }
 
     stage stream float4 BlendWeights : BLENDWEIGHT;
     stage stream uint4 BlendIndices : BLENDINDICES;
+    stage stream uint PgVertex : SV_VertexID;
     stage stream float4x4 skinningBlendMatrix;
 
     float4x4 GetBlendMatrix(int index)
@@ -32,34 +34,73 @@ shader TransformationSkinning : TransformationBase, PositionStream4, Transformat
         return BlendMatrixArray[0];
     }
 
-    float4 Row(float frame, uint bone, uint row)
+    float4 Own(uint row)
     {
-        return PgPoses[((uint)(frame * PgMix.w + 0.5f) + bone) * 3 + row].V;
+        return PgInstances[streams.InstanceID * 7 + row].V;
     }
 
-    float4 BoneRow(uint bone, uint row)
+    float4 Pose(float frame, uint bone, uint row)
     {
-        float4 result = lerp(Row(PgFrames.x, bone, row), Row(PgFrames.y, bone, row), PgMix.x);
-        if (PgMix.z > 0)
+        return PgPoses[((uint)(frame * PgMesh.x + 0.5f) + bone) * 3 + row].V;
+    }
+
+    float4 Bone(uint bone, uint row, float4 frames, float4 mixing)
+    {
+        float4 result = lerp(Pose(frames.x, bone, row), Pose(frames.y, bone, row), mixing.x);
+        if (mixing.z > 0)
         {
-            result = lerp(result, lerp(Row(PgFrames.z, bone, row), Row(PgFrames.w, bone, row), PgMix.y), PgMix.z);
+            result = lerp(result, lerp(Pose(frames.z, bone, row), Pose(frames.w, bone, row), mixing.y), mixing.z);
         }
         return result;
     }
 
-    float4 SkinRow(uint row)
+    float4 Skin(uint row, float4 frames, float4 mixing)
     {
-        return BoneRow(streams.BlendIndices[0], row) * streams.BlendWeights[0]
-             + BoneRow(streams.BlendIndices[1], row) * streams.BlendWeights[1]
-             + BoneRow(streams.BlendIndices[2], row) * streams.BlendWeights[2]
-             + BoneRow(streams.BlendIndices[3], row) * streams.BlendWeights[3];
+        if (mixing.w < 0.5f)        // далеко: хватит одной кости и ближайшего кадра
+        {
+            return Pose(frames.x, streams.BlendIndices[0], row);
+        }
+        return Bone(streams.BlendIndices[0], row, frames, mixing) * streams.BlendWeights[0]
+             + Bone(streams.BlendIndices[1], row, frames, mixing) * streams.BlendWeights[1]
+             + Bone(streams.BlendIndices[2], row, frames, mixing) * streams.BlendWeights[2]
+             + Bone(streams.BlendIndices[3], row, frames, mixing) * streams.BlendWeights[3];
+    }
+
+    void Shape(float number, float weight)
+    {
+        if (weight != 0 && number >= 0)
+        {
+            uint at = ((uint)(number * PgMesh.y + 0.5f) + streams.PgVertex) * 2;
+            streams.Position.xyz += PgShapes[at].V.xyz * weight;
+            streams.meshNormal += PgShapes[at + 1].V.xyz * weight;
+        }
     }
 
     override stage void PreTransformPosition()
     {
         base.PreTransformPosition();
-        float4x4 pose = transpose(float4x4(SkinRow(0), SkinRow(1), SkinRow(2), float4(0, 0, 0, 1)));
-        streams.skinningBlendMatrix = mul(pose, BlendMatrixArray[0]);
+        float4 frames = Own(3);
+        float4 mixing = Own(4);
+        if (PgMesh.z > 0.5f)
+        {
+            float4 numbers = Own(5);
+            float4 weights = Own(6);
+            Shape(numbers.x, weights.x);
+            Shape(numbers.y, weights.y);
+            Shape(numbers.z, weights.z);
+            Shape(numbers.w, weights.w);
+        }
+        float4 a = Skin(0, frames, mixing);
+        float4 b = Skin(1, frames, mixing);
+        float4 c = Skin(2, frames, mixing);
+        float4 x = Own(0);
+        float4 y = Own(1);
+        float4 z = Own(2);
+        float4 d = float4(0, 0, 0, 1);
+        float4x4 world = float4x4(a * x.x + b * x.y + c * x.z + d * x.w,
+                                  a * y.x + b * y.y + c * y.z + d * y.w,
+                                  a * z.x + b * z.y + c * z.z + d * z.w, d);
+        streams.skinningBlendMatrix = transpose(world);
         streams.PositionWS = mul(float4(streams.Position.xyz, 1.0f), streams.skinningBlendMatrix);
     }
 };

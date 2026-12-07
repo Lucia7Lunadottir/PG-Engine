@@ -12,12 +12,19 @@ using Texture = Stride.Graphics.Texture;
 namespace PG.Rendering.Assets;
 
 /// <summary>Часть модели с одним материалом. Levels[0] — полная, дальше всё проще.</summary>
-public sealed record ModelPart(Mesh[] Levels, Material Material, string MaterialName);
+public sealed record ModelPart(Mesh[] Levels, Material Material, string MaterialName, ShapeBuffer? Shapes);
 
 /// <summary>Модель из файла: её части, габариты и позы, если у неё есть кости.</summary>
 public sealed record LoadedModel(IReadOnlyList<ModelPart> Parts, Vector3 Min, Vector3 Max, PoseBank? Poses)
 {
-    public int LevelCount => Parts.Max(p => p.Levels.Length);
+    public int LevelCount { get; } = Parts.Max(p => p.Levels.Length);
+
+    /// <summary>Сколько треугольников на каждом уровне подробности.</summary>
+    public int[] Triangles { get; } = Enumerable.Range(0, Parts.Max(p => p.Levels.Length))
+        .Select(level => Parts.Sum(p => p.Levels[Math.Min(level, p.Levels.Length - 1)].Draw.DrawCount / 3)).ToArray();
+
+    /// <summary>Названия фигур мимики, по порядку их номеров.</summary>
+    public IReadOnlyList<string> Shapes { get; init; } = [];
 }
 
 /// <summary>Читает .glb и .gltf.</summary>
@@ -44,13 +51,27 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         foreach (var (shape, _) in shapes) shape.Measure(rest, ref min, ref max);
         var textures = new Dictionary<int, Texture?>();
         var made = new Dictionary<int, Material>();
+        var names = shapes.SelectMany(s => s.Shape.Shapes.Keys).Distinct().ToArray();
         var parts = shapes.Select(s =>
         {
             int key = s.Material?.LogicalIndex ?? -1;
             if (!made.TryGetValue(key, out var material)) made[key] = material = Convert(s.Material, textures);
-            return new ModelPart(Build(s.Shape, settings, min, max), material, s.Material?.Name ?? $"Material {key + 1}");
+            return new ModelPart(Build(s.Shape, settings, min, max), material, s.Material?.Name ?? $"Material {key + 1}", Upload(s.Shape, names));
         }).ToList();
-        return new LoadedModel(parts, min, max, rig is null ? null : new PoseBank(device, rig));
+        return new LoadedModel(parts, min, max, rig is null ? null : new PoseBank(device, rig)) { Shapes = names };
+    }
+
+    /// <summary>Фигуры всех деталей пронумерованы одинаково; где у детали фигуры нет, там нули.</summary>
+    private ShapeBuffer? Upload(MeshShape shape, string[] names)
+    {
+        if (shape.Shapes.Count == 0 || shape.Skin is null) return null;
+        int count = shape.Vertices.Length;
+        var rows = new Vector4[names.Length * count * 2];
+        for (int n = 0; n < names.Length; n++)
+            if (shape.Shapes.TryGetValue(names[n], out var deltas))
+                for (int i = 0; i < count; i++)
+                    (rows[(n * count + i) * 2], rows[(n * count + i) * 2 + 1]) = (new(deltas[i].Position, 0), new(deltas[i].Normal, 0));
+        return new ShapeBuffer(Buffer.Structured.New(device, rows), count, names);
     }
 
     private Mesh[] Build(MeshShape shape, ModelSettings settings, Vector3 min, Vector3 max)
@@ -61,7 +82,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         var box = new Stride.Core.Mathematics.BoundingBox(new(low.X, low.Y, low.Z), new(high.X, high.Y, high.Z));
         var streams = new List<VertexBufferBinding> { new(Buffer.Vertex.New(device, shape.Vertices), VertexPositionNormalTexture.Layout, shape.Vertices.Length) };
         if (shape.Skin is { } skin) streams.Add(new(Buffer.Vertex.New(device, skin), SkinVertex.Layout, skin.Length));
-        return MeshSimplifier.Levels(shape.Vertices, shape.Indices, settings.LodLevels, settings.LodQuality).Prepend(shape.Indices).Select(level =>
+        return MeshSimplifier.Levels(shape.Vertices, shape.Indices, settings.LodLevels, settings.LodQuality, crowd: shape.Skin is not null).Prepend(shape.Indices).Select(level =>
         {
             var mesh = new Mesh
             {

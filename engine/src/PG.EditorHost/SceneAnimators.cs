@@ -13,17 +13,24 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
 {
     private const float AirAfter = .12f, DefaultRun = 4.5f, SpeedTime = .08f;      // на кочке герой не успевает «полететь»
 
+    private const int Many = 256;               // с такой толпы выгодно занять несколько ядер
+
     private sealed class Actor(AnimatorSettings settings)
     {
         public readonly AnimatorSettings Settings = settings;
         public readonly ClipPlayer Player = new();
+        public readonly ClipRange[] Ranges = new ClipRange[Enum.GetValues<Activity>().Length];
         public SkinPose? Pose;
+        public BatchedModel? Model;
+        public Friflo.Engine.ECS.Entity Entity;
         public Vector3? Place;
         public float Air, Speed;
         public Activity Activity;
     }
 
+    private static readonly ParallelOptions Threads = new() { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 6) };
     private readonly Dictionary<string, Actor> actors = [];
+    private readonly List<Actor> ready = [];
 
     public void Load()
     {
@@ -41,15 +48,28 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
 
     public void Step(float delta)
     {
+        ready.Clear();
         foreach (var (id, actor) in actors)
         {
-            if (world.Find(id) is not { IsNull: false } entity || view.Find(id)?.Get<ModelComponent>() is not { } model
-                || GpuAnimationFeature.Of(model) is not { } pose) continue;
+            if (actor.Model?.Entity is null)
+            {
+                actor.Model = view.Find(id)?.Get<BatchedModel>();
+                actor.Entity = world.Find(id) ?? default;
+            }
+            if (actor.Model?.Pose is not { } pose || actor.Entity.IsNull) continue;
             if (actor.Pose?.Bank != pose.Bank) Prepare(actor, pose);
             actor.Pose = pose;
-            Choose(actor, entity, delta);
-            Show(actor, pose, delta);
+            ready.Add(actor);
         }
+        if (ready.Count < Many)
+            foreach (var actor in ready) Play(actor, delta);
+        else Parallel.For(0, ready.Count, Threads, i => Play(ready[i], delta));
+    }
+
+    private static void Play(Actor actor, float delta)
+    {
+        Choose(actor, actor.Entity, delta);
+        Show(actor, actor.Pose!, delta);
     }
 
     private static void Choose(Actor actor, Friflo.Engine.ECS.Entity entity, float delta)
@@ -81,12 +101,10 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         actor.Activity = AnimatorSettings.Choose(actor.Speed, run, actor.Air > AirAfter, dashing);
     }
 
-    private void Show(Actor actor, SkinPose pose, float delta)
+    private static void Show(Actor actor, SkinPose pose, float delta)
     {
         bool action = actor.Activity >= Activity.Action1;
-        var range = actor.Settings.ClipFor(actor.Activity) is { } name && assets.Clip(name) is { } clip
-            ? pose.Bank.Get(clip) with { Loop = clip.Loop && !action }
-            : new ClipRange(0, 1, 0, true);
+        var range = actor.Ranges[(int)actor.Activity];
         actor.Player.Play(range, actor.Settings.BlendTime, restart: action && actor.Player.Clip != range);
         actor.Player.Step(delta, actor.Settings.Rate(actor.Activity));
         var p = actor.Player;
@@ -102,6 +120,10 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
             else if (pose.Bank.Matches(clip) == 0) Problem?.Invoke("anim.other_bones", name);
             else pose.Bank.Get(clip);
         }
+        foreach (var activity in Enum.GetValues<Activity>())
+            actor.Ranges[(int)activity] = actor.Settings.ClipFor(activity) is { } name && assets.Clip(name) is { } clip
+                ? pose.Bank.Get(clip) with { Loop = clip.Loop && activity < Activity.Action1 }
+                : new ClipRange(0, 1, 0, true);
     }
 
     /// <summary>Ключ сообщения и файл.</summary>

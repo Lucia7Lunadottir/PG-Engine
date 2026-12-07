@@ -17,6 +17,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
 {
     private const int MaxSize = 4096;
     private readonly LodSwitch lods = new();
+    private PG.Rendering.Animation.ModelBatches batches = null!;
     private Texture? staging;
 
     protected Messages Messages => messages;
@@ -52,9 +53,10 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
             min = new[] { model.Min.X, model.Min.Y, model.Min.Z },
             max = new[] { model.Max.X, model.Max.Y, model.Max.Z },
         });
+        batches = new PG.Rendering.Animation.ModelBatches(GraphicsDevice, Scene);
         SceneView = new SceneView(Scene,
         [
-            new MeshView(new Primitives(GraphicsDevice), Assets, lods),
+            new MeshView(new Primitives(GraphicsDevice), Assets, lods, batches),
             new LightView(GraphicsDevice),
             new TerrainView(GraphicsDevice, materials),
             new SkyView(GraphicsDevice),
@@ -125,6 +127,8 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     Prepare(new ComponentReader(m));
                     var eye = Matrix.Invert(Camera.ViewMatrix).TranslationVector;
                     lods.Update(eye, Camera.VerticalFieldOfView);
+                    var back = GraphicsDevice.Presenter.BackBuffer;
+                    batches.Collect(new PG.Rendering.Animation.CameraCone(Camera.ViewMatrix, Camera.VerticalFieldOfView, (float)back.Width / back.Height, Camera.FarClipPlane));
                     return true;
                 default:
                     return false;

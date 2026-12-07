@@ -55,4 +55,7 @@ public sealed class SkinPose(PoseBank bank)
 
     /// <summary>Кадр нового клипа (с долей), его последний кадр и то же у прежнего; Fade — вес прежнего.</summary>
     public float Now, NowLast, Before, BeforeLast, Fade;
+
+    /// <summary>Мимика: до четырёх фигур разом, их номера и силы.</summary>
+    public Vector4 Shapes = new(-1), Weights;
 }

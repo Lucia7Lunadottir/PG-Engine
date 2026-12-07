@@ -110,6 +110,8 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     /// <summary>Габариты модели объекта в его собственных координатах.</summary>
     public BoundingBox? BoxOf(string id)
     {
+        if (entities.GetValueOrDefault(id)?.Get<Animation.BatchedModel>() is { } batched)
+            return new BoundingBox(batched.File.Min.ToStride(), batched.File.Max.ToStride());
         if (entities.GetValueOrDefault(id)?.Get<ModelComponent>()?.Model is not { Meshes.Count: > 0 } model) return null;
         if (model.BoundingBox.Maximum != model.BoundingBox.Minimum && model.BoundingBox.Maximum.X >= model.BoundingBox.Minimum.X) return model.BoundingBox;
         var box = model.Meshes[0].BoundingBox;

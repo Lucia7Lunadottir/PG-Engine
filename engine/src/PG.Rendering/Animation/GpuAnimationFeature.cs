@@ -5,16 +5,14 @@ using Stride.Rendering;
 
 namespace PG.Rendering.Animation;
 
-/// <summary>Отдаёт видеокарте позы и номера кадров. Кости считает шейдер TransformationSkinning.</summary>
+/// <summary>Отдаёт видеокарте позы, копии и мимику. Считает всё шейдер TransformationSkinning.</summary>
 public sealed class GpuAnimationFeature : SubRenderFeature
 {
-    private static readonly ConditionalWeakTable<ModelComponent, SkinPose> Poses = [];
-    private ConstantBufferOffsetReference frames, mix;
+    private static readonly ConditionalWeakTable<ModelComponent, ModelBatch> Batches = [];
+    private ConstantBufferOffsetReference meshInfo;
     private LogicalGroupReference group;
 
-    public static void Attach(ModelComponent model, SkinPose pose) => Poses.AddOrUpdate(model, pose);
-
-    public static SkinPose? Of(ModelComponent model) => Poses.TryGetValue(model, out var pose) ? pose : null;
+    public static void Attach(ModelComponent model, ModelBatch batch) => Batches.AddOrUpdate(model, batch);
 
     /// <summary>Подключить к рисованию моделей.</summary>
     public static void AddTo(Stride.Rendering.Compositing.GraphicsCompositor compositor)
@@ -23,15 +21,24 @@ public sealed class GpuAnimationFeature : SubRenderFeature
         {
             foreach (var skinning in feature.RenderFeatures.OfType<SkinningRenderFeature>()) skinning.MaxBones = 1;
             feature.RenderFeatures.Add(new GpuAnimationFeature());
+            foreach (var selector in feature.RenderStageSelectors.OfType<MeshTransparentRenderStageSelector>())
+                selector.RenderGroup &= ~(RenderGroupMask)(1u << (int)ModelBatch.ShadowOnly);
         }
     }
 
     protected override void InitializeCore()
     {
         var root = (RootEffectRenderFeature)RootRenderFeature;
-        frames = root.CreateDrawCBufferOffsetSlot("TransformationSkinning.PgFrames");
-        mix = root.CreateDrawCBufferOffsetSlot("TransformationSkinning.PgMix");
+        meshInfo = root.CreateDrawCBufferOffsetSlot("TransformationSkinning.PgMesh");
         group = root.CreateDrawLogicalGroup("PgAnimation");
+    }
+
+    private static ModelBatch? Of(RenderObject item) => item.Source is ModelComponent model && Batches.TryGetValue(model, out var batch) ? batch : null;
+
+    public override void Extract()
+    {
+        foreach (var item in RootRenderFeature.RenderObjects)
+            if (Of(item) is { } batch) ((RenderMesh)item).InstanceCount = batch.Count;
     }
 
     public override unsafe void Prepare(RenderDrawContext context)
@@ -40,15 +47,15 @@ public sealed class GpuAnimationFeature : SubRenderFeature
         {
             if (node.RenderEffect.Reflection?.PerDrawLayout is not { } layout) continue;
             var place = layout.GetLogicalGroup(group);
-            if (place.DescriptorEntryStart == -1 || node.RenderObject.Source is not ModelComponent model || Of(model) is not { } pose) continue;
-            node.Resources.DescriptorSet.SetShaderResourceView(place.DescriptorEntryStart, pose.Bank.Buffer);
-
-            float now = MathF.Floor(pose.Now), before = MathF.Floor(pose.Before);
-            var data = (byte*)node.Resources.ConstantBuffer.Data;
-            int at = layout.GetConstantBufferOffset(frames);
-            if (at != -1) *(Vector4*)(data + at) = new Vector4(now, Math.Min(now + 1, pose.NowLast), before, Math.Min(before + 1, pose.BeforeLast));
-            at = layout.GetConstantBufferOffset(mix);
-            if (at != -1) *(Vector4*)(data + at) = new Vector4(pose.Now - now, pose.Before - before, pose.Fade, pose.Bank.Bones);
+            if (place.DescriptorEntryStart == -1 || Of(node.RenderObject) is not { } batch) continue;
+            var shapes = batch.ShapesOf(((RenderMesh)node.RenderObject).Mesh);
+            batch.Upload(context.CommandList);
+            node.Resources.DescriptorSet.SetShaderResourceView(place.DescriptorEntryStart, batch.Poses.Buffer);
+            node.Resources.DescriptorSet.SetShaderResourceView(place.DescriptorEntryStart + 1, batch.Instances);
+            node.Resources.DescriptorSet.SetShaderResourceView(place.DescriptorEntryStart + 2, shapes?.Buffer ?? batch.Poses.Buffer);
+            int at = layout.GetConstantBufferOffset(meshInfo);
+            if (at != -1) *(Vector4*)((byte*)node.Resources.ConstantBuffer.Data + at) =
+                new Vector4(batch.Poses.Bones, shapes?.Vertices ?? 0, shapes is null ? 0 : 1, 0);
         }
     }
 }

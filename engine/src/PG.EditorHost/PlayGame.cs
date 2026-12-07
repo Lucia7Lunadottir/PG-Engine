@@ -122,7 +122,10 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
             if (SceneView.Find(id) is { } shown)
             {
                 Place(shown, entity.GetComponent<Transform>());
-                if (shown.Get<Stride.Engine.ModelComponent>() is { } body) body.Enabled = !Characters.HidesBody(entity);
+                if (!entity.HasComponent<Character>()) continue;
+                bool seen = !Characters.HidesBody(entity);
+                if (shown.Get<Stride.Engine.ModelComponent>() is { } body) body.Enabled = seen;
+                if (shown.Get<PG.Rendering.Animation.BatchedModel>() is { } model) model.Visible = seen;
             }
         LookThroughCamera(camera);
     }
