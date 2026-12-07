@@ -127,6 +127,6 @@ class Menus:
         key = "play.stop" if playing else "play.building" if building else "play.start"
         call(self.play.setText, tr(key))
         call(self.play.setToolTip, live_i18n.format_text("<b>{}</b>&nbsp;&nbsp;(F5)", tr(key)))
-        self.play.setIcon(icon("stop" if playing else "play"))
+        self.play.setIcon(icon("stop" if playing else "play", "on_accent"))
         self.play.setEnabled(not building)
         self.build.setEnabled(not playing and not building)

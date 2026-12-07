@@ -54,3 +54,5 @@ class ConsolePanel(QWidget):
         form.setForeground(qt.text_color(role))
         self.text.setCurrentCharFormat(form)
         self.text.appendPlainText(message)
+        bar = self.text.verticalScrollBar()
+        bar.setValue(bar.maximum())             # новое сообщение всегда видно

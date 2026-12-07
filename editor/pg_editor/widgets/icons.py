@@ -24,9 +24,10 @@ def _pixmap(name, color):
     return pixmap
 
 
-def icon(name):
+def icon(name, role="text"):
+    """role — цвет темы для обычного состояния."""
     result = QIcon()
-    for mode, state, role in ((QIcon.Mode.Normal, QIcon.State.Off, "text"), (QIcon.Mode.Normal, QIcon.State.On, "on_accent"),
+    for mode, state, role in ((QIcon.Mode.Normal, QIcon.State.Off, role), (QIcon.Mode.Normal, QIcon.State.On, "on_accent"),
                               (QIcon.Mode.Active, QIcon.State.On, "on_accent"), (QIcon.Mode.Disabled, QIcon.State.Off, "surface2")):
         result.addPixmap(_pixmap(name, qt.theme_color(role).name()), mode, state)
     return result
