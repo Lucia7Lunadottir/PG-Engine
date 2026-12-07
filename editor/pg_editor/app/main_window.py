@@ -106,6 +106,8 @@ class MainWindow(QMainWindow):
         self.files.entity_dropped.connect(self._prefab_from)
         self.inspector.file_wanted.connect(lambda key: self.assets.open_settings(Path(self.workspace.project) / key))
         self.console.open_code.connect(self._open_place)
+        self.inspector.script_wanted.connect(lambda path: open_script(path, self.workspace.project))
+        self.files.picked.connect(lambda path: path.endswith(".cs") and Path(path).is_file() and self.inspector.show_script(path))
         self.inspector.code_wanted.connect(self._open_component)
         self.doc.selected.connect(lambda _section: self._count())
         self.tabs.currentChanged.connect(lambda _i: self._count())

@@ -13,19 +13,23 @@ namespace PG.Generators
     {
         public static readonly Found Nothing = new Found("", "", Array.Empty<Diagnostic>());
 
-        public Found(string registration, string source, IReadOnlyList<Diagnostic> problems)
+        public Found(string registration, string source, IReadOnlyList<Diagnostic> problems, string part = "")
         {
             Registration = registration;
             Source = source;
             Problems = problems;
+            Part = part;
         }
 
         public string Registration { get; }
         public string Source { get; }
+
+        /// <summary>Вторая половина struct: лежит в своём пространстве имён, поэтому отдельно.</summary>
+        public string Part { get; }
         public IReadOnlyList<Diagnostic> Problems { get; }
 
         public bool Equals(Found? other) =>
-            other != null && Registration == other.Registration && Source == other.Source && Problems.SequenceEqual(other.Problems);
+            other != null && Registration == other.Registration && Source == other.Source && Part == other.Part && Problems.SequenceEqual(other.Problems);
 
         public override bool Equals(object? obj) => Equals(obj as Found);
 

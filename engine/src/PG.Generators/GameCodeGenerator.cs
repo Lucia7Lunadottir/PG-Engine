@@ -34,7 +34,11 @@ namespace PG.Generators
                 return new Found($"        code.AddInput<{type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}>();\n", "", problems);
             if (!ComponentModel.IsComponent(type)) return Found.Nothing;
             var model = ComponentModel.From(type, problems);
-            return new Found(model?.Registration ?? "", model?.Source ?? "", problems);
+            if (model is null) return new Found("", "", problems);
+            var update = UpdateModel.From(type, (StructDeclarationSyntax)context.Node, problems);
+            var system = update?.System;
+            return new Found(model.Registration + (system is null ? "" : $"        code.AddSystem<{system.ClassName}>();\n"),
+                             model.Source + (system is null ? "" : system.Source), problems, update?.Part ?? "");
         }
 
         private static Found ReadSystem(GeneratorAttributeSyntaxContext context, CancellationToken stop)
@@ -56,6 +60,8 @@ namespace PG.Generators
             text.Append("    }\n}\n\n");
             foreach (var found in structs.Concat(systems)) text.Append(found.Source).Append('\n');
             output.AddSource("GameCode.g.cs", text.ToString());
+            var parts = string.Concat(structs.Select(s => s.Part));
+            if (parts.Length > 0) output.AddSource("GameParts.g.cs", "// Написано движком. Не править.\n#nullable enable\n" + parts);
         }
     }
 }

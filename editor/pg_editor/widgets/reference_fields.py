@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QToolButton, QWidget
 
-from ..core import clips, search
+from ..core import clips, schema, search
 from ..core.mime import ENTITY, entity_ids
 from ..kit import call, tr
 from .component_icons import entity_icon
@@ -39,7 +39,7 @@ class ReferenceEditor(QWidget):
         row.addWidget(clear)
 
     def label(self):
-        return QLabel(self.field.name)
+        return QLabel(schema.label(self.field.name))
 
     def attach(self, context):
         self.context = context

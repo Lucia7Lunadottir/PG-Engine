@@ -1,5 +1,4 @@
 """Свойства выделенного. Выделено несколько — правка меняет все сразу."""
-from collections import namedtuple
 from pathlib import Path
 import time
 
@@ -12,76 +11,19 @@ from ..core.document import replaced
 from ..kit import call, tr
 from ..widgets.component_icons import entity_icon
 from ..widgets.icons import set_icon
+from ..widgets.code_view import CodeView
 from .add_component import AddComponentPopup
 from .component_card import ComponentCard
+from .inspector_sources import SOURCES
 from .model_contents import ModelContents
 from .prefab_bar import PrefabBar
 
 MERGE_TIME = .8                 # секунд: правки одного поля подряд (колесо, перетаскивание) — одна отмена
 
-# title — заголовок; path — где лежат значения внутри записи; removable — имя компонента или None
-Group = namedtuple("Group", "title path fields removable")
-
-
-class Source:
-    """Что показывать для одного раздела."""
-    entity_header = False           # имя, галочка и кнопка «Добавить компонент»
-
-    def groups(self, items):
-        """Общие для всех записей группы полей."""
-        raise NotImplementedError
-
-
-class SceneSource(Source):
-    entity_header = True
-
-    def groups(self, items):
-        for name in items[-1]["components"]:
-            fields = schema.COMPONENTS.get(name)
-            if fields is not None and all(name in item["components"] for item in items):
-                yield Group(name, ("components", name), fields, None if name == "Transform" else name)
-
-
-class UiSource(Source):
-    def groups(self, items):
-        if len({item["type"] for item in items}) == 1:
-            yield Group(items[-1]["type"], (), schema.UI_TYPES[items[-1]["type"]], None)
-
-
-class GraphSource(Source):
-    def __init__(self, section):
-        self.section = section
-
-    def groups(self, items):
-        kinds = {item["type"] for item in items}
-        if len(kinds) == 1 and "link" not in kinds:
-            kind = kinds.pop()
-            yield Group(kind, ("values",), schema.GRAPHS[self.section][kind].fields, None)
-
-
-class NoSource(Source):
-    """У вкладки «Управление» всё на ней самой."""
-
-    def groups(self, items):
-        return ()
-
-
-class MaterialSource(Source):
-    def groups(self, items):
-        yield Group("Material", (), schema.MATERIAL, None)
-
-
-class ModelSource(Source):
-    def groups(self, items):
-        yield Group("Model", (), schema.MODEL, None)
-
-
-SOURCES = {"controllers": NoSource(), "models": ModelSource(), "input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "ui": UiSource(),
-           "shader": GraphSource("shader"), "vfx": GraphSource("vfx")}
-
 
 class InspectorPanel(QScrollArea):
     code_wanted = pyqtSignal(str)
+    script_wanted = pyqtSignal(str)     # открыть скрипт в редакторе кода
     file_wanted = pyqtSignal(str)       # открыть настройки файла проекта
 
     def __init__(self, doc):
@@ -213,6 +155,22 @@ class InspectorPanel(QScrollArea):
         call(button.setToolTip, tr("inspector.lock"))
         button.clicked.connect(lambda on: QTimer.singleShot(0, lambda: self.lock(on)))
         return button
+
+    def show_script(self, path):
+        """Щёлкнули по скрипту в «Проекте»: показать код."""
+        if self.locked:
+            return
+        page, button = QWidget(), QPushButton()
+        page.setObjectName("inspectorPage")
+        column = QVBoxLayout(page)
+        title = QLabel(Path(path).name)
+        title.setObjectName("cardTitle")
+        call(button.setText, tr("inspector.code"))
+        button.clicked.connect(lambda: self.script_wanted.emit(str(path)))
+        for widget in (title, button, CodeView(Path(path).read_text(encoding="utf-8", errors="replace"))):
+            column.addWidget(widget)
+        self.ids, self.cards, self.signature = [], [], None
+        self.setWidget(page)
 
     def lock(self, on):
         self.locked = (self.section, list(self.ids)) if on and self.ids else None

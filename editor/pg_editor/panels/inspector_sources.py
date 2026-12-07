@@ -1,0 +1,64 @@
+"""Что показывать в «Свойствах» для каждого раздела документа."""
+from collections import namedtuple
+
+from ..core import schema
+
+# title — заголовок; path — где лежат значения внутри записи; removable — имя компонента или None
+Group = namedtuple("Group", "title path fields removable")
+
+
+class Source:
+    """Что показывать для одного раздела."""
+    entity_header = False           # имя, галочка и кнопка «Добавить компонент»
+
+    def groups(self, items):
+        """Общие для всех записей группы полей."""
+        raise NotImplementedError
+
+
+class SceneSource(Source):
+    entity_header = True
+
+    def groups(self, items):
+        for name in items[-1]["components"]:
+            fields = schema.COMPONENTS.get(name)
+            if fields is not None and all(name in item["components"] for item in items):
+                yield Group(name, ("components", name), fields, None if name == "Transform" else name)
+
+
+class UiSource(Source):
+    def groups(self, items):
+        if len({item["type"] for item in items}) == 1:
+            yield Group(items[-1]["type"], (), schema.UI_TYPES[items[-1]["type"]], None)
+
+
+class GraphSource(Source):
+    def __init__(self, section):
+        self.section = section
+
+    def groups(self, items):
+        kinds = {item["type"] for item in items}
+        if len(kinds) == 1 and "link" not in kinds:
+            kind = kinds.pop()
+            yield Group(kind, ("values",), schema.GRAPHS[self.section][kind].fields, None)
+
+
+class NoSource(Source):
+    """У вкладки «Управление» всё на ней самой."""
+
+    def groups(self, items):
+        return ()
+
+
+class MaterialSource(Source):
+    def groups(self, items):
+        yield Group("Material", (), schema.MATERIAL, None)
+
+
+class ModelSource(Source):
+    def groups(self, items):
+        yield Group("Model", (), schema.MODEL, None)
+
+
+SOURCES = {"controllers": NoSource(), "models": ModelSource(), "input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "ui": UiSource(),
+           "shader": GraphSource("shader"), "vfx": GraphSource("vfx")}

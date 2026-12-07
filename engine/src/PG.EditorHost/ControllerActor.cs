@@ -38,7 +38,7 @@ public sealed class ControllerActor
         {
             if (ClipOf(name) is not { } clip) problem("anim.missing", name);
             else if (bank.Matches(clip) > 0) bank.Get(clip);
-            else if (clip.Shapes.Count == 0) problem("anim.other_bones", name);
+            else if (clip.Shapes.Count == 0 && clip.Tracks.Count > 0) problem("anim.other_bones", name);
         }
     }
 

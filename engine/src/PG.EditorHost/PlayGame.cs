@@ -27,7 +27,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
     protected override void SceneLoaded()
     {
         world?.Dispose();
-        world = new World(code);
+        world = World.Current = new World(code);
         world.Failed += (system, e) => Messages.Send(new { type = "error", text = $"{system}: {e.Message}\n{UserLines(e)}" });
         world.Input.Load(actions);
         world.Load(SceneView.Records);

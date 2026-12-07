@@ -54,7 +54,7 @@ class ComponentCard(QFrame):
         self.switch.clicked.connect(lambda on: self.switched.emit(self.group.title, on))
         if not self.group.removable:            # показывать явно нельзя: пока нет родителя, это отдельное окно
             self.switch.hide()
-        title = QLabel(self.group.title)
+        title = QLabel(schema.label(self.group.title))
         title.setObjectName("cardTitle")
         for widget in (self.arrow, picture, self.switch):
             row.addWidget(widget)
@@ -119,6 +119,7 @@ class ComponentCard(QFrame):
             path = (*self.group.path, field.name)
             editor.edited.connect(lambda value, p=path: self.edited.emit(p, value))
             label = editor.label()
+            label.setToolTip(field.tip)
             label.setMinimumWidth(LABEL_WIDTH)
             self.form.addRow(label, editor)
             self.editors.append((path, editor))

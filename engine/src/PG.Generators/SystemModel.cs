@@ -18,15 +18,16 @@ namespace PG.Generators
         public string ClassName { get; }
         public string Source { get; }
 
-        public static SystemModel? From(IMethodSymbol method, ICollection<Diagnostic> problems)
+        /// <summary>owner — компонент, внутри которого лежит Update; у обычной системы его нет.</summary>
+        public static SystemModel? From(IMethodSymbol method, ICollection<Diagnostic> problems, string? owner = null)
         {
             var where = method.Locations[0];
-            if (!method.IsStatic || !method.ReturnsVoid || method.IsGenericMethod || method.DeclaredAccessibility != Accessibility.Public)
+            if (owner is null && (!method.IsStatic || !method.ReturnsVoid || method.IsGenericMethod || method.DeclaredAccessibility != Accessibility.Public))
             {
                 problems.Add(Diagnostic.Create(Problems.NotStatic, where, method.Name));
                 return null;
             }
-            if (!ComponentModel.IsPublic(method.ContainingType))
+            if (owner is null && !ComponentModel.IsPublic(method.ContainingType))
             {
                 problems.Add(Diagnostic.Create(Problems.Hidden, where, method.ContainingType.Name));
                 return null;
@@ -34,6 +35,11 @@ namespace PG.Generators
 
             var components = new List<string>();
             var arguments = new List<string>();
+            if (owner is not null)
+            {
+                components.Add(owner);
+                arguments.Add("ref s0[i]");
+            }
             foreach (var p in method.Parameters)
             {
                 bool isTime = p.Type.ToDisplayString() == "PG.Time", isInput = ComponentModel.IsInput(p.Type);
@@ -69,14 +75,14 @@ namespace PG.Generators
             // имя из полного имени метода: у разных классов бывают системы с одинаковым названием
             var full = method.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
             var className = "System_" + new string(full.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
-            return new SystemModel(className, Write(className, method, components, arguments));
+            return new SystemModel(className, Write(className, method, components, arguments, owner is not null));
         }
 
-        private static string Write(string className, IMethodSymbol method, List<string> components, List<string> arguments)
+        private static string Write(string className, IMethodSymbol method, List<string> components, List<string> arguments, bool isUpdate)
         {
-            var target = method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + "." + method.Name;
+            var target = method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + (isUpdate ? ".PgUpdate" : "." + method.Name);
             var call = $"{target}({string.Join(", ", arguments)});";
-            var order = method.GetAttributes().First(IsSystem).NamedArguments.Where(a => a.Key == "Order").Select(a => a.Value.Value).FirstOrDefault() ?? 0;
+            var order = method.GetAttributes().Where(IsSystem).SelectMany(a => a.NamedArguments).Where(a => a.Key == "Order").Select(a => a.Value.Value).FirstOrDefault() ?? 0;
             string body;
             if (components.Count == 0)
             {

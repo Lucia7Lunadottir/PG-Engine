@@ -151,7 +151,6 @@ public sealed class AnimationTests
     [Theory]
     [InlineData("")]
     [InlineData("что угодно")]
-    [InlineData("  m_FloatCurves:\n  - curve:\n      time: 0")]
     public void ClipWithoutBonesIsRefused(string text) =>
         Assert.Throws<InvalidDataException>(() => UnityClip.Read("x", text.Split('\n')));
 

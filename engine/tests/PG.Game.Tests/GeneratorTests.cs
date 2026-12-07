@@ -25,6 +25,9 @@ public class GeneratorTests
     [InlineData("namespace Game { public static class S { [System(Order = -2)] public static void M(in A a) {} [System] public static void M2() {} } }")]
     [InlineData("public static class S { [System] public static void M(ref A a) {} } public static class S2 { [System] public static void M(ref A a) {} }")]
     [InlineData("public struct B : IComponent { public int N; public bool F; public Vector3 V; private string hidden; }")]
+    [InlineData("public partial struct B : IComponent { public float Speed = 2f; void Update(ref Transform t, in Time time) { t.Position.X += Speed * time.Delta; Speed = 3; } }")]
+    [InlineData("namespace Game.Deep { public partial struct B : IComponent { public B() { } public int N = 1; public void Update() { N++; } } }")]
+    [InlineData("public enum Mood { Calm, Angry } public partial struct B : IComponent { public string Name = \"x\"; public Mood Mood = Mood.Angry; public ObjectLink Target; [Header(\"a\")][Range(0, 1)][Tooltip(\"t\")] public float P = 1; [HideInInspector] public System.DateTime When; }")]
     [InlineData("")]
     public void GoodCode(string code) => Assert.DoesNotContain(Check(code), id => id is not ("CS0169" or "CS8618" or "CS0649"));
 
@@ -33,7 +36,10 @@ public class GeneratorTests
     [InlineData("PG001", "public static class S { [System] static void M(ref A a) {} }")]
     [InlineData("PG002", "public static class S { [System] public static void M(A a) {} }")]
     [InlineData("PG003", "public static class S { [System] public static void M(ref int a) {} }")]
-    [InlineData("PG005", "public struct B : IComponent { public string Name; }")]
+    [InlineData("PG005", "public struct B : IComponent { public System.DateTime When; }")]
+    [InlineData("PG007", "public struct B : IComponent { void Update(ref Transform t) {} }")]
+    [InlineData("PG002", "public partial struct B : IComponent { void Update(Transform t) {} }")]
+    [InlineData("PG003", "public partial struct B : IComponent { void Update(ref int t) {} }")]
     [InlineData("PG006", "static class S { [System] public static void M(ref A a) {} }")]
     [InlineData("PG006", "struct B : IComponent { public float X; }")]
     public void BadCode(string id, string code) => Assert.Contains(id, Check(code));

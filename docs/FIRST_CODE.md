@@ -4,10 +4,10 @@
 
 1. **Файл → Новый проект**, пустая папка.
 2. В панели «Проект»: правая кнопка → **Новый C#-скрипт** → `Mover`.
-3. Открой `Scripts/Mover.cs` двойным щелчком. Найди «Твой код» и напиши под ним:
+3. Открой `Scripts/Mover.cs` двойным щелчком. Найди строку с `//` внутри `Update` и убери эти две черты:
 
    ```csharp
-   transform.Position.X += mover.Speed * time.Delta;
+   transform.Position.X += Speed * time.Delta;
    ```
 
 4. **Ctrl+B** — собрать скрипты.
@@ -18,13 +18,17 @@
 
 | Код | Смысл | В Unity |
 |---|---|---|
-| `struct Mover : IComponent` | данные: скорость | поля в MonoBehaviour |
-| `[System]` | вызывать каждый кадр | `Update()` |
+| `partial struct Mover : IComponent` | компонент | `class Mover : MonoBehaviour` |
+| `public float Speed = 2f;` | поле в «Свойствах» | так же |
+| `[Range(0, 20)]`, `[Header("…")]`, `[Tooltip("…")]` | ползунок, заголовок, подсказка | так же |
+| `void Update(...)` | каждый кадр | `Update()` |
 | `ref Transform transform` | буду менять положение | `transform` |
-| `in Mover mover` | только читаю скорость | `this` |
-| `time.Delta` | секунд с прошлого кадра | `Time.deltaTime` |
+| `in Time time` | только читаю время | `Time.deltaTime` → `time.Delta` |
 
-Главное отличие от Unity: система одна на всех. Повесь `Mover` на сто пони — поедут все сто.
+Что нужно методу, то и пишешь в скобках: `in GameInput input`, `ref Velocity velocity`, `ref Animator animator`.
+
+Отличие от Unity: слово `partial` обязательно, а `Update` сразу обходит всех, кому нужен, на нескольких ядрах.
+Повесь `Mover` на сто пони — поедут все сто, и это быстро.
 
 ## Попробуй сама
 
@@ -37,7 +41,7 @@
 <details><summary>Ответы</summary>
 
 ```csharp
-transform.Position += transform.Forward * mover.Speed * time.Delta;   // 1
+transform.Position += transform.Forward * Speed * time.Delta;   // 1
 transform.Turn(90 * time.Delta);                                      // 2
 transform.Position.Y = 0.5f + MathF.Abs(MathF.Sin(time.Total * 4));   // 3
 ```
@@ -49,14 +53,14 @@ transform.Position.Y = 0.5f + MathF.Abs(MathF.Sin(time.Total * 4));   // 3
 1. Допиши в скобки `in GameInput input`:
 
    ```csharp
-   public static void Run(ref Transform transform, in Mover mover, in Time time, in GameInput input)
+   void Update(ref Transform transform, in Time time, in GameInput input)
    ```
 
 2. Вместо прежней строки:
 
    ```csharp
-   transform.Position.X += input.Move.X * mover.Speed * time.Delta;
-   transform.Position.Z -= input.Move.Y * mover.Speed * time.Delta;
+   transform.Position.X += input.Move.X * Speed * time.Delta;
+   transform.Position.Z -= input.Move.Y * Speed * time.Delta;
    ```
 
 3. **F5**. WASD, стрелки или левый стик геймпада. Раскладка не важна.
@@ -67,3 +71,24 @@ transform.Position.Y = 0.5f + MathF.Abs(MathF.Sin(time.Total * 4));   // 3
 ## Если не вышло
 
 Красный текст в «Консоли» называет файл и строку: `Scripts/Mover.cs:22`.
+
+## Какие поля видны в «Свойствах»
+
+`float`, `int`, `bool`, `string`, `Vector3`, свой `enum` и **`ObjectLink`** — ссылка на объект, его перетаскивают мышью:
+
+```csharp
+public partial struct Chaser : IComponent
+{
+    public ObjectLink Target;
+    [Range(0, 10)] public float Speed = 4f;
+
+    void Update(ref Transform transform, in Time time)
+    {
+        if (!Target.Exists) return;
+        var way = Target.Position - transform.Position;
+        transform.Position += Vector3.Normalize(way) * Speed * time.Delta;
+    }
+}
+```
+
+Прежний вид (`static class` и `[System]`) тоже работает: он удобен, когда правило не принадлежит одному компоненту.

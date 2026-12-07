@@ -4,11 +4,15 @@
 """
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QWidget)
+from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSlider, QWidget)
 
+from ..core import schema
 from .shapes_field import ShapesEditor
 from .reference_fields import ClipEditor, EntityEditor, FileEditor
 from .number_box import DragLabel, FloatBox, IntBox
+
+
+SLIDER_STEPS = 1000
 
 
 class _Combo(QComboBox):
@@ -40,7 +44,7 @@ class FieldEditor(QWidget):
 
     def label(self):
         """Подпись поля слева."""
-        return QLabel(self.field.name)
+        return QLabel(schema.label(self.field.name))
 
 
 class FloatEditor(FieldEditor):
@@ -48,16 +52,32 @@ class FloatEditor(FieldEditor):
 
     def build(self):
         self.box = self.box_type(self.field.min, self.field.max)
-        self.box.valueChanged.connect(self.edited.emit)
+        self.box.valueChanged.connect(self._changed)
+        self.slider = QSlider(Qt.Orientation.Horizontal) if self.field.slider else None
+        if self.slider:
+            self.slider.setRange(0, SLIDER_STEPS)
+            self.slider.valueChanged.connect(lambda v: self.box.setValue(self.box.kind(self.field.min + (self.field.max - self.field.min) * v / SLIDER_STEPS)))
+            self.row.addWidget(self.slider, 2)
         self.row.addWidget(self.box, 1)
 
+    def _changed(self, value):
+        self._place_slider(value)
+        self.edited.emit(value)
+
+    def _place_slider(self, value):
+        if self.slider:
+            self.slider.blockSignals(True)
+            self.slider.setValue(round((value - self.field.min) / ((self.field.max - self.field.min) or 1) * SLIDER_STEPS))
+            self.slider.blockSignals(False)
+
     def label(self):
-        return DragLabel(self.field.name, self.box)
+        return DragLabel(schema.label(self.field.name), self.box)
 
     def set_value(self, value):
         self.box.blockSignals(True)
         self.box.setValue(value)
         self.box.blockSignals(False)
+        self._place_slider(value)
 
 
 class IntEditor(FloatEditor):

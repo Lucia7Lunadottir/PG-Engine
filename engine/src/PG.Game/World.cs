@@ -23,6 +23,9 @@ public sealed class World : IDisposable
 
     public InputActions Input { get; } = new();
 
+    /// <summary>Мир, в котором сейчас играют: по нему ObjectLink находит объекты.</summary>
+    public static World? Current { get; set; }
+
     public IPhysics? Physics { get; set; }
 
     /// <summary>Система упала: её имя и ошибка. После этого она больше не запускается.</summary>
@@ -116,6 +119,7 @@ public sealed class World : IDisposable
 
     public void Dispose()
     {
+        if (Current == this) Current = null;
         Physics?.Dispose();
         threads.Dispose();
     }

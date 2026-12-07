@@ -6,6 +6,7 @@
 from copy import deepcopy
 from dataclasses import dataclass
 import json
+import re
 
 from pathlib import Path
 
@@ -20,6 +21,8 @@ class Field:
     min: float = -1e6
     max: float = 1e6
     options: tuple = ()
+    tip: str = ""             # подсказка
+    slider: bool = False      # показать ползунок между min и max
     when: dict = None         # показывать, только если другие поля равны одному из значений
 
 
@@ -53,6 +56,11 @@ COMPONENT_PRESETS = _load("component_presets.json")      # готовые наб
 COMPONENTS = {name: _fields(raw) for name, raw in _load("components.json").items()}
 UI_TYPES = {name: _fields(raw) for name, raw in _load("ui.json").items()}
 GRAPHS = {"shader": _nodes("shader_nodes.json"), "vfx": _nodes("vfx_nodes.json")}
+
+
+def label(name):
+    """WalkSpeed -> Walk Speed, как в Unity."""
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", name)
 
 
 def visible(field, values):

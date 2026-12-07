@@ -154,7 +154,7 @@ def test_component_opens_its_code(win, tmp_path):
 # --- окно игры ------------------------------------------------------------------------------
 @built
 def test_pause_step_and_resolution(game):                        # noqa: F811
-    write(game, "transform.Position.X += mover.Speed * time.Delta;")
+    write(game, "transform.Position.X += Speed * time.Delta;")
     build(game)
     give_mover(game, Speed=1.0)
     play(game)

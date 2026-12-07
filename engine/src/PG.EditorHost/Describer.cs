@@ -15,18 +15,34 @@ public static class Describer
             var fields = new Dictionary<string, object>();
             var sample = Activator.CreateInstance(component.Type)!;
             foreach (var field in component.Type.GetFields(BindingFlags.Public | BindingFlags.Instance))
-                if (Field(field.GetValue(sample)) is { } description) fields[field.Name] = description;
+            {
+                if (field.IsInitOnly || field.GetCustomAttribute<HideInInspectorAttribute>() is not null || Field(field, field.GetValue(sample)) is not { } about) continue;
+                if (field.GetCustomAttribute<HeaderAttribute>() is { } header) fields[header.Text] = new Dictionary<string, object> { ["kind"] = "header", ["default"] = "" };
+                if (field.GetCustomAttribute<TooltipAttribute>() is { } tip) about["tip"] = tip.Text;
+                fields[field.Name] = about;
+            }
             result[component.Name] = fields;
         }
         return JsonSerializer.Serialize(result);
     }
 
-    private static object? Field(object? value) => value switch
+    private static Dictionary<string, object>? Field(FieldInfo field, object? value)
     {
-        float f => new { kind = "float", @default = f },
-        int i => new { kind = "int", @default = i },
-        bool b => new { kind = "bool", @default = b },
-        Vector3 v => new { kind = "vec3", @default = new[] { v.X, v.Y, v.Z } },
-        _ => null,
-    };
+        Dictionary<string, object> About(string kind, object start) => new() { ["kind"] = kind, ["default"] = start };
+        if (field.FieldType == typeof(string))
+            return field.GetCustomAttribute<AssetAttribute>() is { } asset
+                ? new Dictionary<string, object>(About("file", value ?? "")) { ["options"] = asset.Extensions } : About("str", value ?? "");
+        if (field.FieldType.IsEnum) return new Dictionary<string, object>(About("enum", value!.ToString()!)) { ["options"] = Enum.GetNames(field.FieldType) };
+        var about = value switch
+        {
+            float f => About("float", f),
+            int i => About("int", i),
+            bool b => About("bool", b),
+            Vector3 v => About("vec3", new[] { v.X, v.Y, v.Z }),
+            ObjectLink => About("entity", ""),
+            _ => null,
+        };
+        if (about is not null && field.GetCustomAttribute<RangeAttribute>() is { } range) (about["min"], about["max"], about["slider"]) = (range.Min, range.Max, true);
+        return about;
+    }
 }

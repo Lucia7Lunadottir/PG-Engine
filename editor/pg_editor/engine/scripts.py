@@ -55,35 +55,24 @@ SOLUTION = """<Solution>
 </Solution>
 """
 
-SCRIPT = """// Компонент: данные, которые можно повесить на объект.
-// Собери скрипты (Ctrl+B), и «{name}» появится в «Добавить компонент».
-public struct {name} : IComponent
+SCRIPT = """public partial struct {name} : IComponent
 {{
-    public float Speed;
+    [Header("Движение")]
+    [Range(0, 20)]
+    public float Speed = 2f;
 
-    // значения для нового объекта
-    public {name}() => Speed = 2f;
-}}
-
-// Система: что делать каждый кадр со всеми объектами, у которых есть {name}.
-public static class {name}System
-{{
-    // ref — меняю, in — только читаю
-    [System]
-    public static void Run(ref Transform transform, in {name} {variable}, in Time time)
+    // Каждый кадр, для каждого объекта с компонентом {name}.
+    // ref — меняю, in — только читаю. Нужно управление? Допиши в скобки: in GameInput input
+    void Update(ref Transform transform, in Time time)
     {{
-        // Твой код. Например, сдвинуть объект вправо:
-        //     transform.Position.X += {variable}.Speed * time.Delta;
-        //
-        // Нужно управление? Добавь в скобки наверху «in GameInput input» и пиши input.Move.X,
-        // input.Jump.Pressed — всё, что есть на вкладке «Управление».
+        // transform.Position.X += Speed * time.Delta;
     }}
 }}
 """
 
 
 def script_text(name):
-    return SCRIPT.format(name=name, variable=name[0].lower() + name[1:])
+    return SCRIPT.format(name=name)
 
 
 def write_project(project, host=HOST):

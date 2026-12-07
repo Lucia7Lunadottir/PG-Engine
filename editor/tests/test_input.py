@@ -131,9 +131,9 @@ def test_delete_key_on_input_tab_does_not_touch_scene(project):  # noqa: F811
 def test_keyboard_moves_pony(game):                              # noqa: F811
     """Весь путь: клавиша в окне игры -> действие Move -> код на C# -> картинка."""
     game.workspace.new_script(game.script.parent, "mover")
-    text = game.script.read_text().replace("in Time time", "in Time time, in GameInput input").replace(
-        "        // Твой код", "        transform.Position.X += input.Move.X * mover.Speed * time.Delta;\n"
-        "        if (input.Jump.Pressed) transform.Position.Y += 1f;\n        // Твой код")
+    text = game.script.read_text().replace("in Time time)", "in Time time, in GameInput input)").replace(
+        "        // transform", "        transform.Position.X += input.Move.X * Speed * time.Delta;\n"
+        "        if (input.Jump.Pressed) transform.Position.Y += 1f;\n        // transform")
     game.script.write_text(text)
     build(game)
     assert not errors(game), errors(game)

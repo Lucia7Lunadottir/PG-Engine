@@ -36,7 +36,15 @@ namespace PG.Generators
             {
                 if (field.IsStatic || field.IsConst || field.IsReadOnly || field.DeclaredAccessibility != Accessibility.Public) continue;
                 var kind = field.Type.ToDisplayString();
-                if (kind == "int") body += $"        c.{field.Name} = (int)r.Float(\"{field.Name}\", c.{field.Name});\n";
+                if (field.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "PG.HideInInspectorAttribute")) continue;
+                if (kind is "string" or "string?") body += $"        c.{field.Name} = r.Text(\"{field.Name}\", c.{field.Name} ?? \"\");\n";
+                else if (kind == "PG.ObjectLink") body += $"        c.{field.Name} = new global::PG.ObjectLink(r.Text(\"{field.Name}\", \"\"));\n";
+                else if (field.Type.TypeKind == TypeKind.Enum)
+                {
+                    var type_ = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                    body += $"        if (global::System.Enum.TryParse<{type_}>(r.Text(\"{field.Name}\", \"\"), out var v_{field.Name})) c.{field.Name} = v_{field.Name};\n";
+                }
+                else if (kind == "int") body += $"        c.{field.Name} = (int)r.Float(\"{field.Name}\", c.{field.Name});\n";
                 else if (Readers.TryGetValue(kind, out var reader)) body += $"        c.{field.Name} = r.{reader}(\"{field.Name}\", c.{field.Name});\n";
                 else problems.Add(Diagnostic.Create(Problems.BadField, field.Locations[0], field.Name));
             }

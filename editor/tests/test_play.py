@@ -11,7 +11,7 @@ from pg_editor.engine import scripts
 from pg_editor.panels.console import log
 from test_engine import built, wait
 
-LINE = "//     transform.Position.X += mover.Speed * time.Delta;"
+LINE = "// transform.Position.X += Speed * time.Delta;"
 
 
 @pytest.fixture
@@ -79,7 +79,7 @@ def errors(win):
 
 @built
 def test_whole_path_from_script_to_moving_pony(game):
-    write(game, "transform.Position.X += mover.Speed * time.Delta;")
+    write(game, "transform.Position.X += Speed * time.Delta;")
     build(game)
     assert not errors(game), errors(game)
     assert "Mover" in schema.COMPONENTS
@@ -135,7 +135,7 @@ def test_compile_error_names_file_and_line(game):
 @built
 def test_friendly_error_about_ref(game):
     write(game, "")
-    game.script.write_text(game.script.read_text().replace("in Mover mover", "Mover mover"))
+    game.script.write_text(game.script.read_text().replace("in Time time", "Time time"))
     build(game)
     assert any("напиши ref" in e for e in errors(game)), errors(game)
 
@@ -147,7 +147,7 @@ def test_runtime_error_is_shown_and_game_goes_on(game):
     give_mover(game)
     play(game)
     wait(lambda: errors(game))
-    assert "MoverSystem.Run" in errors(game)[0] and "ой" in errors(game)[0] and "Mover.cs" in errors(game)[0]
+    assert "Mover.Update" in errors(game)[0] and "ой" in errors(game)[0] and "Mover.cs" in errors(game)[0]
     pause(500)
     assert game.play.playing and len(errors(game)) == 1
 
@@ -200,7 +200,7 @@ def test_new_field_in_code_reaches_old_objects(game):
     write(game, "")
     build(game)
     give_mover(game)
-    game.script.write_text(game.script.read_text().replace("public float Speed;", "public float Speed; public int Jumps;"))
+    game.script.write_text(game.script.read_text().replace("public float Speed = 2f;", "public float Speed = 2f; public int Jumps;"))
     build(game)
     assert game.doc.data["scene"][pony(game)]["components"]["Mover"]["Jumps"] == 0
     assert any(p[-1] == "Jumps" for p, _e in game.inspector.editors)
@@ -214,7 +214,7 @@ def test_new_field_in_code_reaches_old_objects(game):
 def test_virtual_camera_follows_moving_pony(game):
     """Пони уезжает, а на картинке остаётся в середине."""
     from pg_editor.core import presets
-    write(game, "transform.Position.X += mover.Speed * time.Delta;")
+    write(game, "transform.Position.X += Speed * time.Delta;")
     build(game)
     give_mover(game, Speed=4.0)
     target = pony(game)
@@ -301,7 +301,7 @@ public static class MoverSystem
 @built
 def test_edit_while_playing_reaches_the_game(game):
     """Подкрутили скорость — поехала быстрее с того же места; перекрасили — перекрасилась; удалили — исчезла."""
-    write(game, "transform.Position.X += mover.Speed * time.Delta;")
+    write(game, "transform.Position.X += Speed * time.Delta;")
     build(game)
     give_mover(game, Speed=0.0)
     play(game)

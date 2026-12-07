@@ -18,10 +18,13 @@ namespace PG.Generators
             "В системе «{0}» больше пяти компонентов. Раздели её на две");
 
         public static readonly DiagnosticDescriptor BadField = Make("PG005",
-            "Поле «{0}» не видно в редакторе: подходят float, int, bool и Vector3", DiagnosticSeverity.Warning);
+            "Поле «{0}» не видно в редакторе: подходят float, int, bool, string, Vector3, enum и ObjectLink", DiagnosticSeverity.Warning);
 
         public static readonly DiagnosticDescriptor Hidden = Make("PG006",
             "«{0}» должен быть public, вместе с классом, внутри которого он лежит");
+
+        public static readonly DiagnosticDescriptor NotPartial = Make("PG007",
+            "Напиши «public partial struct {0}»: без слова partial движок не сможет вызвать Update");
 
         private static DiagnosticDescriptor Make(string id, string text, DiagnosticSeverity severity = DiagnosticSeverity.Error) =>
             new DiagnosticDescriptor(id, "PG Engine", text, "PG", severity, isEnabledByDefault: true);
