@@ -20,6 +20,9 @@ public sealed class AssetLibrary
     private readonly FileCache<JsonDocument> controllerFiles;
     private readonly Dictionary<string, Controller> editedControllers = [];
 
+    /// <summary>Папка проекта.</summary>
+    public string? Folder => files.Folder;
+
     public AssetLibrary(GraphicsDevice device, Materials materials)
     {
         var loader = new ModelLoader(device, materials);

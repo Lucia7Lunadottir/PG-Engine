@@ -63,6 +63,14 @@ public sealed unsafe class Gamepads : IDisposable
         if (IsUsed((SDL_Gamepad*)current)) now.Device = Kind((SDL_Gamepad*)current);
     }
 
+    /// <summary>Вибрация геймпада, которым играют; сила от 0 до 1.</summary>
+    public void Rumble(float low, float high, float seconds)
+    {
+        static ushort Power(float v) => (ushort)(Math.Clamp(v, 0f, 1f) * ushort.MaxValue);
+        if (Available && open.TryGetValue(active, out var pad))
+            SDL_RumbleGamepad((SDL_Gamepad*)pad, Power(low), Power(high), (uint)(Math.Clamp(seconds, 0f, 60f) * 1000));
+    }
+
     private void OpenNew()
     {
         int count;

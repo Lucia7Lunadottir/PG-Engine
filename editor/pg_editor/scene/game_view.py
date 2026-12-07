@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QComboBox, QWidget
 from ..kit import call, qt, tr
 from ..widgets.keys import button_name, key_name
 from . import camera_guides
+from .input_monitor import InputMonitor
 from .mouse_grab import MouseGrab
 
 MAX_FPS = 240
@@ -42,6 +43,8 @@ class GameView(QWidget):
             (call(self.screens.addItem, tr("play.free"), name) if name == "free" else self.screens.addItem(name, name))
         self.screens.setFocusPolicy(Qt.FocusPolicy.NoFocus)     # клавиши должны оставаться у игры
         self.screens.move(10, 10)
+        self.monitor = InputMonitor(self)
+        self.monitor.move(self.screens.sizeHint().width() + 28, 10)
         self.screens.activated.connect(lambda i: self.use_screen(self.screens.itemData(i)))
 
     def show_session(self, session, playing=True):
@@ -52,6 +55,7 @@ class GameView(QWidget):
         self.session, self.playing, self.fps, self.count = session, playing and session is not None, 0, 0
         self.image = self.image if keep else None       # при остановке картинка не мигает чёрным
         self.pressed, self.mouse = set(), None
+        self.monitor.use(session if self.playing else None)
         self.grab_mouse.stop()
         if session:
             session.frame.connect(self._show)
@@ -197,6 +201,7 @@ class GameView(QWidget):
         corner = area.adjusted(14, 10, -14, -10)
         text = f"{self.image.width()}×{self.image.height()}   {self.fps} FPS" if self.playing else str(tr("play.preview"))
         p.drawText(corner, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight, text)
+        self.monitor.paint(p, area)
         if self.playing and self.wants_mouse():
             hint = tr("play.mouse_free" if self.grab_mouse.active else "play.mouse_take")
             p.drawText(corner, Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignHCenter, str(hint))

@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import QApplication
 from pg_editor.app.main_window import MainWindow
 from pg_editor.core import input_model as model
 from pg_editor.engine.link import EngineLink
-from pg_editor.panels.input_rows import NEW, KeyRow, KeysRow, MouseRow, PadRow, StickRow, make_row
+from pg_editor.panels.input_rows import NEW, KeyRow, KeysRow, MouseRow, PadRow, PairRow, StickRow, make_row
 from pg_editor.widgets.keys import key_name
 from test_engine import built, wait
 from test_play import build, errors, game, give_mover, pause, play, pony_pixel  # noqa: F401
@@ -104,7 +104,7 @@ def test_editor_add_rename_bind_undo(project):                   # noqa: F811
 
 
 def test_every_binding_kind_has_row(win):
-    assert [type(make_row(b)) for b in NEW.values()] == [KeyRow, PadRow, KeysRow, StickRow, MouseRow]
+    assert [type(make_row(b)) for b in NEW.values()] == [KeyRow, PadRow, KeysRow, StickRow, MouseRow, PairRow]
 
 
 def test_editor_delete_last_action(project):                     # noqa: F811
@@ -234,3 +234,97 @@ def test_game_beside_scene(live):
     live.play.toggle()
     live.game_place.put(False)
     assert not live.game_place.beside and live.tabs.tabText(1) == "Игра"
+
+
+# --- наборы, жесты, подробности ---------------------------------------------------------------------
+def test_maps(project, tmp_path, monkeypatch):                   # noqa: F811
+    from PyQt6.QtWidgets import QInputDialog
+    win, editor = project, project.input_editor
+    count = editor.actions.count()
+    for bad in ("меню", "Game", ""):
+        monkeypatch.setattr(QInputDialog, "getText", lambda *a, n=bad, **k: (n, True))
+        editor.maps._add()
+    assert model.maps(win.doc.data["input"]) == ["Game"]
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Menu", True))
+    editor.maps._add()
+    assert model.maps(win.doc.data["input"]) == ["Game", "Menu"] and editor.actions.count() == 1 and editor.map == "Menu"
+    editor.add()
+    assert editor.actions.count() == 2
+    editor.maps.chosen.emit("Game")
+    assert editor.actions.count() == count
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("World", True))
+    editor.maps._rename()
+    assert model.maps(win.doc.data["input"]) == ["World", "Menu"]
+    win.workspace.save()
+    assert 'public const string Menu = "Menu";' in (tmp_path / ".pg/GameInput.g.cs").read_text()
+    win.doc.undo.undo()
+    editor.maps.chosen.emit("Menu")
+    editor.remove()
+    editor.remove()
+    assert editor.map == "Game" and editor.actions.count() == count      # пустой набор пропал
+
+
+def test_gesture(project):                                       # noqa: F811
+    editor = choose(project, "Interact")
+    bar = editor.gesture
+    bar._choose("Hold")
+    assert current(project)["interaction"] == "Hold" and current(project)["time"] == .4
+    bar.time.setValue(1.5)
+    assert current(project)["time"] == 1.5 and bar.box.currentData() == "Hold" and bar.count.isHidden()
+    bar._choose("MultiTap")
+    bar.count.setValue(3)
+    assert (current(project)["count"], current(project)["interaction"]) == (3, "MultiTap")
+    bar._choose("Press")
+    assert not {"interaction", "time", "count"} & current(project).keys()
+    choose(project, "Move")
+    assert bar.isHidden()                                        # у стика жестов нет
+
+
+def test_binding_options(project):                               # noqa: F811
+    editor = choose(project, "Look")
+    editor.rows[1].more.setChecked(True)
+    editor.rows[1].options.deadzone.setValue(.3)
+    assert current(project)["bindings"][1]["deadzone"] == .3 and editor.rows[1].more.isChecked()     # не захлопнулось
+    editor.rows[1].options.inverts[1].setChecked(True)
+    assert current(project)["bindings"][1]["invertY"] is True
+    editor.rows[1].options.inverts[1].setChecked(False)
+    assert "invertY" not in current(project)["bindings"][1]
+    editor = choose(project, "Jump")
+    editor.rows[0].options.modifier._pick("Key/Shift")
+    assert current(project)["bindings"][0]["with"] == "Key/Shift"
+    assert editor.rows[1].options.modifier.findData("Pad/LeftShoulder") > 0
+    editor.rows[0].options.set("with", "")
+    assert "with" not in current(project)["bindings"][0]
+
+
+@built
+def test_quick_tap_rebind_and_monitor(game):                     # noqa: F811
+    """Нажали и отпустили между кадрами — игра заметила. Переназначенная кнопка сохраняется."""
+    game.workspace.new_script(game.script.parent, "mover")
+    text = game.script.read_text().replace("in Time time)", "in Time time, in GameInput input)").replace(
+        "        // transform", "        if (input.Jump.Performed) { transform.Position.Y += .5f; System.Console.WriteLine(\"JUMP \" + Controls.Label(\"Jump\")); }\n"
+        "        if (input.Pause.Performed) Controls.Rebind(\"Jump\");\n        // transform")
+    game.script.write_text(text)
+    build(game)
+    assert not errors(game), errors(game)
+    give_mover(game, Speed=1)
+    view, heard, states = game.game_view, [], []
+    view.monitor.setChecked(True)
+    play(game)
+    game.play.session.printed.connect(heard.append)
+    game.play.session.controls.connect(states.append)
+    wait(lambda: states)
+    assert states[-1]["maps"] == ["Game"] and "Jump" in view.monitor.report()
+    for down in (True, False):
+        key(view, Qt.Key.Key_Space, down, 65)
+    wait(lambda: any("JUMP Space" in line for line in heard))
+    for code, scan in ((Qt.Key.Key_Escape, 9), (Qt.Key.Key_F, 41)):
+        for down in (True, False):
+            key(view, code, down, scan)
+            pause(150)
+    saved = game.workspace.project
+    wait(lambda: "Key/F" in (open(f"{saved}/.pg/PlayerControls.json").read() if __import__("os").path.exists(f"{saved}/.pg/PlayerControls.json") else ""))
+    key(view, Qt.Key.Key_F, True, 41)
+    wait(lambda: any("JUMP F" in line for line in heard))
+    view.grab()
+    assert not errors(game), errors(game)

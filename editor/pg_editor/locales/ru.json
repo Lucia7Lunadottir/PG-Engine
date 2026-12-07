@@ -380,5 +380,22 @@
  "preset.clear_shot": "Лучший ракурс (ClearShot)",
  "preset.state_cameras": "Камеры по анимации (StateDriven)",
  "preset.camera_sequence": "Камеры по очереди (Sequencer)",
- "group.camera": "Камеры"
+ "group.camera": "Камеры",
+ "input.with": "Вместе с",
+ "input.scale": "Чувствительность",
+ "input.deadzone": "Мёртвая зона",
+ "input.invertX": "X наоборот",
+ "input.invertY": "Y наоборот",
+ "input.more": "Подробнее: сочетание, чувствительность",
+ "input.pair": "Две клавиши",
+ "input.map_add": "Новый набор действий",
+ "input.map_rename": "Переименовать набор",
+ "input.map_hint": "Набор действий. Первый включён с начала игры, другие включает код: Controls.Use(\"Menu\")",
+ "input.gesture_Press": "Нажать",
+ "input.gesture_Hold": "Держать",
+ "input.gesture_Tap": "Коротко коснуться",
+ "input.gesture_MultiTap": "Нажать несколько раз",
+ "input.gesture_time": "Секунд",
+ "input.gesture_count": "Сколько раз",
+ "play.input_monitor": "Показать, что нажато в игре"
 }

@@ -50,7 +50,7 @@ public sealed class ControllerActor
             FeedHero(entity.GetComponent<CharacterState>(), entity.GetComponent<Character>());
         if (entity.HasComponent<Character>())
             foreach (var p in player.Controller.Parameters)
-                if (p.Kind == ParameterKind.Trigger && input.Button(p.Name).Pressed) player.Set(p.Name, 1);
+                if (p.Kind == ParameterKind.Trigger && input.Button(p.Name).Performed) player.Set(p.Name, 1);
         parameters.Take(player.Set);
     }
 

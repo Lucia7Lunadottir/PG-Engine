@@ -29,8 +29,8 @@ internal sealed class CameraRig(CameraWorld world)
         return Finish(c, eye, seen ?? follow, delta);
     }
 
-    /// <summary>Вид сзади по умолчанию: камере от третьего лица и орбите нужна цель взгляда, даже если её не указали.</summary>
-    private static bool NeedsAim(VirtualCamera c) => c.Position is PositionControl.OrbitalFollow;
+    /// <summary>LookAt пуст — смотрим на ту же цель. Кроме PositionComposer: она ездит, а не поворачивается.</summary>
+    private static bool NeedsAim(VirtualCamera c) => c.Position is not PositionControl.PositionComposer;
 
     private void Begin(Place home, Place? follow)
     {

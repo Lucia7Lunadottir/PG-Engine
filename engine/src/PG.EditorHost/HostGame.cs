@@ -132,6 +132,9 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                 case "input":
                     InputChanged(m);
                     return false;
+                case "watch_input":
+                    WatchInput(new ComponentReader(m).Bool("on", true));
+                    return false;
                 case "pause":
                     Paused(new ComponentReader(m).Bool("on", true));
                     return false;
@@ -182,6 +185,9 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
 
     /// <summary>Клавиатура и мышь из окна редактора.</summary>
     protected virtual void InputChanged(JsonElement state) { }
+
+    /// <summary>Редактор показывает, что нажато в игре.</summary>
+    protected virtual void WatchInput(bool on) { }
 
     private void EditClips(JsonElement message)
     {

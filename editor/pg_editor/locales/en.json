@@ -380,5 +380,22 @@
  "preset.clear_shot": "Clear Shot",
  "preset.state_cameras": "State-driven cameras",
  "preset.camera_sequence": "Camera sequence",
- "group.camera": "Cameras"
+ "group.camera": "Cameras",
+ "input.with": "Together with",
+ "input.scale": "Sensitivity",
+ "input.deadzone": "Dead zone",
+ "input.invertX": "Invert X",
+ "input.invertY": "Invert Y",
+ "input.more": "More: modifier, sensitivity",
+ "input.pair": "Two keys",
+ "input.map_add": "New action map",
+ "input.map_rename": "Rename action map",
+ "input.map_hint": "Action map. The first one is on from the start, code turns on others: Controls.Use(\"Menu\")",
+ "input.gesture_Press": "Press",
+ "input.gesture_Hold": "Hold",
+ "input.gesture_Tap": "Tap",
+ "input.gesture_MultiTap": "Multi tap",
+ "input.gesture_time": "Seconds",
+ "input.gesture_count": "How many times",
+ "play.input_monitor": "Show what is pressed in the game"
 }

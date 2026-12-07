@@ -132,4 +132,152 @@ public class InputTests
         Assert.Equal(1, jumper.Jumps);      // держали пять кадров, а прыжок один
         Assert.Equal(1f, jumper.X);
     }
+
+    private static string Frames(InputActions a, string action, string pattern)
+    {
+        var log = "";
+        foreach (var c in pattern)
+        {
+            a.Now.Set("Key/E", c == '1' ? 1f : 0f);
+            a.Update(.1f);
+            var b = a.Button(action);
+            log += b.Performed ? 'P' : b.Canceled ? 'C' : b.Started ? 'S' : '.';
+        }
+        return log;
+    }
+
+    [Theory]
+    [InlineData("Press", "0111100", ".P...C.")]
+    [InlineData("Hold", "01110", ".S..C")]                   // не додержали
+    [InlineData("Hold", "01111111100", ".S..P....C.")]
+    [InlineData("Tap", "0110000", ".S.P...")]
+    [InlineData("Tap", "01111100", ".S....C.")]
+    [InlineData("MultiTap", "0101000000", ".S.P......")]
+    [InlineData("MultiTap", "0100000100000", ".S..C..S..C..")]
+    public void Gestures(string interaction, string pattern, string expected)
+    {
+        float time = interaction == "Tap" ? .25f : interaction == "Hold" ? .25f : .25f;
+        var a = Actions($$"""[{"name":"Use","interaction":"{{interaction}}","time":{{time.ToString(System.Globalization.CultureInfo.InvariantCulture)}},"bindings":[{"kind":"control","path":"Key/E"}]}]""");
+        Assert.Equal(expected, Frames(a, "Use", pattern));
+    }
+
+    [Fact]
+    public void ModifierIsRequired()
+    {
+        var a = Actions("""[{"name":"Save","bindings":[{"kind":"control","path":"Key/E","with":"Key/Shift"}]}]""");
+        Assert.Equal("..", Frames(a, "Save", "01"));
+        a.Now.Set("Key/Shift", 1f);
+        Assert.Equal("P", Frames(a, "Save", "1"));
+    }
+
+    private const string TwoMaps = """
+        [{"name":"Use","map":"Game","bindings":[{"kind":"control","path":"Key/E"}]},
+         {"name":"Look","map":"Game","bindings":[{"kind":"control","path":"Mouse/Delta"}]},
+         {"name":"Close","map":"Menu","bindings":[{"kind":"control","path":"Key/E"}]}]
+        """;
+
+    [Fact]
+    public void MapsSwitchAndHeldKeyDoesNotLeak()
+    {
+        var a = Actions(TwoMaps);
+        Assert.Equal(".P", Frames(a, "Use", "01"));
+        a.Enable("Menu", true);
+        a.Enable("Game", false);
+        Assert.Equal("....", Frames(a, "Close", "1111"));       // той же клавишей открыли меню: закрыть его она не должна
+        Assert.Equal(".P", Frames(a, "Close", "01"));
+        Assert.Equal("..", Frames(a, "Use", "01"));
+        a.Load(JsonDocument.Parse(TwoMaps).RootElement);        // правка на ходу набор не переключает
+        Assert.Equal(["Menu"], a.Maps);
+        a.Enable("Опечатка", true);
+        Assert.Equal(["Menu"], a.Maps);
+        a.Enable("Game", true);
+        a.Now.Set("Mouse/Delta", new Vector2(5, 0));            // а мышь «отпускать» не нужно
+        a.Update(.1f);
+        Assert.Equal(5, a.Vector("Look").X);
+    }
+
+    [Fact]
+    public void PlayerRebindsSavesAndResets()
+    {
+        var a = Actions();
+        int saves = 0;
+        a.Rebinds.Changed += () => saves++;
+        a.Now.Set("Key/Enter", 1f);                             // ею нажали «переназначить»
+        a.Rebinds.Start("Jump", false, "");
+        a.Update(.1f);
+        Assert.True(a.Rebinds.Waiting);
+        a.Now.Set("Pad/South", 1f);                             // не то устройство
+        a.Update(.1f);
+        Assert.True(a.Rebinds.Waiting);
+        a.Now.Clear("");
+        a.Now.Set("Key/F", 1f);
+        a.Update(.1f);
+        Assert.False(a.Rebinds.Waiting);
+        a.Update(.1f);
+        Assert.False(a.Button("Jump").Pressed);                 // выбор кнопки — ещё не прыжок
+        a.Now.Clear("");
+        a.Update(.1f);
+        a.Now.Set("Key/F", 1f);
+        a.Update(.1f);
+        Assert.True(a.Button("Jump").Pressed);
+        Assert.Equal("F", a.Label("Jump"));
+
+        var next = Actions();                                   // игру закрыли и открыли
+        next.Rebinds.Text = a.Rebinds.Text;
+        Assert.Equal("F", next.Label("Jump"));
+        next.Rebinds.Reset();
+        Assert.Equal("Space", next.Label("Jump"));
+        Assert.Equal(1, saves);
+        next.Rebinds.Start("Move", false, "up");
+        next.Now.Set("Key/I", 1f);
+        next.Update(.1f);
+        Assert.Equal("I A S D", next.Label("Move"));
+        next.Rebinds.Start("Jump", false, "");
+        next.Now.Set("Key/Escape", 1f);
+        next.Update(.1f);
+        Assert.False(next.Rebinds.Waiting);
+        Assert.Equal("Space", next.Label("Jump"));
+    }
+
+    [Theory]
+    [InlineData("мусор")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("""{"Jump|Key/Space":null,"Jump|Pad/South":"Mouse/Delta"}""")]
+    public void BadSavedButtonsAreIgnored(string text)
+    {
+        var a = Actions();
+        a.Rebinds.Text = text;
+        Assert.Equal("Space", a.Label("Jump"));
+    }
+
+    [Theory]
+    [InlineData(DeviceKind.Xbox, "A")]
+    [InlineData(DeviceKind.PlayStation, "✕")]
+    [InlineData(DeviceKind.Nintendo, "B")]
+    [InlineData(DeviceKind.Keyboard, "Space")]
+    public void LabelFitsDevice(DeviceKind device, string expected)
+    {
+        var a = Actions();
+        a.Now.Device = device;
+        Assert.Equal(expected, a.Label("Jump"));
+        Assert.Equal("", a.Label("Нет такого"));
+    }
+
+    [Fact]
+    public void CodeControlsWorld()
+    {
+        using var world = World.Current = new World(new GameCode());
+        world.Input.Load(JsonDocument.Parse(TwoMaps).RootElement);
+        Controls.Use("Menu");
+        Assert.True(Controls.IsEnabled("Game"));                // посреди кадра ничего не меняется
+        world.Step(.1f);
+        Assert.True(Controls.IsEnabled("Menu") && !Controls.IsEnabled("Game"));
+        Controls.Use("Опечатка");
+        Controls.Rumble(1, 0, .2f);
+        world.Step(.1f);
+        Assert.True(Controls.IsEnabled("Menu") && world.Input.Rumble is { Low: 1 });
+        World.Current = null;
+        Controls.Use("Game");
+    }
 }

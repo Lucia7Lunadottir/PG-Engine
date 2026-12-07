@@ -7,6 +7,8 @@ from .document import write_file
 
 FILE, FORMAT = "Input.pginput", 1
 TYPES = {"Button": ("Button", "Button"), "Axis": ("float", "Axis"), "Vector2": ("Vector2", "Vector")}   # тип -> (тип C#, чтение)
+GESTURES = {"Press": None, "Hold": .4, "Tap": .2, "MultiTap": .3}     # жест -> сколько секунд
+FIRST_MAP = "Game"
 RESERVED = {"Device", "Read"}
 BUTTONS = ("Pad/South", "Pad/East", "Pad/West", "Pad/North", "Pad/LeftShoulder", "Pad/RightShoulder", "Pad/LeftTrigger",
            "Pad/RightTrigger", "Pad/LeftStickPress", "Pad/RightStickPress", "Pad/Start", "Pad/Back", "Pad/DPadUp",
@@ -45,6 +47,15 @@ def defaults():
     return {str(n): _action(n, name, kind, *bindings) for n, (name, kind, *bindings) in enumerate(actions)}
 
 
+def map_of(action):
+    return action.get("map", FIRST_MAP)
+
+
+def maps(items):
+    """Наборы действий по порядку; первый включён с начала игры."""
+    return list(dict.fromkeys(map_of(a) for a in ordered(items))) or [FIRST_MAP]
+
+
 def valid_name(name, others):
     return bool(re.fullmatch(r"[A-Z][A-Za-z0-9]*", name)) and name not in RESERVED and name not in others
 
@@ -54,6 +65,8 @@ def repair(items):
     for item in items.values():
         item["name"] = str(item["name"])
         item.setdefault("order", 0)
+        if not isinstance(map_of(item), str):
+            raise TypeError("bad map")
         if item["type"] not in TYPES:
             raise KeyError(item["type"])
         if not isinstance(item["bindings"], list) or not all(isinstance(b, dict) and "kind" in b for b in item["bindings"]):
@@ -73,12 +86,14 @@ def csharp(items):
             kind, read = TYPES[action["type"]]
             fields.append(f"    public {kind} {name};\n")
             reads.append(f'        {name} = actions.{read}("{name}"),\n')
+    sets = "".join(f'    public const string {m} = "{m}";\n' for m in maps(items) if valid_name(m, ()))
     return ("// Написано редактором по вкладке «Управление». Не править: файл перезаписывается.\n#nullable enable\n\n"
             "/// <summary>Управление игры. В системе: <c>in GameInput input</c>.</summary>\n"
             "public struct GameInput : PG.IGameInput<GameInput>\n{\n" + "".join(fields)
             + "\n    /// <summary>Чем играют сейчас: клавиатура, Xbox, PlayStation…</summary>\n    public PG.DeviceKind Device;\n\n"
             "    public static GameInput Read(PG.InputActions actions) => new()\n    {\n"
-            + "".join(reads) + "        Device = actions.Now.Device,\n    };\n}\n")
+            + "".join(reads) + "        Device = actions.Now.Device,\n    };\n}\n\n"
+            "/// <summary>Наборы действий: <c>Controls.Use(InputMaps.Menu);</c></summary>\npublic static class InputMaps\n{\n" + sets + "}\n")
 
 
 class InputFiles:

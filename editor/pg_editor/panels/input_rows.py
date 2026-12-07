@@ -1,25 +1,37 @@
 """Строки назначений во вкладке «Управление». Новый вид назначения = класс + строка в ROWS."""
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QToolButton
+from PyQt6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout
 
 from ..core import input_model as model
 from ..kit import call, tr
 from ..widgets.key_button import KeyButton
+from .input_options import BindingOptions
 
 
 class BindingRow(QFrame):
     edited = pyqtSignal(dict)
     removed = pyqtSignal()
+    opened = pyqtSignal(bool)               # показать подробности
 
     def __init__(self, binding):
         super().__init__()
         self.binding = dict(binding)
         self.setObjectName("card")
-        self.row = QHBoxLayout(self)
-        self.row.setContentsMargins(14, 10, 10, 10)
+        column, self.row = QVBoxLayout(self), QHBoxLayout()
+        column.setContentsMargins(14, 10, 10, 10)
+        column.addLayout(self.row)
         self.row.setSpacing(10)
         self.build()
         self.row.addStretch()
+        self.more, self.options = QToolButton(checkable=True), BindingOptions(self.binding)
+        self.more.setText("⚙")
+        call(self.more.setToolTip, tr("input.more"))
+        self.options.hide()
+        self.options.edited.connect(self.edited)
+        self.more.toggled.connect(self.options.setVisible)
+        self.more.toggled.connect(self.opened)
+        self.row.addWidget(self.more)
+        column.addWidget(self.options)
         remove = QToolButton()
         remove.setText("✕")
         remove.clicked.connect(self.removed)
@@ -54,15 +66,21 @@ class KeyRow(BindingRow):
 
 class KeysRow(BindingRow):
     """Четыре клавиши."""
+    sides = ("up", "left", "down", "right")
 
     def build(self):
         self.buttons = {}
-        for side in ("up", "left", "down", "right"):
+        for side in self.sides:
             self.label(f"input.{side}")
             button = KeyButton(self.binding.get(side, ""))
             button.picked.connect(lambda name, s=side: self.set(**{s: name}))
             self.row.addWidget(button)
             self.buttons[side] = button
+
+
+class PairRow(KeysRow):
+    """Две клавиши для оси."""
+    sides = ("left", "right")
 
 
 class ListRow(BindingRow):
@@ -108,15 +126,16 @@ class PadRow(ListRow):
 
 # что можно добавить: ключ меню -> начальное назначение
 NEW = {"input.key": model.control(""), "input.pad": model.control("Pad/South"), "input.keys": model.WASD,
-       "input.stick": model.control("Pad/LeftStick"), "input.mouse": model.control("Mouse/Delta")}
-FOR_TYPE = {"Button": ("input.key", "input.pad"), "Axis": ("input.keys", "input.stick", "input.pad", "input.mouse"),
+       "input.stick": model.control("Pad/LeftStick"), "input.mouse": model.control("Mouse/Delta"),
+       "input.pair": {"kind": "keys", "left": "Key/A", "right": "Key/D"}}
+FOR_TYPE = {"Button": ("input.key", "input.pad"), "Axis": ("input.pair", "input.stick", "input.pad", "input.mouse"),
             "Vector2": ("input.keys", "input.stick", "input.mouse")}
 
 
 def make_row(binding):
     path = binding.get("path", "")
     if binding["kind"] == "keys":
-        return KeysRow(binding)
+        return KeysRow(binding) if "up" in binding or "down" in binding else PairRow(binding)
     for kind in (StickRow, MouseRow, PadRow):
         if path in kind.controls:
             return kind(binding)

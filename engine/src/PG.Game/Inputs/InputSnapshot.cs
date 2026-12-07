@@ -12,6 +12,9 @@ public sealed class InputSnapshot
 
     public DeviceKind Device { get; set; }
 
+    /// <summary>Нажатые кнопки; стики и мышь — не кнопки.</summary>
+    public IEnumerable<string> Pressed => values.Where(v => v.Value.X >= .5f && !InputBinding.IsMove(v.Key)).Select(v => v.Key);
+
     public Vector2 Vector(string control) => values.GetValueOrDefault(control);
 
     public float Value(string control) => values.GetValueOrDefault(control).X;

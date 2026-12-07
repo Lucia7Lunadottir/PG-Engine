@@ -25,6 +25,7 @@
 - Замок «Свойств», второе окно «Свойств», поля-ссылки с перетаскиванием, поиск Ctrl+K (`widgets/picker.py`).
 - Animator Controller: `.pgcontroller`, окно «Аниматор», перевод `.controller` из Unity.
 - Камеры как Cinemachine (`CAMERAS.md`). **Исходники Cinemachine не читать и не копировать: лицензия Unity Companion.**
+- Управление как Input System (`INPUT.md`): наборы, жесты, сочетания, переназначение в игре, вибрация, отладчик 🎮 в «Игре».
 - Скрипты: `partial struct` с `Update`, `[Range]`, `[Header]`, `ObjectLink`.
 - **Расширения редактора на C#** (её выбор 07.12, вместо переноса редактора): `EXTENSIONS.md`, `engine/src/PG.Editor`. Только событийно, как UI Toolkit:
   она прямо просила «не OnGUI, а событийные как Visual Element».

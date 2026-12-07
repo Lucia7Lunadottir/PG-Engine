@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Text.Json;
 using PG.Cameras;
 using PG.Core;
-using PG.Devices;
 using Stride.Core.Mathematics;
 using Entity = Stride.Engine.Entity;
 
@@ -14,7 +13,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
     private const float PausedStep = 1f / 60f;
     private const float LongestStep = .1f;      // после зависания мир не прыгает далеко вперёд
     private readonly Stopwatch clock = new();
-    private readonly Gamepads gamepads = new();
+    private readonly PlayInput input = new(messages);
     private World? world;
     private ScenePhysics? physics;
     private SceneAnimators? animators;
@@ -30,6 +29,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         world = World.Current = new World(code);
         world.Failed += (system, e) => Messages.Send(new { type = "error", text = $"{system}: {e.Message}\n{UserLines(e)}" });
         world.Input.Load(actions);
+        if (!preview) input.Start(world.Input, Assets.Folder);
         world.Load(SceneView.Records);
         foreach (var id in SceneView.Records.All.Keys) ScenePhysics.MeasureCharacter(world, SceneView, id);
         physics = null;
@@ -64,34 +64,9 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         world?.Input.Load(list);
     }
 
-    /// <summary>keys и buttons — всё, что нажато сейчас; dx, dy, wheel — сколько сдвинулось с прошлого сообщения.</summary>
-    protected override void InputChanged(JsonElement state)
-    {
-        if (world is null) return;
-        var now = world.Input.Now;
-        now.Clear("Key/");
-        foreach (var name in new[] { "Left", "Right", "Middle" }) now.Set($"Mouse/{name}", 0f);
-        bool used = false;
-        if (state.TryGetProperty("pressed", out var pressed) && pressed.ValueKind == JsonValueKind.Array)
-            foreach (var name in pressed.EnumerateArray())
-                if (name.GetString() is { } control && (control.StartsWith("Key/", StringComparison.Ordinal) || control.StartsWith("Mouse/", StringComparison.Ordinal)))
-                {
-                    now.Set(control, 1f);
-                    used = true;
-                }
-        var c = new ComponentReader(state);
-        var move = new System.Numerics.Vector2(c.Float("dx", 0), -c.Float("dy", 0));
-        now.Set("Mouse/Delta", now.Vector("Mouse/Delta") + move);       // до кадра может прийти несколько движений
-        now.Set("Mouse/Wheel", now.Value("Mouse/Wheel") + c.Float("wheel", 0));
-        if (used || move != default) now.Device = DeviceKind.Keyboard;
-    }
+    protected override void InputChanged(JsonElement state) => input.Hear(state);
 
-    /// <summary>Кадр мышь уже увидел: дальше она стоит, пока не сдвинут снова.</summary>
-    private void EndMouseMove()
-    {
-        world!.Input.Now.Set("Mouse/Delta", System.Numerics.Vector2.Zero);
-        world.Input.Now.Set("Mouse/Wheel", 0f);
-    }
+    protected override void WatchInput(bool on) => input.Watch(on);
 
     protected override void Paused(bool on) => paused = on;
 
@@ -154,8 +129,12 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         float camera = delta;           // в предпросмотре мир стоит, а камера плавно доезжает
         if (paused || preview) delta = oneStep ? PausedStep : 0f;
         if (paused && !preview) camera = delta;
-        gamepads.Update(world.Input.Now);
-        if (!preview && (!paused || oneStep)) world.Step(delta);
+        bool runs = !preview && (!paused || oneStep);
+        if (runs)
+        {
+            input.Begin();
+            world.Step(delta);
+        }
         if (cameras is not null)
         {
             cameras.Look = preview || paused ? default : LookInput(delta);
@@ -164,7 +143,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         animators?.Step(delta);
         TellWatched();
         oneStep = false;
-        EndMouseMove();
+        if (runs || paused) input.End();        // что нажимали на паузе, игру не касается
         foreach (var (id, entity) in world.Entities())
             if (SceneView.Find(id) is { } shown)
             {
@@ -279,7 +258,7 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
     protected override void Destroy()
     {
         world?.Dispose();
-        gamepads.Dispose();
+        input.Dispose();
         base.Destroy();
     }
 }

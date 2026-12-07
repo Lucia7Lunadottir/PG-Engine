@@ -364,4 +364,12 @@ public class CameraTests
         director.Use([a with { Priority = -1 }, b]);
         Assert.Equal(50, director.Step(.01f)!.Value.Position.X, 2);
     }
+
+    [Fact]
+    public void EmptyLookAtLooksAtFollow()
+    {
+        places["pony"] = new(new(30, 0, 5), Quaternion.CreateFromAxisAngle(Vector3.UnitY, 2));
+        var pose = Run(Director(new VirtualCamera("cam") { Follow = "pony", Offset = new(0, 3, 6), Binding = Binding.LockToTargetNoRoll }), 2);
+        Assert.InRange(OnScreen(pose, new(30, 0, 5)).Length(), 0, .2f);
+    }
 }

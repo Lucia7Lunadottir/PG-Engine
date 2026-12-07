@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit, QListWid
 from ..core import input_model as model
 from ..core.document import new_id
 from ..kit import call, tr
+from .input_head import GestureBar, MapBar
 from .input_rows import FOR_TYPE, NEW, make_row
 
 ID = Qt.ItemDataRole.UserRole
@@ -20,7 +21,12 @@ class InputEditor(QWidget):
         self.doc, self.current, self.rows, self.pressed = doc, None, [], set()
         self.actions, self.page, self.pads = QListWidget(), QScrollArea(), QLabel()
         self.name, self.type = QLineEdit(), QComboBox()
+        self.map, self.maps, self.gesture, self.open_rows = model.FIRST_MAP, MapBar(), GestureBar(), set()
         self._layout()
+        self.maps.chosen.connect(self._use_map)
+        self.maps.added.connect(self.add)
+        self.maps.renamed.connect(self._rename_map)
+        self.gesture.edited.connect(lambda values: self._edit(**values))
         self.actions.currentItemChanged.connect(self._choose)
         self.name.editingFinished.connect(self._rename)
         self.type.activated.connect(lambda i: self._edit(type=self.type.itemData(i)))
@@ -39,9 +45,9 @@ class InputEditor(QWidget):
             call(button.setText, tr(key))
             button.clicked.connect(lambda _=False, s=slot: s())
         left, right, head, body = QVBoxLayout(), QVBoxLayout(), QHBoxLayout(), QHBoxLayout(self)
-        for widget in (self.actions, add, remove, self.pads):
+        for widget in (self.maps, self.actions, add, remove, self.pads):
             left.addWidget(widget)
-        for widget in (self.name, self.type, bind):
+        for widget in (self.name, self.type, self.gesture, bind):
             head.addWidget(widget)
         right.addLayout(head)
         right.addWidget(self.page)
@@ -53,12 +59,18 @@ class InputEditor(QWidget):
 
     # --- данные -> экран --------------------------------------------------------
     def refresh(self):
-        items = self.doc.data["input"]
-        if self.current not in items:
-            self.current = next(iter(sorted(items, key=lambda i: items[i]["order"])), None)
+        items, names = self.doc.data["input"], model.maps(self.doc.data["input"])
+        if self.current in items:
+            self.map = model.map_of(items[self.current])        # отменили правку — показать её набор
+        elif self.map not in names:
+            self.map = names[0]
+        shown = sorted((i for i in items if model.map_of(items[i]) == self.map), key=lambda i: items[i]["order"])
+        if self.current not in shown:
+            self.current = next(iter(shown), None)
+        self.maps.show_maps(names, self.map)
         self.actions.blockSignals(True)
         self.actions.clear()
-        for item_id in sorted(items, key=lambda i: items[i]["order"]):
+        for item_id in shown:
             row = QListWidgetItem(items[item_id]["name"], self.actions)
             row.setData(ID, item_id)
             if item_id == self.current:
@@ -70,6 +82,7 @@ class InputEditor(QWidget):
         action = self.doc.data["input"].get(self.current)
         for widget in (self.name, self.type):
             widget.setEnabled(action is not None)
+        self.gesture.setVisible(False)
         self.rows, page = [], QWidget()
         page.setObjectName("inspectorPage")
         column = QVBoxLayout(page)
@@ -77,10 +90,13 @@ class InputEditor(QWidget):
         if action:
             self.name.setText(action["name"])
             self.type.setCurrentIndex(self.type.findData(action["type"]))
+            self.gesture.show_action(action)
             for number, binding in enumerate(action["bindings"]):
                 row = make_row(binding)
                 row.edited.connect(lambda value, n=number: self._set_binding(n, value))
                 row.removed.connect(lambda n=number: self._set_binding(n, None))
+                row.more.setChecked((self.current, number) in self.open_rows)
+                row.opened.connect(lambda on, key=(self.current, number): (self.open_rows.add if on else self.open_rows.discard)(key))
                 column.addWidget(row)
                 self.rows.append(row)
         column.addStretch()
@@ -114,7 +130,8 @@ class InputEditor(QWidget):
 
     def _edit(self, **values):
         if self.current in self.doc.data["input"]:
-            self.doc.edit("input.edit", "input", {self.current: {**self.doc.copy("input", self.current), **values}})
+            action = {**self.doc.copy("input", self.current), **values}
+            self.doc.edit("input.edit", "input", {self.current: {k: v for k, v in action.items() if v is not None}})
 
     def _names(self):
         return {a["name"] for i, a in self.doc.data["input"].items() if i != self.current}
@@ -129,17 +146,28 @@ class InputEditor(QWidget):
             self.name.setText(action["name"])
             call(self.name.setToolTip, tr("input.bad_name"))
 
+    def _use_map(self, name):
+        self.map, self.current = name, None
+        self.refresh()
+
+    def _rename_map(self, old, new):
+        items = self.doc.data["input"]
+        self.doc.edit("input.map_rename", "input", {i: {**self.doc.copy("input", i), "map": new} for i in items if model.map_of(items[i]) == old})
+
     def _set_binding(self, number, value):
         bindings = self.doc.copy("input", self.current)["bindings"]
+        if value is None:               # номера сдвинулись
+            self.open_rows = {key for key in self.open_rows if key[0] != self.current}
         bindings[number:number + 1] = [value] if value else []
         self._edit(bindings=bindings)
 
-    def add(self):
+    def add(self, to_map=""):
+        """Новое действие; набор появляется вместе с первым своим действием."""
         taken, number = {a["name"] for a in self.doc.data["input"].values()}, 1
         while f"Action{number}" in taken:
             number += 1
         item_id = self.current = new_id()
-        self.doc.edit("input.add", "input", {item_id: {"name": f"Action{number}", "type": "Button", "bindings": [],
+        self.doc.edit("input.add", "input", {item_id: {"name": f"Action{number}", "type": "Button", "map": to_map or self.map, "bindings": [],
                                                       "order": self.doc.next_order("input")}})
 
     def remove(self):

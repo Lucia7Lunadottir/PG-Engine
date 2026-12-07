@@ -83,7 +83,7 @@ public sealed class CharacterSystem : ISystem
     {
         s.DashWait -= delta;
         s.DashLeft -= delta;
-        if (world.Input.Button("Dash").Pressed && s.DashWait <= 0)
+        if (world.Input.Button("Dash").Performed && s.DashWait <= 0)
         {
             s.DashWay = Vector3.Normalize(wish.LengthSquared() > .01f ? wish : forward);
             (s.DashLeft, s.DashWait) = (c.DashTime, c.DashCooldown);
@@ -96,7 +96,7 @@ public sealed class CharacterSystem : ISystem
 
     private void Jump(in Character c, ref CharacterState s, float delta)
     {
-        s.JumpWait = world.Input.Button("Jump").Pressed ? JumpMemory : s.JumpWait - delta;
+        s.JumpWait = world.Input.Button("Jump").Performed ? JumpMemory : s.JumpWait - delta;
         s.AirTime = s.Grounded ? 0 : s.AirTime + delta;
         if (!s.Grounded) s.Velocity.Y -= c.Gravity * delta;
         if (s.JumpWait <= 0 || s.AirTime > c.CoyoteTime) return;
