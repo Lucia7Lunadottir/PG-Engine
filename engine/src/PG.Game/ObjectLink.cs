@@ -44,6 +44,17 @@ public readonly struct ObjectLink
         if (Has<T>()) Entity.GetComponent<T>() = value;
     }
 
+    /// <summary>Включить или выключить объект вместе с детьми: <c>panel.SetActive(true)</c>. Сработает в конце кадра.</summary>
+    public void SetActive(bool on)
+    {
+        if (World.Current is not { } world) return;
+        var target = id is { Length: > 0 } ? id : world.IdOf(Entity);
+        if (target.Length > 0) world.AskActive(target, on);
+    }
+
+    /// <summary>Включён ли: сам и все его родители.</summary>
+    public bool Active => Entity is { IsNull: false, Enabled: true };
+
     /// <summary>Не убирать при смене сцены: герой, музыка.</summary>
     public void DontDestroyOnLoad() => World.Current?.Keep(Entity);
 

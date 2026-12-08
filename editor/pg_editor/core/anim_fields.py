@@ -5,9 +5,9 @@ from pathlib import Path
 from . import schema
 from .anim_clip import OBJECT
 
-KINDS = ("float", "int", "bool", "vec3", "color")
+KINDS = ("float", "int", "bool", "vec2", "vec3", "color")
 # меняются каждый кадр без пересборки; остальное (ландшафт, физика, частицы) строится заново и для анимации не годится
-COMPONENTS = ("Light", "Sky", "VolumetricFog", "PostProcessing", "LightZone", "VirtualCamera", "Camera", "GroundSurface",
+COMPONENTS = ("RectTransform", "CanvasGroup", "Image", "Text", "Slider", "Shadow", "Outline", "Light", "Sky", "VolumetricFog", "PostProcessing", "LightZone", "VirtualCamera", "Camera", "GroundSurface",
               "AudioSource", "ReverbZone", "ThirdPersonMovement", "GravityCharacter", "JumpController", "MovementCameraFOV")
 MATERIAL = ("Color", "Metallic", "Roughness", "Emission", "EmissionPower", "Opacity")
 MESH = ("Color", "Metallic", "Roughness")
@@ -74,7 +74,7 @@ def to_key(value):
         except ValueError:
             return None
     if isinstance(value, list):
-        return [float(n) for n in value] if len(value) == 3 else None
+        return [float(n) for n in value] if len(value) in (2, 3) else None
     return float(value)
 
 

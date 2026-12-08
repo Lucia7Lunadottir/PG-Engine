@@ -13,6 +13,7 @@ from ..panels.console.panel import log
 
 class PlayController(QObject):
     changed = pyqtSignal()              # началось, закончилось или собирается
+    starting = pyqtSignal()             # сейчас начнётся игра
     building_soon = pyqtSignal()        # сейчас начнётся сборка: дописать файлы
 
     def __init__(self, doc, workspace, view, preview=False):
@@ -130,6 +131,7 @@ class PlayController(QObject):
             session.deleteLater()
 
     def _start(self):
+        self.starting.emit()
         self._stop_preview()
         project = self.workspace.project
         game = scripts.game_dll(project) if self._has_scripts() else "none"

@@ -48,6 +48,8 @@ public sealed class World : IDisposable
 
     public IAudio? Sound { get; set; }
 
+    public INavigation? Navigation { get; set; }
+
     /// <summary>Система упала: её имя и ошибка. После этого она больше не запускается.</summary>
     public event Action<string, Exception>? Failed;
 
@@ -111,6 +113,13 @@ public sealed class World : IDisposable
         }
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(string Id, bool On)> switches = new();
+
+    /// <summary>Код игры включает или выключает объект.</summary>
+    public event Action<string, bool>? ActiveAsked;
+
+    internal void AskActive(string id, bool on) => switches.Enqueue((id, on));
+
     internal void AskScene(SceneOrder order) => scenes.Enqueue(order);
 
     /// <summary>Этот объект переживёт смену сцены.</summary>
@@ -156,7 +165,7 @@ public sealed class World : IDisposable
     public Entity? Find(string id) => entities.TryGetValue(id, out var entity) ? entity : null;
 
     /// <summary>Стена, земля, дом: то, что само не двигается.</summary>
-    public bool IsStill(Entity entity) => RecordOf(entity) is { } r && !r.Components.ContainsKey("RigidBody") && !r.Components.ContainsKey("Door") && !Characters.Names.Any(r.Components.ContainsKey);
+    public bool IsStill(Entity entity) => RecordOf(entity) is { } r && !r.Components.ContainsKey("RigidBody") && !r.Components.ContainsKey("Door") && !Characters.Bodies.Any(r.Components.ContainsKey);
 
     /// <summary>id объекта сцены; пусто — такого нет.</summary>
     public string IdOf(Entity entity) => entity.IsNull ? "" : ids.GetValueOrDefault(entity.Id, "");
@@ -280,7 +289,7 @@ public sealed class World : IDisposable
         object? changed = place.FieldType switch
         {
             var t when t == typeof(float) => value.X, var t when t == typeof(int) => (int)MathF.Round(value.X), var t when t == typeof(bool) => value.X > .5f,
-            var t when t == typeof(System.Numerics.Vector3) => value, _ => null,
+            var t when t == typeof(System.Numerics.Vector3) => value, var t when t == typeof(System.Numerics.Vector2) => new System.Numerics.Vector2(value.X, value.Y), _ => null,
         };
         if (changed is null) return false;
         if (!writers.TryGetValue(about.Type, out var write))
@@ -326,6 +335,7 @@ public sealed class World : IDisposable
         }
         said.Clear();
         RunCalls();
+        while (switches.TryDequeue(out var order)) ActiveAsked?.Invoke(order.Id, order.On);
         start = Profiler.Start();
         SpawnAsked();
         DestroyDoomed();

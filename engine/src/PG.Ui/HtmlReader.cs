@@ -9,6 +9,9 @@ public sealed record UiPage(UiElement Root, IReadOnlyList<CssRule> Rules)
     /// <summary>@font-face: имя шрифта — файл.</summary>
     public IReadOnlyDictionary<string, string> Fonts { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>Холст: во сколько раз его точка больше точки страницы при таком экране. null — это страница HTML.</summary>
+    public Func<System.Numerics.Vector2, float>? Scaler { get; init; }
+
     /// <summary>@keyframes.</summary>
     public IReadOnlyDictionary<string, List<CssFrame>> Animations { get; init; } = new Dictionary<string, List<CssFrame>>();
 }

@@ -2,7 +2,7 @@
 import math
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QBrush, QColor, QFont, QFontDatabase, QLinearGradient, QPainterPath, QPen, QPixmap, QRadialGradient, QTransform
+from PyQt6.QtGui import QBrush, QColor, QFont, QFontDatabase, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QTransform
 from PyQt6.QtWidgets import QGraphicsItem
 
 from ...kit import ROOT
@@ -36,6 +36,7 @@ class PagePicture(QGraphicsItem):
     def __init__(self):
         super().__init__()
         self.draws, self.area, self.pictures = [], QRectF(0, 0, 1280, 800), {}
+        self.tints, self.tinted = {}, None
 
     def show_page(self, draws, w, h):
         self.prepareGeometryChange()
@@ -49,6 +50,9 @@ class PagePicture(QGraphicsItem):
         for d in self.draws:
             p.save()
             p.setClipRect(QRectF(*d["clip"]), Qt.ClipOperation.IntersectClip)
+            if d["turn"]:
+                a, b, c, e, x, y = d["turn"]
+                p.setTransform(QTransform(a, b, c, e, x, y), True)
             if d["text"]:
                 self._words(p, d)
             elif d["soft"]:
@@ -72,12 +76,44 @@ class PagePicture(QGraphicsItem):
             picture = self.pictures.setdefault(d["image"], None) or QPixmap(d["image"])
             self.pictures[d["image"]] = picture
             p.setOpacity(d["color"][3])
-            p.drawPixmap(box, picture, QRectF(picture.rect()))
+            u0, v0, u1, v1 = d["part"]
+            w, h = picture.width(), picture.height()
+            self._tinted(p, picture, d["color"])
+            if d["slice"]:
+                self._sliced(p, box, self.tinted, d["slice"])
+            else:
+                p.drawPixmap(box, self.tinted, QRectF(u0 * w, v0 * h, (u1 - u0) * w, (v1 - v0) * h))
             return
         p.fillPath(shape, self._gradient(d, box) if d["gradient"] else QBrush(color(d["color"])))
         if half:
             p.setPen(QPen(color(d["edge"]), d["border"]))
             p.drawPath(self._shape(box.adjusted(half, half, -half, -half), d["radius"] - half))
+
+    def _tinted(self, p, picture, tint):
+        """Картинка, умноженная на цвет."""
+        key = (picture.cacheKey(), tuple(round(v, 3) for v in tint[:3]))
+        if key not in self.tints:
+            made = QPixmap(picture)
+            if min(tint[:3]) < .999 and not made.isNull():
+                q = QPainter(made)
+                q.setCompositionMode(QPainter.CompositionMode.CompositionMode_Multiply)
+                q.fillRect(made.rect(), color([*tint[:3], 1]))
+                q.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
+                q.drawPixmap(0, 0, picture)
+                q.end()
+            self.tints[key] = made
+        self.tinted = self.tints[key]
+
+    @staticmethod
+    def _sliced(p, box, picture, border):
+        """Углы не растягиваются: девять кусков."""
+        w, h = picture.width(), picture.height()
+        b, bx, by = min(border, w / 2, h / 2), min(border, box.width() / 2), min(border, box.height() / 2)
+        xs, ys = (box.left(), box.left() + bx, box.right() - bx, box.right()), (box.top(), box.top() + by, box.bottom() - by, box.bottom())
+        us, vs = (0, b, w - b, w), (0, b, h - b, h)
+        for j in range(3):
+            for i in range(3):
+                p.drawPixmap(QRectF(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j]), picture, QRectF(us[i], vs[j], us[i + 1] - us[i], vs[j + 1] - vs[j]))
 
     @staticmethod
     def _gradient(d, box):

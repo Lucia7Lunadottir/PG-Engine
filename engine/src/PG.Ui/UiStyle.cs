@@ -80,6 +80,11 @@ public sealed record UiStyle
     public Vector4 Background { get; init; }
     public UiGradient? Gradient { get; init; }
     public string Image { get; init; } = "";
+    /// <summary>Сколько точек картинки с краёв не растягивать.</summary>
+    public float Slice { get; init; }
+    public bool PreserveAspect { get; init; }
+    /// <summary>Какая часть картинки видна: левый верхний и правый нижний углы, от нуля до единицы.</summary>
+    public Vector4 Part { get; init; } = new(0, 0, 1, 1);
     /// <summary>Толщина рамки с каждой стороны.</summary>
     public UiEdges Border { get; init; }
     public UiBorderColors BorderColor { get; init; } = new(Vector4.One, Vector4.One, Vector4.One, Vector4.One);
@@ -90,9 +95,14 @@ public sealed record UiStyle
     /// <summary>transform: сдвиг в точках и во сколько раз больше. На раскладку не влияет.</summary>
     public Vector2 Move { get; init; }
     public float Scale { get; init; } = 1;
+    /// <summary>Поворот, градусы по часовой стрелке.</summary>
+    public float Turn { get; init; }
 
     /// <summary>pointer-events: none — мышь проходит насквозь.</summary>
     public bool Ghost { get; init; }
+
+    /// <summary>Ловит мышь, даже если невидим.</summary>
+    public bool Solid { get; init; }
 
     // движение
     public float Transition { get; init; }
@@ -109,6 +119,11 @@ public sealed record UiStyle
     public bool NoWrap { get; init; }
     public UiShadow? TextShadow { get; init; }
     public string TextAlign { get; init; } = "left";
+    /// <summary>Холст: 0 — надпись вверху, 0,5 — посередине, 1 — внизу. Меньше нуля — как решит страница.</summary>
+    public float TextHeight { get; init; } = -1;
+    public bool BestFit { get; init; }
+    /// <summary>Свой вид у ползунка и галочки: не рисовать обычный.</summary>
+    public bool OwnLook { get; init; }
     public float LineHeight { get; init; } = 1.3f;
 }
 

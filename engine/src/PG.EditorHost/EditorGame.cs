@@ -8,6 +8,8 @@ namespace PG.EditorHost;
 /// <summary>Вкладка «Сцена»: камера редактора и сетка, игра стоит.</summary>
 public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame(messages, memory)
 {
+    private readonly System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+    private NavPreview? walkable;
     private EditorGrid? grid;
     private SelectionOutline? outline;
     private string[] selected = [];
@@ -27,6 +29,7 @@ public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame
     protected override void SceneChanged(IEnumerable<string> ids)
     {
         foreach (var id in ids) Fields.Forget(id);
+        walkable?.Changed(watch.Elapsed.TotalSeconds);
     }
 
     protected override void Preview(ComponentReader request)
@@ -85,6 +88,12 @@ public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame
             outline.Select(selected);
         }
         outline.Update(SceneView);
+        if (walkable is null)
+        {
+            walkable = new NavPreview(GraphicsDevice, Scene, SceneView, Assets.Materials);
+            walkable.Changed(watch.Elapsed.TotalSeconds);
+        }
+        if (walkable.Step(watch.Elapsed.TotalSeconds)) Messages.Send(new { type = "again" });
         grid ??= new EditorGrid(GraphicsDevice, Scene);
         grid.Follow(target, (eye - target).Length(), request.Bool("grid", true));
     }

@@ -16,6 +16,8 @@ public sealed class UiDocument
     private bool moving, down;
     private UiElement? over, pressed, bar;
 
+    public UiPage Page => page;
+
     public UiDocument(UiPage page, IUiMeasure measure)
     {
         (this.page, this.measure) = (page, measure);
@@ -59,15 +61,27 @@ public sealed class UiDocument
         if (changed)
         {
             (screen, revision) = (size, Root.Revision);
-            styles.Apply(Root);
+            if (page.Scaler is null) styles.Apply(Root);
+            else Restyle(Root);
         }
-        moving = styles.Moves && motion.Step(Root, changed ? 0 : delta);
-        var layout = new UiLayout(measure, size);
-        layout.Arrange(Root);
+        moving = (styles.Moves || page.Scaler is not null) && motion.Step(Root, changed ? 0 : delta);
+        zoom = page.Scaler?.Invoke(size) is > 0 and var z ? z : 1;
+        var inner = size / zoom;
+        var layout = new UiLayout(measure, inner);
+        if (page.Scaler is null) layout.Arrange(Root);
+        else new RectLayout(layout, measure).Arrange(Root, inner);
         draws.Clear();
-        new UiPainter(layout, size, draws).Paint(Root);
+        new UiPainter(layout, inner, draws, measure).Paint(Root, zoom);
         if (changed) focus.Check();
         return draws;
+    }
+
+    private float zoom = 1;
+
+    private static void Restyle(UiElement e)
+    {
+        if (e.Restyle is { } make) e.Target = e.Style = make(e);
+        foreach (var child in e.Children) Restyle(child);
     }
 
     // --- мышь -------------------------------------------------------------------------------------------
@@ -81,13 +95,14 @@ public sealed class UiDocument
             if (Under(e.Children[i], at) is { } inner) return inner;
         if (e.Style.Ghost || e.Tag is "before" or "after") return null;
         // пустая обёртка без фона щелчков не ловит: сквозь неё видно игру
-        bool solid = e.Style.Background.W > 0 || e.Style.Gradient is not null || e.Style.Image.Length > 0 || e.Text.Length > 0 || e.Tag is "button" or "progress" or "input" or "select" || e.Attributes.ContainsKey("onclick");
+        bool solid = e.Style.Background.W > 0 || e.Style.Gradient is not null || e.Style.Image.Length > 0 || e.Text.Length > 0 || e.Tag is "button" or "progress" or "input" or "select" || e.Style.Solid || e.Attributes.ContainsKey("onclick");
         return solid && e.Box.Has(at) ? e : null;
     }
 
     /// <summary>Где мышь и нажата ли левая кнопка. null — мыши над игрой нет.</summary>
-    public void Mouse(Vector2? at, bool held)
+    public void Mouse(Vector2? where, bool held)
     {
+        var at = where / zoom;
         var now = at is { } p ? At(p) : null;
         if (now != over)
         {
@@ -97,13 +112,13 @@ public sealed class UiDocument
         }
         if (held && !down) Press(now, at);
         else if (held && bar is not null && at is { } to) UiScroll.Drag(bar, to.Y - mouse.Y);
-        else if (held && pressed is not null && UiControls.IsRange(pressed) && at is { } x) Pull(pressed, x);
+        else if (held && range is not null && at is { } x) Pull(range, x);
         else if (!held && down) Release(now);
         down = held;
         if (at is { } place) mouse = place;
     }
 
-    public void Wheel(Vector2 at, float notches) => UiScroll.Wheel(Root, at, notches);
+    public void Wheel(Vector2 at, float notches) => UiScroll.Wheel(Root, at / zoom, notches);
 
     private void Press(UiElement? now, Vector2? at)
     {
@@ -111,18 +126,29 @@ public sealed class UiDocument
         if (bar is not null) return;
         pressed = now;
         Mark(pressed, e => e.Pressed = true);
-        focus.Set(now is not null && UiControls.IsText(now) && !now.Disabled ? now : null);
-        if (now is not null && UiControls.IsRange(now) && at is { } x) Pull(now, x);
+        var field = Field(now);
+        focus.Set(field is { Disabled: false } && UiControls.IsText(field) ? field : null);
+        range = field is not null && UiControls.IsRange(field) ? field : null;
+        if (range is not null && at is { } x) Pull(range, x);
     }
 
-    private void Pull(UiElement range, Vector2 at)
+    private UiElement? range;
+
+    /// <summary>Нажали на полоску или ручку, а поле — вокруг них.</summary>
+    private static UiElement? Field(UiElement? e)
     {
-        if (!range.Disabled && UiControls.SetPart(range, (at.X - range.Box.X - 9) / Math.Max(1, range.Box.Width - 18))) Tell(range);
+        while (e is not null && e.Tag is not ("input" or "select")) e = e.Parent;
+        return e;
+    }
+
+    private void Pull(UiElement slider, Vector2 at)
+    {
+        if (!slider.Disabled && UiControls.SetPart(slider, (at.X - slider.Box.X - 9) / Math.Max(1, slider.Box.Width - 18))) Tell(slider);
     }
 
     private void Release(UiElement? now)
     {
-        bar = null;
+        bar = range = null;
         Mark(pressed, e => e.Pressed = false);
         if (pressed is not null && now is not null) Click(Common(pressed, now));
         pressed = null;
@@ -139,7 +165,7 @@ public sealed class UiDocument
 
     private void Click(UiElement? from)
     {
-        if (from is { Disabled: false }) Use(from);
+        if (Field(from) is { Disabled: false } field) Use(field);
         for (var e = from; e is not null; e = e.Parent)
         {
             if (e.Disabled) return;
@@ -156,7 +182,7 @@ public sealed class UiDocument
             UiControls.Toggle(e);
             Tell(e);
         }
-        else if (UiControls.IsList(e)) Turn(e, mouse.X < e.Box.X + e.Box.Width / 2 && over == e ? -1 : 1);
+        else if (UiControls.IsList(e)) Turn(e, mouse.X < e.Box.X + e.Box.Width / 2 && over is not null ? -1 : 1);
     }
 
     private bool Turn(UiElement e, int way)

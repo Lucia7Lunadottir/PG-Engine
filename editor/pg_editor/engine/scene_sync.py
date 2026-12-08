@@ -27,7 +27,7 @@ class SceneSync(EngineProcess):
     def _reset(self):
         self.pending.clear()
         self.send(type="reset", scene=Path(self.doc.path).stem if self.doc.path else "", actions=self._actions(), entities=self.doc.data["scene"], materials=self.doc.data["materials"], models=self.doc.data["models"], clips=self.doc.data["clips"], controllers=self.doc.data["controllers"],
-                  ui=self.doc.data["ui"], mixer=audio_mixer.as_list(self.doc.data["mixer"]),
+                  language=self.doc.language, mixer=audio_mixer.as_list(self.doc.data["mixer"]),
                   settings=project_settings.load(self.project),
                   shaders=shader_files.by_file(self.doc.data["shader"]),
                   prefabs=self.doc.data["prefabs"], data=self.doc.data["data"], layers=layers.load(self.project),
@@ -64,8 +64,6 @@ class SceneSync(EngineProcess):
             self.send(type="clips", clips={i: v for i, v in items.items() if v})
         elif section == "mixer":
             self.send(type="mixer", groups=audio_mixer.as_list(self.doc.data["mixer"]))
-        elif section == "ui":
-            self.send(type="ui", ui=self.doc.data["ui"])
         elif section == "shader":
             self.send(type="shaders", shaders=shader_files.by_file(self.doc.data["shader"]))
         elif section == "materials":

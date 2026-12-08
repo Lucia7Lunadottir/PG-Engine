@@ -10,6 +10,7 @@ from .color import ColorButton
 from .event_field import EventEditor
 from .shapes_field import ShapesEditor
 from .sound_fields import GroupEditor, SoundEditor
+from .text_key_field import TextKeyEditor
 from .reference_fields import ClipEditor, EntityEditor, FileEditor
 from .number_box import DragLabel, FloatBox, IntBox
 
@@ -87,9 +88,11 @@ class IntEditor(FloatEditor):
 
 
 class Vec3Editor(FieldEditor):
+    axes = "XYZ"
+
     def build(self):
-        self.value, self.boxes = [0, 0, 0], []
-        for i, axis in enumerate("XYZ"):
+        self.value, self.boxes = [0] * len(self.axes), []
+        for i, axis in enumerate(self.axes):
             box = FloatBox(self.field.min, self.field.max)
             box.setDecimals(3)
             box.setMinimumWidth(38)
@@ -112,6 +115,10 @@ class Vec3Editor(FieldEditor):
             box.blockSignals(True)
             box.setValue(number)
             box.blockSignals(False)
+
+
+class Vec2Editor(Vec3Editor):
+    axes = "XY"
 
 
 class BoolEditor(FieldEditor):
@@ -165,5 +172,5 @@ class ColorEditor(FieldEditor):
         self.button.show_color(value)
 
 
-EDITORS = {"float": FloatEditor, "int": IntEditor, "vec3": Vec3Editor, "bool": BoolEditor,
-           "str": StrEditor, "enum": EnumEditor, "color": ColorEditor, "file": FileEditor, "clip": ClipEditor, "shapes": ShapesEditor, "entity": EntityEditor, "event": EventEditor, "sound": SoundEditor, "audio_group": GroupEditor}
+EDITORS = {"float": FloatEditor, "int": IntEditor, "vec3": Vec3Editor, "vec2": Vec2Editor, "bool": BoolEditor,
+           "str": StrEditor, "enum": EnumEditor, "color": ColorEditor, "file": FileEditor, "clip": ClipEditor, "shapes": ShapesEditor, "entity": EntityEditor, "event": EventEditor, "sound": SoundEditor, "audio_group": GroupEditor, "text_key": TextKeyEditor}

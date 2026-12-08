@@ -43,6 +43,14 @@ public struct GameEvent
         if (listeners is not null) world.Call(listeners);
     }
 
+    /// <summary>Вызвать со значением: ползунок передаёт, куда его сдвинули. Оно заменяет вписанное в «Свойствах».</summary>
+    public readonly void Invoke(JsonElement value)
+    {
+        if (World.Current is not { } world) return;
+        foreach (var call in calls ?? []) world.Call(call with { Argument = new EventArgument(value) });
+        if (listeners is not null) world.Call(listeners);
+    }
+
     /// <summary>[{"object": "id", "call": "Door.Open", "value": 1}]; испорченное пропускается.</summary>
     public static GameEvent Read(JsonElement list)
     {

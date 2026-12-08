@@ -14,6 +14,7 @@
     <ProjectReference Include="../PG.Devices/PG.Devices.csproj" />
     <ProjectReference Include="../PG.Physics/PG.Physics.csproj" />
     <ProjectReference Include="../PG.Audio/PG.Audio.csproj" />
+    <ProjectReference Include="../PG.Navigation/PG.Navigation.csproj" />
     <!-- не подключаем, а только собираем и кладём рядом: генератор нужен проектам игр -->
     <ProjectReference Include="../PG.Generators/PG.Generators.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
     <!-- Не нужен во время работы: движок не читает картинки через Stride. Исключаем, чтобы не

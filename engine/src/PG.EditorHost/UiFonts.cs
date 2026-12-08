@@ -19,11 +19,13 @@ public sealed class UiFonts(Func<string?> folder)
 
     public byte[]? Read(string family, bool bold)
     {
+        if (family.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) || family.EndsWith(".otf", StringComparison.OrdinalIgnoreCase))
+            return folder() is { } home && File.Exists(Path.Combine(home, family)) ? File.ReadAllBytes(Path.Combine(home, family)) : null;
         found ??= Look();
         var name = family.Replace(" ", "");
         foreach (var end in bold ? [.. Heavy, .. Plain] : Plain)
             if (found.TryGetValue(name + end, out var path)) return File.ReadAllBytes(path);
-        return named.TryGetValue(family, out var file) && folder() is { } home && File.Exists(Path.Combine(home, file)) ? File.ReadAllBytes(Path.Combine(home, file)) : null;
+        return named.TryGetValue(family, out var file) && folder() is { } place && File.Exists(Path.Combine(place, file)) ? File.ReadAllBytes(Path.Combine(place, file)) : null;
     }
 
     private Dictionary<string, string> Look()

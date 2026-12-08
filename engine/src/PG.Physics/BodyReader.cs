@@ -73,7 +73,7 @@ public static class BodyReader
     /// <summary>Размеры персонажа по его модели; null, если объект — не персонаж.</summary>
     public static CharacterBody? CharacterShape(SceneRecords scene, string id, Func<string, ModelBox?> boxOf)
     {
-        if (!Characters.Names.Any(scene.All[id].Components.ContainsKey)) return null;
+        if (!Characters.Bodies.Any(scene.All[id].Components.ContainsKey)) return null;
         bool file = scene.All[id].Components.TryGetValue("MeshRenderer", out var mesh) && new ComponentReader(mesh).Text("Model", "").Length > 0;
         var box = boxOf(id) ?? new ModelBox(Vector3.Zero, Vector3.One);
         var scale = Vector3.Abs(World(scene, id, out _).Scale);

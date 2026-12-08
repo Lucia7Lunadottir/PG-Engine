@@ -9,7 +9,7 @@ from ...kit import call, qt, tr
 
 HISTORY = 400                   # столько последних кадров на графике
 GOOD, BAD = 1000 / 60, 1000 / 30        # мс: 60 и 30 кадров в секунду
-KNOWN = ("input", "objects", "physics", "animation", "placing", "cameras", "sound", "culling", "draw", "gpu")
+KNOWN = ("input", "objects", "physics", "navigation", "animation", "placing", "cameras", "sound", "culling", "draw", "gpu")
 MEGABYTE = 1 << 20
 
 

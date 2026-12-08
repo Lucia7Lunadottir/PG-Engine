@@ -29,10 +29,6 @@ public sealed class PlayScenes(World world, SceneView view, AssetLibrary assets,
     /// <summary>Объекты появились или исчезли: пусть физика, анимации и камеры узнают.</summary>
     public event Action<IReadOnlyCollection<string>>? Changed;
 
-    /// <summary>Сменилась главная сцена: вот её вкладка «Интерфейс».</summary>
-    public event Action<JsonElement>? CanvasShown;
-
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, JsonElement> canvases = new();
 
     /// <summary>Пора освободить память от прежней сцены.</summary>
     public event Action? Clean;
@@ -110,7 +106,6 @@ public sealed class PlayScenes(World world, SceneView view, AssetLibrary assets,
         view.ShowWorld();
         foreach (var (id, record) in added)
             if (view.Records.IsActive(id)) world.Put(id, record);
-        if (order.Mode == LoadSceneMode.Single && canvases.TryGetValue(order.Name, out var canvas)) CanvasShown?.Invoke(canvas);
         loaded[order.Name] = [.. added.Keys];
         names.Add(order.Name);
         Changed?.Invoke(added.Keys);
@@ -157,7 +152,6 @@ public sealed class PlayScenes(World world, SceneView view, AssetLibrary assets,
         {
             if (Find(name) is not { } path) return null;
             using var json = JsonDocument.Parse(File.ReadAllBytes(path));
-            canvases[name] = json.RootElement.TryGetProperty("ui", out var ui) ? ui.Clone() : default;
             return json.RootElement.GetProperty("scene").EnumerateObject().ToDictionary(p => p.Name, p => EntityRecord.Parse(p.Value));
         }
         catch (Exception e) when (e is IOException or JsonException or KeyNotFoundException or InvalidOperationException or UnauthorizedAccessException)

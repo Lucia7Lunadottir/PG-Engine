@@ -180,7 +180,8 @@ public sealed unsafe class AudioPlayer : IAudio, IDisposable
         }
         foreach (var (id, o) in owned)
         {
-            if (!o.Owner.IsNull && o.Owner.HasComponent<AudioSource>()) continue;
+            if (!o.Owner.IsNull && o.Owner.Enabled && o.Owner.HasComponent<AudioSource>()) continue;
+            if (!o.Owner.IsNull && o.Owner.HasComponent<AudioSource>()) o.Owner.GetComponent<AudioSource>().Started = false;        // включат — начнёт заново
             o.Voice?.Dispose();
             owned.Remove(id);
         }

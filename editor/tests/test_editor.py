@@ -10,7 +10,6 @@ from pg_editor.core import presets, scene_ops as so, schema
 from pg_editor.core.document import validate
 from pg_editor.scene.tools import TOOLS
 from helpers import drag, pony
-from pg_editor.core.ui_ops import layout_axis, offset_axis
 
 
 def test_create_undo_redo(win):
@@ -25,12 +24,13 @@ def test_create_undo_redo(win):
 
 def test_every_component_has_working_inspector(win):
     win.doc.select("scene", [pony(win)])
-    for name in schema.COMPONENTS:
-        if name not in win.doc.data["scene"][pony(win)]["components"]:
-            win.inspector.add_component(name)
+    i, names = pony(win), [n for n in schema.COMPONENTS if n != "RectTransform"]        # он прячет Transform и устроен иначе: test_canvas
+    item = win.doc.copy("scene", i)
+    item["components"] = {**{n: schema.defaults(schema.COMPONENTS[n]) for n in names}, **item["components"]}
+    win.doc.edit("x", "scene", {i: item})
     QApplication.processEvents()
     assert len(win.inspector.editors) == sum(
-        f.kind not in ("hidden", "header") for fields in schema.COMPONENTS.values() for f in fields)
+        f.kind not in ("hidden", "header") for name, fields in schema.COMPONENTS.items() if name != "RectTransform" for f in fields)
     path, editor = next(e for e in win.inspector.editors if list(e[0][-2:]) == ["RigidBody", "Mass"])
     editor.box.setValue(7.5)
     assert win.doc.data["scene"][pony(win)]["components"]["RigidBody"]["Mass"] == 7.5
@@ -71,36 +71,6 @@ def test_duplicate_subtree(win):
     assert new != a and sum(e["parent"] == new for e in win.doc.data["scene"].values()) == 1
 
 
-@pytest.mark.parametrize("anchor", ["Left", "Center", "Right", "Stretch"])
-def test_anchor_roundtrip(anchor):
-    start, size = layout_axis(anchor, 40, 200, 1280)
-    assert offset_axis(anchor, start, size, 1280) == 40
-
-
-def test_ui_mouse_move_resize_and_screen(win):
-    win.tabs.setCurrentIndex(2)
-    QApplication.processEvents()
-    view = win.tabs.currentWidget().view
-    i = view.add("Button")
-    item = view.items_by_id[i]
-    old = win.doc.copy("ui", i)
-    p = view.mapFromScene(item.mapToScene(item.rect.center()))
-    drag(view.viewport(), p, p + QPoint(60, 30))
-    moved = win.doc.copy("ui", i)
-    assert moved["x"] > old["x"] and moved["y"] > old["y"] and moved["w"] == old["w"]
-    p = view.mapFromScene(item.mapToScene(item.rect.bottomRight()))
-    drag(view.viewport(), p, p + QPoint(40, 40))
-    assert win.doc.data["ui"][i]["w"] > old["w"]
-    win.doc.undo.undo()
-    win.doc.undo.undo()
-    assert win.doc.data["ui"][i] == old
-    for key, value in (("anchor_x", "Right"), ("x", 32.0)):
-        win.doc.patch("x", "ui", i, [key], value)
-    count = win.doc.undo.count()
-    view.set_screen(1920, 1080)
-    assert item.x() + item.rect.width() == 1920 - 32 and win.doc.undo.count() == count
-
-
 def test_graph_rules(win):
     win.tabs.setCurrentIndex(4)
     QApplication.processEvents()
@@ -132,16 +102,16 @@ def test_save_load_and_bad_files(win, tmp_path, monkeypatch):
     assert scene.exists() and win.doc.path == str(scene) and not win.isWindowModified()
     for name in presets.PRESETS:
         presets.create(win.doc, name)
-    for tab in (2, 4, 5):
+    for tab in (4, 5):
         view = win.tabs.widget(tab).view
-        kinds = schema.UI_TYPES if tab == 2 else schema.GRAPHS[view.section]
+        kinds = schema.GRAPHS[view.section]
         for k in kinds:
-            view.add(k) if tab == 2 else view.add(k, QPointF())
+            view.add(k, QPointF())
     assert win.isWindowModified() and win.workspace.save() and not win.isWindowModified()
     expected = json.loads(json.dumps(win.doc.data))
     win.doc.reset()
     assert win.workspace.load(scene) and win.doc.data == expected
-    for bad in ("", "[]", '{"format":99}', '{"format":1,"scene":{"a":{}}}', '{"format":1,"ui":{"a":{"type":"Nope"}}}'):
+    for bad in ("", "[]", '{"format":99}', '{"format":1,"scene":{"a":{}}}'):
         f = tmp_path / "bad.pgscene"
         f.write_text(bad)
         assert not win.workspace.load(f) and win.doc.data == expected
@@ -177,8 +147,8 @@ def test_locales_complete():
     used = set()
     for f in kit.ROOT.rglob("*.py"):
         used |= set(re.findall(r'tr\(f?"([a-z_]+\.[a-z_.]+)"', f.read_text()))
-    used |= {f"preset.{p}" for p in presets.PRESETS} | {f"ui.{k}" for k in schema.UI_TYPES}
-    used |= {c.key for c in commands.EDIT + commands.ORGANIZE + commands.ARRANGE + commands.UI_ARRANGE + commands.PREFAB}
+    used |= {f"preset.{p}" for p in presets.PRESETS}
+    used |= {c.key for c in commands.EDIT + commands.ORGANIZE + commands.ARRANGE + commands.PREFAB}
     for tool in TOOLS:
         used |= {f"tool.{tool.name}", f"tool.{tool.name}.hint"} | {f"option.{f.name}" for f in tool.options}
     missing = {k for k in used if not k.endswith(".")} - tables["en"]

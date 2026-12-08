@@ -3,7 +3,7 @@ import json
 
 from PyQt6.QtGui import QVector3D
 
-from . import presets, transforms as tf
+from . import presets, rects, transforms as tf
 from .ground import height_at
 from .sections import SECTIONS
 
@@ -50,7 +50,7 @@ def reparent(doc, ids, target, where="into"):
     siblings[at:at] = ids
     changes = {}
     for order, i in enumerate(siblings):
-        changes[i] = tf.with_parent(scene, i, parent) if i in ids else doc.copy("scene", i)
+        changes[i] = (dict(rects.with_parent(scene, i, parent)) if rects.is_element(scene[i]) else tf.with_parent(scene, i, parent)) if i in ids else doc.copy("scene", i)
         changes[i]["order"] = order
     doc.edit("edit.move", "scene", changes)
 

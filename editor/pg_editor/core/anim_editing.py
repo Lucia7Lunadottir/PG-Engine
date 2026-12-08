@@ -32,6 +32,22 @@ class ClipEditing:
             clip = ac.set_key(clip, kind, "", time, list(place[kind]))
         self._write(clip)
 
+    # --- кривые ---------------------------------------------------------------------------
+    def keys(self, target):
+        track = ac.find(self.clip, *target) if self.clip and target else None
+        return track["keys"] if track else []
+
+    def set_mode(self, target, time, mode, merge=None):
+        self._write(ac.set_mode(self.clip, *target, time, mode), merge)
+
+    def drag_key(self, target, old, new, value, merge):
+        """Ключ тянут по кривой: меняются и время, и значение."""
+        clip = ac.move_key(self.clip, *target, old, new)
+        self._write(ac.set_key(clip, *target, new, value), merge)
+
+    def drop_key(self, target, time):
+        self._write(ac.remove_key(self.clip, *target, time))
+
     def _track(self, row):
         tracks = self.clip["tracks"] if self.clip else ()
         return (tracks[row]["kind"], tracks[row]["target"]) if row < len(tracks) else None

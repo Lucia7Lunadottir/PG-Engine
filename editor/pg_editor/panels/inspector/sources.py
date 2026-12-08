@@ -20,16 +20,13 @@ class SceneSource(Source):
     entity_header = True
 
     def groups(self, items):
+        flat = all("RectTransform" in item["components"] for item in items)
         for name in items[-1]["components"]:
+            if name == "Transform" and flat:
+                continue                    # у элемента интерфейса место другое
             fields = schema.COMPONENTS.get(name)
             if fields is not None and all(name in item["components"] for item in items):
-                yield Group(name, ("components", name), fields, None if name == "Transform" else name)
-
-
-class UiSource(Source):
-    def groups(self, items):
-        if len({item["type"] for item in items}) == 1:
-            yield Group(items[-1]["type"], (), schema.UI_TYPES[items[-1]["type"]], None)
+                yield Group(name, ("components", name), fields, None if name in ("Transform", "RectTransform") else name)
 
 
 class GraphSource(Source):
@@ -69,5 +66,4 @@ class DataSource(Source):
             yield Group(items[-1]["type"], ("values",), schema.DATA.get(items[-1]["type"], ()), None)
 
 
-SOURCES = {"mixer": NoSource(), "pages": NoSource(), "data": DataSource(), "controllers": NoSource(), "models": ModelSource(), "input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "ui": UiSource(),
-           "shader": GraphSource("shader"), "vfx": GraphSource("vfx")}
+SOURCES = {"mixer": NoSource(), "texts": NoSource(), "pages": NoSource(), "data": DataSource(), "controllers": NoSource(), "models": ModelSource(), "input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "shader": GraphSource("shader"), "vfx": GraphSource("vfx")}

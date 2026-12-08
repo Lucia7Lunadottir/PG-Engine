@@ -88,7 +88,7 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
         JsonNode? value = json.TryGetProperty(field, out var now) ? now.ValueKind switch
         {
             JsonValueKind.True or JsonValueKind.False => v.X > .5f,
-            JsonValueKind.Array => new JsonArray(v.X, v.Y, v.Z),
+            JsonValueKind.Array => now.GetArrayLength() == 2 ? new JsonArray(v.X, v.Y) : new JsonArray(v.X, v.Y, v.Z),
             JsonValueKind.String when now.GetString()!.StartsWith('#') => $"#{Byte(v.X):x2}{Byte(v.Y):x2}{Byte(v.Z):x2}",
             JsonValueKind.Number => v.X,
             _ => null,

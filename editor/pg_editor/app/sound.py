@@ -3,7 +3,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject
 
-from ..core import audio_mixer, presets
+from ..core import asset_meta, audio_mixer, presets
 from ..engine.sound import SoundLink
 
 SUFFIXES = (".wav", ".mp3", ".ogg", ".flac")
@@ -55,7 +55,9 @@ class SoundActions(QObject):
         """Щёлкнули по звуку в «Проекте»."""
         if Path(path).suffix.lower() not in SUFFIXES or not Path(path).is_file():
             return
-        view = self.window.inspector.show_sound(path)
+        meta = asset_meta.read(path)
+        loop = tuple(float(v) if isinstance(v := meta.get(k), (int, float)) else 0.0 for k in ("loop_start", "loop_end"))
+        view = self.window.inspector.show_sound(path, loop)
         if view is None:
             return
         self.view = view
@@ -63,11 +65,19 @@ class SoundActions(QObject):
         view.play_wanted.connect(self._play)
         view.stop_wanted.connect(self.link.silence)
         view.look_wanted.connect(self.link.look)
+        view.loop_changed.connect(self._set_loop)
         view.ask()
 
-    def _play(self, path, start):
+    def _play(self, path, start, loop):
         self.playing = path
-        self.link.play(path, start)
+        self.link.play(path, start, loop)
+
+    def _set_loop(self, path, start, end):
+        """Метки лежат в паспорте файла: действуют везде, где он играет по кругу."""
+        try:
+            asset_meta.write(path, loop_start=start, loop_end=end)
+        except OSError as error:
+            self.window.workspace.error("file.save_failed", error)
 
     def place(self, path, point):
         """Бросили звук на сцену: объект, который его играет."""

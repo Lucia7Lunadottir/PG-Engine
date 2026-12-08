@@ -5,7 +5,7 @@ using PG.Sounds;
 namespace PG.EditorHost;
 
 /// <summary>
-/// Послушать файл в редакторе. Туда: {"look": путь} — длина и картинка звука; {"play": путь, "from": секунды}; {"stop": true}.
+/// Послушать файл в редакторе. Туда: {"look": путь} — длина и картинка звука; {"play": путь, "from": секунды, "loop", "start", "end"}; {"stop": true}.
 /// Обратно: {"look", "length", "rate", "channels", "peaks"} и, пока играет, {"at": секунды}.
 /// </summary>
 public static class SoundServer
@@ -43,6 +43,6 @@ public static class SoundServer
             say(new { look = file, length = found?.Length ?? 0, rate = found?.Rate ?? 0, channels = found?.Channels ?? 0, peaks = found?.Peaks ?? [] });
         }
         if (c.Bool("stop", false)) listen.Stop();
-        if (c.Text("play", "") is { Length: > 0 } play) listen.Play(play, c.Float("from", 0));
+        if (c.Text("play", "") is { Length: > 0 } play) listen.Play(play, c.Float("from", 0), c.Bool("loop", false) ? (c.Float("start", 0), c.Float("end", 0)) : null);
     }
 }

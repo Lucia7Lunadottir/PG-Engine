@@ -54,6 +54,10 @@ QTreeView::item:selected, QTreeView::branch:selected { background: @accent%35@; 
 QPushButton#addComponent { padding: 6px 34px; }
 #hint { color: @subtext@; }
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox { background: @mantle@; color: @text@; border: 1px solid @surface1@; border-radius: 3px; padding: 3px 6px; min-height: 19px; selection-background-color: @accent@; selection-color: @on_accent@; }
+QPlainTextEdit#words { background: @mantle@; border: 1px solid @surface1@; border-radius: 4px; padding: 4px; }
+QPlainTextEdit#words:focus { border-color: @accent@; }
+QTableView { background: @base@; color: @text@; border: none; outline: none; gridline-color: @surface0@; selection-background-color: @accent%35@; selection-color: @text@; }
+QTableView::item { padding: 2px 8px; }
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus { border-color: @accent@; }
 QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QComboBox:disabled { color: @surface2@; }
 #card QDoubleSpinBox[axis="X"] { border-left: 3px solid #f0616d; }

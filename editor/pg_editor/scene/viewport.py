@@ -1,7 +1,7 @@
 """Окно сцены: рисует мир и передаёт мышь инструменту. Камера — правая, средняя кнопка и колесо."""
 import math
 
-from PyQt6.QtCore import QEvent, QPointF, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QPointF, Qt, pyqtSignal, QTimer
 from PyQt6.QtGui import QPainter, QVector3D
 from PyQt6.QtWidgets import QWidget
 
@@ -47,6 +47,7 @@ class Viewport(QWidget):
         if engine:
             engine.frame.connect(self._show_frame)
             engine.ready.connect(lambda _device: self._scene_changed())
+            engine.again.connect(lambda _m: QTimer.singleShot(150, self.refresh))
             engine.lost.connect(lambda _reason: self._show_frame(None))
 
     def _reset(self):

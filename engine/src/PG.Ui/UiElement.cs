@@ -91,6 +91,12 @@ public sealed class UiElement(string tag)
         Touch();
     }
 
+    /// <summary>Место на холсте; null — элемент страницы HTML.</summary>
+    public UiRect? Rect { get; set; }
+
+    /// <summary>Холст: посчитать вид заново. Зовётся, когда что-то изменилось.</summary>
+    public Func<UiElement, UiStyle>? Restyle { get; set; }
+
     /// <summary>Каким элемент станет, когда закончится плавный переход.</summary>
     internal UiStyle Target { get; set; } = UiStyle.Usual;
 
@@ -118,7 +124,7 @@ public sealed class UiElement(string tag)
     internal int Revision { get; private set; }
 
     /// <summary>Что-то изменилось: страницу надо разложить заново.</summary>
-    internal void Touch()
+    public void Touch()
     {
         for (var e = this; e is not null; e = e.Parent) e.Revision++;
     }
@@ -175,6 +181,21 @@ public sealed class UiElement(string tag)
     public void Unset(string attribute)
     {
         if (attributes.Remove(attribute)) Touch();
+    }
+
+    /// <summary>Заменить всех детей разом; те же самые — ничего не делает.</summary>
+    public void SetChildren(IReadOnlyList<UiElement> list)
+    {
+        if (children.SequenceEqual(list)) return;
+        foreach (var child in children) child.Parent = null;
+        children.Clear();
+        foreach (var child in list)
+        {
+            child.Parent?.children.Remove(child);
+            child.Parent = this;
+            children.Add(child);
+        }
+        Touch();
     }
 
     internal void Insert(int at, UiElement child)

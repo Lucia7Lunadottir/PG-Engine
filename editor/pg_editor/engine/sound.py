@@ -27,8 +27,9 @@ class SoundLink(QObject):
     def look(self, path):
         self.send(look=str(path))
 
-    def play(self, path, start=0.0):
-        self.send(play=str(path), **{"from": start})
+    def play(self, path, start=0.0, loop=None):
+        """loop — (начало, конец) петли в секундах: играть по кругу."""
+        self.send(play=str(path), **{"from": start}, **({"loop": True, "start": loop[0], "end": loop[1]} if loop else {}))
 
     def silence(self):
         if self.process:

@@ -1,11 +1,10 @@
-"""Интерфейс в игре: страницы HTML и вкладка «Интерфейс»."""
+"""Интерфейс в игре: страницы HTML."""
 import pytest
 from PyQt6.QtCore import QEvent, QPointF, Qt
 from PyQt6.QtGui import QMouseEvent
 from PyQt6.QtWidgets import QApplication
 
 from pg_editor.core import presets
-from test_assets import png
 from test_engine import built, wait
 from test_play import errors, game, pause, play                  # noqa: F401
 
@@ -93,30 +92,3 @@ def test_missing_page_is_told(page):
     play(win)
     wait(lambda: errors(win), 20000)
     assert "нет.html" in errors(win)[0]
-
-
-@built
-def test_canvas_tab_is_drawn_and_calls_events(page, tmp_path):
-    win, item = page
-    win.doc.edit("x", "scene", {item: None})
-    png(tmp_path / "Textures/blue.png", (0, 0, 255))
-    ui = win.tabs.widget(2).view
-    button, bar, image = ui.add("Button"), ui.add("ProgressBar"), ui.add("Image")
-    for i, values in ((button, {"anchor_x": "Stretch", "anchor_y": "Top", "x": 0, "y": 0, "h": 400, "radius": 0, "color": "#ff0000", "text": ""}),
-                      (bar, {"anchor_x": "Stretch", "anchor_y": "Bottom", "x": 0, "y": 0, "h": 100, "radius": 0, "color": "#00ff00", "value": .5}),
-                      (image, {"anchor_x": "Center", "anchor_y": "Bottom", "x": 0, "y": 150, "w": 200, "h": 200, "source": "Textures/blue.png"})):
-        win.doc.edit("x", "ui", {i: {**win.doc.copy("ui", i), **values}})
-    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
-    win.doc.select("scene", [pony])
-    win.inspector.add_component("Menu3")
-    win.doc.patch("x", "ui", button, ["on_click"], [{"object": pony, "call": "Menu3.Press", "value": 3}])
-    play(win)
-    view = win.game_view
-    wait(lambda: view.image is not None and color(view, .5, .1).red() > 200, 20000)
-    assert color(view, .2, .97).green() > 200 and color(view, .8, .97).green() < 200 and color(view, .5, .7).blue() > 200
-    for kind in (QEvent.Type.MouseMove, QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
-        mouse(view, kind, .5, .1)
-        pause(200)
-    wait(lambda: any("PRESS 3 1" in x for _l, x in win.lines), 15000)
-    win.doc.patch("x", "ui", button, ["color"], "#0000ff")       # правка на вкладке видна в идущей игре
-    wait(lambda: color(view, .5, .3).blue() > 150, 15000)

@@ -387,6 +387,44 @@ public sealed class AudioTests : IDisposable
         Assert.True(Loud() > .2f);
     }
 
+    /// <summary>Сколько раз в секунду волна пересекает ноль: по этому видно, какая часть файла звучит.</summary>
+    private float Pitch(float seconds)
+    {
+        Hear(seconds);
+        var all = player.Device!.Heard;
+        int crossings = 0;
+        for (int i = 2; i < all.Length; i += 2)
+            if (all[i - 2] <= 0 && all[i] > 0) crossings++;
+        return crossings / (all.Length / 2 / 48000f);
+    }
+
+    [Theory]
+    [InlineData("tune.wav", false)]
+    [InlineData("long.wav", true)]          // такой читается с диска по ходу
+    public void IntroPlaysOnceThenOnlyTheLoop(string name, bool isLong)
+    {
+        float intro = isLong ? 20 : 1, loop = 1;
+        using (var w = new BinaryWriter(File.Create(Path.Combine(folder, name))))
+        {
+            int n = (int)(48000 * (intro + loop + 1));       // вступление 300 Гц, петля 900 Гц, хвост 2400 Гц, его слышно быть не должно
+            w.Write("RIFF"u8); w.Write(36 + n * 2); w.Write("WAVEfmt "u8); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(48000); w.Write(96000); w.Write((short)2); w.Write((short)16); w.Write("data"u8); w.Write(n * 2);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / 48000f, hz = t < intro ? 300 : t < intro + loop ? 900 : 2400;
+                w.Write((short)(MathF.Sin(t * MathF.Tau * hz) * 16000));
+            }
+        }
+        File.WriteAllText(Path.Combine(folder, name + ".meta"), FormattableString.Invariant($"{{\"loop_start\":{intro},\"loop_end\":{intro + loop}}}"));
+        Put("a", $"\"AudioSource\":{{\"Clip\":\"{name}\",\"Loop\":true,{Flat}}}");
+        Assert.InRange(Pitch(.5f), 200, 400);
+        Hear(intro - .3f);
+        for (int i = 0; i < 8; i++)
+        {
+            float hz = Pitch(.45f);
+            Assert.True(hz is > 750 and < 1050, $"через {i * .45f} с слышно {hz} Гц");
+        }
+    }
+
     [Fact]
     public void PictureOfSound()
     {

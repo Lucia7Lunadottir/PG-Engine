@@ -1,5 +1,5 @@
 """Готовые объекты для меню «Создать»: имя -> компоненты и нестандартные значения."""
-from . import schema
+from . import schema, ui_presets
 from .document import new_id
 
 
@@ -31,6 +31,7 @@ GROUPS = {
     "world": {
         "terrain": ("Terrain", {"Terrain": {}}),
         "door": ("Door", {"Transform": {"Position": [0, 1, 0], "Scale": [1, 2, 0.1]}, "MeshRenderer": {"Mesh": "Cube", "Color": "#a8794f"}, "Collider": {}, "Door": {}}),
+        "nav_mesh": ("Navigation", {"NavMesh": {}}),
         "tree": ("Tree", {"MeshRenderer": {"Mesh": "Tree", "Color": "#5fa36a"}, "ShadowProxy": {"Shape": "Tree"}}),
     },
     "camera": {
@@ -56,10 +57,12 @@ GROUPS = {
         "pony": ("Pony", {"MeshRenderer": {"Mesh": "Pony"}, "Rig": {}, "Collider": {"Shape": "Capsule"}}),
         "hero3": _hero("ThirdPersonMovement"),
         "hero1": _hero("FirstPersonMovement"),
+        "walker": ("Walker", {"MeshRenderer": {"Mesh": "Pony", "Color": "#c9822f"}, "NavAgent": {}}),
         "particles": ("Particles", {"ParticleSystem": {}}),
         "crowd": ("Crowd", {"Crowd": {}, "MeshRenderer": {"Mesh": "Pony"}, "VatAnimation": {}}),
     },
 }
+GROUPS["ui"] = {name: (spec[0], spec[1]) for name, spec in ui_presets.ELEMENTS.items()}
 PRESETS = {name: preset for group in GROUPS.values() for name, preset in group.items()}
 
 
@@ -92,6 +95,8 @@ CHILDREN = {"vcam_rail": [("empty", f"Point {n + 1}", [n * 4 - 6, 3, 8 - abs(n *
 
 
 def create(doc, preset, parent=None):
+    if preset in ui_presets.ELEMENTS:
+        return ui_presets.create(doc, preset, parent)
     if preset not in CHILDREN:
         return add(doc, make(doc, preset, parent))
     root, records = new_id(), {}

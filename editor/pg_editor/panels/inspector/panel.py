@@ -18,6 +18,7 @@ from .sources import SOURCES
 from .layer_row import LayerRow
 from .model_contents import ModelContents
 from .prefab_bar import PrefabBar
+from .rect_card import RectCard
 from .sound_view import SoundView
 
 MERGE_TIME = .8                 # секунд: правки одного поля подряд (колесо, перетаскивание) — одна отмена
@@ -183,11 +184,11 @@ class InspectorPanel(QScrollArea):
         self.ids, self.cards, self.signature = [], [], None
         self.setWidget(page)
 
-    def show_sound(self, path):
+    def show_sound(self, path, loop):
         """Щёлкнули по звуку в «Проекте»: показать волну. None — «Свойства» закреплены."""
         if self.locked:
             return None
-        view = SoundView(path)
+        view = SoundView(path, loop)
         self.ids, self.cards, self.signature = [], [], None
         self.setWidget(view)
         return view
@@ -198,7 +199,7 @@ class InspectorPanel(QScrollArea):
         self.refresh()
 
     def _card(self, group):
-        card, ids = ComponentCard(group, self, group.title in self.folded), list(self.ids)
+        card, ids = (RectCard if group.title == "RectTransform" else ComponentCard)(group, self, group.title in self.folded), list(self.ids)
         card.edited.connect(lambda path, value: self._patch(ids, path, value))
         card.ready_set.connect(lambda path, values: self._apply_set(ids, path, values))
         card.action.connect(lambda what, name: self._component_action(ids, what, name))
@@ -234,7 +235,7 @@ class InspectorPanel(QScrollArea):
 
     def _apply_set(self, ids, path, values):
         records = self.doc.data[self.section]
-        self.doc.edit("change", self.section, {i: replaced(records[i], path, {**_at(records[i], path), **values}) for i in ids if i in records})
+        self.doc.edit("change", self.section, {i: replaced(records[i], path, {**_at(records[i], path), **values}) for i in ids if i in records}, self._merge_key((tuple(ids), path, tuple(values))))
 
     def _add_menu(self, button):
         scene = self.doc.data["scene"]

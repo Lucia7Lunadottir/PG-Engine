@@ -2,14 +2,16 @@
 import time as clock
 
 from PyQt6.QtCore import QTimer, pyqtSignal
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QInputDialog, QLabel, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QInputDialog, QLabel, QPushButton, QScrollArea, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
-from ...core import anim_clip as ac, anim_fields, clips
+from ...core import anim_clip as ac, anim_fields
+from ...core.schema import Field
 from ...core.anim_editing import ClipEditing
 from ...kit import call, tr
-from ...widgets.fields import _Combo
+from ...widgets.curves import CurveView
 from ...widgets.icons import set_icon
 from ...widgets.number_box import FloatBox
+from ...widgets.reference_fields import ClipEditor
 from ...widgets.timeline import Timeline
 from .targets import AnimTargets
 
@@ -51,15 +53,21 @@ class AnimationPanel(QWidget):
         row = QHBoxLayout()
         row.setContentsMargins(8, 4, 8, 4)
         row.setSpacing(6)
-        self.combo = _Combo()
-        self.combo.setMinimumWidth(200)
-        self.combo.activated.connect(lambda i: self.open(self.combo.itemData(i)))
-        row.addWidget(self.combo)
+        self.chooser = ClipEditor(Field("Clip", "clip", ""))            # окно с поиском, а не список
+        self.chooser.attach(self)
+        self.chooser.setFixedWidth(240)
+        self.chooser.edited.connect(self.open)
+        row.addWidget(self.chooser)
         self._button(row, "plus", "anim.new", self.new_wanted.emit)
         self._button(row, "to_start", "anim.to_start", lambda: self.seek(0.0))
         self.play = self._button(row, "play", "anim.play", self.toggle)
         self.add = self._button(row, "key", "anim.key", self.add_key)
         self.flag = self._button(row, "flag", "anim.add_event", self._ask_event)
+        self.curvy = QPushButton()
+        self.curvy.setCheckable(True)
+        call(self.curvy.setText, tr("anim.curves"))
+        self.curvy.toggled.connect(lambda on: self.sheets.setCurrentIndex(1 if on else 0))
+        row.addWidget(self.curvy)
         self.now, self.long, self.loop = FloatBox(0, 600), FloatBox(.05, 600), QCheckBox()
         self.now.valueChanged.connect(self.seek)
         self.long.valueChanged.connect(lambda v: self.edit.change({"length": v}))
@@ -88,7 +96,12 @@ class AnimationPanel(QWidget):
         scroll.setWidget(self.lane)
         split = QSplitter()
         split.addWidget(self.targets)
-        split.addWidget(scroll)
+        self.curves, self.sheets = CurveView(self.edit), QStackedWidget()
+        self.curves.scrubbed.connect(self.seek)
+        self.curves.edited.connect(self._show)
+        self.sheets.addWidget(scroll)
+        self.sheets.addWidget(self.curves)
+        split.addWidget(self.sheets)
         split.setSizes([260, 700])
         split.setStretchFactor(1, 1)
         return split
@@ -150,7 +163,7 @@ class AnimationPanel(QWidget):
 
     # --- показать ----------------------------------------------------------------------------------
     def refresh(self):
-        self._fill_combo()
+        self.chooser.set_value(self.clip)
         own = self.own
         if own:
             self.length = own["length"]
@@ -167,19 +180,11 @@ class AnimationPanel(QWidget):
         able = bool(self.own and self.item)
         self.targets.fill(self.joints if able else None, self.shapes, [name for name, _f in anim_fields.of(self.doc, self.project, self.item)] if able else ())
         self._show_value()
-
-    def _fill_combo(self):
-        found = ["", *(clips.in_project(self.project) if self.project else ())]
-        if self.clip not in found:
-            found.append(self.clip)
-        if [self.combo.itemData(i) for i in range(self.combo.count())] != found:
-            self.combo.clear()
-            for clip in found:
-                self.combo.addItem(clips.title(clip) if clip else "—", clip)
-        self.combo.setCurrentIndex(found.index(self.clip))
+        self.curves.show_track(self.target, self.length)
 
     def _pick(self, target):
         self.target = tuple(target) if target else None
+        self.curves.show_track(self.target, self.length)
         self._show_value()
 
     def _show_value(self):
@@ -213,6 +218,7 @@ class AnimationPanel(QWidget):
     def seek(self, time):
         self.time = min(max(0.0, time), self.length)
         self.lane.show_time(self.time)
+        self.curves.show_time(self.time)
         self.now.blockSignals(True)
         self.now.setValue(self.time)
         self.now.blockSignals(False)

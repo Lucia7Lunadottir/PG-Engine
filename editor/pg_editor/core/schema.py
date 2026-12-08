@@ -56,7 +56,6 @@ SETTINGS = {page: _fields(raw) for page, raw in _load("settings.json").items()} 
 COMPONENT_PRESETS = _load("component_presets.json")      # готовые наборы значений: кнопки в «Свойствах»
 COMPONENT_NEEDS = _load("component_needs.json")          # что добавляется вместе с компонентом
 COMPONENTS = {name: _fields(raw) for name, raw in _load("components.json").items()}
-UI_TYPES = {name: _fields(raw) for name, raw in _load("ui.json").items()}
 GRAPHS = {"shader": _nodes("shader_nodes.json"), "vfx": _nodes("vfx_nodes.json")}
 
 
@@ -83,8 +82,8 @@ def compatible(source, target):
 
 def valid(value, field):
     number = isinstance(value, (int, float)) and not isinstance(value, bool)
-    if field.kind == "vec3":
-        return isinstance(value, list) and len(value) == 3 and all(
+    if field.kind in ("vec2", "vec3"):
+        return isinstance(value, list) and len(value) == int(field.kind[-1]) and all(
             isinstance(n, (int, float)) and not isinstance(n, bool) for n in value)
     return number if field.kind == "float" else type(value) is type(field.default)
 
@@ -102,7 +101,8 @@ SHADERS = {}                    # файл .pgshader -> поля, которые
 DATA = {}                       # классы файлов .pgdata: имя -> поля
 BEHAVIOURS = {}                 # скрипты состояний аниматора из C#-кода проекта: имя класса -> поля
 # что умеют вызывать события: компонент -> {метод: что ему нужно}. Object — у любого объекта
-BUILT_IN_CALLS = {"Object": {"Destroy": "", "LoadScene": "str"}, "Animator": {"SetTrigger": "str", "Play": "int"},
+BUILT_IN_CALLS = {"Object": {"Destroy": "", "LoadScene": "str", "SetLanguage": "str"}, "Animator": {"SetTrigger": "str", "Play": "int"},
+                  "NavAgent": {"ResetPath": ""},
                   "AudioSource": {"Play": "", "Stop": "", "Pause": "", "UnPause": "", "PlayClip": "str"}}
 CALLS = dict(BUILT_IN_CALLS)
 _STATE, _DATA, _CALLS = "state:", "data:", "calls:"

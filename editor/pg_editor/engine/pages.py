@@ -35,7 +35,7 @@ class PageLink(QObject):
                 answer = json.loads(bytes(self.process.readLine()))
             except ValueError:
                 continue
-            if "elements" in answer:
+            if "elements" in answer or "boxes" in answer:
                 self.laid.emit(answer)
             if self.wanted:
                 self.ask(**self.wanted)

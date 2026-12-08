@@ -3,8 +3,9 @@ import logging
 from pathlib import Path
 
 from PyQt6.QtCore import QObject
-from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtGui import QGuiApplication, QImage
 
+from ..core import rects, ui_presets
 from ..engine.pages import PageLink
 from ..kit import tr
 from ..panels.project.panel import free_path
@@ -32,11 +33,14 @@ class PageActions(QObject):
         """show() — переключиться на вкладку."""
         super().__init__(workspace)
         self.doc, self.workspace, self.designer, self.show, self.link = doc, workspace, designer, show, PageLink()
+        self.canvas_link = PageLink()
+        self.canvas_link.laid.connect(designer.model.laid)
         self.loaded = {}                # что было в файле, когда его прочитали
         QGuiApplication.instance().applicationStateChanged.connect(self.look_at_disk)
         self.model = designer.pages.model
         self.model.wanted.connect(self._lay)
-        self.link.laid.connect(self.model.laid)
+        self.link.laid.connect(self._laid)
+        designer.model.wanted.connect(self._lay_canvas)
         designer.page_wanted.connect(self.open_key)
         designer.new_page.connect(self.new)
         workspace.project_opened.connect(lambda _folder: self.open_key(""))
@@ -56,6 +60,25 @@ class PageActions(QObject):
         w, h = self.designer.pages.view.screen_size
         self.link.ask(html=html, file=self.model.file, project=str(self.project), width=w, height=h)
 
+    def _lay_canvas(self, message):
+        self.canvas_link.ask(project=str(self.project) if self.workspace.project else "", **message)
+
+    def _laid(self, answer):
+        self.model.laid(answer)
+
+    def drop_picture(self, path, x, y):
+        """Бросили картинку на холст: новый Image её размера."""
+        if not self.workspace.project:
+            return self.workspace.explain("assets.no_project")
+        path, picture = Path(path).resolve(), QImage(path)
+        if not path.is_relative_to(self.project) or picture.isNull():
+            return
+        w, h = float(picture.width()), float(picture.height())
+        item = ui_presets.create(self.doc, "ui_image", values={"Image": {"Sprite": path.relative_to(self.project).as_posix()}, "RectTransform": {"Size": [w, h]}})
+        model = self.designer.model
+        rect = rects.placed(self.doc.data["scene"][item]["components"]["RectTransform"], (x - w / 2, y - h / 2, w, h), model.parent_box(item))
+        self.doc.patch("edit.create", "scene", item, ["components", "RectTransform"], rect)
+
     def open(self, path):
         self.open_key(Path(path).resolve().relative_to(self.project).as_posix())
         self.show()
@@ -69,7 +92,7 @@ class PageActions(QObject):
                 self.workspace.error("file.open_failed", error)
                 key = ""
         if key:
-            self.doc.select("ui", [])           # Delete на странице не должен убрать невидимое с холста
+            self.doc.select("scene", [])        # Delete на странице не должен убрать невидимое со сцены
         self.designer.show_pages(self.files(), key)
         self.model.open(key)
 
@@ -124,3 +147,4 @@ class PageActions(QObject):
 
     def stop(self):
         self.link.stop()
+        self.canvas_link.stop()

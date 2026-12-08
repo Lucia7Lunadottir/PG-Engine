@@ -28,7 +28,7 @@ def transform(win, i):
 
 
 def key(command_key):
-    return next(c for c in commands.EDIT + commands.ORGANIZE + commands.ARRANGE + commands.UI_ARRANGE
+    return next(c for c in commands.EDIT + commands.ORGANIZE + commands.ARRANGE
                 if c.key == command_key)
 
 
@@ -293,17 +293,3 @@ def test_search_shows_parents(win):
     assert not hidden[tree] and not hidden[folder] and hidden[pony(win)]
     win.hierarchy.search.clear()
     assert not any(item.isHidden() for item in win.hierarchy.items.values())
-
-
-def test_ui_pin_and_restack(win):
-    win.tabs.setCurrentIndex(2)
-    view = win.tabs.currentWidget().view
-    a, b = view.add("Panel"), view.add("Button")
-    win.doc.select("ui", [a])
-    win.run(key("ui.pin_right"))
-    win.run(key("ui.pin_bottom"))
-    item = view.items_by_id[a]
-    assert (item.x() + item.rect.width(), item.y() + item.rect.height()) == view.screen_size
-    win.run(key("ui.front"))
-    assert [i for i, _ in win.doc.ordered("ui")] == [b, a]
-    win.run(key("arrange.drop"))        # команда сцены на вкладке интерфейса молчит

@@ -1,8 +1,8 @@
 """Дизайнер страницы HTML: список элементов и экран. Свойства (styles) стоят в общей панели «Свойства»."""
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QHBoxLayout, QPushButton, QSplitter, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QSplitter, QVBoxLayout, QWidget
 
-from ...kit import call, tr
+from ...widgets.add_menu import AddMenu
 from .model import SNIPPETS, PageModel
 from .styles import StyleForm
 from .tree import PageTree
@@ -29,11 +29,6 @@ class PageDesigner(QWidget):
         bar = QHBoxLayout()
         bar.setContentsMargins(12, 4, 12, 10)
         bar.setSpacing(6)
-        for kind in SNIPPETS:
-            button = QPushButton()
-            button.setObjectName("ready")
-            call(button.setText, tr(f"page.add_{kind}"))
-            button.clicked.connect(lambda _=False, k=kind: self.model.add(k))
-            bar.addWidget(button)
+        bar.addWidget(AddMenu([(k, f"page.add_{k}") for k in SNIPPETS], self.model.add))
         bar.addStretch()
         return bar

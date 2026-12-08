@@ -25,6 +25,7 @@ internal static unsafe partial class Native
     [LibraryImport(Library)] public static partial void pg_voice_set(int voice, VoiceDesc* d);
     [LibraryImport(Library)] public static partial void pg_voice_play(int voice, int on);
     [LibraryImport(Library)] public static partial void pg_voice_seek(int voice, float seconds);
+    [LibraryImport(Library)] public static partial void pg_voice_loop(int voice, float start, float end);
     [LibraryImport(Library)] public static partial int pg_voice_state(int voice);
     [LibraryImport(Library)] public static partial float pg_voice_time(int voice, float* length);
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)] public static partial float pg_sound_peaks(string path, float* to, int count, int* rate, int* channels);

@@ -7,7 +7,7 @@ namespace PG.EditorHost;
 /// <summary>Держит тела физики такими же, как объекты сцены.</summary>
 public sealed class ScenePhysics(World world, SceneView view)
 {
-    private static readonly string[] Matters = ["Collider", "RigidBody", "Terrain", "MeshRenderer", .. JointReader.Names, .. Characters.Names];
+    private static readonly string[] Matters = ["Collider", "RigidBody", "Terrain", "MeshRenderer", .. JointReader.Names, .. Characters.Bodies];
     private readonly PhysicsWorld physics = new();
     private readonly Dictionary<string, string> known = [];
 
@@ -25,6 +25,17 @@ public sealed class ScenePhysics(World world, SceneView view)
         Connect(id);
         foreach (var (other, record) in view.Records.With("Joint"))
             if (new ComponentReader(record.Components["Joint"]).Text("Connected", "") == id) Connect(other);
+    }
+
+    /// <summary>Объект включили или выключили: выключенного физика не замечает.</summary>
+    public void Switch(string id, bool on)
+    {
+        if (on) Update(id);
+        else if (world.Find(id) is { IsNull: false } entity)
+        {
+            physics.Remove(entity);
+            known.Remove(id);
+        }
     }
 
     /// <summary>Много объектов разом: соединения — когда тела есть у всех.</summary>
@@ -90,7 +101,7 @@ public sealed class ScenePhysics(World world, SceneView view)
 
     private ModelBox? BoxOf(string id) => BoxOf(view, id);
 
-    private static ModelBox? BoxOf(SceneView view, string id) => view.BoxOf(id) is { } box
+    internal static ModelBox? BoxOf(SceneView view, string id) => view.BoxOf(id) is { } box
         ? new ModelBox(new(box.Center.X, box.Center.Y, box.Center.Z), new(box.Extent.X * 2, box.Extent.Y * 2, box.Extent.Z * 2)) { Solid = () => SolidOf(view, id) }
         : null;
 

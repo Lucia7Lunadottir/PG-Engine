@@ -19,22 +19,26 @@ public readonly record struct UiDraw(UiBox Box, UiBox Clip, Vector4 Color)
     public float Spacing { get; init; }
     public bool Bold { get; init; }
     public bool Italic { get; init; }
+    public float Slice { get; init; }
+    public Vector4 Part { get; init; } = new(0, 0, 1, 1);
+    /// <summary>Поворот на экране; null — ровно.</summary>
+    public Matrix3x2? Turn { get; init; }
 }
 
 /// <summary>Превращает разложенную страницу в список того, что рисовать.</summary>
-internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> draws)
+internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> draws, IUiMeasure measure)
 {
     /// <summary>Что досталось от родителей: видимая часть, прозрачность, увеличение и сдвиг.</summary>
-    private readonly record struct Around(UiBox Clip, float Opacity, float Scale, Vector2 Move)
+    private readonly record struct Around(UiBox Clip, float Opacity, float Scale, Vector2 Move, Matrix3x2? Turn = null)
     {
         public UiBox Map(UiBox b) => new(b.X * Scale + Move.X, b.Y * Scale + Move.Y, b.Width * Scale, b.Height * Scale);
     }
 
     private const float Thumb = 6, Knob = 18, Track = 6, Tick = 6;
 
-    public void Paint(UiElement root)
+    public void Paint(UiElement root, float zoom)
     {
-        if (!root.Style.Hidden) Paint(root, new Around(new UiBox(0, 0, screen.X, screen.Y), 1, 1, default));
+        if (!root.Style.Hidden) Paint(root, new Around(new UiBox(0, 0, screen.X * zoom, screen.Y * zoom), 1, zoom, default));
     }
 
     private static Vector4 Dim(Vector4 color, float opacity) => color with { W = color.W * opacity };
@@ -46,20 +50,47 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
         if (s.Hidden || a.Opacity <= 0) return;
         if (s.Scale != 1 || s.Move != default)
         {
-            var middle = new Vector2(e.Box.X + e.Box.Width / 2, e.Box.Y + e.Box.Height / 2);
+            var middle = Middle(e);
             a = a with { Scale = a.Scale * s.Scale, Move = a.Move + a.Scale * (middle * (1 - s.Scale) + s.Move) };
         }
+        if (s.Turn != 0)
+        {
+            var pin = Middle(e) * a.Scale + a.Move;
+            var turn = Matrix3x2.CreateRotation(s.Turn * MathF.PI / 180, pin);
+            a = a with { Turn = a.Turn is { } up ? turn * up : turn };
+        }
         var box = a.Map(e.Box);
+        int first = draws.Count;
         Body(s, box, a);
         if (e.Tag == "progress") Progress(e, box, a);
-        if (UiControls.IsCheck(e) && e.Attributes.ContainsKey("checked"))
+        if (UiControls.IsCheck(e) && !s.OwnLook && e.Attributes.ContainsKey("checked"))
             draws.Add(new UiDraw(box.Inside(new UiEdges(Tick, Tick, Tick, Tick)), a.Clip, Dim(s.Color, a.Opacity)) { Radius = 3 });
-        if (UiControls.IsRange(e)) Range(e, box, a);
+        if (UiControls.IsRange(e) && !s.OwnLook) Range(e, box, a);
         var inside = s.Clips ? a with { Clip = a.Clip.Cut(box) } : a;
-        if (e.Children.Count == 0 && UiControls.Words(e).Length + (e.Focused ? 1 : 0) > 0) Words(e, inside);
+        if ((e.Children.Count == 0 || e.Rect is not null) && UiControls.Words(e).Length + (e.Focused ? 1 : 0) > 0) Words(e, inside);
+        if (a.Turn is not null)
+            for (int i = first; i < draws.Count; i++) draws[i] = draws[i] with { Turn = a.Turn };
         foreach (var child in e.Children) Paint(child, inside);
         if (s.Scrolls && e.Room > 0) Bar(e, box, a);
     }
+
+    /// <summary>Вокруг чего элемент растёт и вращается.</summary>
+    private static Vector2 Middle(UiElement e)
+    {
+        var pivot = e.Rect?.Pivot ?? new Vector2(.5f);
+        return new(e.Box.X + e.Box.Width * pivot.X, e.Box.Y + e.Box.Height * (1 - pivot.Y));
+    }
+
+    /// <summary>Картинка целиком внутри рамки, не искажаясь.</summary>
+    private UiBox Fit(UiStyle s, UiBox box)
+    {
+        var size = measure.Picture(s.Image);
+        if (!s.PreserveAspect || size.X <= 0 || size.Y <= 0) return box;
+        float k = Math.Min(box.Width / size.X, box.Height / size.Y);
+        return new UiBox(box.X + (box.Width - size.X * k) / 2, box.Y + (box.Height - size.Y * k) / 2, size.X * k, size.Y * k);
+    }
+
+    private static UiBox Cut(UiBox b, Vector4 part) => new(b.X + b.Width * part.X, b.Y + b.Height * part.Y, b.Width * (part.Z - part.X), b.Height * (part.W - part.Y));
 
     private void Body(UiStyle s, UiBox box, Around a)
     {
@@ -75,7 +106,8 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
         if (s.Background.W > 0 || s.Gradient is not null || s.Image.Length > 0 || border > 0)
         {
             var color = s.Image.Length > 0 && s.Background.W <= 0 ? Vector4.One : s.Background;
-            draws.Add(new UiDraw(box, a.Clip, Dim(color, a.Opacity)) { Gradient = s.Gradient, Opacity = a.Opacity, Radius = radius, Border = border, BorderColor = Dim(s.BorderColor.Left, a.Opacity), Image = s.Image });
+            if (s.Part.X < s.Part.Z && s.Part.Y < s.Part.W)
+                draws.Add(new UiDraw(Cut(Fit(s, box), s.Part), a.Clip, Dim(color, a.Opacity)) { Gradient = s.Gradient, Opacity = a.Opacity, Radius = radius, Border = border, BorderColor = Dim(s.BorderColor.Left, a.Opacity), Image = s.Image, Slice = s.Slice, Part = s.Part });
         }
         if (even) return;
         Side(b.Left, s.BorderColor.Left, box with { Width = b.Left * k });
@@ -117,10 +149,16 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
         var p = s.Padding.In(e.Parent?.Box.Width ?? e.Box.Width, screen);
         var inner = e.Box.Inside(new UiEdges(p.Left + s.Border.Left, p.Top + s.Border.Top, p.Right + s.Border.Right, p.Bottom + s.Border.Bottom));
         var lines = layout.Lines(e, inner.Width);
+        if (s.BestFit && Shrink(e, inner) is { } smaller)
+        {
+            e.Style = s = smaller;
+            lines = layout.Lines(e, inner.Width);
+        }
         float high = s.FontSize * s.LineHeight, y = inner.Y;
         // одинокая надпись во flex стоит так, как стоял бы ребёнок
         bool middle = e.Tag is "button" or "input" or "select" || s.Flex && (s.Row ? s.Align : s.Justify) == "center" || s is { Align: "center", Justify: "center" };
-        if (middle) y += Math.Max(0, (inner.Height - lines.Count * high) / 2);
+        if (s.TextHeight >= 0) y += (inner.Height - lines.Count * high) * s.TextHeight;
+        else if (middle) y += Math.Max(0, (inner.Height - lines.Count * high) / 2);
         var align = s.Flex && s.TextAlign == "left" && (s.Row ? s.Justify : s.Align) is "center" or "end" ? (s.Row ? s.Justify : s.Align) : s.TextAlign;
         bool hint = UiControls.IsText(e) && e.Get("value").Length == 0;
         var color = Dim(s.Color, a.Opacity * (hint ? .5f : 1));
@@ -133,6 +171,19 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
         if (!e.Focused || !UiControls.IsText(e)) return;
         var before = hint ? "" : UiControls.Words(e)[..Math.Clamp(e.Caret, 0, e.Get("value").Length)];
         draws.Add(new UiDraw(a.Map(new UiBox(inner.X + layout.Wide(e, before) + 1, inner.Y + (inner.Height - s.FontSize * 1.1f) / 2, 2, s.FontSize * 1.1f)), a.Clip, Dim(s.Color, a.Opacity)));
+    }
+
+    /// <summary>Уменьшать буквы, пока надпись не поместится. null — и так помещается.</summary>
+    private UiStyle? Shrink(UiElement e, UiBox inner)
+    {
+        var usual = e.Style;
+        for (float size = usual.FontSize; size > 6; size *= .92f)
+        {
+            e.Style = usual with { FontSize = size };
+            var lines = layout.Lines(e, inner.Width);
+            if (lines.Count * size * usual.LineHeight <= inner.Height + .5f && lines.All(l => layout.Wide(e, l) <= inner.Width + .5f)) return size == usual.FontSize ? null : e.Style;
+        }
+        return usual with { FontSize = 6 };
     }
 
     private void Line(UiBox box, string text, UiStyle s, Vector4 color, Around a)

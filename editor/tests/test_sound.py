@@ -101,6 +101,33 @@ def test_file_is_shown_and_listened(game, tmp_path):             # noqa: F811
 
 
 @built
+def test_loop_marks_are_kept_in_passport(game, tmp_path):        # noqa: F811
+    from pg_editor.core import asset_meta
+    from PyQt6.QtCore import QPointF
+    from helpers import drag
+    path = make_wave(tmp_path / "Audio/song.wav", seconds=4.0)
+    game.sound.show_file(str(path))
+    view = game.sound.view
+    wait(lambda: view.length)
+    assert view.wave.loop is None
+    view.on.click()
+    view.wave.resize(400, 110)
+    drag(view.wave, QPointF(0, 50), QPointF(100, 50))            # начало петли — на первую секунду
+    view.end.setValue(3.5)
+    meta = asset_meta.read(path)
+    assert abs(meta["loop_start"] - 1) < .05 and meta["loop_end"] == 3.5 and meta["guid"]
+    view.seam.click()
+    wait(lambda: view.wave.part > .7)
+    wait(lambda: 0 < view.wave.part < .5, 15000)                 # перескочил на начало петли
+    view.stop_wanted.emit()
+    game.sound.show_file(str(path))                              # открыли снова — метки на месте
+    wait(lambda: game.sound.view.length)
+    assert game.sound.view.loop[1] == 3.5
+    game.sound.view.on.click()
+    assert asset_meta.read(path)["loop_end"] == 0
+
+
+@built
 def test_broken_file_is_told(game, tmp_path):                    # noqa: F811
     (tmp_path / "bad.mp3").write_text("нет")
     game.sound.show_file(str(tmp_path / "bad.mp3"))

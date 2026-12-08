@@ -40,7 +40,7 @@ public static class PageServer
             try
             {
                 using var json = JsonDocument.Parse(line);
-                answer = Lay(new ComponentReader(json.RootElement.Clone()));
+                answer = Answer(json.RootElement.Clone());
             }
             catch (Exception e) when (e is JsonException or IOException or InvalidOperationException or ArgumentException)
             {
@@ -49,6 +49,17 @@ public static class PageServer
             output.WriteLine(JsonSerializer.Serialize(answer));
             output.Flush();
         }
+    }
+
+    private static object Answer(JsonElement request)
+    {
+        var r = new ComponentReader(request);
+        if (r.Text("canvas", "").Length == 0) return Lay(r);
+        var project = r.Text("project", "");
+        string? Find(string name) => Path.Combine(project, name) is var path && File.Exists(path) ? path : null;
+        var ruler = new Ruler(Find);
+        ruler.Font.Files = new UiFonts(() => project).Read;
+        return CanvasServer.Lay(request, ruler, Find);
     }
 
     private static object Lay(ComponentReader r)
@@ -75,12 +86,12 @@ public static class PageServer
 
     private static float[] Color(Vector4 c) => [c.X, c.Y, c.Z, c.W];
 
-    private static float[] Box(UiBox b) => [b.X, b.Y, b.Width, b.Height];
+    internal static float[] Box(UiBox b) => [b.X, b.Y, b.Width, b.Height];
 
-    private static object Show(UiDraw d, Func<string, string?> find) => new
+    internal static object Show(UiDraw d, Func<string, string?> find) => new
     {
         box = Box(d.Box), clip = Box(d.Clip), color = Color(d.Color), radius = d.Radius, border = d.Border, edge = Color(d.BorderColor), soft = d.Soft, opacity = d.Opacity,
-        image = d.Image.Length > 0 ? find(d.Image) ?? "" : "", text = d.Text, size = d.FontSize, bold = d.Bold, italic = d.Italic, font = d.Font, spacing = d.Spacing,
+        image = d.Image.Length > 0 ? find(d.Image) ?? "" : "", text = d.Text, size = d.FontSize, bold = d.Bold, slice = d.Slice, part = Color(d.Part), turn = d.Turn is { } t ? new[] { t.M11, t.M12, t.M21, t.M22, t.M31, t.M32 } : null, italic = d.Italic, font = d.Font, spacing = d.Spacing,
         gradient = d.Gradient is { } g ? new { radial = g.Radial, stops = g.Stops.Select(s => new { at = s.At, color = Color(s.Color) }), angle = g.Angle, center = new[] { g.Center.X, g.Center.Y } } : null,
     };
 }

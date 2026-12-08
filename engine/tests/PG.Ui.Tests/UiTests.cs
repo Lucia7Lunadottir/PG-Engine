@@ -366,6 +366,89 @@ public sealed class UiTests
         Assert.Equal("b", doc.At(new(10, 10))!.Id);
     }
 
+    // --- холст -----------------------------------------------------------------------------------------
+    private static UiElement Rect(UiElement parent, float w, float h, Action<UiRect>? set = null, string text = "")
+    {
+        var e = new UiElement("div") { Rect = new UiRect { Size = new(w, h) }, Text = text, Restyle = _ => UiStyle.Usual with { FontSize = 20, LineHeight = 1 } };
+        set?.Invoke(e.Rect);
+        parent.Add(e);
+        return e;
+    }
+
+    private static UiDocument Canvas(Action<UiElement> fill, float w = 1920, float h = 1080, float scale = 1)
+    {
+        var root = new UiElement("body") { Rect = new UiRect() };
+        fill(root);
+        var doc = new UiDocument(new UiPage(root, []) { Scaler = _ => scale }, new Ruler());
+        doc.Draw(new(w, h));
+        return doc;
+    }
+
+    [Theory]
+    [InlineData(.5f, .5f, .5f, .5f, 0, 0, 860, 515)]        // середина
+    [InlineData(0, 1, 0, 1, 10, -20, 10, 20)]               // верхний левый угол, точка — он же
+    [InlineData(1, 0, 1, 0, -10, 20, 1710, 1010)]           // нижний правый
+    public void AnchorsAndPivot(float ax, float ay, float px, float py, float x, float y, float left, float top)
+    {
+        UiElement? e = null;
+        Canvas(root => e = Rect(root, 200, 50, r => (r.AnchorMin, r.AnchorMax, r.Pivot, r.Position) = (new(ax, ay), new(ax, ay), new(px, py), new(x, y))));
+        Assert.Equal(new UiBox(left, top, 200, 50), e!.Box);
+    }
+
+    [Fact]
+    public void StretchedFollowsParentAndScreenScales()
+    {
+        UiElement? e = null;
+        Canvas(root => e = Rect(root, -40, -60, r => (r.AnchorMin, r.AnchorMax) = (Vector2.Zero, Vector2.One)), 960, 540, .5f);
+        Assert.Equal(new UiBox(20, 30, 1880, 1020), e!.Box);
+    }
+
+    [Fact]
+    public void ColumnControlsAndExpands()
+    {
+        UiElement? a = null, b = null, column = null;
+        Canvas(root =>
+        {
+            column = Rect(root, 400, 500, r => (r.AnchorMin, r.AnchorMax, r.Pivot, r.Group, r.Padding, r.Spacing, r.ControlWidth, r.ExpandWidth, r.ControlHeight) = (new(0, 1), new(0, 1), new(0, 1), UiGroup.Column, new UiEdges(10, 20, 30, 40), new(5), true, true, true));
+            a = Rect(column, 1, 1, text: "абв");
+            b = Rect(column, 1, 1, r => r.Flexible = new(-1, 1));
+        });
+        Assert.Equal(new UiBox(10, 20, 360, 20), a!.Box);
+        Assert.Equal(new UiBox(10, 45, 360, 415), b!.Box);          // занял всё, что осталось
+    }
+
+    [Fact]
+    public void FitterHugsContentAndGridWraps()
+    {
+        UiElement? grid = null, text = null;
+        var cells = new List<UiElement>();
+        Canvas(root =>
+        {
+            text = Rect(root, 5, 5, r => (r.FitWidth, r.FitHeight) = (true, true), "слово");
+            grid = Rect(root, 320, 10, r => (r.AnchorMin, r.AnchorMax, r.Pivot, r.Group, r.Cell, r.Spacing, r.FitHeight) = (new(0, 1), new(0, 1), new(0, 1), UiGroup.Grid, new(100, 50), new(10), true));
+            for (int i = 0; i < 4; i++) cells.Add(Rect(grid, 1, 1));
+        });
+        Assert.Equal((51, 20), (text!.Box.Width, text.Box.Height));
+        Assert.Equal(new UiBox(0, 0, 320, 110), grid!.Box);
+        Assert.Equal(new UiBox(0, 60, 100, 50), cells[3].Box);
+    }
+
+    [Fact]
+    public void HiddenIsSkippedByGroupAndMouse()
+    {
+        UiElement? a = null, b = null;
+        var doc = Canvas(root =>
+        {
+            var row = Rect(root, 400, 100, r => (r.AnchorMin, r.AnchorMax, r.Pivot, r.Group) = (new(0, 1), new(0, 1), new(0, 1), UiGroup.Row));
+            a = Rect(row, 100, 100);
+            a.Restyle = _ => UiStyle.Usual with { Hidden = true, Solid = true };
+            b = Rect(row, 100, 100);
+            b.Restyle = _ => UiStyle.Usual with { Solid = true };
+        });
+        Assert.Equal(0, b!.Box.X);
+        Assert.Equal(b, doc.At(new(50, 50)));
+    }
+
     [Fact]
     public void ElementsKnowTheirPlaceInText()
     {

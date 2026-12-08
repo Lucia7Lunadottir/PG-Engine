@@ -5,6 +5,24 @@
   "copyright": "(c) .NET Foundation and Contributors. All rights reserved.",
   "url": "https://github.com/CommunityToolkit/dotnet"
  },
+ "DotRecast.Core": {
+  "license": "Zlib",
+  "authors": "Mikko Mononen, Choi Ikpil",
+  "copyright": "Copyright (c) 2015 Mikko Mononen, Piotr Piastucki, Choi Ikpil",
+  "url": "https://github.com/ikpil/DotRecast"
+ },
+ "DotRecast.Detour": {
+  "license": "Zlib",
+  "authors": "Mikko Mononen, Choi Ikpil",
+  "copyright": "Copyright (c) 2015 Mikko Mononen, Piotr Piastucki, Choi Ikpil",
+  "url": "https://github.com/ikpil/DotRecast"
+ },
+ "DotRecast.Recast": {
+  "license": "Zlib",
+  "authors": "Mikko Mononen, Choi Ikpil",
+  "copyright": "Copyright (c) 2015 Mikko Mononen, Piotr Piastucki, Choi Ikpil",
+  "url": "https://github.com/ikpil/DotRecast"
+ },
  "Friflo.Engine.ECS": {
   "license": "MIT",
   "authors": "Ullrich Praetz",

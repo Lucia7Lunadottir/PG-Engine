@@ -31,6 +31,9 @@ static GameCode Engine()
     Characters.AddTo(code);
     Animators.AddTo(code);
     AudioComponents.AddTo(code);
+    CanvasComponents.AddTo(code);
+    NavComponents.AddTo(code);
+    LanguageComponents.AddTo(code);
     PG.Cameras.CameraComponents.AddTo(code);
     return code;
 }

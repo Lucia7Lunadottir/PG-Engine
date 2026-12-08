@@ -72,6 +72,89 @@ def test_keys_edit_undo_and_save(door, tmp_path):
     assert len(ac.find(panel.own, "Position", "")["keys"]) == 1
 
 
+def keyed(panel, values=((0, 0.0), (.5, 4.0), (1.0, 0.0))):
+    for time, x in values:
+        panel.edit.set_value(("Position", ""), time, [x, .5, 0.0])
+    panel._pick(("Position", ""))
+    panel.refresh()
+    panel.curves.resize(700, 260)
+    return panel.curves
+
+
+@pytest.mark.parametrize("mode,quarter", [("", 2.0), ("linear", 2.0), ("step", 0.0), ({"in": [0, 0, 0], "out": [16, 0, 0]}, 3.0)])
+def test_curve_shapes(door, mode, quarter):
+    panel = door.animation
+    keyed(panel)
+    panel.edit.set_mode(("Position", ""), 0, mode)
+    assert ac.sample(panel.own, "Position", "", .25)[0] == pytest.approx(quarter)
+    panel.edit.set_value(("Position", ""), 0, [1.0, .5, 0.0])                    # новое значение вид кривой не сбрасывает
+    assert ac.find(panel.own, "Position", "")["keys"][0][2:] == ([mode] if mode else [])
+
+
+def test_auto_curve_does_not_overshoot(door):
+    keyed(door.animation, ((0, 0.0), (.3, 5.0), (.6, 5.5), (1.0, 5.5)))
+    for time in (0, .3, .6, 1.0):
+        door.animation.edit.set_mode(("Position", ""), time, "auto")
+    values = [ac.sample(door.animation.own, "Position", "", t / 50)[0] for t in range(51)]
+    assert max(values) < 5.6 and values == sorted(values)
+
+
+def test_curve_key_and_arm_are_dragged(door, tmp_path):
+    panel = door.animation
+    curves = keyed(panel)
+    panel.curvy.setChecked(True)
+    start, count = curves.point(1, 0), door.doc.undo.count()
+    drag(curves, start, start + QPointF(60, -30))
+    key = ac.find(panel.own, "Position", "")["keys"][1]
+    assert key[0] > .52 and key[1][0] > 4.2 and key[1][1] == .5 and door.doc.undo.count() == count + 1
+    curves.set_mode("free")
+    curves.view_fixed = True
+    arm = curves.arm(1, 0, 1)
+    drag(curves, arm, arm + QPointF(0, -60))
+    key = ac.find(panel.own, "Position", "")["keys"][1]
+    assert key[2]["out"][0] > 3 and key[2]["in"] == key[2]["out"]
+    assert len(curves.menu().actions()) == 5
+    panel.grab()
+    door.workspace.saving.emit()
+    assert ac.load(tmp_path / panel.clip) == panel.own           # и читается обратно
+    QTest.keyClick(curves, Qt.Key.Key_Delete)
+    assert len(ac.find(panel.own, "Position", "")["keys"]) == 2
+    QTest.mouseDClick(curves, Qt.MouseButton.LeftButton, pos=QPointF(curves.x_of(.5), 20).toPoint())
+    assert len(ac.find(panel.own, "Position", "")["keys"]) == 3
+
+
+def test_clip_is_chosen_with_search(door):
+    panel = door.animation
+    panel.chooser.search()
+    picker = panel.chooser.picker
+    assert [f.key for f in picker.everything["asset"]] == [panel.clip]
+    picker.close()
+    panel.chooser.edited.emit("")
+    assert panel.clip == "" and panel.own is None
+
+
+@built
+@pytest.mark.parametrize("mode", ["", "auto", "linear", "step", {"in": [5, 0, 0], "out": [-9, 0, 0]}])
+def test_engine_draws_the_same_curve(real, tmp_path, mode):      # noqa: F811
+    """Кривая в редакторе и в движке — одна и та же."""
+    from test_engine import scene
+    clip = {"length": 1.0, "loop": False, "smooth": True, "tracks": [{"kind": "Position", "target": "", "keys": [[0, [-2, 1, 0]], [.4, [1, 1, 0], *([mode] if mode else [])], [1, [-1, 1, 0]]]}]}
+    (tmp_path / "c.pganim").write_text(json.dumps(clip))
+    real.open_project(str(tmp_path))
+    real.doc.reset(scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("cube", [0, 1, 0], [0] * 3, [.6] * 3)))
+    from pg_editor.scene.camera import OrbitCamera, Projector
+    camera = OrbitCamera()
+    camera.look_from("front")
+    for time in (.5, .7, .9):
+        real.send(type="preview", id="1", clip="c.pganim", time=time)
+        image = shoot(real, camera, 3)
+        x, y, z = ac.sample(clip, "Position", "", round(time * 30) / 30)
+        xs = [px for py in range(0, image.height(), 3) for px in range(0, image.width(), 2) if (c := image.pixelColor(px, py)).red() > 70 and c.green() < c.red() / 2 and c.blue() < c.red() / 2]
+        left, right = min(xs), max(xs)
+        want = Projector(camera, image.width(), image.height()).point(QVector3D(x, y, z)).x()
+        assert abs((left + right) / 2 - want) < 6, (time, x)
+
+
 def test_event_is_a_track(door):
     panel = door.animation
     panel.seek(.5)

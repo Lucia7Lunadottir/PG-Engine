@@ -65,6 +65,13 @@ public sealed class ControllerActor
             foreach (var p in player.Controller.Parameters)
                 if (p.Kind == ParameterKind.Trigger && input.Button(p.Name).Performed) player.Set(p.Name, 1);
         }
+        else if (entity.HasComponent<NavAgent>())
+        {
+            ref readonly var agent = ref entity.GetComponent<NavAgent>();
+            float speed = new Vector2(agent.Velocity.X, agent.Velocity.Z).Length();
+            SetAll(agent.Speed > 0 ? Math.Min(1, speed / agent.Speed) : 0, "Move");
+            SetAll(speed, "Speed", "MoveSpeed");
+        }
         parameters.Take(player.Set);
     }
 

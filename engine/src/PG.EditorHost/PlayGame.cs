@@ -45,6 +45,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         world.Spawning += Appear;
         scenes = new PlayScenes(world, SceneView, Assets, Messages);
         world.SceneAsked += scenes.Ask;
+        world.ActiveAsked += SetActive;
         scenes.Changed += SceneReplaced;
         scenes.Clean += CleanMemory;
         world.Profiler = Profiler;
@@ -56,12 +57,14 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         foreach (var id in SceneView.Records.All.Keys) ScenePhysics.MeasureCharacter(world, SceneView, id);
         placing = new PlayPlacing(world, SceneView);
         scenes.Start(SceneName);
-        scenes.CanvasShown += items => ui?.UseCanvas(items);
         physics = null;
         sound?.Dispose();
         sound = null;
+        nav?.Dispose();
+        nav = null;
         if (!preview)
         {
+            nav = new PlayNav(world, SceneView);
             sound = new PlaySound(world, SceneView, Assets, Messages) { Muted = muted, Watched = metered };
             sound.UseMixer(mixer);
             physics = new ScenePhysics(world, SceneView);
@@ -75,6 +78,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         animators.Load();
         instances?.Clear();
         instances = new PlayInstances(world, Batches, Assets, name => Messages.Send(new { type = "error", key = "play.no_model", text = name }));
+        languages = new PlayLanguages(SceneView);
+        languages.Load(Assets.Folder, Language);
         uiRenderer ??= new PG.Rendering.Interface.UiRenderer(GraphicsDevice, EffectSystem, Assets.Picture);
         Ui.CursorFree = false;
         world.Pages = ui = new PlayUi(world, SceneView, Assets, uiRenderer, name => Messages.Send(new { type = "error", key = "play.no_page", text = name }));
@@ -92,6 +97,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
             physics?.Update(id);
             animators?.Update(id);
         }
+        nav?.Changed();
         FindCamera();
     }
 
@@ -131,9 +137,11 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         ui?.Keyboard(c.Float("wheel", 0), c.Text("text", ""), keys);
     }
 
-    protected override void CanvasChanged(JsonElement items) => ui?.UseCanvas(items);
-
-    protected override void FilesChanged() => ui?.Reload();
+    protected override void FilesChanged()
+    {
+        languages?.Reload();
+        ui?.Reload();
+    }
 
     protected override void DrawInterface(Stride.Graphics.Texture target) => ui?.Draw(GraphicsContext, target);
 
@@ -164,6 +172,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         return world!.Find(main.Follow) is { IsNull: false } target && target.HasComponent<Movement>() ? target : null;
     }
 
+    private PlayNav? nav;
+    private PlayLanguages? languages;
     private PlaySound? sound;
     private JsonElement mixer;
     private bool muted, metered;
@@ -248,6 +258,10 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         {
             input.Begin();
             world.Step(delta);
+            languages?.Step();
+            long started = Profiler.Start();
+            nav?.Step(delta);
+            Profiler.End("navigation", started);
             scenes?.Step();
         }
         if (cameras is not null)
@@ -373,6 +387,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
     {
         world?.Dispose();
         sound?.Dispose();
+        nav?.Dispose();
         input.Dispose();
         base.Destroy();
     }

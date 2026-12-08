@@ -18,6 +18,9 @@ public static class Characters
 
     public static IReadOnlyList<string> Names { get; } = [Third, First];
 
+    /// <summary>У кого тело — стоячая капсула по размеру модели: герои и те, кого водит навигация.</summary>
+    public static IReadOnlyList<string> Bodies { get; } = [Third, First, nameof(NavAgent)];
+
     private static readonly ConditionalWeakTable<World, ArchetypeQuery<HeroView, CharacterBody, Transform>> views = [];
 
     public static void AddTo(GameCode code)

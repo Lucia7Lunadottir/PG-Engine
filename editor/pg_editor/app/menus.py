@@ -24,7 +24,6 @@ class Menus:
         for group in (commands.ORGANIZE[1:], commands.ARRANGE):
             self._commands(arrange, group)
             arrange.addSeparator()
-        self._commands(self._menu("arrange.ui", arrange), commands.UI_ARRANGE)
         world = self._menu("menu.environment")
         for preset in presets.ENVIRONMENT:
             self._action(world, f"preset.{preset}", lambda p=preset: window.show_environment(p))

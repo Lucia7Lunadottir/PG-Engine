@@ -25,6 +25,7 @@ class EngineProcess(QObject):
     profile = pyqtSignal(dict)  # куда уходит время кадра
     controls = pyqtSignal(dict) # что нажато в игре
     cursor = pyqtSignal(dict)   # мышь над интерфейсом игры, нужен ли курсор
+    again = pyqtSignal(dict)    # картинка ещё изменится: попроси новый кадр
     levels = pyqtSignal(dict)   # громкость групп в игре
     bake = pyqtSignal(dict)     # запекание света: сколько готово
     clip = pyqtSignal(dict)     # что за клип: длина, дорожки
@@ -102,7 +103,7 @@ class EngineProcess(QObject):
                 continue
             handler = {"ready": self._on_ready, "frame": self._on_frame, "error": self.error.emit,
                        "model": self.model.emit, "clip": self.clip.emit, "animator": self.animator.emit,
-                       "controls": self.controls.emit, "bake": self.bake.emit, "levels": self.levels.emit, "cursor": self.cursor.emit, "profile": self.profile.emit}.get(message.get("type"))
+                       "controls": self.controls.emit, "bake": self.bake.emit, "levels": self.levels.emit, "again": self.again.emit, "cursor": self.cursor.emit, "profile": self.profile.emit}.get(message.get("type"))
             if handler:
                 handler(message)
 

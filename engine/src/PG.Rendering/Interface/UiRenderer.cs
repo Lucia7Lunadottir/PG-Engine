@@ -62,8 +62,21 @@ public sealed class UiRenderer(GraphicsDevice device, EffectSystem effects, Func
         for (int i = 0; i < draws.Count; i++)
         {
             var d = draws[i];
+            int first = count;
             if (d.Text.Length > 0) Text(d);
             else Box(d);
+            if (d.Turn is { } turn) Turn(first, turn);
+        }
+    }
+
+    /// <summary>Повернуть нарисованное на экране.</summary>
+    private void Turn(int first, System.Numerics.Matrix3x2 turn)
+    {
+        for (int i = first; i < count; i++)
+        {
+            ref var place = ref vertices[i].Place;
+            var at = System.Numerics.Vector2.Transform(new((place.X + 1) / 2 * screen.X / scale, (1 - place.Y) / 2 * screen.Y / scale), turn);
+            (place.X, place.Y) = (at.X * scale / screen.X * 2 - 1, 1 - at.Y * scale / screen.Y * 2);
         }
     }
 
@@ -84,7 +97,18 @@ public sealed class UiRenderer(GraphicsDevice device, EffectSystem effects, Func
         var color = To(d.Color);
         if (soft > 0) Cell(null, shape, x - soft, y - soft, x + w + soft, y + h + soft, default, color, color, color, color);
         else if (d.Gradient is { } g) Gradient(shape, g, d.Opacity, x, y, w, h);
-        else Cell(found, shape, x, y, x + w, y + h, new Vector4(0, 0, 1, 1), color, color, color, color);
+        else if (found is not null && d.Slice > 0) Sliced(found, shape, d.Slice, x, y, w, h, color);
+        else Cell(found, shape, x, y, x + w, y + h, To(d.Part), color, color, color, color);
+    }
+
+    /// <summary>Углы картинки не растягиваются: девять кусков.</summary>
+    private void Sliced(Texture picture, in Shape shape, float border, float x, float y, float w, float h, Vector4 color)
+    {
+        float u = Math.Min(.5f, border / picture.Width), v = Math.Min(.5f, border / picture.Height), bx = Math.Min(w / 2, border * scale), by = Math.Min(h / 2, border * scale);
+        ReadOnlySpan<float> xs = [x, x + bx, x + w - bx, x + w], ys = [y, y + by, y + h - by, y + h], us = [0, u, 1 - u, 1], vs = [0, v, 1 - v, 1];
+        for (int j = 0; j < 3; j++)
+            for (int i = 0; i < 3; i++)
+                Cell(picture, shape, xs[i], ys[j], xs[i + 1], ys[j + 1], new Vector4(us[i], vs[j], us[i + 1], vs[j + 1]), color, color, color, color);
     }
 
     private const int Mesh = 24;        // на столько клеток делится круглый и косой переход

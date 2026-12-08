@@ -35,8 +35,14 @@ internal sealed unsafe class Voice : IDisposable
         long size = new FileInfo(path).Length;
         bool wave = path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase);
         int made = Native.pg_voice_add(path, bus, size > (wave ? LongWave : Long) ? 1 : 0);
-        return made < 0 ? null : new Voice(made);
+        if (made < 0) return null;
+        var (start, end) = SoundMeta.Loop(path);
+        if (start > 0 || end > 0) Native.pg_voice_loop(made, start, end);
+        return new Voice(made);
     }
+
+    /// <summary>Своя петля вместо той, что в паспорте файла.</summary>
+    public void LoopAt(float start, float end) => Native.pg_voice_loop(number, start, end);
 
     public void Play()
     {

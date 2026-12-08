@@ -56,6 +56,27 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
             }
     }
 
+    /// <summary>Включить или выключить объект. false — он и так такой.</summary>
+    public bool SetActive(string id, bool on)
+    {
+        if (!Records.All.TryGetValue(id, out var record) || record.Active == on) return false;
+        Records.Put(id, record with { Active = on });
+        if (shown.ContainsKey(id)) shown[id] = Records.All[id];
+        foreach (var one in Below(id))
+            if (entities.TryGetValue(one, out var entity)) Attach(one, entity);
+        ShowWorld();
+        return true;
+    }
+
+    /// <summary>Объект и все, кто в нём лежит.</summary>
+    public IReadOnlyList<string> Below(string id)
+    {
+        var result = new List<string> { id };
+        var children = Records.All.Where(r => r.Value.Parent is not null).ToLookup(r => r.Value.Parent!, r => r.Key);
+        for (int i = 0; i < result.Count && i < 100_000; i++) result.AddRange(children[result[i]]);
+        return result;
+    }
+
     /// <summary>Анимация поменяла поля объекта.</summary>
     public void Change(string id, EntityRecord record)
     {

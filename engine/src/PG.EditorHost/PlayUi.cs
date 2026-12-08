@@ -8,12 +8,13 @@ using PG.Rendering.Interface;
 
 namespace PG.EditorHost;
 
-/// <summary>Страницы идущей игры: файлы HTML из компонента UiDocument и то, что нарисовано на вкладке «Интерфейс».</summary>
+/// <summary>Страницы идущей игры: файлы HTML из компонента UiDocument и холсты (Canvas).</summary>
 public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiRenderer renderer, Action<string> missing) : IUiPages
 {
     /// <summary>Страницы сделаны под экран такой высоты (Steam Deck); на других всё растёт или уменьшается.</summary>
     public const float Height = 800;
     private const int MostMoves = 64;
+    private const string KeyAttribute = "data-key";
 
     private sealed record Page(UiDocument Document, EntityRecord? Record);
 
@@ -21,30 +22,16 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
     private readonly HashSet<string> told = [];
     private readonly UiFonts fonts = new(() => assets.Folder);
     private readonly UiPad pad = new();
-    private JsonElement canvas;
+    private readonly PlayCanvases canvases = new(world, view, renderer);
     // всё, что мышь успела между кадрами: быстрый щелчок не должен пропасть
     private readonly Queue<(Vector2? At, bool Held)> mouse = new();
     private (Vector2? At, bool Held) last;
     private Vector2 size;
 
-    public bool MouseOver => pages.Values.Any(p => p.Document.Busy);
+    public bool MouseOver => Documents.Any(d => d.Busy);
 
     /// <summary>В поле ввода печатают: клавиши игре не нужны.</summary>
-    public bool Typing => pages.Values.Any(p => p.Document.Typing);
-
-    /// <summary>Вкладка «Интерфейс» этой сцены.</summary>
-    public void UseCanvas(JsonElement items)
-    {
-        canvas = items.ValueKind == JsonValueKind.Object ? items.Clone() : default;
-        pages.Remove("");
-        if (canvas.ValueKind != JsonValueKind.Object || !canvas.EnumerateObject().Any()) return;
-        var document = new UiDocument(CanvasReader.Read(canvas), renderer);
-        document.Clicked += e =>
-        {
-            if (e.Get(CanvasReader.Key) is { Length: > 0 } key && canvas.TryGetProperty(key, out var item)) GameEvent.Read(new ComponentReader(item).Json("on_click")).Invoke();
-        };
-        pages[""] = new Page(document, null);
-    }
+    public bool Typing => Documents.Any(d => d.Typing);
 
     /// <summary>Страницы с диска поменялись.</summary>
     public void Reload()
@@ -54,6 +41,8 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         fonts.Forget();
         renderer.UseFonts(fonts.Read);
     }
+
+    private bool fontsReady;
 
     /// <summary>Открыть новые страницы, закрыть лишние.</summary>
     private void Follow()
@@ -80,6 +69,7 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
             if (assets.Picture(Near(folder, e.Get("src"))) is not null) e.Set("src", Near(folder, e.Get("src")));
         foreach (var (family, font) in page.Fonts) fonts.Add(family, Near(folder, font));
         renderer.UseFonts(fonts.Read);
+        Translate(page);
         var document = new UiDocument(page, renderer);
         document.Clicked += e => Call(id, e.Get("onclick"));
         document.Changed += (e, value) =>
@@ -87,6 +77,12 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
             if (e.Get("onchange") is { Length: > 0 } call) Call(id, $"{call.Split('(')[0]}({value})");
         };
         return document;
+    }
+
+    /// <summary>&lt;p data-key="menu.start"&gt;: слова из таблицы переводов.</summary>
+    private static void Translate(UiPage page)
+    {
+        foreach (var e in page.Root.Everyone().Where(e => e.Get(KeyAttribute).Length > 0)) e.Text = Localization.Get(e.Get(KeyAttribute), e.Text);
     }
 
     private static string Near(string folder, string name) => Path.Combine(folder, name).Replace('\\', '/');
@@ -129,27 +125,36 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
     public void Keyboard(float wheel, string text, IEnumerable<string> keys)
     {
         if (wheel != 0 && last.At is { } at)
-            foreach (var page in pages.Values) page.Document.Wheel(at * size, wheel);
-        foreach (var page in pages.Values.Where(p => p.Document.Typing).ToList())
+            foreach (var document in Documents) document.Wheel(at * size, wheel);
+        foreach (var document in Documents.Where(d => d.Typing).ToList())
         {
-            page.Document.Type(text);
-            foreach (var key in keys) page.Document.Key(key);
+            document.Type(text);
+            foreach (var key in keys) document.Key(key);
         }
     }
 
     /// <summary>Геймпад и стрелки: работают на верхней странице, если открыто меню (Ui.CursorFree или autofocus).</summary>
     private void Pad(float delta)
     {
-        var menu = Order().Reverse().Select(p => p.Document).FirstOrDefault(d => (Ui.CursorFree || d.IsMenu) && d.CanNavigate);
+        var menu = Order().Reverse().FirstOrDefault(d => (Ui.CursorFree || d.IsMenu) && d.CanNavigate);
         if (menu is null || menu.Typing) return;
         pad.Step(menu, world.Input.Now, delta);
     }
 
     private float passed;
+    private int words;
 
     public void Step(float delta)
     {
         Follow();
+        if (words != Localization.Version)
+        {
+            words = Localization.Version;
+            foreach (var (document, _) in pages.Values) Translate(document.Page);
+        }
+        canvases.Step();
+        if (!fontsReady) renderer.UseFonts(fonts.Read);
+        fontsReady = true;
         passed += delta;
         Pad(delta);
         while (mouse.TryDequeue(out var one)) Hear(one.At, one.Held);
@@ -160,27 +165,31 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
     {
         var at = place is { } m ? m * size : (Vector2?)null;
         // страница, которая выше, забирает мышь себе
-        foreach (var page in Order().Reverse())
+        foreach (var document in Order().Reverse())
         {
-            page.Document.Mouse(at, held);
-            if (page.Document.Busy) at = null;
+            document.Mouse(at, held);
+            if (document.Busy) at = null;
         }
     }
 
-    private IEnumerable<Page> Order() => pages.Values.OrderBy(p => p.Record is { } r ? new ComponentReader(r.Components["UiDocument"]).Float("Order", 0) : -1);
+    private IEnumerable<UiDocument> Documents => pages.Values.Select(p => p.Document).Concat(canvases.All.Select(c => c.Document));
+
+    private IEnumerable<UiDocument> Order() => pages.Values.Select(p => (p.Document, Order: p.Record is { } r ? (int)new ComponentReader(r.Components["UiDocument"]).Float("Order", 0) : 0))
+        .Concat(canvases.All).OrderBy(p => p.Order).Select(p => p.Document);
 
     public void Draw(Stride.Graphics.GraphicsContext context, Stride.Graphics.Texture target)
     {
-        if (pages.Count == 0) return;
+        var all = Order().ToList();
+        if (all.Count == 0) return;
         float scale = target.Height / Height;
         size = new Vector2(target.Width, target.Height) / scale;
         renderer.Begin(target, scale);
-        foreach (var page in Order()) renderer.Add(page.Document.Draw(size, passed));
+        foreach (var document in all) renderer.Add(document.Draw(size, passed));
         passed = 0;
         renderer.End(context, target);
     }
 
-    public UiElement? Find(string selector) => pages.Values.Select(p => p.Document.Root.Find(selector)).FirstOrDefault(e => e is not null);
+    public UiElement? Find(string selector) => Documents.Select(d => d.Root.Find(selector)).FirstOrDefault(e => e is not null);
 
-    public IEnumerable<UiElement> FindAll(string selector) => pages.Values.SelectMany(p => p.Document.Root.FindAll(selector));
+    public IEnumerable<UiElement> FindAll(string selector) => Documents.SelectMany(d => d.Root.FindAll(selector));
 }

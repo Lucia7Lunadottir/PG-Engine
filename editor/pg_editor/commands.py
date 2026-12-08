@@ -4,11 +4,11 @@ from typing import Callable
 
 from PyQt6.QtGui import QGuiApplication
 
-from .core import prefabs, scene_ops as so, ui_ops as uo
+from .core import prefabs, scene_ops as so
 from .kit import tr
 
-ANY = ("scene", "ui", "shader", "vfx")          # вкладки, где выделяют и удаляют
-SCENE, UI = ("scene",), ("ui",)
+ANY = ("scene", "shader", "vfx")          # вкладки, где выделяют и удаляют
+SCENE = ("scene",)
 
 
 @dataclass(frozen=True)
@@ -72,16 +72,4 @@ ARRANGE = (
     Command("arrange.drop", lambda d, _s, ids: so.drop_to_ground(d, ids), SCENE, "End"),
     *(Command(f"arrange.align_{a}", lambda d, _s, ids, a=a: so.align(d, ids, a), SCENE) for a in "xyz"),
     *(Command(f"arrange.distribute_{a}", lambda d, _s, ids, a=a: so.distribute(d, ids, a), SCENE) for a in "xyz"),
-)
-
-UI_ARRANGE = (
-    *(Command(f"ui.pin_{anchor.lower()}", lambda d, _s, ids, a=anchor: uo.pin(d, ids, "x", a), UI)
-      for anchor in ("Left", "Right")),
-    Command("ui.pin_center_x", lambda d, _s, ids: uo.pin(d, ids, "x", "Center"), UI),
-    *(Command(f"ui.pin_{anchor.lower()}", lambda d, _s, ids, a=anchor: uo.pin(d, ids, "y", a), UI)
-      for anchor in ("Top", "Bottom")),
-    Command("ui.pin_center_y", lambda d, _s, ids: uo.pin(d, ids, "y", "Center"), UI),
-    Command("ui.toggle", lambda d, _s, ids: uo.toggle(d, ids), UI),
-    Command("ui.front", lambda d, _s, ids: uo.restack(d, ids, True), UI, "Ctrl+]"),
-    Command("ui.back", lambda d, _s, ids: uo.restack(d, ids, False), UI, "Ctrl+["),
 )

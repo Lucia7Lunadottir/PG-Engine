@@ -108,6 +108,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                         ShaderCache.Use(Assets.Folder);
                     }
                     SceneName = new ComponentReader(m).Text("scene", "");
+                    Language = new ComponentReader(m).Text("language", "");
                     EditGraphs(m);
                     EditMaterials(m);
                     EditModels(m);
@@ -118,7 +119,6 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     if (m.TryGetProperty("mixer", out var mix)) MixerChanged(mix);
                     SceneView.Apply(m.GetProperty("entities"));
                     SceneLoaded();
-                    if (m.TryGetProperty("ui", out var items)) CanvasChanged(items);
                     return false;
                 case "change":
                     if (!FollowsEditor) return false;
@@ -155,9 +155,6 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     EditMaterials(m);
                     sceneChanged = clock.Elapsed.TotalSeconds;
                     SceneView.Refresh("MeshRenderer");
-                    return false;
-                case "ui":
-                    if (FollowsEditor && m.TryGetProperty("ui", out var canvas)) CanvasChanged(canvas);
                     return false;
                 case "mixer":
                     if (m.TryGetProperty("groups", out var groups)) MixerChanged(groups);
@@ -241,6 +238,9 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
 
     /// <summary>Как называется сцена, открытая в редакторе.</summary>
     protected string SceneName { get; private set; } = "";
+
+    /// <summary>На каком языке показывать игру; пусто — на языке игрока.</summary>
+    protected string Language { get; private set; } = "";
 
     /// <summary>Вернуть память, которая прежней сцене больше не нужна: модели, картинки, пачки.</summary>
     protected void CleanMemory()
@@ -453,9 +453,6 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
 
     /// <summary>Нарисовать интерфейс поверх готовой картинки.</summary>
     protected virtual void DrawInterface(Texture target) { }
-
-    /// <summary>На вкладке «Интерфейс» что-то изменили.</summary>
-    protected virtual void CanvasChanged(JsonElement items) { }
 
     /// <summary>Файлы проекта могли измениться.</summary>
     protected virtual void FilesChanged() { }

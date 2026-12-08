@@ -78,7 +78,7 @@ public sealed class SpawnCopy
         Records = [.. json.EnumerateObject().Select(p => EntityRecord.Parse(p.Value))];
         // тело ребёнка привязано к месту корня, а оно каждый раз другое
         Simple = Records.Select((r, i) => (r, Ids[i])).All(p => !Complex.Any(p.r.Components.ContainsKey) && (p.Item2 == root || !p.r.Components.ContainsKey("Collider")));
-        Character = [.. Records.Select(r => Characters.Names.Any(r.Components.ContainsKey))];
+        Character = [.. Records.Select(r => Characters.Bodies.Any(r.Components.ContainsKey))];
     }
 
     public JsonElement Json { get; }

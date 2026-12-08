@@ -1,0 +1,94 @@
+using PG.Core;
+
+namespace PG.EditorHost;
+
+/// <summary>Всё, из чего сделан один элемент холста. Сравнивается целиком: не изменилось — элемент не трогаем.</summary>
+public record struct CanvasParts
+{
+    public bool Active, Mask, Scroll, HasButton, Interactable, IsOn, Password;
+    public RectTransform Rect;
+    public CanvasGroup? Group;
+    public PG.Image? Image;
+    public PG.Text? Text;
+    public PG.Shadow? Shadow;
+    public PG.Outline? Outline;
+    public LayoutGroup? Layout;
+    public ContentSizeFitter? Fitter;
+    public LayoutElement? Element;
+    public System.Numerics.Vector3 Hover, Pressed, Disabled;
+    public float HoverScale, Fade, Value, Min, Max;
+
+    /// <summary>"", button, slider, toggle, input, list.</summary>
+    public string Control;
+
+    /// <summary>Слова поля или списка, подсказка, варианты.</summary>
+    public string Words, Hint, Options;
+    public bool Whole;
+    public int MaxLength;
+
+    /// <summary>Чьи части двигает ползунок и прячет галочка.</summary>
+    public string Fill, Handle, Mark;
+
+    private static CanvasParts Empty => new() { Control = "", Words = "", Hint = "", Options = "", Fill = "", Handle = "", Mark = "", Interactable = true, HoverScale = 1 };
+
+    /// <summary>Из файла сцены: для дизайнера.</summary>
+    public static CanvasParts Read(EntityRecord record)
+    {
+        ComponentReader? Find(string name) => record.Components.TryGetValue(name, out var json) ? new ComponentReader(json) : null;
+        T? Part<T>(string name, Func<ComponentReader, T> read) where T : struct => Find(name) is { } c ? read(c) : null;
+        var p = Empty with
+        {
+            Active = record.Active, Rect = Part(nameof(RectTransform), RectTransform.Read) ?? RectTransform.Read(default), Group = Part(nameof(CanvasGroup), CanvasGroup.Read), Image = Part(nameof(PG.Image), PG.Image.Read),
+            Text = Part(nameof(PG.Text), PG.Text.Read), Shadow = Part(nameof(PG.Shadow), PG.Shadow.Read), Outline = Part(nameof(PG.Outline), PG.Outline.Read), Fitter = Part(nameof(ContentSizeFitter), ContentSizeFitter.Read),
+            Element = Part(nameof(LayoutElement), LayoutElement.Read), Mask = Find(nameof(PG.Mask)) is not null, Scroll = Find(nameof(ScrollRect)) is not null,
+            Layout = Part(CanvasComponents.Horizontal, c => LayoutGroup.Read(c, GroupKind.Row)) ?? Part(CanvasComponents.Vertical, c => LayoutGroup.Read(c, GroupKind.Column)) ?? Part(CanvasComponents.Grid, c => LayoutGroup.Read(c, GroupKind.Grid)),
+        };
+        if (Part(nameof(LocalizeText), LocalizeText.Read) is { } words) p.Use(words);
+        if (Part(CanvasComponents.Button, UiButton.Read) is { } button) p.Use(button);
+        if (Part(nameof(Slider), Slider.Read) is { } slider) p.Use(slider, Find(nameof(Slider))!.Value.Text("Fill", ""), Find(nameof(Slider))!.Value.Text("Handle", ""));
+        if (Part(nameof(Toggle), Toggle.Read) is { } toggle) p.Use(toggle, Find(nameof(Toggle))!.Value.Text("Mark", ""));
+        if (Part(nameof(InputField), InputField.Read) is { } input) p.Use(input);
+        if (Part(nameof(Dropdown), Dropdown.Read) is { } list) p.Use(list);
+        return p;
+    }
+
+    /// <summary>Из идущей игры. record — откуда ссылки на части ползунка.</summary>
+    public static CanvasParts Read(Friflo.Engine.ECS.Entity e, EntityRecord record)
+    {
+        static T? Part<T>(Friflo.Engine.ECS.Entity e) where T : struct, Friflo.Engine.ECS.IComponent => e.HasComponent<T>() ? e.GetComponent<T>() : null;
+        string Link(string component, string field) => record.Components.TryGetValue(component, out var json) ? new ComponentReader(json).Text(field, "") : "";
+        var p = Empty with
+        {
+            Active = e.Enabled, Rect = Part<RectTransform>(e) ?? default, Group = Part<CanvasGroup>(e), Image = Part<PG.Image>(e), Text = Part<PG.Text>(e), Shadow = Part<PG.Shadow>(e), Outline = Part<PG.Outline>(e),
+            Layout = Part<LayoutGroup>(e), Fitter = Part<ContentSizeFitter>(e), Element = Part<LayoutElement>(e), Mask = e.HasComponent<PG.Mask>(), Scroll = e.HasComponent<ScrollRect>(),
+        };
+        if (e.HasComponent<LocalizeText>()) p.Use(e.GetComponent<LocalizeText>());
+        if (e.HasComponent<LocalizeImage>() && p.Image is { } image) p.Image = image with { Sprite = Localization.FileFor(image.Sprite) };
+        if (e.HasComponent<UiButton>()) p.Use(e.GetComponent<UiButton>());
+        if (e.HasComponent<Slider>()) p.Use(e.GetComponent<Slider>(), Link(nameof(Slider), "Fill"), Link(nameof(Slider), "Handle"));
+        if (e.HasComponent<Toggle>()) p.Use(e.GetComponent<Toggle>(), Link(nameof(Toggle), "Mark"));
+        if (e.HasComponent<InputField>()) p.Use(e.GetComponent<InputField>());
+        if (e.HasComponent<Dropdown>()) p.Use(e.GetComponent<Dropdown>());
+        if (e.HasComponent<LanguageList>() && Localization.Languages.Count > 0) (p.Options, p.Words) = (string.Join('\n', Localization.Languages.Select(Localization.NameOf)), Localization.NameOf(Localization.Language));
+        return p;
+    }
+
+    private void Use(in LocalizeText words)
+    {
+        if (Text is { } text && words.Key is { Length: > 0 }) Text = text with { Value = Localization.Get(words.Key, text.Value) };
+    }
+
+    private void Use(in UiButton b) => (HasButton, Control, Interactable, Hover, Pressed, Disabled, HoverScale, Fade) = (true, "button", b.Interactable, b.HoverColor, b.PressedColor, b.DisabledColor, b.HoverScale, b.FadeTime);
+
+    private void Use(in Slider s, string fill, string handle) => (Control, Interactable, Value, Min, Max, Whole, Fill, Handle) = ("slider", s.Interactable, s.Value, s.Min, s.Max, s.Whole, fill, handle);
+
+    private void Use(in Toggle t, string mark) => (Control, Interactable, IsOn, Mark) = ("toggle", t.Interactable, t.IsOn, mark);
+
+    private void Use(in InputField f) => (Control, Interactable, Words, Hint, Password, MaxLength) = ("input", f.Interactable, f.Value ?? "", f.Placeholder ?? "", f.Password, f.MaxLength);
+
+    private void Use(in Dropdown d)
+    {
+        var all = d.All;
+        (Control, Interactable, Options, Words) = ("list", d.Interactable, string.Join('\n', all), all.Length > 0 ? all[Math.Clamp(d.Value, 0, all.Length - 1)] : "");
+    }
+}

@@ -58,7 +58,7 @@ class Document(QObject):
         super().__init__()
         self.undo = QUndoStack(self)
         self.quiet, self.unsaid_changes, self.unsaid_selection = False, {}, set()
-        self.path = None
+        self.path, self.language = None, ""     # language — на каком языке показывать игру; пусто — язык игрока
         self.data = {s: {} for s in SECTIONS}
         self.selection = {s: [] for s in SECTIONS}
 
@@ -186,6 +186,9 @@ def validate(raw):
     if not isinstance(raw, dict) or raw.get("format") != FORMAT:
         raise ValueError("unknown scene format")
     data = {}
+    if isinstance(raw.get("ui"), dict) and isinstance(raw.get("scene"), dict):
+        from .ui_presets import from_old        # не сверху: он сам знает про документ
+        raw = {**raw, "scene": {**raw["scene"], **from_old(raw["ui"], len(raw["scene"]))}}
     for name, section in SECTIONS.items():
         items = deepcopy(raw.get(name, {}))
         if not isinstance(items, dict) or not all(isinstance(v, dict) for v in items.values()):

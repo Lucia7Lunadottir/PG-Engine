@@ -25,7 +25,13 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
     private Native.Move[] moves = new Native.Move[256];
     private float rest, clock;
 
-    public PhysicsWorld() => world = Native.pg_create(Earth, Math.Clamp(Environment.ProcessorCount / 2, 1, MaxThreads));
+    // список миров у Box3D один на программу: два потока разом занимали в нём одно место, и программа падала
+    private static readonly Lock Worlds = new();
+
+    public PhysicsWorld()
+    {
+        lock (Worlds) world = Native.pg_create(Earth, Math.Clamp(Environment.ProcessorCount / 2, 1, MaxThreads));
+    }
 
     public void Add(Entity entity, BodySetup setup) => Add(entity, setup, setup.Position, setup.Rotation);
 
@@ -251,7 +257,7 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
 
     public void Dispose()
     {
-        Native.pg_destroy(world);
+        lock (Worlds) Native.pg_destroy(world);
         solids.Free();
     }
 }

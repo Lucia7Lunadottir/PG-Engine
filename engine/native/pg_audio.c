@@ -352,6 +352,17 @@ PG_API void pg_voice_seek(int n, float seconds)
     if (v && ma_sound_get_data_format(&v->sound, NULL, NULL, &rate, NULL, 0) == MA_SUCCESS) ma_sound_seek_to_pcm_frame(&v->sound, (ma_uint64)(seconds * rate));
 }
 
+// петля: вступление звучит один раз, дальше — по кругу от start до end. Секунды; end 0 — до конца файла
+PG_API void pg_voice_loop(int n, float start, float end)
+{
+    Voice* v = voice_at(n);
+    ma_uint32 rate = 0;
+    if (!v || ma_sound_get_data_format(&v->sound, NULL, NULL, &rate, NULL, 0) != MA_SUCCESS) return;
+    ma_data_source* from = ma_sound_get_data_source(&v->sound);
+    ma_uint64 first = (ma_uint64)(start * rate), last = end > start ? (ma_uint64)(end * rate) : ~(ma_uint64)0;
+    ma_data_source_set_loop_point_in_pcm_frames(from, first, last);
+}
+
 // 0 — стоит, 1 — играет, 2 — доиграл
 PG_API int pg_voice_state(int n)
 {

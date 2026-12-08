@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QEvent, QSettings, Qt
 from PyQt6.QtWidgets import QDockWidget, QMainWindow, QStackedWidget, QTabWidget
 
-from ..core import layout, presets
+from ..core import layout, presets, rects, ui_presets
 from ..core.document import Document
 from ..core.prefabs import PrefabError
 from ..kit import call, qt, tr
@@ -30,9 +30,10 @@ from ..panels.hierarchy.panel import HierarchyPanel
 from ..panels.input.panel import InputEditor
 from ..panels.inspector.panel import InspectorPanel
 from ..panels.mixer.panel import MixerPanel
+from ..panels.texts.panel import TextsPanel
 from ..panels.profiler.panel import ProfilerPanel
 from ..panels.project.panel import ProjectPanel
-from ..panels.ui_designer.panel import UiDesigner
+from ..panels.interface.panel import InterfacePage
 from ..scene.game_view import GameView
 from ..scene.page import ScenePage
 from .pages import PageActions
@@ -42,6 +43,7 @@ from .shaders import ShaderActions
 from .sound import SoundActions
 from .settings import SettingsActions
 from .search_window import SearchActions
+from .texts import TextActions
 from .workspace import Workspace
 
 LEFT, RIGHT, BOTTOM = (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea,
@@ -65,7 +67,7 @@ class MainWindow(QMainWindow):
         FieldKeys(self.inspector).wanted.connect(self.clips.key_field)
         self.animators = AnimatorActions(self)
         self.shaders = ShaderActions(self.doc, self.workspace, self.shader_page, lambda: self.tabs.setCurrentWidget(self.shader_page))
-        self.sound = SoundActions(self)
+        self.sound, self.languages = SoundActions(self), TextActions(self)
         self.pages = PageActions(self.doc, self.workspace, self.ui_page, lambda: self.tabs.setCurrentWidget(self.ui_page))
         self.baking = BakeActions(self.doc, self.workspace, self.engine, self.statusBar().showMessage)
         self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
@@ -88,7 +90,7 @@ class MainWindow(QMainWindow):
         self.scene_page = ScenePage(self.doc, self.engine)
         self.viewport = self.scene_page.viewport
         self.game_view, self.input_editor, self.animator = GameView(), InputEditor(self.doc), AnimatorPanel(self.doc)
-        self.ui_page = UiDesigner(self.doc)
+        self.ui_page = InterfacePage(self.doc)
         self.shader_page = GraphEditor(self.doc, "shader")
         for page, key in ((self.scene_page, "tab.scene"), (self.game_view, "tab.game"), (self.ui_page, "tab.ui"), (self.input_editor, "tab.input"),
                           (self.shader_page, "tab.shader"), (GraphEditor(self.doc, "vfx"), "tab.vfx"), (self.animator, "tab.animator")):
@@ -101,10 +103,10 @@ class MainWindow(QMainWindow):
         self.properties.addWidget(self.inspector)
         self.properties.addWidget(self.ui_page.pages.styles)
         self.files, self.console, self.animation, self.profiler, self.docks = ProjectPanel(), ConsolePanel(), AnimationPanel(self.doc), ProfilerPanel(), {}
-        self.mixer = MixerPanel(self.doc)
+        self.mixer, self.texts = MixerPanel(self.doc), TextsPanel(self.doc)
         for name, widget, area in (("hierarchy", self.hierarchy, LEFT), ("inspector", self.properties, RIGHT),
                                    ("project", self.files, BOTTOM), ("console", self.console, BOTTOM), ("animation", self.animation, BOTTOM),
-                                   ("profiler", self.profiler, BOTTOM), ("mixer", self.mixer, BOTTOM)):
+                                   ("profiler", self.profiler, BOTTOM), ("mixer", self.mixer, BOTTOM), ("texts", self.texts, BOTTOM)):
             dock = QDockWidget()
             dock.setObjectName(name)
             call(dock.setWindowTitle, tr(f"panel.{name}"))
@@ -112,10 +114,9 @@ class MainWindow(QMainWindow):
             self.addDockWidget(area, dock)
             self.docks[name] = dock
         self.setCorner(Qt.Corner.BottomRightCorner, RIGHT)
-        self.tabifyDockWidget(self.docks["project"], self.docks["console"])
-        self.tabifyDockWidget(self.docks["console"], self.docks["animation"])
-        self.tabifyDockWidget(self.docks["animation"], self.docks["profiler"])
-        self.tabifyDockWidget(self.docks["profiler"], self.docks["mixer"])
+        row = ("project", "console", "animation", "profiler", "mixer", "texts")
+        for left, right in zip(row, row[1:]):
+            self.tabifyDockWidget(self.docks[left], self.docks[right])
         self.docks["project"].raise_()
         self.resizeDocks([self.docks["hierarchy"], self.docks["inspector"]], [270, 380], Qt.Orientation.Horizontal)
         self.resizeDocks([self.docks["project"]], [190], Qt.Orientation.Vertical)
@@ -128,7 +129,7 @@ class MainWindow(QMainWindow):
         for moment in (self.tabs.currentChanged, self.ui_page.stack.currentChanged):
             moment.connect(lambda _i: self.properties.setCurrentIndex(1 if self.tabs.currentWidget() is self.ui_page and self.ui_page.stack.currentIndex() else 0))
         self.workspace.project_opened.connect(self.files.set_root)
-        self.workspace.project_opened.connect(self.ui_page.view.open_project)
+        self.ui_page.view.picture_dropped.connect(self.pages.drop_picture)
         self.inspector.layers_wanted.connect(self.show_layers)
         self.inspector.file_wanted.connect(lambda key: self.assets.open_settings(Path(self.workspace.project) / key))
         self.console.open_code.connect(self._open_place)
@@ -145,7 +146,7 @@ class MainWindow(QMainWindow):
         for page in (self.tabs.widget(i) for i in range(self.tabs.count())):
             if isinstance(getattr(page, "view", None), SectionView):        # щелчок по уже выделенной ноде тоже возвращает её свойства
                 page.view.touched.connect(lambda section=page.section: self.inspector.show_section(section))
-        self.hierarchy.focus_requested.connect(self.viewport.focus_selection)
+        self.hierarchy.focus_requested.connect(self._focus)
         self.play.changed.connect(self._play_changed)
         self.play.building_soon.connect(self.controls.write_code)
         if self.engine:
@@ -234,8 +235,17 @@ class MainWindow(QMainWindow):
         except PrefabError as error:            # правило нарушено — объясняем словами
             self.workspace.explain(str(error))
 
+    def _focus(self):
+        """Двойной щелчок в списке: показать объект там, где его правят."""
+        chosen = self.doc.selection["scene"]
+        if chosen and rects.is_element(self.doc.data["scene"][chosen[-1]]):
+            self.pages.open_key("")
+            self.tabs.setCurrentWidget(self.ui_page)
+        else:
+            self.viewport.focus_selection()
+
     def create(self, preset):
-        self.tabs.setCurrentWidget(self.scene_page)
+        self.tabs.setCurrentWidget(self.ui_page if preset in ui_presets.ELEMENTS else self.scene_page)
         presets.create(self.doc, preset)
 
     def show_environment(self, preset):

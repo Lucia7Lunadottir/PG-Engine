@@ -50,28 +50,68 @@ public static class PgClip
         return Quaternion.CreateFromYawPitchRoll(r.Y, r.X, r.Z);
     }
 
-    private static List<(float Time, Vector3 Value)>? Keys(JsonElement track)
+    /// <summary>Ключ. In и Out — насколько круто кривая входит в него и выходит (единиц в секунду); Step — до следующего ключа не меняется, Straight — идёт прямо.</summary>
+    private readonly record struct Key(float Time, Vector3 Value, string Mode, Vector3 In, Vector3 Out);
+
+    private static Vector3? Number(JsonElement v)
     {
-        if (!track.TryGetProperty("keys", out var all) || all.ValueKind != JsonValueKind.Array) return null;
-        var result = new List<(float, Vector3)>();
-        foreach (var key in all.EnumerateArray())
-        {
-            if (key.ValueKind != JsonValueKind.Array || key.GetArrayLength() != 2 || key[0].ValueKind != JsonValueKind.Number) continue;
-            if (key[1].ValueKind == JsonValueKind.Number) result.Add((key[0].GetSingle(), new Vector3(key[1].GetSingle())));
-            else if (key[1].ValueKind == JsonValueKind.Array && key[1].GetArrayLength() == 3 && key[1].EnumerateArray().All(n => n.ValueKind == JsonValueKind.Number))
-                result.Add((key[0].GetSingle(), new Vector3(key[1][0].GetSingle(), key[1][1].GetSingle(), key[1][2].GetSingle())));
-        }
-        return result.OrderBy(k => k.Item1).ToList();
+        if (v.ValueKind == JsonValueKind.Number) return new Vector3(v.GetSingle());
+        if (v.ValueKind != JsonValueKind.Array || v.GetArrayLength() is not (2 or 3) || v.EnumerateArray().Any(n => n.ValueKind != JsonValueKind.Number)) return null;
+        return new Vector3(v[0].GetSingle(), v[1].GetSingle(), v.GetArrayLength() == 3 ? v[2].GetSingle() : 0);
     }
 
-    private static Vector3 At(List<(float Time, Vector3 Value)> keys, float time, bool smooth)
+    /// <summary>[время, значение], третьим — "auto", "linear", "step" или {"in", "out"}.</summary>
+    private static List<Key>? Keys(JsonElement track)
+    {
+        if (!track.TryGetProperty("keys", out var all) || all.ValueKind != JsonValueKind.Array) return null;
+        var result = new List<Key>();
+        foreach (var key in all.EnumerateArray())
+        {
+            if (key.ValueKind != JsonValueKind.Array || key.GetArrayLength() is not (2 or 3) || key[0].ValueKind != JsonValueKind.Number || Number(key[1]) is not { } value) continue;
+            var (mode, way, back) = ("", Vector3.Zero, Vector3.Zero);
+            if (key.GetArrayLength() == 3 && key[2].ValueKind == JsonValueKind.String) mode = key[2].GetString()!;
+            else if (key.GetArrayLength() == 3 && key[2].ValueKind == JsonValueKind.Object)
+            {
+                mode = "free";
+                if (key[2].TryGetProperty("in", out var i)) back = Number(i) ?? default;
+                if (key[2].TryGetProperty("out", out var o)) way = Number(o) ?? default;
+            }
+            result.Add(new Key(key[0].GetSingle(), value, mode, back, way));
+        }
+        result = [.. result.OrderBy(k => k.Time)];
+        for (int n = 0; n < result.Count; n++)
+            if (result[n].Mode == "auto") result[n] = result[n] with { In = Auto(result, n), Out = Auto(result, n) };
+        return result;
+    }
+
+    /// <summary>Сама собой: плавно через соседей, но на вершине не перелетает.</summary>
+    private static Vector3 Auto(List<Key> keys, int n)
+    {
+        if (n == 0 || n == keys.Count - 1) return default;
+        var (a, b, c) = (keys[n - 1], keys[n], keys[n + 1]);
+        float first = b.Time - a.Time, second = c.Time - b.Time;
+        if (first < 1e-6f || second < 1e-6f) return default;
+        float One(float x, float y, float z)
+        {
+            float before = (y - x) / first, after = (z - y) / second, most = 3 * Math.Min(Math.Abs(before), Math.Abs(after));
+            return before * after <= 0 ? 0 : Math.Clamp((z - x) / (first + second), -most, most);    // круче — кривая перелетит за ключ
+        }
+        return new(One(a.Value.X, b.Value.X, c.Value.X), One(a.Value.Y, b.Value.Y, c.Value.Y), One(a.Value.Z, b.Value.Z, c.Value.Z));
+    }
+
+    private static Vector3 At(List<Key> keys, float time, bool smooth)
     {
         if (time <= keys[0].Time) return keys[0].Value;
         for (int i = 1; i < keys.Count; i++)
         {
             if (time > keys[i].Time) continue;
-            float span = keys[i].Time - keys[i - 1].Time, t = span > 1e-6f ? (time - keys[i - 1].Time) / span : 1;
-            return Vector3.Lerp(keys[i - 1].Value, keys[i].Value, smooth ? t * t * (3 - 2 * t) : t);
+            var (a, b) = (keys[i - 1], keys[i]);
+            float span = b.Time - a.Time, t = span > 1e-6f ? (time - a.Time) / span : 1;
+            if (a.Mode == "step") return t >= 1 ? b.Value : a.Value;
+            if (a.Mode == "linear" || a.Mode == "" && !smooth) return Vector3.Lerp(a.Value, b.Value, t);
+            // кривая Эрмита: проходит через оба ключа с нужным наклоном
+            float t2 = t * t, t3 = t2 * t;
+            return a.Value * (2 * t3 - 3 * t2 + 1) + a.Out * (span * (t3 - 2 * t2 + t)) + b.Value * (3 * t2 - 2 * t3) + b.In * (span * (t3 - t2));
         }
         return keys[^1].Value;
     }

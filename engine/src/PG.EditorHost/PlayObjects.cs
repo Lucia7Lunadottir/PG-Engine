@@ -24,6 +24,21 @@ public sealed partial class PlayGame
         if (others is not null) FindCamera();
     }
 
+    /// <summary>Код игры включил или выключил объект вместе с детьми. Выключенный не исчезает: его числа ждут, как в Unity.</summary>
+    private void SetActive(string id, bool on)
+    {
+        if (world is null || !SceneView.SetActive(id, on)) return;
+        foreach (var one in SceneView.Below(id))
+        {
+            bool active = SceneView.Records.IsActive(one);
+            if (world.Find(one) is { IsNull: false } entity) entity.Enabled = active;
+            else if (active) world.Put(one, SceneView.Records.All[one]);
+            physics?.Switch(one, active);
+            if (SceneView.Records.All[one].Components.ContainsKey(Animators.Name)) animators?.Update(one);
+        }
+        FindCamera();
+    }
+
     /// <summary>Код игры попросил копии префабов.</summary>
     private void Appear(IReadOnlyList<SpawnOrder> orders)
     {
@@ -77,6 +92,7 @@ public sealed partial class PlayGame
     private void SceneReplaced(IReadOnlyCollection<string> ids)
     {
         foreach (var id in ids) ScenePhysics.MeasureCharacter(world!, SceneView, id);
+        nav?.Changed();
         physics?.UpdateAll(ids);
         foreach (var id in ids) animators?.Update(id);
         FindCamera();
