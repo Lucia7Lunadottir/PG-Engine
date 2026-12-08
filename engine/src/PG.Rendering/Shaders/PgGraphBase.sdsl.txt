@@ -1,0 +1,76 @@
+// Основа шейдеров из Shader Graph: числа, картинки и готовые функции. Сами шейдеры пишет ShaderGraph.cs.
+shader PgGraphBase : Transformation, PositionStream4, NormalStream, Texturing
+{
+    cbuffer PerMaterial
+    {
+        stage float4 PgValues[32];
+        stage float4 PgClock;
+    }
+
+    rgroup PerMaterial
+    {
+        stage Texture2D PgPicture0;
+        stage Texture2D PgPicture1;
+        stage Texture2D PgPicture2;
+        stage Texture2D PgPicture3;
+        stage Texture2D PgPicture4;
+        stage Texture2D PgPicture5;
+        stage Texture2D PgPicture6;
+        stage Texture2D PgPicture7;
+    }
+
+    stage float2 PgRandom2(float2 p)
+    {
+        return frac(sin(float2(dot(p, float2(127.1f, 311.7f)), dot(p, float2(269.5f, 183.3f)))) * 43758.5453f);
+    }
+
+    stage float PgRandom(float2 p)
+    {
+        return frac(sin(dot(p, float2(127.1f, 311.7f))) * 43758.5453f);
+    }
+
+    stage float PgNoise(float2 p)
+    {
+        float2 i = floor(p);
+        float2 f = p - i;
+        f = f * f * (3.0f - 2.0f * f);
+        return lerp(lerp(PgRandom(i), PgRandom(i + float2(1, 0)), f.x), lerp(PgRandom(i + float2(0, 1)), PgRandom(i + float2(1, 1)), f.x), f.y);
+    }
+
+    stage float PgVoronoi(float2 p)
+    {
+        float2 i = floor(p);
+        float near = 8.0f;
+        for (int y = -1; y <= 1; y++)
+        {
+            for (int x = -1; x <= 1; x++)
+            {
+                float2 cell = float2(x, y);
+                near = min(near, length(cell + PgRandom2(i + cell) - (p - i)));
+            }
+        }
+        return near;
+    }
+
+    stage float PgChecker(float2 p)
+    {
+        return frac((floor(p.x) + floor(p.y)) * 0.5f) * 2.0f;
+    }
+
+    stage float PgFresnel(float power)
+    {
+        float facing = abs(dot(normalize(streams.normalWS), normalize(Eye.xyz - streams.PositionWS.xyz)));
+        return pow(saturate(1.0f - facing), max(power, 0.001f));
+    }
+
+    stage float3 PgVertexNormal()
+    {
+        return normalize(mul(streams.meshNormal, (float3x3)WorldInverseTranspose));
+    }
+
+    stage float3 PgBump(float4 color, float strength)
+    {
+        float3 n = color.xyz * 2.0f - 1.0f;
+        return float3(n.xy * strength, n.z);
+    }
+};

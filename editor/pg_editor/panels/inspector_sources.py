@@ -53,6 +53,9 @@ class NoSource(Source):
 class MaterialSource(Source):
     def groups(self, items):
         yield Group("Material", (), schema.MATERIAL, None)
+        shaders = {item.get("Shader", "") for item in items}
+        if len(shaders) == 1 and (fields := schema.SHADERS.get(shaders.pop())):
+            yield Group("Shader", ("Values",), fields, None)
 
 
 class ModelSource(Source):

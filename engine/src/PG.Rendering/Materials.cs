@@ -17,45 +17,112 @@ public sealed record MaterialLook
     public Color3 Emission { get; init; }
     public float EmissionPower { get; init; }
     public float Opacity { get; init; } = 1f;
+    public Texture? Normal { get; init; }
+    public float NormalStrength { get; init; } = 1f;
+
+    /// <summary>Lit — обычный свет, Toon — мультяшный, Unlit — без света.</summary>
+    public string Style { get; init; } = "Lit";
+
+    /// <summary>Opaque, Cutout (дырки), Transparent, Additive (светится поверх).</summary>
+    public string Blend { get; init; } = "Opaque";
+
+    public float Cutoff { get; init; } = .5f;
+    public bool TwoSided { get; init; }
+
+    /// <summary>Shader Graph; null — обычный материал.</summary>
+    public GraphLook? Graph { get; init; }
+
+    internal IEnumerable<Texture?> Pictures => [Texture, Normal, .. Graph?.Pictures ?? []];
 }
 
 /// <summary>Материалы. Одинаковый вид — один и тот же материал: видеокарта рисует их пачкой.</summary>
-public sealed class Materials(GraphicsDevice device)
+public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = null)
 {
     private readonly Dictionary<MaterialLook, Material> cache = [];
 
     /// <summary>Эти картинки сейчас исчезнут: материалы с ними больше не нужны.</summary>
     public void Forget(IReadOnlySet<Texture> textures)
     {
-        foreach (var look in cache.Keys.Where(l => l.Texture is { } t && textures.Contains(t)).ToList()) cache.Remove(look);
+        foreach (var look in cache.Keys.Where(l => l.Pictures.Any(t => t is not null && textures.Contains(t))).ToList())
+            if (cache.Remove(look, out var gone)) living.Remove(gone);
+    }
+
+    /// <summary>Материалы с графом: им каждый кадр нужно время.</summary>
+    private readonly HashSet<Material> living = [];
+
+    public void Tick(double seconds)
+    {
+        var clock = new Vector4((float)(seconds % 3600), 0, 0, 0);
+        foreach (var material in living)
+            foreach (var pass in material.Passes) pass.Parameters.Set(PgGraphBaseKeys.PgClock, clock);
     }
 
     public Material Create(MaterialLook look)
     {
         if (cache.TryGetValue(look, out var found)) return found;
-        IComputeColor color = new ComputeColor(new Color4(look.Color, 1f));
-        if (look.Texture is not null)
+        if (look.Graph is { } graph && shaders is not null) graph.Register(shaders);
+        var material = cache[look] = Material.New(device, new MaterialDescriptor { Attributes = Describe(look) });
+        if (look.Graph is not null)
         {
-            var picture = new ComputeTextureColor(look.Texture) { Scale = new Vector2(look.Tiling) };
-            color = new ComputeBinaryColor(picture, color, BinaryOperator.Multiply);
+            living.Add(material);
+            foreach (var pass in material.Passes) look.Graph.Fill(pass.Parameters, device.GetSharedWhiteTexture());
         }
-        return cache[look] = Create(color, look);
+        return material;
     }
 
-    private Material Create(IComputeColor diffuse, MaterialLook look)
+    private static IComputeColor ColorOf(MaterialLook look)
     {
-        var parts = new MaterialAttributes
+        if (look.Graph is { } graph) return graph.Color("Color") ?? new ComputeColor(new Color4(1, 1, 1, 1));
+        IComputeColor color = new ComputeColor(new Color4(look.Color, 1f));
+        if (look.Texture is null) return color;
+        return new ComputeBinaryColor(new ComputeTextureColor(look.Texture) { Scale = new Vector2(look.Tiling) }, color, BinaryOperator.Multiply);
+    }
+
+    private static MaterialAttributes Describe(MaterialLook look)
+    {
+        var parts = new MaterialAttributes { CullMode = look.TwoSided ? CullMode.None : CullMode.Back };
+        if (look.Style == "Unlit") parts.Emissive = new MaterialEmissiveMapFeature(ColorOf(look)) { Intensity = new ComputeFloat(1), UseAlpha = true };
+        else Light(parts, look);
+        parts.Displacement = look.Graph?.Offset;
+        Transparency(parts, look);
+        return parts;
+    }
+
+    private static void Light(MaterialAttributes parts, MaterialLook look)
+    {
+        var graph = look.Graph;
+        parts.Diffuse = new MaterialDiffuseMapFeature(ColorOf(look));
+        parts.MicroSurface = new MaterialGlossinessMapFeature(graph?.Number("Roughness") ?? new ComputeFloat(1f - Math.Clamp(look.Roughness, .05f, 1f)));
+        parts.Specular = new MaterialMetalnessMapFeature(graph?.Number("Metallic") ?? new ComputeFloat(Math.Clamp(look.Metallic, 0f, 1f)));
+        if (look.Style == "Toon") parts.DiffuseModel = new MaterialDiffuseCelShadingModelFeature();
+        else
         {
-            Diffuse = new MaterialDiffuseMapFeature(diffuse),
-            DiffuseModel = new MaterialDiffuseLambertModelFeature(),
-            MicroSurface = new MaterialGlossinessMapFeature(new ComputeFloat(1f - Math.Clamp(look.Roughness, .05f, 1f))),
-            Specular = new MaterialMetalnessMapFeature(new ComputeFloat(Math.Clamp(look.Metallic, 0f, 1f))),
-            SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
-        };
-        if (look.EmissionPower > 0f)
+            parts.DiffuseModel = new MaterialDiffuseLambertModelFeature();
+            parts.SpecularModel = new MaterialSpecularMicrofacetModelFeature();
+        }
+        if (graph?.Color("Normal") is { } bump) parts.Surface = new MaterialNormalMapFeature(bump) { ScaleAndBias = true };
+        else if (look.Normal is { } normal)
+            parts.Surface = new MaterialNormalMapFeature(Bump(normal, look)) { ScaleAndBias = true };
+        if (graph?.Color("Emission") is { } glow) parts.Emissive = new MaterialEmissiveMapFeature(glow) { Intensity = new ComputeFloat(1) };
+        else if (look.EmissionPower > 0f)
             parts.Emissive = new MaterialEmissiveMapFeature(new ComputeColor(new Color4(look.Emission, 1f))) { Intensity = new ComputeFloat(look.EmissionPower) };
-        if (look.Opacity < 1f)
-            parts.Transparency = new MaterialTransparencyBlendFeature { Alpha = new ComputeFloat(Math.Max(0f, look.Opacity)) };
-        return Material.New(device, new MaterialDescriptor { Attributes = parts });
+    }
+
+    /// <summary>Слабее — ближе к ровной поверхности (0.5, 0.5, 1).</summary>
+    private static IComputeColor Bump(Texture normal, MaterialLook look)
+    {
+        float k = Math.Clamp(look.NormalStrength, 0, 1);
+        var picture = new ComputeTextureColor(normal) { Scale = new Vector2(look.Tiling) };
+        if (k >= 1) return picture;
+        var flat = new ComputeFloat4(new Vector4(.5f, .5f, 1, 1) * (1 - k));
+        return new ComputeBinaryColor(new ComputeBinaryColor(picture, new ComputeFloat4(new Vector4(k)), BinaryOperator.Multiply), flat, BinaryOperator.Add);
+    }
+
+    private static void Transparency(MaterialAttributes parts, MaterialLook look)
+    {
+        var alpha = look.Graph?.Number("Alpha") ?? new ComputeFloat(Math.Clamp(look.Opacity, 0f, 1f));
+        if (look.Blend == "Cutout") parts.Transparency = new MaterialTransparencyCutoffFeature { Alpha = new ComputeFloat(Math.Clamp(look.Cutoff, 0f, 1f)) };
+        else if (look.Blend == "Additive") parts.Transparency = new MaterialTransparencyAdditiveFeature { Alpha = alpha };
+        else if (look.Blend == "Transparent" || look.Opacity < 1f) parts.Transparency = new MaterialTransparencyBlendFeature { Alpha = alpha };
     }
 }

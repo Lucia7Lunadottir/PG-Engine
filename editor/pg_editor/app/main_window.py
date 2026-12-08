@@ -33,6 +33,7 @@ from ..scene.game_view import GameView
 from ..scene.page import ScenePage
 from .play import PlayController
 from .renames import Renames
+from .shaders import ShaderActions
 from .search_window import SearchActions
 from .workspace import Workspace
 
@@ -55,6 +56,7 @@ class MainWindow(QMainWindow):
         self.play = PlayController(self.doc, self.workspace, self.game_view, preview=self.engine is not None)
         self.clips = AnimationActions(self.doc, self.workspace, self.animation, self.viewport, self.engine)
         self.animators = AnimatorActions(self)
+        self.shaders = ShaderActions(self.doc, self.workspace, self.shader_page, lambda: self.tabs.setCurrentWidget(self.shader_page))
         self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
         self.panels, self.renames = MyPanels(self), Renames(self.doc, self.workspace, self.files)
         self.search, self.extensions = SearchActions(self), Extensions(self)
@@ -74,8 +76,9 @@ class MainWindow(QMainWindow):
         self.scene_page = ScenePage(self.doc, self.engine)
         self.viewport = self.scene_page.viewport
         self.game_view, self.input_editor, self.animator = GameView(), InputEditor(self.doc), AnimatorPanel(self.doc)
+        self.shader_page = GraphEditor(self.doc, "shader")
         for page, key in ((self.scene_page, "tab.scene"), (self.game_view, "tab.game"), (UiDesigner(self.doc), "tab.ui"), (self.input_editor, "tab.input"),
-                          (GraphEditor(self.doc, "shader"), "tab.shader"), (GraphEditor(self.doc, "vfx"), "tab.vfx"), (self.animator, "tab.animator")):
+                          (self.shader_page, "tab.shader"), (GraphEditor(self.doc, "vfx"), "tab.vfx"), (self.animator, "tab.animator")):
             call(self.tabs.addTab, page, tr(key))
         self.setCentralWidget(self.tabs)
 
@@ -143,6 +146,8 @@ class MainWindow(QMainWindow):
         self.files.place_model.connect(lambda path: self.assets.place_model(path, self.viewport.camera.target))
         self.files.picked.connect(self.assets.open_settings)
         self.files.files_dropped.connect(self.assets.bring_all)
+        self.files.open_shader.connect(self.shaders.open)
+        self.files.shader_requested.connect(self.shaders.new)
         self.files.data_requested.connect(self.assets.new_data)
         self.files.material_requested.connect(self.assets.new_material)
         self.files.convert_requested.connect(lambda path: self.assets.convert(path, self.viewport.camera.target))

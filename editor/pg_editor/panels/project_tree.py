@@ -9,7 +9,7 @@ from ..kit import qt
 from ..widgets.file_icons import FileIcons
 
 
-OWN = (".cs", ".pgmat", ".pgscene", ".pgprefab", ".pganim", ".anim", ".pgcontroller", ".pgpanel")     # вид понятен по значку, расширение не нужно
+OWN = (".cs", ".pgmat", ".pgshader", ".pgscene", ".pgprefab", ".pganim", ".anim", ".pgcontroller", ".pgpanel")     # вид понятен по значку, расширение не нужно
 
 
 class ProjectModel(QFileSystemModel):

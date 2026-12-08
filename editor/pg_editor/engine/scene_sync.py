@@ -1,7 +1,7 @@
 """Процесс движка, который повторяет за документом: сцена, материалы, папка проекта."""
 from pathlib import Path
 
-from ..core import layers
+from ..core import layers, shader_files
 from ..core.input_model import ordered
 from .process import HOST, EngineProcess
 
@@ -27,6 +27,7 @@ class SceneSync(EngineProcess):
     def _reset(self):
         self.pending.clear()
         self.send(type="reset", scene=Path(self.doc.path).stem if self.doc.path else "", actions=self._actions(), entities=self.doc.data["scene"], materials=self.doc.data["materials"], models=self.doc.data["models"], clips=self.doc.data["clips"], controllers=self.doc.data["controllers"],
+                  shaders=shader_files.by_file(self.doc.data["shader"]),
                   prefabs=self.doc.data["prefabs"], data=self.doc.data["data"], layers=layers.load(self.project),
                   **({"project": self.project} if self.project else {}))
 
@@ -59,6 +60,8 @@ class SceneSync(EngineProcess):
             self.send(type="controllers", controllers={i: v for i, v in items.items() if v})
         elif section == "clips":
             self.send(type="clips", clips={i: v for i, v in items.items() if v})
+        elif section == "shader":
+            self.send(type="shaders", shaders=shader_files.by_file(self.doc.data["shader"]))
         elif section == "materials":
             self.send(type="materials", materials={i: v for i, v in items.items() if v})
 

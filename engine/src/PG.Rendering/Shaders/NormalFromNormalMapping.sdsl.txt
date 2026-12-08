@@ -1,0 +1,35 @@
+// Замена встроенного шейдера Stride: карта нормалей без касательных в модели. Оси картинки берутся с экрана,
+// поэтому работает у всего: форм, моделей с костями, земли. Зелёный канал — вверх, как в glTF, Blender и Unity.
+shader NormalFromNormalMapping : Transformation, NormalBase, NormalStream, PositionStream4, Texturing
+{
+    override stage void GenerateNormal_VS()
+    {
+        streams.meshNormalWS = PgNormal();
+        streams.normalWS = streams.meshNormalWS;
+    }
+
+    float3 PgNormal()
+    {
+        return mul(streams.meshNormal, (float3x3)WorldInverseTranspose);
+    }
+
+    override stage void GenerateNormal_PS()
+    {
+        base.GenerateNormal_PS();
+        float3 n = normalize(streams.normalWS);
+        float3 px = ddx(streams.PositionWS.xyz);
+        float3 py = ddy(streams.PositionWS.xyz);
+        float2 ux = ddx(streams.TexCoord);
+        float2 uy = ddy(streams.TexCoord);
+        float3 a = cross(py, n);
+        float3 b = cross(n, px);
+        float3 t = a * ux.x + b * uy.x;
+        float3 v = a * ux.y + b * uy.y;
+        float size = 1.0f / sqrt(max(max(dot(t, t), dot(v, v)), 1e-20f));
+        // куда смотрит экран: у Vulkan и Direct3D ddy направлен по-разному
+        float side = dot(cross(px, py), n) < 0 ? -1.0f : 1.0f;
+        streams.tangentToWorld = float3x3(t * size * side, v * -size * side, n);
+        streams.normalWS = n;
+        streams.meshNormalWS = n;
+    }
+};

@@ -1,0 +1,4 @@
+// Вход поверхности из Shader Graph: цвет, шероховатость и другие. См. PgGraphBase.
+shader PgGraph : ComputeColor, PgGraphBase
+{
+};

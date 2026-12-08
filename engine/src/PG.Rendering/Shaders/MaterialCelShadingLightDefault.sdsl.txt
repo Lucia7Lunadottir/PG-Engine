@@ -1,0 +1,18 @@
+// Замена встроенного: мультяшный свет — светло или темно, с тонкой мягкой границей. Свет неба остаётся обычным,
+// поэтому тень не чёрная. У встроенного без неба выходило деление на ноль.
+namespace Stride.Rendering.Materials
+{
+    class MaterialCelShadingLightDefault<bool IsBlackAndWhite> : IMaterialCelShadingLightFunction
+    {
+        override float3 Compute(float lightIn)
+        {
+            float light = smoothstep(0.22f, 0.26f, lightIn);
+            return float3(light, light, light);
+        }
+
+        override float3 ComputeColor(float3 color)
+        {
+            return color;
+        }
+    };
+}

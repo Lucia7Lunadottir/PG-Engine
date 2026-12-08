@@ -11,6 +11,10 @@ from . import migrations, schema
 class Section(ABC):
     in_scene_file = True        # хранить ли раздел внутри файла сцены
 
+    def saved(self, items):
+        """Что из раздела пишется в файл сцены."""
+        return items
+
     def with_dependents(self, _items, ids):
         """Что ещё исчезнет вместе с ids."""
         return set(ids)
@@ -97,6 +101,9 @@ class GraphSection(UiSection):
     def __init__(self, node_types):
         self.types = node_types
 
+    def saved(self, items):                     # графы из своих файлов живут в этих файлах
+        return {i: v for i, v in items.items() if not v.get("file")}
+
     def with_dependents(self, items, ids):      # вместе с узлом исчезают его провода
         ids = set(ids)
         return ids | {i for i, v in items.items() if v["type"] == "link" and {v["from"][0], v["to"][0]} & ids}
@@ -105,7 +112,7 @@ class GraphSection(UiSection):
         copies, mapping = super().clone(items, [i for i in ids if items[i]["type"] != "link"], make_id)
         for item in items.values():
             if item["type"] == "link" and item["from"][0] in mapping and item["to"][0] in mapping:
-                copies[make_id()] = {"type": "link", "from": [mapping[item["from"][0]], item["from"][1]],
+                copies[make_id()] = {**item, "from": [mapping[item["from"][0]], item["from"][1]],
                                      "to": [mapping[item["to"][0]], item["to"][1]]}
         return copies, mapping
 

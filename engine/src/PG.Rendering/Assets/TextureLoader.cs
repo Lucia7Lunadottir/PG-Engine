@@ -3,12 +3,12 @@ using Stride.Graphics;
 
 namespace PG.Rendering.Assets;
 
-/// <summary>Картинка (PNG, JPEG, BMP, TGA) -> текстура с уменьшенными копиями, чтобы вдали не рябило.</summary>
+/// <summary>linear — в картинке не цвет, а данные (карта нормалей). Картинка (PNG, JPEG, BMP, TGA) -> текстура с уменьшенными копиями, чтобы вдали не рябило.</summary>
 public static class TextureLoader
 {
     private const int MaxSize = 8192;
 
-    public static Texture Load(GraphicsDevice device, ReadOnlySpan<byte> file)
+    public static Texture Load(GraphicsDevice device, ReadOnlySpan<byte> file, bool linear = false)
     {
         var image = ImageResult.FromMemory(file.ToArray(), ColorComponents.RedGreenBlueAlpha);
         if (image.Width > MaxSize || image.Height > MaxSize) throw new InvalidDataException($"image is larger than {MaxSize} pixels");
@@ -17,7 +17,7 @@ public static class TextureLoader
         try
         {
             var boxes = levels.Select((l, i) => new DataBox(pins[i].AddrOfPinnedObject(), l.Width * 4, l.Width * l.Height * 4)).ToArray();
-            return Texture.New(device, TextureDescription.New2D(image.Width, image.Height, levels.Count, PixelFormat.R8G8B8A8_UNorm_SRgb, TextureFlags.ShaderResource), boxes);
+            return Texture.New(device, TextureDescription.New2D(image.Width, image.Height, levels.Count, linear ? PixelFormat.R8G8B8A8_UNorm : PixelFormat.R8G8B8A8_UNorm_SRgb, TextureFlags.ShaderResource), boxes);
         }
         finally
         {

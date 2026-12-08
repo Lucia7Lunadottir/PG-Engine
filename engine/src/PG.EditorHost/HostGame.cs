@@ -43,14 +43,15 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     protected override void BeginRun()
     {
         base.BeginRun();
-        new ShaderSources(EffectSystem).AddBuiltIn();
+        var shaders = new ShaderSources(EffectSystem);
+        shaders.AddBuiltIn();
         IsFixedTimeStep = false;        // темп задаёт редактор
         TreatNotFocusedLikeMinimized = false;
         Scene = new Scene();
         SceneSystem.SceneInstance = new SceneInstance(Services, Scene);
         Scene.Entities.Add(new Entity("Camera") { Camera });
 
-        var materials = new Materials(GraphicsDevice);
+        var materials = new Materials(GraphicsDevice, shaders);
         Assets = new AssetLibrary(GraphicsDevice, materials);
         Assets.ModelLoaded += (name, model) => messages.Send(new
         {
@@ -98,6 +99,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                         ShaderCache.Use(Assets.Folder);
                     }
                     SceneName = new ComponentReader(m).Text("scene", "");
+                    EditGraphs(m);
                     EditMaterials(m);
                     EditModels(m);
                     EditClips(m);
@@ -141,6 +143,10 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     EditMaterials(m);
                     SceneView.Refresh("MeshRenderer");
                     return false;
+                case "shaders":
+                    EditGraphs(m);
+                    SceneView.Refresh("MeshRenderer");
+                    return false;
                 case "actions":
                     UseActions(m);
                     return false;
@@ -177,6 +183,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     var eye = Matrix.Invert(Camera.ViewMatrix).TranslationVector;
                     lods.Update(eye, Camera.VerticalFieldOfView);
                     var back = GraphicsDevice.Presenter.BackBuffer;
+                    Assets.Materials.Tick(clock.Elapsed.TotalSeconds);
                     grass.Update();
                     lands.Update(eye, Camera.VerticalFieldOfView, back.Height);
                     faces.Update();
@@ -290,6 +297,14 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     {
         if (message.TryGetProperty("models", out var all))
             foreach (var model in all.EnumerateObject()) Assets.EditModel(model.Name, model.Value);
+    }
+
+    private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+
+    private void EditGraphs(JsonElement message)
+    {
+        if (message.TryGetProperty("shaders", out var all) && all.ValueKind == JsonValueKind.Object)
+            foreach (var graph in all.EnumerateObject()) Assets.EditGraph(graph.Name, graph.Value);
     }
 
     private void EditMaterials(JsonElement message)

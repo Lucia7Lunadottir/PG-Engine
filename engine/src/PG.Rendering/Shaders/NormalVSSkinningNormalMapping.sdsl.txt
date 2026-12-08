@@ -1,0 +1,8 @@
+// Замена встроенного: у модели с костями нормаль уже в мире. См. NormalFromNormalMapping.
+shader NormalVSSkinningNormalMapping : NormalFromNormalMapping
+{
+    override float3 PgNormal()
+    {
+        return streams.meshNormal;
+    }
+};

@@ -1,0 +1,89 @@
+using PG.Core;
+using Stride.Core.Mathematics;
+using Stride.Graphics;
+using Stride.Rendering;
+using Stride.Rendering.Materials;
+using Stride.Rendering.Materials.ComputeColors;
+using Stride.Shaders;
+
+namespace PG.Rendering;
+
+/// <summary>Поля шейдера PgGraphBase.</summary>
+public static class PgGraphBaseKeys
+{
+    public static readonly ValueParameterKey<Vector4> PgValues = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> PgClock = ParameterKeys.NewValue<Vector4>();
+    public static readonly ObjectParameterKey<Texture> PgPicture0 = ParameterKeys.NewObject<Texture>();
+    public static readonly ObjectParameterKey<Texture> PgPicture1 = ParameterKeys.NewObject<Texture>();
+    public static readonly ObjectParameterKey<Texture> PgPicture2 = ParameterKeys.NewObject<Texture>();
+    public static readonly ObjectParameterKey<Texture> PgPicture3 = ParameterKeys.NewObject<Texture>();
+    public static readonly ObjectParameterKey<Texture> PgPicture4 = ParameterKeys.NewObject<Texture>();
+    public static readonly ObjectParameterKey<Texture> PgPicture5 = ParameterKeys.NewObject<Texture>();
+    public static readonly ObjectParameterKey<Texture> PgPicture6 = ParameterKeys.NewObject<Texture>();
+    public static readonly ObjectParameterKey<Texture> PgPicture7 = ParameterKeys.NewObject<Texture>();
+}
+
+/// <summary>Shader Graph с числами и картинками одного материала.</summary>
+public sealed class GraphLook(ShaderGraph graph, Vector4[] values, Texture?[] pictures) : IEquatable<GraphLook>
+{
+    // не поле: статические поля с ключами Stride регистрирует сам и на массиве падает
+    private static ObjectParameterKey<Texture>[] Keys => [PgGraphBaseKeys.PgPicture0, PgGraphBaseKeys.PgPicture1, PgGraphBaseKeys.PgPicture2, PgGraphBaseKeys.PgPicture3,
+                                                          PgGraphBaseKeys.PgPicture4, PgGraphBaseKeys.PgPicture5, PgGraphBaseKeys.PgPicture6, PgGraphBaseKeys.PgPicture7];
+
+    public IReadOnlyList<Texture?> Pictures => pictures;
+
+    public bool Has(string port) => graph.Sources.ContainsKey(port);
+
+    /// <summary>Рассказать видеокарте о шейдерах графа. Одинаковые графы — одни и те же шейдеры.</summary>
+    public void Register(ShaderSources shaders)
+    {
+        foreach (var (port, body) in graph.Sources)
+            if (port == ShaderGraph.Offset) shaders.Add(Name(port), $"shader {Name(port)} : PgGraphVertex\n{{\n    override stage float3 PgOffset()\n    {{\n{body}    }}\n}};\n");
+            else shaders.Add(Name(port), $"shader {Name(port)} : PgGraph\n{{\n    override float4 Compute()\n    {{\n{body}    }}\n}};\n");
+    }
+
+    private string Name(string port) => $"PgGraph{graph.Id}{port}";
+
+    public IComputeColor? Color(string port) => Has(port) ? new ComputeShaderClassColor { MixinReference = Name(port) } : null;
+
+    /// <summary>Сдвиг вершин; null — граф их не трогает.</summary>
+    public IMaterialDisplacementFeature? Offset => Has(ShaderGraph.Offset) ? new GraphOffset { Shader = Name(ShaderGraph.Offset) } : null;
+
+    public IComputeScalar? Number(string port) => Has(port) ? new ComputeShaderClassScalar { MixinReference = Name(port) } : null;
+
+    public void Fill(ParameterCollection to, Texture white)
+    {
+        var all = new Vector4[ShaderGraph.MostValues];
+        values.CopyTo(all, 0);
+        to.Set(PgGraphBaseKeys.PgValues, all);
+        for (int i = 0; i < Keys.Length; i++) to.Set(Keys[i], (i < pictures.Length ? pictures[i] : null) ?? white);
+    }
+
+    public bool Equals(GraphLook? other) => other is not null && graph.Id == other.Graph.Id && values.AsSpan().SequenceEqual(other.Values) && pictures.AsSpan().SequenceEqual(other.Shown);
+
+    private ShaderGraph Graph => graph;
+    private Vector4[] Values => values;
+    private Texture?[] Shown => pictures;
+
+    public override bool Equals(object? other) => Equals(other as GraphLook);
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(graph.Id);
+        foreach (var v in values) hash.Add(v);
+        return hash.ToHashCode();
+    }
+}
+
+/// <summary>Вставляет в материал шейдер, который двигает вершины.</summary>
+public sealed class GraphOffset : MaterialFeature, IMaterialDisplacementFeature
+{
+    public string Shader { get; init; } = "";
+
+    public override void GenerateShader(MaterialGeneratorContext context)
+    {
+        context.AddStreamInitializer(MaterialShaderStage.Vertex, "MaterialVertexStream");
+        context.AddShaderSource(MaterialShaderStage.Vertex, new ShaderClassSource(Shader));
+    }
+}

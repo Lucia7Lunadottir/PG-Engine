@@ -36,6 +36,8 @@ class ProjectPanel(QWidget):
     script_requested = pyqtSignal(str)
     open_script = pyqtSignal(str)
     open_controller = pyqtSignal(str)
+    open_shader = pyqtSignal(str)
+    shader_requested = pyqtSignal(str)
     picked = pyqtSignal(str)                    # щёлкнули по файлу
     files_dropped = pyqtSignal(list, str)       # файлы снаружи, в какую папку
     place_model = pyqtSignal(str)
@@ -265,6 +267,8 @@ class ProjectPanel(QWidget):
             self.convert_requested.emit(str(path))
         elif path.suffix.lower() in (".pgcontroller", ".controller"):
             self.open_controller.emit(str(path))
+        elif path.suffix == ".pgshader":
+            self.open_shader.emit(str(path))
         elif path.suffix == ".cs":
             self.open_script.emit(str(path))
         else:
@@ -276,6 +280,7 @@ class ProjectPanel(QWidget):
         menu = QMenu(self)
         menu.addAction(str(tr("folder.new")), lambda: self.new_folder(folder))
         menu.addAction(str(tr("material.new")), lambda: self.material_requested.emit(str(folder)))
+        menu.addAction(str(tr("shader.new")), lambda: self.shader_requested.emit(str(folder)))
         data = menu.addMenu(str(tr("data.new")))
         for kind in sorted(schema.DATA):
             data.addAction(kind, lambda k=kind: self.data_requested.emit(str(folder), k))

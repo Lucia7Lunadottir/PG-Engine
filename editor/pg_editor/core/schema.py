@@ -73,8 +73,8 @@ def defaults(fields):
 
 
 def compatible(source, target):
-    """Число можно подключить к вектору; остальные типы должны совпадать."""
-    return source == target or (source == "float" and target in ("vec2", "vec3", "vec4"))
+    """Число можно подключить к вектору, «any» подстраивается; остальные типы должны совпадать."""
+    return source == target or ("any" in (source, target) and not {source, target} & {"texture", "particles"}) or (source == "float" and target in ("vec2", "vec3", "vec4"))
 
 
 def valid(value, field):
@@ -94,6 +94,7 @@ def fill(values, fields):
     return result
 
 
+SHADERS = {}                    # файл .pgshader -> поля, которые он отдаёт материалу
 DATA = {}                       # классы файлов .pgdata: имя -> поля
 BEHAVIOURS = {}                 # скрипты состояний аниматора из C#-кода проекта: имя класса -> поля
 _STATE, _DATA = "state:", "data:"

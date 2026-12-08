@@ -1,0 +1,21 @@
+// Сдвиг вершин из Shader Graph: в мире, уже после костей. Поэтому волна и ветер одинаковы у всех.
+namespace Stride.Rendering.Materials
+{
+    shader PgGraphVertex : IMaterialSurfaceVertex, TransformationBase, PgGraphBase
+    {
+        stage float3 PgOffset()
+        {
+            return float3(0, 0, 0);
+        }
+
+        override void Compute()
+        {
+        }
+
+        override stage void TransformPosition()
+        {
+            base.TransformPosition();
+            streams.PositionWS.xyz += PgOffset();
+        }
+    };
+}

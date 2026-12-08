@@ -10,6 +10,8 @@ public sealed class AssetLibrary
 {
     private readonly ProjectFiles files = new();
     private readonly FileCache<Texture> textures;
+    private readonly FileCache<Texture> maps;           // карты нормалей: в них не цвет
+    private readonly GraphFiles graphs;
     private readonly FileCache<LoadedModel> models;
     private readonly FileCache<IReadOnlyList<Clip>> clips;
     private readonly FileCache<JsonDocument> materialFiles;
@@ -28,6 +30,8 @@ public sealed class AssetLibrary
         var loader = new ModelLoader(device, materials);
         Materials = materials;
         textures = new(files, (_, path) => TextureLoader.Load(device, File.ReadAllBytes(path)));
+        maps = new(files, (_, path) => TextureLoader.Load(device, File.ReadAllBytes(path), linear: true));
+        graphs = new GraphFiles(files);
         clips = new(files, (_, path) => ClipFiles.Read(path));
         materialFiles = new(files, (_, path) => JsonDocument.Parse(File.ReadAllBytes(path)));
         controllerFiles = new(files, (_, path) => JsonDocument.Parse(File.ReadAllBytes(path)));
@@ -49,6 +53,8 @@ public sealed class AssetLibrary
     {
         files.Open(project);
         textures.Clear();
+        maps.Clear();
+        graphs.Clear();
         models.Clear();
         clips.Clear();
         materialFiles.Clear();
@@ -80,7 +86,7 @@ public sealed class AssetLibrary
     public void Edit(string name, JsonElement values) => edited[name] = values.Clone();
 
     /// <summary>Проверить, не пересохранили ли файлы в других программах.</summary>
-    public bool Refresh() => textures.ForgetChanged() | models.ForgetChanged() | materialFiles.ForgetChanged() | RefreshSettings() | RefreshClips();
+    public bool Refresh() => textures.ForgetChanged() | maps.ForgetChanged() | graphs.ForgetChanged() | models.ForgetChanged() | materialFiles.ForgetChanged() | RefreshSettings() | RefreshClips();
 
     /// <summary>Выгрузить модели и картинки, которых нет в этих объектах. Понадобятся снова — прочитаются снова.</summary>
     public void Trim(IEnumerable<EntityRecord> records)
@@ -100,10 +106,12 @@ public sealed class AssetLibrary
         foreach (var name in usedMaterials)
         {
             var values = edited.TryGetValue(name, out var now) ? now : materialFiles.Get(name)?.RootElement;
-            if (values is { } v) usedPictures.Add(new ComponentReader(v).Text("Texture", ""));
+            if (values is not { } v) continue;
+            var c = new ComponentReader(v);
+            usedPictures.UnionWith([c.Text("Texture", ""), c.Text("NormalMap", ""), .. graphs.Pictures(c.Text("Shader", ""), Own(v))]);
         }
         var gone = models.Keep(usedModels);
-        var pictures = textures.Keep(usedPictures).Concat(gone.SelectMany(m => m.Textures)).ToHashSet();
+        var pictures = textures.Keep(usedPictures).Concat(maps.Keep(usedPictures)).Concat(gone.SelectMany(m => m.Textures)).ToHashSet();
         Materials.Forget(pictures);
         foreach (var model in gone) model.Dispose();
         foreach (var picture in pictures) picture.Dispose();
@@ -151,12 +159,30 @@ public sealed class AssetLibrary
 
     public MaterialLook? Look(string name)
     {
-        if (edited.TryGetValue(name, out var values)) return Read(new ComponentReader(values));
-        return materialFiles.Get(name) is { } file ? Read(new ComponentReader(file.RootElement)) : null;
+        if (edited.TryGetValue(name, out var values)) return Read(values);
+        return materialFiles.Get(name) is { } file ? Read(file.RootElement) : null;
     }
 
-    private MaterialLook Read(ComponentReader c) => new()
+    /// <summary>Граф правят на вкладке «Шейдеры».</summary>
+    public void EditGraph(string name, JsonElement nodes) => graphs.Edit(name, nodes);
+
+    private static ComponentReader Own(JsonElement material) =>
+        new(material.ValueKind == JsonValueKind.Object && material.TryGetProperty("Values", out var v) ? v : default);
+
+    private MaterialLook Read(JsonElement json)
     {
+        var c = new ComponentReader(json);
+        return graphs.Look(c.Text("Shader", ""), Own(json), (file, linear) => (linear ? maps : textures).Get(file)) ?? Plain(c);
+    }
+
+    private MaterialLook Plain(ComponentReader c) => new()
+    {
+        Normal = maps.Get(c.Text("NormalMap", "")),
+        NormalStrength = c.Float("NormalStrength", 1f),
+        Style = c.Text("Style", "Lit"),
+        Blend = c.Text("Blend", "Opaque"),
+        Cutoff = c.Float("Cutoff", .5f),
+        TwoSided = c.Bool("TwoSided", false),
         Color = c.Color("Color", System.Numerics.Vector3.One).ToColor(),
         Texture = textures.Get(c.Text("Texture", "")),
         Tiling = c.Float("Tiling", 1f),

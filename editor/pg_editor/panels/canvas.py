@@ -71,10 +71,13 @@ class SectionView(CanvasView):
     def make_item(self, item_id, data):
         raise NotImplementedError
 
+    def shows(self, _record):
+        return True
+
     def sync(self):
         """Привести холст к данным, не пересоздавая то, что уже есть."""
         self.busy = True
-        data = dict(self.doc.ordered(self.section))
+        data = {i: v for i, v in self.doc.ordered(self.section) if self.shows(v)}
         for item_id in [i for i, item in self.items_by_id.items()
                         if i not in data or item.kind != data[i]["type"]]:
             self.scene().removeItem(self.items_by_id.pop(item_id))

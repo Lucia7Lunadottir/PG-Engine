@@ -9,7 +9,7 @@ from ..core.document import new_id
 from ..kit import call, qt, tr
 from .canvas import SectionView
 
-COLORS = {"float": "#8bd5ca", "vec2": "#a6da95", "vec3": "#eed49f", "vec4": "#f5a97f",
+COLORS = {"any": "#b7bdf8", "float": "#8bd5ca", "vec2": "#a6da95", "vec3": "#eed49f", "vec4": "#f5a97f",
           "texture": "#c6a0f6", "particles": "#ed8796"}
 WIDTH, HEAD, ROW, RADIUS = 190, 34, 26, 6
 
@@ -123,9 +123,15 @@ class LinkItem(QGraphicsPathItem):
 class GraphView(SectionView):
     def __init__(self, doc, section):
         super().__init__(doc, section)
-        self.wire, self.wire_from = None, None
+        self.wire, self.wire_from, self.file = None, None, ""      # file — какой файл показан; пусто — граф внутри сцены
         self.setSceneRect(-5000, -5000, 10000, 10000)
         self.sync()
+
+    def shows(self, record):
+        return record.get("file", "") == self.file
+
+    def _mark(self):
+        return {"file": self.file} if self.file else {}
 
     def make_item(self, item_id, data):
         return (LinkItem if data["type"] == "link" else NodeItem)(self, item_id, data)
@@ -151,7 +157,7 @@ class GraphView(SectionView):
         item_id = new_id()
         self.doc.edit("edit.create", self.section, {item_id: {
             "type": kind, "x": pos.x(), "y": pos.y(),
-            "values": schema.defaults(schema.GRAPHS[self.section][kind].fields)}})
+            "values": schema.defaults(schema.GRAPHS[self.section][kind].fields), **self._mark()}})
         self.doc.select(self.section, [item_id])
         return item_id
 
@@ -182,7 +188,7 @@ class GraphView(SectionView):
             return False
         links = {i: v for i, v in items.items() if v["type"] == "link"}
         changes = {i: None for i, v in links.items() if v["to"] == [target, inp]}   # во вход — один провод
-        changes[new_id()] = {"type": "link", "from": [source, output], "to": [target, inp]}
+        changes[new_id()] = {"type": "link", "from": [source, output], "to": [target, inp], **self._mark()}
         self.doc.edit("graph.connect", self.section, changes)
         return True
 
@@ -231,7 +237,7 @@ class GraphView(SectionView):
 class GraphEditor(QWidget):
     def __init__(self, doc, section):
         super().__init__()
-        self.section = section
+        self.section, self.file = section, ""
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
@@ -243,10 +249,21 @@ class GraphEditor(QWidget):
         call(add.setText, tr("graph.add"))
         add.clicked.connect(lambda: self.view.node_menu(
             add.mapToGlobal(add.rect().bottomLeft()), self.view.mapToScene(self.view.viewport().rect().center())))
+        self.title = QLabel()
+        self.title.setObjectName("cardTitle")
         hint = QLabel()
         hint.setObjectName("hint")
         call(hint.setText, tr("graph.hint"))
         bar.addWidget(add)
+        bar.addWidget(self.title)
         bar.addWidget(hint, 1)
         column.addLayout(bar)
         column.addWidget(self.view, 1)
+
+    def open_file(self, key):
+        """Показать граф из файла; пусто — тот, что внутри сцены."""
+        self.file = self.view.file = key
+        self.title.setText(key.rpartition("/")[2])
+        self.view.sync()
+        if nodes := self.view.nodes():
+            self.view.centerOn(next(iter(nodes.values())))
