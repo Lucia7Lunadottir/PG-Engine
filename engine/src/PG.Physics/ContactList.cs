@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Friflo.Engine.ECS;
 
 namespace PG.Simulation;
@@ -7,7 +9,7 @@ internal sealed class ContactList
 {
     private const float PushMemory = .1f;       // герой прижался к стене: мелкая дрожь — не повод выходить и входить снова
 
-    private sealed class Pair(Entity a, Entity b)
+    private struct Pair(Entity a, Entity b)
     {
         public readonly Entity A = a, B = b;
         public bool Solid;                      // касание видит сама физика
@@ -16,6 +18,8 @@ internal sealed class ContactList
 
     private readonly Dictionary<(int A, int B, bool Trigger), Pair> pairs = [];
     private readonly List<ContactEvent> events = [], late = [];
+    private readonly List<ContactEvent>[] answers = [[], [], [], [], [], []];      // по виду касания: списки служат снова и снова
+    private readonly List<(int A, int B, bool Trigger)> over = [];
 
     /// <summary>Игра прошлые события уже видела.</summary>
     public void NextFrame()
@@ -30,11 +34,11 @@ internal sealed class ContactList
     public void End(int a, int b, bool trigger)
     {
         var key = Key(a, b, trigger);
-        if (!pairs.TryGetValue(key, out var pair)) return;
+        ref var pair = ref CollectionsMarshal.GetValueRefOrNullRef(pairs, key);
+        if (Unsafe.IsNullRef(ref pair)) return;
         pair.Solid = false;
         if (pair.Pushed > float.MinValue) return;       // герой ещё стоит вплотную: закончит EndPushes
-        pairs.Remove(key);
-        Say(events, pair, ContactKind.Exit, trigger);
+        Finish(key, events);
     }
 
     /// <summary>Герой упёрся: он ходит сам, без физики, поэтому она таких касаний не видит.</summary>
@@ -42,46 +46,58 @@ internal sealed class ContactList
 
     public void EndPushes(float now)
     {
-        foreach (var (key, pair) in pairs.Where(p => p.Value.Pushed > float.MinValue && now - p.Value.Pushed > PushMemory).ToList())
+        over.Clear();
+        foreach (var (key, pair) in pairs)
+            if (pair.Pushed > float.MinValue && now - pair.Pushed > PushMemory) over.Add(key);
+        foreach (var key in over)
         {
+            ref var pair = ref CollectionsMarshal.GetValueRefOrNullRef(pairs, key);
             pair.Pushed = float.MinValue;
-            if (pair.Solid) continue;
-            pairs.Remove(key);
-            Say(events, pair, ContactKind.Exit, key.Trigger);
+            if (!pair.Solid) Finish(key, events);
         }
     }
 
     /// <summary>Тела больше нет: кто его касался, узнает в следующем кадре.</summary>
     public void Forget(int body)
     {
-        foreach (var (key, pair) in pairs.Where(p => p.Key.A == body || p.Key.B == body).ToList())
+        over.Clear();
+        foreach (var key in pairs.Keys)
+            if (key.A == body || key.B == body) over.Add(key);
+        foreach (var key in over) Finish(key, late);
+    }
+
+    public IReadOnlyList<ContactEvent> Of(ContactKind kind, bool trigger)
+    {
+        var answer = answers[(int)kind * 2 + (trigger ? 1 : 0)];
+        answer.Clear();
+        if (kind != ContactKind.Stay)
         {
-            pairs.Remove(key);
-            Say(late, pair, ContactKind.Exit, key.Trigger);
+            foreach (var e in events)
+                if (e.Kind == kind && e.Trigger == trigger) answer.Add(e);
+            return answer;
         }
+        foreach (var (key, pair) in pairs)
+            if (key.Trigger == trigger) Say(answer, pair, kind, trigger);
+        return answer;
     }
 
-    public IEnumerable<ContactEvent> Of(ContactKind kind, bool trigger)
+    private void Finish((int A, int B, bool Trigger) key, List<ContactEvent> list)
     {
-        if (kind != ContactKind.Stay) return events.Where(e => e.Kind == kind && e.Trigger == trigger);
-        return pairs.Where(p => p.Key.Trigger == trigger).SelectMany(p => new[]
-        {
-            new ContactEvent(p.Value.A, p.Value.B, kind, trigger), new ContactEvent(p.Value.B, p.Value.A, kind, trigger),
-        });
+        if (pairs.Remove(key, out var pair)) Say(list, pair, ContactKind.Exit, key.Trigger);
     }
 
-    private Pair Get(int a, Entity first, int b, Entity second, bool trigger, List<ContactEvent> list)
+    private ref Pair Get(int a, Entity first, int b, Entity second, bool trigger, List<ContactEvent> list)
     {
-        var key = Key(a, b, trigger);
-        if (pairs.TryGetValue(key, out var pair)) return pair;
-        pair = pairs[key] = new Pair(first, second);
+        ref var pair = ref CollectionsMarshal.GetValueRefOrAddDefault(pairs, Key(a, b, trigger), out bool known);
+        if (known) return ref pair;
+        pair = new Pair(first, second);
         Say(list, pair, ContactKind.Enter, trigger);
-        return pair;
+        return ref pair;
     }
 
     private static (int, int, bool) Key(int a, int b, bool trigger) => (Math.Min(a, b), Math.Max(a, b), trigger);
 
-    private static void Say(List<ContactEvent> list, Pair pair, ContactKind kind, bool trigger)
+    private static void Say(List<ContactEvent> list, in Pair pair, ContactKind kind, bool trigger)
     {
         list.Add(new ContactEvent(pair.A, pair.B, kind, trigger));
         list.Add(new ContactEvent(pair.B, pair.A, kind, trigger));

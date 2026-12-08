@@ -114,7 +114,7 @@ public interface IPhysics : IDisposable
     void Remove(Entity entity);
 
     /// <summary>Кто кого коснулся с прошлого кадра; Stay — кто касается сейчас.</summary>
-    IEnumerable<ContactEvent> Contacts(ContactKind kind, bool trigger);
+    IReadOnlyList<ContactEvent> Contacts(ContactKind kind, bool trigger);
 
     IReadOnlyList<Entity> Inside(Vector3 center, float radius, ulong layers);
 

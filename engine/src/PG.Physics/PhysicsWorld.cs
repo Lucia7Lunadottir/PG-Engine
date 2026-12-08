@@ -15,6 +15,8 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
 
     private readonly nint world;
     private readonly List<Body?> bodies = [];
+    private readonly Stack<int> free = new();           // места убранных тел
+    private readonly List<int> freed = [];              // освободятся после шага: физика ещё может о них вспомнить
     private readonly Dictionary<int, int> byEntity = [];
     private readonly List<Entity> touched = [];
     private readonly ContactList contacts = new();
@@ -27,10 +29,15 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
     public void Add(Entity entity, BodySetup setup)
     {
         Remove(entity);
+        if (!free.TryPop(out int place))
+        {
+            place = bodies.Count;
+            bodies.Add(null);
+        }
         var desc = new Native.BodyDesc
         {
             Motion = (int)setup.Motion, Shape = (int)setup.Shape, Sensor = setup.Sensor ? 1 : 0, LockRotation = setup.LockRotation ? 1 : 0,
-            User = bodies.Count, Position = setup.Position + setup.Offset, Rotation = Quaternion.Normalize(setup.Rotation),
+            User = place, Position = setup.Position + setup.Offset, Rotation = Quaternion.Normalize(setup.Rotation),
             // совсем плоское тело проваливается, слишком лёгкое — дрожит
             Size = setup.Shape == Shape.Land ? setup.Size : Vector3.Max(Vector3.Abs(setup.Size), new Vector3(.02f)), Center = setup.Center,
             Mass = Math.Max(.001f, setup.Mass), Friction = Math.Max(0f, setup.Friction), Bounce = Math.Clamp(setup.Bounce, 0f, 1f), Gravity = setup.Gravity,
@@ -43,10 +50,10 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
             desc.Count = setup.Heights is null ? 0 : (int)Math.Sqrt(setup.Heights.Length);
             id = Native.pg_body_create(world, &desc);
         }
-        byEntity[entity.Id] = bodies.Count;
+        byEntity[entity.Id] = place;
         // сравнивать будем с тем, что сейчас записано в объекте, иначе первый же кадр «поправит» тело не туда
         var now = entity.GetComponent<Transform>();
-        bodies.Add(new Body(id, entity, setup.Motion, setup.Offset, setup.Follows) { CollidesWith = setup.CollidesWith, Home = setup.Home, Position = now.Position, Rotation = now.Rotation });
+        bodies[place] = new Body(id, entity, setup.Motion, setup.Offset, setup.Follows) { CollidesWith = setup.CollidesWith, Home = setup.Home, Position = now.Position, Rotation = now.Rotation };
         if (setup.Motion == Motion.Dynamic && !entity.HasComponent<Velocity>()) entity.AddComponent(new Velocity());
     }
 
@@ -67,7 +74,10 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
         return result;
     }
 
-    public IEnumerable<ContactEvent> Contacts(ContactKind kind, bool trigger) => contacts.Of(kind, trigger);
+    /// <summary>Сколько мест занимают тела, живые и убранные.</summary>
+    public int Places => bodies.Count;
+
+    public IReadOnlyList<ContactEvent> Contacts(ContactKind kind, bool trigger) => contacts.Of(kind, trigger);
 
     public void Slide(Entity self, ref Vector3 position, ref Vector3 velocity, in Capsule shape, float force, float delta)
     {
@@ -113,6 +123,8 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
             ReadBroken();
         }
         WriteGame();
+        foreach (int place in freed) free.Push(place);
+        freed.Clear();
     }
 
     private void Forget(int index)
@@ -122,6 +134,7 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
         contacts.Forget(index);
         Native.pg_body_destroy(body.Id);
         bodies[index] = null;
+        freed.Add(index);
     }
 
     private Body? BodyOf(int index) => index >= 0 && index < bodies.Count ? bodies[index] : null;

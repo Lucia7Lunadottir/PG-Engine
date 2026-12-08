@@ -210,4 +210,48 @@ public sealed class SceneTests
         Assert.Empty(Physics.OverlapSphere(new(5, 3, 0), 1, new Layer("Ghost")));
         World.Current = null;
     }
+
+    /// <summary>Игра со стрельбой: тела появляются и исчезают, а место занимают одно и то же.</summary>
+    [Fact]
+    public void RemovedBodiesGiveTheirPlaceBack()
+    {
+        using var world = Load("""{"floor":{"components":{"Transform":{"Scale":[20,1,20]},"Collider":{}}}}""");
+        var physics = (PhysicsWorld)world.Physics!;
+        for (int i = 0; i < 200; i++)
+        {
+            var bullet = world.Store.CreateEntity();
+            bullet.AddComponent(new Transform { Position = new(0, 1, 0), Rotation = Quaternion.Identity, Scale = Vector3.One });
+            physics.Add(bullet, new BodySetup { Shape = Shape.Sphere, Motion = Motion.Dynamic, Position = new(0, .9f, 0) });
+            world.Step(1f / 60);
+            Assert.NotEmpty(physics.Contacts(ContactKind.Stay, false));
+            physics.Remove(bullet);
+            bullet.DeleteEntity();
+            world.Step(1f / 60);
+            Assert.Equal(2, physics.Contacts(ContactKind.Exit, false).Count);
+        }
+        Assert.True(physics.Places < 6, $"{physics.Places}");
+    }
+
+    /// <summary>Лежащие предметы сборщику мусора работы не дают.</summary>
+    [Fact]
+    public void RestingWorldMakesNoGarbage()
+    {
+        using var world = Load("""
+            "floor":{"components":{"Transform":{"Scale":[20,1,20]},"Collider":{}}}
+            """, ("a", new(0, 1, 0)), ("b", new(3, 1, 0)));
+        var physics = world.Physics!;
+        for (int i = 0; i < 300; i++) physics.Step(1f / 60);
+        long Cost(int frames)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < frames; i++)
+            {
+                physics.Step(1f / 60);
+                _ = physics.Contacts(ContactKind.Enter, false).Count + physics.Contacts(ContactKind.Stay, false).Count;
+            }
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        Cost(50);
+        Assert.Equal(0, Cost(200));
+    }
 }
