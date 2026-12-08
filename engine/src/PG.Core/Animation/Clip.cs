@@ -12,6 +12,18 @@ public sealed record ClipTrack(string Path)
     public Vector3[]? Scales { get; init; }
 }
 
+/// <summary>Событие клипа: в какой его доле (0–1) и как называется. «Шаг», «Удар».</summary>
+public readonly record struct ClipEvent(float Part, string Name)
+{
+    /// <summary>Что случилось, пока клип шёл от from до to. Целая часть — полные круги.</summary>
+    public static void Collect(IReadOnlyList<ClipEvent> all, float from, float to, bool loop, List<string> result)
+    {
+        if (to <= from) return;
+        foreach (var e in all)
+            if (loop ? MathF.Ceiling(to - e.Part) > MathF.Ceiling(from - e.Part) : from <= e.Part && e.Part < to) result.Add(e.Name);
+    }
+}
+
 /// <summary>Анимация: «Ходьба», «Прыжок».</summary>
 public sealed record Clip(string Name, float Length, bool Loop, IReadOnlyList<ClipTrack> Tracks)
 {
@@ -23,6 +35,8 @@ public sealed record Clip(string Name, float Length, bool Loop, IReadOnlyList<Cl
 
     /// <summary>Мимика: название фигуры -> её сила (0–1) через равные промежутки.</summary>
     public IReadOnlyDictionary<string, float[]> Shapes { get; init; } = new Dictionary<string, float[]>();
+
+    public IReadOnlyList<ClipEvent> Events { get; init; } = [];
 
     /// <summary>Клип из Unity: у него своё понятие о корневой кости.</summary>
     public bool FromUnity { get; init; }

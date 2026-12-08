@@ -8,13 +8,15 @@ namespace PG.Generators
     internal sealed class SystemModel
     {
         private const int MaxComponents = 5;
+        private const string Animation = "animation";
 
-        /// <summary>Методы компонента, которые зовёт движок -> чьё касание; у Update его нет.</summary>
+        /// <summary>Методы компонента, которые зовёт движок -> чьё касание или событие; у Update его нет.</summary>
         public static readonly Dictionary<string, string> Calls = new Dictionary<string, string>
         {
             ["Update"] = "",
             ["OnTriggerEnter"] = "Enter, true", ["OnTriggerStay"] = "Stay, true", ["OnTriggerExit"] = "Exit, true",
             ["OnCollisionEnter"] = "Enter, false", ["OnCollisionStay"] = "Stay, false", ["OnCollisionExit"] = "Exit, false",
+            ["OnAnimationEvent"] = Animation,
         };
 
         private SystemModel(string className, string source)
@@ -42,7 +44,7 @@ namespace PG.Generators
             }
 
             var contact = owner is null ? "" : Calls[method.Name];
-            bool isEvent = contact.Length > 0;
+            bool isEvent = contact.Length > 0, isAnimation = contact == Animation;
             var components = new List<string>();
             var arguments = new List<string>();
             if (owner is not null)
@@ -53,19 +55,19 @@ namespace PG.Generators
             foreach (var p in method.Parameters)
             {
                 var kind = p.Type.ToDisplayString();
-                if (kind == "PG.Contact" && !isEvent)
+                if (kind == "PG.Contact" && (!isEvent || isAnimation) || kind == "PG.AnimationEvent" && !isAnimation)
                 {
                     problems.Add(Diagnostic.Create(Problems.OnlyContact, p.Locations[0]));
                     return null;
                 }
-                if (kind is "PG.Contact" or "PG.ObjectLink")
+                if (kind is "PG.Contact" or "PG.ObjectLink" or "PG.AnimationEvent")
                 {
                     if (p.RefKind == RefKind.Ref)
                     {
                         problems.Add(Diagnostic.Create(Problems.NoRef, p.Locations[0], p.Type.Name));
                         return null;
                     }
-                    arguments.Add(kind == "PG.Contact" ? "new global::PG.Contact(new global::PG.ObjectLink(e.Other), e.Point, e.Normal, e.Speed)"
+                    arguments.Add(kind == "PG.AnimationEvent" ? "new global::PG.AnimationEvent(e.Name)" : kind == "PG.Contact" ? "new global::PG.Contact(new global::PG.ObjectLink(e.Other), e.Point, e.Normal, e.Speed)"
                         : isEvent ? "new global::PG.ObjectLink(self)" : "new global::PG.ObjectLink(entities.EntityAt(i))");
                     continue;
                 }
@@ -116,8 +118,10 @@ namespace PG.Generators
             {
                 var missing = string.Concat(components.Select(c => $" || !self.HasComponent<{c}>()"));
                 body = "    private global::PG.World world = null!;\n    public void Start(global::PG.World w) => world = w;\n"
-                     + "    public void Run()\n    {\n        if (world.Physics is not { } physics) return;\n"
-                     + $"        foreach (var e in physics.Contacts(global::PG.ContactKind.{contact}))\n        {{\n            var self = e.Self;\n"
+                     + "    public void Run()\n    {\n"
+                     + (contact == Animation ? "        foreach (var e in world.AnimationEvents)\n" : "        if (world.Physics is not { } physics) return;\n"
+                     + $"        foreach (var e in physics.Contacts(global::PG.ContactKind.{contact}))\n")
+                     + $"        {{\n            var self = e.Self;\n"
                      + $"            if (self.IsNull{missing}) continue;\n            {call}\n        }}\n    }}\n";
             }
             else if (components.Count == 0)

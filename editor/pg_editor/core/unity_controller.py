@@ -6,7 +6,7 @@
 from pathlib import Path
 import re
 
-from . import controller as c, controller_groups as groups
+from . import controller as c, controller_groups as groups, unity_mask
 
 DOCUMENT = re.compile(r"^--- !u!(\d+) &(-?\d+).*\n", re.M)
 KINDS = {"1": "Float", "3": "Int", "4": "Bool", "9": "Trigger"}
@@ -71,10 +71,10 @@ def _value(text):
 
 
 class _Reader:
-    def __init__(self, text, clips):
+    def __init__(self, text, clips, masks):
         parts = DOCUMENT.split(text)
         self.docs = {parts[n + 1]: (parts[n], parts[n + 2]) for n in range(1, len(parts) - 2, 3)}
-        self.clips, self.missing, self.lost, self.root = clips, set(), set(), "0"
+        self.masks, self.clips, self.missing, self.lost, self.root = masks, clips, set(), set(), "0"
 
     def _text(self, i, kind):
         found = self.docs.get(i)
@@ -94,7 +94,10 @@ class _Reader:
 
     def _layer(self, item, number):
         one = c.layer(_field(item, "m_Name"), 1.0 if number == 0 else _number(item, "m_DefaultWeight"))
-        if _ref(item, "m_Mask")[1]:
+        mask = _ref(item, "m_Mask")[1]
+        if mask and (found := self.masks.get(mask)):
+            one["mask"] = unity_mask.bones(found)
+        if mask and one["mask"] is None:
             self.lost.add(f"AvatarMask ({one['name']})")
         root = self.root = _ref(item, "m_StateMachine")[0]
         self._machine(one, root, "", 0)
@@ -193,7 +196,7 @@ class _Reader:
 
 def convert(path, project):
     """(контроллер, {что не перевелось}). ValueError, если это не контроллер Unity."""
-    reader = _Reader(Path(path).read_text(encoding="utf-8", errors="replace"), clip_guids(project))
+    reader = _Reader(Path(path).read_text(encoding="utf-8", errors="replace"), clip_guids(project), unity_mask.files(project, path))
     result = reader.read()
     lost = set(reader.lost)
     if reader.missing:

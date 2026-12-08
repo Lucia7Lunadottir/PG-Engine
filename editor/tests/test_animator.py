@@ -7,6 +7,7 @@ from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtTest import QTest
 
 from pg_editor.core import controller as ctl, controller_groups as groups, unity_controller
+from pg_editor.panels.animator_mask import MaskDialog
 from pg_editor.panels.animator_tree import MotionBox
 from test_animation import blender, pole, red_width              # noqa: F401
 from test_engine import built, wait
@@ -232,6 +233,28 @@ def window(game, tmp_path):                                      # noqa: F811
 
 def layer(win):
     return win.animator.controller["layers"][win.animator.layer]
+
+
+def test_unity_mask_becomes_bones(unity, tmp_path):
+    (tmp_path / "Masks").mkdir()
+    (tmp_path / "Masks/Head.mask.meta").write_text("guid: mmm\n")
+    (tmp_path / "Masks/Head.mask").write_text("AvatarMask:\n  m_Elements:\n  - m_Path: \n    m_Weight: 1\n  - m_Path: Armature/Hip\n    m_Weight: 0\n  - m_Path: Armature/Hip/Neck 1\n    m_Weight: 1\n")
+    unity.write_text(UNITY.replace("m_Mask: {fileID: 0}", "m_Mask: {fileID: 31900000, guid: mmm, type: 2}"))
+    controller, lost = unity_controller.convert(unity, tmp_path)
+    assert controller["layers"][0]["mask"] == ["Neck 1"] and lost == {"1 clips"}
+    (tmp_path / "Masks/Head.mask").unlink()
+    controller, lost = unity_controller.convert(unity, tmp_path)
+    assert controller["layers"][0]["mask"] is None and "AvatarMask (Base Layer)" in lost
+
+
+def test_mask_dialog_ticks_children_and_keeps_foreign(window):
+    dialog = MaskDialog([("Hip", None), ("Neck", "Hip"), ("Head", "Neck"), ("Leg", "Hip")], ["Leg", "Other"])
+    dialog.items["Neck"].setCheckState(0, Qt.CheckState.Checked)
+    assert dialog.mask() == ["Head", "Leg", "Neck", "Other"]
+    window.animator.set_mask(0, dialog.mask())
+    assert layer(window)["mask"] == dialog.mask()
+    dialog.every.setChecked(True)
+    assert dialog.mask() is None
 
 
 def test_tree_dots_are_dragged(window):

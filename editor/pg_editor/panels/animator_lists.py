@@ -10,6 +10,7 @@ from ..widgets.number_box import FloatBox
 class AnimatorLists(QTabWidget):
     layer_chosen = pyqtSignal(int)
     edited = pyqtSignal(object)         # новый контроллер
+    mask_wanted = pyqtSignal(int)       # слой
 
     def __init__(self):
         super().__init__()
@@ -17,6 +18,8 @@ class AnimatorLists(QTabWidget):
         self.layers, self.page = QListWidget(), QScrollArea()
         self.page.setWidgetResizable(True)
         self.layers.currentRowChanged.connect(lambda row: row >= 0 and self.layer_chosen.emit(row))
+        self.mask = self._button("", lambda: self.mask_wanted.emit(self.layers.currentRow()))
+        call(self.mask.setText, tr("animator.mask_button"))
         self.weight = FloatBox(0, 1)
         self.weight.valueChanged.connect(self._set_weight)
         for key, widget in (("animator.layers", self._layer_page()), ("animator.parameters", self._parameter_page())):
@@ -33,7 +36,7 @@ class AnimatorLists(QTabWidget):
         column = QVBoxLayout(page)
         label = QLabel()
         call(label.setText, tr("animator.weight"))
-        for widget in (self._button("+", self._add_layer), self._button("✕", self._remove_layer), label, self.weight):
+        for widget in (self._button("+", self._add_layer), self._button("✕", self._remove_layer), label, self.weight, self.mask):
             row.addWidget(widget)
         row.addStretch()
         column.addLayout(row)
@@ -68,6 +71,7 @@ class AnimatorLists(QTabWidget):
         self.weight.blockSignals(True)
         self.weight.setValue(1 if layer == 0 or not controller else controller["layers"][layer]["weight"])
         self.weight.setEnabled(layer > 0)
+        self.mask.setEnabled(layer > 0)
         self.weight.blockSignals(False)
         shape = repr(controller["parameters"]) if controller else ""
         if shape != self.shape:

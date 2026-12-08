@@ -3,9 +3,10 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, QTimer
 
-from ..core import component_ops, controller as ctl, unity_controller
+from ..core import component_ops, controller as ctl, glb, unity_controller
 from ..core.document import write_file
 from ..kit import tr
+from ..panels.animator_mask import MaskDialog
 from ..panels.console import log
 from ..panels.project import free_path
 
@@ -21,6 +22,7 @@ class AnimatorActions(QObject):
         self.panel.new_wanted.connect(self.new)
         self.panel.open_wanted.connect(self.open)
         self.panel.list_wanted.connect(self._list)
+        self.panel.lists.mask_wanted.connect(self.ask_mask)
         self.doc.selected.connect(lambda s: s == "scene" and self._selected())
         window.play.changed.connect(self._play_changed)
         self.doc.changed.connect(lambda section, ids: section == "scene" and self._translate(ids))
@@ -110,6 +112,26 @@ class AnimatorActions(QObject):
                 component_ops.write(self.doc, [i], "Animator", {"Controller": key})
         self._list()
         self.open(key)
+
+    def bones(self):
+        """Кости модели, у которой этот контроллер; выделенная — первая."""
+        scene = self.doc.data["scene"]
+        for i in [*self.doc.selection["scene"], *scene]:
+            parts = scene[i]["components"]
+            model = parts.get("MeshRenderer", {}).get("Model", "")
+            if model and parts.get("Animator", {}).get("Controller") == self.panel.key:
+                try:
+                    return glb.bones(self.project / model)
+                except (OSError, ValueError):
+                    continue
+        return []
+
+    def ask_mask(self, number):
+        if not self.panel.controller:
+            return
+        dialog = MaskDialog(self.bones(), self.panel.controller["layers"][number]["mask"], self.panel)
+        if dialog.exec():
+            self.panel.set_mask(number, dialog.mask())
 
     # --- идущая игра --------------------------------------------------------------------------
     def _selected(self):

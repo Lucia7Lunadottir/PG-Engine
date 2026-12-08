@@ -47,6 +47,12 @@ public sealed class ControllerPlayer
     /// <summary>Запоминать ли входы и выходы: нужны, только если есть скрипты состояний.</summary>
     public bool Remember { get; set; }
 
+    /// <summary>Откуда узнать события клипа. null — они не нужны.</summary>
+    public Func<string, IReadOnlyList<ClipEvent>>? EventsOf { get; set; }
+
+    /// <summary>События клипов за последний шаг.</summary>
+    public List<string> Said { get; } = [];
+
     /// <summary>Что случилось с прошлого раза.</summary>
     public IReadOnlyList<StateEvent> TakeEvents()
     {
@@ -68,6 +74,7 @@ public sealed class ControllerPlayer
 
     public void Step(float delta)
     {
+        Said.Clear();
         if (!started)
         {
             started = true;
@@ -95,9 +102,12 @@ public sealed class ControllerPlayer
         var layer = Controller.Layers[index];
         float before = now.Time;
         now.Time += Rate(layer.States[now.State]) * delta;
+        Listen(index, layer.States[now.State], before, now.Time);
         if (now.Next >= 0)
         {
+            float nextBefore = now.NextTime;
             now.NextTime += Rate(layer.States[now.Next]) * delta;
+            Listen(index, layer.States[now.Next], nextBefore, now.NextTime);
             now.Progress += now.Duration <= 0 ? 1 : delta / now.Duration;
             if (now.Progress < 1) return;
             Say(index, now.Next, now.State, now.Time, false);
@@ -116,6 +126,17 @@ public sealed class ControllerPlayer
                 Start(index, now, t, to);
                 return;
             }
+    }
+
+    /// <summary>События клипа. В Blend Tree говорит только самый громкий: иначе шаг звучал бы дважды.</summary>
+    private void Listen(int layer, ControllerState state, float from, float to)
+    {
+        if (EventsOf is null || Weights[layer] <= 0 || state.Motions.Count == 0) return;
+        int loudest = 0;
+        for (int i = 1; i < state.Motions.Count; i++)
+            if (Share(state, i) > Share(state, loudest)) loudest = i;
+        var clip = state.Motions[loudest].Clip;
+        if (clip.Length > 0 && EventsOf(clip) is { Count: > 0 } all) ClipEvent.Collect(all, from, to, LoopOf(state), Said);
     }
 
     private void Start(int index, Layer now, Transition t, int to)

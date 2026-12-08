@@ -2,7 +2,7 @@
 import time as clock
 
 from PyQt6.QtCore import QTimer, pyqtSignal
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QInputDialog, QLabel, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget
 
 from ..core import anim_clip as ac, clips
 from ..core.anim_editing import ClipEditing
@@ -59,6 +59,7 @@ class AnimationPanel(QWidget):
         self._button(row, "to_start", "anim.to_start", lambda: self.seek(0.0))
         self.play = self._button(row, "play", "anim.play", self.toggle)
         self.add = self._button(row, "key", "anim.key", self.add_key)
+        self.flag = self._button(row, "flag", "anim.add_event", self._ask_event)
         self.now, self.long, self.loop = FloatBox(0, 600), FloatBox(.05, 600), QCheckBox()
         self.now.valueChanged.connect(self.seek)
         self.long.valueChanged.connect(lambda v: self.edit.change({"length": v}))
@@ -153,14 +154,14 @@ class AnimationPanel(QWidget):
         own = self.own
         if own:
             self.length = own["length"]
-        rows = [(t["target"] or t["kind"], [k[0] for k in t["keys"]]) for t in own["tracks"]] if own else [(name, []) for name in self.imported]
+        rows = [(("⚑ " if t["kind"] == "Event" else "") + (t["target"] or t["kind"]), [k[0] for k in t["keys"]]) for t in own["tracks"]] if own else [(name, []) for name in self.imported]
         self.lane.show_clip(rows, self.length)
         self.lane.show_time(self.time)
         for box, value in ((self.now, self.time), (self.long, self.length)):
             box.blockSignals(True)
             box.setValue(value)
             box.blockSignals(False)
-        for widget in (self.add, self.long, self.loop):
+        for widget in (self.add, self.flag, self.long, self.loop):
             widget.setEnabled(bool(own))
         self.loop.setChecked(own["loop"] if own else False)
         able = bool(self.own and self.item)
@@ -185,6 +186,8 @@ class AnimationPanel(QWidget):
         if not (self.own and self.target):
             key = "anim.no_object" if not self.item else "anim.no_clip" if not self.clip else "anim.read_only" if not self.own else "anim.choose"
             return self.targets.explain(key)
+        if self.target[0] == "Event":
+            return self.targets.explain("anim.event_hint")
         value = ac.sample(self.own, *self.target, self.time) if ac.find(self.own, *self.target) else self._current()
         self.targets.show_value(self.target[0], value)
 
@@ -240,6 +243,11 @@ class AnimationPanel(QWidget):
         if self.own and self.item in self.doc.data["scene"]:
             self.edit.add_key(self.target, self.time, self.doc.data["scene"][self.item]["components"]["Transform"])
             self._show()
+
+    def _ask_event(self):
+        name, ok = QInputDialog.getText(self, tr("anim.add_event"), tr("anim.event_name"))
+        if ok and name.strip():
+            self.edit.set_value(("Event", name.strip()), self.time, 0.0)       # в этот момент движок позовёт OnAnimationEvent
 
     def _edited(self, value):
         self.edit.set_value(self.target, self.time, value)

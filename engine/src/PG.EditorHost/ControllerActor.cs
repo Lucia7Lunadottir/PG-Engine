@@ -25,7 +25,7 @@ public sealed class ControllerActor
     public ControllerActor(Controller controller, AssetLibrary assets)
     {
         this.assets = assets;
-        player = new ControllerPlayer(controller, name => ClipOf(name) is { } clip ? (clip.Length, clip.Loop) : (1, true));
+        player = new ControllerPlayer(controller, name => ClipOf(name) is { } clip ? (clip.Length, clip.Loop) : (1, true)) { EventsOf = name => ClipOf(name)?.Events ?? [] };
     }
 
     public ControllerPlayer Player => player;

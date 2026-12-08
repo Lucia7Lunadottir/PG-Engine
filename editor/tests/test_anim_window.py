@@ -72,6 +72,39 @@ def test_keys_edit_undo_and_save(door, tmp_path):
     assert len(ac.find(panel.own, "Position", "")["keys"]) == 1
 
 
+def test_event_is_a_track(door):
+    panel = door.animation
+    panel.seek(.5)
+    panel.edit.set_value(("Event", "Step"), panel.time, 0.0)
+    assert ac.find(panel.own, "Event", "Step")["keys"] == [[.5, 0.0]] and panel.lane.rows == [("⚑ Step", [.5])]
+    panel.lane.row_picked.emit(0)
+    panel.lane.key_removed.emit(0, .5)
+    assert panel.own["tracks"] == []
+
+
+@built
+def test_event_reaches_the_code(door, tmp_path):
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Ears.cs").write_text("""
+public partial struct Ears : IComponent
+{
+    public int Heard;
+    void OnAnimationEvent(AnimationEvent e, ObjectLink me) => Console.WriteLine($"HEARD {me.Name} {e.Name} {++Heard}");
+}
+""")
+    door.play.build()
+    wait(lambda: not door.play.building, 60000)
+    assert not errors(door), errors(door)
+    door.doc.select("scene", [door.door])
+    door.inspector.add_component("Ears")
+    door.animation.seek(.2)
+    door.animation.edit.set_value(("Event", "Step"), .2, 0.0)
+    name = door.doc.data["scene"][door.door]["name"]
+    play(door)
+    wait(lambda: any(f"HEARD {name} Step 2" in x for _l, x in door.lines), 20000)
+    assert not errors(door), errors(door)
+
+
 def test_timeline_mouse(door):
     panel, lane = door.animation, door.animation.lane
     panel.add_key()

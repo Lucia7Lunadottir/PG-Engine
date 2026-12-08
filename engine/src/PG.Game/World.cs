@@ -61,6 +61,14 @@ public sealed class World : IDisposable
     /// <summary>Сцены, которые сейчас в игре.</summary>
     public IReadOnlyList<string> LoadedScenes { get; set; } = [];
 
+    private readonly List<(Entity Self, string Name)> said = [];
+
+    /// <summary>События клипов с прошлого кадра.</summary>
+    public IReadOnlyList<(Entity Self, string Name)> AnimationEvents => said;
+
+    /// <summary>Анимация объекта дошла до события.</summary>
+    public void Say(Entity self, string name) => said.Add((self, name));
+
     internal void AskScene(SceneOrder order) => scenes.Enqueue(order);
 
     /// <summary>Этот объект переживёт смену сцены.</summary>
@@ -237,6 +245,7 @@ public sealed class World : IDisposable
                 Failed?.Invoke(broken.Name, e);
             }
         }
+        said.Clear();
         start = Profiler.Start();
         SpawnAsked();
         DestroyDoomed();

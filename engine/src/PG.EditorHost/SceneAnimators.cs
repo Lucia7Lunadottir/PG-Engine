@@ -19,8 +19,10 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     {
         public readonly AnimatorSettings Settings = settings;
         public readonly ClipPlayer Player = new();
+        public readonly Clip?[] Clips = new Clip?[Enum.GetValues<Activity>().Length];
         public readonly ClipRange[] Ranges = new ClipRange[Enum.GetValues<Activity>().Length];
         public readonly List<(int Shape, float[] Frames)>[] Faces = Enum.GetValues<Activity>().Select(_ => new List<(int, float[])>()).ToArray();
+        public readonly List<string> Said = [];
         public bool HasFaces, Attached;
         public SkinPose? Pose;
         public BatchedModel? Model;
@@ -85,6 +87,8 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         told = true;
         if (delta <= 0) return;
         foreach (var actor in ready)
+            foreach (var name in actor.Controller?.Player.Said ?? actor.Said) world.Say(actor.Entity, name);
+        foreach (var actor in ready)
             if (!actor.Entity.IsNull) actor.Controller?.Scripts?.Run(actor.Entity.GetComponent<Animator>());
     }
 
@@ -97,6 +101,8 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         var range = new ClipRange(0, clip.Frames, clip.Length, clip.Loop && !action);
         actor.Player.Play(range, 0, restart: action && actor.Player.Clip != range);
         actor.Player.Step(delta, 1);
+        Listen(actor, clip);
+        foreach (var said in actor.Said) world.Say(actor.Entity, said);
         ref var t = ref actor.Entity.GetComponent<Transform>();
         float at = actor.Player.Frame;
         int low = (int)at, high = Math.Min(low + 1, clip.Frames - 1);
@@ -157,10 +163,17 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         var range = actor.Ranges[(int)actor.Activity];
         actor.Player.Play(range, actor.Settings.BlendTime, restart: action && actor.Player.Clip != range);
         actor.Player.Step(delta, actor.Settings.Rate(actor.Activity));
+        Listen(actor, actor.Clips[(int)actor.Activity]);
         var p = actor.Player;
         pose.Show(p.Frame, p.FrameBefore, p.Fade);
         if (actor.HasFaces && range.Frames > 1)
             actor.Model!.ShowShapes(actor.Faces[(int)actor.Activity], (p.Frame - range.First) / (range.Frames - 1));
+    }
+
+    private static void Listen(Actor actor, Clip? clip)
+    {
+        actor.Said.Clear();
+        if (clip is not null) ClipEvent.Collect(clip.Events, actor.Player.Passed.From, actor.Player.Passed.To, actor.Player.Clip.Loop, actor.Said);
     }
 
     /// <summary>Клипы сразу готовятся все, чтобы игра не вздрогнула на первом прыжке. Не подошли — сказать об этом.</summary>
@@ -178,6 +191,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
             else pose.Bank.Get(clip);
         }
         PrepareFaces(actor);
+        foreach (var activity in Enum.GetValues<Activity>()) actor.Clips[(int)activity] = actor.Settings.ClipFor(activity) is { } file ? assets.Clip(file) : null;
         foreach (var activity in Enum.GetValues<Activity>())
             actor.Ranges[(int)activity] = actor.Settings.ClipFor(activity) is { } name && assets.Clip(name) is { } clip
                 ? pose.Bank.Get(clip) with { Loop = clip.Loop && activity < Activity.Action1 }

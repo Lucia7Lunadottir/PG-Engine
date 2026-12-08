@@ -100,6 +100,24 @@ def contents(path):
         raise ValueError(f"bad .glb: {error!r}") from error
 
 
+def bones(path):
+    """[(кость, родитель или None)], родитель всегда раньше."""
+    tree, result = _tree(path), []
+    try:
+        nodes = tree.get("nodes", [])
+        joints = {j for skin in tree.get("skins", []) for j in skin["joints"]}
+        above = {child: n for n, node in enumerate(nodes) for child in node.get("children", ())}
+        names = {j: nodes[j].get("name") or f"Bone {j}" for j in joints}
+        line = [j for j in sorted(joints) if above.get(j) not in joints]
+        while line:
+            j = line.pop(0)
+            result.append((names[j], names.get(above.get(j))))
+            line = [c for c in nodes[j].get("children", ()) if c in joints] + line
+    except (KeyError, IndexError, TypeError, AttributeError) as error:
+        raise ValueError(f"bad .glb: {error!r}") from error
+    return result
+
+
 def animations(path):
     """Названия клипов."""
     try:

@@ -16,8 +16,9 @@ public static class UnityClip
 
     public static Clip Read(string name, IEnumerable<string> lines)
     {
-        var (curves, length, loop, others) = Parse(lines);
-        if (curves.Count == 0 && others) return new Clip(name, Math.Max(length, 1f / Clip.Rate), loop, []) { FromUnity = true };       // двигает только материалы
+        var events = new List<(float Time, string Name)>();
+        var (curves, length, loop, others) = Parse(lines, events);
+        if (curves.Count == 0 && others) return new Clip(name, Math.Max(length, 1f / Clip.Rate), loop, []) { FromUnity = true, Events = Parts(events, length) };       // двигает только материалы
         if (curves.Count == 0) throw new InvalidDataException("no bone curves (a Humanoid clip or not a Unity text .anim)");
         if (length <= 0) length = Math.Max(1f / Clip.Rate, curves.Max(c => c.Keys.Count == 0 ? 0 : c.Keys[^1].Time));
         var shapes = curves.Where(c => c.Attribute.StartsWith(ShapePrefix, StringComparison.Ordinal) && c.Keys.Count > 0)
@@ -28,8 +29,12 @@ public static class UnityClip
                      ?? Sample(group, length, "m_EulerCurves", (c, v) => Turn(Euler(v, c.Order))),
             Positions = Sample(group, length, "m_PositionCurves", (_, v) => new Vector3(-v[0], v[1], v[2])),
         }).ToList();
-        return new Clip(name, length, loop, tracks) { FromUnity = true, Shapes = shapes };
+        return new Clip(name, length, loop, tracks) { FromUnity = true, Shapes = shapes, Events = Parts(events, length) };
     }
+
+    private static List<ClipEvent> Parts(List<(float Time, string Name)> events, float length) =>
+        events.Where(e => e.Name.Length > 0).Select(e => new ClipEvent(length > 0 ? Math.Clamp(e.Time / length, 0, 1) : 0, e.Name)).ToList();
+
 
     /// <summary>Unity зеркальна по X.</summary>
     private static Quaternion Turn(Quaternion q) => Quaternion.Normalize(new Quaternion(q.X, -q.Y, -q.Z, q.W));
@@ -72,7 +77,7 @@ public static class UnityClip
         return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * outSlope + (3 * t2 - 2 * t3) * b + (t3 - t2) * inSlope;
     }
 
-    private static (List<Curve> Curves, float Length, bool Loop, bool Others) Parse(IEnumerable<string> lines)
+    private static (List<Curve> Curves, float Length, bool Loop, bool Others) Parse(IEnumerable<string> lines, List<(float Time, string Name)> events)
     {
         var curves = new List<Curve>();
         string section = "";
@@ -92,6 +97,8 @@ public static class UnityClip
             }
             if (text.StartsWith("m_StopTime:", StringComparison.Ordinal)) length = Number(text);
             else if (text.StartsWith("m_LoopTime:", StringComparison.Ordinal)) loop = Number(text) > 0;
+            if (section == "m_Events" && text.StartsWith("- time:", StringComparison.Ordinal)) events.Add((Number(text), ""));
+            else if (section == "m_Events" && events.Count > 0 && text.StartsWith("functionName:", StringComparison.Ordinal)) events[^1] = (events[^1].Time, text[13..].Trim());
             if (section is not ("m_RotationCurves" or "m_EulerCurves" or "m_PositionCurves" or "m_FloatCurves")) continue;
             if (text is "- curve:" or "curve:") curves.Add(curve = new Curve { Section = section });
             else if (curve is not null) path = ReadLine(curve, text);

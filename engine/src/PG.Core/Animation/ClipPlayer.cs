@@ -11,6 +11,9 @@ public sealed class ClipPlayer
 
     public ClipRange Clip => now;
 
+    /// <summary>Что прошёл клип за последний шаг, в его долях.</summary>
+    public (float From, float To) Passed { get; private set; }
+
     /// <summary>Клип без повтора доиграл.</summary>
     public bool Ended => !now.Loop && nowTime >= now.Length;
 
@@ -37,6 +40,8 @@ public sealed class ClipPlayer
     public void Step(float delta, float rate)
     {
         nowRate = rate;
+        float part = now.Length > 0 ? nowTime / now.Length : 0;
+        Passed = now.Length <= 0 || (!now.Loop && part >= 1) ? default : (part, part + delta * rate / now.Length);
         nowTime = Move(now, nowTime, delta * rate);
         beforeTime = Move(before, beforeTime, delta * beforeRate);
         left = Math.Max(0, left - delta);

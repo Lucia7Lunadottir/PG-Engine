@@ -27,7 +27,7 @@ namespace PG.Generators
             "Напиши «public partial struct {0}»: без слова partial движок не сможет вызвать его методы");
 
         public static readonly DiagnosticDescriptor OnlyContact = Make("PG008",
-            "Contact бывает только у OnTriggerEnter, OnCollisionEnter и похожих методов");
+            "Contact бывает только у OnTriggerEnter, OnCollisionEnter и похожих методов, а AnimationEvent — только у OnAnimationEvent");
 
         private static DiagnosticDescriptor Make(string id, string text, DiagnosticSeverity severity = DiagnosticSeverity.Error) =>
             new DiagnosticDescriptor(id, "PG Engine", text, "PG", severity, isEnabledByDefault: true);

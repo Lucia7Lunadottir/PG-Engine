@@ -134,6 +134,9 @@ class AnimatorPanel(QWidget):
         if self.controller:
             self._write(ctl.with_layer(self.controller, self.layer, layer))
 
+    def set_mask(self, number, mask):
+        self._write(ctl.with_layer(self.controller, number, {**self.controller["layers"][number], "mask": mask}))
+
     def show_live(self, message):
         """Движок рассказал, что делает аниматор в идущей игре."""
         controller = self.controller

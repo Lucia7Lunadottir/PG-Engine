@@ -101,6 +101,28 @@ public sealed class ControllerTests
     }
 
     [Fact]
+    public void ClipEventsAreHeardOncePerRound()
+    {
+        var p = Make();
+        p.EventsOf = name => name == "hit" ? [new ClipEvent(0, "start"), new ClipEvent(.5f, "blow")] : [new ClipEvent(0, "round"), new ClipEvent(.5f, name)];
+        var heard = new List<string>();
+        void Listen(float seconds)
+        {
+            for (int i = 0; i < seconds * 100; i++)
+            {
+                p.Step(.01f);
+                heard.AddRange(p.Said);
+            }
+        }
+        Listen(2.8f);
+        Assert.Equal(["round", "idle", "round", "idle", "round", "idle"], heard);
+        heard.Clear();
+        p.Set("Hit", 1);
+        Listen(.4f);
+        Assert.Equal(["start", "blow"], heard);
+    }
+
+    [Fact]
     public void TriggerFiresOnceAndClipPlaysToTheEnd()
     {
         var p = Make();

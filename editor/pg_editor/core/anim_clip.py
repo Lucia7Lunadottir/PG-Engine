@@ -7,7 +7,8 @@ from pathlib import Path
 
 SUFFIX = ".pganim"
 OBJECT = ("Position", "Rotation", "Scale")      # движение самого объекта
-KINDS = (*OBJECT, "Turn", "Shape")              # Turn — поворот кости, Shape — мимика
+KINDS = (*OBJECT, "Turn", "Shape", "Event")     # Turn — поворот кости, Shape — мимика, Event — событие для кода (target — его имя)
+NUMBERS = ("Shape", "Event")
 SAME = 1 / 60                                   # ключи ближе этого — один и тот же
 
 
@@ -17,7 +18,7 @@ def empty():
 
 def rest(kind):
     """Значение, когда ничего не делаем."""
-    return 0.0 if kind == "Shape" else [1.0, 1.0, 1.0] if kind == "Scale" else [0.0, 0.0, 0.0]
+    return 0.0 if kind in NUMBERS else [1.0, 1.0, 1.0] if kind == "Scale" else [0.0, 0.0, 0.0]
 
 
 def _number(value):
@@ -28,7 +29,7 @@ def _good(kind, key):
     if not (isinstance(key, list) and len(key) == 2 and _number(key[0]) and key[0] >= 0):
         return False
     value = key[1]
-    return _number(value) if kind == "Shape" else isinstance(value, list) and len(value) == 3 and all(map(_number, value))
+    return _number(value) if kind in NUMBERS else isinstance(value, list) and len(value) == 3 and all(map(_number, value))
 
 
 def load(path):
@@ -97,5 +98,5 @@ def sample(clip, kind, target, time):
         if time <= b:
             t = (time - a) / (b - a) if b > a else 1.0
             t = t * t * (3 - 2 * t) if clip["smooth"] else t
-            return va + (vb - va) * t if kind == "Shape" else [x + (y - x) * t for x, y in zip(va, vb)]
+            return va + (vb - va) * t if kind in NUMBERS else [x + (y - x) * t for x, y in zip(va, vb)]
     return keys[-1][1]
