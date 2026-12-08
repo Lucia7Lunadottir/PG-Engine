@@ -1,0 +1,52 @@
+// Интерфейс игры: прямоугольники со скруглением и рамкой, картинки и буквы. См. UiRenderer.cs.
+shader PgUi : ShaderBase, Texturing
+{
+    stage stream float4 Place : POSITION;
+    stage stream float4 Tint : COLOR;
+    stage stream float4 Form : FORM;       // от середины и половина размера, в точках
+    stage stream float4 Kind : KIND;       // скругление, рамка, что это: 0 — цвет, 1 — картинка, 2 — буква
+    stage stream float4 Edge : EDGE;       // цвет рамки
+    stage stream float4 Cut : CUT;        // видимая часть экрана
+
+    stage Texture2D Picture;
+    stage Texture2D Letters;
+
+    stage override void VSMain()
+    {
+        streams.ShadingPosition = streams.Place;
+    }
+
+    float4 Bright(float4 c)
+    {
+        return float4(pow(max(c.rgb, 0.0f), 2.2f), c.a);
+    }
+
+    stage override void PSMain()
+    {
+        float2 at = streams.ShadingPosition.xy;
+        if (any(at < streams.Cut.xy) || any(at > streams.Cut.zw))
+        {
+            discard;
+        }
+        float4 color = Bright(streams.Tint);
+        if (streams.Kind.z > 1.5f)
+        {
+            color.a *= Letters.SampleLevel(LinearSampler, streams.TexCoord, 0.0f).r;
+        }
+        else
+        {
+            if (streams.Kind.z > 0.5f)
+            {
+                color *= Picture.Sample(LinearSampler, streams.TexCoord);
+            }
+            float2 q = abs(streams.Form.xy) - streams.Form.zw + streams.Kind.x;
+            float far = length(max(q, 0.0f)) + min(max(q.x, q.y), 0.0f) - streams.Kind.x;
+            if (streams.Kind.y > 0.0f)
+            {
+                color = lerp(Bright(streams.Edge), color, saturate(0.5f - (far + streams.Kind.y)));
+            }
+            color.a *= saturate(0.5f - far);
+        }
+        streams.ColorTarget = color;
+    }
+};

@@ -13,6 +13,7 @@ ls -S editor/tests/test_*.py | xargs -P "${PG_JOBS:-6}" -I{} sh -c '
 tail -qn1 "$out"/*.log | awk '{ for (i = 1; i < NF; i++) if ($(i + 1) ~ /^passed/) n += $i } END { print n " passed" }'
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 dotnet test engine/tests/PG.Core.Tests -v quiet --nologo
+dotnet test engine/tests/PG.Ui.Tests -v quiet --nologo
 dotnet test engine/tests/PG.Game.Tests -v quiet --nologo
 dotnet test engine/tests/PG.Devices.Tests -v quiet --nologo
 dotnet test engine/tests/PG.Editor.Tests -v quiet --nologo

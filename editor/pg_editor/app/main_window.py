@@ -81,8 +81,9 @@ class MainWindow(QMainWindow):
         self.scene_page = ScenePage(self.doc, self.engine)
         self.viewport = self.scene_page.viewport
         self.game_view, self.input_editor, self.animator = GameView(), InputEditor(self.doc), AnimatorPanel(self.doc)
+        self.ui_page = UiDesigner(self.doc)
         self.shader_page = GraphEditor(self.doc, "shader")
-        for page, key in ((self.scene_page, "tab.scene"), (self.game_view, "tab.game"), (UiDesigner(self.doc), "tab.ui"), (self.input_editor, "tab.input"),
+        for page, key in ((self.scene_page, "tab.scene"), (self.game_view, "tab.game"), (self.ui_page, "tab.ui"), (self.input_editor, "tab.input"),
                           (self.shader_page, "tab.shader"), (GraphEditor(self.doc, "vfx"), "tab.vfx"), (self.animator, "tab.animator")):
             call(self.tabs.addTab, page, tr(key))
         self.setCentralWidget(self.tabs)

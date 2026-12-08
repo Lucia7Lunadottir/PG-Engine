@@ -17,6 +17,9 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
     private ScenePhysics? physics;
     private SceneAnimators? animators;
     private PlayInstances? instances;
+    private PlayUi? ui;
+    private PG.Rendering.Interface.UiRenderer? uiRenderer;
+    private bool uiBusy, cursorFree;
     private float passed;
 
     protected override float Passed() => passed;
@@ -53,6 +56,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         foreach (var id in SceneView.Records.All.Keys) ScenePhysics.MeasureCharacter(world, SceneView, id);
         placing = new PlayPlacing(world, SceneView);
         scenes.Start(SceneName);
+        scenes.CanvasShown += items => ui?.UseCanvas(items);
         physics = null;
         if (!preview)
         {
@@ -65,6 +69,9 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         animators.Load();
         instances?.Clear();
         instances = new PlayInstances(world, Batches, Assets, name => Messages.Send(new { type = "error", key = "play.no_model", text = name }));
+        uiRenderer ??= new PG.Rendering.Interface.UiRenderer(GraphicsDevice, EffectSystem, Assets.Picture);
+        Ui.CursorFree = false;
+        world.Pages = ui = new PlayUi(world, SceneView, Assets, uiRenderer, name => Messages.Send(new { type = "error", key = "play.no_page", text = name }));
         FindCamera();
         if (cameraId is null && !preview && !Characters.Any(world)) Messages.Send(new { type = "error", key = "play.no_camera" });
         clock.Restart();
@@ -108,7 +115,29 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         world?.Input.Load(list);
     }
 
-    protected override void InputChanged(JsonElement state) => input.Hear(state);
+    protected override void InputChanged(JsonElement state)
+    {
+        input.Hear(state);
+        var c = new ComponentReader(state);
+        if (!float.IsNaN(c.Float("x", float.NaN))) ui?.Mouse(new System.Numerics.Vector2(c.Float("x", 0), c.Float("y", 0)), input.Holds("Mouse/Left"));
+        else ui?.Mouse(null, false);
+    }
+
+    protected override void CanvasChanged(JsonElement items) => ui?.UseCanvas(items);
+
+    protected override void FilesChanged() => ui?.Reload();
+
+    protected override void DrawInterface(Stride.Graphics.Texture target) => ui?.Draw(GraphicsContext, target);
+
+    /// <summary>Редактору надо знать, чья сейчас мышь: интерфейса или героя.</summary>
+    private void TellCursor()
+    {
+        bool over = ui?.MouseOver ?? false;
+        input.MouseTaken = over;
+        if (preview || (over == uiBusy && Ui.CursorFree == cursorFree)) return;
+        (uiBusy, cursorFree) = (over, Ui.CursorFree);
+        Messages.Send(new { type = "cursor", over, free = cursorFree });
+    }
 
     protected override void WatchInput(bool on) => input.Watch(on);
 
@@ -190,6 +219,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
             cameras.Look = preview || paused ? default : LookInput(delta);
             cameras.Aspect = (float)GraphicsDevice.Presenter.BackBuffer.Width / GraphicsDevice.Presenter.BackBuffer.Height;
         }
+        if (!paused || preview) ui?.Step();
+        if (runs || paused) TellCursor();
         long start = Profiler.Start();
         animators?.Step(delta);
         Profiler.End("animation", start);

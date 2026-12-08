@@ -2,6 +2,7 @@
   <PropertyGroup><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../PG.Core/PG.Core.csproj" />
+    <ProjectReference Include="../PG.Ui/PG.Ui.csproj" />
     <!-- своя у каждой системы: .so для Linux, .dll для Windows -->
     <None Include="../../native/build/libpgmesh.so" Link="libpgmesh.so" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../native/build/libpgmesh.so')" />
     <None Include="../../native/build-win/pgmesh.dll" Link="pgmesh.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../native/build-win/pgmesh.dll')" />
@@ -10,6 +11,8 @@
     <PackageReference Include="Stride.Engine" Version="$(StrideVersion)" />
     <PackageReference Include="Stride.Rendering" Version="$(StrideVersion)" />
     <!-- .txt: файл с расширением .sdsl сборщик Stride взял бы сам и поспорил со встроенным -->
+    <PackageReference Include="StbTrueTypeSharp" Version="1.26.13" />
+    <EmbeddedResource Include="Fonts/*.ttf" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Shaders/*.sdsl.txt" LogicalName="%(Filename)" />
   </ItemGroup>
 </Project>

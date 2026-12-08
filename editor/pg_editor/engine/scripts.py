@@ -43,6 +43,7 @@ ENGINE = """<Project>
     <Using Include="System.Numerics" />
     <Reference Include="{folder}/PG.Game.dll" Private="false" />
     <Reference Include="{folder}/PG.Core.dll" Private="false" />
+    <Reference Include="{folder}/PG.Ui.dll" Private="false" />
     <Reference Include="{folder}/Friflo.Engine.ECS.dll" Private="false" />
     <Compile Include="$(MSBuildThisFileDirectory)*.g.cs" />
     <Analyzer Include="{folder}/PG.Generators.dll" />

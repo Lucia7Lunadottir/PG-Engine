@@ -36,7 +36,7 @@ class SettingsActions(QObject):
 
     def _go(self, name):
         window = self.window
-        pages = {"input": window.input_editor, "shader": window.shader_page, "animator": window.animator}
+        pages = {"ui": window.ui_page, "input": window.input_editor, "shader": window.shader_page, "animator": window.animator}
         if name in pages:
             window.tabs.setCurrentWidget(pages[name])
         elif name == "layers":

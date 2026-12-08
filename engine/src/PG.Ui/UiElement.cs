@@ -1,0 +1,142 @@
+using System.Numerics;
+
+namespace PG.Pages;
+
+/// <summary>Прямоугольник на экране, в точках.</summary>
+public readonly record struct UiBox(float X, float Y, float Width, float Height)
+{
+    public float Right => X + Width;
+    public float Bottom => Y + Height;
+
+    public bool Has(Vector2 at) => at.X >= X && at.X < Right && at.Y >= Y && at.Y < Bottom;
+
+    public UiBox Inside(UiEdges e) => new(X + e.Left, Y + e.Top, Math.Max(0, Width - e.Left - e.Right), Math.Max(0, Height - e.Top - e.Bottom));
+
+    public UiBox Cut(UiBox by)
+    {
+        float x = Math.Max(X, by.X), y = Math.Max(Y, by.Y);
+        return new(x, y, Math.Max(0, Math.Min(Right, by.Right) - x), Math.Max(0, Math.Min(Bottom, by.Bottom) - y));
+    }
+}
+
+public readonly record struct UiEdges(float Left, float Top, float Right, float Bottom)
+{
+    public float Across => Left + Right;
+    public float Down => Top + Bottom;
+}
+
+/// <summary>Элемент страницы: тег, имя, классы, текст, дети. Живёт, пока открыта страница; код игры меняет его на ходу.</summary>
+public sealed class UiElement(string tag)
+{
+    private readonly List<UiElement> children = [];
+    private readonly HashSet<string> classes = [];
+    private readonly Dictionary<string, string> attributes = [];
+    private string text = "";
+
+    public string Tag => tag;
+    public string Id { get; set; } = "";
+    public UiElement? Parent { get; private set; }
+    public IReadOnlyList<UiElement> Children => children;
+    public IReadOnlyCollection<string> Classes => classes;
+    public IReadOnlyDictionary<string, string> Attributes => attributes;
+
+    /// <summary>Свой стиль: из style="…" и из кода. Главнее файла CSS.</summary>
+    public Dictionary<string, string> Own { get; } = [];
+
+    public string Text
+    {
+        get => text;
+        set
+        {
+            if (text == value) return;
+            text = value;
+            Touch();
+        }
+    }
+
+    public bool Hovered { get; internal set; }
+    public bool Pressed { get; internal set; }
+    public bool Disabled => attributes.ContainsKey("disabled");
+
+    /// <summary>Нажали и отпустили на этом элементе.</summary>
+    public event Action? Clicked;
+
+    public UiStyle Style { get; internal set; } = UiStyle.Usual;
+
+    /// <summary>Где элемент на экране.</summary>
+    public UiBox Box { get; internal set; }
+
+    internal int Revision { get; private set; }
+
+    /// <summary>Что-то изменилось: страницу надо разложить заново.</summary>
+    internal void Touch()
+    {
+        for (var e = this; e is not null; e = e.Parent) e.Revision++;
+    }
+
+    internal void Click() => Clicked?.Invoke();
+
+    public void Add(UiElement child)
+    {
+        child.Parent?.Remove(child);
+        child.Parent = this;
+        children.Add(child);
+        Touch();
+    }
+
+    public void Remove(UiElement child)
+    {
+        if (!children.Remove(child)) return;
+        child.Parent = null;
+        Touch();
+    }
+
+    public void Clear()
+    {
+        foreach (var child in children) child.Parent = null;
+        children.Clear();
+        Touch();
+    }
+
+    public bool HasClass(string name) => classes.Contains(name);
+
+    /// <summary>Добавить или убрать класс: так включают стили из CSS.</summary>
+    public void SetClass(string name, bool on)
+    {
+        if (on ? classes.Add(name) : classes.Remove(name)) Touch();
+    }
+
+    public string Get(string attribute) => attributes.GetValueOrDefault(attribute, "");
+
+    public void Set(string attribute, string value)
+    {
+        if (attributes.GetValueOrDefault(attribute) == value) return;
+        attributes[attribute] = value;
+        Touch();
+    }
+
+    /// <summary>Поменять стиль из кода: <c>bar.SetStyle("width", "50%")</c>.</summary>
+    public void SetStyle(string property, string value)
+    {
+        if (Own.GetValueOrDefault(property) == value) return;
+        Own[property] = value;
+        Touch();
+    }
+
+    public void RemoveStyle(string property)
+    {
+        if (Own.Remove(property)) Touch();
+    }
+
+    public IEnumerable<UiElement> Everyone()
+    {
+        yield return this;
+        foreach (var child in children)
+            foreach (var one in child.Everyone()) yield return one;
+    }
+
+    public IEnumerable<UiElement> FindAll(string selector) => CssSelector.Parse(selector) is { } s ? Everyone().Where(s.Fits) : [];
+
+    /// <summary>Первый, кто подходит: "#play", ".card", "button".</summary>
+    public UiElement? Find(string selector) => CssSelector.Parse(selector) is { } s ? Everyone().FirstOrDefault(s.Fits) : null;
+}

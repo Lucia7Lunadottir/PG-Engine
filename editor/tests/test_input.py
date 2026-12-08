@@ -165,7 +165,7 @@ def test_game_keys_do_not_trigger_editor(win):
     """Во время игры буквы, Tab, Esc и Delete достаются игре, а F5 и Ctrl+S — редактору."""
     class Fake:
         waiting, sent = True, []
-        frame = type("S", (), {"connect": lambda *a: None, "disconnect": lambda *a: None})()
+        frame = cursor = type("S", (), {"connect": lambda *a: None, "disconnect": lambda *a: None})()
 
         def send(self, **m):
             self.sent.append(m)

@@ -26,7 +26,7 @@ GROUPS = {
     "settings.group_project": (Page(PROJECT, "Quality"), Page(LINK, "input"), Page(LINK, "layers")),
     "settings.group_scene": (Page(SCENE, "PostProcessing", "post"), Page(SCENE, "Sky", "sky"), Page(SCENE, "LightProbes", "light_probes"),
                              Page(SCENE, "VolumetricFog", "fog")),
-    "settings.group_tools": (Page(LINK, "shader"), Page(LINK, "animator"), Page(LINK, "profiler")),
+    "settings.group_tools": (Page(LINK, "ui"), Page(LINK, "shader"), Page(LINK, "animator"), Page(LINK, "profiler")),
 }
 
 

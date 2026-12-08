@@ -78,7 +78,7 @@ class EventEditor(QWidget):
 
     def add(self):
         """Новый вызов: сначала у этого же объекта."""
-        item = self.context.item_id if self.context else None
+        item = self.context.item_id if self.context and self.context.item_id in self.context.doc.data["scene"] else None
         self.edited.emit([*self.value, {"object": item or "", "call": "", "value": None}])
 
     def set_value(self, value):

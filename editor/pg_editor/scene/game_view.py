@@ -19,6 +19,14 @@ FPS_PERIOD = 500
 SETTLE = 2.0                    # сколько секунд после правки ещё перерисовывать: камера доезжает плавно
 
 
+def mouse_place(view):
+    """Мышь в долях картинки; у пойманной мыши места нет."""
+    area = view.area()
+    if view.mouse is None or view.grab_mouse.active or not area.width() or not area.height():
+        return {}
+    return {"x": (view.mouse.x() - area.x()) / area.width(), "y": (view.mouse.y() - area.y()) / area.height()}
+
+
 class GameView(QWidget):
     section = "scene"
     visibility = pyqtSignal()
@@ -26,7 +34,7 @@ class GameView(QWidget):
     def __init__(self):
         super().__init__()
         self.session, self.playing, self.image, self.fps, self.count, self.busy_until = None, False, None, 0, 0, 0.0
-        self.pressed, self.mouse = set(), None
+        self.pressed, self.mouse, self.over_ui, self.cursor_free = set(), None, False, False
         self.screen_size, self.grab_mouse = None, MouseGrab(self)
         self.camera_shown = lambda: None        # настройки выделенной виртуальной камеры
         self.wants_mouse = lambda: False        # есть ли в игре герой, который смотрит мышью
@@ -51,6 +59,8 @@ class GameView(QWidget):
         """Показывать этот процесс; None — показывать нечего."""
         if self.session:
             self.session.frame.disconnect(self._show)
+            self.session.cursor.disconnect(self._cursor)
+            self.over_ui = self.cursor_free = False
         keep = session is not None and not playing
         self.session, self.playing, self.fps, self.count = session, playing and session is not None, 0, 0
         self.image = self.image if keep else None       # при остановке картинка не мигает чёрным
@@ -59,6 +69,7 @@ class GameView(QWidget):
         self.grab_mouse.stop()
         if session:
             session.frame.connect(self._show)
+            session.cursor.connect(self._cursor)
             self.clock.start()
             self.timer.start()
             self.wake()
@@ -107,7 +118,7 @@ class GameView(QWidget):
     # --- управление игрой -----------------------------------------------------------
     def _send(self, **extra):
         if self.playing:
-            self.session.send(type="input", pressed=sorted(self.pressed), **extra)
+            self.session.send(type="input", pressed=sorted(self.pressed), **mouse_place(self), **extra)
 
     def _press(self, name, down):
         if name and self.playing:
@@ -139,9 +150,17 @@ class GameView(QWidget):
         if not e.isAutoRepeat():
             self._press(key_name(e), False)
 
+    def _cursor(self, message):
+        """Игра рассказала: мышь над кнопкой или открыто меню."""
+        self.over_ui, self.cursor_free = message["over"], message["free"]
+        if self.cursor_free:
+            self.grab_mouse.stop()
+        self.update()
+
     def mousePressEvent(self, e):
+        self.mouse = e.position()
         self.setFocus()
-        if self.playing and not self.grab_mouse.active and self.wants_mouse():
+        if self.playing and not self.grab_mouse.active and self.wants_mouse() and not self.over_ui and not self.cursor_free:
             self.grab_mouse.start()             # первый щелчок только берёт мышь
             return
         self._press(button_name(e), True)
@@ -150,16 +169,13 @@ class GameView(QWidget):
         self._press(button_name(e), False)
 
     def mouseMoveEvent(self, e):
-        if self.grab_mouse.active:
-            d = self.grab_mouse.moved(e.position())
-            self._send(dx=d.x(), dy=d.y())
-        elif self.mouse is not None:
-            d = e.position() - self.mouse
-            self._send(dx=d.x(), dy=d.y())
-        self.mouse = e.position()
+        old, self.mouse = self.mouse, e.position()
+        d = self.grab_mouse.moved(e.position()) if self.grab_mouse.active else e.position() - (old or e.position())
+        self._send(dx=d.x(), dy=d.y())
 
     def leaveEvent(self, _e):
         self.mouse = None
+        self._send()
 
     def wheelEvent(self, e):
         self._send(wheel=e.angleDelta().y() / 120)

@@ -11,13 +11,13 @@
   "copyright": "Ullrich Praetz",
   "url": "https://github.com/friflo/Friflo.Engine.ECS"
  },
- "K4os.Compression.LZ4.Legacy": {
+ "K4os.Compression.LZ4": {
   "license": "MIT",
   "authors": "Milosz Krajewski",
   "copyright": "",
   "url": "https://github.com/MiloszKrajewski/K4os.Compression.LZ4"
  },
- "K4os.Compression.LZ4": {
+ "K4os.Compression.LZ4.Legacy": {
   "license": "MIT",
   "authors": "Milosz Krajewski",
   "copyright": "",
@@ -71,13 +71,13 @@
   "copyright": "",
   "url": ""
  },
- "Silk.NET.OpenXR.Extensions.FB": {
+ "Silk.NET.OpenXR": {
   "license": "MIT",
   "authors": ".NET Foundation and Contributors",
   "copyright": "",
   "url": ""
  },
- "Silk.NET.OpenXR": {
+ "Silk.NET.OpenXR.Extensions.FB": {
   "license": "MIT",
   "authors": ".NET Foundation and Contributors",
   "copyright": "",
@@ -89,13 +89,13 @@
   "copyright": "",
   "url": ""
  },
- "Silk.NET.SPIRV.Cross": {
+ "Silk.NET.SPIRV": {
   "license": "MIT",
   "authors": ".NET Foundation and Contributors",
   "copyright": "",
   "url": ""
  },
- "Silk.NET.SPIRV": {
+ "Silk.NET.SPIRV.Cross": {
   "license": "MIT",
   "authors": ".NET Foundation and Contributors",
   "copyright": "",
@@ -107,7 +107,19 @@
   "copyright": "",
   "url": "https://github.com/StbSharp/StbImageSharp"
  },
+ "StbTrueTypeSharp": {
+  "license": "Unlicense OR MIT",
+  "authors": "StbTrueTypeSharpTeam",
+  "copyright": "",
+  "url": "https://github.com/StbSharp/StbTrueTypeSharp"
+ },
  "Stride.Audio": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Core": {
   "license": "MIT",
   "authors": "Stride contributors",
   "copyright": "Copyright © Stride contributors",
@@ -132,12 +144,6 @@
   "url": "https://stride3d.net/"
  },
  "Stride.Core.Serialization": {
-  "license": "MIT",
-  "authors": "Stride contributors",
-  "copyright": "Copyright © Stride contributors",
-  "url": "https://stride3d.net/"
- },
- "Stride.Core": {
   "license": "MIT",
   "authors": "Stride contributors",
   "copyright": "Copyright © Stride contributors",
@@ -191,6 +197,12 @@
   "copyright": "Copyright © Stride contributors",
   "url": "https://stride3d.net/"
  },
+ "Stride.Shaders": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
  "Stride.Shaders.Compilers": {
   "license": "MIT",
   "authors": "Stride contributors",
@@ -210,12 +222,6 @@
   "url": "https://stride3d.net/"
  },
  "Stride.Shaders.Spirv": {
-  "license": "MIT",
-  "authors": "Stride contributors",
-  "copyright": "Copyright © Stride contributors",
-  "url": "https://stride3d.net/"
- },
- "Stride.Shaders": {
   "license": "MIT",
   "authors": "Stride contributors",
   "copyright": "Copyright © Stride contributors",

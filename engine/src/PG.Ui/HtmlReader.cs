@@ -1,0 +1,186 @@
+using System.Net;
+using System.Text;
+
+namespace PG.Pages;
+
+/// <summary>Страница: корень и её стили.</summary>
+public sealed record UiPage(UiElement Root, IReadOnlyList<CssRule> Rules);
+
+/// <summary>Читает HTML. Незакрытые и лишние теги не страшны. Скрипты не выполняются: за них код игры.</summary>
+public sealed class HtmlReader(string html, Func<string, string?> file)
+{
+    private static readonly HashSet<string> Alone = ["img", "br", "hr", "input", "meta", "link", "progress"];
+    private const int Deepest = 256;
+
+    private readonly List<CssRule> rules = [];
+    private int at;
+
+    /// <summary>file — прочитать соседний файл: им бывает CSS.</summary>
+    public static UiPage Read(string html, Func<string, string?> file) => new HtmlReader(html, file).Read();
+
+    private UiPage Read()
+    {
+        var root = new UiElement("body");
+        var open = new List<UiElement> { root };
+        while (at < html.Length)
+        {
+            if (html[at] != '<') Words(open[^1], Until("<"));
+            else if (Starts("<!--")) Until("-->", skip: true);
+            else if (Starts("<!") || Starts("<?")) Until(">", skip: true);
+            else if (Starts("</")) Close(open, Until(">", skip: true)[2..].TrimEnd('>').Trim().ToLowerInvariant());
+            else Open(open);
+        }
+        return new UiPage(root, rules);
+    }
+
+    private bool Starts(string text) => string.CompareOrdinal(html, at, text, 0, text.Length) == 0;
+
+    private string Until(string end, bool skip = false)
+    {
+        int found = html.IndexOf(end, at + (skip ? 0 : 1), StringComparison.OrdinalIgnoreCase);
+        int stop = found < 0 ? html.Length : skip ? found + end.Length : found;
+        var part = html[at..stop];
+        at = stop;
+        return part;
+    }
+
+    private static void Words(UiElement into, string raw)
+    {
+        var words = Squeeze(WebUtility.HtmlDecode(raw));
+        if (words.Trim().Length == 0) return;
+        if (into.Children.Count == 0 && into.Text.Length == 0)
+        {
+            into.Text = words.Trim();
+            return;
+        }
+        var part = new UiElement("span") { Text = words.Trim() };
+        into.Add(part);
+    }
+
+    /// <summary>Сколько бы ни было пробелов и переносов, на экране один.</summary>
+    private static string Squeeze(string text)
+    {
+        var result = new StringBuilder();
+        foreach (char c in text)
+            if (!char.IsWhiteSpace(c)) result.Append(c);
+            else if (result.Length == 0 || result[^1] != ' ') result.Append(' ');
+        return result.ToString();
+    }
+
+    private static void Close(List<UiElement> open, string tag)
+    {
+        int found = open.FindLastIndex(e => e.Tag == tag);
+        if (found > 0) open.RemoveRange(found, open.Count - found);
+    }
+
+    private void Open(List<UiElement> open)
+    {
+        at++;
+        var tag = Name().ToLowerInvariant();
+        if (tag.Length == 0)            // просто знак «<» в тексте
+        {
+            Words(open[^1], "<");
+            return;
+        }
+        var element = new UiElement(tag);
+        bool closed = Attributes(element);
+        switch (tag)
+        {
+            case "html" or "body" or "head":
+                foreach (var name in element.Classes) open[0].SetClass(name, true);
+                return;
+            case "style":
+                rules.AddRange(CssReader.Read(Raw("</style")));
+                return;
+            case "script" or "title":
+                Raw($"</{tag}");
+                return;
+            case "link":
+                if (element.Get("href") is { Length: > 0 } href && file(href) is { } css) rules.AddRange(CssReader.Read(css));
+                return;
+            case "br":
+                open[^1].Text += open[^1].Children.Count == 0 ? "\n" : "";
+                return;
+        }
+        var parent = open[^1];
+        if (parent.Text.Length > 0 && parent.Children.Count == 0)       // «текст <b>ещё</b>»: первый кусок тоже становится частью
+        {
+            var first = new UiElement("span") { Text = parent.Text };
+            parent.Text = "";
+            parent.Add(first);
+        }
+        parent.Add(element);
+        if (!closed && !Alone.Contains(tag) && open.Count < Deepest) open.Add(element);
+    }
+
+    private string Raw(string end)
+    {
+        var text = Until(end);
+        Until(">", skip: true);
+        return text;
+    }
+
+    private string Name()
+    {
+        int start = at;
+        while (at < html.Length && (char.IsLetterOrDigit(html[at]) || html[at] is '-' or '_' or ':')) at++;
+        return html[start..at];
+    }
+
+    /// <summary>true — тег закрыт сразу: &lt;div/&gt;.</summary>
+    private bool Attributes(UiElement to)
+    {
+        while (at < html.Length)
+        {
+            while (at < html.Length && char.IsWhiteSpace(html[at])) at++;
+            if (at >= html.Length) return true;
+            if (html[at] == '>')
+            {
+                at++;
+                return false;
+            }
+            if (Starts("/>"))
+            {
+                at += 2;
+                return true;
+            }
+            var name = Name().ToLowerInvariant();
+            if (name.Length == 0)
+            {
+                at++;
+                continue;
+            }
+            Put(to, name, at < html.Length && html[at] == '=' ? Value() : "");
+        }
+        return true;
+    }
+
+    private string Value()
+    {
+        at++;
+        if (at >= html.Length) return "";
+        char quote = html[at];
+        int start;
+        if (quote is '"' or '\'')
+        {
+            start = ++at;
+            while (at < html.Length && html[at] != quote) at++;
+            var inside = html[start..at];
+            at = Math.Min(html.Length, at + 1);
+            return WebUtility.HtmlDecode(inside);
+        }
+        start = at;
+        while (at < html.Length && !char.IsWhiteSpace(html[at]) && html[at] != '>') at++;
+        return html[start..at];
+    }
+
+    private static void Put(UiElement to, string name, string value)
+    {
+        if (name == "id") to.Id = value;
+        else if (name == "class")
+            foreach (var one in value.Split(' ', StringSplitOptions.RemoveEmptyEntries)) to.SetClass(one, true);
+        else if (name == "style")
+            foreach (var (property, text) in CssReader.Declarations(value)) to.Own[property] = text;
+        else to.Set(name, value);
+    }
+}

@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../PG.Core/PG.Core.csproj" />
+    <ProjectReference Include="../PG.Ui/PG.Ui.csproj" />
     <ProjectReference Include="../../vendor/Friflo.Engine.ECS/Friflo.Engine.ECS.csproj" />
   </ItemGroup>
 </Project>

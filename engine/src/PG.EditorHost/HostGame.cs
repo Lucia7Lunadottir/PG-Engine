@@ -117,6 +117,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     UseProject(m);
                     SceneView.Apply(m.GetProperty("entities"));
                     SceneLoaded();
+                    if (m.TryGetProperty("ui", out var items)) CanvasChanged(items);
                     return false;
                 case "change":
                     if (!FollowsEditor) return false;
@@ -154,6 +155,9 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     sceneChanged = clock.Elapsed.TotalSeconds;
                     SceneView.Refresh("MeshRenderer");
                     return false;
+                case "ui":
+                    if (FollowsEditor && m.TryGetProperty("ui", out var canvas)) CanvasChanged(canvas);
+                    return false;
                 case "settings":
                     UseSettings(m);
                     return false;
@@ -183,6 +187,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     Selected(m.GetProperty("ids").EnumerateArray().Select(i => i.GetString() ?? ""));
                     return false;
                 case "refresh":
+                    FilesChanged();
                     sceneChanged = clock.Elapsed.TotalSeconds;
                     if (Assets.Refresh())
                     {
@@ -433,6 +438,15 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         SceneView.ShowWorld();
     }
 
+    /// <summary>Нарисовать интерфейс поверх готовой картинки.</summary>
+    protected virtual void DrawInterface(Texture target) { }
+
+    /// <summary>На вкладке «Интерфейс» что-то изменили.</summary>
+    protected virtual void CanvasChanged(JsonElement items) { }
+
+    /// <summary>Файлы проекта могли измениться.</summary>
+    protected virtual void FilesChanged() { }
+
     private void EditGraphs(JsonElement message)
     {
         if (message.TryGetProperty("shaders", out var all) && all.ValueKind == JsonValueKind.Object)
@@ -498,6 +512,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         Profiler.End("draw", drawing);
         long start = Profiler.Start();
         var back = GraphicsDevice.Presenter.BackBuffer;
+        DrawInterface(back);
         if (staging is null || staging.Width != back.Width || staging.Height != back.Height)
         {
             staging?.Dispose();

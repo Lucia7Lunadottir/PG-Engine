@@ -13,6 +13,7 @@ GROUPS = {
     "hero": ("ThirdPersonMovement", "FirstPersonMovement", "Animator", "FootIK", "BlendShapes", "Rig", "NavAgent"),
     "crowd": ("Crowd", "VatAnimation"),
     "audio": ("AudioSource",),
+    "interface": ("UiDocument",),
 }
 
 

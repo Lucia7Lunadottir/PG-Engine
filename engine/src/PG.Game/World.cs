@@ -83,7 +83,7 @@ public sealed class World : IDisposable
     private readonly IReadOnlyDictionary<string, GameCall> calls;
     private const int MostCalls = 10_000;       // события зовут друг друга по кругу — лучше сказать об ошибке, чем зависнуть
 
-    internal void Call(EventCall call) => happened.Enqueue((call, null));
+    public void Call(EventCall call) => happened.Enqueue((call, null));
 
     internal void Call(Action listener) => happened.Enqueue((null, listener));
 
@@ -127,6 +127,9 @@ public sealed class World : IDisposable
         }
         return false;
     }
+
+    /// <summary>Страницы интерфейса.</summary>
+    public IUiPages? Pages { get; set; }
 
     /// <summary>Файлы .pgdata.</summary>
     public DataStore Data { get; }
