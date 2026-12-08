@@ -13,6 +13,31 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
     private const int TerrainSkip = 2;          // земле хватит каждой второй точки
     private static readonly string[] Moving = ["RigidBody", "Animator", "Door", "Joint", "ParticleSystem", .. Characters.Names];
 
+    /// <summary>Сетка точек по настройкам компонента LightProbes. most — сколько точек можно.</summary>
+    public static ProbeGrid GridOf(Stride.Engine.Entity entity, ComponentReader c, int most)
+    {
+        var size = SizeOf(c);
+        float step = Math.Max(.1f, c.Float("Step", 1));
+        while (size.X / step * (size.Y / step) * (size.Z / step) > most) step *= 1.26f;
+        entity.Transform.UpdateWorldMatrix();
+        return new ProbeGrid(entity.Transform.WorldMatrix.TranslationVector.ToNumerics() - size / 2, (int)(size.X / step) + 2, (int)(size.Y / step) + 2, (int)(size.Z / step) + 2, step);
+    }
+
+    public static Vector3 SizeOf(ComponentReader c) => Vector3.Max(c.Vector("Size", new(20, 6, 20)), new Vector3(.5f));
+
+    /// <summary>Только лампы: они движутся, и их надо спрашивать каждый кадр.</summary>
+    public List<BakeLamp> Lamps()
+    {
+        var lamps = new List<BakeLamp>();
+        foreach (var (id, record) in view.Records.With("Light"))
+            if (view.Records.IsActive(id) && view.Find(id) is { } entity)
+            {
+                entity.Transform.UpdateWorldMatrix();
+                lamps.Add(LampOf(new ComponentReader(record.Components["Light"]), entity.Transform.WorldMatrix.ToNumerics()));
+            }
+        return lamps;
+    }
+
     public BakeScene Collect()
     {
         var (points, colors, lamps) = (new List<Vector3>(), new List<Vector3>(), new List<BakeLamp>());

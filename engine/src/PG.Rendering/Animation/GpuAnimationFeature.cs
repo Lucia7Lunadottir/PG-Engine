@@ -21,7 +21,7 @@ public sealed class GpuAnimationFeature : SubRenderFeature
     internal static IndirectPart? ResidentOf(RenderObject item) => item.Source is ModelComponent model && Residents.TryGetValue(model, out var part) ? part : null;
 
     /// <summary>Подключить к рисованию моделей.</summary>
-    public static Occlusion AddTo(Stride.Rendering.Compositing.GraphicsCompositor compositor, ProbeLight light)
+    public static Occlusion AddTo(Stride.Rendering.Compositing.GraphicsCompositor compositor, ProbeLight light, LiveLight live)
     {
         var own = new GpuAnimationFeature();
         for (int i = 0; i < compositor.RenderFeatures.Count; i++)
@@ -30,7 +30,7 @@ public sealed class GpuAnimationFeature : SubRenderFeature
         {
             foreach (var skinning in feature.RenderFeatures.OfType<SkinningRenderFeature>()) skinning.MaxBones = 1;
             feature.RenderFeatures.Add(own);
-            feature.RenderFeatures.Add(new ProbeLightFeature(light));
+            feature.RenderFeatures.Add(new ProbeLightFeature(light, live));
             foreach (var selector in feature.RenderStageSelectors.OfType<MeshTransparentRenderStageSelector>())
                 selector.RenderGroup &= ~(RenderGroupMask)(1u << (int)ModelBatch.ShadowOnly);
         }

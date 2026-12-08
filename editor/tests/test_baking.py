@@ -7,6 +7,7 @@ from pg_editor.app.baking import BakeActions
 from pg_editor.core import presets
 from pg_editor.scene.camera import OrbitCamera
 from test_resident import red_box
+from test_play import pause
 from test_engine import built, real, shoot, wait                 # noqa: F401
 
 
@@ -80,3 +81,33 @@ def test_needs_a_saved_scene(win):
     win.workspace.explain = told.append
     win.baking.bake()
     assert told == ["bake.no_project"] and not any("LightProbes" in e["components"] for e in win.doc.data["scene"].values())
+
+
+def settle(engine):
+    """Подождать, пока живой свет догонит сцену."""
+    for _ in range(30):
+        pause(50)
+        shoot(engine, OrbitCamera(), 1)
+
+
+@built
+@pytest.mark.parametrize("model", [False, True])
+def test_live_light_follows_the_scene(real, tmp_path, model):    # noqa: F811
+    room(real, tmp_path, "#ff0000", model)
+    plain = below(real)
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Realtime")
+    settle(real)
+    red = below(real)
+    assert red[0] / red[1] > plain[0] / plain[1] * 1.15, (plain, red)
+    if not model:
+        real.doc.patch("x", "scene", "f", ["components", "MeshRenderer", "Color"], "#00ff00")       # перекрасили пол — свет позеленел сам
+        settle(real)
+        settle(real)
+        green = below(real)
+        assert green[0] / green[1] < plain[0] / plain[1] * .95, (plain, green)
+    real.doc.patch("x", "scene", "l", ["components", "Light", "Intensity"], 0.0)                    # погасили солнце
+    settle(real)
+    settle(real)
+    assert sum(below(real)) < sum(red) * .8
+    real.doc.edit("x", "scene", {"p": None})
+    assert not shoot(real, OrbitCamera(), 3).isNull()

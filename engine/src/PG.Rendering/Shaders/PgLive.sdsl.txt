@@ -1,0 +1,199 @@
+// Живой отражённый свет: каждый кадр часть световых точек пускает лучи по сцене из цветных кубиков. См. LiveLight.cs.
+shader PgLive : ComputeShaderBase
+{
+    struct Row
+    {
+        float4 V;
+    };
+
+    stage float4 Grid;      // первая точка и шаг
+    stage float4 Counts;    // сколько точек по осям, лучей из точки
+    stage float4 Box;       // угол сцены из кубиков и размер кубика
+    stage float4 Cubes;     // сколько кубиков по осям, сколько ламп
+    stage float4 Turn;      // номер кадра, с какой точки начать, доля нового, запас
+    stage float4 Top;
+    stage float4 Horizon;
+    stage float4 Ground;
+
+    stage StructuredBuffer<uint> Cells;
+    stage StructuredBuffer<Row> Lamps;          // по три строки: место и дальность (0 — солнце), куда светит и край прожектора, цвет и внутренний край
+    stage RWStructuredBuffer<Row> Probes;       // см. LightSimpleAmbient
+
+    uint Cell(int3 at)
+    {
+        int3 size = (int3)(Cubes.xyz + 0.5f);
+        if (any(at < 0) || any(at >= size))
+        {
+            return 0;
+        }
+        return Cells[at.x + size.x * (at.y + size.y * at.z)];
+    }
+
+    // Идём по кубикам до первого занятого. Возвращает расстояние, меньше нуля — не встретили.
+    float March(float3 from, float3 way, float reach, out float3 normal, out float3 color)
+    {
+        normal = -way;
+        color = float3(0, 0, 0);
+        way += float3(1e-5f, 1.1e-5f, 1.2e-5f);
+        float3 place = (from - Box.xyz) / Box.w;
+        float limit = reach / Box.w;
+        float3 size = Cubes.xyz;
+        // луч мог начаться снаружи коробки
+        float3 a = (0 - place) / way;
+        float3 b = (size - place) / way;
+        float enter = max(max(min(a.x, b.x), min(a.y, b.y)), min(a.z, b.z));
+        float leave = min(min(max(a.x, b.x), max(a.y, b.y)), max(a.z, b.z));
+        float gone = max(enter, 0);
+        if (leave <= gone)
+        {
+            return -1;
+        }
+        place += way * (gone + 0.001f);
+        int3 at = (int3)floor(place);
+        int3 side = int3(way.x > 0 ? 1 : -1, way.y > 0 ? 1 : -1, way.z > 0 ? 1 : -1);
+        float3 each = abs(1.0f / way);
+        float3 next = (float3(side.x > 0 ? at.x + 1 : at.x, side.y > 0 ? at.y + 1 : at.y, side.z > 0 ? at.z + 1 : at.z) - place) / way;
+        float walked = 0;
+        bool free = false;
+        for (int i = 0; i < 384; i++)
+        {
+            uint cell = Cell(at);
+            if (cell == 0)
+            {
+                free = true;        // точка могла стоять внутри кубика: сначала выйти наружу
+            }
+            else if (free)
+            {
+                color = float3(cell & 255u, (cell >> 8) & 255u, (cell >> 16) & 255u) / 255.0f;
+                return (gone + walked) * Box.w;
+            }
+            if (next.x < next.y && next.x < next.z)
+            {
+                walked = next.x;
+                next.x += each.x;
+                at.x += side.x;
+                normal = float3(-side.x, 0, 0);
+            }
+            else if (next.y < next.z)
+            {
+                walked = next.y;
+                next.y += each.y;
+                at.y += side.y;
+                normal = float3(0, -side.y, 0);
+            }
+            else
+            {
+                walked = next.z;
+                next.z += each.z;
+                at.z += side.z;
+                normal = float3(0, 0, -side.z);
+            }
+            if (gone + walked > limit || gone + walked > leave)
+            {
+                return -1;
+            }
+        }
+        return -1;
+    }
+
+    float3 Sky(float3 way)
+    {
+        return way.y >= 0 ? lerp(Horizon.xyz, Top.xyz, pow(saturate(way.y), 0.55f)) : lerp(Horizon.xyz, Ground.xyz, saturate(-way.y * 6));
+    }
+
+    float3 Direct(float3 at, float3 normal)
+    {
+        float3 sum = float3(0, 0, 0);
+        int count = (int)(Cubes.w + 0.5f);
+        for (int i = 0; i < count; i++)
+        {
+            float4 a = Lamps[i * 3].V;
+            float4 b = Lamps[i * 3 + 1].V;
+            float4 c = Lamps[i * 3 + 2].V;
+            float3 way = -b.xyz;
+            float far = 1000;
+            float power = 1;
+            if (a.w > 0)
+            {
+                way = a.xyz - at;
+                far = length(way);
+                if (far >= a.w || far < 0.001f)
+                {
+                    continue;
+                }
+                way /= far;
+                float edge = saturate(1 - pow(far / a.w, 4));
+                power = edge * edge / max(far * far, a.w * a.w * 0.01f);
+                if (b.w > -1)
+                {
+                    float beam = saturate((dot(-way, b.xyz) - b.w) / max(c.w - b.w, 0.0001f));
+                    power *= beam * beam;
+                }
+            }
+            float facing = dot(way, normal) * power;
+            if (facing <= 0)
+            {
+                continue;
+            }
+            float3 n;
+            float3 k;
+            if (March(at, way, far - Box.w, n, k) < 0)
+            {
+                sum += c.xyz * facing;
+            }
+        }
+        return sum;
+    }
+
+    // Свет, который уже накопила ближайшая точка: так он отскакивает сколько угодно раз.
+    float3 Stored(float3 at, float3 normal)
+    {
+        int3 count = (int3)(Counts.xyz + 0.5f);
+        int3 near = clamp((int3)floor((at + normal * Grid.w * 0.3f - Grid.xyz) / Grid.w + 0.5f), 0, count - 1);
+        int i = 5 + (near.x + count.x * (near.y + count.y * near.z)) * 3;
+        float4 n = float4(normal, 1);
+        return max(float3(dot(Probes[i].V, n), dot(Probes[i + 1].V, n), dot(Probes[i + 2].V, n)), 0);
+    }
+
+    override void Compute()
+    {
+        int3 count = (int3)(Counts.xyz + 0.5f);
+        uint total = (uint)(count.x * count.y * count.z);
+        uint me = ((uint)(Turn.y + 0.5f) + streams.DispatchThreadId.x) % total;
+        int3 cell = int3(me % (uint)count.x, (me / (uint)count.x) % (uint)count.y, me / (uint)(count.x * count.y));
+        float3 from = Grid.xyz + float3(cell) * Grid.w;
+        int rays = (int)(Counts.w + 0.5f);
+        float shift = frac(Turn.x * 0.618034f + me * 0.7548777f);
+        float4 r = float4(0, 0, 0, 0);
+        float4 g = float4(0, 0, 0, 0);
+        float4 b = float4(0, 0, 0, 0);
+        for (int i = 0; i < rays; i++)
+        {
+            float y = 1 - 2 * (i + frac(shift * 7.31f)) / rays;
+            float around = 6.2831853f * frac(i * 0.618034f + shift);
+            float wide = sqrt(max(1 - y * y, 0));
+            float3 way = float3(cos(around) * wide, y, sin(around) * wide);
+            float3 normal;
+            float3 color;
+            float far = March(from, way, 1000, normal, color);
+            float3 light = float3(0, 0, 0);
+            if (far < 0)
+            {
+                light = Sky(way);
+            }
+            else
+            {
+                float3 at = from + way * far + normal * Box.w * 0.55f;
+                light = color * (Direct(at, normal) + min(Stored(at, normal), 4));
+            }
+            float4 weight = float4(way * 2, 1) / rays;
+            r += weight * light.x;
+            g += weight * light.y;
+            b += weight * light.z;
+        }
+        int slot = 5 + (int)me * 3;
+        Probes[slot].V = lerp(Probes[slot].V, r, Turn.z);
+        Probes[slot + 1].V = lerp(Probes[slot + 1].V, g, Turn.z);
+        Probes[slot + 2].V = lerp(Probes[slot + 2].V, b, Turn.z);
+    }
+};

@@ -17,7 +17,12 @@ public sealed class ProbeLight(GraphicsDevice device)
     private Buffer? buffer;
 
     /// <summary>Без запечённого света шейдер берёт обычный свет неба.</summary>
-    public Buffer Buffer => buffer ??= Buffer.Structured.New(device, Rows());
+    public Buffer Buffer => buffer ??= Buffer.Structured.New(device, Rows(), true);
+
+    public IReadOnlyList<Vector4> Sky => sky;
+
+    /// <summary>Буфер, в который видеокарта сама пишет живой свет; null — точек не столько.</summary>
+    public Buffer? Live(int probes) => baked?.Probes.Length == probes ? Buffer : null;
 
     private Vector4[] Rows()
     {
@@ -33,6 +38,13 @@ public sealed class ProbeLight(GraphicsDevice device)
 
     public void Show(ProbeGrid grid, Probe[] probes, float power) => (baked, buffer) = ((grid, probes, power), null);       // прежний буфер может ещё рисоваться: его уберёт сборщик мусора
 
+    /// <summary>Точки для живого света: сначала тёмные. Сетка та же — свет не мигает, а продолжается.</summary>
+    public void ShowLive(ProbeGrid grid, float power)
+    {
+        if (baked is { } now && now.Grid == grid && now.Power == power) return;
+        Show(grid, new Probe[grid.Count], power);
+    }
+
     public void Clear() => (baked, buffer) = (null, null);
 
     /// <summary>Какое небо отражать. Цвета линейные.</summary>
@@ -44,7 +56,7 @@ public sealed class ProbeLight(GraphicsDevice device)
 }
 
 /// <summary>Отдаёт запечённый свет каждому, кого рисуют.</summary>
-public sealed class ProbeLightFeature(ProbeLight light) : SubRenderFeature
+public sealed class ProbeLightFeature(ProbeLight light, LiveLight live) : SubRenderFeature
 {
     private LogicalGroupReference group;
 
@@ -52,6 +64,7 @@ public sealed class ProbeLightFeature(ProbeLight light) : SubRenderFeature
 
     public override void Prepare(RenderDrawContext context)
     {
+        live.Run(context);
         foreach (var view in RenderSystem.Views)
             foreach (var layout in view.Features[RootRenderFeature.Index].Layouts)
             {
