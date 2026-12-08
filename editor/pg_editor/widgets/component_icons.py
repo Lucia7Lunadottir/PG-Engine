@@ -12,7 +12,7 @@ COMPONENTS = {
     "Transform": ("transform", "text"), "ShadowProxy": ("tree", "subtext"), "VatAnimation": ("animation", "#45b8ac"), "Rig": ("hero", "#45b8ac"),
     "Material": ("material", "#b07ee0"), "Model": ("mesh", "#5c9ded"),
 }
-_MINOR = {"Transform", "Animator", "FootIK", "RigidBody", "Collider", "Rig", "BlendShapes", "ShadowProxy", "VatAnimation"}
+_MINOR = {"Transform", "Animator", "FootIK", "TwoBoneIK", "ChainIK", "AimIK", "SpringBone", "SpringCollider", "RigidBody", "Collider", "Rig", "BlendShapes", "ShadowProxy", "VatAnimation"}
 _PLAIN = [name for name in COMPONENTS if name not in _MINOR]
 
 

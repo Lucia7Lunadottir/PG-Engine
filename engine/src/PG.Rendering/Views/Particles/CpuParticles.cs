@@ -16,6 +16,9 @@ public interface IParticles : IDisposable
     void Hide();
 
     void Step(in Matrix at, float delta);
+
+    /// <summary>Где и сколько света дают частицы.</summary>
+    (System.Numerics.Vector3 Place, System.Numerics.Vector3 Light) Shine(in Matrix at);
 }
 
 /// <summary>Частицы, которые считает процессор: ударяются о мир, оставляют следы, рождают другие.</summary>
@@ -76,7 +79,7 @@ public sealed class CpuParticles : IParticles
 
     public void Step(in Matrix at, float delta)
     {
-        var place = new System.Numerics.Matrix4x4(at.M11, at.M12, at.M13, at.M14, at.M21, at.M22, at.M23, at.M24, at.M31, at.M32, at.M33, at.M34, at.M41, at.M42, at.M43, at.M44);
+        var place = at.ToNumerics();
         Emitter.Step(place, delta, hit());
         var (low, high) = Emitter.Write(main.Room(Emitter.Count), place);
         Vector3 a = new(low.X, low.Y, low.Z), b = new(high.X, high.Y, high.Z);
@@ -85,6 +88,8 @@ public sealed class CpuParticles : IParticles
         Emitter.WriteTrails(trails.Room(Emitter.TrailCount), place);
         trails.Show(a - new Vector3(5), b + new Vector3(5));
     }
+
+    public (System.Numerics.Vector3 Place, System.Numerics.Vector3 Light) Shine(in Matrix at) => Emitter.Shine(at.ToNumerics());
 
     public void Dispose()
     {

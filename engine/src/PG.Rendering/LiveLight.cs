@@ -20,21 +20,27 @@ public static class PgLiveKeys
     public static readonly ValueParameterKey<Vector4> Horizon = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Ground = ParameterKeys.NewValue<Vector4>();
     public static readonly ObjectParameterKey<Buffer> Cells = ParameterKeys.NewObject<Buffer>();
-    public static readonly ObjectParameterKey<Buffer> Glows = ParameterKeys.NewObject<Buffer>();
+    public static readonly ValueParameterKey<Vector4> Memory = ParameterKeys.NewValue<Vector4>();
+    public static readonly ObjectParameterKey<Buffer> Blocks = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Shine = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Looks = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Lamps = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Probes = ParameterKeys.NewObject<Buffer>();
 }
 
 /// <summary>
 /// Plasma — живой отражённый свет: сцена — цветные кубики, по ним видеокарта пускает лучи из световых точек (ProbeLight).
-/// За кадр обновляется только часть точек, поэтому цена кадра всегда одна и та же, а свет догоняет перемены за доли секунды.
+/// За кадр обновляется только часть точек, поэтому свет догоняет перемены за доли секунды. Грань кубика помнит свой свет,
+/// а когда всё успокоилось, лучи не пускаются вовсе.
 /// </summary>
 public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
 {
-    private const int GroupSize = 64, MostLamps = 32, LampRows = 3, VolumeRows = 2;
+    private const int GroupSize = 64, MostLamps = 32, LampRows = 3, VolumeRows = 3;
+    private const int NumbersPerBox = 12;                        // шесть граней; у каждой — свет и кадр, когда он посчитан
+    private const int Remember = 16;                             // столько кадров грань верит отскокам, если лампы не менялись
     // сколько нового берём за раз: меньше — ровнее, больше — быстрее. Пока что-то меняется — Fresh, дальше всё меньше, до Calm: иначе свет дрожал бы
     private const float Fresh = .15f, Calm = .005f, Slowing = 3f, QuickFresh = .3f;
-    private const int QuickRounds = 12, QuickFrames = 2, QuickFramesFar = 16;         // редактор: сколько раз обойти все точки и за сколько кадров один обход
+    private const int QuickRounds = 12, CalmRounds = 40, QuickFrames = 2, QuickFramesFar = 16;         // редактор: сколько раз обойти все точки и за сколько кадров один обход
     private const int RoundFrames = 32;                          // игра: за сколько кадров обойти все слои
 
     /// <summary>Где остановились в слое.</summary>
@@ -48,13 +54,15 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
 
     private ComputeEffectShader? shader;
     private ColorCells[] volumes = [];
-    private Buffer? cellBuffer, glowBuffer, lampBuffer;
+    private Buffer? cellBuffer, blockBuffer, lookBuffer, shineBuffer, lampBuffer;
+    private BoxScene? boxes;
+    private int born, lit;              // кадр, с которого кубики эти, и кадр последней перемены света
     private Walk[] walks = [];
     private Cascade[] seen = [];
     private IReadOnlyList<BakeLamp> lamps = [];
     private readonly List<BakeLamp> lampsBefore = [];
     private readonly Row[] skyBefore = new Row[3];
-    private int frame, rays = 32, perFrame = 512;
+    private int frame = 1, rays = 32, perFrame = 512, lag;
 
     public bool On => volumes.Length > 0;
 
@@ -62,26 +70,37 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
     public bool Quick { get; set; }
 
     /// <summary>Свет ещё меняется: нужны новые кадры.</summary>
-    public bool Unsettled => On && (changedCells || walks.Length != light.Layers.Count || walks.Where((w, i) => w.Owed > 0 || w.Done < (long)light.Layers[i].Count * QuickRounds).Any());
+    public bool Unsettled => On && (changedCells || walks.Length != light.Layers.Count || walks.Where((w, i) => w.Owed > 0 || w.Done < (long)light.Layers[i].Count * (Quick ? QuickRounds : CalmRounds)).Any());
 
     /// <summary>Сцена кубиками, по одному набору на слой.</summary>
-    public void Show(ColorCells[] scene, int raysEach, int probesPerFrame)
+    /// <remarks>lagFrames — на сколько кадров можно опоздать, пока лампы движутся: 0 — нисколько.</remarks>
+    public void Show(ColorCells[] scene, BoxScene made, int raysEach, int probesPerFrame, int lagFrames)
     {
-        (volumes, rays, perFrame) = (scene, raysEach, probesPerFrame);
-        cellBuffer = Fill(cellBuffer, scene.Select(s => s.Cells));
-        glowBuffer = Fill(glowBuffer, scene.Select(s => s.Glows));
+        (volumes, boxes, rays, perFrame, lag) = (scene, made, raysEach, probesPerFrame, lagFrames);
+        cellBuffer = Fill(cellBuffer, made.Cells);
+        blockBuffer = Fill(blockBuffer, made.Blocks);
+        lookBuffer = Fill(lookBuffer, made.Looks);
+        int numbers = lookBuffer.ElementCount / 2 * NumbersPerBox;
+        if (shineBuffer is null || shineBuffer.ElementCount != numbers) shineBuffer = Buffer.Structured.New(device, new uint[numbers], true);
+        born = frame;
         changedCells = true;
     }
 
     private bool changedCells;
 
-    private Buffer Fill(Buffer? now, IEnumerable<uint[]> parts)
+    private Buffer Fill(Buffer? now, uint[] all)
     {
-        var all = parts.SelectMany(p => p).ToArray();
-        if (now is not null && now.ElementCount == all.Length) pending.Add((now, all));
-        else now = Buffer.Structured.New(device, all);
+        if (now is not null && now.ElementCount >= all.Length && now.ElementCount <= Math.Max(Least, all.Length * 4L)) pending.Add((now, all));
+        else
+        {
+            var roomy = new uint[System.Numerics.BitOperations.RoundUpToPowerOf2((uint)Math.Max(Least, all.Length))];
+            all.CopyTo(roomy, 0);
+            now = Buffer.Structured.New(device, roomy);
+        }
         return now;
     }
+
+    private const int Least = 1024;
 
     /// <summary>Что дослать видеокарте перед кадром: буфер прежнего размера не создаём заново, чтобы не копить мусор в видеопамяти.</summary>
     private readonly List<(Buffer To, uint[] Data)> pending = [];
@@ -90,7 +109,7 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
 
     public void Stop()
     {
-        (volumes, cellBuffer, glowBuffer) = ([], null, null);
+        (volumes, boxes, cellBuffer, blockBuffer, lookBuffer, shineBuffer) = ([], null, null, null, null, null);
         pending.Clear();
     }
 
@@ -106,6 +125,7 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         }
         pending.Clear();
         Watch();
+        if (!Unsettled) return;             // ничего не движется: свет уже посчитан
         int known = SendLamps(commands);
         shader ??= new ComputeEffectShader(context.RenderContext) { ShaderSourceName = "PgLive", ThreadNumbers = new Int3(GroupSize, 1, 1) };
         var set = shader.Parameters;
@@ -113,7 +133,11 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         set.Set(PgLiveKeys.Horizon, Dim(light.Sky[1]));
         set.Set(PgLiveKeys.Ground, Dim(light.Sky[2]));
         set.Set(PgLiveKeys.Cells, cellBuffer!);
-        set.Set(PgLiveKeys.Glows, glowBuffer!);
+        set.Set(PgLiveKeys.Blocks, blockBuffer!);
+        set.Set(PgLiveKeys.Looks, lookBuffer!);
+        set.Set(PgLiveKeys.Shine, shineBuffer!);
+        // грань считаем заново, если её свет старше: кубики новые, лампы сменились или давно не проверяли отскоки
+        set.Set(PgLiveKeys.Memory, new Vector4(frame, Math.Max(born, Math.Max(frame - Math.Max(Remember, lag), Math.Min(lit, frame - lag))), born, 0));
         set.Set(PgLiveKeys.Lamps, lampBuffer!);
         set.Set(PgLiveKeys.Probes, light.Buffer);
         for (int i = 0; i < light.Layers.Count; i++) Run(context, i, known);
@@ -153,7 +177,10 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         var now = light.Layers;
         if (walks.Length != now.Count || !seen.Zip(now).All(p => p.First.SameLattice(p.Second))) walks = now.Select(_ => new Walk()).ToArray();
         else if (changedCells && seen.SequenceEqual(now) || !lamps.SequenceEqual(lampsBefore) || !light.Sky.SequenceEqual(skyBefore))
+        {
+            lit = frame;
             foreach (var walk in walks) walk.Done = 0;
+        }
         else
             for (int i = 0; i < walks.Length; i++)
                 if (seen[i] != now[i] || changedCells) walks[i].Owed = (long)now[i].Count * QuickRounds / 2;       // прежних точек это не касается: у каждой свой возраст
@@ -176,13 +203,12 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
             var l = lamps[i];
             (rows[i * 3], rows[i * 3 + 1], rows[i * 3 + 2]) = (new Row(l.Place, Math.Max(0, l.Range)), new Row(l.Way, l.CosOuter), new Row(l.Color, l.CosInner));
         }
-        int offset = 0;
         for (int i = 0; i < volumes.Length; i++)
         {
             var v = volumes[i];
             int at = MostLamps * LampRows + i * VolumeRows;
-            (rows[at], rows[at + 1]) = (new Row(v.Start, v.Size), new Row(v.X, v.Y, v.Z, offset));
-            offset += v.Cells.Length;
+            (rows[at], rows[at + 1]) = (new Row(v.Start, v.Size), new Row(v.X, v.Y, v.Z, boxes!.Starts[i].Cells));
+            rows[at + 2] = new Row(BoxScene.Across(v.X), BoxScene.Across(v.Y), BoxScene.Across(v.Z), boxes.Starts[i].Blocks);
         }
         lampBuffer.SetData(commands, (ReadOnlySpan<Row>)rows);
         return known;

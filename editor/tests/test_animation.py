@@ -6,7 +6,7 @@ import pytest
 from PyQt6.QtCore import QMimeData, QPointF, Qt, QUrl
 from PyQt6.QtGui import QDropEvent
 
-from pg_editor.core import clips, glb
+from pg_editor.core import clips, glb, presets
 from test_assets import blender
 from test_engine import built, wait
 from test_play import errors, game, pause, play                  # noqa: F401
@@ -182,3 +182,68 @@ def test_code_turns_the_bone(game, tmp_path, pole, looks):                      
 
 
 sizes = {}
+
+
+@blender
+@built
+@pytest.mark.parametrize("child", [False, True])
+def test_spring_bone_bends_in_the_wind_without_animations(game, tmp_path, pole, child):      # noqa: F811
+    """Ветер наклоняет столб. Компонент висит на самой модели или, рядом с Animator, на её ребёнке."""
+    win = game
+    shutil.copy(pole, tmp_path / "Models/Pole.glb")
+    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+        win.doc.edit("x", "scene", {item: None})
+    win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
+    item = owner = win.doc.selection["scene"][0]
+    if child:
+        win.inspector.add_component("Animator")
+        empty = presets.make(win.doc, "empty")
+        empty["parent"] = owner
+        win.doc.edit("x", "scene", {"spring": empty})
+        win.doc.select("scene", ["spring"])
+        item = "spring"
+    win.inspector.add_component("SpringBone")
+    editor = next(e for p, e in win.inspector.editors if p[-1] == "Bones")
+    assert editor.bones() == [("Bone", None)]
+    editor.pick()
+    editor.picker.items["Bone"].setCheckState(0, Qt.CheckState.Checked)
+    editor.picker._done()
+    assert win.doc.data["scene"][item]["components"]["SpringBone"]["Bones"] == "Bone"
+    play(win)
+    wait(lambda: red_width(win.game_view.image) > 0)
+    pause(500)
+    still = red_width(win.game_view.image)
+    win.doc.patch("x", "scene", item, ["components", "SpringBone", "Wind"], [3.0, 0.0, 0.0])
+    pause(1500)
+    assert red_width(win.game_view.image) > still * 1.7, (still, red_width(win.game_view.image))
+    assert not errors(win), errors(win)
+
+
+@blender
+@built
+@pytest.mark.parametrize("component, fields", [("AimIK", {"Bones": "Bone", "Limit": 80.0}), ("ChainIK", {"Root": "Bone", "Tip": "Bone"}), ("TwoBoneIK", {"Bone": "Bone"})])
+def test_ik_components(game, tmp_path, pole, component, fields):     # noqa: F811
+    """AimIK наклоняет столб к цели; у одной кости цепочке и конечности сгибать нечего — и ничего не ломается."""
+    win = game
+    shutil.copy(pole, tmp_path / "Models/Pole.glb")
+    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+        win.doc.edit("x", "scene", {item: None})
+    win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
+    item = win.doc.selection["scene"][0]
+    target = presets.make(win.doc, "empty")
+    target["components"]["Transform"]["Position"] = [50.0, 1.0, 0.0]
+    win.doc.edit("x", "scene", {"target": target})
+    win.doc.select("scene", [item])
+    win.inspector.add_component(component)
+    for name, value in {**fields, "Weight": 0.0}.items():
+        win.doc.patch("x", "scene", item, ["components", component, name], value)
+    win.doc.patch("x", "scene", item, ["components", component, "Target"], "target")
+    play(win)
+    wait(lambda: red_width(win.game_view.image) > 0)
+    pause(500)
+    before = win.game_view.image.copy()
+    win.doc.patch("x", "scene", item, ["components", component, "Weight"], 1.0)
+    pause(900)
+    changed = sum(before.pixelColor(x, y) != win.game_view.image.pixelColor(x, y) for x in range(0, before.width(), 8) for y in range(0, before.height(), 8))
+    assert (changed > 8) == (component == "AimIK"), changed
+    assert not errors(win), errors(win)

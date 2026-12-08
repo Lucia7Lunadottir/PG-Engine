@@ -14,20 +14,40 @@ shader PgLive : ComputeShaderBase
     stage float4 Top;
     stage float4 Horizon;
     stage float4 Ground;
+    stage float4 Memory;    // номер кадра; свет грани, посчитанный раньше второго числа, устарел; раньше третьего — он вообще от других кубиков
 
-    stage StructuredBuffer<uint> Cells;
-    stage StructuredBuffer<uint> Glows;         // как светится кубик: ColorCells.Pack
+    stage StructuredBuffer<uint> Cells;         // номер кубика с единицы; 0 — пусто. См. BoxScene.cs
+    stage StructuredBuffer<uint> Blocks;        // боксы 4×4×4 кубика: 0 — пустой
+    stage StructuredBuffer<uint> Looks;         // по два на кубик: цвет и свечение (ColorCells.Pack)
+    stage RWStructuredBuffer<uint> Shine;       // по два на грань кубика: сколько света она отдаёт и на каком кадре это посчитано
     stage StructuredBuffer<Row> Lamps;          // по три строки: место и дальность (0 — солнце), куда светит и край прожектора, цвет и внутренний край
     stage RWStructuredBuffer<Row> Probes;       // см. LightSimpleAmbient
 
     float4 VolumeBox(int v)         // угол набора кубиков и размер кубика
     {
-        return Lamps[(int)(Scene.z + 0.5f) + v * 2].V;
+        return Lamps[(int)(Scene.z + 0.5f) + v * 3].V;
     }
 
     float4 VolumeCubes(int v)       // сколько кубиков по осям и где первый
     {
-        return Lamps[(int)(Scene.z + 0.5f) + v * 2 + 1].V;
+        return Lamps[(int)(Scene.z + 0.5f) + v * 3 + 1].V;
+    }
+
+    float4 VolumeBlocks(int v)      // то же для боксов
+    {
+        return Lamps[(int)(Scene.z + 0.5f) + v * 3 + 2].V;
+    }
+
+    uint Packed(float3 light)
+    {
+        float most = max(light.x, max(light.y, light.z));
+        if (!(most > 0.000001f))
+        {
+            return 0;
+        }
+        float power = clamp(ceil(log2(most)), -20, 20);
+        uint3 part = (uint3)(saturate(light / exp2(power)) * 255 + 0.5f);
+        return part.x | (part.y << 8) | (part.z << 16) | ((uint)(power + 128) << 24);
     }
 
     float3 Glow(uint packed)
@@ -40,15 +60,17 @@ shader PgLive : ComputeShaderBase
     }
 
     // Идём по кубикам одного набора до первого занятого. Возвращает расстояние, меньше нуля — не встретили; leave — где набор кончился.
-    float March(int v, float3 from, float3 way, float start, float reach, bool empty, out float leave, out float3 normal, out float3 color, out float3 glow)
+    float March(int v, float3 from, float3 way, float start, float reach, bool empty, out float leave, out float3 normal, out int cube)
     {
         float4 box = VolumeBox(v);
         float4 cubes = VolumeCubes(v);
         int3 size = (int3)(cubes.xyz + 0.5f);
         int offset = (int)(cubes.w + 0.5f);
-        normal = -way;
-        color = float3(0, 0, 0);
-        glow = float3(0, 0, 0);
+        int3 blocks = (int3)(VolumeBlocks(v).xyz + 0.5f);
+        int blockOffset = (int)(VolumeBlocks(v).w + 0.5f);
+        float3 size3 = abs(way);
+        normal = size3.x > size3.y && size3.x > size3.z ? float3(-sign(way.x), 0, 0) : size3.y > size3.z ? float3(0, -sign(way.y), 0) : float3(0, 0, -sign(way.z));
+        cube = 0;
         leave = start;
         float3 place = (from - box.xyz) / box.w;
         float limit = reach / box.w;
@@ -70,14 +92,15 @@ shader PgLive : ComputeShaderBase
         float3 each = abs(1.0f / way);
         float3 next = (float3(side.x > 0 ? at.x + 1 : at.x, side.y > 0 ? at.y + 1 : at.y, side.z > 0 ? at.z + 1 : at.z) - place) / way;
         float walked = 0;
-        for (int i = 0; i < 384; i++)
+        for (int i = 0; i < 256; i++)
         {
             uint cell = 0;
-            int where = 0;
+            bool vast = false;
             if (all(at >= 0) && all(at < size))
             {
-                where = offset + at.x + size.x * (at.y + size.y * at.z);
-                cell = Cells[where];
+                int3 block = at / 4;
+                vast = Blocks[blockOffset + block.x + blocks.x * (block.y + blocks.y * block.z)] == 0;
+                cell = vast ? 0 : Cells[offset + at.x + size.x * (at.y + size.y * at.z)];
             }
             if (cell == 0)
             {
@@ -85,11 +108,34 @@ shader PgLive : ComputeShaderBase
             }
             else if (empty)
             {
-                color = float3(cell & 255u, (cell >> 8) & 255u, (cell >> 16) & 255u) / 255.0f;
-                glow = Glow(Glows[where]);
+                cube = (int)cell;
                 return (gone + walked) * box.w;
             }
-            if (next.x < next.y && next.x < next.z)
+            if (vast)
+            {
+                // в боксе пусто: сразу к его дальней стенке, а там встаём на нужный кубик
+                int3 corner = at / 4 * 4;
+                float3 wall = (float3(side.x > 0 ? corner.x + 4 : corner.x, side.y > 0 ? corner.y + 4 : corner.y, side.z > 0 ? corner.z + 4 : corner.z) - place) / way;
+                walked = min(wall.x, min(wall.y, wall.z));
+                at = clamp((int3)floor(place + way * walked), corner, corner + 3);
+                if (wall.x <= walked)
+                {
+                    at.x = side.x > 0 ? corner.x + 4 : corner.x - 1;
+                    normal = float3(-side.x, 0, 0);
+                }
+                else if (wall.y <= walked)
+                {
+                    at.y = side.y > 0 ? corner.y + 4 : corner.y - 1;
+                    normal = float3(0, -side.y, 0);
+                }
+                else
+                {
+                    at.z = side.z > 0 ? corner.z + 4 : corner.z - 1;
+                    normal = float3(0, 0, -side.z);
+                }
+                next = (float3(side.x > 0 ? at.x + 1 : at.x, side.y > 0 ? at.y + 1 : at.y, side.z > 0 ? at.z + 1 : at.z) - place) / way;
+            }
+            else if (next.x < next.y && next.x < next.z)
             {
                 walked = next.x;
                 next.x += each.x;
@@ -119,7 +165,7 @@ shader PgLive : ComputeShaderBase
     }
 
     // Луч по всем наборам: вблизи мелкие кубики, дальше крупные. size — размер кубика, в который попали.
-    float Trace(float3 from, float3 way, float reach, out float size, out float3 normal, out float3 color, out float3 glow)
+    float Trace(float3 from, float3 way, float reach, out float size, out float3 normal, out int cube, out int layer)
     {
         way += float3(1e-5f, 1.1e-5f, 1.2e-5f);
         float start = 0;
@@ -127,15 +173,16 @@ shader PgLive : ComputeShaderBase
         int count = (int)(Scene.x + 0.5f);
         size = Near();
         normal = -way;
-        color = float3(0, 0, 0);
-        glow = float3(0, 0, 0);
+        cube = 0;
+        layer = 0;
         for (int v = (int)(Scene.y + 0.5f); v < count; v++)
         {
             float leave;
-            float far = March(v, from, way, start, reach, empty, leave, normal, color, glow);
+            float far = March(v, from, way, start, reach, empty, leave, normal, cube);
             if (far >= 0)
             {
                 size = VolumeBox(v).w;
+                layer = v;
                 return far;
             }
             if (leave > start)
@@ -164,6 +211,29 @@ shader PgLive : ComputeShaderBase
             return false;
         }
         return Cells[(int)(cubes.w + 0.5f) + at.x + size.x * (at.y + size.y * at.z)] != 0;
+    }
+
+    // Рядом с точкой есть хоть что-нибудь. Точка посреди пустого воздуха ничего не освещает: того, кто туда залетит, осветит крупный слой.
+    bool Needed(float3 from)
+    {
+        int v = (int)(Scene.y + 0.5f);
+        if (Turn.w + 1.5f > Probes[0].V.x)
+        {
+            return true;        // крупнее слоя уже нет
+        }
+        float4 box = VolumeBox(v);
+        float4 blocks = VolumeBlocks(v);
+        int3 size = (int3)(blocks.xyz + 0.5f);
+        int3 at = (int3)floor((from - box.xyz) / (box.w * 4));
+        for (int i = 0; i < 27; i++)
+        {
+            int3 near = at + int3(i % 3, (i / 3) % 3, i / 9) - 1;
+            if (any(near < 0) || any(near >= size) || Blocks[(int)(blocks.w + 0.5f) + near.x + size.x * (near.y + size.y * near.z)] != 0)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     // размер самого мелкого кубика вокруг точки
@@ -212,10 +282,10 @@ shader PgLive : ComputeShaderBase
                 continue;
             }
             float3 n;
-            float3 k;
-            float3 s;
-            float cube;
-            if (Trace(at, way, far - Near(), cube, n, k, s) < 0)
+            float size;
+            int cube;
+            int layer;
+            if (Trace(at, way, far - Near(), size, n, cube, layer) < 0)
             {
                 sum += c.xyz * facing;
             }
@@ -271,18 +341,45 @@ shader PgLive : ComputeShaderBase
         return true;
     }
 
-    // Свет, который уже накопила ближайшая точка: так он отскакивает сколько угодно раз.
-    float3 Stored(float3 at, float3 normal)
+    // Свет, который уже накопила ближайшая точка слоя: так он отскакивает сколько угодно раз.
+    float3 Stored(int c, float3 at, float3 normal)
     {
-        int3 count = (int3)(Counts.xyz + 0.5f);
-        int3 near = clamp((int3)floor((at + normal * Grid.w * 0.3f - Grid.xyz) / Grid.w + 0.5f), 0, count - 1);
-        int i = Slot(near);
-        if (!Known(i, near))
+        float4 grid = Probes[5 + c * 3].V;
+        float4 size = Probes[6 + c * 3].V;
+        int3 first = (int3)(Probes[7 + c * 3].V.xyz + 0.5f);
+        int3 count = (int3)(size.xyz + 0.5f);
+        int3 near = clamp((int3)floor((at + normal * grid.w * 0.3f - grid.xyz) / grid.w + 0.5f), 0, count - 1);
+        int3 turn = (first + near) % count;
+        int i = (int)(size.w + 0.5f) + (turn.x + count.x * (turn.y + count.y * turn.z)) * 4;
+        float4 key = Probes[i + 3].V;
+        if (key.w < 0.5f || any(abs(key.xyz - float3(first + near)) > 0.5f))
         {
             return float3(0, 0, 0);
         }
         float4 n = float4(normal, 1);
         return max(float3(dot(Probes[i].V, n), dot(Probes[i + 1].V, n), dot(Probes[i + 2].V, n)), 0);
+    }
+
+    // Сколько света отдаёт эта грань кубика. Грань помнит ответ: сотне лучей, попавших в неё, считать его заново незачем.
+    float3 Lit(int cube, int layer, float3 at, float3 normal)
+    {
+        int face = normal.x > 0.5f ? 0 : normal.x < -0.5f ? 1 : normal.y > 0.5f ? 2 : normal.y < -0.5f ? 3 : normal.z > 0.5f ? 4 : 5;
+        int slot = ((cube - 1) * 6 + face) * 2;
+        float when = (float)Shine[slot + 1];
+        if (when >= Memory.y && when > 0.5f)
+        {
+            return Glow(Shine[slot]);
+        }
+        uint look = Looks[(cube - 1) * 2];
+        float3 color = float3(look & 255u, (look >> 8) & 255u, (look >> 16) & 255u) / 255.0f;
+        float3 light = Glow(Looks[(cube - 1) * 2 + 1]) + color * (Direct(at, normal) + min(Stored(layer, at, normal), 4));
+        if (when >= Memory.z && when > 0.5f)
+        {
+            light = lerp(Glow(Shine[slot]), light, 0.5f);       // луч попал в другое место той же грани: усредняем
+        }
+        Shine[slot] = Packed(light);
+        Shine[slot + 1] = (uint)(Memory.x + 0.5f);
+        return light;
     }
 
     override void Compute()
@@ -292,6 +389,12 @@ shader PgLive : ComputeShaderBase
         uint me = ((uint)(Turn.y + 0.5f) + streams.DispatchThreadId.x) % total;
         int3 cell = int3(me % (uint)count.x, (me / (uint)count.x) % (uint)count.y, me / (uint)(count.x * count.y));
         float3 from = Grid.xyz + float3(cell) * Grid.w;
+        int slot = Slot(cell);
+        if (!Needed(from))
+        {
+            Probes[slot + 3].V = float4(0, 0, 0, 0);
+            return;
+        }
         int rays = (int)(Counts.w + 0.5f);
         float shift = frac(Turn.x * 0.618034f + me * 0.7548777f);
         float4 r = float4(0, 0, 0, 0);
@@ -304,10 +407,10 @@ shader PgLive : ComputeShaderBase
             float wide = sqrt(max(1 - y * y, 0));
             float3 way = float3(cos(around) * wide, y, sin(around) * wide);
             float3 normal;
-            float3 color;
-            float3 glow;
-            float cube;
-            float far = Trace(from, way, 1000, cube, normal, color, glow);
+            float size;
+            int cube;
+            int layer;
+            float far = Trace(from, way, 1000, size, normal, cube, layer);
             float3 light = float3(0, 0, 0);
             if (far < 0)
             {
@@ -315,15 +418,13 @@ shader PgLive : ComputeShaderBase
             }
             else
             {
-                float3 at = from + way * far + normal * cube * 0.55f;
-                light = glow + color * (Direct(at, normal) + min(Stored(at, normal), 4));
+                light = Lit(cube, layer, from + way * far + normal * size * 0.55f, normal);
             }
             float4 weight = float4(way * 2, 1) / rays;
             r += weight * light.x;
             g += weight * light.y;
             b += weight * light.z;
         }
-        int slot = Slot(cell);
         bool known = Known(slot, cell);
         float age = known ? Probes[slot + 3].V.w : 0;
         float4 oldR = Probes[slot].V;

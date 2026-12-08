@@ -100,6 +100,9 @@ public sealed record ParticleSettings
     public string Model { get; init; } = "";
     public bool Additive { get; init; }
 
+    /// <summary>Во сколько раз сильнее светить вокруг; 0 — не светят.</summary>
+    public float Light { get; init; }
+
     /// <summary>amount — сколько частиц разрешают настройки качества: 1 — все.</summary>
     public static ParticleSettings Read(ComponentReader c, float amount = 1)
     {
@@ -122,6 +125,7 @@ public sealed record ParticleSettings
             OnDeath = c.Text("OnDeath", ""), OnDeathCount = (int)Math.Clamp(c.Float("OnDeathCount", 10), 0, 1000),
             Look = c.Enum("Render", ParticleShape.Billboard), Stretch = c.Float("Stretch", .1f), TilesX = (int)Math.Clamp(c.Float("TilesX", 1), 1, 64), TilesY = (int)Math.Clamp(c.Float("TilesY", 1), 1, 64), Cycles = Math.Max(0, c.Float("Cycles", 1)),
             Texture = c.Text("Texture", ""), Model = c.Text("Model", ""), Additive = c.Text("Blend", "Additive") == "Additive",
+            Light = c.Bool("CastLight", false) ? Math.Max(0, c.Float("LightPower", 1)) : 0,
         };
     }
 }

@@ -12,6 +12,8 @@ public struct Transform : IComponent
     /// <summary>Куда объект смотрит.</summary>
     public readonly Vector3 Forward => Vector3.Transform(-Vector3.UnitZ, Rotation);
 
+    public readonly Matrix4x4 Matrix => Matrix4x4.CreateScale(Scale) * Matrix4x4.CreateFromQuaternion(Rotation) * Matrix4x4.CreateTranslation(Position);
+
     /// <summary>Повернуть вокруг вертикали, в градусах.</summary>
     public void Turn(float degrees) =>
         Rotation = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitY, degrees * (MathF.PI / 180f)) * Rotation);

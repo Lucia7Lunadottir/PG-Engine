@@ -26,6 +26,7 @@ public sealed class SceneDrawing
     private readonly CalmShadows shadows;
     private readonly Mirrors mirrors;
     private readonly FogView fog;
+    private readonly ParticleLamps sparks;
     private readonly bool hidesBehindWalls;
 
     /// <summary>hidesBehindWalls — не рисовать тех, кто за стеной.</summary>
@@ -52,7 +53,8 @@ public sealed class SceneDrawing
         ]);
         Particles.Find = id => View.Find(id);
         faces = new SceneFaces(View);
-        Light = new SceneLight(View, assets, lands, new GlowLamps(scene), baked, probes, live, messages);
+        sparks = new ParticleLamps(Particles, new GlowLamps(scene, shadows: false));
+        Light = new SceneLight(View, assets, lands, new GlowLamps(scene), sparks, baked, probes, live, messages);
 
         Compositor = GraphicsCompositorHelper.CreateDefault(true);
         occlusion = GpuAnimationFeature.AddTo(Compositor, probes, live);
@@ -85,6 +87,7 @@ public sealed class SceneDrawing
         assets.Materials.Tick(time);
         grass.Update();
         Particles.Update(passed);
+        sparks.Update();
         Light.Follow(alive, eye.ToNumerics());
         fog.Light(Light.Around);
         lands.Update(eye, camera.VerticalFieldOfView, picture.Height);

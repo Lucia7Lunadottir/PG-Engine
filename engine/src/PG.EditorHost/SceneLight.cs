@@ -9,7 +9,7 @@ using PG.Rendering.Views;
 namespace PG.EditorHost;
 
 /// <summary>Отражённый свет сцены: следит, когда его пересчитать, и запекает по просьбе редактора.</summary>
-public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView lands, GlowLamps glow, LightProbesView baked, ProbeLight probes, LiveLight live, Messages messages)
+public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView lands, GlowLamps glow, ParticleLamps sparks, LightProbesView baked, ProbeLight probes, LiveLight live, Messages messages)
 {
     private const double Calm = .4;                         // секунд тишины, прежде чем заново разложить сцену на кубики
     private const float Adapting = .05f;                    // какую часть разницы догонять за кадр
@@ -62,6 +62,7 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         }
         LookAround(alive, eye);
         baker.Lamps(lamps);
+        sparks.AddTo(lamps);
         live.Light(lamps);
         glow.Show(baker.Emitters);
         live.Quick = !alive;            // в редакторе кадры редки: свету надо успеть за несколько
@@ -100,17 +101,18 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
     /// <summary>Разложить сцену на цветные кубики: вокруг каждого слоя точек свой набор.</summary>
     private void Build(BakeScene from, Cascade[] plan, ComponentReader c)
     {
-        int rays = (int)Math.Clamp(c.Float("LiveRays", 64), 8, 256), each = (int)Math.Clamp(c.Float("PointsPerFrame", 512), 64, 8192);
+        int rays = (int)Math.Clamp(c.Float("LiveRays", 64), 8, 256), each = (int)Math.Clamp(c.Float("PointsPerFrame", 512), 64, 8192), lag = (int)Math.Clamp(c.Float("Lag", 0), 0, 60);
         Task.Run(() =>
         {
             try
             {
                 var made = plan.Select(layer => Cubes(from, layer, plan.Length > 1 ? Spare * layer.Step : 0, layer.Step / CubesPerStep)).ToArray();
+                var boxes = new BoxScene(made);
                 finished.Enqueue(() =>
                 {
                     if (baked.Realtime is null) return;
                     (cubes, cells) = (plan, made);
-                    live.Show(made, rays, each);
+                    live.Show(made, boxes, rays, each, lag);
                 });
             }
             finally

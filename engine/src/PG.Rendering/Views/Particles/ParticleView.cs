@@ -94,6 +94,13 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
         foreach (var (place, _) in cpu.Emitter.Dead) child.Emit(mark.Look.OnDeathCount, place);
     }
 
+    /// <summary>Кто сейчас светит вокруг.</summary>
+    public IEnumerable<(System.Numerics.Vector3 Place, System.Numerics.Vector3 Light)> Shining()
+    {
+        foreach (var mark in live)
+            if (mark.Shown && mark.Look.Light > 0 && mark.Entity is { } entity) yield return mark.Field.Shine(entity.Transform.WorldMatrix);
+    }
+
     private static bool InScene(Entity entity)
     {
         for (var e = entity; e is not null; e = e.Transform.Parent?.Entity)

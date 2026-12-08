@@ -317,6 +317,26 @@ public sealed class Emitter
         return Count > 0 ? (low, high) : (at.Translation, at.Translation);
     }
 
+    /// <summary>Как частицы светят вокруг: середина, где они ярче всего, и сколько света; всего один свет на всех.</summary>
+    public (Vector3 Place, Vector3 Light) Shine(in Matrix4x4 at)
+    {
+        Vector3 place = Vector3.Zero, light = Vector3.Zero;
+        float total = 0;
+        for (int i = 0; i < Count; i++)
+        {
+            ref readonly var p = ref all[i];
+            if (p.Age >= p.Life) continue;
+            float part = Math.Clamp(p.Age / p.Life, 0, 1), half = p.Size * s.Sizes.At(part) / 2;
+            var color = s.Colors.At(part);
+            var own = new Vector3(color.X, color.Y, color.Z) * (Math.Clamp(color.W, 0, 1) * half * half);
+            float weight = own.X + own.Y + own.Z;
+            (place, light, total) = (place + p.Place * weight, light + own, total + weight);
+        }
+        if (total <= 0) return (at.Translation, Vector3.Zero);
+        place /= total;
+        return (s.Local ? Vector3.Transform(place, at) : place, light * s.Light);
+    }
+
     private Vector4 Frame(float part, int frames)
     {
         if (frames == 1) return new(0, 0, 1, 1);

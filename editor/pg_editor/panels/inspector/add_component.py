@@ -10,7 +10,7 @@ NAME = Qt.ItemDataRole.UserRole
 GROUPS = {
     "render": ("MeshRenderer", "Camera", "VirtualCamera", "CameraManager", "CameraPath", "TargetGroup", "ImpulseSource", "Light", "LightProbes", "Sky", "VolumetricFog", "PostProcessing", "LightZone", "ShadowProxy", "Terrain", "Grass", "ParticleSystem"),
     "physics": ("RigidBody", "Collider", "Door", "Joint", "GroundSurface", "RunLimitZone"),
-    "hero": ("ThirdPersonMovement", "FirstPersonMovement", "CharacterController", "GravityCharacter", "JumpController", "DashController", "MovementCameraFOV", "Animator", "FootIK", "BlendShapes", "Rig", "NavAgent", "NavObstacle", "NavMesh"),
+    "hero": ("ThirdPersonMovement", "FirstPersonMovement", "CharacterController", "GravityCharacter", "JumpController", "DashController", "MovementCameraFOV", "Animator", "FootIK", "TwoBoneIK", "ChainIK", "AimIK", "SpringBone", "SpringCollider", "BlendShapes", "Rig", "NavAgent", "NavObstacle", "NavMesh"),
     "crowd": ("Crowd", "VatAnimation"),
     "audio": ("AudioSource", "MusicZone", "ReverbZone"),
     "interface": ("UiDocument", "Canvas", "CanvasGroup", "Image", "Text", "Button", "Slider", "Toggle", "InputField", "Dropdown", "ScrollRect", "Mask", "HorizontalLayoutGroup", "VerticalLayoutGroup", "GridLayoutGroup", "ContentSizeFitter", "LayoutElement", "Shadow", "Outline", "RectTransform", "LocalizeText", "LocalizeImage", "LanguageList", "LanguageOnly"),

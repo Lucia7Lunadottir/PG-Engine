@@ -87,6 +87,23 @@ public sealed class GpuParticles : ParticlePart, IParticles
         Around(low - new Vector3(reach), high + new Vector3(reach));
     }
 
+    /// <summary>Сами частицы знает только видеокарта, поэтому свет — по настройкам, в среднем за жизнь.</summary>
+    public (System.Numerics.Vector3 Place, System.Numerics.Vector3 Light) Shine(in Matrix at)
+    {
+        const int Moments = 16;
+        var light = System.Numerics.Vector3.Zero;
+        for (int i = 0; i < Moments; i++)
+        {
+            float part = (i + .5f) / Moments, half = look.Size * look.Sizes.At(part) / 2;
+            var color = look.Colors.At(part);
+            light += new System.Numerics.Vector3(color.X, color.Y, color.Z) * (Math.Clamp(color.W, 0, 1) * half * half / Moments);
+        }
+        // вылетают вверх по оси источника: середина струи — на полпути
+        var up = look.Shape is EmitterShape.Cone or EmitterShape.Hemisphere ? at.Row2.XYZ() * (look.Speed * look.Life * .4f) : Vector3.Zero;
+        float alive = Over ? 0 : count * Math.Min(1, time / look.Life);
+        return ((at.TranslationVector + up).ToNumerics(), light * alive * look.Light);
+    }
+
     protected override void Fill(RenderDrawContext context)
     {
         var commands = context.CommandList;

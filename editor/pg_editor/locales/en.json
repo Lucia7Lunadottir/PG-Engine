@@ -414,6 +414,7 @@
  "component.group_audio": "Audio",
  "component.group_other": "Other",
  "console.collapse": "Collapse",
+ "bones.pick": "Choose a bone",
  "shapes.none": "The model has no blend shapes",
  "panel.animation": "Animation",
  "anim.new": "New animation",

@@ -13,7 +13,8 @@ public readonly record struct GlowSource(System.Numerics.Vector3 Place, System.N
 /// Настоящие лампы внутри светящихся предметов. Прямой свет они считают точно, для каждой точки экрана и с тенями;
 /// Plasma остаётся только отражённый свет, поэтому пятен нет.
 /// </summary>
-public sealed class GlowLamps(Scene scene)
+/// <remarks>shadows — дают ли они тени: это дороже.</remarks>
+public sealed class GlowLamps(Scene scene, bool shadows = true)
 {
     /// <summary>Столько предметов светит точно; остальные, послабее, — через кубики Plasma.</summary>
     public const int Most = 4;
@@ -40,7 +41,7 @@ public sealed class GlowLamps(Scene scene)
     private (Entity, LightComponent, LightPoint) Make()
     {
         var point = new LightPoint { Color = new ColorRgbProvider(new Color3(1, 1, 1)) };
-        point.Shadow.Enabled = true;
+        point.Shadow.Enabled = shadows;
         point.Shadow.Type = LightPointShadowMapType.DualParaboloid;
         point.Shadow.Size = LightShadowMapSize.Medium;
         point.Shadow.BiasParameters.DepthBias = .06f;

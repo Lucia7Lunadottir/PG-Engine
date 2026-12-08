@@ -188,6 +188,18 @@ public sealed class World : IDisposable
         Spawning?.Invoke(asked);
     }
 
+    /// <summary>На ком висит; пусто — ни на ком.</summary>
+    public Entity ParentOf(Entity entity) => RecordOf(entity)?.Parent is { } id ? Find(id) ?? default : default;
+
+    /// <summary>Место объекта в мире, с учётом всех родителей.</summary>
+    public System.Numerics.Matrix4x4 PlaceOf(Entity entity)
+    {
+        var place = System.Numerics.Matrix4x4.Identity;
+        for (int depth = 0; !entity.IsNull && depth < 64; depth++, entity = ParentOf(entity))
+            if (entity.HasComponent<Transform>()) place *= entity.GetComponent<Transform>().Matrix;
+        return place;
+    }
+
     public string LayerOf(Entity entity) => RecordOf(entity)?.Layer ?? Layer.Usual;
 
     public IReadOnlyList<string> TagsOf(Entity entity) => RecordOf(entity)?.Tags ?? [];

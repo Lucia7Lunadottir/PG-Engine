@@ -39,10 +39,9 @@ public sealed class BoneGoals
 
     public void Release(string bone) => goals.Remove(bone);
 
-    public void Apply(BonePose pose, Entity self, IPhysics? physics, float delta)
+    /// <summary>place — где персонаж стоит в мире.</summary>
+    public void Apply(BonePose pose, Entity self, in Matrix4x4 place, IPhysics? physics, float delta)
     {
-        var t = self.GetComponent<Transform>();
-        var place = Matrix4x4.CreateScale(t.Scale) * Matrix4x4.CreateFromQuaternion(t.Rotation) * Matrix4x4.CreateTranslation(t.Position);
         if (!Matrix4x4.Invert(place, out var back)) return;
         if (physics is not null && self.HasComponent<FootIK>()) Stand(pose, self, physics, place, back, delta);
         foreach (var (bone, goal) in goals)

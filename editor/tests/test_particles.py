@@ -54,6 +54,24 @@ def test_dark_smoke_darkens_and_is_round(real, tmp_path):        # noqa: F811
 
 
 @built
+@pytest.mark.parametrize("simulation", ["CPU", "GPU"])
+def test_particles_light_the_floor(real, tmp_path, simulation):  # noqa: F811
+    """Красные частицы над полом: пол в стороне от них краснеет, только если велено светить."""
+    def floor():
+        shoot(real, OrbitCamera())
+        pause(600)
+        c = shoot(real, OrbitCamera(), 12).pixelColor(200, 260)
+        return c.red() - c.green()
+    scene(real, tmp_path, Simulation=simulation, Radius=.3, StartSize=.4)
+    plane = presets.make(real.doc, "plane")
+    real.doc.edit("x", "scene", {"f": plane})
+    real.doc.patch("x", "scene", "p", ["components", "Transform", "Position"], [0, 1.5, 0])
+    assert abs(floor()) < 12
+    real.doc.patch("x", "scene", "p", ["components", "ParticleSystem", "CastLight"], True)
+    assert floor() > 25
+
+
+@built
 def test_burst_ends(real, tmp_path):                             # noqa: F811
     scene(real, tmp_path, Emission="Burst", Count=2000, Loop=False, Lifetime=1.5, LifetimeSpread=0)
     shoot(real, OrbitCamera())

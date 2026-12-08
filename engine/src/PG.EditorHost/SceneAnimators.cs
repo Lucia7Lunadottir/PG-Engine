@@ -40,6 +40,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     private static readonly ParallelOptions Threads = new() { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 6) };
     private readonly Dictionary<string, Actor> actors = [];
     private readonly List<Actor> ready = [];
+    private readonly Rigging rigging = new(world);
 
     public void Load()
     {
@@ -50,7 +51,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     /// <summary>Объект изменили в редакторе.</summary>
     public void Update(string id)
     {
-        if (view.Records.IsActive(id) && view.Records.All.TryGetValue(id, out var record) && record.Components.TryGetValue(Animators.Name, out var json))
+        if (view.Records.IsActive(id) && view.Records.All.TryGetValue(id, out var record) && (record.Components.TryGetValue(Animators.Name, out var json) || Springy(record)))
         {
             var c = new ComponentReader(json);
             var controller = assets.Controller(c.Text("Controller", ""));
@@ -60,9 +61,13 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         fields.Forget(id);
     }
 
+    /// <summary>Модель без Animator, но с пружинящими костями: цепочка, вывеска.</summary>
+    private static bool Springy(EntityRecord record) => RigComponents.Names.Any(record.Components.ContainsKey) && record.Components.TryGetValue("MeshRenderer", out var mesh) && new ComponentReader(mesh).Text("Model", "").Length > 0;
+
     public void Step(float delta)
     {
         ready.Clear();
+        rigging.Collect();
         foreach (var (id, actor) in actors)
         {
             if (actor.Model?.Entity is null)
@@ -76,6 +81,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
                 }
             }
             if (actor.Entity.IsNull) continue;
+            if (!actor.Entity.HasComponent<Animator>()) actor.Entity.AddComponent(new Animator { Parameters = new AnimatorParameters() });       // цепочка без анимаций
             if (actor.Model is not { File.Moves: true, Pose: { } pose })
             {
                 MoveObject(actor, delta);
@@ -162,9 +168,13 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     private Action<BonePose>? Correction(Actor actor, float delta)
     {
         var goals = actor.Entity.GetComponent<Animator>().Parameters.Goals;
-        if (code is null || !goals.Any && !actor.Entity.HasComponent<FootIK>()) return null;
+        if (code is null || !goals.Any && !actor.Entity.HasComponent<FootIK>() && !rigging.Moves(actor.Entity)) return null;
         frame = delta;
-        return actor.Correct ??= pose => goals.Apply(pose, actor.Entity, world.Physics, frame);
+        return actor.Correct ??= pose =>
+        {
+            goals.Apply(pose, actor.Entity, world.PlaceOf(actor.Entity), world.Physics, frame);
+            rigging.Apply(pose, actor.Entity, frame);
+        };
     }
 
     private static void ShowCorrected(Actor actor, SkinPose pose, Action<BonePose> correct)

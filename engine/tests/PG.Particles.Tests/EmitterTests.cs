@@ -191,6 +191,20 @@ public sealed class EmitterTests(ITestOutputHelper output)
         Assert.Equal(e.Count, Rows(e).Length);
     }
 
+    [Fact]
+    public void LightIsWhereParticlesAre()
+    {
+        const string Red = "\"Emission\":\"Burst\",\"Count\":10,\"Lifetime\":10,\"Speed\":2,\"Colors\":[[0,\"#ff0000\",1]],\"SizeOverLife\":[[0,1]],\"CastLight\":true,\"LightPower\":";
+        var e = Make(Red + "2");
+        Run(e, 1, _ => Matrix4x4.CreateTranslation(5, 0, 0));
+        var (place, light) = e.Shine(Matrix4x4.CreateTranslation(5, 0, 0));
+        Assert.Equal(5, place.X, 2f);
+        Assert.InRange(place.Y, 1.8f, 2.1f);
+        Assert.Equal(10 * .25f * 2, light.X, .01f);         // десять частиц радиусом в полметра, свет удвоен
+        Assert.Equal(0, light.Y);
+        Assert.Equal(Vector3.Zero, Make(Red + "0").Shine(Matrix4x4.Identity).Light);
+    }
+
     /// <summary>Не проверка, а замер.</summary>
     [Fact]
     public void TwentyThousandFit()
