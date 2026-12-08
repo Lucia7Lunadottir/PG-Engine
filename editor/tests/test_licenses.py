@@ -6,9 +6,7 @@ from test_engine import built
 
 ENGINE = Path(__file__).parents[2] / "engine"
 FREE = {"MIT", "Apache-2.0", "Zlib", "BSD-2-Clause", "BSD-3-Clause", "Unlicense OR MIT"}
-# знаем и собираемся убрать: docs/LICENSES.md
-WAITING = {"Friflo.Json.Burst", "Friflo.Json.Fliox", "Friflo.Json.Fliox.Annotation"}
-NEVER = ("SixLabors",)
+NEVER = ("SixLabors", "Friflo.Json")             # платная для крупных; LGPL
 
 
 def known():
@@ -24,4 +22,4 @@ def test_only_checked_libraries_are_shipped():
 
 
 def test_every_license_is_free_for_games():
-    assert not {n: v["license"] for n, v in known().items() if v["license"] not in FREE and n not in WAITING}
+    assert not {n: v["license"] for n, v in known().items() if v["license"] not in FREE}
