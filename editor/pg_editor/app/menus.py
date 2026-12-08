@@ -41,6 +41,7 @@ class Menus:
             set_icon(action, name)
             call(action.setToolTip, live_i18n.format_text("<b>{}</b>&nbsp;&nbsp;({})", tr(f"play.{name}"), action.shortcut().toString()))
         self.build = self._action(play, "scripts.build", window.play.build, "Ctrl+B")
+        self._action(play, "build.title", window.builds.open, "Ctrl+Shift+B")
         self._view()
         self._toolbar()
         self.show_play(window.play)
@@ -147,12 +148,20 @@ class Menus:
         create.setMenu(self.create)
         create.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         bar.addWidget(create)
-        gear = QToolButton()
-        set_icon(gear, "settings")
-        call(gear.setToolTip, live_i18n.format_text("<b>{}</b>&nbsp;&nbsp;(Ctrl+,)", tr("settings.title")))
-        gear.clicked.connect(lambda: self.window.settings_window.open())
-        bar.addWidget(gear)
+        self._button(bar, "settings", "settings.title", "Ctrl+,", self.window.settings_window.open)
+        box = self._button(bar, "build", "build.title", "Ctrl+Shift+B", self.window.builds.open)
+        box.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        call(box.setText, tr("build.button"))
         self._middle(bar, play)
+
+    @staticmethod
+    def _button(bar, picture, key, shortcut, run):
+        button = QToolButton()
+        set_icon(button, picture)
+        call(button.setToolTip, live_i18n.format_text("<b>{}</b>&nbsp;&nbsp;({})", tr(key), shortcut))
+        button.clicked.connect(lambda: run())
+        bar.addWidget(button)
+        return button
 
     def _middle(self, bar, play):
         """Игра — ровно посередине, как в Unity: справа столько же места, сколько слева занимают кнопки."""
@@ -164,7 +173,7 @@ class Menus:
         for action in (self.pause, self.step):
             bar.addAction(action)
         bar.addWidget(right)
-        balance.setFixedWidth(230)
+        balance.setFixedWidth(330)
         bar.addWidget(balance)
 
     def show_play(self, play):

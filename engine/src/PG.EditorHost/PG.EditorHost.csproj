@@ -19,6 +19,8 @@
     <ProjectReference Include="../PG.Generators/PG.Generators.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
     <!-- Не нужен во время работы: движок не читает картинки через Stride. Исключаем, чтобы не
          поставлять библиотеку с известными уязвимостями. См. docs/PLAN.md -->
+    <!-- тот же, что у Stride: окно собранной игры -->
+    <PackageReference Include="Silk.NET.SDL" Version="2.23.0" />
     <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" ExcludeAssets="all" />
     <PackageReference Include="Stride.AssetCompiler" Version="$(StrideVersion)" IncludeAssets="build;buildTransitive" />
   </ItemGroup>

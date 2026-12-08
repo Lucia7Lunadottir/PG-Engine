@@ -1,7 +1,7 @@
 """Кнопка «Играть»: собрать скрипты, запустить игру, остановить."""
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
 from ..core import data_files, scene_ops
 from ..core.sections import SECTIONS
@@ -140,6 +140,7 @@ class PlayController(QObject):
         self.session.error.connect(lambda m: log.error(f"{tr(m['key'])} {m.get('text', '')}".strip() if "key" in m else m.get("text", "")))
         self.session.missing.connect(lambda: self._ended("engine.missing"))
         self.session.ended.connect(lambda: self._ended("play.crashed"))
+        self.session.quit.connect(lambda _m: QTimer.singleShot(0, self.stop))
         self.view.show_session(self.session)
         self.session.start()
         self.changed.emit()

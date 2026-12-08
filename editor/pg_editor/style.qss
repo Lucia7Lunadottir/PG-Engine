@@ -16,7 +16,7 @@ QMenu::separator { height: 1px; background: @surface1@; margin: 4px 8px; }
 QToolBar { background: @mantle@; border: none; border-bottom: 1px solid @crust@; padding: 3px 8px; spacing: 3px; }
 QToolButton, QPushButton { background: @surface0@; color: @text@; border: 1px solid @crust@; border-radius: 4px; padding: 4px 9px; }
 QToolButton:hover, QPushButton:hover { background: @surface1@; }
-QToolButton:pressed, QPushButton:pressed, QToolButton:checked { background: @accent@; color: @on_accent@; }
+QToolButton:pressed, QPushButton:pressed, QToolButton:checked, QPushButton:checked { background: @accent@; color: @on_accent@; }
 QToolButton:disabled, QPushButton:disabled { color: @surface2@; background: @base@; }
 QToolTip { background: @mantle@; color: @text@; border: 1px solid @accent@; padding: 6px 8px; }
 QToolButton#tool { padding: 5px; }

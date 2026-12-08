@@ -16,6 +16,9 @@ public static class ShaderCache
     /// <summary>Общий запас: новый проект не собирает шейдеры движка заново.</summary>
     private static string Shared => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "pg-engine", "Shaders", Platform);
 
+    /// <summary>Откуда взять готовые; у собранной игры — из её же папки.</summary>
+    public static string? Stock { get; set; }
+
     private static string? current;
 
     /// <summary>project — папка файлов игры; null — проекта ещё нет.</summary>
@@ -26,7 +29,7 @@ public static class ShaderCache
         try
         {
             Directory.CreateDirectory(folder);
-            Copy(Shared, folder);
+            if (!Fresh) Copy(Stock ?? Shared, folder);
             VirtualFileSystem.RemountFileSystem(Mount, folder);
             current = folder;
         }
@@ -41,12 +44,21 @@ public static class ShaderCache
     {
         try
         {
-            if (current is { } folder) Copy(folder, Shared);
+            if (Stock is null && current is { } folder) Copy(folder, Shared);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"shader cache: {e.Message}");
         }
+    }
+
+    /// <summary>Начать с пустого места: так видно, какие шейдеры нужны именно этой игре.</summary>
+    public static bool Fresh { get; set; }
+
+    /// <summary>Сложить всё, что понадобилось, сюда.</summary>
+    public static void Keep(string place)
+    {
+        if (current is { } folder) Copy(folder, place);
     }
 
     /// <summary>Только то, чего там ещё нет. Файл появляется под своим именем уже целым: сбой посреди записи кэш не испортит.</summary>
@@ -72,6 +84,9 @@ public static class ProjectFolders
     private const string Mark = "ProjectSettings/Project.pgproject";
 
     /// <summary>Кэш: рядом с Assets лежит Library, у старых проектов — .pg внутри.</summary>
-    public static string Library(string folder) =>
-        Path.GetFileName(folder) == "Assets" && Path.GetDirectoryName(folder) is { } root && File.Exists(Path.Combine(root, Mark)) ? Path.Combine(root, "Library") : Path.Combine(folder, ".pg");
+    public static string Library(string folder) => UserFolder ?? (
+        Path.GetFileName(folder) == "Assets" && Path.GetDirectoryName(folder) is { } root && File.Exists(Path.Combine(root, Mark)) ? Path.Combine(root, "Library") : Path.Combine(folder, ".pg"));
+
+    /// <summary>У собранной игры всё, что она пишет, лежит у игрока, а не рядом с программой.</summary>
+    public static string? UserFolder { get; set; }
 }

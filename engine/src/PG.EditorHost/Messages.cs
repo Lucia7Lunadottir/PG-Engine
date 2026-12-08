@@ -7,10 +7,13 @@ namespace PG.EditorHost;
 /// Разговор с редактором: по одной строке JSON. Редактор закрылся — приходит null.
 /// Список сообщений описан в docs/PROTOCOL.md.
 /// </summary>
-public sealed class Messages
+public class Messages
 {
     private readonly BlockingCollection<JsonElement?> inbox = [];
-    private readonly TextWriter output;
+    private readonly TextWriter output = TextWriter.Null;
+
+    /// <summary>Для наследника, который разговаривает иначе.</summary>
+    protected Messages() { }
 
     public Messages(TextReader input, TextWriter output)
     {
@@ -19,9 +22,9 @@ public sealed class Messages
     }
 
     /// <summary>Ждать следующее сообщение.</summary>
-    public JsonElement? Take() => inbox.Take();
+    public virtual JsonElement? Take() => inbox.Take();
 
-    public void Send(object message)
+    public virtual void Send(object message)
     {
         output.WriteLine(JsonSerializer.Serialize(message));
         output.Flush();

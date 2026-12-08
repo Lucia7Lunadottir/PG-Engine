@@ -1,0 +1,166 @@
+"""Сборка игры по шагам: упаковать движок, сложить файлы, проверить."""
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import threading
+
+from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, QStandardPaths, pyqtSignal
+
+from ..core import build_settings as settings
+from ..kit import ROOT
+from . import game_files, scripts
+
+ENGINE = ROOT.parents[1] / "engine"
+SKIP = {"bin", "obj", "build", "build-win", "tests"}
+STEPS = {"engine": (0.0, .35), "files": (.35, .65), "check": (.65, .97), "place": (.97, 1.0)}
+
+
+def fingerprint(engine):
+    """Отпечаток исходников движка: тот же — упаковывать заново незачем."""
+    lines = []
+    for place, folders, files in os.walk(engine):
+        folders[:] = sorted(f for f in folders if f not in SKIP and not f.startswith("."))
+        for name in sorted(files):
+            info = (Path(place) / name).stat()
+            lines.append(f"{place}/{name} {info.st_mtime_ns} {info.st_size}")
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
+
+
+class GameBuilder(QObject):
+    step = pyqtSignal(str, float)           # что делается, сколько готово всего
+    finished = pyqtSignal(str, str)         # папка игры, ошибка; одно из двух пусто
+    _copied = pyqtSignal(str, str)          # программа, ошибка: из другого потока
+    _part = pyqtSignal(float)
+
+    def __init__(self, engine=ENGINE, cache=None):
+        super().__init__()
+        self.engine, self.cache = Path(engine), Path(cache or QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericCacheLocation)) / "pg-engine/player"
+        self.process, self.busy, self.said = None, False, []
+        self._copied.connect(self._files_done)
+        self._part.connect(lambda part: self._tell("files", part))
+
+    def build(self, project, values, start):
+        """start — первое сообщение игре. Скрипты к этому времени уже собраны."""
+        if self.busy:
+            return
+        self.busy, self.project, self.values, self.start, self.said = True, Path(project), dict(values), start, []
+        self.place = settings.place(values)
+        self.draft = self.place.with_name(f".{self.place.name}.building")        # точка впереди: такую папку заводим только мы
+        if not settings.is_ours(self.place):
+            return self._end(error="build.foreign")
+        self.player = self.cache / values["target"]
+        self._tell("engine", 0)
+        self._pack_engine()
+
+    def stop(self):
+        if self.process:
+            process, self.process = self.process, None
+            process.blockSignals(True)
+            process.kill()
+            process.waitForFinished(1000)
+        if self.busy:
+            self._end(error="build.stopped")
+
+    def _tell(self, name, part):
+        low, high = STEPS[name]
+        self.step.emit(name, low + (high - low) * part)
+
+    def _end(self, folder="", error=""):
+        self.busy = False
+        if error and error != "build.foreign":
+            shutil.rmtree(self.draft, ignore_errors=True)
+        self.finished.emit(str(folder), error)
+
+    # --- движок -----------------------------------------------------------------------
+    def _pack_engine(self):
+        self.print, mark = fingerprint(self.engine), self.cache / f"{self.values['target']}.print"
+        if mark.exists() and mark.read_text() == self.print and self.player.is_dir():
+            return self._copy()
+        script = [f'dotnet publish "{self.engine}/src/PG.EditorHost" -c Release -r {self.values["target"]} --self-contained true --artifacts-path "{self.cache}/work" -o "{self.player}" -p:DebugType=none -v quiet --nologo']
+        if self.values["target"] == settings.WINDOWS:
+            script.insert(0, f'sh "{self.engine}/build-native-windows.sh"')
+        shutil.rmtree(self.player, ignore_errors=True)
+        self._run("sh", ["-ec", "\n".join(script)], self._engine_done)
+
+    def _engine_done(self, code):
+        if code != 0:
+            return self._end(error="\n".join(line for line in self.said if "error" in line)[-1500:] or "build.engine_failed")
+        (self.cache / f"{self.values['target']}.print").write_text(self.print)
+        self._copy()
+
+    # --- файлы --------------------------------------------------------------------------
+    def _copy(self):
+        self._tell("files", 0)
+        shutil.rmtree(self.draft, ignore_errors=True)
+        code = scripts.game_dll(self.project) if scripts.has_scripts(self.project) else None
+        threading.Thread(target=self._copy_aside, args=(code,), daemon=True).start()
+
+    def _copy_aside(self, code):
+        last = [0.0]
+
+        def tell(part):
+            if part - last[0] > .01:
+                last[0] = part
+                self._part.emit(part)
+        try:
+            exe = game_files.pack(self.player, self.project, self.values, self.start, code, self.draft, tell)
+            game_files.licenses(self.engine / "licenses.json", self.draft)
+            self._copied.emit(str(exe), "")
+        except (OSError, ValueError) as error:
+            self._copied.emit("", str(error))
+
+    def _files_done(self, exe, error):
+        if not self.busy:
+            return
+        if error:
+            return self._end(error=error)
+        self.exe = Path(exe)
+        if self.values["target"] != settings.LINUX:
+            return self._finish()               # чужую программу здесь не запустить
+        self._tell("check", .1)
+        self._run(str(self.exe), ["--player", str(self.draft / "Data"), "--check"], self._checked)
+
+    # --- проверка -----------------------------------------------------------------------------
+    def _checked(self, code):
+        """Игру прошли по всем сценам без окна. Упала — такую сборку не отдаём."""
+        if code != 0:
+            return self._end(error="\n".join(self.said[-12:]) or "build.check_failed")
+        self._finish()
+
+    def _finish(self):
+        self._tell("place", 0)
+        try:
+            game_files.replace(self.draft, self.place)
+        except OSError as error:
+            return self._end(error=str(error))
+        self._tell("place", 1)
+        self._end(folder=self.place)
+
+    @property
+    def problems(self):
+        """Что игра сказала во время проверки."""
+        return [line.removeprefix("error: ") for line in self.said if line.startswith("error: ")]
+
+    # --- процесс ---------------------------------------------------------------------------------
+    def _run(self, program, arguments, done):
+        self.process, self.said = QProcess(self), []
+        environment = QProcessEnvironment.systemEnvironment()
+        for name in ("DOTNET_CLI_TELEMETRY_OPTOUT", "DOTNET_NOLOGO", "PG_SILENT"):
+            environment.insert(name, "1")
+        self.process.setProcessEnvironment(environment)
+        self.process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self.process.readyReadStandardOutput.connect(self._read)
+        self.process.finished.connect(lambda code, status: self._ended(code if status == QProcess.ExitStatus.NormalExit else 1, done))
+        self.process.errorOccurred.connect(lambda error: error == QProcess.ProcessError.FailedToStart and self._end(error=program))
+        self.process.start(program, arguments)
+
+    def _read(self):
+        self.said += bytes(self.process.readAllStandardOutput()).decode(errors="replace").splitlines()
+
+    def _ended(self, code, done):
+        if process := self.process:
+            self._read()
+            self.process = None
+            process.deleteLater()
+            done(code)

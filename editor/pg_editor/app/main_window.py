@@ -12,6 +12,7 @@ from .animator import AnimatorActions
 from .animation import AnimationActions
 from .assets import AssetActions
 from .baking import BakeActions
+from .build import BuildActions
 from .code_editor import find_component, open_script
 from .controls import ControlsActions
 from .extensions import Extensions
@@ -73,7 +74,7 @@ class MainWindow(QMainWindow):
         self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
         self.panels, self.renames = MyPanels(self), Renames(self.doc, self.workspace, self.files)
         self.settings_window = SettingsActions(self)
-        self.search, self.extensions = SearchActions(self), Extensions(self)
+        self.search, self.extensions, self.builds = SearchActions(self), Extensions(self), BuildActions(self)
         self.menus, self.maximizer = Menus(self), Maximizer(self)
         self._connect()
         self._title()
@@ -287,6 +288,7 @@ class MainWindow(QMainWindow):
         self.doc.undo.blockSignals(True)        # иначе стек отмены сообщит о себе уже закрытому окну
         log.removeHandler(self.console.handler)
         self.play.close()
+        self.builds.stop()
         self.extensions.builder.stop()
         self.extensions.stop()
         self.pages.stop()

@@ -10,6 +10,7 @@ using Stride.Games;
 // PG.EditorHost --editor <расширения> <проект> — расширения редактора на C#
 // PG.EditorHost --pages                         — раскладывать страницы HTML для дизайнера
 // PG.EditorHost --sound                         — послушать файл звука
+// PG.EditorHost --player <папка Data> [--check] — собранная игра; без слов тоже, если Data рядом
 // PG.EditorHost --gamepads                      — следить за геймпадами
 // Разговор — через stdin и stdout, журнал — в stderr. См. docs/PROTOCOL.md.
 var answers = Console.Out;
@@ -35,6 +36,7 @@ static GameCode Engine()
     NavComponents.AddTo(code);
     LanguageComponents.AddTo(code);
     Particles.AddTo(code);
+    Application.AddTo(code);
     PG.Cameras.CameraComponents.AddTo(code);
     return code;
 }
@@ -57,6 +59,12 @@ switch (args)
     case ["--gamepads"]:
         GamepadWatch.Run(Console.In, answers);
         return 0;
+    case [] when PlayerSetup.Find() is { } built:
+        return PlayerRun.Play(built, LoadGame(built.Code, Engine()));
+    case ["--player", var data] when PlayerSetup.Find(data) is { } built:
+        return PlayerRun.Play(built, LoadGame(built.Code, Engine()));
+    case ["--player", var data, "--check"] when PlayerSetup.Find(data) is { } built:
+        return PlayerRun.Check(built, LoadGame(built.Code, Engine()));
     case [var frame]:
         Run(new FrameMemory(frame), m => new EditorGame(new Messages(Console.In, answers), m));
         return 0;

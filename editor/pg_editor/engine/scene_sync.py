@@ -6,6 +6,14 @@ from ..core.input_model import ordered
 from .process import HOST, EngineProcess
 
 
+def whole(doc, project):
+    """Всё, что движку надо знать о сцене. То же самое кладётся в собранную игру."""
+    data = doc.data
+    return {"scene": Path(doc.path).stem if doc.path else "", "actions": ordered(data["input"]), "entities": data["scene"], "materials": data["materials"], "models": data["models"],
+            "clips": data["clips"], "controllers": data["controllers"], "language": doc.language, "mixer": audio_mixer.as_list(data["mixer"]), "settings": project_settings.load(project),
+            "shaders": shader_files.by_file(data["shader"]), "prefabs": data["prefabs"], "data": data["data"], "layers": layers.load(project)}
+
+
 class SceneSync(EngineProcess):
     def __init__(self, doc, project=None, host=HOST, program="dotnet", arguments=()):
         super().__init__(host, program, arguments)
@@ -26,12 +34,7 @@ class SceneSync(EngineProcess):
 
     def _reset(self):
         self.pending.clear()
-        self.send(type="reset", scene=Path(self.doc.path).stem if self.doc.path else "", actions=self._actions(), entities=self.doc.data["scene"], materials=self.doc.data["materials"], models=self.doc.data["models"], clips=self.doc.data["clips"], controllers=self.doc.data["controllers"],
-                  language=self.doc.language, mixer=audio_mixer.as_list(self.doc.data["mixer"]),
-                  settings=project_settings.load(self.project),
-                  shaders=shader_files.by_file(self.doc.data["shader"]),
-                  prefabs=self.doc.data["prefabs"], data=self.doc.data["data"], layers=layers.load(self.project),
-                  **({"project": self.project} if self.project else {}))
+        self.send(type="reset", **whole(self.doc, self.project), **({"project": self.project} if self.project else {}))
 
     def flush(self):
         """Отправить накопленные правки сцены."""

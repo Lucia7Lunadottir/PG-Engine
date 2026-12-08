@@ -7,7 +7,7 @@ using Stride.Core.Mathematics;
 namespace PG.EditorHost;
 
 /// <summary>Окно «Игра»: работают системы и физика, смотрим из камеры сцены. preview — мир стоит, виден только кадр.</summary>
-public sealed partial class PlayGame(Messages messages, FrameMemory memory, GameCode code, bool preview) : HostGame(messages, memory)
+public sealed partial class PlayGame(Messages messages, FrameMemory? memory, GameCode code, bool preview) : HostGame(messages, memory)
 {
     private const float PausedStep = 1f / 60f;
     private const float LongestStep = .1f;      // после зависания мир не прыгает далеко вперёд
@@ -43,6 +43,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         world.Failed += (system, e) => Messages.Send(new { type = "error", text = $"{system}: {e.Message}\n{UserLines(e)}" });
         world.Destroyed += Gone;
         world.Spawning += Appear;
+        Application.Quitting -= TellQuit;
+        Application.Quitting += TellQuit;
         scenes = new PlayScenes(world, SceneView, Assets, Messages);
         world.SceneAsked += scenes.Ask;
         world.ActiveAsked += SetActive;
@@ -137,6 +139,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         var keys = state.TryGetProperty("typed", out var typed) && typed.ValueKind == JsonValueKind.Array ? typed.EnumerateArray().Select(k => k.ToString()) : [];
         ui?.Keyboard(c.Float("wheel", 0), c.Text("text", ""), keys);
     }
+
+    private void TellQuit() => Messages.Send(new { type = "quit" });
 
     protected override void FilesChanged()
     {

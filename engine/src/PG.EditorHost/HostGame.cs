@@ -14,7 +14,7 @@ using Scene = Stride.Engine.Scene;
 namespace PG.EditorHost;
 
 /// <summary>Общее для редактора и игры: сцена, сообщения, передача картинки. Кадр — только по просьбе.</summary>
-public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.Engine.Game
+public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.Engine.Game
 {
     private const int MaxSize = 4096, ProfileEvery = 12;
     private readonly LodSwitch lods = new();
@@ -526,12 +526,31 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         });
     }
 
+    private const int ShotAt = 150;
+    private int shown;
+
+    /// <summary>Снимок окна для проверок: сырые точки, в имени файла — размер и формат.</summary>
+    private void Shoot(Texture back, string file)
+    {
+        using var copy = back.ToStaging();
+        GraphicsContext.CommandList.Copy(back, copy);
+        File.WriteAllBytes($"{file}.{back.Width}x{back.Height}.{back.Format}", copy.GetData<byte>(GraphicsContext.CommandList));
+        GraphicsContext.CommandList.ResourceBarrierTransition(back, BarrierLayout.RenderTarget);
+    }
+
     protected override void EndDraw(bool present)
     {
         Profiler.End("draw", drawing);
         long start = Profiler.Start();
         var back = GraphicsDevice.Presenter.BackBuffer;
         DrawInterface(back);
+        if (memory is null)
+        {
+            // собранная игра: картинку показывает её собственное окно
+            if (++shown == ShotAt && Environment.GetEnvironmentVariable("PG_SHOT") is { Length: > 0 } file) Shoot(back, file);
+            base.EndDraw(present);
+            return;
+        }
         if (staging is null || staging.Width != back.Width || staging.Height != back.Height)
         {
             staging?.Dispose();
