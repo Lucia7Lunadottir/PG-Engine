@@ -8,6 +8,7 @@ namespace PG.Generators
     internal sealed class SystemModel
     {
         private const int MaxComponents = 5;
+        private const int HeavyChunk = 8;       // тяжёлой системе хватит стольких объектов на ядро
         private const string Animation = "animation";
 
         /// <summary>Методы компонента, которые зовёт движок -> чьё касание или событие; у Update его нет.</summary>
@@ -133,11 +134,13 @@ namespace PG.Generators
                 var types = string.Join(", ", components);
                 var names = string.Join(", ", components.Select((_, n) => $"c{n}"));
                 var spans = string.Concat(components.Select((_, n) => $"            var s{n} = c{n}.Span;\n"));
+                bool heavy = method.GetAttributes().Any(x => x.AttributeClass?.ToDisplayString() == "PG.HeavyAttribute");
                 body = $"    private global::Friflo.Engine.ECS.QueryJob<{types}> job = null!;\n"
                      + "    public void Run() => job.RunParallel();\n"
-                     + "    public void Start(global::PG.World world) =>\n"
+                     + "    public void Start(global::PG.World world)\n    {\n"
                      + $"        job = world.Store.Query<{types}>().ForEach(({names}, entities) =>\n        {{\n{spans}"
-                     + $"            for (int i = 0; i < s0.Length; i++) {call}\n        }});\n";
+                     + $"            for (int i = 0; i < s0.Length; i++) {call}\n        }});\n"
+                     + (heavy ? $"        job.MinParallelChunkLength = {HeavyChunk};\n" : "") + "    }\n";
             }
             return $"internal sealed class {className} : global::PG.ISystem\n{{\n"
                  + $"    public string Name => \"{method.ContainingType.Name}.{method.Name}\";\n    public int Order => {order};\n{body}}}\n";
