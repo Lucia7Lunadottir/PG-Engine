@@ -1,0 +1,40 @@
+"""Какие страницы есть в «Настройках». Новая страница — новая строка здесь и слова для поиска в locales."""
+from dataclasses import dataclass
+
+from ...core import schema
+
+PROJECT, SCENE, LINK = "project", "scene", "link"
+
+
+@dataclass(frozen=True)
+class Page:
+    kind: str               # настройка проекта, компонент сцены или ссылка на другое окно
+    name: str               # раздел data/settings.json, имя компонента или имя команды
+    preset: str = ""        # чем создать, если в сцене ещё нет
+
+    @property
+    def title(self):
+        return f"settings.{self.name}"
+
+    @property
+    def fields(self):
+        return {PROJECT: schema.SETTINGS, SCENE: schema.COMPONENTS, LINK: {}}[self.kind].get(self.name, ())
+
+
+# заголовок -> страницы под ним
+GROUPS = {
+    "settings.group_project": (Page(PROJECT, "Quality"), Page(LINK, "input"), Page(LINK, "layers")),
+    "settings.group_scene": (Page(SCENE, "PostProcessing", "post"), Page(SCENE, "Sky", "sky"), Page(SCENE, "LightProbes", "light_probes"),
+                             Page(SCENE, "VolumetricFog", "fog")),
+    "settings.group_tools": (Page(LINK, "shader"), Page(LINK, "animator"), Page(LINK, "profiler")),
+}
+
+
+def words(page, tr):
+    """По каким словам страница находится: название, поля, подсказки вроде «SSR»."""
+    return " ".join([str(tr(page.title)), page.name, str(tr(f"{page.title}_words")), *(f"{f.name} {schema.label(f.name)}" for f in page.fields)]).casefold()
+
+
+def matching_fields(page, text):
+    """Поля, в названии которых есть искомое; пусто — показывать все."""
+    return [f.name for f in page.fields if text in f"{f.name} {schema.label(f.name)}".casefold()] if text else []

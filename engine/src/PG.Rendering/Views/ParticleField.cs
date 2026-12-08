@@ -59,7 +59,7 @@ public sealed record ParticleLook
 
     public static ParticleLook Read(ComponentReader c)
     {
-        float rate = Math.Clamp(c.Float("Rate", 50), 0, Most), life = Math.Clamp(c.Float("Lifetime", 2), .01f, Longest), glow = Math.Max(0, c.Float("Glow", 1));
+        float rate = Math.Clamp(c.Float("Rate", 50) * Quality.Now.Particles, 0, Most), life = Math.Clamp(c.Float("Lifetime", 2), .01f, Longest), glow = Math.Max(0, c.Float("Glow", 1));
         if (c.Text("Emission", "Stream") == "Burst") rate = 0;
         Vector4 Paint(string name, System.Numerics.Vector3 usual, string alpha, float opacity)
         {
@@ -69,7 +69,7 @@ public sealed record ParticleLook
         float speed = c.Float("Speed", 2), size = Math.Max(0, c.Float("StartSize", .2f));
         return new ParticleLook
         {
-            Rate = rate, Life = life, Count = (int)Math.Clamp(rate > 0 ? MathF.Ceiling(rate * life) : c.Float("Count", 50), 1, Most),
+            Rate = rate, Life = life, Count = (int)Math.Clamp(rate > 0 ? MathF.Ceiling(rate * life) : c.Float("Count", 50) * Quality.Now.Particles, 1, Most),
             Duration = Math.Max(.01f, c.Float("Duration", 2)), Loop = c.Bool("Loop", true), LifeSpread = Math.Clamp(c.Float("LifetimeSpread", .3f), 0, .95f),
             Form = new(c.Text("Shape", "Cone") switch { "Sphere" => 1, "Box" => 2, _ => 0 }, Math.Max(0, c.Float("Radius", .2f)), MathUtil.DegreesToRadians(Math.Clamp(c.Float("Angle", 25), 0, 180)), MathUtil.DegreesToRadians(c.Float("Spin", 0))),
             Motion = new(speed * (1 - Math.Clamp(c.Float("SpeedSpread", .3f), 0, 1)), speed, c.Float("Gravity", 0), Math.Max(0, c.Float("Drag", 0))),

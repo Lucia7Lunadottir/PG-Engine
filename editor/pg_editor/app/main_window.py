@@ -36,6 +36,7 @@ from ..scene.page import ScenePage
 from .play import PlayController
 from .renames import Renames
 from .shaders import ShaderActions
+from .settings import SettingsActions
 from .search_window import SearchActions
 from .workspace import Workspace
 
@@ -62,6 +63,7 @@ class MainWindow(QMainWindow):
         self.baking = BakeActions(self.doc, self.workspace, self.engine, self.statusBar().showMessage)
         self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
         self.panels, self.renames = MyPanels(self), Renames(self.doc, self.workspace, self.files)
+        self.settings_window = SettingsActions(self)
         self.search, self.extensions = SearchActions(self), Extensions(self)
         self.menus, self.maximizer = Menus(self), Maximizer(self)
         self._connect()

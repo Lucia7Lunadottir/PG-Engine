@@ -88,6 +88,7 @@ class Menus:
         menu.addSeparator()
         self._commands(menu, commands.EDIT)
         menu.addSeparator()
+        self._action(menu, "settings.title", self.window.settings_window.open, "Ctrl+,")
         self._action(menu, "layers.title", self.window.show_layers)
         self._action(menu, "picker.everywhere", self.window.search.everywhere, "Ctrl+K")
         self._action(menu, "edit.focus", self.window.viewport.focus_selection, "F")
@@ -147,6 +148,11 @@ class Menus:
         create.setMenu(self.create)
         create.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         bar.addWidget(create)
+        gear = QToolButton()
+        set_icon(gear, "settings")
+        call(gear.setToolTip, live_i18n.format_text("<b>{}</b>&nbsp;&nbsp;(Ctrl+,)", tr("settings.title")))
+        gear.clicked.connect(lambda: self.window.settings_window.open())
+        bar.addWidget(gear)
         self._middle(bar, play)
 
     def _middle(self, bar, play):

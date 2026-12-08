@@ -22,7 +22,7 @@ public sealed class LightView(GraphicsDevice device) : IComponentView
     {
         var color = new ColorRgbProvider(c.Color("Color", System.Numerics.Vector3.One).ToColor());
         var kind = c.Text("Type", "Directional");
-        bool shadows = c.Bool("CastShadows", true);
+        bool shadows = c.Bool("CastShadows", true) && Quality.Now.Shadows != "Off";
         float range = Math.Max(.1f, c.Float("Range", 12f));
         ILight light = kind switch
         {
@@ -71,7 +71,7 @@ public sealed class LightView(GraphicsDevice device) : IComponentView
     {
         var sun = new LightDirectional { Color = color };
         sun.Shadow.Enabled = shadows;
-        sun.Shadow.Size = LightShadowMapSize.Large;      // четверть карты теней: LampShadowLimit
+        sun.Shadow.Size = Quality.Now.Shadows == "Low" ? LightShadowMapSize.Medium : LightShadowMapSize.Large;      // четверть карты теней: LampShadowLimit
         sun.Shadow.Filter = new LightShadowMapFilterTypePcf { FilterSize = LightShadowMapFilterTypePcfSize.Filter5x5 };
         return sun;
     }

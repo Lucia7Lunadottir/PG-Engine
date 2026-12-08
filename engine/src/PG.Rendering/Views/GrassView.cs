@@ -25,6 +25,7 @@ public sealed class GrassView(GraphicsDevice device, Scene scene, TerrainView te
 
     public void Show(Entity entity, ComponentReader c)
     {
+        if (Quality.Now.Grass <= 0) return;
         var mark = new GrassMark(new GrassField(device, scene, GrassLook.Read(c)));
         entity.Add(mark);
         live.Add(mark);

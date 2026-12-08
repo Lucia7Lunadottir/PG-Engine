@@ -26,6 +26,7 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, Func<string
 
     public void Show(Entity entity, ComponentReader c)
     {
+        if (Quality.Now.Particles <= 0) return;
         var look = ParticleLook.Read(c);
         var mark = new ParticleMark(new ParticleField(device, scene, look, picture(look.Texture)));
         entity.Add(mark);

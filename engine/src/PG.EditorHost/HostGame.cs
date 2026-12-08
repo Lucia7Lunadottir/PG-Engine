@@ -101,6 +101,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
             {
                 case "reset":
                     SceneView.Clear();
+                    UseSettings(m);
                     if (m.TryGetProperty("project", out var project) && project.GetString() is { } folder)
                     {
                         Assets.Open(folder);
@@ -152,6 +153,9 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     EditMaterials(m);
                     sceneChanged = clock.Elapsed.TotalSeconds;
                     SceneView.Refresh("MeshRenderer");
+                    return false;
+                case "settings":
+                    UseSettings(m);
                     return false;
                 case "bake":
                     Bake(new ComponentReader(m));
@@ -346,7 +350,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     /// <summary>Живой отражённый свет. Кубики пересчитываются в стороне, когда сцену перестали менять; лампы — каждый кадр.</summary>
     private void FollowLight()
     {
-        if (baked.Realtime is not { } box) return;
+        if (baked.Realtime is not { } box || !Quality.Now.LiveLight) return;
         var baker = liveBaker ??= new SceneBaker(SceneView, Assets, lands);
         baker.Lamps(lamps);
         live.Light(lamps);
@@ -409,6 +413,26 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         }, stop);
     }
 
+    private PG.Rendering.Animation.Occlusion? occlusion;
+
+    /// <summary>Настройки проекта: качество картинки.</summary>
+    private void UseSettings(JsonElement message)
+    {
+        if (!message.TryGetProperty("settings", out var all) || all.ValueKind != JsonValueKind.Object || !all.TryGetProperty("Quality", out var values)) return;
+        var quality = Quality.Read(new ComponentReader(values));
+        if (quality == Quality.Now) return;
+        Quality.Now = quality;
+        if (occlusion is not null) occlusion.Enabled = HidesBehindWalls && quality.HideBehindWalls;
+        if (!quality.LiveLight && baked.Realtime is not null)
+        {
+            live.Stop();
+            probes.Clear();
+        }
+        baked.Changed = true;
+        foreach (var component in (string[])["Light", "Grass", "ParticleSystem"]) SceneView.Refresh(component);
+        SceneView.ShowWorld();
+    }
+
     private void EditGraphs(JsonElement message)
     {
         if (message.TryGetProperty("shaders", out var all) && all.ValueKind == JsonValueKind.Object)
@@ -437,7 +461,8 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     {
         var compositor = SceneSystem.GraphicsCompositor = GraphicsCompositorHelper.CreateDefault(true);
         var occlusion = PG.Rendering.Animation.GpuAnimationFeature.AddTo(compositor, probes, live);
-        occlusion.Enabled = HidesBehindWalls;
+        this.occlusion = occlusion;
+        occlusion.Enabled = HidesBehindWalls && Quality.Now.HideBehindWalls;
         var forward = (ForwardRenderer)compositor.SingleView;
         forward.PostEffects = new PG.Rendering.Animation.DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, Assets.Materials.Screen);
         foreach (var feature in compositor.RenderFeatures.OfType<PG.Rendering.Animation.IndirectMeshFeature>()) feature.Screen = Assets.Materials.Screen;

@@ -30,7 +30,7 @@ public static class PgGrassKeys
 public sealed record GrassLook(int Layer, float Density, float Height, float Width, float Distance, float Wind, Color3 Bottom, Color3 Top)
 {
     public static GrassLook Read(ComponentReader c) => new(
-        (int)Math.Clamp(c.Float("Layer", 1), 0, TerrainData.Layers), Math.Clamp(c.Float("Density", 4), .01f, 50), Math.Clamp(c.Float("Height", .5f), .01f, 10),
+        (int)Math.Clamp(c.Float("Layer", 1), 0, TerrainData.Layers), Math.Clamp(c.Float("Density", 4) * Quality.Now.Grass, .01f, 50), Math.Clamp(c.Float("Height", .5f), .01f, 10),
         Math.Clamp(c.Float("Width", .05f), .001f, 2), Math.Clamp(c.Float("Distance", 60), 1, 500), Math.Clamp(c.Float("Wind", .5f), 0, 5),
         c.Color("BottomColor", new(.16f, .29f, .12f)).ToColor(), c.Color("TopColor", new(.56f, .76f, .31f)).ToColor());
 }

@@ -1,0 +1,12 @@
+{
+ "Quality": {
+  "Antialiasing": {"kind": "enum", "default": "X4", "options": ["Off", "X2", "X4", "X8"]},
+  "Shadows": {"kind": "enum", "default": "High", "options": ["Off", "Low", "High"]},
+  "Reflections": {"kind": "bool", "default": true},
+  "LiveLight": {"kind": "bool", "default": true},
+  "Detail": {"kind": "float", "default": 1, "min": 0.1, "max": 4, "slider": true},
+  "Grass": {"kind": "float", "default": 1, "min": 0, "max": 2, "slider": true},
+  "Particles": {"kind": "float", "default": 1, "min": 0, "max": 2, "slider": true},
+  "HideBehindWalls": {"kind": "bool", "default": true}
+ }
+}

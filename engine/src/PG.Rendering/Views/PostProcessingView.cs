@@ -10,6 +10,7 @@ public sealed class PostProcessingView : IWorldView
 {
     private const float BaseExposure = -.6f;        // чтобы ноль в редакторе выглядел нормально
     private const float ContrastScale = .2f;
+    private readonly ForwardRenderer renderer;
     private readonly PostProcessingEffects effects;
     private readonly ToneMap tone;
     private readonly Vignetting vignette = new() { Enabled = false };
@@ -18,7 +19,7 @@ public sealed class PostProcessingView : IWorldView
     public PostProcessingView(ForwardRenderer renderer)
     {
         // сглаживание MSAA; FXAA (effects.Antialiasing) в Stride 4.4.3 под Vulkan даёт чёрный кадр
-        renderer.MSAALevel = MultisampleCount.X4;
+        this.renderer = renderer;
         effects = ((Animation.DepthKeepingEffects)renderer.PostEffects).Inner;
         effects.Antialiasing.Enabled = false;
         tone = effects.ColorTransforms.Transforms.Get<ToneMap>() ?? new ToneMap();
@@ -31,6 +32,7 @@ public sealed class PostProcessingView : IWorldView
 
     public void Show(ComponentReader? values)
     {
+        renderer.MSAALevel = Quality.Now.Antialiasing switch { "Off" => MultisampleCount.None, "X2" => MultisampleCount.X2, "X8" => MultisampleCount.X8, _ => MultisampleCount.X4 };
         var c = values ?? new ComponentReader();        // пустой: все значения по умолчанию
         float bloom = c.Float("Bloom", .3f), shade = c.Float("Vignette", 0f), noise = c.Float("FilmGrain", 0f);
         effects.Bloom.Enabled = effects.BrightFilter.Enabled = bloom > 0f;
@@ -49,7 +51,7 @@ public sealed class PostProcessingView : IWorldView
         effects.DepthOfField.AutoFocus = true;
         effects.LightStreak.Enabled = effects.LensFlare.Enabled = c.Bool("LensFlare", false);
         var quality = c.Text("Reflections", "Off");
-        effects.LocalReflections.Enabled = quality != "Off";
+        effects.LocalReflections.Enabled = quality != "Off" && Quality.Now.Reflections;
         // Full — чётко, Half — вдвое меньше точек, Low — лучи и сборка вдвое меньше
         effects.LocalReflections.RayTracePassResolution = quality == "Full" ? LocalReflections.ResolutionMode.Full : LocalReflections.ResolutionMode.Half;
         effects.LocalReflections.ResolvePassResolution = quality == "Low" ? LocalReflections.ResolutionMode.Half : LocalReflections.ResolutionMode.Full;

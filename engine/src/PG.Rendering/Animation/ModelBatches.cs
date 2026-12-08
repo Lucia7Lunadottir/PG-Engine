@@ -113,7 +113,7 @@ public sealed class BatchedModel : EntityComponent
 /// <summary>Одинаковые модели с одинаковыми материалами: по пачке на каждый уровень подробности.</summary>
 public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch[] shadows)
 {
-    internal const float Detail = .045f;          // треугольников на пиксель квадрата вокруг модели при экране высотой 1080
+    internal static float Detail => .045f * Quality.Now.Detail;        // треугольников на пиксель квадрата вокруг модели при экране высотой 1080
     internal const float ShadowFrom = .05f;      // кто мельче этой доли экрана, тень не бросает: её всё равно не видно
     internal const int ShadowSkip = 2;           // тени хватает модели на столько уровней проще
     private const float Calm = 1.2f;            // обратно к подробной — чуть позже, чтобы не мигала
