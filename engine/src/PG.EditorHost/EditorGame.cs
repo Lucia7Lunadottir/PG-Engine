@@ -15,7 +15,13 @@ public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame
     private ColliderPreview? colliders;
     private string[] selected = [];
 
-    protected override void Selected(IEnumerable<string> ids)
+    protected override void Listen(Commands to)
+    {
+        to.On("select", m => Select(m.GetProperty("ids").EnumerateArray().Select(i => i.GetString() ?? "")));
+        to.On("preview", m => Preview(new ComponentReader(m)));
+    }
+
+    private void Select(IEnumerable<string> ids)
     {
         selected = ids.ToArray();
         outline?.Select(selected);
@@ -33,7 +39,8 @@ public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame
         walkable?.Changed(watch.Elapsed.TotalSeconds);
     }
 
-    protected override void Preview(ComponentReader request)
+    /// <summary>Показать объект в какой-то момент анимации.</summary>
+    private void Preview(ComponentReader request)
     {
         var id = request.Text("id", "");
         if (previewed is { } old && old.Id != id) Restore(old.Id, old.Model);

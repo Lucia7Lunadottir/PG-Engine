@@ -106,47 +106,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
 
     private PlaySpawner Spawner => spawner ??= new PlaySpawner(() => Assets.Folder, Messages);
 
-    protected override void PrefabsChanged(JsonElement prefabs) => Spawner.Use(prefabs);
-
-    protected override void DataChanged(JsonElement files)
-    {
-        Spawner.Use(files);
-        if (world is not null && files.ValueKind == JsonValueKind.Object)
-            foreach (var file in files.EnumerateObject()) world.Data.Change(file.Name, file.Value.Clone());
-    }
-
-    protected override void LayersChanged(JsonElement json)
-    {
-        IEnumerable<string[]> Pairs(string name) => json.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array
-            ? list.EnumerateArray().Where(p => p.ValueKind == JsonValueKind.Array).Select(p => p.EnumerateArray().Select(x => x.ToString()).ToArray()) : [];
-        var names = json.TryGetProperty("layers", out var l) && l.ValueKind == JsonValueKind.Array ? l.EnumerateArray().Select(x => x.ToString()) : [];
-        layers = new LayerSet(names, Pairs("ignore").Where(p => p.Length == 2).Select(p => (p[0], p[1])));
-        if (world is not null) world.Layers = layers;
-    }
-
-    protected override void ActionsChanged(JsonElement list)
-    {
-        actions = list;
-        world?.Input.Load(list);
-    }
-
-    protected override void InputChanged(JsonElement state)
-    {
-        input.Hear(state);
-        var c = new ComponentReader(state);
-        if (!float.IsNaN(c.Float("x", float.NaN))) ui?.Mouse(new System.Numerics.Vector2(c.Float("x", 0), c.Float("y", 0)), input.Holds("Mouse/Left"));
-        else ui?.Mouse(null, false);
-        var keys = state.TryGetProperty("typed", out var typed) && typed.ValueKind == JsonValueKind.Array ? typed.EnumerateArray().Select(k => k.ToString()) : [];
-        ui?.Keyboard(c.Float("wheel", 0), c.Text("text", ""), keys);
-    }
-
     private void TellQuit() => Messages.Send(new { type = "quit" });
-
-    protected override void FilesChanged()
-    {
-        languages?.Reload();
-        ui?.Reload();
-    }
 
     protected override void DrawInterface(Stride.Graphics.Texture target) => ui?.Draw(GraphicsContext, target);
 
@@ -161,17 +121,11 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         Messages.Send(new { type = "cursor", over, free = cursorFree });
     }
 
-    protected override void WatchInput(bool on) => input.Watch(on);
-
     protected override bool Alive => passed > 0;
 
     protected override bool Streams => Alive && !preview;
 
     protected override bool HidesBehindWalls => !preview;
-
-    protected override void Paused(bool on) => paused = on;
-
-    protected override void Step() => oneStep = true;
 
     /// <summary>Кто слушает: герой, если камера следит за ним. В катсцене камера сама по себе — слушает она.</summary>
     private Friflo.Engine.ECS.Entity? Listens()
@@ -186,18 +140,6 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     private PlaySound? sound;
     private JsonElement mixer;
     private bool muted, metered;
-
-    protected override void MixerChanged(JsonElement groups)
-    {
-        mixer = groups.Clone();
-        sound?.UseMixer(mixer);
-    }
-
-    protected override void SoundChanged(ComponentReader c)
-    {
-        (muted, metered) = (c.Bool("muted", muted), c.Bool("meters", metered));
-        if (sound is not null) (sound.Muted, sound.Watched) = (muted, metered);
-    }
 
     private bool camerasMoved;          // анимация поменяла поля камеры
 
@@ -216,12 +158,6 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         {
             PriorityOf = (id, own) => world?.Find(id) is { IsNull: false } e && e.HasComponent<CameraControl>() ? e.GetComponent<CameraControl>().Priority : own,
         };
-    }
-
-    /// <summary>Игра стоит, а камеру выделили: показать, что видит именно она.</summary>
-    protected override void Solo(string id)
-    {
-        if (preview && director is not null) director.Solo = id;
     }
 
     /// <summary>Сказать коду игры, какая камера снимает, а герою — куда она смотрит.</summary>
@@ -302,13 +238,6 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
 
     private string watched = "";
     private int quiet;
-
-    protected override void Watch(string id) => watched = id;
-
-    protected override void ControllersChanged()
-    {
-        foreach (var (id, _) in SceneView.Records.With(Animators.Name)) animators?.Update(id);
-    }
 
     /// <summary>Окну «Аниматор» хватает десятка сообщений в секунду.</summary>
     private void TellWatched()

@@ -1,249 +1,44 @@
+using System.Diagnostics;
 using System.Text.Json;
 using PG.Core;
 using PG.Rendering;
+using PG.Rendering.Animation;
 using PG.Rendering.Assets;
 using PG.Rendering.Views;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Games;
 using Stride.Graphics;
-using Stride.Rendering.Compositing;
 using Scene = Stride.Engine.Scene;
 
 namespace PG.EditorHost;
 
-/// <summary>Общее для редактора и игры: сцена, сообщения, передача картинки. Кадр — только по просьбе.</summary>
-public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.Engine.Game
+/// <summary>
+/// Общее для редактора и игры: слушает редактор и рисует кадр, когда попросят.
+/// Что делать по просьбе — Commands, рисование — SceneDrawing, отправка картинки — FrameSender.
+/// </summary>
+public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
 {
     private const int MaxSize = 4096, ProfileEvery = 12;
-    private readonly LodSwitch lods = new();
-    private PG.Rendering.Animation.ModelBatches batches = null!;
-    private PG.Rendering.Animation.SceneFaces faces = null!;
-    private TerrainView lands = null!;
-    private GrassView grass = null!;
-    private PG.Rendering.Mirrors.Mirrors mirrors = null!;
-    private PG.Rendering.Shadows.CalmShadows shadows = null!;
-    private ParticleView particles = null!;
+    /// <summary>Из чего состоит сообщение reset, по порядку: каждая часть — то же, что отдельное сообщение.</summary>
+    private static readonly string[] Parts = ["shaders", "materials", "models", "clips", "controllers", "actions", "prefabs", "mixer"];
 
-    protected ParticleView ParticleSystems => particles;
-    private SceneLight light = null!;
-    private long drawing;
-    private readonly Texture?[] staging = new Texture?[2];
-    private int copied;
+    private readonly Commands commands = new();
+    private readonly Stopwatch clock = Stopwatch.StartNew();
+    private readonly FrameSender? sender = memory is null ? null : new FrameSender(memory, messages);
+    private SceneDrawing drawing = null!;
+    private long drawStarted;
+    private double last;
+    private bool asked;                 // редактор попросил кадр
 
     protected Messages Messages => messages;
     protected Profiler Profiler { get; } = new();
     protected Scene Scene { get; private set; } = null!;
     protected AssetLibrary Assets { get; private set; } = null!;
-    protected SceneView SceneView { get; private set; } = null!;
+    protected SceneView SceneView => drawing.View;
+    protected ModelBatches Batches => drawing.Batches;
+    protected ParticleView ParticleSystems => drawing.Particles;
     protected CameraComponent Camera { get; } = new() { NearClipPlane = .1f, FarClipPlane = 3000f, UseCustomViewMatrix = true };
-
-    /// <summary>Редактор просит кадр: подготовить камеру и мир.</summary>
-    protected abstract void Prepare(ComponentReader request);
-
-    /// <summary>Сцена загружена целиком.</summary>
-    protected virtual void SceneLoaded() { }
-
-    /// <summary>В редакторе изменили объекты.</summary>
-    protected virtual void SceneChanged(IEnumerable<string> ids) { }
-
-    protected override void BeginRun()
-    {
-        base.BeginRun();
-        var shaders = new ShaderSources(EffectSystem);
-        shaders.AddBuiltIn();
-        IsFixedTimeStep = false;        // темп задаёт редактор
-        TreatNotFocusedLikeMinimized = false;
-        Scene = new Scene();
-        SceneSystem.SceneInstance = new SceneInstance(Services, Scene);
-        Scene.Entities.Add(new Entity("Camera") { Camera });
-
-        var materials = new Materials(GraphicsDevice, shaders);
-        Assets = new AssetLibrary(GraphicsDevice, materials);
-        Assets.ModelLoaded += (name, model) => messages.Send(new
-        {
-            type = "model", name,
-            min = new[] { model.Min.X, model.Min.Y, model.Min.Z },
-            max = new[] { model.Max.X, model.Max.Y, model.Max.Z },
-        });
-        batches = new PG.Rendering.Animation.ModelBatches(GraphicsDevice, Scene, materials.OutlineOf);
-        var probes = new ProbeLight(GraphicsDevice);
-        var live = new LiveLight(GraphicsDevice, probes);
-        var baked = new LightProbesView(probes, live, Assets);
-        var primitives = new Primitives(GraphicsDevice);
-        SceneView = new SceneView(Scene,
-        [
-            new MeshView(primitives, Assets, lods, batches),
-            new LightView(GraphicsDevice),
-            lands = new TerrainView(GraphicsDevice, Assets),
-            grass = new GrassView(GraphicsDevice, Scene, lands),
-            particles = new ParticleView(GraphicsDevice, Scene, Assets, primitives),
-            baked,
-            new SkyView(GraphicsDevice, probes),
-        ]);
-        particles.Find = id => SceneView.Find(id);
-        faces = new PG.Rendering.Animation.SceneFaces(SceneView);
-        light = new SceneLight(SceneView, Assets, lands, baked, probes, live, messages);
-        SetupDrawing(probes, live);
-        messages.Send(new { type = "ready", device = GraphicsDevice.Adapter.Description });
-    }
-
-    protected override void Update(GameTime time)
-    {
-        while (!Handle(messages.Take())) { }
-        base.Update(time);
-    }
-
-    /// <summary>true — пора рисовать (или выходить).</summary>
-    private bool Handle(JsonElement? message)
-    {
-        if (message is not { } m)
-        {
-            Exit();
-            return true;
-        }
-        try
-        {
-            switch (m.GetProperty("type").GetString())
-            {
-                case "reset":
-                    SceneView.Clear();
-                    UseSettings(m);
-                    if (m.TryGetProperty("project", out var project) && project.GetString() is { } folder)
-                    {
-                        Assets.Open(folder);
-                        ShaderCache.Use(Assets.Folder);
-                    }
-                    SceneName = new ComponentReader(m).Text("scene", "");
-                    Language = new ComponentReader(m).Text("language", "");
-                    EditGraphs(m);
-                    EditMaterials(m);
-                    EditModels(m);
-                    EditClips(m);
-                    EditControllers(m);
-                    UseActions(m);
-                    UseProject(m);
-                    if (m.TryGetProperty("mixer", out var mix)) MixerChanged(mix);
-                    SceneView.Apply(m.GetProperty("entities"));
-                    SceneLoaded();
-                    return false;
-                case "change":
-                    if (!FollowsEditor) return false;
-                    SceneView.Apply(m.GetProperty("entities"));
-                    light.SceneChanged();
-                    SceneChanged(m.GetProperty("entities").EnumerateObject().Select(e => e.Name));
-                    return false;
-                case "models":
-                    EditModels(m);
-                    SceneView.Refresh("MeshRenderer");
-                    return false;
-                case "controllers":
-                    EditControllers(m);
-                    return false;
-                case "prefabs":
-                    UseProject(m);
-                    return false;
-                case "solo":
-                    Solo(new ComponentReader(m).Text("id", ""));
-                    return false;
-                case "watch":
-                    Watch(new ComponentReader(m).Text("id", ""));
-                    return false;
-                case "clips":
-                    EditClips(m);
-                    return false;
-                case "preview":
-                    Preview(new ComponentReader(m));
-                    return false;
-                case "clip":
-                    TellClip(new ComponentReader(m));
-                    return false;
-                case "materials":
-                    EditMaterials(m);
-                    light.SceneChanged();
-                    SceneView.Refresh("MeshRenderer");
-                    return false;
-                case "mixer":
-                    if (m.TryGetProperty("groups", out var groups)) MixerChanged(groups);
-                    return false;
-                case "sound":
-                    SoundChanged(new ComponentReader(m));
-                    return false;
-                case "settings":
-                    UseSettings(m);
-                    return false;
-                case "bake":
-                    light.Bake(new ComponentReader(m));
-                    return false;
-                case "shaders":
-                    EditGraphs(m);
-                    light.SceneChanged();
-                    SceneView.Refresh("MeshRenderer");
-                    return false;
-                case "actions":
-                    UseActions(m);
-                    return false;
-                case "input":
-                    InputChanged(m);
-                    return false;
-                case "watch_input":
-                    WatchInput(new ComponentReader(m).Bool("on", true));
-                    return false;
-                case "pause":
-                    Paused(new ComponentReader(m).Bool("on", true));
-                    return false;
-                case "step":
-                    Step();
-                    return false;
-                case "select":
-                    Selected(m.GetProperty("ids").EnumerateArray().Select(i => i.GetString() ?? ""));
-                    return false;
-                case "refresh":
-                    FilesChanged();
-                    light.SceneChanged();
-                    if (Assets.Refresh())
-                    {
-                        SceneView.Refresh("MeshRenderer");
-                        SceneView.Refresh("Terrain");
-                    }
-                    return false;
-                case "profile":
-                    Profiler.Turn(new ComponentReader(m).Bool("on", true));
-                    return false;
-                case "frame":
-                    Profiler.Begin();
-                    Resize(new ComponentReader(m));
-                    Prepare(new ComponentReader(m));
-                    long start = Profiler.Start();
-                    var eye = Matrix.Invert(Camera.ViewMatrix).TranslationVector;
-                    lods.Update(eye, Camera.VerticalFieldOfView);
-                    var back = GraphicsDevice.Presenter.BackBuffer;
-                    Assets.Materials.Tick(clock.Elapsed.TotalSeconds);
-                    grass.Update();
-                    particles.Update(Passed());
-                    light.Follow(Alive);
-                    lands.Update(eye, Camera.VerticalFieldOfView, back.Height);
-                    faces.Update();
-                    shadows.Every = Alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие
-                    mirrors.Update(Camera, (float)back.Width / back.Height, Alive);
-                    if (mirrors.Unfinished) Messages.Send(new { type = "again" });
-                    batches.Collect(new PG.Rendering.Animation.CameraCone(Camera.ViewMatrix, Camera.VerticalFieldOfView, (float)back.Width / back.Height, Camera.FarClipPlane) { Others = mirrors.Cones });
-                    Profiler.End("culling", start);
-                    drawing = Profiler.Start();
-                    return true;
-                default:
-                    return false;
-            }
-        }
-        catch (Exception e) when (e is InvalidOperationException or KeyNotFoundException or FormatException)
-        {
-            Console.Error.WriteLine($"message failed: {e.Message}");
-            return false;
-        }
-    }
-
-    /// <summary>Правки в редакторе касаются и нас.</summary>
-    protected virtual bool FollowsEditor => true;
 
     /// <summary>Как называется сцена, открытая в редакторе.</summary>
     protected string SceneName { get; private set; } = "";
@@ -251,24 +46,36 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
     /// <summary>На каком языке показывать игру; пусто — на языке игрока.</summary>
     protected string Language { get; private set; } = "";
 
-    /// <summary>Вернуть память, которая прежней сцене больше не нужна: модели, картинки, пачки.</summary>
-    protected void CleanMemory()
-    {
-        batches.Trim();
-        Assets.Trim(SceneView.Records.All.Values, ModelsInCode);
-        GC.Collect(2, GCCollectionMode.Aggressive, true, true);
-    }
+    // --- решает наследник ---------------------------------------------------------------------------
+    /// <summary>Редактор просит кадр: подготовить камеру и мир.</summary>
+    protected abstract void Prepare(ComponentReader request);
 
-    /// <summary>Модели и материалы, которые держит код игры.</summary>
-    protected virtual IEnumerable<(string Model, string Material)> ModelsInCode => [];
+    /// <summary>Какие ещё просьбы редактора понимает эта программа.</summary>
+    protected abstract void Listen(Commands to);
 
-    protected PG.Rendering.Animation.ModelBatches Batches => batches;
+    /// <summary>Сцена загружена целиком.</summary>
+    protected virtual void SceneLoaded() { }
+
+    /// <summary>В редакторе изменили объекты.</summary>
+    protected virtual void SceneChanged(IEnumerable<string> ids) { }
+
+    /// <summary>Нарисовать интерфейс поверх готовой картинки.</summary>
+    protected virtual void DrawInterface(Texture target) { }
+
+    /// <summary>Правки в редакторе касаются и нас.</summary>
+    protected virtual bool FollowsEditor => true;
 
     /// <summary>В сцене сейчас кто-то движется сам: идёт игра.</summary>
     protected virtual bool Alive => false;
 
     /// <summary>Кадры идут один за другим, и можно отдать прошлый. Иначе кадр может оказаться последним: нужен самый свежий.</summary>
     protected virtual bool Streams => false;
+
+    /// <summary>Не рисовать тех, кто за стеной. Спрятанный появляется на кадр позже, поэтому в редакторе, где кадры редки, нельзя.</summary>
+    protected virtual bool HidesBehindWalls => false;
+
+    /// <summary>Модели и материалы, которые держит код игры.</summary>
+    protected virtual IEnumerable<(string Model, string Material)> ModelsInCode => [];
 
     /// <summary>Сколько времени прошло для частиц с прошлого кадра.</summary>
     protected virtual float Passed()
@@ -279,131 +86,128 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
         return delta;
     }
 
-    private double last;
-
-    /// <summary>Не рисовать тех, кто за стеной. Спрятанный появляется на кадр позже, поэтому в редакторе, где кадры редки, нельзя.</summary>
-    protected virtual bool HidesBehindWalls => false;
-
-    protected virtual void Paused(bool on) { }
-
-    /// <summary>Один кадр на паузе.</summary>
-    protected virtual void Step() { }
-
-    /// <summary>Группы микшера.</summary>
-    protected virtual void MixerChanged(JsonElement groups) { }
-
-    /// <summary>Кнопки звука в редакторе: выключить, показывать громкость.</summary>
-    protected virtual void SoundChanged(ComponentReader request) { }
-
-    /// <summary>В редакторе выделили объекты.</summary>
-    protected virtual void Selected(IEnumerable<string> ids) { }
-
-    private void UseActions(JsonElement message)
+    // --- начало -------------------------------------------------------------------------------------
+    protected override void BeginRun()
     {
-        if (message.TryGetProperty("actions", out var actions)) ActionsChanged(actions.Clone());
-    }
-
-    private void UseProject(JsonElement message)
-    {
-        if (message.TryGetProperty("prefabs", out var prefabs)) PrefabsChanged(prefabs);
-        if (message.TryGetProperty("data", out var data)) DataChanged(data);
-        if (message.TryGetProperty("layers", out var layers) && layers.ValueKind == JsonValueKind.Object) LayersChanged(layers);
-    }
-
-    /// <summary>Префабы, открытые в редакторе.</summary>
-    protected virtual void PrefabsChanged(JsonElement prefabs) { }
-
-    /// <summary>Файлы .pgdata, открытые в редакторе.</summary>
-    protected virtual void DataChanged(JsonElement files) { }
-
-    /// <summary>Слои проекта.</summary>
-    protected virtual void LayersChanged(JsonElement layers) { }
-
-    /// <summary>Изменились действия на вкладке «Управление».</summary>
-    protected virtual void ActionsChanged(JsonElement actions) { }
-
-    /// <summary>Клавиатура и мышь из окна редактора.</summary>
-    protected virtual void InputChanged(JsonElement state) { }
-
-    /// <summary>Редактор показывает, что нажато в игре.</summary>
-    protected virtual void WatchInput(bool on) { }
-
-    private void EditClips(JsonElement message)
-    {
-        if (message.TryGetProperty("clips", out var all))
-            foreach (var clip in all.EnumerateObject()) Assets.EditClip(clip.Name, clip.Value);
-    }
-
-    private void EditControllers(JsonElement message)
-    {
-        if (message.TryGetProperty("controllers", out var all))
-            foreach (var one in all.EnumerateObject()) Assets.EditController(one.Name, one.Value);
-        ControllersChanged();
-    }
-
-    protected virtual void ControllersChanged() { }
-
-    protected virtual void Solo(string id) { }
-
-    /// <summary>Редактор хочет видеть, что делает аниматор этого объекта.</summary>
-    protected virtual void Watch(string id) { }
-
-    /// <summary>Показать объект в какой-то момент анимации.</summary>
-    protected virtual void Preview(ComponentReader request) { }
-
-    /// <summary>Рассказать редактору о клипе: длина и что в нём движется.</summary>
-    private void TellClip(ComponentReader request)
-    {
-        var name = request.Text("name", "");
-        var clip = Assets.Clip(name);
-        var joints = Assets.Model(request.Text("model", ""))?.Poses?.Joints ?? [];
-        messages.Send(new
+        base.BeginRun();
+        var shaders = new ShaderSources(EffectSystem);
+        shaders.AddBuiltIn();
+        IsFixedTimeStep = false;        // темп задаёт редактор
+        TreatNotFocusedLikeMinimized = false;
+        Scene = new Scene();
+        SceneSystem.SceneInstance = new SceneInstance(Services, Scene);
+        Scene.Entities.Add(new Entity("Camera") { Camera });
+        Assets = new AssetLibrary(GraphicsDevice, new Materials(GraphicsDevice, shaders));
+        Assets.ModelLoaded += (name, model) => messages.Send(new
         {
-            type = "clip", name, found = clip is not null, length = clip?.Length ?? 0, loop = clip?.Loop ?? false, joints,
-            tracks = clip?.Tracks.Select(t => t.Path.Split('/')[^1]).Concat(clip.Shapes.Keys) ?? [],
+            type = "model", name,
+            min = new[] { model.Min.X, model.Min.Y, model.Min.Z },
+            max = new[] { model.Max.X, model.Max.Y, model.Max.Z },
         });
+        drawing = new SceneDrawing(GraphicsDevice, Scene, Assets, messages, HidesBehindWalls);
+        SceneSystem.GraphicsCompositor = drawing.Compositor;
+        Camera.Slot = drawing.Compositor.Cameras[0].ToSlotId();
+        ListenAlways();
+        Listen(commands);
+        messages.Send(new { type = "ready", device = GraphicsDevice.Adapter.Description });
     }
 
-    private void EditModels(JsonElement message)
+    private void ListenAlways()
     {
-        if (message.TryGetProperty("models", out var all))
-            foreach (var model in all.EnumerateObject()) Assets.EditModel(model.Name, model.Value);
+        commands.On("reset", Reset);
+        commands.On("change", Change);
+        commands.On("settings", UseSettings);
+        commands.On("bake", m => drawing.Light.Bake(new ComponentReader(m)));
+        commands.On("refresh", _ => RefreshFiles());
+        commands.On("profile", m => Profiler.Turn(new ComponentReader(m).Bool("on", true)));
+        commands.On("frame", m => BeginFrame(new ComponentReader(m)));
+        new AssetCommands(Assets, SceneView, drawing, messages).AddTo(commands);
     }
 
-    private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+    // --- просьбы редактора ----------------------------------------------------------------------------
+    protected override void Update(GameTime time)
+    {
+        asked = false;
+        while (!asked) Hear(messages.Take());
+        base.Update(time);
+    }
 
-    private PG.Rendering.Animation.Occlusion? occlusion;
+    private void Hear(JsonElement? message)
+    {
+        if (message is not { } m)
+        {
+            Exit();
+            asked = true;
+            return;
+        }
+        try
+        {
+            commands.Run(m.GetProperty("type").GetString() ?? "", m);
+        }
+        catch (Exception e) when (e is InvalidOperationException or KeyNotFoundException or FormatException)
+        {
+            Console.Error.WriteLine($"message failed: {e.Message}");
+        }
+    }
 
-    /// <summary>Настройки проекта: качество картинки.</summary>
+    private void Reset(JsonElement m)
+    {
+        SceneView.Clear();
+        UseSettings(m);
+        if (m.TryGetProperty("project", out var project) && project.GetString() is { } folder)
+        {
+            Assets.Open(folder);
+            ShaderCache.Use(Assets.Folder);
+        }
+        SceneName = new ComponentReader(m).Text("scene", "");
+        Language = new ComponentReader(m).Text("language", "");
+        foreach (var part in Parts) commands.Run(part, m);
+        SceneView.Apply(m.GetProperty("entities"));
+        SceneLoaded();
+    }
+
+    private void Change(JsonElement m)
+    {
+        if (!FollowsEditor) return;
+        SceneView.Apply(m.GetProperty("entities"));
+        drawing.Light.SceneChanged();
+        SceneChanged(m.GetProperty("entities").EnumerateObject().Select(e => e.Name));
+    }
+
+    /// <summary>Файлы проекта могли пересохранить в других программах.</summary>
+    private void RefreshFiles()
+    {
+        drawing.Light.SceneChanged();
+        if (!Assets.Refresh()) return;
+        SceneView.Refresh("MeshRenderer");
+        SceneView.Refresh("Terrain");
+    }
+
     private void UseSettings(JsonElement message)
     {
-        if (!message.TryGetProperty("settings", out var all) || all.ValueKind != JsonValueKind.Object || !all.TryGetProperty("Quality", out var values)) return;
-        var quality = Quality.Read(new ComponentReader(values));
-        if (quality == Quality.Now) return;
-        Quality.Now = quality;
-        if (occlusion is not null) occlusion.Enabled = HidesBehindWalls && quality.HideBehindWalls;
-        light.QualityChanged();
-        foreach (var component in (string[])["Light", "Grass", "ParticleSystem"]) SceneView.Refresh(component);
-        SceneView.ShowWorld();
+        if (message.TryGetProperty("settings", out var all) && all.ValueKind == JsonValueKind.Object && all.TryGetProperty("Quality", out var values))
+            drawing.Use(Quality.Read(new ComponentReader(values)));
     }
 
-    /// <summary>Нарисовать интерфейс поверх готовой картинки.</summary>
-    protected virtual void DrawInterface(Texture target) { }
-
-    /// <summary>Файлы проекта могли измениться.</summary>
-    protected virtual void FilesChanged() { }
-
-    private void EditGraphs(JsonElement message)
+    /// <summary>Вернуть память, которая прежней сцене больше не нужна: модели, картинки, пачки.</summary>
+    protected void CleanMemory()
     {
-        if (message.TryGetProperty("shaders", out var all) && all.ValueKind == JsonValueKind.Object)
-            foreach (var graph in all.EnumerateObject()) Assets.EditGraph(graph.Name, graph.Value);
+        Batches.Trim();
+        Assets.Trim(SceneView.Records.All.Values, ModelsInCode);
+        GC.Collect(2, GCCollectionMode.Aggressive, true, true);
     }
 
-    private void EditMaterials(JsonElement message)
+    // --- кадр -------------------------------------------------------------------------------------------
+    private void BeginFrame(ComponentReader request)
     {
-        mirrors?.Forget();
-        if (message.TryGetProperty("materials", out var all))
-            foreach (var material in all.EnumerateObject()) Assets.Edit(material.Name, material.Value);
+        Profiler.Begin();
+        Resize(request);
+        Prepare(request);
+        long start = Profiler.Start();
+        drawing.Update(Camera, GraphicsDevice.Presenter.BackBuffer, Alive, Passed(), clock.Elapsed.TotalSeconds);
+        Profiler.End("culling", start);
+        drawStarted = Profiler.Start();
+        asked = true;
     }
 
     private void Resize(ComponentReader request)
@@ -417,41 +221,22 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
         GraphicsDeviceManager.ApplyChanges();
     }
 
-    /// <summary>Собрать всё, что превращает сцену в картинку: камеру, свет, эффекты.</summary>
-    private void SetupDrawing(ProbeLight probes, LiveLight live)
+    protected override void EndDraw(bool present)
     {
-        var compositor = SceneSystem.GraphicsCompositor = GraphicsCompositorHelper.CreateDefault(true);
-        var occlusion = PG.Rendering.Animation.GpuAnimationFeature.AddTo(compositor, probes, live);
-        this.occlusion = occlusion;
-        occlusion.Enabled = HidesBehindWalls && Quality.Now.HideBehindWalls;
-        var gizmos = new GizmoLayer(GraphicsDevice);
-        gizmos.AddTo(compositor);
-        var forward = (ForwardRenderer)compositor.SingleView;
-        forward.PostEffects = new PG.Rendering.Animation.DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, Assets.Materials.Screen, gizmos);
-        foreach (var feature in compositor.RenderFeatures.OfType<PG.Rendering.Animation.IndirectMeshFeature>()) feature.Screen = Assets.Materials.Screen;
-        shadows = UseCalmShadows(compositor);
-        mirrors = new PG.Rendering.Mirrors.Mirrors(GraphicsDevice, Scene, SceneView, Assets, compositor, forward, occlusion, shadows, gizmos);
-        forward.LightShafts = new Stride.Rendering.Images.LightShafts();
-        Camera.Slot = compositor.Cameras[0].ToSlotId();
-        SceneView.UseWorldViews(
-        [
-            new FogView(((PG.Rendering.Animation.DepthKeepingEffects)forward.PostEffects).Inner),
-            new PostProcessingView(forward),
-            new LampShadowLimit(Scene),
-        ]);
+        Profiler.End("draw", drawStarted);
+        long start = Profiler.Start();
+        var back = GraphicsDevice.Presenter.BackBuffer;
+        DrawInterface(back);
+        if (sender is null) WindowShot.Take(GraphicsContext.CommandList, back);      // собранная игра: картинку показывает её собственное окно
+        else
+        {
+            sender.Send(GraphicsContext.CommandList, back, Streams);
+            Profiler.End("gpu", start);
+            TellProfile();
+            sender.Tell(back);
+        }
+        base.EndDraw(present);
     }
-
-    /// <summary>Тени считаем не каждый кадр.</summary>
-    private static PG.Rendering.Shadows.CalmShadows UseCalmShadows(GraphicsCompositor compositor)
-    {
-        PG.Rendering.Shadows.CalmShadows? calm = null;
-        foreach (var lighting in compositor.RenderFeatures.OfType<Stride.Rendering.MeshRenderFeature>().SelectMany(f => f.RenderFeatures).OfType<Stride.Rendering.Lights.ForwardLightingRenderFeature>())
-            if (lighting.ShadowMapRenderer is Stride.Rendering.Shadows.ShadowMapRenderer usual) lighting.ShadowMapRenderer = calm = new(usual);
-        return calm ?? throw new InvalidOperationException("no shadow renderer");
-    }
-
-    /// <summary>Сколько объектов в игре.</summary>
-    protected virtual int ObjectCount => SceneView.Records.All.Count;
 
     private void TellProfile()
     {
@@ -461,56 +246,9 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
         messages.Send(new
         {
             type = "profile", frames = report.Frames, parts = report.Parts, garbage = report.Garbage, heap = GC.GetTotalMemory(false), memory = Environment.WorkingSet,
-            collections = new[] { GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2) }, objects = ObjectCount,
+            collections = new[] { GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2) }, objects = SceneView.Records.All.Count,
             draws = GraphicsDevice.FrameDrawCalls, triangles = GraphicsDevice.FrameTriangleCount / 3,      // Stride считает вершины
             buffers = (long)GraphicsDevice.BuffersMemory, textures = (long)GraphicsDevice.TextureMemory,
         });
-    }
-
-    private const int ShotAt = 150;
-    private int shown;
-
-    /// <summary>Снимок окна для проверок: сырые точки, в имени файла — размер и формат.</summary>
-    private void Shoot(Texture back, string file)
-    {
-        using var copy = back.ToStaging();
-        GraphicsContext.CommandList.Copy(back, copy);
-        File.WriteAllBytes($"{file}.{back.Width}x{back.Height}.{back.Format}", copy.GetData<byte>(GraphicsContext.CommandList));
-        GraphicsContext.CommandList.ResourceBarrierTransition(back, BarrierLayout.RenderTarget);
-    }
-
-    protected override void EndDraw(bool present)
-    {
-        Profiler.End("draw", drawing);
-        long start = Profiler.Start();
-        var back = GraphicsDevice.Presenter.BackBuffer;
-        DrawInterface(back);
-        if (memory is null)
-        {
-            // собранная игра: картинку показывает её собственное окно
-            if (++shown == ShotAt && Environment.GetEnvironmentVariable("PG_SHOT") is { Length: > 0 } file) Shoot(back, file);
-            base.EndDraw(present);
-            return;
-        }
-        if (staging[0] is not { } old || old.Width != back.Width || old.Height != back.Height)
-        {
-            for (int i = 0; i < staging.Length; i++)
-            {
-                staging[i]?.Dispose();
-                staging[i] = back.ToStaging();
-            }
-            copied = 0;
-        }
-        GraphicsContext.CommandList.Copy(back, staging[copied % staging.Length]!);
-        copied++;
-        // идёт игра: отдаём прошлый кадр, он уже готов. Ждать нынешний — стоять, пока видеокарта не доделает
-        var ready = staging[(Streams && copied > 1 ? copied : copied - 1) % staging.Length]!;
-        var mapped = GraphicsContext.CommandList.MapSubResource(ready, 0, MapMode.Read);
-        long offset = memory.Write(mapped.DataBox.DataPointer, mapped.DataBox.RowPitch, back.Width * 4, back.Height);
-        GraphicsContext.CommandList.UnmapSubResource(mapped);
-        Profiler.End("gpu", start);
-        TellProfile();
-        messages.Send(new { type = "frame", width = back.Width, height = back.Height, offset });
-        base.EndDraw(present);
     }
 }

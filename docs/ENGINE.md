@@ -23,6 +23,16 @@
 | `PG.Rendering` | картинка, свет, материалы | URP |
 | `PG.EditorHost` | сама программа движка | Player |
 
+## Как движок слушает редактор
+
+Главный класс — `PG.EditorHost/HostGame.cs`. Он только ждёт сообщение и передаёт его дальше:
+
+- **`Commands`** — таблица «имя сообщения → что сделать». Новая просьба — одна строка `On`.
+- **`SceneDrawing`** — всё рисование: модели, свет, тени, зеркала.
+- **`FrameSender`** — отдаёт готовую картинку редактору.
+
+От `HostGame` наследуются двое: `EditorGame` (вкладка «Сцена») и `PlayGame` (игра).
+
 ## Что происходит за один кадр игры
 
 1. Читаются клавиши и мышь — `World.Step`.
@@ -80,7 +90,7 @@ public sealed class BeaconView : IComponentView
 }
 ```
 
-**Шаг 3.** В `engine/src/PG.EditorHost/HostGame.cs` найди `new MeshView(` и допиши строкой ниже:
+**Шаг 3.** В `engine/src/PG.EditorHost/SceneDrawing.cs` найди `new MeshView(` и допиши строкой ниже:
 
 ```csharp
 new BeaconView(),

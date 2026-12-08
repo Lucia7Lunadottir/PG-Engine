@@ -1,0 +1,119 @@
+using PG.Rendering;
+using PG.Rendering.Animation;
+using PG.Rendering.Assets;
+using PG.Rendering.Mirrors;
+using PG.Rendering.Shadows;
+using PG.Rendering.Views;
+using Stride.Core.Mathematics;
+using Stride.Engine;
+using Stride.Graphics;
+using Stride.Rendering;
+using Stride.Rendering.Compositing;
+using Stride.Rendering.Lights;
+
+namespace PG.EditorHost;
+
+/// <summary>Всё, что превращает сцену в картинку: виды компонентов, свет, тени, зеркала. Новый вид компонента — строка в списке views.</summary>
+public sealed class SceneDrawing
+{
+    private readonly LodSwitch lods = new();
+    private readonly AssetLibrary assets;
+    private readonly Messages messages;
+    private readonly SceneFaces faces;
+    private readonly TerrainView lands;
+    private readonly GrassView grass;
+    private readonly Occlusion occlusion;
+    private readonly CalmShadows shadows;
+    private readonly Mirrors mirrors;
+    private readonly bool hidesBehindWalls;
+
+    /// <summary>hidesBehindWalls — не рисовать тех, кто за стеной.</summary>
+    public SceneDrawing(GraphicsDevice device, Scene scene, AssetLibrary assets, Messages messages, bool hidesBehindWalls)
+    {
+        (this.assets, this.messages, this.hidesBehindWalls) = (assets, messages, hidesBehindWalls);
+        Batches = new ModelBatches(device, scene, assets.Materials.OutlineOf);
+        var probes = new ProbeLight(device);
+        var live = new LiveLight(device, probes);
+        var baked = new LightProbesView(probes, live, assets);
+        var primitives = new Primitives(device);
+        lands = new TerrainView(device, assets);
+        grass = new GrassView(device, scene, lands);
+        Particles = new ParticleView(device, scene, assets, primitives);
+        View = new SceneView(scene,
+        [
+            new MeshView(primitives, assets, lods, Batches),
+            new LightView(device),
+            lands,
+            grass,
+            Particles,
+            baked,
+            new SkyView(device, probes),
+        ]);
+        Particles.Find = id => View.Find(id);
+        faces = new SceneFaces(View);
+        Light = new SceneLight(View, assets, lands, baked, probes, live, messages);
+
+        Compositor = GraphicsCompositorHelper.CreateDefault(true);
+        occlusion = GpuAnimationFeature.AddTo(Compositor, probes, live);
+        var gizmos = new GizmoLayer(device);
+        gizmos.AddTo(Compositor);
+        var forward = (ForwardRenderer)Compositor.SingleView;
+        var effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos);
+        forward.PostEffects = effects;
+        foreach (var feature in Compositor.RenderFeatures.OfType<IndirectMeshFeature>()) feature.Screen = assets.Materials.Screen;
+        shadows = Calm(Compositor);
+        mirrors = new Mirrors(device, scene, View, assets, Compositor, forward, occlusion, shadows, gizmos);
+        forward.LightShafts = new Stride.Rendering.Images.LightShafts();
+        View.UseWorldViews([new FogView(effects.Inner), new PostProcessingView(forward), new LampShadowLimit(scene)]);
+        HideBehindWalls();
+    }
+
+    public SceneView View { get; }
+    public SceneLight Light { get; }
+    public ModelBatches Batches { get; }
+    public ParticleView Particles { get; }
+    public GraphicsCompositor Compositor { get; }
+
+    /// <summary>Перед каждым кадром. alive — в сцене кто-то движется сам; passed — сколько секунд прошло для частиц.</summary>
+    public void Update(CameraComponent camera, Texture picture, bool alive, float passed, double time)
+    {
+        var eye = Matrix.Invert(camera.ViewMatrix).TranslationVector;
+        float aspect = (float)picture.Width / picture.Height;
+        lods.Update(eye, camera.VerticalFieldOfView);
+        assets.Materials.Tick(time);
+        grass.Update();
+        Particles.Update(passed);
+        Light.Follow(alive);
+        lands.Update(eye, camera.VerticalFieldOfView, picture.Height);
+        faces.Update();
+        shadows.Every = alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие
+        mirrors.Update(camera, aspect, alive);
+        if (mirrors.Unfinished) messages.Send(new { type = "again" });
+        Batches.Collect(new CameraCone(camera.ViewMatrix, camera.VerticalFieldOfView, aspect, camera.FarClipPlane) { Others = mirrors.Cones });
+    }
+
+    /// <summary>Материалы правят: что зеркала помнят, могло устареть.</summary>
+    public void ForgetMirrors() => mirrors.Forget();
+
+    /// <summary>Качество картинки из «Настроек».</summary>
+    public void Use(Quality quality)
+    {
+        if (quality == Quality.Now) return;
+        Quality.Now = quality;
+        HideBehindWalls();
+        Light.QualityChanged();
+        foreach (var component in (string[])["Light", "Grass", "ParticleSystem"]) View.Refresh(component);
+        View.ShowWorld();
+    }
+
+    private void HideBehindWalls() => occlusion.Enabled = hidesBehindWalls && Quality.Now.HideBehindWalls;
+
+    /// <summary>Тени считаем не каждый кадр.</summary>
+    private static CalmShadows Calm(GraphicsCompositor compositor)
+    {
+        CalmShadows? calm = null;
+        foreach (var lighting in compositor.RenderFeatures.OfType<MeshRenderFeature>().SelectMany(f => f.RenderFeatures).OfType<ForwardLightingRenderFeature>())
+            if (lighting.ShadowMapRenderer is Stride.Rendering.Shadows.ShadowMapRenderer usual) lighting.ShadowMapRenderer = calm = new(usual);
+        return calm ?? throw new InvalidOperationException("no shadow renderer");
+    }
+}
