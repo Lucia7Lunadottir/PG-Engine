@@ -89,7 +89,7 @@ public sealed class AssetLibrary
     public bool Refresh() => textures.ForgetChanged() | maps.ForgetChanged() | graphs.ForgetChanged() | models.ForgetChanged() | materialFiles.ForgetChanged() | RefreshSettings() | RefreshClips();
 
     /// <summary>Выгрузить модели и картинки, которых нет в этих объектах. Понадобятся снова — прочитаются снова.</summary>
-    public void Trim(IEnumerable<EntityRecord> records)
+    public void Trim(IEnumerable<EntityRecord> records, IEnumerable<(string Model, string Material)> inCode)
     {
         HashSet<string> usedModels = [], usedMaterials = [], usedPictures = [];
         foreach (var record in records)
@@ -101,6 +101,11 @@ public sealed class AssetLibrary
             }
             if (record.Components.TryGetValue("Terrain", out var land))
                 for (int i = 1; i <= TerrainData.Layers; i++) usedPictures.Add(new ComponentReader(land).Text($"Texture{i}", ""));
+        }
+        foreach (var (model, material) in inCode)
+        {
+            usedModels.Add(model);
+            usedMaterials.Add(material);
         }
         foreach (var model in usedModels) usedMaterials.UnionWith(Settings(model).Materials.Values);
         foreach (var name in usedMaterials)
@@ -154,6 +159,13 @@ public sealed class AssetLibrary
 
     /// <summary>Картинка; null — не выбрана или не читается.</summary>
     public Texture? Picture(string name) => textures.Get(name);
+
+    /// <summary>Материалы деталей модели. own — материал объекта: он главнее материалов модели.</summary>
+    public Stride.Rendering.Material[] MaterialsOf(string model, LoadedModel file, string own)
+    {
+        var (look, settings) = (Look(own), Settings(model));
+        return file.Parts.Select(part => (look ?? (settings.Materials.TryGetValue(part.MaterialName, out var link) ? Look(link) : null)) is { } l ? Materials.Create(l) : part.Material).ToArray();
+    }
 
     public LoadedModel? Model(string name) => models.Get(name);
 

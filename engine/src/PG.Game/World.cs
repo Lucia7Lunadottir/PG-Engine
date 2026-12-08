@@ -69,6 +69,16 @@ public sealed class World : IDisposable
     /// <summary>Анимация объекта дошла до события.</summary>
     public void Say(Entity self, string name) => said.Add((self, name));
 
+    private readonly System.Collections.Concurrent.ConcurrentQueue<MeshInstances> newInstances = new();
+
+    internal void Show(MeshInstances instances) => newInstances.Enqueue(instances);
+
+    /// <summary>Движок забирает новые списки копий.</summary>
+    public void TakeInstances(Action<MeshInstances> use)
+    {
+        while (newInstances.TryDequeue(out var one)) use(one);
+    }
+
     internal void AskScene(SceneOrder order) => scenes.Enqueue(order);
 
     /// <summary>Этот объект переживёт смену сцены.</summary>

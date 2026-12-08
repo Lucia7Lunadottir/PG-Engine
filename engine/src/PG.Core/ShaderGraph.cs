@@ -211,6 +211,11 @@ internal sealed class GraphWriter
             "Split" => ($"{In(n, "X", 3, "float3(0, 0, 0)")}.{(port == "G" ? "y" : port == "B" ? "z" : "x")}", 1),
             "Combine" => port == "RG" ? ($"float2({In(n, "R", 1, "0")}, {In(n, "G", 1, "0")})", 2) : ($"float3({In(n, "R", 1, "0")}, {In(n, "G", 1, "0")}, {In(n, "B", 1, "0")})", 3),
             "Refraction" => (vertex ? Uv(n) : $"PgInside({Uv(n)}, {In(n, "Depth", 1, "0.05f")}, {In(n, "IOR", 1, "1.33f")})", 2),
+            "InstanceData" => port switch
+            {
+                "RGB" => (vertex ? "float3(0, 0, 0)" : "streams.PgData.xyz", 3),
+                _ => (vertex ? "0" : $"streams.PgData.{port.ToLowerInvariant()}", 1),
+            },
             "SceneColor" => (Screen ? $"PgBehind({In(n, "Shift", 2, "float2(0, 0)")})" : "float3(0, 0, 0)", 3),
             "SceneDepth" => (Screen ? "PgThickness()" : "0", 1),
             "Noise" => ($"PgFractal({Uv(n)} * {In(n, "Scale", 1, "10")}, {In(n, "Detail", 1, "1")}, {In(n, "Roughness", 1, "0.5f")}, {In(n, "Contrast", 1, "1")})", 1),

@@ -4,7 +4,7 @@
 # define SkinningMaxBones 1
 #endif
 
-shader TransformationSkinning : TransformationBase, PositionStream4, NormalStream, Transformation
+shader TransformationSkinning : TransformationBase, PositionStream4, NormalStream, Transformation, PgInstanceStream
 {
     struct Row
     {
@@ -129,6 +129,7 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
     {
         float4 frames = Own(3);
         float4 mixing = Own(4);
+        streams.PgData = PgResident.x > 0.5f ? Own(5) : float4(0, 0, 0, 0);
         if (PgMesh.z > 0.5f)
         {
             float4 numbers = Own(5);

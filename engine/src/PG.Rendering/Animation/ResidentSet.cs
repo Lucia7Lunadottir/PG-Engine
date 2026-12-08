@@ -23,6 +23,8 @@ public sealed class ResidentSet : IDisposable
     private InstanceData[] data = new InstanceData[Least];
     private Buffer? all;
     private bool changed;
+    private int? given;                         // сколько копий дал код игры; null — копии ведёт движок
+    private BoundingBox givenBox;
     private int verified;
 
     public ResidentSet(GraphicsDevice device, Scene scene, LoadedModel file, Func<int, bool, Model> assemble, bool shadows, int[] outlined)
@@ -56,7 +58,7 @@ public sealed class ResidentSet : IDisposable
 
     public Vector3 Center { get; }
     public float Radius { get; }
-    public int Count => models.Count;
+    public int Count => given ?? models.Count;
     public int Capacity => data.Length;
 
     /// <summary>Настоящие сетки: уровень за уровнем, в уровне — деталь за деталью.</summary>
@@ -95,6 +97,30 @@ public sealed class ResidentSet : IDisposable
         changed = true;
     }
 
+    /// <summary>Список копий дал код игры.</summary>
+    public void Replace(MeshInstance[] items, int count)
+    {
+        if (data.Length < count) data = new InstanceData[Math.Max(count, data.Length * 2)];
+        given = count;
+        changed = true;
+        System.Numerics.Vector3 low = new(float.MaxValue), high = new(float.MinValue);
+        for (int i = 0; i < count; i++)
+        {
+            ref readonly var one = ref items[i];
+            var m = System.Numerics.Matrix4x4.CreateScale(one.Scale) * System.Numerics.Matrix4x4.CreateFromQuaternion(one.Rotation) * System.Numerics.Matrix4x4.CreateTranslation(one.Position);
+            data[i] = new InstanceData
+            {
+                X = new(m.M11, m.M21, m.M31, m.M41), Y = new(m.M12, m.M22, m.M32, m.M42), Z = new(m.M13, m.M23, m.M33, m.M43),
+                Mix = System.Numerics.Vector4.UnitX, Shapes = one.Data,
+            };
+            var scale = System.Numerics.Vector3.Abs(one.Scale);
+            var reach = new System.Numerics.Vector3((Radius * 1.5f + Center.Length()) * Math.Max(scale.X, Math.Max(scale.Y, scale.Z)));
+            low = System.Numerics.Vector3.Min(low, one.Position - reach);
+            high = System.Numerics.Vector3.Max(high, one.Position + reach);
+        }
+        givenBox = new BoundingBox(low.ToStride(), high.ToStride());
+    }
+
     internal void Remove(BatchedModel model)
     {
         int last = models.Count - 1;
@@ -116,12 +142,17 @@ public sealed class ResidentSet : IDisposable
     }
 
     /// <summary>Перед кадром.</summary>
-    internal void Refresh()
+    public void Refresh()
     {
-        bool any = models.Count > 0;
+        bool any = Count > 0;
         foreach (var component in components)
             if (component.Enabled != any) component.Enabled = any;
         if (!changed || !any) return;
+        if (given is not null)
+        {
+            Surround(givenBox);
+            return;
+        }
         Vector3 low = new(float.MaxValue), high = new(float.MinValue);
         for (int i = 0; i < models.Count; i++)
         {
@@ -131,7 +162,11 @@ public sealed class ResidentSet : IDisposable
             low = Vector3.Min(low, at - new Vector3(size));
             high = Vector3.Max(high, at + new Vector3(size));
         }
-        var box = new BoundingBox(low, high);
+        Surround(new BoundingBox(low, high));
+    }
+
+    private void Surround(in BoundingBox box)
+    {
         foreach (var component in components)
             foreach (var mesh in component.Model.Meshes) (mesh.BoundingBox, mesh.BoundingSphere) = (box, BoundingSphere.FromBox(box));
     }
@@ -146,7 +181,7 @@ public sealed class ResidentSet : IDisposable
             all = Buffer.New<System.Numerics.Vector4>(device, data.Length * rows, BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Default);
             changed = true;
         }
-        if (changed) all.SetData(commands, (ReadOnlySpan<System.Numerics.Vector4>)System.Runtime.InteropServices.MemoryMarshal.Cast<InstanceData, System.Numerics.Vector4>(data.AsSpan(0, models.Count)));
+        if (changed) all.SetData(commands, (ReadOnlySpan<System.Numerics.Vector4>)System.Runtime.InteropServices.MemoryMarshal.Cast<InstanceData, System.Numerics.Vector4>(data.AsSpan(0, Count)));
         changed = false;
         return all;
     }

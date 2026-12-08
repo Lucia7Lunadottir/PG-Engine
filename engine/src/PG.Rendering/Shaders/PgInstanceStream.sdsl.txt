@@ -1,0 +1,5 @@
+// Числа копии из MeshInstances: их пишет TransformationSkinning, читает нода InstanceData.
+shader PgInstanceStream
+{
+    stage stream float4 PgData;
+};

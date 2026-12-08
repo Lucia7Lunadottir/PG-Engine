@@ -1,0 +1,9 @@
+// Граф с нодой InstanceData. У обычного объекта чисел копии нет: там нули.
+shader PgInstance : PgGraph, PgInstanceStream, ShaderBase
+{
+    override stage void VSMain()
+    {
+        streams.PgData = float4(0, 0, 0, 0);
+        base.VSMain();
+    }
+};

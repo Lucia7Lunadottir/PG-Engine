@@ -45,5 +45,6 @@
  "Checker": {"category": "Procedural", "in": {"UV": "vec2", "Scale": "float"}, "out": {"Value": "float"}, "fields": {"Scale": {"kind": "float", "default": 4, "min": 0}}},
  "Refraction": {"category": "Texture", "in": {"UV": "vec2", "Depth": "float", "IOR": "float"}, "out": {"UV": "vec2"}, "fields": {"Depth": {"kind": "float", "default": 0.05}, "IOR": {"kind": "float", "default": 1.33, "min": 1, "max": 3}}},
  "SceneColor": {"category": "Screen", "in": {"Shift": "vec2"}, "out": {"RGB": "vec3"}, "fields": {}},
- "SceneDepth": {"category": "Screen", "in": {}, "out": {"Meters": "float"}, "fields": {}}
+ "SceneDepth": {"category": "Screen", "in": {}, "out": {"Meters": "float"}, "fields": {}},
+ "InstanceData": {"category": "Input", "in": {}, "out": {"RGB": "vec3", "X": "float", "Y": "float", "Z": "float", "W": "float"}, "fields": {}}
 }

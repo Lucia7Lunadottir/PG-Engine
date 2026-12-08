@@ -212,9 +212,14 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     protected void CleanMemory()
     {
         batches.Trim();
-        Assets.Trim(SceneView.Records.All.Values);
+        Assets.Trim(SceneView.Records.All.Values, ModelsInCode);
         GC.Collect(2, GCCollectionMode.Aggressive, true, true);
     }
+
+    /// <summary>Модели и материалы, которые держит код игры.</summary>
+    protected virtual IEnumerable<(string Model, string Material)> ModelsInCode => [];
+
+    protected PG.Rendering.Animation.ModelBatches Batches => batches;
 
     /// <summary>Не рисовать тех, кто за стеной. Спрятанный появляется на кадр позже, поэтому в редакторе, где кадры редки, нельзя.</summary>
     protected virtual bool HidesBehindWalls => false;

@@ -380,7 +380,12 @@ public sealed class ModelBatches(GraphicsDevice device, Scene scene, Func<Materi
         return model;
     }
 
-    private BatchGroup Make(LoadedModel file, Material[] looks, bool shadows)
+    /// <summary>Список копий, который ведёт код игры.</summary>
+    public ResidentSet Instances(LoadedModel file, Material[] looks, bool shadows) => Make(file, looks, shadows, batches: false).Set!;
+
+    private BatchGroup Make(LoadedModel file, Material[] looks, bool shadows) => Make(file, looks, shadows, batches: true).Group!;
+
+    private (BatchGroup? Group, ResidentSet? Set) Make(LoadedModel file, Material[] looks, bool shadows, bool batches)
     {
         var shapes = file.Parts.Where(p => p.Shapes is not null).SelectMany(p => p.Levels.Select(l => (l.Draw, p.Shapes!))).ToDictionary(p => p.Draw, p => p.Item2);
         // сначала все детали, потом обводка тех, у кого она есть; тени обводка не нужна
@@ -400,12 +405,11 @@ public sealed class ModelBatches(GraphicsDevice device, Scene scene, Func<Materi
                 foreach (int i in outlined) Add(i, outline(looks[i])!);
             return model;
         }
+        ResidentSet Resident() => new(device, scene, file, (level, shadow) => Assemble(level, true, shadow), shadows, outlined);
+        if (!batches) return (null, Resident());
         ModelBatch[] All(bool shadowOnly) => Enumerable.Range(0, file.LevelCount).Select(level =>
             new ModelBatch(device, scene, Assemble(level, false, shadowOnly), file.Poses!, shapes, shadowOnly) { Detailed = !shadowOnly && level < BatchGroup.FullBones }).ToArray();
-        return new BatchGroup(file, All(false), shadows ? All(true) : [])
-        {
-            MakeResident = () => new ResidentSet(device, scene, file, (level, shadow) => Assemble(level, true, shadow), shadows, outlined),
-        };
+        return (new BatchGroup(file, All(false), shadows ? All(true) : []) { MakeResident = Resident }, null);
     }
 
     /// <summary>Убрать пачки, в которых никого не осталось.</summary>

@@ -16,6 +16,10 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
     private World? world;
     private ScenePhysics? physics;
     private SceneAnimators? animators;
+    private PlayInstances? instances;
+
+    protected override IEnumerable<(string Model, string Material)> ModelsInCode => instances?.Used ?? [];
+
     private PlayPlacing? placing;
     private PlayScenes? scenes;
     private bool paused, oneStep;
@@ -56,6 +60,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         animators.Failed += (name, e) => Messages.Send(new { type = "error", text = $"{name}: {e.Message}\n{UserLines(e)}" });
         if (!preview) animators.Problem += (key, file) => Messages.Send(new { type = "error", key, text = file });
         animators.Load();
+        instances?.Clear();
+        instances = new PlayInstances(world, Batches, Assets, name => Messages.Send(new { type = "error", key = "play.no_model", text = name }));
         FindCamera();
         if (cameraId is null && !preview && !Characters.Any(world)) Messages.Send(new { type = "error", key = "play.no_camera" });
         clock.Restart();
@@ -188,6 +194,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         if (runs || paused) input.End();        // что нажимали на паузе, игру не касается
         start = Profiler.Start();
         placing!.Run();
+        instances?.Step();
         Profiler.End("placing", start);
         start = Profiler.Start();
         LookThroughCamera(camera);
