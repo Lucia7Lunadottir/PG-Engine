@@ -2,10 +2,15 @@
 
 Колесо — шаг, Shift — в десять раз крупнее, Ctrl — в десять раз мельче.
 """
+import re
+
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QValidator
 from PyQt6.QtWidgets import QDoubleSpinBox, QLabel, QSpinBox
 
 PIXELS_PER_STEP = 4
+NUMBER = re.compile(r"[-+]?(\d+[.,]?\d*|[.,]\d+)")          # и «0.5», и «0,5»
+BEGUN = re.compile(r"[-+]?[.,]?")                            # число только начали
 
 
 def speed(modifiers):
@@ -21,6 +26,17 @@ class _Number:
         self.setButtonSymbols(self.ButtonSymbols.NoButtons)
         self.setMinimumWidth(46)
         self.setRange(low, high)
+
+    def validate(self, text, pos):
+        """Печатать можно любое число: за пределом оно станет ближайшим возможным. Сам Qt такие цифры просто не пускает: вместо 500 выходило 50."""
+        number = text.strip()
+        if NUMBER.fullmatch(number):
+            return QValidator.State.Acceptable, text, pos
+        return (QValidator.State.Intermediate if BEGUN.fullmatch(number) else QValidator.State.Invalid), text, pos
+
+    def valueFromText(self, text):
+        value = float(text.strip().replace(",", "."))
+        return self.kind(min(self.maximum(), max(self.minimum(), value)))
 
     def nudge(self, steps, modifiers):
         self.interpretText()
@@ -48,16 +64,6 @@ class FloatBox(_Number, QDoubleSpinBox):
         text = super().textFromValue(value)
         point = self.locale().decimalPoint()
         return text.rstrip("0").rstrip(point) if point in text else text
-
-    def valueFromText(self, text):
-        return super().valueFromText(self._any_point(text))
-
-    def validate(self, text, pos):
-        return super().validate(self._any_point(text), pos)
-
-    def _any_point(self, text):
-        """И «0.5», и «0,5»."""
-        return text.replace(".", self.locale().decimalPoint()).replace(",", self.locale().decimalPoint())
 
 
 class IntBox(_Number, QSpinBox):

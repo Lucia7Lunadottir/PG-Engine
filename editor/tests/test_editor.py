@@ -2,7 +2,7 @@ import json
 import re
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF
+from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtWidgets import QApplication
 
 from pg_editor import commands, kit
@@ -153,3 +153,25 @@ def test_locales_complete():
         used |= {f"tool.{tool.name}", f"tool.{tool.name}.hint"} | {f"option.{f.name}" for f in tool.options}
     missing = {k for k in used if not k.endswith(".")} - tables["en"]
     assert not missing
+
+
+@pytest.mark.parametrize("low,high,typed,value", [(0, 100, "500", 100), (0, 100, "1000", 100), (.1, 100, "0", .1), (0, 1, "0", 0), (-1e6, 1e6, "100000", 100000), (-1e6, 1e6, "0.005", .005),
+                                                  (-1e6, 1e6, "0,05", .05), (-1e6, 1e6, "-0.5", -.5), (-1e6, 1e6, "10x0", 100), (1, 100, "05", 5), (-5, 5, "-", 2)])
+def test_any_number_can_be_typed(win, low, high, typed, value):
+    from PyQt6.QtTest import QTest
+    from pg_editor.widgets.number_box import FloatBox, IntBox
+    for kind in (FloatBox, IntBox):
+        if kind is IntBox and not (float(low).is_integer() and float(value).is_integer() and "." not in typed and "," not in typed):
+            continue
+        box = kind(low, high)
+        box.setValue(2)
+        box.show()
+        box.selectAll()
+        QTest.keyClicks(box, typed)
+        QTest.keyClick(box, Qt.Key.Key_Return)
+        assert box.value() == value, kind
+
+
+def test_strength_has_no_made_up_limit():
+    from pg_editor.core import schema
+    assert all(f.max >= 1e6 for f in (*schema.MATERIAL, *schema.COMPONENTS["Light"]) if f.name in ("EmissionPower", "Intensity", "Range"))
