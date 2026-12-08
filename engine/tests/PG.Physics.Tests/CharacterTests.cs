@@ -293,6 +293,8 @@ public sealed class CharacterTests
             }
         }
         Walk(2, "W");
+        var push = world.Physics!.Contacts(ContactKind.Stay, false).First(e => e.Self == world.Find("hero") && e.Other == world.Find("wall"));
+        Assert.True(push.Normal.Z > .9f && MathF.Abs(push.Point.Z + 2.5f) < .2f, $"{push}");       // грань стены, в сторону героя
         Assert.Equal(["Enter"], log);               // прижалась и дрожит — но вошла один раз
         Assert.Contains(world.Physics!.Contacts(ContactKind.Stay, false), e => e.Self == world.Find("wall"));
         Walk(1, "S");

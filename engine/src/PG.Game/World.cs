@@ -203,6 +203,9 @@ public sealed class World : IDisposable
         Physics?.Step(delta);
     }
 
+    /// <summary>То же без мусора, для каждого кадра. Убранные объекты надо пропускать самим.</summary>
+    public Dictionary<string, Entity>.Enumerator Walk() => entities.GetEnumerator();
+
     /// <summary>Обойти объекты сцены, которые ещё живы.</summary>
     public IEnumerable<(string Id, Entity Entity)> Entities()
     {

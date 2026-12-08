@@ -30,10 +30,13 @@ public static class Characters
 
     public static bool HidesBody(Entity entity) => entity.HasComponent<Character>() && entity.GetComponent<Character>().HideBody;
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<World, ArchetypeQuery<Character, CharacterState, CharacterBody, Transform>> heroes = [];
+
     /// <summary>Откуда смотрит игрок; null, если персонажа нет.</summary>
     public static HeroCamera? Camera(World world, float delta)
     {
-        foreach (var entity in world.Store.Query<Character, CharacterState, CharacterBody, Transform>().Entities)
+        if (!heroes.TryGetValue(world, out var query)) heroes.Add(world, query = world.Store.Query<Character, CharacterState, CharacterBody, Transform>());
+        foreach (var entity in query.Entities)
         {
             ref var state = ref entity.GetComponent<CharacterState>();
             var pose = Look(world, entity, entity.GetComponent<Character>(), ref state, entity.GetComponent<CharacterBody>(), entity.GetComponent<Transform>(), delta);

@@ -22,10 +22,19 @@ public struct Touched : IComponent
 }
 
 /// <summary>Касание: параметр методов OnTriggerEnter, OnCollisionEnter и похожих.</summary>
-public readonly struct Contact(ObjectLink other)
+public readonly struct Contact(ObjectLink other, Vector3 point = default, Vector3 normal = default, float speed = 0)
 {
     /// <summary>Кого коснулись.</summary>
     public ObjectLink Other => other;
+
+    /// <summary>Где ударились: сюда ставят искры. У зоны — где был тот, кто вошёл. Пока касаются, это место первого удара.</summary>
+    public Vector3 Point => point;
+
+    /// <summary>Куда смотрит поверхность, о которую ударились: в мою сторону. У зоны — ноль.</summary>
+    public Vector3 Normal => normal;
+
+    /// <summary>С какой скоростью ударились, метров в секунду.</summary>
+    public float Speed => speed;
 }
 
 /// <summary>Куда попал луч.</summary>
@@ -103,7 +112,12 @@ public readonly record struct Capsule(float Bottom, float Top, float Radius);
 public enum ContactKind { Enter, Stay, Exit }
 
 /// <summary>Касание глазами одного из двоих.</summary>
-public readonly record struct ContactEvent(Entity Self, Entity Other, ContactKind Kind, bool Trigger);
+public readonly record struct ContactEvent(Entity Self, Entity Other, ContactKind Kind, bool Trigger)
+{
+    public Vector3 Point { get; init; }
+    public Vector3 Normal { get; init; }
+    public float Speed { get; init; }
+}
 
 /// <summary>Физика мира. Мир о её устройстве ничего не знает.</summary>
 public interface IPhysics : IDisposable

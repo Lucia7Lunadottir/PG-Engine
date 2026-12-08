@@ -7,6 +7,7 @@ internal sealed class InputAction(string map, InputGesture gesture, List<InputBi
 {
     private const float PressPoint = .5f;       // с какой силы нажатый курок считается кнопкой
 
+    private readonly bool hasButton = bindings.Any(b => b.IsButton);
     private bool waitRelease;                   // набор включили, пока кнопку держат: сначала отпусти
 
     public string Map { get; } = map;
@@ -20,13 +21,13 @@ internal sealed class InputAction(string map, InputGesture gesture, List<InputBi
     public void Update(InputSnapshot now, bool on, float delta)
     {
         var best = Vector2.Zero;
-        foreach (var binding in Bindings)
+        foreach (var binding in bindings)
         {
             var v = binding.Get(now);
             if (v.LengthSquared() > best.LengthSquared()) best = v;     // сильнее всего нажатое устройство главнее
         }
         // движение мыши и лёгкий наклон стика отпускать не надо
-        waitRelease = best.Length() >= PressPoint && Bindings.Any(b => b.IsButton) && (waitRelease || !on);
+        waitRelease = best.Length() >= PressPoint && hasButton && (waitRelease || !on);
         Value = on && !waitRelease ? best : Vector2.Zero;
 
         bool held = Value.Length() >= PressPoint, before = Button.Held;

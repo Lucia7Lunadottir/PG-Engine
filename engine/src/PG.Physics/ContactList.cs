@@ -1,17 +1,22 @@
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Friflo.Engine.ECS;
 
 namespace PG.Simulation;
 
+/// <summary>Где ударились. Normal смотрит от первого ко второму.</summary>
+internal readonly record struct Spot(Vector3 Point, Vector3 Normal, float Speed);
+
 /// <summary>Кто с кем соприкасается. Номера — тела в PhysicsWorld.</summary>
 internal sealed class ContactList
 {
     private const float PushMemory = .1f;       // герой прижался к стене: мелкая дрожь — не повод выходить и входить снова
 
-    private struct Pair(Entity a, Entity b)
+    private struct Pair(Entity a, Entity b, Spot spot)
     {
         public readonly Entity A = a, B = b;
+        public readonly Spot Spot = spot;
         public bool Solid;                      // касание видит сама физика
         public float Pushed = float.MinValue;   // когда на него последний раз наткнулся герой
     }
@@ -29,7 +34,7 @@ internal sealed class ContactList
         late.Clear();
     }
 
-    public void Begin(int a, Entity first, int b, Entity second, bool trigger) => Get(a, first, b, second, trigger, events).Solid = true;
+    public void Begin(int a, Entity first, int b, Entity second, Spot spot, bool trigger) => Get(a, first, b, second, spot, trigger, events).Solid = true;
 
     public void End(int a, int b, bool trigger)
     {
@@ -42,7 +47,7 @@ internal sealed class ContactList
     }
 
     /// <summary>Герой упёрся: он ходит сам, без физики, поэтому она таких касаний не видит.</summary>
-    public void Push(int a, Entity first, int b, Entity second, float now) => Get(a, first, b, second, false, late).Pushed = now;
+    public void Push(int a, Entity first, int b, Entity second, Spot spot, float now) => Get(a, first, b, second, spot, false, late).Pushed = now;
 
     public void EndPushes(float now)
     {
@@ -86,11 +91,11 @@ internal sealed class ContactList
         if (pairs.Remove(key, out var pair)) Say(list, pair, ContactKind.Exit, key.Trigger);
     }
 
-    private ref Pair Get(int a, Entity first, int b, Entity second, bool trigger, List<ContactEvent> list)
+    private ref Pair Get(int a, Entity first, int b, Entity second, Spot spot, bool trigger, List<ContactEvent> list)
     {
         ref var pair = ref CollectionsMarshal.GetValueRefOrAddDefault(pairs, Key(a, b, trigger), out bool known);
         if (known) return ref pair;
-        pair = new Pair(first, second);
+        pair = new Pair(first, second, spot);
         Say(list, pair, ContactKind.Enter, trigger);
         return ref pair;
     }
@@ -99,7 +104,7 @@ internal sealed class ContactList
 
     private static void Say(List<ContactEvent> list, in Pair pair, ContactKind kind, bool trigger)
     {
-        list.Add(new ContactEvent(pair.A, pair.B, kind, trigger));
-        list.Add(new ContactEvent(pair.B, pair.A, kind, trigger));
+        list.Add(new ContactEvent(pair.A, pair.B, kind, trigger) { Point = pair.Spot.Point, Normal = -pair.Spot.Normal, Speed = pair.Spot.Speed });
+        list.Add(new ContactEvent(pair.B, pair.A, kind, trigger) { Point = pair.Spot.Point, Normal = pair.Spot.Normal, Speed = pair.Spot.Speed });
     }
 }

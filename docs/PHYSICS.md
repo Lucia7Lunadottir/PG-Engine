@@ -17,8 +17,17 @@ public partial struct Coin : IComponent
 | `OnTriggerEnter`, `OnTriggerStay`, `OnTriggerExit` | зона: у Collider включён `IsTrigger` |
 | `OnCollisionEnter`, `OnCollisionStay`, `OnCollisionExit` | удар о твёрдое |
 
-В скобках — что нужно: `Contact contact`, `ObjectLink self` (я сам), `ref Transform transform`, `in Time time`, `in GameInput input`.
+В скобках — что нужно: `Contact contact` (`contact.Other` — кто, `Point` — где, `Normal` — куда смотрит поверхность, `Speed` — как сильно), `ObjectLink self` (я сам), `ref Transform transform`, `in Time time`, `in GameInput input`.
 Хотя бы у одного из двоих должен быть `RigidBody` или движение героя.
+
+## Collider по форме модели
+
+У Collider выбери `Shape` = `Mesh`. Больше ничего делать не надо, движок сам выберет вид:
+
+- неподвижный объект — точная форма, треугольник к треугольнику: дом, скала, мост;
+- с `RigidBody` или `IsTrigger` — выпуклая оболочка: быстро и не проваливается. Дырок и впадин у неё нет.
+
+В настройках модели (щелчок по файлу) можно выбрать `Collider` = `Mesh`: тогда он появится сам, когда модель ставят в сцену.
 
 ## Лучи
 

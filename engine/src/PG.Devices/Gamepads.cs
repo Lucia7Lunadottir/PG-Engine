@@ -27,6 +27,8 @@ public sealed unsafe class Gamepads : IDisposable
     ];
 
     private readonly Dictionary<SDL_JoystickID, nint> open = [];
+    private readonly HashSet<SDL_JoystickID> here = [];
+    private readonly List<SDL_JoystickID> gone = [];
     private SDL_JoystickID active;
 
     public Gamepads()
@@ -56,7 +58,12 @@ public sealed unsafe class Gamepads : IDisposable
         {
             now.Clear("Pad/");
             if (now.Device != DeviceKind.Keyboard) now.Device = DeviceKind.Keyboard;
-            active = open.Keys.FirstOrDefault();
+            active = default;
+            foreach (var id in open.Keys)
+            {
+                active = id;
+                break;
+            }
             return;
         }
         Read((SDL_Gamepad*)current, now);
@@ -76,7 +83,8 @@ public sealed unsafe class Gamepads : IDisposable
         int count;
         var list = SDL_GetGamepads(&count);
         if (list is null) return;
-        var here = new HashSet<SDL_JoystickID>();
+        here.Clear();
+        gone.Clear();
         for (int i = 0; i < count; i++)
         {
             here.Add(list[i]);
@@ -85,10 +93,12 @@ public sealed unsafe class Gamepads : IDisposable
             if (pad is not null) open[list[i]] = (nint)pad;
         }
         SDL_free(list);
-        foreach (var gone in open.Keys.Where(id => !here.Contains(id)).ToList())
+        foreach (var id in open.Keys)
+            if (!here.Contains(id)) gone.Add(id);
+        foreach (var id in gone)
         {
-            SDL_CloseGamepad((SDL_Gamepad*)open[gone]);
-            open.Remove(gone);
+            SDL_CloseGamepad((SDL_Gamepad*)open[id]);
+            open.Remove(id);
         }
     }
 

@@ -19,13 +19,18 @@ internal static unsafe partial class Native
         public float* Heights;
         public int Count;
         public ulong Layer, CollidesWith;
+        public nint Solid;
+        public Vector3 Scale;
     }
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Move { public int User; public Vector3 Position; public Quaternion Rotation; public Vector3 Velocity; }
 
     [StructLayout(LayoutKind.Sequential)]
-    public struct Touch { public int A, B, Sensor, End; }
+    public struct Touch { public int A, B, Sensor, End; public Vector3 Point, Normal; public float Speed; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Push { public int User; public Vector3 Point, Normal; }
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Hit { public int Found, User; public Vector3 Point, Normal; public float Fraction; }
@@ -46,6 +51,10 @@ internal static unsafe partial class Native
     [LibraryImport(Library)] public static partial void pg_joint_destroy(ulong joint);
     [LibraryImport(Library)] public static partial void pg_ignore(nint world, ulong a, ulong b);
     [LibraryImport(Library)] public static partial int pg_broken(nint world, int* result, int max);
+    [LibraryImport(Library)] public static partial nint pg_mesh_create(Vector3* points, int count, int* indices, int triangles);
+    [LibraryImport(Library)] public static partial void pg_mesh_destroy(nint mesh);
+    [LibraryImport(Library)] public static partial nint pg_hull_create(Vector3* points, int count);
+    [LibraryImport(Library)] public static partial void pg_hull_destroy(nint hull);
     [LibraryImport(Library)] public static partial nint pg_create(float gravity, int threads);
     [LibraryImport(Library)] public static partial void pg_destroy(nint world);
     [LibraryImport(Library)] public static partial ulong pg_body_create(nint world, BodyDesc* desc);
@@ -57,7 +66,7 @@ internal static unsafe partial class Native
     [LibraryImport(Library)] public static partial int pg_moves(nint world, Move* result, int max);
     [LibraryImport(Library)] public static partial int pg_touches(nint world, Touch* result, int max);
     [LibraryImport(Library)] public static partial int pg_slide(nint world, ulong self, Vector3* position, Vector3* velocity,
-                                                                 float bottom, float top, float radius, float force, float step, ulong layers, int* hits, int max);
+                                                                 float bottom, float top, float radius, float force, float step, ulong layers, Push* hits, int max);
     [LibraryImport(Library)] public static partial Hit pg_sweep(nint world, ulong self, Vector3* from, Vector3* way, float radius, ulong layers);
     [LibraryImport(Library)] public static partial int pg_inside(nint world, Vector3* center, float radius, ulong layers, int* result, int max);
 }

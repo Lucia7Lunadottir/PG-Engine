@@ -16,7 +16,7 @@ typedef struct
 	b3BodyId ground; // неподвижная точка, к которой крепят двери и верёвки
 } pg_world;
 
-enum { PG_BOX, PG_SPHERE, PG_CAPSULE, PG_LAND, PG_CYLINDER };
+enum { PG_BOX, PG_SPHERE, PG_CAPSULE, PG_LAND, PG_CYLINDER, PG_MESH };
 
 typedef struct
 {
@@ -31,10 +31,14 @@ typedef struct
 	const float* heights; // PG_LAND: countX * countX
 	int count;
 	uint64_t layer, collides; // слой и с кем сталкивается
+	const void* solid; // PG_MESH: b3MeshData у неподвижных, b3HullData у остальных
+	float scale[3];
 } pg_body_desc;
 
 typedef struct { int user; float position[3], rotation[4], velocity[3]; } pg_move;
-typedef struct { int a, b, sensor, end; } pg_touch;
+// normal смотрит от a к b, speed — с какой скоростью сблизились
+typedef struct { int a, b, sensor, end; float point[3], normal[3], speed; } pg_touch;
+typedef struct { int user; float point[3], normal[3]; } pg_push;
 typedef struct { int hit, user; float point[3], normal[3], fraction; } pg_hit;
 
 static b3QueryFilter only( uint64_t layers )
@@ -136,6 +140,41 @@ static void add_land( pg_world* w, b3BodyId body, const b3ShapeDef* shape, const
 	b3CreateHeightFieldShape( body, shape, field );
 }
 
+// --- форма модели: сама модель одна, тел с ней сколько угодно -------------------------------------
+PG_API void* pg_mesh_create( const float* points, int count, const int* indices, int triangles )
+{
+	b3MeshDef def = { 0 };
+	def.vertices = (b3Vec3*)points;
+	def.vertexCount = count;
+	def.indices = (int32_t*)indices;
+	def.triangleCount = triangles;
+	def.weldVertices = true;
+	def.weldTolerance = 0.0005f;
+	def.identifyEdges = true; // по стыкам треугольников катимся без толчков
+	def.clockWiseWinding = true;
+	return b3CreateMesh( &def, NULL, 0 );
+}
+
+PG_API void pg_mesh_destroy( void* mesh ) { b3DestroyMesh( mesh ); }
+
+PG_API void* pg_hull_create( const float* points, int count ) { return b3CreateHull( (const b3Vec3*)points, count, 64 ); }
+
+PG_API void pg_hull_destroy( void* hull ) { b3DestroyHull( hull ); }
+
+static void add_solid( b3BodyId body, b3ShapeDef* shape, const pg_body_desc* d )
+{
+	b3Vec3 scale = vec( d->scale );
+	if ( d->motion == 0 && d->sensor == 0 )
+	{
+		b3CreateMeshShape( body, shape, d->solid, scale );
+		return;
+	}
+	float v = b3ComputeHullMass( d->solid, 1.0f ).mass * fabsf( scale.x * scale.y * scale.z );
+	shape->density = v > 1e-6f ? d->mass / v : 1.0f;
+	b3Transform zero = { { 0, 0, 0 }, { { 0, 0, 0 }, 1 } };
+	b3CreateTransformedHullShape( body, shape, d->solid, zero, scale );
+}
+
 PG_API uint64_t pg_body_create( pg_world* w, const pg_body_desc* d )
 {
 	b3BodyDef body = b3DefaultBodyDef();
@@ -158,6 +197,7 @@ PG_API uint64_t pg_body_create( pg_world* w, const pg_body_desc* d )
 	shape.filter.maskBits = d->collides;
 	shape.enableSensorEvents = true;
 	shape.enableContactEvents = true;
+	shape.enableHitEvents = d->motion != 0 && d->sensor == 0; // иначе скорость удара не считается
 
 	b3Vec3 c = vec( d->center );
 	float hx = 0.5f * d->size[0], hy = 0.5f * d->size[1], hz = 0.5f * d->size[2], r = hx > hz ? hx : hz;
@@ -173,6 +213,7 @@ PG_API uint64_t pg_body_create( pg_world* w, const pg_body_desc* d )
 		b3CreateCapsuleShape( id, &shape, &capsule );
 	}
 	else if ( d->shape == PG_CYLINDER ) add_cylinder( id, &shape, c, hx, hy, hz );
+	else if ( d->shape == PG_MESH && d->solid ) add_solid( id, &shape, d );
 	else if ( d->shape == PG_LAND ) add_land( w, id, &shape, d );
 	else
 	{
@@ -231,6 +272,44 @@ PG_API int pg_moves( pg_world* w, pg_move* out, int max )
 	return n;
 }
 
+// Где ударились: самая глубокая точка касания.
+static pg_touch touch_of( const b3ContactBeginTouchEvent* e )
+{
+	pg_touch t = { user_of( e->shapeIdA ), user_of( e->shapeIdB ), 0, 0 };
+	if ( !b3Contact_IsValid( e->contactId ) ) return t;
+	b3ContactData data = b3Contact_GetData( e->contactId );
+	float deepest = 1e9f;
+	b3Pos a = b3Body_GetWorldCenter( b3Shape_GetBody( data.shapeIdA ) );
+	for ( int m = 0; m < data.manifoldCount; ++m )
+		for ( int i = 0; i < data.manifolds[m].pointCount; ++i )
+		{
+			const b3ManifoldPoint* p = data.manifolds[m].points + i;
+			b3Vec3 n = data.manifolds[m].normal;
+			if ( -p->normalVelocity > t.speed ) t.speed = -p->normalVelocity;
+			if ( p->separation >= deepest ) continue;
+			deepest = p->separation;
+			t.point[0] = (float)a.x + p->anchorA.x, t.point[1] = (float)a.y + p->anchorA.y, t.point[2] = (float)a.z + p->anchorA.z;
+			t.normal[0] = n.x, t.normal[1] = n.y, t.normal[2] = n.z;
+		}
+	t.sensor = 0;
+	if ( data.shapeIdA.index1 != e->shapeIdA.index1 )
+	{
+		int swap = t.a;
+		t.a = t.b;
+		t.b = swap;
+	}
+	return t;
+}
+
+static pg_touch zone_touch( b3ShapeId sensor, b3ShapeId visitor )
+{
+	pg_touch t = { user_of( sensor ), user_of( visitor ), 1, 0 };
+	if ( !b3Shape_IsValid( visitor ) ) return t;
+	b3Pos p = b3Body_GetWorldCenter( b3Shape_GetBody( visitor ) );
+	t.point[0] = (float)p.x, t.point[1] = (float)p.y, t.point[2] = (float)p.z;
+	return t;
+}
+
 // Сначала начала, потом концы: коснулись и тут же отлетели — будет и то, и другое.
 PG_API int pg_touches( pg_world* w, pg_touch* out, int max )
 {
@@ -238,9 +317,9 @@ PG_API int pg_touches( pg_world* w, pg_touch* out, int max )
 	b3ContactEvents c = b3World_GetContactEvents( w->id );
 	b3SensorEvents s = b3World_GetSensorEvents( w->id );
 	for ( int i = 0; i < c.beginCount && n < max; ++i )
-		out[n++] = (pg_touch){ user_of( c.beginEvents[i].shapeIdA ), user_of( c.beginEvents[i].shapeIdB ), 0, 0 };
+		out[n++] = touch_of( c.beginEvents + i );
 	for ( int i = 0; i < s.beginCount && n < max; ++i )
-		out[n++] = (pg_touch){ user_of( s.beginEvents[i].sensorShapeId ), user_of( s.beginEvents[i].visitorShapeId ), 1, 0 };
+		out[n++] = zone_touch( s.beginEvents[i].sensorShapeId, s.beginEvents[i].visitorShapeId );
 	for ( int i = 0; i < c.endCount && n < max; ++i )
 		out[n++] = (pg_touch){ user_of( c.endEvents[i].shapeIdA ), user_of( c.endEvents[i].shapeIdB ), 0, 1 };
 	for ( int i = 0; i < s.endCount && n < max; ++i )
@@ -383,6 +462,7 @@ typedef struct
 	b3BodyId self;
 	b3CollisionPlane planes[PG_PLANES];
 	b3BodyId bodies[PG_PLANES];
+	b3Vec3 points[PG_PLANES];
 	int count;
 	pg_hit hit;
 } pg_query;
@@ -401,6 +481,7 @@ static bool add_plane( b3ShapeId shape, const b3PlaneResult* found, int count, v
 	for ( int i = 0; i < count && q->count < PG_PLANES; ++i )
 	{
 		q->bodies[q->count] = b3Shape_GetBody( shape );
+		q->points[q->count] = found[i].point;
 		q->planes[q->count++] = (b3CollisionPlane){ found[i].plane, 1e6f, 0.0f, true };
 	}
 	return true;
@@ -422,19 +503,21 @@ static void push_bodies( const pg_query* q, b3Vec3 v, float force, float step )
 	}
 }
 
-static int add_hit( b3BodyId body, int* hits, int count, int max )
+static int add_hit( const pg_query* q, int at, b3Vec3 origin, pg_push* hits, int count, int max )
 {
+	b3BodyId body = q->bodies[at];
+	b3Vec3 p = q->points[at], n = q->planes[at].plane.normal;
 	if ( !b3Body_IsValid( body ) ) return count;
 	int user = (int)(intptr_t)b3Body_GetUserData( body );
 	for ( int i = 0; i < count; ++i )
-		if ( hits[i] == user ) return count;
-	if ( count < max ) hits[count++] = user;
+		if ( hits[i].user == user ) return count;
+	if ( count < max ) hits[count++] = (pg_push){ user, { origin.x + p.x, origin.y + p.y, origin.z + p.z }, { n.x, n.y, n.z } };
 	return count;
 }
 
 // Провести капсулу: упёрлась — скользит вдоль. bottom и top — середины её концов над position.
 PG_API int pg_slide( pg_world* w, uint64_t self, float* position, float* velocity, float bottom, float top, float radius, float force, float step,
-					 uint64_t layers, int* hits, int max )
+					 uint64_t layers, pg_push* hits, int max )
 {
 	int found = 0;
 	pg_query q = { 0 };
@@ -448,7 +531,7 @@ PG_API int pg_slide( pg_world* w, uint64_t self, float* position, float* velocit
 		q.count = 0;
 		float here[3] = { at.x, at.y, at.z };
 		b3World_CollideMover( w->id, pos( here ), &mover, filter, add_plane, &q );
-		for ( int n = 0; n < q.count; ++n ) found = add_hit( q.bodies[n], hits, found, max );
+		for ( int n = 0; n < q.count; ++n ) found = add_hit( &q, n, at, hits, found, max );
 		b3Vec3 d = b3SolvePlanes( (b3Vec3){ goal.x - at.x, goal.y - at.y, goal.z - at.z }, q.planes, q.count ).delta;
 		float f = b3World_CastMover( w->id, pos( here ), &mover, d, filter, mover_filter, &q );
 		at = (b3Vec3){ at.x + d.x * f, at.y + d.y * f, at.z + d.z * f };

@@ -5,7 +5,7 @@ namespace PG.Simulation;
 
 public enum Motion { Static, Kinematic, Dynamic }
 
-public enum Shape { Box, Sphere, Capsule, Land, Cylinder }
+public enum Shape { Box, Sphere, Capsule, Land, Cylinder, Mesh }
 
 /// <summary>Из чего сделать тело.</summary>
 public sealed record BodySetup
@@ -26,6 +26,10 @@ public sealed record BodySetup
     public float Bounce { get; init; }
     public float Gravity { get; init; } = 1f;
     public float[]? Heights { get; init; }
+
+    /// <summary>Форма модели для Shape.Mesh; null — вместо неё коробка.</summary>
+    public SolidShape? Solid { get; init; }
+    public Vector3 SolidScale { get; init; } = Vector3.One;
 
     /// <summary>На сколько тело сдвинуто от точки объекта. У земли: её тело начинается в углу.</summary>
     public Vector3 Offset { get; init; }

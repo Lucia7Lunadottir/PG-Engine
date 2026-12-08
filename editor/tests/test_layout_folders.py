@@ -2,6 +2,7 @@
 import json
 import os
 
+import numpy as np
 import pytest
 
 from helpers import pony
@@ -212,6 +213,61 @@ public partial struct Spawner : IComponent
     print("мусор:", next(x for x in text if "GARBAGE" in x))
     assert -1000 < garbage < 2000
     assert not errors(win), errors(win)
+
+
+@built
+def test_collider_follows_model(win, tmp_path, game):   # noqa: F811
+    """Collider = Mesh: луч находит настоящую поверхность формы и модели из файла, а не коробку вокруг."""
+    import base64
+    import json
+    folder = tmp_path / "Новый проект"
+    folder.mkdir()
+    win.workspace.make_project(folder, like_unity=True)
+    project = folder / "Assets"
+    # пирамида 2×2×2 м: у коробки верх везде на 2 м, у пирамиды — только в середине
+    points, faces = np.array([[-1, 0, -1], [1, 0, -1], [1, 0, 1], [-1, 0, 1], [0, 2, 0]], "<f4"), np.array([0, 4, 1, 1, 4, 2, 2, 4, 3, 3, 4, 0], "<u2")
+    raw = points.tobytes() + faces.tobytes()
+    (project / "Models").mkdir(exist_ok=True)
+    (project / "Models/Pyramid.gltf").write_text(json.dumps({
+        "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+        "buffers": [{"byteLength": len(raw), "uri": "data:application/octet-stream;base64," + base64.b64encode(raw).decode()}],
+        "bufferViews": [{"buffer": 0, "byteLength": 60}, {"buffer": 0, "byteOffset": 60, "byteLength": 24}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 5, "type": "VEC3", "min": [-1, 0, -1], "max": [1, 2, 1]},
+                      {"bufferView": 1, "componentType": 5123, "count": 12, "type": "SCALAR"}]}))
+    for mesh, model, x in (("Cube", "Models/Pyramid.gltf", 100), ("Cone", "", 200), ("Plane", "", 300), ("Torus", "", 400)):
+        item = presets.make(win.doc, "cube")
+        item["components"]["Transform"]["Position"] = [x, 0, 0]
+        item["components"]["MeshRenderer"].update(Mesh=mesh, Model=model)
+        item["components"]["Collider"]["Shape"] = "Mesh"
+        win.doc.edit("x", "scene", {f"solid{x}": item})
+    (project / "Scripts/Probe.cs").write_text("""
+public partial struct Probe : IComponent
+{
+    [HideInInspector] public int Step;
+
+    void Update(in Time time)
+    {
+        if (++Step != 10) return;
+        foreach (var x in new[] { 100f, 100.5f, 200f, 200.25f, 300f, 400f, 400.375f })
+        {
+            Physics.Raycast(new Vector3(x, 50, 0.01f), -Vector3.UnitY, out var hit, 100);
+            Console.WriteLine(FormattableString.Invariant($"HIT {x} {(hit.Object.Position.X > 50 ? hit.Point.Y : -9):0.0}"));
+        }
+        Console.WriteLine("END");
+    }
+}
+""")
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    assert not errors(win), errors(win)
+    win.doc.select("scene", [pony(win)])
+    win.inspector.add_component("Probe")
+    play(win)
+    wait(lambda: any("END" in x for _l, x in win.lines), 20000)
+    found = dict(x.split("HIT ")[1].split()[:2] for _l, x in win.lines if "HIT " in x)
+    expected = {"100": 2, "100.5": 1, "200": .5, "200.25": 0, "300": 0, "400": -9, "400.375": .1}        # в дырку тора луч пролетает
+    assert all(abs(float(found[k]) - v) < .11 for k, v in expected.items()), found
 
 
 @built

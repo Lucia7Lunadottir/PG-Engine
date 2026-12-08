@@ -84,6 +84,21 @@ public sealed class ScenePhysics(World world, SceneView view)
     private ModelBox? BoxOf(string id) => BoxOf(view, id);
 
     private static ModelBox? BoxOf(SceneView view, string id) => view.BoxOf(id) is { } box
-        ? new ModelBox(new(box.Center.X, box.Center.Y, box.Center.Z), new(box.Extent.X * 2, box.Extent.Y * 2, box.Extent.Z * 2))
+        ? new ModelBox(new(box.Center.X, box.Center.Y, box.Center.Z), new(box.Extent.X * 2, box.Extent.Y * 2, box.Extent.Z * 2)) { Solid = () => SolidOf(view, id) }
         : null;
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, SolidShape> modelSolids = [];
+    private static readonly Dictionary<string, SolidShape> primitiveSolids = [];
+
+    /// <summary>Форма модели. Одинаковым моделям — одна и та же, чтобы физика готовила её один раз.</summary>
+    private static SolidShape? SolidOf(SceneView view, string id)
+    {
+        if (view.Find(id)?.Get<PG.Rendering.Animation.BatchedModel>()?.File is { } file)
+            return file.Solid.Value is { } own ? modelSolids.GetValue(file, _ => new SolidShape(own.Points, own.Indices)) : null;
+        if (!view.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue("MeshRenderer", out var json)) return null;
+        var name = new ComponentReader(json).Text("Mesh", "Cube");
+        if (primitiveSolids.TryGetValue(name, out var known)) return known;
+        var (points, indices) = Primitives.Solid(name);
+        return primitiveSolids[name] = new SolidShape(points, indices);
+    }
 }

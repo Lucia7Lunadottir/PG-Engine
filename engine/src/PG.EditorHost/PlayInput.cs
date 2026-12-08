@@ -76,7 +76,8 @@ public sealed class PlayInput(Messages messages) : IDisposable
         var now = actions.Now;
         now.Clear("Key/");
         now.Clear("Mouse/");
-        foreach (var name in held.Concat(fresh)) now.Set(name, 1f);
+        foreach (var name in held) now.Set(name, 1f);
+        foreach (var name in fresh) now.Set(name, 1f);
         now.Set("Mouse/Delta", move);
         now.Set("Mouse/Wheel", wheel);
         gamepads.Update(now);

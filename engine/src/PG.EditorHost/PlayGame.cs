@@ -125,8 +125,10 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
     private void TellCameras()
     {
         var main = director?.Main;
-        foreach (var (id, _) in SceneView.Records.With("VirtualCamera"))
+        var list = SceneView.Records.With("VirtualCamera");
+        for (int i = 0; i < list.Count; i++)
         {
+            var id = list[i].Key;
             if (world!.Find(id) is not { IsNull: false } entity || !entity.HasComponent<CameraControl>()) continue;
             ref var control = ref entity.GetComponent<CameraControl>();
             bool live = id == main?.Id;
@@ -171,8 +173,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         TellWatched();
         oneStep = false;
         if (runs || paused) input.End();        // что нажимали на паузе, игру не касается
-        foreach (var (id, entity) in world.Entities())
-            if (SceneView.Find(id) is { } shown)
+        for (var all = world.Walk(); all.MoveNext();)
+            if (all.Current is { Value: { IsNull: false } entity, Key: var id } && SceneView.Find(id) is { } shown)
             {
                 Place(shown, entity.GetComponent<Transform>());
                 if (!entity.HasComponent<Character>()) continue;

@@ -4,7 +4,11 @@ using PG.Core;
 namespace PG.Simulation;
 
 /// <summary>Коробка модели в её собственных координатах.</summary>
-public readonly record struct ModelBox(Vector3 Center, Vector3 Size);
+public readonly record struct ModelBox(Vector3 Center, Vector3 Size)
+{
+    /// <summary>Сама форма модели; спрашивают, только если она нужна.</summary>
+    public Func<SolidShape?>? Solid { get; init; }
+}
 
 /// <summary>Читает из сцены, какое тело нужно объекту: компоненты Collider, RigidBody и Terrain.</summary>
 public static class BodyReader
@@ -30,7 +34,7 @@ public static class BodyReader
         var box = boxOf(id) ?? new ModelBox(Vector3.Zero, Vector3.One);
         var setup = new BodySetup
         {
-            Shape = collider.Text("Shape", "Box") switch { "Sphere" => Shape.Sphere, "Capsule" => Shape.Capsule, "Cylinder" => Shape.Cylinder, _ => Shape.Box },
+            Shape = collider.Text("Shape", "Box") switch { "Sphere" => Shape.Sphere, "Capsule" => Shape.Capsule, "Cylinder" => Shape.Cylinder, "Mesh" => Shape.Mesh, _ => Shape.Box },
             Follows = !hasParent,
             Position = place.Position,
             Rotation = place.Rotation,
@@ -40,6 +44,8 @@ public static class BodyReader
             Friction = collider.Float("Friction", .6f),
             Bounce = collider.Float("Bounce", 0f),
         };
+        if (setup.Shape == Shape.Mesh)
+            setup = setup with { Solid = box.Solid?.Invoke(), SolidScale = collider.Vector("Size", Vector3.One) * place.Scale };
         if (record.Components.TryGetValue("Door", out var door))
             return Free(scene, id, setup) with { Mass = Math.Max(.1f, new ComponentReader(door).Float("Mass", 20)), Gravity = 0 };
         if (!record.Components.TryGetValue("RigidBody", out var rigid)) return setup;

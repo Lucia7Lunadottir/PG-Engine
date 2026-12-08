@@ -19,6 +19,7 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
     private readonly List<int> freed = [];              // освободятся после шага: физика ещё может о них вспомнить
     private readonly Dictionary<int, int> byEntity = [];
     private readonly List<Entity> touched = [];
+    private readonly Solids solids = new();
     private readonly ContactList contacts = new();
     private readonly Native.Touch[] touches = new Native.Touch[MaxTouches];
     private Native.Move[] moves = new Native.Move[256];
@@ -46,6 +47,12 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
             Mass = Math.Max(.001f, setup.Mass), Friction = Math.Max(0f, setup.Friction), Bounce = Math.Clamp(setup.Bounce, 0f, 1f), Gravity = setup.Gravity,
             Layer = setup.Layer, CollidesWith = setup.CollidesWith,
         };
+        if (setup.Solid is { } solid)
+        {
+            desc.Solid = solids.Get(solid, setup.Motion == Motion.Static && !setup.Sensor);
+            desc.Scale = setup.SolidScale;
+            if (desc.Solid == 0) desc.Shape = (int)Shape.Box;
+        }
         ulong id;
         fixed (float* heights = setup.Heights)
         {
@@ -85,13 +92,14 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
     public void Slide(Entity self, ref Vector3 position, ref Vector3 velocity, in Capsule shape, float force, float delta)
     {
         var (p, v) = (position, velocity);
-        Span<int> found = stackalloc int[MaxHits];
+        Span<Native.Push> found = stackalloc Native.Push[MaxHits];
         int index = byEntity.GetValueOrDefault(self.Id, -1), count;
         var body = BodyOf(index);
-        fixed (int* list = found)
+        fixed (Native.Push* list = found)
             count = Native.pg_slide(world, body?.Id ?? 0, &p, &v, shape.Bottom, shape.Top, shape.Radius, force, delta, body?.CollidesWith ?? ulong.MaxValue, list, MaxHits);
         for (int i = 0; body is not null && i < count; i++)
-            if (found[i] != index && BodyOf(found[i]) is { } other) contacts.Push(index, body.Entity, found[i], other.Entity, clock);
+            if (found[i].User != index && BodyOf(found[i].User) is { } other)
+                contacts.Push(index, body.Entity, found[i].User, other.Entity, new Spot(found[i].Point, -found[i].Normal, Math.Max(0, -Vector3.Dot(velocity, found[i].Normal))), clock);
         (position, velocity) = (p, v);
     }
 
@@ -217,7 +225,7 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
                 contacts.End(touch.A, touch.B, touch.Sensor != 0);
                 continue;
             }
-            contacts.Begin(touch.A, a.Entity, touch.B, b.Entity, touch.Sensor != 0);
+            contacts.Begin(touch.A, a.Entity, touch.B, b.Entity, new Spot(touch.Point, touch.Normal, touch.Speed), touch.Sensor != 0);
             Mark(a.Entity, b.Entity, touch.Sensor != 0);
             Mark(b.Entity, a.Entity, touch.Sensor != 0);
         }
@@ -241,5 +249,9 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
         }
     }
 
-    public void Dispose() => Native.pg_destroy(world);
+    public void Dispose()
+    {
+        Native.pg_destroy(world);
+        solids.Free();
+    }
 }

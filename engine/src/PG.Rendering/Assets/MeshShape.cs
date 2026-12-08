@@ -69,6 +69,16 @@ public sealed class MeshShape
     /// <summary>Расширить коробку так, чтобы деталь в исходной позе в неё влезла.</summary>
     public void Measure(Matrix4x4[]? pose, ref Vector3 min, ref Vector3 max)
     {
+        foreach (var p in Placed(pose))
+        {
+            min = Vector3.Min(min, p);
+            max = Vector3.Max(max, p);
+        }
+    }
+
+    /// <summary>Вершины в этой позе.</summary>
+    public IEnumerable<Vector3> Placed(Matrix4x4[]? pose)
+    {
         for (int i = 0; i < Vertices.Length; i++)
         {
             var v = Vertices[i].Position;
@@ -79,8 +89,7 @@ public sealed class MeshShape
                 p = Vector3.Transform(p, pose[s.Bone0]) * s.Weights.X + Vector3.Transform(p, pose[s.Bone1]) * s.Weights.Y
                   + Vector3.Transform(p, pose[s.Bone2]) * s.Weights.Z + Vector3.Transform(p, pose[s.Bone3]) * s.Weights.W;
             }
-            min = Vector3.Min(min, p);
-            max = Vector3.Max(max, p);
+            yield return p;
         }
     }
 

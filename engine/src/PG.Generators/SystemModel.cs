@@ -65,7 +65,7 @@ namespace PG.Generators
                         problems.Add(Diagnostic.Create(Problems.NoRef, p.Locations[0], p.Type.Name));
                         return null;
                     }
-                    arguments.Add(kind == "PG.Contact" ? "new global::PG.Contact(new global::PG.ObjectLink(e.Other))"
+                    arguments.Add(kind == "PG.Contact" ? "new global::PG.Contact(new global::PG.ObjectLink(e.Other), e.Point, e.Normal, e.Speed)"
                         : isEvent ? "new global::PG.ObjectLink(self)" : "new global::PG.ObjectLink(entities.EntityAt(i))");
                     continue;
                 }

@@ -25,6 +25,9 @@ public sealed record LoadedModel(IReadOnlyList<ModelPart> Parts, Vector3 Min, Ve
 
     /// <summary>Названия фигур мимики, по порядку их номеров.</summary>
     public IReadOnlyList<string> Shapes { get; init; } = [];
+
+    /// <summary>Треугольники для физики. Читаются из файла, только когда кому-то понадобятся.</summary>
+    public Lazy<(Vector3[] Points, int[] Indices)?> Solid { get; init; } = new(() => null);
 }
 
 /// <summary>Читает .glb и .gltf.</summary>
@@ -59,7 +62,32 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
             if (!made.TryGetValue(key, out var material)) made[key] = material = Convert(s.Material, textures);
             return new ModelPart(Build(s.Shape, settings, min, max, moves), material, s.Material?.Name ?? $"Material {key + 1}", Upload(s.Shape, names));
         }).ToList();
-        return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Shapes = names };
+        return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Shapes = names, Solid = new(() => ReadSolid(path, settings)) };
+    }
+
+    private static (Vector3[], int[])? ReadSolid(string path, ModelSettings settings)
+    {
+        try
+        {
+            var file = ModelRoot.Load(path, new ReadSettings { Validation = ValidationMode.TryFix });
+            var scene = file.DefaultScene ?? file.LogicalScenes[0];
+            var adjust = Matrix4x4.CreateScale(settings.Scale) * Matrix4x4.CreateFromQuaternion(settings.Rotation);
+            var reader = RigReader.For(scene);
+            var shapes = SharpGLTF.Schema2.Node.Flatten(scene).SelectMany(n => (n.Mesh?.Primitives ?? []).Select(p => MeshShape.Read(p, n, reader, adjust))).OfType<MeshShape>().ToList();
+            var rest = reader.Build(adjust).Rest();
+            var (points, indices) = (new List<Vector3>(), new List<int>());
+            foreach (var shape in shapes)
+            {
+                indices.AddRange(shape.Indices.Select(i => i + points.Count));
+                points.AddRange(shape.Placed(rest));
+            }
+            return (points.ToArray(), indices.ToArray());
+        }
+        catch (Exception e)         // файл успели убрать: останется коробка
+        {
+            Console.Error.WriteLine($"collider {path}: {e.Message}");
+            return null;
+        }
     }
 
     /// <summary>Фигуры всех деталей пронумерованы одинаково; где у детали фигуры нет, там нули.</summary>

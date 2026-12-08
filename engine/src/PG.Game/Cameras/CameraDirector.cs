@@ -8,8 +8,10 @@ public sealed class CameraDirector(CameraWorld world)
     private readonly Dictionary<string, CameraRig> rigs = [];
     private readonly Dictionary<string, CameraPose> poses = [];
     private readonly Dictionary<string, ManagerState> states = [];
-    private IReadOnlyList<VirtualCamera> cameras = [];
-    private IReadOnlyList<CameraManager> managers = [];
+    private List<VirtualCamera> cameras = [];
+    private List<CameraManager> managers = [];
+    private HashSet<string> known = [];
+    private VirtualCamera? heroCamera;
     private BlendStyle blendStyle;
     private float blendTime = 1;
     private CameraPose output, frozen;
@@ -38,6 +40,7 @@ public sealed class CameraDirector(CameraWorld world)
             poses.Remove(gone);
         }
         foreach (var gone in states.Keys.Except(managers.Select(m => m.Id)).ToList()) states.Remove(gone);
+        known = managers.Select(m => m.Id).ToHashSet();
         world.PoseOf = id => poses.TryGetValue(id, out var pose) ? pose.Position : null;
     }
 
@@ -53,7 +56,9 @@ public sealed class CameraDirector(CameraWorld world)
         var main = Pick(delta);
         if (hero is { } h && Solo.Length == 0 && (main is null || PriorityOf(main.Id, main.Priority) < h.Priority))
         {
-            main = new VirtualCamera(HeroCamera.Id) { Priority = h.Priority, BlendTime = h.BlendTime };
+            if (heroCamera is null || heroCamera.Priority != h.Priority || heroCamera.BlendTime != h.BlendTime)
+                heroCamera = new VirtualCamera(HeroCamera.Id) { Priority = h.Priority, BlendTime = h.BlendTime };
+            main = heroCamera;
             poses[main.Id] = h.Pose;
         }
         Main = main;
@@ -84,7 +89,6 @@ public sealed class CameraDirector(CameraWorld world)
             if (c is null || !poses.ContainsKey(c.Id) || priority <= top) return;
             (best, top) = (c, priority);
         }
-        var known = managers.Select(m => m.Id).ToHashSet();
         foreach (var c in cameras)
             if (!known.Contains(c.Manager)) Offer(c, PriorityOf(c.Id, c.Priority));
         foreach (var m in managers)

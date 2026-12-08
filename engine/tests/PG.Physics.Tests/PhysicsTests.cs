@@ -176,4 +176,62 @@ public sealed class PhysicsTests(ITestOutputHelper log) : IDisposable
         log.WriteLine($"2000 ящиков: {ms:F2} мс на кадр, мусор {GC.GetAllocatedBytesForCurrentThread() - before}");
         Assert.True(ms < 16, $"{ms}");
     }
+
+    /// <summary>Горка: квадрат 10×10, один край поднят на 4 м. По часовой стрелке, если смотреть сверху, — как в моделях Stride.</summary>
+    private static readonly SolidShape Ramp = new([new(-5, 0, -5), new(5, 4, -5), new(5, 4, 5), new(-5, 0, 5)], [0, 1, 2, 0, 2, 3]);
+
+    [Fact]
+    public void StillModelIsExact()
+    {
+        Make(new BodySetup { Shape = Shape.Mesh, Solid = Ramp, SolidScale = new(1, .5f, 1), Position = new(0, 1, 0) });
+        foreach (var (x, height) in new[] { (-4f, 1.2f), (0f, 2f), (4f, 2.8f) })
+            Assert.Equal(height, physics.Sweep(default, new(x, 20, 1), new(0, -40, 0), 0)!.Value.Point.Y, 2);
+        var ball = Make(new BodySetup { Motion = Motion.Dynamic, Shape = Shape.Sphere, Position = new(3, 5, 0) });
+        Run(1.2f);
+        Assert.True(At(ball).X < 2.5f && At(ball).Y > 1, $"{At(ball)}");        // скатывается, но не проваливается
+    }
+
+    /// <summary>Подвижной модели достаётся выпуклая оболочка: она падает, лежит и не проваливается.</summary>
+    [Fact]
+    public void MovingModelIsHull()
+    {
+        Floor();
+        var pyramid = new SolidShape([new(-1, 0, -1), new(1, 0, -1), new(1, 0, 1), new(-1, 0, 1), new(0, 1, 0)], [0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4, 0, 2, 1, 0, 3, 2]);
+        var e = Make(new BodySetup { Motion = Motion.Dynamic, Shape = Shape.Mesh, Solid = pyramid, Position = new(0, 3, 0), SolidScale = new(1, 2, 1) });
+        Run(3);
+        Assert.Equal(0f, At(e).Y, 1);
+        Assert.Equal(2f, physics.Sweep(default, new(0, 10, 0), new(0, -20, 0), 0)!.Value.Point.Y, 1);
+        Assert.True(physics.Sweep(default, new(.9f, 10, .9f), new(0, -20, 0), 0)!.Value.Point.Y < .5f);      // угол пирамиды, а не коробки
+    }
+
+    [Theory]
+    [InlineData(Motion.Static)]
+    [InlineData(Motion.Dynamic)]
+    public void BrokenModelBecomesBox(Motion motion)
+    {
+        Floor();
+        Make(new BodySetup { Motion = motion, Shape = Shape.Mesh, Solid = new SolidShape([], []), Position = new(0, .5f, 0) });
+        Make(new BodySetup { Motion = motion, Shape = Shape.Mesh, Solid = null, Position = new(5, .5f, 0) });
+        Run(.5f);
+        foreach (float x in new[] { 0f, 5f }) Assert.Equal(1f, physics.Sweep(default, new(x, 10, 0), new(0, -20, 0), 0)!.Value.Point.Y, 1);
+    }
+
+    /// <summary>Искры летят оттуда, где ударились, а не из середины предмета.</summary>
+    [Fact]
+    public void HitKnowsWhereAndHowHard()
+    {
+        Floor();
+        var ball = Make(new BodySetup { Motion = Motion.Dynamic, Shape = Shape.Sphere, Position = new(3, 5.5f, -2) });
+        ContactEvent? hit = null;
+        for (int i = 0; i < 180 && hit is null; i++)
+        {
+            physics.Step(1f / 60);
+            foreach (var e in physics.Contacts(ContactKind.Enter, false))
+                if (e.Self == ball) hit = e;
+        }
+        Assert.NotNull(hit);
+        Assert.True(Vector3.Distance(hit.Value.Point, new(3, 0, -2)) < .15f, $"{hit}");
+        Assert.True(hit.Value.Normal.Y > .99f, $"{hit}");
+        Assert.InRange(hit.Value.Speed, 8.5f, 11f);      // упал с пяти метров
+    }
 }
