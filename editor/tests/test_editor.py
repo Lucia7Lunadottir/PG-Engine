@@ -110,7 +110,9 @@ def test_graph_rules(win):
     # мышью
     a = view.mapFromScene(view.items_by_id[color].port_point("RGB", False))
     b = view.mapFromScene(view.items_by_id[out].port_point("Color", True))
+    places = {i: n.pos() for i, n in view.nodes().items()}
     drag(view.viewport(), a, b)
+    assert {i: n.pos() for i, n in view.nodes().items()} == places       # тянем провод — узел стоит на месте
     links = lambda: [v for v in win.doc.data["shader"].values() if v["type"] == "link"]
     assert links() == [{"type": "link", "from": [color, "RGB"], "to": [out, "Color"]}]
     assert not view.connect_ports(tex, "Texture", out, "Color")          # тип не подходит

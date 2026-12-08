@@ -85,6 +85,10 @@ class NodeItem(QGraphicsItem):
         else:
             super().mousePressEvent(e)
 
+    def mouseMoveEvent(self, e):
+        if not self.view.wire:              # тянут провод — сам узел стоит на месте
+            super().mouseMoveEvent(e)
+
     def mouseReleaseEvent(self, e):
         super().mouseReleaseEvent(e)
         self.view.commit_positions()
