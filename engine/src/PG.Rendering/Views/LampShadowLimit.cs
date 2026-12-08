@@ -10,7 +10,7 @@ namespace PG.Rendering.Views;
 /// </summary>
 public sealed class LampShadowLimit(Scene scene) : IWorldView
 {
-    public const int Lamps = 16;
+    public const int Lamps = 12;       // ещё 4 — лампы внутри светящихся предметов (GlowLamps)
 
     public string Component => "Light";
 

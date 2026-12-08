@@ -35,34 +35,89 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
                 entity.Transform.UpdateWorldMatrix();
                 lamps.Add(LampOf(new ComponentReader(record.Components["Light"]), entity.Transform.WorldMatrix.ToNumerics()));
             }
+        emitters.Clear();
         foreach (var (id, glow) in glowing)
-            if (view.Records.All.ContainsKey(id) && view.Records.IsActive(id) && view.Find(id) is { } entity && view.BoxOf(id) is { } box)
-            {
-                entity.Transform.UpdateWorldMatrix();
-                var world = entity.Transform.WorldMatrix.ToNumerics();
-                var half = Vector3.Abs(box.Extent.ToNumerics());
-                float radius = (half.X * Vector3.TransformNormal(Vector3.UnitX, world).Length() + half.Y * Vector3.TransformNormal(Vector3.UnitY, world).Length() + half.Z * Vector3.TransformNormal(Vector3.UnitZ, world).Length()) / 3;
-                lamps.Add(BakeLamp.Ball(Vector3.Transform(box.Center.ToNumerics(), world), glow, Math.Max(radius, .01f)));
-            }
+        {
+            if (emitters.Count >= GlowLamps.Most) break;
+            if (!view.Records.All.ContainsKey(id) || !view.Records.IsActive(id) || view.Find(id) is not { } entity || view.BoxOf(id) is not { } box) continue;
+            entity.Transform.UpdateWorldMatrix();
+            var world = entity.Transform.WorldMatrix.ToNumerics();
+            AddGlow(box, world, glow, lamps);
+        }
+    }
+
+    /// <summary>Светящийся предмет — это одна лампа посередине, а вытянутый — несколько вдоль него.</summary>
+    private void AddGlow(Stride.Core.Mathematics.BoundingBox box, in Matrix4x4 world, Vector3 glow, List<BakeLamp> lamps)
+    {
+        var (half, extent) = (HalfOf(box, world), Vector3.Abs(box.Extent.ToNumerics()));
+        var (longest, along) = half.X >= half.Y && half.X >= half.Z ? (half.X, Vector3.UnitX * extent.X) : half.Y >= half.Z ? (half.Y, Vector3.UnitY * extent.Y) : (half.Z, Vector3.UnitZ * extent.Z);
+        float second = half.X + half.Y + half.Z - longest - Math.Min(half.X, Math.Min(half.Y, half.Z));
+        int count = Math.Clamp((int)MathF.Round(longest / Math.Max(second, .01f)), 1, Math.Max(1, Math.Min(MostParts, GlowLamps.Most - emitters.Count)));
+        float size = SizeOf(half);
+        for (int i = 0; i < count; i++)
+        {
+            var place = Vector3.Transform(box.Center.ToNumerics() + along * ((2 * i + 1f) / count - 1), world);
+            var lamp = new GlowSource(place, glow * size * size / count, Math.Clamp(size * MathF.Sqrt(Brightest(glow) / Dimmest), size * 4, 60));
+            emitters.Add(lamp);
+            lamps.Add(new BakeLamp(lamp.Place, Vector3.Zero, lamp.Color, lamp.Range, -1, -1));
+        }
+    }
+
+    private const int MostParts = 3;
+
+    /// <summary>Радиус шара с такой же поверхностью: сколько поверхности, столько и света.</summary>
+    private static float SizeOf(Vector3 half) => Math.Max(.01f, MathF.Sqrt((half.X * half.Y + half.Y * half.Z + half.Z * half.X) / 3));
+
+    private const float Dimmest = .005f;                // тусклее глаз не заметит: дальше лампа не светит
+
+    private static float Brightest(Vector3 c) => Math.Max(c.X, Math.Max(c.Y, c.Z));
+
+    /// <summary>Небольшой: лампа внутри его заменит. Пол или стена — нет, они светят через кубики.</summary>
+    private static bool IsSmall(Vector3 half) => Brightest(half) <= MostCompact;
+
+    private const float MostCompact = 2;                // метров от середины до края
+
+    private static Vector3 HalfOf(Stride.Core.Mathematics.BoundingBox box, in Matrix4x4 world) =>
+        Vector3.Abs(box.Extent.ToNumerics()) * new Vector3(Vector3.TransformNormal(Vector3.UnitX, world).Length(), Vector3.TransformNormal(Vector3.UnitY, world).Length(), Vector3.TransformNormal(Vector3.UnitZ, world).Length());
+
+    private readonly List<GlowSource> emitters = [];
+
+    /// <summary>Светящиеся предметы, которым положена настоящая лампа. Обновляется в Lamps.</summary>
+    public IReadOnlyList<GlowSource> Emitters => emitters;
+
+    /// <summary>Самые яркие предметы, светящиеся целиком.</summary>
+    private readonly List<(string Id, Vector3 Glow)> glowing = [];
+
+    /// <summary>Сколько света даёт предмет; ноль, если светится только его часть: окно дома светит через кубики, а не лампой посреди дома.</summary>
+    private Vector3 WholeGlow(ComponentReader c)
+    {
+        var (name, material) = (c.Text("Model", ""), c.Text("Material", ""));
+        if (assets.Model(name) is not { } file) return assets.Look(material) is { } own ? Materials.Glow(own) : default;
+        var all = assets.MaterialsOf(name, file, material, new ComponentReader(c.Json("Materials"))).Select(assets.Materials.Glow).ToArray();
+        return all.Length > 0 && all.All(g => g != Vector3.Zero) ? all.Aggregate(Vector3.Zero, (sum, g) => sum + g) / all.Length : default;
+    }
+
+    private void ChooseGlowing()
+    {
+        glowing.Clear();
+        var found = new List<(string Id, Vector3 Glow, float Power)>();
+        foreach (var (id, record) in view.Records.With("MeshRenderer"))
+        {
+            if (!view.Records.IsActive(id) || view.Find(id) is not { } entity || WholeGlow(new ComponentReader(record.Components["MeshRenderer"])) is var glow && glow == Vector3.Zero || view.BoxOf(id) is not { } box) continue;
+            entity.Transform.UpdateWorldMatrix();
+            var half = HalfOf(box, entity.Transform.WorldMatrix.ToNumerics());
+            if (IsSmall(half)) found.Add((id, glow, Brightest(glow) * SizeOf(half) * SizeOf(half)));
+        }
+        glowing.AddRange(found.OrderByDescending(f => f.Power).Take(GlowLamps.Most).Select(f => (f.Id, f.Glow)));
     }
 
     /// <summary>Что собрали: по три точки, цвету и свечению на треугольник.</summary>
     private sealed record Surfaces(List<Vector3> Points, List<Vector3> Colors, List<Vector3> Glows);
 
-    /// <summary>Движущиеся предметы, которые светятся сами.</summary>
-    private readonly List<(string Id, Vector3 Glow)> glowing = [];
-
-    private Vector3 GlowOf(ComponentReader c)
-    {
-        var (name, material) = (c.Text("Model", ""), c.Text("Material", ""));
-        if (assets.Model(name) is not { } file) return assets.Look(material) is { } own ? Materials.Glow(own) : default;
-        var all = assets.MaterialsOf(name, file, material, new ComponentReader(c.Json("Materials")));
-        return all.Aggregate(Vector3.Zero, (sum, m) => sum + assets.Materials.Glow(m)) / Math.Max(1, all.Length);
-    }
-
     public BakeScene Collect()
     {
-        glowing.Clear();
+        ChooseGlowing();
+        var lit = glowing.Select(g => g.Id).ToHashSet();          // их прямой свет считают лампы: в кубики они не идут
         var (to, lamps) = (new Surfaces([], [], []), new List<BakeLamp>());
         Func<Vector3, Vector3> sky = _ => Vector3.Zero;
         foreach (var (id, record) in view.Records.All)
@@ -74,8 +129,7 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
             if (record.Components.TryGetValue("Light", out var lamp)) lamps.Add(LampOf(new ComponentReader(lamp), world));
             if (record.Components.TryGetValue("Terrain", out var land) && lands.GridOf(entity) is { } grid) AddLand(grid, new ComponentReader(land), world, to);
             if (!record.Components.TryGetValue("MeshRenderer", out var mesh)) continue;
-            if (!Moving.Any(record.Components.ContainsKey)) AddMesh(new ComponentReader(mesh), world, to);
-            else if (GlowOf(new ComponentReader(mesh)) is var glow && glow != Vector3.Zero) glowing.Add((id, glow));
+            if (!lit.Contains(id) && !Moving.Any(record.Components.ContainsKey)) AddMesh(new ComponentReader(mesh), world, to);
         }
         return new BakeScene([.. to.Points], [.. to.Colors], lamps, sky, [.. to.Glows]);
     }

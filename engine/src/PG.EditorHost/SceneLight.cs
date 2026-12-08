@@ -9,10 +9,12 @@ using PG.Rendering.Views;
 namespace PG.EditorHost;
 
 /// <summary>Отражённый свет сцены: следит, когда его пересчитать, и запекает по просьбе редактора.</summary>
-public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView lands, LightProbesView baked, ProbeLight probes, LiveLight live, Messages messages)
+public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView lands, GlowLamps glow, LightProbesView baked, ProbeLight probes, LiveLight live, Messages messages)
 {
     private const double Calm = .4;                         // секунд тишины, прежде чем заново разложить сцену на кубики
-    private const int MostLive = 60_000, MostBaked = 200_000;       // точек; больше — слишком долго
+    private const float Adapting = .05f;                    // какую часть разницы догонять за кадр
+    private const int MostBaked = 200_000;                  // точек; больше — слишком долго
+    private const float CubesPerStep = 2;                   // сколько кубиков на шаг точек
 
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly SceneBaker baker = new(view, assets, lands);
@@ -22,6 +24,16 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
     private int building;
     private CancellationTokenSource? baking;
 
+    /// <summary>Насколько светло вокруг камеры: 1 — как под открытым небом.</summary>
+    public System.Numerics.Vector3 Around { get; private set; } = System.Numerics.Vector3.One;
+
+    private void LookAround(bool alive, System.Numerics.Vector3 eye)
+    {
+        var now = scene is null || cells.Length == 0 ? System.Numerics.Vector3.One : EyeLight.Around(cells, eye, scene.Sky);
+        Around = alive ? System.Numerics.Vector3.Lerp(Around, now, Adapting) : now;       // в игре — плавно: вышли из пещеры, туман не мигнёт
+    }
+
+    /// <summary>Сцену поправили.</summary>
     public void SceneChanged() => changed = clock.Elapsed.TotalSeconds;
 
     /// <summary>В «Настройках» могли выключить живой свет.</summary>
@@ -36,39 +48,69 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
     }
 
     /// <summary>Раз в кадр. Кубики пересчитываются в стороне, когда сцену перестали менять; лампы — каждый кадр. alive — идёт игра.</summary>
-    public void Follow(bool alive)
+    /// <remarks>eye — где камера: слои точек едут за ней.</remarks>
+    public void Follow(bool alive, System.Numerics.Vector3 eye)
     {
         baked.Update();
         while (finished.TryDequeue(out var ready)) ready();
-        if (baked.Realtime is not { } box || !Quality.Now.LiveLight) return;
+        if (baked.Realtime is not { } box || !Quality.Now.LiveLight)
+        {
+            (scene, cells, cubes) = (null, [], []);
+            Around = System.Numerics.Vector3.One;
+            glow.Show([]);
+            return;
+        }
+        LookAround(alive, eye);
         baker.Lamps(lamps);
         live.Light(lamps);
+        glow.Show(baker.Emitters);
         live.Quick = !alive;            // в редакторе кадры редки: свету надо успеть за несколько
         double now = clock.Elapsed.TotalSeconds;
         if (baked.Changed) changed = now - Calm;
         baked.Changed = false;
-        if (!alive && (changed is not null || building == 1 || live.Unsettled)) messages.Send(new { type = "again", soon = true });
-        if (changed is null || now - changed < Calm || Interlocked.Exchange(ref building, 1) == 1) return;
-        changed = null;
-        Build(box.Entity, box.Settings);
+        box.Entity.Transform.UpdateWorldMatrix();
+        var size = SceneBaker.SizeOf(box.Settings);
+        var low = box.Entity.Transform.WorldMatrix.TranslationVector.ToNumerics() - size / 2;
+        var plan = Cascades.Plan(low, size, Math.Max(.1f, box.Settings.Float("Step", 1)), eye);
+        probes.ShowLive(plan, Math.Max(0, box.Settings.Float("Power", 1)));
+        bool edited = changed is not null && now - changed >= Calm;
+        bool moved = scene is not null && !Covers(cubes, plan);
+        if ((edited || moved) && Interlocked.Exchange(ref building, 1) == 0)
+        {
+            if (edited || scene is null) scene = baker.Collect();
+            if (edited) changed = null;
+            Build(scene, plan, box.Settings);
+        }
+        if (!alive && (changed is not null || building == 1 || !finished.IsEmpty || live.Unsettled)) messages.Send(new { type = "again", soon = true });
     }
 
-    /// <summary>Разложить сцену на цветные кубики.</summary>
-    private void Build(Stride.Engine.Entity box, ComponentReader c)
+    private BakeScene? scene;                               // сцена на момент последней правки: камера едет, а она та же
+    private Cascade[] cubes = [];                           // для каких слоёв разложены кубики
+    private ColorCells[] cells = [];
+
+    /// <summary>Кубики разложены с запасом: пока слой не отъехал дальше, они годятся.</summary>
+    private static bool Covers(Cascade[] cubes, Cascade[] plan) => cubes.Length == plan.Length && cubes.Zip(plan).All(p => p.First.SameLattice(p.Second)
+        && Math.Max(Math.Abs(p.First.FirstX - p.Second.FirstX), Math.Max(Math.Abs(p.First.FirstY - p.Second.FirstY), Math.Abs(p.First.FirstZ - p.Second.FirstZ))) <= Spare);
+
+    private static ColorCells Cubes(BakeScene from, Cascade layer, float spare, float cube) =>
+        ColorCells.Make(from, layer.Start - new System.Numerics.Vector3(spare), layer.Size + new System.Numerics.Vector3(spare * 2), cube);
+
+    private const int Spare = 4;                            // на сколько точек кубиков больше с каждой стороны
+
+    /// <summary>Разложить сцену на цветные кубики: вокруг каждого слоя точек свой набор.</summary>
+    private void Build(BakeScene from, Cascade[] plan, ComponentReader c)
     {
-        var grid = SceneBaker.GridOf(box, c, MostLive);
-        var (scene, size, power) = (baker.Collect(), new System.Numerics.Vector3(grid.X - 1, grid.Y - 1, grid.Z - 1) * grid.Step, Math.Max(0, c.Float("Power", 1)));
-        int rays = (int)Math.Clamp(c.Float("LiveRays", 32), 8, 256), each = (int)Math.Clamp(c.Float("PointsPerFrame", 512), 64, 8192);
+        int rays = (int)Math.Clamp(c.Float("LiveRays", 64), 8, 256), each = (int)Math.Clamp(c.Float("PointsPerFrame", 512), 64, 8192);
         Task.Run(() =>
         {
             try
             {
-                var cells = ColorCells.Make(scene, grid.Start, size, grid.Step / 2);
+                var made = plan.Select(layer => Cubes(from, layer, plan.Length > 1 ? Spare * layer.Step : 0, layer.Step / CubesPerStep)).ToArray();
                 finished.Enqueue(() =>
                 {
                     if (baked.Realtime is null) return;
-                    probes.ShowLive(grid, power);
-                    live.Show(grid, cells, rays, each);
+                    (cubes, cells) = (plan, made);
+                    live.Show(made, rays, each);
                 });
             }
             finally
@@ -86,14 +128,14 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         if (!request.Bool("on", true) || assets.Folder is not { } folder || !view.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue("LightProbes", out var json)) return;
         var c = new ComponentReader(json);
         var grid = SceneBaker.GridOf(view.Find(id)!, c, MostBaked);
-        var scene = new SceneBaker(view, assets, lands).Collect();
+        var all = new SceneBaker(view, assets, lands).Collect();
         int rays = (int)Math.Clamp(c.Float("Rays", 256), 16, 8192), bounces = (int)Math.Clamp(c.Float("Bounces", 3), 1, 8);
         var stop = (baking = new CancellationTokenSource()).Token;
         Task.Run(() =>
         {
             try
             {
-                var found = new LightBaker(scene).Bake(grid, rays, bounces, part => messages.Send(new { type = "bake", id, part }), stop);
+                var found = new LightBaker(all).Bake(grid, rays, bounces, part => messages.Send(new { type = "bake", id, part }), stop);
                 ProbeFile.Write(Path.Combine(folder, file), grid, found);
                 messages.Send(new { type = "bake", id, file, part = 1 });
             }

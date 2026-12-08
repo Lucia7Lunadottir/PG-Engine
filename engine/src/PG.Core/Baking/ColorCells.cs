@@ -8,12 +8,25 @@ public sealed record ColorCells(Vector3 Start, int X, int Y, int Z, float Size, 
 {
     public const int Most = 1 << 20;
 
+    [ThreadStatic] private static (Vector3[] Sums, Vector3[] Shines, int[] Counts) draft;
+
+    /// <summary>Чистые черновики. Одни и те же: камера едет, кубики считают часто, а это десятки мегабайт мусора.</summary>
+    private static (Vector3[], Vector3[], int[]) Draft(int size)
+    {
+        if (draft.Counts is null || draft.Counts.Length < size) draft = (new Vector3[size], new Vector3[size], new int[size]);
+        Array.Clear(draft.Sums, 0, size);
+        Array.Clear(draft.Shines, 0, size);
+        Array.Clear(draft.Counts, 0, size);
+        return draft;
+    }
+
     public static ColorCells Make(BakeScene scene, Vector3 low, Vector3 size, float cell)
     {
         while (size.X / cell * (size.Y / cell) * (size.Z / cell) > Most * .9f) cell *= 1.1f;
         (low, size) = (low - new Vector3(cell * 2), size + new Vector3(cell * 4));       // пол бывает ровно на границе
         int x = Math.Max(1, (int)MathF.Ceiling(size.X / cell)), y = Math.Max(1, (int)MathF.Ceiling(size.Y / cell)), z = Math.Max(1, (int)MathF.Ceiling(size.Z / cell));
-        var (sums, shines, counts) = (new Vector3[x * y * z], new Vector3[x * y * z], new int[x * y * z]);
+        int total = x * y * z;
+        var (sums, shines, counts) = Draft(total);
         var high = low + new Vector3(x, y, z) * cell;
         for (int t = 0; t < scene.Colors.Length; t++)
         {
@@ -35,8 +48,8 @@ public sealed record ColorCells(Vector3 Start, int X, int Y, int Z, float Size, 
                     counts[cellAt]++;
                 }
         }
-        var (cells, glows) = (new uint[counts.Length], new uint[counts.Length]);
-        for (int i = 0; i < cells.Length; i++)
+        var (cells, glows) = (new uint[total], new uint[total]);
+        for (int i = 0; i < total; i++)
         {
             if (counts[i] == 0) continue;
             var color = Vector3.Clamp(sums[i] / counts[i], Vector3.Zero, Vector3.One) * 255;
@@ -47,6 +60,8 @@ public sealed record ColorCells(Vector3 Start, int X, int Y, int Z, float Size, 
     }
 
     private const int Middle = 128;
+
+    public static Vector3 Unpack(uint p) => p == 0 ? Vector3.Zero : new Vector3(p & 255, p >> 8 & 255, p >> 16 & 255) / 255 * MathF.Pow(2, (int)(p >> 24) - Middle);
 
     /// <summary>Свечение бывает куда ярче единицы, поэтому к цвету хранится общий множитель.</summary>
     public static uint Pack(Vector3 light)

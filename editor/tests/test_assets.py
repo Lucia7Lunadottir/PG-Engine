@@ -341,7 +341,7 @@ def test_file_from_outside_is_copied_when_dropped_on_a_field(win, tmp_path):
 # --- слоты материалов и материалы прямо в «Свойствах» объекта ---------------------------------------
 def block(win, key, name):
     """Поле материала под компонентами объекта."""
-    return next(e for k, card in win.inspector.materials.cards if k == key for p, e in card.editors if p[-1] == name)
+    return next(e for card in win.inspector.materials.cards if card.key == key for part in card.fields for p, e in part.editors if p[-1] == name)
 
 
 def slots_of(win):
@@ -358,11 +358,18 @@ def test_model_shows_all_its_materials(project, tmp_path, painted_glb):  # noqa:
     material = next(e for p, e in win.inspector.editors if p[-1] == "Material")
     assert not material.isVisibleTo(win.inspector)               # один общий слот тут только путал бы
     body, skin = "Materials/Pony/Body.pgmat", "Materials/Pony/Skin.pgmat"
-    assert list(dict.fromkeys(k for k, _c in win.inspector.materials.cards)) == [body, skin]
+    assert [c.key for c in win.inspector.materials.cards] == [body, skin]
+    first, second = win.inspector.materials.cards                # несколько материалов: свёрнуты, и каждый открывается сам по себе
+    assert first.body.isHidden() and second.body.isHidden()
+    second.arrow.click()
+    assert first.body.isHidden() and not second.body.isHidden()
+    win.doc.select("scene", [])
+    win.doc.select("scene", [pony])
+    assert [c.body.isHidden() for c in win.inspector.materials.cards] == [True, False]           # выбор помнится
     (tmp_path / "Gold.pgmat").write_text('{"Color": "#ffcc00"}')
     editor.slots["Body"].edited.emit("Gold.pgmat")
     assert win.doc.data["scene"][pony]["components"]["MeshRenderer"]["Materials"] == {"Body": "Gold.pgmat"}
-    assert slots_of(win).slots["Body"].button.text() == "Gold.pgmat" and [k for k, _c in win.inspector.materials.cards] == ["Gold.pgmat", skin]
+    assert slots_of(win).slots["Body"].button.text() == "Gold.pgmat" and [c.key for c in win.inspector.materials.cards] == ["Gold.pgmat", skin]
     slots_of(win).slots["Body"].edited.emit("")                  # убрали — снова как у модели
     assert win.doc.data["scene"][pony]["components"]["MeshRenderer"]["Materials"] == {} and slots_of(win).slots["Body"].button.text() == "Body.pgmat"
     win.doc.patch("x", "scene", pony, ["components", "MeshRenderer", "Material"], "Gold.pgmat")    # общий материал: виден, чтобы его можно было убрать

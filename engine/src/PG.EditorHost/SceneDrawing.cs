@@ -25,6 +25,7 @@ public sealed class SceneDrawing
     private readonly Occlusion occlusion;
     private readonly CalmShadows shadows;
     private readonly Mirrors mirrors;
+    private readonly FogView fog;
     private readonly bool hidesBehindWalls;
 
     /// <summary>hidesBehindWalls — не рисовать тех, кто за стеной.</summary>
@@ -51,7 +52,7 @@ public sealed class SceneDrawing
         ]);
         Particles.Find = id => View.Find(id);
         faces = new SceneFaces(View);
-        Light = new SceneLight(View, assets, lands, baked, probes, live, messages);
+        Light = new SceneLight(View, assets, lands, new GlowLamps(scene), baked, probes, live, messages);
 
         Compositor = GraphicsCompositorHelper.CreateDefault(true);
         occlusion = GpuAnimationFeature.AddTo(Compositor, probes, live);
@@ -64,7 +65,8 @@ public sealed class SceneDrawing
         shadows = Calm(Compositor);
         mirrors = new Mirrors(device, scene, View, assets, Compositor, forward, occlusion, shadows, gizmos);
         forward.LightShafts = new Stride.Rendering.Images.LightShafts();
-        View.UseWorldViews([new FogView(effects.Inner), new PostProcessingView(forward), new LampShadowLimit(scene)]);
+        fog = new FogView(effects.Inner);
+        View.UseWorldViews([fog, new PostProcessingView(forward), new LampShadowLimit(scene)]);
         HideBehindWalls();
     }
 
@@ -83,7 +85,8 @@ public sealed class SceneDrawing
         assets.Materials.Tick(time);
         grass.Update();
         Particles.Update(passed);
-        Light.Follow(alive);
+        Light.Follow(alive, eye.ToNumerics());
+        fog.Light(Light.Around);
         lands.Update(eye, camera.VerticalFieldOfView, picture.Height);
         faces.Update();
         shadows.Every = alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие

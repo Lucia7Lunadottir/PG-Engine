@@ -30,6 +30,7 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
     private void ShowPrimitive(Entity entity, string shape, MaterialLook look, bool shadows)
     {
         var material = assets.Materials.Create(look);
+        shadows &= Materials.Glow(look) == System.Numerics.Vector3.Zero;        // светится целиком: иначе закрыл бы тенью собственную лампу
         if (look is { Blend: "Opaque", Graph: null })
         {
             entity.Add(batches.Create(assets.Primitive(shape), [material], shadows));
@@ -43,6 +44,7 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
     private void ShowModel(Entity entity, LoadedModel file, ModelSettings settings, MaterialLook? own, ComponentReader slots, bool shadows, Func<MaterialLook?, MaterialLook?> mine)
     {
         var looks = file.Parts.Select(part => assets.PartLook(part, settings, own, slots) is { } look ? ReferenceEquals(look, own) ? look : mine(look) : null).ToArray();
+        shadows &= !file.Parts.Select((part, i) => looks[i] is { } l ? Materials.Glow(l) : assets.Materials.Glow(part.Material)).All(g => g != System.Numerics.Vector3.Zero);
         if (file.Poses is not null)
         {
             entity.Add(batches.Create(file, file.Parts.Select((part, i) => looks[i] is { } l ? assets.Materials.Create(l) : part.Material).ToArray(), shadows));

@@ -14,6 +14,11 @@ def _camera(old):
     return new
 
 
+def _light(old):
+    """До 09.12.2026 Plasma называлась Realtime."""
+    return {**old, "Mode": "Plasma"} if old.get("Mode") == "Realtime" else old
+
+
 def _sound(old):
     """Первый день звука: кривая называлась иначе и была слишком крутой."""
     return {**old, "Rolloff": "Smooth"} if old.get("Rolloff") == "Logarithmic" else old
@@ -33,7 +38,7 @@ def _particles(old):
             "SizeOverLife": [[0.0, 1.0], [1.0, round(float(old.get("EndSize", .05)) / size, 4) if size > 0 else 1.0]]}
 
 
-BY_COMPONENT = {"ParticleSystem": _particles, "VirtualCamera": _camera, "AudioSource": _sound}
+BY_COMPONENT = {"LightProbes": _light, "ParticleSystem": _particles, "VirtualCamera": _camera, "AudioSource": _sound}
 
 
 def upgrade(name, values):

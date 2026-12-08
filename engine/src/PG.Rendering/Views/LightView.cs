@@ -71,6 +71,7 @@ public sealed class LightView(GraphicsDevice device) : IComponentView
     {
         var sun = new LightDirectional { Color = color };
         sun.Shadow.Enabled = shadows;
+        sun.Shadow.BiasParameters.DepthBias = .003f;            // обычные .01 пропускали солнце в комнату у края крыши
         sun.Shadow.Size = Quality.Now.Shadows == "Low" ? LightShadowMapSize.Medium : LightShadowMapSize.Large;      // четверть карты теней: LampShadowLimit
         sun.Shadow.Filter = new LightShadowMapFilterTypePcf { FilterSize = LightShadowMapFilterTypePcfSize.Filter5x5 };
         return sun;

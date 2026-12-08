@@ -3,7 +3,7 @@ import json
 
 import pytest
 from PyQt6.QtCore import QObject
-from PyQt6.QtGui import QColor
+from PyQt6.QtGui import QColor, QVector3D
 
 from pg_editor.app.baking import BakeActions
 from pg_editor.core import presets
@@ -97,7 +97,7 @@ def settle(engine):
 def test_live_light_follows_the_scene(real, tmp_path, model):    # noqa: F811
     room(real, tmp_path, "#ff0000", model)
     plain = below(real)
-    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Realtime")
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Plasma")
     settle(real)
     red = below(real)
     assert red[0] / red[1] > plain[0] / plain[1] * 1.15, (plain, red)
@@ -127,7 +127,7 @@ def test_glowing_material_lights_the_room_without_baking(real, tmp_path, model):
     real.doc.patch("x", "scene", "s", ["components", "Sky", "Intensity"], 0.0)
     shoot(real, OrbitCamera())
     dark = below(real)
-    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Realtime")
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Plasma")
     settle(real)
     lit = below(real)
     assert lit[0] > dark[0] + 40 and lit[0] > 2 * lit[1], (dark, lit)
@@ -144,7 +144,7 @@ def test_glowing_material_lights_the_room_without_baking(real, tmp_path, model):
 @built
 def test_live_light_does_not_tremble(real, tmp_path):           # noqa: F811
     room(real, tmp_path, "#ff8030")
-    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Realtime")
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Plasma")
     for _ in range(14):
         settle(real)
     seen = [below(real)[0] for _ in range(20)]
@@ -163,9 +163,14 @@ def test_glow_is_refreshed_in_the_editor(real, tmp_path, change):       # noqa: 
     for item, path in (("l", ["components", "Light", "Intensity"]), ("s", ["components", "Sky", "Intensity"])):
         real.doc.patch("x", "scene", item, path, 0.0)
     if change == "moving":
-        real.doc.patch("x", "scene", "f", ["components", "RigidBody"], {})
-        real.doc.patch("x", "scene", "f", ["components", "Transform", "Scale"], [.4, .4, .4])
-    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Realtime")
+        ball = presets.make(real.doc, "sphere")
+        ball["components"].update(RigidBody={})
+        ball["components"]["MeshRenderer"]["Material"] = "G.pgmat"
+        ball["components"]["Transform"]["Position"] = [0, .6, 2.2]
+        floor = real.doc.copy("scene", "f")
+        floor["components"]["MeshRenderer"]["Material"] = ""
+        real.doc.edit("x", "scene", {"f": floor, "ball": ball})
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Plasma")
     settle(real)
     dark, asked = below(real), []
     real.again.connect(asked.append)
@@ -199,3 +204,99 @@ def test_material_changes_the_surface_of_its_shader(real, tmp_path):    # noqa: 
     real.refresh_files()
     color = middle(show(real, tmp_path, Material="G.pgmat"))
     assert color.red() > 100 > color.green()
+
+
+def glowing_room(engine, folder, size):
+    """Её комната: закрытая, внутри светится красный шар. size — коробка света."""
+    parts = {"f": ([0, -.5, 0], [9, 1, 9]), "t": ([0, 4.5, 0], [9, 1, 9]), "a": ([-4.5, 2, 0], [1, 6, 9]), "b": ([4.5, 2, 0], [1, 6, 9]), "c": ([0, 2, -4.5], [9, 6, 1]), "d": ([0, 2, 4.5], [9, 6, 1])}
+    items = {}
+    for key, (pos, scale) in parts.items():
+        item = items[key] = presets.make(engine.doc, "cube")
+        item["components"]["Transform"].update(Position=pos, Scale=scale)
+        item["components"]["MeshRenderer"]["Color"] = "#ffffff"
+    (folder / "Glow.pgmat").write_text(json.dumps({"Color": "#000000", "Emission": "#ff0000", "EmissionPower": 8.0}))
+    ball, sky, probes = (presets.make(engine.doc, p) for p in ("sphere", "sky", "light_probes"))
+    ball["components"]["Transform"]["Position"] = [0, 1, 0]
+    ball["components"]["MeshRenderer"]["Material"] = "Glow.pgmat"
+    probes["components"]["LightProbes"].update(Mode="Plasma", Size=size, Step=1)
+    probes["components"]["Transform"]["Position"] = [0, 2, 0]
+    engine.project = str(folder)
+    engine.doc.reset({"scene": {**items, "o": ball, "s": sky, "p": probes}}, str(folder / "Main.pgscene"))
+    camera = OrbitCamera()
+    camera.target, camera.distance, camera.yaw, camera.pitch = QVector3D(0, 2, 0), 3.0, 0.0, 10.0
+    return camera
+
+
+def film(engine, camera, n, step=0.0):
+    """Кадры подряд; step — на сколько едет камера."""
+    for _ in range(n):
+        camera.target = camera.target + QVector3D(step, 0, 0)
+        pause(15)
+        yield shoot(engine, camera, 1)
+
+
+@built
+@pytest.mark.parametrize("size", [[9, 6, 9], [500, 250, 500]])
+def test_plasma_works_in_a_box_of_any_size(real, tmp_path, size):       # noqa: F811
+    camera = glowing_room(real, tmp_path, size)
+    *_, image = film(real, camera, 60)
+    wall = image.pixelColor(60, 120)
+    assert wall.red() > 60 and wall.red() > 2.5 * wall.blue(), wall.getRgb()        # красная от шара, и голубое небо сквозь стены не сочится
+
+
+@built
+def test_closed_room_without_lamps_is_black(real, tmp_path):     # noqa: F811
+    camera = glowing_room(real, tmp_path, [500, 250, 500])
+    real.doc.patch("x", "scene", "o", ["active"], False)
+    *_, image = film(real, camera, 90)
+    bright = [(x, y) for x in range(20, 380, 12) for y in range(40, 280, 12) if image.pixelColor(x, y).lightness() > 6]
+    assert len(bright) <= 2, bright                             # на шве стен бывает точка: сглаживание заглядывает за угол
+
+
+@built
+def test_light_does_not_jump_when_the_camera_moves(real, tmp_path):     # noqa: F811
+    """Слой точек переезжает за камерой, а картинка меняется плавно: ни чёрных квадратов, ни вспышек."""
+    camera = glowing_room(real, tmp_path, [500, 250, 500])
+    camera.distance, camera.yaw = 1.0, 180.0
+    list(film(real, camera, 120))
+
+    def patch(image, x, y):
+        found = [image.pixelColor(x + i, y + k).red() for i in range(0, 20, 4) for k in range(0, 20, 4)]
+        return sum(found) / len(found)
+    places = [(x, y) for x in range(20, 380, 40) for y in range(60, 200, 35)]
+    before, worst = None, 0
+    for image in film(real, camera, 65, .04):                   # два с половиной метра: слой переедет дважды, а камера ещё в комнате
+        now = [patch(image, *at) for at in places]
+        if before:
+            same = [abs(a - b) for a, b in zip(now, before) if max(a, b) < 180]         # сам шар едет по экрану, это не скачок света
+            worst = max(worst, sum(same) / max(1, len(same)))
+        before = now
+    assert worst < 2, worst
+
+
+@built
+def test_fog_is_dark_in_a_dark_room(real, tmp_path):            # noqa: F811
+    room(real, tmp_path, "#808080")
+    fog = presets.make(real.doc, "fog")
+    fog["components"]["VolumetricFog"].update(Color="#ffffff", Density=.5, Start=0)
+    box = presets.make(real.doc, "cube")
+    box["components"]["Transform"].update(Position=[0, 3, 0], Scale=[30, .5, 30])
+    walls = [presets.make(real.doc, "cube") for _ in range(4)]
+    for item, (pos, scale) in zip(walls, (([15, 1, 0], [1, 8, 30]), ([-15, 1, 0], [1, 8, 30]), ([0, 1, 15], [30, 8, 1]), ([0, 1, -15], [30, 8, 1]))):
+        item["components"]["Transform"].update(Position=pos, Scale=scale)
+    floor = presets.make(real.doc, "cube")
+    floor["components"]["Transform"].update(Position=[0, -1, 0], Scale=[30, .5, 30])
+    probes = real.doc.copy("scene", "p")
+    probes["components"]["LightProbes"].update(Mode="Plasma", Size=[40, 10, 40])
+    real.doc.edit("x", "scene", {"fog": fog, "p": probes, "c": None})
+    camera = OrbitCamera()
+    camera.target, camera.distance, camera.pitch = QVector3D(0, 1.5, 0), 4.0, 5.0
+
+    def bright():
+        for _ in range(60):
+            pause(20)
+            image = shoot(real, camera, 1)
+        return sum(image.pixelColor(x, y).lightness() for x in range(0, 400, 20) for y in range(0, 300, 20)) / 300
+    outside = bright()
+    real.doc.edit("x", "scene", {"roof": box, "under": floor, **{f"w{n}": w for n, w in enumerate(walls)}})
+    assert bright() < outside * .5, outside

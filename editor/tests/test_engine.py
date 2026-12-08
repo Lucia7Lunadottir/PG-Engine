@@ -13,6 +13,7 @@ from pg_editor.core.document import Document
 from pg_editor.engine import link, process
 from pg_editor.scene.camera import OrbitCamera, Projector
 
+KEPT = 4                            # сколько последних кадров помнить
 built = pytest.mark.skipif(not process.HOST.exists(), reason="движок не собран: engine/build.sh")
 
 
@@ -34,7 +35,12 @@ def real():
     doc = Document()
     engine = link.EngineLink(doc)
     frames, lost = [], []
-    engine.frame.connect(lambda image: frames.append(image.copy()))     # память общая: следующий кадр её перепишет
+
+    def keep(image):
+        frames.append(image.copy())         # память общая: следующий кадр её перепишет
+        if len(frames) > KEPT:
+            frames[-KEPT - 1] = None        # кадр Full HD — 8 МБ: тысяча таких съела бы всю память компьютера
+    engine.frame.connect(keep)
     engine.lost.connect(lost.append)
     engine.start()
     wait(lambda: engine.alive or lost)
@@ -171,7 +177,12 @@ def test_crash_between_frames_recovers(tmp_path, monkeypatch):
                 print(json.dumps({"type": "frame", "width": m["width"], "height": m["height"]}), flush=True)
     """)
     frames, ready = [], []
-    engine.frame.connect(lambda image: frames.append(image.copy()))     # память общая: следующий кадр её перепишет
+
+    def keep(image):
+        frames.append(image.copy())         # память общая: следующий кадр её перепишет
+        if len(frames) > KEPT:
+            frames[-KEPT - 1] = None        # кадр Full HD — 8 МБ: тысяча таких съела бы всю память компьютера
+    engine.frame.connect(keep)
     engine.ready.connect(ready.append)
     engine.start()
     wait(lambda: engine.alive)
@@ -194,7 +205,12 @@ def test_many_requests_collapse_to_last(tmp_path):
                 print(json.dumps({"type": "frame", "width": m["width"], "height": m["height"]}), flush=True)
     """)
     frames = []
-    engine.frame.connect(lambda image: frames.append(image.copy()))     # память общая: следующий кадр её перепишет
+
+    def keep(image):
+        frames.append(image.copy())         # память общая: следующий кадр её перепишет
+        if len(frames) > KEPT:
+            frames[-KEPT - 1] = None        # кадр Full HD — 8 МБ: тысяча таких съела бы всю память компьютера
+    engine.frame.connect(keep)
     engine.start()
     wait(lambda: engine.alive)
     for w in range(10, 60):

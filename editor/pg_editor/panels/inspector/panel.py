@@ -34,7 +34,7 @@ class InspectorPanel(QScrollArea):
     def __init__(self, doc):
         super().__init__()
         self.doc, self.section, self.ids, self.project = doc, "scene", [], None
-        self.materials = None               # материалы выделенного объекта
+        self.materials, self.material_folds = None, {}      # материалы выделенного объекта; какие свёрнуты
         self.point_at = None                # показать, на что указывает ссылка: (где искать, ключ)
         self.extensions = None              # расширения на C#: рисуют своё под полями компонента
         self.folded_headers = set()         # свёрнутые разделы компонентов

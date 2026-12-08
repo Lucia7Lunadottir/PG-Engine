@@ -13,8 +13,8 @@ public static class PgLiveKeys
 {
     public static readonly ValueParameterKey<Vector4> Grid = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Counts = ParameterKeys.NewValue<Vector4>();
-    public static readonly ValueParameterKey<Vector4> Box = ParameterKeys.NewValue<Vector4>();
-    public static readonly ValueParameterKey<Vector4> Cubes = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> First = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Scene = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Turn = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Top = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Horizon = ParameterKeys.NewValue<Vector4>();
@@ -26,99 +26,166 @@ public static class PgLiveKeys
 }
 
 /// <summary>
-/// Живой отражённый свет: сцена — цветные кубики, по ним видеокарта пускает лучи. За кадр обновляется только часть точек,
-/// поэтому цена кадра всегда одна и та же, а свет догоняет перемены за доли секунды.
+/// Plasma — живой отражённый свет: сцена — цветные кубики, по ним видеокарта пускает лучи из световых точек (ProbeLight).
+/// За кадр обновляется только часть точек, поэтому цена кадра всегда одна и та же, а свет догоняет перемены за доли секунды.
 /// </summary>
 public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
 {
-    private const int GroupSize = 64, MostLamps = 32;
+    private const int GroupSize = 64, MostLamps = 32, LampRows = 3, VolumeRows = 2;
     // сколько нового берём за раз: меньше — ровнее, больше — быстрее. Пока что-то меняется — Fresh, дальше всё меньше, до Calm: иначе свет дрожал бы
-    private const float Fresh = .15f, Calm = .02f, Slowing = 6f;
+    private const float Fresh = .15f, Calm = .005f, Slowing = 3f, QuickFresh = .3f;
+    private const int QuickRounds = 12, QuickFrames = 2, QuickFramesFar = 16;         // редактор: сколько раз обойти все точки и за сколько кадров один обход
+    private const int RoundFrames = 32;                          // игра: за сколько кадров обойти все слои
+
+    /// <summary>Где остановились в слое.</summary>
+    private sealed class Walk
+    {
+        public int First;               // с какой точки продолжить
+        public long Done;               // сколько точек обновлено с последней перемены
+        public bool Round;              // все точки посчитаны хоть раз
+        public long Owed;               // сколько ещё точек обновить после переезда слоя
+    }
 
     private ComputeEffectShader? shader;
-    private ProbeGrid grid;
-    private ColorCells? cells;
+    private ColorCells[] volumes = [];
     private Buffer? cellBuffer, glowBuffer, lampBuffer;
+    private Walk[] walks = [];
+    private Cascade[] seen = [];
     private IReadOnlyList<BakeLamp> lamps = [];
     private readonly List<BakeLamp> lampsBefore = [];
     private readonly Row[] skyBefore = new Row[3];
-    private long shownSince;                    // сколько точек обновлено с последней перемены
-    private int frame, first, done, rays = 32, perFrame = 512;
+    private int frame, rays = 32, perFrame = 512;
 
-    public bool On => cells is not null;
+    public bool On => volumes.Length > 0;
 
     /// <summary>Догонять перемены быстро, за несколько кадров: в редакторе они рисуются не подряд.</summary>
     public bool Quick { get; set; }
 
     /// <summary>Свет ещё меняется: нужны новые кадры.</summary>
-    public bool Unsettled => On && shownSince < (long)grid.Count * QuickRounds;
+    public bool Unsettled => On && (changedCells || walks.Length != light.Layers.Count || walks.Where((w, i) => w.Owed > 0 || w.Done < (long)light.Layers[i].Count * QuickRounds).Any());
 
-    private const int QuickRounds = 16, QuickFrames = 2;         // сколько раз обойти все точки и за сколько кадров один обход
-    private const float QuickFresh = .3f;
-
-    public void Show(ProbeGrid where, ColorCells scene, int raysEach, int probesPerFrame)
+    /// <summary>Сцена кубиками, по одному набору на слой.</summary>
+    public void Show(ColorCells[] scene, int raysEach, int probesPerFrame)
     {
-        bool same = On && where == grid;
-        (grid, cells, rays, perFrame) = (where, scene, raysEach, probesPerFrame);
-        cellBuffer = Buffer.Structured.New(device, scene.Cells);
-        glowBuffer = Buffer.Structured.New(device, scene.Glows);
-        shownSince = 0;
-        if (!same) done = 0;        // первый круг — сразу, без плавности
+        (volumes, rays, perFrame) = (scene, raysEach, probesPerFrame);
+        cellBuffer = Fill(cellBuffer, scene.Select(s => s.Cells));
+        glowBuffer = Fill(glowBuffer, scene.Select(s => s.Glows));
+        changedCells = true;
     }
+
+    private bool changedCells;
+
+    private Buffer Fill(Buffer? now, IEnumerable<uint[]> parts)
+    {
+        var all = parts.SelectMany(p => p).ToArray();
+        if (now is not null && now.ElementCount == all.Length) pending.Add((now, all));
+        else now = Buffer.Structured.New(device, all);
+        return now;
+    }
+
+    /// <summary>Что дослать видеокарте перед кадром: буфер прежнего размера не создаём заново, чтобы не копить мусор в видеопамяти.</summary>
+    private readonly List<(Buffer To, uint[] Data)> pending = [];
 
     public void Light(IReadOnlyList<BakeLamp> all) => lamps = all;
 
-    /// <summary>Лампы или небо поменялись: свет снова должен догонять быстро.</summary>
-    private void Watch()
+    public void Stop()
     {
-        if (lamps.SequenceEqual(lampsBefore) && light.Sky.SequenceEqual(skyBefore)) return;
-        lampsBefore.Clear();
-        lampsBefore.AddRange(lamps);
-        for (int i = 0; i < skyBefore.Length; i++) skyBefore[i] = light.Sky[i];
-        shownSince = 0;
+        (volumes, cellBuffer, glowBuffer) = ([], null, null);
+        pending.Clear();
     }
-
-    private float Part() => done < grid.Count ? 1 : Math.Clamp(Slowing * grid.Count / Math.Max(1, shownSince), Calm, Quick ? QuickFresh : Fresh);
-
-    public void Stop() => (cells, cellBuffer, glowBuffer) = (null, null, null);
 
     /// <summary>Один раз за кадр, перед рисованием.</summary>
     public void Run(RenderDrawContext context)
     {
-        if (cells is not { } scene || light.Live(grid.Count) is not { } probes) return;
-        Watch();
+        if (!On || light.Layers.Count == 0) return;
         var commands = context.CommandList;
-        int count = Math.Min(Quick ? Math.Max(perFrame, grid.Count / QuickFrames + 1) : perFrame, grid.Count), known = Math.Min(MostLamps, lamps.Count);
-        lampBuffer ??= Buffer.New<Row>(device, MostLamps * 3, BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Dynamic);
-        Span<Row> rows = stackalloc Row[MostLamps * 3];
+        foreach (var (to, data) in pending)
+        {
+            to.SetData(commands, data);
+            commands.ResourceBarrierTransition(to, BarrierLayout.ShaderResource);
+        }
+        pending.Clear();
+        Watch();
+        int known = SendLamps(commands);
+        shader ??= new ComputeEffectShader(context.RenderContext) { ShaderSourceName = "PgLive", ThreadNumbers = new Int3(GroupSize, 1, 1) };
+        var set = shader.Parameters;
+        set.Set(PgLiveKeys.Top, Dim(light.Sky[0]));
+        set.Set(PgLiveKeys.Horizon, Dim(light.Sky[1]));
+        set.Set(PgLiveKeys.Ground, Dim(light.Sky[2]));
+        set.Set(PgLiveKeys.Cells, cellBuffer!);
+        set.Set(PgLiveKeys.Glows, glowBuffer!);
+        set.Set(PgLiveKeys.Lamps, lampBuffer!);
+        set.Set(PgLiveKeys.Probes, light.Buffer);
+        for (int i = 0; i < light.Layers.Count; i++) Run(context, i, known);
+        commands.ResourceBarrierTransition(light.Buffer, BarrierLayout.ShaderResource);
+        frame++;
+    }
+
+    private void Run(RenderDrawContext context, int index, int knownLamps)
+    {
+        var (layer, walk, set) = (light.Layers[index], walks[index], shader!.Parameters);
+        set.Set(PgLiveKeys.Grid, new Vector4(layer.Start.ToStride(), layer.Step));
+        set.Set(PgLiveKeys.Counts, new Vector4(layer.X, layer.Y, layer.Z, rays));
+        set.Set(PgLiveKeys.First, new Vector4(layer.FirstX, layer.FirstY, layer.FirstZ, light.RowOf(index)));
+        set.Set(PgLiveKeys.Scene, new Vector4(volumes.Length, Math.Min(index, volumes.Length - 1), MostLamps * LampRows, knownLamps));
+        float part = walk.Round ? Math.Clamp(Slowing * layer.Count / Math.Max(1, walk.Done), Calm, Quick ? QuickFresh : Fresh) : 1;
+        set.Set(PgLiveKeys.Turn, new Vector4(frame % 4096, walk.First, part, index));
+        int groups = (Math.Min(Share(index), layer.Count) + GroupSize - 1) / GroupSize, count = groups * GroupSize;
+        shader.ThreadGroupCounts = new Int3(groups, 1, 1);
+        shader.Draw(context);
+        walk.Done += count;
+        walk.Owed = Math.Max(0, walk.Owed - count);
+        walk.Round |= walk.First + count >= layer.Count;
+        walk.First = (walk.First + count) % layer.Count;
+    }
+
+    /// <summary>Сколько точек слоя обновить за этот кадр: ближнему — половина.</summary>
+    private int Share(int index)
+    {
+        if (Quick) return light.Layers[index].Count / (light.Layers.Count == 1 ? QuickFrames : QuickFramesFar) + 1;
+        int all = Math.Max(perFrame, light.Layers.Count == 1 ? 0 : light.Layers.Sum(c => c.Count) / RoundFrames);
+        return light.Layers.Count == 1 ? all : index == 0 ? all / 2 : all / 2 / (light.Layers.Count - 1);
+    }
+
+    /// <summary>Что-то поменялось — свет снова должен догонять быстро. Слой переехал — посчитать новые точки.</summary>
+    private void Watch()
+    {
+        var now = light.Layers;
+        if (walks.Length != now.Count || !seen.Zip(now).All(p => p.First.SameLattice(p.Second))) walks = now.Select(_ => new Walk()).ToArray();
+        else if (changedCells && seen.SequenceEqual(now) || !lamps.SequenceEqual(lampsBefore) || !light.Sky.SequenceEqual(skyBefore))
+            foreach (var walk in walks) walk.Done = 0;
+        else
+            for (int i = 0; i < walks.Length; i++)
+                if (seen[i] != now[i] || changedCells) walks[i].Owed = (long)now[i].Count * QuickRounds / 2;       // прежних точек это не касается: у каждой свой возраст
+        changedCells = false;
+        seen = [.. now];
+        lampsBefore.Clear();
+        lampsBefore.AddRange(lamps);
+        for (int i = 0; i < skyBefore.Length; i++) skyBefore[i] = light.Sky[i];
+    }
+
+    /// <summary>Лампы и где лежат кубики каждого слоя. Возвращает, сколько ламп.</summary>
+    private int SendLamps(CommandList commands)
+    {
+        const int Total = MostLamps * LampRows + Cascades.Levels * VolumeRows;
+        int known = Math.Min(MostLamps, lamps.Count);
+        lampBuffer ??= Buffer.New<Row>(device, Total, BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Dynamic);
+        Span<Row> rows = stackalloc Row[Total];
         for (int i = 0; i < known; i++)
         {
             var l = lamps[i];
             (rows[i * 3], rows[i * 3 + 1], rows[i * 3 + 2]) = (new Row(l.Place, Math.Max(0, l.Range)), new Row(l.Way, l.CosOuter), new Row(l.Color, l.CosInner));
         }
+        int offset = 0;
+        for (int i = 0; i < volumes.Length; i++)
+        {
+            var v = volumes[i];
+            int at = MostLamps * LampRows + i * VolumeRows;
+            (rows[at], rows[at + 1]) = (new Row(v.Start, v.Size), new Row(v.X, v.Y, v.Z, offset));
+            offset += v.Cells.Length;
+        }
         lampBuffer.SetData(commands, (ReadOnlySpan<Row>)rows);
-        shader ??= new ComputeEffectShader(context.RenderContext) { ShaderSourceName = "PgLive", ThreadNumbers = new Int3(GroupSize, 1, 1) };
-        var to = shader.Parameters;
-        to.Set(PgLiveKeys.Grid, new Vector4(grid.Start.ToStride(), grid.Step));
-        to.Set(PgLiveKeys.Counts, new Vector4(grid.X, grid.Y, grid.Z, rays));
-        to.Set(PgLiveKeys.Box, new Vector4(scene.Start.ToStride(), scene.Size));
-        to.Set(PgLiveKeys.Cubes, new Vector4(scene.X, scene.Y, scene.Z, known));
-        to.Set(PgLiveKeys.Turn, new Vector4(frame++ % 4096, first, Part(), 0));
-        var sky = light.Sky;
-        to.Set(PgLiveKeys.Top, Dim(sky[0]));
-        to.Set(PgLiveKeys.Horizon, Dim(sky[1]));
-        to.Set(PgLiveKeys.Ground, Dim(sky[2]));
-        to.Set(PgLiveKeys.Cells, cellBuffer!);
-        to.Set(PgLiveKeys.Glows, glowBuffer!);
-        to.Set(PgLiveKeys.Lamps, lampBuffer);
-        to.Set(PgLiveKeys.Probes, probes);
-        int groups = (count + GroupSize - 1) / GroupSize;
-        shader.ThreadGroupCounts = new Int3(groups, 1, 1);
-        shader.Draw(context);
-        commands.ResourceBarrierTransition(probes, BarrierLayout.ShaderResource);
-        first = (first + groups * GroupSize) % grid.Count;
-        shownSince += groups * GroupSize;
-        done = Math.Min(grid.Count, done + groups * GroupSize);
+        return known;
     }
 
     private static Vector4 Dim(Row c) => new(c.X * Views.SkyView.LightPower, c.Y * Views.SkyView.LightPower, c.Z * Views.SkyView.LightPower, 0);

@@ -16,13 +16,7 @@ namespace Stride.Rendering.Lights
 
         rgroup PerView.PgBaked
         {
-            stage StructuredBuffer<PgProbeRow> PgProbes;    // начало и шаг; число точек и сила; небо: верх (w — есть ли), горизонт, земля; дальше по три строки на точку
-        }
-
-        float3 PgCorner(int3 at, int3 count, float4 n)
-        {
-            int i = 5 + (at.x + count.x * (at.y + count.y * at.z)) * 3;
-            return float3(dot(PgProbes[i].V, n), dot(PgProbes[i + 1].V, n), dot(PgProbes[i + 2].V, n));
+            stage StructuredBuffer<PgProbeRow> PgProbes;    // что в какой строке — ProbeLight.cs
         }
 
         // Небо в отражении: чем шершавее, тем ровнее.
@@ -38,39 +32,114 @@ namespace Stride.Rendering.Lights
             return lerp(high >= 0 ? up : down, usual, rough * rough * 0.6f);
         }
 
-        float3 PgAround(float3 usual, float3 normal)
+        // Свет одного слоя в этом месте. Возвращает, насколько ему верить: у края слоя и там, где ещё не посчитано, — меньше.
+        float PgLayer(int c, float3 at, float3 normal, out float4 r, out float4 g, out float4 b)
         {
-            float4 grid = PgProbes[0].V;
-            float4 size = PgProbes[1].V;
-            if (size.w <= 0)
-            {
-                return usual;
-            }
-            float3 place = (streams.PositionWS.xyz + normal * grid.w * 0.3f - grid.xyz) / grid.w;
+            float4 grid = PgProbes[5 + c * 3].V;
+            float4 size = PgProbes[6 + c * 3].V;
+            int3 first = (int3)(PgProbes[7 + c * 3].V.xyz + 0.5f);
+            r = float4(0, 0, 0, 0);
+            g = float4(0, 0, 0, 0);
+            b = float4(0, 0, 0, 0);
+            // отступаем от поверхности: ближняя к ней точка могла попасть в кубик самой стены
+            float3 place = (at + normal * grid.w * 0.6f - grid.xyz) / grid.w;
             float3 last = size.xyz - 1;
             float3 edge = min(place, last - place) + 0.5f;
             float inside = saturate(min(edge.x, min(edge.y, edge.z)) * 2);
+            if (c + 1 < (int)(PgProbes[0].V.x + 0.5f))
+            {
+                // переход к следующему слою — по расстоянию от глаза: сам слой переезжает рывками, а глаз движется плавно.
+                // Три — переезд слоя (Cascades.Snap) и запас: новые точки появляются там, где их ещё не видно
+                float3 room = size.xyz * 0.5f - 3 - abs(at - Eye.xyz) / grid.w;
+                float near = saturate(min(room.x, min(room.y, room.z)) * 0.25f);
+                inside *= near * near * (3 - 2 * near);
+            }
             if (inside <= 0)
             {
-                return usual;
+                return 0;
             }
             place = clamp(place, 0, last);
             int3 count = (int3)(size.xyz + 0.5f);
             int3 low = min((int3)place, count - 2);
             float3 t = place - low;
+            float sum = 0;
+            float ripe = 0;
+            for (int i = 0; i < 8; i++)
+            {
+                int3 corner = int3(i & 1, (i >> 1) & 1, i >> 2);
+                int3 knot = first + low + corner;
+                int3 turn = knot % count;
+                int slot = (int)(size.w + 0.5f) + (turn.x + count.x * (turn.y + count.y * turn.z)) * 4;
+                float4 key = PgProbes[slot + 3].V;
+                if (key.w <= 0 || any(abs(key.xyz - float3(knot)) > 0.5f))
+                {
+                    continue;
+                }
+                float3 part = lerp(1 - t, t, float3(corner));
+                // точка за стеной поверхности не светит: иначе сквозь стены просачивался бы свет улицы
+                float3 toKnot = grid.xyz + float3(low + corner) * grid.w - at;
+                float facing = dot(toKnot, normal) / max(length(toKnot), 0.001f) * 0.5f + 0.5f;
+                float weight = part.x * part.y * part.z * (facing * facing + 0.05f) * (key.w < 0.5f ? 0.0005f : 1);      // точке внутри стены верим, только если других нет
+
+                sum += weight;
+                if (key.w < 0.5f)
+                {
+                    continue;       // внутри стены света нет
+                }
+                r += PgProbes[slot].V * weight;
+                g += PgProbes[slot + 1].V * weight;
+                b += PgProbes[slot + 2].V * weight;
+                ripe += weight * saturate(key.w / 6);
+            }
+            if (sum < 0.0000001f)
+            {
+                return 0;
+            }
+            r /= sum;
+            g /= sum;
+            b /= sum;
+            return c + 1 < (int)(PgProbes[0].V.x + 0.5f) ? inside * ripe / sum : inside;      // молодые точки проявляются постепенно
+        }
+
+        // Отражённый свет в этом месте: ближний слой, у его края — следующий, за последним — обычный свет неба.
+        // normal — для поверхности, way — для отражения: точки читаются один раз на двоих.
+        float3 PgAround(float3 usual, float3 normal, float3 way, out float3 there)
+        {
+            float4 red = float4(0, 0, 0, 0);
+            float4 green = float4(0, 0, 0, 0);
+            float4 blue = float4(0, 0, 0, 0);
+            float left = 1;
+            int layers = (int)(PgProbes[0].V.x + 0.5f);
+            float power = PgProbes[0].V.y;
+            for (int c = 0; c < layers; c++)
+            {
+                float4 r;
+                float4 g;
+                float4 b;
+                float part = PgLayer(c, streams.PositionWS.xyz, normal, r, g, b) * left;
+                red += r * part;
+                green += g * part;
+                blue += b * part;
+                left -= part;
+                if (left < 0.01f)
+                {
+                    break;
+                }
+            }
             float4 n = float4(normal, 1);
-            float3 a = lerp(lerp(PgCorner(low, count, n), PgCorner(low + int3(1, 0, 0), count, n), t.x), lerp(PgCorner(low + int3(0, 1, 0), count, n), PgCorner(low + int3(1, 1, 0), count, n), t.x), t.y);
-            float3 b = lerp(lerp(PgCorner(low + int3(0, 0, 1), count, n), PgCorner(low + int3(1, 0, 1), count, n), t.x), lerp(PgCorner(low + int3(0, 1, 1), count, n), PgCorner(low + int3(1, 1, 1), count, n), t.x), t.y);
-            return lerp(usual, max(lerp(a, b, t.z), 0) * size.w, inside);
+            float4 w = float4(way, 1);
+            // доли слоёв уже учтены в red, green, blue; четвёртое число у них — средний свет
+            float3 here = max(float3(dot(red, n), dot(green, n), dot(blue, n)), 0) * power + usual * left;
+            there = max(float3(dot(red, w), dot(green, w), dot(blue, w)), 0) * power + usual * left;
+            return here;
         }
 
         override void PrepareEnvironmentLight()
         {
             base.PrepareEnvironmentLight();
-            float3 lightColor = PgAround(AmbientLight, streams.normalWS) * streams.matAmbientOcclusion;
-            streams.envLightDiffuseColor = lightColor;
             float3 way = reflect(normalize(streams.PositionWS.xyz - Eye.xyz), streams.normalWS);
-            float3 there = PgAround(AmbientLight, way);
+            float3 there;
+            streams.envLightDiffuseColor = PgAround(AmbientLight, streams.normalWS, way, there) * streams.matAmbientOcclusion;
             // в комнате неба не видно: отражается настолько, насколько оттуда светло
             float open = saturate(dot(there, float3(1, 1, 1)) / max(dot(AmbientLight, float3(1, 1, 1)), 0.0001f));
             streams.envLightSpecularColor = lerp(there, PgSky(way, saturate(streams.alphaRoughness), AmbientLight), open) * streams.matAmbientOcclusion;

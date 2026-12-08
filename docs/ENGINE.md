@@ -100,7 +100,7 @@ new BeaconView(),
 
 Так устроены свет, трава, частицы и ландшафт: класс `…View` и одна строка в списке.
 
-## Пример посложнее: живой отражённый свет
+## Пример посложнее: Plasma, живой отражённый свет
 
 Это наш Lumen. Прочитай файлы по порядку, в каждом один шаг:
 
@@ -110,8 +110,11 @@ new BeaconView(),
 | 1 | собирает неподвижные предметы, их свечение и лампы | `PG.EditorHost/SceneBaker.cs` |
 | 2 | превращает их в цветные кубики | `PG.Core/Baking/ColorCells.cs` |
 | 3 | видеокарта пускает лучи по кубикам | `PG.Rendering/Shaders/PgLive.sdsl.txt` |
-| 4 | цвет хранится в сетке точек | `PG.Rendering/ProbeLight.cs` |
-| 5 | предметы берут цвет у ближних точек | `PG.Rendering/Shaders/LightSimpleAmbient.sdsl.txt` |
+| 4 | где стоят точки света | `PG.Core/Baking/Cascades.cs` |
+| 5 | их цвет лежит в видеопамяти | `PG.Rendering/ProbeLight.cs` |
+| 6 | предметы берут цвет у ближних точек | `PG.Rendering/Shaders/LightSimpleAmbient.sdsl.txt` |
+
+Прямой свет от светящихся предметов считают обычные лампы: `PG.EditorHost/GlowLamps.cs`.
 
 Попробуй: в `PG.Rendering/LiveLight.cs` число `Fresh`. Больше — свет быстрее догоняет перемены, но пока он меняется, рябит сильнее.
 
