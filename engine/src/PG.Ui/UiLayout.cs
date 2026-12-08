@@ -6,7 +6,7 @@ namespace PG.Pages;
 public interface IUiMeasure
 {
     /// <summary>Ширина буквы.</summary>
-    float Advance(char letter, float size, bool bold);
+    float Advance(char letter, float size, bool bold, string font);
 
     /// <summary>Размер картинки; ноль — её нет.</summary>
     Vector2 Picture(string name);
@@ -24,8 +24,8 @@ public sealed class UiLayout(IUiMeasure measure, Vector2 screen)
     private UiEdges Around(UiElement e, float width)
     {
         var p = e.Style.Padding.In(width, screen);
-        float b = e.Style.Border;
-        return new(p.Left + b, p.Top + b, p.Right + b, p.Bottom + b);
+        var b = e.Style.Border;
+        return new(p.Left + b.Left, p.Top + b.Top, p.Right + b.Right, p.Bottom + b.Bottom);
     }
 
     // --- сколько места нужно ------------------------------------------------------------------
@@ -105,6 +105,16 @@ public sealed class UiLayout(IUiMeasure measure, Vector2 screen)
         e.Box = box;
         if (e.Children.Count == 0) return;
         var inner = box.Inside(Around(e, box.Width));
+        Arrange(e, box, inner);
+        if (!e.Style.Scrolls) return;
+        e.Room = Math.Max(0, e.Children.Where(c => !c.Style.Hidden).Select(c => c.Box.Bottom).DefaultIfEmpty(inner.Y).Max() - inner.Bottom);
+        e.ScrollTo(e.Scroll);
+        if (e.Scroll > 0)
+            foreach (var one in e.Everyone().Skip(1)) one.Box = one.Box with { Y = one.Box.Y - e.Scroll };
+    }
+
+    private void Arrange(UiElement e, UiBox box, UiBox inner)
+    {
         var rows = Rows(e, new Vector2(inner.Width, inner.Height));
         float at = e.Style.Row ? inner.Y : inner.X, whole = e.Style.Row ? inner.Height : inner.Width;
         foreach (var row in rows)
@@ -128,12 +138,19 @@ public sealed class UiLayout(IUiMeasure measure, Vector2 screen)
             for (int n = 0; n < sizes.Length; n++) sizes[n] += free * items[n].Element.Style.Grow / grow;
             free = 0;
         }
-        else if (free < 0 && s.Row && sizes.Sum() > 0)       // не влезли: ужимаются поровну
+        else if (free < 0 && s is { Row: true, Scrolls: false } && sizes.Sum() > 0)       // не влезли: ужимаются поровну
         {
             float all = sizes.Sum(), fit = Math.Max(0, all + free) / all;
             for (int n = 0; n < sizes.Length; n++) sizes[n] *= fit;
             free = 0;
         }
+        else if (free < 0)          // столбик выше места: ужимается тот, кто умеет прокручиваться
+            for (int n = 0; n < sizes.Length && free < 0; n++)
+            {
+                if (!items[n].Element.Style.Scrolls) continue;
+                float less = Math.Min(sizes[n], -free);
+                (sizes[n], free) = (sizes[n] - less, free + less);
+            }
         free = Math.Max(0, free);
         var (start, between) = s.Justify switch
         {
@@ -182,15 +199,28 @@ public sealed class UiLayout(IUiMeasure measure, Vector2 screen)
     }
 
     // --- текст ----------------------------------------------------------------------------------------
-    public float Wide(UiElement e, string line) => line.Sum(c => measure.Advance(c, e.Style.FontSize, e.Style.Bold));
+    private float Wide(UiStyle s, string line)
+    {
+        float sum = 0;
+        foreach (char c in line) sum += measure.Advance(c, s.FontSize, s.Bold, s.Font) + s.Spacing;
+        return Math.Max(0, sum - (line.Length > 0 ? s.Spacing : 0));
+    }
+
+    public float Wide(UiElement e, string line) => Wide(e.Style, line);
 
     /// <summary>Текст по строкам: переносится по словам, а слово длиннее строки — по буквам.</summary>
     public List<string> Lines(UiElement e, float width)
     {
         var result = new List<string>();
-        if (e.Text.Length == 0) return result;
-        foreach (var paragraph in e.Text.Split('\n'))
+        var text = UiControls.Words(e);
+        if (text.Length == 0) return result;
+        foreach (var paragraph in text.Split('\n'))
         {
+            if (e.Style.NoWrap)
+            {
+                result.Add(paragraph);
+                continue;
+            }
             string line = "";
             foreach (var word in paragraph.Split(' '))
             {
@@ -218,7 +248,7 @@ public sealed class UiLayout(IUiMeasure measure, Vector2 screen)
     {
         float sum = 0;
         for (int i = 0; i < text.Length; i++)
-            if ((sum += measure.Advance(text[i], e.Style.FontSize, e.Style.Bold)) > width) return i;
+            if ((sum += measure.Advance(text[i], e.Style.FontSize, e.Style.Bold, e.Style.Font) + e.Style.Spacing) > width) return i;
         return text.Length;
     }
 }

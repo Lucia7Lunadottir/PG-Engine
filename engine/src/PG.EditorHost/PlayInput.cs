@@ -73,6 +73,11 @@ public sealed class PlayInput(Messages messages) : IDisposable
     /// <summary>Мышь над интерфейсом: игре её кнопки не нужны.</summary>
     public bool MouseTaken { get; set; }
 
+    /// <summary>В поле ввода печатают.</summary>
+    public bool KeysTaken { get; set; }
+
+    private bool ForGame(string name) => !(MouseTaken && name.StartsWith("Mouse/", StringComparison.Ordinal)) && !(KeysTaken && name.StartsWith("Key/", StringComparison.Ordinal));
+
     public bool Holds(string control) => held.Contains(control);
 
     /// <summary>Перед кадром.</summary>
@@ -82,11 +87,11 @@ public sealed class PlayInput(Messages messages) : IDisposable
         now.Clear("Key/");
         now.Clear("Mouse/");
         foreach (var name in held)
-            if (!MouseTaken || !name.StartsWith("Mouse/", StringComparison.Ordinal)) now.Set(name, 1f);
+            if (ForGame(name)) now.Set(name, 1f);
         foreach (var name in fresh)
-            if (!MouseTaken || !name.StartsWith("Mouse/", StringComparison.Ordinal)) now.Set(name, 1f);
+            if (ForGame(name)) now.Set(name, 1f);
         now.Set("Mouse/Delta", move);
-        now.Set("Mouse/Wheel", wheel);
+        now.Set("Mouse/Wheel", MouseTaken ? 0 : wheel);
         gamepads.Update(now);
     }
 

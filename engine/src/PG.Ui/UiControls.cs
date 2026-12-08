@@ -1,0 +1,115 @@
+using System.Globalization;
+
+namespace PG.Pages;
+
+/// <summary>Поля: ввод текста, галочка, ползунок, список. Список на геймпаде листается влево и вправо, поэтому он не раскрывается.</summary>
+internal static class UiControls
+{
+    private const string Options = "options";
+
+    public static bool IsText(UiElement e) => e.Tag == "input" && !IsCheck(e) && !IsRange(e);
+
+    public static bool IsCheck(UiElement e) => e.Tag == "input" && e.Get("type") == "checkbox";
+
+    public static bool IsRange(UiElement e) => e.Tag == "input" && e.Get("type") == "range";
+
+    public static bool IsList(UiElement e) => e.Tag == "select";
+
+    /// <summary>На нём можно остановиться с геймпада.</summary>
+    public static bool CanFocus(UiElement e) => !e.Disabled && (e.Tag is "button" or "input" or "select" || e.Attributes.ContainsKey("onclick") || e.Attributes.ContainsKey("tabindex"));
+
+    /// <summary>Что написано на элементе.</summary>
+    public static string Words(UiElement e)
+    {
+        if (IsText(e))
+        {
+            var value = e.Get("value");
+            return value.Length == 0 ? e.Get("placeholder") : e.Get("type") == "password" ? new string('•', value.Length) : value;
+        }
+        if (IsList(e)) return $"‹  {e.Get("value")}  ›";
+        if (e.Tag == "input") return "";
+        return e.Style.Upper ? e.Text.ToUpper(CultureInfo.CurrentCulture) : e.Text;
+    }
+
+    public static void AddOption(UiElement list, string text, UiElement option)
+    {
+        if (list.Tag != "select" || text.Length == 0) return;
+        list.Set(Options, list.Get(Options) is { Length: > 0 } before ? before + "\n" + text : text);
+        if (list.Get("value").Length == 0 || option.Attributes.ContainsKey("selected")) list.Set("value", text);
+    }
+
+    private static float Number(UiElement e, string name, float usual) =>
+        float.TryParse(e.Get(name), NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : usual;
+
+    /// <summary>Ползунок: какая доля пройдена.</summary>
+    public static float Part(UiElement e)
+    {
+        float low = Number(e, "min", 0), high = Number(e, "max", 100);
+        return high <= low ? 0 : Math.Clamp((Number(e, "value", low) - low) / (high - low), 0, 1);
+    }
+
+    /// <summary>true — значение стало другим.</summary>
+    public static bool SetPart(UiElement e, float part)
+    {
+        float low = Number(e, "min", 0), high = Number(e, "max", 100), step = Number(e, "step", (high - low) / 100);
+        float value = low + Math.Clamp(part, 0, 1) * (high - low);
+        if (step > 0) value = low + MathF.Round((value - low) / step) * step;
+        return SetValue(e, Math.Clamp(value, low, high).ToString("0.####", CultureInfo.InvariantCulture));
+    }
+
+    public static bool SetValue(UiElement e, string value)
+    {
+        if (e.Get("value") == value) return false;
+        e.Set("value", value);
+        return true;
+    }
+
+    /// <summary>Влево или вправо с геймпада. false — этому полю всё равно.</summary>
+    public static bool Turn(UiElement e, int way, out bool changed)
+    {
+        changed = false;
+        if (IsRange(e))
+        {
+            float low = Number(e, "min", 0), high = Number(e, "max", 100), step = Math.Max(Number(e, "step", 0), (high - low) / 20);
+            changed = SetPart(e, Part(e) + way * step / Math.Max(1e-5f, high - low));
+            return true;
+        }
+        if (!IsList(e)) return false;
+        var all = e.Get(Options).Split('\n');
+        int now = Math.Max(0, Array.IndexOf(all, e.Get("value")));
+        changed = SetValue(e, all[(now + way + all.Length) % all.Length]);
+        return true;
+    }
+
+    public static void Toggle(UiElement e)
+    {
+        if (e.Attributes.ContainsKey("checked")) e.Unset("checked");
+        else e.Set("checked", "");
+    }
+
+    // --- печать -------------------------------------------------------------------------------------
+    public static bool Type(UiElement e, string text)
+    {
+        var (value, at) = (e.Get("value"), Math.Clamp(e.Caret, 0, e.Get("value").Length));
+        var good = new string([.. text.Where(c => !char.IsControl(c))]);
+        int most = (int)Number(e, "maxlength", 10000);
+        good = good[..Math.Clamp(most - value.Length, 0, good.Length)];
+        if (good.Length == 0) return false;
+        e.Caret = at + good.Length;
+        return SetValue(e, value.Insert(at, good));
+    }
+
+    /// <summary>Клавиша без буквы. true — текст изменился.</summary>
+    public static bool Press(UiElement e, string key)
+    {
+        var (value, at) = (e.Get("value"), Math.Clamp(e.Caret, 0, e.Get("value").Length));
+        e.Caret = key switch { "Left" => Math.Max(0, at - 1), "Right" => Math.Min(value.Length, at + 1), "Home" => 0, "End" => value.Length, "Backspace" => Math.Max(0, at - 1), _ => at };
+        e.Touch();
+        return key switch
+        {
+            "Backspace" when at > 0 => SetValue(e, value.Remove(at - 1, 1)),
+            "Delete" when at < value.Length => SetValue(e, value.Remove(at, 1)),
+            _ => false,
+        };
+    }
+}

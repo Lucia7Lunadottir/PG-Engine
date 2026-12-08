@@ -16,8 +16,8 @@ public sealed unsafe class UiFont(GraphicsDevice device)
     private readonly stbtt_fontinfo[] fonts = [Load("NotoSans-Regular.ttf"), Load("NotoSans-Bold.ttf")];
     // чего нет в основном шрифте, ищем здесь: руны, стрелки, значки
     private readonly Lazy<stbtt_fontinfo[]> spare = new(() => [Load("NotoSansRunic-Regular.ttf"), Load("NotoSansSymbols-Regular.ttf"), Load("NotoSansSymbols2-Regular.ttf")]);
-    private readonly Dictionary<(char, int, bool), UiGlyph> glyphs = [];
-    private readonly Dictionary<(char, bool), float> widths = [];
+    private readonly Dictionary<(char, int, bool, string), UiGlyph> glyphs = [];
+    private readonly Dictionary<(char, bool, string), float> widths = [];
     private readonly byte[] pixels = new byte[Side * Side];
     private Texture? texture;
     private int x = Space, y = Space, row;
@@ -31,35 +31,68 @@ public sealed unsafe class UiFont(GraphicsDevice device)
         return CreateFont(bytes, 0);
     }
 
-    private stbtt_fontinfo For(char letter, bool bold)
+    private Func<string, bool, byte[]?> files = static (_, _) => null;
+    private readonly Dictionary<(string, bool), stbtt_fontinfo?> faces = [];
+
+    /// <summary>Откуда брать шрифты игры: имя и жирный ли.</summary>
+    public Func<string, bool, byte[]?> Files
     {
+        set
+        {
+            files = value;
+            faces.Clear();
+            widths.Clear();
+            Clear();
+        }
+    }
+
+    private stbtt_fontinfo? Face(string name, bool bold)
+    {
+        if (name.Length == 0) return null;
+        if (faces.TryGetValue((name, bold), out var known)) return known;
+        stbtt_fontinfo? made = null;
+        try
+        {
+            if (files(name, bold) is { Length: > 0 } bytes) made = CreateFont(bytes, 0);
+            else if (name.Contains("serif", StringComparison.OrdinalIgnoreCase) && !name.Contains("sans", StringComparison.OrdinalIgnoreCase)) made = Load(bold ? "NotoSerif-Bold.ttf" : "NotoSerif-Regular.ttf");
+        }
+        catch (Exception e) when (e is IOException or IndexOutOfRangeException or ArgumentException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"font {name}: {e.Message}");
+        }
+        return faces[(name, bold)] = made;
+    }
+
+    private stbtt_fontinfo For(char letter, bool bold, string face)
+    {
+        if (Face(face, bold) is { } own && stbtt_FindGlyphIndex(own, letter) != 0) return own;
         var usual = fonts[bold ? 1 : 0];
         if (stbtt_FindGlyphIndex(usual, letter) != 0) return usual;
         return Array.Find(spare.Value, f => stbtt_FindGlyphIndex(f, letter) != 0) ?? usual;
     }
 
-    public float Advance(char letter, float size, bool bold)
+    public float Advance(char letter, float size, bool bold, string face)
     {
-        if (!widths.TryGetValue((letter, bold), out float width))
+        if (!widths.TryGetValue((letter, bold, face), out float width))
         {
-            var font = For(letter, bold);
+            var font = For(letter, bold, face);
             int advance, side;
             stbtt_GetCodepointHMetrics(font, letter, &advance, &side);
-            widths[(letter, bold)] = width = advance * stbtt_ScaleForMappingEmToPixels(font, 1);
+            widths[(letter, bold, face)] = width = advance * stbtt_ScaleForMappingEmToPixels(font, 1);
         }
         return width * size;
     }
 
     /// <summary>size — в настоящих точках экрана.</summary>
-    public UiGlyph Glyph(char letter, int size, bool bold)
+    public UiGlyph Glyph(char letter, int size, bool bold, string face)
     {
-        if (glyphs.TryGetValue((letter, size, bold), out var known)) return known;
-        var font = For(letter, bold);
+        if (glyphs.TryGetValue((letter, size, bold, face), out var known)) return known;
+        var font = For(letter, bold, face);
         float scale = stbtt_ScaleForMappingEmToPixels(font, size);
         int x0, y0, x1, y1;
         stbtt_GetCodepointBitmapBox(font, letter, scale, scale, &x0, &y0, &x1, &y1);
         int w = x1 - x0, h = y1 - y0;
-        if (w <= 0 || h <= 0 || w > Side / 2 || h > Side / 2) return glyphs[(letter, size, bold)] = default;
+        if (w <= 0 || h <= 0 || w > Side / 2 || h > Side / 2) return glyphs[(letter, size, bold, face)] = default;
         if (x + w + Space > Side) (x, y, row) = (Space, y + row + Space, 0);
         if (y + h + Space > Side) Clear();
         fixed (byte* to = &pixels[y * Side + x]) stbtt_MakeCodepointBitmap(font, to, w, h, Side, scale, scale, letter);
@@ -67,7 +100,7 @@ public sealed unsafe class UiFont(GraphicsDevice device)
         x += w + Space;
         row = Math.Max(row, h);
         dirty = true;
-        return glyphs[(letter, size, bold)] = made;
+        return glyphs[(letter, size, bold, face)] = made;
     }
 
     /// <summary>Место кончилось: начинаем картинку заново.</summary>

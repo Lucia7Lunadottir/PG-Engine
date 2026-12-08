@@ -56,10 +56,51 @@ public sealed class UiElement(string tag)
 
     public bool Hovered { get; internal set; }
     public bool Pressed { get; internal set; }
+
+    /// <summary>Выбран с геймпада или клавиатуры; в поле ввода — в него печатают.</summary>
+    public bool Focused { get; internal set; }
     public bool Disabled => attributes.ContainsKey("disabled");
 
     /// <summary>Нажали и отпустили на этом элементе.</summary>
     public event Action? Clicked;
+
+    /// <summary>Игрок поменял значение: ползунок, галочку, текст, список. Новое значение — текстом.</summary>
+    public event Action<string>? Changed;
+
+    internal void Change(string value) => Changed?.Invoke(value);
+
+    /// <summary>На сколько точек прокручено (overflow: auto).</summary>
+    public float Scroll { get; private set; }
+
+    /// <summary>На сколько вообще можно прокрутить.</summary>
+    public float Room { get; internal set; }
+
+    public void ScrollTo(float value)
+    {
+        value = Math.Clamp(value, 0, Room);
+        if (value == Scroll) return;
+        Scroll = value;
+        Touch();
+    }
+
+    /// <summary>Каким элемент станет, когда закончится плавный переход.</summary>
+    internal UiStyle Target { get; set; } = UiStyle.Usual;
+
+    /// <summary>Каким его видно сейчас, посреди перехода.</summary>
+    internal UiStyle? Seen { get; set; }
+
+    /// <summary>Что сказано о нём в CSS: имя свойства — значение.</summary>
+    public IReadOnlyDictionary<string, string> Values { get; internal set; } = new Dictionary<string, string>();
+
+    /// <summary>Где палочка в поле ввода: после скольких букв.</summary>
+    internal int Caret { get; set; }
+
+    /// <summary>content из CSS. Не трогает Revision: это часть подсчёта стилей.</summary>
+    internal void SetContent(string content)
+    {
+        if (content.Length >= 2 && content[0] is '"' or '\'') content = content[1..^1];
+        text = content;
+    }
 
     public UiStyle Style { get; internal set; } = UiStyle.Usual;
 
@@ -120,6 +161,18 @@ public sealed class UiElement(string tag)
     {
         if (Own.GetValueOrDefault(property) == value) return;
         Own[property] = value;
+        Touch();
+    }
+
+    public void Unset(string attribute)
+    {
+        if (attributes.Remove(attribute)) Touch();
+    }
+
+    internal void Insert(int at, UiElement child)
+    {
+        child.Parent = this;
+        children.Insert(at, child);
         Touch();
     }
 

@@ -4,7 +4,14 @@ using System.Text;
 namespace PG.Pages;
 
 /// <summary>Страница: корень и её стили.</summary>
-public sealed record UiPage(UiElement Root, IReadOnlyList<CssRule> Rules);
+public sealed record UiPage(UiElement Root, IReadOnlyList<CssRule> Rules)
+{
+    /// <summary>@font-face: имя шрифта — файл.</summary>
+    public IReadOnlyDictionary<string, string> Fonts { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>@keyframes.</summary>
+    public IReadOnlyDictionary<string, List<CssFrame>> Animations { get; init; } = new Dictionary<string, List<CssFrame>>();
+}
 
 /// <summary>Читает HTML. Незакрытые и лишние теги не страшны. Скрипты не выполняются: за них код игры.</summary>
 public sealed class HtmlReader(string html, Func<string, string?> file)
@@ -12,7 +19,7 @@ public sealed class HtmlReader(string html, Func<string, string?> file)
     private static readonly HashSet<string> Alone = ["img", "br", "hr", "input", "meta", "link", "progress"];
     private const int Deepest = 256;
 
-    private readonly List<CssRule> rules = [];
+    private readonly CssSheet sheet = new();
     private int at;
 
     /// <summary>file — прочитать соседний файл: им бывает CSS.</summary>
@@ -30,7 +37,8 @@ public sealed class HtmlReader(string html, Func<string, string?> file)
             else if (Starts("</")) Close(open, Until(">", skip: true)[2..].TrimEnd('>').Trim().ToLowerInvariant());
             else Open(open);
         }
-        return new UiPage(root, rules);
+        UiPseudo.Add(root, sheet.Rules);
+        return new UiPage(root, sheet.Rules) { Fonts = sheet.Fonts, Animations = sheet.Animations };
     }
 
     private bool Starts(string text) => string.CompareOrdinal(html, at, text, 0, text.Length) == 0;
@@ -88,21 +96,30 @@ public sealed class HtmlReader(string html, Func<string, string?> file)
         {
             case "html" or "body" or "head":
                 foreach (var name in element.Classes) open[0].SetClass(name, true);
+                foreach (var (name, value) in element.Attributes) open[0].Set(name, value);
+                foreach (var (name, value) in element.Own) open[0].Own[name] = value;
                 return;
             case "style":
-                rules.AddRange(CssReader.Read(Raw("</style")));
+                CssReader.Read(Raw("</style"), sheet);
                 return;
             case "script" or "title":
                 Raw($"</{tag}");
                 return;
             case "link":
-                if (element.Get("href") is { Length: > 0 } href && file(href) is { } css) rules.AddRange(CssReader.Read(css));
+                if (element.Get("href") is { Length: > 0 } href && file(href) is { } css) CssReader.Read(css, sheet);
                 return;
             case "br":
                 open[^1].Text += open[^1].Children.Count == 0 ? "\n" : "";
                 return;
         }
+        if (tag == "input") element.SetClass("pg-" + (element.Get("type") is { Length: > 0 } kind ? kind : "text"), true);
         var parent = open[^1];
+        if (tag == "option")            // варианты списка — не элементы, а его данные
+        {
+            if (parent.Tag == "option") open.RemoveAt(open.Count - 1);
+            UiControls.AddOption(open[^1], Until("<").Trim(), element);
+            return;
+        }
         if (parent.Text.Length > 0 && parent.Children.Count == 0)       // «текст <b>ещё</b>»: первый кусок тоже становится частью
         {
             var first = new UiElement("span") { Text = parent.Text };
@@ -115,7 +132,9 @@ public sealed class HtmlReader(string html, Func<string, string?> file)
 
     private string Raw(string end)
     {
-        var text = Until(end);
+        int found = html.IndexOf(end, at, StringComparison.OrdinalIgnoreCase), stop = found < 0 ? html.Length : found;
+        var text = html[at..stop];
+        at = stop;
         Until(">", skip: true);
         return text;
     }

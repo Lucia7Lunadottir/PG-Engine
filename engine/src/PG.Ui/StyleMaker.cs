@@ -14,24 +14,39 @@ public sealed class StyleMaker(IReadOnlyList<CssRule> rules)
         button:active { background: #47307a }
         button:disabled { opacity: 0.45 }
         h1 { font-size: 40px; font-weight: bold } h2 { font-size: 30px; font-weight: bold } h3 { font-size: 22px; font-weight: bold }
-        b { font-weight: bold } strong { font-weight: bold }
+        i { font-style: italic } em { font-style: italic } b { font-weight: bold } strong { font-weight: bold }
         progress { height: 16px; background: #00000080; border-radius: 8px; color: #e0527d }
         hr { height: 1px; background: #ffffff60 }
+        button:focus { background: #6f4cb0 }
+        input { padding: 8px 12px; min-width: 220px; background: #00000070; border: 1px solid #ffffff40; border-radius: 6px; white-space: nowrap; overflow: hidden }
+        input:hover { border-color: #ffffff90 } input:focus { border-color: #ffffff }
+        .pg-checkbox { width: 26px; height: 26px; min-width: 26px; padding: 0 }
+        .pg-range { height: 26px; padding: 0; background: transparent; border: none }
+        select { padding: 8px 12px; min-width: 220px; background: #00000070; border: 1px solid #ffffff40; border-radius: 6px; text-align: center; white-space: nowrap }
+        select:hover { border-color: #ffffff90 } select:focus { border-color: #ffffff }
         """)];
 
     private static readonly HashSet<string> Inline = ["span", "b", "strong", "i", "em", "a"];
 
     // достаётся детям, как в CSS
-    private static readonly string[] Inherited = ["color", "font-size", "font-weight", "text-align", "line-height"];
+    private static readonly string[] Inherited = ["color", "font-size", "font-weight", "font-style", "font-family", "text-align", "line-height", "letter-spacing", "text-transform", "text-shadow", "white-space"];
 
-    private static readonly Dictionary<string, string> Names = new()
+    /// <summary>На странице есть что двигать: transition или animation.</summary>
+    public bool Moves { get; private set; }
+
+    public void Apply(UiElement root)
     {
-        ["white"] = "#ffffff", ["black"] = "#000000", ["red"] = "#ff0000", ["green"] = "#008000", ["lime"] = "#00ff00", ["blue"] = "#0000ff", ["yellow"] = "#ffff00",
-        ["orange"] = "#ffa500", ["purple"] = "#800080", ["pink"] = "#ffc0cb", ["gray"] = "#808080", ["grey"] = "#808080", ["silver"] = "#c0c0c0", ["gold"] = "#ffd700",
-        ["cyan"] = "#00ffff", ["magenta"] = "#ff00ff", ["brown"] = "#a52a2a", ["navy"] = "#000080", ["teal"] = "#008080", ["violet"] = "#ee82ee", ["transparent"] = "#00000000",
-    };
+        Moves = false;
+        Apply(root, new Dictionary<string, string>());
+    }
 
-    public void Apply(UiElement root) => Apply(root, new Dictionary<string, string>());
+    /// <summary>Стиль элемента с поправками: кадр @keyframes.</summary>
+    internal static UiStyle With(UiElement e, IReadOnlyList<(string Property, string Value)> more)
+    {
+        var values = new Dictionary<string, string>(e.Values);
+        foreach (var (name, value) in more) values[name] = value;
+        return Make(e, values);
+    }
 
     private void Apply(UiElement e, IReadOnlyDictionary<string, string> parent)
     {
@@ -44,7 +59,9 @@ public sealed class StyleMaker(IReadOnlyList<CssRule> rules)
         foreach (var (name, value) in e.Own) values[name] = value;
         float before = parent.TryGetValue("font-size", out var up) ? UiLength.Parse(up, 16, new(16, UnitKind.Pixels)).Value : 16;
         if (values.TryGetValue("font-size", out var size)) values["font-size"] = Points(UiLength.Parse(Plain(size, values), before, new(before, UnitKind.Pixels)), before);
-        e.Style = Make(e, values);
+        e.Target = e.Style = Make(e, values);
+        e.Values = values;
+        Moves |= e.Style.Transition > 0 || e.Style.Animation is not null;
         foreach (var child in e.Children) Apply(child, values);
     }
 
@@ -52,7 +69,13 @@ public sealed class StyleMaker(IReadOnlyList<CssRule> rules)
 
     private static void Put(Dictionary<string, string> values, CssRule rule)
     {
-        foreach (var (name, value) in rule.Declarations) values[name] = value;
+        foreach (var (name, value) in rule.Declarations)
+        {
+            // короткая запись отменяет подробные, сказанные раньше
+            if (name is "border" or "margin" or "padding" or "background" or "inset")
+                foreach (var old in values.Keys.Where(k => k.StartsWith(name + "-", StringComparison.Ordinal) && k != "border-radius").ToList()) values.Remove(old);
+            values[name] = value;
+        }
     }
 
     /// <summary>Вместо var(--имя) — её значение.</summary>
@@ -72,118 +95,145 @@ public sealed class StyleMaker(IReadOnlyList<CssRule> rules)
     {
         string Get(string name, string usual = "") => values.TryGetValue(name, out var v) ? Plain(v, values) : usual;
         float font = UiLength.Parse(Get("font-size", "16px"), 16, new(16, UnitKind.Pixels)).Value;
-        UiLength Size(string name) => UiLength.Parse(Get(name, "auto"), font, UiLength.Auto);
         float Number(string name, float usual) => UiLength.Parse(Get(name), font, new(usual, UnitKind.Pixels)).Value;
-        bool inline = e.Children.Count > 0 && e.Children.All(c => Inline.Contains(c.Tag));
-        var display = Get("display", inline ? "text" : "block");
-        var direction = Get("flex-direction", display == "flex" ? "row" : "column");
-        var flex = Get("flex").Split(' ')[0];
+        if (e.Tag is "before" or "after") e.SetContent(Get("content"));
+        var style = Layout(e, Get, font, Number);
         var background = Get("background", Get("background-color"));
-        var border = Border(Get("border"), font);
+        var (border, colors) = Border(Get, font);
+        var (move, scale) = Transform(Get("transform"), font);
         var line = UiLength.Parse(Get("line-height", "1.3"), font, new(1.3f, UnitKind.Pixels));
-        var usual = e.Parent is null ? UiStyle.Usual with { Width = new(100, UnitKind.Percent), Height = new(100, UnitKind.Percent) } : UiStyle.Usual;
-        return usual with
+        var radius = UiLength.Parse(Get("border-radius"), font, new(0, UnitKind.Pixels));
+        return style with
         {
-            Hidden = display == "none" || Get("visibility") == "hidden", Row = display == "text" || direction.StartsWith("row", StringComparison.Ordinal), Reverse = direction.EndsWith("reverse", StringComparison.Ordinal),
-            Wrap = display == "text" || Get("flex-wrap") == "wrap", Absolute = Get("position") is "absolute" or "fixed", Clips = Get("overflow") is "hidden" or "scroll" or "auto",
-            Justify = Get("justify-content", "start").Replace("flex-", ""), Align = Get("align-items", display == "text" ? "center" : "stretch").Replace("flex-", ""), AlignSelf = Get("align-self").Replace("flex-", ""),
-            Grow = Number("flex-grow", float.TryParse(flex, NumberStyles.Float, CultureInfo.InvariantCulture, out float f) ? f : 0), Gap = Number("gap", display == "text" ? font * .28f : 0),
-            Width = e.Parent is null ? usual.Width : Size("width"), Height = e.Parent is null ? usual.Height : Size("height"),
-            MinWidth = Size("min-width"), MinHeight = Size("min-height"), MaxWidth = Size("max-width"), MaxHeight = Size("max-height"),
-            Margin = Sides("margin", Get, font), Padding = Sides("padding", Get, font), Place = new(Size("left"), Size("top"), Size("right"), Size("bottom")),
-            Background = Gradient(background, 0) ?? ColorOf(Get("background-color")) ?? default, Background2 = Gradient(background, 1), GradientAcross = background.Contains("to right") || background.Contains("90deg"),
-            Image = e.Tag == "img" ? e.Get("src") : Url(Get("background-image", background)), Border = border.Width >= 0 ? border.Width : Number("border-width", 0),
-            BorderColor = ColorOf(Get("border-color")) ?? border.Color, Radius = Math.Max(0, Number("border-radius", 0)),
+            Background = CssColor.Parse(Get("background-color")) ?? CssColor.Parse(background) ?? default, Gradient = UiGradient.Parse(background) ?? UiGradient.Parse(Get("background-image")),
+            Image = e.Tag == "img" ? e.Get("src") : Url(Get("background-image", background)), Border = border, BorderColor = colors,
+            Radius = radius.Kind == UnitKind.Percent ? 9999 : Math.Max(0, radius.Value), Shadow = Shadow(Get("box-shadow"), font),
             Opacity = float.TryParse(Get("opacity", "1"), NumberStyles.Float, CultureInfo.InvariantCulture, out float o) ? Math.Clamp(o, 0, 1) : 1,
-            Color = ColorOf(Get("color")) ?? Vector4.One, FontSize = Math.Clamp(font, 1, 400), Bold = Get("font-weight") is "bold" or "bolder" or "600" or "700" or "800" or "900",
-            TextAlign = Get("text-align", "left"), LineHeight = Get("line-height", "1.3").Any(char.IsLetter) ? line.Value / Math.Max(1, font) : line.Kind == UnitKind.Percent ? line.Value / 100 : Math.Clamp(line.Value, .5f, 10),
+            Move = move, Scale = scale, Ghost = Get("pointer-events") == "none", Transition = Transition(Get), Animation = Animation(Get("animation")),
+            Color = CssColor.Parse(Get("color")) ?? Vector4.One, FontSize = Math.Clamp(font, 1, 400), Bold = Get("font-weight") is "bold" or "bolder" or "600" or "700" or "800" or "900", Italic = Get("font-style") == "italic",
+            Font = Get("font-family").Split(',')[0].Trim('"', '\'', ' '), Spacing = Number("letter-spacing", 0), Upper = Get("text-transform") == "uppercase", NoWrap = Get("white-space") is "nowrap" or "pre",
+            TextShadow = Shadow(Get("text-shadow"), font), TextAlign = Get("text-align", "left"),
+            LineHeight = Get("line-height", "1.3").Any(char.IsLetter) ? line.Value / Math.Max(1, font) : line.Kind == UnitKind.Percent ? line.Value / 100 : Math.Clamp(line.Value, .5f, 10),
         };
     }
 
-    private static UiSides Sides(string name, Func<string, string, string> get, float font)
+    private static UiStyle Layout(UiElement e, Func<string, string, string> get, float font, Func<string, float, float> number)
     {
-        var zero = new UiLength(0, UnitKind.Pixels);
-        var all = get(name, "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(t => UiLength.Parse(t, font, zero)).ToArray();
+        UiLength Size(string name) => UiLength.Parse(get(name, "auto"), font, UiLength.Auto);
+        bool inline = e.Children.Count > 0 && e.Children.All(c => Inline.Contains(c.Tag)), root = e.Parent is null;
+        var display = get("display", inline ? "text" : "block").Replace("inline-", "");
+        bool text = display == "text", flex = display == "flex";
+        var direction = get("flex-direction", flex ? "row" : "column");
+        var grow = get("flex", "").Split(' ')[0];
+        var overflow = get("overflow-y", get("overflow", ""));
+        var place = Sides("inset", get, font, UiLength.Auto);
+        UiLength Edge(string name, UiLength inset) => get(name, "") is { Length: > 0 } own ? UiLength.Parse(own, font, UiLength.Auto) : inset;
+        return UiStyle.Usual with
+        {
+            Hidden = display == "none" || get("visibility", "") == "hidden" || e.Tag is "before" or "after" && get("content", "").Length == 0,
+            Flex = flex, Row = text || direction.StartsWith("row", StringComparison.Ordinal), Reverse = direction.EndsWith("reverse", StringComparison.Ordinal),
+            Wrap = text || get("flex-wrap", "") == "wrap", Absolute = get("position", "") is "absolute" or "fixed", Clips = overflow is "hidden" or "scroll" or "auto", Scrolls = overflow is "scroll" or "auto",
+            Justify = get("justify-content", "start").Replace("flex-", ""), Align = get("align-items", text ? "center" : "stretch").Replace("flex-", ""), AlignSelf = get("align-self", "").Replace("flex-", ""),
+            Grow = number("flex-grow", float.TryParse(grow, NumberStyles.Float, CultureInfo.InvariantCulture, out float f) ? f : 0), Gap = number("gap", text ? font * .28f : 0),
+            Width = root ? new(100, UnitKind.Percent) : Size("width"), Height = root ? new(100, UnitKind.Percent) : Size("height"),
+            MinWidth = Size("min-width"), MinHeight = Size("min-height"), MaxWidth = Size("max-width"), MaxHeight = Size("max-height"),
+            Margin = Sides("margin", get, font, Zero), Padding = Sides("padding", get, font, Zero), Place = new(Edge("left", place.Left), Edge("top", place.Top), Edge("right", place.Right), Edge("bottom", place.Bottom)),
+        };
+    }
+
+    private static readonly UiLength Zero = new(0, UnitKind.Pixels);
+
+    private static UiSides Sides(string name, Func<string, string, string> get, float font, UiLength usual)
+    {
+        var all = get(name, "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(t => UiLength.Parse(t, font, usual)).ToArray();
         // как в CSS: одно — всем, два — верх-низ и бока, четыре — по часовой стрелке сверху
-        UiLength One(int n) => all.Length switch { 0 => zero, 1 => all[0], 2 => all[n % 2], 3 => n == 3 ? all[1] : all[n], _ => all[n] };
-        UiLength Own(string side, int n) => get($"{name}-{side}", "") is { Length: > 0 } text ? UiLength.Parse(text, font, zero) : One(n);
+        UiLength One(int n) => all.Length switch { 0 => usual, 1 => all[0], 2 => all[n % 2], 3 => n == 3 ? all[1] : all[n], _ => all[n] };
+        UiLength Own(string side, int n) => get($"{name}-{side}", "") is { Length: > 0 } text ? UiLength.Parse(text, font, usual) : One(n);
         return new(Own("left", 3), Own("top", 0), Own("right", 1), Own("bottom", 2));
     }
 
-    private static (float Width, Vector4 Color) Border(string text, float font)
+    /// <summary>Рамка: общая, а поверх неё — своя у каждой стороны.</summary>
+    private static (UiEdges, UiBorderColors) Border(Func<string, string, string> get, float font)
     {
-        if (text.Length == 0) return (-1, Vector4.One);
-        float width = text.Split(' ')[0] == "none" ? 0 : 1;
-        var color = Vector4.One;
-        foreach (var word in Words(text))
-            if (char.IsAsciiDigit(word[0])) width = Math.Max(0, UiLength.Parse(word, font, new(1, UnitKind.Pixels)).Value);
-            else if (ColorOf(word) is { } c) color = c;
+        var all = Line(get("border", ""), font);
+        float width = UiLength.Parse(get("border-width", ""), font, new(all.Width, UnitKind.Pixels)).Value;
+        var color = CssColor.Parse(get("border-color", "")) ?? all.Color;
+        (float, Vector4) Side(string name)
+        {
+            var own = get($"border-{name}", "") is { Length: > 0 } text ? Line(text, font) : (width, color);
+            return (Math.Max(0, UiLength.Parse(get($"border-{name}-width", ""), font, new(own.Item1, UnitKind.Pixels)).Value), CssColor.Parse(get($"border-{name}-color", "")) ?? own.Item2);
+        }
+        var (l, lc) = Side("left");
+        var (t, tc) = Side("top");
+        var (r, rc) = Side("right");
+        var (b, bc) = Side("bottom");
+        return (new(l, t, r, b), new(lc, tc, rc, bc));
+    }
+
+    private static (float Width, Vector4 Color) Line(string text, float font)
+    {
+        var words = CssWords.Split(text, ' ');
+        if (words.Count == 0 || words[0] is "none" or "0") return (0, Vector4.One);
+        var (width, color) = (1f, Vector4.One);
+        foreach (var word in words)
+            if (char.IsAsciiDigit(word[0]) || word[0] == '.') width = Math.Max(0, UiLength.Parse(word, font, new(1, UnitKind.Pixels)).Value);
+            else if (CssColor.Parse(word) is { } c) color = c;
         return (width, color);
     }
 
-    /// <summary>По пробелам, но не внутри скобок: rgba(0, 0, 0, 1) — одно слово.</summary>
-    private static IEnumerable<string> Words(string text)
+    /// <summary>0 2px 12px rgba(0,0,0,.8). Внутренние тени не умеем.</summary>
+    private static UiShadow? Shadow(string text, float font)
     {
-        int start = 0, depth = 0;
-        for (int i = 0; i <= text.Length; i++)
+        if (CssWords.Split(text, ',').FirstOrDefault() is not { } first || first.Contains("inset", StringComparison.Ordinal)) return null;
+        var color = new Vector4(0, 0, 0, 1);
+        var n = new List<float>();
+        foreach (var word in CssWords.Split(first, ' '))
+            if (CssColor.Parse(word) is { } c) color = c;
+            else if (char.IsAsciiDigit(word[0]) || word[0] is '-' or '.') n.Add(UiLength.Parse(word, font, Zero).Value);
+        return n.Count < 2 ? null : new UiShadow(new(n[0], n[1]), n.Count > 2 ? Math.Max(0, n[2]) : 0, n.Count > 3 ? n[3] : 0, color);
+    }
+
+    /// <summary>translate(10px, 0) scale(1.1).</summary>
+    private static (Vector2 Move, float Scale) Transform(string text, float font)
+    {
+        var (move, scale) = (Vector2.Zero, 1f);
+        foreach (var one in CssWords.Split(text, ' '))
         {
-            if (i < text.Length && text[i] == '(') depth++;
-            if (i < text.Length && text[i] == ')') depth--;
-            if (i < text.Length && (text[i] != ' ' || depth > 0)) continue;
-            if (i > start) yield return text[start..i];
-            start = i + 1;
+            int open = one.IndexOf('(');
+            if (open < 0) continue;
+            var n = CssWords.Inside(one, open + 1).Select(t => UiLength.Parse(t, font, Zero).Value).ToArray();
+            if (n.Length == 0) continue;
+            switch (one[..open])
+            {
+                case "translate": move += new Vector2(n[0], n.Length > 1 ? n[1] : 0); break;
+                case "translateX": move.X += n[0]; break;
+                case "translateY": move.Y += n[0]; break;
+                case "scale": scale *= n[0]; break;
+            }
         }
+        return (move, Math.Max(0, scale));
+    }
+
+    private static float Seconds(string word) => word.EndsWith("ms", StringComparison.Ordinal) && float.TryParse(word[..^2], NumberStyles.Float, CultureInfo.InvariantCulture, out float ms) ? ms / 1000
+        : word.EndsWith('s') && float.TryParse(word[..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out float s) ? s : float.NaN;
+
+    /// <summary>transition: all .2s — сколько секунд вид меняется плавно.</summary>
+    private static float Transition(Func<string, string, string> get) =>
+        CssWords.Split(get("transition", get("transition-duration", "")).Replace(',', ' '), ' ').Select(Seconds).Where(s => !float.IsNaN(s)).DefaultIfEmpty(0).Max();
+
+    private static UiAnimation? Animation(string text)
+    {
+        var words = CssWords.Split(CssWords.Split(text, ',').FirstOrDefault() ?? "", ' ');
+        var times = words.Select(Seconds).Where(s => !float.IsNaN(s)).ToList();
+        var name = words.FirstOrDefault(w => char.IsLetter(w[0]) && w is not ("infinite" or "alternate" or "ease" or "linear" or "ease-in" or "ease-out" or "ease-in-out" or "both" or "forwards" or "none"));
+        if (name is null || times.Count == 0 || times[0] <= 0) return null;
+        float count = words.Contains("infinite") ? float.PositiveInfinity : words.Select(w => float.TryParse(w, NumberStyles.Float, CultureInfo.InvariantCulture, out float n) ? n : 0).Max();
+        return new UiAnimation(name, times[0], times.Count > 1 ? times[1] : 0, count > 0 ? count : 1, words.Contains("alternate"));
     }
 
     private static string Url(string text)
     {
         int start = text.IndexOf("url(", StringComparison.Ordinal), end = start < 0 ? -1 : text.IndexOf(')', start);
         return end < 0 ? "" : text[(start + 4)..end].Trim('"', '\'', ' ');
-    }
-
-    /// <summary>Цвет фона: n = 0 — первый, 1 — второй, если это linear-gradient.</summary>
-    private static Vector4? Gradient(string text, int n)
-    {
-        int start = text.IndexOf("linear-gradient(", StringComparison.Ordinal);
-        if (start < 0) return n == 0 ? ColorOf(text) : null;
-        int depth = 0, from = start + 16, i = from;
-        var colors = new List<Vector4>();
-        for (; i < text.Length; i++)
-        {
-            if (text[i] == '(') depth++;
-            if ((text[i] == ',' && depth == 0) || (text[i] == ')' && depth-- == 0))
-            {
-                if (ColorOf(Words(text[from..i].Trim()).FirstOrDefault() ?? "") is { } c) colors.Add(c);
-                from = i + 1;
-                if (depth < 0) break;
-            }
-        }
-        return colors.Count == 0 ? null : n == 0 ? colors[0] : colors[^1];
-    }
-
-    /// <summary>#rgb, #rrggbb, #rrggbbaa, rgb(), rgba() или название; null — не цвет.</summary>
-    public static Vector4? ColorOf(string text)
-    {
-        text = text.Trim().ToLowerInvariant();
-        if (Names.TryGetValue(text, out var known)) text = known;
-        if (text.StartsWith('#'))
-        {
-            var hex = text[1..];
-            if (hex.Length is 3 or 4) hex = string.Concat(hex.Select(c => $"{c}{c}"));
-            if (hex.Length == 6) hex += "ff";
-            return hex.Length == 8 && uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint v)
-                ? new Vector4(v >> 24, v >> 16 & 255, v >> 8 & 255, v & 255) / 255 : null;
-        }
-        if (!text.StartsWith("rgb", StringComparison.Ordinal) || text.IndexOf('(') is var open && open < 0) return null;
-        var parts = text[(open + 1)..].TrimEnd(')').Split([',', ' ', '/'], StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 3) return null;
-        var n = new float[4] { 0, 0, 0, 1 };
-        for (int i = 0; i < Math.Min(4, parts.Length); i++)
-        {
-            bool part = parts[i].EndsWith('%');
-            if (!float.TryParse(parts[i].TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out float v)) return null;
-            n[i] = Math.Clamp(part ? v / 100 : i < 3 ? v / 255 : v, 0, 1);
-        }
-        return new Vector4(n[0], n[1], n[2], n[3]);
     }
 }

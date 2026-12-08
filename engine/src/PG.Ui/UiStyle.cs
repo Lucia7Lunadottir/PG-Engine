@@ -73,20 +73,49 @@ public sealed record UiStyle
     public UiSides Padding { get; init; } = UiSides.Zero;
     public UiSides Place { get; init; } = new(UiLength.Auto, UiLength.Auto, UiLength.Auto, UiLength.Auto);
 
+    public bool Flex { get; init; }
+    public bool Scrolls { get; init; }
+
     // вид
     public Vector4 Background { get; init; }
-    public Vector4? Background2 { get; init; }
-    public bool GradientAcross { get; init; }
+    public UiGradient? Gradient { get; init; }
     public string Image { get; init; } = "";
-    public float Border { get; init; }
-    public Vector4 BorderColor { get; init; }
+    /// <summary>Толщина рамки с каждой стороны.</summary>
+    public UiEdges Border { get; init; }
+    public UiBorderColors BorderColor { get; init; } = new(Vector4.One, Vector4.One, Vector4.One, Vector4.One);
     public float Radius { get; init; }
     public float Opacity { get; init; } = 1;
+    public UiShadow? Shadow { get; init; }
+
+    /// <summary>transform: сдвиг в точках и во сколько раз больше. На раскладку не влияет.</summary>
+    public Vector2 Move { get; init; }
+    public float Scale { get; init; } = 1;
+
+    /// <summary>pointer-events: none — мышь проходит насквозь.</summary>
+    public bool Ghost { get; init; }
+
+    // движение
+    public float Transition { get; init; }
+    public UiAnimation? Animation { get; init; }
 
     // текст; достаётся детям
     public Vector4 Color { get; init; } = Vector4.One;
     public float FontSize { get; init; } = 16;
     public bool Bold { get; init; }
+    public bool Italic { get; init; }
+    public string Font { get; init; } = "";
+    public float Spacing { get; init; }
+    public bool Upper { get; init; }
+    public bool NoWrap { get; init; }
+    public UiShadow? TextShadow { get; init; }
     public string TextAlign { get; init; } = "left";
     public float LineHeight { get; init; } = 1.3f;
 }
+
+public readonly record struct UiBorderColors(Vector4 Left, Vector4 Top, Vector4 Right, Vector4 Bottom);
+
+/// <summary>Тень: сдвиг, размытие, цвет.</summary>
+public sealed record UiShadow(Vector2 Offset, float Blur, float Spread, Vector4 Color);
+
+/// <summary>animation: имя, секунды на круг, пауза перед началом, сколько кругов (бесконечность — всегда), туда-обратно.</summary>
+public sealed record UiAnimation(string Name, float Time, float Delay, float Count, bool Alternate);

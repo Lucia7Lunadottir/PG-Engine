@@ -1,0 +1,155 @@
+using System.Numerics;
+
+namespace PG.Pages;
+
+/// <summary>Что нарисовать: прямоугольник, картинку или строку текста. Clip — за этим краем не видно. Soft — размытый край, для теней.</summary>
+public readonly record struct UiDraw(UiBox Box, UiBox Clip, Vector4 Color)
+{
+    public UiGradient? Gradient { get; init; }
+    /// <summary>Прозрачность для перехода цветов: у остального она уже в цвете.</summary>
+    public float Opacity { get; init; } = 1;
+    public float Radius { get; init; }
+    public float Border { get; init; }
+    public Vector4 BorderColor { get; init; }
+    public float Soft { get; init; }
+    public string Image { get; init; } = "";
+    public string Text { get; init; } = "";
+    public string Font { get; init; } = "";
+    public float FontSize { get; init; }
+    public float Spacing { get; init; }
+    public bool Bold { get; init; }
+    public bool Italic { get; init; }
+}
+
+/// <summary>Превращает разложенную страницу в список того, что рисовать.</summary>
+internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> draws)
+{
+    /// <summary>Что досталось от родителей: видимая часть, прозрачность, увеличение и сдвиг.</summary>
+    private readonly record struct Around(UiBox Clip, float Opacity, float Scale, Vector2 Move)
+    {
+        public UiBox Map(UiBox b) => new(b.X * Scale + Move.X, b.Y * Scale + Move.Y, b.Width * Scale, b.Height * Scale);
+    }
+
+    private const float Thumb = 6, Knob = 18, Track = 6, Tick = 6;
+
+    public void Paint(UiElement root)
+    {
+        if (!root.Style.Hidden) Paint(root, new Around(new UiBox(0, 0, screen.X, screen.Y), 1, 1, default));
+    }
+
+    private static Vector4 Dim(Vector4 color, float opacity) => color with { W = color.W * opacity };
+
+    private void Paint(UiElement e, Around a)
+    {
+        var s = e.Style;
+        a = a with { Opacity = a.Opacity * s.Opacity };
+        if (s.Hidden || a.Opacity <= 0) return;
+        if (s.Scale != 1 || s.Move != default)
+        {
+            var middle = new Vector2(e.Box.X + e.Box.Width / 2, e.Box.Y + e.Box.Height / 2);
+            a = a with { Scale = a.Scale * s.Scale, Move = a.Move + a.Scale * (middle * (1 - s.Scale) + s.Move) };
+        }
+        var box = a.Map(e.Box);
+        Body(s, box, a);
+        if (e.Tag == "progress") Progress(e, box, a);
+        if (UiControls.IsCheck(e) && e.Attributes.ContainsKey("checked"))
+            draws.Add(new UiDraw(box.Inside(new UiEdges(Tick, Tick, Tick, Tick)), a.Clip, Dim(s.Color, a.Opacity)) { Radius = 3 });
+        if (UiControls.IsRange(e)) Range(e, box, a);
+        var inside = s.Clips ? a with { Clip = a.Clip.Cut(box) } : a;
+        if (e.Children.Count == 0 && UiControls.Words(e).Length + (e.Focused ? 1 : 0) > 0) Words(e, inside);
+        foreach (var child in e.Children) Paint(child, inside);
+        if (s.Scrolls && e.Room > 0) Bar(e, box, a);
+    }
+
+    private void Body(UiStyle s, UiBox box, Around a)
+    {
+        float k = a.Scale, radius = s.Radius * k;
+        if (s.Shadow is { } shadow)
+        {
+            float more = shadow.Spread * k;
+            draws.Add(new UiDraw(new UiBox(box.X + shadow.Offset.X * k - more, box.Y + shadow.Offset.Y * k - more, box.Width + 2 * more, box.Height + 2 * more), a.Clip, Dim(shadow.Color, a.Opacity)) { Radius = radius, Soft = shadow.Blur * k });
+        }
+        var b = s.Border;
+        bool even = b.Left == b.Top && b.Top == b.Right && b.Right == b.Bottom && s.BorderColor.Left == s.BorderColor.Top && s.BorderColor.Top == s.BorderColor.Right && s.BorderColor.Right == s.BorderColor.Bottom;
+        float border = even && s.BorderColor.Left.W > 0 ? b.Left * k : 0;
+        if (s.Background.W > 0 || s.Gradient is not null || s.Image.Length > 0 || border > 0)
+        {
+            var color = s.Image.Length > 0 && s.Background.W <= 0 ? Vector4.One : s.Background;
+            draws.Add(new UiDraw(box, a.Clip, Dim(color, a.Opacity)) { Gradient = s.Gradient, Opacity = a.Opacity, Radius = radius, Border = border, BorderColor = Dim(s.BorderColor.Left, a.Opacity), Image = s.Image });
+        }
+        if (even) return;
+        Side(b.Left, s.BorderColor.Left, box with { Width = b.Left * k });
+        Side(b.Right, s.BorderColor.Right, box with { X = box.Right - b.Right * k, Width = b.Right * k });
+        Side(b.Top, s.BorderColor.Top, box with { Height = b.Top * k });
+        Side(b.Bottom, s.BorderColor.Bottom, box with { Y = box.Bottom - b.Bottom * k, Height = b.Bottom * k });
+        void Side(float width, Vector4 color, UiBox line)
+        {
+            if (width > 0 && color.W > 0) draws.Add(new UiDraw(line, a.Clip, Dim(color, a.Opacity)));
+        }
+    }
+
+    private void Progress(UiElement e, UiBox box, Around a)
+    {
+        float Number(string name, float usual) => float.TryParse(e.Get(name), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : usual;
+        float part = Math.Clamp(Number("value", 0) / Math.Max(1e-6f, Number("max", 1)), 0, 1);
+        if (part > 0) draws.Add(new UiDraw(box with { Width = box.Width * part }, a.Clip, Dim(e.Style.Color, a.Opacity)) { Radius = Math.Min(e.Style.Radius * a.Scale, box.Width * part / 2) });
+    }
+
+    private void Range(UiElement e, UiBox box, Around a)
+    {
+        float k = a.Scale, knob = Knob * k, track = Track * k, part = UiControls.Part(e), y = box.Y + box.Height / 2, x = box.X + part * Math.Max(0, box.Width - knob);
+        var color = Dim(e.Focused || e.Hovered ? e.Style.Color : e.Style.Color * new Vector4(.85f, .85f, .85f, 1), a.Opacity);
+        draws.Add(new UiDraw(new UiBox(box.X, y - track / 2, box.Width, track), a.Clip, Dim(color, .25f)) { Radius = track / 2 });
+        draws.Add(new UiDraw(new UiBox(box.X, y - track / 2, x - box.X + knob / 2, track), a.Clip, color) { Radius = track / 2 });
+        draws.Add(new UiDraw(new UiBox(x, y - knob / 2, knob, knob), a.Clip, color) { Radius = knob / 2 });
+    }
+
+    /// <summary>Полоска прокрутки.</summary>
+    private void Bar(UiElement e, UiBox box, Around a)
+    {
+        var bar = a.Map(UiScroll.Bar(e));
+        draws.Add(new UiDraw(bar, a.Clip, Dim(new Vector4(1, 1, 1, .35f), a.Opacity)) { Radius = Thumb / 2 });
+    }
+
+    private void Words(UiElement e, Around a)
+    {
+        var s = e.Style;
+        var p = s.Padding.In(e.Parent?.Box.Width ?? e.Box.Width, screen);
+        var inner = e.Box.Inside(new UiEdges(p.Left + s.Border.Left, p.Top + s.Border.Top, p.Right + s.Border.Right, p.Bottom + s.Border.Bottom));
+        var lines = layout.Lines(e, inner.Width);
+        float high = s.FontSize * s.LineHeight, y = inner.Y;
+        // одинокая надпись во flex стоит так, как стоял бы ребёнок
+        bool middle = e.Tag is "button" or "input" or "select" || s.Flex && (s.Row ? s.Align : s.Justify) == "center" || s is { Align: "center", Justify: "center" };
+        if (middle) y += Math.Max(0, (inner.Height - lines.Count * high) / 2);
+        var align = s.Flex && s.TextAlign == "left" && (s.Row ? s.Justify : s.Align) is "center" or "end" ? (s.Row ? s.Justify : s.Align) : s.TextAlign;
+        bool hint = UiControls.IsText(e) && e.Get("value").Length == 0;
+        var color = Dim(s.Color, a.Opacity * (hint ? .5f : 1));
+        foreach (var line in lines)
+        {
+            float wide = layout.Wide(e, line), x = align switch { "center" => inner.X + (inner.Width - wide) / 2, "right" or "end" => inner.Right - wide, _ => inner.X };
+            Line(new UiBox(x, y + (high - s.FontSize) / 2, wide, s.FontSize), line, s, color, a);
+            y += high;
+        }
+        if (!e.Focused || !UiControls.IsText(e)) return;
+        var before = hint ? "" : UiControls.Words(e)[..Math.Clamp(e.Caret, 0, e.Get("value").Length)];
+        draws.Add(new UiDraw(a.Map(new UiBox(inner.X + layout.Wide(e, before) + 1, inner.Y + (inner.Height - s.FontSize * 1.1f) / 2, 2, s.FontSize * 1.1f)), a.Clip, Dim(s.Color, a.Opacity)));
+    }
+
+    private void Line(UiBox box, string text, UiStyle s, Vector4 color, Around a)
+    {
+        UiDraw One(Vector2 shift, Vector4 tint) => new(a.Map(box with { X = box.X + shift.X, Y = box.Y + shift.Y }), a.Clip, tint)
+            { Text = text, FontSize = s.FontSize * a.Scale, Bold = s.Bold, Italic = s.Italic, Font = s.Font, Spacing = s.Spacing * a.Scale };
+        if (s.TextShadow is { } shadow)
+        {
+            // размытие букв: несколько бледных копий по кругу
+            int copies = shadow.Blur > 0 ? 8 : 1;
+            var tint = Dim(shadow.Color, a.Opacity * color.W / copies * (copies > 1 ? 1.6f : 1));
+            for (int i = 0; i < copies; i++)
+            {
+                var (sin, cos) = MathF.SinCos(i * MathF.Tau / copies);
+                draws.Add(One(shadow.Offset + new Vector2(cos, sin) * shadow.Blur * .22f, tint));
+            }
+        }
+        draws.Add(One(default, color));
+    }
+}

@@ -2,80 +2,72 @@ using System.Numerics;
 
 namespace PG.Pages;
 
-/// <summary>Что нарисовать: прямоугольник, картинку или строку текста. Clip — за этим краем не видно.</summary>
-public readonly record struct UiDraw(UiBox Box, UiBox Clip, Vector4 Color, Vector4 Color2, bool Across, float Radius, float Border, Vector4 BorderColor, string Image, string Text, float FontSize, bool Bold);
-
-/// <summary>Открытая страница: раскладка, мышь, что рисовать. Пересчитывается, только если что-то изменилось.</summary>
-public sealed class UiDocument(UiPage page, IUiMeasure measure)
+/// <summary>Открытая страница: раскладка, мышь, геймпад, что рисовать. Пересчитывается, только если что-то изменилось.</summary>
+public sealed class UiDocument
 {
-    private readonly StyleMaker styles = new(page.Rules);
+    private readonly UiPage page;
+    private readonly IUiMeasure measure;
+    private readonly StyleMaker styles;
+    private readonly UiMotion motion;
+    private readonly UiFocus focus;
     private readonly List<UiDraw> draws = [];
-    private Vector2 screen;
+    private Vector2 screen, mouse;
     private int revision = -1;
-    private UiElement? over, pressed;
-    private bool down;
+    private bool moving, down;
+    private UiElement? over, pressed, bar;
+
+    public UiDocument(UiPage page, IUiMeasure measure)
+    {
+        (this.page, this.measure) = (page, measure);
+        (styles, motion, focus) = (new StyleMaker(page.Rules), new UiMotion(page.Animations), new UiFocus(page.Root));
+    }
 
     public UiElement Root => page.Root;
 
     /// <summary>Нажали на элемент.</summary>
     public event Action<UiElement>? Clicked;
 
-    /// <summary>Мышь над чем-то видимым: игре этот щелчок не нужен.</summary>
-    public bool Busy => over is not null;
+    /// <summary>Игрок поменял значение поля.</summary>
+    public event Action<UiElement, string>? Changed;
 
-    public IReadOnlyList<UiDraw> Draw(Vector2 size)
+    /// <summary>Мышь над чем-то видимым: игре этот щелчок не нужен.</summary>
+    public bool Busy => over is not null || bar is not null;
+
+    /// <summary>В поле печатают: буквы игре не нужны.</summary>
+    public bool Typing => focus.Now is { } e && UiControls.IsText(e);
+
+    /// <summary>Есть что выбирать с геймпада.</summary>
+    public bool CanNavigate => focus.Any;
+
+    /// <summary>На странице сказано, с какой кнопки начать (autofocus): это меню.</summary>
+    public bool IsMenu => Root.Everyone().Any(e => e.Attributes.ContainsKey("autofocus") && Visible(e));
+
+    private static bool Visible(UiElement? e)
     {
-        if (size == screen && revision == Root.Revision) return draws;
-        (screen, revision) = (size, Root.Revision);
-        styles.Apply(Root);
+        for (; e is not null; e = e.Parent)
+            if (e.Style.Hidden) return false;
+        return true;
+    }
+
+    public UiElement? Focused => focus.Now;
+
+    /// <summary>delta — сколько секунд прошло: для плавных переходов.</summary>
+    public IReadOnlyList<UiDraw> Draw(Vector2 size, float delta = 0)
+    {
+        bool changed = size != screen || revision != Root.Revision;
+        if (!changed && !moving) return draws;
+        if (changed)
+        {
+            (screen, revision) = (size, Root.Revision);
+            styles.Apply(Root);
+        }
+        moving = styles.Moves && motion.Step(Root, changed ? 0 : delta);
         var layout = new UiLayout(measure, size);
         layout.Arrange(Root);
         draws.Clear();
-        if (!Root.Style.Hidden) Paint(Root, new UiBox(0, 0, size.X, size.Y), 1, layout);
+        new UiPainter(layout, size, draws).Paint(Root);
+        if (changed) focus.Check();
         return draws;
-    }
-
-    private static Vector4 Dim(Vector4 color, float opacity) => color with { W = color.W * opacity };
-
-    private void Paint(UiElement e, UiBox clip, float opacity, UiLayout layout)
-    {
-        var s = e.Style;
-        opacity *= s.Opacity;
-        if (s.Hidden || opacity <= 0) return;
-        if (s.Background.W > 0 || s.Background2 is { W: > 0 } || s.Image.Length > 0 || s is { Border: > 0, BorderColor.W: > 0 })
-        {
-            var color = s.Image.Length > 0 && s.Background.W <= 0 ? Vector4.One : s.Background;
-            draws.Add(new UiDraw(e.Box, clip, Dim(color, opacity), Dim(s.Background2 ?? color, opacity), s.GradientAcross, s.Radius, s.Border, Dim(s.BorderColor, opacity), s.Image, "", 0, false));
-        }
-        if (e.Tag == "progress") Progress(e, clip, opacity);
-        if (s.Clips) clip = clip.Cut(e.Box);
-        if (e.Text.Length > 0 && e.Children.Count == 0) Words(e, clip, opacity, layout);
-        foreach (var child in e.Children) Paint(child, clip, opacity, layout);
-    }
-
-    private void Progress(UiElement e, UiBox clip, float opacity)
-    {
-        float Number(string name, float usual) => float.TryParse(e.Get(name), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : usual;
-        float part = Math.Clamp(Number("value", 0) / Math.Max(1e-6f, Number("max", 1)), 0, 1);
-        var color = Dim(e.Style.Color, opacity);
-        if (part > 0) draws.Add(new UiDraw(e.Box with { Width = e.Box.Width * part }, clip, color, color, false, Math.Min(e.Style.Radius, e.Box.Width * part / 2), 0, default, "", "", 0, false));
-    }
-
-    private void Words(UiElement e, UiBox clip, float opacity, UiLayout layout)
-    {
-        var s = e.Style;
-        var p = s.Padding.In(e.Parent?.Box.Width ?? e.Box.Width, screen);
-        var inner = e.Box.Inside(new UiEdges(p.Left + s.Border, p.Top + s.Border, p.Right + s.Border, p.Bottom + s.Border));
-        var lines = layout.Lines(e, inner.Width);
-        float high = s.FontSize * s.LineHeight, y = inner.Y;
-        if (s.Align == "center" && s.Justify == "center" || e.Tag == "button") y += Math.Max(0, (inner.Height - lines.Count * high) / 2);      // надпись на кнопке
-        foreach (var line in lines)
-        {
-            float wide = layout.Wide(e, line), x = s.TextAlign switch { "center" => inner.X + (inner.Width - wide) / 2, "right" => inner.Right - wide, _ => inner.X };
-            var color = Dim(s.Color, opacity);
-            draws.Add(new UiDraw(new UiBox(x, y + (high - s.FontSize) / 2, wide, s.FontSize), clip, color, color, false, 0, 0, default, "", line, s.FontSize, s.Bold));
-            y += high;
-        }
     }
 
     // --- мышь -------------------------------------------------------------------------------------------
@@ -87,8 +79,9 @@ public sealed class UiDocument(UiPage page, IUiMeasure measure)
         if (e.Style.Hidden || (e.Style.Clips && !e.Box.Has(at))) return null;
         for (int i = e.Children.Count - 1; i >= 0; i--)
             if (Under(e.Children[i], at) is { } inner) return inner;
+        if (e.Style.Ghost || e.Tag is "before" or "after") return null;
         // пустая обёртка без фона щелчков не ловит: сквозь неё видно игру
-        bool solid = e.Style.Background.W > 0 || e.Style.Image.Length > 0 || e.Text.Length > 0 || e.Tag is "button" or "progress" || e.Attributes.ContainsKey("onclick");
+        bool solid = e.Style.Background.W > 0 || e.Style.Gradient is not null || e.Style.Image.Length > 0 || e.Text.Length > 0 || e.Tag is "button" or "progress" or "input" or "select" || e.Attributes.ContainsKey("onclick");
         return solid && e.Box.Has(at) ? e : null;
     }
 
@@ -102,18 +95,37 @@ public sealed class UiDocument(UiPage page, IUiMeasure measure)
             Mark(now, e => e.Hovered = true);
             over = now;
         }
-        if (held && !down)
-        {
-            pressed = now;
-            Mark(pressed, e => e.Pressed = true);
-        }
-        else if (!held && down)
-        {
-            Mark(pressed, e => e.Pressed = false);
-            if (pressed is not null && now is not null) Click(Common(pressed, now));
-            pressed = null;
-        }
+        if (held && !down) Press(now, at);
+        else if (held && bar is not null && at is { } to) UiScroll.Drag(bar, to.Y - mouse.Y);
+        else if (held && pressed is not null && UiControls.IsRange(pressed) && at is { } x) Pull(pressed, x);
+        else if (!held && down) Release(now);
         down = held;
+        if (at is { } place) mouse = place;
+    }
+
+    public void Wheel(Vector2 at, float notches) => UiScroll.Wheel(Root, at, notches);
+
+    private void Press(UiElement? now, Vector2? at)
+    {
+        bar = at is { } p ? UiScroll.BarAt(Root, p) : null;
+        if (bar is not null) return;
+        pressed = now;
+        Mark(pressed, e => e.Pressed = true);
+        focus.Set(now is not null && UiControls.IsText(now) && !now.Disabled ? now : null);
+        if (now is not null && UiControls.IsRange(now) && at is { } x) Pull(now, x);
+    }
+
+    private void Pull(UiElement range, Vector2 at)
+    {
+        if (!range.Disabled && UiControls.SetPart(range, (at.X - range.Box.X - 9) / Math.Max(1, range.Box.Width - 18))) Tell(range);
+    }
+
+    private void Release(UiElement? now)
+    {
+        bar = null;
+        Mark(pressed, e => e.Pressed = false);
+        if (pressed is not null && now is not null) Click(Common(pressed, now));
+        pressed = null;
     }
 
     /// <summary>Нажали на надпись, отпустили на кнопке вокруг неё: нажата кнопка.</summary>
@@ -127,6 +139,7 @@ public sealed class UiDocument(UiPage page, IUiMeasure measure)
 
     private void Click(UiElement? from)
     {
+        if (from is { Disabled: false }) Use(from);
         for (var e = from; e is not null; e = e.Parent)
         {
             if (e.Disabled) return;
@@ -135,9 +148,62 @@ public sealed class UiDocument(UiPage page, IUiMeasure measure)
         }
     }
 
+    /// <summary>Галочка переключилась, список пролистнулся.</summary>
+    private void Use(UiElement e)
+    {
+        if (UiControls.IsCheck(e))
+        {
+            UiControls.Toggle(e);
+            Tell(e);
+        }
+        else if (UiControls.IsList(e)) Turn(e, mouse.X < e.Box.X + e.Box.Width / 2 && over == e ? -1 : 1);
+    }
+
+    private bool Turn(UiElement e, int way)
+    {
+        bool mine = UiControls.Turn(e, way, out bool changed);
+        if (changed) Tell(e);
+        return mine;
+    }
+
+    private void Tell(UiElement e)
+    {
+        var value = UiControls.IsCheck(e) ? e.Attributes.ContainsKey("checked") ? "true" : "false" : e.Get("value");
+        e.Change(value);
+        Changed?.Invoke(e, value);
+    }
+
     private static void Mark(UiElement? from, Action<UiElement> set)
     {
         for (var e = from; e is not null; e = e.Parent) set(e);
         from?.Touch();
+    }
+
+    // --- геймпад и клавиатура -----------------------------------------------------------------------------
+    /// <summary>Стрелка или стик: (0, 1) — вниз.</summary>
+    public void Navigate(Vector2 way)
+    {
+        if (focus.Now is { } e && way.X != 0 && Turn(e, Math.Sign(way.X))) return;
+        focus.Move(way);
+    }
+
+    public void FocusFirst() => focus.First();
+
+    /// <summary>Нажали «выбрать».</summary>
+    public void Submit()
+    {
+        if (focus.Now is { } e) Click(e);
+    }
+
+    public void Type(string text)
+    {
+        if (Typing && UiControls.Type(focus.Now!, text)) Tell(focus.Now!);
+    }
+
+    public void Key(string key)
+    {
+        if (!Typing) return;
+        if (key is "Enter" or "Escape") focus.Set(null);
+        else if (UiControls.Press(focus.Now!, key)) Tell(focus.Now!);
     }
 }

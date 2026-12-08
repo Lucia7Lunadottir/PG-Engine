@@ -123,6 +123,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         var c = new ComponentReader(state);
         if (!float.IsNaN(c.Float("x", float.NaN))) ui?.Mouse(new System.Numerics.Vector2(c.Float("x", 0), c.Float("y", 0)), input.Holds("Mouse/Left"));
         else ui?.Mouse(null, false);
+        var keys = state.TryGetProperty("typed", out var typed) && typed.ValueKind == JsonValueKind.Array ? typed.EnumerateArray().Select(k => k.ToString()) : [];
+        ui?.Keyboard(c.Float("wheel", 0), c.Text("text", ""), keys);
     }
 
     protected override void CanvasChanged(JsonElement items) => ui?.UseCanvas(items);
@@ -136,6 +138,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
     {
         bool over = ui?.MouseOver ?? false;
         input.MouseTaken = over;
+        input.KeysTaken = ui?.Typing ?? false;
         if (preview || (over == uiBusy && Ui.CursorFree == cursorFree)) return;
         (uiBusy, cursorFree) = (over, Ui.CursorFree);
         Messages.Send(new { type = "cursor", over, free = cursorFree });
@@ -224,7 +227,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
             cameras.Look = preview || paused ? default : LookInput(delta);
             cameras.Aspect = (float)GraphicsDevice.Presenter.BackBuffer.Width / GraphicsDevice.Presenter.BackBuffer.Height;
         }
-        if (!paused || preview) ui?.Step();
+        if (!paused || preview) ui?.Step(passed);
         if (runs || paused) TellCursor();
         long start = Profiler.Start();
         animators?.Step(delta);

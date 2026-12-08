@@ -4,7 +4,7 @@ shader PgUi : ShaderBase, Texturing
     stage stream float4 Place : POSITION;
     stage stream float4 Tint : COLOR;
     stage stream float4 Form : FORM;       // от середины и половина размера, в точках
-    stage stream float4 Kind : KIND;       // скругление, рамка, что это: 0 — цвет, 1 — картинка, 2 — буква
+    stage stream float4 Kind : KIND;       // скругление, рамка, что это: 0 — цвет, 1 — картинка, 2 — буква; размытие края
     stage stream float4 Edge : EDGE;       // цвет рамки
     stage stream float4 Cut : CUT;        // видимая часть экрана
 
@@ -29,6 +29,12 @@ shader PgUi : ShaderBase, Texturing
             discard;
         }
         float4 color = Bright(streams.Tint);
+        // браузер смешивает цвета на глаз, а видеокарта — по яркости света: поправляем прозрачность, чтобы выглядело одинаково
+        float light = dot(streams.Tint.rgb, float3(0.3f, 0.59f, 0.11f));
+        // без лёгкой ряби тёмный плавный переход виден ступеньками
+        float noise = frac(sin(dot(at, float2(12.9898f, 78.233f))) * 43758.5453f) - 0.5f;
+        color.a += noise * 0.15f * min(color.a, 1.0f - color.a) * step(streams.Kind.z, 0.5f);
+        color.a = lerp(1.0f - pow(1.0f - saturate(color.a), 2.2f), pow(saturate(color.a), 2.2f), smoothstep(0.1f, 0.6f, light));
         if (streams.Kind.z > 1.5f)
         {
             color.a *= Letters.SampleLevel(LinearSampler, streams.TexCoord, 0.0f).r;
@@ -45,7 +51,15 @@ shader PgUi : ShaderBase, Texturing
             {
                 color = lerp(Bright(streams.Edge), color, saturate(0.5f - (far + streams.Kind.y)));
             }
-            color.a *= saturate(0.5f - far);
+            if (streams.Kind.w > 0.0f)
+            {
+                float part = saturate(0.5f - far / (2.0f * streams.Kind.w));
+                color.a *= part * part * (3.0f - 2.0f * part);
+            }
+            else
+            {
+                color.a *= saturate(0.5f - far);
+            }
         }
         streams.ColorTarget = color;
     }

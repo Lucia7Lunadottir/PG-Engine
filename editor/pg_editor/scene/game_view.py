@@ -16,6 +16,8 @@ MAX_FPS = 240
 SCREENS = {"free": None, "Steam Deck 1280×800": (1280, 800), "HD 1280×720": (1280, 720), "Full HD 1920×1080": (1920, 1080),
            "2K 2560×1440": (2560, 1440), "Android 2400×1080": (2400, 1080)}
 FPS_PERIOD = 500
+TYPED = {Qt.Key.Key_Backspace: "Backspace", Qt.Key.Key_Delete: "Delete", Qt.Key.Key_Left: "Left", Qt.Key.Key_Right: "Right", Qt.Key.Key_Home: "Home",
+         Qt.Key.Key_End: "End", Qt.Key.Key_Return: "Enter", Qt.Key.Key_Enter: "Enter", Qt.Key.Key_Escape: "Escape"}
 SETTLE = 2.0                    # сколько секунд после правки ещё перерисовывать: камера доезжает плавно
 
 
@@ -145,6 +147,11 @@ class GameView(QWidget):
             self.update()
         if not e.isAutoRepeat():
             self._press(key_name(e), True)
+        # для полей ввода: здесь повторы при удержании нужны
+        if e.key() in TYPED:
+            self._send(typed=[TYPED[e.key()]])
+        elif e.text().isprintable() and e.text():
+            self._send(text=e.text())
 
     def keyReleaseEvent(self, e):
         if not e.isAutoRepeat():

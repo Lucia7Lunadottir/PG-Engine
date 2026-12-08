@@ -19,6 +19,8 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
 
     private readonly Dictionary<string, Page> pages = [];
     private readonly HashSet<string> told = [];
+    private readonly UiFonts fonts = new(() => assets.Folder);
+    private readonly UiPad pad = new();
     private JsonElement canvas;
     // всё, что мышь успела между кадрами: быстрый щелчок не должен пропасть
     private readonly Queue<(Vector2? At, bool Held)> mouse = new();
@@ -26,6 +28,9 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
     private Vector2 size;
 
     public bool MouseOver => pages.Values.Any(p => p.Document.Busy);
+
+    /// <summary>В поле ввода печатают: клавиши игре не нужны.</summary>
+    public bool Typing => pages.Values.Any(p => p.Document.Typing);
 
     /// <summary>Вкладка «Интерфейс» этой сцены.</summary>
     public void UseCanvas(JsonElement items)
@@ -46,6 +51,8 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
     {
         foreach (var id in pages.Keys.Where(id => id.Length > 0).ToList()) pages.Remove(id);
         told.Clear();
+        fonts.Forget();
+        renderer.UseFonts(fonts.Read);
     }
 
     /// <summary>Открыть новые страницы, закрыть лишние.</summary>
@@ -71,8 +78,14 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         var page = HtmlReader.Read(html, name => Read(Near(folder, name)) ?? Read(name));
         foreach (var e in page.Root.Everyone().Where(e => e.Tag == "img"))
             if (assets.Picture(Near(folder, e.Get("src"))) is not null) e.Set("src", Near(folder, e.Get("src")));
+        foreach (var (family, font) in page.Fonts) fonts.Add(family, Near(folder, font));
+        renderer.UseFonts(fonts.Read);
         var document = new UiDocument(page, renderer);
         document.Clicked += e => Call(id, e.Get("onclick"));
+        document.Changed += (e, value) =>
+        {
+            if (e.Get("onchange") is { Length: > 0 } call) Call(id, $"{call.Split('(')[0]}({value})");
+        };
         return document;
     }
 
@@ -112,9 +125,33 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         last = (at, pressed);
     }
 
-    public void Step()
+    /// <summary>Колесо и клавиатура для страниц: text — напечатанные буквы, keys — клавиши без букв.</summary>
+    public void Keyboard(float wheel, string text, IEnumerable<string> keys)
+    {
+        if (wheel != 0 && last.At is { } at)
+            foreach (var page in pages.Values) page.Document.Wheel(at * size, wheel);
+        foreach (var page in pages.Values.Where(p => p.Document.Typing).ToList())
+        {
+            page.Document.Type(text);
+            foreach (var key in keys) page.Document.Key(key);
+        }
+    }
+
+    /// <summary>Геймпад и стрелки: работают на верхней странице, если открыто меню (Ui.CursorFree или autofocus).</summary>
+    private void Pad(float delta)
+    {
+        var menu = Order().Reverse().Select(p => p.Document).FirstOrDefault(d => (Ui.CursorFree || d.IsMenu) && d.CanNavigate);
+        if (menu is null || menu.Typing) return;
+        pad.Step(menu, world.Input.Now, delta);
+    }
+
+    private float passed;
+
+    public void Step(float delta)
     {
         Follow();
+        passed += delta;
+        Pad(delta);
         while (mouse.TryDequeue(out var one)) Hear(one.At, one.Held);
         Hear(last.At, last.Held);
     }
@@ -138,7 +175,8 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         float scale = target.Height / Height;
         size = new Vector2(target.Width, target.Height) / scale;
         renderer.Begin(target, scale);
-        foreach (var page in Order()) renderer.Add(page.Document.Draw(size));
+        foreach (var page in Order()) renderer.Add(page.Document.Draw(size, passed));
+        passed = 0;
         renderer.End(context, target);
     }
 

@@ -18,6 +18,8 @@ public sealed class CssSelector
     {
         var found = new List<CssPart>();
         bool child = false;
+        // «.card:before» — это ребёнок карточки по имени before: его заводит UiPseudo
+        text = text.Replace("::", ":").Replace(":before", " > before").Replace(":after", " > after");
         foreach (var word in text.Replace(">", " > ").Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             if (word == ">")
@@ -52,27 +54,34 @@ public sealed class CssSelector
         return new CssPart(tag, id, [.. classes], [.. states], child);
     }
 
-    public bool Fits(UiElement element) => Fits(element, parts.Length - 1);
+    /// <summary>Правило для :before или :after; null — для обычных элементов.</summary>
+    internal string? Pseudo => parts.Length > 1 && parts[^1].Tag is "before" or "after" ? parts[^1].Tag : null;
 
-    private bool Fits(UiElement element, int n)
+    /// <summary>Чей это :before. Состояния (наведение) не важны: они ещё наступят.</summary>
+    internal bool FitsOwner(UiElement element) => Fits(element, parts.Length - 2, false);
+
+    public bool Fits(UiElement element) => Fits(element, parts.Length - 1, true);
+
+    private bool Fits(UiElement element, int n, bool states)
     {
-        if (!Matches(element, parts[n])) return false;
+        if (!Matches(element, parts[n], states)) return false;
         if (n == 0) return true;
-        if (parts[n].Child) return element.Parent is { } direct && Fits(direct, n - 1);
+        if (parts[n].Child) return element.Parent is { } direct && Fits(direct, n - 1, states);
         for (var up = element.Parent; up is not null; up = up.Parent)
-            if (Fits(up, n - 1)) return true;
+            if (Fits(up, n - 1, states)) return true;
         return false;
     }
 
-    private static bool Matches(UiElement e, CssPart p)
+    private static bool Matches(UiElement e, CssPart p, bool states)
     {
         if ((p.Tag.Length > 0 && p.Tag != e.Tag && !(p.Tag is "root" or "html" && e.Parent is null)) || (p.Id.Length > 0 && p.Id != e.Id)) return false;
         foreach (var name in p.Classes)
             if (!e.HasClass(name)) return false;
+        if (!states) return true;
         foreach (var state in p.States)
             if (!(state switch
             {
-                "hover" => e.Hovered, "active" => e.Pressed, "disabled" => e.Disabled, "enabled" => !e.Disabled, "root" => e.Parent is null,
+                "hover" => e.Hovered, "active" => e.Pressed, "disabled" => e.Disabled, "focus" or "focus-visible" => e.Focused, "checked" => e.Attributes.ContainsKey("checked"), "enabled" => !e.Disabled, "root" => e.Parent is null,
                 "first-child" => e.Parent?.Children[0] == e, "last-child" => e.Parent?.Children[^1] == e, _ => false,
             })) return false;
         return true;
@@ -82,28 +91,78 @@ public sealed class CssSelector
 /// <summary>Правило CSS: кому и что.</summary>
 public sealed record CssRule(CssSelector Selector, IReadOnlyList<(string Property, string Value)> Declarations, int Order);
 
+/// <summary>Один кадр @keyframes: в какой доле круга и что меняется.</summary>
+public sealed record CssFrame(float At, IReadOnlyList<(string Property, string Value)> Declarations);
+
+/// <summary>Файл CSS целиком: правила, шрифты (имя — файл) и анимации.</summary>
+public sealed class CssSheet
+{
+    public List<CssRule> Rules { get; } = [];
+    public Dictionary<string, string> Fonts { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, List<CssFrame>> Animations { get; } = [];
+}
+
 /// <summary>Читает CSS. Непонятное правило пропускается, остальные работают.</summary>
 public static class CssReader
 {
     public static List<CssRule> Read(string css)
     {
-        var rules = new List<CssRule>();
+        var sheet = new CssSheet();
+        Read(css, sheet);
+        return sheet.Rules;
+    }
+
+    public static void Read(string css, CssSheet into)
+    {
         css = WithoutComments(css);
+        foreach (var (head, body) in Blocks(css))
+        {
+            if (head.StartsWith("@font-face", StringComparison.OrdinalIgnoreCase)) Font(body, into);
+            else if (head.Contains("keyframes", StringComparison.OrdinalIgnoreCase) && head[0] == '@') into.Animations[head.Split(' ', StringSplitOptions.RemoveEmptyEntries)[^1]] = Frames(body);
+            else if (head.StartsWith('@')) continue;        // @media: пока не умеем
+            else
+            {
+                var inside = Declarations(body);
+                foreach (var one in head.Split(','))
+                    if (CssSelector.Parse(one.Trim()) is { } selector) into.Rules.Add(new CssRule(selector, inside, into.Rules.Count));
+            }
+        }
+    }
+
+    private static IEnumerable<(string Head, string Body)> Blocks(string css)
+    {
         int at = 0;
         while (at < css.Length)
         {
             int open = css.IndexOf('{', at);
-            if (open < 0) break;
+            if (open < 0) yield break;
             var head = css[at..open].Trim();
             int close = Closing(css, open);
             at = close + 1;
-            if (head.StartsWith('@')) continue;         // @media, @font-face: пока не умеем
             close = Math.Clamp(close, open + 1, Math.Max(open + 1, css.Length));
-            var inside = Declarations(open + 1 >= css.Length ? "" : css[(open + 1)..Math.Min(close, css.Length)]);
-            foreach (var one in head.Split(','))
-                if (CssSelector.Parse(one.Trim()) is { } selector) rules.Add(new CssRule(selector, inside, rules.Count));
+            yield return (head, open + 1 >= css.Length ? "" : css[(open + 1)..Math.Min(close, css.Length)]);
         }
-        return rules;
+    }
+
+    private static void Font(string body, CssSheet into)
+    {
+        string family = "", file = "";
+        foreach (var (property, value) in Declarations(body))
+            if (property == "font-family") family = value.Trim('"', '\'', ' ');
+            else if (property == "src" && value.IndexOf("url(", StringComparison.Ordinal) is >= 0 and var url) file = value[(url + 4)..].Split(')')[0].Trim('"', '\'', ' ');
+        if (family.Length > 0 && file.Length > 0) into.Fonts.TryAdd(family, file);
+    }
+
+    private static List<CssFrame> Frames(string body)
+    {
+        var result = new List<CssFrame>();
+        foreach (var (head, inside) in Blocks(body))
+            foreach (var one in head.Split(','))
+            {
+                float at = one.Trim() switch { "from" => 0, "to" => 1, var t => UiLength.Parse(t, 16, UiLength.Auto) is { Kind: UnitKind.Percent } l ? l.Value / 100 : -1 };
+                if (at >= 0) result.Add(new CssFrame(Math.Min(1, at), Declarations(inside)));
+            }
+        return [.. result.OrderBy(f => f.At)];
     }
 
     private static int Closing(string css, int open)

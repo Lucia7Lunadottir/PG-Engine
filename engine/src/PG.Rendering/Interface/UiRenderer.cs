@@ -43,7 +43,10 @@ public sealed class UiRenderer(GraphicsDevice device, EffectSystem effects, Func
     private EffectInstance? effect;
     private MutablePipelineState? pipeline;
 
-    public float Advance(char letter, float size, bool bold) => font.Advance(letter, size, bold);
+    public float Advance(char letter, float size, bool bold, string face) => font.Advance(letter, size, bold, face);
+
+    /// <summary>Откуда брать шрифты по имени; null — такого нет.</summary>
+    public void UseFonts(Func<string, bool, byte[]?> files) => font.Files = files;
 
     public System.Numerics.Vector2 Picture(string name) => picture(name) is { } found ? new(found.Width, found.Height) : default;
 
@@ -68,13 +71,57 @@ public sealed class UiRenderer(GraphicsDevice device, EffectSystem effects, Func
 
     private Vector4 Cut(UiBox c) => new(c.X * scale, c.Y * scale, c.Right * scale, c.Bottom * scale);
 
+    /// <summary>Фигура целиком: её рисуют по частям, а скругление и рамка — общие.</summary>
+    private readonly record struct Shape(Vector2 Middle, Vector2 Half, Vector4 Kind, Vector4 Edge, Vector4 Cut);
+
     private void Box(in UiDraw d)
     {
         var found = d.Image.Length > 0 ? picture(d.Image) : null;
         var (x, y, w, h) = (d.Box.X * scale, d.Box.Y * scale, d.Box.Width * scale, d.Box.Height * scale);
         if (w <= 0 || h <= 0) return;
-        float radius = Math.Min(d.Radius * scale, Math.Min(w, h) / 2);
-        Quad(found, x, y, w, h, 0, 0, 1, 1, To(d.Color), To(d.Color2), d.Across, new Vector4(radius, d.Border * scale, found is null ? 0 : 1, 0), To(d.BorderColor), Cut(d.Clip));
+        float radius = Math.Min(d.Radius * scale, Math.Min(w, h) / 2), soft = d.Soft * scale;
+        var shape = new Shape(new Vector2(x + w / 2, y + h / 2), new Vector2(w, h) / 2, new Vector4(radius, d.Border * scale, found is null ? 0 : 1, soft), To(d.BorderColor), Cut(d.Clip));
+        var color = To(d.Color);
+        if (soft > 0) Cell(null, shape, x - soft, y - soft, x + w + soft, y + h + soft, default, color, color, color, color);
+        else if (d.Gradient is { } g) Gradient(shape, g, d.Opacity, x, y, w, h);
+        else Cell(found, shape, x, y, x + w, y + h, new Vector4(0, 0, 1, 1), color, color, color, color);
+    }
+
+    private const int Mesh = 24;        // на столько клеток делится круглый и косой переход
+
+    private void Gradient(in Shape shape, UiGradient g, float opacity, float x, float y, float w, float h)
+    {
+        var size = new System.Numerics.Vector2(w, h);
+        Vector4 At(float u, float v)
+        {
+            var c = To(g.Color(g.Part(new System.Numerics.Vector2(u, v), size)));
+            c.W *= opacity;
+            return c;
+        }
+        Span<float> across = stackalloc float[Mesh + 1], down = stackalloc float[Mesh + 1];
+        int columns = Lines(g, !g.Down, g.Across, across), rows = Lines(g, !g.Across, g.Down, down);
+        for (int j = 0; j < rows; j++)
+            for (int i = 0; i < columns; i++)
+            {
+                float u0 = across[i], u1 = across[i + 1], v0 = down[j], v1 = down[j + 1];
+                Cell(null, shape, x + w * u0, y + h * v0, x + w * u1, y + h * v1, default, At(u0, v0), At(u1, v0), At(u0, v1), At(u1, v1));
+            }
+    }
+
+    /// <summary>На какие полоски делить сторону. Вернёт их число.</summary>
+    private static int Lines(UiGradient g, bool split, bool plain, Span<float> to)
+    {
+        to[0] = 0;
+        int n = 0;
+        if (split && plain)         // ровный переход: полоска от цвета до цвета
+        {
+            bool back = g.Part(new System.Numerics.Vector2(0), new System.Numerics.Vector2(1)) > .5f;
+            foreach (float at in g.Stops.Select(s => back ? 1 - s.At : s.At).Where(a => a is > 0 and < 1).Order().Take(Mesh - 1)) to[++n] = at;
+        }
+        else if (split)
+            for (; n < Mesh - 1; n++) to[n + 1] = (n + 1f) / Mesh;
+        to[++n] = 1;
+        return n;
     }
 
     private void Text(in UiDraw d)
@@ -84,37 +131,49 @@ public sealed class UiRenderer(GraphicsDevice device, EffectSystem effects, Func
         var (color, cut) = (To(d.Color), Cut(d.Clip));
         foreach (char letter in d.Text)
         {
-            var g = font.Glyph(letter, size, d.Bold);
+            var g = font.Glyph(letter, size, d.Bold, d.Font);
             if (g.Width > 0)
-                Quad(Same, MathF.Round(pen) + g.X, line + g.Y, g.Width, g.Height, g.U0, g.V0, g.U1, g.V1, color, color, false, new Vector4(0, 0, 2, 0), default, cut);
-            pen += font.Advance(letter, d.FontSize, d.Bold) * scale;
+            {
+                float x = MathF.Round(pen) + g.X, y = line + g.Y;
+                var shape = new Shape(default, default, new Vector4(0, 0, 2, 0), default, cut);
+                int first = count;
+                Cell(Same, shape, x, y, x + g.Width, y + g.Height, new Vector4(g.U0, g.V0, g.U1, g.V1), color, color, color, color);
+                if (d.Italic) Lean(first, line);
+            }
+            pen += (font.Advance(letter, d.FontSize, d.Bold, d.Font) + d.Spacing) * scale;
         }
+    }
+
+    /// <summary>Курсив: буква наклоняется вокруг строки.</summary>
+    private void Lean(int first, float line)
+    {
+        for (int i = first; i < count; i++) vertices[i].Place.X += (line - (1 - vertices[i].Place.Y) / 2 * screen.Y) * .2f / screen.X * 2;
     }
 
     /// <summary>Картинка не важна: рисуется вместе с предыдущими.</summary>
     private Texture? Same => runs.Count > 0 ? runs[^1].Picture : null;
 
-    private void Quad(Texture? image, float x, float y, float w, float h, float u0, float v0, float u1, float v1, in Vector4 a, in Vector4 b, bool across, Vector4 kind, Vector4 edge, Vector4 cut)
+    private void Cell(Texture? image, in Shape shape, float x0, float y0, float x1, float y1, Vector4 uv, in Vector4 a, in Vector4 b, in Vector4 c, in Vector4 d)
     {
         if (count + 6 > vertices.Length) Array.Resize(ref vertices, vertices.Length * 2);
         // у цветного прямоугольника картинки нет: ему подойдёт та, что уже выбрана
         if (runs.Count == 0 || (image is not null && runs[^1].Picture is { } now && now != image)) runs.Add(new Run(image, count, 0));
         else if (image is not null && runs[^1].Picture is null) runs[^1] = runs[^1] with { Picture = image };
-        Vertex Corner(int cx, int cy, in Vector4 first, in Vector4 second) => new()
-        {
-            Place = new Vector4((x + w * cx) / screen.X * 2 - 1, 1 - (y + h * cy) / screen.Y * 2, 0, 1), Uv = new Vector2(cx == 0 ? u0 : u1, cy == 0 ? v0 : v1),
-            Color = (across ? cx : cy) == 0 ? first : second, Form = new Vector4(w * (cx - .5f), h * (cy - .5f), w / 2, h / 2), Kind = kind, Edge = edge, Cut = cut,
-        };
-        Vertex lt = Corner(0, 0, a, b), rt = Corner(1, 0, a, b), lb = Corner(0, 1, a, b), rb = Corner(1, 1, a, b);
-        vertices[count] = lt;
-        vertices[count + 1] = rt;
-        vertices[count + 2] = lb;
-        vertices[count + 3] = rt;
-        vertices[count + 4] = rb;
-        vertices[count + 5] = lb;
+        vertices[count] = Corner(shape, x0, y0, uv.X, uv.Y, a);
+        vertices[count + 1] = Corner(shape, x1, y0, uv.Z, uv.Y, b);
+        vertices[count + 2] = Corner(shape, x0, y1, uv.X, uv.W, c);
+        vertices[count + 3] = vertices[count + 1];
+        vertices[count + 4] = Corner(shape, x1, y1, uv.Z, uv.W, d);
+        vertices[count + 5] = vertices[count + 2];
         count += 6;
         runs[^1] = runs[^1] with { Count = runs[^1].Count + 6 };
     }
+
+    private Vertex Corner(in Shape s, float x, float y, float u, float v, in Vector4 color) => new()
+    {
+        Place = new Vector4(x / screen.X * 2 - 1, 1 - y / screen.Y * 2, 0, 1), Uv = new Vector2(u, v), Color = color,
+        Form = new Vector4(x - s.Middle.X, y - s.Middle.Y, s.Half.X, s.Half.Y), Kind = s.Kind, Edge = s.Edge, Cut = s.Cut,
+    };
 
     /// <summary>Всё собрано: нарисовать.</summary>
     public void End(GraphicsContext context, Texture target)

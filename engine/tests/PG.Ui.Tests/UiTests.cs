@@ -8,15 +8,15 @@ public sealed class UiTests
     /// <summary>Каждая буква шириной в половину размера шрифта, картинка 40 на 20.</summary>
     private sealed class Ruler : IUiMeasure
     {
-        public float Advance(char letter, float size, bool bold) => size / 2;
+        public float Advance(char letter, float size, bool bold, string font) => size / 2;
 
         public Vector2 Picture(string name) => name.Length > 0 ? new(40, 20) : default;
     }
 
     private static UiDocument Open(string html, string css = "", float w = 800, float h = 600)
     {
-        var page = HtmlReader.Read(html, name => name == "a.css" ? css : null);
-        var doc = new UiDocument(new UiPage(page.Root, [.. page.Rules, .. CssReader.Read(css)]), new Ruler());
+        var page = HtmlReader.Read($"<style>{css}</style>{html}", name => name == "a.css" ? css : null);
+        var doc = new UiDocument(page, new Ruler());
         doc.Draw(new Vector2(w, h));
         return doc;
     }
@@ -83,7 +83,7 @@ public sealed class UiTests
         var doc = Open("<link href=a.css><div class='box big' id=one><p>текст</p></div>", "#one { color: red } .box { color: blue } div { color: lime } .big { background: #112233 } .box { background: #445566 }");
         var p = doc.Root.Find("p")!;
         Assert.Equal(new Vector4(1, 0, 0, 1), p.Style.Color);
-        Assert.Equal(StyleMaker.ColorOf("#445566"), doc.Root.Find("#one")!.Style.Background);
+        Assert.Equal(CssColor.Parse("#445566"), doc.Root.Find("#one")!.Style.Background);
         Assert.Equal(0, p.Style.Background.W);          // фон детям не достаётся
     }
 
@@ -167,5 +167,202 @@ public sealed class UiTests
     [InlineData("rgba(255, 0, 0, 0.5)", 1, 0, 0, .5f)]
     [InlineData("rgb(0 255 0)", 0, 1, 0, 1)]
     [InlineData("Lime", 0, 1, 0, 1)]
-    public void Colors(string text, float r, float g, float b, float a) => Assert.True((StyleMaker.ColorOf(text)!.Value - new Vector4(r, g, b, a)).Length() < .01f);
+    public void Colors(string text, float r, float g, float b, float a) => Assert.True((CssColor.Parse(text)!.Value - new Vector4(r, g, b, a)).Length() < .01f);
+
+    // --- прокрутка, поля, анимация, геймпад ------------------------------------------------------------
+    private static IReadOnlyList<UiDraw> See(UiDocument doc, float delta = 0) => doc.Draw(new Vector2(800, 600), delta);
+
+    private static void Click(UiDocument doc, float x, float y)
+    {
+        doc.Mouse(new(x, y), false);
+        doc.Mouse(new(x, y), true);
+        doc.Mouse(new(x, y), false);
+        See(doc);
+    }
+
+    private const string Rows = "<div id=list style='height:100px;overflow:auto'>" + "<div class=r style='height:50px;background:red'></div><div class=r style='height:50px'></div><div class=r style='height:50px'></div><button id=last style='height:50px'></button></div>";
+
+    [Fact]
+    public void WheelScrollsAndStopsAtTheEnd()
+    {
+        var doc = Open(Rows);
+        var list = doc.Root.Find("#list")!;
+        Assert.Equal(100, list.Room);
+        doc.Wheel(new(50, 50), -1);
+        See(doc);
+        Assert.Equal(60, list.Scroll);
+        Assert.Equal(90, Box(doc, "#last").Y);
+        doc.Wheel(new(50, 50), -9);
+        See(doc);
+        Assert.Equal(100, list.Scroll);
+        Assert.All(See(doc).Where(d => d.Box.Width < 20), d => Assert.InRange(d.Box.Bottom, 0, 100.1f));        // полоска внутри
+        doc.Wheel(new(50, 300), 5);             // мышь не над списком
+        Assert.Equal(100, list.Scroll);
+    }
+
+    [Fact]
+    public void ScrollInsideColumnTakesOnlyFreePlace()
+    {
+        var doc = Open("<div style='height:300px;display:flex;flex-direction:column'><div style='height:100px'></div><div id=list style='flex:1;overflow:auto'><div style='height:900px'></div></div></div>");
+        Assert.Equal(new UiBox(0, 100, 800, 200), Box(doc, "#list"));
+        Assert.Equal(700, doc.Root.Find("#list")!.Room);
+    }
+
+    [Fact]
+    public void BarIsDragged()
+    {
+        var doc = Open(Rows);
+        doc.Mouse(new(795, 10), true);
+        doc.Mouse(new(795, 35), true);
+        See(doc);
+        Assert.Equal(50, doc.Root.Find("#list")!.Scroll, 1);
+    }
+
+    [Fact]
+    public void TextIsTyped()
+    {
+        var doc = Open("<input id=name placeholder=Имя maxlength=5>");
+        var field = doc.Root.Find("#name")!;
+        var said = new List<string>();
+        field.Changed += said.Add;
+        Assert.Contains(See(doc), d => d.Text == "Имя");
+        doc.Type("нет");
+        Assert.Equal("", field.Get("value"));   // ещё не выбрано
+        Click(doc, 20, 15);
+        Assert.True(doc.Typing);
+        doc.Type("Лира и ещё");
+        Assert.Equal("Лира ", field.Get("value"));
+        doc.Key("Backspace");
+        doc.Key("Home");
+        doc.Key("Delete");
+        doc.Type("М\n");
+        Assert.Equal("Мира", field.Get("value"));
+        Assert.Equal(["Лира ", "Лира", "ира", "Мира"], said);
+        doc.Key("Enter");
+        Assert.False(doc.Typing);
+    }
+
+    [Fact]
+    public void CheckRangeAndListChange()
+    {
+        var doc = Open("<input id=c type=checkbox><input id=r type=range min=0 max=10 step=1 value=5 style='width:218px'><select id=s><option>Низко</option><option selected>Средне</option><option>Высоко</option></select>");
+        var said = new List<string>();
+        doc.Changed += (e, v) => said.Add($"{e.Id}={v}");
+        var r = Box(doc, "#r");
+        Click(doc, Box(doc, "#c").X + 5, Box(doc, "#c").Y + 5);
+        Click(doc, r.X + 9 + 160, r.Y + 5);
+        var s = Box(doc, "#s");
+        Click(doc, s.Right - 10, s.Y + 10);
+        Click(doc, s.X + 10, s.Y + 10);
+        Assert.Equal(["c=true", "r=8", "s=Высоко", "s=Средне"], said);
+        Assert.Contains(See(doc), d => d.Text.Contains("Средне"));
+    }
+
+    [Fact]
+    public void GamepadMovesToNearestAndPresses()
+    {
+        var doc = Open("<div style='display:flex'><button id=a></button><button id=b autofocus></button></div><div><button id=c disabled></button><button id=d></button></div>", "button { width: 100px; height: 40px }");
+        var pressed = new List<string>();
+        doc.Clicked += e => pressed.Add(e.Id);
+        doc.FocusFirst();
+        Assert.Equal("b", doc.Focused!.Id);
+        doc.Navigate(new(-1, 0));
+        Assert.Equal("a", doc.Focused!.Id);
+        doc.Navigate(new(0, 1));
+        Assert.Equal("d", doc.Focused!.Id);             // выключенная кнопка пропущена
+        doc.Navigate(new(0, 1));
+        Assert.Equal("d", doc.Focused!.Id);
+        doc.Submit();
+        Assert.Contains("d", pressed);
+        doc.Focused.SetStyle("display", "none");
+        See(doc);
+        Assert.Null(doc.Focused);
+    }
+
+    [Fact]
+    public void FocusScrollsIntoView()
+    {
+        var doc = Open("<button id=top style='height:10px'></button>" + Rows);
+        doc.FocusFirst();
+        doc.Navigate(new(0, 1));
+        See(doc);
+        Assert.Equal("last", doc.Focused!.Id);
+        Assert.True(Box(doc, "#last").Bottom <= Box(doc, "#list").Bottom + .1f);
+    }
+
+    [Fact]
+    public void TransitionIsSmooth()
+    {
+        var doc = Open("<button id=a>x</button>", "#a { background: #000000; transition: all .2s; width: 100px; height: 40px } #a:hover { background: #ffffff }");
+        float Light() => See(doc, .1f).First(d => d.Text.Length == 0).Color.X;
+        Assert.Equal(0, Light());
+        doc.Mouse(new(10, 10), false);
+        See(doc);
+        Assert.Equal(.5f, Light(), 2);
+        Assert.Equal(1f, Light(), 2);
+        Assert.Equal(1f, Light(), 2);
+    }
+
+    [Fact]
+    public void KeyframesPlay()
+    {
+        var doc = Open("<div id=a></div>", "@keyframes go { from { opacity: 0; transform: translate(0, 0) } to { opacity: 1; transform: translate(100px, 0) } } #a { width: 10px; height: 10px; background: red; animation: go 1s infinite alternate }");
+        See(doc);
+        var d = See(doc, .5f).Single();
+        Assert.Equal(50, d.Box.X, 1);
+        Assert.Equal(.5f, d.Color.W, 2);
+        Assert.Equal(100, See(doc, .4999f).Single().Box.X, 0);
+        Assert.Equal(50, See(doc, .5f).Single().Box.X, 0);      // идёт обратно
+    }
+
+    [Fact]
+    public void PseudoElementsDecorate()
+    {
+        var doc = Open("<div class=card>Текст</div><div class=plain></div>", ".card { width: 100px; height: 40px } .card:before { content: ''; position: absolute; inset: 5px; background: red } .card::after { content: '★' }");
+        var draws = See(doc);
+        Assert.Equal(new UiBox(5, 5, 90, 30), draws.Single(d => d.Text.Length == 0).Box);
+        Assert.Equal(["Текст", "★"], draws.Where(d => d.Text.Length > 0).Select(d => d.Text));
+        Assert.Empty(doc.Root.Find(".plain")!.Children);
+    }
+
+    [Theory]
+    [InlineData("linear-gradient(90deg, red, blue)", 0, .5f, 0)]
+    [InlineData("linear-gradient(90deg, red, blue)", 1, .5f, 1)]
+    [InlineData("linear-gradient(red 0%, lime 50%, blue 100%)", .5f, .5f, .5f)]
+    [InlineData("linear-gradient(to left, red, blue)", 0, .5f, 1)]
+    [InlineData("radial-gradient(ellipse at 70% 40%, #2d4a46 0%, #14201f 45%, #07090a 100%)", .7f, .4f, 0)]
+    public void GradientKnowsWhereItIs(string css, float x, float y, float part)
+    {
+        var g = UiGradient.Parse(css)!;
+        Assert.Equal(part, g.Part(new(x, y), new(200, 100)), 3);
+    }
+
+    [Fact]
+    public void GradientOfThreeColorsAndFont()
+    {
+        var g = UiGradient.Parse("linear-gradient(90deg, rgba(0,0,0,0), rgba(255,0,0,.7), rgba(0,0,0,0))")!;
+        Assert.Equal(new Vector4(1, 0, 0, .7f), g.Color(.5f));
+        var page = HtmlReader.Read("<style>@font-face { font-family: 'My'; src: url(a.ttf) } p { font-family: \"My\", serif; letter-spacing: 2px; text-transform: uppercase }</style><p id=p>абв</p>", _ => null);
+        Assert.Equal("a.ttf", page.Fonts["my"]);
+        var doc = new UiDocument(page, new Ruler());
+        var d = See(doc).Single();
+        Assert.Equal(("АБВ", "My", 2f), (d.Text, d.Font, d.Spacing));
+        Assert.Equal(3 * 8 + 2 * 2, d.Box.Width);
+    }
+
+    [Fact]
+    public void OneSidedBorderAndShadow()
+    {
+        var doc = Open("<div id=a></div>", "#a { width: 100px; height: 40px; border-left: 3px solid red; background: blue; box-shadow: 0 4px 10px rgba(0,0,0,.5) }");
+        var d = See(doc);
+        Assert.Equal((10f, 4f), (d[0].Soft, d[0].Box.Y));
+        Assert.Equal((3f, new Vector4(1, 0, 0, 1)), (d[2].Box.Width, d[2].Color));
+    }
+
+    [Fact]
+    public void GhostLetsClicksThrough()
+    {
+        var doc = Open("<button id=b style='width:100px;height:40px'></button><div style='position:absolute;inset:0;background:#0008;pointer-events:none'></div>");
+        Assert.Equal("b", doc.At(new(10, 10))!.Id);
+    }
 }
