@@ -22,6 +22,7 @@ from .menus import Menus
 from .my_panels import MyPanels
 from ..panels.animation.panel import AnimationPanel
 from ..panels.animator.panel import AnimatorPanel
+from ..panels.inspector.field_keys import FieldKeys
 from ..panels.shared.canvas import SectionView
 from ..panels.console.panel import ConsolePanel, log
 from ..panels.graph.panel import GraphEditor
@@ -58,6 +59,7 @@ class MainWindow(QMainWindow):
         self.assets = AssetActions(self.doc, self.workspace, self.viewport)
         self.play = PlayController(self.doc, self.workspace, self.game_view, preview=self.engine is not None)
         self.clips = AnimationActions(self.doc, self.workspace, self.animation, self.viewport, self.engine)
+        FieldKeys(self.inspector).wanted.connect(self.clips.key_field)
         self.animators = AnimatorActions(self)
         self.shaders = ShaderActions(self.doc, self.workspace, self.shader_page, lambda: self.tabs.setCurrentWidget(self.shader_page))
         self.baking = BakeActions(self.doc, self.workspace, self.engine, self.statusBar().showMessage)

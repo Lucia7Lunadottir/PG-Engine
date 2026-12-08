@@ -265,6 +265,33 @@ public sealed class World : IDisposable
         else if (known.TryGetValue(name, out var component)) component.Put(entity, values);
     }
 
+    /// <summary>Анимация меняет поле компонента из кода. false — такого компонента или поля нет.</summary>
+    public bool SetField(Entity entity, string component, string field, System.Numerics.Vector3 value)
+    {
+        if (entity.IsNull || !known.TryGetValue(component, out var about) || about.Type.GetField(field) is not { } place) return false;
+        object? changed = place.FieldType switch
+        {
+            var t when t == typeof(float) => value.X, var t when t == typeof(int) => (int)MathF.Round(value.X), var t when t == typeof(bool) => value.X > .5f,
+            var t when t == typeof(System.Numerics.Vector3) => value, _ => null,
+        };
+        if (changed is null) return false;
+        if (!writers.TryGetValue(about.Type, out var write))
+            writers[about.Type] = write = typeof(World).GetMethod(nameof(Write), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+                .MakeGenericMethod(about.Type).CreateDelegate<Action<Entity, System.Reflection.FieldInfo, object>>();
+        write(entity, place, changed);
+        return true;
+    }
+
+    private static readonly Dictionary<Type, Action<Entity, System.Reflection.FieldInfo, object>> writers = [];
+
+    private static void Write<T>(Entity entity, System.Reflection.FieldInfo field, object value) where T : struct, Friflo.Engine.ECS.IComponent
+    {
+        if (!entity.HasComponent<T>()) return;
+        object box = entity.GetComponent<T>();
+        field.SetValue(box, value);
+        entity.GetComponent<T>() = (T)box;
+    }
+
     /// <summary>Один кадр игры.</summary>
     public void Step(float delta)
     {

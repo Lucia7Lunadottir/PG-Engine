@@ -6,7 +6,7 @@ namespace PG.Core.Animation;
 /// <summary>
 /// Анимации, сделанные в окне «Анимация»: файлы .pganim.
 /// {"length": 1, "loop": true, "smooth": true, "tracks": [{"kind": "Turn", "target": "Head", "keys": [[0, [0,0,0]], …]}]}
-/// Turn — на сколько градусов повернуть кость от её обычной позы; Position, Rotation и Scale — сам объект; Shape — мимика; Event — событие с именем target.
+/// Turn — на сколько градусов повернуть кость от её обычной позы; Position, Rotation и Scale — сам объект; Shape — мимика; Event — событие с именем target; Field — поле компонента.
 /// </summary>
 public static class PgClip
 {
@@ -19,6 +19,7 @@ public static class PgClip
         bool smooth = c.Bool("smooth", true);
         var tracks = new List<ClipTrack>();
         var shapes = new Dictionary<string, float[]>();
+        var fields = new Dictionary<string, Vector3[]>();
         var events = new List<ClipEvent>();
         ClipTrack own = new("");
         if (json.ValueKind == JsonValueKind.Object && json.TryGetProperty("tracks", out var list) && list.ValueKind == JsonValueKind.Array)
@@ -32,13 +33,14 @@ public static class PgClip
                 {
                     case "Turn": tracks.Add(new ClipTrack(target) { Turns = All(Euler) }); break;
                     case "Shape": shapes[target] = All(v => v.X); break;
+                    case "Field": fields[target] = All(v => v); break;
                     case "Event": events.AddRange(keys.Where(k => k.Time <= length).Select(k => new ClipEvent(Math.Max(0, k.Time / length), target))); break;
                     case "Position": own = own with { Positions = All(v => v) }; break;
                     case "Rotation": own = own with { Rotations = All(Euler) }; break;
                     case "Scale": own = own with { Scales = All(v => v) }; break;
                 }
             }
-        return new Clip(name, length, c.Bool("loop", true), tracks) { Shapes = shapes, Own = own, Events = events };
+        return new Clip(name, length, c.Bool("loop", true), tracks) { Shapes = shapes, Own = own, Events = events, Fields = fields };
     }
 
     /// <summary>Как в редакторе: сначала вокруг Z, затем X, затем Y.</summary>

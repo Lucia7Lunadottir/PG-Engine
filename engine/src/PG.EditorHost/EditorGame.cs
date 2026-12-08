@@ -20,6 +20,15 @@ public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame
 
     private (string Id, BatchedModel? Model)? previewed;
 
+    private FieldAnimation? fields;
+
+    private FieldAnimation Fields => fields ??= new FieldAnimation(SceneView, Assets.Materials.Animated, null);
+
+    protected override void SceneChanged(IEnumerable<string> ids)
+    {
+        foreach (var id in ids) Fields.Forget(id);
+    }
+
     protected override void Preview(ComponentReader request)
     {
         var id = request.Text("id", "");
@@ -40,6 +49,7 @@ public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame
             model.Pose.Show(PoseBank.PreviewFrame);
             model.ShowShapes(clip.Shapes.Select(s => (Shape: IndexOf(model.File.Shapes, s.Key), s.Value)).Where(s => s.Shape >= 0).ToList(), (float)frame / (clip.Frames - 1));
         }
+        Fields.Apply(id, clip, (float)frame / (clip.Frames - 1));
         if (clip.Own.Positions is { } p) entity.Transform.Position = p[frame].ToStride();
         if (clip.Own.Rotations is { } r) entity.Transform.Rotation = r[frame].ToStride();
         if (clip.Own.Scales is { } s) entity.Transform.Scale = s[frame].ToStride();
@@ -53,6 +63,7 @@ public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame
             model.Pose.Show(0);
             model.ShowShapes([], 0);
         }
+        Fields.Restore(id);
         SceneView.PlaceBack(id);
     }
 

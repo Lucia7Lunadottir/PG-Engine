@@ -7,7 +7,7 @@ from pathlib import Path
 
 SUFFIX = ".pganim"
 OBJECT = ("Position", "Rotation", "Scale")      # движение самого объекта
-KINDS = (*OBJECT, "Turn", "Shape", "Event")     # Turn — поворот кости, Shape — мимика, Event — событие для кода (target — его имя)
+KINDS = (*OBJECT, "Turn", "Shape", "Event", "Field")     # Field — любое поле, target — «Light.Intensity»: число или три; Turn — поворот кости, Shape — мимика, Event — событие для кода (target — его имя)
 NUMBERS = ("Shape", "Event")
 SAME = 1 / 60                                   # ключи ближе этого — один и тот же
 
@@ -18,7 +18,7 @@ def empty():
 
 def rest(kind):
     """Значение, когда ничего не делаем."""
-    return 0.0 if kind in NUMBERS else [1.0, 1.0, 1.0] if kind == "Scale" else [0.0, 0.0, 0.0]
+    return 0.0 if kind in (*NUMBERS, "Field") else [1.0, 1.0, 1.0] if kind == "Scale" else [0.0, 0.0, 0.0]
 
 
 def _number(value):
@@ -29,6 +29,8 @@ def _good(kind, key):
     if not (isinstance(key, list) and len(key) == 2 and _number(key[0]) and key[0] >= 0):
         return False
     value = key[1]
+    if kind == "Field" and _number(value):
+        return True
     return _number(value) if kind in NUMBERS else isinstance(value, list) and len(value) == 3 and all(map(_number, value))
 
 
@@ -45,7 +47,7 @@ def load(path):
             clip[name] = raw[name]
     for track in raw["tracks"] if isinstance(raw.get("tracks"), list) else ():
         if isinstance(track, dict) and track.get("kind") in KINDS and isinstance(track.get("target"), str):
-            keys = sorted(k for k in track.get("keys") or () if _good(track["kind"], k))
+            keys = sorted((k for k in track.get("keys") or () if _good(track["kind"], k)), key=lambda k: k[0])
             if keys:
                 clip["tracks"].append({"kind": track["kind"], "target": track["target"], "keys": keys})
     return clip
@@ -98,5 +100,5 @@ def sample(clip, kind, target, time):
         if time <= b:
             t = (time - a) / (b - a) if b > a else 1.0
             t = t * t * (3 - 2 * t) if clip["smooth"] else t
-            return va + (vb - va) * t if kind in NUMBERS else [x + (y - x) * t for x, y in zip(va, vb)]
+            return va + (vb - va) * t if _number(va) else [x + (y - x) * t for x, y in zip(va, vb)]
     return keys[-1][1]

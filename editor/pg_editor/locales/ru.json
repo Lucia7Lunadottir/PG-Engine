@@ -416,6 +416,8 @@
  "anim.time": "Время",
  "anim.length": "Длина",
  "anim.object": "Объект",
+ "anim.fields": "Свойства и материал",
+ "anim.no_field": "Это поле анимировать нельзя",
  "anim.bones": "Кости",
  "anim.face": "Мимика",
  "anim.edit": "Правка анимации",

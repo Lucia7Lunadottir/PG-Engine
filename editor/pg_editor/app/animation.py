@@ -1,12 +1,15 @@
 """Связывает окно «Анимация» с файлами проекта и движком."""
+import logging
 from pathlib import Path
 
 from PyQt6.QtCore import QObject
 
-from ..core import anim_clip as ac, component_ops, glb
+from ..core import anim_clip as ac, anim_fields, component_ops, glb
 from ..core.document import write_file
 from ..kit import tr
 from ..panels.project.panel import free_path
+
+log = logging.getLogger("pg")
 
 
 class AnimationActions(QObject):
@@ -57,6 +60,29 @@ class AnimationActions(QObject):
             if not self.doc.data["scene"][item]["components"]["Animator"]["Idle"]:
                 component_ops.write(self.doc, [item], "Animator", {"Idle": key})
         self.panel.open(key)
+
+    def key_field(self, section, path, value):
+        """В «Свойствах» над полем нажали I: запомнить его значение в этот момент времени."""
+        target, key = anim_fields.target_of(section, path), anim_fields.to_key(value)
+        item = self.doc.data["scene"].get(self.panel.item)
+        if not (target and item and key is not None):
+            return self.window_says("anim.no_field")
+        if target[0] == "Field" and not anim_fields.find(self.doc, self.workspace.project, item, target[1]):
+            return self.window_says("anim.no_field")
+        if not self.panel.own:
+            idle = item["components"].get("Animator", {}).get("Idle", "")
+            if idle.endswith(ac.SUFFIX):
+                self.panel.open(idle)
+            else:
+                self.new()
+        if self.panel.own:
+            self.panel.edit.set_value(target, self.panel.time, key)
+            self.panel.target = target
+            self.panel.refresh()
+
+    @staticmethod
+    def window_says(key):
+        log.warning("%s", tr(key))
 
     def _ask(self, clip, model):
         path = Path(self.workspace.project or "") / model

@@ -416,6 +416,8 @@
  "anim.time": "Time",
  "anim.length": "Length",
  "anim.object": "Object",
+ "anim.fields": "Properties and material",
+ "anim.no_field": "This field cannot be animated",
  "anim.bones": "Bones",
  "anim.face": "Face",
  "anim.edit": "Edit animation",

@@ -9,7 +9,7 @@ using Stride.Engine;
 namespace PG.EditorHost;
 
 /// <summary>Выбирает анимации объектов с Animator. Сами кости считает видеокарта.</summary>
-public sealed class SceneAnimators(World world, SceneView view, AssetLibrary assets, GameCode? code)
+public sealed class SceneAnimators(World world, SceneView view, AssetLibrary assets, GameCode? code, FieldAnimation fields)
 {
     private const float AirAfter = .12f, DefaultRun = 4.5f, SpeedTime = .08f;      // на кочке герой не успевает «полететь»
 
@@ -28,6 +28,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         public BatchedModel? Model;
         public ControllerActor? Controller;
         public Action<BonePose>? Correct;
+        public string Id = "";
         public readonly MixLayer[] Mix = [new()];
         public Matrix4x4[] Bones = [];
         public Friflo.Engine.ECS.Entity Entity;
@@ -53,9 +54,10 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         {
             var c = new ComponentReader(json);
             var controller = assets.Controller(c.Text("Controller", ""));
-            actors[id] = new Actor(AnimatorSettings.Read(c)) { Controller = controller is null ? null : new ControllerActor(controller, assets) };
+            actors[id] = new Actor(AnimatorSettings.Read(c)) { Id = id, Controller = controller is null ? null : new ControllerActor(controller, assets) };
         }
         else actors.Remove(id);
+        fields.Forget(id);
     }
 
     public void Step(float delta)
@@ -86,6 +88,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         if (ready.Count < Many)
             foreach (var actor in ready) Play(actor, delta);
         else Parallel.For(0, ready.Count, Threads, i => Play(ready[i], delta));
+        foreach (var actor in ready) ShowFields(actor);
         if (!told && missing.Count > 0) Problem?.Invoke("anim.no_script", string.Join(", ", missing.Order()));
         told = true;
         if (delta <= 0) return;
@@ -93,6 +96,26 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
             foreach (var name in actor.Controller?.Player.Said ?? actor.Said) world.Say(actor.Entity, name);
         foreach (var actor in ready)
             if (!actor.Entity.IsNull) actor.Controller?.Scripts?.Run(actor.Entity.GetComponent<Animator>());
+    }
+
+    private readonly List<MotionSample> playing = [];
+
+    /// <summary>Поля, которые меняет клип этого персонажа.</summary>
+    private void ShowFields(Actor actor)
+    {
+        if (actor.Controller is { } controller)
+        {
+            for (int layer = 0; layer < controller.Player.Controller.Layers.Count; layer++)
+            {
+                if (layer > 0 && controller.Player.Weights[layer] < .5f) continue;
+                controller.Player.Samples(layer, playing);
+                foreach (var one in playing)
+                    if (one.Weight >= .5f && assets.Clip(one.Clip) is { Fields.Count: > 0 } moving) fields.Apply(actor.Id, moving, one.Part);
+            }
+            return;
+        }
+        var range = actor.Ranges[(int)actor.Activity];
+        if (actor.Clips[(int)actor.Activity] is { Fields.Count: > 0 } clip) fields.Apply(actor.Id, clip, (actor.Player.Frame - range.First) / Math.Max(1, range.Frames - 1));
     }
 
     /// <summary>Дверь, лифт, монетка: костей нет, движется сам объект.</summary>
@@ -112,6 +135,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         if (clip.Own.Positions is { } p) t.Position = Vector3.Lerp(p[low], p[high], at - low);
         if (clip.Own.Rotations is { } r) t.Rotation = Quaternion.Slerp(r[low], r[high], at - low);
         if (clip.Own.Scales is { } s) t.Scale = Vector3.Lerp(s[low], s[high], at - low);
+        fields.Apply(actor.Id, clip, at / Math.Max(1, clip.Frames - 1));
         actor.Place = t.Position;       // своё движение — не повод считать, что объект «идёт»
     }
 

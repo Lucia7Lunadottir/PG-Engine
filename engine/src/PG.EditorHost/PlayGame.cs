@@ -63,7 +63,9 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
             physics = new ScenePhysics(world, SceneView);
             physics.Start();
         }
-        animators = new SceneAnimators(world, SceneView, Assets, preview ? null : code);
+        var fields = new FieldAnimation(SceneView, Assets.Materials.Animated, world);
+        fields.Changed += component => camerasMoved |= component == "VirtualCamera";
+        animators = new SceneAnimators(world, SceneView, Assets, preview ? null : code, fields);
         animators.Failed += (name, e) => Messages.Send(new { type = "error", text = $"{name}: {e.Message}\n{UserLines(e)}" });
         if (!preview) animators.Problem += (key, file) => Messages.Send(new { type = "error", key, text = file });
         animators.Load();
@@ -147,6 +149,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
 
     protected override void Step() => oneStep = true;
 
+    private bool camerasMoved;          // анимация поменяла поля камеры
+
     private CameraDirector MakeDirector()
     {
         cameras = new CameraWorld(PlaceOf)
@@ -224,6 +228,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         if (runs || paused) TellCursor();
         long start = Profiler.Start();
         animators?.Step(delta);
+        if (camerasMoved) FindCamera();
+        camerasMoved = false;
         Profiler.End("animation", start);
         TellWatched();
         oneStep = false;

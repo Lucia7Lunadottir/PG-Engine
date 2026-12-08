@@ -4,7 +4,7 @@ import time as clock
 from PyQt6.QtCore import QTimer, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QInputDialog, QLabel, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget
 
-from ...core import anim_clip as ac, clips
+from ...core import anim_clip as ac, anim_fields, clips
 from ...core.anim_editing import ClipEditing
 from ...kit import call, tr
 from ...widgets.fields import _Combo
@@ -165,7 +165,7 @@ class AnimationPanel(QWidget):
             widget.setEnabled(bool(own))
         self.loop.setChecked(own["loop"] if own else False)
         able = bool(self.own and self.item)
-        self.targets.fill(self.joints if able else None, self.shapes)
+        self.targets.fill(self.joints if able else None, self.shapes, [name for name, _f in anim_fields.of(self.doc, self.project, self.item)] if able else ())
         self._show_value()
 
     def _fill_combo(self):
@@ -189,11 +189,18 @@ class AnimationPanel(QWidget):
         if self.target[0] == "Event":
             return self.targets.explain("anim.event_hint")
         value = ac.sample(self.own, *self.target, self.time) if ac.find(self.own, *self.target) else self._current()
-        self.targets.show_value(self.target[0], value)
+        if self.target[0] != "Field":
+            return self.targets.show_value(self.target[0], value)
+        field = next((f for name, f in anim_fields.of(self.doc, self.project, self.item) if name == self.target[1]), None)
+        if field and value is not None:
+            return self.targets.show_field(field, value)
+        self.targets.explain("anim.no_field")
 
     def _current(self):
         """Значение, пока ключей нет: у объекта — как в сцене."""
-        kind, _target = self.target
+        kind, target = self.target
+        if kind == "Field" and self.item in self.doc.data["scene"]:
+            return anim_fields.to_key(anim_fields.value(self.doc, self.project, self.doc.data["scene"][self.item], target))
         if kind in ac.OBJECT and self.item in self.doc.data["scene"]:
             return list(self.doc.data["scene"][self.item]["components"]["Transform"][kind])
         return ac.rest(kind)
@@ -241,7 +248,10 @@ class AnimationPanel(QWidget):
     # --- правка --------------------------------------------------------------------------------------------
     def add_key(self):
         if self.own and self.item in self.doc.data["scene"]:
-            self.edit.add_key(self.target, self.time, self.doc.data["scene"][self.item]["components"]["Transform"])
+            if self.target and self.target[0] == "Field" and not ac.find(self.own, *self.target):
+                self.edit.set_value(self.target, self.time, self._current())
+            else:
+                self.edit.add_key(self.target, self.time, self.doc.data["scene"][self.item]["components"]["Transform"])
             self._show()
 
     def _ask_event(self):

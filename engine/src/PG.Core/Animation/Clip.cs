@@ -36,6 +36,9 @@ public sealed record Clip(string Name, float Length, bool Loop, IReadOnlyList<Cl
     /// <summary>Мимика: название фигуры -> её сила (0–1) через равные промежутки.</summary>
     public IReadOnlyDictionary<string, float[]> Shapes { get; init; } = new Dictionary<string, float[]>();
 
+    /// <summary>Любые поля: «Light.Intensity», «Material.Color» -> значения через равные промежутки. Число лежит в X.</summary>
+    public IReadOnlyDictionary<string, Vector3[]> Fields { get; init; } = new Dictionary<string, Vector3[]>();
+
     public IReadOnlyList<ClipEvent> Events { get; init; } = [];
 
     /// <summary>Клип из Unity: у него своё понятие о корневой кости.</summary>

@@ -44,6 +44,9 @@ public sealed record MaterialLook
     public string Stencil { get; init; } = "None";
     public int StencilBit { get; init; }
 
+    /// <summary>Чей это личный материал: его меняет анимация. Пусто — общий.</summary>
+    public string Instance { get; init; } = "";
+
     /// <summary>Shader Graph; null — обычный материал.</summary>
     public GraphLook? Graph { get; init; }
 
@@ -100,6 +103,7 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
             StencilProcessor.Mark(pass, look.Stencil, look.StencilBit);
         }
         looks.Add(material, look);
+        if (look.Instance.Length > 0) Animated.Add(look, material);
         if (look.Outline > 0) outlines.Add(material, Contour(look));
         if (look.Graph is not null)
         {
@@ -109,6 +113,9 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
         }
         return material;
     }
+
+    /// <summary>Личные материалы, которые меняет анимация.</summary>
+    public MaterialAnimation Animated { get; } = new();
 
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Material, MaterialLook> looks = [];
 

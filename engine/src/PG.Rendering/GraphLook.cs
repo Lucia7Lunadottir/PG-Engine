@@ -64,6 +64,26 @@ public sealed class GraphLook(ShaderGraph graph, Vector4[] values, Texture?[] pi
         for (int i = 0; i < Keys.Length; i++) to.Set(Keys[i], (i < pictures.Length ? pictures[i] : null) ?? white);
     }
 
+    /// <summary>Свои числа для личного материала.</summary>
+    internal Vector4[] Copy()
+    {
+        var own = new Vector4[ShaderGraph.MostValues];
+        values.CopyTo(own, 0);
+        return own;
+    }
+
+    /// <summary>Анимация меняет число графа по имени.</summary>
+    internal void Change(Material material, Vector4[] own, string name, System.Numerics.Vector3 v)
+    {
+        for (int i = 0; i < graph.Values.Count && i < own.Length; i++)
+        {
+            if (graph.Values[i].Name != name) continue;
+            var linear = new Color3(v.X, v.Y, v.Z).ToLinear();
+            own[i] = graph.Values[i].IsColor ? new Vector4(linear.R, linear.G, linear.B, 1) : new Vector4(v.X);
+        }
+        foreach (var pass in material.Passes) pass.Parameters.Set(PgGraphBaseKeys.PgValues, own);
+    }
+
     public bool Equals(GraphLook? other) => other is not null && graph.Id == other.Graph.Id && values.AsSpan().SequenceEqual(other.Values) && pictures.AsSpan().SequenceEqual(other.Shown);
 
     private ShaderGraph Graph => graph;

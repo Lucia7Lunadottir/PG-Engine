@@ -56,6 +56,16 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
             }
     }
 
+    /// <summary>Анимация поменяла поля объекта.</summary>
+    public void Change(string id, EntityRecord record)
+    {
+        if (!entities.TryGetValue(id, out var entity)) return;
+        Records.Put(id, record);
+        Show(id, record);
+        Attach(id, entity);
+        if (worldViews.Any(v => record.Components.ContainsKey(v.Component))) ShowWorld();
+    }
+
     /// <summary>Появилась копия префаба. Если такая уже была, она просто снова видна.</summary>
     public void Wake(string id, EntityRecord record)
     {

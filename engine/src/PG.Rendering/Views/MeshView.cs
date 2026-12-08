@@ -10,26 +10,31 @@ namespace PG.Rendering.Views;
 /// <summary>Готовая форма или модель из файла.</summary>
 public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwitch lods, ModelBatches batches) : IComponentView
 {
+    /// <summary>Так анимация просит у объекта личный материал: чей он и какие поля будет менять.</summary>
+    public const string Instance = "_instance", AnimatedFields = "_animated";
+
     public string Component => "MeshRenderer";
 
     public void Show(Entity entity, ComponentReader c)
     {
-        var own = assets.Look(c.Text("Material", ""));      // материал объекта главнее материалов модели
+        string instance = c.Text(Instance, ""), animated = c.Text(AnimatedFields, "");
+        MaterialLook? Mine(MaterialLook? look) => look is null || instance.Length == 0 ? look : MaterialAnimation.Prepare(look, instance, animated);
+        var own = Mine(assets.Look(c.Text("Material", "")));      // материал объекта главнее материалов модели
         var name = c.Text("Model", "");
         bool shadows = c.Bool("CastShadows", true);
-        if (assets.Model(name) is { } file) ShowModel(entity, file, assets.Settings(name), own, shadows);
+        if (assets.Model(name) is { } file) ShowModel(entity, file, assets.Settings(name), own, shadows, Mine);
         else
         {
             var model = new Model();
-            Add(model, primitives.Get(c.Text("Mesh", "Cube")), assets.Materials.Create(own ?? Plain(c)));
+            Add(model, primitives.Get(c.Text("Mesh", "Cube")), assets.Materials.Create(own ?? Mine(Plain(c))!));
             entity.Add(new ModelComponent(model) { IsShadowCaster = shadows });
         }
     }
 
-    private void ShowModel(Entity entity, LoadedModel file, ModelSettings settings, MaterialLook? own, bool shadows)
+    private void ShowModel(Entity entity, LoadedModel file, ModelSettings settings, MaterialLook? own, bool shadows, Func<MaterialLook?, MaterialLook?> mine)
     {
         var looks = file.Parts.Select(part =>
-            own ?? (settings.Materials.TryGetValue(part.MaterialName, out var link) ? assets.Look(link) : null)).ToArray();
+            own ?? (settings.Materials.TryGetValue(part.MaterialName, out var link) ? mine(assets.Look(link)) : null)).ToArray();
         if (file.Poses is not null)
         {
             entity.Add(batches.Create(file, file.Parts.Select((part, i) => looks[i] is { } l ? assets.Materials.Create(l) : part.Material).ToArray(), shadows));
