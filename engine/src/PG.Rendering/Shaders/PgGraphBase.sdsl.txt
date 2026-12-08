@@ -3,7 +3,7 @@ shader PgGraphBase : Transformation, PositionStream4, NormalStream, Texturing
 {
     cbuffer PerMaterial
     {
-        stage float4 PgValues[32];
+        stage float4 PgValues[64];
         stage float4 PgClock;
     }
 
@@ -37,7 +37,24 @@ shader PgGraphBase : Transformation, PositionStream4, NormalStream, Texturing
         return lerp(lerp(PgRandom(i), PgRandom(i + float2(1, 0)), f.x), lerp(PgRandom(i + float2(0, 1)), PgRandom(i + float2(1, 1)), f.x), f.y);
     }
 
-    stage float PgVoronoi(float2 p)
+    // Шум на шуме: detail — сколько слоёв, roughness — насколько заметны мелкие, contrast — резкость.
+    stage float PgFractal(float2 p, float detail, float roughness, float contrast)
+    {
+        float sum = 0.0f;
+        float all = 0.0f;
+        float power = 1.0f;
+        int layers = (int)clamp(detail, 1.0f, 8.0f);
+        for (int i = 0; i < layers; i++)
+        {
+            sum += PgNoise(p) * power;
+            all += power;
+            power *= roughness;
+            p = p * 2.0f + 17.3f;
+        }
+        return saturate((sum / max(all, 0.0001f) - 0.5f) * contrast + 0.5f);
+    }
+
+    stage float PgVoronoi(float2 p, float randomness)
     {
         float2 i = floor(p);
         float near = 8.0f;
@@ -46,7 +63,7 @@ shader PgGraphBase : Transformation, PositionStream4, NormalStream, Texturing
             for (int x = -1; x <= 1; x++)
             {
                 float2 cell = float2(x, y);
-                near = min(near, length(cell + PgRandom2(i + cell) - (p - i)));
+                near = min(near, length(cell + lerp(float2(0.5f, 0.5f), PgRandom2(i + cell), randomness) - (p - i)));
             }
         }
         return near;
@@ -61,6 +78,22 @@ shader PgGraphBase : Transformation, PositionStream4, NormalStream, Texturing
     {
         float facing = abs(dot(normalize(streams.normalWS), normalize(Eye.xyz - streams.PositionWS.xyz)));
         return pow(saturate(1.0f - facing), max(power, 0.001f));
+    }
+
+    // Взгляд вглубь поверхности: радужка за роговицей, лёд, стекло с картинкой внутри.
+    stage float2 PgInside(float2 uv, float depth, float ior)
+    {
+        float3 n = normalize(streams.normalWS);
+        float3 px = ddx(streams.PositionWS.xyz);
+        float3 py = ddy(streams.PositionWS.xyz);
+        float2 ux = ddx(uv);
+        float2 uy = ddy(uv);
+        float3 way = refract(normalize(streams.PositionWS.xyz - Eye.xyz), n, 1.0f / max(ior, 1.0f));
+        float3 a = cross(py, n);
+        float3 b = cross(n, px);
+        float flat = dot(px, a);
+        float3 slide = (way - n * dot(way, n)) / max(-dot(way, n), 0.2f) * depth;
+        return uv + (abs(flat) < 1e-20f ? float2(0, 0) : (ux * dot(slide, a) + uy * dot(slide, b)) / flat);
     }
 
     stage float3 PgVertexNormal()

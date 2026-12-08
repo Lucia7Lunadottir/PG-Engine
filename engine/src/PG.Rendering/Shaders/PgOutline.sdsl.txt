@@ -1,0 +1,17 @@
+// Обводка: та же модель чуть толще и наизнанку. Толщина почти не зависит от расстояния.
+namespace Stride.Rendering.Materials
+{
+    shader PgOutline : PgGraphVertex
+    {
+        cbuffer PerMaterial
+        {
+            stage float4 PgOutlineWidth;        // x — в точках экрана высотой 1080
+        }
+
+        override stage float3 PgOffset()
+        {
+            float far = distance(Eye.xyz, streams.PositionWS.xyz);
+            return PgVertexNormal() * PgOutlineWidth.x * 0.001f * min(far, 40.0f);
+        }
+    };
+}

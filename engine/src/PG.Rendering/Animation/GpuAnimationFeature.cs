@@ -46,6 +46,7 @@ public sealed class GpuAnimationFeature : SubRenderFeature
         }
         foreach (var item in from.RenderStageSelectors) feature.RenderStageSelectors.Add(item);
         foreach (var item in from.PipelineProcessors) feature.PipelineProcessors.Add(item);
+        feature.PipelineProcessors.Add(new StencilProcessor());
         return feature;
     }
 

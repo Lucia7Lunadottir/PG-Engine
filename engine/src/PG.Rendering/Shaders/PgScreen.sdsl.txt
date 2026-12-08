@@ -1,0 +1,40 @@
+// Что нарисовано позади прозрачного: для преломления, воды, тумана у стен. Только в прозрачных материалах.
+shader PgScreen : PgGraph
+{
+    cbuffer PerMaterial
+    {
+        stage float4x4 PgPast;
+    }
+
+    rgroup PerMaterial
+    {
+        stage Texture2D PgBehindPicture;
+        stage Texture2D PgBehindDepth;
+    }
+
+    // из места в мире: так не нужно знать размер экрана
+    stage float4 PgClip()
+    {
+        return mul(float4(streams.PositionWS.xyz, 1), ViewProjection);
+    }
+
+    stage float2 PgScreenUv()
+    {
+        float4 clip = PgClip();
+        return clip.xy / clip.w * float2(0.5f, -0.5f) + 0.5f;
+    }
+
+    stage float3 PgBehind(float2 shift)
+    {
+        return PgBehindPicture.SampleLevel(LinearSampler, saturate(PgScreenUv() + shift), 0.0f).rgb;
+    }
+
+    // сколько метров от поверхности до того, что за ней; глубина — прошлого кадра, та же точка мира
+    stage float PgThickness()
+    {
+        float4 clip = mul(float4(streams.PositionWS.xyz, 1), PgPast);
+        float2 uv = clip.xy / max(clip.w, 0.001f) * float2(0.5f, -0.5f) + 0.5f;
+        float depth = PgBehindDepth.SampleLevel(PointSampler, saturate(uv), 0.0f).x;
+        return max(Projection[3][2] / (depth + Projection[2][2]) - clip.w, 0.0f);
+    }
+};

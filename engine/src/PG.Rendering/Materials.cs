@@ -20,7 +20,7 @@ public sealed record MaterialLook
     public Texture? Normal { get; init; }
     public float NormalStrength { get; init; } = 1f;
 
-    /// <summary>Lit — обычный свет, Toon — мультяшный, Unlit — без света.</summary>
+    /// <summary>Lit — обычный свет, Toon — мультяшный, Skin — кожа и листья, Unlit — без света.</summary>
     public string Style { get; init; } = "Lit";
 
     /// <summary>Opaque, Cutout (дырки), Transparent, Additive (светится поверх).</summary>
@@ -28,6 +28,18 @@ public sealed record MaterialLook
 
     public float Cutoff { get; init; } = .5f;
     public bool TwoSided { get; init; }
+
+    /// <summary>Кожа: цвет под ней и сила.</summary>
+    public Color3 Scatter { get; init; } = new(1f, .3f, .2f);
+    public float ScatterPower { get; init; } = .5f;
+
+    /// <summary>Толщина обводки в точках экрана; 0 — без неё.</summary>
+    public float Outline { get; init; }
+    public Color3 OutlineColor { get; init; }
+
+    /// <summary>Трафарет (Stencil): None, Write — оставить след, Inside — рисовать только на следе, Outside — только мимо него. Номер — 0…7.</summary>
+    public string Stencil { get; init; } = "None";
+    public int StencilBit { get; init; }
 
     /// <summary>Shader Graph; null — обычный материал.</summary>
     public GraphLook? Graph { get; init; }
@@ -44,14 +56,29 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
     public void Forget(IReadOnlySet<Texture> textures)
     {
         foreach (var look in cache.Keys.Where(l => l.Pictures.Any(t => t is not null && textures.Contains(t))).ToList())
-            if (cache.Remove(look, out var gone)) living.Remove(gone);
+            if (cache.Remove(look, out var gone) && living.Remove(gone)) screens.Remove(gone);
     }
 
     /// <summary>Материалы с графом: им каждый кадр нужно время.</summary>
-    private readonly HashSet<Material> living = [];
+    private readonly HashSet<Material> living = [], screens = [];
+
+    /// <summary>Что видно сквозь прозрачное.</summary>
+    public ScreenCopy Screen { get; } = new(device);
 
     public void Tick(double seconds)
     {
+        Screen.Needed = screens.Count > 0;
+        if (Screen.Needed)
+        {
+            Screen.Wanted = true;
+            foreach (var material in screens)
+                foreach (var pass in material.Passes)
+                {
+                    pass.Parameters.Set(PgScreenKeys.PgBehindPicture, Screen.Picture);
+                    pass.Parameters.Set(PgScreenKeys.PgBehindDepth, Screen.Depth);
+                    pass.Parameters.Set(PgScreenKeys.PgPast, Screen.Past);
+                }
+        }
         var clock = new Vector4((float)(seconds % 3600), 0, 0, 0);
         foreach (var material in living)
             foreach (var pass in material.Passes) pass.Parameters.Set(PgGraphBaseKeys.PgClock, clock);
@@ -62,17 +89,44 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
         if (cache.TryGetValue(look, out var found)) return found;
         if (look.Graph is { } graph && shaders is not null) graph.Register(shaders);
         var material = cache[look] = Material.New(device, new MaterialDescriptor { Attributes = Describe(look) });
+        foreach (var pass in material.Passes)
+        {
+            var scatter = look.Scatter.ToLinear();
+            if (look.Style == "Skin") pass.Parameters.Set(PgSkinLightKeys.PgScatter, new Vector4(scatter.R, scatter.G, scatter.B, Math.Clamp(look.ScatterPower, 0, 1)));
+            StencilProcessor.Mark(pass, look.Stencil, look.StencilBit);
+        }
+        if (look.Outline > 0) outlines.Add(material, Contour(look));
         if (look.Graph is not null)
         {
             living.Add(material);
+            if (look.Graph.NeedsScreen) screens.Add(material);
             foreach (var pass in material.Passes) look.Graph.Fill(pass.Parameters, device.GetSharedWhiteTexture());
         }
         return material;
     }
 
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Material, Material> outlines = [];
+
+    /// <summary>Чем нарисовать обводку; null — её нет.</summary>
+    public Material? OutlineOf(Material material) => outlines.TryGetValue(material, out var found) ? found : null;
+
+    private Material Contour(MaterialLook look)
+    {
+        var material = Material.New(device, new MaterialDescriptor
+        {
+            Attributes = new MaterialAttributes
+            {
+                CullMode = CullMode.Front, Displacement = new GraphOffset { Shader = "PgOutline" },
+                Emissive = new MaterialEmissiveMapFeature(new ComputeColor(new Color4(look.OutlineColor, 1f))) { Intensity = new ComputeFloat(1) },
+            },
+        });
+        foreach (var pass in material.Passes) pass.Parameters.Set(PgOutlineKeys.PgOutlineWidth, new Vector4(look.Outline, 0, 0, 0));
+        return material;
+    }
+
     private static IComputeColor ColorOf(MaterialLook look)
     {
-        if (look.Graph is { } graph) return graph.Color("Color") ?? new ComputeColor(new Color4(1, 1, 1, 1));
+        if (look.Graph is { } graph) return graph.Color("Color") ?? new ComputeColor(new Color4(look.Color, 1f));
         IComputeColor color = new ComputeColor(new Color4(look.Color, 1f));
         if (look.Texture is null) return color;
         return new ComputeBinaryColor(new ComputeTextureColor(look.Texture) { Scale = new Vector2(look.Tiling) }, color, BinaryOperator.Multiply);
@@ -97,7 +151,7 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
         if (look.Style == "Toon") parts.DiffuseModel = new MaterialDiffuseCelShadingModelFeature();
         else
         {
-            parts.DiffuseModel = new MaterialDiffuseLambertModelFeature();
+            parts.DiffuseModel = look.Style == "Skin" ? new SkinModel() : new MaterialDiffuseLambertModelFeature();
             parts.SpecularModel = new MaterialSpecularMicrofacetModelFeature();
         }
         if (graph?.Color("Normal") is { } bump) parts.Surface = new MaterialNormalMapFeature(bump) { ScaleAndBias = true };

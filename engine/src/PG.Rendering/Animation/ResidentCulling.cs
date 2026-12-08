@@ -120,8 +120,13 @@ public sealed class ResidentCulling
 /// <summary>Рисование моделей Stride, которое умеет слушать видеокарту: сколько копий рисовать, решает она.</summary>
 public sealed class IndirectMeshFeature : MeshRenderFeature
 {
+    /// <summary>Копия экрана для стекла и воды.</summary>
+    public ScreenCopy? Screen { get; set; }
+
     public override void Draw(RenderDrawContext context, RenderView view, RenderViewStage stage, int start, int end)
     {
+        if (RenderSystem.RenderStages[stage.Index].Name == "Transparent") Screen?.Take(context);
+        context.CommandList.SetStencilReference(StencilProcessor.Reference);
         int from = start;
         for (int i = start; i < end; i++)
         {

@@ -21,6 +21,7 @@ from .menus import Menus
 from .my_panels import MyPanels
 from ..panels.animation import AnimationPanel
 from ..panels.animator import AnimatorPanel
+from ..panels.canvas import SectionView
 from ..panels.console import ConsolePanel, log
 from ..panels.graph import GraphEditor
 from ..panels.hierarchy import HierarchyPanel
@@ -121,6 +122,9 @@ class MainWindow(QMainWindow):
         self.assets.settings_opened.connect(self.inspector.show_section)
         self.workspace.project_opened.connect(lambda folder: setattr(self.inspector, "project", folder))
         self.doc.selected.connect(self._back_from_material)
+        for page in (self.tabs.widget(i) for i in range(self.tabs.count())):
+            if isinstance(getattr(page, "view", None), SectionView):        # щелчок по уже выделенной ноде тоже возвращает её свойства
+                page.view.touched.connect(lambda section=page.section: self.inspector.show_section(section))
         self.hierarchy.focus_requested.connect(self.viewport.focus_selection)
         self.play.changed.connect(self._play_changed)
         self.play.building_soon.connect(self.controls.write_code)

@@ -363,7 +363,7 @@ public readonly struct CameraCone(Matrix view, float fieldOfView, float aspect, 
 }
 
 /// <summary>Все пачки сцены.</summary>
-public sealed class ModelBatches(GraphicsDevice device, Scene scene)
+public sealed class ModelBatches(GraphicsDevice device, Scene scene, Func<Material, Material?> outline)
 {
     private readonly record struct Key(LoadedModel File, int Looks, bool Shadows);
 
@@ -383,23 +383,28 @@ public sealed class ModelBatches(GraphicsDevice device, Scene scene)
     private BatchGroup Make(LoadedModel file, Material[] looks, bool shadows)
     {
         var shapes = file.Parts.Where(p => p.Shapes is not null).SelectMany(p => p.Levels.Select(l => (l.Draw, p.Shapes!))).ToDictionary(p => p.Draw, p => p.Item2);
-        Model Assemble(int level, bool indirect)
+        // сначала все детали, потом обводка тех, у кого она есть; тени обводка не нужна
+        int[] outlined = [.. Enumerable.Range(0, looks.Length).Where(i => outline(looks[i]) is not null)];
+        Model Assemble(int level, bool indirect, bool shadowOnly)
         {
             var model = new Model();
-            for (int i = 0; i < file.Parts.Count; i++)
+            void Add(int i, Material look)
             {
                 var mesh = new Mesh(file.Parts[i].Levels[Math.Min(level, file.Parts[i].Levels.Length - 1)]) { MaterialIndex = model.Materials.Count };
                 if (indirect) mesh.Draw = ResidentSet.Indirect(mesh.Draw);
                 model.Meshes.Add(mesh);
-                model.Materials.Add(looks[i]);
+                model.Materials.Add(look);
             }
+            for (int i = 0; i < file.Parts.Count; i++) Add(i, looks[i]);
+            if (!shadowOnly)
+                foreach (int i in outlined) Add(i, outline(looks[i])!);
             return model;
         }
         ModelBatch[] All(bool shadowOnly) => Enumerable.Range(0, file.LevelCount).Select(level =>
-            new ModelBatch(device, scene, Assemble(level, false), file.Poses!, shapes, shadowOnly) { Detailed = !shadowOnly && level < BatchGroup.FullBones }).ToArray();
+            new ModelBatch(device, scene, Assemble(level, false, shadowOnly), file.Poses!, shapes, shadowOnly) { Detailed = !shadowOnly && level < BatchGroup.FullBones }).ToArray();
         return new BatchGroup(file, All(false), shadows ? All(true) : [])
         {
-            MakeResident = () => new ResidentSet(device, scene, file, level => Assemble(level, true), shadows),
+            MakeResident = () => new ResidentSet(device, scene, file, (level, shadow) => Assemble(level, true, shadow), shadows, outlined),
         };
     }
 

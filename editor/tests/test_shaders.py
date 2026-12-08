@@ -3,10 +3,12 @@ from collections import Counter
 import json
 
 import pytest
-from PyQt6.QtCore import QPointF
+from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtGui import QColor
+from PyQt6.QtTest import QTest
 
 from pg_editor.core import presets, schema, shader_files
+from pg_editor.panels.node_search import NAME
 from pg_editor.scene.camera import OrbitCamera
 from test_assets import CENTRE, png, show
 from test_resident import red_box
@@ -84,7 +86,7 @@ def material(folder, **values):
 
 
 @built
-@pytest.mark.parametrize("style", ["Lit", "Toon", "Unlit"])
+@pytest.mark.parametrize("style", ["Lit", "Toon", "Skin", "Unlit"])
 def test_styles(real, tmp_path, style):                          # noqa: F811
     material(tmp_path, Style=style, Color="#ff0000")
     assert is_red(show(real, tmp_path, Material="M.pgmat"), CENTRE)
@@ -154,6 +156,64 @@ def test_every_node_compiles_for_vertices(real, tmp_path):       # noqa: F811
 
 
 @built
+@pytest.mark.parametrize("model", [False, True])
+def test_outline(real, tmp_path, model):                         # noqa: F811
+    """Вокруг белого куба появляется красная кромка, а сам он остаётся белым."""
+    red_box(tmp_path / "Box.gltf")
+    kind, found = {"Model": "Box.gltf"} if model else {}, []
+    for width in (0, 20):
+        material(tmp_path, Style="Unlit", Outline=width, OutlineColor="#ff0000")
+        real.refresh_files()
+        image = show(real, tmp_path, Material="M.pgmat", **kind)
+        assert not is_red(image, CENTRE)
+        found.append(sum(is_red(image, QPointF(x, y)) for x in range(0, 400, 2) for y in range(0, 300, 2)))
+    assert found[0] == 0 and found[1] > 20, found
+
+
+def scene(engine, folder, *cubes):
+    """Кубы друг за другом: (расстояние до камеры, размер, материал)."""
+    items = {"sky": presets.make(engine.doc, "sky")}
+    camera = OrbitCamera()
+    camera.look_from("front")
+    for n, (z, size, look) in enumerate(cubes):
+        cube = presets.make(engine.doc, "cube")
+        cube["components"]["Transform"].update(Position=[camera.target.x(), camera.target.y(), z], Scale=[size, size, .2])
+        cube["components"]["MeshRenderer"]["Material"] = look
+        items[f"c{n}"] = cube
+    engine.project = str(folder)
+    engine.doc.reset({"scene": items})
+    engine.refresh_files()
+    return shoot(engine, camera, 3)          # глубина для стекла — из прошлого кадра
+
+
+@built
+@pytest.mark.parametrize("mode", ["Inside", "Outside", "None"])
+def test_stencil(real, tmp_path, mode):                          # noqa: F811
+    """Красный за «окном»: Inside виден только там, где окно оставило след; Outside — только мимо."""
+    (tmp_path / "Hole.pgmat").write_text(json.dumps({**schema.defaults(schema.MATERIAL), "Style": "Unlit", "Stencil": "Write", "Color": "#0000ff"}))
+    (tmp_path / "Red.pgmat").write_text(json.dumps({**schema.defaults(schema.MATERIAL), "Style": "Unlit", "Stencil": mode, "Color": "#ff0000"}))
+    near, far = (2, -2)
+    image = scene(real, tmp_path, (far, 1, "Hole.pgmat"), (near, 3, "Red.pgmat"))
+    inside, edge = is_red(image, CENTRE), is_red(image, QPointF(CENTRE.x() + 24, CENTRE.y()))
+    assert (inside, edge) == {"Inside": (True, False), "Outside": (False, True), "None": (True, True)}[mode]
+
+
+@built
+def test_glass_shows_what_is_behind(real, tmp_path):             # noqa: F811
+    material(tmp_path, Style="Unlit", Color="#ff0000")
+    (tmp_path / "M.pgmat").rename(tmp_path / "Back.pgmat")
+    nodes = {"s": node("Surface", Style="Unlit", Blend="Transparent"), "c": node("SceneColor"), "w": wire("c", "RGB", "s", "Color")}
+    graph(tmp_path, nodes)
+    assert is_red(scene(real, tmp_path, (-2, 3, "Back.pgmat"), (2, 2, "G.pgmat")), CENTRE)
+    # глубина: от стекла до задней стены четыре метра, делим на восемь
+    deep = {"s": nodes["s"], "d": node("SceneDepth"), "m": node("Multiply"), "k": node("Float", Value=.125), "1": wire("d", "Meters", "m", "A"), "2": wire("k", "Value", "m", "B"), "3": wire("m", "Result", "s", "Color")}
+    graph(tmp_path, deep)
+    far = middle(scene(real, tmp_path, (-2, 3, "Back.pgmat"), (2, 2, "G.pgmat"))).lightness()
+    near = middle(scene(real, tmp_path, (1, 3, "Back.pgmat"), (2, 2, "G.pgmat"))).lightness()
+    assert 10 < near < far - 30 < 225, (near, far)
+
+
+@built
 def test_cutout_makes_holes(real, tmp_path):                     # noqa: F811
     graph(tmp_path, RED | {"s": node("Surface", Blend="Cutout", Cutoff=.5), "f": node("Float", Value=0), "a": wire("f", "Value", "s", "Alpha")})
     assert not is_red(show(real, tmp_path, Material="G.pgmat"), CENTRE)
@@ -198,3 +258,52 @@ def test_broken_shader_is_refused(project, tmp_path, monkeypatch):       # noqa:
         (tmp_path / "bad.pgshader").write_text(text)
         project.shaders.open(tmp_path / "bad.pgshader")
     assert len(told) == 5
+
+
+def test_search_by_word_and_by_meaning(project, tmp_path):       # noqa: F811
+    view = project.shader_page.view
+    for text, name in (("шум", "Noise"), ("nois", "Noise"), ("add", "Add"), ("стекло", "Refraction")):
+        popup = view.node_menu(QPoint(0, 0), QPointF(0, 0))
+        popup.search.setText(text)
+        assert popup.tree.currentItem().data(0, NAME) == name
+        popup.close()
+    popup = view.node_menu(QPoint(0, 0), QPointF(50, 60))
+    popup.search.setText("noise")
+    QTest.keyClick(popup.search, Qt.Key.Key_Return)
+    assert [n.kind for n in view.nodes().values()] == ["Noise"]
+
+
+def test_wire_dropped_in_the_void_offers_fitting_nodes(project, tmp_path):       # noqa: F811
+    view = project.shader_page.view
+    texture = view.items_by_id[view.add("Texture", QPointF(0, 0))]
+    popup = view.node_menu(QPoint(0, 0), QPointF(300, 0), (texture, next(texture.ports())))
+    names = {i.data(0, NAME) for i in popup.leaves()}
+    assert names == {"SampleTexture", "SampleNormal", "SampleVAT"}
+    popup.chosen.emit("SampleTexture")
+    link = next(v for v in project.doc.data["shader"].values() if v["type"] == "link")
+    assert link["from"] == [texture.item_id, "Texture"] and link["to"][1] == "Texture"
+
+
+def test_click_on_chosen_node_brings_its_properties_back(project, tmp_path):     # noqa: F811
+    win = project
+    win.show()
+    win.shaders.new(tmp_path)
+    view = win.shader_page.view
+    noise = view.items_by_id[view.add("Noise", QPointF(-100, 150))]
+    view.centerOn(noise)
+    win.assets.open_settings(next(tmp_path.glob("*.pgmat")))
+    assert win.inspector.section == "materials"
+    QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=view.mapFromScene(noise.scenePos() + QPointF(60, 10)))
+    assert win.inspector.section == "shader" and {"Scale", "Detail"} <= {p[-1] for p, _e in win.inspector.editors}
+
+
+@built
+def test_numbers_at_the_inputs(real, tmp_path):                  # noqa: F811
+    """Сложение без единого провода на входе: числа вписаны прямо у ноды."""
+    nodes = {"s": node("Surface", Style="Unlit"), "a": node("Add", A=0, B=0), "c": node("Combine", R=0, G=0, B=0), "w": wire("a", "Result", "c", "R"), "v": wire("c", "RGB", "s", "Color")}
+    graph(tmp_path, nodes)
+    assert not is_red(show(real, tmp_path, Material="G.pgmat"), CENTRE)
+    nodes["a"]["values"]["B"] = 1
+    graph(tmp_path, nodes)
+    real.refresh_files()
+    assert is_red(show(real, tmp_path, Material="G.pgmat"), CENTRE)

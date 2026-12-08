@@ -59,7 +59,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
             min = new[] { model.Min.X, model.Min.Y, model.Min.Z },
             max = new[] { model.Max.X, model.Max.Y, model.Max.Z },
         });
-        batches = new PG.Rendering.Animation.ModelBatches(GraphicsDevice, Scene);
+        batches = new PG.Rendering.Animation.ModelBatches(GraphicsDevice, Scene, materials.OutlineOf);
         SceneView = new SceneView(Scene,
         [
             new MeshView(new Primitives(GraphicsDevice), Assets, lods, batches),
@@ -331,7 +331,8 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         var occlusion = PG.Rendering.Animation.GpuAnimationFeature.AddTo(compositor);
         occlusion.Enabled = HidesBehindWalls;
         var forward = (ForwardRenderer)compositor.SingleView;
-        forward.PostEffects = new PG.Rendering.Animation.DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion);
+        forward.PostEffects = new PG.Rendering.Animation.DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, Assets.Materials.Screen);
+        foreach (var feature in compositor.RenderFeatures.OfType<PG.Rendering.Animation.IndirectMeshFeature>()) feature.Screen = Assets.Materials.Screen;
         forward.LightShafts = new Stride.Rendering.Images.LightShafts();
         Camera.Slot = compositor.Cameras[0].ToSlotId();
         SceneView.UseWorldViews(

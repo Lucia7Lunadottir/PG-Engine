@@ -25,13 +25,13 @@ public sealed class ResidentSet : IDisposable
     private bool changed;
     private int verified;
 
-    public ResidentSet(GraphicsDevice device, Scene scene, LoadedModel file, Func<int, Model> assemble, bool shadows)
+    public ResidentSet(GraphicsDevice device, Scene scene, LoadedModel file, Func<int, bool, Model> assemble, bool shadows, int[] outlined)
     {
-        (this.device, File) = (device, file);
+        (this.device, File, Outlined) = (device, file, outlined);
         for (int level = 0; level < file.LevelCount; level++)
         {
-            Show(scene, assemble(level), level, shadow: false);
-            if (shadows) Show(scene, assemble(level), level, shadow: true);
+            Show(scene, assemble(level, false), level, shadow: false);
+            if (shadows) Show(scene, assemble(level, true), level, shadow: true);
         }
         Center = ((file.Min + file.Max) / 2).ToStride();
         Radius = (file.Max - file.Min).Length() / 2 * 1.3f;
@@ -47,6 +47,13 @@ public sealed class ResidentSet : IDisposable
     }
 
     public LoadedModel File { get; }
+
+    /// <summary>Детали с обводкой: она рисуется той же сеткой второй раз.</summary>
+    private int[] Outlined { get; }
+
+    /// <summary>Которой детали принадлежит сетка с этим номером.</summary>
+    internal int PartOf(int mesh) => mesh < File.Parts.Count ? mesh : Outlined[mesh - File.Parts.Count];
+
     public Vector3 Center { get; }
     public float Radius { get; }
     public int Count => models.Count;
@@ -177,7 +184,7 @@ public sealed class ResidentPart(ResidentSet set, Model model, int level) : Indi
     public override (Buffer, int) Order(RenderView view, Mesh mesh)
     {
         var seen = set.ViewOf(view);
-        return (seen.Orders, seen.OrderOffset(level, model.Meshes.IndexOf(mesh)));
+        return (seen.Orders, seen.OrderOffset(level, set.PartOf(model.Meshes.IndexOf(mesh))));
     }
 }
 

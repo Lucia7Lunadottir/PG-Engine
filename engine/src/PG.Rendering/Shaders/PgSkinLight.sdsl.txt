@@ -1,0 +1,29 @@
+// Кожа, воск, листья (Subsurface Scattering): свет заходит за край тени и просвечивает насквозь. Дёшево: без размытия по экрану.
+namespace Stride.Rendering.Materials
+{
+    shader PgSkinLight : IMaterialSurfaceShading, MaterialPixelShadingStream, Math, ShadowStream, NormalStream, Transformation, PositionStream4
+    {
+        cbuffer PerMaterial
+        {
+            stage float4 PgScatter;     // цвет под кожей и сила
+        }
+
+        override float3 ComputeDirectLightContribution()
+        {
+            float power = PgScatter.w;
+            float facing = dot(streams.normalWS, streams.lightDirectionWS);
+            float usual = saturate(facing);
+            float soft = saturate((facing + power) / (1.0f + power));
+            float3 view = normalize(Eye.xyz - streams.PositionWS.xyz);
+            float through = pow(saturate(dot(view, -normalize(streams.lightDirectionWS + streams.normalWS * 0.3f))), 4.0f) * power;
+            float3 light = streams.lightColor * streams.lightAttenuation * streams.lightDirectAmbientOcclusion;
+            float3 direct = usual + max(soft - usual, 0.0f) * PgScatter.rgb;
+            return streams.matDiffuseVisible / PI * light * (direct * streams.shadowColor + through * PgScatter.rgb * lerp(float3(1, 1, 1), streams.shadowColor, 0.5f));
+        }
+
+        override float3 ComputeEnvironmentLightContribution()
+        {
+            return streams.matDiffuseVisible * streams.envLightDiffuseColor;
+        }
+    };
+}

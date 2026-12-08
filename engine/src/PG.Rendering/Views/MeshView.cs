@@ -58,10 +58,13 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
         Roughness = c.Float("Roughness", .6f),
     };
 
-    private static void Add(Model model, Mesh mesh, Material material)
+    private void Add(Model model, Mesh mesh, Material material)
     {
         // одна и та же сетка бывает в разных моделях, а номер материала у неё свой в каждой
         model.Meshes.Add(new Mesh(mesh) { MaterialIndex = model.Materials.Count });
         model.Materials.Add(material);
+        if (assets.Materials.OutlineOf(material) is not { } outline) return;
+        model.Meshes.Add(new Mesh(mesh) { MaterialIndex = model.Materials.Count });
+        model.Materials.Add(outline);
     }
 }

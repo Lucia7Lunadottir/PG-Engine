@@ -1,13 +1,14 @@
 """Редактор графов: один и тот же для Shader Graph и VFX Graph, узлы — из data/*.json."""
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QCursor, QPainterPath, QPainterPathStroker, QPen
-from PyQt6.QtWidgets import (QGraphicsItem, QGraphicsPathItem, QHBoxLayout, QLabel, QMenu, QPushButton,
+from PyQt6.QtWidgets import (QGraphicsItem, QGraphicsPathItem, QHBoxLayout, QLabel, QPushButton,
                              QVBoxLayout, QWidget)
 
 from ..core import schema
 from ..core.document import new_id
 from ..kit import call, qt, tr
 from .canvas import SectionView
+from .node_search import NodeSearch, fitting, meaning
 
 COLORS = {"any": "#b7bdf8", "float": "#8bd5ca", "vec2": "#a6da95", "vec3": "#eed49f", "vec4": "#f5a97f",
           "texture": "#c6a0f6", "particles": "#ed8796"}
@@ -26,6 +27,7 @@ class NodeItem(QGraphicsItem):
         super().__init__()
         self.view, self.item_id, self.kind = view, item_id, data["type"]
         self.type = schema.GRAPHS[view.section][self.kind]
+        self.setToolTip(meaning(self.kind))
         self.height = HEAD + ROW * max(1, len(self.type.inputs) + len(self.type.outputs)) + 10
         flags = QGraphicsItem.GraphicsItemFlag
         self.setFlags(flags.ItemIsMovable | flags.ItemIsSelectable | flags.ItemSendsGeometryChanges)
@@ -165,13 +167,23 @@ class GraphView(SectionView):
         self.doc.select(self.section, [item_id])
         return item_id
 
-    def node_menu(self, global_pos, scene_pos):
-        menu, groups = QMenu(self), {}
-        for name, node in schema.GRAPHS[self.section].items():
-            if node.category not in groups:
-                groups[node.category] = menu.addMenu(node.category)
-            groups[node.category].addAction(name, lambda n=name: self.add(n, scene_pos))
-        menu.exec(global_pos)
+    def node_menu(self, global_pos, scene_pos, port=None):
+        """Поиск нод. port — (нода, кружок): провод отпустили в пустоте, подойдут только совместимые."""
+        popup = NodeSearch(self, self.section, fitting(self.section, port[1][1], port[1][2]) if port else None)
+        popup.chosen.connect(lambda name: self._put(name, scene_pos, port))
+        popup.move(global_pos)
+        popup.show()
+        return popup
+
+    def _put(self, name, pos, port):
+        new = self.add(name, pos)
+        if not port:
+            return
+        (node, (own, kind, is_input, _at)), types = port, schema.GRAPHS[self.section][name]
+        for other, its in (types.outputs if is_input else types.inputs).items():
+            if schema.compatible(its, kind) if is_input else schema.compatible(kind, its):
+                self.connect_ports(*((new, other, node.item_id, own) if is_input else (node.item_id, own, new, other)))
+                return
 
     def contextMenuEvent(self, e):
         self.node_menu(e.globalPos(), self.mapToScene(e.pos()))
@@ -236,6 +248,8 @@ class GraphView(SectionView):
                 ends = (other_id, hit[0], node.item_id, port[0]) if port[2] else (node.item_id, port[0], other_id, hit[0])
                 self.connect_ports(*ends)
                 return
+        if not any(isinstance(i, NodeItem) for i in self.items(e.position().toPoint())):
+            self.node_menu(e.globalPosition().toPoint(), pos, (node, port))
 
 
 class GraphEditor(QWidget):

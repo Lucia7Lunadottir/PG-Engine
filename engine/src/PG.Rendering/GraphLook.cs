@@ -34,12 +34,17 @@ public sealed class GraphLook(ShaderGraph graph, Vector4[] values, Texture?[] pi
 
     public bool Has(string port) => graph.Sources.ContainsKey(port);
 
+    private static bool UsesScreen(string body) => body.Contains("PgBehind(", StringComparison.Ordinal) || body.Contains("PgThickness(", StringComparison.Ordinal);
+
+    /// <summary>Смотрит, что нарисовано позади.</summary>
+    public bool NeedsScreen => graph.Sources.Values.Any(UsesScreen);
+
     /// <summary>Рассказать видеокарте о шейдерах графа. Одинаковые графы — одни и те же шейдеры.</summary>
     public void Register(ShaderSources shaders)
     {
         foreach (var (port, body) in graph.Sources)
             if (port == ShaderGraph.Offset) shaders.Add(Name(port), $"shader {Name(port)} : PgGraphVertex\n{{\n    override stage float3 PgOffset()\n    {{\n{body}    }}\n}};\n");
-            else shaders.Add(Name(port), $"shader {Name(port)} : PgGraph\n{{\n    override float4 Compute()\n    {{\n{body}    }}\n}};\n");
+            else shaders.Add(Name(port), $"shader {Name(port)} : {(UsesScreen(body) ? "PgScreen" : "PgGraph")}\n{{\n    override float4 Compute()\n    {{\n{body}    }}\n}};\n");
     }
 
     private string Name(string port) => $"PgGraph{graph.Id}{port}";
@@ -86,4 +91,29 @@ public sealed class GraphOffset : MaterialFeature, IMaterialDisplacementFeature
         context.AddStreamInitializer(MaterialShaderStage.Vertex, "MaterialVertexStream");
         context.AddShaderSource(MaterialShaderStage.Vertex, new ShaderClassSource(Shader));
     }
+}
+
+/// <summary>Поля шейдеров обводки и кожи.</summary>
+public static class PgOutlineKeys
+{
+    public static readonly ValueParameterKey<Vector4> PgOutlineWidth = ParameterKeys.NewValue<Vector4>();
+}
+
+public static class PgSkinLightKeys
+{
+    public static readonly ValueParameterKey<Vector4> PgScatter = ParameterKeys.NewValue<Vector4>();
+}
+
+/// <summary>Свет на коже: шейдер PgSkinLight вместо обычного.</summary>
+public sealed class SkinModel : MaterialFeature, IMaterialDiffuseModelFeature, IEquatable<SkinModel>
+{
+    public override void GenerateShader(MaterialGeneratorContext context) => context.AddShading(this).LightDependentSurface = new ShaderClassSource("PgSkinLight");
+
+    public bool Equals(SkinModel? other) => other is not null;
+
+    public bool Equals(IMaterialShadingModelFeature? other) => other is SkinModel;
+
+    public override bool Equals(object? other) => other is SkinModel;
+
+    public override int GetHashCode() => typeof(SkinModel).GetHashCode();
 }

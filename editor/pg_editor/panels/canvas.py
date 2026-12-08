@@ -1,5 +1,5 @@
 """Общий холст для UI-дизайнера и графов: масштаб колесом, сдвиг средней кнопкой, точки сетки."""
-from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtCore import QPointF, Qt, pyqtSignal
 from PyQt6.QtGui import QPainter
 from PyQt6.QtWidgets import QGraphicsScene, QGraphicsView
 
@@ -59,6 +59,7 @@ class CanvasView(QGraphicsView):
 
 class SectionView(CanvasView):
     """Холст, показывающий раздел документа. Элементы имеют item_id."""
+    touched = pyqtSignal()              # щёлкнули по элементу, возможно уже выделенному
 
     def __init__(self, doc, section):
         super().__init__()
@@ -67,6 +68,11 @@ class SectionView(CanvasView):
         doc.changed.connect(lambda s, _ids: s == section and self.sync())
         doc.selected.connect(lambda s: s == section and self._show_selection())
         doc.loaded.connect(self.sync)
+
+    def mousePressEvent(self, e):
+        super().mousePressEvent(e)
+        if self.scene().selectedItems():
+            self.touched.emit()
 
     def make_item(self, item_id, data):
         raise NotImplementedError

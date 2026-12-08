@@ -18,7 +18,7 @@ public sealed record ShaderGraph(string Id, IReadOnlyDictionary<string, string> 
     /// <summary>Сдвиг вершин: волны, ветер. Считается раньше остального, в другом месте видеокарты.</summary>
     public const string Offset = "VertexOffset";
 
-    public const int MostValues = 32, MostPictures = 8;
+    public const int MostValues = 64, MostPictures = 8;
 
     /// <summary>null — в графе нет Surface.</summary>
     public static ShaderGraph? Read(JsonElement nodes) => new GraphWriter(nodes).Write();
@@ -46,7 +46,10 @@ internal sealed class GraphWriter
     private StringBuilder lines = new();
     private readonly HashSet<string> open = [];     // кого сейчас переводим: по кругу не ходим
     private int depth, named;
-    private bool vertex;
+    private bool vertex, transparent;
+
+    /// <summary>Можно ли смотреть, что нарисовано позади.</summary>
+    private bool Screen => transparent && !vertex;
 
     public GraphWriter(JsonElement json)
     {
@@ -69,6 +72,7 @@ internal sealed class GraphWriter
     {
         var root = nodes.Where(n => Kind(n.Value) == "Surface").Select(n => n.Key).Order(StringComparer.Ordinal).FirstOrDefault();
         if (root is null) return null;
+        transparent = Fields(root).Text("Blend", "") == "Transparent";
         var sources = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var (port, size) in Outputs)
         {
@@ -102,7 +106,8 @@ internal sealed class GraphWriter
     /// <summary>Что подключено ко входу; без провода — otherwise.</summary>
     private (string Text, int Size) Input(string node, string port, int size, string otherwise)
     {
-        if (!wires.TryGetValue((node, port), out var from) || !nodes.ContainsKey(from.Node) || depth > Deepest || open.Contains(from.Node)) return (otherwise, size);
+        if (!wires.TryGetValue((node, port), out var from) || !nodes.ContainsKey(from.Node) || depth > Deepest || open.Contains(from.Node))
+            return float.IsNaN(Fields(node).Float(port, float.NaN)) ? (otherwise, size) : (Number(node, port, 0), 1);      // число, вписанное у входа
         if (made.TryGetValue(from, out var known)) return known;
         depth++;
         open.Add(from.Node);
@@ -194,8 +199,8 @@ internal sealed class GraphWriter
             "WorldNormal" => (vertex ? "PgVertexNormal()" : "streams.normalWS", 3),
             "ViewDirection" => ("normalize(Eye.xyz - streams.PositionWS.xyz)", 3),
             "SampleTexture" => port == "Alpha" ? (Sample(n, false) + ".a", 1) : (Sample(n, false) + ".rgb", 3),
-            "SampleNormal" => ($"PgBump({Sample(n, true)}, {Number(n, "Strength", 1)})", 3),
-            "Tiling" => ($"({Uv(n)} * float2({Number(n, "X", 1)}, {Number(n, "Y", 1)}) + float2({Number(n, "ScrollX", 0)}, {Number(n, "ScrollY", 0)}) * PgClock.x)", 2),
+            "SampleNormal" => ($"PgBump({Sample(n, true)}, {In(n, "Strength", 1, "1")})", 3),
+            "Tiling" => ($"({Uv(n)} * float2({In(n, "X", 1, "1")}, {In(n, "Y", 1, "1")}) + float2({In(n, "ScrollX", 1, "0")}, {In(n, "ScrollY", 1, "0")}) * PgClock.x)", 2),
             "Lerp" => Mixed(n),
             "Clamp" => Three(n, "clamp({0}, {1}, {2})", ("X", "0"), ("Min", "0"), ("Max", "1")),
             "Smoothstep" => Three(n, "smoothstep({0}, {1}, {2})", ("Min", "0"), ("Max", "1"), ("X", "0")),
@@ -205,10 +210,13 @@ internal sealed class GraphWriter
             "Distance" => ($"distance({In(n, "A", 3, "float3(0, 0, 0)")}, {In(n, "B", 3, "float3(0, 0, 0)")})", 1),
             "Split" => ($"{In(n, "X", 3, "float3(0, 0, 0)")}.{(port == "G" ? "y" : port == "B" ? "z" : "x")}", 1),
             "Combine" => port == "RG" ? ($"float2({In(n, "R", 1, "0")}, {In(n, "G", 1, "0")})", 2) : ($"float3({In(n, "R", 1, "0")}, {In(n, "G", 1, "0")}, {In(n, "B", 1, "0")})", 3),
-            "Noise" => ($"PgNoise({Uv(n)} * {Number(n, "Scale", 10)})", 1),
-            "Voronoi" => ($"PgVoronoi({Uv(n)} * {Number(n, "Scale", 5)})", 1),
-            "Checker" => ($"PgChecker({Uv(n)} * {Number(n, "Scale", 4)})", 1),
-            "Fresnel" => (vertex ? "0" : $"PgFresnel({Number(n, "Power", 3)})", 1),
+            "Refraction" => (vertex ? Uv(n) : $"PgInside({Uv(n)}, {In(n, "Depth", 1, "0.05f")}, {In(n, "IOR", 1, "1.33f")})", 2),
+            "SceneColor" => (Screen ? $"PgBehind({In(n, "Shift", 2, "float2(0, 0)")})" : "float3(0, 0, 0)", 3),
+            "SceneDepth" => (Screen ? "PgThickness()" : "0", 1),
+            "Noise" => ($"PgFractal({Uv(n)} * {In(n, "Scale", 1, "10")}, {In(n, "Detail", 1, "1")}, {In(n, "Roughness", 1, "0.5f")}, {In(n, "Contrast", 1, "1")})", 1),
+            "Voronoi" => ($"PgVoronoi({Uv(n)} * {In(n, "Scale", 1, "5")}, {In(n, "Randomness", 1, "1")})", 1),
+            "Checker" => ($"PgChecker({Uv(n)} * {In(n, "Scale", 1, "4")})", 1),
+            "Fresnel" => (vertex ? "0" : $"PgFresnel({In(n, "Power", 1, "3")})", 1),
             _ => ("0", 1),
         };
     }
