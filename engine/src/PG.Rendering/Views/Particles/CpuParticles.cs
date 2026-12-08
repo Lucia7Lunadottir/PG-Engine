@@ -66,12 +66,12 @@ public sealed class CpuParticles : IParticles
     private readonly Part? trails;
     private readonly Func<ParticleHit?> hit;
     private readonly Func<System.Numerics.Vector3> eye;
-    private readonly bool sorted;
+    private readonly bool sorted, hidden;
 
     /// <summary>hit — во что ударяются; null — пока не во что: игра стоит. eye — где камера.</summary>
     public CpuParticles(GraphicsDevice device, Scene scene, ParticleSettings look, ParticleStyle style, Mesh mesh, Material material, Func<ParticleHit?> hit, Func<System.Numerics.Vector3> eye)
     {
-        (this.hit, this.eye, sorted) = (hit, eye, !look.Additive);
+        (this.hit, this.eye, sorted, hidden) = (hit, eye, !look.Additive, look.Look == ParticleShape.None);
         Emitter = new Emitter(look);
         main = new Part(device, scene, style, mesh, material);
         if (look.Trails) trails = new Part(device, scene, ParticleStyle.Trail, ParticlePart.Square(device), ParticlePart.Paint(device, look.Additive, null, ParticleStyle.Trail));
@@ -96,7 +96,8 @@ public sealed class CpuParticles : IParticles
         var (low, high) = Emitter.Write(main.Room(Emitter.Count), place);
         Vector3 a = new(low.X, low.Y, low.Z), b = new(high.X, high.Y, high.Z);
         if (sorted) main.Sort(eye());
-        main.Show(a, b);
+        if (hidden) main.Shown = false;
+        else main.Show(a, b);
         if (trails is null) return;
         Emitter.WriteTrails(trails.Room(Emitter.TrailCount), place);
         trails.Show(a - new Vector3(5), b + new Vector3(5));

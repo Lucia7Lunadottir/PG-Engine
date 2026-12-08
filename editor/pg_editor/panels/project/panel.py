@@ -22,7 +22,7 @@ SORTS = {"name": (0, Qt.SortOrder.AscendingOrder), "type": (2, Qt.SortOrder.Asce
 SERVICE = (".meta", ".pgmodel")
 CONVERTIBLE = (".blend", ".fbx", ".obj")       # превращает в .glb Blender
 # двойной щелчок по файлу: какой сигнал ProjectPanel сработает
-OPENS = {".pgscene": "open_scene", ".pgprefab": "place_prefab", ".pgshader": "open_shader", ".pgvfx": "open_vfx", ".cs": "open_script", **dict.fromkeys((".pgmat", ".pgdata"), "picked"),
+OPENS = {".pgscene": "open_scene", ".pgprefab": "place_prefab", ".pgshader": "open_shader", ".pgvfx": "open_vfx", ".prefab": "open_unity", ".cs": "open_script", **dict.fromkeys((".pgmat", ".pgdata"), "picked"),
          **dict.fromkeys((".glb", ".gltf"), "place_model"), **dict.fromkeys(CONVERTIBLE, "convert_requested"), **dict.fromkeys((".pgcontroller", ".controller"), "open_controller"),
          **dict.fromkeys((".html", ".htm"), "open_page")}
 
@@ -43,6 +43,7 @@ class ProjectPanel(QWidget):
     open_controller = pyqtSignal(str)
     open_shader = pyqtSignal(str)
     open_vfx = pyqtSignal(str)
+    open_unity = pyqtSignal(str)
     open_page = pyqtSignal(str)
     shader_requested = pyqtSignal(str)
     vfx_requested = pyqtSignal(str)

@@ -141,9 +141,9 @@ public sealed class Emitter
                 return (way * s.Radius * MathF.Cbrt(spread), way);
             case EmitterShape.Box:
                 return ((new Vector3(random.NextSingle(), random.NextSingle(), random.NextSingle()) * 2 - Vector3.One) * s.Radius, Vector3.Normalize(Vector3.UnitY + Ball() * MathF.Sin(Math.Min(s.Angle, MathF.PI / 2)) * .99f));
-            case EmitterShape.Circle:
+            case EmitterShape.Circle or EmitterShape.Disk:
                 var out_ = new Vector3(cos, 0, sin);
-                return (out_ * s.Radius, out_);
+                return (out_ * s.Radius * (s.Shape == EmitterShape.Disk ? MathF.Sqrt(spread) : 1), out_);
             case EmitterShape.Edge:
                 return (new((spread * 2 - 1) * s.Radius, 0, 0), Vector3.UnitY);
             default:

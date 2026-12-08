@@ -1,5 +1,9 @@
 """Связывает новые и переименованные файлы с остальным редактором."""
+from pathlib import Path
+
 from PyQt6.QtCore import QObject
+
+from . import unity
 
 
 class FileLinks(QObject):
@@ -7,6 +11,7 @@ class FileLinks(QObject):
         super().__init__(window)
         window.files.material_requested.connect(window.assets.new_material)
         window.files.data_requested.connect(window.assets.new_data)
+        window.files.open_unity.connect(lambda path: unity.bring(window.workspace.project, path, Path(path).parent))
         window.assets.made.connect(window.files.rename)         # новый файл сразу ждёт имени
         for graphs, opened, wanted in ((window.shaders, window.files.open_shader, window.files.shader_requested), (window.effects, window.files.open_vfx, window.files.vfx_requested)):
             opened.connect(graphs.open)

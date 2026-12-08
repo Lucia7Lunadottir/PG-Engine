@@ -13,6 +13,7 @@ from ..engine.blender import ModelConverter
 from ..kit import tr
 from ..panels.console.panel import log
 from ..panels.project.panel import CONVERTIBLE, free_path
+from . import unity
 
 MODELS, TEXTURES = (".glb", ".gltf"), (".png", ".jpg", ".jpeg", ".bmp", ".tga")
 # куда кладём файл, брошенный снаружи
@@ -64,7 +65,10 @@ class AssetActions(QObject):
 
     def bring_all(self, paths, folder):
         """Бросили файлы в панель «Проект»."""
-        for path in map(Path, paths):
+        for path in unity.expanded(paths):
+            if unity.is_unity(path) and self.workspace.project:
+                unity.bring(self.workspace.project, path, folder)
+                continue
             copy = self.bring(path, folder) if path.is_file() and self.workspace.project else None
             if copy and copy.suffix.lower() == ".glb":
                 self._import(copy)
@@ -118,7 +122,7 @@ class AssetActions(QObject):
     def drop(self, path, point, pos):
         if not self.workspace.project:
             return self.workspace.explain("assets.no_project")
-        path = self.bring(path)
+        path = unity.bring(self.workspace.project, path) if unity.is_unity(path) else self.bring(path)
         if path is None:
             return
         suffix = path.suffix.lower()

@@ -3,9 +3,10 @@ using PG.Core;
 
 namespace PG.Emitters;
 
-public enum EmitterShape { Cone, Sphere, Hemisphere, Box, Circle, Edge }
+public enum EmitterShape { Cone, Sphere, Hemisphere, Box, Circle, Edge, Disk }
 
-public enum ParticleShape { Billboard, Stretched, Horizontal, Mesh }
+/// <summary>None — сами частицы не рисуются: видны только их следы.</summary>
+public enum ParticleShape { Billboard, Stretched, Horizontal, Mesh, None }
 
 /// <summary>Настройки источника частиц. Значения по умолчанию — те же, что в editor/pg_editor/data/components.json.</summary>
 public sealed record ParticleSettings

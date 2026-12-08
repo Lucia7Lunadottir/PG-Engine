@@ -25,7 +25,7 @@ def reds(image):
 
 @built
 @pytest.mark.parametrize("blend", ["Additive", "Transparent"])
-@pytest.mark.parametrize("shape", ["Cone", "Sphere", "Hemisphere", "Box", "Circle", "Edge"])
+@pytest.mark.parametrize("shape", ["Cone", "Sphere", "Hemisphere", "Box", "Circle", "Disk", "Edge"])
 @pytest.mark.parametrize("simulation", ["CPU", "GPU"])
 def test_seen_and_gone(real, tmp_path, blend, shape, simulation):    # noqa: F811
     scene(real, tmp_path, Blend=blend, Shape=shape, Simulation=simulation)
