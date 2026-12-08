@@ -186,6 +186,9 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         }
     }
 
+    /// <summary>Не рисовать тех, кто за стеной. Спрятанный появляется на кадр позже, поэтому в редакторе, где кадры редки, нельзя.</summary>
+    protected virtual bool HidesBehindWalls => false;
+
     protected virtual void Paused(bool on) { }
 
     /// <summary>Один кадр на паузе.</summary>
@@ -287,13 +290,15 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     private void SetupDrawing()
     {
         var compositor = SceneSystem.GraphicsCompositor = GraphicsCompositorHelper.CreateDefault(true);
-        PG.Rendering.Animation.GpuAnimationFeature.AddTo(compositor);
+        var occlusion = PG.Rendering.Animation.GpuAnimationFeature.AddTo(compositor);
+        occlusion.Enabled = HidesBehindWalls;
         var forward = (ForwardRenderer)compositor.SingleView;
+        forward.PostEffects = new PG.Rendering.Animation.DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion);
         forward.LightShafts = new Stride.Rendering.Images.LightShafts();
         Camera.Slot = compositor.Cameras[0].ToSlotId();
         SceneView.UseWorldViews(
         [
-            new FogView((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects),
+            new FogView(((PG.Rendering.Animation.DepthKeepingEffects)forward.PostEffects).Inner),
             new PostProcessingView(forward),
             new LampShadowLimit(Scene),
         ]);

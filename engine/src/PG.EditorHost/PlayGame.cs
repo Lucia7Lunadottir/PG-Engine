@@ -97,6 +97,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
 
     protected override void WatchInput(bool on) => input.Watch(on);
 
+    protected override bool HidesBehindWalls => !preview;
+
     protected override void Paused(bool on) => paused = on;
 
     protected override void Step() => oneStep = true;

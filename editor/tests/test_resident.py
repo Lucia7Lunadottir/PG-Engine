@@ -112,3 +112,37 @@ def test_model_file_changes(crowd, tmp_path):
     crowd.doc.undo.undo()
     crowd.doc.undo.undo()
     assert crowd.look() and crowd.look(SETTLED)
+
+
+@built
+def test_behind_wall_in_game(tmp_path):
+    """Игра не рисует тех, кто за стеной, но стена исчезла — и они видны."""
+    from pg_editor.engine.play import PlaySession
+    red_box(tmp_path / "Box.gltf")
+    doc = Document()
+    items = scene(("sky", [0] * 3, [0] * 3, [1] * 3))["scene"]
+    for n in range(COUNT):
+        item = presets.make(doc, "cube")
+        item["components"].pop("Collider")
+        item["components"]["MeshRenderer"]["Model"] = "Box.gltf"
+        item["components"]["Transform"]["Position"] = [n % 15 * 2.5 - 10, 1, -(n // 15) * 2.5]
+        items[f"c{n}"] = item
+    items["c0"]["components"]["Transform"]["Position"] = [0, 1, 0]
+    wall = presets.make(doc, "cube")
+    wall["components"]["Transform"] = {"Position": [0, 3, 4], "Rotation": [0, 0, 0], "Scale": [60, 60, .2]}
+    doc.reset({"scene": {**items, "wall": wall}})
+    game, frames = PlaySession(doc, "none", str(tmp_path)), []
+    game.frame.connect(lambda image: frames.append(image.copy()))
+    game.frames = frames
+    game.start()
+    try:
+        wait(lambda: game.alive)
+        look = lambda n: is_red(shoot(game, OrbitCamera(), n), QPointF(200, 150))      # noqa: E731
+        assert not look(SETTLED)
+        for _ in range(2):
+            doc.patch("x", "scene", "wall", ["active"], False)
+            assert look(4) and look(20)
+            doc.patch("x", "scene", "wall", ["active"], True)
+            assert not look(4) and not look(20)
+    finally:
+        game.stop()

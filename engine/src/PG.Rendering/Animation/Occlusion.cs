@@ -1,0 +1,102 @@
+using Stride.Core.Mathematics;
+using Stride.Graphics;
+using Stride.Rendering;
+using Stride.Rendering.Compositing;
+using Stride.Rendering.ComputeEffect;
+using Stride.Rendering.Images;
+using Buffer = Stride.Graphics.Buffer;
+
+namespace PG.Rendering.Animation;
+
+/// <summary>Поля шейдера PgDepth.</summary>
+public static class PgDepthKeys
+{
+    public static readonly ValueParameterKey<Vector4> Sizes = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Starts = ParameterKeys.NewValue<Vector4>();
+    public static readonly ObjectParameterKey<Texture> Source = ParameterKeys.NewObject<Texture>();
+    public static readonly ObjectParameterKey<Buffer> Depths = ParameterKeys.NewObject<Buffer>();
+}
+
+/// <summary>
+/// Глубина прошлого кадра, ужатая в пирамиду: в каждой клетке — самая далёкая точка. Кто дальше неё, тот за стеной, и рисовать его незачем.
+/// Появившийся из-за угла виден на кадр позже, поэтому работает только в идущей игре.
+/// </summary>
+public sealed class Occlusion
+{
+    public const int Width = 256, Height = 128, Levels = 8;
+    private const int GroupSize = 8;
+
+    private ComputeEffectShader? shader;
+    private Buffer? depths;
+
+    public bool Enabled { get; set; }
+
+    /// <summary>Глубина прошлого кадра есть.</summary>
+    public bool Ready { get; private set; }
+
+    /// <summary>Откуда смотрела камера в прошлом кадре.</summary>
+    public Matrix Past { get; private set; }
+
+    public Buffer Depths(GraphicsDevice device) => depths ??= Buffer.New<float>(device, Start(Levels), BufferFlags.UnorderedAccess | BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Default);
+
+    /// <summary>С какого места в списке начинается уровень пирамиды.</summary>
+    private static int Start(int level)
+    {
+        int start = 0;
+        for (int i = 0; i < level; i++) start += (Width >> i) * (Height >> i);
+        return start;
+    }
+
+    /// <summary>Картинка готова: запомнить её глубину.</summary>
+    public void Keep(RenderDrawContext context, Texture? depth)
+    {
+        Ready = false;
+        if (!Enabled || depth is null || depth.IsMultiSampled || !depth.IsShaderResource) return;
+        var list = Depths(context.GraphicsDevice);
+        using var _ = context.PushRenderTargetsAndRestore();        // пока глубину пишут, читать её нельзя
+        context.CommandList.SetRenderTarget(null, null);
+        shader ??= new ComputeEffectShader(context.RenderContext) { ShaderSourceName = "PgDepth", ThreadNumbers = new Int3(GroupSize, GroupSize, 1) };
+        shader.Parameters.Set(PgDepthKeys.Source, depth);
+        shader.Parameters.Set(PgDepthKeys.Depths, list);
+        for (int level = 0; level < Levels; level++)
+        {
+            int width = Width >> level, height = Height >> level;
+            shader.ThreadGroupCounts = new Int3((width + GroupSize - 1) / GroupSize, (height + GroupSize - 1) / GroupSize, 1);
+            shader.Parameters.Set(PgDepthKeys.Sizes, new Vector4(width, height, depth.ViewWidth, depth.ViewHeight));
+            shader.Parameters.Set(PgDepthKeys.Starts, new Vector4(Start(level), level == 0 ? -1 : Start(level - 1), 0, 0));
+            shader.Draw(context);
+            context.CommandList.UnorderedAccessBarrier(list);
+        }
+        context.CommandList.ResourceBarrierTransition(list, BarrierLayout.ShaderResource);
+        Past = context.RenderContext.RenderView.ViewProjection;
+        Ready = true;
+    }
+}
+
+/// <summary>Постобработка Stride, которая по пути отдаёт глубину кадра.</summary>
+public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion occlusion) : IPostProcessingEffects
+{
+    public PostProcessingEffects Inner => inner;
+    public Guid Id { get => inner.Id; set => inner.Id = value; }
+    public bool Enabled { get => inner.Enabled; set => inner.Enabled = value; }
+    public bool Initialized => inner.Initialized;
+    public bool RequiresVelocityBuffer => inner.RequiresVelocityBuffer;
+    public bool RequiresNormalBuffer => inner.RequiresNormalBuffer;
+    public bool RequiresSpecularRoughnessBuffer => inner.RequiresSpecularRoughnessBuffer;
+
+    public void Initialize(RenderContext context) => inner.Initialize(context);
+
+    public string Name => inner.Name;
+
+    public void Draw(RenderDrawContext context) => inner.Draw(context);
+
+    public void Collect(RenderContext context) => inner.Collect(context);
+
+    public void Draw(RenderDrawContext context, RenderOutputValidator output, Span<Texture> inputs, Texture depth, Texture target)
+    {
+        occlusion.Keep(context, depth);
+        inner.Draw(context, output, inputs, depth, target);
+    }
+
+    public void Dispose() => inner.Dispose();
+}

@@ -19,7 +19,7 @@ public sealed class PostProcessingView : IWorldView
     {
         // сглаживание MSAA; FXAA (effects.Antialiasing) в Stride 4.4.3 под Vulkan даёт чёрный кадр
         renderer.MSAALevel = MultisampleCount.X4;
-        effects = (PostProcessingEffects)renderer.PostEffects;
+        effects = ((Animation.DepthKeepingEffects)renderer.PostEffects).Inner;
         effects.Antialiasing.Enabled = false;
         tone = effects.ColorTransforms.Transforms.Get<ToneMap>() ?? new ToneMap();
         if (!effects.ColorTransforms.Transforms.Contains(tone)) effects.ColorTransforms.Transforms.Add(tone);

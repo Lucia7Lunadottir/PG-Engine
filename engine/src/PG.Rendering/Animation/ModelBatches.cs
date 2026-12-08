@@ -330,7 +330,7 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
 public readonly struct CameraCone(Matrix view, float fieldOfView, float aspect, float far)
 {
     /// <summary>Невидимый объект ещё может бросать видимую тень.</summary>
-    private const float ShadowRoom = 4f;
+    internal const float ShadowRoom = 4f;
 
     private readonly float tanY = MathF.Tan(MathUtil.DegreesToRadians(fieldOfView) / 2);
 

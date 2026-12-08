@@ -21,17 +21,19 @@ public sealed class GpuAnimationFeature : SubRenderFeature
     internal static ResidentPart? ResidentOf(RenderObject item) => item.Source is ModelComponent model && Residents.TryGetValue(model, out var part) ? part : null;
 
     /// <summary>Подключить к рисованию моделей.</summary>
-    public static void AddTo(Stride.Rendering.Compositing.GraphicsCompositor compositor)
+    public static Occlusion AddTo(Stride.Rendering.Compositing.GraphicsCompositor compositor)
     {
+        var own = new GpuAnimationFeature();
         for (int i = 0; i < compositor.RenderFeatures.Count; i++)
             if (compositor.RenderFeatures[i] is MeshRenderFeature usual) compositor.RenderFeatures[i] = Indirect(usual);
         foreach (var feature in compositor.RenderFeatures.OfType<MeshRenderFeature>())
         {
             foreach (var skinning in feature.RenderFeatures.OfType<SkinningRenderFeature>()) skinning.MaxBones = 1;
-            feature.RenderFeatures.Add(new GpuAnimationFeature());
+            feature.RenderFeatures.Add(own);
             foreach (var selector in feature.RenderStageSelectors.OfType<MeshTransparentRenderStageSelector>())
                 selector.RenderGroup &= ~(RenderGroupMask)(1u << (int)ModelBatch.ShadowOnly);
         }
+        return own.culling.Occlusion;
     }
 
     private static IndirectMeshFeature Indirect(MeshRenderFeature from)

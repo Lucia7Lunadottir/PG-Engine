@@ -2,6 +2,7 @@ using Stride.Core.Mathematics;
 using Stride.Graphics;
 using Stride.Rendering;
 using Stride.Rendering.ComputeEffect;
+using Stride.Rendering.Shadows;
 using Buffer = Stride.Graphics.Buffer;
 
 namespace PG.Rendering.Animation;
@@ -22,6 +23,12 @@ public static class PgCullingKeys
     public static readonly ValueParameterKey<Vector4> Mode = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Near = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Far = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Wide0 = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Wide1 = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Wide2 = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Wide3 = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Matrix> Past = ParameterKeys.NewValue<Matrix>();
+    public static readonly ObjectParameterKey<Buffer> Depths = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> All = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Visible = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Orders = ParameterKeys.NewObject<Buffer>();
@@ -34,6 +41,8 @@ internal sealed class ResidentCulling
 
     private ComputeEffectShader? shader;
     private long frame;
+
+    public Occlusion Occlusion { get; } = new();
 
     /// <summary>Начался новый кадр.</summary>
     public void NextFrame() => frame++;
@@ -49,6 +58,8 @@ internal sealed class ResidentCulling
         shader ??= new ComputeEffectShader(context.RenderContext) { ShaderSourceName = "PgCulling", ThreadNumbers = new Int3(GroupSize, 1, 1) };
         shader.ThreadGroupCounts = new Int3((set.Count + GroupSize - 1) / GroupSize, 1, 1);
         Describe(shader.Parameters, set, view);
+        shader.Parameters.Set(PgCullingKeys.Past, Occlusion.Past);
+        shader.Parameters.Set(PgCullingKeys.Depths, Occlusion.Depths(context.GraphicsDevice));
         shader.Parameters.Set(PgCullingKeys.All, all);
         shader.Parameters.Set(PgCullingKeys.Visible, seen.Visible);
         shader.Parameters.Set(PgCullingKeys.Orders, seen.Orders);
@@ -58,10 +69,10 @@ internal sealed class ResidentCulling
         return seen;
     }
 
-    private static void Describe(ParameterCollection to, ResidentSet set, RenderView view)
+    private void Describe(ParameterCollection to, ResidentSet set, RenderView view)
     {
-        bool shadow = view.LightingView is not null && view.LightingView != view;
-        var main = shadow ? view.LightingView! : view;
+        bool shadow = view is ShadowMapRenderView;
+        var main = (view as ShadowMapRenderView)?.RenderView ?? view;       // подробность тени — по расстоянию до камеры, а не до солнца
         var matrix = view.ViewProjection;
         var frustum = new BoundingFrustum(in matrix);
         Vector4 Side(in Plane plane) => new(plane.Normal, plane.D);
@@ -71,12 +82,18 @@ internal sealed class ResidentCulling
         to.Set(PgCullingKeys.Side3, Side(frustum.BottomPlane));
         to.Set(PgCullingKeys.Side4, shadow ? Vector4.UnitW : Side(frustum.NearPlane));      // тень бросает и тот, кто между светом и кадром
         to.Set(PgCullingKeys.Side5, shadow ? Vector4.UnitW : Side(frustum.FarPlane));
+        var camera = main.ViewProjection;
+        var wide = new BoundingFrustum(in camera);
+        to.Set(PgCullingKeys.Wide0, Side(wide.LeftPlane));
+        to.Set(PgCullingKeys.Wide1, Side(wide.RightPlane));
+        to.Set(PgCullingKeys.Wide2, Side(wide.TopPlane));
+        to.Set(PgCullingKeys.Wide3, Side(wide.BottomPlane));
         var home = Matrix.Invert(main.View);
         to.Set(PgCullingKeys.Eye, new Vector4(home.TranslationVector, 1 / main.Projection.M22));
-        to.Set(PgCullingKeys.Ahead, new Vector4(-home.M31, -home.M32, -home.M33, 0));
+        to.Set(PgCullingKeys.Ahead, new Vector4(-home.M31, -home.M32, -home.M33, shadow ? CameraCone.ShadowRoom : 0));
         to.Set(PgCullingKeys.Shape, new Vector4(set.Center, set.Radius));
         to.Set(PgCullingKeys.Rules, new Vector4(set.Count, set.File.LevelCount, set.ViewOf(view).Capacity, set.File.Parts.Count));
-        to.Set(PgCullingKeys.Mode, new Vector4(shadow ? BatchGroup.ShadowSkip : 0, shadow ? BatchGroup.ShadowFrom : 0, BatchGroup.Detail * 1080 * 1080, 0));
+        to.Set(PgCullingKeys.Mode, new Vector4(shadow ? BatchGroup.ShadowSkip : 0, shadow ? BatchGroup.ShadowFrom : 0, BatchGroup.Detail * 1080 * 1080, !shadow && Occlusion is { Enabled: true, Ready: true } ? 1 : 0));
         float Triangles(int level) => level < set.File.LevelCount ? set.File.Triangles[level] : 0;
         to.Set(PgCullingKeys.Near, new Vector4(Triangles(0), Triangles(1), Triangles(2), Triangles(3)));
         to.Set(PgCullingKeys.Far, new Vector4(Triangles(4), Triangles(5), Triangles(6), Triangles(7)));

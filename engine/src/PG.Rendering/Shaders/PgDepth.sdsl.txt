@@ -1,0 +1,50 @@
+// Ужимает глубину кадра в пирамиду: в клетке остаётся самая далёкая точка. См. Occlusion.cs.
+shader PgDepth : ComputeShaderBase
+{
+    stage float4 Sizes;     // ширина и высота уровня, ширина и высота картинки
+    stage float4 Starts;    // с какого места пишем и откуда читаем; читаем меньше нуля — из картинки
+
+    stage Texture2D<float> Source;
+    stage RWStructuredBuffer<float> Depths;
+
+    float FromPicture(uint2 cell)
+    {
+        int2 low = (int2)(float2(cell) * Sizes.zw / Sizes.xy);
+        int2 high = (int2)ceil(float2(cell + 1) * Sizes.zw / Sizes.xy);
+        float farthest = 0;
+        for (int y = low.y; y < high.y; y++)
+        {
+            for (int x = low.x; x < high.x; x++)
+            {
+                farthest = max(farthest, Source.Load(int3(min(x, (int)Sizes.z - 1), min(y, (int)Sizes.w - 1), 0)).x);
+            }
+        }
+        return farthest;
+    }
+
+    float FromBelow(uint2 cell)
+    {
+        uint row = (uint)(Sizes.x + 0.5f) * 2;
+        uint at = (uint)(Starts.y + 0.5f) + cell.y * 2 * row + cell.x * 2;
+        return max(max(Depths[at], Depths[at + 1]), max(Depths[at + row], Depths[at + row + 1]));
+    }
+
+    override void Compute()
+    {
+        uint2 cell = streams.DispatchThreadId.xy;
+        if (cell.x >= (uint)(Sizes.x + 0.5f) || cell.y >= (uint)(Sizes.y + 0.5f))
+        {
+            return;
+        }
+        float value = 0;
+        if (Starts.y < 0)
+        {
+            value = FromPicture(cell);
+        }
+        else
+        {
+            value = FromBelow(cell);
+        }
+        Depths[(uint)(Starts.x + 0.5f) + cell.y * (uint)(Sizes.x + 0.5f) + cell.x] = value;
+    }
+};
