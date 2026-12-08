@@ -69,7 +69,7 @@ namespace Stride.Rendering.Images
             float3 viewVector = normalize(CameraPosWS.xyz - positionWS);
             float NoV = saturate(dot(normalWS, viewVector));
             // прозрачности в этой картинке нет: куда луч не попал, там просто чёрное
-            float own = PgOwn(positionWS);
+            float own = PgOwn(positionWS, normalWS);
             ssr.rgb *= 1.0f - own;
             float found = saturate(max(ssr.r, max(ssr.g, ssr.b)) * 5.0f);
             // матовая плоскость: там видно и то, чего на экране нет

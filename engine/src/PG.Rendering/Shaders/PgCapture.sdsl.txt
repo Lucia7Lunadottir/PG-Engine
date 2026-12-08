@@ -45,10 +45,11 @@ shader PgCapture : Texturing
     }
 
     // 1 — это сам предмет, вокруг которого снято: ему хватит снимка, иначе на нём видны края SSR
-    float PgOwn(float3 place)
+    // Пол под шаром тоже близко, но смотрит он на шар, а не от него.
+    float PgOwn(float3 place, float3 normal)
     {
-        float first = PgSpot0.w > 0 && length(place - PgSpot0.xyz) < PgSpotSize.y ? 1 : 0;
-        float second = PgSpot1.w > 0 && length(place - PgSpot1.xyz) < PgSpotSize.z ? 1 : 0;
+        float first = PgSpot0.w > 0 && length(place - PgSpot0.xyz) < PgSpotSize.y && dot(place - PgSpot0.xyz, normal) > 0 ? 1 : 0;
+        float second = PgSpot1.w > 0 && length(place - PgSpot1.xyz) < PgSpotSize.z && dot(place - PgSpot1.xyz, normal) > 0 ? 1 : 0;
         return max(first, second);
     }
 

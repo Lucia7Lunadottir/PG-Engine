@@ -11,10 +11,10 @@ public readonly record struct Face(Vector3 Point, Vector3 Normal, Vector3 Along,
 /// <summary>Ищет в сцене гладкие металлические предметы и следит, сдвинулось ли что-нибудь.</summary>
 public sealed class SmoothThings(SceneView view, AssetLibrary assets)
 {
-    private const float Glass = .15f, Smooth = .4f, Metal = .7f, HalfMetal = .5f, Dull = .5f, Trace = .15f;
+    private const float Glass = .15f, Smooth = .4f, Metal = .7f, HalfMetal = .5f, Dull = .5f, Trace = .15f, Thin = .2f;
 
-    /// <summary>Shine — насколько заметно отражение, от 0 до 1.</summary>
-    private sealed record Wall(string Id, bool OnlyTop, Vector3 Size, Color3 Tint, bool Matte, float Shine);
+    /// <summary>Shine — насколько заметно отражение, от 0 до 1. IsModel — размер берём у самой модели: годится, только если она плоская, как пол или плита.</summary>
+    private sealed record Wall(string Id, bool OnlyTop, Vector3 Size, Color3 Tint, bool Matte, float Shine, bool IsModel = false);
 
     private readonly List<Wall> walls = [];
     private readonly List<string> others = [];
@@ -57,14 +57,15 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
             var shape = c.Text("Mesh", "Cube");
             bool model = c.Text("Model", "").Length > 0;
             var look = assets.Look(c.Text("Material", "")) ?? new MaterialLook { Color = c.Color("Color", System.Numerics.Vector3.One).ToColor(), Metallic = model ? 0 : c.Float("Metallic", 0), Roughness = c.Float("Roughness", .6f) };
-            if (look.Blend != "Opaque" || look.Graph is not null) continue;
-            if (!model && shape is "Cube" or "Plane")
+            if (look.Blend != "Opaque") continue;
+            bool flat = !model && shape is "Cube" or "Plane";
+            if ((flat || model) && look.Roughness <= Dull && look.Metallic >= Trace)
             {
-                bool mirror = look.Roughness <= Glass && look.Metallic >= Metal;
-                if (look.Roughness <= Dull && look.Metallic >= Trace)
-                    walls.Add(new Wall(id, shape == "Plane", shape == "Plane" ? new(10, 0, 10) : Vector3.One, look.Color.ToLinear(), !mirror, mirror ? 1 : look.Metallic * (1 - look.Roughness)));
+                // чёткое зеркало — своё стекло поверх грани; у модели и у шейдера своя поверхность, её стеклом не закрыть
+                bool mirror = flat && look.Graph is null && look.Roughness <= Glass && look.Metallic >= Metal;
+                walls.Add(new Wall(id, shape == "Plane" && !model, shape == "Plane" ? new(10, 0, 10) : Vector3.One, look.Color.ToLinear(), !mirror, mirror ? 1 : look.Metallic * (1 - look.Roughness), model));
             }
-            else if (look.Roughness <= Smooth && look.Metallic >= HalfMetal) others.Add(id);
+            if (!flat && look.Graph is null && look.Roughness <= Smooth && look.Metallic >= HalfMetal) others.Add(id);
         }
     }
 
@@ -80,13 +81,31 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
             if (!view.Records.IsActive(wall.Id) || view.Find(wall.Id) is not { } entity) continue;
             entity.Transform.UpdateWorldMatrix();
             var m = entity.Transform.WorldMatrix;
+            var (shape, only) = (wall, wall.OnlyTop ? 1 : -1);
+            if (wall.IsModel)
+            {
+                if (ThinSide(wall.Id) is not { } thin) continue;
+                var box = view.BoxOf(wall.Id)!.Value;
+                (shape, only) = (wall with { Size = box.Extent * 2 }, thin);
+                m.TranslationVector = Vector3.TransformCoordinate(box.Center, m);
+            }
             for (int axis = 0; axis < 3; axis++)
                 for (int side = -1; side <= 1; side += 2)
-                    if (!wall.OnlyTop || axis == 1 && side == 1)
-                        if (FaceOf(wall, m, axis, side, eye) is { } face && cone.Sees(face.Point, (face.Along.Length() + face.Up.Length()) / 2, out _)) found.Add(face);
+                    if (only < 0 || axis == only && (side == 1 || !wall.OnlyTop))
+                        if (FaceOf(shape, m, axis, side, eye) is { } face && cone.Sees(face.Point, (face.Along.Length() + face.Up.Length()) / 2, out _)) found.Add(face);
         }
         const float Tiny = .004f;       // узкий край стены картинки не стоит
         return [.. found.Where(f => f.Worth > Tiny).OrderByDescending(f => f.Worth).Take(most)];
+    }
+
+    /// <summary>Поперёк какой оси модель плоская; null — она не плоская.</summary>
+    private int? ThinSide(string id)
+    {
+        if (view.BoxOf(id) is not { } box || view.Find(id) is not { } entity) return null;
+        var s = entity.Transform.Scale;
+        var e = box.Extent * new Vector3(MathF.Abs(s.X), MathF.Abs(s.Y), MathF.Abs(s.Z));
+        float most = Math.Max(e.X, Math.Max(e.Y, e.Z)), least = Math.Min(e.X, Math.Min(e.Y, e.Z));
+        return most > 0 && least < most * Thin ? least == e.X ? 0 : least == e.Y ? 1 : 2 : null;
     }
 
     private static Face? FaceOf(Wall wall, Matrix m, int axis, int side, Vector3 eye)
@@ -115,6 +134,7 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
         foreach (var id in others)
         {
             if (!view.Records.IsActive(id) || view.Find(id) is not { } entity) continue;
+            if (ThinSide(id) is not null && view.Find(id)!.Get<Animation.BatchedModel>() is not null) continue;        // плоской модели снимок из её середины только навредит
             entity.Transform.UpdateWorldMatrix();
             var box = view.BoxOf(id);
             var middle = box?.Center ?? Vector3.Zero;

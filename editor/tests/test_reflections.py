@@ -62,3 +62,32 @@ def test_rough_floor_blurs_instead_of_splitting(real, tmp_path):         # noqa:
     sharp, once = edges(mirror(real, tmp_path, .16, Reflections="Full"))
     soft, again = edges(mirror(real, tmp_path, .4, Reflections="Full"))
     assert once == again == 1 and soft < sharp * .6, (sharp, soft, once, again)
+
+
+@built
+@pytest.mark.parametrize("kind", ["graph", "model"])
+def test_floor_of_any_kind_reflects_the_cube(real, tmp_path, kind):      # noqa: F811
+    """Пол с шейдером или из файла модели отражает так же, как обычная плоскость с теми же числами."""
+    from pg_editor.core import shader_files
+    from test_resident import red_box
+    usual = mirror(real, tmp_path, .25, Reflections="Full")
+    parts = {**real.doc.data["scene"]["f"]["components"]}
+    if kind == "graph":
+        nodes = shader_files.starter()
+        for v in nodes.values():
+            if v["type"] == "Surface":
+                v["values"].update(Metallic=1.0, Roughness=.25)
+            elif v["type"] == "Color":
+                v["values"]["Color"] = "#ffffff"
+        shader_files.save(tmp_path / "S.pgshader", nodes)
+        (tmp_path / "G.pgmat").write_text(json.dumps({**schema.defaults(schema.MATERIAL), "Shader": "S.pgshader"}))
+        parts["MeshRenderer"] = {**parts["MeshRenderer"], "Material": "G.pgmat"}
+    else:
+        red_box(tmp_path / "Box.gltf")
+        parts["MeshRenderer"] = {**parts["MeshRenderer"], "Model": "Box.gltf"}
+        parts["Transform"] = {**parts["Transform"], "Position": [0, -.5, 0], "Scale": [5, .5, 5]}
+    real.doc.patch("x", "scene", "f", ["components"], parts)
+    real.refresh_files()
+    other = shoot(real, OrbitCamera(), 12)
+    far = [abs(usual.pixelColor(x, y).lightness() - other.pixelColor(x, y).lightness()) for x in range(120, 280, 5) for y in range(185, 230, 5)]
+    assert redness(other) > 20 and sum(far) / len(far) < 6, (redness(other), sum(far) / len(far))
