@@ -8,6 +8,7 @@ using Stride.Games;
 // PG.EditorHost <файл картинки> --preview         — вид из камеры, игра стоит
 // PG.EditorHost --describe <игра>               — перечислить компоненты игры
 // PG.EditorHost --editor <расширения> <проект> — расширения редактора на C#
+// PG.EditorHost --pages                         — раскладывать страницы HTML для дизайнера
 // PG.EditorHost --gamepads                      — следить за геймпадами
 // Разговор — через stdin и stdout, журнал — в stderr. См. docs/PROTOCOL.md.
 var answers = Console.Out;
@@ -40,6 +41,9 @@ switch (args)
     case ["--editor", var path, var folder]:
         Console.SetOut(new ConsoleToEditor(answers));       // Console.WriteLine расширения — в «Консоль»
         new PG.Editor.ExtensionHost(PG.Editor.ExtensionHost.Load(path), new PG.Editor.Bridge(Console.In, answers), Path.GetFullPath(folder)).Run();
+        return 0;
+    case ["--pages"]:
+        PageServer.Run(Console.In, answers);
         return 0;
     case ["--gamepads"]:
         GamepadWatch.Run(Console.In, answers);

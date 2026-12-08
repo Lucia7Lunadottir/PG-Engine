@@ -365,4 +365,17 @@ public sealed class UiTests
         var doc = Open("<button id=b style='width:100px;height:40px'></button><div style='position:absolute;inset:0;background:#0008;pointer-events:none'></div>");
         Assert.Equal("b", doc.At(new(10, 10))!.Id);
     }
+
+    [Fact]
+    public void ElementsKnowTheirPlaceInText()
+    {
+        const string Html = "<html><body class=x><div id=a>Текст</div><p id=p>раз<p id=q>два</body></html>";
+        var root = HtmlReader.Read(Html, _ => null).Root;
+        string Whole(string who) => root.Find(who)!.Source is var s ? Html[s.Start..s.End] : "";
+        Assert.Equal("<div id=a>Текст</div>", Whole("#a"));
+        var a = root.Find("#a")!.Source;
+        Assert.Equal("Текст", Html[a.Open..a.Close]);
+        Assert.Equal("<p id=q>два", Whole("#q"));
+        Assert.Equal("<div id=a>Текст</div><p id=p>раз<p id=q>два", Html[root.Source.Open..root.Source.Close]);
+    }
 }

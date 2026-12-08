@@ -6,6 +6,8 @@ namespace PG.Pages;
 public sealed class UiGradient(bool radial, float angle, Vector2 center, (float At, Vector4 Color)[] stops)
 {
     public bool Radial => radial;
+    public float Angle => angle;
+    public Vector2 Center => center;
     public IReadOnlyList<(float At, Vector4 Color)> Stops => stops;
 
     /// <summary>Переход идёт ровно вбок (X) или ровно вниз (Y): таким хватает нескольких полосок.</summary>

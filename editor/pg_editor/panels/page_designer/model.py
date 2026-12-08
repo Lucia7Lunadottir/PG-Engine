@@ -1,0 +1,151 @@
+"""Открытая страница: текст HTML, что движок о ней рассказал, и что выделено. Правки идут через документ: Ctrl+Z работает."""
+from PyQt6.QtCore import QObject, pyqtSignal
+
+from ...core import html_edit
+
+SNIPPETS = {
+    "div": '<div style="width: 300px; height: 200px"></div>',
+    "row": '<div style="display: flex; gap: 12px"></div>',
+    "column": '<div style="display: flex; flex-direction: column; gap: 12px"></div>',
+    "text": "<div>Текст</div>", "button": "<button>Кнопка</button>", "img": '<img src="" style="width: 160px; height: 160px">',
+    "progress": '<progress value="0.7" style="width: 300px"></progress>', "input": '<input placeholder="Имя">',
+    "checkbox": '<input type="checkbox">', "range": '<input type="range" min="0" max="100" value="50">',
+    "select": "<select><option>Низко</option><option selected>Средне</option><option>Высоко</option></select>",
+    "scroll": '<div style="height: 240px; overflow: auto"></div>',
+}
+
+
+class PageModel(QObject):
+    wanted = pyqtSignal(str)            # разложи эту страницу
+    shown = pyqtSignal()                # пришла раскладка
+    picked = pyqtSignal()               # выделили другое
+
+    def __init__(self, doc):
+        super().__init__()
+        self.doc, self.file, self.elements, self.draws, self.selected, self.goal = doc, "", [], [], None, None
+        doc.changed.connect(lambda section, ids: section == "pages" and self.file in ids and self.refresh())
+
+    @property
+    def html(self):
+        return self.doc.data["pages"].get(self.file, {}).get("html", "")
+
+    def open(self, file):
+        self.file, self.elements, self.draws, self.selected, self.goal = file, [], [], None, None
+        self.refresh()
+        self.shown.emit()
+
+    def refresh(self):
+        if self.file in self.doc.data["pages"]:
+            self.wanted.emit(self.html)
+
+    def laid(self, answer):
+        old = self.element
+        self.elements, self.draws = answer["elements"], answer["draws"]
+        start = self.goal if self.goal is not None else old["source"][0] if old else None
+        self.goal = None
+        self.selected = next((i for i, e in enumerate(self.elements) if i and e["source"][0] == start), None) if start is not None else None
+        self.shown.emit()
+        self.picked.emit()
+
+    @property
+    def element(self):
+        return self.elements[self.selected] if self.selected is not None and self.selected < len(self.elements) else None
+
+    def real(self, index):
+        """Ближайший элемент, который есть в тексте: у украшений и кусочков текста — их родитель."""
+        while index > 0 and self.elements[index]["source"][0] < 0:
+            index = self.elements[index]["parent"]
+        return index if index > 0 else None
+
+    def select(self, index):
+        self.selected = self.real(index) if index else None
+        self.picked.emit()
+
+    def parent_box(self, element):
+        return self.elements[max(0, element["parent"])]["box"]
+
+    def siblings(self, index):
+        parent = self.elements[index]["parent"]
+        return [i for i, e in enumerate(self.elements) if e["parent"] == parent and e["source"][0] >= 0 and i != index]
+
+    def at(self, x, y):
+        """Верхний видимый элемент под точкой."""
+        for i in range(len(self.elements) - 1, 0, -1):
+            left, top, w, h = self.elements[i]["box"]
+            if left <= x < left + w and top <= y < top + h and self._visible(i):
+                return self.real(i)
+        return None
+
+    def _visible(self, index):
+        while index > 0:
+            if self.elements[index]["hidden"]:
+                return False
+            index = self.elements[index]["parent"]
+        return True
+
+    # --- правки -------------------------------------------------------------------------
+    def write(self, html, goal=None, merge=None):
+        """goal — начало элемента, который выделить после правки."""
+        if html != self.html:
+            self.goal = goal
+            self.doc.edit("page.edit", "pages", {self.file: {"html": html}}, merge=merge)
+
+    def set_style(self, values, merge=None):
+        if self.element:
+            self.write(html_edit.style(self.html, self.element, values), merge=merge)
+
+    def set_attribute(self, name, value):
+        if self.element:
+            self.write(html_edit.attribute(self.html, self.element["source"], name, value or None))
+
+    def set_text(self, value):
+        if self.element:
+            self.write(html_edit.words(self.html, self.element, value))
+
+    def has_children(self, index):
+        return any(e["parent"] == index and e["source"][0] >= 0 for e in self.elements)
+
+    def is_bare(self, index):
+        """Пустышка: ничего не рисует и ничего не держит."""
+        e = self.elements[index]
+        return e["tag"] == "div" and e["source"][0] >= 0 and not e["text"] and not self.has_children(index) and not {"background", "background-color", "background-image", "border"} & e["css"].keys()
+
+    def can_write(self):
+        """Одинокая надпись: её можно править."""
+        e = self.element
+        if e and html_edit.is_words(e["source"]):
+            return True
+        return e is not None and e["tag"] not in (*html_edit.ALONE, "select") and not any(c["parent"] == self.selected and c["tag"] != "span" for c in self.elements) and not self.has_children(self.selected)
+
+    def remove(self):
+        if self.element:
+            html = html_edit.remove(self.html, self.element)
+            self.selected = None
+            self.write(html)
+
+    def add(self, kind):
+        """Новый элемент — внутрь выделенного блока, а рядом с кнопкой или текстом — после них."""
+        if not self.elements:
+            return
+        target, where = self.elements[0], "into"
+        if self.element:
+            box = self.element["tag"] == "div" and not (self.element["text"] and not self.has_children(self.selected))
+            target, where = self.element, "into" if box else "below"
+        self.write(*html_edit.insert(self.html, target, where, SNIPPETS[kind]))
+
+    def wrap(self):
+        """Вложить выделенное в новую пустышку."""
+        if self.element:
+            start, _open, _close, end = self.element["source"]
+            self.write(self.html[:start] + "<div>" + self.html[start:end] + "</div>" + self.html[end:], start)
+
+    def duplicate(self):
+        if self.element:
+            start, _open, _close, end = self.element["source"]
+            self.write(*html_edit.insert(self.html, self.element, "below", self.html[start:end]))
+
+    def move(self, index, target, where):
+        """index переставить к target (номера элементов; 0 — сама страница)."""
+        done = html_edit.move(self.html, self.elements[index], self.elements[target], "into" if target == 0 else where)
+        if done:
+            self.write(*done)

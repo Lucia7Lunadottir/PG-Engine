@@ -31,12 +31,22 @@ public sealed class HtmlReader(string html, Func<string, string?> file)
         var open = new List<UiElement> { root };
         while (at < html.Length)
         {
-            if (html[at] != '<') Words(open[^1], Until("<"));
+            if (html[at] != '<')
+            {
+                int start = at;
+                Words(open[^1], Until("<"), start);
+            }
             else if (Starts("<!--")) Until("-->", skip: true);
             else if (Starts("<!") || Starts("<?")) Until(">", skip: true);
-            else if (Starts("</")) Close(open, Until(">", skip: true)[2..].TrimEnd('>').Trim().ToLowerInvariant());
+            else if (Starts("</"))
+            {
+                int start = at;
+                Close(open, Until(">", skip: true)[2..].TrimEnd('>').Trim().ToLowerInvariant(), start);
+            }
             else Open(open);
         }
+        for (int i = 1; i < open.Count; i++) open[i].Source = open[i].Source with { Close = html.Length, End = html.Length };      // забыли закрыть
+        if (root.Source.Close < 0) root.Source = new UiSource(0, Math.Max(0, root.Source.Open), html.Length, html.Length);
         UiPseudo.Add(root, sheet.Rules);
         return new UiPage(root, sheet.Rules) { Fonts = sheet.Fonts, Animations = sheet.Animations };
     }
@@ -52,16 +62,20 @@ public sealed class HtmlReader(string html, Func<string, string?> file)
         return part;
     }
 
-    private static void Words(UiElement into, string raw)
+    /// <summary>Кусок текста. У него тоже есть место: надпись рядом со значком правится отдельно.</summary>
+    private static void Words(UiElement into, string raw, int start)
     {
+        int from = start + raw.Length - raw.TrimStart().Length, to = start + raw.TrimEnd().Length;
+        var place = new UiSource(from, from, to, to);
         var words = Squeeze(WebUtility.HtmlDecode(raw));
         if (words.Trim().Length == 0) return;
         if (into.Children.Count == 0 && into.Text.Length == 0)
         {
             into.Text = words.Trim();
+            into.TextSource = place;
             return;
         }
-        var part = new UiElement("span") { Text = words.Trim() };
+        var part = new UiElement("span") { Text = words.Trim(), Source = place };
         into.Add(part);
     }
 
@@ -75,23 +89,39 @@ public sealed class HtmlReader(string html, Func<string, string?> file)
         return result.ToString();
     }
 
-    private static void Close(List<UiElement> open, string tag)
+    private void Close(List<UiElement> open, string tag, int start)
     {
+        if (tag is "body" or "html")
+        {
+            if (open[0].Source.Close < 0) open[0].Source = new UiSource(0, Math.Max(0, open[0].Source.Open), start, html.Length);
+            for (int i = 1; i < open.Count; i++) open[i].Source = open[i].Source with { Close = start, End = start };
+            open.RemoveRange(1, open.Count - 1);
+            return;
+        }
         int found = open.FindLastIndex(e => e.Tag == tag);
+        for (int i = open.Count - 1; i >= Math.Max(1, found) && found > 0; i--)
+            open[i].Source = open[i].Source with { Close = start, End = i == found ? at : start };
         if (found > 0) open.RemoveRange(found, open.Count - found);
     }
 
     private void Open(List<UiElement> open)
     {
-        at++;
+        int start = at++;
         var tag = Name().ToLowerInvariant();
         if (tag.Length == 0)            // просто знак «<» в тексте
         {
-            Words(open[^1], "<");
+            Words(open[^1], "<", at - 1);
             return;
         }
         var element = new UiElement(tag);
         bool closed = Attributes(element);
+        element.Source = new UiSource(start, at, at, at);
+        if (Alone.Contains(tag) && Starts($"</{tag}>"))          // <progress></progress>
+        {
+            at += tag.Length + 3;
+            element.Source = element.Source with { End = at };
+        }
+        if (tag == "body") open[0].Source = new UiSource(0, at, -1, -1);
         switch (tag)
         {
             case "html" or "body" or "head":
@@ -104,6 +134,8 @@ public sealed class HtmlReader(string html, Func<string, string?> file)
                 return;
             case "script" or "title":
                 Raw($"</{tag}");
+                return;
+            case "meta":
                 return;
             case "link":
                 if (element.Get("href") is { Length: > 0 } href && file(href) is { } css) CssReader.Read(css, sheet);
@@ -122,7 +154,7 @@ public sealed class HtmlReader(string html, Func<string, string?> file)
         }
         if (parent.Text.Length > 0 && parent.Children.Count == 0)       // «текст <b>ещё</b>»: первый кусок тоже становится частью
         {
-            var first = new UiElement("span") { Text = parent.Text };
+            var first = new UiElement("span") { Text = parent.Text, Source = parent.TextSource };
             parent.Text = "";
             parent.Add(first);
         }

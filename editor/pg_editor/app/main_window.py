@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from PyQt6.QtCore import QEvent, QSettings, Qt
-from PyQt6.QtWidgets import QDockWidget, QMainWindow, QTabWidget
+from PyQt6.QtWidgets import QDockWidget, QMainWindow, QStackedWidget, QTabWidget
 
 from ..core import layout, presets
 from ..core.document import Document
@@ -34,6 +34,7 @@ from ..panels.project.panel import ProjectPanel
 from ..panels.ui_designer.panel import UiDesigner
 from ..scene.game_view import GameView
 from ..scene.page import ScenePage
+from .pages import PageActions
 from .play import PlayController
 from .renames import Renames
 from .shaders import ShaderActions
@@ -62,6 +63,7 @@ class MainWindow(QMainWindow):
         FieldKeys(self.inspector).wanted.connect(self.clips.key_field)
         self.animators = AnimatorActions(self)
         self.shaders = ShaderActions(self.doc, self.workspace, self.shader_page, lambda: self.tabs.setCurrentWidget(self.shader_page))
+        self.pages = PageActions(self.doc, self.workspace, self.ui_page, lambda: self.tabs.setCurrentWidget(self.ui_page))
         self.baking = BakeActions(self.doc, self.workspace, self.engine, self.statusBar().showMessage)
         self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
         self.panels, self.renames = MyPanels(self), Renames(self.doc, self.workspace, self.files)
@@ -92,8 +94,11 @@ class MainWindow(QMainWindow):
 
     def _build_docks(self):
         self.hierarchy, self.inspector = HierarchyPanel(self.doc), InspectorPanel(self.doc)
+        self.properties = QStackedWidget()          # «Свойства» объекта или элемента страницы
+        self.properties.addWidget(self.inspector)
+        self.properties.addWidget(self.ui_page.pages.styles)
         self.files, self.console, self.animation, self.profiler, self.docks = ProjectPanel(), ConsolePanel(), AnimationPanel(self.doc), ProfilerPanel(), {}
-        for name, widget, area in (("hierarchy", self.hierarchy, LEFT), ("inspector", self.inspector, RIGHT),
+        for name, widget, area in (("hierarchy", self.hierarchy, LEFT), ("inspector", self.properties, RIGHT),
                                    ("project", self.files, BOTTOM), ("console", self.console, BOTTOM), ("animation", self.animation, BOTTOM),
                                    ("profiler", self.profiler, BOTTOM)):
             dock = QDockWidget()
@@ -115,6 +120,8 @@ class MainWindow(QMainWindow):
     def _connect(self):
         self._connect_files()
         self.tabs.currentChanged.connect(lambda _i: self.inspector.show_section(self.section))
+        for moment in (self.tabs.currentChanged, self.ui_page.stack.currentChanged):
+            moment.connect(lambda _i: self.properties.setCurrentIndex(1 if self.tabs.currentWidget() is self.ui_page and self.ui_page.stack.currentIndex() else 0))
         self.workspace.project_opened.connect(self.files.set_root)
         self.workspace.project_opened.connect(self.ui_page.view.open_project)
         self.inspector.layers_wanted.connect(self.show_layers)
@@ -158,6 +165,7 @@ class MainWindow(QMainWindow):
         self.files.place_model.connect(lambda path: self.assets.place_model(path, self.viewport.camera.target))
         self.files.picked.connect(self.assets.open_settings)
         self.files.files_dropped.connect(self.assets.bring_all)
+        self.files.open_page.connect(self.pages.open)
         self.files.open_shader.connect(self.shaders.open)
         self.files.shader_requested.connect(self.shaders.new)
         self.files.data_requested.connect(self.assets.new_data)
@@ -263,6 +271,7 @@ class MainWindow(QMainWindow):
         self.play.close()
         self.extensions.builder.stop()
         self.extensions.stop()
+        self.pages.stop()
         self.assets.converter.stop()
         self.controls.watch.stop()
         if self.engine:

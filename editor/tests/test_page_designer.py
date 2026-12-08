@@ -1,0 +1,267 @@
+"""Дизайнер страниц: правка HTML мышью. Раскладывает настоящий движок."""
+import pytest
+from PyQt6.QtCore import QPoint, QPointF, Qt
+from PyQt6.QtTest import QTest
+
+from helpers import drag
+from pg_editor.core import html_edit
+from pg_editor.panels.page_designer.model import SNIPPETS
+from test_engine import built, wait
+from test_play import errors, game, pause, play                  # noqa: F401
+
+HTML = """<html><body>
+<!-- не трогать -->
+<style>.card { background: #ff0000; width: 200px; height: 100px }</style>
+<div id="free" class="card" style="position: absolute; left: 100px; top: 50px"></div>
+<div id="list" style="position:absolute; left:500px; top:100px; width:300px">
+  <div id="a" style="height: 40px">Раз</div>
+  <div id="b" style="height: 40px">Два</div>
+  <div id="c" style="height: 40px">Три</div>
+</div>
+</body></html>
+"""
+
+
+@pytest.fixture
+def page(game, tmp_path):                                        # noqa: F811
+    (tmp_path / "Pages").mkdir()
+    (tmp_path / "Pages/m.html").write_text(HTML)
+    game.resize(1600, 900)
+    game.show()
+    game.pages.open(tmp_path / "Pages/m.html")
+    model = game.ui_page.pages.model
+    wait(lambda: model.elements)
+    pause(100)
+    return game.ui_page.pages
+
+
+def settled(page):
+    """Дождаться, пока движок разложит последнюю правку."""
+    pause(60)
+    wait(lambda: not page.window().pages.link.busy)
+    pause(30)
+
+
+def find(page, name):
+    return next(i for i, e in enumerate(page.model.elements) if e["id"] == name)
+
+
+def point(page, name, x=.5, y=.5):
+    left, top, w, h = page.model.elements[find(page, name)]["box"]
+    return page.view.mapFromScene(QPointF(left + w * x, top + h * y))
+
+
+def click(page, name):
+    QTest.mouseClick(page.view.viewport(), Qt.MouseButton.LeftButton, pos=point(page, name))
+
+
+# --- правка текста -----------------------------------------------------------------------
+@pytest.mark.parametrize("tag,name,value,want", [
+    ("<div>", "id", "a", '<div id="a">'), ("<div id=x class='y z'>", "class", "n", '<div id=x class="n">'), ('<div id="x">', "id", None, "<div>"),
+    ("<input disabled>", "disabled", None, "<input>"), ("<div>", "onclick", 'A("б")', '<div onclick="A(&quot;б&quot;)">')])
+def test_attribute(tag, name, value, want):
+    assert html_edit.attribute(f"  {tag}</div>", [2, 2 + len(tag), 0, 0], name, value) == f"  {want}</div>"
+
+
+def test_engine_absent_is_fine(win):
+    win.ui_page.pages.model.add("div")
+    win.ui_page.pages.model.remove()
+
+
+# --- мышь -----------------------------------------------------------------------------------
+@built
+def test_free_element_is_dragged_and_undone(page):
+    click(page, "free")
+    assert page.model.element["id"] == "free"
+    drag(page.view.viewport(), point(page, "free"), point(page, "free") + QPoint(60, 30))
+    settled(page)
+    x, y, w, h = page.model.element["box"]
+    assert x > 120 and y > 60 and (w, h) == (200, 100)
+    assert "<!-- не трогать -->" in page.model.html and f"left: {round(x)}px" in page.model.html
+    page.window().doc.undo.undo()
+    settled(page)
+    assert page.model.html == HTML and page.model.elements[find(page, "free")]["box"][:2] == [100, 50]
+
+
+@built
+def test_resize_by_corner_and_by_left(page):
+    click(page, "free")
+    corner = point(page, "free", 1, 1)
+    drag(page.view.viewport(), corner, corner + QPoint(40, 40))
+    settled(page)
+    x, y, w, h = page.model.element["box"]
+    assert (x, y) == (100, 50) and w > 220 and h > 120
+    left = point(page, "free", 0, .5)
+    drag(page.view.viewport(), left, left - QPoint(30, 0))
+    settled(page)
+    assert page.model.element["box"][0] < 95 and abs(sum(page.model.element["box"][::2]) - (x + w)) <= 1
+
+
+@built
+def test_list_item_is_reordered(page):
+    click(page, "a")
+    drag(page.view.viewport(), point(page, "a"), point(page, "c", .5, .9))
+    settled(page)
+    order = [e["id"] for e in page.model.elements if e["id"] in "abc" and e["id"]]
+    assert order == ["b", "c", "a"] and page.model.element["id"] == "a"
+    assert page.model.html.count("Раз") == 1
+
+
+@built
+@pytest.mark.parametrize("kind", SNIPPETS)
+def test_everything_can_be_added_and_removed(page, kind):
+    before = page.model.html
+    click(page, "list")
+    page.model.select(find(page, "list"))
+    page.model.add(kind)
+    settled(page)
+    new = page.model.element
+    assert new and page.model.elements[new["parent"]]["id"] == "list" and not new["id"]
+    page.model.remove()
+    settled(page)
+    assert "".join(page.model.html.split()) == "".join(before.split())
+    page.window().doc.undo.undo()
+    page.window().doc.undo.undo()
+    assert page.model.html == before
+
+
+@built
+def test_tree_nests_wraps_and_refuses_itself(page):
+    page.model.move(find(page, "free"), find(page, "list"), "into")
+    settled(page)
+    assert page.model.elements[page.model.elements[find(page, "free")]["parent"]]["id"] == "list"
+    html = page.model.html
+    page.model.move(find(page, "list"), find(page, "free"), "into")
+    assert page.model.html == html
+    page.model.select(find(page, "b"))
+    page.model.wrap()
+    settled(page)
+    b = page.model.elements[find(page, "b")]
+    assert not page.model.elements[b["parent"]]["id"] and page.tree.topLevelItemCount() == 1
+
+
+@built
+def test_style_form_writes_and_shows_css(page):
+    click(page, "free")
+    form = page.styles
+    assert form.lines["width"].text() == "" and form.lines["width"].placeholderText() == "200px"       # из CSS — серым
+    form.lines["width"].setText("50%")
+    form.lines["width"].setModified(True)
+    form.lines["width"].editingFinished.emit()
+    settled(page)
+    assert page.model.element["box"][2] == 640
+    form.choices["position"].setCurrentIndex(0)
+    form.choices["position"].activated.emit(0)
+    settled(page)
+    assert "position" not in page.model.element["own"] and page.model.element["id"] == "free"
+    click(page, "b")
+    form.text.setText("<Новый>")
+    form.text.setModified(True)
+    form.text.editingFinished.emit()
+    settled(page)
+    assert "&lt;Новый&gt;" in page.model.html and page.model.element["text"] == "<Новый>"
+
+
+@built
+def test_text_beside_icon_is_edited(page):
+    page.model.write("<body><div id=x><b>★</b> Играть </div></body>")
+    settled(page)
+    i = next(i for i, e in enumerate(page.model.elements) if e["text"] == "Играть")
+    page.model.select(i)
+    assert page.model.can_write()
+    page.model.set_text("Начать")
+    settled(page)
+    assert "<b>★</b> Начать </div>" in page.model.html and page.model.element["text"] == "Начать"
+    page.model.set_style({"color": "#ff0000"})
+    settled(page)
+    assert '<span style="color: #ff0000">Начать</span>' in page.model.html
+
+
+@built
+def test_properties_panel_follows_the_page(page):
+    win = page.window()
+    assert win.properties.currentWidget() is page.styles
+    win.tabs.setCurrentIndex(0)
+    assert win.properties.currentWidget() is win.inspector
+    win.tabs.setCurrentWidget(win.ui_page)
+    assert win.properties.currentWidget() is page.styles
+    win.pages.open_key("")
+    assert win.properties.currentWidget() is win.inspector
+
+
+@built
+def test_delete_key_works_only_on_the_page(page):
+    win = page.window()
+    click(page, "b")
+    scene = dict(win.doc.data["scene"])
+    QTest.keyClick(page.view, Qt.Key.Key_Delete)
+    settled(page)
+    assert "Два" not in page.model.html and win.doc.data["scene"] == scene
+
+
+# --- файлы ------------------------------------------------------------------------------------
+@built
+def test_save_and_changes_from_outside(page, tmp_path):
+    win, file = page.window(), tmp_path / "Pages/m.html"
+    file.write_text(HTML.replace("Раз", "Снаружи"))              # поправили в другой программе
+    win.pages.look_at_disk()
+    settled(page)
+    assert "Снаружи" in page.model.html
+    page.model.select(find(page, "b"))
+    page.model.set_text("Здесь")
+    win.pages.look_at_disk()
+    assert "Здесь" in page.model.html                            # свою правку не теряем
+    win.pages._save()
+    assert "Здесь" in file.read_text() and "Снаружи" in file.read_text()
+    settled(page)
+    page.model.set_text("Ещё")
+    file.write_text("чужое")
+    win.pages._save()
+    assert file.read_text() == "чужое"                           # и чужую не затираем
+    copy = next(p for p in (tmp_path / "Pages").iterdir() if p.name.startswith("m ("))
+    assert "Ещё" in copy.read_text()
+
+
+@built
+def test_new_page_and_back_to_canvas(game, tmp_path):            # noqa: F811
+    game.pages.new()
+    wait(lambda: game.ui_page.pages.model.elements)
+    assert (tmp_path / "Pages/Меню.html").exists() and game.ui_page.stack.currentIndex() == 1
+    game.pages.open_key("")
+    assert game.ui_page.stack.currentIndex() == 0
+
+
+# --- в игре -------------------------------------------------------------------------------------
+@built
+def test_fields_work_in_game(game, tmp_path):                    # noqa: F811
+    from pg_editor.core import presets
+    (tmp_path / "Pages").mkdir()
+    (tmp_path / "Pages/f.html").write_text("""<div style="position:absolute;inset:0;background:#000"><input id="n" onchange="Form5.Name" style="width:100%;height:200px">
+        <input type="checkbox" onchange="Form5.Check" style="width:100%;height:200px"></div>""")
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Form5.cs").write_text("public partial struct Form5 : IComponent { public void Name(string v) => Console.WriteLine($\"NAME {v}\"); public void Check(bool v) => Console.WriteLine($\"CHECK {v}\"); void Update() { } }")
+    game.play.build()
+    wait(lambda: not game.play.building, 60000)
+    assert not errors(game), errors(game)
+    item = presets.create(game.doc, "empty")
+    game.doc.select("scene", [item])
+    for name in ("UiDocument", "Form5"):
+        game.inspector.add_component(name)
+    game.doc.patch("x", "scene", item, ["components", "UiDocument", "Page"], "Pages/f.html")
+    play(game)
+    from test_ui import mouse
+    from PyQt6.QtCore import QEvent
+    pause(800)
+    for y in (.1, .35):
+        for kind in (QEvent.Type.MouseMove, QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+            mouse(game.game_view, kind, .5, y)
+            pause(150)
+        if y == .1:
+            QTest.keyClicks(game.game_view, "Lira")
+            pause(300)
+            QTest.keyClick(game.game_view, Qt.Key.Key_Backspace)
+            pause(300)
+    wait(lambda: any("CHECK True" in x for _l, x in game.lines), 10000)
+    said = [x for _l, x in game.lines if x.startswith("NAME")]
+    assert said[-2:] == ["NAME Lira", "NAME Lir"], said
+    assert not errors(game), errors(game)

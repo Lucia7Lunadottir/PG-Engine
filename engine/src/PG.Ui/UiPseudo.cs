@@ -16,7 +16,7 @@ internal static class UiPseudo
     {
         if (e.Text.Length > 0)          // рядом с украшением текст — тоже часть
         {
-            var words = new UiElement("span") { Text = e.Text };
+            var words = new UiElement("span") { Text = e.Text, Source = e.TextSource };
             e.Text = "";
             e.Add(words);
         }

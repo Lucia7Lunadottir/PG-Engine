@@ -37,6 +37,7 @@ class ProjectPanel(QWidget):
     open_script = pyqtSignal(str)
     open_controller = pyqtSignal(str)
     open_shader = pyqtSignal(str)
+    open_page = pyqtSignal(str)
     shader_requested = pyqtSignal(str)
     picked = pyqtSignal(str)                    # щёлкнули по файлу
     files_dropped = pyqtSignal(list, str)       # файлы снаружи, в какую папку
@@ -267,6 +268,8 @@ class ProjectPanel(QWidget):
             self.convert_requested.emit(str(path))
         elif path.suffix.lower() in (".pgcontroller", ".controller"):
             self.open_controller.emit(str(path))
+        elif path.suffix.lower() in (".html", ".htm"):
+            self.open_page.emit(str(path))
         elif path.suffix == ".pgshader":
             self.open_shader.emit(str(path))
         elif path.suffix == ".cs":

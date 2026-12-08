@@ -45,6 +45,16 @@ public partial struct Menu : IComponent
 }
 ```
 
+### Правка мышью
+
+Вкладка **«Интерфейс»**, вверху слева выбери страницу вместо «Холст сцены». Или дважды щёлкни `.html` в «Проекте».
+
+- Щелчок выделяет, Esc — родителя. Свободные элементы (`position: absolute`) двигаются, остальные переставляются среди соседей.
+- Двойной щелчок по надписи меняет текст. Ctrl+D — копия, Delete — убрать, стрелки — сдвинуть на точку.
+- «Свойства» справа: серым — что сказано в CSS; впишешь своё, и оно станет главнее.
+- В файле меняется только нужный кусочек, комментарии и отступы целы. Ctrl+Z работает, запись — по Ctrl+S.
+- Файл поправили в другой программе — страница обновится сама. Поправили и там, и тут — твоя версия ляжет рядом, чужая не затрётся.
+
 ## Из кода
 
 ```csharp
@@ -57,16 +67,43 @@ Ui.Find("#title")?.SetClass("red", true);
 
 Элементы с вкладки «Интерфейс» ищутся по имени: `Ui.SetProgress("#Health", 0.5f)`.
 
+## Поля
+
+```html
+<input placeholder="Имя" onchange="Menu.Name">
+<input type="checkbox" checked onchange="Settings.Music">
+<input type="range" min="0" max="100" value="50" onchange="Settings.Volume">
+<select onchange="Settings.Quality"><option>Низко</option><option selected>Средне</option></select>
+```
+
+`onchange` вызывает метод с новым значением: `public void Volume(float v)`, `Music(bool on)`, `Name(string text)`.
+Список листается щелчком слева и справа. Из кода: `Ui.Find("#volume")!.Get("value")`, событие `Changed`.
+
+## Геймпад и стрелки
+
+Меню слушается геймпада, если `Ui.CursorFree = true` или у кнопки стоит `autofocus`. Крестовина и стик — выбрать,
+нижняя кнопка или Enter — нажать. Выбранное красится через `:focus`.
+
+## Плавность
+
+```css
+button { transition: all .15s }
+button:hover { background: #8244c5; transform: scale(1.05) }
+@keyframes pulse { from { opacity: .5 } to { opacity: 1 } }
+.hint { animation: pulse 1s infinite alternate }
+```
+
 ## Что понимает
 
 | | |
 |---|---|
-| Теги | `div p span h1 h2 h3 b button img progress hr` |
-| Раскладка | `flex` целиком, `position: absolute`, `margin`, `padding`, `gap`, `width`, `%`, `vw`, `vh`, `em` |
-| Вид | цвета, `linear-gradient` из двух цветов, `border`, `border-radius`, `opacity`, картинки |
-| Текст | `font-size`, `font-weight: bold`, `text-align`, `color`, `line-height` |
-| Селекторы | `#id .класс тег`, вложенные, `>`, `:hover :active :disabled :first-child :last-child`, `var(--имя)` |
+| Теги | `div p span h1 h2 h3 b i button img progress hr input select` |
+| Раскладка | `flex`, `position: absolute`, `inset`, `margin`, `padding`, `gap`, `width`, `%`, `vw`, `vh`, `em`, прокрутка `overflow: auto` |
+| Вид | цвета, `linear-gradient` и `radial-gradient`, рамки (и с одной стороны), скругления, `box-shadow`, `opacity`, картинки, `transform: translate, scale` |
+| Текст | размер, жирный, курсив, `letter-spacing`, `text-transform`, `text-shadow`, `white-space: nowrap` |
+| Шрифты | положи `.ttf` в проект и назови по имени файла: `font-family: "Noto Serif"`; или `@font-face` |
+| Селекторы | `#id .класс тег`, вложенные, `>`, `:hover :active :focus :checked :disabled :first-child :last-child :before :after`, `var(--имя)` |
 
 Размеры — для экрана высотой 800 точек (Steam Deck); на других экранах всё растёт само.
 
-**Пока нет:** JavaScript (и не будет), полей ввода, прокрутки, анимаций CSS, своих шрифтов, геймпада в меню.
+**Пока нет:** JavaScript (и не будет), `@media`, `grid`, `clip-path`, поворотов.

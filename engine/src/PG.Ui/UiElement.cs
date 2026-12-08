@@ -25,6 +25,12 @@ public readonly record struct UiEdges(float Left, float Top, float Right, float 
     public float Down => Top + Bottom;
 }
 
+/// <summary>Где элемент в тексте HTML: начало тега, конец открывающего, начало закрывающего, конец. Меньше нуля — в тексте его нет.</summary>
+public readonly record struct UiSource(int Start, int Open, int Close, int End)
+{
+    public static readonly UiSource None = new(-1, -1, -1, -1);
+}
+
 /// <summary>Элемент страницы: тег, имя, классы, текст, дети. Живёт, пока открыта страница; код игры меняет его на ходу.</summary>
 public sealed class UiElement(string tag)
 {
@@ -36,6 +42,8 @@ public sealed class UiElement(string tag)
     public string Tag => tag;
     public string Id { get; set; } = "";
     public UiElement? Parent { get; private set; }
+    public UiSource Source { get; internal set; } = UiSource.None;
+    internal UiSource TextSource { get; set; } = UiSource.None;
     public IReadOnlyList<UiElement> Children => children;
     public IReadOnlyCollection<string> Classes => classes;
     public IReadOnlyDictionary<string, string> Attributes => attributes;
