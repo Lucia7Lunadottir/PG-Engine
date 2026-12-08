@@ -2,7 +2,7 @@
 
 {"parameters": [{"name", "type", "default"}], "layers": [{"name", "weight", "mask", "default", "states": {id: {...}}, "transitions": [{...}]}]}
 "groups" — вложенные группы состояний: controller_groups.py. behaviours — скрипты состояния [{type, values}].
-Состояние: name, x, y, motions [{clip, threshold, speed}], blend (параметр Blend Tree), speed, speedParameter.
+Состояние: name, x, y, motions [{clip, threshold, speed, x, y}], blend и blendY (параметры Blend Tree), tree (см. TREES), speed, speedParameter.
 Стрелка: id, from (или "any"), to, conditions [{parameter, mode, value}], exitTime (или null), duration, fixed, offset.
 """
 import json
@@ -14,6 +14,7 @@ SUFFIX = ".pgcontroller"
 TYPES = ("Float", "Int", "Bool", "Trigger")
 MODES = {"Float": ("Greater", "Less"), "Int": ("Greater", "Less", "Equals", "NotEqual"), "Bool": ("If", "IfNot"), "Trigger": ("If",)}
 ANY = "any"
+TREES = ("Line", "Cartesian", "Directional")      # по одному параметру; по двум числам; по направлению и скорости
 
 
 def layer(name, weight=1.0):
@@ -24,8 +25,12 @@ def empty():
     return {"parameters": [], "layers": [layer("Base Layer")]}
 
 
+def motion(clip="", threshold=0.0, speed=1.0, x=0.0, y=0.0):
+    return {"clip": clip, "threshold": threshold, "speed": speed, "x": x, "y": y}
+
+
 def state(name, x=0.0, y=0.0, clip=""):
-    return {"name": name, "x": x, "y": y, "motions": [{"clip": clip, "threshold": 0.0, "speed": 1.0}], "blend": "", "speed": 1.0, "speedParameter": "",
+    return {"name": name, "x": x, "y": y, "motions": [motion(clip)], "tree": TREES[0], "blend": "", "blendY": "", "speed": 1.0, "speedParameter": "",
             "group": "", "behaviours": []}
 
 
@@ -46,6 +51,9 @@ def load(path):
 
 def _layer(raw):
     states = {str(i): {**state(str(s.get("name", i))), **s} for i, s in raw.get("states", {}).items()}
+    for one in states.values():
+        one["motions"] = [{**motion(), **m} for m in one["motions"]]
+        one["tree"] = one["tree"] if one["tree"] in TREES else TREES[0]
     boxes = {str(i): {**groups.group(str(g.get("name", i))), **g} for i, g in raw.get("groups", {}).items()}
     for item, field in [(s, "group") for s in states.values()] + [(g, "parent") for g in boxes.values()]:
         item[field] = item[field] if item[field] in boxes else ""
@@ -115,7 +123,7 @@ def rename_parameter(controller, old, new):
     def swap(name):
         return new if name == old else name
     layers = [{**one,
-               "states": {i: {**s, "blend": swap(s["blend"]), "speedParameter": swap(s["speedParameter"])} for i, s in one["states"].items()},
+               "states": {i: {**s, "blend": swap(s["blend"]), "blendY": swap(s["blendY"]), "speedParameter": swap(s["speedParameter"])} for i, s in one["states"].items()},
                "transitions": [{**t, "conditions": [{**c, "parameter": swap(c["parameter"])} for c in t["conditions"]]} for t in one["transitions"]]}
               for one in controller["layers"]]
     return {"parameters": [{**p, "name": swap(p["name"])} for p in controller["parameters"]], "layers": layers}

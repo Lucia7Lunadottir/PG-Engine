@@ -7,6 +7,7 @@ from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtTest import QTest
 
 from pg_editor.core import controller as ctl, controller_groups as groups, unity_controller
+from pg_editor.panels.animator_tree import MotionBox
 from test_animation import blender, pole, red_width              # noqa: F401
 from test_engine import built, wait
 from test_play import errors, game, pause, play                  # noqa: F401
@@ -182,6 +183,15 @@ def test_unity_controller_is_converted(unity, tmp_path):
     assert lost == {"1 clips"}                                   # zzz в проекте нет
 
 
+def test_unity_tree_of_two_parameters(unity, tmp_path):
+    text = UNITY.replace("m_BlendType: 0", "m_BlendParameterY: Hit\n  m_BlendType: 3").replace("m_Threshold: 1\n", "m_Threshold: 1\n    m_Position: {x: -0.5, y: 2}\n")
+    unity.write_text(text)
+    controller, lost = unity_controller.convert(unity, tmp_path)
+    run = next(s for s in controller["layers"][0]["states"].values() if s["name"] == "Run")
+    assert (run["tree"], run["blend"], run["blendY"]) == ("Cartesian", "Fly Direction", "Hit") and [(m["x"], m["y"]) for m in run["motions"]] == [(0, 0), (-.5, 2)]
+    assert lost == {"1 clips"}
+
+
 @pytest.mark.parametrize("text", ["", "мусор", "--- !u!91 &1\nAnimatorController:\n"])
 def test_not_a_controller(tmp_path, text):
     (tmp_path / "a.controller").write_text(text)
@@ -222,6 +232,19 @@ def window(game, tmp_path):                                      # noqa: F811
 
 def layer(win):
     return win.animator.controller["layers"][win.animator.layer]
+
+
+def test_tree_dots_are_dragged(window):
+    box = MotionBox({**ctl.state("A"), "motions": [ctl.motion("a"), ctl.motion("b", x=1)], "tree": "Cartesian"}, ["X", "Y"], window.animator.side.context)
+    said = []
+    box.edited.connect(said.append)
+    box.resize(300, 500)
+    box.field.resize(300, 200)
+    start, end = box.field.spot((1, 0)).toPoint(), box.field.spot((0, 1)).toPoint()
+    QTest.mousePress(box.field, Qt.MouseButton.LeftButton, pos=start)
+    QTest.mouseMove(box.field, end)
+    QTest.mouseRelease(box.field, Qt.MouseButton.LeftButton, pos=end)
+    assert [(m["x"], round(m["y"], 1)) for m in said[-1]["motions"]] == [(0, 0), (0, 1)]
 
 
 def test_states_arrows_and_undo_by_mouse(window, tmp_path):

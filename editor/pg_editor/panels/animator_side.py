@@ -1,31 +1,13 @@
 """Правая часть «Аниматора»: свойства выбранного состояния или стрелки."""
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QCheckBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
 from ..core import controller as ctl, controller_groups as groups
 from ..core import schema
-from ..core.schema import Field
 from ..kit import call, tr
-from ..widgets.number_box import FloatBox
-from ..widgets.reference_fields import ClipEditor
+from ..widgets.combos import choice, number
 from .animator_scripts import StateScriptList
-
-
-def number(value, changed, low=-1000.0, high=1000.0):
-    box = FloatBox(low, high)
-    box.setValue(value)
-    box.valueChanged.connect(changed)
-    return box
-
-
-def choice(options, value, changed):
-    box = QComboBox()
-    box.addItems(options)
-    if value not in options:
-        box.insertItem(0, value)
-    box.setCurrentText(value)
-    box.textActivated.connect(changed)
-    return box
+from .animator_tree import MotionBox
 
 
 class AnimatorSide(QScrollArea):
@@ -94,21 +76,9 @@ class AnimatorSide(QScrollArea):
         self._row(form, "animator.speed", number(data["speed"], lambda v: self._set_state(i, speed=v)))
         self._row(form, "animator.speed_parameter", choice(["", *self._parameters("Float")], data["speedParameter"], lambda v: self._set_state(i, speedParameter=v)))
         column.addLayout(form)
-        title = QLabel()
-        title.setObjectName("cardTitle")
-        call(title.setText, tr("animator.tree" if len(data["motions"]) > 1 else "animator.motion"))
-        column.addWidget(title)
-        if len(data["motions"]) > 1:
-            tree = QFormLayout()
-            self._row(tree, "animator.parameter", choice(["", *self._parameters("Float", "Int")], data["blend"], lambda v: self._set_state(i, blend=v)))
-            column.addLayout(tree)
-        for n in range(len(data["motions"])):
-            column.addLayout(self._motion(i, data, n))
-        add = QPushButton()
-        call(add.setText, tr("animator.add_motion"))
-        top = max((m["threshold"] for m in data["motions"]), default=0.0)
-        add.clicked.connect(lambda: self._set_state(i, motions=[*data["motions"], {"clip": "", "threshold": top + (1 if data["motions"] else 0), "speed": 1.0}]))
-        column.addWidget(add)
+        motions = MotionBox(data, self._parameters("Float", "Int"), self.context)
+        motions.edited.connect(lambda values: self._set_state(i, **values))
+        column.addWidget(motions)
         self._scripts(column, data["behaviours"], lambda v: self._set_state(i, behaviours=v))
 
     def _scripts(self, column, scripts, changed):
@@ -122,30 +92,6 @@ class AnimatorSide(QScrollArea):
         self._row(form, "animator.name", name)
         column.addLayout(form)
         self._scripts(column, data["behaviours"], lambda v: self.edited.emit(groups.change(self.layer, i, behaviours=v)))
-
-    def _motion(self, i, data, n):
-        motion, box = data["motions"][n], QVBoxLayout()
-
-        def change(**values):
-            self._set_state(i, motions=[{**m, **values} if k == n else m for k, m in enumerate(data["motions"])])
-        clip = ClipEditor(Field("Clip", "clip", ""))
-        clip.attach(self.context)
-        clip.set_value(motion["clip"])
-        clip.edited.connect(lambda v: change(clip=v))
-        box.addWidget(clip)
-        if len(data["motions"]) > 1:
-            row = QHBoxLayout()
-            remove = QToolButton()
-            remove.setText("✕")
-            remove.clicked.connect(lambda: self._set_state(i, motions=[m for k, m in enumerate(data["motions"]) if k != n]))
-            for key, widget in (("animator.threshold", number(motion["threshold"], lambda v: change(threshold=v))), ("animator.speed", number(motion["speed"], lambda v: change(speed=v)))):
-                label = QLabel()
-                call(label.setText, tr(key))
-                row.addWidget(label)
-                row.addWidget(widget, 1)
-            row.addWidget(remove)
-            box.addLayout(row)
-        return box
 
     # --- стрелка ------------------------------------------------------------------------------
     def _set(self, i, **values):

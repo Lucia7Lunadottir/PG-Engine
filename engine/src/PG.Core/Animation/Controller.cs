@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json;
 
 namespace PG.Core.Animation;
@@ -28,7 +29,11 @@ public sealed record StateScript(string Type, JsonElement Values);
 public sealed record Transition(int To, IReadOnlyList<Condition> Conditions, float? ExitTime, float Duration, bool Fixed, float Offset);
 
 /// <summary>Клип состояния. В Blend Tree их несколько, у каждого свой порог параметра.</summary>
-public sealed record MotionChild(string Clip, float Threshold, float Speed);
+public sealed record MotionChild(string Clip, float Threshold, float Speed)
+{
+    /// <summary>Место клипа в Blend Tree по двум параметрам.</summary>
+    public Vector2 Place { get; init; }
+}
 
 /// <summary>Состояние: «Стоит», «Бежит». Blend — номер параметра Blend Tree или −1.</summary>
 public sealed record ControllerState(string Name, IReadOnlyList<MotionChild> Motions, int Blend, float Speed, int SpeedParameter)
@@ -36,6 +41,10 @@ public sealed record ControllerState(string Name, IReadOnlyList<MotionChild> Mot
     public IReadOnlyList<Transition> Out { get; set; } = [];
     public IReadOnlyList<StateScript> Scripts { get; init; } = [];
     public int Group { get; init; }
+    public TreeKind Tree { get; init; }
+
+    /// <summary>Второй параметр Blend Tree или −1.</summary>
+    public int BlendY { get; init; } = -1;
 }
 
 /// <summary>Группа состояний (Sub-State Machine). Нулевая — сам слой. Start — с чего начинать, Entry — с чего начинать при условии, Out — куда после выхода.</summary>
@@ -75,11 +84,11 @@ public sealed record Controller(IReadOnlyList<Parameter> Parameters, IReadOnlyLi
     internal ControllerState ReadState(JsonElement json, int group)
     {
         var c = new ComponentReader(json);
-        var motions = List(json, "motions").Select(m => new ComponentReader(m)).Select(m => new MotionChild(m.Text("clip", ""), m.Float("threshold", 0), m.Float("speed", 1)))
+        var motions = List(json, "motions").Select(m => new ComponentReader(m)).Select(m => new MotionChild(m.Text("clip", ""), m.Float("threshold", 0), m.Float("speed", 1)) { Place = new Vector2(m.Float("x", 0), m.Float("y", 0)) })
             .OrderBy(m => m.Threshold).ToList();
         return new ControllerState(c.Text("name", ""), motions, motions.Count > 1 ? Find(c.Text("blend", "")) : -1, c.Float("speed", 1), Find(c.Text("speedParameter", "")))
         {
-            Scripts = ReadScripts(json), Group = group,
+            Scripts = ReadScripts(json), Group = group, Tree = Choice(c.Text("tree", ""), TreeKind.Line), BlendY = Find(c.Text("blendY", "")),
         };
     }
 

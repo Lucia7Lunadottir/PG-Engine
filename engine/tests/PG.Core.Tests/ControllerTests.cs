@@ -69,6 +69,37 @@ public sealed class ControllerTests
         Assert.Equal(run, Samples(p).Where(s => s.Clip == "run").Sum(s => s.Weight), 2);
     }
 
+    private static float[] Plane(string kind, float x, float y)
+    {
+        var p = Make($$"""
+            {"parameters":[{"name":"X","type":"Float"},{"name":"Y","type":"Float"}],"layers":[{"default":"s","states":{"s":{"tree":"{{kind}}","blend":"X","blendY":"Y","motions":[
+              {"clip":"stay"},{"clip":"front","y":1},{"clip":"back","y":-1},{"clip":"left","x":-1},{"clip":"right","x":1}]} } } ] }
+            """);
+        p.Set("X", x);
+        p.Set("Y", y);
+        Run(p, .1f);
+        return new[] { "stay", "front", "back", "left", "right" }.Select(n => Samples(p).Where(s => s.Clip == n).Sum(s => s.Weight)).ToArray();
+    }
+
+    [Theory]
+    [InlineData("Cartesian")]
+    [InlineData("Directional")]
+    public void TreeOfTwoParameters(string kind)
+    {
+        Assert.Equal(1, Plane(kind, 0, 0)[0], 3);
+        Assert.Equal(1, Plane(kind, 0, 1)[1], 3);
+        Assert.Equal(1, Plane(kind, 1, 0)[4], 3);
+        Assert.Equal(1, Plane(kind, 0, -5)[2], 3);          // дальше крайнего — крайний
+        var half = Plane(kind, 0, .5f);
+        Assert.Equal(.5f, half[0], 2);
+        Assert.Equal(.5f, half[1], 2);
+        var slant = Plane(kind, -.7f, .7f);
+        Assert.Equal(slant[1], slant[3], 3);
+        Assert.True(slant[1] > .3f && slant[2] < .01f && slant[4] < .01f);
+        for (float x = -2; x <= 2; x += .37f)
+            for (float y = -2; y <= 2; y += .37f) Assert.Equal(1, Plane(kind, x, y).Sum(), 3);
+    }
+
     [Fact]
     public void TriggerFiresOnceAndClipPlaysToTheEnd()
     {

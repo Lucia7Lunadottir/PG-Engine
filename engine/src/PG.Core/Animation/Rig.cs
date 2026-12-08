@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 
 namespace PG.Core.Animation;
@@ -45,9 +46,10 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
         return result;
     }
 
-    private readonly Dictionary<Clip, List<Bound>> bindings = new(ReferenceEqualityComparer.Instance);
+    // толпу считают несколько ядер сразу
+    private readonly ConcurrentDictionary<Clip, List<Bound>> bindings = new(ReferenceEqualityComparer.Instance);
 
-    private List<Bound> Known(Clip clip) => bindings.TryGetValue(clip, out var list) ? list : bindings[clip] = Bind(clip);
+    private List<Bound> Known(Clip clip) => bindings.GetOrAdd(clip, static (c, rig) => rig.Bind(c), this);
 
     /// <summary>Двигает ли клип хоть одну кость.</summary>
     public bool MovesBones(Clip clip) => Known(clip).Count > 0;

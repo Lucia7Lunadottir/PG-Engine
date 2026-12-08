@@ -1,7 +1,7 @@
 """Читает Animator Controller из Unity (.controller, сохранённый текстом) и переводит в .pgcontroller.
 
-Переводится: параметры, слои, состояния, стрелки с условиями, Blend Tree по одному параметру, вложенные автоматы
-(группы) и скрипты состояний: имя класса и значения полей, сам C# переносится отдельно. Не переводится 2D Blend Tree.
+Переводится: параметры, слои, состояния, стрелки с условиями, Blend Tree по одному и двум параметрам, вложенные автоматы
+(группы) и скрипты состояний: имя класса и значения полей, сам C# переносится отдельно. Не переводятся Direct Blend Tree и дерево в дереве.
 """
 from pathlib import Path
 import re
@@ -13,6 +13,7 @@ KINDS = {"1": "Float", "3": "Int", "4": "Bool", "9": "Trigger"}
 MODES = {"1": "If", "2": "IfNot", "3": "Greater", "4": "Less", "6": "Equals", "7": "NotEqual"}
 STATE, TRANSITION, MACHINE, ENTRY, TREE, CONTROLLER = "1102", "1101", "1107", "1109", "206", "91"
 SCRIPT = "114"
+TREE_KINDS = {"0": "Line", "1": "Directional", "2": "Directional", "3": "Cartesian"}
 DEPTH = 8                       # вложенность автоматов и деревьев
 
 
@@ -133,9 +134,9 @@ class _Reader:
         text = self._text(i, STATE)
         if not text:
             return
-        motions, blend = self._motion(_ref(text, "m_Motion"), 0)
+        motions, tree = self._motion(_ref(text, "m_Motion"), 0)
         on = _field(text, "m_SpeedParameterActive") == "1"
-        one["states"][i] = {**c.state(_field(text, "m_Name"), x, y), "motions": motions, "blend": blend, "group": where, "behaviours": self._scripts(text),
+        one["states"][i] = {**c.state(_field(text, "m_Name"), x, y), "motions": motions, **tree, "group": where, "behaviours": self._scripts(text),
                             "speed": _number(text, "m_Speed", 1.0), "speedParameter": _field(text, "m_SpeedParameter") if on else ""}
         for ref in re.findall(r"fileID: (-?\d+)", _block(text, "m_Transitions")):
             self._transition(one, ref, i)
@@ -155,23 +156,26 @@ class _Reader:
         return result
 
     def _motion(self, ref, depth):
-        """([клипы], параметр Blend Tree)."""
+        """([клипы], {вид и параметры Blend Tree})."""
         i, guid = ref
         if guid:
             clip = self.clips.get(guid, "")
             if not clip:
                 self.missing.add(guid)
-            return [{"clip": clip, "threshold": 0.0, "speed": 1.0}], ""
+            return [c.motion(clip)], {}
         text = self._text(i, TREE)
         if not text or depth > DEPTH:
-            return [], ""
-        if _field(text, "m_BlendType", "0") != "0":
-            self.lost.add("2D Blend Tree")
+            return [], {}
+        kind = TREE_KINDS.get(_field(text, "m_BlendType", "0"))
+        if kind is None:
+            self.lost.add("Direct Blend Tree")
         motions = []
         for item in _items(_block(text, "m_Childs")):
-            inner, _parameter = self._motion(_ref(item, "m_Motion"), depth + 1)
-            motions.append({"clip": inner[0]["clip"] if inner else "", "threshold": _number(item, "m_Threshold"), "speed": _number(item, "m_TimeScale", 1.0)})
-        return motions, _field(text, "m_BlendParameter")
+            inner, _tree = self._motion(_ref(item, "m_Motion"), depth + 1)
+            if len(inner) > 1:
+                self.lost.add("Blend Tree inside Blend Tree")
+            motions.append(c.motion(inner[0]["clip"] if inner else "", _number(item, "m_Threshold"), _number(item, "m_TimeScale", 1.0), *self._place(item)))
+        return motions, {"tree": kind or c.TREES[0], "blend": _field(text, "m_BlendParameter"), "blendY": _field(text, "m_BlendParameterY")}
 
     def _transition(self, one, i, start):
         text = self._text(i, TRANSITION) or self._text(i, ENTRY)

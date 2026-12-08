@@ -6,11 +6,12 @@ using PG.Rendering.Assets;
 namespace PG.EditorHost;
 
 /// <summary>
-/// Персонаж с контроллером анимаций. Обычно позу считает видеокарта (до четырёх клипов разом); если поверх играют
+/// Персонаж с контроллером анимаций. Обычно позу считает видеокарта (до трёх клипов разом); если клипов больше или поверх играют
 /// ещё слои с костями, позу по костям смешивает процессор — таких персонажей бывает немного.
 /// </summary>
 public sealed class ControllerActor
 {
+    private const int OnCard = 3;               // столько клипов смешивает видеокарта
     private const float WalkPart = .5f;         // чему равен Move при ходьбе; бег — единица
 
     private readonly AssetLibrary assets;
@@ -95,7 +96,7 @@ public sealed class ControllerActor
         if (player.Controller.Layers.Count == 0) return;
         if (player.StateOf(0) >= 0) parameters.State = player.Controller.Layers[0].States[player.StateOf(0)].Name;
         Collect(model.Pose.Bank.Rig);
-        if (mix.Count > 1) Mixed(model.Pose);
+        if (mix.Count > 1 || mix[0].Clips.Count > OnCard) Mixed(model.Pose);
         else Simple(model.Pose);
         ShowFace(model);
     }
@@ -125,7 +126,7 @@ public sealed class ControllerActor
     {
         var (frames, weights, left) = (Vector4.Zero, Vector4.Zero, 1f);
         int n = 0;
-        foreach (var (clip, part, weight) in mix[0].Clips.OrderByDescending(c => c.Weight).Take(3))
+        foreach (var (clip, part, weight) in mix[0].Clips.OrderByDescending(c => c.Weight).Take(OnCard))
         {
             var range = pose.Bank.Get(clip);
             (frames[n], weights[n]) = (range.First + part * (range.Frames - 1), weight);

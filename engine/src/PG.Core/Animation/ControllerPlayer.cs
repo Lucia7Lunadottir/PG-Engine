@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace PG.Core.Animation;
 
 /// <summary>Кусочек итоговой позы: клип, где он сейчас (0–1) и сколько весит.</summary>
@@ -184,18 +186,14 @@ public sealed class ControllerPlayer
         }
     }
 
-    /// <summary>Доля клипа в Blend Tree: между двумя соседними порогами — плавно.</summary>
+    /// <summary>Доля клипа в Blend Tree.</summary>
     private float Share(ControllerState state, int i)
     {
         var all = state.Motions;
         if (all.Count == 1) return 1;
-        float v = state.Blend >= 0 ? values[state.Blend] : all[0].Threshold;
-        int high = 0;
-        while (high < all.Count && all[high].Threshold < v) high++;
-        if (high == 0) return i == 0 ? 1 : 0;
-        if (high == all.Count) return i == all.Count - 1 ? 1 : 0;
-        float span = all[high].Threshold - all[high - 1].Threshold, t = span > 1e-6f ? (v - all[high - 1].Threshold) / span : 1;
-        return i == high ? t : i == high - 1 ? 1 - t : 0;
+        if (state.Tree == TreeKind.Line) return BlendTree.Line(all, i, state.Blend >= 0 ? values[state.Blend] : all[0].Threshold);
+        var at = new Vector2(state.Blend >= 0 ? values[state.Blend] : 0, state.BlendY >= 0 ? values[state.BlendY] : 0);
+        return BlendTree.Plane(all, i, at, state.Tree == TreeKind.Directional);
     }
 
     public bool LoopOf(ControllerState state) => state.Motions.Count > 1 || (state.Motions.Count == 1 && state.Motions[0].Clip.Length > 0 && clipInfo(state.Motions[0].Clip).Loop);
