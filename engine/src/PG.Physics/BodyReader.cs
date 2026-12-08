@@ -96,7 +96,7 @@ public static class BodyReader
             Position = center,
             Offset = new Vector3(-size / 2, 0, -size / 2),                  // у физики земля начинается в углу
             Size = new Vector3(size, 1, size),
-            Heights = TerrainData.Heights(c.Text("Heights", "")),
+            Heights = TerrainData.Heights(c.Text("Heights", ""), TerrainData.Side(c)),
             Friction = .8f,
         };
     }

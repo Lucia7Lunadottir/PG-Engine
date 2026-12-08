@@ -20,8 +20,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
 
     public void Clear()
     {
-        foreach (var entity in entities.Values) Detach(entity);
-        entities.Clear();
+        foreach (var id in entities.Keys.ToArray()) Remove(id);
         shown.Clear();
         parts.Clear();
         Records.Clear();
@@ -61,8 +60,10 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     public void Remove(string id)
     {
         shown.Remove(id);
-        foreach (var view in views) parts.Remove((id, view));
         if (!entities.Remove(id, out var entity)) return;
+        foreach (var view in views)
+            if (parts.Remove((id, view), out var gone))
+                foreach (var part in gone) entity.Remove(part);      // иначе пачки и LOD помнили бы удалённый объект вечно
         foreach (var child in entity.GetChildren().ToArray()) child.Transform.Parent = null;
         Detach(entity);
     }

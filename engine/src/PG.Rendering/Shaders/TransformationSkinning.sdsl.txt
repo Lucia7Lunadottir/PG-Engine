@@ -115,6 +115,8 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         float4x4 world = float4x4(a * x.x + b * x.y + c * x.z + d * x.w,
                                   a * y.x + b * y.y + c * y.z + d * y.w,
                                   a * z.x + b * z.y + c * z.z + d * z.w, d);
+        // вытянутую модель свет видит правильно: нормаль тянется наоборот
+        streams.meshNormal /= max(world[0].xyz * world[0].xyz + world[1].xyz * world[1].xyz + world[2].xyz * world[2].xyz, 1e-8f);
         streams.skinningBlendMatrix = transpose(world);
         streams.PositionWS = mul(float4(streams.Position.xyz, 1.0f), streams.skinningBlendMatrix);
     }

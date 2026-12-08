@@ -133,3 +133,33 @@ def _timed(win, pixmap):
     hill(win, .2)
     win.viewport.render(pixmap)
     return time.perf_counter() - start
+
+
+@pytest.mark.parametrize("side", tr.SIDES)
+def test_resolution_keeps_shape(land, side):
+    hill(land)
+    land.doc.patch("x", "scene", land.land, ["components", "Terrain", "Resolution"], str(side))
+    scene = land.doc.data["scene"]
+    assert ground.terrains(scene)[land.land].heights.shape == (side, side)
+    assert abs(ground.height_at(scene, 0, 0) - 5) < .01
+    hill(land, 1.0)
+    assert abs(ground.height_at(land.doc.data["scene"], 0, 0) - 6) < .01
+
+
+def test_brush_outside_changes_nothing(land):
+    values = land.doc.data["scene"][land.land]["components"]["Terrain"]
+    t = ground.terrains(land.doc.data["scene"])[land.land]
+    new = tr.brushed(values, t, "Smooth", QVector3D(500, 0, -500), 10, 1, 0, 0)
+    assert not tr.heights_of(new["Heights"]).any()
+
+
+def test_brush_repacks_only_touched_bands(land):
+    for _ in range(2):
+        hill(land)
+    values = land.doc.data["scene"][land.land]["components"]["Terrain"]
+    before = tr._encode(tr.heights_of(values["Heights"]))
+    corner = tr.brushed({**values, "Heights": before}, ground.terrains(land.doc.data["scene"])[land.land], "Raise",
+                        QVector3D(-40, 0, -40), 5, 1, 0, 0)["Heights"]
+    was, now = before.split(","), corner.split(",")
+    assert was[0] != now[0] and was[1:] == now[1:]
+    assert tr.heights_of(corner).max() > 9 and tr.heights_of(tr._pack(tr.heights_of(corner))).max() > 9    # и старый вид читается

@@ -54,6 +54,7 @@ public class CoreTests
     public void BrokenTerrainIsFlat(string text)
     {
         Assert.All(TerrainData.Heights(text), h => Assert.Equal(0f, h));
+        Assert.Equal(513 * 513, TerrainData.Heights(text, 513).Length);
         Assert.Equal(255, TerrainData.Paint(text)[0]);
     }
 

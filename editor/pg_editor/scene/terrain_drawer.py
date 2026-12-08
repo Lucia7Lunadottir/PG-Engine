@@ -3,12 +3,12 @@ import numpy as np
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QColor, QPainter, QPolygonF
 
-from ..core.terrain import LAYERS, RES, Terrain
+from ..core.terrain import LAYERS, Terrain
 from ..core.transforms import ZERO
 from .camera import NEAR
 from .drawers import Drawer
 
-STRIDE = 2                  # рисуем каждую вторую точку сетки
+CELLS = 64                  # клеток по стороне: черновик не подробнее
 SUN = np.array([.75, .5, .2])           # низкое солнце: холмы видны лучше
 
 
@@ -26,13 +26,15 @@ class TerrainDrawer(Drawer):
     @staticmethod
     def _points(terrain):
         xs, zs = terrain.axes()
-        gx, gz = np.meshgrid(xs[::STRIDE], zs[::STRIDE])
-        return np.stack([gx, terrain.heights[::STRIDE, ::STRIDE] + terrain.center.y(), gz], -1)
+        gx, gz = np.meshgrid(xs[::terrain.cells // CELLS], zs[::terrain.cells // CELLS])
+        stride = terrain.cells // CELLS
+        return np.stack([gx, terrain.heights[::stride, ::stride] + terrain.center.y(), gz], -1)
 
     @staticmethod
     def _colors(terrain, values, points):
         layers = np.array([QColor(values[f"Layer{n + 1}"]).getRgb()[:3] for n in range(LAYERS)], float)
-        weights = terrain.paint[:-1:STRIDE, :-1:STRIDE].astype(float)
+        stride = terrain.cells // CELLS
+        weights = terrain.paint[:-1:stride, :-1:stride].astype(float)
         weights /= np.maximum(weights.sum(-1, keepdims=True), 1)
         normal = np.cross(points[1:, :-1] - points[:-1, :-1], points[:-1, 1:] - points[:-1, :-1])
         normal /= np.linalg.norm(normal, axis=-1, keepdims=True)

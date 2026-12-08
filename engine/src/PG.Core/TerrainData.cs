@@ -7,37 +7,84 @@ public static class TerrainData
 {
     public const int Resolution = 129;
     public const int Layers = 4;
+    private static readonly int[] Sides = [129, 257, 513, 1025];
 
-    public static float[] Heights(string text)
+    /// <summary>Сколько точек по стороне выбрано в «Свойствах».</summary>
+    public static int Side(ComponentReader c) => int.TryParse(c.Text("Resolution", ""), out int side) && Sides.Contains(side) ? side : Resolution;
+
+    public static float[] Heights(string text, int side = Resolution)
     {
-        var heights = new float[Resolution * Resolution];
-        var bytes = Unpack(text, heights.Length * sizeof(float));
-        if (bytes is null) return heights;
+        if (Unpack(text, sizeof(float)) is not { } bytes) return new float[side * side];
+        var heights = new float[bytes.Length / sizeof(float)];
         Buffer.BlockCopy(bytes, 0, heights, 0, bytes.Length);
-        return Array.TrueForAll(heights, float.IsFinite) ? heights : new float[heights.Length];
+        return Array.TrueForAll(heights, float.IsFinite) ? Fit(heights, 1, side, v => v) : new float[side * side];
     }
 
-    public static byte[] Paint(string text)
+    public static byte[] Paint(string text, int side = Resolution)
     {
-        var paint = Unpack(text, Resolution * Resolution * Layers);
-        if (paint is not null) return paint;
-        paint = new byte[Resolution * Resolution * Layers];
+        if (Unpack(text, Layers) is { } paint) return Fit(paint, Layers, side, v => (byte)MathF.Round(v));
+        paint = new byte[side * side * Layers];
         for (int i = 0; i < paint.Length; i += Layers) paint[i] = 255;
         return paint;
     }
 
-    /// <summary>Ровно size байт или null, если строка пустая либо испорчена.</summary>
-    private static byte[]? Unpack(string text, int size)
+    /// <summary>Сетка другого размера: точность в «Свойствах» поменяли, а форма земли остаётся.</summary>
+    private static T[] Fit<T>(T[] from, int width, int side, Func<float, T> make) where T : struct, IConvertible
+    {
+        int old = (int)Math.Sqrt(from.Length / width);
+        if (old == side) return from;
+        var result = new T[side * side * width];
+        float k = (old - 1f) / (side - 1);
+        Parallel.For(0, side, z =>
+        {
+            int iz = Math.Min((int)(z * k), old - 2);
+            for (int x = 0; x < side; x++)
+            {
+                int ix = Math.Min((int)(x * k), old - 2);
+                float fx = x * k - ix, fz = z * k - iz;
+                for (int n = 0; n < width; n++)
+                {
+                    float At(int ax, int az) => from[(az * old + ax) * width + n].ToSingle(null);
+                    float top = At(ix, iz) * (1 - fx) + At(ix + 1, iz) * fx, low = At(ix, iz + 1) * (1 - fx) + At(ix + 1, iz + 1) * fx;
+                    result[(z * side + x) * width + n] = make(top * (1 - fz) + low * fz);
+                }
+            }
+        });
+        return result;
+    }
+
+    /// <summary>Квадратная сетка знакомого размера или null, если строка пустая либо испорчена. Полосы распаковываются на всех ядрах.</summary>
+    private static byte[]? Unpack(string text, int perPoint)
+    {
+        var parts = text.StartsWith("2:", StringComparison.Ordinal) ? text[2..].Split(',') : [text];
+        var bands = new byte[parts.Length][];
+        Parallel.For(0, parts.Length, i => bands[i] = Band(parts[i], Sides[^1] * Sides[^1] * perPoint));
+        int size = bands.Sum(b => b.Length);
+        return Sides.Any(s => s * s * perPoint == size) ? Joined(bands, size) : null;
+    }
+
+    private static byte[] Joined(byte[][] bands, int size)
+    {
+        var result = new byte[size];
+        int at = 0;
+        foreach (var band in bands) { band.CopyTo(result, at); at += band.Length; }
+        return result;
+    }
+
+    /// <summary>Пусто, если полоса испорчена.</summary>
+    private static byte[] Band(string text, int limit)
     {
         try
         {
             using var zip = new ZLibStream(new MemoryStream(Convert.FromBase64String(text)), CompressionMode.Decompress);
-            var result = new byte[size];
-            return zip.ReadAtLeast(result, size, throwOnEndOfStream: false) == size && zip.ReadByte() < 0 ? result : null;
+            using var result = new MemoryStream();
+            var part = new byte[81920];
+            for (int n; (n = zip.Read(part)) > 0 && result.Length <= limit;) result.Write(part, 0, n);
+            return result.ToArray();
         }
         catch (Exception e) when (e is FormatException or InvalidDataException)
         {
-            return null;
+            return [];
         }
     }
 }

@@ -9,41 +9,89 @@ import zlib
 
 import numpy as np
 
-RES = 129                   # точек по стороне
+RES = 129                   # точек по стороне, если не выбрано иное
+SIDES = (129, 257, 513, 1025)
 LAYERS = 4
 
 
-def _encode(array):
-    return base64.b64encode(zlib.compress(array.tobytes(), 1)).decode()
+BAND = 64                   # сетка хранится полосами по столько рядов: кисть перепаковывает только задетые
+MARK = "2:"                 # строка с полосами; без пометки — старая, одним куском
 
 
-def _decode(text, dtype, shape):
-    """None, если строка пустая или испорчена."""
-    size = int(np.prod(shape)) * np.dtype(dtype).itemsize
+def _pack(rows):
+    return base64.b64encode(zlib.compress(rows.tobytes(), 1)).decode()
+
+
+def _encode(array, old="", rows=None):
+    """old и rows — прежняя строка и какие ряды изменились: остальные полосы берутся готовыми."""
+    side = len(array)
+    count = (side + BAND - 1) // BAND
+    ready = old[len(MARK):].split(",") if old.startswith(MARK) and rows else []
+    if len(ready) != count:
+        ready, rows = [None] * count, slice(0, side)
+    for n in range(rows.start // BAND, (rows.stop + BAND - 1) // BAND):
+        ready[n] = _pack(array[n * BAND:(n + 1) * BAND])
+    return MARK + ",".join(ready)
+
+
+@lru_cache(maxsize=256)
+def _unpack(text, limit):
     try:
-        raw = zlib.decompressobj().decompress(base64.b64decode(text, validate=True), size + 1)
+        return zlib.decompressobj().decompress(base64.b64decode(text, validate=True), limit)
     except (ValueError, zlib.error):
         return None
-    return np.frombuffer(raw, dtype).reshape(shape) if len(raw) == size else None
+
+
+def _decode(text, dtype, depth):
+    """Сетка (side, side, depth) или None, если строка пустая или испорчена."""
+    point = np.dtype(dtype).itemsize * depth
+    parts = text[len(MARK):].split(",") if text.startswith(MARK) else [text]
+    bands = [_unpack(p, SIDES[-1] ** 2 * point + 1) for p in parts[:SIDES[-1]]]
+    if None in bands:
+        return None
+    raw = b"".join(bands)
+    side = next((s for s in SIDES if s * s * point == len(raw)), None)
+    return np.frombuffer(raw, dtype).reshape(side, side, depth) if side else None
+
+
+def _fit(array, side):
+    """Точность поменяли, а форма земли остаётся."""
+    old = len(array)
+    if old == side:
+        return array
+    at = np.linspace(0, old - 1, side)
+    low = np.minimum(at.astype(int), old - 2)
+    part = (at - low)[:, None, None]
+    rows = array[low] * (1 - part) + array[low + 1] * part
+    part = part.transpose(1, 0, 2)
+    result = rows[:, low] * (1 - part) + rows[:, low + 1] * part
+    return (np.rint(result) if array.dtype.kind == "u" else result).astype(array.dtype)
 
 
 @lru_cache(maxsize=32)
-def heights_of(text):
-    array = _decode(text, "<f4", (RES, RES))
+def heights_of(text, side=RES):
+    array = _decode(text, "<f4", 1)
     if array is None or not np.isfinite(array).all():
-        array = np.zeros((RES, RES), "<f4")
+        array = np.zeros((side, side, 1), "<f4")
+    array = _fit(array, side)[..., 0]
     array.setflags(write=False)
     return array
 
 
 @lru_cache(maxsize=32)
-def paint_of(text):
-    array = _decode(text, "u1", (RES, RES, LAYERS))
+def paint_of(text, side=RES):
+    array = _decode(text, "u1", LAYERS)
     if array is None:
-        array = np.zeros((RES, RES, LAYERS), "u1")
+        array = np.zeros((side, side, LAYERS), "u1")
         array[..., 0] = 255
+    array = _fit(array, side)
     array.setflags(write=False)
     return array
+
+
+def side_of(values):
+    side = values.get("Resolution", "")
+    return int(side) if side in map(str, SIDES) else RES
 
 
 class Terrain:
@@ -51,15 +99,16 @@ class Terrain:
 
     def __init__(self, values, center):
         self.size, self.center = values["Size"], center
-        self.heights, self.paint = heights_of(values["Heights"]), paint_of(values["Paint"])
+        self.cells = side_of(values) - 1
+        self.heights, self.paint = heights_of(values["Heights"], self.cells + 1), paint_of(values["Paint"], self.cells + 1)
 
     @property
     def step(self):
-        return self.size / (RES - 1)
+        return self.size / self.cells
 
     def axes(self):
         """Координаты столбцов (x) и рядов (z) сетки."""
-        line = np.linspace(-self.size / 2, self.size / 2, RES)
+        line = np.linspace(-self.size / 2, self.size / 2, self.cells + 1)
         return line + self.center.x(), line + self.center.z()
 
     def sample(self, x, z):
@@ -67,17 +116,24 @@ class Terrain:
         u = (np.asarray(x, float) - self.center.x()) / self.size + .5
         v = (np.asarray(z, float) - self.center.z()) / self.size + .5
         inside = (u >= 0) & (u <= 1) & (v >= 0) & (v <= 1)
-        gx, gz = (np.where(inside, t, 0) * (RES - 1) for t in (u, v))
-        ix, iz = (np.minimum(g.astype(int), RES - 2) for g in (gx, gz))
+        gx, gz = (np.where(inside, t, 0) * self.cells for t in (u, v))
+        ix, iz = (np.minimum(g.astype(int), self.cells - 1) for g in (gx, gz))
         fx, fz, h = gx - ix, gz - iz, self.heights
         top = h[iz, ix] * (1 - fx) + h[iz, ix + 1] * fx
         low = h[iz + 1, ix] * (1 - fx) + h[iz + 1, ix + 1] * fx
         return np.where(inside, top * (1 - fz) + low * fz + self.center.y(), np.nan)
 
-    def falloff(self, x, z, radius):
-        """Сила кисти в каждой точке сетки: 1 в центре, 0 за радиусом."""
+    def window(self, x, z, radius):
+        """Часть сетки, которую задевает кисть, с запасом в две точки."""
+        def part(at, center):
+            low, high = ((at - center + sign * radius) / self.step + self.cells / 2 for sign in (-1, 1))
+            return slice(max(0, int(low) - 2), max(0, min(self.cells + 1, int(high) + 4)))
+        return part(z, self.center.z()), part(x, self.center.x())
+
+    def falloff(self, x, z, radius, window):
+        """Сила кисти в точках окна: 1 в центре, 0 за радиусом."""
         xs, zs = self.axes()
-        d2 = ((xs[None, :] - x) ** 2 + (zs[:, None] - z) ** 2) / radius ** 2
+        d2 = ((xs[window[1]][None, :] - x) ** 2 + (zs[window[0]][:, None] - z) ** 2) / radius ** 2
         return np.clip(1 - d2, 0, 1) ** 2
 
 
@@ -103,8 +159,9 @@ class Lower(Raise):
 
 class Smooth(TerrainBrush):
     def stroke(self, heights, paint, force, target, layer):
+        rows, columns = heights.shape
         p = np.pad(heights, 1, mode="edge")
-        mean = sum(p[1 + dz:RES + 1 + dz, 1 + dx:RES + 1 + dx] for dz in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
+        mean = sum(p[1 + dz:rows + 1 + dz, 1 + dx:columns + 1 + dx] for dz in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
         return heights + (mean - heights) * np.clip(force, 0, 1), paint
 
 
@@ -127,8 +184,16 @@ BRUSHES = {"Raise": Raise(), "Lower": Lower(), "Smooth": Smooth(), "Flatten": Fl
 
 def brushed(values, terrain, brush, point, radius, strength, target, layer):
     """Значения компонента Terrain после одного касания кисти."""
-    force = terrain.falloff(point.x(), point.z(), radius) * strength
-    heights, paint = BRUSHES[brush].stroke(terrain.heights.astype("f8"), terrain.paint.astype("f8"),
+    window = terrain.window(point.x(), point.z(), radius)
+    force = terrain.falloff(point.x(), point.z(), radius, window) * strength
+    if not force.size:
+        return values               # мимо земли
+    heights, paint = BRUSHES[brush].stroke(terrain.heights[window].astype("f8"), terrain.paint[window].astype("f8"),
                                            force, target - terrain.center.y(), layer)
-    return {**values, "Heights": _encode(heights.astype("<f4")),
-            "Paint": _encode(np.clip(np.rint(paint), 0, 255).astype("u1"))}
+    if brush == "Paint":
+        result = terrain.paint.copy()
+        result[window] = np.clip(np.rint(paint), 0, 255)
+        return {**values, "Paint": _encode(result, values["Paint"], window[0])}
+    result = terrain.heights.copy()
+    result[window] = heights
+    return {**values, "Heights": _encode(result, values["Heights"], window[0])}

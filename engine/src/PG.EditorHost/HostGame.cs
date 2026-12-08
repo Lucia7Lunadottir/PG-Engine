@@ -19,6 +19,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     private readonly LodSwitch lods = new();
     private PG.Rendering.Animation.ModelBatches batches = null!;
     private PG.Rendering.Animation.SceneFaces faces = null!;
+    private TerrainView lands = null!;
     private Texture? staging;
 
     protected Messages Messages => messages;
@@ -59,7 +60,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         [
             new MeshView(new Primitives(GraphicsDevice), Assets, lods, batches),
             new LightView(GraphicsDevice),
-            new TerrainView(GraphicsDevice, materials),
+            lands = new TerrainView(GraphicsDevice, materials),
             new SkyView(GraphicsDevice),
         ]);
         faces = new PG.Rendering.Animation.SceneFaces(SceneView);
@@ -161,6 +162,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     var eye = Matrix.Invert(Camera.ViewMatrix).TranslationVector;
                     lods.Update(eye, Camera.VerticalFieldOfView);
                     var back = GraphicsDevice.Presenter.BackBuffer;
+                    lands.Update(eye, Camera.VerticalFieldOfView, back.Height);
                     faces.Update();
                     batches.Collect(new PG.Rendering.Animation.CameraCone(Camera.ViewMatrix, Camera.VerticalFieldOfView, (float)back.Width / back.Height, Camera.FarClipPlane));
                     return true;

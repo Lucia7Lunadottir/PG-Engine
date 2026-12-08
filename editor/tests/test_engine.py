@@ -299,3 +299,40 @@ def test_world_effects_change_picture_and_turn_off(real, component, values):
     differ = sum(abs(brightness(again, QPointF(x, y)) - brightness(plain, QPointF(x, y))) for x in range(0, 400, 20) for y in range(0, 300, 20))
     assert differ / 300 < 4
 
+
+
+def _hills(real, side, size=100):
+    """Красная волнистая земля: по ней видно дыры между кусками."""
+    import numpy as np
+    from pg_editor.core import terrain as tr
+    real.doc.reset(scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("terrain", [0] * 3, [0] * 3, [1] * 3)))
+    at = np.linspace(-8, 8, side)
+    heights = (np.sin(at)[None, :] + np.cos(at * 1.3)[:, None]) * size * .02
+    values = real.doc.data["scene"]["1"]["components"]["Terrain"]
+    real.doc.patch("x", "scene", "1", ["components", "Terrain"], {
+        **values, "Size": size, "Resolution": str(side), "Heights": tr._encode(heights.astype("<f4")), "Layer1": "#ff0000"})
+
+
+@built
+@pytest.mark.parametrize("side", (129, 513))
+def test_terrain_has_no_holes(real, side):
+    """Сверху вниз видна только земля; чёрная или синяя точка — щель между кусками."""
+    _hills(real, side, 400)
+    camera = OrbitCamera()
+    camera.pitch, camera.distance = 50.0, 90.0
+    image = shoot(real, camera)
+    holes = [(x, y) for x in range(0, 400, 2) for y in range(100, 300, 2)
+             if (c := QColor(image.pixel(x, y))).red() < 1.5 * max(c.green(), c.blue())]
+    assert not holes, holes[:10]
+
+
+@built
+def test_terrain_goes_away_and_comes_back(real):
+    _hills(real, 129)
+    camera = OrbitCamera()
+    centre = QPointF(200, 200)
+    assert is_red(shoot(real, camera), centre)
+    real.doc.delete("x", "scene", ["1"])
+    assert not is_red(shoot(real, camera, 2), centre)
+    real.doc.undo.undo()
+    assert is_red(shoot(real, camera, 2), centre)

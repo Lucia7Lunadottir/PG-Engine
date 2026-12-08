@@ -40,13 +40,14 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         var adjust = Matrix4x4.CreateScale(settings.Scale) * Matrix4x4.CreateFromQuaternion(settings.Rotation);
         var shapes = new List<(MeshShape Shape, SharpGLTF.Schema2.Material? Material)>();
         var rigReader = RigReader.For(scene);
+        bool moves = RigReader.Moves(scene);
         foreach (var node in SharpGLTF.Schema2.Node.Flatten(scene))
             foreach (var primitive in node.Mesh?.Primitives ?? [])
                 if (MeshShape.Read(primitive, node, rigReader, adjust) is { } shape) shapes.Add((shape, primitive.Material));
         if (shapes.Count == 0) throw new InvalidDataException("no triangles in the model");
 
-        var rig = rigReader?.Build(adjust);
-        var rest = rig?.Rest();
+        var rig = rigReader.Build(adjust);
+        var rest = rig.Rest();
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
         foreach (var (shape, _) in shapes) shape.Measure(rest, ref min, ref max);
         var textures = new Dictionary<int, Texture?>();
@@ -56,9 +57,9 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         {
             int key = s.Material?.LogicalIndex ?? -1;
             if (!made.TryGetValue(key, out var material)) made[key] = material = Convert(s.Material, textures);
-            return new ModelPart(Build(s.Shape, settings, min, max), material, s.Material?.Name ?? $"Material {key + 1}", Upload(s.Shape, names));
+            return new ModelPart(Build(s.Shape, settings, min, max, moves), material, s.Material?.Name ?? $"Material {key + 1}", Upload(s.Shape, names));
         }).ToList();
-        return new LoadedModel(parts, min, max, rig is null ? null : new PoseBank(device, rig)) { Shapes = names };
+        return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Shapes = names };
     }
 
     /// <summary>Фигуры всех деталей пронумерованы одинаково; где у детали фигуры нет, там нули.</summary>
@@ -74,7 +75,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         return new ShapeBuffer(Buffer.Structured.New(device, rows), count, names);
     }
 
-    private Mesh[] Build(MeshShape shape, ModelSettings settings, Vector3 min, Vector3 max)
+    private Mesh[] Build(MeshShape shape, ModelSettings settings, Vector3 min, Vector3 max, bool moves)
     {
         Vector3 low = new(float.MaxValue), high = new(float.MinValue);
         if (shape.Skin is null) shape.Measure(null, ref low, ref high);
@@ -82,7 +83,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         var box = new Stride.Core.Mathematics.BoundingBox(new(low.X, low.Y, low.Z), new(high.X, high.Y, high.Z));
         var streams = new List<VertexBufferBinding> { new(Buffer.Vertex.New(device, shape.Vertices), VertexPositionNormalTexture.Layout, shape.Vertices.Length) };
         if (shape.Skin is { } skin) streams.Add(new(Buffer.Vertex.New(device, skin), SkinVertex.Layout, skin.Length));
-        return MeshSimplifier.Levels(shape.Vertices, shape.Indices, settings.LodLevels, settings.LodQuality, crowd: shape.Skin is not null).Prepend(shape.Indices).Select(level =>
+        return MeshSimplifier.Levels(shape.Vertices, shape.Indices, settings.LodLevels, settings.LodQuality, crowd: moves).Prepend(shape.Indices).Select(level =>
         {
             var mesh = new Mesh
             {
