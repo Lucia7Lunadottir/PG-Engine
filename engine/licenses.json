@@ -1,0 +1,266 @@
+{
+ "CommunityToolkit.HighPerformance": {
+  "license": "MIT",
+  "authors": "Microsoft",
+  "copyright": "(c) .NET Foundation and Contributors. All rights reserved.",
+  "url": "https://github.com/CommunityToolkit/dotnet"
+ },
+ "Friflo.Engine.ECS": {
+  "license": "MIT",
+  "authors": "Ullrich Praetz",
+  "copyright": "Ullrich Praetz",
+  "url": "https://github.com/friflo/Friflo.Engine.ECS"
+ },
+ "Friflo.Json.Burst": {
+  "license": "LGPL-3.0-only",
+  "authors": "Ullrich Praetz",
+  "copyright": "Ullrich Praetz",
+  "url": "https://github.com/friflo/Friflo.Json.Fliox"
+ },
+ "Friflo.Json.Fliox.Annotation": {
+  "license": "LGPL-3.0-only",
+  "authors": "Ullrich Praetz",
+  "copyright": "Ullrich Praetz",
+  "url": "https://github.com/friflo/Friflo.Json.Fliox"
+ },
+ "Friflo.Json.Fliox": {
+  "license": "LGPL-3.0-only",
+  "authors": "Ullrich Praetz",
+  "copyright": "Ullrich Praetz",
+  "url": "https://github.com/friflo/Friflo.Json.Fliox"
+ },
+ "K4os.Compression.LZ4.Legacy": {
+  "license": "MIT",
+  "authors": "Milosz Krajewski",
+  "copyright": "",
+  "url": "https://github.com/MiloszKrajewski/K4os.Compression.LZ4"
+ },
+ "K4os.Compression.LZ4": {
+  "license": "MIT",
+  "authors": "Milosz Krajewski",
+  "copyright": "",
+  "url": "https://github.com/MiloszKrajewski/K4os.Compression.LZ4"
+ },
+ "Microsoft.DotNet.PlatformAbstractions": {
+  "license": "MIT",
+  "authors": "Microsoft",
+  "copyright": "© Microsoft Corporation. All rights reserved.",
+  "url": "https://dot.net/"
+ },
+ "Microsoft.Extensions.DependencyModel": {
+  "license": "MIT",
+  "authors": "Microsoft",
+  "copyright": "© Microsoft Corporation. All rights reserved.",
+  "url": "https://dot.net/"
+ },
+ "SharpGLTF.Core": {
+  "license": "MIT",
+  "authors": "Vicente Penades",
+  "copyright": "Copyright (c) 2026 Vicente Penades",
+  "url": "https://github.com/vpenades/SharpGLTF"
+ },
+ "Silk.NET.Core": {
+  "license": "MIT",
+  "authors": ".NET Foundation and Contributors",
+  "copyright": "",
+  "url": ""
+ },
+ "Silk.NET.DXGI": {
+  "license": "MIT",
+  "authors": ".NET Foundation and Contributors",
+  "copyright": "",
+  "url": ""
+ },
+ "Silk.NET.Direct3D.Compilers": {
+  "license": "MIT",
+  "authors": ".NET Foundation and Contributors",
+  "copyright": "",
+  "url": ""
+ },
+ "Silk.NET.Direct3D11": {
+  "license": "MIT",
+  "authors": ".NET Foundation and Contributors",
+  "copyright": "",
+  "url": ""
+ },
+ "Silk.NET.Maths": {
+  "license": "MIT",
+  "authors": ".NET Foundation and Contributors",
+  "copyright": "",
+  "url": ""
+ },
+ "Silk.NET.OpenXR.Extensions.FB": {
+  "license": "MIT",
+  "authors": ".NET Foundation and Contributors",
+  "copyright": "",
+  "url": ""
+ },
+ "Silk.NET.OpenXR": {
+  "license": "MIT",
+  "authors": ".NET Foundation and Contributors",
+  "copyright": "",
+  "url": ""
+ },
+ "Silk.NET.SDL": {
+  "license": "MIT",
+  "authors": ".NET Foundation and Contributors",
+  "copyright": "",
+  "url": ""
+ },
+ "Silk.NET.SPIRV.Cross": {
+  "license": "MIT",
+  "authors": ".NET Foundation and Contributors",
+  "copyright": "",
+  "url": ""
+ },
+ "Silk.NET.SPIRV": {
+  "license": "MIT",
+  "authors": ".NET Foundation and Contributors",
+  "copyright": "",
+  "url": ""
+ },
+ "StbImageSharp": {
+  "license": "Unlicense OR MIT",
+  "authors": "StbImageSharpTeam",
+  "copyright": "",
+  "url": "https://github.com/StbSharp/StbImageSharp"
+ },
+ "Stride.Audio": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Core.IO": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Core.Mathematics": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Core.MicroThreading": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Core.Serialization": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Core": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Dependencies.SPIRVTools": {
+  "license": "Apache-2.0",
+  "authors": "Stride Contributors",
+  "copyright": "",
+  "url": ""
+ },
+ "Stride.Engine": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Foundation": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Games": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Graphics": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Input": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Native": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Rendering": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Shaders.Compilers": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Shaders.Effects": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Shaders.Parsers": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Shaders.Spirv": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.Shaders": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Stride.VirtualReality": {
+  "license": "MIT",
+  "authors": "Stride contributors",
+  "copyright": "Copyright © Stride contributors",
+  "url": "https://stride3d.net/"
+ },
+ "Ultz.Native.SDL": {
+  "license": "Zlib",
+  "authors": ".NET Foundation and Contributors",
+  "copyright": "",
+  "url": "https://github.com/dotnet/Silk.NET"
+ },
+ "Vortice.Vulkan": {
+  "license": "MIT",
+  "authors": "Amer Koleci",
+  "copyright": "Copyright (c) Amer Koleci and Contributors",
+  "url": "https://github.com/amerkoleci/Vortice.Vulkan"
+ },
+ "ppy.SDL3-CS": {
+  "license": "MIT",
+  "authors": "ppy Pty Ltd",
+  "copyright": "Copyright (c) 2024 ppy Pty Ltd",
+  "url": "https://github.com/ppy/SDL3-CS"
+ }
+}
