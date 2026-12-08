@@ -65,6 +65,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         if (!preview)
         {
             nav = new PlayNav(world, SceneView);
+            _ = new PlayParticles(world, SceneView, ParticleSystems);
             sound = new PlaySound(world, SceneView, Assets, Messages) { Muted = muted, Watched = metered };
             sound.UseMixer(mixer);
             physics = new ScenePhysics(world, SceneView);

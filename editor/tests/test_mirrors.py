@@ -1,0 +1,67 @@
+"""Отражения того, чего нет на экране."""
+import pytest
+from PyQt6.QtGui import QVector3D
+
+from pg_editor.core import presets
+from pg_editor.scene.camera import OrbitCamera
+from test_engine import built, real, shoot                       # noqa: F401
+
+
+def stage(engine, reflections="Half", rough=0.0, metallic=1.0):
+    """Камера смотрит на зеркальную стену; красный куб — у неё за спиной."""
+    wall, cube, sky, post = (presets.make(engine.doc, p) for p in ("cube", "cube", "sky", "post"))
+    wall["components"]["Transform"].update(Position=[0, 0, 0], Scale=[20, 20, 1])
+    wall["components"]["MeshRenderer"].update(Color="#ffffff", Metallic=metallic, Roughness=rough)
+    cube["components"]["Transform"].update(Position=[3, 0, 20], Scale=[4, 4, 4])
+    cube["components"]["MeshRenderer"]["Color"] = "#ff0000"
+    post["components"]["PostProcessing"]["Reflections"] = reflections
+    engine.doc.reset({"scene": {"w": wall, "c": cube, "s": sky, "p": post}})
+    camera = OrbitCamera()
+    camera.target, camera.distance, camera.yaw, camera.pitch = QVector3D(0, 0, 0), 12.0, 0.0, 0.0
+    return camera
+
+
+def reds(image):
+    return [x for y in range(0, image.height(), 4) for x in range(0, image.width(), 4) if (c := image.pixelColor(x, y)).red() > c.green() + 60]
+
+
+@built
+def test_object_behind_the_camera_is_seen_in_the_wall(real):     # noqa: F811
+    camera = stage(real)
+    image = shoot(real, camera, 8)
+    found = reds(image)
+    assert len(found) > 30
+    middle = sum(found) / len(found)
+    assert middle > 200, middle                                   # куб справа — и в зеркале он справа
+
+
+@built
+@pytest.mark.parametrize("values", [{"reflections": "Off"}, {"rough": .6}, {"metallic": 0.0}])
+def test_only_smooth_metal_with_reflections_on(real, values):    # noqa: F811
+    camera = stage(real, **values)
+    assert not reds(shoot(real, camera, 8))
+
+
+@built
+def test_moves_at_once_and_goes_away(real):                      # noqa: F811
+    camera = stage(real)
+    before = reds(shoot(real, camera, 8))
+    real.doc.patch("x", "scene", "c", ["components", "Transform", "Position"], [-3, 0, 20])
+    after = reds(shoot(real, camera, 4))
+    assert sum(after) / len(after) < 200 < sum(before) / len(before)
+    real.doc.edit("x", "scene", {"c": None})
+    assert not reds(shoot(real, camera, 4))
+
+
+@built
+@pytest.mark.parametrize("shift", [-30, 0, 45])
+def test_near_things_are_seen_wherever_the_wall_stands(real, shift):     # noqa: F811
+    """Куб у самой стены, сбоку от кадра: в зеркале виден его двойник. Стена стоит не в нуле."""
+    camera = stage(real)
+    for item, z in (("w", 0), ("c", 4)):
+        real.doc.patch("x", "scene", item, ["components", "Transform", "Position"], [0 if item == "w" else 9, 0, z + shift])
+    real.doc.patch("x", "scene", "w", ["components", "Transform", "Scale"], [40, 20, 1])
+    camera.target, camera.distance = QVector3D(0, 0, shift), 10.0
+    found = reds(shoot(real, camera, 8))
+    # камера в 9,5 м от стены, двойник куба — в 3,5 м за ней и на 9 м правее: за краем кадра сам куб, а двойник в кадре
+    assert found and min(found) > 260, found[:5]

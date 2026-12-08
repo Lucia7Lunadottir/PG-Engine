@@ -19,7 +19,21 @@ def _sound(old):
     return {**old, "Rolloff": "Smooth"} if old.get("Rolloff") == "Logarithmic" else old
 
 
-BY_COMPONENT = {"VirtualCamera": _camera, "AudioSource": _sound}
+def _particles(old):
+    """До 08.12.2026 у частиц было два цвета и два размера вместо градиента и кривой."""
+    if "Colors" in old or "StartColor" not in old:
+        return old
+    start, end = old["StartColor"], old.get("EndColor", "#ff330d")
+    first, last = float(old.get("StartOpacity", 1)), float(old.get("EndOpacity", .5))
+    size = float(old.get("StartSize", .2))
+    count = float(old.get("Count", 50)) if old.get("Emission") == "Burst" else float(old.get("Rate", 50)) * float(old.get("Lifetime", 2))
+    gone = ("StartColor", "EndColor", "StartOpacity", "EndOpacity", "EndSize")
+    return {**{k: v for k, v in old.items() if k not in gone}, "Simulation": "GPU" if count > 1000 else "CPU",
+            "Colors": [[0.0, start, 0.0], [.08, start, first], [.85, end, last], [1.0, end, 0.0]],
+            "SizeOverLife": [[0.0, 1.0], [1.0, round(float(old.get("EndSize", .05)) / size, 4) if size > 0 else 1.0]]}
+
+
+BY_COMPONENT = {"ParticleSystem": _particles, "VirtualCamera": _camera, "AudioSource": _sound}
 
 
 def upgrade(name, values):

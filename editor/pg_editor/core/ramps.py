@@ -1,0 +1,79 @@
+"""Как что-то меняется за жизнь: кривая [[время, значение], …] и цвет [[время, "#rrggbb", прозрачность], …]. Время от 0 до 1.
+Движок считает так же: engine/src/PG.Particles/Ramps.cs."""
+import re
+
+
+def _number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def clean(value):
+    """Кривая без испорченных точек, по порядку; пусто — прямая."""
+    keys = [[min(1.0, max(0.0, float(k[0]))), float(k[1])] for k in (value if isinstance(value, list) else ()) if isinstance(k, list) and len(k) == 2 and all(map(_number, k))]
+    return sorted(keys, key=lambda k: k[0]) or [[0.0, 1.0]]
+
+
+def clean_colors(value):
+    keys = [[min(1.0, max(0.0, float(k[0]))), k[1], min(1.0, max(0.0, float(k[2])))] for k in (value if isinstance(value, list) else ())
+            if isinstance(k, list) and len(k) == 3 and _number(k[0]) and _number(k[2]) and isinstance(k[1], str) and re.fullmatch("#[0-9a-fA-F]{6}", k[1])]
+    return sorted(keys, key=lambda k: k[0]) or [[0.0, "#ffffff", 1.0]]
+
+
+def _slope(keys, n):
+    def between(i):
+        span = keys[i + 1][0] - keys[i][0]
+        return (keys[i + 1][1] - keys[i][1]) / span if span > 1e-6 else 0.0
+    if len(keys) < 2:
+        return 0.0
+    if n in (0, len(keys) - 1):
+        return between(max(0, n - 1))
+    before, after = between(n - 1), between(n)
+    most = 3 * min(abs(before), abs(after))
+    return 0.0 if before * after <= 0 else max(-most, min(most, (before + after) / 2))
+
+
+def at(keys, time):
+    if time <= keys[0][0]:
+        return keys[0][1]
+    for n in range(1, len(keys)):
+        (a, va), (b, vb) = keys[n - 1], keys[n]
+        if time <= b:
+            if b - a < 1e-6:
+                return vb
+            t = (time - a) / (b - a)
+            return (va * (2 * t ** 3 - 3 * t * t + 1) + _slope(keys, n - 1) * (b - a) * (t ** 3 - 2 * t * t + t)
+                    + vb * (3 * t * t - 2 * t ** 3) + _slope(keys, n) * (b - a) * (t ** 3 - t * t))
+    return keys[-1][1]
+
+
+def color_at(keys, time):
+    """(цвет, прозрачность) в этот момент: для нового ключа."""
+    if time <= keys[0][0]:
+        return keys[0][1], keys[0][2]
+    for (a, ca, oa), (b, cb, ob) in zip(keys, keys[1:]):
+        if time <= b:
+            t = (time - a) / (b - a) if b > a else 1.0
+            rgb = [round(int(ca[i:i + 2], 16) * (1 - t) + int(cb[i:i + 2], 16) * t) for i in (1, 3, 5)]
+            return "#" + "".join(f"{v:02x}" for v in rgb), oa + (ob - oa) * t
+    return keys[-1][1], keys[-1][2]
+
+
+# --- правки: каждая возвращает (новые ключи, номер выбранного) ----------------------------------
+def put(keys, key):
+    result = sorted([*keys, key], key=lambda k: k[0])
+    return result, result.index(key)
+
+
+def move(keys, n, time, value=None):
+    """Ключ едет между соседями и не перепрыгивает их."""
+    low = keys[n - 1][0] if n else 0.0
+    high = keys[n + 1][0] if n + 1 < len(keys) else 1.0
+    key = [round(min(high, max(low, time)), 4), *keys[n][1:]]
+    if value is not None:
+        key[1] = round(value, 4)
+    return [*keys[:n], key, *keys[n + 1:]], n
+
+
+def remove(keys, n):
+    """Последний ключ остаётся."""
+    return (keys, n) if len(keys) < 2 else ([*keys[:n], *keys[n + 1:]], max(0, n - 1))

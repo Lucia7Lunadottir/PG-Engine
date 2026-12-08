@@ -22,7 +22,10 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     private PG.Rendering.Animation.SceneFaces faces = null!;
     private TerrainView lands = null!;
     private GrassView grass = null!;
+    private PG.Rendering.Mirrors.Mirrors mirrors = null!;
     private ParticleView particles = null!;
+
+    protected ParticleView ParticleSystems => particles;
     private LightProbesView baked = null!;
     private ProbeLight probes = null!;
     private long drawing;
@@ -66,16 +69,18 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         batches = new PG.Rendering.Animation.ModelBatches(GraphicsDevice, Scene, materials.OutlineOf);
         probes = new ProbeLight(GraphicsDevice);
         live = new LiveLight(GraphicsDevice, probes);
+        var primitives = new Primitives(GraphicsDevice);
         SceneView = new SceneView(Scene,
         [
-            new MeshView(new Primitives(GraphicsDevice), Assets, lods, batches),
+            new MeshView(primitives, Assets, lods, batches),
             new LightView(GraphicsDevice),
             lands = new TerrainView(GraphicsDevice, Assets),
             grass = new GrassView(GraphicsDevice, Scene, lands),
-            particles = new ParticleView(GraphicsDevice, Scene, Assets.Picture),
+            particles = new ParticleView(GraphicsDevice, Scene, Assets, primitives),
             baked = new LightProbesView(probes, live, Assets),
             new SkyView(GraphicsDevice, probes),
         ]);
+        particles.Find = id => SceneView.Find(id);
         faces = new PG.Rendering.Animation.SceneFaces(SceneView);
         SetupDrawing();
         messages.Send(new { type = "ready", device = GraphicsDevice.Adapter.Description });
@@ -218,7 +223,9 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     FollowLight();
                     lands.Update(eye, Camera.VerticalFieldOfView, back.Height);
                     faces.Update();
-                    batches.Collect(new PG.Rendering.Animation.CameraCone(Camera.ViewMatrix, Camera.VerticalFieldOfView, (float)back.Width / back.Height, Camera.FarClipPlane));
+                    mirrors.Update(Camera, (float)back.Width / back.Height);
+                    occlusion!.Stranger = Assets.Materials.Screen.Stranger = mirrors.View;
+                    batches.Collect(new PG.Rendering.Animation.CameraCone(Camera.ViewMatrix, Camera.VerticalFieldOfView, (float)back.Width / back.Height, Camera.FarClipPlane) { Others = mirrors.Cone is { } other ? [other] : null });
                     Profiler.End("culling", start);
                     drawing = Profiler.Start();
                     return true;
@@ -465,6 +472,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
 
     private void EditMaterials(JsonElement message)
     {
+        mirrors?.Forget();
         if (message.TryGetProperty("materials", out var all))
             foreach (var material in all.EnumerateObject()) Assets.Edit(material.Name, material.Value);
     }
@@ -490,6 +498,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         var forward = (ForwardRenderer)compositor.SingleView;
         forward.PostEffects = new PG.Rendering.Animation.DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, Assets.Materials.Screen);
         foreach (var feature in compositor.RenderFeatures.OfType<PG.Rendering.Animation.IndirectMeshFeature>()) feature.Screen = Assets.Materials.Screen;
+        mirrors = new PG.Rendering.Mirrors.Mirrors(GraphicsDevice, Scene, SceneView, Assets, compositor, forward);
         forward.LightShafts = new Stride.Rendering.Images.LightShafts();
         Camera.Slot = compositor.Cameras[0].ToSlotId();
         SceneView.UseWorldViews(

@@ -73,7 +73,7 @@ public sealed class ResidentCulling
     }
 
     /// <summary>Есть ли по чему судить, кто за стеной.</summary>
-    public bool HidesSomeone => Occlusion is { Enabled: true, Ready: true };
+    public bool HidesFrom(RenderView view) => Occlusion is { Enabled: true, Ready: true } && view != Occlusion.Stranger;
 
     public long Frame => frame;
 
@@ -110,7 +110,7 @@ public sealed class ResidentCulling
         to.Set(PgCullingKeys.Ahead, new Vector4(-home.M31, -home.M32, -home.M33, shadow ? CameraCone.ShadowRoom : 0));
         to.Set(PgCullingKeys.Shape, new Vector4(set.Center, set.Radius));
         to.Set(PgCullingKeys.Rules, new Vector4(set.Count, set.File.LevelCount, set.ViewOf(view).Capacity, set.File.Parts.Count));
-        to.Set(PgCullingKeys.Mode, new Vector4(shadow ? BatchGroup.ShadowSkip : 0, shadow ? BatchGroup.ShadowFrom : 0, BatchGroup.Detail * 1080 * 1080, !shadow && HidesSomeone ? 1 : 0));
+        to.Set(PgCullingKeys.Mode, new Vector4(shadow ? BatchGroup.ShadowSkip : 0, shadow ? BatchGroup.ShadowFrom : 0, BatchGroup.Detail * 1080 * 1080, !shadow && HidesFrom(view) ? 1 : 0));
         float Triangles(int level) => level < set.File.LevelCount ? set.File.Triangles[level] : 0;
         to.Set(PgCullingKeys.Near, new Vector4(Triangles(0), Triangles(1), Triangles(2), Triangles(3)));
         to.Set(PgCullingKeys.Far, new Vector4(Triangles(4), Triangles(5), Triangles(6), Triangles(7)));
@@ -125,7 +125,7 @@ public sealed class IndirectMeshFeature : MeshRenderFeature
 
     public override void Draw(RenderDrawContext context, RenderView view, RenderViewStage stage, int start, int end)
     {
-        if (RenderSystem.RenderStages[stage.Index].Name == "Transparent") Screen?.Take(context);
+        if (RenderSystem.RenderStages[stage.Index].Name == "Transparent") Screen?.Take(context, view);
         context.CommandList.SetStencilReference(StencilProcessor.Reference);
         int from = start;
         for (int i = start; i < end; i++)

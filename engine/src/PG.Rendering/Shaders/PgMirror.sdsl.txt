@@ -1,0 +1,20 @@
+// Гладкая плоскость показывает снимок сцены с той стороны. См. MirrorPass.cs.
+shader PgMirror : ComputeColor, Transformation, PositionStream4, Texturing
+{
+    cbuffer PerMaterial
+    {
+        stage float4 PgMirrorTint;
+    }
+
+    rgroup PerMaterial
+    {
+        stage Texture2D PgMirrorPicture;
+    }
+
+    override float4 Compute()
+    {
+        float4 clip = mul(float4(streams.PositionWS.xyz, 1), ViewProjection);
+        float2 uv = clip.xy / clip.w * float2(-0.5f, -0.5f) + 0.5f;     // снимок перевёрнут слева направо
+        return float4(PgMirrorPicture.SampleLevel(LinearSampler, uv, 0.0f).rgb * PgMirrorTint.rgb, 1);
+    }
+};

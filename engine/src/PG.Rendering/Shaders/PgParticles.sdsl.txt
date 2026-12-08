@@ -10,15 +10,14 @@ shader PgParticles : ComputeShaderBase
     stage float4 Play;      // сколько длится, по кругу ли, шагов истории, разброс жизни
     stage float4 Form;      // вид (0 конус, 1 шар, 2 коробка), радиус, разлёт в радианах, поворот за секунду
     stage float4 Motion;    // скорость от и до, тяжесть, торможение
-    stage float4 Sizes;     // размер в начале и в конце, вихри, разброс размера
-    stage float4 First;     // цвет в начале
-    stage float4 Last;      // цвет в конце
+    stage float4 Sizes;     // размер, вытягивание, вихри, разброс размера
     stage float4 AxisX;
     stage float4 AxisY;
     stage float4 AxisZ;
 
     stage StructuredBuffer<Row> Places;         // где был источник: от «сейчас» в прошлое
-    stage RWStructuredBuffer<Row> Particles;    // по три строки: место и размер, цвет, поворот
+    stage StructuredBuffer<Row> Shades;         // 64 цвета по жизни, за ними 64 размера
+    stage RWStructuredBuffer<Row> Particles;    // по четыре строки: место и размер, цвет, кадр картинки, куда вытянута и поворот
     stage RWStructuredBuffer<uint> Orders;
 
     uint Mix(uint v)
@@ -104,14 +103,19 @@ shader PgParticles : ComputeShaderBase
         place += (sin(phase + age * float3(2.1f, 1.7f, 2.4f)) - sin(phase)) * Sizes.z;
 
         float part = age / life;
-        float size = lerp(Sizes.x, Sizes.y, part) * (1 - Sizes.w * Random(seed));
-        float4 color = lerp(First, Last, part);
-        color.a *= saturate(part * 12) * saturate((1 - part) * 6);
+        float at = part * 63;
+        float low = min(floor(at), 62);
+        uint shade = (uint)(low + 0.5f);
+        float size = Sizes.x * lerp(Shades[64 + shade].V.x, Shades[65 + shade].V.x, at - low) * (1 - Sizes.w * Random(seed));
+        float4 color = lerp(Shades[shade].V, Shades[shade + 1].V, at - low);
+        float3 velocity = (AxisX.xyz * way.x + AxisY.xyz * way.y + AxisZ.xyz * way.z) * speed * exp(-Motion.w * age);
+        velocity.y -= Motion.z * age;
 
         uint slot = 0;
         InterlockedAdd(Orders[1], 1, slot);
-        Particles[slot * 3].V = float4(place, size);
-        Particles[slot * 3 + 1].V = color;
-        Particles[slot * 3 + 2].V = float4(phase.x + Form.w * age * (phase.y > 3.14159f ? 1 : -1), 0, 0, 0);
+        Particles[slot * 4].V = float4(place, size);
+        Particles[slot * 4 + 1].V = color;
+        Particles[slot * 4 + 2].V = float4(0, 0, 1, 1);
+        Particles[slot * 4 + 3].V = float4(velocity * Sizes.y, phase.x + Form.w * age * (phase.y > 3.14159f ? 1 : -1));
     }
 };

@@ -23,6 +23,9 @@ public sealed class ScreenCopy(GraphicsDevice device)
     /// <summary>Есть ли материалы, которые смотрят сквозь себя.</summary>
     public bool Needed { get; set; }
 
+    /// <summary>Взгляд из отражения: это ещё не экран.</summary>
+    public RenderView? Stranger { get; set; }
+
     /// <summary>Нужна ли копия в этом кадре.</summary>
     public bool Wanted { get; set; }
 
@@ -34,8 +37,9 @@ public sealed class ScreenCopy(GraphicsDevice device)
     public Texture Picture => copy ?? device.GetSharedWhiteTexture();
 
     /// <summary>Сейчас начнут рисовать прозрачное.</summary>
-    public void Take(RenderDrawContext context)
+    public void Take(RenderDrawContext context, RenderView view)
     {
+        if (view == Stranger) return;
         var commands = context.CommandList;
         if (!Wanted || commands.RenderTargets[0] is not { } screen) return;
         Wanted = false;         // один раз за кадр

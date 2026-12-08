@@ -9,6 +9,7 @@ from ..core import schema
 from .color import ColorButton
 from .event_field import EventEditor
 from .shapes_field import ShapesEditor
+from .ramp_fields import GradientEditor, RampEditor
 from .sound_fields import GroupEditor, SoundEditor
 from .text_key_field import TextKeyEditor
 from .reference_fields import ClipEditor, EntityEditor, FileEditor
@@ -173,4 +174,4 @@ class ColorEditor(FieldEditor):
 
 
 EDITORS = {"float": FloatEditor, "int": IntEditor, "vec3": Vec3Editor, "vec2": Vec2Editor, "bool": BoolEditor,
-           "str": StrEditor, "enum": EnumEditor, "color": ColorEditor, "file": FileEditor, "clip": ClipEditor, "shapes": ShapesEditor, "entity": EntityEditor, "event": EventEditor, "sound": SoundEditor, "audio_group": GroupEditor, "text_key": TextKeyEditor}
+           "str": StrEditor, "enum": EnumEditor, "color": ColorEditor, "file": FileEditor, "clip": ClipEditor, "shapes": ShapesEditor, "entity": EntityEditor, "event": EventEditor, "sound": SoundEditor, "audio_group": GroupEditor, "text_key": TextKeyEditor, "ramp": RampEditor, "gradient": GradientEditor}

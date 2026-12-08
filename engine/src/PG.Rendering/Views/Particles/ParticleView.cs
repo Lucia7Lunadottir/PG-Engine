@@ -1,0 +1,103 @@
+using PG.Core;
+using PG.Emitters;
+using PG.Rendering.Assets;
+using Stride.Core;
+using Stride.Engine;
+using Stride.Graphics;
+
+namespace PG.Rendering.Views;
+
+/// <summary>Отметка на объекте: отсюда летят частицы.</summary>
+public sealed class ParticleMark : ActivableEntityComponent
+{
+    /// <summary>Пустой конструктор требует Stride.</summary>
+    public ParticleMark() { }
+
+    internal ParticleMark(IParticles field, ParticleSettings look) => (Field, Look) = (field, look);
+
+    [DataMemberIgnore] internal IParticles Field { get; } = null!;
+    [DataMemberIgnore] internal ParticleSettings Look { get; } = null!;
+    [DataMemberIgnore] internal bool Shown;
+}
+
+/// <summary>Компонент ParticleSystem.</summary>
+public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrary assets, Primitives primitives) : IComponentView
+{
+    private readonly List<ParticleMark> live = [];
+
+    public string Component => "ParticleSystem";
+
+    /// <summary>Игра идёт: кому не велено, тот сам не начинает.</summary>
+    public bool InGame { get; set; }
+
+    /// <summary>Во что ударяются частицы; даёт идущая игра.</summary>
+    public ParticleHit? Hit { get; set; }
+
+    /// <summary>Объект по имени-номеру: кого родить, когда частица исчезла.</summary>
+    public Func<string, Entity?> Find { get; set; } = static _ => null;
+
+    public void Show(Entity entity, ComponentReader c)
+    {
+        if (Quality.Now.Particles <= 0) return;
+        var look = ParticleSettings.Read(c, Quality.Now.Particles);
+        var style = look.Look switch { ParticleShape.Horizontal => ParticleStyle.Horizontal, ParticleShape.Mesh => ParticleStyle.Mesh, _ => ParticleStyle.Billboard };
+        var mesh = style == ParticleStyle.Mesh ? ParticlePart.Copy(device, assets.Model(look.Model)?.Parts.FirstOrDefault()?.Levels[^1] ?? primitives.Get("Cube")) : ParticlePart.Square(device);
+        var paint = ParticlePart.Paint(device, look.Additive, assets.Picture(look.Texture), style);
+        IParticles field = look.Gpu ? new GpuParticles(device, scene, look, style, mesh, paint) : new CpuParticles(device, scene, look, style, mesh, paint, () => Hit);
+        var mark = new ParticleMark(field, look);
+        entity.Add(mark);
+        live.Add(mark);
+    }
+
+    /// <summary>Источник объекта; null — нет или его считает видеокарта.</summary>
+    public static Emitter? EmitterOf(Entity? entity) => entity?.Get<ParticleMark>()?.Field is CpuParticles cpu ? cpu.Emitter : null;
+
+    /// <summary>Запустить сначала: частицы на видеокарте умеют только это.</summary>
+    public static void Restart(Entity entity) => entity.Get<ParticleMark>()?.Field.Restart();
+
+    /// <summary>Перед кадром. delta — сколько прошло в игре: на паузе ноль.</summary>
+    public void Update(float delta)
+    {
+        for (int i = live.Count - 1; i >= 0; i--)
+        {
+            var mark = live[i];
+            if (mark.Entity is not { } entity)
+            {
+                mark.Field.Dispose();
+                live.RemoveAt(i);
+                continue;
+            }
+            bool shown = mark.Enabled && InScene(entity);
+            if (!shown) mark.Field.Hide();
+            else
+            {
+                if (!mark.Shown) Begin(mark);
+                entity.Transform.UpdateWorldMatrix();
+                mark.Field.Step(entity.Transform.WorldMatrix, delta);
+                Breed(mark);
+            }
+            mark.Shown = shown;
+        }
+    }
+
+    /// <summary>Появился впервые или копия префаба появилась снова.</summary>
+    private void Begin(ParticleMark mark)
+    {
+        mark.Field.Restart();
+        if (InGame && !mark.Look.PlayOnAwake && mark.Field is CpuParticles cpu) cpu.Emitter.Stop();
+    }
+
+    /// <summary>Частицы исчезли: на их месте появляются другие.</summary>
+    private void Breed(ParticleMark mark)
+    {
+        if (mark.Field is not CpuParticles { Emitter.Dead.Count: > 0 } cpu || EmitterOf(Find(mark.Look.OnDeath)) is not { } child || child == cpu.Emitter) return;
+        foreach (var (place, _) in cpu.Emitter.Dead) child.Emit(mark.Look.OnDeathCount, place);
+    }
+
+    private static bool InScene(Entity entity)
+    {
+        for (var e = entity; e is not null; e = e.Transform.Parent?.Entity)
+            if (e.Scene is not null) return true;
+        return false;
+    }
+}

@@ -50,6 +50,8 @@ public sealed class World : IDisposable
 
     public INavigation? Navigation { get; set; }
 
+    public IParticleControl? Particles { get; set; }
+
     /// <summary>Система упала: её имя и ошибка. После этого она больше не запускается.</summary>
     public event Action<string, Exception>? Failed;
 

@@ -2,6 +2,7 @@
   <PropertyGroup><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../PG.Core/PG.Core.csproj" />
+    <ProjectReference Include="../PG.Particles/PG.Particles.csproj" />
     <ProjectReference Include="../PG.Ui/PG.Ui.csproj" />
     <!-- своя у каждой системы: .so для Linux, .dll для Windows -->
     <None Include="../../native/build/libpgmesh.so" Link="libpgmesh.so" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../native/build/libpgmesh.so')" />

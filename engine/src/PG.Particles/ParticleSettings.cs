@@ -1,0 +1,127 @@
+using System.Numerics;
+using PG.Core;
+
+namespace PG.Emitters;
+
+public enum EmitterShape { Cone, Sphere, Hemisphere, Box, Circle, Edge }
+
+public enum ParticleShape { Billboard, Stretched, Horizontal, Mesh }
+
+/// <summary>Настройки источника частиц. Значения по умолчанию — те же, что в editor/pg_editor/data/components.json.</summary>
+public sealed record ParticleSettings
+{
+    /// <summary>Сколько считает процессор и сколько — видеокарта.</summary>
+    public const int Most = 20_000, MostOnGpu = 200_000;
+    private const float LongestLife = 60;
+
+    /// <summary>Считает видеокарта: частиц очень много, но без ударов, следов и ветра.</summary>
+    public bool Gpu { get; init; }
+
+    // --- когда и сколько
+    public float Rate { get; init; }
+    public float RateOverDistance { get; init; }
+
+    /// <summary>Сколько залпом; 0 — потоком.</summary>
+    public int Burst { get; init; }
+    public bool PlayOnAwake { get; init; }
+    public bool Loop { get; init; }
+    public bool Prewarm { get; init; }
+    public float Duration { get; init; }
+    public float Delay { get; init; }
+
+    /// <summary>Больше этого разом не бывает.</summary>
+    public int Max { get; init; }
+
+    // --- как рождается
+    public float Life { get; init; }
+    public float LifeSpread { get; init; }
+    public float Speed { get; init; }
+    public float SpeedSpread { get; init; }
+    public float Size { get; init; }
+    public float SizeSpread { get; init; }
+    public bool RandomTurn { get; init; }
+    public EmitterShape Shape { get; init; }
+    public float Radius { get; init; }
+    public float Angle { get; init; }
+
+    /// <summary>Частицы едут вместе с источником.</summary>
+    public bool Local { get; init; }
+
+    // --- как летит
+    public float Gravity { get; init; }
+    public float Drag { get; init; }
+    public Vector3 Wind { get; init; }
+
+    /// <summary>Кружит вокруг источника, радиан в секунду.</summary>
+    public float Orbit { get; init; }
+    public float Turbulence { get; init; }
+    public float TurbulenceScale { get; init; }
+
+    /// <summary>Быстрее не летит; 0 — без ограничения.</summary>
+    public float SpeedLimit { get; init; }
+
+    // --- как меняется за жизнь
+    public Gradient Colors { get; init; } = null!;
+    public Ramp Sizes { get; init; } = Ramp.Flat;
+    public float Spin { get; init; }
+
+    // --- столкновения
+    public bool Collides { get; init; }
+    public float Bounce { get; init; }
+    public float Friction { get; init; }
+
+    /// <summary>Какую долю жизни теряет при ударе; 1 — исчезает.</summary>
+    public float LifeLoss { get; init; }
+
+    // --- следы
+    public bool Trails { get; init; }
+
+    /// <summary>Сколько секунд тянется след.</summary>
+    public float TrailTime { get; init; }
+
+    /// <summary>Ширина следа в размерах частицы.</summary>
+    public float TrailWidth { get; init; }
+
+    // --- кто рождается, когда эта исчезла
+    public string OnDeath { get; init; } = "";
+    public int OnDeathCount { get; init; }
+
+    // --- как выглядит
+    public ParticleShape Look { get; init; }
+
+    /// <summary>Вытянутая: на сколько секунд полёта.</summary>
+    public float Stretch { get; init; }
+
+    /// <summary>Картинка поделена на кадры.</summary>
+    public int TilesX { get; init; }
+    public int TilesY { get; init; }
+    public float Cycles { get; init; }
+    public string Texture { get; init; } = "";
+    public string Model { get; init; } = "";
+    public bool Additive { get; init; }
+
+    /// <summary>amount — сколько частиц разрешают настройки качества: 1 — все.</summary>
+    public static ParticleSettings Read(ComponentReader c, float amount = 1)
+    {
+        bool gpu = c.Text("Simulation", "CPU") == "GPU";
+        int most = gpu ? MostOnGpu : Most;
+        bool burst = c.Text("Emission", "Stream") == "Burst";
+        float life = Math.Clamp(c.Float("Lifetime", 2), .01f, LongestLife);
+        return new ParticleSettings
+        {
+            Gpu = gpu, Rate = burst ? 0 : Math.Clamp(c.Float("Rate", 50) * amount, 0, most), RateOverDistance = Math.Clamp(c.Float("RateOverDistance", 0) * amount, 0, 1000), Burst = burst ? (int)Math.Clamp(MathF.Ceiling(c.Float("Count", 50) * amount), 0, most) : 0,
+            PlayOnAwake = c.Bool("PlayOnAwake", true), Loop = c.Bool("Loop", true), Prewarm = c.Bool("Prewarm", false), Duration = Math.Max(.05f, c.Float("Duration", 2)), Delay = Math.Max(0, c.Float("Delay", 0)), Max = (int)Math.Clamp(c.Float("MaxParticles", 1000), 1, most),
+            Life = life, LifeSpread = Math.Clamp(c.Float("LifetimeSpread", .3f), 0, .95f), Speed = c.Float("Speed", 2), SpeedSpread = Math.Clamp(c.Float("SpeedSpread", .3f), 0, 1),
+            Size = Math.Max(0, c.Float("StartSize", .2f)), SizeSpread = Math.Clamp(c.Float("SizeSpread", .3f), 0, .95f), RandomTurn = c.Bool("RandomRotation", true),
+            Shape = c.Enum("Shape", EmitterShape.Cone), Radius = Math.Max(0, c.Float("Radius", .2f)), Angle = Math.Clamp(c.Float("Angle", 25), 0, 180) * MathF.PI / 180, Local = c.Text("Space", "World") == "Local",
+            Gravity = c.Float("Gravity", 0), Drag = Math.Max(0, c.Float("Drag", 0)), Wind = c.Vector("Wind", Vector3.Zero), Orbit = c.Float("Orbit", 0) * MathF.PI / 180, Turbulence = c.Float("Turbulence", 0),
+            TurbulenceScale = Math.Max(.01f, c.Float("TurbulenceScale", 1)), SpeedLimit = Math.Max(0, c.Float("SpeedLimit", 0)),
+            Colors = Gradient.Read(c.Json("Colors"), Math.Max(0, c.Float("Glow", 1))), Sizes = Ramp.Read(c.Json("SizeOverLife")), Spin = c.Float("Spin", 0) * MathF.PI / 180,
+            Collides = c.Bool("Collision", false), Bounce = Math.Clamp(c.Float("Bounce", .4f), 0, 1), Friction = Math.Clamp(c.Float("Friction", .2f), 0, 1), LifeLoss = Math.Clamp(c.Float("LifeLoss", 0), 0, 1),
+            Trails = c.Bool("Trails", false), TrailTime = Math.Clamp(c.Float("TrailTime", .4f), .02f, 10), TrailWidth = Math.Max(0, c.Float("TrailWidth", .5f)),
+            OnDeath = c.Text("OnDeath", ""), OnDeathCount = (int)Math.Clamp(c.Float("OnDeathCount", 10), 0, 1000),
+            Look = c.Enum("Render", ParticleShape.Billboard), Stretch = c.Float("Stretch", .1f), TilesX = (int)Math.Clamp(c.Float("TilesX", 1), 1, 64), TilesY = (int)Math.Clamp(c.Float("TilesY", 1), 1, 64), Cycles = Math.Max(0, c.Float("Cycles", 1)),
+            Texture = c.Text("Texture", ""), Model = c.Text("Model", ""), Additive = c.Text("Blend", "Additive") == "Additive",
+        };
+    }
+}

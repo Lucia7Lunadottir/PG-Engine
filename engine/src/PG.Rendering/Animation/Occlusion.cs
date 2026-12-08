@@ -31,6 +31,9 @@ public sealed class Occlusion
 
     public bool Enabled { get; set; }
 
+    /// <summary>Чужой взгляд — из отражения. Кто за стеной для камеры, тот в отражении может быть виден.</summary>
+    public RenderView? Stranger { get; set; }
+
     /// <summary>Глубина прошлого кадра есть.</summary>
     public bool Ready { get; private set; }
 

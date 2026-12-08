@@ -34,6 +34,7 @@ static GameCode Engine()
     CanvasComponents.AddTo(code);
     NavComponents.AddTo(code);
     LanguageComponents.AddTo(code);
+    Particles.AddTo(code);
     PG.Cameras.CameraComponents.AddTo(code);
     return code;
 }

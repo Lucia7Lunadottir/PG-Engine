@@ -112,25 +112,57 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         streams.PositionWS = float4(world, 1);
     }
 
-    // Частица: квадратик лицом к камере.
+    // Частица. PgResident.y: 0 — квадратик лицом к камере (или вытянутый по полёту), 1 — лежит, 2 — модель, 3 — кусочек следа.
     void Particle()
     {
-        float4 a = PgInstances[streams.InstanceID * 3].V;
-        float turn = PgInstances[streams.InstanceID * 3 + 2].V.x;
-        streams.PgData = PgInstances[streams.InstanceID * 3 + 1].V;
-        float s = sin(turn);
-        float c = cos(turn);
-        float2 p = streams.Position.xy;
-        p = float2(p.x * c - p.y * s, p.x * s + p.y * c) * a.w;
+        uint at = streams.InstanceID * 4;
+        float4 a = PgInstances[at].V;
+        float4 way = PgInstances[at + 3].V;
+        streams.PgData = PgInstances[at + 1].V;
+        streams.PgFrame = PgInstances[at + 2].V;
+        float s = sin(way.w);
+        float c = cos(way.w);
+        float3 p = streams.Position.xyz;
+        streams.skinningBlendMatrix = float4x4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+        if (PgResident.y > 1.5f && PgResident.y < 2.5f)
+        {
+            p = float3(p.x * c + p.z * s, p.y, p.z * c - p.x * s);
+            p = float3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
+            streams.PositionWS = float4(a.xyz + p * a.w, 1);
+            return;
+        }
         float3 right = float3(View[0][0], View[1][0], View[2][0]);
         float3 up = float3(View[0][1], View[1][1], View[2][1]);
-        streams.skinningBlendMatrix = float4x4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
-        streams.PositionWS = float4(a.xyz + right * p.x + up * p.y, 1);
+        float stretch = length(way.xyz);
+        float wide = a.w;
+        float tall = a.w;
+        if (stretch > 0.0001f)
+        {
+            up = way.xyz / stretch;
+            float3 side = cross(up, Eye.xyz - a.xyz);
+            right = side / max(length(side), 0.0001f);
+            tall = PgResident.y > 2.5f ? stretch : a.w + stretch;
+        }
+        else
+        {
+            p.xy = float2(p.x * c - p.y * s, p.x * s + p.y * c);
+            if (PgResident.y > 2.5f)
+            {
+                wide = 0;
+            }
+            else if (PgResident.y > 0.5f)
+            {
+                right = float3(1, 0, 0);
+                up = float3(0, 0, 1);
+            }
+        }
+        streams.PositionWS = float4(a.xyz + right * (p.x * wide) + up * (p.y * tall), 1);
     }
 
     override stage void PreTransformPosition()
     {
         base.PreTransformPosition();
+        streams.PgFrame = float4(0, 0, 1, 1);
         if (PgResident.x > 2.5f)
         {
             Particle();

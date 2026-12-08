@@ -230,7 +230,7 @@ class InspectorPanel(QScrollArea):
         for i in ids:
             own = _at(records[i], path)
             changes[i] = replaced(records[i], path, _only_changed(old, value, own) if _is_vector(own) and _is_vector(old) and len(own) == len(old) == len(value) else value)
-        single = isinstance(value, list) and not _is_vector(value)         # список событий: каждая правка — своя отмена
+        single = isinstance(value, list) and all(isinstance(v, dict) for v in value)       # список событий: каждая правка — своя отмена
         self.doc.edit(f"change {path[-1]}", self.section, changes, None if single else self._merge_key((tuple(ids), path)))
 
     def _apply_set(self, ids, path, values):

@@ -1,0 +1,123 @@
+using PG.Emitters;
+using Stride.Core.Mathematics;
+using Stride.Engine;
+using Stride.Graphics;
+using Stride.Rendering;
+using Stride.Rendering.ComputeEffect;
+using Buffer = Stride.Graphics.Buffer;
+
+namespace PG.Rendering.Views;
+
+/// <summary>Поля шейдера PgParticles.</summary>
+public static class PgParticlesKeys
+{
+    public static readonly ValueParameterKey<Vector4> Clock = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Play = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Form = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Motion = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Sizes = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> AxisX = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> AxisY = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> AxisZ = ParameterKeys.NewValue<Vector4>();
+    public static readonly ObjectParameterKey<Buffer> Places = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Shades = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Particles = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Orders = ParameterKeys.NewObject<Buffer>();
+}
+
+/// <summary>Частицы на видеокарте: снег, дождь, искры сотнями тысяч. В памяти только список живых, поэтому они ни обо что не ударяются.</summary>
+public sealed class GpuParticles : ParticlePart, IParticles
+{
+    private const int GroupSize = 64, History = 64;
+
+    private readonly ParticleSettings look;
+    private readonly int count;
+    private readonly Buffer places, shades;
+    private readonly System.Numerics.Vector4[] trail = new System.Numerics.Vector4[History];
+    private readonly List<(float Time, Vector3 Place)> past = [];
+    private ComputeEffectShader? shader;
+    private Matrix place;
+    private float time;
+
+    public GpuParticles(GraphicsDevice device, Scene scene, ParticleSettings look, ParticleStyle style, Mesh mesh, Material material) : base(device, scene, style, mesh, material)
+    {
+        this.look = look;
+        count = (int)Math.Clamp(look.Rate > 0 ? MathF.Ceiling(look.Rate * look.Life) : look.Burst, 1, ParticleSettings.MostOnGpu);
+        places = Buffer.New<System.Numerics.Vector4>(device, History, BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Dynamic);
+        // цвета по жизни, за ними размеры
+        var colors = look.Colors.Values.Concat(Enumerable.Range(0, Ramp.Steps).Select(i => new System.Numerics.Vector4(look.Sizes.At(i / (Ramp.Steps - 1f))))).ToArray();
+        shades = Buffer.New(device, colors, BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Immutable);
+    }
+
+    /// <summary>Дальше этого от источника частица не улетит.</summary>
+    private float Reach => look.Radius + MathF.Abs(look.Speed) * look.Life + .5f * MathF.Abs(look.Gravity) * look.Life * look.Life + 2 * MathF.Abs(look.Turbulence) + look.Size * look.Sizes.Top;
+
+    public bool Over { get; private set; }
+
+    public void Restart()
+    {
+        time = 0;
+        past.Clear();
+    }
+
+    public void Hide() => Shown = false;
+
+    /// <summary>Перед кадром: где источник и сколько прошло времени.</summary>
+    public void Step(in Matrix at, float delta)
+    {
+        (place, time) = (at, time + delta);
+        Over = !look.Loop && time > (look.Rate > 0 ? look.Duration : 0) + look.Life;
+        Shown = !Over;
+        if (Over) return;
+        if (delta > 0 || past.Count == 0) past.Add((time, at.TranslationVector));
+        while (past.Count > 2 && past[1].Time < time - look.Life) past.RemoveAt(0);
+        Vector3 low = at.TranslationVector, high = low;
+        int near = past.Count - 1;
+        for (int i = 0; i < History; i++)
+        {
+            float when = time - look.Life * i / (History - 1);
+            while (near > 0 && past[near].Time > when) near--;
+            var (a, b) = (past[near], past[Math.Min(near + 1, past.Count - 1)]);
+            float part = b.Time > a.Time ? Math.Clamp((when - a.Time) / (b.Time - a.Time), 0, 1) : 0;
+            var p = Vector3.Lerp(a.Place, b.Place, part);
+            trail[i] = new(p.X, p.Y, p.Z, 0);
+            (low, high) = (Vector3.Min(low, p), Vector3.Max(high, p));
+        }
+        float reach = Reach * (1 + Math.Max(at.Row1.Length(), Math.Max(at.Row2.Length(), at.Row3.Length())));
+        Around(low - new Vector3(reach), high + new Vector3(reach));
+    }
+
+    protected override void Fill(RenderDrawContext context)
+    {
+        var commands = context.CommandList;
+        var particles = Table(count);
+        Orders.SetData(commands, (ReadOnlySpan<uint>)[(uint)Corners, 0, 0, 0, 0]);
+        places.SetData(commands, (ReadOnlySpan<System.Numerics.Vector4>)trail);
+        shader ??= new ComputeEffectShader(context.RenderContext) { ShaderSourceName = "PgParticles", ThreadNumbers = new Int3(GroupSize, 1, 1) };
+        var to = shader.Parameters;
+        float form = look.Shape switch { EmitterShape.Sphere or EmitterShape.Hemisphere => 1, EmitterShape.Box or EmitterShape.Edge => 2, _ => 0 };
+        to.Set(PgParticlesKeys.Clock, new Vector4(time, look.Rate, count, look.Life));
+        to.Set(PgParticlesKeys.Play, new Vector4(look.Duration, look.Loop ? 1 : 0, History, look.LifeSpread));
+        to.Set(PgParticlesKeys.Form, new Vector4(form, look.Radius, look.Angle, look.Spin));
+        to.Set(PgParticlesKeys.Motion, new Vector4(look.Speed * (1 - look.SpeedSpread), look.Speed, look.Gravity, look.Drag));
+        to.Set(PgParticlesKeys.Sizes, new Vector4(look.Size, look.Look == ParticleShape.Stretched ? look.Stretch : 0, look.Turbulence, look.SizeSpread));
+        to.Set(PgParticlesKeys.AxisX, place.Row1);
+        to.Set(PgParticlesKeys.AxisY, place.Row2);
+        to.Set(PgParticlesKeys.AxisZ, place.Row3);
+        to.Set(PgParticlesKeys.Places, places);
+        to.Set(PgParticlesKeys.Shades, shades);
+        to.Set(PgParticlesKeys.Particles, particles);
+        to.Set(PgParticlesKeys.Orders, Orders);
+        shader.ThreadGroupCounts = new Int3((count + GroupSize - 1) / GroupSize, 1, 1);
+        shader.Draw(context);
+        commands.ResourceBarrierTransition(Orders, BarrierLayout.IndirectArgument);
+        commands.ResourceBarrierTransition(particles, BarrierLayout.ShaderResource);
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        places.Dispose();
+        shades.Dispose();
+    }
+}

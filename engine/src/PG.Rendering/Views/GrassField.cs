@@ -108,7 +108,7 @@ public sealed class GrassField : IndirectPart, IDisposable
         to.Set(PgGrassKeys.Eye, new Vector4(eye, look.Distance));
         to.Set(PgGrassKeys.Area, new Vector4(MathF.Floor((eye.X - look.Distance) / step), MathF.Floor((eye.Z - look.Distance) / step), cells, step));
         to.Set(PgGrassKeys.Land, new Vector4(center, grid!.Size));
-        to.Set(PgGrassKeys.Grid, new Vector4(grid.Side, look.Layer - 1, MostTufts, culling.HidesSomeone ? 1 : 0));
+        to.Set(PgGrassKeys.Grid, new Vector4(grid.Side, look.Layer - 1, MostTufts, culling.HidesFrom(view) ? 1 : 0));
         to.Set(PgGrassKeys.Look, new Vector4(look.Height, look.Width, (float)(context.RenderContext.Time.Total.TotalSeconds % 3600), look.Wind));
         to.Set(PgGrassKeys.Heights, heights!);
         to.Set(PgGrassKeys.Paint, paint!);

@@ -1,6 +1,6 @@
 """Компонент в «Свойствах», как в Unity: стрелка, значок, выключатель, название, меню «⋮»."""
 from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtWidgets import QCheckBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QCheckBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
 from ...core import schema
 from ...kit import call, tr
@@ -111,15 +111,15 @@ class ComponentCard(QFrame):
 
     def _ready(self, ready):
         """Кнопки готовых наборов значений: «День», «Закат»…"""
-        row = QHBoxLayout()
-        row.setSpacing(6)
-        for name, values in ready.items():
+        grid, columns = QGridLayout(), 3 if len(ready) > 4 else 4
+        grid.setSpacing(6)
+        for n, (name, values) in enumerate(ready.items()):
             button = QPushButton()
             button.setObjectName("ready")
             call(button.setText, tr(f"ready.{name}"))
             button.clicked.connect(lambda _=False, v=values: self.ready_set.emit(self.group.path, v))
-            row.addWidget(button)
-        return row
+            grid.addWidget(button, n // columns, n % columns)
+        return grid
 
     def _fields(self, context):
         self.form, self.headers = QFormLayout(), []

@@ -44,12 +44,12 @@ public readonly struct ObjectLink
         if (Has<T>()) Entity.GetComponent<T>() = value;
     }
 
+    internal string Id => id is { Length: > 0 } ? id : World.Current?.IdOf(Entity) ?? "";
+
     /// <summary>Включить или выключить объект вместе с детьми: <c>panel.SetActive(true)</c>. Сработает в конце кадра.</summary>
     public void SetActive(bool on)
     {
-        if (World.Current is not { } world) return;
-        var target = id is { Length: > 0 } ? id : world.IdOf(Entity);
-        if (target.Length > 0) world.AskActive(target, on);
+        if (Id is { Length: > 0 } target) World.Current?.AskActive(target, on);
     }
 
     /// <summary>Включён ли: сам и все его родители.</summary>

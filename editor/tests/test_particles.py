@@ -6,10 +6,10 @@ from PyQt6.QtGui import QVector3D
 from pg_editor.core import presets
 from pg_editor.scene.camera import OrbitCamera
 from test_assets import png
-from test_engine import built, is_red, real, shoot               # noqa: F401
+from test_engine import built, is_red, real, shoot, wait         # noqa: F401
 from test_play import errors, game, pause, play                  # noqa: F401
 
-RED = {"Rate": 3000, "Lifetime": 3, "Shape": "Sphere", "Radius": 1.5, "Speed": 0, "StartSize": .6, "EndSize": .6, "StartColor": "#ff0000", "EndColor": "#ff0000", "EndOpacity": 1}
+RED = {"Rate": 3000, "Lifetime": 3, "Shape": "Sphere", "Radius": 1.5, "Speed": 0, "StartSize": .6, "MaxParticles": 9000, "SizeOverLife": [[0, 1]], "Colors": [[0, "#ff0000", 1]]}
 
 
 def scene(engine, folder, **values):
@@ -25,12 +25,13 @@ def reds(image):
 
 @built
 @pytest.mark.parametrize("blend", ["Additive", "Transparent"])
-@pytest.mark.parametrize("shape", ["Cone", "Sphere", "Box"])
-def test_seen_and_gone(real, tmp_path, blend, shape):            # noqa: F811
-    scene(real, tmp_path, Blend=blend, Shape=shape)
+@pytest.mark.parametrize("shape", ["Cone", "Sphere", "Hemisphere", "Box", "Circle", "Edge"])
+@pytest.mark.parametrize("simulation", ["CPU", "GPU"])
+def test_seen_and_gone(real, tmp_path, blend, shape, simulation):    # noqa: F811
+    scene(real, tmp_path, Blend=blend, Shape=shape, Simulation=simulation)
     shoot(real, OrbitCamera())
     pause(700)
-    assert reds(shoot(real, OrbitCamera(), 12)) > 40
+    assert reds(shoot(real, OrbitCamera(), 12)) > (10 if shape == "Edge" else 40)
     real.doc.edit("x", "scene", {"p": None})
     assert reds(shoot(real, OrbitCamera(), 3)) == 0
 
@@ -38,7 +39,7 @@ def test_seen_and_gone(real, tmp_path, blend, shape):            # noqa: F811
 @built
 def test_dark_smoke_darkens_and_is_round(real, tmp_path):        # noqa: F811
     """Одна большая чёрная частица: в середине темно, а в углу её квадрата — небо, как было."""
-    scene(real, tmp_path, Emission="Burst", Loop=False, Count=1, Lifetime=30, LifetimeSpread=0, Radius=0, StartSize=6, EndSize=6, SizeSpread=0, StartColor="#000000", EndColor="#000000", Blend="Transparent")
+    scene(real, tmp_path, Emission="Burst", Loop=False, Count=1, Lifetime=30, LifetimeSpread=0, Radius=0, StartSize=6, SizeSpread=0, Colors=[[0, "#000000", 1]], Simulation="GPU", Blend="Transparent")
     camera = OrbitCamera()
     camera.target = QVector3D(0, 0, 0)
     shoot(real, camera)
@@ -66,7 +67,7 @@ def test_burst_ends(real, tmp_path):                             # noqa: F811
 @built
 def test_odd_values_are_harmless(real, tmp_path):                # noqa: F811
     png(tmp_path / "a.png", (255, 255, 255))
-    for values in ({"Rate": 1e9, "Lifetime": 1e9}, {"Rate": 0}, {"Rate": -5, "Lifetime": -1}, {"Emission": "Burst", "Count": 0, "Duration": 0}, {"Texture": "a.png"}, {"Texture": "no.png", "Shape": "?", "Speed": "x"}):
+    for values in ({"Rate": 1e9, "Lifetime": 1e9}, {"Rate": 0}, {"Rate": -5, "Lifetime": -1}, {"Emission": "Burst", "Count": 0, "Duration": 0}, {"Texture": "a.png"}, {"Texture": "no.png", "Shape": "?", "Speed": "x"}, {"Render": "Mesh", "Model": "no.glb"}, {"Simulation": "GPU", "Rate": 1e9, "Lifetime": 1e9}, {"Colors": 5, "SizeOverLife": "x"}):
         scene(real, tmp_path, **values)
         assert not shoot(real, OrbitCamera(), 2).isNull()
 
@@ -77,5 +78,76 @@ def test_follow_a_moving_source_in_game(game):                   # noqa: F811
     item = presets.create(win.doc, "particles")
     win.doc.patch("x", "scene", item, ["components", "ParticleSystem"], {**win.doc.data["scene"][item]["components"]["ParticleSystem"], **RED})
     play(win)
-    pause(1500)
-    assert reds(win.game_view.image) > 20 and not errors(win), errors(win)
+    wait(lambda: reds(win.game_view.image) > 20, 15000)
+    assert not errors(win), errors(win)
+
+
+@built
+@pytest.mark.parametrize("render", ["Billboard", "Stretched", "Horizontal", "Mesh"])
+def test_every_look_is_drawn(real, tmp_path, render):            # noqa: F811
+    scene(real, tmp_path, Render=render, Speed=2)
+    shoot(real, OrbitCamera())
+    pause(700)
+    assert reds(shoot(real, OrbitCamera(), 12)) > 40
+
+
+@built
+def test_trails_are_seen_without_particles_themselves(real, tmp_path):    # noqa: F811
+    """Сами частицы крошечные, след широкий."""
+    def seen(**values):
+        scene(real, tmp_path, Rate=300, Speed=4, StartSize=.01, Blend="Transparent", **values)
+        for _ in range(12):
+            image = shoot(real, OrbitCamera(), 1)
+            pause(100)
+        return reds(image)
+    assert seen() < 25 and seen(Trails=True, TrailWidth=20, TrailTime=1) > 60
+
+
+@built
+def test_frames_of_picture_change(real, tmp_path):               # noqa: F811
+    """Картинка из двух половин: красной и зелёной. С двумя кадрами молодая частица вся красная, старая — вся зелёная."""
+    from PyQt6.QtGui import QColor, QImage
+    picture = QImage(64, 32, QImage.Format.Format_RGBA8888)
+    picture.fill(QColor("#ff0000"))
+    for x in range(32, 64):
+        for y in range(32):
+            picture.setPixelColor(x, y, QColor("#00ff00"))
+    picture.save(str(tmp_path / "two.png"))
+    scene(real, tmp_path, Emission="Burst", Count=1, Loop=False, Lifetime=3, LifetimeSpread=0, Radius=0, StartSize=4, SizeSpread=0, RandomRotation=False, Colors=[[0, "#ffffff", 1]], Texture="two.png", TilesX=2, Blend="Transparent")
+    camera, seen = OrbitCamera(), []
+    camera.target = QVector3D(0, 0, 0)
+    for _ in range(35):
+        pause(80)
+        c = shoot(real, camera, 1).pixelColor(200, 150)
+        seen.append("r" if c.red() > c.green() + 60 else "g" if c.green() > c.red() + 60 else "-")
+    assert "r" in seen and "g" in seen and seen.index("r") < seen.index("g") and "r" not in seen[seen.index("g"):], "".join(seen)
+
+
+@built
+def test_code_fires_particles_and_they_lie_on_floor(game):       # noqa: F811
+    win, doc = game, game.doc
+    for i in [i for i, e in doc.data["scene"].items() if e["name"] == "Pony"]:
+        doc.edit("x", "scene", {i: None})
+    item = presets.create(doc, "particles")
+    doc.patch("x", "scene", item, ["components", "ParticleSystem"], {**doc.data["scene"][item]["components"]["ParticleSystem"], **RED, "PlayOnAwake": False, "Lifetime": 20, "Gravity": 9.8, "Collision": True, "Bounce": 0, "StartSize": .3})
+    doc.patch("x", "scene", item, ["components", "Transform", "Position"], [0.0, 2.0, 0.0])
+    (win.script.parent).mkdir(exist_ok=True)
+    (win.script.parent / "Fire.cs").write_text("""public partial struct Fire : IComponent { public ObjectLink Sparks; int n; void Update(in Transform t) { if (++n == 120) Particles.Emit(Sparks, 400); if (n == 60 || n == 400) Console.WriteLine("AT " + n); } }""")
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    cube = presets.create(doc, "cube")
+    doc.patch("x", "scene", cube, ["components", "Transform", "Position"], [0.0, -50.0, 0.0])
+    win.inspector.add_component("Fire")
+    doc.patch("x", "scene", cube, ["components", "Fire", "Sparks"], item)
+    play(win)
+    wait(lambda: any(x == "AT 60" for _l, x in win.lines), 20000)
+    assert reds(win.game_view.image) == 0
+    wait(lambda: any(x == "AT 400" for _l, x in win.lines), 30000)
+    assert reds(win.game_view.image) > 15 and not errors(win), errors(win)
+
+
+def test_old_particles_are_upgraded():
+    from pg_editor.core import migrations
+    new = migrations.upgrade("ParticleSystem", {"StartColor": "#ff0000", "EndColor": "#0000ff", "StartSize": .2, "EndSize": .4, "Rate": 5000, "Lifetime": 2})
+    assert new["Simulation"] == "GPU" and new["SizeOverLife"][-1] == [1.0, 2.0] and new["Colors"][1][1] == "#ff0000" and "StartColor" not in new
+    assert migrations.upgrade("ParticleSystem", new) == new

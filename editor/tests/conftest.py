@@ -1,10 +1,13 @@
 """Тесты не трогают настоящие настройки и ничего не показывают на экране."""
+import atexit
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 
 _box = tempfile.mkdtemp(prefix="pg-tests-")
+atexit.register(shutil.rmtree, _box, ignore_errors=True)
 for name in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
     os.environ[name] = _box
 os.environ["QT_QPA_PLATFORM"] = "offscreen"

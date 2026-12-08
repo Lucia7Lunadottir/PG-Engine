@@ -350,8 +350,19 @@ public readonly struct CameraCone(Matrix view, float fieldOfView, float aspect, 
 
     private readonly float tanY = MathF.Tan(MathUtil.DegreesToRadians(fieldOfView) / 2);
 
+    /// <summary>Взгляды из отражений.</summary>
+    public CameraCone[]? Others { get; init; }
+
     /// <summary>part — какую долю высоты экрана занимает.</summary>
     public bool Sees(Vector3 at, float radius, out float part)
+    {
+        if (SeesItself(at, radius, out part)) return true;
+        for (int i = 0; i < (Others?.Length ?? 0); i++)
+            if (Others![i].SeesItself(at, radius, out part)) return true;
+        return false;
+    }
+
+    private bool SeesItself(Vector3 at, float radius, out float part)
     {
         float x = at.X * view.M11 + at.Y * view.M21 + at.Z * view.M31 + view.M41;
         float y = at.X * view.M12 + at.Y * view.M22 + at.Z * view.M32 + view.M42;
