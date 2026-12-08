@@ -10,6 +10,7 @@ public sealed class ClipPlayer
     private float nowTime, beforeTime, nowRate, beforeRate, blend, left;
 
     public ClipRange Clip => now;
+    public ClipRange Before => before;
 
     /// <summary>Что прошёл клип за последний шаг, в его долях.</summary>
     public (float From, float To) Passed { get; private set; }

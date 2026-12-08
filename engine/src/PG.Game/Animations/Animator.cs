@@ -13,6 +13,9 @@ public sealed class AnimatorParameters
     /// <summary>Текущие значения: их обновляет движок.</summary>
     internal Dictionary<string, float> Now { get; } = [];
 
+    /// <summary>Куда тянутся кости.</summary>
+    public BoneGoals Goals { get; } = new();
+
     /// <summary>Состояние основного слоя.</summary>
     public string State { get; set; } = "";
 
@@ -70,6 +73,15 @@ public struct Animator : IComponent
         if (layer >= 0 && layer < LayerCount) Parameters.Weights[layer] = Math.Clamp(weight, 0, 1);
     }
 
+    /// <summary>Дотянуться костью (копытом, рукой) до точки мира. Держится, пока не позовёшь Release.</summary>
+    public readonly void Reach(string bone, System.Numerics.Vector3 point, float weight = 1) => Parameters?.Goals.Reach(bone, point, weight);
+
+    /// <summary>Повернуть кость (голову) к точке мира, но не дальше limit градусов. Держится, пока не позовёшь Release.</summary>
+    public readonly void LookAt(string bone, System.Numerics.Vector3 point, float weight = 1, float limit = 70) => Parameters?.Goals.Look(bone, point, weight, limit);
+
+    /// <summary>Кость снова слушается только анимации.</summary>
+    public readonly void Release(string bone) => Parameters?.Goals.Release(bone);
+
     public readonly void SetTrigger(string name) => Parameters?.Set(name, 1);
     public readonly float GetFloat(string name) => Parameters?.Get(name) ?? 0;
     public readonly bool GetBool(string name) => GetFloat(name) > .5f;
@@ -117,7 +129,14 @@ public static class Animators
 {
     public const string Name = "Animator";
 
-    public static void AddTo(GameCode code) => code.Add(new GameComponent(Name, typeof(Animator),
+    public static void AddTo(GameCode code)
+    {
+        code.Add(new GameComponent(Name, typeof(Animator),
         (entity, _) => { if (!entity.HasComponent<Animator>()) entity.AddComponent(new Animator { Parameters = new AnimatorParameters() }); },
-        entity => entity.RemoveComponent<Animator>()));
+            entity => entity.RemoveComponent<Animator>()));
+        code.Add(new GameComponent("FootIK", typeof(FootIK), (entity, c) => entity.AddComponent(new FootIK
+        {
+            Feet = c.Text("Feet", ""), Hips = c.Text("Hips", ""), Weight = Math.Clamp(c.Float("Weight", 1), 0, 1), Reach = Math.Max(.01f, c.Float("Reach", .4f)),
+        }), entity => entity.RemoveComponent<FootIK>()));
+    }
 }

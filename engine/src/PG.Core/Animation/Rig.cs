@@ -57,7 +57,7 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
     /// <summary>
     /// Смешать слои прямо по костям: рука машет, пока ноги идут. Слой меняет только те кости, которые есть в его клипах и маске.
     /// </summary>
-    public void Mix(IReadOnlyList<MixLayer> layers, Span<Matrix4x4> result)
+    public void Mix(IReadOnlyList<MixLayer> layers, Span<Matrix4x4> result, Action<BonePose>? correct = null)
     {
         var locals = RestLocals();
         var turns = new Quaternion[nodes.Count];
@@ -96,7 +96,7 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
                 if (moved[i] > 1e-4f) locals[i].Position = Vector3.Lerp(locals[i].Position, moves[i] / moved[i], Math.Min(1, moved[i]) * layer.Weight);
             }
         }
-        Solve(locals, result);
+        Solve(locals, result, correct);
     }
 
     /// <summary>Названия костей, от корня к концам.</summary>
@@ -121,7 +121,7 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
     private Local[] RestLocals() =>
         nodes.Select(n => new Local { Position = n.Position, Rotation = n.Rotation, Scale = n.Scale }).ToArray();
 
-    private void Solve(Local[] locals, Span<Matrix4x4> result)
+    private void Solve(Local[] locals, Span<Matrix4x4> result, Action<BonePose>? correct = null)
     {
         var world = new Matrix4x4[nodes.Count];
         for (int i = 0; i < world.Length; i++)
@@ -130,6 +130,7 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
                       * Matrix4x4.CreateTranslation(locals[i].Position);
             world[i] = local * (nodes[i].Parent < 0 ? adjust : world[nodes[i].Parent]);
         }
+        correct?.Invoke(new BonePose(nodes, Find, world));
         for (int i = 0; i < bones.Count; i++) result[i] = bones[i].Bind * world[bones[i].Node];
     }
 

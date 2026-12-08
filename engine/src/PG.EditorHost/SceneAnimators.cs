@@ -27,6 +27,9 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         public SkinPose? Pose;
         public BatchedModel? Model;
         public ControllerActor? Controller;
+        public Action<BonePose>? Correct;
+        public readonly MixLayer[] Mix = [new()];
+        public Matrix4x4[] Bones = [];
         public Friflo.Engine.ECS.Entity Entity;
         public Vector3? Place;
         public float Air, Speed;
@@ -121,11 +124,39 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         {
             var parameters = actor.Entity.GetComponent<Animator>().Parameters;
             controller.Feed(parameters, actor.Entity, world.Input);
-            controller.Step(actor.Model!, parameters, delta);
+            controller.Step(actor.Model!, parameters, delta, Correction(actor, delta));
             return;
         }
         Choose(actor, actor.Entity, delta);
         Show(actor, actor.Pose!, delta);
+        if (Correction(actor, delta) is { } correct) ShowCorrected(actor, actor.Pose!, correct);
+    }
+
+    private float frame;
+
+    /// <summary>Что поправить в позе; null — нечего, и позу считает видеокарта.</summary>
+    private Action<BonePose>? Correction(Actor actor, float delta)
+    {
+        var goals = actor.Entity.GetComponent<Animator>().Parameters.Goals;
+        if (code is null || !goals.Any && !actor.Entity.HasComponent<FootIK>()) return null;
+        frame = delta;
+        return actor.Correct ??= pose => goals.Apply(pose, actor.Entity, world.Physics, frame);
+    }
+
+    private static void ShowCorrected(Actor actor, SkinPose pose, Action<BonePose> correct)
+    {
+        var (p, clips) = (actor.Player, actor.Mix[0].Clips);
+        clips.Clear();
+        void Add(ClipRange range, float frame, float weight)
+        {
+            int i = Array.IndexOf(actor.Ranges, range);
+            if (i >= 0 && weight > 0 && actor.Clips[i] is { } clip) clips.Add((clip, (frame - range.First) / Math.Max(1, range.Frames - 1), weight));
+        }
+        Add(p.Clip, p.Frame, 1 - p.Fade);
+        Add(p.Before, p.FrameBefore, p.Fade);
+        if (actor.Bones.Length != pose.Bank.Bones) actor.Bones = new Matrix4x4[pose.Bank.Bones];
+        pose.Bank.Rig.Mix(actor.Mix, actor.Bones, correct);
+        pose.ShowMixed(actor.Bones);
     }
 
     private static void Choose(Actor actor, Friflo.Engine.ECS.Entity entity, float delta)

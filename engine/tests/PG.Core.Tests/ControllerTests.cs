@@ -172,6 +172,57 @@ public sealed class ControllerTests
         }
     }
 
+    /// <summary>Нога: бедро в (0,2,0), колено чуть вперёд, копыто в (0,0,0), на нём палец.</summary>
+    private static Matrix4x4[] Leg(Action<BonePose> correct)
+    {
+        RigNode Node(string name, int parent, Vector3 at) => new(name, parent, at, Quaternion.Identity, Vector3.One, true);
+        var rig = new Rig([Node("Hip", -1, new(0, 2, 0)), Node("Knee", 0, new(0, -1, -.1f)), Node("Foot", 1, new(0, -1, .1f)), Node("Toe", 2, new(0, 0, -.2f)), Node("Tail", 0, new(0, 0, 1))],
+                          Enumerable.Range(0, 5).Select(i => new RigBone(i, Matrix4x4.Identity)).ToList(), Matrix4x4.Identity);
+        var bones = new Matrix4x4[5];
+        rig.Mix([new MixLayer()], bones, correct);
+        return bones;
+    }
+
+    [Theory]
+    [InlineData(0, .5f, 0)]
+    [InlineData(.3f, .4f, -.6f)]
+    [InlineData(0, 0, 0)]
+    public void LegReachesThePoint(float x, float y, float z)
+    {
+        var bones = Leg(p => p.Reach("Foot", new Vector3(x, y, z), 1));
+        Assert.True((bones[2].Translation - new Vector3(x, y, z)).Length() < .01f, bones[2].Translation.ToString());
+        Assert.Equal(1.005f, (bones[1].Translation - bones[0].Translation).Length(), 2);        // кости не растянулись
+        Assert.Equal(1.005f, (bones[2].Translation - bones[1].Translation).Length(), 2);
+        Assert.True((bones[3].Translation - bones[2].Translation - new Vector3(0, 0, -.2f)).Length() < .001f);      // копыто не повернулось
+        Assert.True(bones[1].Translation.Z < Vector3.Lerp(bones[0].Translation, bones[2].Translation, .5f).Z);      // колено гнётся в свою сторону
+    }
+
+    [Fact]
+    public void FarPointOnlyStretchesTheLeg()
+    {
+        var foot = Leg(p => p.Reach("Foot", new Vector3(0, -9, 0), 1))[2].Translation;
+        Assert.True(float.IsFinite(foot.Y) && foot.Y is < .05f and > -.05f, foot.ToString());
+        Leg(p =>
+        {
+            p.Reach("Hip", default, 1);         // выше никого нет
+            p.Reach("Nope", default, 1);
+            p.Look("Nope", default, default, 1, 1);
+        });
+    }
+
+    [Theory]
+    [InlineData(3, 90)]
+    [InlineData(.5f, 28.6f)]
+    public void HeadLooksAtThePointWithinTheLimit(float limit, float degrees)
+    {
+        var bones = Leg(p => p.Look("Foot", bonesRight, -Vector3.UnitZ, 1, limit));
+        var way = Vector3.Normalize(bones[3].Translation - bones[2].Translation);
+        Assert.Equal(degrees, MathF.Acos(Math.Clamp(-way.Z, -1, 1)) * 180 / MathF.PI, 0);
+        Assert.True(way.X > 0);
+    }
+
+    private static readonly Vector3 bonesRight = new(5, 0, 0);
+
     [Fact]
     public void LayerMovesOnlyItsBones()
     {

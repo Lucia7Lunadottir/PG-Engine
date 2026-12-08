@@ -149,3 +149,36 @@ def test_blend_shape_slider_changes_the_model(game, tmp_path, pole):            
     pause(500)
     assert abs(red_width(win.game_view.image) - thin) <= 12
     assert not errors(win), errors(win)
+
+
+@blender
+@built
+@pytest.mark.parametrize("looks", [True, False])
+def test_code_turns_the_bone(game, tmp_path, pole, looks):                       # noqa: F811
+    """animator.LookAt кладёт столб набок; без него он стоит."""
+    win = game
+    shutil.copy(pole, tmp_path / "Models/Pole.glb")
+    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+        win.doc.edit("x", "scene", {item: None})
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    call = 'animator.LookAt("Bone", t.Position + new Vector3(0, 50, 0), 1, 80);' if looks else ""
+    (tmp_path / "Scripts/Gaze.cs").write_text("public partial struct Gaze : IComponent { void Update(ref Animator animator, ref Transform t) { %s } }" % call)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    assert not errors(win), errors(win)
+    win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
+    for name in ("Animator", "Gaze"):
+        win.inspector.add_component(name)
+    play(win)
+    wait(lambda: red_width(win.game_view.image) > 0)
+    pause(600)
+    image = win.game_view.image
+    ys = [y for y in range(0, image.height(), 4) for x in range(0, image.width(), 4) if (c := image.pixelColor(x, y)).red() > 70 and c.green() < c.red() / 2]
+    assert not errors(win), errors(win)
+    assert ys
+    sizes[looks] = max(ys) - min(ys)
+    if len(sizes) == 2:
+        assert sizes[False] > sizes[True] * 1.3, sizes
+
+
+sizes = {}

@@ -89,14 +89,15 @@ public sealed class ControllerActor
     }
 
     // --- поза ------------------------------------------------------------------------------------------
-    public void Step(BatchedModel model, AnimatorParameters parameters, float delta)
+    /// <summary>correct — поправить позу: ноги на земле, взгляд. null — не надо.</summary>
+    public void Step(BatchedModel model, AnimatorParameters parameters, float delta, Action<BonePose>? correct)
     {
         player.Step(delta);
         for (int i = 0; i < player.Controller.Parameters.Count; i++) parameters.Remember(player.Controller.Parameters[i].Name, player.Values[i]);
         if (player.Controller.Layers.Count == 0) return;
         if (player.StateOf(0) >= 0) parameters.State = player.Controller.Layers[0].States[player.StateOf(0)].Name;
         Collect(model.Pose.Bank.Rig);
-        if (mix.Count > 1 || mix[0].Clips.Count > OnCard) Mixed(model.Pose);
+        if (correct is not null || mix.Count > 1 || mix[0].Clips.Count > OnCard) Mixed(model.Pose, correct);
         else Simple(model.Pose);
         ShowFace(model);
     }
@@ -138,10 +139,10 @@ public sealed class ControllerActor
         (pose.Frames, pose.FrameWeights) = (frames, weights);
     }
 
-    private void Mixed(SkinPose pose)
+    private void Mixed(SkinPose pose, Action<BonePose>? correct)
     {
         if (bones.Length != pose.Bank.Bones) bones = new Matrix4x4[pose.Bank.Bones];
-        pose.Bank.Rig.Mix(mix, bones);
+        pose.Bank.Rig.Mix(mix, bones, correct);
         pose.ShowMixed(bones);
     }
 
