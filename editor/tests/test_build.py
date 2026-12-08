@@ -185,7 +185,7 @@ def test_whole_game_is_built_checked_and_rebuilt(game, tmp_path, monkeypatch):  
     inside = {p.name for p in (place / "Data").iterdir()}
     assert inside == {"Game.pgpack", "Shaders"} and not (place / "Engine/Game.dll").exists()        # ни сцен, ни кода снаружи
     secret = (place / "Data/Game.pgpack").read_bytes()
-    assert not any(word.encode() in secret for word in ("ПРИВЕТ", "Main", "Transform", "Assets"))
+    assert not any(word.encode() in secret for word in ("ПРИВЕТ", "Scenes/Main", "Transform", "MeshRenderer"))     # короткое слово в 64 МБ шифра встретится и случайно
     assert not [p for p in place.rglob("*") if any(w in p.name.lower() for w in ("stridevr", "openvr", "openxr"))]
     done = subprocess.run([place / "Моя игра", "--player", place / "Data", "--check"], capture_output=True, text=True, timeout=120, env={"PG_SILENT": "1", "HOME": str(tmp_path), "PATH": ""})
     assert done.returncode == 0 and "ПРИВЕТ" in done.stderr and "scene: Two" in done.stderr, done.stderr
