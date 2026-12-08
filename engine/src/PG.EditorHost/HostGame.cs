@@ -336,6 +336,8 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
 
     private LiveLight live = null!;
+    private SceneBaker? liveBaker;
+    private readonly List<BakeLamp> lamps = [];
     private double sceneChanged = double.NegativeInfinity;
     private int building;
 
@@ -345,8 +347,9 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     private void FollowLight()
     {
         if (baked.Realtime is not { } box) return;
-        var baker = new SceneBaker(SceneView, Assets, lands);
-        live.Light(baker.Lamps());
+        var baker = liveBaker ??= new SceneBaker(SceneView, Assets, lands);
+        baker.Lamps(lamps);
+        live.Light(lamps);
         double now = clock.Elapsed.TotalSeconds;
         if (baked.Changed) sceneChanged = now - Calm;
         baked.Changed = false;

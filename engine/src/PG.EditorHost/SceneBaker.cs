@@ -26,16 +26,15 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
     public static Vector3 SizeOf(ComponentReader c) => Vector3.Max(c.Vector("Size", new(20, 6, 20)), new Vector3(.5f));
 
     /// <summary>Только лампы: они движутся, и их надо спрашивать каждый кадр.</summary>
-    public List<BakeLamp> Lamps()
+    public void Lamps(List<BakeLamp> lamps)
     {
-        var lamps = new List<BakeLamp>();
+        lamps.Clear();
         foreach (var (id, record) in view.Records.With("Light"))
             if (view.Records.IsActive(id) && view.Find(id) is { } entity)
             {
                 entity.Transform.UpdateWorldMatrix();
                 lamps.Add(LampOf(new ComponentReader(record.Components["Light"]), entity.Transform.WorldMatrix.ToNumerics()));
             }
-        return lamps;
     }
 
     public BakeScene Collect()
