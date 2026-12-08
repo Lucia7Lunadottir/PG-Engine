@@ -22,12 +22,29 @@ internal sealed class CameraRig(CameraWorld world)
         Steer(c, follow, delta);
         var wanted = Place(c, home, follow, delta);
         position = wanted;
+        var before = rotation;
+        if (started && c.Rotation == RotationControl.RotationComposer && c.Position == PositionControl.OrbitalFollow) CarryAim();
         rotation = Aim(c, home, follow, seen, delta);
-        if (c.Position == PositionControl.PositionComposer && follow is { } framed) position = Frame(c, framed, delta);
+        if (c.Position == PositionControl.PositionComposer && follow is { } framed)
+        {
+            if (started) position = Swing(Ahead(c, framed.Position + c.LookOffset), before);
+            position = Frame(c, framed, delta);
+        }
+        (aimedYaw, aimedPitch) = (yaw, pitch);
         started = true;
         var eye = Confined(c, Unblocked(c, seen ?? follow, delta));
         return Finish(c, eye, seen ?? follow, delta);
     }
+
+    private float aimedYaw, aimedPitch;
+
+    /// <summary>Игрок повернул камеру: она едет вокруг цели по кругу. Запаздывает только за самой целью.</summary>
+    private Vector3 Swing(Vector3 target, Quaternion before) =>
+        target + Vector3.Transform(position - target, Quaternion.Normalize(rotation * Quaternion.Inverse(before)));
+
+    /// <summary>Орбита повернулась — взгляд поворачивается вместе с ней, а не догоняет.</summary>
+    private void CarryAim() =>
+        rotation = YawPitch(YawOf(rotation) + yaw - aimedYaw, Math.Clamp(PitchOf(rotation) + pitch - aimedPitch, -1.55f, 1.55f));
 
     /// <summary>LookAt пуст — смотрим на ту же цель. Кроме PositionComposer: она ездит, а не поворачивается.</summary>
     private static bool NeedsAim(VirtualCamera c) => c.Position is not PositionControl.PositionComposer;

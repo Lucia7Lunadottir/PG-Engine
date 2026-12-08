@@ -372,4 +372,27 @@ public class CameraTests
         var pose = Run(Director(new VirtualCamera("cam") { Follow = "pony", Offset = new(0, 3, 6), Binding = Binding.LockToTargetNoRoll }), 2);
         Assert.InRange(OnScreen(pose, new(30, 0, 5)).Length(), 0, .2f);
     }
+
+    /// <summary>Мышью камеру крутят вокруг героя: она едет по кругу и не срезает угол, даже если за героем запаздывает.</summary>
+    [Theory]
+    [InlineData(PositionControl.PositionComposer, RotationControl.PanTilt)]
+    [InlineData(PositionControl.OrbitalFollow, RotationControl.RotationComposer)]
+    [InlineData(PositionControl.ThirdPersonFollow, RotationControl.None)]
+    public void MouseMovesCameraInCircle(PositionControl position, RotationControl rotation)
+    {
+        var world = new CameraWorld(id => places.TryGetValue(id, out var p) ? p : null);
+        var director = new CameraDirector(world);
+        director.Use([new VirtualCamera("cam") { Follow = "pony", Position = position, Rotation = rotation, Damping = new(.5f), AimDamping = .5f, Distance = 3, Radius = 3, Shoulder = Vector3.Zero, VerticalArm = 0 }]);
+        for (int i = 0; i < 600; i++) director.Step(1f / 60);
+        var start = director.Step(1f / 60)!.Value;
+        world.Look = new(5, 0);
+        for (int i = 0; i < 36; i++)
+        {
+            var pose = director.Step(1f / 60)!.Value;
+            Assert.Equal(start.Position.Length(), pose.Position.Length(), 1);
+            Assert.True(Vector3.Dot(Forward(pose), Vector3.Normalize(-pose.Position)) > .99f, $"{i}: {pose}");
+        }
+        var end = director.Step(1f / 60)!.Value;
+        Assert.True(Vector3.Dot(Vector3.Normalize(start.Position with { Y = 0 }), Vector3.Normalize(end.Position with { Y = 0 })) < -.95f);      // полкруга
+    }
 }

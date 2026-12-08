@@ -42,7 +42,7 @@ public sealed class CharacterSystem : ISystem
             Dash(c, ref s, Vector3.Transform(-Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, body.Facing(t))), wish, delta);
             Jump(c, ref s, delta);
             motor.Move(entity, c, body, ref t, ref s, delta);
-            Turn(c, s, body, ref t, wish, delta);
+            Turn(c, ref s, body, ref t, wish, delta);
         }
     }
 
@@ -104,12 +104,29 @@ public sealed class CharacterSystem : ISystem
         (s.JumpWait, s.AirTime, s.Grounded) = (0, float.MaxValue, false);       // второй раз с воздуха не прыгнуть
     }
 
-    private static void Turn(in Character c, in CharacterState s, in CharacterBody body, ref Transform t, Vector3 wish, float delta)
+    private static void Turn(in Character c, ref CharacterState s, in CharacterBody body, ref Transform t, Vector3 wish, float delta)
     {
         float now = body.Facing(t), goal;
         if (c.View == PlayerView.First) goal = s.Yaw;
-        else if (wish.LengthSquared() > .01f) goal = now + MathF.IEEERemainder(MathF.Atan2(-wish.X, -wish.Z) - now, MathF.Tau) * Characters.Part(delta, c.TurnTime);
-        else return;
+        else if (wish.LengthSquared() <= .01f && MathF.Abs(s.TurnSpeed) < .02f) return;
+        else goal = now + Smooth(wish.LengthSquared() > .01f ? MathF.IEEERemainder(MathF.Atan2(-wish.X, -wish.Z) - now, MathF.Tau) : 0, ref s.TurnSpeed, c.TurnTime, delta);
         t.Rotation = body.Face(goal);
+    }
+
+    /// <summary>
+    /// Плавный поворот: разгоняется и тормозит, а не дёргается с места (критически затухающая пружина).
+    /// left — сколько осталось довернуть; возвращает, на сколько повернуть сейчас.
+    /// </summary>
+    private static float Smooth(float left, ref float speed, float time, float delta)
+    {
+        if (time <= 0)
+        {
+            speed = 0;
+            return left;
+        }
+        float omega = 2 / time, fade = MathF.Exp(-omega * delta);
+        float push = (speed - omega * left) * delta;
+        speed = (speed - omega * push) * fade;
+        return left - (left - push) * fade;
     }
 }

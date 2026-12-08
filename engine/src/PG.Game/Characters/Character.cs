@@ -48,7 +48,7 @@ public struct CharacterState : IComponent
     public float Yaw, Pitch;
 
     internal bool Started, RunToggled;
-    internal float AirTime, JumpWait, DashLeft, DashWait, Zoom, FieldOfView;
+    internal float AirTime, JumpWait, DashLeft, DashWait, Zoom, FieldOfView, TurnSpeed;
     internal Vector3 DashWay;
 }
 
