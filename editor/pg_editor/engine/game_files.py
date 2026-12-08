@@ -1,15 +1,22 @@
 """Складывает собранную игру: движок, файлы игры, настройки. Идёт в стороне от окна."""
 import json
 from pathlib import Path
+import secrets
 import shutil
 import struct
+import subprocess
 
 from ..core import build_settings as settings
+from . import windows_icon
 
 EXE, HOST = "PG.EditorHost", b"PG.EditorHost.dll"
 ROOM = 1024                     # столько места под имя оставил сам .NET
 USELESS = (".pdb", ".xml", ".dbg")
-EXTRA = ("createdump", "libmscordbi.so", "libmscordaccore.so")      # только для отладки
+EXTRA = ("createdump", "libmscordbi.so", "libmscordaccore.so", "PG.Generators.dll")        # для отладки и для редактора
+VR = ("stridevr", "openvr", "openxr")           # без её «да» в игру не едут: Steam по ним решил бы, что игра для шлема
+EXTRA_LINUX = ("Silk.NET.Direct3D11.dll", "Silk.NET.Direct3D.Compilers.dll", "Silk.NET.DXGI.dll", "libstrideaudio.so")
+LOCK = b"PG-ENGINE-GAME-LOCK-PLACE-000001"       # см. engine/native/pg_physics.c
+KEY = 32
 WINDOW = 2                      # «программа с окном»: иначе Windows покажет чёрную консоль
 
 
@@ -27,28 +34,87 @@ def launcher(source, windows):
     return bytes(data)
 
 
-def pack(player, project, values, start, code, out, tell):
-    """player — упакованный движок; start — первое сообщение игре; out — пустая папка. tell(доля) — сколько готово."""
-    windows = values["target"] == settings.WINDOWS
-    out, project = Path(out), Path(project)
-    engine = [p for p in sorted(Path(player).rglob("*")) if p.is_file() and not p.name.endswith(USELESS) and p.name not in EXTRA and p.stem != EXE or p.name.startswith(EXE + ".")]
-    game = list(settings.files(project))
-    sizes = sum(p.stat().st_size for p in (*engine, *game)) or 1
-    done = 0
-    for source, target in (*((p, out / "Engine" / p.relative_to(player)) for p in engine if p.suffix != ".exe"), *((p, out / "Data/Assets" / p.relative_to(project)) for p in game)):
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, target)
-        done += source.stat().st_size
-        tell(done / sizes)
-    if code and Path(code).exists():
-        shutil.copy2(code, out / "Engine/Game.dll")
-    exe = out / (settings.safe_name(values["name"]) + (".exe" if windows else ""))
-    exe.write_bytes(launcher(Path(player) / (EXE + (".exe" if windows else "")), windows))
-    exe.chmod(0o755)
-    (out / "Data/Assets").mkdir(parents=True, exist_ok=True)
-    about = {k: values[k] for k in ("name", "width", "height", "fullscreen", "vsync")}
-    (out / "Data/Game.json").write_text(json.dumps({**about, "scenes": [settings.scene_name(s) for s in values["scenes"]], "start": start}, ensure_ascii=False), encoding="utf-8")
-    return exe
+def lock(library, key):
+    """Вписать ключ игры в готовую библиотеку: в файлах игры его нет."""
+    data = bytearray(Path(library).read_bytes())
+    at = data.find(LOCK)
+    if at < 0:
+        raise OSError("no place for the key")
+    data[at + KEY:at + 2 * KEY] = bytes(k ^ LOCK[i] ^ (i * 73 + 19) % 256 for i, k in enumerate(key))
+    Path(library).write_bytes(data)
+
+
+def new_key():
+    """Нулевой байт в библиотеке означал бы «ключа нет» — но только если нулевые все."""
+    return secrets.token_bytes(KEY)
+
+
+class Packer:
+    """Одна сборка: что и куда класть."""
+
+    def __init__(self, player, host, project, values, start, code, out, tell):
+        """player — упакованный движок; host — движок редактора, он умеет шифровать; out — пустая папка; tell(доля) — сколько готово."""
+        self.player, self.host, self.project, self.values, self.start, self.out, self.tell = Path(player), Path(host), Path(project), values, start, Path(out), tell
+        self.code = Path(code) if code and Path(code).exists() else None
+        self.icon = self.project / values["icon"] if values["icon"] and (self.project / values["icon"]).is_file() else None
+        self.windows = values["target"] == settings.WINDOWS
+
+    def run(self):
+        (self.out / "Data").mkdir(parents=True, exist_ok=True)
+        self._copy(((p, self.out / "Engine" / p.relative_to(self.player)) for p in self._engine()), 0.0, .6)
+        game = [(f"Assets/{p.relative_to(self.project).as_posix()}", p) for p in settings.files(self.project)]
+        about = self.out / "Data/Game.json"
+        about.write_text(json.dumps(self._about(), ensure_ascii=False), encoding="utf-8")
+        if self.values["protect"]:
+            self._hide(game, about)
+        else:
+            self._open(game)
+        self.tell(1.0)
+        return self._launcher()
+
+    def _engine(self):
+        unwanted = EXTRA if self.windows else EXTRA + EXTRA_LINUX
+        for p in sorted(self.player.rglob("*")):
+            if p.is_file() and not p.name.endswith((*USELESS, ".exe")) and p.name not in (EXE, *unwanted) and not any(word in p.name.lower() for word in VR):
+                yield p
+
+    def _copy(self, pairs, low, high):
+        pairs = list(pairs)
+        for n, (source, target) in enumerate(pairs):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+            self.tell(low + (high - low) * (n + 1) / len(pairs))
+
+    def _about(self):
+        keys = ("name", "company", "version", "width", "height", "fullscreen", "vsync", "background")
+        return {**{k: self.values[k] for k in keys}, "scenes": [settings.scene_name(s) for s in self.values["scenes"]], "start": self.start}
+
+    def _open(self, game):
+        """Без защиты: файлы как есть."""
+        (self.out / "Data/Assets").mkdir(exist_ok=True)
+        self._copy(((p, self.out / "Data" / name) for name, p in game), .6, .95)
+        for source, target in ((self.code, "Engine/Game.dll"), (self.icon, "Data/Icon.png")):
+            if source:
+                shutil.copy2(source, self.out / target)
+
+    def _hide(self, game, about):
+        """Всё в один зашифрованный файл. Ключ у каждой сборки свой."""
+        key, extra = new_key(), [("Game.json", about), *([("Game.dll", self.code)] if self.code else []), *([("Icon.png", self.icon)] if self.icon else [])]
+        order = {"key": key.hex(), "out": str(self.out / "Data/Game.pgpack"), "files": [[name, str(p)] for name, p in (*extra, *game)]}
+        done = subprocess.run(["dotnet", str(self.host), "--pack"], input=json.dumps(order) + "\n", text=True, capture_output=True)
+        if done.returncode != 0:
+            raise OSError(done.stderr.strip()[-600:] or "pack failed")
+        about.unlink()
+        lock(self.out / "Engine" / ("pgphysics.dll" if self.windows else "libpgphysics.so"), key)
+
+    def _launcher(self):
+        exe = self.out / (settings.safe_name(self.values["name"]) + (".exe" if self.windows else ""))
+        made = windows_icon.launcher(self.values, self.icon, self.out.with_name(self.out.name + ".exe")) if self.windows else None
+        exe.write_bytes(launcher(made or self.player / (EXE + (".exe" if self.windows else "")), self.windows))
+        exe.chmod(0o755)
+        if made:
+            shutil.rmtree(self.out.with_name(self.out.name + ".exe"), ignore_errors=True)
+        return exe
 
 
 def licenses(source, out):

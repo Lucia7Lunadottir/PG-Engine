@@ -1,4 +1,5 @@
 using System.Numerics;
+using PG.Core;
 
 namespace PG.Sounds;
 
@@ -32,13 +33,30 @@ internal sealed unsafe class Voice : IDisposable
 
     public static Voice? Open_(string path, int bus)
     {
-        long size = new FileInfo(path).Length;
+        long size = GameFiles.Size(path);
         bool wave = path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase);
-        int made = Native.pg_voice_add(path, bus, size > (wave ? LongWave : Long) ? 1 : 0);
+        int made = GameFiles.IsPacked(path) ? FromPack(path, bus) : Native.pg_voice_add(path, bus, size > (wave ? LongWave : Long) ? 1 : 0);
         if (made < 0) return null;
         var (start, end) = SoundMeta.Loop(path);
         if (start > 0 || end > 0) Native.pg_voice_loop(made, start, end);
         return new Voice(made);
+    }
+
+    private static readonly HashSet<string> given = [];
+
+    /// <summary>Игра открыла колонки заново: всё, что было в их памяти, пропало.</summary>
+    public static void Forget() => given.Clear();
+
+    private static int FromPack(string path, int bus)
+    {
+        if (!given.Contains(path))
+        {
+            var data = GameFiles.ReadAllBytes(path);
+            fixed (byte* at = data)
+                if (Native.pg_sound_memory(path, at, data.Length) == 0) return -1;
+            given.Add(path);
+        }
+        return Native.pg_voice_add(path, bus, 2);
     }
 
     /// <summary>Своя петля вместо той, что в паспорте файла.</summary>

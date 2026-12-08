@@ -47,6 +47,7 @@ internal static unsafe partial class Native
         public float Low, High, Hertz, Damping, Friction, Length, Force;
     }
 
+    [LibraryImport(Library)] public static partial int pg_lock(byte* to);
     [LibraryImport(Library)] public static partial ulong pg_joint_create(nint world, JointDesc* desc);
     [LibraryImport(Library)] public static partial void pg_joint_destroy(ulong joint);
     [LibraryImport(Library)] public static partial void pg_ignore(nint world, ulong a, ulong b);

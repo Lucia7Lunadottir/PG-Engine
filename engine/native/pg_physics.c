@@ -8,6 +8,23 @@
 
 #define PG_API __attribute__( ( visibility( "default" ) ) )
 
+// Ключ собранной игры. При сборке редактор вписывает его сюда, в готовый файл библиотеки, поэтому у каждой сборки он свой.
+#define LOCK_SIZE 32
+static volatile unsigned char pg_lock_place[LOCK_SIZE * 2] = "PG-ENGINE-GAME-LOCK-PLACE-000001";
+
+// 0 — ключа нет: файлы игры не зашифрованы
+PG_API int pg_lock( unsigned char* to )
+{
+	int any = 0;
+	for ( int i = 0; i < LOCK_SIZE; i++ )
+	{
+		unsigned char stored = pg_lock_place[LOCK_SIZE + i];
+		any |= stored;
+		to[i] = stored ^ pg_lock_place[i] ^ (unsigned char)( i * 73 + 19 );
+	}
+	return any != 0;
+}
+
 typedef struct
 {
 	b3WorldId id;

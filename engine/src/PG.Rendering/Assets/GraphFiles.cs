@@ -8,7 +8,7 @@ namespace PG.Rendering.Assets;
 /// <summary>Файлы .pgshader: графы, нарисованные на вкладке «Шейдеры».</summary>
 public sealed class GraphFiles(ProjectFiles files)
 {
-    private readonly FileCache<JsonDocument> read = new(files, (_, path) => JsonDocument.Parse(File.ReadAllBytes(path)));
+    private readonly FileCache<JsonDocument> read = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
     private readonly Dictionary<string, ShaderGraph?> graphs = [], edited = [];
 
     public void Clear()

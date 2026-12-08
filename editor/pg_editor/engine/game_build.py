@@ -10,6 +10,7 @@ from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, QStandardPaths,
 from ..core import build_settings as settings
 from ..kit import ROOT
 from . import game_files, scripts
+from .process import HOST
 
 ENGINE = ROOT.parents[1] / "engine"
 SKIP = {"bin", "obj", "build", "build-win", "tests"}
@@ -104,7 +105,7 @@ class GameBuilder(QObject):
                 last[0] = part
                 self._part.emit(part)
         try:
-            exe = game_files.pack(self.player, self.project, self.values, self.start, code, self.draft, tell)
+            exe = game_files.Packer(self.player, HOST, self.project, self.values, self.start, code, self.draft, tell).run()
             game_files.licenses(self.engine / "licenses.json", self.draft)
             self._copied.emit(str(exe), "")
         except (OSError, ValueError) as error:

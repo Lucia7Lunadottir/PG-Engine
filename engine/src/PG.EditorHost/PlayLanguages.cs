@@ -19,7 +19,7 @@ public sealed class PlayLanguages(SceneView view)
     {
         (folder, wanted) = (project, language);
         Prefs.Open(project is null ? null : Path.Combine(ProjectFolders.Library(project), PrefsFile));
-        Localization.Load(Tables(project), file => folder is not null && File.Exists(Path.Combine(folder, file)), language);
+        Localization.Load(Tables(project), file => folder is not null && GameFiles.Exists(Path.Combine(folder, file)), language);
     }
 
     /// <summary>Таблицы поправили; язык, который выбрал игрок, остаётся.</summary>
@@ -27,19 +27,18 @@ public sealed class PlayLanguages(SceneView view)
     {
         if (folder is null) return;
         var now = Localization.Language;
-        Localization.Load(Tables(folder), file => File.Exists(Path.Combine(folder, file)), now.Length > 0 ? now : wanted);
+        Localization.Load(Tables(folder), file => GameFiles.Exists(Path.Combine(folder, file)), now.Length > 0 ? now : wanted);
     }
 
     /// <summary>Таблица — любой файл CSV или TSV, у которого первый столбец называется key.</summary>
     public static List<LocalizationTable> Tables(string? project)
     {
         var result = new List<LocalizationTable>();
-        if (project is null || !Directory.Exists(project)) return result;
-        var look = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System };
-        foreach (var path in new[] { "*.csv", "*.tsv" }.SelectMany(mask => Directory.EnumerateFiles(project, mask, look)).Order(StringComparer.Ordinal))
+        if (project is null) return result;
+        foreach (var path in GameFiles.All(project).Where(p => Path.GetExtension(p).ToLowerInvariant() is ".csv" or ".tsv").Order(StringComparer.Ordinal))
             try
             {
-                if (LocalizationTable.Parse(File.ReadAllText(path)) is { } table) result.Add(table);
+                if (LocalizationTable.Parse(GameFiles.ReadAllText(path)) is { } table) result.Add(table);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

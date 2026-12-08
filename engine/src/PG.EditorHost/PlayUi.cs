@@ -93,7 +93,7 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         if (assets.Folder is { } home) files.Open(home);
         try
         {
-            return files.Find(name) is { } path ? File.ReadAllText(path) : null;
+            return files.Find(name) is { } path ? GameFiles.ReadAllText(path) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

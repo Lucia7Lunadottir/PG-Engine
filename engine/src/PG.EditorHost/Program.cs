@@ -11,6 +11,7 @@ using Stride.Games;
 // PG.EditorHost --pages                         — раскладывать страницы HTML для дизайнера
 // PG.EditorHost --sound                         — послушать файл звука
 // PG.EditorHost --player <папка Data> [--check] — собранная игра; без слов тоже, если Data рядом
+// PG.EditorHost --pack                          — зашифровать файлы игры для сборки
 // PG.EditorHost --gamepads                      — следить за геймпадами
 // Разговор — через stdin и stdout, журнал — в stderr. См. docs/PROTOCOL.md.
 var answers = Console.Out;
@@ -18,6 +19,8 @@ Console.SetOut(Console.Error);      // Console.WriteLine игры и библи�
 
 static GameCode LoadGame(string path, GameCode? code = null) =>
     File.Exists(path) ? GameCode.Load(Assembly.LoadFrom(Path.GetFullPath(path)), code) : code ?? new GameCode();
+
+static GameCode LoadBuilt(byte[]? dll) => dll is null ? Engine() : GameCode.Load(Assembly.Load(dll), Engine());
 
 static GameCode Scripts()
 {
@@ -53,6 +56,8 @@ switch (args)
     case ["--pages"]:
         PageServer.Run(Console.In, answers);
         return 0;
+    case ["--pack"]:
+        return PackCommand.Run(Console.In);
     case ["--sound"]:
         SoundServer.Run(Console.In, answers);
         return 0;
@@ -60,11 +65,11 @@ switch (args)
         GamepadWatch.Run(Console.In, answers);
         return 0;
     case [] when PlayerSetup.Find() is { } built:
-        return PlayerRun.Play(built, LoadGame(built.Code, Engine()));
+        return PlayerRun.Play(built, LoadBuilt(built.Code));
     case ["--player", var data] when PlayerSetup.Find(data) is { } built:
-        return PlayerRun.Play(built, LoadGame(built.Code, Engine()));
+        return PlayerRun.Play(built, LoadBuilt(built.Code));
     case ["--player", var data, "--check"] when PlayerSetup.Find(data) is { } built:
-        return PlayerRun.Check(built, LoadGame(built.Code, Engine()));
+        return PlayerRun.Check(built, LoadBuilt(built.Code));
     case [var frame]:
         Run(new FrameMemory(frame), m => new EditorGame(new Messages(Console.In, answers), m));
         return 0;

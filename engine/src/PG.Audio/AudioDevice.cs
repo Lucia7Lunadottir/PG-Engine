@@ -36,7 +36,11 @@ public sealed unsafe class AudioDevice : IDisposable
     /// <summary>false — всё замерло: пауза.</summary>
     public void Run(bool on) => Native.pg_audio_run(on ? 1 : 0);
 
-    public void Dispose() => Native.pg_audio_close();
+    public void Dispose()
+    {
+        Voice.Forget();
+        Native.pg_audio_close();
+    }
 
     /// <summary>Картинка звука и его длина; null — файл не читается.</summary>
     public static (float[] Peaks, float Length, int Rate, int Channels)? Look(string path, int count)

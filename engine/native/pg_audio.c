@@ -266,7 +266,7 @@ static void tone_process(ma_node* self, const float** in, ma_uint32* in_frames, 
 
 static ma_node_vtable tone_table = { tone_process, NULL, 1, 1, 0 };
 
-static ma_result sound_from_file(const char* path, ma_uint32 flags, ma_node* to, ma_sound* sound)
+static ma_result sound_from_file(const char* path, ma_uint32 flags, int memory, ma_node* to, ma_sound* sound)
 {
     ma_sound_config c = ma_sound_config_init_2(&engine);
     c.flags = flags;
@@ -274,13 +274,27 @@ static ma_result sound_from_file(const char* path, ma_uint32 flags, ma_node* to,
 #ifdef _WIN32
     wchar_t wide[4096];
     if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, 4096)) return MA_INVALID_ARGS;
-    c.pFilePathW = wide;
+    if (memory) c.pFilePath = path;
+    else c.pFilePathW = wide;
 #else
     c.pFilePath = path;
 #endif
     return ma_sound_init_ex(&engine, &c, sound);
 }
 
+// Звуки собранной игры лежат в зашифрованном пакете: сюда они приходят уже расшифрованными. Имя — какое угодно.
+PG_API int pg_sound_memory(const char* name, const void* data, int size)
+{
+    if (!opened || size <= 0) return 0;
+    void* copy = malloc(size);      // живёт, пока живёт движок звука
+    if (!copy) return 0;
+    memcpy(copy, data, size);
+    ma_result made = ma_resource_manager_register_encoded_data(ma_engine_get_resource_manager(&engine), name, copy, size);
+    if (made != MA_SUCCESS) free(copy);
+    return made == MA_SUCCESS || made == MA_ALREADY_EXISTS;
+}
+
+// stream: 0 — прочитать целиком, 1 — с диска по ходу, 2 — из памяти (pg_sound_memory)
 PG_API int pg_voice_add(const char* path, int bus, int stream)
 {
     if (!opened || bus < 0 || bus >= bus_count) return -1;
@@ -301,8 +315,8 @@ PG_API int pg_voice_add(const char* path, int bus, int stream)
     put(&v->tone.open, 1);
     v->tone.fresh = 1;
     // стороны и дальность считаем сами: у miniaudio они слишком резкие
-    ma_uint32 flags = (stream ? MA_SOUND_FLAG_STREAM : MA_SOUND_FLAG_DECODE) | MA_SOUND_FLAG_NO_SPATIALIZATION;
-    if (sound_from_file(path, flags, (ma_node*)&v->tone, &v->sound) != MA_SUCCESS)
+    ma_uint32 flags = (stream == 1 ? MA_SOUND_FLAG_STREAM : stream == 0 ? MA_SOUND_FLAG_DECODE : 0) | MA_SOUND_FLAG_NO_SPATIALIZATION;
+    if (sound_from_file(path, flags, stream == 2, (ma_node*)&v->tone, &v->sound) != MA_SUCCESS)
     {
         ma_node_uninit(&v->tone.node, NULL);
         free(v);

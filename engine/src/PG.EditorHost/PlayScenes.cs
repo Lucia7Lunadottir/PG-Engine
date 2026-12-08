@@ -151,7 +151,7 @@ public sealed class PlayScenes(World world, SceneView view, AssetLibrary assets,
         try
         {
             if (Find(name) is not { } path) return null;
-            using var json = JsonDocument.Parse(File.ReadAllBytes(path));
+            using var json = JsonDocument.Parse(GameFiles.ReadAllBytes(path));
             return json.RootElement.GetProperty("scene").EnumerateObject().ToDictionary(p => p.Name, p => EntityRecord.Parse(p.Value));
         }
         catch (Exception e) when (e is IOException or JsonException or KeyNotFoundException or InvalidOperationException or UnauthorizedAccessException)
@@ -164,6 +164,6 @@ public sealed class PlayScenes(World world, SceneView view, AssetLibrary assets,
     private string? Find(string name)
     {
         if (assets.Folder is not { } folder || name.Length == 0) return null;
-        return Directory.EnumerateFiles(folder, "*.pgscene", SearchOption.AllDirectories).FirstOrDefault(path => Path.GetFileNameWithoutExtension(path) == name);
+        return GameFiles.All(folder).FirstOrDefault(path => path.EndsWith(".pgscene", StringComparison.Ordinal) && Path.GetFileNameWithoutExtension(path) == name);
     }
 }

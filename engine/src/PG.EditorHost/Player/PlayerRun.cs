@@ -23,6 +23,8 @@ public static class PlayerRun
         {
             // мышь нужна герою, пока не открыто меню
             controls.Catch(!Ui.CursorFree && World.Current is { } world && Characters.Any(world));
+            if (game.IsMouseVisible == controls.Caught) game.IsMouseVisible = !controls.Caught;        // сам Stride курсор прячет всегда
+            messages.Asleep = !setup.InBackground && !controls.Focused;
             return true;
         };
         var screen = game.GraphicsDeviceManager;
@@ -31,6 +33,7 @@ public static class PlayerRun
         {
             (game.Window.Title, game.Window.AllowUserResizing, game.Window.FullscreenIsBorderlessWindow) = (setup.Name, true, true);
             game.Window.PreferredWindowedSize = new(setup.Width, setup.Height);
+            if (setup.Icon is { } icon) controls.Show(icon);
             if (setup.Fullscreen) game.Window.IsFullscreen = true;
         };
         controls.FullscreenAsked += () => game.Window.IsFullscreen = !game.Window.IsFullscreen;

@@ -21,6 +21,7 @@ internal static unsafe partial class Native
     [LibraryImport(Library)] public static partial void pg_bus_set(int bus, BusDesc* d);
     [LibraryImport(Library)] public static partial float pg_bus_peak(int bus);
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)] public static partial int pg_voice_add(string path, int bus, int stream);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)] public static partial int pg_sound_memory(string name, byte* data, int size);
     [LibraryImport(Library)] public static partial void pg_voice_remove(int voice);
     [LibraryImport(Library)] public static partial void pg_voice_set(int voice, VoiceDesc* d);
     [LibraryImport(Library)] public static partial void pg_voice_play(int voice, int on);

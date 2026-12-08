@@ -28,7 +28,7 @@ public static class ProbeFile
     {
         try
         {
-            using var from = new BinaryReader(File.OpenRead(path));
+            using var from = new BinaryReader(GameFiles.OpenRead(path));
             if (from.ReadUInt32() != Mark) return null;
             var start = new Vector3(from.ReadSingle(), from.ReadSingle(), from.ReadSingle());
             float step = from.ReadSingle();

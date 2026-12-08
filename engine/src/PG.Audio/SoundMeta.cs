@@ -10,8 +10,8 @@ internal static class SoundMeta
     {
         try
         {
-            if (!File.Exists(path + ".meta")) return default;
-            using var json = JsonDocument.Parse(File.ReadAllBytes(path + ".meta"));
+            if (!GameFiles.Exists(path + ".meta")) return default;
+            using var json = JsonDocument.Parse(GameFiles.ReadAllBytes(path + ".meta"));
             var c = new ComponentReader(json.RootElement);
             return (Math.Max(0, c.Float("loop_start", 0)), Math.Max(0, c.Float("loop_end", 0)));
         }

@@ -4,6 +4,7 @@ from PyQt6.QtWidgets import QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDi
 
 from ...core import build_settings as settings
 from ...kit import call, tr
+from .icon_button import IconButton
 from .scene_list import SceneList
 
 
@@ -13,13 +14,14 @@ class BuildWindow(QDialog):
     stop_wanted = pyqtSignal()
     folder_wanted = pyqtSignal()
 
-    def __init__(self, values, scenes, parent=None):
+    def __init__(self, values, scenes, project, parent=None):
         super().__init__(parent)
         self.values = dict(values)
         call(self.setWindowTitle, tr("build.title"))
-        self.resize(620, 620)
-        self.name, self.folder, self.scenes = QLineEdit(values["name"]), QLineEdit(values["folder"]), SceneList()
-        self.sizes, self.full, self.vsync = QComboBox(), QCheckBox(), QCheckBox()
+        self.resize(640, 760)
+        self.name, self.company, self.version, self.folder = (QLineEdit(values[k]) for k in ("name", "company", "version", "folder"))
+        self.icon, self.scenes, self.sizes = IconButton(project, values["icon"]), SceneList(), QComboBox()
+        self.boxes = {key: QCheckBox() for key in ("fullscreen", "background", "vsync", "protect")}
         self.bar, self.status = QProgressBar(), QLabel()
         column = QVBoxLayout(self)
         column.setContentsMargins(20, 18, 20, 18)
@@ -61,8 +63,8 @@ class BuildWindow(QDialog):
         return row
 
     def _form(self):
-        form, place, browse = QFormLayout(), QHBoxLayout(), QPushButton("…")
-        form.setVerticalSpacing(10)
+        """Слева значок, справа как игра называется; ниже — всё остальное."""
+        column, top, names, rest, place, browse = QVBoxLayout(), QHBoxLayout(), QFormLayout(), QFormLayout(), QHBoxLayout(), QPushButton("…")
         browse.clicked.connect(self._browse)
         place.addWidget(self.folder, 1)
         place.addWidget(browse)
@@ -70,17 +72,24 @@ class BuildWindow(QDialog):
             self.sizes.addItem(f"{w} × {h}", (w, h))
         size = (self.values["width"], self.values["height"])
         self.sizes.setCurrentIndex(settings.SIZES.index(size) if size in settings.SIZES else 2)
-        call(self.full.setText, tr("build.fullscreen"))
-        call(self.vsync.setText, tr("build.vsync"))
-        call(self.vsync.setToolTip, tr("build.vsync_tip"))
-        self.full.setChecked(self.values["fullscreen"])
-        self.vsync.setChecked(self.values["vsync"])
-        for key, widget in (("build.name", self.name), ("build.folder", place), ("build.size", self.sizes), (None, self.full), (None, self.vsync)):
-            label = QLabel()
-            if key:
+        for form, rows in ((names, (("build.name", self.name), ("build.company", self.company), ("build.version", self.version))), (rest, (("build.folder", place), ("build.size", self.sizes)))):
+            form.setVerticalSpacing(10)
+            for key, widget in rows:
+                label = QLabel()
                 call(label.setText, tr(key))
-            form.addRow(label, widget)
-        return form
+                form.addRow(label, widget)
+        top.setSpacing(16)
+        top.addWidget(self.icon)
+        top.addLayout(names, 1)
+        column.setSpacing(12)
+        column.addLayout(top)
+        column.addLayout(rest)
+        for key, box in self.boxes.items():
+            call(box.setText, tr(f"build.{key}"))
+            call(box.setToolTip, tr(f"build.{key}_tip"))
+            box.setChecked(self.values[key])
+            column.addWidget(box)
+        return column
 
     def _buttons(self):
         row = QHBoxLayout()
@@ -100,11 +109,13 @@ class BuildWindow(QDialog):
         return row
 
     def _connect(self):
-        for signal in (self.name.editingFinished, self.folder.editingFinished, self.scenes.edited):
-            signal.connect(self._edited)
+        for line in (self.name, self.company, self.version, self.folder):
+            line.editingFinished.connect(self._edited)
+        self.scenes.edited.connect(self._edited)
+        self.icon.edited.connect(lambda _file: self._edited())
         self.targets.idClicked.connect(lambda _n: self._edited())
         self.sizes.activated.connect(lambda _n: self._edited())
-        for box in (self.full, self.vsync):
+        for box in self.boxes.values():
             box.clicked.connect(lambda _on: self._edited())
 
     # --- правки --------------------------------------------------------------------------------
@@ -115,8 +126,9 @@ class BuildWindow(QDialog):
 
     def _edited(self):
         w, h = self.sizes.currentData()
-        self.values = {**self.values, "name": self.name.text().strip() or self.values["name"], "folder": self.folder.text().strip() or self.values["folder"], "scenes": self.scenes.chosen(),
-                       "target": settings.TARGETS[self.targets.checkedId()], "width": w, "height": h, "fullscreen": self.full.isChecked(), "vsync": self.vsync.isChecked()}
+        self.values = {**self.values, "name": self.name.text().strip() or self.values["name"], "company": self.company.text().strip(), "version": self.version.text().strip() or "1.0",
+                       "icon": self.icon.file, "folder": self.folder.text().strip() or self.values["folder"], "scenes": self.scenes.chosen(), "target": settings.TARGETS[self.targets.checkedId()],
+                       "width": w, "height": h, **{key: box.isChecked() for key, box in self.boxes.items()}}
         self.show_state(False)
         self.changed.emit(self.values)
 

@@ -1,3 +1,4 @@
+using PG.Core;
 namespace PG.Rendering.Assets;
 
 /// <summary>Загруженные файлы. Помнит время файла, чтобы заметить, что его пересохранили.</summary>
@@ -46,5 +47,5 @@ public sealed class FileCache<T>(ProjectFiles files, Func<string, string, T?> lo
         return stale.Count > 0;
     }
 
-    private static DateTime TimeOf(string? path) => path is null ? default : File.GetLastWriteTimeUtc(path);
+    private static DateTime TimeOf(string? path) => path is null ? default : GameFiles.Time(path);
 }

@@ -18,24 +18,26 @@ public sealed unsafe class PlayerWindow
     private readonly StringBuilder text = new();
     private float dx, dy, wheel;
     private (float X, float Y) mouse;
-    private bool caught, focused = true, changed;
+    private bool caught, released, changed;
 
     public PlayerWindow(Window window)
     {
         this.window = window;
         window.KeyDownActions += e => Key((int)e.Keysym.Scancode, true, e.Repeat != 0, (e.Keysym.Mod & 0x300) != 0);
         window.KeyUpActions += e => Key((int)e.Keysym.Scancode, false, false, false);
-        window.PointerButtonPressActions += e => Press(Button(e.Button), true);
+        window.PointerButtonPressActions += e => Click(Button(e.Button));
         window.PointerButtonReleaseActions += e => Press(Button(e.Button), false);
         window.MouseMoveActions += e =>
         {
-            (dx, dy, changed) = (dx + e.Xrel, dy + e.Yrel, true);
+            // первое движение после поимки — это прыжок к середине окна, а не рука
+            if (fresh > 0) fresh--;
+            else (dx, dy) = (dx + e.Xrel, dy + e.Yrel);
+            changed = true;
             mouse = (e.X, e.Y);
         };
         window.MouseWheelActions += e => (wheel, changed) = (wheel + e.Y, true);
         window.TextInputActions += e => (_, changed) = (text.Append(Read(e)), true);
         window.FocusLostActions += _ => Leave();
-        window.FocusGainedActions += _ => focused = true;
     }
 
     /// <summary>Alt+Enter: во весь экран и обратно.</summary>
@@ -54,6 +56,7 @@ public sealed unsafe class PlayerWindow
             changed = true;
         }
         if (repeat) return;
+        if (down && name == "Escape") released = true;      // как в редакторе: Escape отпускает мышь, щелчок берёт обратно
         if (down && alt && name == "Enter") FullscreenAsked?.Invoke();
         else Press($"Key/{name}", down);
     }
@@ -65,22 +68,59 @@ public sealed unsafe class PlayerWindow
         changed = true;
     }
 
-    /// <summary>Ушли из окна — ничего не залипло.</summary>
+    private bool wanted;            // герой хочет мышь
+    private int fresh;
+
+    private void Click(string name)
+    {
+        if (released && wanted)
+        {
+            released = false;       // этот щелчок только берёт мышь
+            return;
+        }
+        Press(name, true);
+    }
+
+    public bool Focused => window.Focused;
+
+    /// <summary>Ушли из окна — ничего не залипло, мышь на свободе. Сразу, а не в следующем кадре: у свёрнутого окна его может и не быть.</summary>
     private void Leave()
     {
         held.Clear();
         states.Enqueue([]);
-        (focused, changed) = (false, true);
+        changed = true;
+        Hold(false);
     }
 
     /// <summary>Мышь крутит камерой: спрятать и не выпускать.</summary>
-    public void Catch(bool wanted)
+    public void Catch(bool hero)
     {
-        wanted &= focused;
-        if (wanted == caught) return;
-        caught = wanted;
-        Window.SDL.SetRelativeMouseMode(wanted ? SdlBool.True : SdlBool.False);
-        changed = true;
+        wanted = hero;
+        if (!hero) released = false;
+        Hold(hero && Focused && !released);
+    }
+
+    /// <summary>Поймана ли мышь: тогда курсора не видно.</summary>
+    public bool Caught => caught;
+
+    private void Hold(bool on)
+    {
+        if (on == caught) return;
+        (caught, changed, fresh) = (on, true, on ? 1 : 0);
+        Window.SDL.SetRelativeMouseMode(on ? SdlBool.True : SdlBool.False);
+    }
+
+    /// <summary>Значок окна.</summary>
+    public void Show(byte[] icon)
+    {
+        if (StbImageSharp.ImageResult.FromMemory(icon, StbImageSharp.ColorComponents.RedGreenBlueAlpha) is not { } image) return;
+        fixed (byte* pixels = image.Data)
+        {
+            var surface = Window.SDL.CreateRGBSurfaceFrom(pixels, image.Width, image.Height, 32, image.Width * 4, 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000);
+            if (surface is null) return;
+            Window.SDL.SetWindowIcon((Silk.NET.SDL.Window*)window.SdlHandle, surface);
+            Window.SDL.FreeSurface(surface);
+        }
     }
 
     /// <summary>Что нажато, тем же сообщением, что от редактора; null — с прошлого раза ничего не менялось.</summary>

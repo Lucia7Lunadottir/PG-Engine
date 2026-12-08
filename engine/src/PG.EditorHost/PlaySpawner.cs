@@ -53,7 +53,7 @@ public sealed class PlaySpawner(Func<string?> folder, Messages messages)
         {
             if (files.Find(name) is { } path)
             {
-                using var json = JsonDocument.Parse(File.ReadAllBytes(path));
+                using var json = JsonDocument.Parse(GameFiles.ReadAllBytes(path));
                 return json.RootElement.Clone();
             }
         }

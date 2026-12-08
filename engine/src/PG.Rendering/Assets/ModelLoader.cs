@@ -56,7 +56,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
 
     public LoadedModel Load(string path, ModelSettings settings)
     {
-        var file = ModelRoot.Load(path, new ReadSettings { Validation = ValidationMode.TryFix });
+        var file = Open(path);
         var scene = file.DefaultScene ?? file.LogicalScenes.FirstOrDefault() ?? throw new InvalidDataException("no scene in the model");
         var adjust = Matrix4x4.CreateScale(settings.Scale) * Matrix4x4.CreateFromQuaternion(settings.Rotation);
         var shapes = new List<(MeshShape Shape, SharpGLTF.Schema2.Material? Material)>();
@@ -82,11 +82,21 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Shapes = names, Textures = [.. textures.Values.OfType<Texture>()], Moves = RigReader.Moves(scene), Solid = new(() => ReadSolid(path, settings)) };
     }
 
+    /// <summary>Открыть .glb или .gltf; соседние файлы (.bin, картинки) берутся оттуда же.</summary>
+    internal static ModelRoot Open(string path)
+    {
+        if (!PG.Core.GameFiles.IsPacked(path)) return ModelRoot.Load(path, new ReadSettings { Validation = ValidationMode.TryFix });
+        var folder = Path.GetDirectoryName(path)!;
+        var reader = ReadContext.Create(name => new ArraySegment<byte>(PG.Core.GameFiles.ReadAllBytes(Path.Combine(folder, Uri.UnescapeDataString(name)))));
+        reader.Validation = ValidationMode.TryFix;
+        return reader.ReadSchema2(Path.GetFileName(path));
+    }
+
     private static (Vector3[], int[])? ReadSolid(string path, ModelSettings settings)
     {
         try
         {
-            var file = ModelRoot.Load(path, new ReadSettings { Validation = ValidationMode.TryFix });
+            var file = Open(path);
             var scene = file.DefaultScene ?? file.LogicalScenes[0];
             var adjust = Matrix4x4.CreateScale(settings.Scale) * Matrix4x4.CreateFromQuaternion(settings.Rotation);
             var reader = RigReader.For(scene);

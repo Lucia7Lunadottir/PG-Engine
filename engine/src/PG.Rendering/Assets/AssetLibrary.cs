@@ -29,13 +29,13 @@ public sealed class AssetLibrary
     {
         var loader = new ModelLoader(device, materials);
         Materials = materials;
-        textures = new(files, (_, path) => TextureLoader.Load(device, File.ReadAllBytes(path)));
-        maps = new(files, (_, path) => TextureLoader.Load(device, File.ReadAllBytes(path), linear: true));
+        textures = new(files, (_, path) => TextureLoader.Load(device, GameFiles.ReadAllBytes(path)));
+        maps = new(files, (_, path) => TextureLoader.Load(device, GameFiles.ReadAllBytes(path), linear: true));
         graphs = new GraphFiles(files);
         clips = new(files, (_, path) => ClipFiles.Read(path));
-        materialFiles = new(files, (_, path) => JsonDocument.Parse(File.ReadAllBytes(path)));
-        controllerFiles = new(files, (_, path) => JsonDocument.Parse(File.ReadAllBytes(path)));
-        modelFiles = new(files, (_, path) => JsonDocument.Parse(File.ReadAllBytes(path)));
+        materialFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
+        controllerFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
+        modelFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
         models = new(files, (name, path) =>
         {
             var model = loader.Load(path, Settings(name));

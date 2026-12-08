@@ -1,3 +1,4 @@
+using PG.Core;
 namespace PG.Rendering.Assets;
 
 /// <summary>Файлы проекта по именам вида «Models/Pony.glb».</summary>
@@ -14,6 +15,6 @@ public sealed class ProjectFiles
     {
         if (root is null || name.Length == 0) return null;
         var path = Path.GetFullPath(Path.Combine(root, name));
-        return path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) && File.Exists(path) ? path : null;
+        return path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) && GameFiles.Exists(path) ? path : null;
     }
 }

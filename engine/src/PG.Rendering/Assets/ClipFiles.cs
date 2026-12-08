@@ -1,3 +1,4 @@
+using PG.Core;
 using PG.Core.Animation;
 using SharpGLTF.Schema2;
 using SharpGLTF.Validation;
@@ -9,20 +10,20 @@ public static class ClipFiles
 {
     public static IReadOnlyList<Clip> Read(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {
-        ".anim" => [UnityClip.Read(Path.GetFileNameWithoutExtension(path), File.ReadLines(path))],
+        ".anim" => [UnityClip.Read(Path.GetFileNameWithoutExtension(path), GameFiles.ReadLines(path))],
         ".pganim" => [ReadOwn(path)],
         _ => ReadGltf(path),
     };
 
     private static Clip ReadOwn(string path)
     {
-        using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(path));
+        using var json = System.Text.Json.JsonDocument.Parse(GameFiles.ReadAllBytes(path));
         return PgClip.Read(Path.GetFileNameWithoutExtension(path), json.RootElement);
     }
 
     private static List<Clip> ReadGltf(string path)
     {
-        var file = ModelRoot.Load(path, new ReadSettings { Validation = ValidationMode.TryFix });
+        var file = ModelLoader.Open(path);
         return file.LogicalAnimations.Select((animation, i) => new Clip(animation.Name ?? $"Clip {i + 1}", animation.Duration, true,
             file.LogicalNodes.Select(node => Track(node, animation)).OfType<ClipTrack>().ToList()) { Shapes = Shapes(file, animation) }).ToList();
     }

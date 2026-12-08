@@ -10,7 +10,7 @@ FILE = "Build.pgbuild"
 LINUX, WINDOWS = "linux-x64", "win-x64"
 TARGETS = (LINUX, WINDOWS)
 SIZES = ((1280, 720), (1280, 800), (1920, 1080), (2560, 1440), (3840, 2160))
-DEFAULTS = {"name": "", "target": LINUX, "folder": "", "scenes": [], "fullscreen": True, "width": 1920, "height": 1080, "vsync": True}
+DEFAULTS = {"name": "", "company": "", "version": "1.0", "icon": "", "background": False, "protect": True, "target": LINUX, "folder": "", "scenes": [], "fullscreen": True, "width": 1920, "height": 1080, "vsync": True}
 # это нужно, чтобы делать игру, а не чтобы играть
 SOURCES = (".cs", ".blend", ".blend1", ".psd", ".kra", ".xcf", ".pgpanel", ".csproj", ".slnx")
 WORKSHOP = ("Scripts", "Editor")
@@ -67,4 +67,4 @@ def scene_name(path):
 def is_ours(folder):
     """Это прошлая сборка: её можно заменить. Чужую папку трогать нельзя."""
     folder = Path(folder)
-    return not folder.exists() or not any(folder.iterdir()) or (folder / "Data/Game.json").is_file() and (folder / "Engine/PG.EditorHost.dll").is_file()
+    return not folder.exists() or not any(folder.iterdir()) or any((folder / "Data" / n).is_file() for n in ("Game.json", "Game.pgpack")) and (folder / "Engine/PG.EditorHost.dll").is_file()
