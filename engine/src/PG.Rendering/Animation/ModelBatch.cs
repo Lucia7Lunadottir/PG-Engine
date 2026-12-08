@@ -51,20 +51,14 @@ public sealed class ModelBatch
 
     public ShapeBuffer? ShapesOf(Mesh mesh) => shapes.GetValueOrDefault(mesh.Draw);
 
-    public void Begin()
-    {
-        Count = 0;
-        box = Stride.Core.Mathematics.BoundingBox.Empty;
-    }
+    /// <summary>Сюда пишут копии: столько, сколько обещали в Reserve.</summary>
+    internal InstanceData[] Data => data;
 
-    public void Add(in InstanceData instance, float radius)
+    /// <summary>В этом кадре будет столько копий, и все они в этой коробке.</summary>
+    public void Reserve(int count, in Stride.Core.Mathematics.BoundingBox place)
     {
-        if (Count == data.Length) Array.Resize(ref data, Count * 2);
-        data[Count++] = instance;
-        var at = new Stride.Core.Mathematics.Vector3(instance.X.W, instance.Y.W, instance.Z.W);
-        var size = new Stride.Core.Mathematics.Vector3(radius);
-        var mine = new Stride.Core.Mathematics.BoundingBox(at - size, at + size);
-        box = Count == 1 ? mine : Stride.Core.Mathematics.BoundingBox.Merge(box, mine);
+        if (count > data.Length) data = new InstanceData[Math.Max(count, data.Length * 2)];
+        (Count, box) = (count, place);
     }
 
     public void End()

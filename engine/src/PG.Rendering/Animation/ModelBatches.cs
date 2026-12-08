@@ -73,48 +73,139 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
     private const float ShadowFrom = .05f;      // кто мельче этой доли экрана, тень не бросает: её всё равно не видно
     private const int ShadowSkip = 2;           // тени хватает модели на столько уровней проще
     private const float Calm = 1.2f;            // обратно к подробной — чуть позже, чтобы не мигала
+    private const int Many = 1024, Portion = 256;       // с такой толпы выгодно занять несколько ядер; столько копий достаётся ядру за раз
     internal const int FullBones = 4;            // дальше этого уровня хватит одной кости на вершину
 
+    private static readonly ParallelOptions Threads = new() { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 6) };
     private readonly List<BatchedModel> members = [];
     private readonly Vector3 center = ((file.Min + file.Max) / 2).ToStride();
+    private readonly float reach = ((file.Min + file.Max) / 2).Length() + (file.Max - file.Min).Length() / 2 * 1.3f;
     private readonly float radius = (file.Max - file.Min).Length() / 2 * 1.3f;
 
     internal void Add(BatchedModel model) => members.Add(model);
 
-    internal void Collect(in CameraCone cone)
+    /// <summary>Что решили про одну копию: номера пачек для картинки и для тени; меньше нуля — нигде.</summary>
+    private struct Verdict { public int Look, Shadow; }
+
+    /// <summary>Сколько копий кусок списка кладёт в одну пачку, с какого места и где они стоят.</summary>
+    private struct Share
     {
-        foreach (var batch in levels) batch.Begin();
-        foreach (var batch in shadows) batch.Begin();
-        for (int i = members.Count - 1; i >= 0; i--)
-        {
-            var model = members[i];
-            if (model.Entity is not { } entity)
-            {
-                members[i] = members[^1];       // объект убрали
-                members.RemoveAt(members.Count - 1);
-                continue;
-            }
-            if (!model.Visible || entity.Scene is null) continue;
-            entity.Transform.UpdateLocalMatrix();
-            var world = entity.Transform.Parent is null ? entity.Transform.LocalMatrix : Parented(entity);
-            float size = radius * Math.Max(world.Row1.Length(), Math.Max(world.Row2.Length(), world.Row3.Length()));
-            Vector3.TransformCoordinate(in center, in world, out var middle);
-            if (!cone.Sees(middle, size, out float part)) continue;
-            model.Level = LevelFor(part, model.Level);
-            var data = Data(world, model.Pose, model.Level < FullBones);
-            levels[model.Level].Add(data, size * 1.5f);
-            if (shadows.Length == 0 || part < ShadowFrom) continue;
-            data.Weights = default;
-            shadows[Math.Min(model.Level + ShadowSkip, shadows.Length - 1)].Add(data, size * 1.5f);
-        }
-        foreach (var batch in levels) batch.End();
-        foreach (var batch in shadows) batch.End();
+        public int Count, Start;
+        public Vector3 Low, High;
     }
 
-    private static Matrix Parented(Entity entity)
+    private readonly ModelBatch[] batches = [.. levels, .. shadows];
+    private Verdict[] verdicts = [];
+    private Share[] shares = [];
+    private CameraCone cone;
+
+    /// <summary>Сначала все ядра решают, кто виден; потом считаем, где чьё место; потом все разом пишут каждый в своё.</summary>
+    internal void Collect(in CameraCone view)
     {
-        entity.Transform.UpdateWorldMatrix();
-        return entity.Transform.WorldMatrix;
+        cone = view;
+        RemoveGone();
+        int parts = (members.Count + Portion - 1) / Portion;
+        if (verdicts.Length < members.Count) verdicts = new Verdict[Math.Max(members.Count, verdicts.Length * 2)];
+        if (shares.Length < parts * batches.Length) shares = new Share[Math.Max(parts * batches.Length, shares.Length * 2)];
+        Everyone(parts, judge ??= Judge);
+        for (int n = 0; n < batches.Length; n++) Divide(n, parts);
+        Everyone(parts, write ??= Write);
+        foreach (var batch in batches) batch.End();
+    }
+
+    private Action<int>? judge, write;
+
+    private void Everyone(int parts, Action<int> work)
+    {
+        if (members.Count >= Many) Parallel.For(0, parts, Threads, work);
+        else
+            for (int part = 0; part < parts; part++) work(part);
+    }
+
+    private void Divide(int batch, int parts)
+    {
+        int total = 0;
+        Vector3 low = new(float.MaxValue), high = new(float.MinValue);
+        for (int part = 0; part < parts; part++)
+        {
+            ref var share = ref shares[part * batches.Length + batch];
+            share.Start = total;
+            total += share.Count;
+            if (share.Count == 0) continue;
+            Vector3.Min(ref low, ref share.Low, out low);
+            Vector3.Max(ref high, ref share.High, out high);
+        }
+        batches[batch].Reserve(total, new BoundingBox(low, high));
+    }
+
+    private void RemoveGone()
+    {
+        for (int i = members.Count - 1; i >= 0; i--)
+        {
+            if (members[i].Entity is not null) continue;
+            members[i] = members[^1];       // объект убрали
+            members.RemoveAt(members.Count - 1);
+        }
+    }
+
+    private void Judge(int part)
+    {
+        var mine = shares.AsSpan(part * batches.Length, batches.Length);
+        mine.Fill(new Share { Low = new(float.MaxValue), High = new(float.MinValue) });
+        for (int i = part * Portion; i < Math.Min((part + 1) * Portion, members.Count); i++)
+        {
+            var model = members[i];
+            ref var v = ref verdicts[i];
+            v.Look = v.Shadow = -1;
+            if (!model.Visible || model.Entity is not { Scene: not null } entity) continue;
+            var at = entity.Transform;
+            if (at.Parent is null)
+            {
+                // сначала грубо и дёшево: большинство объектов за кадром
+                float most = Math.Max(MathF.Abs(at.Scale.X), Math.Max(MathF.Abs(at.Scale.Y), MathF.Abs(at.Scale.Z)));
+                if (!cone.Sees(at.Position, reach * most, out _)) continue;
+                at.UpdateLocalMatrix();
+            }
+            else at.UpdateWorldMatrix();
+            ref readonly var world = ref Place(entity);
+            float size = radius * Math.Max(world.Row1.Length(), Math.Max(world.Row2.Length(), world.Row3.Length()));
+            Vector3.TransformCoordinate(in center, in world, out var middle);
+            if (!cone.Sees(middle, size, out float share)) continue;
+            v.Look = model.Level = LevelFor(share, model.Level);
+            if (shadows.Length > 0 && share >= ShadowFrom) v.Shadow = levels.Length + Math.Min(v.Look + ShadowSkip, shadows.Length - 1);
+            Put(ref mine[v.Look], middle, size);
+            if (v.Shadow >= 0) Put(ref mine[v.Shadow], middle, size);
+        }
+    }
+
+    private static void Put(ref Share share, Vector3 at, float size)
+    {
+        var room = new Vector3(size * 1.5f);
+        share.Count++;
+        share.Low = Vector3.Min(share.Low, at - room);
+        share.High = Vector3.Max(share.High, at + room);
+    }
+
+    private void Write(int part)
+    {
+        var mine = shares.AsSpan(part * batches.Length, batches.Length);
+        for (int i = part * Portion; i < Math.Min((part + 1) * Portion, members.Count); i++)
+        {
+            var (look, shadow) = (verdicts[i].Look, verdicts[i].Shadow);
+            if (look < 0) continue;
+            ref var data = ref batches[look].Data[mine[look].Start++];
+            data = Describe(Place(members[i].Entity), members[i].Pose, look < FullBones);
+            if (shadow < 0) continue;
+            ref var copy = ref batches[shadow].Data[mine[shadow].Start++];
+            copy = data;
+            copy.Weights = default;
+        }
+    }
+
+    private static ref readonly Matrix Place(Entity entity)
+    {
+        if (entity.Transform.Parent is null) return ref entity.Transform.LocalMatrix;
+        return ref entity.Transform.WorldMatrix;
     }
 
     private int LevelFor(float part, int now)
@@ -125,7 +216,7 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
         return level;
     }
 
-    private static InstanceData Data(in Matrix m, SkinPose pose, bool full)
+    private static InstanceData Describe(in Matrix m, SkinPose pose, bool full)
     {
         return new InstanceData
         {

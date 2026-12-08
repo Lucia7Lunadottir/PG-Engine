@@ -27,9 +27,6 @@ public sealed class RigReader
     /// <summary>У неподвижной модели каждая деталь — своя «кость»: так деревья и камни тоже рисуются пачкой.</summary>
     public static RigReader For(Scene scene) => new(scene);
 
-    /// <summary>Есть ли в файле кости или анимации.</summary>
-    public static bool Moves(Scene scene) => scene.LogicalParent.LogicalSkins.Count + scene.LogicalParent.LogicalAnimations.Count > 0;
-
     /// <summary>Номера костей, на которые ссылаются вершины этой детали.</summary>
     public int[] BonesOf(SharpGLTF.Schema2.Node owner)
     {

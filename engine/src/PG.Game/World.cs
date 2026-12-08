@@ -31,6 +31,9 @@ public sealed class World : IDisposable
 
     public EntityStore Store { get; }
 
+    /// <summary>Меняется, когда объект появился или исчез.</summary>
+    public int Version { get; private set; }
+
     public InputActions Input { get; } = new();
 
     /// <summary>Мир, в котором сейчас играют: по нему ObjectLink находит объекты.</summary>
@@ -146,6 +149,7 @@ public sealed class World : IDisposable
             if (entities.Remove(id, out var gone) && !gone.IsNull)
             {
                 Physics?.Remove(gone);
+                Version++;
                 ids.Remove(gone.Id);
                 gone.DeleteEntity();
             }
@@ -157,6 +161,7 @@ public sealed class World : IDisposable
         {
             entity = entities[id] = Store.CreateEntity();
             ids[entity.Id] = id;
+            Version++;
             old = null;
         }
         if (entity.IsNull) return;          // игра сама удалила этот объект

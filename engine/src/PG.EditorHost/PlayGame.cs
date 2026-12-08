@@ -3,7 +3,6 @@ using System.Text.Json;
 using PG.Cameras;
 using PG.Core;
 using Stride.Core.Mathematics;
-using Entity = Stride.Engine.Entity;
 
 namespace PG.EditorHost;
 
@@ -17,6 +16,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
     private World? world;
     private ScenePhysics? physics;
     private SceneAnimators? animators;
+    private PlayPlacing? placing;
     private bool paused, oneStep;
     private JsonElement actions;
     private LayerSet layers = new([], []);
@@ -39,6 +39,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         if (!preview) input.Start(world.Input, Assets.Folder);
         world.Load(SceneView.Records);
         foreach (var id in SceneView.Records.All.Keys) ScenePhysics.MeasureCharacter(world, SceneView, id);
+        placing = new PlayPlacing(world, SceneView);
         physics = null;
         if (!preview)
         {
@@ -177,26 +178,11 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         oneStep = false;
         if (runs || paused) input.End();        // что нажимали на паузе, игру не касается
         start = Profiler.Start();
-        for (var all = world.Walk(); all.MoveNext();)
-            if (all.Current is { Value: { IsNull: false } entity, Key: var id } && SceneView.Find(id) is { } shown)
-            {
-                Place(shown, entity.GetComponent<Transform>());
-                if (!entity.HasComponent<Character>()) continue;
-                bool seen = !Characters.HidesBody(entity);
-                if (shown.Get<Stride.Engine.ModelComponent>() is { } body) body.Enabled = seen;
-                if (shown.Get<PG.Rendering.Animation.BatchedModel>() is { } model) model.Visible = seen;
-            }
+        placing!.Run();
         Profiler.End("placing", start);
         start = Profiler.Start();
         LookThroughCamera(camera);
         Profiler.End("cameras", start);
-    }
-
-    private static void Place(Entity shown, in Transform t)
-    {
-        shown.Transform.Position = new Vector3(t.Position.X, t.Position.Y, t.Position.Z);
-        shown.Transform.Rotation = new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);
-        shown.Transform.Scale = new Vector3(t.Scale.X, t.Scale.Y, t.Scale.Z);
     }
 
     private string watched = "";

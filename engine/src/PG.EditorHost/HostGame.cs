@@ -311,7 +311,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         {
             type = "profile", frames = report.Frames, parts = report.Parts, garbage = report.Garbage, heap = GC.GetTotalMemory(false), memory = Environment.WorkingSet,
             collections = new[] { GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2) }, objects = ObjectCount,
-            draws = GraphicsDevice.FrameDrawCalls, triangles = GraphicsDevice.FrameTriangleCount,
+            draws = GraphicsDevice.FrameDrawCalls, triangles = GraphicsDevice.FrameTriangleCount / 3,      // Stride считает вершины
             buffers = (long)GraphicsDevice.BuffersMemory, textures = (long)GraphicsDevice.TextureMemory,
         });
     }

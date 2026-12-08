@@ -17,6 +17,9 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
 
     public SceneRecords Records { get; } = new();
 
+    /// <summary>Меняется, когда объект появился или исчез.</summary>
+    public int Version { get; private set; }
+
     public Entity? Find(string id) => entities.GetValueOrDefault(id);
 
     public void Clear()
@@ -56,6 +59,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
         if (resting.Remove(id, out var entity))
         {
             entities[id] = entity;
+            Version++;
             SetVisible(entity, true);
         }
         if (!ReferenceEquals(shown.GetValueOrDefault(id), record)) Show(id, record);
@@ -69,6 +73,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     {
         Records.Put(id, null);
         if (!entities.Remove(id, out var entity)) return;
+        Version++;
         SetVisible(entity, false);
         resting[id] = entity;
     }
@@ -107,6 +112,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     {
         shown.Remove(id);
         if (!entities.Remove(id, out var entity)) return;
+        Version++;
         foreach (var view in views)
             if (parts.Remove((id, view), out var gone))
                 foreach (var part in gone) entity.Remove(part);      // иначе пачки и LOD помнили бы удалённый объект вечно
@@ -120,7 +126,11 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     /// </summary>
     private void Show(string id, EntityRecord record, bool everything = false)
     {
-        if (!entities.TryGetValue(id, out var entity)) entities[id] = entity = new Entity(id);
+        if (!entities.TryGetValue(id, out var entity))
+        {
+            entities[id] = entity = new Entity(id);
+            Version++;
+        }
         var old = shown.GetValueOrDefault(id);
         if (everything || old is null || !Same(old, record, "Transform")) Place(entity, record);
         foreach (var view in views)
