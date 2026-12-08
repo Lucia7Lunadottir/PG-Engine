@@ -33,7 +33,8 @@ public sealed class GraphFiles(ProjectFiles files)
         if (edited.TryGetValue(name, out var now)) return now;
         if (graphs.TryGetValue(name, out var known)) return known;
         var file = read.Get(name)?.RootElement;
-        return graphs[name] = file is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty("nodes", out var nodes) ? ShaderGraph.Read(nodes) : null;
+        return graphs[name] = file is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty("nodes", out var nodes) && ShaderGraph.Read(nodes) is { } graph
+            ? graph with { Old = new ComponentReader(root).Float("format", 1) < ShaderGraph.Format } : null;
     }
 
     /// <summary>Какие картинки нужны материалу с этим графом.</summary>
@@ -41,21 +42,25 @@ public sealed class GraphFiles(ProjectFiles files)
 
     private static string File_(GraphPicture p, ComponentReader own) => p.Name.Length > 0 && own.Text(p.Name, "") is { Length: > 0 } file ? file : p.File;
 
-    /// <summary>own — что материал поменял у графа: имя -> значение.</summary>
-    public MaterialLook? Look(string name, ComponentReader own, Func<string, bool, Texture?> picture)
+    /// <summary>own — что материал поменял у узлов с именем, above — что поменял у поверхности; остальное берётся из графа.</summary>
+    public MaterialLook? Look(string name, ComponentReader own, ComponentReader above, Func<string, bool, Texture?> picture)
     {
         if (name.Length == 0 || Find(name) is not { } graph) return null;
         var values = graph.Values.Select(v => Value(v, own)).ToArray();
         var s = graph.Surface;
+        float Number(string field, float usual) => above.Float(field, s.Float(field, usual));
+        string Text(string field, string usual) => above.Text(field, s.Text(field, usual));
+        Color3 Color(string field, System.Numerics.Vector3 usual) => above.Color(field, s.Color(field, usual)).ToColor();
         return new MaterialLook
         {
             Graph = new GraphLook(graph, values, graph.Pictures.Select(p => picture(File_(p, own), p.Linear)).ToArray()),
-            Color = s.Color("Color", System.Numerics.Vector3.One).ToColor(), Metallic = s.Float("Metallic", 0), Roughness = s.Float("Roughness", .6f), Opacity = s.Float("Alpha", 1),
-            Emission = s.Color("Emission", System.Numerics.Vector3.One).ToColor(), EmissionPower = Math.Max(0, s.Float("EmissionPower", 0)),
-            Style = s.Text("Style", "Lit"), TwoSided = s.Bool("TwoSided", false), Blend = s.Text("Blend", "Opaque"), Cutoff = s.Float("Cutoff", .5f),
-            Scatter = s.Color("ScatterColor", new(1, .3f, .2f)).ToColor(), ScatterPower = s.Float("ScatterPower", .5f),
-            Outline = Math.Max(0, s.Float("Outline", 0)), OutlineColor = s.Color("OutlineColor", default).ToColor(),
-            Tessellation = s.Float("Tessellation", 0), Stencil = s.Text("Stencil", "None"), StencilBit = (int)s.Float("StencilNumber", 0),
+            GraphGlow = graph.Glow(values.Select(v => new System.Numerics.Vector3(v.X, v.Y, v.Z)).ToArray()) is var glow ? new Color3(glow.X, glow.Y, glow.Z) : default,
+            Color = Color("Color", System.Numerics.Vector3.One), Metallic = Number("Metallic", 0), Roughness = Number("Roughness", .6f), Opacity = Number("Alpha", 1),
+            Emission = Color("Emission", System.Numerics.Vector3.One), EmissionPower = graph.Old && graph.Sources.ContainsKey("Emission") && Number("EmissionPower", 0) <= 0 ? 1 : Math.Max(0, Number("EmissionPower", 0)),
+            Style = Text("Style", "Lit"), TwoSided = above.Bool("TwoSided", s.Bool("TwoSided", false)), Blend = Text("Blend", "Opaque"), Cutoff = Number("Cutoff", .5f),
+            Scatter = Color("ScatterColor", new(1, .3f, .2f)), ScatterPower = Number("ScatterPower", .5f),
+            Outline = Math.Max(0, Number("Outline", 0)), OutlineColor = Color("OutlineColor", default),
+            Tessellation = Number("Tessellation", 0), Stencil = Text("Stencil", "None"), StencilBit = (int)Number("StencilNumber", 0),
         };
     }
 

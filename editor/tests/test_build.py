@@ -20,8 +20,25 @@ def test_settings_survive_nonsense(game, tmp_path):              # noqa: F811
     (tmp_path / settings.FILE).write_text('{"name": 5, "target": "dos", "scenes": ["no.pgscene", 7], "width": "x"}')
     values = settings.load(tmp_path)
     assert values["target"] == settings.LINUX and values["scenes"] == ["Scenes/Main.pgscene"] and values["width"] == 1920 and values["name"] == tmp_path.name
-    settings.save(tmp_path, {**values, "name": "Моя игра"})
-    assert settings.load(tmp_path)["name"] == "Моя игра"
+    profiles, active = settings.load_profiles(tmp_path)
+    assert (len(profiles), active) == (1, 0)
+    for junk in ('[]', '{"profiles": 5}', '{"profiles": [1, {"title": ""}, {"title": ""}], "active": []}', "junk"):
+        (tmp_path / settings.FILE).write_text(junk)
+        profiles, active = settings.load_profiles(tmp_path)
+        assert len({p["title"] for p in profiles}) == len(profiles) >= 1 and active == 0
+
+
+def test_old_build_file_becomes_a_profile(game, tmp_path):       # noqa: F811
+    png(tmp_path / "logo.png", (1, 2, 3))
+    (tmp_path / settings.FILE).write_text(json.dumps({"name": "Пони", "company": "Я", "version": "2.5", "icon": "logo.png", "target": settings.WINDOWS, "width": 1280, "height": 800, "fullscreen": False}))
+    values = settings.load(tmp_path)
+    assert (values["name"], values["company"], values["version"], values["icon"]) == ("Пони", "Я", "2.5", "logo.png")
+    assert values["title"] == "Windows" and (values["width"], values["height"], values["fullscreen"]) == (1280, 800, False) and settings.place(values).name == "Пони Windows"
+
+
+@pytest.mark.parametrize("text,words", [("DEMO;STEAM", ["DEMO", "STEAM"]), (" demo, 5x  A-B  X1 demo ", ["demo", "X1"]), ("", []), ("</x>;OK", ["OK"])])
+def test_defines(text, words):
+    assert settings.defines(text) == words
 
 
 def test_only_what_game_needs_goes_in(tmp_path):
@@ -58,26 +75,82 @@ def test_foreign_folder_is_never_replaced(tmp_path):
     assert (place / "мои фото.txt").exists()
 
 
-def test_window_edits_settings(game, tmp_path):                  # noqa: F811
+def test_window_edits_profiles(game, tmp_path):                  # noqa: F811
     (tmp_path / "Scenes/Two.pgscene").write_text((tmp_path / "Scenes/Main.pgscene").read_text())
-    png(tmp_path / "logo.png", (200, 100, 250))
     window = game.builds.open()
-    assert window.icon.use(tmp_path / "logo.png") and not window.icon.use("/etc/hostname")
-    assert settings.load(tmp_path)["icon"] == "logo.png"
-    elsewhere = tmp_path.parent / "чужая.png"                    # картинка не из проекта сама копируется в него
-    png(elsewhere, (1, 2, 3))
-    assert window.icon.use(elsewhere) and window.icon.use(elsewhere) and settings.load(tmp_path)["icon"] == "Textures/чужая.png"
-    assert [p.name for p in (tmp_path / "Textures").iterdir() if p.suffix == ".png"] == ["чужая.png"]        # дважды не копируется
-    window.name.setText("Пони")
-    window.name.editingFinished.emit()
     window.boxes["fullscreen"].click()
     window.boxes["background"].click()
+    window.defines.setText("STEAM, 5bad")
+    window.defines.editingFinished.emit()
     window.scenes.item(1).setCheckState(window.scenes.item(0).checkState())
     saved = settings.load(tmp_path)
-    assert saved["name"] == "Пони" and not saved["fullscreen"] and saved["background"] and saved["scenes"] == ["Scenes/Main.pgscene", "Scenes/Two.pgscene"]
+    assert saved["defines"] == "STEAM" == window.defines.text() and not saved["fullscreen"] and saved["background"] and saved["scenes"] == ["Scenes/Main.pgscene", "Scenes/Two.pgscene"]
+    window.list.added.emit()                                     # второй профиль: копия, дальше живёт сам по себе
+    window._rename(1, "Демо")
+    window.defines.setText("DEMO")
+    window._edited()
+    profiles, active = settings.load_profiles(tmp_path)
+    assert active == 1 and [(p["title"], p["defines"]) for p in profiles] == [("Linux", "STEAM"), ("Демо", "DEMO")] and settings.place(settings.load(tmp_path)).name.endswith(" Демо")
+    window.list.list.setCurrentRow(0)
+    assert window.defines.text() == "STEAM" and settings.load(tmp_path)["defines"] == "STEAM"
+    window._rename(0, "Демо")                                    # одинаковые названия легли бы в одну папку
+    assert [p["title"] for p in settings.load_profiles(tmp_path)[0]] == ["Демо 2", "Демо"]
     for i in range(2):
         window.scenes.item(i).setCheckState(type(window.scenes.item(i).checkState()).Unchecked)
     assert not window.run.isEnabled()                            # без сцен собирать нечего
+    window.list.removed.emit()
+    window.list.removed.emit()                                   # последний не убрать
+    assert [p["title"] for p in settings.load_profiles(tmp_path)[0]] == ["Демо"]
+    window.close()
+
+
+def test_game_is_named_in_settings(game, tmp_path):              # noqa: F811
+    window = game.builds.open()
+    window.settings_wanted.emit()
+    page = game.settings_window.shown
+    assert page.page.name == "Game"
+    page.editors["Name"].edited.emit("Пони")
+    page.editors["Version"].edited.emit("3.1")
+    assert "Пони" in window.about.text() and "3.1" in window.about.text()
+    elsewhere = tmp_path.parent / "чужая.png"                    # картинка не из проекта сама копируется в него
+    png(elsewhere, (1, 2, 3))
+    page.editors["Icon"].edited.emit(page.editors["Icon"]._bring(elsewhere))
+    saved = settings.load(tmp_path)
+    assert (saved["name"], saved["version"], saved["icon"]) == ("Пони", "3.1", "Textures/чужая.png") and (tmp_path / "Textures/чужая.png").exists()
+    window.close()
+    page.close()
+
+
+@built
+def test_defines_of_the_profile_work_in_the_editor(game, tmp_path):      # noqa: F811
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/A.cs").write_text("""
+#if DEMO
+public partial struct OnlyDemo : IComponent { public float X; }
+#endif
+#if PG_EDITOR
+public partial struct OnlyEditor : IComponent { public float X; }
+#endif
+""")
+    from pg_editor.core import schema
+
+    def compiled():
+        game.play.build()
+        wait(lambda: not game.play.building, 60000)
+        assert not errors(game), errors(game)
+        return {n for n in ("OnlyDemo", "OnlyEditor") if n in schema.COMPONENTS}
+    assert compiled() == {"OnlyEditor"}
+    window = game.builds.open()
+    window.defines.setText("DEMO")
+    window._edited()
+    assert compiled() == {"OnlyDemo", "OnlyEditor"}              # сам скрипт не меняли, а собрался заново
+    done = []
+    game.builds.scripts.built.disconnect()                       # готовая игра: без PG_EDITOR
+    game.builds.scripts.built.connect(lambda: done.append(1))
+    game.builds.scripts.build(str(tmp_path), ["DEMO", "PG_LINUX"])
+    wait(lambda: done, 60000)
+    assert {n for n in ("OnlyDemo", "OnlyEditor") if n in schema.COMPONENTS} == {"OnlyDemo"}
+    assert compiled() == {"OnlyDemo", "OnlyEditor"}
     window.close()
 
 
@@ -95,9 +168,10 @@ def test_whole_game_is_built_checked_and_rebuilt(game, tmp_path, monkeypatch):  
     game.inspector.add_component("Hi")
     game.workspace.save()
     (tmp_path / "Scenes/Two.pgscene").write_text(json.dumps({"format": 1, "scene": {}}))
+    game.settings_window.open("Game").editors["Name"].edited.emit("Моя игра")
+    game.settings_window.shown.close()
     window, ended = game.builds.open(), []
     game.builds.builder.finished.connect(lambda *a: ended.append(a))
-    window.name.setText("Моя игра")
     window.folder.setText(str(tmp_path / "out"))
     window.scenes.item(1).setCheckState(window.scenes.item(0).checkState())
     window._edited()

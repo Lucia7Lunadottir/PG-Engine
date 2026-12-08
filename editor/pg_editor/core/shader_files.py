@@ -2,6 +2,7 @@
 
 Открытые графы лежат в разделе документа «shader» все вместе; у каждой записи поле file — из какого она файла.
 """
+from dataclasses import replace
 import json
 from pathlib import Path
 
@@ -9,7 +10,7 @@ from . import schema
 from .sections import SECTIONS
 from .document import new_id, write_file
 
-SUFFIX, SECTION = ".pgshader", "shader"
+SUFFIX, SECTION, FORMAT = ".pgshader", "shader", 2
 NAMED = {"Float": ("Value", "float"), "Color": ("Color", "color"), "Texture": ("File", "file")}
 
 
@@ -25,15 +26,16 @@ def starter():
 def load(path):
     """ValueError, если файл испорчен."""
     try:
-        nodes = json.loads(Path(path).read_text(encoding="utf-8"))["nodes"]
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        nodes = raw["nodes"]
         SECTIONS[SECTION].repair(nodes)
     except (KeyError, TypeError, AttributeError, IndexError) as error:
         raise ValueError(f"bad shader: {error!r}") from error
-    return nodes
+    return nodes if raw.get("format", 1) >= FORMAT else upgraded(nodes)
 
 
 def save(path, nodes):
-    write_file(path, {"nodes": nodes})
+    write_file(path, {"format": FORMAT, "nodes": nodes})
 
 
 def with_file(nodes, key):
@@ -67,5 +69,27 @@ def exposed(nodes):
     return tuple(fields.values())
 
 
+def surface(nodes):
+    """Все настройки узла Surface; значения по умолчанию — из графа. Куда подведён провод, там решает граф: поле видно, но заперто."""
+    found = _surface(nodes)
+    if found is None:
+        return ()
+    wired = {v["to"][1] for v in nodes.values() if v["type"] == "link" and v["to"][0] == found}
+    values = nodes[found]["values"]
+    return tuple(replace(f, default=values.get(f.name, f.default), locked=f.name in wired) for f in schema.GRAPHS[SECTION]["Surface"].fields)
+
+
+def _surface(nodes):
+    return next((i for i in sorted(nodes) if nodes[i]["type"] == "Surface"), None)
+
+
+def upgraded(nodes):
+    """До формата 2 сила свечения (EmissionPower) не действовала, если к Emission подведён провод. Чтобы такие шейдеры не погасли, ставим 1."""
+    found = _surface(nodes)
+    if found and any(v["type"] == "link" and v["to"] == [found, "Emission"] for v in nodes.values()) and not nodes[found]["values"].get("EmissionPower"):
+        return {**nodes, found: {**nodes[found], "values": {**nodes[found]["values"], "EmissionPower": 1.0}}}
+    return nodes
+
+
 def learn(key, nodes):
-    schema.SHADERS[key] = exposed(nodes)
+    schema.SHADERS[key], schema.SURFACES[key] = exposed(nodes), surface(nodes)

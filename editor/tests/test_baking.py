@@ -149,3 +149,53 @@ def test_live_light_does_not_tremble(real, tmp_path):           # noqa: F811
         settle(real)
     seen = [below(real)[0] for _ in range(20)]
     assert max(seen) - min(seen) < 2, seen
+
+
+@built
+@pytest.mark.parametrize("change", ["shader", "pin", "moving"])
+def test_glow_is_refreshed_in_the_editor(real, tmp_path, change):       # noqa: F811
+    """Правят граф или светится предмет с RigidBody. Кадры просит сам движок, как в редакторе."""
+    room(real, tmp_path, "#000000")
+    graph = {"s": {"type": "Surface", "x": 0, "y": 0, "values": {"Color": "#000000", "Emission": "#ff0000", "EmissionPower": 0.0}}}
+    (tmp_path / "G.pgshader").write_text(json.dumps({"nodes": graph}))
+    (tmp_path / "G.pgmat").write_text(json.dumps({"Shader": "G.pgshader"}))
+    real.doc.patch("x", "scene", "f", ["components", "MeshRenderer", "Material"], "G.pgmat")
+    for item, path in (("l", ["components", "Light", "Intensity"]), ("s", ["components", "Sky", "Intensity"])):
+        real.doc.patch("x", "scene", item, path, 0.0)
+    if change == "moving":
+        real.doc.patch("x", "scene", "f", ["components", "RigidBody"], {})
+        real.doc.patch("x", "scene", "f", ["components", "Transform", "Scale"], [.4, .4, .4])
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Realtime")
+    settle(real)
+    dark, asked = below(real), []
+    real.again.connect(asked.append)
+    if change == "pin":
+        graph["s"]["values"]["EmissionPower"] = 1.0
+        graph |= {"c": {"type": "Color", "x": 0, "y": 0, "values": {"Color": "#ff0000"}}, "k": {"type": "Multiply", "x": 0, "y": 0, "values": {"B": 5.0}},
+                  "1": {"type": "link", "from": ["c", "RGB"], "to": ["k", "A"]}, "2": {"type": "link", "from": ["k", "Result"], "to": ["s", "Emission"]}}
+    else:
+        graph["s"]["values"]["EmissionPower"] = 20.0 if change == "moving" else 5.0
+    real.send(type="shaders", shaders={"G.pgshader": graph})
+    shoot(real, OrbitCamera(), 1)                               # редактор нарисовал один кадр, дальше — только по просьбе
+    for _ in range(400):
+        pause(10)
+        if asked:
+            asked.clear()
+            shoot(real, OrbitCamera(), 1)
+    asked.clear()
+    lit = below(real)
+    assert lit[0] > dark[0] + 25 and lit[0] > 2 * lit[1], (dark, lit)
+    assert not asked                                            # успокоилось: видеокарта свободна
+
+
+@built
+def test_material_changes_the_surface_of_its_shader(real, tmp_path):    # noqa: F811
+    from test_shaders import graph, middle, node
+    from test_assets import show
+    nodes = {"s": node("Surface", Style="Unlit", Color="#00ff00")}
+    graph(tmp_path, nodes)
+    assert middle(show(real, tmp_path, Material="G.pgmat")).green() > 100
+    (tmp_path / "G.pgmat").write_text(json.dumps({"Shader": "G.pgshader", "Surface": {"Color": "#ff0000"}}))
+    real.refresh_files()
+    color = middle(show(real, tmp_path, Material="G.pgmat"))
+    assert color.red() > 100 > color.green()

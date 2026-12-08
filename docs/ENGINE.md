@@ -96,6 +96,7 @@ new BeaconView(),
 
 | Шаг | Что делает | Файл |
 |---|---|---|
+| 0 | решает, когда пересчитать | `PG.EditorHost/SceneLight.cs` |
 | 1 | собирает неподвижные предметы, их свечение и лампы | `PG.EditorHost/SceneBaker.cs` |
 | 2 | превращает их в цветные кубики | `PG.Core/Baking/ColorCells.cs` |
 | 3 | видеокарта пускает лучи по кубикам | `PG.Rendering/Shaders/PgLive.sdsl.txt` |

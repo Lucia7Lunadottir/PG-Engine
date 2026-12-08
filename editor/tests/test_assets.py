@@ -336,3 +336,73 @@ def test_file_from_outside_is_copied_when_dropped_on_a_field(win, tmp_path):
     assert move.isAccepted() and not list(home.rglob("far.png"))          # пока только несут, ничего не копируется
     editor.eventFilter(editor.button, QDropEvent(*arguments, QEvent.Type.Drop))
     assert win.doc.data["scene"][item]["components"]["Image"]["Sprite"] == "Textures/far.png" and (home / "Textures/far.png").exists()
+
+
+# --- слоты материалов и материалы прямо в «Свойствах» объекта ---------------------------------------
+def block(win, key, name):
+    """Поле материала под компонентами объекта."""
+    return next(e for k, card in win.inspector.materials.cards if k == key for p, e in card.editors if p[-1] == name)
+
+
+def slots_of(win):
+    return next(e for p, e in win.inspector.editors if p[-1] == "Materials")
+
+
+@blender
+def test_model_shows_all_its_materials(project, tmp_path, painted_glb):  # noqa: F811
+    win = project
+    win.assets.drop(str(painted_glb), QVector3D(0, 0, 0), QPointF())
+    pony = win.doc.selection["scene"][0]
+    editor = slots_of(win)
+    assert {n: s.button.text() for n, s in editor.slots.items()} == {"Body": "Body.pgmat", "Skin": "Skin.pgmat"}         # не пусто, хотя объект ничего не менял
+    material = next(e for p, e in win.inspector.editors if p[-1] == "Material")
+    assert not material.isVisibleTo(win.inspector)               # один общий слот тут только путал бы
+    body, skin = "Materials/Pony/Body.pgmat", "Materials/Pony/Skin.pgmat"
+    assert list(dict.fromkeys(k for k, _c in win.inspector.materials.cards)) == [body, skin]
+    (tmp_path / "Gold.pgmat").write_text('{"Color": "#ffcc00"}')
+    editor.slots["Body"].edited.emit("Gold.pgmat")
+    assert win.doc.data["scene"][pony]["components"]["MeshRenderer"]["Materials"] == {"Body": "Gold.pgmat"}
+    assert slots_of(win).slots["Body"].button.text() == "Gold.pgmat" and [k for k, _c in win.inspector.materials.cards] == ["Gold.pgmat", skin]
+    slots_of(win).slots["Body"].edited.emit("")                  # убрали — снова как у модели
+    assert win.doc.data["scene"][pony]["components"]["MeshRenderer"]["Materials"] == {} and slots_of(win).slots["Body"].button.text() == "Body.pgmat"
+    win.doc.patch("x", "scene", pony, ["components", "MeshRenderer", "Material"], "Gold.pgmat")    # общий материал: виден, чтобы его можно было убрать
+    assert next(e for p, e in win.inspector.editors if p[-1] == "Material").isVisibleTo(win.inspector) and {s.button.text() for s in slots_of(win).slots.values()} == {"Gold.pgmat"}
+
+
+def test_material_is_edited_right_on_the_object(project, tmp_path):     # noqa: F811
+    win = project
+    (tmp_path / "Red.pgmat").write_text('{"Color": "#ff0000", "Roughness": 0.5}')
+    cube = place(win, "cube", 0, 0, 0)
+    assert not win.inspector.materials.cards and not slots_of(win).isVisibleTo(win.inspector)
+    win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Red.pgmat")
+    block(win, "Red.pgmat", "Roughness").edited.emit(.1)
+    assert win.doc.data["materials"]["Red.pgmat"]["Roughness"] == .1 and win.inspector.section == "scene" and win.inspector.ids == [cube]
+    win.doc.undo.undo()
+    assert win.doc.data["materials"]["Red.pgmat"]["Roughness"] == .5 and block(win, "Red.pgmat", "Roughness").box.value() == .5
+    block(win, "Red.pgmat", "Roughness").edited.emit(.2)
+    win.workspace.save()
+    assert json.loads((tmp_path / "Red.pgmat").read_text())["Roughness"] == .2
+    (tmp_path / "Bad.pgmat").write_text("junk")
+    win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Bad.pgmat")
+    assert not win.inspector.materials.cards
+    other = place(win, "cube", 1, 0, 0)                          # двое сразу: материалы могут быть разные, не показываем
+    win.doc.select("scene", [cube, other])
+    assert win.inspector.materials is None
+
+
+@blender
+@built
+def test_slot_repaints_only_its_part(real, tmp_path, painted_glb):      # noqa: F811
+    import shutil as files
+    from pg_editor.core import model_import
+    (tmp_path / "Models").mkdir()
+    files.copy(painted_glb, tmp_path / "Models/Pony.glb")
+    model_import.import_model(tmp_path, tmp_path / "Models/Pony.glb")
+    (tmp_path / "Green.pgmat").write_text(json.dumps({"Color": "#00ff00", "Style": "Unlit"}))
+
+    def greens(**mesh):
+        image = show(real, tmp_path, Model="Models/Pony.glb", **mesh)
+        return sum((c := image.pixelColor(x, y)).green() > 150 > 2 * c.red() for x in range(0, 400, 2) for y in range(0, 300, 2))
+    none, one, both = greens(), greens(Materials={"Body": "Green.pgmat"}), greens(Material="Green.pgmat")
+    assert none == 0 < one < both, (none, one, both)
+    assert greens(Material="Green.pgmat", Materials={"Body": "Materials/Pony/Body.pgmat"}) < both

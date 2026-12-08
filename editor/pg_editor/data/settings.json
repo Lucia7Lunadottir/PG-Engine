@@ -1,4 +1,10 @@
 {
+ "Game": {
+  "Name": {"kind": "str", "default": ""},
+  "Company": {"kind": "str", "default": ""},
+  "Version": {"kind": "str", "default": "1.0"},
+  "Icon": {"kind": "file", "default": "", "options": ["png", "jpg", "jpeg", "bmp"]}
+ },
  "Quality": {
   "Antialiasing": {"kind": "enum", "default": "X4", "options": ["Off", "X2", "X4", "X8"]},
   "Shadows": {"kind": "enum", "default": "High", "options": ["Off", "Low", "High"]},

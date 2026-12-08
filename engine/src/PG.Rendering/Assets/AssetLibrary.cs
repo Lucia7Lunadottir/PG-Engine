@@ -99,6 +99,9 @@ public sealed class AssetLibrary
             {
                 usedModels.Add(new ComponentReader(mesh).Text("Model", ""));
                 usedMaterials.Add(new ComponentReader(mesh).Text("Material", ""));
+                if (new ComponentReader(mesh).Json("Materials") is { ValueKind: JsonValueKind.Object } slots)
+                    foreach (var slot in slots.EnumerateObject())
+                        if (slot.Value.ValueKind == JsonValueKind.String) usedMaterials.Add(slot.Value.GetString()!);
             }
             if (record.Components.TryGetValue("Image", out var image)) usedPictures.Add(new ComponentReader(image).Text("Sprite", ""));
             if (record.Components.TryGetValue("ParticleSystem", out var dust))
@@ -168,10 +171,18 @@ public sealed class AssetLibrary
     public Texture? Picture(string name) => textures.Get(name);
 
     /// <summary>Материалы деталей модели. own — материал объекта: он главнее материалов модели.</summary>
-    public Stride.Rendering.Material[] MaterialsOf(string model, LoadedModel file, string own)
+    /// <summary>slots — поле Materials у MeshRenderer: материалы отдельных деталей.</summary>
+    public Stride.Rendering.Material[] MaterialsOf(string model, LoadedModel file, string own, ComponentReader slots = default)
     {
         var (look, settings) = (Look(own), Settings(model));
-        return file.Parts.Select(part => (look ?? (settings.Materials.TryGetValue(part.MaterialName, out var link) ? Look(link) : null)) is { } l ? Materials.Create(l) : part.Material).ToArray();
+        return file.Parts.Select(part => PartLook(part, settings, look, slots) is { } l ? Materials.Create(l) : part.Material).ToArray();
+    }
+
+    /// <summary>Чем покрыта деталь модели: слот объекта, потом общий материал объекта, потом материал из настроек модели. null — тот, что внутри файла.</summary>
+    public MaterialLook? PartLook(ModelPart part, ModelSettings settings, MaterialLook? common, ComponentReader slots)
+    {
+        if (slots.Text(part.MaterialName, "") is { Length: > 0 } own && Look(own) is { } look) return look;
+        return common ?? (settings.Materials.TryGetValue(part.MaterialName, out var link) ? Look(link) : null);
     }
 
     public LoadedModel? Model(string name) => models.Get(name);
@@ -191,12 +202,15 @@ public sealed class AssetLibrary
     public void EditGraph(string name, JsonElement nodes) => graphs.Edit(name, nodes);
 
     private static ComponentReader Own(JsonElement material) =>
-        new(material.ValueKind == JsonValueKind.Object && material.TryGetProperty("Values", out var v) ? v : default);
+        Part(material, "Values");
+
+    private static ComponentReader Part(JsonElement material, string name) =>
+        new(material.ValueKind == JsonValueKind.Object && material.TryGetProperty(name, out var v) ? v : default);
 
     private MaterialLook Read(JsonElement json)
     {
         var c = new ComponentReader(json);
-        return graphs.Look(c.Text("Shader", ""), Own(json), (file, linear) => (linear ? maps : textures).Get(file)) ?? Plain(c);
+        return graphs.Look(c.Text("Shader", ""), Own(json), Part(json, "Surface"), (file, linear) => (linear ? maps : textures).Get(file)) ?? Plain(c);
     }
 
     private MaterialLook Plain(ComponentReader c) => new()

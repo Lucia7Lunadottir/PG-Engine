@@ -1,6 +1,6 @@
 """Дерево объектов сцены с папками и поиском."""
 from PyQt6.QtCore import QItemSelectionModel, QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QDrag, QMouseEvent
+from PyQt6.QtGui import QBrush, QDrag, QMouseEvent
 from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLineEdit, QMenu, QToolButton, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -13,6 +13,7 @@ from ...widgets.component_icons import entity_icon
 from ...widgets.icons import set_icon
 
 ID = Qt.ItemDataRole.UserRole
+LIT = 1500                          # мс: сколько светится объект, на который указали
 Drop = QAbstractItemView.DropIndicatorPosition
 
 
@@ -180,14 +181,31 @@ class HierarchyPanel(QWidget):
     def _reveal(self):
         """Выделили в сцене — в дереве раскрыть папки и прокрутить к объекту."""
         chosen = [i for i in self.doc.selection["scene"] if i in self.items]
-        if not chosen:
-            return
-        item = self.items[chosen[-1]]
+        if chosen:
+            self._scroll_to(self.items[chosen[-1]])
+
+    def _scroll_to(self, item):
         parent = item.parent()
         while parent is not None:
             parent.setExpanded(True)
             parent = parent.parent()
         self.tree.scrollToItem(item)
+
+    def point(self, item_id):
+        """Подсветить объект на миг, не выделяя его."""
+        if item_id not in self.items:
+            return
+        self.search.clear()
+        self._scroll_to(self.items[item_id])
+        self._light(item_id, qt.theme_color("accent", 120))
+        QTimer.singleShot(LIT, lambda: self._light(item_id, None))
+
+    def _light(self, item_id, color):
+        if item_id in self.items:                # дерево могли перестроить
+            self.tree.blockSignals(True)         # иначе дерево решит, что объект переименовали
+            self.items[item_id].setBackground(0, color if color else QBrush())
+            self.tree.blockSignals(False)
+            self.tree.viewport().update()
 
     # --- действия человека -> данные ---------------------------------------------
     def _picked(self):

@@ -7,7 +7,7 @@ from xml.sax.saxutils import escape
 
 from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, pyqtSignal
 
-from ..core import layers, layout, schema
+from ..core import build_settings, layers, layout, schema
 from .process import HOST
 
 PROBLEM = re.compile(r"^(?P<file>.+?)\((?P<line>\d+),\d+\): (?P<kind>error|warning) (?P<code>\w+): (?P<text>.+?)(?: \[.*)?$")
@@ -38,6 +38,10 @@ PROJECT = """<Project>
 
 ENGINE = """<Project>
   <!-- Где лежит движок на этом компьютере. Переписывается при каждой сборке. -->
+  <PropertyGroup>
+    <!-- Scripting Defines выбранного профиля сборки -->
+    <DefineConstants>$(DefineConstants);{defines}</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <Using Include="PG" />
     <!-- Random — наш, как в Unity; тот, что в .NET, — System.Random -->
@@ -78,8 +82,14 @@ def script_text(name):
     return SCRIPT.format(name=name)
 
 
-def write_project(project, host=HOST):
-    """Файлы, по которым C# и UniPy Studio понимают код игры. Существующий Game.csproj не трогаем."""
+def editor_defines(project):
+    """Какие Scripting Defines действуют в редакторе: выбранного профиля и PG_EDITOR."""
+    profiles, active = build_settings.load_profiles(project)
+    return [*build_settings.defines(profiles[active]["defines"]), build_settings.EDITOR]
+
+
+def write_project(project, host=HOST, defines=None):
+    """Файлы, по которым C# и UniPy Studio понимают код игры. Существующий Game.csproj не трогаем. defines — None: как в редакторе."""
     home, library = layout.root(project), layout.library(project)
     library.mkdir(exist_ok=True)
     layers.write_code(project)
@@ -87,7 +97,7 @@ def write_project(project, host=HOST):
         if not (home / name).exists():
             (home / name).write_text(text, encoding="utf-8")
     engine = library / "Engine.props"
-    text = ENGINE.format(folder=escape(str(Path(host).parent), {'"': "&quot;"}))
+    text = ENGINE.format(folder=escape(str(Path(host).parent), {'"': "&quot;"}), defines=";".join(editor_defines(project) if defines is None else defines))
     if not engine.exists() or engine.read_text(encoding="utf-8") != text:
         engine.write_text(text, encoding="utf-8")
 
@@ -106,6 +116,8 @@ def fingerprint(project, host=HOST):
         if path.exists():
             info = path.stat()
             lines.append(f"{path} {info.st_mtime_ns} {info.st_size}")
+    props = layout.library(project) / "Engine.props"
+    lines.append(props.read_text(encoding="utf-8") if props.exists() else "")       # сменили Defines — код другой
     return hashlib.sha256("\n".join(lines).encode()).hexdigest()
 
 
@@ -135,12 +147,13 @@ class ScriptBuilder(QObject):
     def busy(self):
         return self.process is not None
 
-    def build(self, project):
+    def build(self, project, defines=None):
+        """defines — Scripting Defines для готовой игры; None — сборка для редактора."""
         if self.busy:
             return
         self.project = Path(project)
         try:
-            write_project(self.project, self.host)
+            write_project(self.project, self.host, defines)
             self.print = fingerprint(self.project, self.host)
             if self._is_fresh():
                 return self.built.emit()

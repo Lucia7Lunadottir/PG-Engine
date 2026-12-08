@@ -138,6 +138,10 @@ shader PgLive : ComputeShaderBase
                 way /= far;
                 float edge = saturate(1 - pow(far / a.w, 4));
                 power = edge * edge / max(far * far, a.w * a.w * 0.01f);
+                if (b.w < -1.5f)
+                {
+                    power *= c.w * c.w;         // светящийся шар: BakeLamp.Ball
+                }
                 if (b.w > -1)
                 {
                     float beam = saturate((dot(-way, b.xyz) - b.w) / max(c.w - b.w, 0.0001f));
@@ -158,6 +162,29 @@ shader PgLive : ComputeShaderBase
             }
         }
         return sum;
+    }
+
+    // Светящиеся шары: сами они в кубики не входят, поэтому точка смотрит на них прямо.
+    float3 Balls(float3 from, int i, out float3 way)
+    {
+        float4 a = Lamps[i * 3].V;
+        float4 c = Lamps[i * 3 + 2].V;
+        way = a.xyz - from;
+        float far = length(way);
+        way = far > 0.001f ? way / far : float3(0, 1, 0);
+        if (Lamps[i * 3 + 1].V.w > -1.5f || far >= a.w)
+        {
+            return float3(0, 0, 0);
+        }
+        float3 n;
+        float3 k;
+        float3 s;
+        if (far > c.w + Box.w && March(from, way, far - c.w - Box.w, n, k, s) >= 0)
+        {
+            return float3(0, 0, 0);
+        }
+        float part = saturate(c.w / max(far, c.w));
+        return c.xyz * 0.5f * (1 - sqrt(1 - part * part));       // какую часть всего вокруг занимает шар
     }
 
     // Свет, который уже накопила ближайшая точка: так он отскакивает сколько угодно раз.
@@ -206,6 +233,16 @@ shader PgLive : ComputeShaderBase
             r += weight * light.x;
             g += weight * light.y;
             b += weight * light.z;
+        }
+        int lampCount = (int)(Cubes.w + 0.5f);
+        for (int j = 0; j < lampCount; j++)
+        {
+            float3 side;
+            float3 ball = Balls(from, j, side);
+            float4 toBall = float4(side * 2, 1);
+            r += toBall * ball.x;
+            g += toBall * ball.y;
+            b += toBall * ball.z;
         }
         int slot = 5 + (int)me * 3;
         Probes[slot].V = lerp(Probes[slot].V, r, Turn.z);

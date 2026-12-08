@@ -14,6 +14,8 @@ def load(project):
     except (OSError, ValueError):
         raw = {}
     raw = raw if isinstance(raw, dict) else {}
+    if project and "Game" not in raw:
+        raw = {**raw, "Game": _before(project)}
     result = {}
     for page, fields in schema.SETTINGS.items():
         values = schema.fill(raw.get(page), fields)
@@ -23,7 +25,18 @@ def load(project):
             elif f.kind == "float":
                 values[f.name] = min(f.max, max(f.min, values[f.name]))
         result[page] = {f.name: values[f.name] for f in fields}
+    if project:
+        result["Game"]["Name"] = result["Game"]["Name"].strip() or layout.root(project).name
     return result
+
+
+def _before(project):
+    """До 09.12.2026 название, автор, версия и значок лежали в файле сборки."""
+    try:
+        old = json.loads((layout.settings(project) / "Build.pgbuild").read_text(encoding="utf-8"))
+        return {name: old[name.lower()] for name in ("Name", "Company", "Version", "Icon") if name.lower() in old}
+    except (OSError, ValueError, TypeError):
+        return {}
 
 
 def save(project, values):

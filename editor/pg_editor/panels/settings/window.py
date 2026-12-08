@@ -4,6 +4,7 @@ from PyQt6.QtWidgets import QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit
 
 from ...core import component_ops, presets, project_settings, schema
 from ...kit import call, tr
+from ...widgets.field_menu import FieldMenu
 from ...widgets.fields import EDITORS
 from .pages import GROUPS, LINK, PROJECT, matching_fields, words
 
@@ -55,6 +56,13 @@ class SettingsWindow(QDialog):
         for i in range(self.list.topLevelItemCount()):
             top = self.list.topLevelItem(i)
             yield from (top.child(k) for k in range(top.childCount()))
+
+    def choose(self, name):
+        """Показать страницу по имени."""
+        self.search.clear()
+        for item in self.items():
+            if item.data(0, PAGE).name == name:
+                self.list.setCurrentItem(item)
 
     def _filter(self, text):
         text = text.strip().casefold()
@@ -130,7 +138,9 @@ class SettingsWindow(QDialog):
                 editor = EDITORS[field.kind](field)
                 editor.attach(self)
                 editor.edited.connect(lambda value, name=field.name: self._edit(name, value))
-                form.addRow(editor.label(), editor)
+                label = editor.label()
+                FieldMenu(editor, label, lambda f=field: self._current().get(f.name, f.default))
+                form.addRow(label, editor)
                 self.editors[field.name] = editor
         self.form = form
         return form

@@ -21,6 +21,10 @@ SORTS = {"name": (0, Qt.SortOrder.AscendingOrder), "type": (2, Qt.SortOrder.Asce
 
 SERVICE = (".meta", ".pgmodel")
 CONVERTIBLE = (".blend", ".fbx", ".obj")       # превращает в .glb Blender
+# двойной щелчок по файлу: какой сигнал ProjectPanel сработает
+OPENS = {".pgscene": "open_scene", ".pgprefab": "place_prefab", ".pgshader": "open_shader", ".cs": "open_script", **dict.fromkeys((".pgmat", ".pgdata"), "picked"),
+         **dict.fromkeys((".glb", ".gltf"), "place_model"), **dict.fromkeys(CONVERTIBLE, "convert_requested"), **dict.fromkeys((".pgcontroller", ".controller"), "open_controller"),
+         **dict.fromkeys((".html", ".htm"), "open_page")}
 
 
 def free_path(folder, name, suffix=""):
@@ -222,10 +226,14 @@ class ProjectPanel(QWidget):
             view.setCurrentIndex(index)
             view.scrollTo(index)
 
-    def rename(self, path):
-        """Файл только что создан: показать его и сразу дать назвать, как в Unity."""
+    def point(self, path):
+        """Показать файл, где бы он ни был."""
         self.search.clear()
         self.reveal(path)
+
+    def rename(self, path):
+        """Файл только что создан: показать его и сразу дать назвать, как в Unity."""
+        self.point(path)
         self.fresh, view = str(Path(path).resolve()), self.views.currentWidget()
         view.setFocus()
         QTimer.singleShot(0, lambda: view.edit(self.model.index(self.fresh or "")))
@@ -255,24 +263,8 @@ class ProjectPanel(QWidget):
         if path.is_dir():
             if view is self.tiles:
                 self.enter(path)
-        elif path.suffix == ".pgscene":
-            self.open_scene.emit(str(path))
-        elif path.suffix == ".pgprefab":
-            self.place_prefab.emit(str(path))
-        elif path.suffix in (".pgmat", ".pgdata"):
-            self.picked.emit(str(path))
-        elif path.suffix.lower() in (".glb", ".gltf"):
-            self.place_model.emit(str(path))
-        elif path.suffix.lower() in CONVERTIBLE:
-            self.convert_requested.emit(str(path))
-        elif path.suffix.lower() in (".pgcontroller", ".controller"):
-            self.open_controller.emit(str(path))
-        elif path.suffix.lower() in (".html", ".htm"):
-            self.open_page.emit(str(path))
-        elif path.suffix == ".pgshader":
-            self.open_shader.emit(str(path))
-        elif path.suffix == ".cs":
-            self.open_script.emit(str(path))
+        elif signal := OPENS.get(path.suffix.lower()):
+            getattr(self, signal).emit(str(path))
         else:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 

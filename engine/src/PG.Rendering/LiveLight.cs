@@ -47,6 +47,15 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
 
     public bool On => cells is not null;
 
+    /// <summary>Догонять перемены быстро, за несколько кадров: в редакторе они рисуются не подряд.</summary>
+    public bool Quick { get; set; }
+
+    /// <summary>Свет ещё меняется: нужны новые кадры.</summary>
+    public bool Unsettled => On && shownSince < (long)grid.Count * QuickRounds;
+
+    private const int QuickRounds = 16, QuickFrames = 2;         // сколько раз обойти все точки и за сколько кадров один обход
+    private const float QuickFresh = .3f;
+
     public void Show(ProbeGrid where, ColorCells scene, int raysEach, int probesPerFrame)
     {
         bool same = On && where == grid;
@@ -69,7 +78,7 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         shownSince = 0;
     }
 
-    private float Part() => done < grid.Count ? 1 : Math.Clamp(Slowing * grid.Count / Math.Max(1, shownSince), Calm, Fresh);
+    private float Part() => done < grid.Count ? 1 : Math.Clamp(Slowing * grid.Count / Math.Max(1, shownSince), Calm, Quick ? QuickFresh : Fresh);
 
     public void Stop() => (cells, cellBuffer, glowBuffer) = (null, null, null);
 
@@ -79,7 +88,7 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         if (cells is not { } scene || light.Live(grid.Count) is not { } probes) return;
         Watch();
         var commands = context.CommandList;
-        int count = Math.Min(perFrame, grid.Count), known = Math.Min(MostLamps, lamps.Count);
+        int count = Math.Min(Quick ? Math.Max(perFrame, grid.Count / QuickFrames + 1) : perFrame, grid.Count), known = Math.Min(MostLamps, lamps.Count);
         lampBuffer ??= Buffer.New<Row>(device, MostLamps * 3, BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Dynamic);
         Span<Row> rows = stackalloc Row[MostLamps * 3];
         for (int i = 0; i < known; i++)

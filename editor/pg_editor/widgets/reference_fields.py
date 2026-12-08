@@ -1,7 +1,8 @@
 """Поля-ссылки: объект сцены, файл, анимация. Выбрать в окне поиска или перетащить мышью."""
+from html import escape
 from pathlib import Path
 
-from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QFileInfo, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QToolButton, QWidget
 
@@ -11,6 +12,7 @@ from ..kit import call, tr
 from .component_icons import entity_icon
 from .icons import set_icon
 from .picker import ObjectPicker
+from .thumbnails import MATERIALS, PICTURES, Thumbnails
 
 
 class ReferenceEditor(QWidget):
@@ -34,8 +36,8 @@ class ReferenceEditor(QWidget):
         find.setObjectName("referenceFind")
         set_icon(find, "target")
         call(find.setToolTip, tr("picker.title"))
-        for button in (self.button, find):
-            button.clicked.connect(lambda _=False: self.search())
+        find.clicked.connect(lambda _=False: self.search())
+        self.button.clicked.connect(lambda _=False: self.point())
         row.addWidget(self.button, 1)
         row.addWidget(find)
 
@@ -66,6 +68,14 @@ class ReferenceEditor(QWidget):
         raise NotImplementedError
 
     # --- общее ------------------------------------------------------------------------------
+    def point(self):
+        """Щелчок по самой ссылке, как в Unity: показать, на что она указывает. Меняют её кружком справа или мышью."""
+        show = getattr(self.context, "point_at", None)
+        if self.value and show:
+            show(self.scope, self.value)
+        else:
+            self.search()
+
     def search(self):
         if self.context:
             self.picker = ObjectPicker(self.window(), self.context, (self.scope,), self.allows, self.value)
@@ -133,7 +143,27 @@ class EntityEditor(ReferenceEditor):
 
 
 class FileEditor(ReferenceEditor):
-    """Файл проекта. options — расширения."""
+    """Файл проекта. options — расширения. У картинок и материалов видно, что там."""
+    SMALL, LARGE = QSize(15, 15), QSize(44, 44)
+
+    def __init__(self, field):
+        super().__init__(field)
+        self.pictures = None
+        if set(field.options) & (PICTURES | MATERIALS):
+            self.pictures = Thumbnails(self)
+            self.pictures.ready.connect(lambda _path: self.set_value(self.value))
+
+    def set_value(self, value):
+        super().set_value(value)
+        path = Path(self.context.project) / value if value and self.pictures and self.context and self.context.project else None
+        icon = self.pictures.icon(QFileInfo(str(path))) if path and path.is_file() else None
+        self.button.setIconSize(self.LARGE if icon else self.SMALL)
+        self.button.setProperty("large", bool(icon))
+        self.button.style().polish(self.button)         # с картинкой поле выше
+        if icon:
+            self.button.setIcon(icon)
+            if path.suffix[1:].lower() in PICTURES:
+                self.button.setToolTip(f'<img src="{escape(path.as_uri())}" width="256"><br>{escape(value)}')
 
     def title(self):
         return Path(self.value).name

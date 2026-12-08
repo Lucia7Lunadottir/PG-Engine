@@ -71,6 +71,7 @@ def test_links_lead_somewhere(opened, name, monkeypatch):
 
 def test_project_settings_are_saved(opened):
     win, window = opened
+    window.choose("Quality")
     window.editors["Grass"].edited.emit(.5)
     assert project_settings.load(win.workspace.project)["Quality"]["Grass"] == .5
 

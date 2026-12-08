@@ -35,13 +35,34 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
                 entity.Transform.UpdateWorldMatrix();
                 lamps.Add(LampOf(new ComponentReader(record.Components["Light"]), entity.Transform.WorldMatrix.ToNumerics()));
             }
+        foreach (var (id, glow) in glowing)
+            if (view.Records.All.ContainsKey(id) && view.Records.IsActive(id) && view.Find(id) is { } entity && view.BoxOf(id) is { } box)
+            {
+                entity.Transform.UpdateWorldMatrix();
+                var world = entity.Transform.WorldMatrix.ToNumerics();
+                var half = Vector3.Abs(box.Extent.ToNumerics());
+                float radius = (half.X * Vector3.TransformNormal(Vector3.UnitX, world).Length() + half.Y * Vector3.TransformNormal(Vector3.UnitY, world).Length() + half.Z * Vector3.TransformNormal(Vector3.UnitZ, world).Length()) / 3;
+                lamps.Add(BakeLamp.Ball(Vector3.Transform(box.Center.ToNumerics(), world), glow, Math.Max(radius, .01f)));
+            }
     }
 
     /// <summary>Что собрали: по три точки, цвету и свечению на треугольник.</summary>
     private sealed record Surfaces(List<Vector3> Points, List<Vector3> Colors, List<Vector3> Glows);
 
+    /// <summary>Движущиеся предметы, которые светятся сами.</summary>
+    private readonly List<(string Id, Vector3 Glow)> glowing = [];
+
+    private Vector3 GlowOf(ComponentReader c)
+    {
+        var (name, material) = (c.Text("Model", ""), c.Text("Material", ""));
+        if (assets.Model(name) is not { } file) return assets.Look(material) is { } own ? Materials.Glow(own) : default;
+        var all = assets.MaterialsOf(name, file, material, new ComponentReader(c.Json("Materials")));
+        return all.Aggregate(Vector3.Zero, (sum, m) => sum + assets.Materials.Glow(m)) / Math.Max(1, all.Length);
+    }
+
     public BakeScene Collect()
     {
+        glowing.Clear();
         var (to, lamps) = (new Surfaces([], [], []), new List<BakeLamp>());
         Func<Vector3, Vector3> sky = _ => Vector3.Zero;
         foreach (var (id, record) in view.Records.All)
@@ -52,7 +73,9 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
             if (record.Components.TryGetValue("Sky", out var above)) sky = SkyOf(new ComponentReader(above));
             if (record.Components.TryGetValue("Light", out var lamp)) lamps.Add(LampOf(new ComponentReader(lamp), world));
             if (record.Components.TryGetValue("Terrain", out var land) && lands.GridOf(entity) is { } grid) AddLand(grid, new ComponentReader(land), world, to);
-            if (record.Components.TryGetValue("MeshRenderer", out var mesh) && !Moving.Any(record.Components.ContainsKey)) AddMesh(new ComponentReader(mesh), world, to);
+            if (!record.Components.TryGetValue("MeshRenderer", out var mesh)) continue;
+            if (!Moving.Any(record.Components.ContainsKey)) AddMesh(new ComponentReader(mesh), world, to);
+            else if (GlowOf(new ComponentReader(mesh)) is var glow && glow != Vector3.Zero) glowing.Add((id, glow));
         }
         return new BakeScene([.. to.Points], [.. to.Colors], lamps, sky, [.. to.Glows]);
     }
@@ -86,7 +109,7 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
         if (assets.Model(name) is { } file)
         {
             if (file.Solid.Value is not { } solid) return;
-            var looks = assets.MaterialsOf(name, file, c.Text("Material", ""));         // у каждой детали свой: светится окно, а не весь дом
+            var looks = assets.MaterialsOf(name, file, c.Text("Material", ""), new ComponentReader(c.Json("Materials")));         // у каждой детали свой: светится окно, а не весь дом
             for (int part = 0, start = 0; part < Math.Min(looks.Length, solid.Ends.Length); start = solid.Ends[part++])
                 Add(solid.Points, solid.Indices.AsSpan(start..solid.Ends[part]), world, assets.Materials.Average(looks[part]), assets.Materials.Glow(looks[part]), to);
             return;

@@ -50,7 +50,7 @@ class Viewport(QWidget):
         if engine:
             engine.frame.connect(self._show_frame)
             engine.ready.connect(lambda _device: self._scene_changed())
-            engine.again.connect(lambda _m: QTimer.singleShot(150, self.refresh))
+            engine.again.connect(lambda m: QTimer.singleShot(15 if m.get("soon") else 150, self.refresh))
             engine.lost.connect(lambda _reason: self._show_frame(None))
 
     def _reset(self):

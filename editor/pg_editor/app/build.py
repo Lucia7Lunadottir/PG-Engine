@@ -46,10 +46,11 @@ class BuildActions(QObject):
             return self.workspace.explain("assets.no_project")
         if self.shown is None:
             project = self.workspace.project
-            self.shown = BuildWindow(settings.load(project), settings.all_scenes(project), project, self.window.assets.bring, self.window)
+            self.shown = BuildWindow(*settings.load_profiles(project), settings.game(project), settings.all_scenes(project), self.window)
             self.shown.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
             self.shown.changed.connect(self._save)
             self.shown.build_wanted.connect(self.start)
+            self.shown.settings_wanted.connect(lambda: self.window.settings_window.open("Game"))
             self.shown.stop_wanted.connect(self.stop)
             self.shown.folder_wanted.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(settings.place(self.shown.values)))))
             self.shown.destroyed.connect(lambda: setattr(self, "shown", None))
@@ -58,9 +59,10 @@ class BuildActions(QObject):
         self.shown.raise_()
         return self.shown
 
-    def _save(self, values):
+    def _save(self, profiles, active):
         try:
-            settings.save(self.workspace.project, values)
+            settings.save_profiles(self.workspace.project, profiles, active)
+            scripts.write_project(self.workspace.project)       # Defines профиля действуют и в редакторе
         except OSError as error:
             self.workspace.error("file.save_failed", error)
 
@@ -76,11 +78,11 @@ class BuildActions(QObject):
         if not self.window.doc.undo.isClean() and not self.workspace.save():
             return                              # в сборку едет то, что на диске
         self.values, self.run_after = dict(self.shown.values), run
-        self._save(self.values)
+        self._save(self.shown.profiles, self.shown.active)
         self.shown.show_step("scripts", 0)
         if scripts.has_scripts(self.workspace.project):
             self.window.controls.write_code()
-            self.scripts.build(self.workspace.project)
+            self.scripts.build(self.workspace.project, [*settings.defines(self.values["defines"]), settings.SYSTEM[self.values["target"]]])
         else:
             self._pack()
 
@@ -99,7 +101,13 @@ class BuildActions(QObject):
         log.info("%s %s", tr("build.started"), settings.place(self.values))
         self.builder.build(project, self.values, {**whole(first, str(project)), "language": ""})
 
+    def game_changed(self):
+        """В «Настройках» поменяли название, версию или значок."""
+        if self.shown:
+            self.shown.show_game(settings.game(self.workspace.project))
+
     def _finished(self, folder, error):
+        scripts.write_project(self.workspace.project)           # снова как в редакторе
         if error:
             text = str(tr(error)) if error.startswith("build.") else f"{tr('build.failed')}\n\n{error}"
             log.error(text)

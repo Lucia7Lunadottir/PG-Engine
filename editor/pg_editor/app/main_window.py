@@ -40,6 +40,7 @@ from ..scene.game_view import GameView
 from ..scene.page import ScenePage
 from .pages import PageActions
 from .play import PlayController
+from .references import References
 from .renames import Renames
 from .shaders import ShaderActions
 from .sound import SoundActions
@@ -76,7 +77,7 @@ class MainWindow(QMainWindow):
         self.panels, self.renames = MyPanels(self), Renames(self.doc, self.workspace, self.files)
         self.settings_window = SettingsActions(self)
         self.search, self.extensions, self.builds = SearchActions(self), Extensions(self), BuildActions(self)
-        self.menus, self.maximizer, self.links = Menus(self), Maximizer(self), FileLinks(self)
+        self.menus, self.maximizer, self.links, self.references = Menus(self), Maximizer(self), FileLinks(self), References(self)
         self._connect()
         self._title()
         for key, restore in (("geometry", self.restoreGeometry), ("layout", self.restoreState)):
@@ -178,7 +179,6 @@ class MainWindow(QMainWindow):
         self.files.open_page.connect(self.pages.open)
         self.files.open_shader.connect(self.shaders.open)
         self.files.shader_requested.connect(self.shaders.new)
-        self.files.data_requested.connect(self.assets.new_data)
         self.files.convert_requested.connect(lambda path: self.assets.convert(path, self.viewport.camera.target))
 
     @property

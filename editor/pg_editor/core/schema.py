@@ -24,6 +24,9 @@ class Field:
     tip: str = ""             # подсказка
     slider: bool = False      # показать ползунок между min и max
     when: dict = None         # показывать, только если другие поля равны одному из значений
+    unless: dict = None       # наоборот: не показывать, если другие поля равны одному из значений
+    locked: bool = False      # видно, но менять нельзя
+    keep: bool = False        # …но заполненное показывать всегда: иначе его было бы не убрать
 
 
 @dataclass(frozen=True)
@@ -68,6 +71,10 @@ def label(name):
 
 def visible(field, values):
     """Нужно ли сейчас это поле: угол конуса есть только у прожектора."""
+    if field.keep and values.get(field.name, field.default) != field.default:
+        return True
+    if any(values.get(name) in banned for name, banned in (field.unless or {}).items()):
+        return False
     return all(values.get(name) in allowed for name, allowed in (field.when or {}).items())
 
 
@@ -97,7 +104,8 @@ def fill(values, fields):
     return result
 
 
-SHADERS = {}                    # файл .pgshader -> поля, которые он отдаёт материалу
+SHADERS = {}                    # файл .pgshader -> поля, которые он отдаёт материалу: узлы с именем
+SURFACES = {}                   # файл .pgshader -> поля его узла Surface: материал может поменять их у себя
 DATA = {}                       # классы файлов .pgdata: имя -> поля
 BEHAVIOURS = {}                 # скрипты состояний аниматора из C#-кода проекта: имя класса -> поля
 # что умеют вызывать события: компонент -> {метод: что ему нужно}. Object — у любого объекта

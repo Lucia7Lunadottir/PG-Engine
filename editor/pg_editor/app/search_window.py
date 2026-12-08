@@ -64,7 +64,7 @@ class SearchActions(QObject):
     def new_inspector(self):
         """Ещё одни «Свойства», сразу закреплённые на выделенном: удобно перетаскивать объекты в ссылки."""
         panel, dock = InspectorPanel(self.doc), QDockWidget()
-        panel.project = self.project
+        panel.project, panel.point_at, panel.assets = self.project, self.window.references.point_at, self.window.assets
         panel.show_section(self.window.section)
         panel.lock(True)
         self.window.workspace.project_opened.connect(lambda folder: setattr(panel, "project", folder))

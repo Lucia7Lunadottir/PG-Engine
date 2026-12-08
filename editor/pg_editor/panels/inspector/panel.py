@@ -16,6 +16,7 @@ from .add_component import AddComponentPopup
 from .component_card import ComponentCard
 from .sources import SOURCES
 from .layer_row import LayerRow
+from .material_cards import MaterialCards
 from .model_contents import ModelContents
 from .prefab_bar import PrefabBar
 from .rect_card import RectCard
@@ -33,6 +34,8 @@ class InspectorPanel(QScrollArea):
     def __init__(self, doc):
         super().__init__()
         self.doc, self.section, self.ids, self.project = doc, "scene", [], None
+        self.materials = None               # материалы выделенного объекта
+        self.point_at = None                # показать, на что указывает ссылка: (где искать, ключ)
         self.extensions = None              # расширения на C#: рисуют своё под полями компонента
         self.folded_headers = set()         # свёрнутые разделы компонентов
         self.locked = None                  # (раздел, [объекты]), если закрепили
@@ -41,6 +44,7 @@ class InspectorPanel(QScrollArea):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         doc.selected.connect(lambda s: s == self.section and self.refresh())
         doc.changed.connect(lambda s, ids: s == self.section and not ids.isdisjoint(self.ids) and self.refresh())
+        doc.changed.connect(lambda s, _ids: s in ("materials", "models", "shader") and self.materials and self.refresh())
         doc.loaded.connect(self.refresh)
         self.refresh()
 
@@ -70,12 +74,14 @@ class InspectorPanel(QScrollArea):
         source = SOURCES[self.section]
         groups = list(source.groups(items)) if items else []
         header = bool(items) and source.entity_header
-        signature = (self.section, tuple(self.ids), tuple((g.title, tuple(f.name for f in g.fields)) for g in groups))
+        signature = (self.section, tuple(self.ids), tuple((g.title, tuple((f.name, str(f.default), f.locked) for f in g.fields)) for g in groups))
         if signature != self.signature:
             self.signature = signature
             self._build(items, groups, header)
         for card in self.cards:
             card.show_values(items[-1])
+        if self.materials:
+            self.materials.show_item(items[-1])
         if header:
             if not self.name.hasFocus() or self.name.text() != items[-1]["name"]:
                 self.name.setText(items[-1]["name"])
@@ -107,13 +113,12 @@ class InspectorPanel(QScrollArea):
             column.addLayout(row)
         for group in groups:
             column.addWidget(self._card(group))
+        self.materials = MaterialCards(self) if header and len(items) == 1 else None
+        if self.materials:
+            column.addWidget(self.materials)
         if header and not any(item["folder"] for item in items):
-            add = QPushButton()
-            add.setObjectName("addComponent")
-            call(add.setText, tr("inspector.add_component"))
-            add.clicked.connect(lambda: self._add_menu(add))
             column.addSpacing(14)
-            column.addWidget(add, 0, Qt.AlignmentFlag.AlignHCenter)
+            column.addWidget(self._add_button(), 0, Qt.AlignmentFlag.AlignHCenter)
         if self.section == "models" and self.ids and self.project:
             column.addWidget(ModelContents(Path(self.project) / self.item_id, self.doc.data["models"][self.item_id]["Materials"], self.file_wanted.emit))
         column.addStretch()
@@ -122,6 +127,13 @@ class InspectorPanel(QScrollArea):
         if old:
             old.hide()
             old.deleteLater()      # не сразу: сигнал мог прийти от виджета внутри неё
+
+    def _add_button(self):
+        add = QPushButton()
+        add.setObjectName("addComponent")
+        call(add.setText, tr("inspector.add_component"))
+        add.clicked.connect(lambda: self._add_menu(add))
+        return add
 
     def _note(self):
         """Строка сверху: ничего не выделено, выделено несколько или имя файла."""
@@ -212,7 +224,7 @@ class InspectorPanel(QScrollArea):
         return card
 
     # --- экран -> данные ------------------------------------------------------------
-    def _merge_key(self, what):
+    def merge_key(self, what):
         """Одинаковый ключ у правок одного и того же, идущих подряд."""
         last, when, number = self.merge
         now = time.monotonic()
@@ -231,11 +243,11 @@ class InspectorPanel(QScrollArea):
             own = _at(records[i], path)
             changes[i] = replaced(records[i], path, _only_changed(old, value, own) if _is_vector(own) and _is_vector(old) and len(own) == len(old) == len(value) else value)
         single = isinstance(value, list) and all(isinstance(v, dict) for v in value)       # список событий: каждая правка — своя отмена
-        self.doc.edit(f"change {path[-1]}", self.section, changes, None if single else self._merge_key((tuple(ids), path)))
+        self.doc.edit(f"change {path[-1]}", self.section, changes, None if single else self.merge_key((tuple(ids), path)))
 
     def _apply_set(self, ids, path, values):
         records = self.doc.data[self.section]
-        self.doc.edit("change", self.section, {i: replaced(records[i], path, {**_at(records[i], path), **values}) for i in ids if i in records}, self._merge_key((tuple(ids), path, tuple(values))))
+        self.doc.edit("change", self.section, {i: replaced(records[i], path, {**_at(records[i], path), **values}) for i in ids if i in records}, self.merge_key((tuple(ids), path, tuple(values))))
 
     def _add_menu(self, button):
         scene = self.doc.data["scene"]

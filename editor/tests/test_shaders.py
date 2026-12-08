@@ -362,3 +362,115 @@ def test_numbers_at_the_inputs(real, tmp_path):                  # noqa: F811
     graph(tmp_path, nodes)
     real.refresh_files()
     assert is_red(show(real, tmp_path, Material="G.pgmat"), CENTRE)
+
+
+def test_material_shows_everything_its_shader_has(project, tmp_path):    # noqa: F811
+    win = project
+    shader = new_shader(win, tmp_path)
+    material(tmp_path, Shader=shader.name)
+    win.assets.open_settings(tmp_path / "M.pgmat")
+
+    def fields():
+        return {p[-1]: e for p, e in win.inspector.editors if p[0] == "Surface"}
+    assert list(fields()) == [f.name for f in schema.GRAPHS["shader"]["Surface"].fields]           # всё, что видно у самой ноды Surface
+    assert not fields()["Color"].isEnabled() and fields()["Emission"].isEnabled()                 # к Color подведён провод
+    fields()["Roughness"].edited.emit(.2)
+    assert win.doc.data["materials"]["M.pgmat"]["Surface"] == {"Roughness": .2}
+    fields()["Blend"].edited.emit("Cutout")                     # зависимое поле появилось
+    cutoff = next(e for p, e in win.inspector.editors if p == ("Surface", "Cutoff"))
+    assert cutoff.isVisibleTo(win)
+    surface = next(i for i, n in win.shader_page.view.nodes().items() if n.kind == "Surface")
+    win.doc.patch("x", "shader", surface, ["values", "Metallic"], .75)     # в графе поменяли: материал, который это не трогал, видит новое
+    win.assets.open_settings(tmp_path / "M.pgmat")
+    win.inspector.refresh()
+    assert fields()["Metallic"].box.value() == .75 and fields()["Roughness"].box.value() == .2
+
+
+# --- превью нод ------------------------------------------------------------------------------------
+def preview(nodes, item, **more):
+    from pg_editor.core.graph_preview import GraphPreview
+    return GraphPreview(nodes, **more).image(item)
+
+
+@pytest.mark.parametrize("kind", list(schema.GRAPHS["shader"]))
+def test_every_node_has_a_preview(kind):
+    from pg_editor.core import graph_preview
+    spec = schema.GRAPHS["shader"][kind]
+    image = preview({"a": node(kind, **schema.defaults(spec.fields)), "b": node(kind)}, "a")
+    assert (image is None) == (kind in graph_preview.PLAIN) and preview({"b": node(kind)}, "b") is None or image.width() == graph_preview.SIZE
+    assert kind in graph_preview.NODES or kind in ("Surface", "SampleVAT")
+
+
+def test_preview_shows_the_result(tmp_path):
+    png(tmp_path / "b.png", (0, 0, 255))
+    nodes = {"c": node("Color", Color="#ff0000", Name="Paint"), "m": node("Multiply", B=0), "u": node("UV"), "x": node("Checker", Scale=2), "t": node("Texture", File="b.png"), "p": node("SampleTexture"),
+             "s": node("Surface"), "1": wire("c", "RGB", "m", "A"), "2": wire("t", "Texture", "p", "Texture"), "3": wire("c", "RGB", "s", "Color")}
+
+    def at(item, x=32, y=32, **more):
+        return preview(nodes, item, project=tmp_path, **more).pixelColor(x, y)
+    assert at("c").name() == "#ff0000" and at("m").name() == "#000000" and at("p").blue() > 200 > at("p").red()
+    assert at("u", 62, 1).red() > 200 > at("u", 1, 1).red() and at("x", 10, 10) != at("x", 50, 10)
+    assert at("s").red() > 60 and at("s").red() > 1.5 * at("s").green() and at("s", 0, 0).alpha() == 0
+    assert at("c", own={"Paint": "#00ff00"}).name() == "#00ff00"
+    for bad in ({"a": node("Add"), "b": node("Add"), "1": wire("a", "Result", "b", "A"), "2": wire("b", "Result", "a", "A")}, {"a": node("Divide", A=1, B=0)}, {"a": node("Nope"), "b": node("Add"), "1": wire("a", "x", "b", "A")},
+                {"a": node("Add"), "1": wire("нет", "x", "a", "A")}, {"a": node("SampleTexture"), "t": node("Texture", File="нет.png"), "1": wire("t", "Texture", "a", "Texture")}):
+        preview(bad, "b" if "b" in bad else "a", project=tmp_path)
+
+
+def test_previews_on_the_canvas(project, tmp_path):              # noqa: F811
+    from test_engine import wait
+    from pg_editor.panels.graph.previews import PreviewButton
+    win = project
+    new_shader(win, tmp_path)
+    view = win.shader_page.view
+    color = next(n for n in view.nodes().values() if n.kind == "Color")
+    wait(lambda: color.picture is not None)
+    tall = color.height
+    win.doc.patch("x", "shader", color.item_id, ["values", "Color"], "#00ff00")
+    wait(lambda: color.picture.pixelColor(5, 5).name() == "#00ff00")
+    button = win.shader_page.findChild(PreviewButton)
+    button.setChecked(False)
+    assert color.picture is None and color.height < tall
+    button.setChecked(True)
+    assert color.picture is not None
+
+
+def test_material_picture_shows_its_shader(tmp_path):
+    from pg_editor.widgets.thumbnails import _ball
+    graph(tmp_path, RED)
+    (tmp_path / "Deep").mkdir()
+    (tmp_path / "G.pgmat").rename(tmp_path / "Deep/G.pgmat")
+    color = _ball(tmp_path / "Deep/G.pgmat").pixelColor(48, 48)
+    assert color.red() > 60 and color.red() > 1.5 * color.green()
+    png(tmp_path / "t.png", (0, 255, 0))
+    material(tmp_path, Texture="t.png")
+    color = _ball(tmp_path / "M.pgmat").pixelColor(48, 48)
+    assert color.green() > 60 and color.green() > 1.5 * color.red()
+
+
+def test_wired_emission_still_has_power(project, tmp_path):      # noqa: F811
+    win = project
+    shader = new_shader(win, tmp_path)
+    view = win.shader_page.view
+    ids = {n.kind: i for i, n in view.nodes().items()}
+    view.connect_ports(ids["Color"], "RGB", ids["Surface"], "Emission")
+    assert win.doc.data["shader"][ids["Surface"]]["values"]["EmissionPower"] == 1         # подвели — сразу светится
+    material(tmp_path, Shader=shader.name)
+    win.assets.open_settings(tmp_path / "M.pgmat")
+    power = next(e for p, e in win.inspector.editors if p == ("Surface", "EmissionPower"))
+    assert power.isEnabled() and power.box.value() == 1
+    win.workspace.save_to(str(tmp_path / "Scenes/Main.pgscene"))
+    assert json.loads(shader.read_text())["format"] == shader_files.FORMAT
+
+
+@built
+def test_power_of_wired_emission(real, tmp_path):                # noqa: F811
+    def glow(old=False, **surface):
+        nodes = {"s": node("Surface", Color="#000000", EmissionPower=surface.pop("graph", 0)), "c": node("Color", Color="#00ff00"), "b": node("Color", Color="#000000"), "w": wire("c", "RGB", "s", "Emission"), "v": wire("b", "RGB", "s", "Color")}
+        (tmp_path / "G.pgshader").write_text(json.dumps({"nodes": nodes} | ({} if old else {"format": shader_files.FORMAT})))
+        (tmp_path / "G.pgmat").write_text(json.dumps({"Shader": "G.pgshader", "Surface": surface}))
+        real.refresh_files()
+        return middle(show(real, tmp_path, Material="G.pgmat")).green()
+    dark, dim, bright = glow(graph=0), glow(graph=.2), glow(graph=1)
+    assert dark < dim < bright and abs(glow(graph=0, EmissionPower=1.0) - bright) < 6 and abs(glow(graph=1, EmissionPower=0.0) - dark) < 6
+    assert abs(glow(old=True, graph=0) - bright) < 6             # прежние файлы не погасли

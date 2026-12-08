@@ -26,7 +26,9 @@ class ShaderActions(QObject):
 
     def _opened(self, _folder):
         schema.SHADERS.clear()
+        schema.SURFACES.clear()
         self.opened.clear()
+        self.editor.previews.project = self.project
         self.editor.open_file("")
         for path in self.project.rglob(f"*{files.SUFFIX}"):
             try:
@@ -84,8 +86,9 @@ class ShaderActions(QObject):
         for item in [i for i, v in items.items() if v.get("file") and fresh(v["file"]) != v["file"]]:
             items[item] = {**items[item], "file": fresh(items[item]["file"])}
         self.opened = {fresh(key) for key in self.opened}
-        known = {fresh(key): fields for key, fields in schema.SHADERS.items()}
-        schema.SHADERS.clear()
-        schema.SHADERS.update(known)
+        for store in (schema.SHADERS, schema.SURFACES):
+            known = {fresh(key): fields for key, fields in store.items()}
+            store.clear()
+            store.update(known)
         if fresh(self.editor.file) != self.editor.file:
             self.editor.open_file(fresh(self.editor.file))

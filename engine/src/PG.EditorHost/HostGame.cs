@@ -1,6 +1,5 @@
 using System.Text.Json;
 using PG.Core;
-using PG.Core.Baking;
 using PG.Rendering;
 using PG.Rendering.Assets;
 using PG.Rendering.Views;
@@ -27,8 +26,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
     private ParticleView particles = null!;
 
     protected ParticleView ParticleSystems => particles;
-    private LightProbesView baked = null!;
-    private ProbeLight probes = null!;
+    private SceneLight light = null!;
     private long drawing;
     private readonly Texture?[] staging = new Texture?[2];
     private int copied;
@@ -69,8 +67,9 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
             max = new[] { model.Max.X, model.Max.Y, model.Max.Z },
         });
         batches = new PG.Rendering.Animation.ModelBatches(GraphicsDevice, Scene, materials.OutlineOf);
-        probes = new ProbeLight(GraphicsDevice);
-        live = new LiveLight(GraphicsDevice, probes);
+        var probes = new ProbeLight(GraphicsDevice);
+        var live = new LiveLight(GraphicsDevice, probes);
+        var baked = new LightProbesView(probes, live, Assets);
         var primitives = new Primitives(GraphicsDevice);
         SceneView = new SceneView(Scene,
         [
@@ -79,12 +78,13 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
             lands = new TerrainView(GraphicsDevice, Assets),
             grass = new GrassView(GraphicsDevice, Scene, lands),
             particles = new ParticleView(GraphicsDevice, Scene, Assets, primitives),
-            baked = new LightProbesView(probes, live, Assets),
+            baked,
             new SkyView(GraphicsDevice, probes),
         ]);
         particles.Find = id => SceneView.Find(id);
         faces = new PG.Rendering.Animation.SceneFaces(SceneView);
-        SetupDrawing();
+        light = new SceneLight(SceneView, Assets, lands, baked, probes, live, messages);
+        SetupDrawing(probes, live);
         messages.Send(new { type = "ready", device = GraphicsDevice.Adapter.Description });
     }
 
@@ -130,7 +130,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
                 case "change":
                     if (!FollowsEditor) return false;
                     SceneView.Apply(m.GetProperty("entities"));
-                    sceneChanged = clock.Elapsed.TotalSeconds;
+                    light.SceneChanged();
                     SceneChanged(m.GetProperty("entities").EnumerateObject().Select(e => e.Name));
                     return false;
                 case "models":
@@ -160,7 +160,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
                     return false;
                 case "materials":
                     EditMaterials(m);
-                    sceneChanged = clock.Elapsed.TotalSeconds;
+                    light.SceneChanged();
                     SceneView.Refresh("MeshRenderer");
                     return false;
                 case "mixer":
@@ -173,10 +173,11 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
                     UseSettings(m);
                     return false;
                 case "bake":
-                    Bake(new ComponentReader(m));
+                    light.Bake(new ComponentReader(m));
                     return false;
                 case "shaders":
                     EditGraphs(m);
+                    light.SceneChanged();
                     SceneView.Refresh("MeshRenderer");
                     return false;
                 case "actions":
@@ -199,7 +200,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
                     return false;
                 case "refresh":
                     FilesChanged();
-                    sceneChanged = clock.Elapsed.TotalSeconds;
+                    light.SceneChanged();
                     if (Assets.Refresh())
                     {
                         SceneView.Refresh("MeshRenderer");
@@ -220,9 +221,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
                     Assets.Materials.Tick(clock.Elapsed.TotalSeconds);
                     grass.Update();
                     particles.Update(Passed());
-                    baked.Update();
-                    while (finished.TryDequeue(out var ready)) ready();
-                    FollowLight();
+                    light.Follow(Alive);
                     lands.Update(eye, Camera.VerticalFieldOfView, back.Height);
                     faces.Update();
                     shadows.Every = Alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие
@@ -373,80 +372,6 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
 
     private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
 
-    private LiveLight live = null!;
-    private SceneBaker? liveBaker;
-    private readonly List<BakeLamp> lamps = [];
-    private double sceneChanged = double.NegativeInfinity;
-    private int building;
-
-    private const double Calm = .4;             // секунд тишины, прежде чем заново разложить сцену на кубики
-
-    /// <summary>Живой отражённый свет. Кубики пересчитываются в стороне, когда сцену перестали менять; лампы — каждый кадр.</summary>
-    private void FollowLight()
-    {
-        if (baked.Realtime is not { } box || !Quality.Now.LiveLight) return;
-        var baker = liveBaker ??= new SceneBaker(SceneView, Assets, lands);
-        baker.Lamps(lamps);
-        live.Light(lamps);
-        double now = clock.Elapsed.TotalSeconds;
-        if (baked.Changed) sceneChanged = now - Calm;
-        baked.Changed = false;
-        if (double.IsNegativeInfinity(sceneChanged) || now - sceneChanged < Calm || Interlocked.Exchange(ref building, 1) == 1) return;
-        sceneChanged = double.NegativeInfinity;
-        var c = box.Settings;
-        var grid = SceneBaker.GridOf(box.Entity, c, 60_000);
-        var (scene, size, power) = (baker.Collect(), new System.Numerics.Vector3(grid.X - 1, grid.Y - 1, grid.Z - 1) * grid.Step, Math.Max(0, c.Float("Power", 1)));
-        int rays = (int)Math.Clamp(c.Float("LiveRays", 32), 8, 256), each = (int)Math.Clamp(c.Float("PointsPerFrame", 512), 64, 8192);
-        Task.Run(() =>
-        {
-            try
-            {
-                var cells = ColorCells.Make(scene, grid.Start, size, grid.Step / 2);
-                finished.Enqueue(() =>
-                {
-                    if (baked.Realtime is null) return;
-                    probes.ShowLive(grid, power);
-                    live.Show(grid, cells, rays, each);
-                });
-            }
-            finally
-            {
-                building = 0;
-            }
-        });
-    }
-
-    private readonly System.Collections.Concurrent.ConcurrentQueue<Action> finished = new();
-
-    private CancellationTokenSource? baking;
-
-    /// <summary>Запечь свет: сцена собирается сейчас, лучи считаются в стороне и рисовать не мешают.</summary>
-    private void Bake(ComponentReader request)
-    {
-        baking?.Cancel();
-        var (id, file) = (request.Text("id", ""), request.Text("file", ""));
-        if (!request.Bool("on", true) || Assets.Folder is not { } folder || !SceneView.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue("LightProbes", out var json)) return;
-        var c = new ComponentReader(json);
-        var grid = SceneBaker.GridOf(SceneView.Find(id)!, c, 200_000);       // больше — считать полдня
-        var scene = new SceneBaker(SceneView, Assets, lands).Collect();
-        int rays = (int)Math.Clamp(c.Float("Rays", 256), 16, 8192), bounces = (int)Math.Clamp(c.Float("Bounces", 3), 1, 8);
-        var stop = (baking = new CancellationTokenSource()).Token;
-        Task.Run(() =>
-        {
-            try
-            {
-                var found = new LightBaker(scene).Bake(grid, rays, bounces, part => messages.Send(new { type = "bake", id, part }), stop);
-                ProbeFile.Write(Path.Combine(folder, file), grid, found);
-                messages.Send(new { type = "bake", id, file, part = 1 });
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception e)
-            {
-                messages.Send(new { type = "bake", id, error = e.Message });
-            }
-        }, stop);
-    }
-
     private PG.Rendering.Animation.Occlusion? occlusion;
 
     /// <summary>Настройки проекта: качество картинки.</summary>
@@ -457,12 +382,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
         if (quality == Quality.Now) return;
         Quality.Now = quality;
         if (occlusion is not null) occlusion.Enabled = HidesBehindWalls && quality.HideBehindWalls;
-        if (!quality.LiveLight && baked.Realtime is not null)
-        {
-            live.Stop();
-            probes.Clear();
-        }
-        baked.Changed = true;
+        light.QualityChanged();
         foreach (var component in (string[])["Light", "Grass", "ParticleSystem"]) SceneView.Refresh(component);
         SceneView.ShowWorld();
     }
@@ -498,7 +418,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
     }
 
     /// <summary>Собрать всё, что превращает сцену в картинку: камеру, свет, эффекты.</summary>
-    private void SetupDrawing()
+    private void SetupDrawing(ProbeLight probes, LiveLight live)
     {
         var compositor = SceneSystem.GraphicsCompositor = GraphicsCompositorHelper.CreateDefault(true);
         var occlusion = PG.Rendering.Animation.GpuAnimationFeature.AddTo(compositor, probes, live);

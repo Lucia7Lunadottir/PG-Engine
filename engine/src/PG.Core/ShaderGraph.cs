@@ -15,6 +15,14 @@ public readonly record struct GraphValue(string Name, bool IsColor, Vector4 Valu
 /// </summary>
 public sealed record ShaderGraph(string Id, IReadOnlyDictionary<string, string> Sources, IReadOnlyList<GraphValue> Values, IReadOnlyList<GraphPicture> Pictures, ComponentReader Surface)
 {
+    /// <summary>Примерно сколько света даёт вход Emission: для отражённого света. Числа — уже с правками материала.</summary>
+    public Func<Vector3[], Vector3> Glow { get; init; } = _ => Vector3.Zero;
+
+    /// <summary>Файл прежнего формата: в нём сила свечения 0 при подведённом проводе значила «как есть».</summary>
+    public bool Old { get; init; }
+
+    public const int Format = 2;
+
     /// <summary>Сдвиг вершин: волны, ветер. Считается раньше остального, в другом месте видеокарты.</summary>
     public const string Offset = "VertexOffset";
 
@@ -97,7 +105,7 @@ internal sealed class GraphWriter
         }
         var all = string.Concat(sources.Select(s => s.Key + s.Value));
         var id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(all)))[..16];
-        return new ShaderGraph(id, sources, values, pictures, Fields(root));
+        return new ShaderGraph(id, sources, values, pictures, Fields(root)) { Glow = now => wires.TryGetValue((root, "Emission"), out var from) ? Guess(from.Node, now, 0) : Vector3.Zero };
     }
 
     private ComponentReader Fields(string node) => new(nodes[node].TryGetProperty("values", out var v) ? v : default);
@@ -224,6 +232,23 @@ internal sealed class GraphWriter
             "Checker" => ($"PgChecker({Uv(n)} * {In(n, "Scale", 1, "4")})", 1),
             "Fresnel" => (vertex ? "0" : $"PgFresnel({In(n, "Power", 1, "3")})", 1),
             _ => ("0", 1),
+        };
+    }
+
+    /// <summary>Цвет узла на глаз: числа и цвета считаем честно, узоры и картинки принимаем за серые.</summary>
+    private Vector3 Guess(string n, Vector3[] now, int deep)
+    {
+        if (deep > 16 || !nodes.TryGetValue(n, out var json)) return Vector3.Zero;
+        Vector3 Slot(string field, float usual) => slots.TryGetValue(n + "/" + field, out int i) && i < now.Length ? now[i] : new Vector3(Fields(n).Float(field, usual));
+        Vector3 Arg(string port, float usual) => wires.TryGetValue((n, port), out var from) ? Guess(from.Node, now, deep + 1) : Slot(port, usual);
+        return Kind(json) switch
+        {
+            "Color" => Slot("Color", 1), "Float" => Slot("Value", 1),
+            "Multiply" or "MultiplyFloat" => Arg("A", 1) * Arg("B", 1), "Add" => Arg("A", 0) + Arg("B", 0),
+            "Subtract" => Vector3.Max(Arg("A", 0) - Arg("B", 0), Vector3.Zero), "Lerp" => Vector3.Lerp(Arg("A", 0), Arg("B", 1), Math.Clamp(Arg("T", .5f).X, 0, 1)),
+            "OneMinus" => Vector3.Max(Vector3.One - Arg("X", 0), Vector3.Zero), "Saturate" => Vector3.Clamp(Arg("X", 0), Vector3.Zero, Vector3.One),
+            "Combine" => new Vector3(Arg("R", 0).X, Arg("G", 0).X, Arg("B", 0).X),
+            _ => new Vector3(.5f),
         };
     }
 

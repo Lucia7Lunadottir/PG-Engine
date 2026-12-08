@@ -195,3 +195,75 @@ def test_unity_controller_can_be_chosen_in_field(game, tmp_path):        # noqa:
 def test_project_folder_with_slash_at_the_end(game, tmp_path):           # noqa: F811
     game.workspace.show_project(f"{tmp_path}/")                  # так папку отдаёт окно выбора KDE
     assert game.workspace.project == str(tmp_path)
+
+
+# --- щелчок по ссылке, превью, копирование одного поля ---------------------------------------------
+def test_click_shows_where_the_reference_points(game, tmp_path):         # noqa: F811
+    win = game
+    (tmp_path / "Materials/Deep").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "Materials/Deep/Red.pgmat").write_text("{}")
+    cube, hero = place(win, "cube", 0, 0, 0), place(win, "cube", 1, 0, 0)
+    vcam = presets.create(win.doc, "vcam")
+    win.doc.patch("x", "scene", vcam, ["components", "VirtualCamera", "Follow"], hero)
+    editor = field(win, "Follow")
+    editor.button.click()
+    assert editor.picker is None and win.doc.selection["scene"] == [vcam] and win.doc.data["scene"][vcam]["components"]["VirtualCamera"]["Follow"] == hero
+    win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Materials/Deep/Red.pgmat")
+    win.doc.select("scene", [cube])
+    editor = field(win, "Material")
+    editor.button.click()
+    assert editor.picker is None and win.files.folder == tmp_path / "Materials/Deep" and win.inspector.ids == [cube]
+    assert win.files.model.fileName(win.files.tiles.currentIndex()) == "Red.pgmat"
+    win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "")
+    field(win, "Material").button.click()                       # пустая: показывать нечего — выбираем
+    assert field(win, "Material").picker is not None
+    field(win, "Material").picker.close()
+
+
+def test_texture_is_seen_in_the_material(game, tmp_path):        # noqa: F811
+    from test_assets import png
+    from test_engine import wait
+    win = game
+    png(tmp_path / "Red.png", (250, 10, 10))
+    (tmp_path / "M.pgmat").write_text('{"Texture": "Red.png"}')
+    win.assets.open_settings(tmp_path / "M.pgmat")
+    button = field(win, "Texture").button
+    wait(lambda: not button.icon().isNull())
+    image = button.icon().pixmap(32, 32).toImage()
+    middle = image.pixelColor(image.rect().center())
+    assert middle.red() > 200 > middle.green() and button.iconSize().width() > 30 and "Red.png" in button.toolTip()
+    assert field(win, "NormalMap").button.icon().isNull()
+
+
+@pytest.mark.parametrize("kind,default,text,value", [
+    ("float", 0.0, "2,5", 2.5), ("float", 0.0, "много", None), ("int", 0, "7.6", 8), ("vec3", [0, 0, 0], "Vector3(1, -2.5, 3e2)", [1, -2.5, 300]), ("vec3", [0, 0, 0], "1 2 3", [1, 2, 3]),
+    ("vec3", [0, 0, 0], "Vector2(1, 2)", None), ("bool", False, "true", True), ("bool", False, "1", None), ("color", "#000000", "#ff8800", "#ff8800"), ("color", "#000000", "red", None),
+    ("enum", "A", "B", "B"), ("enum", "A", "C", None), ("str", "", "Пони", "Пони"), ("file", "", "a/b.png", "a/b.png"), ("file", "", "a/b.txt", None)])
+def test_pasted_text(kind, default, text, value):
+    from pg_editor.core import field_text, schema
+    f = schema.Field("X", kind, default, options=("png",) if kind == "file" else ("A", "B"))
+    assert field_text.from_text(text, f) == value
+    if value is not None:
+        assert field_text.from_text(field_text.to_text(value), f) == value
+
+
+def test_one_field_is_copied_to_another_object(win):
+    from PyQt6.QtGui import QGuiApplication
+    from pg_editor.widgets.field_menu import FieldMenu
+    a, b = place(win, "cube", 1, 2, 3), place(win, "cube", 0, 0, 0)
+
+    def menu(name):
+        return field(win, name).findChild(FieldMenu).menu().actions()
+    win.doc.select("scene", [a])
+    menu("Position")[0].trigger()
+    assert QGuiApplication.clipboard().text().startswith("Vector3(1")
+    win.doc.select("scene", [b])
+    assert not menu("Mesh")[1].isEnabled()                      # положение в форму не вставить
+    menu("Position")[1].trigger()
+    place_ = win.doc.data["scene"][b]["components"]["Transform"]
+    assert place_["Position"] == [1, 2, 3] and place_["Scale"] == [1, 1, 1]
+    win.doc.undo.undo()
+    assert win.doc.data["scene"][b]["components"]["Transform"]["Position"] == [0, 0, 0]
+    win.doc.select("scene", [a])
+    menu("Position")[3].trigger()
+    assert win.doc.data["scene"][a]["components"]["Transform"]["Position"] == [0, 0, 0]

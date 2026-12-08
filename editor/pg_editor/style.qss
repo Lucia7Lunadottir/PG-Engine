@@ -81,6 +81,7 @@ QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 QPushButton#fieldsTitle, #card QPushButton#fieldsTitle { background: transparent; border: none; border-bottom: 1px solid @surface1@; border-radius: 0; color: @text@; font-weight: 600; text-align: left; padding: 7px 0 3px 0; }
 QPushButton#fieldsTitle:hover { color: @accent@; }
 QPushButton#reference { background: @mantle@; border: 1px solid @surface1@; border-right: none; border-radius: 0; border-top-left-radius: 3px; border-bottom-left-radius: 3px; text-align: left; padding: 3px 6px; min-height: 19px; }
+QPushButton#reference[large="true"] { min-height: 46px; }
 QPushButton#reference[empty="true"] { color: @subtext@; }
 QPushButton#reference:hover, QPushButton#reference:focus { border-color: @accent@; }
 QToolButton#referenceFind { background: @mantle@; border: 1px solid @surface1@; border-left: none; border-radius: 0; border-top-right-radius: 3px; border-bottom-right-radius: 3px; padding: 3px 4px; min-height: 19px; }

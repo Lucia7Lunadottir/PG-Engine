@@ -47,6 +47,9 @@ public sealed record MaterialLook
     /// <summary>Чей это личный материал: его меняет анимация. Пусто — общий.</summary>
     public string Instance { get; init; } = "";
 
+    /// <summary>Сколько света даёт вход Emission графа.</summary>
+    public Color3 GraphGlow { get; init; }
+
     /// <summary>Shader Graph; null — обычный материал.</summary>
     public GraphLook? Graph { get; init; }
 
@@ -130,8 +133,10 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
     /// <summary>Сколько света поверхность даёт сама. У Unlit свечение — просто её цвет, освещать им нечего.</summary>
     public static System.Numerics.Vector3 Glow(MaterialLook look)
     {
+        if (look.Style == "Unlit") return default;
+        if (look.Graph?.Has("Emission") == true) return new System.Numerics.Vector3(look.GraphGlow.R, look.GraphGlow.G, look.GraphGlow.B) * look.EmissionPower;
         var color = look.Emission.ToLinear();
-        return look.Style == "Unlit" ? default : new System.Numerics.Vector3(color.R, color.G, color.B) * Math.Max(0, look.EmissionPower);
+        return new System.Numerics.Vector3(color.R, color.G, color.B) * Math.Max(0, look.EmissionPower);
     }
 
     public System.Numerics.Vector3 Glow(Material material) => looks.TryGetValue(material, out var look) ? Glow(look) : default;
@@ -192,7 +197,7 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
         if (graph?.Color("Normal") is { } bump) parts.Surface = new MaterialNormalMapFeature(bump) { ScaleAndBias = true };
         else if (look.Normal is { } normal)
             parts.Surface = new MaterialNormalMapFeature(Bump(normal, look)) { ScaleAndBias = true };
-        if (graph?.Color("Emission") is { } glow) parts.Emissive = new MaterialEmissiveMapFeature(glow) { Intensity = new ComputeFloat(1) };
+        if (graph?.Color("Emission") is { } glow) parts.Emissive = new MaterialEmissiveMapFeature(glow) { Intensity = new ComputeFloat(look.EmissionPower) };
         else if (look.EmissionPower > 0f)
             parts.Emissive = new MaterialEmissiveMapFeature(new ComputeColor(new Color4(look.Emission, 1f))) { Intensity = new ComputeFloat(look.EmissionPower) };
     }

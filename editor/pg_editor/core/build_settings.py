@@ -1,39 +1,82 @@
-"""Настройки сборки игры: ProjectSettings/Build.pgbuild. Что из файлов проекта едет в сборку."""
+"""Профили сборки игры: ProjectSettings/Build.pgbuild. Что из файлов проекта едет в сборку."""
 import json
 import os
 from pathlib import Path
+import re
 
-from . import layout
+from . import layout, project_settings
 from .document import write_file
 
 FILE = "Build.pgbuild"
 LINUX, WINDOWS = "linux-x64", "win-x64"
 TARGETS = (LINUX, WINDOWS)
+TITLES = {LINUX: "Linux", WINDOWS: "Windows"}
 SIZES = ((1280, 720), (1280, 800), (1920, 1080), (2560, 1440), (3840, 2160))
-DEFAULTS = {"name": "", "company": "", "version": "1.0", "icon": "", "background": False, "protect": True, "target": LINUX, "folder": "", "scenes": [], "fullscreen": True, "width": 1920, "height": 1080, "vsync": True}
+GAME = {"name": "", "company": "", "version": "1.0", "icon": ""}           # одно на все профили: окно «Настройки»
+# профиль сборки; defines — Scripting Defines через «;»
+PROFILE = {"title": "Linux", "target": LINUX, "folder": "", "scenes": [], "defines": "", "fullscreen": True, "width": 1920, "height": 1080, "vsync": True, "background": False, "protect": True}
+DEFAULTS = {**GAME, **PROFILE}
+EDITOR, SYSTEM = "PG_EDITOR", {LINUX: "PG_LINUX", WINDOWS: "PG_WINDOWS"}    # эти Defines движок ставит сам
 # это нужно, чтобы делать игру, а не чтобы играть
 SOURCES = (".cs", ".blend", ".blend1", ".psd", ".kra", ".xcf", ".pgpanel", ".csproj", ".slnx")
 WORKSHOP = ("Scripts", "Editor")
 
 
-def load(project):
-    """Испорченный или отсутствующий файл — обычные значения."""
+def load_profiles(project):
+    """(профили, номер выбранного). Испорченный или отсутствующий файл — один обычный профиль."""
     try:
         raw = json.loads((layout.settings(project) / FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         raw = {}
     raw = raw if isinstance(raw, dict) else {}
-    values = {k: raw[k] if type(raw.get(k)) is type(v) else v for k, v in DEFAULTS.items()}
-    values["name"] = values["name"].strip() or layout.root(project).name
+    many = raw.get("profiles")
+    items = [p for p in many if isinstance(p, dict)] if isinstance(many, list) else []
+    result = []
+    for item in items or [{} if "profiles" in raw else raw]:        # прежний файл — это сам профиль
+        profile = _profile(project, item)
+        result.append({**profile, "title": free_title(profile["title"], [p["title"] for p in result])})
+    titles = [p["title"] for p in result]
+    return result, titles.index(raw["active"]) if raw.get("active") in titles else 0
+
+
+def _profile(project, raw):
+    values = {k: raw[k] if type(raw.get(k)) is type(v) else v for k, v in PROFILE.items()}
     values["target"] = values["target"] if values["target"] in TARGETS else LINUX
+    values["title"] = (values["title"].strip() if "title" in raw else "") or TITLES[values["target"]]
     values["folder"] = values["folder"] or str(layout.root(project) / "Build")
+    values["defines"] = ";".join(defines(values["defines"]))
     known = all_scenes(project)
     chosen = [s for s in values["scenes"] if s in known]
     return {**values, "scenes": chosen or known[:1]}
 
 
-def save(project, values):
-    write_file(layout.settings(project) / FILE, values)
+def save_profiles(project, profiles, active):
+    write_file(layout.settings(project) / FILE, {"active": profiles[active]["title"], "profiles": profiles})
+
+
+def game(project):
+    """Название, автор, версия, значок."""
+    values = project_settings.load(project)["Game"]
+    return {k: values[k.title()] for k in GAME}
+
+
+def load(project):
+    """Всё для сборки: игра и выбранный профиль."""
+    profiles, active = load_profiles(project)
+    return {**game(project), **profiles[active]}
+
+
+def free_title(title, taken):
+    """«Демо», «Демо 2»…: у каждого профиля своя папка сборки, поэтому названия разные."""
+    number, result = 2, title
+    while result in taken:
+        result, number = f"{title} {number}", number + 1
+    return result
+
+
+def defines(text):
+    """Scripting Defines списком. Что не годится в имена, пропускаем."""
+    return list(dict.fromkeys(w for w in re.split(r"[;,\s]+", text) if re.fullmatch(r"[^\W\d]\w*", w)))
 
 
 def all_scenes(project):
@@ -55,8 +98,8 @@ def safe_name(name):
 
 
 def place(values):
-    """Куда ляжет сборка: «Моя игра Linux»."""
-    return Path(values["folder"]) / f"{safe_name(values['name'])} {'Windows' if values['target'] == WINDOWS else 'Linux'}"
+    """Куда ляжет сборка: «Моя игра Linux», «Моя игра Демо»."""
+    return Path(values["folder"]) / f"{safe_name(values['name'])} {safe_name(values['title'])}"
 
 
 def scene_name(path):

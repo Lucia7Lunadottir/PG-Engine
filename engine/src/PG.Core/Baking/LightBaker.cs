@@ -3,7 +3,14 @@ using System.Numerics;
 namespace PG.Core.Baking;
 
 /// <summary>Лампа для запекания. Range меньше или равен нулю — солнце, Way — куда светит. Cos — косинусы внешнего и внутреннего края прожектора; −1 — светит во все стороны.</summary>
-public readonly record struct BakeLamp(Vector3 Place, Vector3 Way, Vector3 Color, float Range, float CosOuter, float CosInner);
+public readonly record struct BakeLamp(Vector3 Place, Vector3 Way, Vector3 Color, float Range, float CosOuter, float CosInner)
+{
+    private const float Dimmest = .005f;
+
+    /// <summary>Светящийся предмет, который может двигаться: в кубики его не положить, поэтому он — светящийся шар. Только для живого света.</summary>
+    public static BakeLamp Ball(Vector3 place, Vector3 glow, float radius) =>
+        new(place, Vector3.Zero, glow, Math.Clamp(radius * MathF.Sqrt(Math.Max(glow.X, Math.Max(glow.Y, glow.Z)) / Dimmest), radius * 2, 100), -2, radius);
+}
 
 /// <summary>Сцена для запекания: по три точки, одному цвету и одному свечению на треугольник. Glows пусто — ничего не светится.</summary>
 public sealed record BakeScene(Vector3[] Points, Vector3[] Colors, IReadOnlyList<BakeLamp> Lamps, Func<Vector3, Vector3> Sky, Vector3[]? Glows = null);

@@ -5,6 +5,7 @@ from PyQt6.QtWidgets import QCheckBox, QFormLayout, QFrame, QGridLayout, QHBoxLa
 from ...core import schema
 from ...kit import call, tr
 from ...widgets.component_icons import component_icon
+from ...widgets.field_menu import FieldMenu
 from ...widgets.fields import EDITORS
 from ...widgets.icons import set_icon
 
@@ -147,8 +148,10 @@ class ComponentCard(QFrame):
         path = (*self.group.path, field.name)
         editor.edited.connect(lambda value: self.edited.emit(path, value))
         label = editor.label()
-        label.setToolTip(field.tip)
+        editor.setDisabled(field.locked)
+        label.setToolTip(str(tr("field.locked")) if field.locked else field.tip)
         label.setFixedWidth(LABEL_WIDTH)
+        FieldMenu(editor, label, lambda: self.values.get(field.name, field.default))
         self.form.addRow(label, editor)
         self.editors.append((path, editor))
         if self.headers:
@@ -169,13 +172,13 @@ class ComponentCard(QFrame):
         values = item
         for key in self.group.path:
             values = values.get(key, {})
-        self.values = values
+        # поле могло появиться в коде позже, чем объект в сцене
+        self.values = values = {**schema.defaults(self.group.fields), **values}
         on = self.group.title not in item.get("off", ())
         self.switch.setChecked(on)
         self.body.setEnabled(on)
         for _path, editor in self.editors:
-            # поле могло появиться в коде позже, чем объект в сцене
-            editor.set_value(values.get(editor.field.name, editor.field.default))
+            editor.set_value(values[editor.field.name])
         self._show_rows()
 
     def _show_rows(self):

@@ -22,7 +22,7 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
         var own = Mine(assets.Look(c.Text("Material", "")));      // материал объекта главнее материалов модели
         var name = c.Text("Model", "");
         bool shadows = c.Bool("CastShadows", true);
-        if (assets.Model(name) is { } file) ShowModel(entity, file, assets.Settings(name), own, shadows, Mine);
+        if (assets.Model(name) is { } file) ShowModel(entity, file, assets.Settings(name), own, new ComponentReader(c.Json("Materials")), shadows, Mine);
         else ShowPrimitive(entity, c.Text("Mesh", "Cube"), own ?? Mine(Plain(c))!, shadows);
     }
 
@@ -40,10 +40,9 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
         entity.Add(new ModelComponent(model) { IsShadowCaster = shadows });
     }
 
-    private void ShowModel(Entity entity, LoadedModel file, ModelSettings settings, MaterialLook? own, bool shadows, Func<MaterialLook?, MaterialLook?> mine)
+    private void ShowModel(Entity entity, LoadedModel file, ModelSettings settings, MaterialLook? own, ComponentReader slots, bool shadows, Func<MaterialLook?, MaterialLook?> mine)
     {
-        var looks = file.Parts.Select(part =>
-            own ?? (settings.Materials.TryGetValue(part.MaterialName, out var link) ? mine(assets.Look(link)) : null)).ToArray();
+        var looks = file.Parts.Select(part => assets.PartLook(part, settings, own, slots) is { } look ? ReferenceEquals(look, own) ? look : mine(look) : null).ToArray();
         if (file.Poses is not null)
         {
             entity.Add(batches.Create(file, file.Parts.Select((part, i) => looks[i] is { } l ? assets.Materials.Create(l) : part.Material).ToArray(), shadows));
