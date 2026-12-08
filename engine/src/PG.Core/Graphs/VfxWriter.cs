@@ -40,8 +40,11 @@ internal sealed class VfxWriter(JsonElement json, Func<JsonElement, bool, Vector
         foreach (var step in steps.Where(s => Kind(Nodes[s]) == "Initialize")) Birth(step);
         var birth = Lines.ToString();
         Begin();
-        foreach (var step in steps.Where(s => Kind(Nodes[s]) != "Initialize")) Live(step);
-        var body = Simulation(birth, Lines.ToString());
+        foreach (var step in steps.Where(s => Kind(Nodes[s]) is "Update" or "Kill")) Live(step);
+        var live = Lines.ToString();
+        Begin();
+        foreach (var step in steps.Where(s => Kind(Nodes[s]).StartsWith("Collide", StringComparison.Ordinal))) Live(step);
+        var body = Simulation(birth, live, Lines.ToString());
         var (c, burst) = (Fields(source), Kind(Nodes[source]) == "Burst");
         var spawn = new VfxSpawn((int)Math.Clamp(c.Float("Capacity", 5000), 1, VfxGraph.MostParticles), c.Bool("Loop", true), Math.Max(.01f, c.Float("Duration", 5)),
             burst ? (int)Math.Clamp(c.Float("Count", 50), 0, VfxGraph.MostParticles) : 0, Math.Max(0, c.Float("Every", 0)), c.Text("Space", "World") == "Local", Math.Max(.1f, c.Float("Bounds", 20)), c.Text("Event", ""));
@@ -144,7 +147,8 @@ internal sealed class VfxWriter(JsonElement json, Func<JsonElement, bool, Vector
 
         """;
 
-    private static string Simulation(string birth, string live) => Load + $$"""
+    /// <summary>collide — после движения: иначе частица на кадр проваливалась бы под пол.</summary>
+    private static string Simulation(string birth, string live, string collide) => Load + $$"""
                 uint turn = (me + total - (uint)(Count.y + 0.5f)) % total;
                 uint fresh = (uint)(Count.z + 0.5f);
                 if (turn < fresh)
@@ -178,6 +182,7 @@ internal sealed class VfxWriter(JsonElement json, Func<JsonElement, bool, Vector
                     position += velocity * Clock.y;
                     angle += spin * Clock.y;
                     age += Clock.y;
+        {{collide}}
                 }
                 State[me * 4].V = float4(position, age);
                 State[me * 4 + 1].V = float4(velocity, life);
