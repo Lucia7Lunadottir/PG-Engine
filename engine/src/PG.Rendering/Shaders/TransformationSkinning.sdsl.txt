@@ -14,7 +14,7 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
     cbuffer PerDraw
     {
         stage float4x4 BlendMatrixArray[SkinningMaxBones];      // для Stride; сами не читаем
-        stage float4 PgResident;    // осевшие копии: 1 и с какого места их номера в PgVisible
+        stage float4 PgResident;    // 1 — осевшие копии, и с какого места их номера в PgVisible; 2 — трава
         stage float4 PgMesh;        // костей в модели, вершин в детали, есть ли мимика, подробно ли считать
     }
 
@@ -98,9 +98,35 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         }
     }
 
+    // Пучок травы: место, поворот и наклон от ветра посчитал PgGrass.
+    void Grass()
+    {
+        float4 a = PgInstances[streams.InstanceID * 2].V;
+        float4 b = PgInstances[streams.InstanceID * 2 + 1].V;
+        float s = sin(a.w);
+        float c = cos(a.w);
+        float3 p = streams.Position.xyz;
+        float3 world = a.xyz + float3((p.x * c + p.z * s) * b.w, p.y * b.z, (p.z * c - p.x * s) * b.w);
+        world.xz += b.xy * p.y * p.y;
+        streams.skinningBlendMatrix = float4x4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+        streams.PositionWS = float4(world, 1);
+    }
+
     override stage void PreTransformPosition()
     {
         base.PreTransformPosition();
+        if (PgResident.x > 1.5f)
+        {
+            Grass();
+        }
+        else
+        {
+            Skinned();
+        }
+    }
+
+    void Skinned()
+    {
         float4 frames = Own(3);
         float4 mixing = Own(4);
         if (PgMesh.z > 0.5f)

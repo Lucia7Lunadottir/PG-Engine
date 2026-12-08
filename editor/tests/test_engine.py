@@ -355,3 +355,36 @@ def test_terrain_picture(real, tmp_path):
     assert not is_red(shoot(real, camera), centre)
     real.doc.patch("x", "scene", "1", ["components", "Terrain", "Texture1"], "Textures/none.png")
     assert not is_red(shoot(real, camera), centre)
+
+
+def _grass(image):
+    """Сколько точек цвета травы."""
+    return sum((c := QColor(image.pixel(x, y))).red() > 60 and c.red() > 2 * max(c.green(), c.blue()) for x in range(0, 400, 2) for y in range(100, 300, 2))
+
+
+@built
+def test_grass_grows_only_where_painted(real):
+    real.doc.reset(scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("terrain", [0] * 3, [0] * 3, [1] * 3)))
+    camera = OrbitCamera()
+    assert _grass(shoot(real, camera)) == 0
+    red = {"Layer": 1, "Density": 20, "Height": .6, "Width": .1, "Distance": 60, "Wind": .5, "BottomColor": "#ff0000", "TopColor": "#ff0000"}
+    real.doc.patch("x", "scene", "1", ["components", "Grass"], red)
+    assert _grass(shoot(real, camera)) > 2000
+    real.doc.patch("x", "scene", "1", ["components", "Grass", "Layer"], 2)          # вторым слоем ничего не покрашено
+    assert _grass(shoot(real, camera, 2)) == 0
+    real.doc.patch("x", "scene", "1", ["components", "Grass", "Layer"], 0)          # везде
+    assert _grass(shoot(real, camera, 2)) > 2000
+    real.doc.patch("x", "scene", "1", ["active"], False)
+    assert _grass(shoot(real, camera, 2)) == 0
+    real.doc.undo.undo()
+    assert _grass(shoot(real, camera, 2)) > 2000
+    real.doc.delete("x", "scene", ["1"])
+    assert _grass(shoot(real, camera, 2)) == 0
+
+
+@built
+def test_grass_without_terrain_is_nothing(real):
+    real.doc.reset(scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("cube", [0, 0, 0], [0] * 3, [1] * 3)))
+    real.doc.patch("x", "scene", "1", ["components", "Grass"], {"BottomColor": "#ff0000", "TopColor": "#ff0000"})
+    real.doc.patch("x", "scene", "1", ["components", "MeshRenderer", "Color"], "#00ff00")
+    assert _grass(shoot(real, OrbitCamera())) == 0

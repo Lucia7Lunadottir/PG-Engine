@@ -20,6 +20,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     private PG.Rendering.Animation.ModelBatches batches = null!;
     private PG.Rendering.Animation.SceneFaces faces = null!;
     private TerrainView lands = null!;
+    private GrassView grass = null!;
     private long drawing;
     private Texture? staging;
 
@@ -63,6 +64,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
             new MeshView(new Primitives(GraphicsDevice), Assets, lods, batches),
             new LightView(GraphicsDevice),
             lands = new TerrainView(GraphicsDevice, Assets),
+            grass = new GrassView(GraphicsDevice, Scene, lands),
             new SkyView(GraphicsDevice),
         ]);
         faces = new PG.Rendering.Animation.SceneFaces(SceneView);
@@ -173,6 +175,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     var eye = Matrix.Invert(Camera.ViewMatrix).TranslationVector;
                     lods.Update(eye, Camera.VerticalFieldOfView);
                     var back = GraphicsDevice.Presenter.BackBuffer;
+                    grass.Update();
                     lands.Update(eye, Camera.VerticalFieldOfView, back.Height);
                     faces.Update();
                     batches.Collect(new PG.Rendering.Animation.CameraCone(Camera.ViewMatrix, Camera.VerticalFieldOfView, (float)back.Width / back.Height, Camera.FarClipPlane));

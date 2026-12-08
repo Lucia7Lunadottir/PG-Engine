@@ -9,16 +9,16 @@ namespace PG.Rendering.Animation;
 public sealed class GpuAnimationFeature : SubRenderFeature
 {
     private static readonly ConditionalWeakTable<ModelComponent, ModelBatch> Batches = [];
-    private static readonly ConditionalWeakTable<ModelComponent, ResidentPart> Residents = [];
+    private static readonly ConditionalWeakTable<ModelComponent, IndirectPart> Residents = [];
     private readonly ResidentCulling culling = new();
     private ConstantBufferOffsetReference meshInfo, residentInfo;
     private LogicalGroupReference group;
 
     public static void Attach(ModelComponent model, ModelBatch batch) => Batches.AddOrUpdate(model, batch);
 
-    internal static void Attach(ModelComponent model, ResidentPart part) => Residents.AddOrUpdate(model, part);
+    public static void Attach(ModelComponent model, IndirectPart part) => Residents.AddOrUpdate(model, part);
 
-    internal static ResidentPart? ResidentOf(RenderObject item) => item.Source is ModelComponent model && Residents.TryGetValue(model, out var part) ? part : null;
+    internal static IndirectPart? ResidentOf(RenderObject item) => item.Source is ModelComponent model && Residents.TryGetValue(model, out var part) ? part : null;
 
     /// <summary>Подключить к рисованию моделей.</summary>
     public static Occlusion AddTo(Stride.Rendering.Compositing.GraphicsCompositor compositor)
@@ -94,19 +94,18 @@ public sealed class GpuAnimationFeature : SubRenderFeature
         }
     }
 
-    private unsafe void PrepareResident(RenderDrawContext context, in RenderNode node, ResidentPart part, RenderSystemResourceGroupLayout layout, int first)
+    private unsafe void PrepareResident(RenderDrawContext context, in RenderNode node, IndirectPart part, RenderSystemResourceGroupLayout layout, int first)
     {
-        var seen = culling.Run(context, part.Set, node.RenderView);
-        var poses = part.Set.File.Poses!;
+        var given = part.Prepare(context, node.RenderView, culling);
         var set = node.Resources.DescriptorSet;
-        set.SetShaderResourceView(first, poses.Buffer);
-        set.SetShaderResourceView(first + 1, part.Set.All(context.CommandList));
-        set.SetShaderResourceView(first + 2, poses.Buffer);
-        set.SetShaderResourceView(first + 3, seen.Visible);
-        set.SetShaderResourceView(first + 4, poses.Buffer);
+        set.SetShaderResourceView(first, given.Poses);
+        set.SetShaderResourceView(first + 1, given.Instances);
+        set.SetShaderResourceView(first + 2, given.Poses);
+        set.SetShaderResourceView(first + 3, given.Visible);
+        set.SetShaderResourceView(first + 4, given.Poses);
         byte* data = (byte*)node.Resources.ConstantBuffer.Data;
         int mesh = layout.GetConstantBufferOffset(meshInfo), resident = layout.GetConstantBufferOffset(residentInfo);
-        if (mesh != -1) *(Vector4*)(data + mesh) = new Vector4(poses.Bones, 0, 0, 0);
-        if (resident != -1) *(Vector4*)(data + resident) = new Vector4(1, part.Level * seen.Capacity, 0, 0);
+        if (mesh != -1) *(Vector4*)(data + mesh) = given.Mesh;
+        if (resident != -1) *(Vector4*)(data + resident) = given.Resident;
     }
 }

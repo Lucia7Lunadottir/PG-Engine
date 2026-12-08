@@ -1,0 +1,93 @@
+// Трава вокруг камеры. Каждый кадр видеокарта обходит клетки земли рядом и решает, где растёт пучок. См. GrassField.cs.
+shader PgGrass : PgSight
+{
+    struct Row
+    {
+        float4 V;
+    };
+
+    stage float4 Eye;       // где камера; w — докуда видна трава
+    stage float4 Area;      // первая клетка x и z, клеток по стороне, размер клетки в метрах
+    stage float4 Land;      // середина земли; w — её размер
+    stage float4 Grid;      // точек земли по стороне, слой краски (меньше нуля — любой), сколько пучков влезает, искать ли спрятанных
+    stage float4 Look;      // высота, ширина, время, ветер
+
+    stage StructuredBuffer<float> Heights;
+    stage StructuredBuffer<uint> Paint;
+    stage RWStructuredBuffer<Row> Blades;       // на пучок две строки: место и поворот; наклон, высота, ширина
+    stage RWStructuredBuffer<uint> Orders;
+
+    uint Mix(uint v)
+    {
+        v = v * 747796405u + 2891336453u;
+        v = ((v >> ((v >> 28) + 4u)) ^ v) * 277803737u;
+        return (v >> 22) ^ v;
+    }
+
+    float Random(inout uint seed)
+    {
+        seed = Mix(seed);
+        return (seed & 0xffffu) / 65535.0f;
+    }
+
+    float Ground(float2 at)
+    {
+        float last = Grid.x - 1;
+        float2 low = min(floor(at), last - 1);
+        float2 part = at - low;
+        uint side = (uint)(Grid.x + 0.5f);
+        uint i = (uint)low.y * side + (uint)low.x;
+        return lerp(lerp(Heights[i], Heights[i + 1], part.x), lerp(Heights[i + side], Heights[i + side + 1], part.x), part.y);
+    }
+
+    float Painted(float2 at)
+    {
+        if (Grid.y < 0)
+        {
+            return 1;
+        }
+        uint2 near = (uint2)(at + 0.5f);
+        uint paint = Paint[near.y * (uint)(Grid.x + 0.5f) + near.x];
+        return ((paint >> (8u * (uint)(Grid.y + 0.5f))) & 255u) / 255.0f;
+    }
+
+    override void Compute()
+    {
+        if (streams.DispatchThreadId.x >= (uint)(Area.z + 0.5f) || streams.DispatchThreadId.y >= (uint)(Area.z + 0.5f))
+        {
+            return;
+        }
+        int2 cell = (int2)Area.xy + (int2)streams.DispatchThreadId.xy;
+        uint seed = Mix((uint)cell.x * 73856093u ^ (uint)cell.y * 19349663u);
+        float2 at = (float2(cell) + float2(Random(seed), Random(seed))) * Area.w;
+        float away = distance(at, Eye.xz) / Eye.w;
+        float2 map = ((at - Land.xz) / Land.w + 0.5f) * (Grid.x - 1);
+        // дальше от камеры трава реже
+        if (away >= 1 || Random(seed) < away * away || any(map < 0) || any(map > Grid.x - 1) || Random(seed) >= Painted(map))
+        {
+            return;
+        }
+        float grow = (0.6f + 0.8f * Random(seed)) * saturate((1 - away) * 5);
+        float tall = Look.x * grow;
+        float3 root = float3(at.x, Ground(map) + Land.y, at.y);
+        float3 middle = root + float3(0, tall * 0.5f, 0);
+        float size = max(tall, Look.y * 8);
+        if (OutsideView(middle, size) || (Grid.w > 0.5f && Hidden(middle, size)))
+        {
+            return;
+        }
+        float wave = sin(Look.z * 1.7f + at.x * 0.35f + at.y * 0.2f) + 0.5f * sin(Look.z * 3.3f + at.x * 0.9f - at.y * 0.7f);
+        float2 lean = float2(0.8f, 0.6f) * Look.w * tall * (0.25f + 0.25f * wave) + (float2(Random(seed), Random(seed)) - 0.5f) * tall * 0.4f;
+
+        uint place = 0;
+        InterlockedAdd(Orders[1], 1, place);
+        if (place >= (uint)(Grid.z + 0.5f))
+        {
+            uint before = 0;
+            InterlockedMin(Orders[1], (uint)(Grid.z + 0.5f), before);
+            return;
+        }
+        Blades[place * 2].V = float4(root, Random(seed) * 6.2831853f);
+        Blades[place * 2 + 1].V = float4(lean, tall, Look.y * (0.7f + 0.6f * Random(seed)));
+    }
+};

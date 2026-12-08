@@ -133,7 +133,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
     }
 
     /// <summary>Для Stride кость одна — сам объект. Настоящие кости знает наш шейдер.</summary>
-    private static void UseSkin(Mesh mesh)
+    internal static void UseSkin(Mesh mesh)
     {
         mesh.Skinning = new MeshSkinningDefinition
         {

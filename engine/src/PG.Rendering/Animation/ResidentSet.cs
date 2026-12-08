@@ -66,7 +66,7 @@ public sealed class ResidentSet
     {
         var component = new ModelComponent(model) { IsShadowCaster = shadow, Enabled = false };
         if (shadow) component.RenderGroup = ModelBatch.ShadowOnly;
-        GpuAnimationFeature.Attach(component, new ResidentPart(this, model, level, shadow));
+        GpuAnimationFeature.Attach(component, new ResidentPart(this, model, level));
         scene.Entities.Add(new Entity("Resident") { component });
         components.Add(component);
     }
@@ -143,15 +143,34 @@ public sealed class ResidentSet
     }
 }
 
-/// <summary>Один уровень подробности осевших копий: картинка или тень.</summary>
-public sealed class ResidentPart(ResidentSet set, Model model, int level, bool shadow)
-{
-    public ResidentSet Set => set;
-    public int Level => level;
-    public bool Shadow => shadow;
+/// <summary>Что дать шейдеру TransformationSkinning.</summary>
+public readonly record struct IndirectBinding(Buffer Poses, Buffer Instances, Buffer Visible, Vector4 Mesh, Vector4 Resident);
 
-    /// <summary>Которая это деталь модели.</summary>
-    public int PartOf(Mesh mesh) => model.Meshes.IndexOf(mesh);
+/// <summary>Модель, у которой число копий называет видеокарта.</summary>
+public abstract class IndirectPart
+{
+    /// <summary>Перед рисованием: пусть видеокарта посчитает.</summary>
+    public abstract IndirectBinding Prepare(RenderDrawContext context, RenderView view, ResidentCulling culling);
+
+    /// <summary>Где лежит её приказ «нарисуй».</summary>
+    public abstract (Buffer Orders, int Offset) Order(RenderView view, Mesh mesh);
+}
+
+/// <summary>Один уровень подробности осевших копий: картинка или тень.</summary>
+public sealed class ResidentPart(ResidentSet set, Model model, int level) : IndirectPart
+{
+    public override IndirectBinding Prepare(RenderDrawContext context, RenderView view, ResidentCulling culling)
+    {
+        var seen = culling.Run(context, set, view);
+        var poses = set.File.Poses!;
+        return new(poses.Buffer, set.All(context.CommandList), seen.Visible, new Vector4(poses.Bones, 0, 0, 0), new Vector4(1, level * seen.Capacity, 0, 0));
+    }
+
+    public override (Buffer, int) Order(RenderView view, Mesh mesh)
+    {
+        var seen = set.ViewOf(view);
+        return (seen.Orders, seen.OrderOffset(level, model.Meshes.IndexOf(mesh)));
+    }
 }
 
 /// <summary>Кого видит одна камера или одна карта теней.</summary>

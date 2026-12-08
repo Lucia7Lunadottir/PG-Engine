@@ -55,6 +55,9 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
         if (!live.Exists(l => l.Land == land)) live.Add((entity, land));
     }
 
+    /// <summary>Земля этого объекта; null — её нет.</summary>
+    public TerrainGrid? GridOf(Entity entity) => lands.TryGetValue(entity, out var land) && land.Model?.Entity is not null ? land.Grid : null;
+
     /// <summary>Перед кадром: какой кусок насколько подробно рисовать.</summary>
     public void Update(Vector3 eye, float fieldOfView, int height)
     {

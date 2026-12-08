@@ -1,17 +1,11 @@
 // Видеокарта выбирает, кого из осевших копий рисовать: в кадре ли он и насколько подробно. См. ResidentCulling.cs.
-shader PgCulling : ComputeShaderBase
+shader PgCulling : PgSight
 {
     struct Row
     {
         float4 V;
     };
 
-    stage float4 Side0;     // стороны кадра
-    stage float4 Side1;
-    stage float4 Side2;
-    stage float4 Side3;
-    stage float4 Side4;
-    stage float4 Side5;
     stage float4 Eye;       // где камера; w — тангенс половины угла
     stage float4 Ahead;     // куда смотрит; w — у тени: насколько далеко за краем кадра ещё стоит её рисовать
     stage float4 Wide0;     // стороны кадра главной камеры
@@ -24,9 +18,6 @@ shader PgCulling : ComputeShaderBase
     stage float4 Near;      // треугольников на уровнях 0-3
     stage float4 Far;       // и 4-7
 
-    stage float4x4 Past;    // камера прошлого кадра
-
-    stage StructuredBuffer<float> Depths;       // его глубина, см. PgDepth
     stage StructuredBuffer<Row> All;
     stage RWStructuredBuffer<uint> Visible;
     stage RWStructuredBuffer<uint> Orders;
@@ -34,61 +25,6 @@ shader PgCulling : ComputeShaderBase
     float Triangles(int level)
     {
         return level < 4 ? Near[level] : Far[level - 4];
-    }
-
-    bool Outside(float4 side, float3 at, float size)
-    {
-        return dot(side.xyz, at) + side.w < -size;
-    }
-
-    float Farthest(uint start, uint2 cell, uint width)
-    {
-        return Depths[start + cell.y * width + cell.x];
-    }
-
-    // За стеной ли он был в прошлом кадре. Сомневаемся — считаем, что виден.
-    bool Hidden(float3 at, float size)
-    {
-        float2 low = float2(1, 1);
-        float2 high = float2(0, 0);
-        float nearest = 1;
-        for (int n = 0; n < 8; n++)
-        {
-            float3 corner = at + size * float3((n & 1) != 0 ? 1 : -1, (n & 2) != 0 ? 1 : -1, (n & 4) != 0 ? 1 : -1);
-            float4 p = mul(float4(corner, 1), Past);
-            if (p.w < 0.05f)
-            {
-                return false;
-            }
-            float2 spot = float2(p.x / p.w * 0.5f + 0.5f, 0.5f - p.y / p.w * 0.5f);
-            low = min(low, spot);
-            high = max(high, spot);
-            nearest = min(nearest, p.z / p.w);
-        }
-        if (low.x < 0 || low.y < 0 || high.x > 1 || high.y > 1)
-        {
-            return false;
-        }
-        float2 span = (high - low) * float2(256, 128);
-        int step = (int)ceil(log2(max(max(span.x, span.y), 1)));
-        if (step > 7)
-        {
-            return false;
-        }
-        uint start = 0;
-        uint width = 256;
-        uint height = 128;
-        for (int s = 0; s < step; s++)
-        {
-            start += width * height;
-            width = width / 2;
-            height = max(height / 2, 1u);
-        }
-        uint2 a = min(uint2(low * float2(width, height)), uint2(width - 1, height - 1));
-        uint2 b = min(uint2(high * float2(width, height)), uint2(width - 1, height - 1));
-        float wall = max(max(Farthest(start, a, width), Farthest(start, b, width)),
-                         max(Farthest(start, uint2(a.x, b.y), width), Farthest(start, uint2(b.x, a.y), width)));
-        return nearest > wall;
     }
 
     override void Compute()
@@ -107,7 +43,7 @@ shader PgCulling : ComputeShaderBase
         float3 b = float3(x.y, y.y, z.y);
         float3 c = float3(x.z, y.z, z.z);
         float size = Shape.w * sqrt(max(dot(a, a), max(dot(b, b), dot(c, c))));
-        if (Outside(Side0, at, size) || Outside(Side1, at, size) || Outside(Side2, at, size) || Outside(Side3, at, size) || Outside(Side4, at, size) || Outside(Side5, at, size))
+        if (OutsideView(at, size))
         {
             return;
         }
