@@ -16,10 +16,12 @@ public sealed class CharacterTests
          {"name":"Dash","bindings":[{"kind":"control","path":"Key/Q"}]}]
         """;
 
-    private static World Load(string extra = "", string settings = "", string kind = "ThirdPersonMovement", string at = "0,0.5,0")
+    private const string Parts = """ "JumpController":{},"DashController":{},"MovementCameraFOV":{} """;
+
+    private static World Load(string extra = "", string settings = "", string kind = "ThirdPersonMovement", string at = "0,0.5,0", string parts = Parts)
     {
         var scene = new SceneRecords();
-        var hero = $"\"hero\":{{\"components\":{{\"Transform\":{{\"Position\":[{at}]}},\"{kind}\":{{{settings}}}}}}}";
+        var hero = $"\"hero\":{{\"components\":{{\"Transform\":{{\"Position\":[{at}]}},\"{kind}\":{{{settings}}},{parts}}}}}";
         scene.Apply(JsonDocument.Parse("{" + string.Join(',', new[] { Floor, hero, extra }.Where(x => x.Length > 0)) + "}").RootElement);
         var code = new GameCode();
         Characters.AddTo(code);
@@ -49,14 +51,15 @@ public sealed class CharacterTests
     }
 
     private static Vector3 At(World world, string id = "hero") => world.Find(id)!.Value.GetComponent<Transform>().Position;
-    private static CharacterState State(World world) => world.Find("hero")!.Value.GetComponent<CharacterState>();
+    private static CharacterController State(World world) => Get<CharacterController>(world);
+    private static T Get<T>(World world) where T : struct, PG.IComponent => world.Find("hero")!.Value.GetComponent<T>();
 
     [Fact]
     public void StandsStillOnFloor()
     {
         using var world = Load(at: "0,3,0");
         Run(world, 2);
-        Assert.True(State(world).Grounded);
+        Assert.True(State(world).IsGrounded);
         Assert.Equal(.5f, At(world).Y, 2);
         var before = At(world);
         Run(world, 2);
@@ -94,13 +97,13 @@ public sealed class CharacterTests
         Assert.Equal(-5.9f, At(world).Z, .15f);
         Run(world, .5f, "", fps);
         float top = 0;
-        for (int i = 0; i < fps; i++)
+        for (int i = 0; i < fps * 1.8f; i++)
         {
             Run(world, 1 / fps, i < 3 ? "Space" : "", fps);
             top = Math.Max(top, At(world).Y - .5f);
         }
-        Assert.InRange(top, .95f, 1.35f);        // JumpHeight 1.2
-        Assert.True(State(world).Grounded);
+        Assert.InRange(top, 2.15f, 2.4f);        // 0,2 с без тяжести (CoyoteTime), потом дуга: 5·0,2 + 5²/(2·9,81)
+        Assert.True(State(world).IsGrounded);
     }
 
     [Fact]
@@ -139,6 +142,37 @@ public sealed class CharacterTests
             top = Math.Max(top, At(world).Y);
         }
         Assert.True(climbed ? top > 3 : top < 1.2f, $"{top}");
+        if (climbed) return;
+        Run(world, 1, "S");
+        Assert.True(State(world).IsGrounded && At(world).Y < .6f, $"{At(world)}");         // и не застряла
+    }
+
+    private static void Jump(World world, float hold = .05f)
+    {
+        Run(world, hold, "Space");
+        Run(world, 1f / 60);
+    }
+
+    [Fact]
+    public void JumpsWhenButtonIsReleased()
+    {
+        using var world = Load();
+        Run(world, .3f);
+        Run(world, .2f, "Space");
+        Assert.True(State(world).IsGrounded && Get<JumpController>(world).IsHoldingGround);
+        Run(world, 1f / 60);
+        Assert.True(!State(world).IsGrounded && Get<GravityCharacter>(world).YVelocity == 5);
+        Run(world, 2.5f);
+        Assert.True(State(world).IsGrounded && !Get<JumpController>(world).IsJumping);
+    }
+
+    [Fact]
+    public void HeldButtonMakesUltraJump()
+    {
+        using var world = Load();
+        Run(world, .3f);
+        Jump(world, .6f);
+        Assert.Equal(10, Get<GravityCharacter>(world).YVelocity, 3);
     }
 
     [Fact]
@@ -146,17 +180,117 @@ public sealed class CharacterTests
     {
         using var world = Load(Block("box", "0,1,0", "4,2,4"), at: "0,2.5,0");
         Run(world, .3f);
-        Run(world, .1f, "Space");
-        Run(world, .15f);
-        float rising = State(world).Velocity.Y;
-        Run(world, .05f, "Space");
-        Assert.True(State(world).Velocity.Y < rising);
-        Run(world, 1.5f);
-        Assert.True(State(world).Grounded);
-        for (int i = 0; i < 200 && State(world).Grounded; i++) Run(world, 1f / 60, "W");
-        Run(world, 1f / 60, "W");
+        Jump(world);
+        Run(world, .05f);
+        float top = 0;
+        Jump(world);
+        for (int i = 0; i < 150; i++)
+        {
+            Run(world, 1f / 60);
+            top = Math.Max(top, At(world).Y);
+        }
+        Assert.InRange(top, 4, 5);
+        Assert.True(State(world).IsGrounded);
+        for (int i = 0; i < 200 && State(world).IsGrounded; i++) Run(world, 1f / 60, "W");
         Run(world, 1f / 60, "W Space");
-        Assert.True(State(world).Velocity.Y > 5);
+        Run(world, 1f / 60, "W");
+        Assert.True(State(world).Velocity.Y > 4);
+    }
+
+    [Fact]
+    public void InAirFliesWhereItJumped()
+    {
+        using var world = Load();
+        Run(world, 1, "W");
+        Run(world, .05f, "W Space");
+        Run(world, 1f / 60, "W");
+        float side = At(world).X, ahead = At(world).Z;
+        Run(world, .5f, "D");
+        Assert.True(MathF.Abs(At(world).X - side) < .05f && ahead - At(world).Z > 1, $"{At(world)}");        // в прыжке не свернуть
+        Run(world, 2.5f);
+        var landed = At(world);
+        Run(world, .5f);
+        Assert.True(State(world).IsGrounded && (At(world) - landed).Length() < .01f);          // и не едет после
+        Run(world, 1, "D");
+        Assert.True(At(world).X > 1.5f);
+    }
+
+    [Fact]
+    public void LowCeilingStopsJump()
+    {
+        using var world = Load(Block("roof", "0,1.6,0", "20,0.2,20"));
+        Run(world, .3f);
+        Jump(world);
+        Run(world, .7f);
+        Assert.True(State(world).IsGrounded && At(world).Y < .6f, $"{At(world)}");
+        Run(world, 1, "W");
+        Assert.True(At(world).Z < -2);
+    }
+
+    [Fact]
+    public void TurnsInArcLikeInWorldWithoutTime()
+    {
+        using var world = Load();
+        Run(world, 1.5f, "W");
+        var start = At(world);
+        Run(world, .1f, "D");
+        var way = At(world) - start;
+        Assert.True(-way.Z > MathF.Abs(way.X), $"{way}");            // ещё идёт почти прямо
+        Run(world, 1, "D");
+        Assert.True(At(world).Z - start.Z < -.3f && At(world).X > 2);
+        // MoveFollowsBody 0: шаг сразу вбок
+        using var sharp = Load(settings: "\"MoveFollowsBody\":0");
+        Run(sharp, 1.5f, "W");
+        start = At(sharp);
+        Run(sharp, .1f, "D");
+        Assert.Equal(start.Z, At(sharp).Z, 3);
+    }
+
+    [Fact]
+    public void AttackHoldsAndOnlyTurns()
+    {
+        using var world = Load();
+        Run(world, 1.5f, "W Shift");
+        for (int i = 0; i < 60; i++)
+        {
+            if (i == 20) Assert.True(Get<Movement>(world).IsCombatState && !Get<Movement>(world).IsMoving);
+            world.Find("hero")!.Value.GetComponent<Movement>().HoldCombatState();
+            Run(world, 1f / 60, "S");
+            if (i != 30) continue;
+            var still = At(world);
+            world.Find("hero")!.Value.GetComponent<Movement>().HoldCombatState();
+            Run(world, 1f / 60, "S");
+            Assert.True((At(world) - still).Length() < .001f);
+        }
+        Assert.True(world.Find("hero")!.Value.GetComponent<Transform>().Forward.Z > .95f);
+        float before = At(world).Z;
+        Run(world, 1, "S");
+        Assert.True(At(world).Z > before + 1);
+    }
+
+    [Fact]
+    public void IceSlidesAndHouseLimitsRun()
+    {
+        using var ice = Load(Block("ice", "0,0.05,0", "100,0.1,100", ",\"GroundSurface\":{}"), at: "0,0.6,0");
+        Run(ice, 2, "W Shift");
+        float at = At(ice).Z;
+        Run(ice, 1);
+        Assert.True(At(ice).Z < at - 2, $"{at} {At(ice).Z}");
+        using var house = Load(""" "zone":{"components":{"Transform":{"Scale":[200,5,200]},"Collider":{"Shape":"Box","IsTrigger":true},"RunLimitZone":{"RunOfWalk":1.2}}} """);
+        Run(house, 1, "W Shift");
+        at = At(house).Z;
+        Run(house, 1, "W Shift");
+        Assert.Equal(-3.6f, At(house).Z - at, .1f);
+    }
+
+    [Fact]
+    public void RunWidensCamera()
+    {
+        using var world = Load();
+        Run(world, 3, "W Shift");
+        Assert.InRange(Characters.FieldOfViewShift(world.Find("hero")!.Value), 29, 30);
+        Run(world, 3, "W");
+        Assert.InRange(Characters.FieldOfViewShift(world.Find("hero")!.Value), 0, 1);
     }
 
     [Fact]
@@ -170,12 +304,12 @@ public sealed class CharacterTests
     [Fact]
     public void DashIsFastAndHasCooldown()
     {
-        using var world = Load();
+        using var world = Load(parts: """ "DashController":{"DashSpeed":12,"DashDuration":0.2,"DashCooldown":1} """);
         Run(world, .5f);
         Run(world, .05f, "Q");
         Run(world, .45f);
         float first = -At(world).Z;
-        Assert.InRange(first, 1.8f, 3.2f);
+        Assert.InRange(first, 1.8f, 3.2f);       // 12 м/с · 0,2 с
         Run(world, .05f, "Q");
         Run(world, .3f);
         Assert.Equal(first, -At(world).Z, .1f);
@@ -202,7 +336,7 @@ public sealed class CharacterTests
     [Fact]
     public void MouseTurnsWalkAndCamera()
     {
-        using var world = Load();
+        using var world = Load(settings: "\"MoveFollowsBody\":0");
         world.Input.Now.Set("Mouse/Delta", new Vector2(90, 0));      // на 90° вправо
         Run(world, 1f / 60);
         world.Input.Now.Set("Mouse/Delta", Vector2.Zero);
@@ -215,7 +349,7 @@ public sealed class CharacterTests
     [Fact]
     public void HeroWalksWhereVirtualCameraLooks()
     {
-        using var world = Load();
+        using var world = Load(settings: "\"MoveFollowsBody\":0");
         world.ViewYaw = -MathF.PI / 2;          // камера смотрит вправо
         Run(world, 1.5f, "W");
         Assert.True(At(world).X > 2 && MathF.Abs(At(world).Z) < .2f, $"{At(world)}");
@@ -264,18 +398,29 @@ public sealed class CharacterTests
         Assert.Equal(13, At(world, "crate").X, 1);       // сам по себе лифт до ящика не доехал
     }
 
+    public static TheoryData<string, IHeroPart[]> Cards => new()
+    {
+        { "ThirdPersonMovement", [new Movement()] }, { "FirstPersonMovement", [new Movement(), new HeroView { FirstPerson = true }] },
+        { "CharacterController", [new CharacterController()] }, { "GravityCharacter", [new GravityCharacter()] },
+        { "JumpController", [new JumpController()] }, { "DashController", [new DashController()] }, { "MovementCameraFOV", [new MovementCameraFOV()] },
+    };
+
     [Theory]
-    [InlineData("ThirdPersonMovement", PlayerView.Third)]
-    [InlineData("FirstPersonMovement", PlayerView.First)]
-    public void EditorShowsSameDefaults(string name, PlayerView view)
+    [MemberData(nameof(Cards))]
+    public void EditorShowsSameDefaults(string name, IHeroPart[] parts)
     {
         var folder = AppContext.BaseDirectory;
         while (!Directory.Exists(Path.Combine(folder, "editor"))) folder = Path.GetDirectoryName(folder)!;
         var fields = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "editor/pg_editor/data/components.json"))).RootElement.GetProperty(name);
         var values = fields.EnumerateObject().Where(f => f.Value.GetProperty("kind").GetString() != "header").ToDictionary(f => f.Name, f => f.Value.GetProperty("default"));
-        var filled = Character.Read(new ComponentReader(JsonSerializer.SerializeToElement(values)), view);
-        Assert.Equal(Character.Read(new ComponentReader(JsonDocument.Parse("{}").RootElement), view), filled);
-        Assert.All(values.Keys, key => Assert.NotNull(typeof(Character).GetField(key)));
+        Assert.All(values.Keys, key => Assert.Contains(parts, p => p.GetType().GetField(key) is not null));
+        foreach (var part in parts)
+        {
+            part.Read(new ComponentReader(default));
+            var usual = values.Keys.Select(k => part.GetType().GetField(k)?.GetValue(part)).ToList();
+            part.Read(new ComponentReader(JsonSerializer.SerializeToElement(values)));
+            Assert.Equal(usual, values.Keys.Select(k => part.GetType().GetField(k)?.GetValue(part)));
+        }
     }
 
     [Fact]

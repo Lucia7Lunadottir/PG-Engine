@@ -22,6 +22,9 @@ public sealed class CameraWorld(Func<string, Place?> where)
     /// <summary>На сколько градусов игрок повернул взгляд за этот кадр: X — вправо, Y — вверх.</summary>
     public Vector2 Look { get; set; }
 
+    /// <summary>На сколько градусов цель расширяет свою камеру: герой на бегу.</summary>
+    public Func<string, float> Widen { get; init; } = _ => 0;
+
     public float Aspect { get; set; } = 16f / 9f;
 
     /// <summary>Есть дети у группы — её место посередине между ними.</summary>

@@ -59,7 +59,7 @@ public sealed class BoneGoals
         if (string.IsNullOrEmpty(foot.Feet)) return;
         if (feet.Text != foot.Feet) feet = (foot.Feet, foot.Feet.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
         if (offsets.Length != feet.Names.Length) offsets = new float[feet.Names.Length];
-        bool air = self.HasComponent<CharacterState>() && !self.GetComponent<CharacterState>().Grounded;
+        bool air = self.HasComponent<CharacterController>() && !self.GetComponent<CharacterController>().IsGrounded;
         float floor = place.Translation.Y, lowest = 0;
         for (int i = 0; i < feet.Names.Length; i++)
         {

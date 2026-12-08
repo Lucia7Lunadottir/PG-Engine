@@ -16,6 +16,13 @@ Console.SetOut(Console.Error);      // Console.WriteLine игры и библи�
 static GameCode LoadGame(string path, GameCode? code = null) =>
     File.Exists(path) ? GameCode.Load(Assembly.LoadFrom(Path.GetFullPath(path)), code) : code ?? new GameCode();
 
+static GameCode Scripts()
+{
+    var code = new GameCode();
+    code.AddBehaviour<MovementEnableBehaviour>();
+    return code;
+}
+
 static GameCode Engine()
 {
     var code = new GameCode();
@@ -28,7 +35,7 @@ static GameCode Engine()
 switch (args)
 {
     case ["--describe", var path]:
-        answers.WriteLine(Describer.Describe(LoadGame(path)));
+        answers.WriteLine(Describer.Describe(LoadGame(path, Scripts())));
         return 0;
     case ["--editor", var path, var folder]:
         Console.SetOut(new ConsoleToEditor(answers));       // Console.WriteLine расширения — в «Консоль»

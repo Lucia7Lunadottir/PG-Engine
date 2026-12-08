@@ -24,3 +24,49 @@ def upgrade(name, values):
         return BY_COMPONENT[name](values)
     except (TypeError, ValueError):         # испорченные значения починит schema.fill
         return values
+
+
+HEROES = ("ThirdPersonMovement", "FirstPersonMovement")
+
+
+def split_hero(item):
+    """До 08.12.2026 весь герой был одним компонентом; теперь он из частей, как в World without Time."""
+    components = item["components"]
+    for name in HEROES:
+        old = components.get(name)
+        if not isinstance(old, dict) or "WalkSpeed" not in old:
+            continue
+        try:
+            parts = _hero_parts(name, old)
+        except (TypeError, ValueError):
+            parts = {name: {}}
+        # части встают сразу за героем; что уже есть на объекте, не трогаем
+        item["components"] = {}
+        for key, values in components.items():
+            item["components"] |= {n: v for n, v in parts.items() if n == name or n not in components} if key == name else {key: values}
+        if isinstance(item.get("off"), list) and name in item["off"]:
+            item["off"] = [*item["off"], *(n for n in parts if n not in components)]
+        return
+
+
+def _hero_parts(name, old):
+    def number(key, default):
+        return float(old.get(key, default))
+
+    gravity, coyote, wide = number("Gravity", 20), number("CoyoteTime", .15), number("FieldOfView", 60)
+    # прежняя высота прыжка: пока идёт CoyoteTime, тяжесть ещё не действует
+    power = round((gravity * gravity * coyote * coyote + 2 * gravity * number("JumpHeight", 1.2)) ** .5 - gravity * coyote, 3)
+    hero = {"MoveSpeed": number("WalkSpeed", 3), "RunSpeed": number("RunSpeed", 6)}
+    if "TurnTime" in old and number("TurnTime", .1) != .1:          # 0.1 стояло само, его никто не выбирал
+        hero["TurnSmoothTime"] = number("TurnTime", .1)
+    if name == "FirstPersonMovement":
+        hero |= {k: old[k] for k in ("LookHeight", "LookSpeed", "MinPitch", "MaxPitch", "FieldOfView", "HideBody") if k in old}
+        hero.pop("TurnSmoothTime", None)
+    parts = {name: hero,
+             "CharacterController": {"SlopeLimit": number("MaxSlope", 50), "StepOffset": number("StepHeight", .35), "PushForce": number("PushForce", 300)},
+             "GravityCharacter": {"Gravity": -gravity, "CoyoteTime": coyote},
+             "JumpController": {"JumpPower": power, "UltraJumpPower": round(power * 2, 3)},
+             "MovementCameraFOV": {"BaseFOV": wide, "WalkFOV": wide, "RunFOV": number("RunFieldOfView", 68)}}
+    if number("DashTime", .2) > 0:
+        parts["DashController"] = {"DashSpeed": number("DashSpeed", 12), "DashDuration": number("DashTime", .2), "DashCooldown": number("DashCooldown", 1)}
+    return parts

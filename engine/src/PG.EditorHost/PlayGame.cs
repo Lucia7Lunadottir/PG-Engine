@@ -151,6 +151,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
     {
         cameras = new CameraWorld(PlaceOf)
         {
+            Widen = id => world?.Find(id) is { } target ? Characters.FieldOfViewShift(target) : 0,
             Children = ChildrenOf, Size = SizeOf, Sweep = SweepFrom,
             NameOf = id => SceneView.Records.All.TryGetValue(id, out var r) ? r.Name : "",
             StateOf = id => world?.Find(id) is { IsNull: false } e && e.HasComponent<Animator>() ? e.GetComponent<Animator>().State : "",

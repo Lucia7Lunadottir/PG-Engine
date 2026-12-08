@@ -4,7 +4,8 @@ from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QWidget
 
-from pg_editor.core import presets
+from pg_editor.core import migrations, presets, schema
+from pg_editor.core.sections import SECTIONS
 from pg_editor.scene.mouse_grab import MouseGrab
 from test_engine import built, wait
 from test_play import errors, game, pause, play                  # noqa: F401
@@ -48,6 +49,42 @@ def test_first_click_takes_mouse_and_escape_frees_it(win):
     QTest.keyClick(view, Qt.Key.Key_Escape)
     assert not view.grab_mouse.active and view.cursor().shape() != Qt.CursorShape.BlankCursor
     view.playing = False
+
+
+OLD = {"WalkSpeed": 2.7, "RunSpeed": 5.9, "TurnTime": 0.1, "JumpHeight": 0.3, "Gravity": 9.81, "CoyoteTime": 0.15, "StepHeight": 0.35,
+       "MaxSlope": 50, "DashTime": 0.0, "FieldOfView": 60, "RunFieldOfView": 68}
+
+
+def test_old_hero_becomes_parts():
+    items = {"x": {"name": "Pony", "components": {"Transform": {}, "ThirdPersonMovement": dict(OLD), "Animator": {}}, "off": ["ThirdPersonMovement"]}}
+    SECTIONS["scene"].repair(items)
+    parts = items["x"]["components"]
+    hero = parts["ThirdPersonMovement"]
+    assert (hero["MoveSpeed"], hero["RunSpeed"], hero["TurnSmoothTime"], hero["MoveFollowsBody"]) == (2.7, 5.9, .25, 1)
+    assert not {"WalkSpeed", "TurnTime"} & hero.keys()
+    assert parts["GravityCharacter"]["Gravity"] == -9.81 and parts["MovementCameraFOV"]["RunFOV"] == 68
+    power = parts["JumpController"]["JumpPower"]
+    assert abs(power * .15 + power ** 2 / (2 * 9.81) - .3) < .01            # прыгает так же высоко
+    assert "DashController" not in parts                                    # рывок был выключен
+    assert list(parts)[1:3] == ["ThirdPersonMovement", "CharacterController"] and list(parts)[-1] == "Animator"
+    assert "GravityCharacter" in items["x"]["off"]
+    again = dict(parts)
+    SECTIONS["scene"].repair(items)
+    assert items["x"]["components"] == again                                # второй раз — ничего
+
+
+def test_new_hero_is_left_alone():
+    item = {"components": {"ThirdPersonMovement": {"MoveSpeed": 2}}}
+    migrations.split_hero(item)
+    assert item == {"components": {"ThirdPersonMovement": {"MoveSpeed": 2}}}
+
+
+def test_adding_hero_brings_its_parts(win):
+    cube = presets.create(win.doc, "cube")
+    win.inspector.add_component("ThirdPersonMovement")
+    assert set(schema.COMPONENT_NEEDS["ThirdPersonMovement"]) <= win.doc.data["scene"][cube]["components"].keys()
+    win.doc.undo.undo()
+    assert "GravityCharacter" not in win.doc.data["scene"][cube]["components"]          # всё одной отменой
 
 
 def test_without_hero_mouse_stays_free(win):

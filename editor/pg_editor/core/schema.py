@@ -54,6 +54,7 @@ MATERIAL = _fields(_load("material.json"))
 MODEL = _fields(_load("model.json"))
 SETTINGS = {page: _fields(raw) for page, raw in _load("settings.json").items()}      # настройки проекта: страница -> поля
 COMPONENT_PRESETS = _load("component_presets.json")      # готовые наборы значений: кнопки в «Свойствах»
+COMPONENT_NEEDS = _load("component_needs.json")          # что добавляется вместе с компонентом
 COMPONENTS = {name: _fields(raw) for name, raw in _load("components.json").items()}
 UI_TYPES = {name: _fields(raw) for name, raw in _load("ui.json").items()}
 GRAPHS = {"shader": _nodes("shader_nodes.json"), "vfx": _nodes("vfx_nodes.json")}

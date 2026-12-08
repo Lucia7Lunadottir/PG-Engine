@@ -31,7 +31,7 @@ def test_every_component_has_working_inspector(win):
     QApplication.processEvents()
     assert len(win.inspector.editors) == sum(
         f.kind not in ("hidden", "header") for fields in schema.COMPONENTS.values() for f in fields)
-    path, editor = next(e for e in win.inspector.editors if e[0][-1] == "Mass")
+    path, editor = next(e for e in win.inspector.editors if list(e[0][-2:]) == ["RigidBody", "Mass"])
     editor.box.setValue(7.5)
     assert win.doc.data["scene"][pony(win)]["components"]["RigidBody"]["Mass"] == 7.5
     win.doc.undo.undo()

@@ -19,8 +19,20 @@ public sealed class StateScripts
             var layer = player.Controller.Layers[l];
             for (int s = 0; s < layer.States.Count; s++) Make(states, (l, s), layer.States[s].Scripts, known, missing);
             for (int g = 0; g < layer.Groups.Count; g++) Make(groups, (l, g), layer.Groups[g].Scripts, known, missing);
+            for (int s = 0; s < layer.States.Count; s++) Inherit(l, s, layer);
         }
         player.Remember = Any;
+    }
+
+    /// <summary>Скрипт группы, как в Unity, слышит и все состояния внутри неё.</summary>
+    private void Inherit(int layer, int state, ControllerLayer all)
+    {
+        for (int g = all.States[state].Group, depth = 0; g >= 0 && g < all.Groups.Count && depth < 100; g = all.Groups[g].Parent, depth++)
+            if (groups.TryGetValue((layer, g), out var scripts))
+            {
+                if (!states.TryGetValue((layer, state), out var own)) states[(layer, state)] = own = [];
+                own.AddRange(scripts);
+            }
     }
 
     public bool Any => states.Count + groups.Count > 0;

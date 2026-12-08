@@ -51,7 +51,8 @@ public sealed class CameraDirector(CameraWorld world)
         {
             if (world.Where(camera.Id) is not { } home) continue;
             if (!rigs.TryGetValue(camera.Id, out var rig)) rigs[camera.Id] = rig = new CameraRig(world);
-            poses[camera.Id] = rig.Step(camera, home, delta);
+            var pose = rig.Step(camera, home, delta);
+            poses[camera.Id] = pose with { FieldOfView = Math.Clamp(pose.FieldOfView + world.Widen(camera.Follow), 1, 179) };
         }
         var main = Pick(delta);
         if (hero is { } h && Solo.Length == 0 && (main is null || PriorityOf(main.Id, main.Priority) < h.Priority))

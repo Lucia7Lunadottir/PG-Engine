@@ -176,12 +176,13 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         actor.Place = place;
         float speed = delta > 0 ? new Vector2(way.X, way.Z).Length() / delta : 0, run = DefaultRun;
         bool grounded = true, dashing = false;
-        if (entity.HasComponent<CharacterState>())
+        if (entity.HasComponent<Movement>())
         {
-            ref readonly var hero = ref entity.GetComponent<CharacterState>();
-            speed = new Vector2(hero.Velocity.X, hero.Velocity.Z).Length();
-            (grounded, dashing) = (hero.Grounded, hero.Dashing);
-            if (entity.HasComponent<Character>()) run = (entity.GetComponent<Character>().WalkSpeed + entity.GetComponent<Character>().RunSpeed) / 2;
+            ref readonly var hero = ref entity.GetComponent<Movement>();
+            ref readonly var body = ref entity.GetComponent<CharacterController>();
+            speed = new Vector2(body.Velocity.X, body.Velocity.Z).Length();
+            (grounded, dashing) = (body.IsGrounded, entity.HasComponent<DashController>() && entity.GetComponent<DashController>().IsDashing);
+            run = (hero.MoveSpeed + hero.RunSpeed) / 2;
         }
         actor.Speed += (speed - actor.Speed) * (1 - MathF.Exp(-delta / SpeedTime));
         actor.Air = grounded ? 0 : actor.Air + delta;

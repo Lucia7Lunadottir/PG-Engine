@@ -57,6 +57,7 @@ class SceneSection(Section):
                 del item["layer"]
             if "tags" in item and not (isinstance(item["tags"], list) and all(isinstance(t, str) for t in item["tags"])):
                 del item["tags"]
+            migrations.split_hero(item)
             components = item["components"]
             off = item.pop("off", None)
             if isinstance(off, list) and (off := sorted(n for n in off if isinstance(n, str) and n in components and n != "Transform")):

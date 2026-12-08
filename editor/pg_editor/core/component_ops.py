@@ -27,8 +27,14 @@ def switch(doc, ids, name, on):
 def add(doc, ids, name):
     scene = doc.data["scene"]
     doc.edit("add component", "scene", {
-        i: replaced(scene[i], ("components", name), schema.defaults(schema.COMPONENTS[name]))
+        i: replaced(scene[i], ("components",), {**scene[i]["components"], **_with_needs(name, scene[i]["components"])})
         for i in ids if name not in scene[i]["components"]})
+
+
+def _with_needs(name, owned):
+    """Сам компонент и то, что нужно ему для работы: герою — тяжесть и прыжок."""
+    names = [n for n in (name, *schema.COMPONENT_NEEDS.get(name, ())) if n not in owned]
+    return {n: schema.defaults(schema.COMPONENTS[n]) for n in names}
 
 
 def remove(doc, ids, name):

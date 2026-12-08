@@ -9,8 +9,8 @@ from ...widgets.component_icons import component_icon
 NAME = Qt.ItemDataRole.UserRole
 GROUPS = {
     "render": ("MeshRenderer", "Camera", "VirtualCamera", "CameraManager", "CameraPath", "TargetGroup", "ImpulseSource", "Light", "LightProbes", "Sky", "VolumetricFog", "PostProcessing", "LightZone", "ShadowProxy", "Terrain", "Grass", "ParticleSystem"),
-    "physics": ("RigidBody", "Collider", "Door", "Joint"),
-    "hero": ("ThirdPersonMovement", "FirstPersonMovement", "Animator", "FootIK", "BlendShapes", "Rig", "NavAgent"),
+    "physics": ("RigidBody", "Collider", "Door", "Joint", "GroundSurface", "RunLimitZone"),
+    "hero": ("ThirdPersonMovement", "FirstPersonMovement", "CharacterController", "GravityCharacter", "JumpController", "DashController", "MovementCameraFOV", "Animator", "FootIK", "BlendShapes", "Rig", "NavAgent"),
     "crowd": ("Crowd", "VatAnimation"),
     "audio": ("AudioSource",),
     "interface": ("UiDocument",),

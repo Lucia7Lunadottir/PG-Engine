@@ -10,6 +10,10 @@ def _primitive(mesh):
     return mesh, {"MeshRenderer": {"Mesh": mesh}, "Collider": {"Shape": {"Sphere": "Sphere", "Capsule": "Capsule", "Cylinder": "Cylinder"}.get(mesh, "Box")}}
 
 
+def _hero(movement):
+    return "Hero", {"MeshRenderer": {"Mesh": "Pony"}, movement: {}, **{name: {} for name in schema.COMPONENT_NEEDS[movement]}}
+
+
 # группа меню -> {имя: (название объекта, компоненты)}
 GROUPS = {
     "primitive": {mesh.lower(): _primitive(mesh) for mesh in ("Cube", "Sphere", "Capsule", "Cylinder", "Cone", "Torus", "Plane")},
@@ -44,8 +48,8 @@ GROUPS = {
         "empty": ("Entity", {}),
         "model": ("Model", {"MeshRenderer": {"Color": "#ffffff"}}),
         "pony": ("Pony", {"MeshRenderer": {"Mesh": "Pony"}, "Rig": {}, "Collider": {"Shape": "Capsule"}}),
-        "hero3": ("Hero", {"MeshRenderer": {"Mesh": "Pony"}, "ThirdPersonMovement": {}}),
-        "hero1": ("Hero", {"MeshRenderer": {"Mesh": "Pony"}, "FirstPersonMovement": {}}),
+        "hero3": _hero("ThirdPersonMovement"),
+        "hero1": _hero("FirstPersonMovement"),
         "particles": ("Particles", {"ParticleSystem": {}}),
         "crowd": ("Crowd", {"Crowd": {}, "MeshRenderer": {"Mesh": "Pony"}, "VatAnimation": {}}),
     },

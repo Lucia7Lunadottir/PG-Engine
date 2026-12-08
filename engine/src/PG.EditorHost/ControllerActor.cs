@@ -12,7 +12,6 @@ namespace PG.EditorHost;
 public sealed class ControllerActor
 {
     private const int OnCard = 3;               // столько клипов смешивает видеокарта
-    private const float WalkPart = .5f;         // чему равен Move при ходьбе; бег — единица
 
     private readonly AssetLibrary assets;
     private readonly ControllerPlayer player;
@@ -60,27 +59,26 @@ public sealed class ControllerActor
     /// <summary>Герой сам сообщает контроллеру очевидное: скорость, землю, прыжок, нажатые кнопки.</summary>
     public void Feed(AnimatorParameters parameters, Friflo.Engine.ECS.Entity entity, InputActions input)
     {
-        if (entity.HasComponent<CharacterState>() && entity.HasComponent<Character>())
-            FeedHero(entity.GetComponent<CharacterState>(), entity.GetComponent<Character>());
-        if (entity.HasComponent<Character>())
+        if (entity.HasComponent<Movement>() && entity.HasComponent<CharacterController>())
+        {
+            FeedHero(entity.GetComponent<Movement>(), entity.GetComponent<CharacterController>(), entity.HasComponent<DashController>() && entity.GetComponent<DashController>().IsDashing);
             foreach (var p in player.Controller.Parameters)
                 if (p.Kind == ParameterKind.Trigger && input.Button(p.Name).Performed) player.Set(p.Name, 1);
+        }
         parameters.Take(player.Set);
     }
 
-    private void FeedHero(in CharacterState hero, in Character c)
+    private void FeedHero(in Movement hero, in CharacterController body, bool dashing)
     {
-        float speed = new Vector2(hero.Velocity.X, hero.Velocity.Z).Length();
-        float move = speed <= c.WalkSpeed ? speed / Math.Max(.01f, c.WalkSpeed) * WalkPart
-            : WalkPart + Math.Min(1, (speed - c.WalkSpeed) / Math.Max(.01f, c.RunSpeed - c.WalkSpeed)) * (1 - WalkPart);
-        SetAll(move, "Move");
+        float speed = new Vector2(body.Velocity.X, body.Velocity.Z).Length();
+        SetAll(hero.AnimationMove < .01f ? 0 : hero.AnimationMove, "Move");
         SetAll(speed, "Speed", "MoveSpeed");
-        SetAll(hero.Velocity.Y, "VelocityY", "FallSpeed");
-        SetAll(hero.Grounded ? 1 : 0, "Ground", "Grounded", "IsGrounded");
-        SetAll(hero.Running ? 1 : 0, "Running", "IsRunning");
-        if (wasGrounded && !hero.Grounded && hero.Velocity.Y > 1) SetAll(1, "Jump");
-        if (hero.Dashing && !wasDashing) SetAll(1, "Dash", "Dodge");
-        (wasGrounded, wasDashing) = (hero.Grounded, hero.Dashing);
+        SetAll(body.Velocity.Y, "VelocityY", "FallSpeed");
+        SetAll(body.IsGrounded ? 1 : 0, "Ground", "Grounded", "IsGrounded");
+        SetAll(hero.IsRunning ? 1 : 0, "Running", "IsRunning");
+        if (wasGrounded && !body.IsGrounded && body.Velocity.Y > 1) SetAll(1, "Jump");
+        if (dashing && !wasDashing) SetAll(1, "Dash", "Dodge");
+        (wasGrounded, wasDashing) = (body.IsGrounded, dashing);
     }
 
     private void SetAll(float value, params ReadOnlySpan<string> names)

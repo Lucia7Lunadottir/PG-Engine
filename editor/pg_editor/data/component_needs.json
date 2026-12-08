@@ -1,0 +1,16 @@
+{
+ "ThirdPersonMovement": [
+  "CharacterController",
+  "GravityCharacter",
+  "JumpController",
+  "DashController",
+  "MovementCameraFOV"
+ ],
+ "FirstPersonMovement": [
+  "CharacterController",
+  "GravityCharacter",
+  "JumpController",
+  "DashController",
+  "MovementCameraFOV"
+ ]
+}

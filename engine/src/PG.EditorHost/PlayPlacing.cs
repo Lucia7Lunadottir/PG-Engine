@@ -30,7 +30,7 @@ public sealed class PlayPlacing
         if (version != (world.Version, view.Version)) Find();
         job.RunParallel();
         for (var all = world.Walk(); heroes > 0 && all.MoveNext();)
-            if (!all.Current.Value.IsNull && all.Current.Value.HasComponent<Character>()) Hide(all.Current.Value);
+            if (!all.Current.Value.IsNull && all.Current.Value.HasComponent<HeroView>()) Hide(all.Current.Value);
     }
 
     private int heroes;
@@ -46,7 +46,7 @@ public sealed class PlayPlacing
             if (entity.IsNull) continue;
             if (entity.Id >= shown.Length) Array.Resize(ref shown, Math.Max(entity.Id + 1, shown.Length * 2));
             shown[entity.Id] = view.Find(id);
-            if (entity.HasComponent<Character>()) heroes++;
+            if (entity.HasComponent<HeroView>()) heroes++;
         }
     }
 

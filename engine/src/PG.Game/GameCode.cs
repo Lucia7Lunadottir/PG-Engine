@@ -43,6 +43,9 @@ public sealed class GameCode
     /// <summary>Компонент самого движка.</summary>
     public void Add(GameComponent component) => components.Add(component);
 
+    /// <summary>Скрипт состояний самого движка. Одноимённый скрипт игры важнее.</summary>
+    public void AddBehaviour<T>() where T : StateMachineBehaviour => behaviours[typeof(T).Name] = typeof(T);
+
     public void AddSystem<T>() where T : ISystem, new() => systems.Add(static () => new T());
 
     public void AddInput<T>() where T : struct, IGameInput<T> =>
