@@ -36,8 +36,7 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         var document = new UiDocument(CanvasReader.Read(canvas), renderer);
         document.Clicked += e =>
         {
-            foreach (var item in canvas.EnumerateObject())
-                if (new ComponentReader(item.Value).Text("name", "") == e.Id && e.Id.Length > 0) GameEvent.Read(new ComponentReader(item.Value).Json("on_click")).Invoke();
+            if (e.Get(CanvasReader.Key) is { Length: > 0 } key && canvas.TryGetProperty(key, out var item)) GameEvent.Read(new ComponentReader(item).Json("on_click")).Invoke();
         };
         pages[""] = new Page(document, null);
     }

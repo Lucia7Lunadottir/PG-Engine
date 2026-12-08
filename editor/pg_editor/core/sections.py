@@ -82,7 +82,8 @@ class SceneSection(Section):
             parent = items[parent]["parent"]
 
 
-class UiSection(Section):
+class ShiftedSection(Section):
+    """Копии встают чуть в стороне."""
     SHIFT = 24
 
     def clone(self, items, ids, make_id):
@@ -93,12 +94,30 @@ class UiSection(Section):
             item["y"] += self.SHIFT
         return copies, mapping
 
+
+class UiSection(ShiftedSection):
+    """Элементы интерфейса лежат друг в друге, как объекты сцены."""
+
+    def with_dependents(self, items, ids):
+        return SceneSection.with_dependents(self, items, ids)
+
+    def clone(self, items, ids, make_id):
+        copies, mapping = super().clone(items, [i for i in self.with_dependents(items, ids) if i in items], make_id)
+        for old, new in mapping.items():
+            parent = items[old]["parent"]
+            copies[new]["parent"] = mapping.get(parent, parent)
+            if parent in mapping:               # ребёнок стоит в своём родителе там же
+                copies[new] |= {"x": items[old]["x"], "y": items[old]["y"]}
+        return copies, mapping
+
     def repair(self, items):
         for i, item in items.items():
-            items[i] = {"order": 0, **schema.fill(item, schema.UI_TYPES[item["type"]])}
+            items[i] = {"order": 0, "parent": None, "active": True, **schema.fill(item, schema.UI_TYPES[item["type"]])}
+        for start, item in items.items():
+            SceneSection._break_bad_parent(items, start, item)
 
 
-class GraphSection(UiSection):
+class GraphSection(ShiftedSection):
     def __init__(self, node_types):
         self.types = node_types
 

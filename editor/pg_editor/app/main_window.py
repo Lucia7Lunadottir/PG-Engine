@@ -114,6 +114,7 @@ class MainWindow(QMainWindow):
         self._connect_files()
         self.tabs.currentChanged.connect(lambda _i: self.inspector.show_section(self.section))
         self.workspace.project_opened.connect(self.files.set_root)
+        self.workspace.project_opened.connect(self.ui_page.view.open_project)
         self.inspector.layers_wanted.connect(self.show_layers)
         self.inspector.file_wanted.connect(lambda key: self.assets.open_settings(Path(self.workspace.project) / key))
         self.console.open_code.connect(self._open_place)

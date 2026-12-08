@@ -14,6 +14,8 @@ public sealed unsafe class UiFont(GraphicsDevice device)
     private const int Side = 1024, Space = 1;
 
     private readonly stbtt_fontinfo[] fonts = [Load("NotoSans-Regular.ttf"), Load("NotoSans-Bold.ttf")];
+    // чего нет в основном шрифте, ищем здесь: руны, стрелки, значки
+    private readonly Lazy<stbtt_fontinfo[]> spare = new(() => [Load("NotoSansRunic-Regular.ttf"), Load("NotoSansSymbols-Regular.ttf"), Load("NotoSansSymbols2-Regular.ttf")]);
     private readonly Dictionary<(char, int, bool), UiGlyph> glyphs = [];
     private readonly Dictionary<(char, bool), float> widths = [];
     private readonly byte[] pixels = new byte[Side * Side];
@@ -29,11 +31,18 @@ public sealed unsafe class UiFont(GraphicsDevice device)
         return CreateFont(bytes, 0);
     }
 
+    private stbtt_fontinfo For(char letter, bool bold)
+    {
+        var usual = fonts[bold ? 1 : 0];
+        if (stbtt_FindGlyphIndex(usual, letter) != 0) return usual;
+        return Array.Find(spare.Value, f => stbtt_FindGlyphIndex(f, letter) != 0) ?? usual;
+    }
+
     public float Advance(char letter, float size, bool bold)
     {
         if (!widths.TryGetValue((letter, bold), out float width))
         {
-            var font = fonts[bold ? 1 : 0];
+            var font = For(letter, bold);
             int advance, side;
             stbtt_GetCodepointHMetrics(font, letter, &advance, &side);
             widths[(letter, bold)] = width = advance * stbtt_ScaleForMappingEmToPixels(font, 1);
@@ -45,7 +54,7 @@ public sealed unsafe class UiFont(GraphicsDevice device)
     public UiGlyph Glyph(char letter, int size, bool bold)
     {
         if (glyphs.TryGetValue((letter, size, bold), out var known)) return known;
-        var font = fonts[bold ? 1 : 0];
+        var font = For(letter, bold);
         float scale = stbtt_ScaleForMappingEmToPixels(font, size);
         int x0, y0, x1, y1;
         stbtt_GetCodepointBitmapBox(font, letter, scale, scale, &x0, &y0, &x1, &y1);

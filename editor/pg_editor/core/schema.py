@@ -61,7 +61,9 @@ GRAPHS = {"shader": _nodes("shader_nodes.json"), "vfx": _nodes("vfx_nodes.json")
 
 
 def label(name):
-    """WalkSpeed -> Walk Speed, как в Unity."""
+    """WalkSpeed -> Walk Speed, как в Unity; anchor_x -> Anchor X."""
+    if name.islower():
+        return name.replace("_", " ").title()
     return re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", name)
 
 

@@ -81,6 +81,7 @@ UI_ARRANGE = (
     *(Command(f"ui.pin_{anchor.lower()}", lambda d, _s, ids, a=anchor: uo.pin(d, ids, "y", a), UI)
       for anchor in ("Top", "Bottom")),
     Command("ui.pin_center_y", lambda d, _s, ids: uo.pin(d, ids, "y", "Center"), UI),
+    Command("ui.toggle", lambda d, _s, ids: uo.toggle(d, ids), UI),
     Command("ui.front", lambda d, _s, ids: uo.restack(d, ids, True), UI, "Ctrl+]"),
     Command("ui.back", lambda d, _s, ids: uo.restack(d, ids, False), UI, "Ctrl+["),
 )
