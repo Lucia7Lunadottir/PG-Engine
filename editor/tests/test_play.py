@@ -58,6 +58,14 @@ def play(win):
     win.play.toggle()
     wait(lambda: win.play.playing or not win.play.building, 60000)
     wait(lambda: win.game_view.image is not None or not win.play.playing, 20000)
+    # на первых кадрах движок готовит шейдеры: нажатия в такую заминку склеились бы в одно
+    seen = []
+    session = win.play.session
+    if win.play.playing and session:
+        count = lambda _image: seen.append(1)
+        session.frame.connect(count)
+        wait(lambda: len(seen) >= 5 or not win.play.playing, 20000)
+        session.frame.disconnect(count)
 
 
 def pause(ms):

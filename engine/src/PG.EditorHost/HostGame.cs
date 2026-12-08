@@ -30,7 +30,8 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
     private LightProbesView baked = null!;
     private ProbeLight probes = null!;
     private long drawing;
-    private Texture? staging;
+    private readonly Texture?[] staging = new Texture?[2];
+    private int copied;
 
     protected Messages Messages => messages;
     protected Profiler Profiler { get; } = new();
@@ -266,6 +267,9 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
 
     /// <summary>В сцене сейчас кто-то движется сам: идёт игра.</summary>
     protected virtual bool Alive => false;
+
+    /// <summary>Кадры идут один за другим, и можно отдать прошлый. Иначе кадр может оказаться последним: нужен самый свежий.</summary>
+    protected virtual bool Streams => false;
 
     /// <summary>Сколько времени прошло для частиц с прошлого кадра.</summary>
     protected virtual float Passed()
@@ -566,13 +570,20 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
             base.EndDraw(present);
             return;
         }
-        if (staging is null || staging.Width != back.Width || staging.Height != back.Height)
+        if (staging[0] is not { } old || old.Width != back.Width || old.Height != back.Height)
         {
-            staging?.Dispose();
-            staging = back.ToStaging();
+            for (int i = 0; i < staging.Length; i++)
+            {
+                staging[i]?.Dispose();
+                staging[i] = back.ToStaging();
+            }
+            copied = 0;
         }
-        GraphicsContext.CommandList.Copy(back, staging);
-        var mapped = GraphicsContext.CommandList.MapSubResource(staging, 0, MapMode.Read);
+        GraphicsContext.CommandList.Copy(back, staging[copied % staging.Length]!);
+        copied++;
+        // идёт игра: отдаём прошлый кадр, он уже готов. Ждать нынешний — стоять, пока видеокарта не доделает
+        var ready = staging[(Streams && copied > 1 ? copied : copied - 1) % staging.Length]!;
+        var mapped = GraphicsContext.CommandList.MapSubResource(ready, 0, MapMode.Read);
         long offset = memory.Write(mapped.DataBox.DataPointer, mapped.DataBox.RowPitch, back.Width * 4, back.Height);
         GraphicsContext.CommandList.UnmapSubResource(mapped);
         Profiler.End("gpu", start);

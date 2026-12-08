@@ -165,6 +165,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
 
     protected override bool Alive => passed > 0;
 
+    protected override bool Streams => Alive && !preview;
+
     protected override bool HidesBehindWalls => !preview;
 
     protected override void Paused(bool on) => paused = on;

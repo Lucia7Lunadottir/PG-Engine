@@ -82,6 +82,18 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Shapes = names, Textures = [.. textures.Values.OfType<Texture>()], Moves = RigReader.Moves(scene), Solid = new(() => ReadSolid(path, settings)) };
     }
 
+    /// <summary>Куб, капсула и другие готовые формы — так же, как модель из файла: одинаковые рисуются одной пачкой.</summary>
+    public LoadedModel Primitive(string name)
+    {
+        var (shape, half) = Primitives.Batched(name);
+        Vector3 max = new(half.X, half.Y, half.Z), min = -max;
+        var rig = new PG.Core.Animation.Rig([new PG.Core.Animation.RigNode(name, -1, Vector3.Zero, Quaternion.Identity, Vector3.One, false)], [new PG.Core.Animation.RigBone(0, Matrix4x4.Identity)], Matrix4x4.Identity);
+        // у куба упрощать нечего, а круглым вдали столько граней ни к чему
+        var settings = new ModelSettings { LodLevels = name is "Cube" or "Plane" ? 0 : 2 };
+        var part = new ModelPart(Build(shape, settings, min, max), materials.Create(new MaterialLook()), name, null);
+        return new LoadedModel([part], min, max, new PoseBank(device, rig)) { Solid = new(() => Primitives.Solid(name)) };
+    }
+
     /// <summary>Открыть .glb или .gltf; соседние файлы (.bin, картинки) берутся оттуда же.</summary>
     internal static ModelRoot Open(string path)
     {

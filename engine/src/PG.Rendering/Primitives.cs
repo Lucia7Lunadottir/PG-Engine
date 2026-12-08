@@ -1,3 +1,4 @@
+using PG.Rendering.Assets;
 using Stride.Core.Mathematics;
 using Stride.Extensions;
 using Stride.Graphics;
@@ -25,6 +26,24 @@ public sealed class Primitives(GraphicsDevice device)
         ["Tree"] = () => GeometricPrimitive.Cone.New(device, .5f, 1f, 12),
     };
 
+    /// <summary>Те же формы так, чтобы одинаковые рисовались пачкой, как модели из файлов. Размеры — те же, что у Get.</summary>
+    public static (MeshShape Shape, Vector3 Half) Batched(string name)
+    {
+        var mesh = name switch
+        {
+            "Sphere" => GeometricPrimitive.Sphere.New(.5f, 32),
+            "Capsule" => GeometricPrimitive.Capsule.New(1f, .5f, 24),
+            "Cylinder" => GeometricPrimitive.Cylinder.New(2f, .5f, 32),
+            "Cone" => GeometricPrimitive.Cone.New(.5f, 1f, 32),
+            "Torus" => GeometricPrimitive.Torus.New(.375f, .125f, 32),
+            "Plane" => GeometricPrimitive.Plane.New(10f, 10f, 1, 1, 1f, 1f, false, false, NormalDirection.UpY),
+            "Pony" => GeometricPrimitive.Capsule.New(.5f, .25f, 24),
+            "Tree" => GeometricPrimitive.Cone.New(.5f, 1f, 12),
+            _ => GeometricPrimitive.Cube.New(1f),
+        };
+        return (MeshShape.Of(mesh.Vertices, mesh.Indices), sizes.GetValueOrDefault(name, Vector3.One) / 2);
+    }
+
     /// <summary>Те же формы для физики, без видеокарты.</summary>
     public static (System.Numerics.Vector3[] Points, int[] Indices) Solid(string name)
     {
@@ -43,7 +62,7 @@ public sealed class Primitives(GraphicsDevice device)
         return ([.. mesh.Vertices.Select(v => new System.Numerics.Vector3(v.Position.X, v.Position.Y, v.Position.Z))], mesh.Indices);
     }
 
-    private readonly Dictionary<string, Vector3> sizes = new()
+    private static readonly Dictionary<string, Vector3> sizes = new()
     {
         ["Capsule"] = new(1, 2, 1), ["Cylinder"] = new(1, 2, 1), ["Torus"] = new(1, .25f, 1),
         ["Plane"] = new(10, .01f, 10), ["Pony"] = new(.5f, 1, .5f),

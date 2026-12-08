@@ -8,6 +8,7 @@ namespace PG.Rendering.Assets;
 /// <summary>Модели, картинки и материалы проекта.</summary>
 public sealed class AssetLibrary
 {
+    private readonly ModelLoader loader;
     private readonly ProjectFiles files = new();
     private readonly FileCache<Texture> textures;
     private readonly FileCache<Texture> maps;           // карты нормалей: в них не цвет
@@ -27,7 +28,7 @@ public sealed class AssetLibrary
 
     public AssetLibrary(GraphicsDevice device, Materials materials)
     {
-        var loader = new ModelLoader(device, materials);
+        loader = new ModelLoader(device, materials);
         Materials = materials;
         textures = new(files, (_, path) => TextureLoader.Load(device, GameFiles.ReadAllBytes(path)));
         maps = new(files, (_, path) => TextureLoader.Load(device, GameFiles.ReadAllBytes(path), linear: true));
@@ -174,6 +175,11 @@ public sealed class AssetLibrary
     }
 
     public LoadedModel? Model(string name) => models.Get(name);
+
+    private readonly Dictionary<string, LoadedModel> primitives = [];
+
+    /// <summary>Готовая форма: куб, капсула. Живёт, пока живёт движок: их всего девять.</summary>
+    public LoadedModel Primitive(string name) => primitives.TryGetValue(name, out var known) ? known : primitives[name] = loader.Primitive(name);
 
     public MaterialLook? Look(string name)
     {

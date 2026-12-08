@@ -34,6 +34,14 @@ public sealed class MeshShape
     /// <summary>Мимика: название -> сдвиги вершин.</summary>
     public Dictionary<string, (Vector3 Position, Vector3 Normal)[]> Shapes { get; } = [];
 
+    /// <summary>Готовая форма: куб, капсула. Кость у неё одна — она сама.</summary>
+    public static MeshShape Of(VertexPositionNormalTexture[] vertices, int[] indices)
+    {
+        var skin = new SkinVertex[vertices.Length];
+        Array.Fill(skin, new SkinVertex { Weights = Vector4.UnitX });
+        return new MeshShape(vertices, indices, skin);
+    }
+
     /// <summary>null, если в детали нет треугольников.</summary>
     public static MeshShape? Read(MeshPrimitive primitive, SharpGLTF.Schema2.Node node, RigReader? rig, Matrix4x4 adjust)
     {

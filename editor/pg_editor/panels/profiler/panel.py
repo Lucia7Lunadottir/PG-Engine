@@ -1,9 +1,9 @@
 """Профайлер: сколько времени уходит на кадр, на что именно, и сколько занято памяти. Считает, только пока его видно."""
 from collections import deque
 
-from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer
+from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer
 from PyQt6.QtGui import QPainter, QPen, QPolygonF
-from PyQt6.QtWidgets import QHBoxLayout, QHeaderView, QLabel, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QDockWidget, QHBoxLayout, QHeaderView, QLabel, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from ...kit import call, qt, tr
 
@@ -45,6 +45,7 @@ class ProfilerPanel(QWidget):
     def __init__(self):
         super().__init__()
         self.session, self.graph, self.rows, self.paused = None, FrameGraph(), {}, False
+        self.seen = False
         self.head, self.memory, self.table = QLabel(), QLabel(), QTreeWidget()
         self.memory.setWordWrap(True)
         self.freeze = QPushButton()
@@ -89,14 +90,16 @@ class ProfilerPanel(QWidget):
 
     def _ask(self):
         if self.session:
-            self.session.send(type="profile", on=self.isVisible())
+            self.session.send(type="profile", on=self.seen)
 
-    def showEvent(self, event):
-        super().showEvent(event)
-        self._ask()
+    def event(self, event):
+        # isVisible() тут не годится: для Qt видна и вкладка, спрятанная за другой
+        if event.type() == QEvent.Type.ParentChange and isinstance(self.parent(), QDockWidget):
+            self.parent().visibilityChanged.connect(self._turn)
+        return super().event(event)
 
-    def hideEvent(self, event):
-        super().hideEvent(event)
+    def _turn(self, seen):
+        self.seen = seen
         self._ask()
 
     def _show(self, report):

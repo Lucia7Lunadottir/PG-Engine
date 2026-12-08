@@ -20,6 +20,7 @@ FPS_PERIOD = 500
 TYPED = {Qt.Key.Key_Backspace: "Backspace", Qt.Key.Key_Delete: "Delete", Qt.Key.Key_Left: "Left", Qt.Key.Key_Right: "Right", Qt.Key.Key_Home: "Home",
          Qt.Key.Key_End: "End", Qt.Key.Key_Return: "Enter", Qt.Key.Key_Enter: "Enter", Qt.Key.Key_Escape: "Escape"}
 SETTLE = 2.0                    # сколько секунд после правки ещё перерисовывать: камера доезжает плавно
+FRESH = 5                       # и не меньше стольких кадров: движок мог просыпаться дольше
 
 
 def mouse_place(view):
@@ -37,6 +38,7 @@ class GameView(QWidget):
     def __init__(self):
         super().__init__()
         self.session, self.playing, self.image, self.fps, self.count, self.busy_until = None, False, None, 0, 0, 0.0
+        self.owed = 0                   # сколько кадров ещё надо показать после правки
         self.pressed, self.mouse, self.over_ui, self.cursor_free = set(), None, False, False
         self.screen_size, self.grab_mouse = None, MouseGrab(self)
         self.camera_shown = lambda: None        # настройки выделенной виртуальной камеры
@@ -103,11 +105,12 @@ class GameView(QWidget):
     def wake(self):
         """Что-то изменилось: нужен свежий кадр."""
         self.busy_until = time.monotonic() + SETTLE
+        self.owed = FRESH
 
     def _ask(self):
         if not self.session or self.session.waiting or not self.isVisible():
             return
-        if (self.playing or time.monotonic() < self.busy_until) and self.pace.elapsed() >= 1000 // MAX_FPS:
+        if (self.playing or self.owed > 0 or time.monotonic() < self.busy_until) and self.pace.elapsed() >= 1000 // MAX_FPS:
             self.pace.restart()
             scale = self.devicePixelRatioF()
             w, h = self.screen_size or (round(self.width() * scale), round(self.height() * scale))
@@ -115,11 +118,13 @@ class GameView(QWidget):
 
     def _show(self, image):
         self.image = image
+        self.owed -= 1
         self.count += 1
         if self.clock.elapsed() >= FPS_PERIOD:
             self.fps = round(self.count * 1000 / self.clock.restart())
             self.count = 0
         self.update()
+        self._ask()             # пока мы показываем этот кадр, движок уже рисует следующий
 
     # --- управление игрой -----------------------------------------------------------
     def _send(self, **extra):

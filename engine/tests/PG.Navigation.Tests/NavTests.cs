@@ -218,4 +218,38 @@ public sealed class NavTests(ITestOutputHelper output)
         output.WriteLine($"1000 агентов: {ms:0.00} мс на кадр, потоков {Jobs.Threads}");
         Assert.True(ms < 60);
     }
+
+    /// <summary>Её случай 08.12: двести с лишним гонятся за шариком, который катится по земле.</summary>
+    [Fact]
+    public void CrowdChasesRollingBall()
+    {
+        const float Size = 200;
+        var land = new NavGeometry();
+        var heights = new float[129 * 129];
+        for (int i = 0; i < heights.Length; i++) heights[i] = MathF.Sin(i % 129 * .15f) * 1.2f + MathF.Cos(i / 129 * .11f);
+        land.AddLand(heights, new(Size, 1, Size), p => p - new Vector3(Size / 2, 0, Size / 2));
+        for (int i = 0; i < 60; i++) land.AddBox(new(3, 8, 3), p => p + new Vector3(-80 + i % 10 * 17, 2, -60 + i / 10 * 24));
+        var clock = Stopwatch.StartNew();
+        var (world, nav) = Start(land);
+        output.WriteLine($"карта земли {Size} на {Size} м: {clock.ElapsedMilliseconds} мс");
+        Put(world, "ball", new(0, 1, 0), "", "NavObstacle");
+        for (int i = 0; i < 250; i++) Put(world, $"{i}", new(-90 + i % 25 * 1.5f, 1, -90 + i / 25 * 1.5f), "\"Follow\":\"ball\"");
+        Run(nav, 1);
+        double worst = 0, sum = 0;
+        var all = new List<double>();
+        for (int f = 0; f < 300; f++)
+        {
+            world.Find("ball")!.Value.GetComponent<Transform>().Position = new(MathF.Sin(f * .01f) * 80, 1, MathF.Cos(f * .013f) * 80);
+            clock.Restart();
+            nav.Step(1f / 60);
+            worst = Math.Max(worst, clock.Elapsed.TotalMilliseconds);
+            sum += clock.Elapsed.TotalMilliseconds;
+            all.Add(clock.Elapsed.TotalMilliseconds);
+        }
+        all.Sort();
+        output.WriteLine($"250 за шариком: {sum / 300:0.00} мс на кадр, худший {worst:0.0}, 95% быстрее {all[285]:0.0}, 99% — {all[297]:0.0}");
+        Assert.True(sum / 300 < 12, $"{sum / 300}");
+        // никого не забыли: все побежали
+        for (int i = 0; i < 250; i++) Assert.True(Vector3.Distance(At(world, $"{i}"), new(-90 + i % 25 * 1.5f, 1.5f, -90 + i / 25 * 1.5f)) > 3, $"{i}");
+    }
 }

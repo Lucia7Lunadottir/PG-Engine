@@ -8,7 +8,8 @@ namespace PG.Navigation;
 /// </summary>
 public sealed class Navigator : INavigation, IDisposable
 {
-    private const int PathsPerFrame = 96, Portion = 16;
+    private const int Portion = 16, PathsAtOnce = 6;
+    private const double PathTime = 1.5;        // столько миллисекунд на кадр можно искать пути; кому не хватило — в следующем
     private const float Repath = .35f, FarGoal = .6f, Squeeze = 1.6f;
 
     private struct Walker
@@ -140,20 +141,32 @@ public sealed class Navigator : INavigation, IDisposable
 
     private void Plan(NavMap now)
     {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         wanting.Clear();
-        for (int i = 0; i < count && wanting.Count < PathsPerFrame; i++)
-            if (walkers[(i + frame) % count].Agent is { Asked: true, Wait: <= 0 }) wanting.Add((i + frame) % count);
-        Jobs.For(wanting.Count, n =>
+        // очередь идёт по кругу: каждый раз начинаем с того, на ком остановились
+        for (int i = 0; i < count; i++)
+            if (walkers[(i + turn) % count].Agent is { Asked: true, Wait: <= 0 }) wanting.Add((i + turn) % count);
+        for (int done = 0; done < wanting.Count; done += PathsAtOnce)
         {
-            ref var w = ref walkers[wanting[n]];
-            w.Way.Whole = now.Path(w.Feet, w.Agent.Destination, w.Way.Points);
-            w.Way.Now = w.Way.Points.Count > 1 ? 1 : 0;
-            w.Agent.HasPath = w.Way.Points.Count > 0;
-            w.Agent.Partial = !w.Way.Whole;
-            w.Agent.Asked = false;
-            w.Agent.Wait = Repath;
-        }, 1);
+            turn = wanting[done];
+            if (done > 0 && System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds > PathTime) return;
+            Find(now, done, Math.Min(PathsAtOnce, wanting.Count - done));
+        }
     }
+
+    private int turn;
+
+    private void Find(NavMap now, int first, int many) => Jobs.For(many, n =>
+    {
+        ref var w = ref walkers[wanting[first + n]];
+        w.Way.Whole = now.Path(w.Feet, w.Agent.Destination, w.Way.Points);
+        w.Way.Now = w.Way.Points.Count > 1 ? 1 : 0;
+        w.Agent.HasPath = w.Way.Points.Count > 0;
+        w.Agent.Partial = !w.Way.Whole;
+        w.Agent.Asked = false;
+        // далеко до цели — новый путь нужен реже: за полсекунды она всё равно почти не сдвинется
+        w.Agent.Wait = Repath * (1 + Math.Min(4, Vector3.Distance(w.Feet, w.Agent.Destination) / 25));
+    }, 1);
 
     /// <summary>Кто рядом с кем: агенты по клеткам.</summary>
     private void Crowd()

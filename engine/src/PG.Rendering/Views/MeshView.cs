@@ -23,12 +23,21 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
         var name = c.Text("Model", "");
         bool shadows = c.Bool("CastShadows", true);
         if (assets.Model(name) is { } file) ShowModel(entity, file, assets.Settings(name), own, shadows, Mine);
-        else
+        else ShowPrimitive(entity, c.Text("Mesh", "Cube"), own ?? Mine(Plain(c))!, shadows);
+    }
+
+    /// <summary>Одинаковые кубы и капсулы рисуются пачкой. По одной — только прозрачные (их надо рисовать от дальних к ближним) и с графом (он двигает вершины по-своему).</summary>
+    private void ShowPrimitive(Entity entity, string shape, MaterialLook look, bool shadows)
+    {
+        var material = assets.Materials.Create(look);
+        if (look is { Blend: "Opaque", Graph: null })
         {
-            var model = new Model();
-            Add(model, primitives.Get(c.Text("Mesh", "Cube")), assets.Materials.Create(own ?? Mine(Plain(c))!));
-            entity.Add(new ModelComponent(model) { IsShadowCaster = shadows });
+            entity.Add(batches.Create(assets.Primitive(shape), [material], shadows));
+            return;
         }
+        var model = new Model();
+        Add(model, primitives.Get(shape), material);
+        entity.Add(new ModelComponent(model) { IsShadowCaster = shadows });
     }
 
     private void ShowModel(Entity entity, LoadedModel file, ModelSettings settings, MaterialLook? own, bool shadows, Func<MaterialLook?, MaterialLook?> mine)
