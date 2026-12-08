@@ -2,7 +2,9 @@
   <PropertyGroup><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../PG.Core/PG.Core.csproj" />
-    <None Include="../../native/build/libpgmesh.so" Link="libpgmesh.so" CopyToOutputDirectory="PreserveNewest" />
+    <!-- своя у каждой системы: .so для Linux, .dll для Windows -->
+    <None Include="../../native/build/libpgmesh.so" Link="libpgmesh.so" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../native/build/libpgmesh.so')" />
+    <None Include="../../native/build-win/pgmesh.dll" Link="pgmesh.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../native/build-win/pgmesh.dll')" />
     <PackageReference Include="SharpGLTF.Core" Version="1.0.7" />
     <PackageReference Include="StbImageSharp" Version="2.30.16" />
     <PackageReference Include="Stride.Engine" Version="$(StrideVersion)" />

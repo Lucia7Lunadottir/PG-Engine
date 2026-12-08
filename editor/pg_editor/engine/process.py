@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import sys
 import tempfile
 
 from PyQt6.QtCore import QObject, QProcess, pyqtSignal
@@ -9,7 +10,8 @@ from PyQt6.QtCore import QObject, QProcess, pyqtSignal
 from ..kit import ROOT
 from .frames import FrameReader
 
-HOST = ROOT.parents[1] / "engine/src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll"
+PLATFORM = "win-x64" if sys.platform == "win32" else "linux-x64"
+HOST = ROOT.parents[1] / f"engine/src/PG.EditorHost/bin/Release/net10.0/{PLATFORM}/PG.EditorHost.dll"
 STOP_TIMEOUT = 2000             # мс: сколько ждать, пока движок закончит сам
 
 

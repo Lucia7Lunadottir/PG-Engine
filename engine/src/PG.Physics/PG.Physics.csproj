@@ -3,6 +3,8 @@
   <ItemGroup>
     <ProjectReference Include="../PG.Game/PG.Game.csproj" />
     <!-- собирает engine/build.sh из engine/native -->
-    <None Include="../../native/build/libpgphysics.so" Link="libpgphysics.so" CopyToOutputDirectory="PreserveNewest" />
+    <!-- своя у каждой системы: .so для Linux, .dll для Windows -->
+    <None Include="../../native/build/libpgphysics.so" Link="libpgphysics.so" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../native/build/libpgphysics.so')" />
+    <None Include="../../native/build-win/pgphysics.dll" Link="pgphysics.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../native/build-win/pgphysics.dll')" />
   </ItemGroup>
 </Project>

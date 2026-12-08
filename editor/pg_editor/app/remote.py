@@ -5,6 +5,7 @@
 import json
 import os
 from pathlib import Path
+import sys
 
 from PyQt6.QtCore import QObject
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
@@ -17,6 +18,8 @@ MAX_REQUEST = 1 << 20
 
 
 def socket_path():
+    if sys.platform == "win32":
+        return "pg-engine"                      # именованный канал: Qt сам делает его личным
     return str(Path(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/pg-engine-{os.getuid()}") / "pg-engine.sock")
 
 
