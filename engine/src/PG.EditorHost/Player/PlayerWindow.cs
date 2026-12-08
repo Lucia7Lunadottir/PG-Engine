@@ -8,6 +8,8 @@ namespace PG.EditorHost;
 /// <summary>Окно собранной игры: клавиши и мышь. Клавиши — по месту на клавиатуре, поэтому русская раскладка не мешает.</summary>
 public sealed unsafe class PlayerWindow
 {
+    private const int LeftSystem = 227, RightSystem = 231;      // клавиша Windows
+
     private static readonly Dictionary<int, string> Names = Build();
     private static readonly Dictionary<string, string> Typed = new() { ["Backspace"] = "Backspace", ["Delete"] = "Delete", ["Left"] = "Left", ["Right"] = "Right", ["Home"] = "Home", ["End"] = "End", ["Enter"] = "Enter", ["Escape"] = "Escape" };
 
@@ -38,6 +40,7 @@ public sealed unsafe class PlayerWindow
         window.MouseWheelActions += e => (wheel, changed) = (wheel + e.Y, true);
         window.TextInputActions += e => (_, changed) = (text.Append(Read(e)), true);
         window.FocusLostActions += _ => Leave();
+        window.FocusGainedActions += _ => released = false;
     }
 
     /// <summary>Alt+Enter: во весь экран и обратно.</summary>
@@ -49,6 +52,7 @@ public sealed unsafe class PlayerWindow
 
     private void Key(int code, bool down, bool repeat, bool alt)
     {
+        if (down && code is LeftSystem or RightSystem) LetGo();
         if (!Names.TryGetValue(code, out var name)) return;
         if (down && Typed.TryGetValue(name, out var known))
         {
@@ -56,7 +60,6 @@ public sealed unsafe class PlayerWindow
             changed = true;
         }
         if (repeat) return;
-        if (down && name == "Escape") released = true;      // как в редакторе: Escape отпускает мышь, щелчок берёт обратно
         if (down && alt && name == "Enter") FullscreenAsked?.Invoke();
         else Press($"Key/{name}", down);
     }
@@ -68,20 +71,30 @@ public sealed unsafe class PlayerWindow
         changed = true;
     }
 
-    private bool wanted;            // герой хочет мышь
     private int fresh;
 
     private void Click(string name)
     {
-        if (released && wanted)
+        if (released)
         {
-            released = false;       // этот щелчок только берёт мышь
+            released = false;       // этот щелчок только возвращает в игру
             return;
         }
         Press(name, true);
     }
 
-    public bool Focused => window.Focused;
+    /// <summary>Игрок здесь: окно активно, и он не ушёл в меню системы.</summary>
+    public bool Active => window.Focused && !released;
+
+    /// <summary>
+    /// Клавиша Windows: сейчас откроется меню системы. Фокус при этом отнимают не всегда, поэтому мышь отпускаем сами.
+    /// Обратно её берёт щелчок по игре или возвращение в окно.
+    /// </summary>
+    private void LetGo()
+    {
+        released = true;
+        Leave();
+    }
 
     /// <summary>Ушли из окна — ничего не залипло, мышь на свободе. Сразу, а не в следующем кадре: у свёрнутого окна его может и не быть.</summary>
     private void Leave()
@@ -95,9 +108,7 @@ public sealed unsafe class PlayerWindow
     /// <summary>Мышь крутит камерой: спрятать и не выпускать.</summary>
     public void Catch(bool hero)
     {
-        wanted = hero;
-        if (!hero) released = false;
-        Hold(hero && Focused && !released);
+        Hold(hero && Active);
     }
 
     /// <summary>Поймана ли мышь: тогда курсора не видно.</summary>

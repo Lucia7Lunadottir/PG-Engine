@@ -163,6 +163,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
 
     protected override void WatchInput(bool on) => input.Watch(on);
 
+    protected override bool Alive => passed > 0;
+
     protected override bool HidesBehindWalls => !preview;
 
     protected override void Paused(bool on) => paused = on;

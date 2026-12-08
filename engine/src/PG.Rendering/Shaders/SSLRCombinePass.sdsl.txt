@@ -7,7 +7,7 @@ namespace Stride.Rendering.Images
     /// <summary>
     /// Screen Space Local Reflections shader for Combine Pass
     /// </summary>
-    shader SSLRCombinePass : ImageEffectShader, SSLRCommon, Utilities
+    shader SSLRCombinePass : ImageEffectShader, SSLRCommon, Utilities, PgCapture
     {
         // Enable/disable blurring SSR during sampling results and mixing with reflections buffer
         #define SSR_MIX_BLUR 1
@@ -69,9 +69,18 @@ namespace Stride.Rendering.Images
             float3 viewVector = normalize(CameraPosWS.xyz - positionWS);
             float NoV = saturate(dot(normalWS, viewVector));
             // прозрачности в этой картинке нет: куда луч не попал, там просто чёрное
+            ssr.rgb *= 1.0f - PgOwn(positionWS);
             float found = saturate(max(ssr.r, max(ssr.g, ssr.b)) * 5.0f);
             float3 share = saturate(EnvBRDFApprox(specularColor, roughness, NoV));
             sceneColor.rgb = sceneColor.rgb * (1.0f - share * found) + ssr.rgb * share;
+            // PG Engine: куда луч не попал, того на экране нет — берём из снимка окружения
+            float smooth = saturate((0.5f - roughness) * 5.0f) * (1.0f - found);
+            if (smooth > 0.001f)
+            {
+                float4 around = PgReflected(positionWS, reflect(-viewVector, normalWS), roughness);
+                float3 part = share * smooth * around.a;
+                sceneColor.rgb = sceneColor.rgb * (1.0f - part) + around.rgb * part;
+            }
             
             return sceneColor;
         }

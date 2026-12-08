@@ -1,0 +1,119 @@
+using PG.Core;
+using PG.Rendering.Assets;
+using Stride.Core.Mathematics;
+using Stride.Engine;
+
+namespace PG.Rendering.Mirrors;
+
+/// <summary>Гладкая плоская грань: точка, куда смотрит, её стороны и цвет.</summary>
+public readonly record struct Face(Vector3 Point, Vector3 Normal, Vector3 Along, Vector3 Up, Color3 Tint, float Worth);
+
+/// <summary>Ищет в сцене гладкие металлические предметы и следит, сдвинулось ли что-нибудь.</summary>
+public sealed class SmoothThings(SceneView view, AssetLibrary assets)
+{
+    private const float Glass = .15f, Smooth = .4f, Metal = .7f, HalfMetal = .5f;
+
+    private sealed record Wall(string Id, bool OnlyTop, Vector3 Size, Color3 Tint);
+
+    private readonly List<Wall> walls = [];
+    private readonly List<string> others = [];
+    private object? known;
+
+    /// <summary>Меняется, когда в сцене что-то сдвинулось.</summary>
+    public int State { get; private set; }
+
+    public void Forget() => known = null;
+
+    public void Look(bool alive)
+    {
+        Find();
+        var now = new HashCode();
+        foreach (var (id, _) in view.Records.With("MeshRenderer"))
+        {
+            if (view.Find(id) is not { } entity) continue;
+            now.Add(entity.Transform.Position);
+            now.Add(entity.Transform.Rotation);
+            now.Add(entity.Transform.Scale);
+        }
+        // анимация двигает кости, а не объект: по месту её не заметить
+        if (alive && view.Records.With("Animator").Count > 0) now.Add(Environment.TickCount64);
+        State = now.ToHashCode();
+    }
+
+    private void Find()
+    {
+        var all = view.Records.With("MeshRenderer");
+        if (ReferenceEquals(all, known)) return;
+        known = all;
+        walls.Clear();
+        others.Clear();
+        foreach (var (id, record) in all)
+        {
+            var c = new ComponentReader(record.Components["MeshRenderer"]);
+            var shape = c.Text("Mesh", "Cube");
+            bool model = c.Text("Model", "").Length > 0;
+            var look = assets.Look(c.Text("Material", "")) ?? new MaterialLook { Color = c.Color("Color", System.Numerics.Vector3.One).ToColor(), Metallic = model ? 0 : c.Float("Metallic", 0), Roughness = c.Float("Roughness", .6f) };
+            if (look.Blend != "Opaque" || look.Graph is not null || look.Roughness > Smooth || look.Metallic < HalfMetal) continue;
+            if (!model && shape is "Cube" or "Plane" && look.Roughness <= Glass && look.Metallic >= Metal) walls.Add(new Wall(id, shape == "Plane", shape == "Plane" ? new(10, 0, 10) : Vector3.One, look.Color.ToLinear()));
+            else others.Add(id);
+        }
+    }
+
+    /// <summary>Самые заметные плоские грани: большие, близкие, повёрнутые к камере.</summary>
+    public List<Face> Faces(CameraComponent camera, float aspect, int most)
+    {
+        var found = new List<Face>();
+        if (walls.Count == 0) return found;
+        var eye = Matrix.Invert(camera.ViewMatrix).TranslationVector;
+        var cone = new Animation.CameraCone(camera.ViewMatrix, camera.VerticalFieldOfView, aspect, camera.FarClipPlane);
+        foreach (var wall in walls)
+        {
+            if (!view.Records.IsActive(wall.Id) || view.Find(wall.Id) is not { } entity) continue;
+            entity.Transform.UpdateWorldMatrix();
+            var m = entity.Transform.WorldMatrix;
+            for (int axis = 0; axis < 3; axis++)
+                for (int side = -1; side <= 1; side += 2)
+                    if (!wall.OnlyTop || axis == 1 && side == 1)
+                        if (FaceOf(wall, m, axis, side, eye) is { } face && cone.Sees(face.Point, (face.Along.Length() + face.Up.Length()) / 2, out _)) found.Add(face);
+        }
+        const float Tiny = .004f;       // узкий край стены картинки не стоит
+        return [.. found.Where(f => f.Worth > Tiny).OrderByDescending(f => f.Worth).Take(most)];
+    }
+
+    private static Face? FaceOf(Wall wall, Matrix m, int axis, int side, Vector3 eye)
+    {
+        Vector3 Axis(int n) => n switch { 0 => m.Row1.XYZ() * wall.Size.X, 1 => m.Row2.XYZ() * wall.Size.Y, _ => m.Row3.XYZ() * wall.Size.Z };
+        Vector3 along = Axis((axis + 1) % 3), up = Axis((axis + 2) % 3);
+        var normal = Vector3.Cross(along, up);
+        float area = normal.Length();
+        if (area < 1e-4f) return null;
+        normal = normal / area * side;
+        // у наклонённых и растянутых фигур грань не там, где ось: берём саму грань
+        if (Vector3.Dot(normal, Axis(axis)) * side < 0) normal = -normal;
+        var point = m.TranslationVector + Axis(axis) * (side / 2f);
+        var to = eye - point;
+        float away = to.Length(), facing = Vector3.Dot(to, normal);
+        return facing > .02f ? new Face(point, normal, along, up, wall.Tint, area * facing / (away * away * away + .1f)) : null;
+    }
+
+    /// <summary>Самые заметные неплоские предметы. Кто уже выбран, тот держится: иначе снимки прыгали бы с предмета на предмет.</summary>
+    public List<(string Id, Vector3 Center, float Size)> Round(CameraComponent camera, float aspect, IEnumerable<string> held, float bold)
+    {
+        if (others.Count == 0) return [];
+        var cone = new Animation.CameraCone(camera.ViewMatrix, camera.VerticalFieldOfView, aspect, camera.FarClipPlane);
+        var now = held.ToHashSet();
+        var found = new List<(string Id, Vector3 Center, float Size, float Worth)>();
+        foreach (var id in others)
+        {
+            if (!view.Records.IsActive(id) || view.Find(id) is not { } entity) continue;
+            entity.Transform.UpdateWorldMatrix();
+            var box = view.BoxOf(id);
+            var middle = box?.Center ?? Vector3.Zero;
+            Vector3.TransformCoordinate(in middle, in entity.Transform.WorldMatrix, out var center);
+            var scale = entity.Transform.Scale;
+            float size = (box?.Extent.Length() ?? .5f) * Math.Max(MathF.Abs(scale.X), Math.Max(MathF.Abs(scale.Y), MathF.Abs(scale.Z)));
+            if (cone.Sees(center, size, out float part)) found.Add((id, center, size, part * (now.Contains(id) ? bold : 1)));
+        }
+        return [.. found.OrderByDescending(f => f.Worth).Take(2).Select(f => (f.Id, f.Center, f.Size))];
+    }
+}

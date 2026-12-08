@@ -23,8 +23,8 @@ public sealed class ScreenCopy(GraphicsDevice device)
     /// <summary>Есть ли материалы, которые смотрят сквозь себя.</summary>
     public bool Needed { get; set; }
 
-    /// <summary>Взгляд из отражения: это ещё не экран.</summary>
-    public RenderView? Stranger { get; set; }
+    /// <summary>Взгляды из отражений: это ещё не экран.</summary>
+    public HashSet<RenderView> Strangers { get; } = [];
 
     /// <summary>Нужна ли копия в этом кадре.</summary>
     public bool Wanted { get; set; }
@@ -39,7 +39,7 @@ public sealed class ScreenCopy(GraphicsDevice device)
     /// <summary>Сейчас начнут рисовать прозрачное.</summary>
     public void Take(RenderDrawContext context, RenderView view)
     {
-        if (view == Stranger) return;
+        if (Strangers.Contains(view)) return;
         var commands = context.CommandList;
         if (!Wanted || commands.RenderTargets[0] is not { } screen) return;
         Wanted = false;         // один раз за кадр

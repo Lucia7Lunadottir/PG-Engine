@@ -1,0 +1,19 @@
+// Кладёт в снимок цвет и расстояние до того, что видно.
+shader PgCaptureStore : ImageEffectShader
+{
+    stage float4x4 PgBack;
+    stage float4 PgFrom;        // откуда снято; 0 — глубину прочитать нельзя
+
+    stage override float4 Shading()
+    {
+        float3 color = Texture0.SampleLevel(PointSampler, streams.TexCoord, 0).rgb;
+        float far = 30;
+        if (PgFrom.w > 0.5f)
+        {
+            float depth = Texture1.SampleLevel(PointSampler, streams.TexCoord, 0).r;
+            float4 at = mul(float4(streams.TexCoord * float2(2, -2) + float2(-1, 1), depth, 1), PgBack);
+            far = min(length(at.xyz / at.w - PgFrom.xyz), 2000);
+        }
+        return float4(min(color, 60), far);
+    }
+};

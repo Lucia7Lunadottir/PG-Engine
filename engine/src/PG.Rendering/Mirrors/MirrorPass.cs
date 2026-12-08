@@ -3,78 +3,29 @@ using Stride.Engine;
 using Stride.Graphics;
 using Stride.Rendering;
 using Stride.Rendering.Compositing;
-using Stride.Rendering.Images;
 
 namespace PG.Rendering.Mirrors;
 
-/// <summary>
-/// Снимок сцены с той стороны гладкой плоскости: в нём есть и то, чего нет на экране. Рисуется перед самим кадром теми же стадиями,
-/// поэтому шейдеры собираются один раз. Постобработки у снимка нет: она достанется ему вместе со всем кадром.
-/// </summary>
-public sealed class MirrorPass
+/// <summary>Сцена с той стороны гладкой плоскости: в ней есть и то, чего нет на экране.</summary>
+public sealed class MirrorPass(GraphicsDevice device, Scene scene, GraphicsCompositor compositor, ForwardRenderer main) : SidePass(device, scene, compositor, main)
 {
-    /// <summary>Вместо постобработки снимок просто сохраняется. Stride должен видеть те же буферы, что у кадра, поэтому про них спрашиваем у настоящей.</summary>
-    private sealed class Keeper(IPostProcessingEffects like, MirrorPass owner) : IPostProcessingEffects
-    {
-        public Guid Id { get; set; } = Guid.NewGuid();
-        public bool Enabled { get; set; } = true;
-        public bool Initialized { get; private set; }
-        public bool RequiresVelocityBuffer => like.RequiresVelocityBuffer;
-        public bool RequiresNormalBuffer => like.RequiresNormalBuffer;
-        public bool RequiresSpecularRoughnessBuffer => like.RequiresSpecularRoughnessBuffer;
-        public string Name => "Mirror";
+    private const float Skin = .01f;        // самой плоскости в снимке быть не должно
 
-        public void Initialize(RenderContext context) => Initialized = true;
-
-        public void Collect(RenderContext context) { }
-
-        public void Draw(RenderDrawContext context) { }
-
-        public void Draw(RenderDrawContext context, RenderOutputValidator output, Span<Texture> inputs, Texture depth, Texture target) => owner.Keep(context, inputs[0]);
-
-        public void Dispose() { }
-    }
-
-    private readonly GraphicsDevice device;
-    private readonly ForwardRenderer main, own;
-    private readonly SceneCameraRenderer pass;
     private Texture? picture;
+    private Matrix cut;
 
-    public MirrorPass(GraphicsDevice device, Scene scene, GraphicsCompositor compositor, ForwardRenderer main)
-    {
-        (this.device, this.main) = (device, main);
-        own = new ForwardRenderer { Clear = main.Clear, OpaqueRenderStage = main.OpaqueRenderStage, TransparentRenderStage = main.TransparentRenderStage, PostEffects = new Keeper(main.PostEffects, this) };
-        foreach (var stage in main.ShadowMapRenderStages) own.ShadowMapRenderStages.Add(stage);
-        var slot = new SceneCameraSlot();
-        compositor.Cameras.Add(slot);
-        pass = new SceneCameraRenderer { Camera = slot, Child = own, Enabled = false };
-        Camera = new CameraComponent { UseCustomViewMatrix = true, UseCustomProjectionMatrix = true, Slot = slot.ToSlotId() };
-        scene.Entities.Add(new Entity("Mirror camera") { Camera });
-        compositor.Game = new SceneRendererCollection { pass, compositor.Game };
-    }
+    public Texture Picture => picture ?? Device.GetSharedWhiteTexture();
 
-    public CameraComponent Camera { get; }
+    public Texture Blank => Device.GetSharedWhiteTexture();
 
-    /// <summary>Чей это взгляд: для него не годятся подсказки от главной камеры.</summary>
-    public RenderView View => pass.RenderView;
+    /// <summary>Хоть раз нарисовано.</summary>
+    public bool Drawn => picture is not null;
 
-    public Texture Picture => picture ?? device.GetSharedWhiteTexture();
-
-    public bool Enabled
-    {
-        get => pass.Enabled;
-        set
-        {
-            pass.Enabled = value;
-            own.MSAALevel = main.MSAALevel;
-        }
-    }
-
-    private void Keep(RenderDrawContext context, Texture screen)
+    protected override void Ready(RenderDrawContext context, Texture screen, Texture? depth)
     {
         var commands = context.CommandList;
         if (picture is null || picture.Width != screen.Width || picture.Height != screen.Height || picture.Format != screen.Format)
-            picture = Texture.New2D(device, screen.Width, screen.Height, screen.Format, TextureFlags.ShaderResource | TextureFlags.RenderTarget);      // прежнюю уберёт сборщик мусора: она может ещё рисоваться
+            picture = Texture.New2D(Device, screen.Width, screen.Height, screen.Format, TextureFlags.ShaderResource | TextureFlags.RenderTarget);      // прежнюю уберёт сборщик мусора: она может ещё рисоваться
         using (context.PushRenderTargetsAndRestore())
         {
             commands.SetRenderTarget(null, null);
@@ -86,15 +37,21 @@ public sealed class MirrorPass
     /// <summary>Посмотреть на сцену из-за плоскости. Изображение получается перевёрнутым слева направо: иначе у моделей пропали бы лица и остались изнанки.</summary>
     public void Look(CameraComponent from, Vector3 point, Vector3 normal)
     {
-        const float Skin = .01f;        // самой плоскости в снимке быть не должно
+        var back = Device.Presenter.BackBuffer;
+        (Width, Height) = (back.Width, back.Height);
         var view = Reflection(point, normal) * from.ViewMatrix * Matrix.Scaling(-1, 1, 1);
         Camera.NearClipPlane = from.NearClipPlane;
         Camera.FarClipPlane = from.FarClipPlane;
         Camera.VerticalFieldOfView = from.VerticalFieldOfView;
         Camera.ViewMatrix = view;
-        var target = device.Presenter.BackBuffer;
-        var projection = Matrix.PerspectiveFovRH(MathUtil.DegreesToRadians(from.VerticalFieldOfView), (float)target.Width / target.Height, from.NearClipPlane, from.FarClipPlane);
-        Camera.ProjectionMatrix = Cut(projection, view, point + normal * Skin, normal);
+        Camera.ProjectionMatrix = Matrix.PerspectiveFovRH(MathUtil.DegreesToRadians(from.VerticalFieldOfView), (float)Width / Height, from.NearClipPlane, from.FarClipPlane);
+        cut = Cut(Camera.ProjectionMatrix, view, point + normal * Skin, normal);
+    }
+
+    public override void Bend()
+    {
+        View.Projection = cut;
+        View.ViewProjection = View.View * cut;
     }
 
     /// <summary>Своё: у Plane в Stride знак расстояния не тот, что ждёт Matrix.Reflection.</summary>

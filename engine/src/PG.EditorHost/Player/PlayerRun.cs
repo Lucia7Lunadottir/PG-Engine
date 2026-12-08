@@ -24,7 +24,7 @@ public static class PlayerRun
             // мышь нужна герою, пока не открыто меню
             controls.Catch(!Ui.CursorFree && World.Current is { } world && Characters.Any(world));
             if (game.IsMouseVisible == controls.Caught) game.IsMouseVisible = !controls.Caught;        // сам Stride курсор прячет всегда
-            messages.Asleep = !setup.InBackground && !controls.Focused;
+            messages.Asleep = !setup.InBackground && !controls.Active;
             return true;
         };
         var screen = game.GraphicsDeviceManager;

@@ -7,6 +7,7 @@ using Stride.Graphics;
 using Stride.Graphics.GeometricPrimitives;
 using Stride.Rendering;
 using Stride.Rendering.Compositing;
+using Stride.Rendering.Images;
 using Stride.Rendering.Materials;
 using Stride.Rendering.Materials.ComputeColors;
 
@@ -20,133 +21,167 @@ public static class PgMirrorKeys
 }
 
 /// <summary>
-/// Отражения того, чего нет на экране. Сам находит гладкие металлические стены и полы и для одной из них — самой заметной — рисует сцену с той стороны.
-/// Включается вместе с Reflections.
+/// Отражения того, чего нет на экране. Сам находит гладкие металлические предметы: для плоских рисует сцену с той стороны, вокруг остальных снимает окружение.
+/// Что не движется, не перерисовывает. Включается вместе с Reflections.
 /// </summary>
 public sealed class Mirrors
 {
-    private const float Smooth = .15f, Metal = .7f, Lift = .004f;
+    private const float Lift = .004f, Bold = 1.4f;       // Bold — насколько новый предмет должен быть заметнее прежнего
+    private const int Longest = 30;                     // столько кадров можно показывать старое: свет мог поменяться
 
-    private sealed record Wall(string Id, bool OnlyTop, Vector3 Size, Color3 Tint);
+    /// <summary>Одно плоское зеркало: картинка и стекло, на котором её видно.</summary>
+    private sealed class Pane(MirrorPass pass, Material material, Entity glass, ModelComponent surface)
+    {
+        public MirrorPass Pass => pass;
+        public Material Material => material;
+        public Entity Glass => glass;
+        public ModelComponent Surface => surface;
+        public int Seen, Age;
+        public Matrix Eye;
+        public Vector3 Point, Normal;
+    }
 
     private readonly SceneView view;
-    private readonly AssetLibrary assets;
-    private readonly MirrorPass pass;
-    private readonly Material material;
-    private readonly Entity glass;
-    private readonly ModelComponent surface;
-    private List<Wall> walls = [];
-    private object? known;
+    private readonly SmoothThings things;
+    private readonly List<Pane> panes = [];
+    private readonly CapturePass capture;
+    private readonly Spot[] spots = [new(), new()];
+    private readonly List<Animation.CameraCone> cones = [];
+    private int frame;
 
-    public Mirrors(GraphicsDevice device, Scene scene, SceneView view, AssetLibrary assets, GraphicsCompositor compositor, ForwardRenderer forward)
+    public Mirrors(GraphicsDevice device, Scene scene, SceneView view, AssetLibrary assets, GraphicsCompositor compositor, ForwardRenderer forward, Animation.Occlusion occlusion)
     {
-        (this.view, this.assets) = (view, assets);
-        pass = new MirrorPass(device, scene, compositor, forward);
-        material = Material.New(device, new MaterialDescriptor
+        (this.view, things) = (view, new SmoothThings(view, assets));
+        for (int i = 0; i < 3; i++) panes.Add(MakePane(device, scene, new MirrorPass(device, scene, compositor, forward)));
+        capture = new CapturePass(device, scene, compositor, forward);
+        var late = new SideFeature();
+        foreach (SidePass pass in (SidePass[])[capture, .. panes.Select(p => p.Pass)])
+        {
+            late.Passes.Add(pass);
+            occlusion.Strangers.Add(pass.View);
+            assets.Materials.Screen.Strangers.Add(pass.View);
+        }
+        foreach (var feature in compositor.RenderFeatures.OfType<MeshRenderFeature>()) feature.RenderFeatures.Add(late);
+        reflections = ((Animation.DepthKeepingEffects)forward.PostEffects).Inner.LocalReflections;
+    }
+
+    private static readonly System.Reflection.FieldInfo? Hidden = typeof(LocalReflections).GetField("combinePassShader", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    private readonly LocalReflections reflections;
+
+    /// <summary>Сборку отражений Stride наружу не отдаёт, а создаёт её только при первом кадре.</summary>
+    private ImageEffectShader? Combine => Hidden?.GetValue(reflections) as ImageEffectShader;
+
+    private static Pane MakePane(GraphicsDevice device, Scene scene, MirrorPass pass)
+    {
+        var material = Material.New(device, new MaterialDescriptor
         {
             Attributes = { CullMode = CullMode.None, Emissive = new MaterialEmissiveMapFeature(new ComputeShaderClassColor { MixinReference = "PgMirror" }) { Intensity = new ComputeFloat(1) } },
         });
         var model = new Model { new Mesh { Draw = GeometricPrimitive.Plane.New(device, 1, 1, 1, 1, 1, 1, false, false, NormalDirection.UpZ).ToMeshDraw(), BoundingBox = new(new(-.5f, -.5f, -.01f), new(.5f, .5f, .01f)), BoundingSphere = new(Vector3.Zero, .71f) } };
         model.Materials.Add(material);
-        surface = new ModelComponent(model) { IsShadowCaster = false, Enabled = false };
-        glass = new Entity("Mirror") { surface };
+        var surface = new ModelComponent(model) { IsShadowCaster = false, Enabled = false, RenderGroup = SidePass.Glass };
+        var glass = new Entity("Mirror") { surface };
+        glass.Transform.UseTRS = false;
         scene.Entities.Add(glass);
+        return new Pane(pass, material, glass, surface);
     }
 
-    /// <summary>Чей это взгляд; null — сейчас никто никуда не смотрится.</summary>
-    public RenderView? View => pass.Enabled ? pass.View : null;
+    /// <summary>Что видно в отражениях: тех, кто за спиной у камеры, выкидывать нельзя.</summary>
+    public Animation.CameraCone[]? Cones { get; private set; }
 
-    /// <summary>Что видно в отражении: тех, кто за спиной у камеры, выкидывать нельзя.</summary>
-    public Animation.CameraCone? Cone { get; private set; }
+    /// <summary>Снимок ещё не весь: нужен новый кадр.</summary>
+    public bool Unfinished { get; private set; }
 
     /// <summary>Материалы поправили.</summary>
-    public void Forget() => known = null;
+    public void Forget() => things.Forget();
 
-    public void Update(CameraComponent camera, float aspect)
+    /// <summary>alive — идёт игра: кто-то движется сам.</summary>
+    public void Update(CameraComponent camera, float aspect, bool alive)
     {
-        Cone = null;
-        bool on = Wanted() && Choose(camera, aspect) is { } best && Show(camera, aspect, best);
-        pass.Enabled = surface.Enabled = on;
+        cones.Clear();
+        frame++;
+        var quality = Quality.Now.Reflections && view.Records.First("PostProcessing") is { } c ? c.Text("Reflections", "Off") : "Off";
+        bool on = quality != "Off";
+        if (on) things.Look(alive);
+        ShowPanes(on ? things.Faces(camera, aspect, quality switch { "Full" => 3, "Half" => 2, _ => 1 }) : [], camera, aspect);
+        ShowSpots(on ? things.Round(camera, aspect, spots.Select(s => s.Id), Bold) : [], quality switch { "Full" => 512, "Half" => 320, _ => 192 });
+        Cones = cones.Count > 0 ? [.. cones] : null;
     }
 
-    private bool Wanted() => Quality.Now.Reflections && view.Records.First("PostProcessing") is { } c && c.Text("Reflections", "Off") != "Off";
-
-    // --- кто годится --------------------------------------------------------------------------------
-    private void Find()
+    // --- плоские ------------------------------------------------------------------------------------
+    private void ShowPanes(List<Face> faces, CameraComponent camera, float aspect)
     {
-        var all = view.Records.With("MeshRenderer");
-        if (ReferenceEquals(all, known)) return;
-        known = all;
-        walls = [];
-        foreach (var (id, record) in all)
+        for (int i = 0; i < panes.Count; i++)
         {
-            var c = new ComponentReader(record.Components["MeshRenderer"]);
-            var shape = c.Text("Mesh", "Cube");
-            if (c.Text("Model", "").Length > 0 || shape is not ("Cube" or "Plane")) continue;
-            var look = assets.Look(c.Text("Material", "")) ?? new MaterialLook { Color = c.Color("Color", System.Numerics.Vector3.One).ToColor(), Metallic = c.Float("Metallic", 0), Roughness = c.Float("Roughness", .6f) };
-            if (look.Roughness > Smooth || look.Metallic < Metal || look.Blend != "Opaque" || look.Graph is not null) continue;
-            walls.Add(new Wall(id, shape == "Plane", shape == "Plane" ? new(10, 0, 10) : Vector3.One, look.Color.ToLinear()));
+            var pane = panes[i];
+            if (pane.Surface.Enabled != i < faces.Count) pane.Surface.Enabled = i < faces.Count;
+            pane.Pass.Enabled = false;
+            if (i >= faces.Count)
+            {
+                pane.Age = Longest;
+                continue;
+            }
+            var face = faces[i];
+            Place(pane, face);
+            // смотрим оттуда же, и никто не сдвинулся — картинка прежняя
+            bool same = pane.Pass.Drawn && pane.Seen == things.State && pane.Eye == camera.ViewMatrix && pane.Point == face.Point && pane.Normal == face.Normal && pane.Age++ < Longest;
+            if (same) continue;
+            (pane.Seen, pane.Eye, pane.Point, pane.Normal, pane.Age) = (things.State, camera.ViewMatrix, face.Point, face.Normal, 0);
+            pane.Pass.Look(camera, face.Point, face.Normal);
+            pane.Pass.Enabled = true;
+            cones.Add(new Animation.CameraCone(pane.Pass.Camera.ViewMatrix, camera.VerticalFieldOfView, aspect, camera.FarClipPlane));
         }
     }
 
-    private readonly record struct Face(Wall Wall, Vector3 Point, Vector3 Normal, Vector3 Along, Vector3 Up, float Worth);
-
-    /// <summary>Самая заметная гладкая грань: большая, близкая, повёрнутая к камере.</summary>
-    private Face? Choose(CameraComponent camera, float aspect)
+    private static void Place(Pane pane, in Face face)
     {
-        Find();
-        if (walls.Count == 0) return null;
-        var eye = Matrix.Invert(camera.ViewMatrix).TranslationVector;
-        var cone = new Animation.CameraCone(camera.ViewMatrix, camera.VerticalFieldOfView, aspect, camera.FarClipPlane);
-        Face? best = null;
-        foreach (var wall in walls)
-        {
-            if (!view.Records.IsActive(wall.Id) || view.Find(wall.Id) is not { } entity) continue;
-            entity.Transform.UpdateWorldMatrix();
-            var m = entity.Transform.WorldMatrix;
-            for (int axis = 0; axis < 3; axis++)
-                for (int side = -1; side <= 1; side += 2)
-                    if (!wall.OnlyTop || axis == 1 && side == 1)
-                        if (FaceOf(wall, m, axis, side, eye) is { } face && cone.Sees(face.Point, (face.Along.Length() + face.Up.Length()) / 2, out _) && face.Worth > (best?.Worth ?? 0)) best = face;
-        }
-        return best;
-    }
-
-    private static Face? FaceOf(Wall wall, Matrix m, int axis, int side, Vector3 eye)
-    {
-        Vector3 Axis(int n) => n switch { 0 => m.Row1.XYZ() * wall.Size.X, 1 => m.Row2.XYZ() * wall.Size.Y, _ => m.Row3.XYZ() * wall.Size.Z };
-        Vector3 along = Axis((axis + 1) % 3), up = Axis((axis + 2) % 3);
-        var normal = Vector3.Cross(along, up);
-        float area = normal.Length();
-        if (area < 1e-4f) return null;
-        normal = normal / area * side;
-        // у наклонённых и растянутых фигур грань не там, где ось: берём саму грань
-        if (Vector3.Dot(normal, Axis(axis)) * side < 0) normal = -normal;
-        var point = m.TranslationVector + Axis(axis) * (side / 2f);
-        var to = eye - point;
-        float away = to.Length(), facing = Vector3.Dot(to, normal);
-        return facing > .02f ? new Face(wall, point, normal, along, up, area * facing / (away * away * away + .1f)) : null;
-    }
-
-    // --- показать ------------------------------------------------------------------------------------
-    private bool Show(CameraComponent camera, float aspect, in Face face)
-    {
-        pass.Look(camera, face.Point, face.Normal);
-        Cone = new Animation.CameraCone(pass.Camera.ViewMatrix, camera.VerticalFieldOfView, aspect, camera.FarClipPlane);
-        float wide = face.Along.Length(), tall = face.Up.Length();
-        if (wide < 1e-4f || tall < 1e-4f) return false;
         var place = Matrix.Identity;
         place.Row1 = new Vector4(face.Along, 0);
         place.Row2 = new Vector4(face.Up, 0);
         place.Row3 = new Vector4(face.Normal, 0);
         place.TranslationVector = face.Point + face.Normal * Lift;
-        glass.Transform.UseTRS = false;
-        glass.Transform.LocalMatrix = place;
-        foreach (var p in material.Passes)
+        pane.Glass.Transform.LocalMatrix = place;
+        foreach (var p in pane.Material.Passes)
         {
-            p.Parameters.Set(PgMirrorKeys.PgMirrorPicture, pass.Picture);
-            p.Parameters.Set(PgMirrorKeys.PgMirrorTint, new Vector4(face.Wall.Tint.R, face.Wall.Tint.G, face.Wall.Tint.B, 1));
+            p.Parameters.Set(PgMirrorKeys.PgMirrorPicture, pane.Pass.Picture);
+            p.Parameters.Set(PgMirrorKeys.PgMirrorTint, new Vector4(face.Tint.R, face.Tint.G, face.Tint.B, 1));
         }
-        return true;
     }
+
+    // --- остальные -----------------------------------------------------------------------------------
+    private void ShowSpots(List<(string Id, Vector3 Center, float Size)> wanted, int side)
+    {
+        for (int i = 0; i < spots.Length; i++)
+        {
+            if (i >= wanted.Count || spots[i].Id != wanted[i].Id && !wanted.Any(w => w.Id == spots[i].Id)) spots[i].Id = "";
+        }
+        foreach (var (id, center, size) in wanted)
+        {
+            var spot = spots.FirstOrDefault(s => s.Id == id);
+            if (spot is null)
+            {
+                if ((spot = spots.FirstOrDefault(s => s.Id.Length == 0)) is null) continue;
+                (spot.Id, spot.Done, spot.Next, spot.Calm, spot.Seen) = (id, 0, 0, 0, things.State);
+            }
+            spot.Size = size;
+            if (Vector3.DistanceSquared(spot.Center, center) > 1e-4f) (spot.Center, spot.Calm) = (center, 0);
+            if (spot.Seen != things.State) (spot.Seen, spot.Calm) = (things.State, 0);
+        }
+        // кому нужнее: сначала недоснятый, потом тот, вокруг кого движение; спокойному — изредка одна сторона
+        var due = spots.Where(s => s.Id.Length > 0).OrderBy(s => s.Ready).ThenBy(s => s.Calm >= Spot.Faces).ThenBy(s => s.Next).FirstOrDefault(s => !s.Ready || s.Calm < Spot.Faces || frame % Longest == 0);
+        capture.Enabled = due is not null;
+        if (due is not null) cones.Add(capture.Look(due, side));
+        Unfinished = spots.Any(s => s.Id.Length > 0 && (!s.Ready || s.Calm < Spot.Faces));
+        if (!reflections.Enabled || Combine is not { } combine) return;
+        var to = combine.Parameters;
+        to.Set(PgCaptureKeys.PgSpot0, About(spots[0]));
+        to.Set(PgCaptureKeys.PgSpot1, About(spots[1]));
+        to.Set(PgCaptureKeys.PgSpotSize, new Vector4(.5f / side, spots[0].Size, spots[1].Size, 0));
+        to.Set(PgCaptureKeys.PgAround0, Picture(spots[0]));
+        to.Set(PgCaptureKeys.PgAround1, Picture(spots[1]));
+    }
+
+    private static Vector4 About(Spot spot) => new(spot.Center, spot is { Ready: true, Id.Length: > 0 } ? 1 : 0);
+
+    private Texture Picture(Spot spot) => spot.Picture ?? spots[0].Picture ?? panes[0].Pass.Blank;
 }

@@ -65,3 +65,35 @@ def test_near_things_are_seen_wherever_the_wall_stands(real, shift):     # noqa:
     found = reds(shoot(real, camera, 8))
     # камера в 9,5 м от стены, двойник куба — в 3,5 м за ней и на 9 м правее: за краем кадра сам куб, а двойник в кадре
     assert found and min(found) > 260, found[:5]
+
+
+@built
+def test_ball_reflects_what_is_behind_the_camera(real):          # noqa: F811
+    """Металлический шар вместо стены: SSR красный куб за спиной не видит, снимок окружения — видит."""
+    camera = stage(real, "Half")
+    shape = real.doc.data["scene"]["w"]["components"]
+    for path, value in ((["MeshRenderer", "Mesh"], "Sphere"), (["Transform", "Scale"], [8, 8, 8])):
+        real.doc.patch("x", "scene", "w", ["components", *path], value)
+    assert shape
+    seen = reds(shoot(real, camera, 24))
+    assert len(seen) > 2 and sum(seen) / len(seen) > 200, len(seen)          # справа — и на шаре справа
+    real.doc.patch("x", "scene", "c", ["components", "Transform", "Position"], [-3, 0, 20])
+    moved = reds(shoot(real, camera, 24))
+    assert len(moved) > 2 and sum(moved) / len(moved) < 200
+    real.doc.patch("x", "scene", "p", ["components", "PostProcessing", "Reflections"], "Off")
+    assert not reds(shoot(real, camera, 6))
+
+
+@built
+def test_two_mirrors_at_once(real):                              # noqa: F811
+    """Угол из двух зеркал: красный куб виден в обоих, а не в одном."""
+    camera = stage(real, "Full")
+    real.doc.patch("x", "scene", "w", ["components", "Transform", "Rotation"], [0, 35, 0])
+    real.doc.patch("x", "scene", "w", ["components", "Transform", "Position"], [-10, 0, 0])
+    import copy
+    second = copy.deepcopy(real.doc.data["scene"]["w"])
+    second["components"]["Transform"].update(Position=[10, 0, 0], Rotation=[0, -35, 0])
+    real.doc.edit("x", "scene", {"w2": second})
+    real.doc.patch("x", "scene", "c", ["components", "Transform", "Position"], [0, 0, 14])
+    both = reds(shoot(real, camera, 12))
+    assert any(x < 190 for x in both) and any(x > 210 for x in both), sorted(set(both))

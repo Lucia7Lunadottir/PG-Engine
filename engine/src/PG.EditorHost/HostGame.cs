@@ -223,9 +223,9 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
                     FollowLight();
                     lands.Update(eye, Camera.VerticalFieldOfView, back.Height);
                     faces.Update();
-                    mirrors.Update(Camera, (float)back.Width / back.Height);
-                    occlusion!.Stranger = Assets.Materials.Screen.Stranger = mirrors.View;
-                    batches.Collect(new PG.Rendering.Animation.CameraCone(Camera.ViewMatrix, Camera.VerticalFieldOfView, (float)back.Width / back.Height, Camera.FarClipPlane) { Others = mirrors.Cone is { } other ? [other] : null });
+                    mirrors.Update(Camera, (float)back.Width / back.Height, Alive);
+                    if (mirrors.Unfinished) Messages.Send(new { type = "again" });
+                    batches.Collect(new PG.Rendering.Animation.CameraCone(Camera.ViewMatrix, Camera.VerticalFieldOfView, (float)back.Width / back.Height, Camera.FarClipPlane) { Others = mirrors.Cones });
                     Profiler.End("culling", start);
                     drawing = Profiler.Start();
                     return true;
@@ -261,6 +261,9 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
     protected virtual IEnumerable<(string Model, string Material)> ModelsInCode => [];
 
     protected PG.Rendering.Animation.ModelBatches Batches => batches;
+
+    /// <summary>В сцене сейчас кто-то движется сам: идёт игра.</summary>
+    protected virtual bool Alive => false;
 
     /// <summary>Сколько времени прошло для частиц с прошлого кадра.</summary>
     protected virtual float Passed()
@@ -498,7 +501,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
         var forward = (ForwardRenderer)compositor.SingleView;
         forward.PostEffects = new PG.Rendering.Animation.DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, Assets.Materials.Screen);
         foreach (var feature in compositor.RenderFeatures.OfType<PG.Rendering.Animation.IndirectMeshFeature>()) feature.Screen = Assets.Materials.Screen;
-        mirrors = new PG.Rendering.Mirrors.Mirrors(GraphicsDevice, Scene, SceneView, Assets, compositor, forward);
+        mirrors = new PG.Rendering.Mirrors.Mirrors(GraphicsDevice, Scene, SceneView, Assets, compositor, forward, occlusion);
         forward.LightShafts = new Stride.Rendering.Images.LightShafts();
         Camera.Slot = compositor.Cameras[0].ToSlotId();
         SceneView.UseWorldViews(
