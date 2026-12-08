@@ -1,6 +1,6 @@
 {
  "Shader": {"kind": "file", "default": "", "options": ["pgshader"]},
- "Style": {"kind": "enum", "default": "Lit", "options": ["Lit", "Toon", "Skin", "Unlit"], "when": {"Shader": [""]}},
+ "Style": {"kind": "enum", "default": "Lit", "options": ["Lit", "Toon", "Skin", "Cloth", "Unlit"], "when": {"Shader": [""]}},
  "Color": {"kind": "color", "default": "#ffffff", "when": {"Shader": [""]}},
  "Texture": {"kind": "file", "default": "", "options": ["png", "jpg", "jpeg", "bmp", "tga"], "when": {"Shader": [""]}},
  "Tiling": {"kind": "float", "default": 1, "min": 0.01, "max": 1000, "when": {"Shader": [""]}},
@@ -14,8 +14,8 @@
  "Opacity": {"kind": "float", "default": 1, "min": 0, "max": 1, "when": {"Shader": [""]}},
  "Cutoff": {"kind": "float", "default": 0.5, "min": 0, "max": 1, "when": {"Shader": [""], "Blend": ["Cutout"]}},
  "TwoSided": {"kind": "bool", "default": false, "when": {"Shader": [""]}},
- "ScatterColor": {"kind": "color", "default": "#ff4d33", "when": {"Shader": [""], "Style": ["Skin"]}},
- "ScatterPower": {"kind": "float", "default": 0.5, "min": 0, "max": 1, "when": {"Shader": [""], "Style": ["Skin"]}},
+ "ScatterColor": {"kind": "color", "default": "#ff4d33", "when": {"Shader": [""], "Style": ["Skin", "Cloth"]}},
+ "ScatterPower": {"kind": "float", "default": 0.5, "min": 0, "max": 1, "when": {"Shader": [""], "Style": ["Skin", "Cloth"]}},
  "Outline": {"kind": "float", "default": 0, "min": 0, "max": 50, "when": {"Shader": [""]}},
  "OutlineColor": {"kind": "color", "default": "#000000", "when": {"Shader": [""]}},
  "Stencil": {"kind": "enum", "default": "None", "options": ["None", "Write", "Inside", "Outside"], "when": {"Shader": [""]}},

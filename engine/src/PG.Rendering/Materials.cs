@@ -20,7 +20,7 @@ public sealed record MaterialLook
     public Texture? Normal { get; init; }
     public float NormalStrength { get; init; } = 1f;
 
-    /// <summary>Lit — обычный свет, Toon — мультяшный, Skin — кожа и листья, Unlit — без света.</summary>
+    /// <summary>Lit — обычный свет, Toon — мультяшный, Skin — кожа и листья, Cloth — ткань, Unlit — без света.</summary>
     public string Style { get; init; } = "Lit";
 
     /// <summary>Opaque, Cutout (дырки), Transparent, Additive (светится поверх).</summary>
@@ -29,13 +29,16 @@ public sealed record MaterialLook
     public float Cutoff { get; init; } = .5f;
     public bool TwoSided { get; init; }
 
-    /// <summary>Кожа: цвет под ней и сила.</summary>
+    /// <summary>Кожа: цвет под ней и сила. Ткань: цвет ворса и сила.</summary>
     public Color3 Scatter { get; init; } = new(1f, .3f, .2f);
     public float ScatterPower { get; init; } = .5f;
 
     /// <summary>Толщина обводки в точках экрана; 0 — без неё.</summary>
     public float Outline { get; init; }
     public Color3 OutlineColor { get; init; }
+
+    /// <summary>Дробить треугольники, пока они крупнее стольких точек экрана; 0 — не дробить.</summary>
+    public float Tessellation { get; init; }
 
     /// <summary>Трафарет (Stencil): None, Write — оставить след, Inside — рисовать только на следе, Outside — только мимо него. Номер — 0…7.</summary>
     public string Stencil { get; init; } = "None";
@@ -92,6 +95,7 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
         foreach (var pass in material.Passes)
         {
             var scatter = look.Scatter.ToLinear();
+            if (look.Style == "Cloth") pass.Parameters.Set(PgClothLightKeys.PgFuzz, new Vector4(scatter.R, scatter.G, scatter.B, Math.Clamp(look.ScatterPower, 0, 1)));
             if (look.Style == "Skin") pass.Parameters.Set(PgSkinLightKeys.PgScatter, new Vector4(scatter.R, scatter.G, scatter.B, Math.Clamp(look.ScatterPower, 0, 1)));
             StencilProcessor.Mark(pass, look.Stencil, look.StencilBit);
         }
@@ -138,6 +142,7 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
         if (look.Style == "Unlit") parts.Emissive = new MaterialEmissiveMapFeature(ColorOf(look)) { Intensity = new ComputeFloat(1), UseAlpha = true };
         else Light(parts, look);
         parts.Displacement = look.Graph?.Offset;
+        if (look.Tessellation > 0) parts.Tessellation = new MaterialTessellationFlatFeature { TriangleSize = Math.Clamp(look.Tessellation, 2, 200) };
         Transparency(parts, look);
         return parts;
     }
@@ -148,10 +153,11 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
         parts.Diffuse = new MaterialDiffuseMapFeature(ColorOf(look));
         parts.MicroSurface = new MaterialGlossinessMapFeature(graph?.Number("Roughness") ?? new ComputeFloat(1f - Math.Clamp(look.Roughness, .05f, 1f)));
         parts.Specular = new MaterialMetalnessMapFeature(graph?.Number("Metallic") ?? new ComputeFloat(Math.Clamp(look.Metallic, 0f, 1f)));
-        if (look.Style == "Toon") parts.DiffuseModel = new MaterialDiffuseCelShadingModelFeature();
+        if (look.Style == "Cloth") parts.DiffuseModel = new OwnLight { Shader = "PgClothLight" };
+        else if (look.Style == "Toon") parts.DiffuseModel = new MaterialDiffuseCelShadingModelFeature();
         else
         {
-            parts.DiffuseModel = look.Style == "Skin" ? new SkinModel() : new MaterialDiffuseLambertModelFeature();
+            parts.DiffuseModel = look.Style == "Skin" ? new OwnLight { Shader = "PgSkinLight" } : new MaterialDiffuseLambertModelFeature();
             parts.SpecularModel = new MaterialSpecularMicrofacetModelFeature();
         }
         if (graph?.Color("Normal") is { } bump) parts.Surface = new MaterialNormalMapFeature(bump) { ScaleAndBias = true };

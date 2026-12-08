@@ -210,6 +210,7 @@ internal sealed class GraphWriter
             "Distance" => ($"distance({In(n, "A", 3, "float3(0, 0, 0)")}, {In(n, "B", 3, "float3(0, 0, 0)")})", 1),
             "Split" => ($"{In(n, "X", 3, "float3(0, 0, 0)")}.{(port == "G" ? "y" : port == "B" ? "z" : "x")}", 1),
             "Combine" => port == "RG" ? ($"float2({In(n, "R", 1, "0")}, {In(n, "G", 1, "0")})", 2) : ($"float3({In(n, "R", 1, "0")}, {In(n, "G", 1, "0")}, {In(n, "B", 1, "0")})", 3),
+            "Parallax" => (vertex || Picture(n, true) is not { } heights ? Uv(n) : $"PgParallax(PgPicture{heights}, {Uv(n)}, {In(n, "Depth", 1, "0.1f")}, {In(n, "Steps", 1, "24")})", 2),
             "Refraction" => (vertex ? Uv(n) : $"PgInside({Uv(n)}, {In(n, "Depth", 1, "0.05f")}, {In(n, "IOR", 1, "1.33f")})", 2),
             "InstanceData" => port switch
             {

@@ -1,0 +1,27 @@
+// Замена встроенного шейдера Stride (MIT): сколько частей нужно треугольнику, считаем сами, по расстоянию до камеры.
+// Встроенный спрашивает размер экрана, а его при нашем рисовании не узнать. Дробление видно вместе с VertexOffset.
+#ifndef InputControlPointCount
+#define InputControlPointCount 3
+#endif
+
+shader TessellationFlat : TessellationBase
+{
+    stage float PgParts(float3 a, float3 b)
+    {
+        float far = max(distance(Eye.xyz, (a + b) * 0.5f), 0.1f);
+        return clamp(distance(a, b) / far * abs(Projection[1][1]) * 540.0f / max(DesiredTriangleSize, 1.0f), 1.0f, 64.0f);
+    }
+
+    stage override void TessellateHullConstant(InputPatch<Input, InputControlPointCount> input, const OutputPatch<Input2, 3> output, inout Constants constants)
+    {
+        constants.tessFactor[0] = PgParts(input[1].PositionWS.xyz, input[2].PositionWS.xyz);
+        constants.tessFactor[1] = PgParts(input[2].PositionWS.xyz, input[0].PositionWS.xyz);
+        constants.tessFactor[2] = PgParts(input[0].PositionWS.xyz, input[1].PositionWS.xyz);
+        constants.insideTessFactor = (constants.tessFactor[0] + constants.tessFactor[1] + constants.tessFactor[2]) / 3.0f;
+    }
+
+    stage override void InterpolateBarycentric(const OutputPatch<Input, 3> input, in Constants constants, float3 f3BarycentricCoords)
+    {
+        streams = input[0] * f3BarycentricCoords.x + input[1] * f3BarycentricCoords.y + input[2] * f3BarycentricCoords.z;
+    }
+};

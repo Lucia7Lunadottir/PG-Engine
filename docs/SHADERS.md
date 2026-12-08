@@ -6,7 +6,7 @@
 
 | Поле | Что делает |
 |---|---|
-| `Style` | `Lit` — обычный свет, `Toon` — мультяшный, `Skin` — кожа и листья (Subsurface), `Unlit` — без света |
+| `Style` | `Lit` — обычный свет, `Toon` — мультяшный, `Skin` — кожа и листья (Subsurface), `Cloth` — ткань, `Unlit` — без света |
 | `NormalMap` | карта нормалей, как в Unity и Blender (зелёный канал вверх) |
 | `Blend` | `Opaque`, `Cutout` (дырки), `Transparent`, `Additive` (светится поверх) |
 | `Outline` | толщина обводки в точках экрана |
@@ -34,6 +34,10 @@
 **Стекло и вода.** У Surface поставь `Blend` = `Transparent`. `SceneColor` — что видно сквозь, `SceneDepth` — сколько метров до дна.
 
 **Глаз.** `Refraction` → UV у `SampleTexture`: радужка окажется под роговицей. `IOR` 1.38, `Depth` подбери.
+
+**Кирпич и камни.** `Parallax` с картой высот (белое — верх) → UV у остальных картинок. `Depth` — глубина в метрах.
+
+**Тесселяция.** У Surface `Tessellation` — до скольких точек экрана дробить треугольники (8 — мелко). Видна вместе с `VertexOffset`. Дорогая: для Steam Deck не меньше 16.
 
 **Волны и ветер.** Вход `VertexOffset` двигает вершины в мире: `Time` → `Sine` → `Combine.G` → `VertexOffset`.
 

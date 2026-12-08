@@ -55,7 +55,7 @@ public sealed class GraphFiles(ProjectFiles files)
             Style = s.Text("Style", "Lit"), TwoSided = s.Bool("TwoSided", false), Blend = s.Text("Blend", "Opaque"), Cutoff = s.Float("Cutoff", .5f),
             Scatter = s.Color("ScatterColor", new(1, .3f, .2f)).ToColor(), ScatterPower = s.Float("ScatterPower", .5f),
             Outline = Math.Max(0, s.Float("Outline", 0)), OutlineColor = s.Color("OutlineColor", default).ToColor(),
-            Stencil = s.Text("Stencil", "None"), StencilBit = (int)s.Float("StencilNumber", 0),
+            Tessellation = s.Float("Tessellation", 0), Stencil = s.Text("Stencil", "None"), StencilBit = (int)s.Float("StencilNumber", 0),
         };
     }
 

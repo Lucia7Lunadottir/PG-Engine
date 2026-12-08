@@ -1,0 +1,27 @@
+// Ткань, бархат, шерсть: мягкий свет и светлый ворс по краям.
+namespace Stride.Rendering.Materials
+{
+    shader PgClothLight : IMaterialSurfaceShading, MaterialPixelShadingStream, Math, NormalStream, Transformation, PositionStream4
+    {
+        cbuffer PerMaterial
+        {
+            stage float4 PgFuzz;        // цвет ворса и сила
+        }
+
+        override float3 ComputeDirectLightContribution()
+        {
+            float3 view = normalize(Eye.xyz - streams.PositionWS.xyz);
+            float facing = saturate(dot(streams.normalWS, view));
+            float side = 1.0f - saturate(dot(streams.normalWS, normalize(view + streams.lightDirectionWS)));
+            float fuzz = pow(side, 2.0f) / (4.0f * max(streams.NdotL + facing - streams.NdotL * facing, 0.1f)) * PgFuzz.w * 4.0f;
+            return (streams.matDiffuseVisible / PI + PgFuzz.rgb * fuzz / PI) * streams.lightColorNdotL;
+        }
+
+        override float3 ComputeEnvironmentLightContribution()
+        {
+            float3 view = normalize(Eye.xyz - streams.PositionWS.xyz);
+            float edge = pow(1.0f - saturate(dot(streams.normalWS, view)), 3.0f) * PgFuzz.w;
+            return (streams.matDiffuseVisible + PgFuzz.rgb * edge) * streams.envLightDiffuseColor;
+        }
+    };
+}

@@ -89,6 +89,7 @@
  "node.Clamp": "limit",
  "node.Smoothstep": "soft threshold",
  "node.InstanceData": "numbers of a MeshInstances copy, buffer",
+ "node.Parallax": "deep relief: bricks, stones, POM",
  "node.Dot": "angle between",
  "node.Distance": "distance",
  "node.Length": "length",

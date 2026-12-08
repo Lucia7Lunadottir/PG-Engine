@@ -96,6 +96,33 @@ shader PgGraphBase : Transformation, PositionStream4, NormalStream, Texturing
         return uv + (abs(flat) < 1e-20f ? float2(0, 0) : (ux * dot(slide, a) + uy * dot(slide, b)) / flat);
     }
 
+    // Parallax Occlusion Mapping: луч идёт вглубь картинки высот, пока не упрётся. Белое — верх, чёрное — дно.
+    stage float2 PgParallax(Texture2D heights, float2 uv, float depth, float steps)
+    {
+        float2 dx = ddx(uv);
+        float2 dy = ddy(uv);
+        int count = (int)clamp(steps, 4.0f, 64.0f);
+        float part = 1.0f / count;
+        float2 way = (PgInside(uv, depth, 1.0f) - uv) * part;
+        float2 at = uv;
+        float ray = 1.0f;
+        float ground = heights.SampleGrad(LinearRepeatSampler, at, dx, dy).r;
+        float before = 0.0f;
+        for (int i = 0; i < count; i++)
+        {
+            if (ground >= ray)
+            {
+                break;
+            }
+            before = ray - ground;
+            at += way;
+            ray -= part;
+            ground = heights.SampleGrad(LinearRepeatSampler, at, dx, dy).r;
+        }
+        float after = ground - ray;
+        return at - way * saturate(after / max(after + before, 0.0001f));
+    }
+
     stage float3 PgVertexNormal()
     {
         return normalize(mul(streams.meshNormal, (float3x3)WorldInverseTranspose));

@@ -86,7 +86,7 @@ def material(folder, **values):
 
 
 @built
-@pytest.mark.parametrize("style", ["Lit", "Toon", "Skin", "Unlit"])
+@pytest.mark.parametrize("style", ["Lit", "Toon", "Skin", "Cloth", "Unlit"])
 def test_styles(real, tmp_path, style):                          # noqa: F811
     material(tmp_path, Style=style, Color="#ff0000")
     assert is_red(show(real, tmp_path, Material="M.pgmat"), CENTRE)
@@ -144,6 +144,23 @@ def test_vertices_move(real, tmp_path, model):                   # noqa: F811
 
 
 @built
+@pytest.mark.parametrize("model", [False, True])
+def test_tessellation_bends_a_flat_face(real, tmp_path, model):  # noqa: F811
+    """Бугор посреди грани: у самой грани точки только по углам, без дробления она осталась бы плоской."""
+    red_box(tmp_path / "Box.gltf")
+    heights = {}
+    for size in (0, 4):
+        nodes = RED | {"s": node("Surface", Style="Unlit", Tessellation=size), "p": node("WorldPosition"), "x": node("Split"), "k": node("Multiply", B=3.14159), "q": node("Cosine"), "u": node("Saturate"),
+                       "v": node("Combine"), "1": wire("p", "Position", "x", "X"), "2": wire("x", "R", "k", "A"), "3": wire("k", "Result", "q", "X"), "4": wire("q", "Result", "u", "X"),
+                       "5": wire("u", "Result", "v", "G"), "6": wire("v", "RGB", "s", "VertexOffset")}
+        graph(tmp_path, nodes)
+        image = scene(real, tmp_path, (0, 2, "G.pgmat"), **({"Model": "Box.gltf"} if model else {}))
+        tops = [next((y for y in range(300) if is_red(image, QPointF(x, y))), None) for x in range(150, 250)]
+        heights[size] = len(set(tops) - {None})         # сколько разных высот у верхнего края
+    assert heights[0] <= 3 and heights[4] > 8, heights
+
+
+@built
 def test_every_node_compiles_for_vertices(real, tmp_path):       # noqa: F811
     nodes, last = {"s": node("Surface"), "z": node("Float", Value=0), **{k: v for k, v in RED.items() if k != "s"}}, "z"
     for n, kind in enumerate(EVERY):
@@ -153,6 +170,22 @@ def test_every_node_compiles_for_vertices(real, tmp_path):       # noqa: F811
     zero = {"m": node("Multiply"), "e1": wire(last, "Result", "m", "A"), "e2": wire("z", "Value", "m", "B"), "e3": wire("m", "Result", "s", "VertexOffset")}
     graph(tmp_path, nodes | zero)
     assert is_red(show(real, tmp_path, Material="G.pgmat"), CENTRE)
+
+
+@built
+def test_parallax_shifts_the_picture(real, tmp_path):            # noqa: F811
+    """Дно (чёрная карта высот) видно со сдвигом, верх (белая) — без сдвига."""
+    pictures = {}
+    for name, height in (("top", 255), ("bottom", 0)):
+        png(tmp_path / "h.png", (height, height, height))
+        nodes = {"s": node("Surface", Style="Unlit"), "t": node("Texture", File="h.png"), "p": node("Parallax", Depth=.3, Steps=32), "c": node("Checker", Scale=6),
+                 "1": wire("t", "Texture", "p", "Texture"), "2": wire("p", "UV", "c", "UV"), "3": wire("c", "Value", "s", "Color")}
+        graph(tmp_path, nodes)
+        real.refresh_files()
+        image = show(real, tmp_path, Material="G.pgmat")
+        pictures[name] = [image.pixelColor(x, y).lightness() > 128 for x in range(170, 230) for y in range(120, 180)]
+    changed = sum(a != b for a, b in zip(*pictures.values()))
+    assert 20 < sum(pictures["top"]) and changed > 60, changed
 
 
 @built
@@ -170,7 +203,7 @@ def test_outline(real, tmp_path, model):                         # noqa: F811
     assert found[0] == 0 and found[1] > 20, found
 
 
-def scene(engine, folder, *cubes):
+def scene(engine, folder, *cubes, **mesh):
     """Кубы друг за другом: (расстояние до камеры, размер, материал)."""
     items = {"sky": presets.make(engine.doc, "sky")}
     camera = OrbitCamera()
@@ -178,7 +211,7 @@ def scene(engine, folder, *cubes):
     for n, (z, size, look) in enumerate(cubes):
         cube = presets.make(engine.doc, "cube")
         cube["components"]["Transform"].update(Position=[camera.target.x(), camera.target.y(), z], Scale=[size, size, .2])
-        cube["components"]["MeshRenderer"]["Material"] = look
+        cube["components"]["MeshRenderer"].update(Material=look, **mesh)
         items[f"c{n}"] = cube
     engine.project = str(folder)
     engine.doc.reset({"scene": items})
@@ -278,7 +311,7 @@ def test_wire_dropped_in_the_void_offers_fitting_nodes(project, tmp_path):      
     texture = view.items_by_id[view.add("Texture", QPointF(0, 0))]
     popup = view.node_menu(QPoint(0, 0), QPointF(300, 0), (texture, next(texture.ports())))
     names = {i.data(0, NAME) for i in popup.leaves()}
-    assert names == {"SampleTexture", "SampleNormal", "SampleVAT"}
+    assert names == {"SampleTexture", "SampleNormal", "SampleVAT", "Parallax"}
     popup.chosen.emit("SampleTexture")
     link = next(v for v in project.doc.data["shader"].values() if v["type"] == "link")
     assert link["from"] == [texture.item_id, "Texture"] and link["to"][1] == "Texture"

@@ -89,6 +89,7 @@
  "node.Clamp": "ограничить",
  "node.Smoothstep": "мягкий порог",
  "node.InstanceData": "числа копии из MeshInstances, буфер",
+ "node.Parallax": "рельеф с глубиной: кирпич, камни, POM",
  "node.Dot": "скалярное произведение, угол",
  "node.Distance": "расстояние",
  "node.Length": "длина",

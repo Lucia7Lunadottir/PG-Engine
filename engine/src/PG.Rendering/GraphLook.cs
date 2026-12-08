@@ -104,16 +104,23 @@ public static class PgSkinLightKeys
     public static readonly ValueParameterKey<Vector4> PgScatter = ParameterKeys.NewValue<Vector4>();
 }
 
-/// <summary>Свет на коже: шейдер PgSkinLight вместо обычного.</summary>
-public sealed class SkinModel : MaterialFeature, IMaterialDiffuseModelFeature, IEquatable<SkinModel>
+public static class PgClothLightKeys
 {
-    public override void GenerateShader(MaterialGeneratorContext context) => context.AddShading(this).LightDependentSurface = new ShaderClassSource("PgSkinLight");
+    public static readonly ValueParameterKey<Vector4> PgFuzz = ParameterKeys.NewValue<Vector4>();
+}
 
-    public bool Equals(SkinModel? other) => other is not null;
+/// <summary>Свой свет вместо обычного: кожа (PgSkinLight), ткань (PgClothLight).</summary>
+public sealed class OwnLight : MaterialFeature, IMaterialDiffuseModelFeature, IEquatable<OwnLight>
+{
+    public string Shader { get; init; } = "";
 
-    public bool Equals(IMaterialShadingModelFeature? other) => other is SkinModel;
+    public override void GenerateShader(MaterialGeneratorContext context) => context.AddShading(this).LightDependentSurface = new ShaderClassSource(Shader);
 
-    public override bool Equals(object? other) => other is SkinModel;
+    public bool Equals(OwnLight? other) => other?.Shader == Shader;
 
-    public override int GetHashCode() => typeof(SkinModel).GetHashCode();
+    public bool Equals(IMaterialShadingModelFeature? other) => Equals(other as OwnLight);
+
+    public override bool Equals(object? other) => Equals(other as OwnLight);
+
+    public override int GetHashCode() => Shader.GetHashCode();
 }
