@@ -5,15 +5,16 @@ using Stride.Engine;
 
 namespace PG.Rendering.Mirrors;
 
-/// <summary>Гладкая плоская грань: точка, куда смотрит, её стороны и цвет.</summary>
-public readonly record struct Face(Vector3 Point, Vector3 Normal, Vector3 Along, Vector3 Up, Color3 Tint, float Worth);
+/// <summary>Гладкая плоская грань: точка, куда смотрит, её стороны и цвет. Matte — не зеркало, а тусклый металл или полировка.</summary>
+public readonly record struct Face(Vector3 Point, Vector3 Normal, Vector3 Along, Vector3 Up, Color3 Tint, float Worth, bool Matte);
 
 /// <summary>Ищет в сцене гладкие металлические предметы и следит, сдвинулось ли что-нибудь.</summary>
 public sealed class SmoothThings(SceneView view, AssetLibrary assets)
 {
-    private const float Glass = .15f, Smooth = .4f, Metal = .7f, HalfMetal = .5f;
+    private const float Glass = .15f, Smooth = .4f, Metal = .7f, HalfMetal = .5f, Dull = .5f, Trace = .15f;
 
-    private sealed record Wall(string Id, bool OnlyTop, Vector3 Size, Color3 Tint);
+    /// <summary>Shine — насколько заметно отражение, от 0 до 1.</summary>
+    private sealed record Wall(string Id, bool OnlyTop, Vector3 Size, Color3 Tint, bool Matte, float Shine);
 
     private readonly List<Wall> walls = [];
     private readonly List<string> others = [];
@@ -56,9 +57,14 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
             var shape = c.Text("Mesh", "Cube");
             bool model = c.Text("Model", "").Length > 0;
             var look = assets.Look(c.Text("Material", "")) ?? new MaterialLook { Color = c.Color("Color", System.Numerics.Vector3.One).ToColor(), Metallic = model ? 0 : c.Float("Metallic", 0), Roughness = c.Float("Roughness", .6f) };
-            if (look.Blend != "Opaque" || look.Graph is not null || look.Roughness > Smooth || look.Metallic < HalfMetal) continue;
-            if (!model && shape is "Cube" or "Plane" && look.Roughness <= Glass && look.Metallic >= Metal) walls.Add(new Wall(id, shape == "Plane", shape == "Plane" ? new(10, 0, 10) : Vector3.One, look.Color.ToLinear()));
-            else others.Add(id);
+            if (look.Blend != "Opaque" || look.Graph is not null) continue;
+            if (!model && shape is "Cube" or "Plane")
+            {
+                bool mirror = look.Roughness <= Glass && look.Metallic >= Metal;
+                if (look.Roughness <= Dull && look.Metallic >= Trace)
+                    walls.Add(new Wall(id, shape == "Plane", shape == "Plane" ? new(10, 0, 10) : Vector3.One, look.Color.ToLinear(), !mirror, mirror ? 1 : look.Metallic * (1 - look.Roughness)));
+            }
+            else if (look.Roughness <= Smooth && look.Metallic >= HalfMetal) others.Add(id);
         }
     }
 
@@ -96,7 +102,7 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
         var point = m.TranslationVector + Axis(axis) * (side / 2f);
         var to = eye - point;
         float away = to.Length(), facing = Vector3.Dot(to, normal);
-        return facing > .02f ? new Face(point, normal, along, up, wall.Tint, area * facing / (away * away * away + .1f)) : null;
+        return facing > .02f ? new Face(point, normal, along, up, wall.Tint, area * facing / (away * away * away + .1f) * wall.Shine, wall.Matte) : null;
     }
 
     /// <summary>Самые заметные неплоские предметы. Кто уже выбран, тот держится: иначе снимки прыгали бы с предмета на предмет.</summary>

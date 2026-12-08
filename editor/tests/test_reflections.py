@@ -46,3 +46,19 @@ def test_floor_reflects_the_sky(real, tmp_path):                 # noqa: F811
     assert smooth.lightness() > 60, smooth.name()                # раньше зеркало без неба было чёрным
     real.doc.patch("x", "scene", "s", ["components", "Sky", "Intensity"], .1)
     assert floor(shoot(real, OrbitCamera(), 4)).lightness() < smooth.lightness() * .7
+
+
+def edges(image):
+    """Самый резкий перепад красного поперёк отражения куба и сколько раз оно начинается заново."""
+    row = [image.pixelColor(x, 205).red() - image.pixelColor(x, 205).green() for x in range(100, 300)]
+    jumps = [abs(b - a) for a, b in zip(row, row[1:])]
+    middle = (max(row) + min(row)) / 2
+    return max(jumps), sum(a < middle <= b for a, b in zip(row, row[1:]))
+
+
+@built
+def test_rough_floor_blurs_instead_of_splitting(real, tmp_path):         # noqa: F811
+    """Шершавый пол размывает отражение; раньше оно распадалось на несколько копий."""
+    sharp, once = edges(mirror(real, tmp_path, .16, Reflections="Full"))
+    soft, again = edges(mirror(real, tmp_path, .4, Reflections="Full"))
+    assert once == again == 1 and soft < sharp * .6, (sharp, soft, once, again)

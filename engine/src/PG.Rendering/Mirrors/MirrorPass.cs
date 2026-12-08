@@ -3,6 +3,7 @@ using Stride.Engine;
 using Stride.Graphics;
 using Stride.Rendering;
 using Stride.Rendering.Compositing;
+using Stride.Rendering.Images;
 
 namespace PG.Rendering.Mirrors;
 
@@ -11,12 +12,19 @@ public sealed class MirrorPass(GraphicsDevice device, Scene scene, GraphicsCompo
 {
     private const float Skin = .01f;        // самой плоскости в снимке быть не должно
 
-    private Texture? picture;
+    private Texture? picture, soft, half;
+    private readonly ImageScaler shrink = new();
     private Matrix cut;
 
     public Texture Picture => picture ?? Device.GetSharedWhiteTexture();
 
     public Texture Blank => Device.GetSharedWhiteTexture();
+
+    /// <summary>Плоскость матовая: снимку нужны расстояния и уменьшенная копия для размытия.</summary>
+    public bool Matte { get; set; }
+
+    /// <summary>Снимок вчетверо меньше; null — ещё не нужен.</summary>
+    public Texture? Soft => Matte ? soft : null;
 
     /// <summary>Хоть раз нарисовано.</summary>
     public bool Drawn => picture is not null;
@@ -26,9 +34,10 @@ public sealed class MirrorPass(GraphicsDevice device, Scene scene, GraphicsCompo
         var commands = context.CommandList;
         if (picture is null || picture.Width != screen.Width || picture.Height != screen.Height || picture.Format != screen.Format)
             picture = Texture.New2D(Device, screen.Width, screen.Height, screen.Format, TextureFlags.ShaderResource | TextureFlags.RenderTarget);      // прежнюю уберёт сборщик мусора: она может ещё рисоваться
-        if (store.Foggy)
+        if (store.Foggy || Matte)
         {
             store.Run(context, screen, depth, picture, new Viewport(0, 0, picture.Width, picture.Height), Camera.ViewMatrix, cut, Matrix.Invert(Camera.ViewMatrix).TranslationVector, mirror: true);
+            if (Matte) Shrink(context);
             return;
         }
         using (context.PushRenderTargetsAndRestore())
@@ -37,6 +46,30 @@ public sealed class MirrorPass(GraphicsDevice device, Scene scene, GraphicsCompo
             commands.Copy(screen, picture);
         }
         commands.ResourceBarrierTransition(picture, BarrierLayout.ShaderResource);
+    }
+
+    private void Shrink(RenderDrawContext context)
+    {
+        using (context.PushRenderTargetsAndRestore())
+        {
+            Scale(context, picture!, half = Fit(half, 2));
+            Scale(context, half, soft = Fit(soft, 4));
+        }
+    }
+
+    private Texture Fit(Texture? now, int times)
+    {
+        int width = Math.Max(1, picture!.Width / times), height = Math.Max(1, picture.Height / times);
+        return now is not null && now.Width == width && now.Height == height && now.Format == picture.Format ? now
+            : Texture.New2D(Device, width, height, picture.Format, TextureFlags.ShaderResource | TextureFlags.RenderTarget);
+    }
+
+    private void Scale(RenderDrawContext context, Texture from, Texture to)
+    {
+        shrink.SetInput(from);
+        shrink.SetOutput(to);
+        shrink.Draw(context);
+        context.CommandList.ResourceBarrierTransition(to, BarrierLayout.ShaderResource);
     }
 
     /// <summary>Посмотреть на сцену из-за плоскости. Изображение получается перевёрнутым слева направо: иначе у моделей пропали бы лица и остались изнанки.</summary>

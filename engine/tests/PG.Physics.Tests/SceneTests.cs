@@ -7,6 +7,7 @@ using Xunit;
 namespace PG.Simulation.Tests;
 
 /// <summary>От файла сцены до физики: здесь 07.12 пряталась ошибка, которой не видели тесты самой физики.</summary>
+[Collection("World")]         // World.Current один на всех: вместе эти тесты мешали бы друг другу
 public sealed class SceneTests
 {
     private static World Load(string entities, LayerSet? layers = null)

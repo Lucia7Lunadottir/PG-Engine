@@ -44,6 +44,7 @@ public sealed class Mirrors
     private readonly SceneView view;
     private readonly SmoothThings things;
     private readonly List<Pane> panes = [];
+    private readonly SoftPanes soft = new();
     private readonly CapturePass capture;
     private readonly Spot[] spots = [new(), new()];
     private readonly List<Animation.CameraCone> cones = [];
@@ -53,7 +54,7 @@ public sealed class Mirrors
     {
         (this.view, things) = (view, new SmoothThings(view, assets));
         var store = new SideStore(((Animation.DepthKeepingEffects)forward.PostEffects).Inner.Fog);
-        for (int i = 0; i < 3; i++) panes.Add(MakePane(device, scene, new MirrorPass(device, scene, compositor, forward, store)));
+        for (int i = 0; i < SoftPanes.Most; i++) panes.Add(MakePane(device, scene, new MirrorPass(device, scene, compositor, forward, store)));
         capture = new CapturePass(device, scene, compositor, forward, store);
         var late = new SideFeature();
         foreach (SidePass pass in (SidePass[])[capture, .. panes.Select(p => p.Pass)])
@@ -109,6 +110,7 @@ public sealed class Mirrors
         ShowPanes(on ? things.Faces(camera, aspect, quality switch { "Full" => 3, "Half" => 2, _ => 1 }) : [], camera, aspect);
         ShowSpots(on ? things.Round(camera, aspect, spots.Select(s => s.Id), Bold) : [], quality switch { "Full" => 512, "Half" => 320, _ => 192 });
         Cones = cones.Count > 0 ? [.. cones] : null;
+        if (reflections.Enabled && Combine is { } combine) soft.Tell(combine.Parameters, panes[0].Pass.Blank, camera.VerticalFieldOfView, panes[0].Pass.Width, panes[0].Pass.Height);
     }
 
     // --- плоские ------------------------------------------------------------------------------------
@@ -117,15 +119,19 @@ public sealed class Mirrors
         for (int i = 0; i < panes.Count; i++)
         {
             var pane = panes[i];
-            if (pane.Surface.Enabled != i < faces.Count) pane.Surface.Enabled = i < faces.Count;
+            bool glass = i < faces.Count && !faces[i].Matte;           // матовой плоскости стекло не нужно: см. SoftPanes
+            if (pane.Surface.Enabled != glass) pane.Surface.Enabled = glass;
             pane.Pass.Enabled = false;
             if (i >= faces.Count)
             {
                 pane.Age = Longest;
+                soft.Use(i, null);
                 continue;
             }
             var face = faces[i];
             Place(pane, face);
+            if (pane.Pass.Matte != face.Matte) (pane.Pass.Matte, pane.Age) = (face.Matte, Longest);
+            soft.Use(i, face.Matte ? pane.Pass : null, face.Point, face.Normal);
             // смотрим оттуда же, и никто не сдвинулся — картинка прежняя
             bool same = pane.Pass.Drawn && pane.Seen == things.State && pane.Eye == camera.ViewMatrix && pane.Point == face.Point && pane.Normal == face.Normal && pane.Age++ < Longest;
             if (same) continue;

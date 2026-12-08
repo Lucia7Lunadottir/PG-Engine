@@ -72,13 +72,20 @@ shader PgCapture : Texturing
             far = clamp(dot(way * PgAround(which, way).a - from, ray), 0.05f, 2000);
         }
         float3 color = PgAround(which, way).rgb;
-        float wide = roughness * 0.35f;
-        if (wide > 0.01f)
+        float wide = roughness * roughness * 1.5f;
+        if (wide > 0.005f)
         {
             float3 side = normalize(cross(way, abs(way.y) < 0.9f ? float3(0, 1, 0) : float3(1, 0, 0)));
             float3 up = cross(side, way);
-            color += PgAround(which, way + side * wide).rgb + PgAround(which, way - side * wide).rgb + PgAround(which, way + up * wide).rgb + PgAround(which, way - up * wide).rgb;
-            color /= 5;
+            color = float3(0, 0, 0);
+            // точки по спирали: ровно заполняют круг. Пять точек крестом давали пять копий предмета вместо размытия
+            for (int i = 0; i < 32; i++)
+            {
+                float turn = i * 2.399963f;
+                float reach = sqrt((i + 0.5f) / 32.0f) * wide;
+                color += min(PgAround(which, way + (side * cos(turn) + up * sin(turn)) * reach).rgb, 20);
+            }
+            color /= 32;
         }
         return float4(color, spot.w);
     }

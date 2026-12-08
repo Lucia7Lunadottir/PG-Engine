@@ -1,0 +1,70 @@
+// Матовые плоскости: пол из тусклого металла, мокрый камень. Снимок сцены с той стороны размыт по шершавости. См. SoftPanes.cs.
+shader PgPanes : Texturing
+{
+    cbuffer PerDraw
+    {
+        stage float4 PgPane0;       // куда смотрит плоскость и где она
+        stage float4 PgPane1;
+        stage float4 PgPane2;
+        stage float4 PgPaneOn;      // какие плоскости есть; w — сколько точек экрана в одном радиане
+        stage float4 PgPaneTexel;   // размер точки экрана
+    }
+
+    rgroup PerDraw
+    {
+        stage Texture2D PgPaneSharp0;   // цвет и расстояние
+        stage Texture2D PgPaneSharp1;
+        stage Texture2D PgPaneSharp2;
+        stage Texture2D PgPaneSoft0;    // то же, вчетверо меньше
+        stage Texture2D PgPaneSoft1;
+        stage Texture2D PgPaneSoft2;
+    }
+
+    // Отражение размывается тем сильнее, чем шершавее плоскость и чем дальше от неё предмет: у самого касания оно чёткое.
+    float3 PgPaneBlur(Texture2D sharp, Texture2D soft, float2 uv, float away, float roughness)
+    {
+        float2 at = float2(1 - uv.x, uv.y);         // снимок перевёрнут слева направо
+        float4 center = sharp.SampleLevel(LinearSampler, at, 0);
+        float far = min(center.a, soft.SampleLevel(LinearSampler, at, 0).a);
+        float radius = min(roughness * roughness * 1.5f * max(far - away, 0) / max(far, 0.01f) * PgPaneOn.w, 90);
+        if (radius < 1)
+        {
+            return center.rgb;
+        }
+        // точки по спирали: ровно заполняют круг, поэтому копий не видно
+        float3 sum = float3(0, 0, 0);
+        for (int i = 0; i < 40; i++)
+        {
+            float turn = i * 2.399963f;
+            float2 place = at + float2(cos(turn), sin(turn)) * sqrt((i + 0.5f) / 40.0f) * radius * PgPaneTexel.xy;
+            float3 fine = sharp.SampleLevel(LinearSampler, place, 0).rgb;
+            float3 wide = soft.SampleLevel(LinearSampler, place, 0).rgb;
+            sum += min(lerp(fine, wide, saturate((radius - 4) / 8)), 20);
+        }
+        return sum / 40;
+    }
+
+    bool PgPaneHit(float4 pane, float3 place, float3 normal)
+    {
+        return abs(dot(pane.xyz, place) - pane.w) < 0.03f && dot(pane.xyz, normal) > 0.9f;
+    }
+
+    // Цвет отражения; a — есть ли оно в этом месте.
+    float4 PgPaneReflected(float2 uv, float3 place, float3 normal, float roughness, float3 eye)
+    {
+        float away = length(place - eye);
+        if (PgPaneOn.x > 0.5f && PgPaneHit(PgPane0, place, normal))
+        {
+            return float4(PgPaneBlur(PgPaneSharp0, PgPaneSoft0, uv, away, roughness), 1);
+        }
+        if (PgPaneOn.y > 0.5f && PgPaneHit(PgPane1, place, normal))
+        {
+            return float4(PgPaneBlur(PgPaneSharp1, PgPaneSoft1, uv, away, roughness), 1);
+        }
+        if (PgPaneOn.z > 0.5f && PgPaneHit(PgPane2, place, normal))
+        {
+            return float4(PgPaneBlur(PgPaneSharp2, PgPaneSoft2, uv, away, roughness), 1);
+        }
+        return float4(0, 0, 0, 0);
+    }
+};

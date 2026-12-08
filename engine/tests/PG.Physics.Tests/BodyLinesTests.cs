@@ -4,6 +4,7 @@ using Xunit;
 namespace PG.Simulation.Tests;
 
 /// <summary>Контур гизмо совпадает с телом, которое на самом деле построила физика: проверяем лучами снаружи.</summary>
+[Collection("World")]         // World.Current один на всех: вместе эти тесты мешали бы друг другу
 public sealed class BodyLinesTests
 {
     private static readonly SolidShape Wedge = new([new(0, 0, 0), new(2, 0, 0), new(0, 1, 0), new(0, 0, 3)], [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]);
