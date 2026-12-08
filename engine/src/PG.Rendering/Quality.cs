@@ -3,12 +3,12 @@ using PG.Core;
 namespace PG.Rendering;
 
 /// <summary>Качество картинки из окна «Настройки». Значения по умолчанию — те же, что в editor/pg_editor/data/settings.json.</summary>
-public sealed record Quality(string Antialiasing, string Shadows, bool Reflections, bool LiveLight, float Detail, float Grass, float Particles, bool HideBehindWalls)
+public sealed record Quality(string Antialiasing, string Shadows, bool Reflections, bool LiveLight, float Detail, float Grass, float Particles, bool HideBehindWalls, float ShadowsPerSecond)
 {
     /// <summary>Одно на весь движок.</summary>
     public static Quality Now { get; set; } = Read(new ComponentReader());
 
     public static Quality Read(ComponentReader c) => new(
         c.Text("Antialiasing", "X4"), c.Text("Shadows", "High"), c.Bool("Reflections", true), c.Bool("LiveLight", true),
-        Math.Clamp(c.Float("Detail", 1), .1f, 4), Math.Clamp(c.Float("Grass", 1), 0, 2), Math.Clamp(c.Float("Particles", 1), 0, 2), c.Bool("HideBehindWalls", true));
+        Math.Clamp(c.Float("Detail", 1), .1f, 4), Math.Clamp(c.Float("Grass", 1), 0, 2), Math.Clamp(c.Float("Particles", 1), 0, 2), c.Bool("HideBehindWalls", true), Math.Clamp(c.Float("ShadowsPerSecond", 60), 5, 1000));
 }

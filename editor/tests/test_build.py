@@ -64,6 +64,10 @@ def test_window_edits_settings(game, tmp_path):                  # noqa: F811
     window = game.builds.open()
     assert window.icon.use(tmp_path / "logo.png") and not window.icon.use("/etc/hostname")
     assert settings.load(tmp_path)["icon"] == "logo.png"
+    elsewhere = tmp_path.parent / "чужая.png"                    # картинка не из проекта сама копируется в него
+    png(elsewhere, (1, 2, 3))
+    assert window.icon.use(elsewhere) and window.icon.use(elsewhere) and settings.load(tmp_path)["icon"] == "Textures/чужая.png"
+    assert [p.name for p in (tmp_path / "Textures").iterdir() if p.suffix == ".png"] == ["чужая.png"]        # дважды не копируется
     window.name.setText("Пони")
     window.name.editingFinished.emit()
     window.boxes["fullscreen"].click()

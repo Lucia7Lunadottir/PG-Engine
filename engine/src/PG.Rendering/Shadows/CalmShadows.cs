@@ -1,0 +1,94 @@
+using System.Diagnostics;
+using System.Reflection;
+using Stride.Core.Mathematics;
+using Stride.Graphics;
+using Stride.Rendering;
+using Stride.Rendering.Lights;
+using Stride.Rendering.Shadows;
+using Datas = System.Collections.Generic.Dictionary<Stride.Rendering.RenderView, Stride.Rendering.Lights.ForwardLightingRenderFeature.RenderViewLightData>;
+
+namespace PG.Rendering.Shadows;
+
+/// <summary>
+/// Её идея: тень пересчитывается не каждый кадр, а с промежутком. Стоит между Stride и его картами теней: рисует их раз в Every миллисекунд,
+/// остальные кадры берёт готовые. Взглядам из отражений тоже отдаёт готовые: свои стоили бы ещё четырёх проходов по сцене каждому.
+/// </summary>
+public sealed class CalmShadows(ShadowMapRenderer inner) : IShadowMapRenderer
+{
+    private readonly Dictionary<RenderLight, LightShadowMapTexture> kept = [];
+    private readonly Stopwatch clock = Stopwatch.StartNew();
+    private RenderView? main;
+    private bool fresh, drawn;
+
+    /// <summary>Взгляды из отражений.</summary>
+    public HashSet<RenderView> Borrowers { get; } = [];
+
+    /// <summary>Не чаще, миллисекунд; 0 — каждый кадр.</summary>
+    public double Every { get; set; }
+
+    public RenderSystem RenderSystem
+    {
+        get => inner.RenderSystem;
+        set => inner.RenderSystem = value;
+    }
+
+    public HashSet<RenderView> RenderViewsWithShadows => inner.RenderViewsWithShadows;
+
+    public List<ILightShadowMapRenderer> Renderers => inner.Renderers;
+
+    public LightShadowMapTexture FindShadowMap(RenderView renderView, RenderLight light) =>
+        kept.GetValueOrDefault(light) is { } ready && (Borrowers.Contains(renderView) || renderView == main) ? ready : inner.FindShadowMap(renderView, light);
+
+    public void Collect(RenderContext context, Datas datas)
+    {
+        RenderViewsWithShadows.ExceptWith(Borrowers);
+        main = RenderViewsWithShadows.FirstOrDefault() ?? main;
+        drawn = false;
+        fresh = main is null || clock.Elapsed.TotalMilliseconds >= Every || !datas.TryGetValue(main, out var now) || now.VisibleLightsWithShadows.Exists(l => !kept.ContainsKey(l)) || kept.Count == 0;
+        if (fresh)
+        {
+            clock.Restart();
+            inner.Collect(context, datas);
+            kept.Clear();
+            if (main is not null && datas.TryGetValue(main, out var found))
+                foreach (var (light, map) in found.RenderLightsWithShadows)
+                {
+                    kept[light] = map;
+                    TellCenters(map);
+                }
+        }
+        foreach (var (view, data) in datas)
+        {
+            if (view != main && !Borrowers.Contains(view)) continue;
+            data.RenderLightsWithShadows.Clear();
+            foreach (var light in view == main ? data.VisibleLightsWithShadows : [.. data.VisibleLights])
+                if (kept.TryGetValue(light, out var map)) data.RenderLightsWithShadows[light] = map;
+        }
+    }
+
+    /// <summary>
+    /// Наш шейдер ShadowMapReceiverDirectional выбирает каскад по месту в мире, а не по глубине: она у отражений своя. Для этого ему нужны середины каскадов на карте.
+    /// Передаём их в DepthRange: он нужен Stride только для просвечивающей кожи, которой у нас нет.
+    /// </summary>
+    private static void TellCenters(LightShadowMapTexture map)
+    {
+        if (map.ShaderData is not { } data || map.Light is not LightDirectional) return;
+        const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        if (data.GetType().GetField("DepthRange", Any)?.GetValue(data) is not Vector2[] range || data.GetType().GetField("TextureCoords", Any)?.GetValue(data) is not Vector4[] coords) return;
+        for (int i = 0; i < Math.Min(range.Length, coords.Length); i++) range[i] = new((coords[i].X + coords[i].Z) / 2, (coords[i].Y + coords[i].W) / 2);
+    }
+
+    /// <summary>Зовёт каждый, кто рисует; сама карта одна на кадр.</summary>
+    public void Draw(RenderDrawContext drawContext)
+    {
+        if (!fresh || drawn || main is null) return;
+        drawn = true;
+        using (drawContext.RenderContext.PushRenderViewAndRestore(main)) inner.Draw(drawContext);
+    }
+
+    public void PrepareAtlasAsRenderTargets(CommandList commandList) => inner.PrepareAtlasAsRenderTargets(commandList);
+
+    public void PrepareAtlasAsShaderResourceViews(CommandList commandList) => inner.PrepareAtlasAsShaderResourceViews(commandList);
+
+    public void Flush(RenderDrawContext context) => inner.Flush(context);
+}

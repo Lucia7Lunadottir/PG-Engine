@@ -7,7 +7,7 @@ using Stride.Rendering.Compositing;
 namespace PG.Rendering.Mirrors;
 
 /// <summary>Сцена с той стороны гладкой плоскости: в ней есть и то, чего нет на экране.</summary>
-public sealed class MirrorPass(GraphicsDevice device, Scene scene, GraphicsCompositor compositor, ForwardRenderer main) : SidePass(device, scene, compositor, main)
+public sealed class MirrorPass(GraphicsDevice device, Scene scene, GraphicsCompositor compositor, ForwardRenderer main, SideStore store) : SidePass(device, scene, compositor, main)
 {
     private const float Skin = .01f;        // самой плоскости в снимке быть не должно
 
@@ -26,6 +26,11 @@ public sealed class MirrorPass(GraphicsDevice device, Scene scene, GraphicsCompo
         var commands = context.CommandList;
         if (picture is null || picture.Width != screen.Width || picture.Height != screen.Height || picture.Format != screen.Format)
             picture = Texture.New2D(Device, screen.Width, screen.Height, screen.Format, TextureFlags.ShaderResource | TextureFlags.RenderTarget);      // прежнюю уберёт сборщик мусора: она может ещё рисоваться
+        if (store.Foggy)
+        {
+            store.Run(context, screen, depth, picture, new Viewport(0, 0, picture.Width, picture.Height), Camera.ViewMatrix, cut, Matrix.Invert(Camera.ViewMatrix).TranslationVector, mirror: true);
+            return;
+        }
         using (context.PushRenderTargetsAndRestore())
         {
             commands.SetRenderTarget(null, null);

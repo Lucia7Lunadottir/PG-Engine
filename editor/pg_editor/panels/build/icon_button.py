@@ -1,4 +1,4 @@
-"""Значок игры: щёлкнуть и выбрать картинку проекта, или бросить её сюда."""
+"""Значок игры: щёлкнуть и выбрать картинку или бросить её сюда. Чужая картинка копируется в проект."""
 from pathlib import Path
 
 from PyQt6.QtCore import QSize, Qt, pyqtSignal
@@ -14,9 +14,10 @@ SIDE = 96
 class IconButton(QToolButton):
     edited = pyqtSignal(str)
 
-    def __init__(self, project, file):
+    def __init__(self, project, file, bring):
+        """bring(файл) -> он же внутри проекта."""
         super().__init__()
-        self.project, self.file = Path(project), file
+        self.project, self.file, self.bring = Path(project), file, bring
         self.setFixedSize(SIDE + 16, SIDE + 16)
         self.setAcceptDrops(True)
         call(self.setToolTip, tr("build.icon"))
@@ -32,11 +33,9 @@ class IconButton(QToolButton):
             self.setIcon(QIcon(picture.scaled(SIDE, SIDE, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)))
 
     def use(self, path):
-        """Картинка должна лежать в проекте: иначе на другом компьютере её не найти."""
-        path = Path(path).resolve()
-        if path.suffix.lower() != ".png" or not path.is_relative_to(self.project.resolve()):
+        if QPixmap(str(path)).isNull() or not (own := self.bring(path)):
             return False
-        self.file = path.relative_to(self.project.resolve()).as_posix()
+        self.file = Path(own).resolve().relative_to(self.project.resolve()).as_posix()
         self._show()
         self.edited.emit(self.file)
         return True
@@ -47,7 +46,7 @@ class IconButton(QToolButton):
         self.edited.emit("")
 
     def _choose(self):
-        path, _ = QFileDialog.getOpenFileName(self, str(tr("build.icon")), str(self.project), "PNG (*.png)")
+        path, _ = QFileDialog.getOpenFileName(self, str(tr("build.icon")), str(self.project / self.file), "PNG, JPG (*.png *.jpg *.jpeg *.bmp)")
         if path:
             self.use(path)
 
@@ -58,7 +57,7 @@ class IconButton(QToolButton):
             menu.popup(e.globalPos())
 
     def dragEnterEvent(self, e):
-        e.setAccepted(any(u.toLocalFile().lower().endswith(".png") for u in e.mimeData().urls()))
+        e.setAccepted(any(u.toLocalFile().lower().endswith((".png", ".jpg", ".jpeg", ".bmp")) for u in e.mimeData().urls()))
 
     def dropEvent(self, e):
         for url in e.mimeData().urls():

@@ -68,6 +68,8 @@ switch (args)
         return PlayerRun.Play(built, LoadBuilt(built.Code));
     case ["--player", var data] when PlayerSetup.Find(data) is { } built:
         return PlayerRun.Play(built, LoadBuilt(built.Code));
+    case ["--player", var data, "--bench"] when PlayerSetup.Find(data) is { } built:
+        return PlayerRun.Bench(built, LoadBuilt(built.Code));
     case ["--player", var data, "--check"] when PlayerSetup.Find(data) is { } built:
         return PlayerRun.Check(built, LoadBuilt(built.Code));
     case [var frame]:

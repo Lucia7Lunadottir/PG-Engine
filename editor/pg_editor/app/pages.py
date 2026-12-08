@@ -70,7 +70,9 @@ class PageActions(QObject):
         """Бросили картинку на холст: новый Image её размера."""
         if not self.workspace.project:
             return self.workspace.explain("assets.no_project")
-        path, picture = Path(path).resolve(), QImage(path)
+        if path is None:                    # скопировать в проект не вышло, об этом уже сказано
+            return
+        path, picture = Path(path).resolve(), QImage(str(path))
         if not path.is_relative_to(self.project) or picture.isNull():
             return
         w, h = float(picture.width()), float(picture.height())

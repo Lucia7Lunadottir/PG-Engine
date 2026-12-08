@@ -40,6 +40,8 @@ ENGINE = """<Project>
   <!-- Где лежит движок на этом компьютере. Переписывается при каждой сборке. -->
   <ItemGroup>
     <Using Include="PG" />
+    <!-- Random — наш, как в Unity; тот, что в .NET, — System.Random -->
+    <Using Include="PG.Random" Alias="Random" />
     <Using Include="System.Numerics" />
     <Reference Include="{folder}/PG.Game.dll" Private="false" />
     <Reference Include="{folder}/PG.Core.dll" Private="false" />

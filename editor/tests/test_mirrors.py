@@ -97,3 +97,21 @@ def test_two_mirrors_at_once(real):                              # noqa: F811
     real.doc.patch("x", "scene", "c", ["components", "Transform", "Position"], [0, 0, 14])
     both = reds(shoot(real, camera, 12))
     assert any(x < 190 for x in both) and any(x > 210 for x in both), sorted(set(both))
+
+
+@built
+@pytest.mark.parametrize("mesh", ["Cube", "Sphere"])
+def test_fog_is_in_the_reflection(real, mesh):                   # noqa: F811
+    """Красный туман: без него в зеркале красного нет, с ним дальнее небо в зеркале краснеет сильнее, чем сама близкая стена."""
+    camera = stage(real, "Half")
+    real.doc.edit("x", "scene", {"c": None})
+    real.doc.patch("x", "scene", "w", ["components", "MeshRenderer", "Mesh"], mesh)
+    if mesh == "Sphere":
+        real.doc.patch("x", "scene", "w", ["components", "Transform", "Scale"], [8, 8, 8])
+    clean = shoot(real, camera, 20).pixelColor(200, 150)
+    fog = presets.make(real.doc, "fog")
+    fog["components"]["VolumetricFog"].update(Color="#ff0000", Density=.02, Start=0.0)
+    real.doc.edit("x", "scene", {"fog": fog})
+    shown = shoot(real, camera, 20).pixelColor(200, 150)
+    # сама стена в 8–11 метрах: одного тумана перед ней хватило бы на пятую часть красного
+    assert clean.red() - clean.green() < 30 and shown.red() - shown.green() > 150, (clean.name(), shown.name())

@@ -78,6 +78,38 @@ public static class PlayerRun
         }
     }
 
+    /// <summary>Замер скорости без окна: сколько длится кадр, пока камера крутится. Ответ — в stderr.</summary>
+    public static int Bench(PlayerSetup setup, GameCode code)
+    {
+        const int Warm = 300, Count = 600;
+        ProjectFolders.UserFolder = Path.Combine(Path.GetTempPath(), "pg-bench");
+        var messages = new PlayerMessages(setup, null);
+        using var game = new PlayGame(messages, null, code, preview: false);
+        messages.Game = game;
+        var times = new List<double>();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var busy = TimeSpan.Zero;
+        int frame = 0;
+        messages.Going = () =>
+        {
+            if (++frame > Warm) times.Add(clock.Elapsed.TotalMilliseconds);
+            else busy = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
+            clock.Restart();
+            messages.Turn(2);
+            if (frame == Warm) messages.Measure();
+            return frame < Warm + Count;
+        };
+        var size = (Environment.GetEnvironmentVariable("PG_BENCH") ?? "1920x1080").Split('x');
+        (game.GraphicsDeviceManager.PreferredBackBufferWidth, game.GraphicsDeviceManager.PreferredBackBufferHeight) = (int.Parse(size[0]), int.Parse(size[1]));
+        game.Run(new GameContextHeadless(int.Parse(size[0]), int.Parse(size[1])));
+        busy = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - busy;
+        times.Sort();
+        Console.Error.WriteLine(FormattableString.Invariant($"bench: {times.Average():0.00} ms, median {times[times.Count / 2]:0.00}, slow {times[times.Count * 99 / 100]:0.00}, fps {1000 / times.Average():0}, cpu {busy.TotalMilliseconds / times.Count:0.00}"));
+        if (messages.Profile.ValueKind == System.Text.Json.JsonValueKind.Object)
+            Console.Error.WriteLine("parts: " + string.Join(", ", messages.Profile.EnumerateObject().OrderByDescending(p => p.Value[0].GetSingle()).Select(p => FormattableString.Invariant($"{p.Name} {p.Value[0].GetSingle():0.00}"))));
+        return 0;
+    }
+
     private static void Prepare(PlayerSetup setup)
     {
         ProjectFolders.UserFolder = setup.User;

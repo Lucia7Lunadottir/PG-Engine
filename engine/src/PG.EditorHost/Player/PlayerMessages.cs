@@ -33,6 +33,12 @@ public sealed class PlayerMessages(PlayerSetup setup, PlayerWindow? window) : Me
 
     public bool Failed { get; private set; }
 
+    /// <summary>Последний отчёт профайлера: часть кадра — [в среднем, худший раз].</summary>
+    public JsonElement Profile { get; private set; }
+
+    /// <summary>Включить профайлер.</summary>
+    public void Measure() => waiting.Enqueue(JsonSerializer.SerializeToElement(new { type = "profile", on = true }));
+
     public override JsonElement? Take()
     {
         if (waiting.TryDequeue(out var first)) return first;
@@ -42,6 +48,9 @@ public sealed class PlayerMessages(PlayerSetup setup, PlayerWindow? window) : Me
         waiting.Enqueue(Frame());
         return waiting.Dequeue();
     }
+
+    /// <summary>Повернуть камеру, будто мышью.</summary>
+    public void Turn(float by) => waiting.Enqueue(JsonSerializer.SerializeToElement(new { type = "input", pressed = Array.Empty<string>(), dx = by, dy = 0f }));
 
     private JsonElement Frame()
     {
@@ -53,6 +62,7 @@ public sealed class PlayerMessages(PlayerSetup setup, PlayerWindow? window) : Me
     public override void Send(object message)
     {
         var json = JsonSerializer.SerializeToElement(message);
+        if (json.GetProperty("type").GetString() == "profile") Profile = json.GetProperty("parts");
         if (json.GetProperty("type").GetString() != "error") return;        // остальное интересно только редактору
         Failed = true;
         Console.Error.WriteLine($"error: {(json.TryGetProperty("key", out var key) ? key + " " : "")}{(json.TryGetProperty("text", out var text) ? text : "")}");

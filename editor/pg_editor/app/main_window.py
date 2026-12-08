@@ -62,7 +62,7 @@ class MainWindow(QMainWindow):
         self.resize(1500, 920)
         self._build_tabs()
         self._build_docks()
-        self.assets = AssetActions(self.doc, self.workspace, self.viewport)
+        self.assets = self.inspector.assets = AssetActions(self.doc, self.workspace, self.viewport)
         self.play = PlayController(self.doc, self.workspace, self.game_view, preview=self.engine is not None)
         self.clips = AnimationActions(self.doc, self.workspace, self.animation, self.viewport, self.engine)
         FieldKeys(self.inspector).wanted.connect(self.clips.key_field)
@@ -130,7 +130,7 @@ class MainWindow(QMainWindow):
         for moment in (self.tabs.currentChanged, self.ui_page.stack.currentChanged):
             moment.connect(lambda _i: self.properties.setCurrentIndex(1 if self.tabs.currentWidget() is self.ui_page and self.ui_page.stack.currentIndex() else 0))
         self.workspace.project_opened.connect(self.files.set_root)
-        self.ui_page.view.picture_dropped.connect(self.pages.drop_picture)
+        self.ui_page.view.picture_dropped.connect(lambda path, x, y: self.pages.drop_picture(self.assets.bring(path), x, y))
         self.inspector.layers_wanted.connect(self.show_layers)
         self.inspector.file_wanted.connect(lambda key: self.assets.open_settings(Path(self.workspace.project) / key))
         self.console.open_code.connect(self._open_place)

@@ -28,8 +28,11 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
     {
         Find();
         var now = new HashCode();
-        foreach (var (id, _) in view.Records.With("MeshRenderer"))
+        foreach (var component in (string[])["VolumetricFog", "Sky", "Light", "LightProbes"])
+            foreach (var (_, record) in view.Records.With(component)) now.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(record));
+        foreach (var (id, record) in view.Records.With("MeshRenderer"))
         {
+            now.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(record));        // записи не меняются, а заменяются: новая — значит, что-то поправили
             if (view.Find(id) is not { } entity) continue;
             now.Add(entity.Transform.Position);
             now.Add(entity.Transform.Rotation);

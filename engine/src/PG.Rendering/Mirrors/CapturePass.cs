@@ -3,7 +3,6 @@ using Stride.Engine;
 using Stride.Graphics;
 using Stride.Rendering;
 using Stride.Rendering.Compositing;
-using Stride.Rendering.Images;
 
 namespace PG.Rendering.Mirrors;
 
@@ -15,13 +14,6 @@ public static class PgCaptureKeys
     public static readonly ValueParameterKey<Vector4> PgSpotSize = ParameterKeys.NewValue<Vector4>();
     public static readonly ObjectParameterKey<Texture> PgAround0 = ParameterKeys.NewObject<Texture>();
     public static readonly ObjectParameterKey<Texture> PgAround1 = ParameterKeys.NewObject<Texture>();
-}
-
-/// <summary>Поля шейдера PgCaptureStore.</summary>
-public static class PgCaptureStoreKeys
-{
-    public static readonly ValueParameterKey<Matrix> PgBack = ParameterKeys.NewValue<Matrix>();
-    public static readonly ValueParameterKey<Vector4> PgFrom = ParameterKeys.NewValue<Vector4>();
 }
 
 /// <summary>Один снимок окружения: шесть сторон вокруг точки на одной картинке, 3 на 2.</summary>
@@ -51,7 +43,7 @@ public sealed class Spot
 }
 
 /// <summary>Снимает по одной стороне за кадр.</summary>
-public sealed class CapturePass(GraphicsDevice device, Scene scene, GraphicsCompositor compositor, ForwardRenderer main) : SidePass(device, scene, compositor, main)
+public sealed class CapturePass(GraphicsDevice device, Scene scene, GraphicsCompositor compositor, ForwardRenderer main, SideStore store) : SidePass(device, scene, compositor, main)
 {
     private const float Near = .05f, Far = 1000;
 
@@ -59,7 +51,6 @@ public sealed class CapturePass(GraphicsDevice device, Scene scene, GraphicsComp
     private static readonly (Vector3 Ahead, Vector3 Up)[] Sides =
         [(Vector3.UnitX, Vector3.UnitY), (-Vector3.UnitX, Vector3.UnitY), (Vector3.UnitY, Vector3.UnitZ), (-Vector3.UnitY, Vector3.UnitZ), (Vector3.UnitZ, Vector3.UnitY), (-Vector3.UnitZ, Vector3.UnitY)];
 
-    private ImageEffectShader? store;
     private Spot? spot;
 
     public Animation.CameraCone Look(Spot at, int side)
@@ -83,20 +74,8 @@ public sealed class CapturePass(GraphicsDevice device, Scene scene, GraphicsComp
     protected override void Ready(RenderDrawContext context, Texture screen, Texture? depth)
     {
         if (spot?.Picture is not { } picture) return;
-        store ??= new ImageEffectShader("PgCaptureStore") { DepthStencilState = DepthStencilStates.None };
-        bool deep = depth is { IsMultiSampled: false, IsShaderResource: true };
-        store.Parameters.Set(PgCaptureStoreKeys.PgBack, Matrix.Invert(Camera.ViewMatrix * Camera.ProjectionMatrix));
-        store.Parameters.Set(PgCaptureStoreKeys.PgFrom, new Vector4(spot.Center, deep ? 1 : 0));
-        store.SetInput(0, screen);
-        if (deep) store.SetInput(1, depth);
         int side = picture.Height / 2;
-        using (context.PushRenderTargetsAndRestore())
-        {
-            store.SetViewport(new Viewport(spot.Next % Spot.Columns * side, spot.Next / Spot.Columns * side, side, side));
-            store.SetOutput(picture);
-            store.Draw(context);
-        }
-        context.CommandList.ResourceBarrierTransition(picture, BarrierLayout.ShaderResource);
+        store.Run(context, screen, depth, picture, new Viewport(spot.Next % Spot.Columns * side, spot.Next / Spot.Columns * side, side, side), Camera.ViewMatrix, Camera.ProjectionMatrix, spot.Center, mirror: false);
         spot.Next = (spot.Next + 1) % Spot.Faces;
         spot.Done = Math.Min(Spot.Faces, spot.Done + 1);
         spot.Calm++;

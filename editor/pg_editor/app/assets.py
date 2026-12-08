@@ -1,5 +1,6 @@
 """Файлы проекта в сцене: модели, материалы, картинки. Перетаскивание откуда угодно."""
 from pathlib import Path
+import filecmp
 import shutil
 
 from PyQt6.QtCore import QObject, pyqtSignal
@@ -41,12 +42,17 @@ class AssetActions(QObject):
     # --- снаружи — в проект -------------------------------------------------------------
     def bring(self, path, folder=None):
         """Файл проекта: свой — как есть, чужой — копия. None, если скопировать не вышло."""
+        if not self.workspace.project:
+            return self.workspace.explain("assets.no_project")
         path, project = Path(path), Path(self.workspace.project)
         if path.resolve().is_relative_to(project.resolve()):
             return path
         home = Path(folder) if folder else project / HOMES.get(path.suffix.lower(), "")
         try:
             home.mkdir(parents=True, exist_ok=True)
+            same = home / path.name
+            if folder is None and same.is_file() and filecmp.cmp(path, same, shallow=False):
+                return same                     # этот файл уже приносили
             target = free_path(home, path.stem, path.suffix)
             shutil.copy2(path, target)
         except OSError as error:

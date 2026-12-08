@@ -37,7 +37,7 @@ public sealed class Navigator : INavigation, IDisposable
     private readonly Dictionary<(int, int), List<int>> cells = [];
     private readonly Stack<List<int>> spare = new();
     private readonly List<(Vector3 At, float Radius)> things = [];
-    private readonly Random random = new();
+    private readonly System.Random random = new();
     private Walker[] walkers = [];
     private int count, frame;
     private NavMap? map;

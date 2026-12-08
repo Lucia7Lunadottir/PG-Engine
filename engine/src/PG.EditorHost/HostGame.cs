@@ -23,6 +23,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
     private TerrainView lands = null!;
     private GrassView grass = null!;
     private PG.Rendering.Mirrors.Mirrors mirrors = null!;
+    private PG.Rendering.Shadows.CalmShadows shadows = null!;
     private ParticleView particles = null!;
 
     protected ParticleView ParticleSystems => particles;
@@ -223,6 +224,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
                     FollowLight();
                     lands.Update(eye, Camera.VerticalFieldOfView, back.Height);
                     faces.Update();
+                    shadows.Every = Alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие
                     mirrors.Update(Camera, (float)back.Width / back.Height, Alive);
                     if (mirrors.Unfinished) Messages.Send(new { type = "again" });
                     batches.Collect(new PG.Rendering.Animation.CameraCone(Camera.ViewMatrix, Camera.VerticalFieldOfView, (float)back.Width / back.Height, Camera.FarClipPlane) { Others = mirrors.Cones });
@@ -501,7 +503,8 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
         var forward = (ForwardRenderer)compositor.SingleView;
         forward.PostEffects = new PG.Rendering.Animation.DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, Assets.Materials.Screen);
         foreach (var feature in compositor.RenderFeatures.OfType<PG.Rendering.Animation.IndirectMeshFeature>()) feature.Screen = Assets.Materials.Screen;
-        mirrors = new PG.Rendering.Mirrors.Mirrors(GraphicsDevice, Scene, SceneView, Assets, compositor, forward, occlusion);
+        shadows = UseCalmShadows(compositor);
+        mirrors = new PG.Rendering.Mirrors.Mirrors(GraphicsDevice, Scene, SceneView, Assets, compositor, forward, occlusion, shadows);
         forward.LightShafts = new Stride.Rendering.Images.LightShafts();
         Camera.Slot = compositor.Cameras[0].ToSlotId();
         SceneView.UseWorldViews(
@@ -510,6 +513,15 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
             new PostProcessingView(forward),
             new LampShadowLimit(Scene),
         ]);
+    }
+
+    /// <summary>Тени считаем не каждый кадр.</summary>
+    private static PG.Rendering.Shadows.CalmShadows UseCalmShadows(GraphicsCompositor compositor)
+    {
+        PG.Rendering.Shadows.CalmShadows? calm = null;
+        foreach (var lighting in compositor.RenderFeatures.OfType<Stride.Rendering.MeshRenderFeature>().SelectMany(f => f.RenderFeatures).OfType<Stride.Rendering.Lights.ForwardLightingRenderFeature>())
+            if (lighting.ShadowMapRenderer is Stride.Rendering.Shadows.ShadowMapRenderer usual) lighting.ShadowMapRenderer = calm = new(usual);
+        return calm ?? throw new InvalidOperationException("no shadow renderer");
     }
 
     /// <summary>Сколько объектов в игре.</summary>

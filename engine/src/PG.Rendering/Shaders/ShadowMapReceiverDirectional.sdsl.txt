@@ -1,0 +1,84 @@
+// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
+// Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
+namespace Stride.Rendering.Shadows
+{
+    /// <summary>
+    /// Selects the shadow map and computes the shadow factor.
+    /// </summary>
+    /// <remarks>
+    /// TCascadeCount: Number of cascades.
+    /// TCascadeDebug: Flag to enable debug mode (1 color per cascade).
+    /// </remarks>
+    internal shader ShadowMapReceiverDirectional<int TCascadeCount,
+                                                 int TLightCount,
+                                                 bool TBlendCascades,
+                                                 bool TDepthRangeAuto,
+                                                 bool TCascadeDebug,
+                                                 bool TComputeTransmittance> :
+        ShadowMapReceiverBase<PerView.Lighting, TCascadeCount, TLightCount>,
+        Transformation  // Required for "WorldInverseTranspose".
+    {
+        cbuffer PerView.Lighting // TODO: Use a proper cbuffer for this?
+        {
+            float CascadeDepthSplits[TCascadeCount * TLightCount];
+        };
+
+        override float3 ComputeShadow(float3 position, int lightIndex)
+        {
+            int cascadeIndexBase = lightIndex * TCascadeCount;
+            float3 shadow = 1.0;
+            float tempThickness = 999.0;
+            float3 shadowPosition = position.xyz;
+            shadowPosition += GetShadowPositionOffset(OffsetScales[lightIndex], streams.NdotL, streams.normalWS);
+
+            // PG Engine: каскад — самый подробный из тех, в которые попадает точка. По глубине, как в Stride, нельзя:
+            // у отражений она своя, а карта бывает с прошлых кадров. Середины каскадов на карте — в DepthRanges, см. CalmShadows.cs
+            int cascadeIndex = TCascadeCount;
+            float edge = 2;
+            [unroll]
+            for (int i = TCascadeCount - 1; i >= 0; i--)
+            {
+                float4x4 toMap = WorldToShadowCascadeUV[cascadeIndexBase + i];
+                float3 at = mul(float4(position, 1), toMap).xyz;
+                float across = length(float3(toMap[0][0], toMap[1][0], toMap[2][0]));
+                float along = length(float3(toMap[0][2], toMap[1][2], toMap[2][2]));
+                float2 far = abs(at.xy - DepthRanges[cascadeIndexBase + i]) * 2 * along / max(across, 1e-9);
+                float out_ = max(far.x, far.y);
+                [flatten]
+                if (out_ < 0.97 && at.z > 0 && at.z < 1)
+                {
+                    cascadeIndex = i;
+                    edge = out_;
+                }
+            }
+            if (cascadeIndex < TCascadeCount)
+            {
+                shadow = ComputeShadowFromCascade(shadowPosition, cascadeIndex, lightIndex);
+                // у края каскада тень плавно переходит в следующий, у края последнего — исчезает
+                float fade = smoothstep(0.82, 0.97, edge);
+                if (fade > 0)
+                {
+                    float3 next = 1.0;
+                    if (cascadeIndex < TCascadeCount - 1)
+                    {
+                        next = ComputeShadowFromCascade(shadowPosition, cascadeIndex + 1, lightIndex);
+                    }
+                    shadow = lerp(shadow, next, fade);
+                }
+            }
+
+            streams.thicknessWS = tempThickness;
+            
+            // Output the shadow color
+            if (TCascadeDebug)
+            {
+                //// Display Cascade with colors in debug mode
+                ////                                   GREEN          BLUE           PURPLE         RED            WHITE           
+                static const float3 colors[5] = { float3(0,1,0), float3(0,0,1), float3(1,0,1), float3(1,0,0), float3(1,1,1)};
+                return colors[cascadeIndex] * shadow;
+            }
+
+            return shadow;
+        }
+    };
+}

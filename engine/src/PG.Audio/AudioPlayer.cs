@@ -22,7 +22,7 @@ public sealed unsafe class AudioPlayer : IAudio, IDisposable
     private readonly List<(Voice Voice, string Group)> shots = [];
     private readonly Dictionary<string, Voice> kept = [];       // держат файл в памяти, сами не играют
     private readonly HashSet<string> missing = [];
-    private readonly Random random = new();
+    private readonly System.Random random = new();
     private readonly AudioZones zones;
     private readonly AudioWalls walls;
     private AudioDevice? device;

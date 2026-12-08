@@ -1,19 +1,45 @@
-// Кладёт в снимок цвет и расстояние до того, что видно.
+// Принимает взгляд со стороны: добавляет туман и, для снимков окружения, расстояние до того, что видно. См. SideStore.cs.
 shader PgCaptureStore : ImageEffectShader
 {
     stage float4x4 PgBack;
-    stage float4 PgFrom;        // откуда снято; 0 — глубину прочитать нельзя
+    stage float4x4 PgEye;
+    stage float4 PgFrom;        // откуда снято; 1 — глубину прочитать можно
+    stage float4 PgFog;         // цвет и густота; 0 — тумана нет
+    stage float4 PgFogMore;     // откуда начинается; 1 — небо не трогать; 1 — это зеркало
+
+    float3 Place(float2 uv, float depth)
+    {
+        float4 at = mul(float4(uv * float2(2, -2) + float2(-1, 1), depth, 1), PgBack);
+        return at.xyz / at.w;
+    }
+
+    float Deep(float3 at)
+    {
+        return -mul(float4(at, 1), PgEye).z;
+    }
+
+    float Clear(float far)
+    {
+        return saturate(exp(-(far - PgFogMore.x) * PgFog.w));
+    }
 
     stage override float4 Shading()
     {
-        float3 color = Texture0.SampleLevel(PointSampler, streams.TexCoord, 0).rgb;
-        float far = 30;
-        if (PgFrom.w > 0.5f)
+        float2 uv = streams.TexCoord;
+        float3 color = min(Texture0.SampleLevel(PointSampler, uv, 0).rgb, 60);
+        if (PgFrom.w < 0.5f)
         {
-            float depth = Texture1.SampleLevel(PointSampler, streams.TexCoord, 0).r;
-            float4 at = mul(float4(streams.TexCoord * float2(2, -2) + float2(-1, 1), depth, 1), PgBack);
-            far = min(length(at.xyz / at.w - PgFrom.xyz), 2000);
+            return float4(color, 30);
         }
-        return float4(min(color, 60), far);
+        float depth = Texture1.SampleLevel(PointSampler, uv, 0).r;
+        float3 at = Place(uv, depth);
+        float far = min(length(at - PgFrom.xyz), 2000);
+        if (PgFog.w > 0 && (PgFogMore.y < 0.5f || depth < 1))
+        {
+            // до зеркала туман добавит сам кадр, здесь — только то, что за ним. Ближняя граница взгляда и есть зеркало
+            float left = PgFogMore.z > 0.5f ? Clear(Deep(at)) / max(Clear(Deep(Place(uv, 0))), 0.0001f) : saturate(exp(-far * PgFog.w));
+            color = lerp(PgFog.rgb, color, saturate(left));
+        }
+        return float4(color, far);
     }
 };

@@ -81,13 +81,24 @@ class ReferenceEditor(QWidget):
             event.accept()                      # иначе Delete удалил бы объект сцены
             return True
         if event.type() in (QEvent.Type.DragEnter, QEvent.Type.DragMove, QEvent.Type.Drop) and self.context:
-            value = self.dropped(event.mimeData())
+            value, outside = self.dropped(event.mimeData()), self.foreign(event.mimeData())
             event.setDropAction(Qt.DropAction.CopyAction)       # исходное остаётся на месте
-            event.setAccepted(value is not None)
-            if event.type() == QEvent.Type.Drop and value is not None:
-                self.edited.emit(value)
+            event.setAccepted(value is not None or outside is not None)
+            if event.type() == QEvent.Type.Drop:
+                value = self._bring(outside) if value is None and outside else value
+                if value is not None:
+                    self.edited.emit(value)
             return True
         return super().eventFilter(watched, event)
+
+    def foreign(self, _mime):
+        """Подходящий файл не из проекта: его скопируем к себе, как Unity. None — такого нет."""
+        return None
+
+    def _bring(self, path):
+        assets = getattr(self.context, "assets", None)
+        copy = assets.bring(path) if assets else None
+        return Path(copy).resolve().relative_to(Path(self.context.project).resolve()).as_posix() if copy else None
 
     def file_from(self, mime):
         """Первый брошенный файл внутри проекта."""
@@ -133,6 +144,9 @@ class FileEditor(ReferenceEditor):
     def dropped(self, mime):
         path, key = self.file_from(mime)
         return key if path and path.suffix[1:].lower() in self.field.options else None
+
+    def foreign(self, mime):
+        return next((Path(u.toLocalFile()) for u in mime.urls() if Path(u.toLocalFile()).is_file() and Path(u.toLocalFile()).suffix[1:].lower() in self.field.options), None) if self.context.project else None
 
 
 class ClipEditor(ReferenceEditor):

@@ -314,3 +314,24 @@ def test_model_is_found_when_folder_ends_with_slash(real, tmp_path, painted_glb)
     real.model.connect(told.append)
     show(real, f"{tmp_path}/", Model="Models/Pony.glb")
     assert told
+
+
+def test_file_from_outside_is_copied_when_dropped_on_a_field(win, tmp_path):
+    """Как в Unity: бросили на поле файл с рабочего стола — он лёг в проект, а в поле путь внутри проекта."""
+    from PyQt6.QtCore import QEvent, QMimeData, QPointF, Qt, QUrl
+    from PyQt6.QtGui import QDragMoveEvent, QDropEvent
+    from pg_editor.core import presets
+    home = tmp_path / "project"
+    home.mkdir()
+    win.workspace.make_project(home)
+    png(tmp_path / "far.png", (9, 9, 9))
+    item = presets.create(win.doc, "ui_image")
+    editor = next(e for p, e in win.inspector.editors if p[-1] == "Sprite")
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(tmp_path / "far.png"))])
+    arguments = QPointF(5, 5), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+    move = QDragMoveEvent(QPointF(5, 5).toPoint(), *arguments[1:])
+    editor.eventFilter(editor.button, move)
+    assert move.isAccepted() and not list(home.rglob("far.png"))          # пока только несут, ничего не копируется
+    editor.eventFilter(editor.button, QDropEvent(*arguments, QEvent.Type.Drop))
+    assert win.doc.data["scene"][item]["components"]["Image"]["Sprite"] == "Textures/far.png" and (home / "Textures/far.png").exists()

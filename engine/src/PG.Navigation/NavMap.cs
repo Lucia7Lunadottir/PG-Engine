@@ -92,7 +92,7 @@ public sealed class NavMap
         return whole && Vector3.Distance(end.At, to) < 4;
     }
 
-    public Vector3? Random(Vector3 center, float radius, Random random)
+    public Vector3? Random(Vector3 center, float radius, System.Random random)
     {
         if (Nearest(center, 4) is not { } start) return null;
         Span<long> polygons = stackalloc long[MostPolygons];

@@ -77,7 +77,7 @@ public class SidePass
     {
         (Device, this.main) = (device, main);
         own = new ForwardRenderer { Clear = main.Clear, OpaqueRenderStage = main.OpaqueRenderStage, TransparentRenderStage = main.TransparentRenderStage, PostEffects = new Keeper(main.PostEffects, this) };
-        foreach (var stage in main.ShadowMapRenderStages) own.ShadowMapRenderStages.Add(stage);
+        foreach (var stage in main.ShadowMapRenderStages) own.ShadowMapRenderStages.Add(stage);        // сами тени — готовые: CalmShadows
         var slot = new SceneCameraSlot();
         compositor.Cameras.Add(slot);
         camera = new SceneCameraRenderer { Camera = slot, Child = own, RenderMask = RenderGroupMask.All & ~(RenderGroupMask)(1u << (int)Glass) };
@@ -112,7 +112,7 @@ public class SidePass
         color?.Dispose();
         depth?.Dispose();
         color = Texture.New2D(Device, Width, Height, PixelFormat.R8G8B8A8_UNorm_SRgb, TextureFlags.RenderTarget | TextureFlags.ShaderResource);
-        depth = Texture.New2D(Device, Width, Height, PixelFormat.D24_UNorm_S8_UInt, TextureFlags.DepthStencil);
+        depth = Texture.New2D(Device, Width, Height, PixelFormat.D24_UNorm_S8_UInt, TextureFlags.DepthStencil | TextureFlags.ShaderResource);
     }
 
     /// <summary>Картинка готова; она общая, после выхода её займут другие.</summary>

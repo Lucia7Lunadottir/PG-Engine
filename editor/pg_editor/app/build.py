@@ -46,7 +46,7 @@ class BuildActions(QObject):
             return self.workspace.explain("assets.no_project")
         if self.shown is None:
             project = self.workspace.project
-            self.shown = BuildWindow(settings.load(project), settings.all_scenes(project), project, self.window)
+            self.shown = BuildWindow(settings.load(project), settings.all_scenes(project), project, self.window.assets.bring, self.window)
             self.shown.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
             self.shown.changed.connect(self._save)
             self.shown.build_wanted.connect(self.start)

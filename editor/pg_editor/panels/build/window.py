@@ -14,13 +14,14 @@ class BuildWindow(QDialog):
     stop_wanted = pyqtSignal()
     folder_wanted = pyqtSignal()
 
-    def __init__(self, values, scenes, project, parent=None):
+    def __init__(self, values, scenes, project, bring, parent=None):
+        """bring(файл) -> он же внутри проекта: для значка."""
         super().__init__(parent)
         self.values = dict(values)
         call(self.setWindowTitle, tr("build.title"))
         self.resize(640, 760)
         self.name, self.company, self.version, self.folder = (QLineEdit(values[k]) for k in ("name", "company", "version", "folder"))
-        self.icon, self.scenes, self.sizes = IconButton(project, values["icon"]), SceneList(), QComboBox()
+        self.icon, self.scenes, self.sizes = IconButton(project, values["icon"], bring), SceneList(), QComboBox()
         self.boxes = {key: QCheckBox() for key in ("fullscreen", "background", "vsync", "protect")}
         self.bar, self.status = QProgressBar(), QLabel()
         column = QVBoxLayout(self)

@@ -49,16 +49,18 @@ public sealed class Mirrors
     private readonly List<Animation.CameraCone> cones = [];
     private int frame;
 
-    public Mirrors(GraphicsDevice device, Scene scene, SceneView view, AssetLibrary assets, GraphicsCompositor compositor, ForwardRenderer forward, Animation.Occlusion occlusion)
+    public Mirrors(GraphicsDevice device, Scene scene, SceneView view, AssetLibrary assets, GraphicsCompositor compositor, ForwardRenderer forward, Animation.Occlusion occlusion, Shadows.CalmShadows shadows)
     {
         (this.view, things) = (view, new SmoothThings(view, assets));
-        for (int i = 0; i < 3; i++) panes.Add(MakePane(device, scene, new MirrorPass(device, scene, compositor, forward)));
-        capture = new CapturePass(device, scene, compositor, forward);
+        var store = new SideStore(((Animation.DepthKeepingEffects)forward.PostEffects).Inner.Fog);
+        for (int i = 0; i < 3; i++) panes.Add(MakePane(device, scene, new MirrorPass(device, scene, compositor, forward, store)));
+        capture = new CapturePass(device, scene, compositor, forward, store);
         var late = new SideFeature();
         foreach (SidePass pass in (SidePass[])[capture, .. panes.Select(p => p.Pass)])
         {
             late.Passes.Add(pass);
             occlusion.Strangers.Add(pass.View);
+            shadows.Borrowers.Add(pass.View);
             assets.Materials.Screen.Strangers.Add(pass.View);
         }
         foreach (var feature in compositor.RenderFeatures.OfType<MeshRenderFeature>()) feature.RenderFeatures.Add(late);
