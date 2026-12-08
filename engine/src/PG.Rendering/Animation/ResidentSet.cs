@@ -11,7 +11,7 @@ namespace PG.Rendering.Animation;
 /// Копии, которые давно стоят на месте: лес, камни, забор. Список живёт в памяти видеокарты, и видимых каждый кадр выбирает она сама
 /// (шейдер PgCulling). Процессор о них не вспоминает, пока кого-нибудь не сдвинут.
 /// </summary>
-public sealed class ResidentSet
+public sealed class ResidentSet : IDisposable
 {
     /// <summary>Меньше — не выгодно: процессор справится сам.</summary>
     public const int Least = 128;
@@ -36,6 +36,14 @@ public sealed class ResidentSet
         Center = ((file.Min + file.Max) / 2).ToStride();
         Radius = (file.Max - file.Min).Length() / 2 * 1.3f;
         Draws = [.. Enumerable.Range(0, file.LevelCount).SelectMany(level => file.Parts.Select(p => p.Levels[Math.Min(level, p.Levels.Length - 1)].Draw))];
+    }
+
+    public void Dispose()
+    {
+        foreach (var component in components)
+            if (component.Entity is { } entity) entity.Scene = null;
+        all?.Dispose();
+        foreach (var view in Views.Values) view.Dispose();
     }
 
     public LoadedModel File { get; }
@@ -174,7 +182,7 @@ public sealed class ResidentPart(ResidentSet set, Model model, int level) : Indi
 }
 
 /// <summary>Кого видит одна камера или одна карта теней.</summary>
-public sealed class ResidentView(GraphicsDevice device, ResidentSet set)
+public sealed class ResidentView(GraphicsDevice device, ResidentSet set) : IDisposable
 {
     /// <summary>Столько чисел занимает приказ «нарисуй»: вершин, копий, с какой вершины, сдвиг, с какой копии.</summary>
     public const int OrderSize = 5;
@@ -192,6 +200,12 @@ public sealed class ResidentView(GraphicsDevice device, ResidentSet set)
     public long Frame { get; set; } = -1;
 
     public int OrderOffset(int level, int part) => (level * set.File.Parts.Count + part) * OrderSize * 4;
+
+    public void Dispose()
+    {
+        Visible?.Dispose();
+        Orders.Dispose();
+    }
 
     /// <summary>Пока никого не видно.</summary>
     public void Clear(CommandList commands)

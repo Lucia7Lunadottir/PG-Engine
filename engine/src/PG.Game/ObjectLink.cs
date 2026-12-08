@@ -44,6 +44,9 @@ public readonly struct ObjectLink
         if (Has<T>()) Entity.GetComponent<T>() = value;
     }
 
+    /// <summary>Не убирать при смене сцены: герой, музыка.</summary>
+    public void DontDestroyOnLoad() => World.Current?.Keep(Entity);
+
     /// <summary>Убрать объект из игры вместе с детьми. Исчезнет в конце кадра; сцена в редакторе не меняется.</summary>
     public void Destroy() => World.Current?.Destroy(Entity);
 }

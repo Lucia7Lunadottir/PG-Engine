@@ -70,4 +70,16 @@ public sealed partial class PlayGame
         place.Position = order.Position;
         if (order.Rotation is { } turn) place.Rotation = turn;
     }
+
+    protected override bool FollowsEditor => scenes is not { LeftEditorScene: true };
+
+    /// <summary>Сменилась сцена.</summary>
+    private void SceneReplaced(IReadOnlyCollection<string> ids)
+    {
+        foreach (var id in ids) ScenePhysics.MeasureCharacter(world!, SceneView, id);
+        physics?.UpdateAll(ids);
+        foreach (var id in ids) animators?.Update(id);
+        FindCamera();
+        clock.Restart();            // долгая загрузка — не повод миру прыгнуть вперёд
+    }
 }

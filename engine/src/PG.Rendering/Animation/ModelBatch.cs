@@ -20,7 +20,7 @@ public struct InstanceData
 public sealed record ShapeBuffer(Buffer Buffer, int Vertices, IReadOnlyList<string> Names);
 
 /// <summary>Все видимые копии одной модели одного уровня подробности: рисуются одним вызовом на деталь.</summary>
-public sealed class ModelBatch
+public sealed class ModelBatch : IDisposable
 {
     private readonly GraphicsDevice device;
     private readonly ModelComponent component;
@@ -37,6 +37,12 @@ public sealed class ModelBatch
         if (shadowOnly) component.RenderGroup = ShadowOnly;
         GpuAnimationFeature.Attach(component, this);
         scene.Entities.Add(new Entity("Batch") { component });
+    }
+
+    public void Dispose()
+    {
+        if (component.Entity is { } entity) entity.Scene = null;
+        Instances.Dispose();
     }
 
     /// <summary>Объекты этой группы видит только свет: сами они не рисуются, а тень бросают.</summary>

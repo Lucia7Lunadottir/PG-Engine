@@ -27,6 +27,13 @@ public sealed class ScenePhysics(World world, SceneView view)
             if (new ComponentReader(record.Components["Joint"]).Text("Connected", "") == id) Connect(other);
     }
 
+    /// <summary>Много объектов разом: соединения — когда тела есть у всех.</summary>
+    public void UpdateAll(IReadOnlyCollection<string> ids)
+    {
+        foreach (var id in ids) UpdateBody(id);
+        foreach (var id in ids) Connect(id);
+    }
+
     private readonly Dictionary<string, (EntityRecord Record, BodySetup? Setup)> copies = [];
 
     /// <summary>Появилась копия префаба. Из чего её тело, читаем один раз.</summary>

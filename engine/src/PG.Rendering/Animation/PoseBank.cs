@@ -7,7 +7,7 @@ namespace PG.Rendering.Animation;
 
 
 /// <summary>Все позы одной модели в памяти видеокарты. Кадр 0 — исходная поза. Общие для всех копий модели.</summary>
-public sealed class PoseBank
+public sealed class PoseBank : IDisposable
 {
     private readonly GraphicsDevice device;
     private readonly Rig rig;
@@ -35,6 +35,12 @@ public sealed class PoseBank
         for (int i = 0; i < Bones * 3; i++) rows[PreviewFrame * Bones * 3 + i] = rows[start + i];
         rows.RemoveRange(start, rows.Count - start);
         buffer = null;
+    }
+
+    public void Dispose()
+    {
+        buffer?.Dispose();
+        mixedBuffer?.Dispose();
     }
 
     public int Bones => rig.BoneCount;

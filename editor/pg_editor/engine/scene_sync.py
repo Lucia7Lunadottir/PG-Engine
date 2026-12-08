@@ -1,4 +1,6 @@
 """Процесс движка, который повторяет за документом: сцена, материалы, папка проекта."""
+from pathlib import Path
+
 from ..core import layers
 from ..core.input_model import ordered
 from .process import HOST, EngineProcess
@@ -24,7 +26,7 @@ class SceneSync(EngineProcess):
 
     def _reset(self):
         self.pending.clear()
-        self.send(type="reset", actions=self._actions(), entities=self.doc.data["scene"], materials=self.doc.data["materials"], models=self.doc.data["models"], clips=self.doc.data["clips"], controllers=self.doc.data["controllers"],
+        self.send(type="reset", scene=Path(self.doc.path).stem if self.doc.path else "", actions=self._actions(), entities=self.doc.data["scene"], materials=self.doc.data["materials"], models=self.doc.data["models"], clips=self.doc.data["clips"], controllers=self.doc.data["controllers"],
                   prefabs=self.doc.data["prefabs"], data=self.doc.data["data"], layers=layers.load(self.project),
                   **({"project": self.project} if self.project else {}))
 

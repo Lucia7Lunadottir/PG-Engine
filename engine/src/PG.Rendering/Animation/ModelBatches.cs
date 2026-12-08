@@ -132,6 +132,22 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
 
     internal Func<ResidentSet>? MakeResident;
 
+    /// <summary>Ни одной копии не осталось.</summary>
+    internal bool IsEmpty
+    {
+        get
+        {
+            RemoveGone();
+            lock (returned) return members.Count == 0 && returned.Count == 0 && resident is not { Count: > 0 };
+        }
+    }
+
+    internal void Dispose()
+    {
+        foreach (var batch in batches) batch.Dispose();
+        resident?.Dispose();
+    }
+
     internal void Add(BatchedModel model)
     {
         model.Group = this;
@@ -385,6 +401,17 @@ public sealed class ModelBatches(GraphicsDevice device, Scene scene)
         {
             MakeResident = () => new ResidentSet(device, scene, file, level => Assemble(level, true), shadows),
         };
+    }
+
+    /// <summary>Убрать пачки, в которых никого не осталось.</summary>
+    public void Trim()
+    {
+        foreach (var key in groups.Keys.ToList())
+        {
+            foreach (var (_, group) in groups[key].Where(g => g.Group.IsEmpty)) group.Dispose();
+            groups[key].RemoveAll(g => g.Group.IsEmpty);
+            if (groups[key].Count == 0) groups.Remove(key);
+        }
     }
 
     /// <summary>Перед кадром: собрать, кого и как подробно рисовать.</summary>

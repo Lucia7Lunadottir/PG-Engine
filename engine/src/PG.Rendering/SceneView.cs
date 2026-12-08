@@ -107,7 +107,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
         ShowWorld();
     }
 
-    private void ShowWorld()
+    public void ShowWorld()
     {
         foreach (var view in worldViews) view.Show(Records.First(view.Component));
     }

@@ -31,7 +31,7 @@ public sealed class PrefabCopies
     /// <summary>Старые ссылки на прошлую жизнь копии новую не увидят.</summary>
     internal int LifeOf(string id) => all.TryGetValue(id, out var copy) ? copy.Life : -1;
 
-    internal void Return(string id)
+    public void Return(string id)
     {
         if (!all.TryGetValue(id, out var copy)) return;
         copy.Life++;

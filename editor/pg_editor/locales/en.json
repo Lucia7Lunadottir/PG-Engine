@@ -439,5 +439,6 @@
  "profiler.cameras": "Cameras",
  "profiler.culling": "Culling",
  "profiler.draw": "Drawing: CPU",
- "profiler.gpu": "Waiting for GPU and frame transfer"
+ "profiler.gpu": "Waiting for GPU and frame transfer",
+ "play.no_scene": "No such scene:"
 }

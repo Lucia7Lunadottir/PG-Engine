@@ -24,6 +24,12 @@ public sealed class Materials(GraphicsDevice device)
 {
     private readonly Dictionary<MaterialLook, Material> cache = [];
 
+    /// <summary>Эти картинки сейчас исчезнут: материалы с ними больше не нужны.</summary>
+    public void Forget(IReadOnlySet<Texture> textures)
+    {
+        foreach (var look in cache.Keys.Where(l => l.Texture is { } t && textures.Contains(t)).ToList()) cache.Remove(look);
+    }
+
     public Material Create(MaterialLook look)
     {
         if (cache.TryGetValue(look, out var found)) return found;

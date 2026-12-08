@@ -82,6 +82,33 @@ public sealed class AssetLibrary
     /// <summary>Проверить, не пересохранили ли файлы в других программах.</summary>
     public bool Refresh() => textures.ForgetChanged() | models.ForgetChanged() | materialFiles.ForgetChanged() | RefreshSettings() | RefreshClips();
 
+    /// <summary>Выгрузить модели и картинки, которых нет в этих объектах. Понадобятся снова — прочитаются снова.</summary>
+    public void Trim(IEnumerable<EntityRecord> records)
+    {
+        HashSet<string> usedModels = [], usedMaterials = [], usedPictures = [];
+        foreach (var record in records)
+        {
+            if (record.Components.TryGetValue("MeshRenderer", out var mesh))
+            {
+                usedModels.Add(new ComponentReader(mesh).Text("Model", ""));
+                usedMaterials.Add(new ComponentReader(mesh).Text("Material", ""));
+            }
+            if (record.Components.TryGetValue("Terrain", out var land))
+                for (int i = 1; i <= TerrainData.Layers; i++) usedPictures.Add(new ComponentReader(land).Text($"Texture{i}", ""));
+        }
+        foreach (var model in usedModels) usedMaterials.UnionWith(Settings(model).Materials.Values);
+        foreach (var name in usedMaterials)
+        {
+            var values = edited.TryGetValue(name, out var now) ? now : materialFiles.Get(name)?.RootElement;
+            if (values is { } v) usedPictures.Add(new ComponentReader(v).Text("Texture", ""));
+        }
+        var gone = models.Keep(usedModels);
+        var pictures = textures.Keep(usedPictures).Concat(gone.SelectMany(m => m.Textures)).ToHashSet();
+        Materials.Forget(pictures);
+        foreach (var model in gone) model.Dispose();
+        foreach (var picture in pictures) picture.Dispose();
+    }
+
     private bool RefreshSettings()
     {
         bool changed = modelFiles.ForgetChanged();

@@ -17,6 +17,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
     private ScenePhysics? physics;
     private SceneAnimators? animators;
     private PlayPlacing? placing;
+    private PlayScenes? scenes;
     private bool paused, oneStep;
     private JsonElement actions;
     private LayerSet layers = new([], []);
@@ -32,6 +33,10 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         world.Failed += (system, e) => Messages.Send(new { type = "error", text = $"{system}: {e.Message}\n{UserLines(e)}" });
         world.Destroyed += Gone;
         world.Spawning += Appear;
+        scenes = new PlayScenes(world, SceneView, Assets, Messages);
+        world.SceneAsked += scenes.Ask;
+        scenes.Changed += SceneReplaced;
+        scenes.Clean += CleanMemory;
         world.Profiler = Profiler;
         world.Layers = layers;
         world.Data.Read = Spawner.Find;
@@ -40,6 +45,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         world.Load(SceneView.Records);
         foreach (var id in SceneView.Records.All.Keys) ScenePhysics.MeasureCharacter(world, SceneView, id);
         placing = new PlayPlacing(world, SceneView);
+        scenes.Start(SceneName);
         physics = null;
         if (!preview)
         {
@@ -167,6 +173,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         {
             input.Begin();
             world.Step(delta);
+            scenes?.Step();
         }
         if (cameras is not null)
         {

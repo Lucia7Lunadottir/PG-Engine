@@ -18,6 +18,8 @@ public sealed class World : IDisposable
     private readonly Dictionary<int, string> ids = [];
     private readonly Dictionary<string, List<string>> children = [];
     private readonly List<SpawnOrder> asked = [];
+    private readonly System.Collections.Concurrent.ConcurrentQueue<SceneOrder> scenes = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> kept = new();
     private readonly List<string> gone = [];
     private readonly HashSet<string> going = [];
     private readonly System.Collections.Concurrent.ConcurrentQueue<SpawnOrder> spawns = new();
@@ -52,6 +54,31 @@ public sealed class World : IDisposable
 
     /// <summary>Игра просит поставить копии префабов.</summary>
     public event Action<IReadOnlyList<SpawnOrder>>? Spawning;
+
+    /// <summary>Игра просит другую сцену.</summary>
+    public event Action<SceneOrder>? SceneAsked;
+
+    /// <summary>Сцены, которые сейчас в игре.</summary>
+    public IReadOnlyList<string> LoadedScenes { get; set; } = [];
+
+    internal void AskScene(SceneOrder order) => scenes.Enqueue(order);
+
+    /// <summary>Этот объект переживёт смену сцены.</summary>
+    internal void Keep(Entity entity)
+    {
+        if (!entity.IsNull && ids.TryGetValue(entity.Id, out var id)) kept[id] = 0;
+    }
+
+    /// <summary>Переживёт ли смену сцены: сам помечен или кто-то из его родителей.</summary>
+    public bool IsKept(string? id)
+    {
+        for (int depth = 0; id is not null && depth < 1000; depth++)
+        {
+            if (kept.ContainsKey(id)) return true;
+            id = shown.GetValueOrDefault(id)?.Parent;
+        }
+        return false;
+    }
 
     /// <summary>Файлы .pgdata.</summary>
     public DataStore Data { get; }
@@ -214,6 +241,7 @@ public sealed class World : IDisposable
         SpawnAsked();
         DestroyDoomed();
         Profiler.End("objects", start);
+        while (scenes.TryDequeue(out var order)) SceneAsked?.Invoke(order);
         start = Profiler.Start();
         Physics?.Step(delta);
         Profiler.End("physics", start);

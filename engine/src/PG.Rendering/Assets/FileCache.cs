@@ -26,6 +26,14 @@ public sealed class FileCache<T>(ProjectFiles files, Func<string, string, T?> lo
         return value;
     }
 
+    /// <summary>Забыть всё, чего нет в списке нужного. Возвращает забытое.</summary>
+    public List<T> Keep(IReadOnlySet<string> needed)
+    {
+        var gone = loaded.Where(p => !needed.Contains(p.Key)).ToList();
+        foreach (var (name, _) in gone) loaded.Remove(name);
+        return gone.Select(p => p.Value.Value).OfType<T>().ToList();
+    }
+
     public void Forget(string name) => loaded.Remove(name);
 
     public void Clear() => loaded.Clear();

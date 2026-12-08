@@ -15,8 +15,23 @@ namespace PG.Rendering.Assets;
 public sealed record ModelPart(Mesh[] Levels, Material Material, string MaterialName, ShapeBuffer? Shapes);
 
 /// <summary>Модель из файла: её части, габариты и позы, если у неё есть кости.</summary>
-public sealed record LoadedModel(IReadOnlyList<ModelPart> Parts, Vector3 Min, Vector3 Max, PoseBank? Poses)
+public sealed record LoadedModel(IReadOnlyList<ModelPart> Parts, Vector3 Min, Vector3 Max, PoseBank? Poses) : IDisposable
 {
+    /// <summary>Картинки, которые лежали внутри файла модели.</summary>
+    public IReadOnlyList<Texture> Textures { get; init; } = [];
+
+    /// <summary>Вернуть видеопамять. Никто этой моделью больше не пользуется.</summary>
+    public void Dispose()
+    {
+        foreach (var draw in Parts.SelectMany(p => p.Levels).Select(l => l.Draw))
+        {
+            foreach (var stream in draw.VertexBuffers) stream.Buffer.Dispose();
+            draw.IndexBuffer.Buffer.Dispose();
+        }
+        foreach (var part in Parts) part.Shapes?.Buffer.Dispose();
+        Poses?.Dispose();
+    }
+
     public int LevelCount { get; } = Parts.Max(p => p.Levels.Length);
 
     /// <summary>Сколько треугольников на каждом уровне подробности.</summary>
@@ -64,7 +79,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
             if (!made.TryGetValue(key, out var material)) made[key] = material = Convert(s.Material, textures);
             return new ModelPart(Build(s.Shape, settings, min, max), material, s.Material?.Name ?? $"Material {key + 1}", Upload(s.Shape, names));
         }).ToList();
-        return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Shapes = names, Moves = RigReader.Moves(scene), Solid = new(() => ReadSolid(path, settings)) };
+        return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Shapes = names, Textures = [.. textures.Values.OfType<Texture>()], Moves = RigReader.Moves(scene), Solid = new(() => ReadSolid(path, settings)) };
     }
 
     private static (Vector3[], int[])? ReadSolid(string path, ModelSettings settings)

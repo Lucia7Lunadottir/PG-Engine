@@ -97,6 +97,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                         Assets.Open(folder);
                         ShaderCache.Use(Assets.Folder);
                     }
+                    SceneName = new ComponentReader(m).Text("scene", "");
                     EditMaterials(m);
                     EditModels(m);
                     EditClips(m);
@@ -107,6 +108,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     SceneLoaded();
                     return false;
                 case "change":
+                    if (!FollowsEditor) return false;
                     SceneView.Apply(m.GetProperty("entities"));
                     SceneChanged(m.GetProperty("entities").EnumerateObject().Select(e => e.Name));
                     return false;
@@ -191,6 +193,20 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
             Console.Error.WriteLine($"message failed: {e.Message}");
             return false;
         }
+    }
+
+    /// <summary>Правки в редакторе касаются и нас.</summary>
+    protected virtual bool FollowsEditor => true;
+
+    /// <summary>Как называется сцена, открытая в редакторе.</summary>
+    protected string SceneName { get; private set; } = "";
+
+    /// <summary>Вернуть память, которая прежней сцене больше не нужна: модели, картинки, пачки.</summary>
+    protected void CleanMemory()
+    {
+        batches.Trim();
+        Assets.Trim(SceneView.Records.All.Values);
+        GC.Collect(2, GCCollectionMode.Aggressive, true, true);
     }
 
     /// <summary>Не рисовать тех, кто за стеной. Спрятанный появляется на кадр позже, поэтому в редакторе, где кадры редки, нельзя.</summary>
