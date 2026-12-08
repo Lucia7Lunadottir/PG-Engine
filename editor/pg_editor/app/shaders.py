@@ -6,7 +6,7 @@ from PyQt6.QtCore import QObject
 from ..core import schema, shader_files as files
 from ..core.document import write_file
 from ..kit import tr
-from ..panels.project import free_path
+from ..panels.project.panel import free_path
 
 
 class ShaderActions(QObject):

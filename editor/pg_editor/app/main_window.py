@@ -20,17 +20,17 @@ from .layers_window import LayersWindow
 from .maximize import Maximizer
 from .menus import Menus
 from .my_panels import MyPanels
-from ..panels.animation import AnimationPanel
-from ..panels.animator import AnimatorPanel
-from ..panels.canvas import SectionView
-from ..panels.console import ConsolePanel, log
-from ..panels.graph import GraphEditor
-from ..panels.hierarchy import HierarchyPanel
-from ..panels.input_editor import InputEditor
-from ..panels.inspector import InspectorPanel
-from ..panels.profiler import ProfilerPanel
-from ..panels.project import ProjectPanel
-from ..panels.ui_designer import UiDesigner
+from ..panels.animation.panel import AnimationPanel
+from ..panels.animator.panel import AnimatorPanel
+from ..panels.shared.canvas import SectionView
+from ..panels.console.panel import ConsolePanel, log
+from ..panels.graph.panel import GraphEditor
+from ..panels.hierarchy.panel import HierarchyPanel
+from ..panels.input.panel import InputEditor
+from ..panels.inspector.panel import InspectorPanel
+from ..panels.profiler.panel import ProfilerPanel
+from ..panels.project.panel import ProjectPanel
+from ..panels.ui_designer.panel import UiDesigner
 from ..scene.game_view import GameView
 from ..scene.page import ScenePage
 from .play import PlayController

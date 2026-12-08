@@ -91,8 +91,8 @@ Command("arrange.to_zero", _to_zero, SCENE, "Ctrl+0"),
 | Хочу изменить… | Открой в `editor/pg_editor/` |
 |---|---|
 | меню и кнопки сверху | `app/menus.py` |
-| список объектов слева | `panels/hierarchy.py` |
-| «Свойства» справа | `panels/inspector.py` |
+| список объектов слева | `panels/hierarchy/panel.py` |
+| «Свойства» справа | `panels/inspector/panel.py` |
 | поля: числа, цвет, файл | `widgets/fields.py` |
 | стрелки в сцене | `scene/tools/handles.py` |
 | окно «Игра» | `scene/game_view.py` |

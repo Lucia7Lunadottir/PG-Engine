@@ -6,7 +6,7 @@ from PyQt6.QtCore import QObject
 from ..core import anim_clip as ac, component_ops, glb
 from ..core.document import write_file
 from ..kit import tr
-from ..panels.project import free_path
+from ..panels.project.panel import free_path
 
 
 class AnimationActions(QObject):

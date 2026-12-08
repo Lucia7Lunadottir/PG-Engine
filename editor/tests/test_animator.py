@@ -7,8 +7,8 @@ from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtTest import QTest
 
 from pg_editor.core import controller as ctl, controller_groups as groups, unity_controller
-from pg_editor.panels.animator_mask import MaskDialog
-from pg_editor.panels.animator_tree import MotionBox
+from pg_editor.panels.animator.mask import MaskDialog
+from pg_editor.panels.animator.tree import MotionBox
 from test_animation import blender, pole, red_width              # noqa: F401
 from test_engine import built, wait
 from test_play import errors, game, pause, play                  # noqa: F401
@@ -382,7 +382,7 @@ def test_looped_groups_do_not_hang(tmp_path, raw):
 
 def test_state_scripts_in_side_panel(window):
     from pg_editor.core import schema
-    from pg_editor.panels.animator_scripts import StateScriptList
+    from pg_editor.panels.animator.scripts import StateScriptList
     panel = window.animator
     schema.set_project_components({"state:HitBox": {"_min": {"kind": "float", "default": .5}, "_on": {"kind": "bool", "default": False}, "Who": {"kind": "entity", "default": ""}}})
     assert "state:HitBox" not in schema.COMPONENTS and "HitBox" not in schema.COMPONENTS

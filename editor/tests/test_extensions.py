@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import QPushButton
 
 from helpers import pony
 from pg_editor.engine import extensions as ext
-from pg_editor.panels.extension_view import ExtensionView
+from pg_editor.panels.extensions.view import ExtensionView
 from test_engine import built, wait
 from test_play import errors, game, pause                        # noqa: F401
 

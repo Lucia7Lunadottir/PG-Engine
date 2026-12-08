@@ -9,7 +9,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 
-from ..panels.console import log
+from ..panels.console.panel import log
 from .remote_base import RemoteError
 from .remote_commands import RemoteCommands, announce, describe
 

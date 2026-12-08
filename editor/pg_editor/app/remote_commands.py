@@ -8,7 +8,7 @@ import tempfile
 import uuid
 
 from ..core import presets, schema
-from ..panels.console import log
+from ..panels.console.panel import log
 from .remote_base import COMMANDS, RemoteError, command
 from .remote_edits import EditCommands
 

@@ -163,7 +163,7 @@ def test_search_finds_windows_and_commands(win):
 
 
 def test_component_already_there_is_found_and_shown(win):
-    from pg_editor.panels.add_component import AddComponentPopup
+    from pg_editor.panels.inspector.add_component import AddComponentPopup
     cube = place(win, "cube", 0, 0, 0)
     win.doc.select("scene", [cube])
     win.inspector.add_component("Animator")

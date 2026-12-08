@@ -4,7 +4,7 @@ from PyQt6.QtGui import QAction, QKeySequence
 from PyQt6.QtWidgets import QDockWidget, QMenu, QScrollArea
 
 from ..kit import tr
-from ..panels.extension_view import ExtensionView
+from ..panels.extensions.view import ExtensionView
 
 
 class ExtensionWindows(QObject):

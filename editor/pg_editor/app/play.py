@@ -8,7 +8,7 @@ from ..core.sections import SECTIONS
 from ..engine import scripts
 from ..engine.play import PlaySession
 from ..kit import tr
-from ..panels.console import log
+from ..panels.console.panel import log
 
 
 class PlayController(QObject):

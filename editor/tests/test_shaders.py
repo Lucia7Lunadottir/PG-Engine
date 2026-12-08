@@ -8,7 +8,7 @@ from PyQt6.QtGui import QColor
 from PyQt6.QtTest import QTest
 
 from pg_editor.core import presets, schema, shader_files
-from pg_editor.panels.node_search import NAME
+from pg_editor.panels.graph.node_search import NAME
 from pg_editor.scene.camera import OrbitCamera
 from test_assets import CENTRE, png, show
 from test_resident import red_box

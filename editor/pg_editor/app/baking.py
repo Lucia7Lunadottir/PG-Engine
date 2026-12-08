@@ -6,7 +6,7 @@ from PyQt6.QtCore import QObject
 from ..core import presets
 from ..core.document import replaced
 from ..kit import tr
-from ..panels.console import log
+from ..panels.console.panel import log
 
 NAME = "LightProbes"
 

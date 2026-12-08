@@ -10,8 +10,8 @@ from ..core.document import write_file
 from ..core.shapes import learn_model
 from ..engine.blender import ModelConverter
 from ..kit import tr
-from ..panels.console import log
-from ..panels.project import CONVERTIBLE, free_path
+from ..panels.console.panel import log
+from ..panels.project.panel import CONVERTIBLE, free_path
 
 MODELS, TEXTURES = (".glb", ".gltf"), (".png", ".jpg", ".jpeg", ".bmp", ".tga")
 # куда кладём файл, брошенный снаружи

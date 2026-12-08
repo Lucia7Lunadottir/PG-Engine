@@ -4,7 +4,7 @@ from PyQt6.QtCore import QObject
 from ..core.input_model import InputFiles
 from ..engine.gamepads import GamepadWatch
 from ..kit import tr
-from ..panels.console import log
+from ..panels.console.panel import log
 
 
 class ControlsActions(QObject):

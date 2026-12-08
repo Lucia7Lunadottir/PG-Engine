@@ -8,7 +8,7 @@ from helpers import pony
 from pg_editor import kit
 from pg_editor.core import schema
 from pg_editor.engine import scripts
-from pg_editor.panels.console import log
+from pg_editor.panels.console.panel import log
 from test_engine import built, wait
 
 LINE = "// transform.Position.X += Speed * time.Delta;"

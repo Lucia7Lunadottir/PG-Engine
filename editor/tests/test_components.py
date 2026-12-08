@@ -5,7 +5,7 @@ from PyQt6.QtTest import QTest
 
 from pg_editor.core import component_ops as ops
 from pg_editor.core.sections import SECTIONS
-from pg_editor.panels.add_component import AddComponentPopup
+from pg_editor.panels.inspector.add_component import AddComponentPopup
 from test_engine import built
 from test_play import errors, game, pause, play                  # noqa: F401
 from test_tools import place
@@ -139,7 +139,7 @@ def test_axis_in_the_corner_turns_camera(win):
 
 
 def test_console_counts_filters_and_collapses(win):
-    from pg_editor.panels.console import log
+    from pg_editor.panels.console.panel import log
     console = win.console
     console.clear()
     console.collapse.setChecked(True)

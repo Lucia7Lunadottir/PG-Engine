@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import QApplication
 from pg_editor.app.main_window import MainWindow
 from pg_editor.core import input_model as model
 from pg_editor.engine.link import EngineLink
-from pg_editor.panels.input_rows import NEW, KeyRow, KeysRow, MouseRow, PadRow, PairRow, StickRow, make_row
+from pg_editor.panels.input.rows import NEW, KeyRow, KeysRow, MouseRow, PadRow, PairRow, StickRow, make_row
 from pg_editor.widgets.keys import key_name
 from test_engine import built, wait
 from test_play import build, errors, game, give_mover, pause, play, pony_pixel  # noqa: F401

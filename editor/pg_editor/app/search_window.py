@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import QDockWidget
 
 from ..core import search
 from ..kit import call, tr
-from ..panels.inspector import InspectorPanel
+from ..panels.inspector.panel import InspectorPanel
 from ..widgets.picker import ObjectPicker
 
 

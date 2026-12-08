@@ -5,7 +5,7 @@ from PyQt6.QtCore import QObject
 
 from ..core import asset_meta
 from ..kit import tr
-from ..panels.console import log
+from ..panels.console.panel import log
 
 SECTIONS = ("data", "materials", "models", "clips", "controllers")     # разделы документа, где ключ — путь к файлу
 

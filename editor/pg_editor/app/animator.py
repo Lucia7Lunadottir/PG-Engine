@@ -6,9 +6,9 @@ from PyQt6.QtCore import QObject, QTimer
 from ..core import component_ops, controller as ctl, glb, unity_controller
 from ..core.document import write_file
 from ..kit import tr
-from ..panels.animator_mask import MaskDialog
-from ..panels.console import log
-from ..panels.project import free_path
+from ..panels.animator.mask import MaskDialog
+from ..panels.console.panel import log
+from ..panels.project.panel import free_path
 
 UNITY = ".controller"
 

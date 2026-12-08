@@ -6,8 +6,8 @@ from PyQt6.QtWidgets import QMessageBox
 
 from ..engine import extensions as ext
 from ..kit import tr
-from ..panels.console import log
-from ..panels.project import free_path
+from ..panels.console.panel import log
+from ..panels.project.panel import free_path
 from .extension_windows import ExtensionWindows
 from .remote_base import COMMANDS, RemoteError
 from .remote_commands import RemoteCommands
