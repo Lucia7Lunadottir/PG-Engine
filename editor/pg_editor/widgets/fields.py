@@ -3,10 +3,10 @@
 У каждого редактора одинаковый интерфейс: set_value(value) и сигнал edited(value).
 """
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSlider, QWidget)
+from PyQt6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QSlider, QWidget
 
 from ..core import schema
+from .color import ColorButton
 from .shapes_field import ShapesEditor
 from .reference_fields import ClipEditor, EntityEditor, FileEditor
 from .number_box import DragLabel, FloatBox, IntBox
@@ -155,21 +155,12 @@ class EnumEditor(FieldEditor):
 
 class ColorEditor(FieldEditor):
     def build(self):
-        self.button = QPushButton()
-        self.button.clicked.connect(self._pick)
+        self.button = ColorButton()
+        self.button.edited.connect(lambda color: self.edited.emit(color))
         self.row.addWidget(self.button)
-        self.value = "#ffffff"
-
-    def _pick(self):
-        color = QColorDialog.getColor(QColor(self.value), self.window())
-        if color.isValid():
-            self.edited.emit(color.name())
 
     def set_value(self, value):
-        self.value = value
-        dark = QColor(value).lightnessF() < .55
-        self.button.setText(value)
-        self.button.setStyleSheet(f"background: {QColor(value).name()}; color: {'white' if dark else 'black'};")
+        self.button.show_color(value)
 
 
 EDITORS = {"float": FloatEditor, "int": IntEditor, "vec3": Vec3Editor, "bool": BoolEditor,
