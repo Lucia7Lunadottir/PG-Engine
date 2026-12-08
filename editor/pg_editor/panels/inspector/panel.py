@@ -218,8 +218,9 @@ class InspectorPanel(QScrollArea):
         old, changes = _at(records[ids[-1]], path), {}
         for i in ids:
             own = _at(records[i], path)
-            changes[i] = replaced(records[i], path, _only_changed(old, value, own) if isinstance(own, list) else value)
-        self.doc.edit(f"change {path[-1]}", self.section, changes, self._merge_key((tuple(ids), path)))
+            changes[i] = replaced(records[i], path, _only_changed(old, value, own) if _is_vector(own) and _is_vector(old) and len(own) == len(old) == len(value) else value)
+        single = isinstance(value, list) and not _is_vector(value)         # список событий: каждая правка — своя отмена
+        self.doc.edit(f"change {path[-1]}", self.section, changes, None if single else self._merge_key((tuple(ids), path)))
 
     def _apply_set(self, ids, path, values):
         records = self.doc.data[self.section]
@@ -263,6 +264,11 @@ def _at(record, path):
     for key in path:
         record = record.get(key) if isinstance(record, dict) else None
     return record
+
+
+def _is_vector(value):
+    """Три числа, а не список событий."""
+    return isinstance(value, list) and bool(value) and all(isinstance(n, (int, float)) for n in value)
 
 
 def _only_changed(old, new, own):

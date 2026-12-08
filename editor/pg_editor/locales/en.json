@@ -44,6 +44,8 @@
  "color.add": "Remember the color. Right-click a swatch to remove it",
  "color.copy": "Copy color",
  "color.paste": "Paste color",
+ "event.add": "＋ Add call",
+ "event.nothing": "Nothing",
  "menu.file": "File",
  "menu.edit": "Edit",
  "menu.create": "Create",

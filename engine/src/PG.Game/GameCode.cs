@@ -27,6 +27,14 @@ public sealed class GameCode
     /// <summary>Обновить управление в начале кадра.</summary>
     public Action<InputActions> ReadInput { get; private set; } = static _ => { };
 
+    private readonly Dictionary<string, GameCall> calls = [];
+
+    /// <summary>Методы, которые умеют вызывать события: «Door.Open».</summary>
+    public IReadOnlyDictionary<string, GameCall> Calls => calls;
+
+    public void AddCall(string component, string method, string kind, Action<Entity, EventArgument> run) =>
+        calls[$"{component}.{method}"] = new GameCall(component, method, kind, run);
+
     public void AddComponent<T>(string name, Func<ComponentReader, T> read) where T : struct, IComponent =>
         components.Add(new GameComponent(name, typeof(T), 
             (entity, values) => entity.AddComponent(read(values)),

@@ -1,0 +1,105 @@
+"""Событие (GameEvent) в «Свойствах»: что вызвать, у какого объекта и с каким значением. Как UnityEvent."""
+from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout, QWidget
+
+from ..core import schema
+from ..kit import call, tr
+from .reference_fields import EntityEditor
+
+START = {"": None, "float": 0.0, "int": 0, "bool": False, "str": "", "entity": ""}
+
+
+def calls_for(entity):
+    """Что можно вызвать у объекта: {«Door.Open»: что нужно методу}."""
+    owned = ["Object", *(entity["components"] if entity else ())]
+    return {f"{name}.{method}": kind for name in owned for method, kind in schema.CALLS.get(name, {}).items()}
+
+
+class EventRow(QFrame):
+    edited = pyqtSignal(dict)
+    removed = pyqtSignal()
+
+    def __init__(self, record, context):
+        super().__init__()
+        # не сверху: fields.py сам знает про этот файл
+        from .fields import EDITORS
+        self.record, self.context, self.method = record, context, QComboBox()
+        self.setObjectName("card")
+        column, top, bottom, remove = QVBoxLayout(self), QHBoxLayout(), QHBoxLayout(), QToolButton()
+        column.setContentsMargins(6, 6, 6, 6)
+        self.target = EntityEditor(schema.Field("Object", "entity", ""))
+        self.target.attach(context)
+        self.target.set_value(record["object"])
+        self.target.edited.connect(lambda i: self.edited.emit({**self.record, "object": i, "call": "", "value": None}))
+        remove.setText("✕")
+        remove.clicked.connect(lambda: self.removed.emit())
+        top.addWidget(self.target, 1)
+        top.addWidget(remove)
+        self.known = calls_for(context.doc.data["scene"].get(record["object"]))
+        self.method.addItems([str(tr("event.nothing")), *self.known])
+        if record["call"] and record["call"] not in self.known:
+            self.method.addItem(record["call"])             # метод переименовали в коде: не теряем, что было выбрано
+        self.method.setCurrentText(record["call"] or str(tr("event.nothing")))
+        self.method.activated.connect(self._pick)
+        bottom.addWidget(self.method, 1)
+        kind = self.known.get(record["call"], "")
+        self.argument = EDITORS[kind](schema.Field("Value", kind, START[kind])) if kind in EDITORS else None
+        if self.argument:
+            self.argument.attach(context)
+            self.argument.set_value(record["value"] if type(record["value"]) is type(START[kind]) else START[kind])
+            self.argument.edited.connect(lambda v: self.edited.emit({**self.record, "value": v}))
+            bottom.addWidget(self.argument, 1)
+        column.addLayout(top)
+        column.addLayout(bottom)
+
+    def _pick(self, index):
+        name = self.method.itemText(index) if index else ""
+        self.edited.emit({**self.record, "call": name, "value": START[self.known.get(name, "")]})
+
+
+class EventEditor(QWidget):
+    edited = pyqtSignal(object)
+
+    def __init__(self, field):
+        super().__init__()
+        self.field, self.context, self.value, self.rows, self.shown = field, None, [], [], None
+        self.column, add = QVBoxLayout(self), QPushButton()
+        self.column.setContentsMargins(0, 0, 0, 0)
+        self.column.setSpacing(6)
+        call(add.setText, tr("event.add"))
+        add.clicked.connect(lambda: self.add())
+        self.column.addWidget(add)
+
+    def label(self):
+        return QLabel(schema.label(self.field.name))
+
+    def attach(self, context):
+        self.context = context
+
+    def add(self):
+        """Новый вызов: сначала у этого же объекта."""
+        item = self.context.item_id if self.context else None
+        self.edited.emit([*self.value, {"object": item or "", "call": "", "value": None}])
+
+    def set_value(self, value):
+        self.value = [{"object": str(r.get("object", "")), "call": str(r.get("call", "")), "value": r.get("value")} for r in value if isinstance(r, dict)] if isinstance(value, list) else []
+        scene = self.context.doc.data["scene"] if self.context else {}
+        # перестраиваемся, только если поменялось само устройство: иначе поле теряло бы ввод
+        shape = [(r["object"], r["call"], tuple(calls_for(scene.get(r["object"])).items())) for r in self.value]
+        if shape == self.shown:
+            for row, record in zip(self.rows, self.value):
+                row.record = record
+                if row.argument and type(record["value"]) is type(START[row.argument.field.kind]):
+                    row.argument.set_value(record["value"])
+            return
+        self.shown = shape
+        for old in self.rows:
+            old.hide()
+            old.deleteLater()           # не сразу: сигнал мог прийти от неё
+        self.rows = []
+        for n, record in enumerate(self.value):
+            row = EventRow(record, self.context)
+            row.edited.connect(lambda new, n=n: self.edited.emit([new if k == n else r for k, r in enumerate(self.value)]))
+            row.removed.connect(lambda n=n: self.edited.emit([r for k, r in enumerate(self.value) if k != n]))
+            self.column.insertWidget(n, row)
+            self.rows.append(row)

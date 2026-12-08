@@ -8,7 +8,7 @@ namespace PG.EditorHost;
 public static class Describer
 {
     /// <summary>Так редактор отличает скрипт состояния от компонента.</summary>
-    private const string StatePrefix = "state:", DataPrefix = "data:";
+    private const string StatePrefix = "state:", DataPrefix = "data:", CallPrefix = "calls:";
 
     public static string Describe(GameCode code)
     {
@@ -17,6 +17,7 @@ public static class Describer
             result[component.Name] = Fields(component.Type, component.Type.GetFields(BindingFlags.Public | BindingFlags.Instance));
         foreach (var (name, type) in code.Behaviours) result[StatePrefix + name] = Fields(type, ScriptFields.Of(type));
         foreach (var (name, type) in code.DataTypes) result[DataPrefix + name] = Fields(type, ScriptFields.Of(type));
+        foreach (var group in code.Calls.Values.GroupBy(c => c.Component)) result[CallPrefix + group.Key] = group.ToDictionary(c => c.Method, object (c) => c.Kind);
         return JsonSerializer.Serialize(result);
     }
 
@@ -49,6 +50,7 @@ public static class Describer
             bool b => About("bool", b),
             Vector3 v => About("vec3", new[] { v.X, v.Y, v.Z }),
             ObjectLink => About("entity", ""),
+            GameEvent => About("event", Array.Empty<object>()),
             PrefabLink => new Dictionary<string, object>(About("file", "")) { ["options"] = new[] { "pgprefab" } },
             _ => null,
         };

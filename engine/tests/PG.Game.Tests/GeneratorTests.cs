@@ -31,6 +31,7 @@ public class GeneratorTests
     [InlineData("public partial struct B : IComponent { public int N; void OnTriggerEnter(Contact c, ObjectLink me, ref Transform t, in Time time) { N++; if (c.Other.Has<A>()) me.Destroy(); } void OnCollisionExit() {} void Update(ObjectLink self) { Physics.Raycast(self.Position, Vector3.UnitX, out var hit, 5, self); } }")]
     [InlineData("public partial struct B : IComponent { public int N; void OnAnimationEvent(AnimationEvent e, ObjectLink me, ref Transform t) { if (e.Name == \"Step\") N++; } }")]
     [InlineData("public static class S { [System, Heavy] public static void M(ref A a) {} } public partial struct B : IComponent { public int N; [Heavy] void Update() { N++; } }")]
+    [InlineData("public partial struct B : IComponent { public GameEvent OnOpen; public int N; public void Open() { N++; OnOpen.Invoke(); } public void Hit(float power, ObjectLink self) { N += (int)power; } public void Two(int a, int b) {} public void Same() {} public void Same(int a) {} private void Hidden() {} public void Name(string text) {} }")]
     [InlineData("public sealed class Hit : StateMachineBehaviour { [SerializeField] private float power = 1; public override void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex) { animator.SetFloat(\"x\", power); } }")]
     [InlineData("")]
     public void GoodCode(string code) => Assert.DoesNotContain(Check(code), id => id is not ("CS0169" or "CS8618" or "CS0649"));

@@ -98,7 +98,10 @@ def fill(values, fields):
 SHADERS = {}                    # файл .pgshader -> поля, которые он отдаёт материалу
 DATA = {}                       # классы файлов .pgdata: имя -> поля
 BEHAVIOURS = {}                 # скрипты состояний аниматора из C#-кода проекта: имя класса -> поля
-_STATE, _DATA = "state:", "data:"
+# что умеют вызывать события: компонент -> {метод: что ему нужно}. Object — у любого объекта
+BUILT_IN_CALLS = {"Object": {"Destroy": "", "LoadScene": "str"}, "Animator": {"SetTrigger": "str", "Play": "int"}}
+CALLS = dict(BUILT_IN_CALLS)
+_STATE, _DATA, _CALLS = "state:", "data:", "calls:"
 _BUILT_IN = frozenset(COMPONENTS)
 
 
@@ -110,14 +113,17 @@ def is_project_component(name):
 def set_project_components(raw):
     """Компоненты из C#-кода проекта; прежние компоненты проекта забываются. Встроенные главнее."""
     try:
-        new = {name: _fields(fields) for name, fields in raw.items() if name not in _BUILT_IN and not name.startswith((_STATE, _DATA))}
+        new = {name: _fields(fields) for name, fields in raw.items() if name not in _BUILT_IN and not name.startswith((_STATE, _DATA, _CALLS))}
         data = {name.removeprefix(_DATA): _fields(fields) for name, fields in raw.items() if name.startswith(_DATA)}
+        calls = {name.removeprefix(_CALLS): {str(k): str(v) for k, v in methods.items()} for name, methods in raw.items() if name.startswith(_CALLS)}
         states = {name.removeprefix(_STATE): _fields(fields) for name, fields in raw.items() if name.startswith(_STATE)}
     except (AttributeError, TypeError) as error:
         raise ValueError(f"bad component list: {error}") from error
     for name in set(COMPONENTS) - _BUILT_IN:
         del COMPONENTS[name]
     COMPONENTS.update(new)
+    CALLS.clear()
+    CALLS.update(BUILT_IN_CALLS | calls)
     DATA.clear()
     DATA.update(data)
     BEHAVIOURS.clear()

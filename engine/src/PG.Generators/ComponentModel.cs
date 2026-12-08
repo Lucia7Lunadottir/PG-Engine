@@ -12,11 +12,38 @@ namespace PG.Generators
             ["float"] = "Float", ["bool"] = "Bool", ["System.Numerics.Vector3"] = "Vector",
         };
 
-        private ComponentModel(string name, string fullName, string body)
+        /// <summary>Что метод ждёт от события -> вид поля в редакторе и как его прочитать.</summary>
+        private static readonly Dictionary<string, (string Kind, string Read)> Arguments = new Dictionary<string, (string, string)>
+        {
+            ["float"] = ("float", "a.Float"), ["int"] = ("int", "a.Int"), ["bool"] = ("bool", "a.Bool"), ["string"] = ("str", "a.Text"), ["PG.ObjectLink"] = ("entity", "a.Link"),
+        };
+
+        /// <summary>Открытые методы компонента, которые можно выбрать в событии. Параметр ObjectLink self — сам объект.</summary>
+        private static string Calls(INamedTypeSymbol type, string fullName)
+        {
+            var result = "";
+            foreach (var m in type.GetMembers().OfType<IMethodSymbol>())
+            {
+                if (m.IsStatic || !m.ReturnsVoid || m.IsGenericMethod || m.MethodKind != MethodKind.Ordinary || m.DeclaredAccessibility != Accessibility.Public || SystemModel.Calls.ContainsKey(m.Name)) continue;
+                if (type.GetMembers(m.Name).Length > 1) continue;       // у двух одноимённых не понять, какой выбрали
+                var (kind, words, fits) = ("", new List<string>(), true);
+                foreach (var p in m.Parameters)
+                {
+                    var name = p.Type.ToDisplayString();
+                    if (name == "PG.ObjectLink" && p.Name == "self") words.Add("new global::PG.ObjectLink(e)");
+                    else if (kind == "" && p.RefKind == RefKind.None && Arguments.TryGetValue(name, out var argument)) { kind = argument.Kind; words.Add(argument.Read); }
+                    else fits = false;
+                }
+                if (fits) result += $"        code.AddCall(\"{type.Name}\", \"{m.Name}\", \"{kind}\", static (e, a) => {{ if (e.HasComponent<{fullName}>()) e.GetComponent<{fullName}>().{m.Name}({string.Join(", ", words)}); }});\n";
+            }
+            return result;
+        }
+
+        private ComponentModel(string name, string fullName, string body, string calls)
         {
             // по маленькому классу на компонент: один метод на все тысячи компонентов компилируется очень долго
             var className = "Component_" + new string(fullName.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
-            Registration = $"        code.AddComponent<{fullName}>(\"{name}\", {className}.Read);\n";
+            Registration = $"        code.AddComponent<{fullName}>(\"{name}\", {className}.Read);\n" + calls;
             Source = $"internal static class {className}\n{{\n    public static {fullName} Read(global::PG.Core.ComponentReader r)\n    {{\n"
                    + $"        var c = new {fullName}();\n{body}        return c;\n    }}\n}}\n";
         }
@@ -41,6 +68,7 @@ namespace PG.Generators
                 else if (kind == "PG.ObjectLink") body += $"        c.{field.Name} = new global::PG.ObjectLink(r.Text(\"{field.Name}\", \"\"));\n";
                 else if (kind.StartsWith("PG.DataLink<", System.StringComparison.Ordinal))
                     body += $"        c.{field.Name} = new {field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}(r.Text(\"{field.Name}\", \"\"));\n";
+                else if (kind == "PG.GameEvent") body += $"        c.{field.Name} = global::PG.GameEvent.Read(r.Json(\"{field.Name}\"));\n";
                 else if (kind == "PG.PrefabLink") body += $"        c.{field.Name} = new global::PG.PrefabLink(r.Text(\"{field.Name}\", \"\"));\n";
                 else if (field.Type.TypeKind == TypeKind.Enum)
                 {
@@ -51,7 +79,8 @@ namespace PG.Generators
                 else if (Readers.TryGetValue(kind, out var reader)) body += $"        c.{field.Name} = r.{reader}(\"{field.Name}\", c.{field.Name});\n";
                 else problems.Add(Diagnostic.Create(Problems.BadField, field.Locations[0], field.Name));
             }
-            return new ComponentModel(type.Name, type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), body);
+            var full = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            return new ComponentModel(type.Name, full, body, Calls(type, full));
         }
 
         public static bool IsComponent(ITypeSymbol type) =>

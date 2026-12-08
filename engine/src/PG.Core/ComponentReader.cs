@@ -13,6 +13,9 @@ public readonly struct ComponentReader(JsonElement json)
         return json.ValueKind == JsonValueKind.Object && json.TryGetProperty(name, out value) && value.ValueKind == kind;
     }
 
+    /// <summary>Как есть: для списков и вложенных записей.</summary>
+    public JsonElement Json(string name) => json.ValueKind == JsonValueKind.Object && json.TryGetProperty(name, out var value) ? value : default;
+
     public float Float(string name, float fallback) =>
         Find(name, JsonValueKind.Number, out var v) ? v.GetSingle() : fallback;
 

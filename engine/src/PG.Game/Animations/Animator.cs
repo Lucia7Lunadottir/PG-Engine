@@ -134,6 +134,10 @@ public static class Animators
         code.Add(new GameComponent(Name, typeof(Animator),
         (entity, _) => { if (!entity.HasComponent<Animator>()) entity.AddComponent(new Animator { Parameters = new AnimatorParameters() }); },
             entity => entity.RemoveComponent<Animator>()));
+        code.AddCall(Name, "SetTrigger", "str", static (e, a) => { if (e.HasComponent<Animator>()) e.GetComponent<Animator>().SetTrigger(a.Text); });
+        code.AddCall(Name, "Play", "int", static (e, a) => { if (e.HasComponent<Animator>()) e.GetComponent<Animator>().Play(a.Int); });
+        code.AddCall("Object", "Destroy", "", static (e, _) => World.Current?.Destroy(e));
+        code.AddCall("Object", "LoadScene", "str", static (_, a) => Scenes.Load(a.Text));
         code.Add(new GameComponent("FootIK", typeof(FootIK), (entity, c) => entity.AddComponent(new FootIK
         {
             Feet = c.Text("Feet", ""), Hips = c.Text("Hips", ""), Weight = Math.Clamp(c.Float("Weight", 1), 0, 1), Reach = Math.Max(.01f, c.Float("Reach", .4f)),

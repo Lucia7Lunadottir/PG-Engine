@@ -79,6 +79,36 @@ public sealed class World : IDisposable
         while (newInstances.TryDequeue(out var one)) use(one);
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(EventCall? Call, Action? Listener)> happened = new();
+    private readonly IReadOnlyDictionary<string, GameCall> calls;
+    private const int MostCalls = 10_000;       // события зовут друг друга по кругу — лучше сказать об ошибке, чем зависнуть
+
+    internal void Call(EventCall call) => happened.Enqueue((call, null));
+
+    internal void Call(Action listener) => happened.Enqueue((null, listener));
+
+    /// <summary>Выполнить всё, что вызвали события за кадр. Вызов может вызвать новое событие.</summary>
+    private void RunCalls()
+    {
+        for (int n = 0; happened.TryDequeue(out var one); n++)
+        {
+            var name = one.Call?.Method ?? "GameEvent";
+            try
+            {
+                if (n >= MostCalls) throw new InvalidOperationException("events call each other endlessly");
+                one.Listener?.Invoke();
+                if (one.Call is not { } call) continue;
+                if (!calls.TryGetValue(call.Method, out var known)) throw new MissingMethodException(call.Method);
+                if (call.Object.Entity is { IsNull: false } entity) known.Run(entity, call.Argument);
+            }
+            catch (Exception e)
+            {
+                Failed?.Invoke(name, e);
+                if (n >= MostCalls) happened.Clear();
+            }
+        }
+    }
+
     internal void AskScene(SceneOrder order) => scenes.Enqueue(order);
 
     /// <summary>Этот объект переживёт смену сцены.</summary>
@@ -109,6 +139,7 @@ public sealed class World : IDisposable
     public World(GameCode code)
     {
         readInput = code.ReadInput;
+        calls = code.Calls;
         Data = new DataStore(code.DataTypes);
         known = [];
         foreach (var component in code.Components) known.TryAdd(component.Name, component);      // движок главнее, как и в «Свойствах»
@@ -256,6 +287,7 @@ public sealed class World : IDisposable
             }
         }
         said.Clear();
+        RunCalls();
         start = Profiler.Start();
         SpawnAsked();
         DestroyDoomed();
