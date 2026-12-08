@@ -227,7 +227,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
 
     private Place? PlaceOf(string id)
     {
-        if (SceneView.Find(id) is not { Scene: not null } entity) return null;
+        if (SceneView.Find(id) is not { } entity || !SceneView.IsShown(entity)) return null;
         entity.Transform.UpdateWorldMatrix();
         entity.Transform.WorldMatrix.Decompose(out _, out Quaternion q, out var p);
         var turn = new System.Numerics.Quaternion(q.X, q.Y, q.Z, q.W);

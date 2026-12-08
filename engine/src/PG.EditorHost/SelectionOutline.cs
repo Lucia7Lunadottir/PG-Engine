@@ -61,7 +61,11 @@ public sealed class SelectionOutline
             if (scene.Find(id) is not { } owner || scene.BoxOf(id) is not { } box) continue;
             if (!frames.TryGetValue(id, out var frame))
                 frames[id] = frame = new Entity("Selection") { new ModelComponent(model) { IsShadowCaster = false } };
-            if (frame.Transform.Parent != owner.Transform) frame.Transform.Parent = owner.Transform;
+            if (frame.Transform.Parent != owner.Transform)
+            {
+                scene.Anchor(owner);
+                frame.Transform.Parent = owner.Transform;
+            }
             frame.Transform.Position = box.Center;
             frame.Transform.Scale = Vector3.Max(box.Extent * 2f * 1.01f, new Vector3(.02f));
         }

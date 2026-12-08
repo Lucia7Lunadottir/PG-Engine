@@ -69,7 +69,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
                 }
             }
             if (actor.Entity.IsNull) continue;
-            if (actor.Model?.Pose is not { } pose)
+            if (actor.Model is not { File.Moves: true, Pose: { } pose })
             {
                 MoveObject(actor, delta);
                 continue;

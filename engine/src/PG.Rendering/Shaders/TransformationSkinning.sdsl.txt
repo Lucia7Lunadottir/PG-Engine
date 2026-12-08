@@ -14,6 +14,7 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
     cbuffer PerDraw
     {
         stage float4x4 BlendMatrixArray[SkinningMaxBones];      // для Stride; сами не читаем
+        stage float4 PgResident;    // осевшие копии: 1 и с какого места их номера в PgVisible
         stage float4 PgMesh;        // костей в модели, вершин в детали, есть ли мимика, подробно ли считать
     }
 
@@ -22,6 +23,7 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         stage StructuredBuffer<Row> PgPoses;        // кадр за кадром, в кадре по три строки матрицы на кость
         stage StructuredBuffer<Row> PgInstances;    // по 7 строк на копию, см. InstanceData
         stage StructuredBuffer<Row> PgShapes;       // мимика: на каждую вершину сдвиг и поправка нормали
+        stage StructuredBuffer<uint> PgVisible;     // номера видимых копий, если их выбирала видеокарта
         stage StructuredBuffer<Row> PgMixed;        // позы, которые посчитал процессор: слои и маски
     }
 
@@ -37,7 +39,12 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
 
     float4 Own(uint row)
     {
-        return PgInstances[streams.InstanceID * 7 + row].V;
+        uint copy = streams.InstanceID;
+        if (PgResident.x > 0.5f)
+        {
+            copy = PgVisible[(uint)(PgResident.y + 0.5f) + copy];
+        }
+        return PgInstances[copy * 7 + row].V;
     }
 
     float4 Pose(float frame, uint bone, uint row)

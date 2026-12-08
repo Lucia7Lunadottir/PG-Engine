@@ -26,6 +26,9 @@ public sealed record LoadedModel(IReadOnlyList<ModelPart> Parts, Vector3 Min, Ve
     /// <summary>Названия фигур мимики, по порядку их номеров.</summary>
     public IReadOnlyList<string> Shapes { get; init; } = [];
 
+    /// <summary>У модели есть кости или анимации. Нет — Animator двигает сам объект.</summary>
+    public bool Moves { get; init; }
+
     /// <summary>Треугольники для физики. Читаются из файла, только когда кому-то понадобятся.</summary>
     public Lazy<(Vector3[] Points, int[] Indices)?> Solid { get; init; } = new(() => null);
 }
@@ -61,7 +64,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
             if (!made.TryGetValue(key, out var material)) made[key] = material = Convert(s.Material, textures);
             return new ModelPart(Build(s.Shape, settings, min, max), material, s.Material?.Name ?? $"Material {key + 1}", Upload(s.Shape, names));
         }).ToList();
-        return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Shapes = names, Solid = new(() => ReadSolid(path, settings)) };
+        return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Shapes = names, Moves = RigReader.Moves(scene), Solid = new(() => ReadSolid(path, settings)) };
     }
 
     private static (Vector3[], int[])? ReadSolid(string path, ModelSettings settings)

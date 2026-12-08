@@ -61,6 +61,11 @@ public sealed class PlayPlacing
 
     private static void Place(Shown shown, in Transform t)
     {
+        var at = shown.Transform;
+        if (at.Position.X == t.Position.X && at.Position.Y == t.Position.Y && at.Position.Z == t.Position.Z
+            && at.Rotation.X == t.Rotation.X && at.Rotation.Y == t.Rotation.Y && at.Rotation.Z == t.Rotation.Z && at.Rotation.W == t.Rotation.W
+            && at.Scale.X == t.Scale.X && at.Scale.Y == t.Scale.Y && at.Scale.Z == t.Scale.Z) return;
+        shown.Get<BatchedModel>()?.Stir();
         shown.Transform.Position = new(t.Position.X, t.Position.Y, t.Position.Z);
         shown.Transform.Rotation = new(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);
         shown.Transform.Scale = new(t.Scale.X, t.Scale.Y, t.Scale.Z);

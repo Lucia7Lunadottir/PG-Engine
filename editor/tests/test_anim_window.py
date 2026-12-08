@@ -10,6 +10,7 @@ from helpers import drag
 from pg_editor.core import anim_clip as ac
 from test_animation import blender, pole, red_width              # noqa: F401
 from test_assets import real, shoot                              # noqa: F401
+from test_resident import red_box
 from test_engine import built, wait
 from test_play import errors, game, pause, play                  # noqa: F401
 from test_tools import place
@@ -86,8 +87,13 @@ def test_timeline_mouse(door):
 
 
 @built
-def test_object_moves_in_game(door):
+@pytest.mark.parametrize("model", (False, True))
+def test_object_moves_in_game(door, tmp_path, model):
+    """Движется и готовая форма, и модель из файла без костей."""
     win, panel = door, door.animation
+    if model:
+        red_box(tmp_path / "Box.gltf")
+        win.doc.patch("x", "scene", win.door, ["components", "MeshRenderer", "Model"], "Box.gltf")
     for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
         win.doc.edit("x", "scene", {item: None})
     panel.add_key()

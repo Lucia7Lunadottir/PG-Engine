@@ -13,12 +13,56 @@ public sealed class BatchedModel : EntityComponent
     /// <summary>Пустой конструктор требует Stride; создаёт модели ModelBatches.</summary>
     public BatchedModel() { }
 
-    internal BatchedModel(LoadedModel file) => (File, Pose) = (file, new SkinPose(file.Poses!));
+    internal BatchedModel(LoadedModel file) => (File, pose) = (file, new SkinPose(file.Poses!));
 
     [DataMemberIgnore] public LoadedModel File { get; } = null!;
-    [DataMemberIgnore] public SkinPose Pose { get; } = null!;
-    [DataMemberIgnore] public bool Visible { get; set; } = true;
+    /// <summary>Кто взял позу снаружи, тот её меняет: такую копию каждый кадр считает процессор.</summary>
+    [DataMemberIgnore]
+    public SkinPose Pose
+    {
+        get
+        {
+            if (!posed)
+            {
+                posed = true;
+                Stir();
+            }
+            return pose;
+        }
+    }
+
+    [DataMemberIgnore]
+    public bool Visible
+    {
+        get => visible;
+        set
+        {
+            if (visible == value) return;
+            visible = value;
+            Stir();
+        }
+    }
+
+    private readonly SkinPose pose = null!;
+    private bool posed, visible = true;
     [DataMemberIgnore] internal int Level;
+    [DataMemberIgnore] internal BatchGroup Group = null!;
+    [DataMemberIgnore] internal int Slot = -1;          // место среди осевших копий; меньше нуля — копию считает процессор
+    [DataMemberIgnore] internal Matrix Settled;         // где стояла при прошлой проверке
+    internal SkinPose OwnPose => pose;
+    internal bool Plain => !posed && visible && Shown && Entity.Transform.Parent is null;
+
+    /// <summary>Объекта нет в списках Stride: рисует его пачка, а Stride тратил бы на него время каждый кадр.</summary>
+    [DataMemberIgnore] internal bool Loose;
+
+    internal bool Shown => Entity is { } e && (Loose || e.Scene is not null);
+
+    /// <summary>Копию сдвинули, спрятали или убирают: видеокарте её больше не доверяем. Звать можно из любого потока.</summary>
+    public void Stir()
+    {
+        if (Slot >= 0) Group.Release(this);
+    }
+
     private float[]? face;
 
     /// <summary>Мимика из «Свойств»: название -> сила.</summary>
@@ -62,27 +106,79 @@ public sealed class BatchedModel : EntityComponent
             if (best < 0) break;
             (numbers[slot], weights[slot], all[best]) = (best, all[best], 0);
         }
-        (Pose.Shapes, Pose.Weights) = (numbers, weights);
+        if (numbers != pose.Shapes || weights != pose.Weights) (Pose.Shapes, Pose.Weights) = (numbers, weights);
     }
 }
 
 /// <summary>Одинаковые модели с одинаковыми материалами: по пачке на каждый уровень подробности.</summary>
 public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch[] shadows)
 {
-    private const float Detail = .045f;          // треугольников на пиксель квадрата вокруг модели при экране высотой 1080
-    private const float ShadowFrom = .05f;      // кто мельче этой доли экрана, тень не бросает: её всё равно не видно
-    private const int ShadowSkip = 2;           // тени хватает модели на столько уровней проще
+    internal const float Detail = .045f;          // треугольников на пиксель квадрата вокруг модели при экране высотой 1080
+    internal const float ShadowFrom = .05f;      // кто мельче этой доли экрана, тень не бросает: её всё равно не видно
+    internal const int ShadowSkip = 2;           // тени хватает модели на столько уровней проще
     private const float Calm = 1.2f;            // обратно к подробной — чуть позже, чтобы не мигала
+    private const int CheckEvery = 30;
     private const int Many = 1024, Portion = 256;       // с такой толпы выгодно занять несколько ядер; столько копий достаётся ядру за раз
     internal const int FullBones = 4;            // дальше этого уровня хватит одной кости на вершину
 
     private static readonly ParallelOptions Threads = new() { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 6) };
     private readonly List<BatchedModel> members = [];
+    private readonly List<BatchedModel> returned = [];
+    private ResidentSet? resident;
+    private int calm;
     private readonly Vector3 center = ((file.Min + file.Max) / 2).ToStride();
     private readonly float reach = ((file.Min + file.Max) / 2).Length() + (file.Max - file.Min).Length() / 2 * 1.3f;
     private readonly float radius = (file.Max - file.Min).Length() / 2 * 1.3f;
 
-    internal void Add(BatchedModel model) => members.Add(model);
+    internal Func<ResidentSet>? MakeResident;
+
+    internal void Add(BatchedModel model)
+    {
+        model.Group = this;
+        members.Add(model);
+    }
+
+    /// <summary>Копия ожила: снова её считает процессор.</summary>
+    internal void Release(BatchedModel model)
+    {
+        lock (returned)
+        {
+            if (model.Slot < 0) return;
+            resident!.Remove(model);
+            returned.Add(model);
+        }
+    }
+
+    /// <summary>Иногда: кто давно не двигался, переезжает в память видеокарты. Дальше за него процессор не платит ничего.</summary>
+    private void Settle()
+    {
+        lock (returned)
+        {
+            members.AddRange(returned);
+            returned.Clear();
+        }
+        resident?.Verify();
+        if (++calm % CheckEvery != 0) return;
+        int still = 0;
+        foreach (var model in members)
+            if (IsStill(model)) still++;
+        if (still >= ResidentSet.Least || resident is { Count: > 0 } && still > 0)
+        {
+            resident ??= MakeResident?.Invoke();
+            if (resident is null) return;
+            for (int i = members.Count - 1; i >= 0; i--)
+            {
+                if (!IsStill(members[i])) continue;
+                resident.Add(members[i]);
+                members[i] = members[^1];
+                members.RemoveAt(members.Count - 1);
+            }
+        }
+        foreach (var model in members)
+            if (model.Plain) model.Settled = ResidentSet.PlaceOf(model);
+    }
+
+    private static bool IsStill(BatchedModel model) => model.Plain && model.Settled == ResidentSet.PlaceOf(model);
 
     /// <summary>Что решили про одну копию: номера пачек для картинки и для тени; меньше нуля — нигде.</summary>
     private struct Verdict { public int Look, Shadow; }
@@ -104,6 +200,8 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
     {
         cone = view;
         RemoveGone();
+        Settle();
+        resident?.Refresh();
         int parts = (members.Count + Portion - 1) / Portion;
         if (verdicts.Length < members.Count) verdicts = new Verdict[Math.Max(members.Count, verdicts.Length * 2)];
         if (shares.Length < parts * batches.Length) shares = new Share[Math.Max(parts * batches.Length, shares.Length * 2)];
@@ -157,7 +255,8 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
             var model = members[i];
             ref var v = ref verdicts[i];
             v.Look = v.Shadow = -1;
-            if (!model.Visible || model.Entity is not { Scene: not null } entity) continue;
+            if (!model.Visible || !model.Shown) continue;
+            var entity = model.Entity;
             var at = entity.Transform;
             if (at.Parent is null)
             {
@@ -194,7 +293,7 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
             var (look, shadow) = (verdicts[i].Look, verdicts[i].Shadow);
             if (look < 0) continue;
             ref var data = ref batches[look].Data[mine[look].Start++];
-            data = Describe(Place(members[i].Entity), members[i].Pose, look < FullBones);
+            data = Describe(Place(members[i].Entity), members[i].OwnPose, look < FullBones);
             if (shadow < 0) continue;
             ref var copy = ref batches[shadow].Data[mine[shadow].Start++];
             copy = data;
@@ -216,7 +315,7 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
         return level;
     }
 
-    private static InstanceData Describe(in Matrix m, SkinPose pose, bool full)
+    internal static InstanceData Describe(in Matrix m, SkinPose pose, bool full)
     {
         return new InstanceData
         {
@@ -268,18 +367,24 @@ public sealed class ModelBatches(GraphicsDevice device, Scene scene)
     private BatchGroup Make(LoadedModel file, Material[] looks, bool shadows)
     {
         var shapes = file.Parts.Where(p => p.Shapes is not null).SelectMany(p => p.Levels.Select(l => (l.Draw, p.Shapes!))).ToDictionary(p => p.Draw, p => p.Item2);
-        ModelBatch[] All(bool shadowOnly) => Enumerable.Range(0, file.LevelCount).Select(level =>
+        Model Assemble(int level, bool indirect)
         {
             var model = new Model();
             for (int i = 0; i < file.Parts.Count; i++)
             {
-                var mesh = file.Parts[i].Levels[Math.Min(level, file.Parts[i].Levels.Length - 1)];
-                model.Meshes.Add(new Mesh(mesh) { MaterialIndex = model.Materials.Count });
+                var mesh = new Mesh(file.Parts[i].Levels[Math.Min(level, file.Parts[i].Levels.Length - 1)]) { MaterialIndex = model.Materials.Count };
+                if (indirect) mesh.Draw = ResidentSet.Indirect(mesh.Draw);
+                model.Meshes.Add(mesh);
                 model.Materials.Add(looks[i]);
             }
-            return new ModelBatch(device, scene, model, file.Poses!, shapes, shadowOnly) { Detailed = !shadowOnly && level < BatchGroup.FullBones };
-        }).ToArray();
-        return new BatchGroup(file, All(false), shadows ? All(true) : []);
+            return model;
+        }
+        ModelBatch[] All(bool shadowOnly) => Enumerable.Range(0, file.LevelCount).Select(level =>
+            new ModelBatch(device, scene, Assemble(level, false), file.Poses!, shapes, shadowOnly) { Detailed = !shadowOnly && level < BatchGroup.FullBones }).ToArray();
+        return new BatchGroup(file, All(false), shadows ? All(true) : [])
+        {
+            MakeResident = () => new ResidentSet(device, scene, file, level => Assemble(level, true), shadows),
+        };
     }
 
     /// <summary>Перед кадром: собрать, кого и как подробно рисовать.</summary>

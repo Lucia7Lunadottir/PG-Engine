@@ -1,0 +1,104 @@
+using Stride.Core.Mathematics;
+using Stride.Graphics;
+using Stride.Rendering;
+using Stride.Rendering.ComputeEffect;
+using Buffer = Stride.Graphics.Buffer;
+
+namespace PG.Rendering.Animation;
+
+/// <summary>Поля шейдера PgCulling. Имена Stride берёт из названий: класс без Keys, точка, поле.</summary>
+public static class PgCullingKeys
+{
+    public static readonly ValueParameterKey<Vector4> Side0 = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Side1 = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Side2 = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Side3 = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Side4 = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Side5 = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Eye = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Ahead = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Shape = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Rules = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Mode = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Near = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Far = ParameterKeys.NewValue<Vector4>();
+    public static readonly ObjectParameterKey<Buffer> All = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Visible = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Orders = ParameterKeys.NewObject<Buffer>();
+}
+
+/// <summary>Запускает шейдер PgCulling: видеокарта сама выбирает, кого из осевших копий рисовать и насколько подробно.</summary>
+internal sealed class ResidentCulling
+{
+    private const int GroupSize = 64;
+
+    private ComputeEffectShader? shader;
+    private long frame;
+
+    /// <summary>Начался новый кадр.</summary>
+    public void NextFrame() => frame++;
+
+    public ResidentView Run(RenderDrawContext context, ResidentSet set, RenderView view)
+    {
+        var seen = set.ViewOf(view);
+        if (seen.Frame == frame) return seen;
+        seen.Frame = frame;
+        var commands = context.CommandList;
+        var all = set.All(commands);
+        seen.Clear(commands);
+        shader ??= new ComputeEffectShader(context.RenderContext) { ShaderSourceName = "PgCulling", ThreadNumbers = new Int3(GroupSize, 1, 1) };
+        shader.ThreadGroupCounts = new Int3((set.Count + GroupSize - 1) / GroupSize, 1, 1);
+        Describe(shader.Parameters, set, view);
+        shader.Parameters.Set(PgCullingKeys.All, all);
+        shader.Parameters.Set(PgCullingKeys.Visible, seen.Visible);
+        shader.Parameters.Set(PgCullingKeys.Orders, seen.Orders);
+        shader.Draw(context);
+        commands.ResourceBarrierTransition(seen.Orders, BarrierLayout.IndirectArgument);
+        commands.ResourceBarrierTransition(seen.Visible, BarrierLayout.ShaderResource);
+        return seen;
+    }
+
+    private static void Describe(ParameterCollection to, ResidentSet set, RenderView view)
+    {
+        bool shadow = view.LightingView is not null && view.LightingView != view;
+        var main = shadow ? view.LightingView! : view;
+        var matrix = view.ViewProjection;
+        var frustum = new BoundingFrustum(in matrix);
+        Vector4 Side(in Plane plane) => new(plane.Normal, plane.D);
+        to.Set(PgCullingKeys.Side0, Side(frustum.LeftPlane));
+        to.Set(PgCullingKeys.Side1, Side(frustum.RightPlane));
+        to.Set(PgCullingKeys.Side2, Side(frustum.TopPlane));
+        to.Set(PgCullingKeys.Side3, Side(frustum.BottomPlane));
+        to.Set(PgCullingKeys.Side4, shadow ? Vector4.UnitW : Side(frustum.NearPlane));      // тень бросает и тот, кто между светом и кадром
+        to.Set(PgCullingKeys.Side5, shadow ? Vector4.UnitW : Side(frustum.FarPlane));
+        var home = Matrix.Invert(main.View);
+        to.Set(PgCullingKeys.Eye, new Vector4(home.TranslationVector, 1 / main.Projection.M22));
+        to.Set(PgCullingKeys.Ahead, new Vector4(-home.M31, -home.M32, -home.M33, 0));
+        to.Set(PgCullingKeys.Shape, new Vector4(set.Center, set.Radius));
+        to.Set(PgCullingKeys.Rules, new Vector4(set.Count, set.File.LevelCount, set.ViewOf(view).Capacity, set.File.Parts.Count));
+        to.Set(PgCullingKeys.Mode, new Vector4(shadow ? BatchGroup.ShadowSkip : 0, shadow ? BatchGroup.ShadowFrom : 0, BatchGroup.Detail * 1080 * 1080, 0));
+        float Triangles(int level) => level < set.File.LevelCount ? set.File.Triangles[level] : 0;
+        to.Set(PgCullingKeys.Near, new Vector4(Triangles(0), Triangles(1), Triangles(2), Triangles(3)));
+        to.Set(PgCullingKeys.Far, new Vector4(Triangles(4), Triangles(5), Triangles(6), Triangles(7)));
+    }
+}
+
+/// <summary>Рисование моделей Stride, которое умеет слушать видеокарту: сколько копий рисовать, решает она.</summary>
+public sealed class IndirectMeshFeature : MeshRenderFeature
+{
+    public override void Draw(RenderDrawContext context, RenderView view, RenderViewStage stage, int start, int end)
+    {
+        int from = start;
+        for (int i = start; i < end; i++)
+        {
+            var node = GetRenderNode(stage.SortedRenderNodes[i].RenderNode);
+            if (GpuAnimationFeature.ResidentOf(node.RenderObject) is not { } part) continue;
+            if (from < i) base.Draw(context, view, stage, from, i);
+            base.Draw(context, view, stage, i, i + 1);      // материал, свет и сетка готовы, но нарисовано ноль треугольников
+            var seen = part.Set.ViewOf(view);
+            context.CommandList.DrawIndexedInstanced(seen.Orders, seen.OrderOffset(part.Level, part.PartOf(((RenderMesh)node.RenderObject).Mesh)));
+            from = i + 1;
+        }
+        if (from < end) base.Draw(context, view, stage, from, end);
+    }
+}

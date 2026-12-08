@@ -1,0 +1,84 @@
+// Видеокарта выбирает, кого из осевших копий рисовать: в кадре ли он и насколько подробно. См. ResidentCulling.cs.
+shader PgCulling : ComputeShaderBase
+{
+    struct Row
+    {
+        float4 V;
+    };
+
+    stage float4 Side0;     // стороны кадра
+    stage float4 Side1;
+    stage float4 Side2;
+    stage float4 Side3;
+    stage float4 Side4;
+    stage float4 Side5;
+    stage float4 Eye;       // где камера; w — тангенс половины угла
+    stage float4 Ahead;     // куда смотрит
+    stage float4 Shape;     // середина и радиус модели
+    stage float4 Rules;     // копий, уровней, мест на уровень, деталей в модели
+    stage float4 Mode;      // у тени: на сколько уровней проще, от какого размера; множитель подробности
+    stage float4 Near;      // треугольников на уровнях 0-3
+    stage float4 Far;       // и 4-7
+
+    stage StructuredBuffer<Row> All;
+    stage RWStructuredBuffer<uint> Visible;
+    stage RWStructuredBuffer<uint> Orders;
+
+    float Triangles(int level)
+    {
+        return level < 4 ? Near[level] : Far[level - 4];
+    }
+
+    bool Outside(float4 side, float3 at, float size)
+    {
+        return dot(side.xyz, at) + side.w < -size;
+    }
+
+    override void Compute()
+    {
+        uint i = streams.DispatchThreadId.x;
+        if (i >= (uint)(Rules.x + 0.5f))
+        {
+            return;
+        }
+        float4 x = All[i * 7].V;
+        float4 y = All[i * 7 + 1].V;
+        float4 z = All[i * 7 + 2].V;
+        float4 middle = float4(Shape.xyz, 1);
+        float3 at = float3(dot(x, middle), dot(y, middle), dot(z, middle));
+        float3 a = float3(x.x, y.x, z.x);
+        float3 b = float3(x.y, y.y, z.y);
+        float3 c = float3(x.z, y.z, z.z);
+        float size = Shape.w * sqrt(max(dot(a, a), max(dot(b, b), dot(c, c))));
+        if (Outside(Side0, at, size) || Outside(Side1, at, size) || Outside(Side2, at, size) || Outside(Side3, at, size) || Outside(Side4, at, size) || Outside(Side5, at, size))
+        {
+            return;
+        }
+        float part = size / max(0.01f, dot(at - Eye.xyz, Ahead.xyz) * Eye.w);
+        if (part < Mode.y)
+        {
+            return;
+        }
+        float wanted = Mode.z * part * part;
+        int last = (int)(Rules.y + 0.5f) - 1;
+        int level = last;
+        while (level > 0 && Triangles(level) < wanted)
+        {
+            level = level - 1;
+        }
+        level = min(level + (int)(Mode.x + 0.5f), last);
+
+        uint parts = (uint)(Rules.w + 0.5f);
+        uint place = 0;
+        for (uint n = 0; n < parts; n++)
+        {
+            uint before = 0;
+            InterlockedAdd(Orders[((uint)level * parts + n) * 5 + 1], 1, before);
+            if (n == 0)
+            {
+                place = before;
+            }
+        }
+        Visible[(uint)level * (uint)(Rules.z + 0.5f) + place] = i;
+    }
+};

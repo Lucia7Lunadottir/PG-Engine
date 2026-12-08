@@ -49,7 +49,11 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     {
         DropResting();
         foreach (var (id, record) in Records.All)
-            if (record.Components.ContainsKey(component)) Show(id, record, everything: true);
+            if (record.Components.ContainsKey(component))
+            {
+                Show(id, record, everything: true);
+                Attach(id, entities[id]);
+            }
     }
 
     /// <summary>Появилась копия префаба. Если такая уже была, она просто снова видна.</summary>
@@ -115,7 +119,11 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
         Version++;
         foreach (var view in views)
             if (parts.Remove((id, view), out var gone))
-                foreach (var part in gone) entity.Remove(part);      // иначе пачки и LOD помнили бы удалённый объект вечно
+                foreach (var part in gone)
+                {
+                    (part as Animation.BatchedModel)?.Stir();
+                    entity.Remove(part);
+                }      // иначе пачки и LOD помнили бы удалённый объект вечно
         foreach (var child in entity.GetChildren().ToArray()) child.Transform.Parent = null;
         Detach(entity);
     }
@@ -137,7 +145,11 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
         {
             if (!everything && old is not null && Same(old, record, view.Component)) continue;
             if (parts.Remove((id, view), out var gone))
-                foreach (var part in gone) entity.Remove(part);
+                foreach (var part in gone)
+                {
+                    (part as Animation.BatchedModel)?.Stir();
+                    entity.Remove(part);
+                }
             if (!record.Components.TryGetValue(view.Component, out var values)) continue;
             var before = entity.Components.ToHashSet();
             view.Show(entity, new ComponentReader(values));
@@ -168,6 +180,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
         bool flat = record.Components.ContainsKey("Terrain");
         entity.Transform.Rotation = flat ? Quaternion.Identity : t.Rotation.ToStride();
         entity.Transform.Scale = flat ? Vector3.One : t.Scale.ToStride();
+        entity.Get<Animation.BatchedModel>()?.Stir();
     }
 
     /// <summary>Габариты модели объекта в его собственных координатах.</summary>
@@ -185,20 +198,46 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     private void Attach(string id, Entity entity)
     {
         var parentId = Records.All[id].Parent;
-        var parent = parentId is null ? null : entities.GetValueOrDefault(parentId)?.Transform;
-        var home = parent is null ? scene : null;
-
-        if (!Records.IsActive(id)) Detach(entity);
-        else if (entity.Transform.Parent != parent || (home is not null && entity.Scene != home))
+        var parent = parentId is null ? null : entities.GetValueOrDefault(parentId);
+        bool active = Records.IsActive(id), loose = active && parent is null && IsLoose(entity);
+        var home = parent is null && !loose ? scene : null;
+        if (entity.Get<Animation.BatchedModel>() is { } model && model.Loose != loose)
+        {
+            model.Stir();
+            model.Loose = loose;
+        }
+        if (!active) Detach(entity);
+        else if (entity.Transform.Parent != parent?.Transform || (parent is null && entity.Scene != home))
         {
             Detach(entity);
-            if (parent is not null) entity.Transform.Parent = parent;
-            else entity.Scene = home;
+            if (parent is null) entity.Scene = home;
+            else
+            {
+                Anchor(parent);
+                entity.Transform.Parent = parent.Transform;
+            }
         }
     }
 
+    /// <summary>Одинокая модель из пачки: Stride о ней знать незачем.</summary>
+    private static bool IsLoose(Entity entity) =>
+        entity.Components.Count == 2 && entity.Transform.Children.Count == 0 && entity.Get<Animation.BatchedModel>() is not null;
+
+    /// <summary>К объекту сейчас что-то прикрепят: пусть Stride о нём знает.</summary>
+    public void Anchor(Entity entity)
+    {
+        if (entity.Get<Animation.BatchedModel>() is not { Loose: true } model) return;
+        model.Stir();
+        model.Loose = false;
+        entity.Scene = scene;
+    }
+
+    /// <summary>Объект включён и виден миру.</summary>
+    public bool IsShown(Entity entity) => entity.Scene is not null || entity.Get<Animation.BatchedModel>() is { Loose: true };
+
     private static void Detach(Entity entity)
     {
+        entity.Get<Animation.BatchedModel>()?.Stir();
         entity.Transform.Parent = null;
         entity.Scene = null;
     }

@@ -1,0 +1,188 @@
+using PG.Rendering.Assets;
+using Stride.Core.Mathematics;
+using Stride.Engine;
+using Stride.Graphics;
+using Stride.Rendering;
+using Buffer = Stride.Graphics.Buffer;
+
+namespace PG.Rendering.Animation;
+
+/// <summary>
+/// Копии, которые давно стоят на месте: лес, камни, забор. Список живёт в памяти видеокарты, и видимых каждый кадр выбирает она сама
+/// (шейдер PgCulling). Процессор о них не вспоминает, пока кого-нибудь не сдвинут.
+/// </summary>
+public sealed class ResidentSet
+{
+    /// <summary>Меньше — не выгодно: процессор справится сам.</summary>
+    public const int Least = 128;
+    private const int VerifyPart = 64;          // за столько кадров перепроверяются все
+
+    private readonly GraphicsDevice device;
+    private readonly List<BatchedModel> models = [];
+    private readonly List<ModelComponent> components = [];
+    private InstanceData[] data = new InstanceData[Least];
+    private Buffer? all;
+    private bool changed;
+    private int verified;
+
+    public ResidentSet(GraphicsDevice device, Scene scene, LoadedModel file, Func<int, Model> assemble, bool shadows)
+    {
+        (this.device, File) = (device, file);
+        for (int level = 0; level < file.LevelCount; level++)
+        {
+            Show(scene, assemble(level), level, shadow: false);
+            if (shadows) Show(scene, assemble(level), level, shadow: true);
+        }
+        Center = ((file.Min + file.Max) / 2).ToStride();
+        Radius = (file.Max - file.Min).Length() / 2 * 1.3f;
+        Draws = [.. Enumerable.Range(0, file.LevelCount).SelectMany(level => file.Parts.Select(p => p.Levels[Math.Min(level, p.Levels.Length - 1)].Draw))];
+    }
+
+    public LoadedModel File { get; }
+    public Vector3 Center { get; }
+    public float Radius { get; }
+    public int Count => models.Count;
+    public int Capacity => data.Length;
+
+    /// <summary>Настоящие сетки: уровень за уровнем, в уровне — деталь за деталью.</summary>
+    internal MeshDraw[] Draws { get; }
+
+    /// <summary>Для каждой камеры и каждой карты теней — свой список видимых.</summary>
+    internal Dictionary<RenderView, ResidentView> Views { get; } = [];
+
+    /// <summary>Копия сетки, которую Stride готовит, но сам не рисует: число треугольников и копий назовёт видеокарта.</summary>
+    public static MeshDraw Indirect(MeshDraw from) => new()
+    {
+        PrimitiveType = from.PrimitiveType, VertexBuffers = from.VertexBuffers, IndexBuffer = from.IndexBuffer, StartLocation = from.StartLocation, DrawCount = 0,
+    };
+
+    internal static Matrix PlaceOf(BatchedModel model)
+    {
+        model.Entity.Transform.UpdateLocalMatrix();
+        return model.Entity.Transform.LocalMatrix;
+    }
+
+    private void Show(Scene scene, Model model, int level, bool shadow)
+    {
+        var component = new ModelComponent(model) { IsShadowCaster = shadow, Enabled = false };
+        if (shadow) component.RenderGroup = ModelBatch.ShadowOnly;
+        GpuAnimationFeature.Attach(component, new ResidentPart(this, model, level, shadow));
+        scene.Entities.Add(new Entity("Resident") { component });
+        components.Add(component);
+    }
+
+    internal void Add(BatchedModel model)
+    {
+        if (models.Count == data.Length) Array.Resize(ref data, data.Length * 2);
+        model.Slot = models.Count;
+        data[models.Count] = BatchGroup.Describe(model.Settled, model.OwnPose, true);
+        models.Add(model);
+        changed = true;
+    }
+
+    internal void Remove(BatchedModel model)
+    {
+        int last = models.Count - 1;
+        (models[model.Slot], data[model.Slot]) = (models[last], data[last]);
+        models[model.Slot].Slot = model.Slot;
+        models.RemoveAt(last);
+        model.Slot = -1;
+        changed = true;
+    }
+
+    /// <summary>Страховка: если кого-то сдвинули и не сказали, за секунду это заметим.</summary>
+    internal void Verify()
+    {
+        for (int i = Math.Min(models.Count, models.Count / VerifyPart + 1); i > 0 && models.Count > 0; i--)
+        {
+            var model = models[verified++ % models.Count];
+            if (!model.Plain || model.Settled != PlaceOf(model)) model.Stir();
+        }
+    }
+
+    /// <summary>Перед кадром.</summary>
+    internal void Refresh()
+    {
+        bool any = models.Count > 0;
+        foreach (var component in components)
+            if (component.Enabled != any) component.Enabled = any;
+        if (!changed || !any) return;
+        Vector3 low = new(float.MaxValue), high = new(float.MinValue);
+        for (int i = 0; i < models.Count; i++)
+        {
+            ref readonly var m = ref models[i].Settled;
+            float size = Radius * 1.5f * Math.Max(m.Row1.Length(), Math.Max(m.Row2.Length(), m.Row3.Length()));
+            var at = Vector3.TransformCoordinate(Center, m);
+            low = Vector3.Min(low, at - new Vector3(size));
+            high = Vector3.Max(high, at + new Vector3(size));
+        }
+        var box = new BoundingBox(low, high);
+        foreach (var component in components)
+            foreach (var mesh in component.Model.Meshes) (mesh.BoundingBox, mesh.BoundingSphere) = (box, BoundingSphere.FromBox(box));
+    }
+
+    /// <summary>Список копий в памяти видеокарты.</summary>
+    internal Buffer All(CommandList commands)
+    {
+        int rows = System.Runtime.InteropServices.Marshal.SizeOf<InstanceData>() / 16;
+        if (all is null || all.ElementCount < data.Length * rows)
+        {
+            all?.Dispose();
+            all = Buffer.New<System.Numerics.Vector4>(device, data.Length * rows, BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Default);
+            changed = true;
+        }
+        if (changed) all.SetData(commands, (ReadOnlySpan<System.Numerics.Vector4>)System.Runtime.InteropServices.MemoryMarshal.Cast<InstanceData, System.Numerics.Vector4>(data.AsSpan(0, models.Count)));
+        changed = false;
+        return all;
+    }
+
+    internal ResidentView ViewOf(RenderView view)
+    {
+        if (!Views.TryGetValue(view, out var found)) Views[view] = found = new ResidentView(device, this);
+        return found;
+    }
+}
+
+/// <summary>Один уровень подробности осевших копий: картинка или тень.</summary>
+public sealed class ResidentPart(ResidentSet set, Model model, int level, bool shadow)
+{
+    public ResidentSet Set => set;
+    public int Level => level;
+    public bool Shadow => shadow;
+
+    /// <summary>Которая это деталь модели.</summary>
+    public int PartOf(Mesh mesh) => model.Meshes.IndexOf(mesh);
+}
+
+/// <summary>Кого видит одна камера или одна карта теней.</summary>
+public sealed class ResidentView(GraphicsDevice device, ResidentSet set)
+{
+    /// <summary>Столько чисел занимает приказ «нарисуй»: вершин, копий, с какой вершины, сдвиг, с какой копии.</summary>
+    public const int OrderSize = 5;
+
+    private readonly uint[] empty = [.. set.Draws.SelectMany(d => new[] { (uint)d.DrawCount, 0u, (uint)d.StartLocation, 0u, 0u })];
+
+    /// <summary>Номера видимых копий: у каждого уровня своё место на всех.</summary>
+    public Buffer Visible { get; private set; } = null!;
+
+    public Buffer Orders { get; } = Buffer.New(device, set.Draws.Length * OrderSize * 4, 4, BufferFlags.ArgumentBuffer | BufferFlags.UnorderedAccess | BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Default);
+
+    public int Capacity { get; private set; }
+
+    /// <summary>В каком кадре считали в последний раз.</summary>
+    public long Frame { get; set; } = -1;
+
+    public int OrderOffset(int level, int part) => (level * set.File.Parts.Count + part) * OrderSize * 4;
+
+    /// <summary>Пока никого не видно.</summary>
+    public void Clear(CommandList commands)
+    {
+        if (Capacity < set.Capacity)
+        {
+            Visible?.Dispose();
+            Capacity = set.Capacity;
+            Visible = Buffer.New<uint>(device, Capacity * set.File.LevelCount, BufferFlags.UnorderedAccess | BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Default);
+        }
+        Orders.SetData(commands, (ReadOnlySpan<uint>)empty);
+    }
+}
