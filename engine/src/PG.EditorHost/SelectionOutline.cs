@@ -49,14 +49,15 @@ public sealed class SelectionOutline
     public void Select(IEnumerable<string> ids) => chosen = ids.ToHashSet();
 
     /// <summary>Перед кадром: у кого рамка должна быть и какого размера.</summary>
-    public void Update(SceneView scene)
+    public void Update(SceneView scene, bool visible)
     {
-        foreach (var id in frames.Keys.Where(id => !chosen.Contains(id) || scene.Find(id) is null).ToList())
+        var wanted = visible ? chosen : [];
+        foreach (var id in frames.Keys.Where(id => !wanted.Contains(id) || scene.Find(id) is null).ToList())
         {
             frames[id].Transform.Parent = null;
             frames.Remove(id);
         }
-        foreach (var id in chosen)
+        foreach (var id in wanted)
         {
             if (scene.Find(id) is not { } owner || scene.BoxOf(id) is not { } box) continue;
             if (!frames.TryGetValue(id, out var frame))

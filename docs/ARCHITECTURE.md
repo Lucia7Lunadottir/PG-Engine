@@ -51,6 +51,7 @@ docs/
 | вид света в редакторе | класс `LightGizmo` + строка в `LIGHTS` | нет |
 | готовые наборы значений | `data/component_presets.json` | нет |
 | значок или рамка поверх 3D | класс `Drawer` + строка в `OVERLAY` | нет |
+| галочка в списке «Гизмо» | строка в `KINDS` (`scene/gizmo_options.py`) и перевод | нет |
 | оси инструментов | класс в `scene/tools/spaces.py` + строка в `SPACES` | нет |
 | способ привязки | класс `Placer` + строка в `PLACERS` | нет |
 | форма | `data/meshes.json`, список в `components.json` и `Primitives.cs` | — |

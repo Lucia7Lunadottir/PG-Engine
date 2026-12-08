@@ -11,6 +11,7 @@ from PyQt6.QtGui import QVector3D
 from ...core import ground, picking, shapes, transforms as tf
 from ...core.document import Document
 from ..camera import OrbitCamera, Projector
+from ..gizmo_options import GizmoOptions
 from .spaces import SPACES
 
 PICK_RADIUS = 18
@@ -41,6 +42,7 @@ class ToolContext:
     doc: Document
     camera: OrbitCamera
     size: Callable                          # () -> (ширина, высота) окна
+    gizmos: GizmoOptions                    # что показано поверх сцены
     snap: Snap = field(default_factory=Snap)
     space_name: str = "global"
 
@@ -67,7 +69,7 @@ class ToolContext:
         """Объект под курсором: сначала значки, потом тела."""
         projector = self.projector()
         near = [((at - pos).manhattanLength(), i) for i, at in self.visible_points()
-                if shapes.of(self.scene[i]) is None and not NO_MARK & set(self.scene[i]["components"])]
+                if shapes.of(self.scene[i]) is None and not NO_MARK & set(self.scene[i]["components"]) and self.gizmos.clickable(self.scene[i])]
         distance, mark = min(near, default=(PICK_RADIUS, None))
         if distance < PICK_RADIUS:
             return mark

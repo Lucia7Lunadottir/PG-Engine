@@ -25,9 +25,9 @@ public sealed class NavPreview(GraphicsDevice device, Scene scene, SceneView vie
     public void Changed(double now) => changed = now;
 
     /// <summary>true — на экране должно появиться новое.</summary>
-    public bool Step(double now)
+    public bool Step(double now, bool visible)
     {
-        bool on = view.Records.First(NavScene.Settings) is { } c && c.Bool("ShowInScene", true);
+        bool on = visible && view.Records.First(NavScene.Settings) is { } c && c.Bool("ShowInScene", true);
         if (!on)
         {
             bool had = shown is not null;

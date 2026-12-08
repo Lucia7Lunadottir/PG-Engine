@@ -10,6 +10,7 @@ from ..kit import qt, tr
 from . import rails
 from .camera import OrbitCamera
 from .drawers import OVERLAY, SKETCH
+from .gizmo_options import GizmoOptions
 from .gizmos import CameraDrawer, LightDrawer
 from .terrain_drawer import TerrainDrawer
 from .tools import TOOLS
@@ -31,7 +32,9 @@ class Viewport(QWidget):
         super().__init__()
         self.doc, self.camera = doc, OrbitCamera()
         self.engine, self.image, self.version, self.requested = engine, None, 0, None
-        self.context = ToolContext(doc, self.camera, lambda: (self.width(), self.height()))
+        self.gizmos = GizmoOptions(self)
+        self.gizmos.changed.connect(self.update)
+        self.context = ToolContext(doc, self.camera, lambda: (self.width(), self.height()), self.gizmos)
         self.tools = {t.name: t(self.context) for t in TOOLS}
         self.cube, self.fly = ViewCube(self.camera), FlyMode(self.camera, self)
         self.fly.moved.connect(self.update)
@@ -73,7 +76,8 @@ class Viewport(QWidget):
             return
         eye, target, scale = self.camera.position(), self.camera.target, self.devicePixelRatioF()
         view = {"eye": [eye.x(), eye.y(), eye.z()], "target": [target.x(), target.y(), target.z()], "fov": 60,
-                "width": round(self.width() * scale), "height": round(self.height() * scale)}
+                "width": round(self.width() * scale), "height": round(self.height() * scale),
+                **{name: self.gizmos.shows(name) for name in ("grid", "outline", "colliders", "navigation")}}
         if (self.version, view) != self.requested:
             self.requested = (self.version, view)
             self.engine.request(**view)
@@ -97,7 +101,7 @@ class Viewport(QWidget):
     def mousePressEvent(self, e):
         if self.button is not None:             # вторая кнопка посреди действия не мешает первой
             return
-        if e.button() == Qt.MouseButton.LeftButton and self.cube.press(e.position(), self.width()):
+        if e.button() == Qt.MouseButton.LeftButton and self.gizmos.shows("axes") and self.cube.press(e.position(), self.width()):
             return self.update()
         self.button, self.last = e.button(), e.position()
         self._watch_ctrl(e)
@@ -177,17 +181,23 @@ class Viewport(QWidget):
             p.drawImage(self.rect(), self.image)
         else:
             p.fillRect(self.rect(), qt.theme_color("crust"))
-            self._grid(p, projector)
+            if self.gizmos.shows("grid"):
+                self._grid(p, projector)
         # ландшафт первым: остальное стоит на нём
-        drawers = OVERLAY if self.image else FULL_SKETCH
+        hidden = self.gizmos.hidden()
+        drawers = {name: d for name, d in (OVERLAY if self.image else FULL_SKETCH).items() if name not in hidden}
         for item_id, entity in sorted(self.doc.data["scene"].items(), key=lambda e: "Terrain" not in e[1]["components"]):
             if drawers.keys() & entity["components"].keys() and tf.visible(self.doc.data["scene"], item_id):
                 self._entity(p, projector, item_id, entity, drawers)
-        rails.paint(p, projector, self.doc)
-        self._name(p, projector)
+        if "CameraPath" not in hidden:
+            rails.paint(p, projector, self.doc)
+        if self.gizmos.shows("names"):
+            self._name(p, projector)
         self.tool.paint(p)
-        self.cube.paint(p, self.width())
-        self._hint(p)
+        if self.gizmos.shows("axes"):
+            self.cube.paint(p, self.width())
+        if self.gizmos.shows("hints"):
+            self._hint(p)
 
     def _hint(self, p):
         text = f"{tr(f'tool.{self.tool.name}.hint')}\n{tr('viewport.hint')}"

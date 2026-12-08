@@ -178,6 +178,23 @@ PG_API void* pg_hull_create( const float* points, int count ) { return b3CreateH
 
 PG_API void pg_hull_destroy( void* hull ) { b3DestroyHull( hull ); }
 
+// Рёбра оболочки для гизмо: по две точки на ребро. Возвращает, сколько рёбер.
+PG_API int pg_hull_lines( const void* solid, float* to, int max )
+{
+	const b3HullData* hull = solid;
+	const b3HullHalfEdge* edges = b3GetHullEdges( hull );
+	const b3Vec3* points = b3GetHullPoints( hull );
+	int count = 0;
+	for ( int i = 0; i < hull->edgeCount && count < max; ++i )
+	{
+		if ( edges[i].twin < i ) continue; // каждое ребро записано дважды
+		memcpy( to + 6 * count, &points[edges[i].origin], sizeof( b3Vec3 ) );
+		memcpy( to + 6 * count + 3, &points[edges[edges[i].twin].origin], sizeof( b3Vec3 ) );
+		++count;
+	}
+	return count;
+}
+
 static void add_solid( b3BodyId body, b3ShapeDef* shape, const pg_body_desc* d )
 {
 	b3Vec3 scale = vec( d->scale );

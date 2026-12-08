@@ -83,7 +83,8 @@ class HandleTool(Tool):
         return max(.3, (self.pivot() - self.ctx.camera.position()).length() * .14)
 
     def all_handles(self):
-        return self.handles() if self.pivot() is not None else []
+        """Спрятанные ручки мышь не ловят."""
+        return self.handles() if self.ctx.gizmos.shows("handles") and self.pivot() is not None else []
 
     def handle_at(self, pos):
         best = min(self.all_handles(), key=lambda h: h.distance(pos), default=None)

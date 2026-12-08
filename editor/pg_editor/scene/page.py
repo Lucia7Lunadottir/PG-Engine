@@ -8,6 +8,7 @@ from ..kit import call, live_i18n, tr
 from ..widgets.fields import EDITORS
 from ..widgets.icons import set_icon
 from .camera import VIEWS
+from .gizmo_buttons import scene_buttons
 from .tools.placers import PLACERS
 from .tools.spaces import SPACES
 from .viewport import Viewport
@@ -105,7 +106,7 @@ class ScenePage(QWidget):
         for name in VIEWS:
             call(views.addItem, tr(f"view.{name}"), name)
         views.activated.connect(lambda i: self.viewport.look_from(views.itemData(i)))
-        for widget in (self.spaces, self._icon_button(self.snap_box), self.targets, step, self._icon_button(self.align_box), views):
+        for widget in (self.spaces, self._icon_button(self.snap_box), self.targets, step, self._icon_button(self.align_box), views, *scene_buttons(self, self.viewport.gizmos)):
             row.addWidget(widget)
         return row
 

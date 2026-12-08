@@ -16,7 +16,7 @@
 | редактор | `{"type":"refresh"}` | проверить, не изменились ли файлы на диске |
 | движок | `{"type":"model","name","min","max"}` | размеры прочитанной модели |
 | редактор | `{"type":"change","entities":{id: запись или null}}` | изменилось или удалено |
-| редактор | `{"type":"frame","eye","target","fov","width","height","grid"}` | нарисуй кадр |
+| редактор | `{"type":"frame","eye","target","fov","width","height","grid","outline","colliders","navigation"}` | нарисуй кадр |
 | движок | `{"type":"frame","width","height","offset"}` | кадр лежит в памяти с этого байта; мест два, пишутся по очереди |
 | движок | `{"type":"error","text"}` или `{"type":"error","key"}` | ошибка в коде игры; key — ключ перевода |
 

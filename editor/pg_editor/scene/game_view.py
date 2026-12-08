@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QComboBox, QWidget
 from ..kit import call, qt, tr
 from ..widgets.keys import button_name, key_name
 from . import camera_guides
+from .gizmo_buttons import GameGizmos
 from .input_monitor import InputMonitor
 from .mute_button import MuteButton
 from .mouse_grab import MouseGrab
@@ -60,6 +61,8 @@ class GameView(QWidget):
         self.monitor.move(self.screens.sizeHint().width() + 28, 10)
         self.mute = MuteButton(self)
         self.mute.move(self.screens.sizeHint().width() + 76, 10)
+        self.gizmos = GameGizmos(self)
+        self.gizmos.move(self.screens.sizeHint().width() + 124, 10)
         self.screens.activated.connect(lambda i: self.use_screen(self.screens.itemData(i)))
 
     def show_session(self, session, playing=True):
@@ -227,7 +230,7 @@ class GameView(QWidget):
             p.fillRect(self.rect(), qt.theme_color("crust"))
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         p.drawImage(area, self.image)
-        if camera := self.camera_shown():
+        if self.gizmos.isChecked() and (camera := self.camera_shown()):
             camera_guides.paint(p, area, camera)
         p.setPen(qt.theme_color("white"))
         corner = area.adjusted(14, 10, -14, -10)
