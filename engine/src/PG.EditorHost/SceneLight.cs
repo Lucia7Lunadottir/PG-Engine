@@ -19,6 +19,7 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly SceneBaker baker = new(view, assets, lands);
     private readonly List<BakeLamp> lamps = [];
+    private readonly List<LightMover> movers = [];
     private readonly ConcurrentQueue<Action> finished = new();       // что сделать с готовым: другой поток рисовать не может
     private double? changed;                                // когда сцену поправили в последний раз; null — всё учтено
     private int building;
@@ -64,6 +65,9 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         baker.Lamps(lamps);
         sparks.AddTo(lamps);
         live.Light(lamps);
+        if (box.Settings.Bool("MovingObjects", true)) baker.Movers(movers, eye);
+        else movers.Clear();
+        live.Move(movers);
         glow.Show(baker.Emitters);
         live.Quick = !alive;            // в редакторе кадры редки: свету надо успеть за несколько
         double now = clock.Elapsed.TotalSeconds;

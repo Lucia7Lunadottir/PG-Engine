@@ -16,6 +16,8 @@ shader PgLive : ComputeShaderBase
     stage float4 Ground;
     stage float4 Memory;    // номер кадра; свет грани, посчитанный раньше второго числа, устарел; раньше третьего — он вообще от других кубиков
 
+    stage float4 Crowd;     // где в Lamps движущиеся предметы и сколько их
+
     stage StructuredBuffer<uint> Cells;         // номер кубика с единицы; 0 — пусто. См. BoxScene.cs
     stage StructuredBuffer<uint> Blocks;        // боксы 4×4×4 кубика: 0 — пустой
     stage StructuredBuffer<uint> Looks;         // по два на кубик: цвет и свечение (ColorCells.Pack)
@@ -198,6 +200,62 @@ shader PgLive : ComputeShaderBase
         return -1;
     }
 
+    float3 InMover(int m, float3 at)
+    {
+        int row = (int)(Crowd.x + 0.5f) + m * 5;
+        float4 p = float4(at, 1);
+        return float3(dot(Lamps[row].V, p), dot(Lamps[row + 1].V, p), dot(Lamps[row + 2].V, p));
+    }
+
+    // Движущиеся предметы на пути луча. Возвращает расстояние, меньше нуля — не встретили. spare — внутри какого предмета лампа: он её не загораживает.
+    float Moving(float3 from, float3 way, float reach, float3 lamp, bool hasLamp, out float3 normal, out int which)
+    {
+        normal = -way;
+        which = -1;
+        float best = reach;
+        int count = (int)(Crowd.y + 0.5f);
+        for (int m = 0; m < count; m++)
+        {
+            float3 o = InMover(m, from);
+            if (hasLamp && all(abs(InMover(m, lamp)) < 1.2f))
+            {
+                continue;
+            }
+            float3 d = InMover(m, from + way) - o;
+            d += float3(abs(d.x) < 1e-6f ? 1e-6f : 0, abs(d.y) < 1e-6f ? 1e-6f : 0, abs(d.z) < 1e-6f ? 1e-6f : 0);
+            float3 a = (-1 - o) / d;
+            float3 b = (1 - o) / d;
+            float3 low = min(a, b);
+            float enter = max(low.x, max(low.y, low.z));
+            float3 high = max(a, b);
+            if (enter > 0.02f && enter < min(high.x, min(high.y, high.z)) && enter < best)
+            {
+                best = enter;
+                which = m;
+                int row = (int)(Crowd.x + 0.5f) + m * 5;
+                normal = low.x >= low.y && low.x >= low.z ? Lamps[row].V.xyz * -sign(d.x) : low.y >= low.z ? Lamps[row + 1].V.xyz * -sign(d.y) : Lamps[row + 2].V.xyz * -sign(d.z);
+            }
+        }
+        if (which < 0)
+        {
+            return -1;
+        }
+        normal = normalize(normal);
+        return best;
+    }
+
+    // Насколько близко к точке кто-то движется: 1 — вплотную, 0 — далеко.
+    float Busy(float3 at)
+    {
+        float found = 0;
+        int count = (int)(Crowd.y + 0.5f);
+        for (int m = 0; m < count; m++)
+        {
+            found = max(found, saturate(1.5f - length(max(abs(InMover(m, at)) - 1, 0)) * 0.4f));
+        }
+        return saturate(found);
+    }
+
     // Точка внутри кубика.
     bool Solid(float3 from)
     {
@@ -285,7 +343,8 @@ shader PgLive : ComputeShaderBase
             float size;
             int cube;
             int layer;
-            if (Trace(at, way, far - Near(), size, n, cube, layer) < 0)
+            int who;
+            if (Trace(at, way, far - Near(), size, n, cube, layer) < 0 && Moving(at, way, far, a.xyz, a.w > 0, n, who) < 0)
             {
                 sum += c.xyz * facing;
             }
@@ -412,7 +471,16 @@ shader PgLive : ComputeShaderBase
             int layer;
             float far = Trace(from, way, 1000, size, normal, cube, layer);
             float3 light = float3(0, 0, 0);
-            if (far < 0)
+            float3 side;
+            int who;
+            float met = Moving(from, way, far < 0 ? 1000 : far, float3(0, 0, 0), false, side, who);
+            if (met >= 0)
+            {
+                int row = (int)(Crowd.x + 0.5f) + who * 5;
+                float3 spot = from + way * met + side * 0.05f;
+                light = Lamps[row + 4].V.xyz + Lamps[row + 3].V.xyz * (Direct(spot, side) + min(Stored((int)(Turn.w + 0.5f), spot, side), 4));
+            }
+            else if (far < 0)
             {
                 light = Sky(way);
             }
@@ -435,7 +503,7 @@ shader PgLive : ComputeShaderBase
             age = 2;            // начинаем со света крупного слоя, а не с черноты
         }
         // новая точка копит лучи честно: первый раз целиком, потом половина, треть…
-        float fresh = max(Turn.z, 1.0f / (age + 1));
+        float fresh = max(max(Turn.z, 1.0f / (age + 1)), Busy(from) * 0.12f);
         Probes[slot].V = lerp(oldR, r, fresh);
         Probes[slot + 1].V = lerp(oldG, g, fresh);
         Probes[slot + 2].V = lerp(oldB, b, fresh);

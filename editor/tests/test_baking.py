@@ -300,3 +300,33 @@ def test_fog_is_dark_in_a_dark_room(real, tmp_path):            # noqa: F811
     outside = bright()
     real.doc.edit("x", "scene", {"roof": box, "under": floor, **{f"w{n}": w for n, w in enumerate(walls)}})
     assert bright() < outside * .5, outside
+
+
+@built
+def test_moving_thing_colors_what_is_near(real, tmp_path):       # noqa: F811
+    """Красный ящик с RigidBody у белой стены: в тени между ними красновато. Выключили MovingObjects — нет."""
+    parts = {n: presets.make(real.doc, p) for n, p in (("floor", "cube"), ("wall", "cube"), ("crate", "cube"), ("sun", "light"), ("sky", "sky"), ("p", "light_probes"))}
+    for name, color, place, size in (("floor", "#ffffff", [0, -.5, 0], [12, 1, 12]), ("wall", "#ffffff", [0, 2, -2], [8, 5, .5]), ("crate", "#ff0000", [0, 1, 0], [1.5, 2, 1.5])):
+        parts[name]["components"]["MeshRenderer"]["Color"] = color
+        parts[name]["components"]["Transform"].update(Position=place, Scale=size)
+    parts["crate"]["components"]["RigidBody"] = {}
+    parts["sun"]["components"]["Transform"]["Rotation"] = [-35, 0, 0]
+    parts["sky"]["components"]["Sky"]["Intensity"] = .3
+    parts["p"]["components"]["LightProbes"].update(Mode="Plasma", Step=.5, Size=[14, 8, 14])
+    real.project = str(tmp_path)
+    real.doc.reset({"scene": parts})
+    camera = OrbitCamera()
+    camera.target, camera.distance, camera.yaw, camera.pitch = QVector3D(0, 1.2, 0), 7.0, 30.0, 20.0
+
+    def shade():
+        for _ in range(60):
+            pause(30)
+            image = shoot(real, camera, 1, w=640, h=400)
+        found = [image.pixelColor(x, y) for x in range(372, 380, 2) for y in range(188, 222, 4)]
+        return sum(c.red() / max(1, c.green()) for c in found) / len(found)
+    red = shade()
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "MovingObjects"], False)
+    plain = shade()
+    assert red > plain * 1.08, (red, plain)
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "MovingObjects"], True)
+    assert shade() > plain * 1.08

@@ -111,12 +111,60 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
         glowing.AddRange(found.OrderByDescending(f => f.Power).Take(GlowLamps.Most).Select(f => (f.Id, f.Glow)));
     }
 
+    private object? knownRecords;
+    private readonly List<(string Id, Vector3 Color, Vector3 Glow)> crowd = [];
+
+    /// <summary>Движущиеся предметы, ближние первыми: для Plasma они — коробки.</summary>
+    public void Movers(List<LightMover> to, Vector3 eye)
+    {
+        to.Clear();
+        Crowd();
+        var found = new List<(LightMover Mover, float Far)>();
+        foreach (var (id, color, glow) in crowd)
+        {
+            if (!view.Records.IsActive(id) || view.Find(id) is not { } entity || view.BoxOf(id) is not { } box) continue;
+            entity.Transform.UpdateWorldMatrix();
+            var place = Matrix4x4.CreateScale(Vector3.Abs(box.Extent.ToNumerics())) * Matrix4x4.CreateTranslation(box.Center.ToNumerics()) * entity.Transform.WorldMatrix.ToNumerics();
+            float far = Vector3.Distance(place.Translation, eye);
+            if (far < FarthestMover) found.Add((new LightMover(place, color, glow), far));
+        }
+        found.Sort(static (a, b) => a.Far.CompareTo(b.Far));
+        foreach (var (mover, _) in found) to.Add(mover);
+    }
+
+    private const float FarthestMover = 40;
+
+    /// <summary>Кто движется и какого он цвета: узнаём заново, только когда объекты поменялись. Кому досталась настоящая лампа, тот себя не загораживает.</summary>
+    private void Crowd()
+    {
+        var all = view.Records.With("MeshRenderer");
+        if (ReferenceEquals(all, knownRecords)) return;
+        knownRecords = all;
+        crowd.Clear();
+        foreach (var (id, record) in all)
+        {
+            if (!Moving.Any(record.Components.ContainsKey) || glowing.Any(g => g.Id == id)) continue;
+            var c = new ComponentReader(record.Components["MeshRenderer"]);
+            var (name, material) = (c.Text("Model", ""), c.Text("Material", ""));
+            if (assets.Model(name) is { } file)
+            {
+                var looks = assets.MaterialsOf(name, file, material, new ComponentReader(c.Json("Materials")));
+                var colors = looks.Select(assets.Materials.Average).DefaultIfEmpty(Vector3.One).ToArray();
+                var glows = looks.Select(assets.Materials.Glow).DefaultIfEmpty().ToArray();
+                crowd.Add((id, colors.Aggregate(Vector3.Add) / colors.Length, glows.Aggregate(Vector3.Add) / glows.Length));
+            }
+            else if (assets.Look(material) is { } look) crowd.Add((id, assets.Materials.Average(look), Materials.Glow(look)));
+            else crowd.Add((id, Linear(c.Color("Color", Vector3.One)), Vector3.Zero));
+        }
+    }
+
     /// <summary>Что собрали: по три точки, цвету и свечению на треугольник.</summary>
     private sealed record Surfaces(List<Vector3> Points, List<Vector3> Colors, List<Vector3> Glows);
 
     public BakeScene Collect()
     {
         ChooseGlowing();
+        knownRecords = null;            // и цвета движущихся могли поменяться
         var lit = glowing.Select(g => g.Id).ToHashSet();          // их прямой свет считают лампы: в кубики они не идут
         var (to, lamps) = (new Surfaces([], [], []), new List<BakeLamp>());
         Func<Vector3, Vector3> sky = _ => Vector3.Zero;

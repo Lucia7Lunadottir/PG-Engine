@@ -21,6 +21,7 @@ public static class PgLiveKeys
     public static readonly ValueParameterKey<Vector4> Ground = ParameterKeys.NewValue<Vector4>();
     public static readonly ObjectParameterKey<Buffer> Cells = ParameterKeys.NewObject<Buffer>();
     public static readonly ValueParameterKey<Vector4> Memory = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Crowd = ParameterKeys.NewValue<Vector4>();
     public static readonly ObjectParameterKey<Buffer> Blocks = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Shine = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Looks = ParameterKeys.NewObject<Buffer>();
@@ -36,11 +37,12 @@ public static class PgLiveKeys
 public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
 {
     private const int GroupSize = 64, MostLamps = 32, LampRows = 3, VolumeRows = 3;
+    private const int MostMovers = 16, MoversAt = MostLamps * LampRows + Cascades.Levels * VolumeRows;
     private const int NumbersPerBox = 12;                        // шесть граней; у каждой — свет и кадр, когда он посчитан
     private const int Remember = 16;                             // столько кадров грань верит отскокам, если лампы не менялись
     // сколько нового берём за раз: меньше — ровнее, больше — быстрее. Пока что-то меняется — Fresh, дальше всё меньше, до Calm: иначе свет дрожал бы
     private const float Fresh = .15f, Calm = .005f, Slowing = 3f, QuickFresh = .3f;
-    private const int QuickRounds = 12, CalmRounds = 40, QuickFrames = 2, QuickFramesFar = 16;         // редактор: сколько раз обойти все точки и за сколько кадров один обход
+    private const int QuickRounds = 12, CalmRounds = 40, AfterMove = 3, QuickFrames = 2, QuickFramesFar = 16;         // редактор: сколько раз обойти все точки и за сколько кадров один обход
     private const int RoundFrames = 32;                          // игра: за сколько кадров обойти все слои
 
     /// <summary>Где остановились в слое.</summary>
@@ -70,7 +72,7 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
     public bool Quick { get; set; }
 
     /// <summary>Свет ещё меняется: нужны новые кадры.</summary>
-    public bool Unsettled => On && (changedCells || walks.Length != light.Layers.Count || walks.Where((w, i) => w.Owed > 0 || w.Done < (long)light.Layers[i].Count * (Quick ? QuickRounds : CalmRounds)).Any());
+    public bool Unsettled => On && (changedCells || stirred || walks.Length != light.Layers.Count || walks.Where((w, i) => w.Owed > 0 || w.Done < (long)light.Layers[i].Count * (Quick ? QuickRounds : CalmRounds)).Any());
 
     /// <summary>Сцена кубиками, по одному набору на слой.</summary>
     /// <remarks>lagFrames — на сколько кадров можно опоздать, пока лампы движутся: 0 — нисколько.</remarks>
@@ -107,6 +109,19 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
 
     public void Light(IReadOnlyList<BakeLamp> all) => lamps = all;
 
+    private readonly List<LightMover> movers = [];
+    private bool stirred;               // кто-то из них сдвинулся
+
+    /// <summary>Движущиеся предметы: первые — самые важные.</summary>
+    public void Move(IReadOnlyList<LightMover> all)
+    {
+        int count = Math.Min(all.Count, MostMovers);
+        stirred |= count != movers.Count;
+        for (int i = 0; i < count && !stirred; i++) stirred = all[i] != movers[i];
+        movers.Clear();
+        for (int i = 0; i < count; i++) movers.Add(all[i]);
+    }
+
     public void Stop()
     {
         (volumes, boxes, cellBuffer, blockBuffer, lookBuffer, shineBuffer) = ([], null, null, null, null, null);
@@ -133,6 +148,7 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         set.Set(PgLiveKeys.Horizon, Dim(light.Sky[1]));
         set.Set(PgLiveKeys.Ground, Dim(light.Sky[2]));
         set.Set(PgLiveKeys.Cells, cellBuffer!);
+        set.Set(PgLiveKeys.Crowd, new Vector4(MoversAt, shownMovers, 0, 0));
         set.Set(PgLiveKeys.Blocks, blockBuffer!);
         set.Set(PgLiveKeys.Looks, lookBuffer!);
         set.Set(PgLiveKeys.Shine, shineBuffer!);
@@ -184,6 +200,10 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         else
             for (int i = 0; i < walks.Length; i++)
                 if (seen[i] != now[i] || changedCells) walks[i].Owed = (long)now[i].Count * QuickRounds / 2;       // прежних точек это не касается: у каждой свой возраст
+        // сдвинулся предмет — лучи нужны, но пересчитывать быстро надо только точки возле него: это решает сам шейдер
+        if (stirred)
+            for (int i = 0; i < walks.Length; i++) walks[i].Owed = Math.Max(walks[i].Owed, (long)now[i].Count * AfterMove);
+        stirred = false;
         changedCells = false;
         seen = [.. now];
         lampsBefore.Clear();
@@ -194,7 +214,7 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
     /// <summary>Лампы и где лежат кубики каждого слоя. Возвращает, сколько ламп.</summary>
     private int SendLamps(CommandList commands)
     {
-        const int Total = MostLamps * LampRows + Cascades.Levels * VolumeRows;
+        const int Total = MoversAt + MostMovers * LightMover.Rows;
         int known = Math.Min(MostLamps, lamps.Count);
         lampBuffer ??= Buffer.New<Row>(device, Total, BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Dynamic);
         Span<Row> rows = stackalloc Row[Total];
@@ -210,9 +230,15 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
             (rows[at], rows[at + 1]) = (new Row(v.Start, v.Size), new Row(v.X, v.Y, v.Z, boxes!.Starts[i].Cells));
             rows[at + 2] = new Row(BoxScene.Across(v.X), BoxScene.Across(v.Y), BoxScene.Across(v.Z), boxes.Starts[i].Blocks);
         }
+        int moving = 0;
+        foreach (var mover in movers)
+            if (mover.Write(rows[(MoversAt + moving * LightMover.Rows)..])) moving++;
+        shownMovers = moving;
         lampBuffer.SetData(commands, (ReadOnlySpan<Row>)rows);
         return known;
     }
+
+    private int shownMovers;
 
     private static Vector4 Dim(Row c) => new(c.X * Views.SkyView.LightPower, c.Y * Views.SkyView.LightPower, c.Z * Views.SkyView.LightPower, 0);
 }
