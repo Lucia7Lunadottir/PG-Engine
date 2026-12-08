@@ -90,3 +90,24 @@ def test_field_in_the_inspector_is_live_and_undone_at_once(win):
     win.doc.undo.undo()
     assert editor.button.value == before and picker.hex.text() == QColor(before).name()
     win.doc.select("scene", [])                                  # поле исчезло вместе с окошком
+
+
+def test_picker_window_keeps_theme_color(win):
+    """Окошко красилось в выбранный цвет."""
+    from pg_editor.widgets.color import ColorButton
+    looks = []
+    for color in ("#ff0000", "#00ff00"):
+        button = ColorButton()
+        button.setParent(win)
+        button.show_color(color)
+        picker = button.open()
+        picker.ensurePolished()
+        image = picker.grab().toImage()
+        looks.append(image.pixelColor(2, image.height() - 3).name())         # пустой угол окна
+        button.resize(80, 30)
+        assert button.grab().toImage().pixelColor(8, 15).name() == color      # а сама кнопка — в цвет
+        picker.take("#0000ff")
+        button.show_color("#0000ff")
+        assert picker.grab().toImage().pixelColor(2, image.height() - 3).name() == looks[0]
+        picker.close()
+    assert looks[0] == looks[1]

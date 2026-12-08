@@ -130,7 +130,7 @@ class Swatch(QToolButton):
         self.color = color
         self.setFixedSize(24, 24)
         self.setToolTip(color)
-        self.setStyleSheet(f"background: {color}; border: 1px solid rgba(128,128,128,120); border-radius: 4px;")
+        self.setStyleSheet(f"Swatch {{ background: {color}; border: 1px solid rgba(128,128,128,120); border-radius: 4px; }}")
         self.clicked.connect(lambda: self.taken.emit(self.color))
 
     def contextMenuEvent(self, e):

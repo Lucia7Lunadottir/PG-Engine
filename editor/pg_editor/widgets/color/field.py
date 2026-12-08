@@ -33,7 +33,8 @@ class ColorButton(QPushButton):
         self.value = value
         color = QColor(value)
         self.setText(value)
-        self.setStyleSheet(f"background: {color.name()}; color: {'white' if color.lightnessF() < .55 else 'black'};")
+        # с именем класса: иначе в этот цвет красятся и окошко, и меню, открытые от кнопки
+        self.setStyleSheet(f"ColorButton {{ background: {color.name()}; color: {'white' if color.lightnessF() < .55 else 'black'}; }}")
         if self.picker:
             self.picker.show_color(value)
 

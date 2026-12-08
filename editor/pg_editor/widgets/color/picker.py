@@ -42,7 +42,7 @@ class ColorPicker(QDialog):
         """Было, стало, пипетка, код цвета."""
         row, drop = QHBoxLayout(), QToolButton()
         call(self.old.setToolTip, tr("color.before"))
-        self.old.setStyleSheet(f"background: {self.before.name()}; border-radius: 4px;")
+        self.old.setStyleSheet(f"QToolButton {{ background: {self.before.name()}; border-radius: 4px; }}")
         self.old.clicked.connect(lambda: self.take(self.before.name()))
         for widget in (self.old, self.new):
             widget.setFixedSize(44, 28)
@@ -107,7 +107,7 @@ class ColorPicker(QDialog):
         color = self.color
         self.field.show_color(self.h, self.s, self.v)
         self.strip.show_hue(self.h)
-        self.new.setStyleSheet(f"background: {color.name()}; border-radius: 4px;")
+        self.new.setStyleSheet(f"QLabel {{ background: {color.name()}; border-radius: 4px; }}")
         self.hex.setText(color.name())
         for channel, value in zip([*self.rgb, *self.hsv], (color.red(), color.green(), color.blue(), round(self.h * 360) % 360, round(self.s * 100), round(self.v * 100))):
             channel.show_value(value)
