@@ -21,6 +21,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     private PG.Rendering.Animation.SceneFaces faces = null!;
     private TerrainView lands = null!;
     private GrassView grass = null!;
+    private ParticleView particles = null!;
     private long drawing;
     private Texture? staging;
 
@@ -66,6 +67,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
             new LightView(GraphicsDevice),
             lands = new TerrainView(GraphicsDevice, Assets),
             grass = new GrassView(GraphicsDevice, Scene, lands),
+            particles = new ParticleView(GraphicsDevice, Scene, Assets.Picture),
             new SkyView(GraphicsDevice),
         ]);
         faces = new PG.Rendering.Animation.SceneFaces(SceneView);
@@ -185,6 +187,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     var back = GraphicsDevice.Presenter.BackBuffer;
                     Assets.Materials.Tick(clock.Elapsed.TotalSeconds);
                     grass.Update();
+                    particles.Update(Passed());
                     lands.Update(eye, Camera.VerticalFieldOfView, back.Height);
                     faces.Update();
                     batches.Collect(new PG.Rendering.Animation.CameraCone(Camera.ViewMatrix, Camera.VerticalFieldOfView, (float)back.Width / back.Height, Camera.FarClipPlane));
@@ -220,6 +223,17 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     protected virtual IEnumerable<(string Model, string Material)> ModelsInCode => [];
 
     protected PG.Rendering.Animation.ModelBatches Batches => batches;
+
+    /// <summary>Сколько времени прошло для частиц с прошлого кадра.</summary>
+    protected virtual float Passed()
+    {
+        double now = clock.Elapsed.TotalSeconds;
+        float delta = (float)Math.Min(.1, now - last);
+        last = now;
+        return delta;
+    }
+
+    private double last;
 
     /// <summary>Не рисовать тех, кто за стеной. Спрятанный появляется на кадр позже, поэтому в редакторе, где кадры редки, нельзя.</summary>
     protected virtual bool HidesBehindWalls => false;

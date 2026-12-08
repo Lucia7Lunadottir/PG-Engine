@@ -1,0 +1,9 @@
+// Прозрачность частицы. См. PgParticleColor.
+shader PgParticleAlpha : PgParticleColor
+{
+    override float4 Compute()
+    {
+        float alpha = saturate(PgPaint().a);
+        return float4(alpha, alpha, alpha, alpha);
+    }
+};

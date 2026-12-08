@@ -28,6 +28,7 @@
  "preset.light": "Sun",
  "preset.fog": "Volumetric Fog",
  "preset.pony": "Pony",
+ "preset.particles": "Particles",
  "preset.crowd": "Crowd",
  "view.reset": "Reset Layout",
  "view.theme": "Theme",

@@ -99,6 +99,7 @@ public sealed class AssetLibrary
                 usedModels.Add(new ComponentReader(mesh).Text("Model", ""));
                 usedMaterials.Add(new ComponentReader(mesh).Text("Material", ""));
             }
+            if (record.Components.TryGetValue("ParticleSystem", out var dust)) usedPictures.Add(new ComponentReader(dust).Text("Texture", ""));
             if (record.Components.TryGetValue("Terrain", out var land))
                 for (int i = 1; i <= TerrainData.Layers; i++) usedPictures.Add(new ComponentReader(land).Text($"Texture{i}", ""));
         }

@@ -1,0 +1,25 @@
+// Цвет частицы: её собственный, умноженный на картинку. Без картинки — мягкий кружок.
+shader PgParticleColor : ComputeColor, PgInstanceStream, Texturing
+{
+    cbuffer PerMaterial
+    {
+        stage float4 PgParticleLook;        // есть ли картинка
+    }
+
+    rgroup PerMaterial
+    {
+        stage Texture2D PgParticlePicture;
+    }
+
+    float4 PgPaint()
+    {
+        float round = saturate(1.0f - length(streams.TexCoord * 2.0f - 1.0f));
+        float4 picture = lerp(float4(1, 1, 1, round * round * (3.0f - 2.0f * round)), PgParticlePicture.Sample(LinearSampler, streams.TexCoord), PgParticleLook.x);
+        return picture * streams.PgData;
+    }
+
+    override float4 Compute()
+    {
+        return PgPaint();
+    }
+};

@@ -45,6 +45,7 @@ GROUPS = {
         "pony": ("Pony", {"MeshRenderer": {"Mesh": "Pony"}, "Rig": {}, "Collider": {"Shape": "Capsule"}}),
         "hero3": ("Hero", {"MeshRenderer": {"Mesh": "Pony"}, "ThirdPersonMovement": {}}),
         "hero1": ("Hero", {"MeshRenderer": {"Mesh": "Pony"}, "FirstPersonMovement": {}}),
+        "particles": ("Particles", {"ParticleSystem": {}}),
         "crowd": ("Crowd", {"Crowd": {}, "MeshRenderer": {"Mesh": "Pony"}, "VatAnimation": {}}),
     },
 }

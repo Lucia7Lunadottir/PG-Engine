@@ -4,7 +4,7 @@ from .icons import picture
 # компонент -> (значок, цвет темы); у объекта значок первого подходящего сверху
 COMPONENTS = {
     "Camera": ("camera", "#5c9ded"), "VirtualCamera": ("camera", "#45b8ac"), "TargetGroup": ("crowd", "#45b8ac"), "CameraManager": ("camera", "#b07ee0"), "CameraPath": ("transform", "#45b8ac"), "ImpulseSource": ("sparkle", "#e8925a"), "Light": ("light", "#e0b030"), "Sky": ("sky", "#5c9ded"),
-    "VolumetricFog": ("fog", "subtext"), "PostProcessing": ("sparkle", "#b07ee0"), "Terrain": ("terrain", "#5fb56a"), "Grass": ("tree", "#8fc24f"),
+    "VolumetricFog": ("fog", "subtext"), "PostProcessing": ("sparkle", "#b07ee0"), "Terrain": ("terrain", "#5fb56a"), "ParticleSystem": ("sparkle", "#e8925a"), "Grass": ("tree", "#8fc24f"),
     "LightZone": ("zone", "#e0b030"), "Crowd": ("crowd", "#e8925a"), "ThirdPersonMovement": ("hero", "#5fb56a"),
     "FirstPersonMovement": ("hero", "#5fb56a"), "AudioSource": ("audio", "#e8925a"), "Animator": ("animation", "#45b8ac"), "FootIK": ("animation", "#45b8ac"),
     "BlendShapes": ("hero", "#b07ee0"), "MeshRenderer": ("cube", "text"), "RigidBody": ("body", "#e5626e"), "Collider": ("collider", "#5fb56a"), "Door": ("collider", "#c9822f"), "Joint": ("body", "#c9822f"),

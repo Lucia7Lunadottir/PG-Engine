@@ -1,0 +1,117 @@
+// Частицы без памяти: где она сейчас, видеокарта считает по её возрасту. Поэтому их может быть сотня тысяч. См. ParticleField.cs.
+shader PgParticles : ComputeShaderBase
+{
+    struct Row
+    {
+        float4 V;
+    };
+
+    stage float4 Clock;     // время от начала, частиц в секунду (0 — залпом), сколько мест, сколько живут
+    stage float4 Play;      // сколько длится, по кругу ли, шагов истории, разброс жизни
+    stage float4 Form;      // вид (0 конус, 1 шар, 2 коробка), радиус, разлёт в радианах, поворот за секунду
+    stage float4 Motion;    // скорость от и до, тяжесть, торможение
+    stage float4 Sizes;     // размер в начале и в конце, вихри, разброс размера
+    stage float4 First;     // цвет в начале
+    stage float4 Last;      // цвет в конце
+    stage float4 AxisX;
+    stage float4 AxisY;
+    stage float4 AxisZ;
+
+    stage StructuredBuffer<Row> Places;         // где был источник: от «сейчас» в прошлое
+    stage RWStructuredBuffer<Row> Particles;    // по три строки: место и размер, цвет, поворот
+    stage RWStructuredBuffer<uint> Orders;
+
+    uint Mix(uint v)
+    {
+        v = v * 747796405u + 2891336453u;
+        v = ((v >> ((v >> 28) + 4u)) ^ v) * 277803737u;
+        return (v >> 22) ^ v;
+    }
+
+    float Random(inout uint seed)
+    {
+        seed = Mix(seed);
+        return (seed & 0xffffffu) / 16777215.0f;
+    }
+
+    float3 Source(float age)
+    {
+        float at = saturate(age / Clock.w) * (Play.z - 1);
+        float low = min(floor(at), Play.z - 2);
+        return lerp(Places[(uint)(low + 0.5f)].V.xyz, Places[(uint)(low + 1.5f)].V.xyz, at - low);
+    }
+
+    override void Compute()
+    {
+        uint n = streams.DispatchThreadId.x;
+        uint count = (uint)(Clock.z + 0.5f);
+        if (n >= count)
+        {
+            return;
+        }
+        // когда родилась и в который раз
+        float round = 0;
+        float born = 0;
+        if (Clock.y > 0)
+        {
+            round = floor((Clock.x * Clock.y - n) / count);
+            born = (round * count + n) / Clock.y;
+        }
+        else
+        {
+            round = Play.y > 0.5f ? floor(Clock.x / Play.x) : 0;
+            born = round * Play.x;
+        }
+        if (round < 0 || (Play.y < 0.5f && Clock.y > 0 && born > Play.x))
+        {
+            return;
+        }
+        uint seed = Mix(n * 73856093u ^ (uint)(round + 1) * 19349663u);
+        float life = Clock.w * (1 - Play.w * Random(seed));
+        float age = Clock.x - born;
+        if (age < 0 || age >= life)
+        {
+            return;
+        }
+        float turn = Random(seed) * 6.2831853f;
+        float spread = Random(seed);
+        float3 start = float3(0, 0, 0);
+        float3 way = float3(0, 1, 0);
+        if (Form.x < 0.5f)
+        {
+            float lean = Form.z * sqrt(spread);
+            start = float3(cos(turn), 0, sin(turn)) * Form.y * sqrt(spread);
+            way = float3(cos(turn) * sin(lean), cos(lean), sin(turn) * sin(lean));
+        }
+        else
+        {
+            float up = Random(seed) * 2 - 1;
+            float side = sqrt(max(1 - up * up, 0));
+            way = float3(cos(turn) * side, up, sin(turn) * side);
+            start = way * Form.y * pow(spread, 0.333f);
+            if (Form.x > 1.5f)
+            {
+                start = (float3(Random(seed), Random(seed), Random(seed)) * 2 - 1) * Form.y;
+                way = normalize(float3(0, 1, 0) + way * sin(Form.z));
+            }
+        }
+        float speed = lerp(Motion.x, Motion.y, Random(seed));
+        float path = Motion.w > 0.001f ? (1 - exp(-Motion.w * age)) / Motion.w : age;
+        float3 local = start + way * speed * path;
+        float3 place = Source(age) + AxisX.xyz * local.x + AxisY.xyz * local.y + AxisZ.xyz * local.z;
+        place.y -= 0.5f * Motion.z * age * age;
+        float3 phase = float3(Random(seed), Random(seed), Random(seed)) * 6.2831853f;
+        place += (sin(phase + age * float3(2.1f, 1.7f, 2.4f)) - sin(phase)) * Sizes.z;
+
+        float part = age / life;
+        float size = lerp(Sizes.x, Sizes.y, part) * (1 - Sizes.w * Random(seed));
+        float4 color = lerp(First, Last, part);
+        color.a *= saturate(part * 12) * saturate((1 - part) * 6);
+
+        uint slot = 0;
+        InterlockedAdd(Orders[1], 1, slot);
+        Particles[slot * 3].V = float4(place, size);
+        Particles[slot * 3 + 1].V = color;
+        Particles[slot * 3 + 2].V = float4(phase.x + Form.w * age * (phase.y > 3.14159f ? 1 : -1), 0, 0, 0);
+    }
+};

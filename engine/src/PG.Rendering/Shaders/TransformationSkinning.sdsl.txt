@@ -14,7 +14,7 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
     cbuffer PerDraw
     {
         stage float4x4 BlendMatrixArray[SkinningMaxBones];      // для Stride; сами не читаем
-        stage float4 PgResident;    // 1 — осевшие копии, и с какого места их номера в PgVisible; 2 — трава
+        stage float4 PgResident;    // 1 — осевшие копии, и с какого места их номера в PgVisible; 2 — трава; 3 — частицы
         stage float4 PgMesh;        // костей в модели, вершин в детали, есть ли мимика, подробно ли считать
     }
 
@@ -112,11 +112,32 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         streams.PositionWS = float4(world, 1);
     }
 
+    // Частица: квадратик лицом к камере.
+    void Particle()
+    {
+        float4 a = PgInstances[streams.InstanceID * 3].V;
+        float turn = PgInstances[streams.InstanceID * 3 + 2].V.x;
+        streams.PgData = PgInstances[streams.InstanceID * 3 + 1].V;
+        float s = sin(turn);
+        float c = cos(turn);
+        float2 p = streams.Position.xy;
+        p = float2(p.x * c - p.y * s, p.x * s + p.y * c) * a.w;
+        float3 right = float3(View[0][0], View[1][0], View[2][0]);
+        float3 up = float3(View[0][1], View[1][1], View[2][1]);
+        streams.skinningBlendMatrix = float4x4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+        streams.PositionWS = float4(a.xyz + right * p.x + up * p.y, 1);
+    }
+
     override stage void PreTransformPosition()
     {
         base.PreTransformPosition();
-        if (PgResident.x > 1.5f)
+        if (PgResident.x > 2.5f)
         {
+            Particle();
+        }
+        else if (PgResident.x > 1.5f)
+        {
+            streams.PgData = float4(0, 0, 0, 0);
             Grass();
         }
         else

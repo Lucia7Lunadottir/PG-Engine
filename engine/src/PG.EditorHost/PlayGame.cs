@@ -17,6 +17,9 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
     private ScenePhysics? physics;
     private SceneAnimators? animators;
     private PlayInstances? instances;
+    private float passed;
+
+    protected override float Passed() => passed;
 
     protected override IEnumerable<(string Model, string Material)> ModelsInCode => instances?.Used ?? [];
 
@@ -175,6 +178,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         if (paused || preview) delta = oneStep ? PausedStep : 0f;
         if (paused && !preview) camera = delta;
         bool runs = !preview && (!paused || oneStep);
+        passed = runs || preview ? delta : 0;
         if (runs)
         {
             input.Begin();

@@ -28,6 +28,7 @@
  "preset.light": "Солнце",
  "preset.fog": "Объёмный туман",
  "preset.pony": "Пони",
+ "preset.particles": "Частицы",
  "preset.crowd": "Толпа",
  "view.reset": "Вернуть панели на места",
  "view.theme": "Тема",
