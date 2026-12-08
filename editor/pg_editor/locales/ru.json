@@ -422,5 +422,22 @@
  "project.migrate_failed": "Перенести не получилось, всё осталось как было.",
  "preset.door": "Дверь",
  "data.new": "Новые данные (.pgdata)",
- "data.none": "Сначала напиши класс: public sealed class EnemyData : GameData"
+ "data.none": "Сначала напиши класс: public sealed class EnemyData : GameData",
+ "panel.profiler": "Профайлер",
+ "profiler.freeze": "Заморозить",
+ "profiler.part": "Что",
+ "profiler.average": "В среднем, мс",
+ "profiler.worst": "Худший, мс",
+ "profiler.start": "Запусти игру — здесь появится, куда уходит время кадра.",
+ "profiler.head": "Кадр: {0} мс  ·  {1} кадров в секунду  ·  худший {2} мс",
+ "profiler.memory": "Память: {0} МБ, из них код игры {1} МБ  ·  мусор {2} КБ за кадр  ·  уборок мусора {3}\nВидеопамять: {4} МБ  ·  вызовов отрисовки {5}  ·  треугольников {6}  ·  объектов {7}",
+ "profiler.input": "Управление",
+ "profiler.objects": "Создание и удаление объектов",
+ "profiler.physics": "Физика",
+ "profiler.animation": "Анимации",
+ "profiler.placing": "Расстановка объектов",
+ "profiler.cameras": "Камеры",
+ "profiler.culling": "Отбор видимого",
+ "profiler.draw": "Рисование: процессор",
+ "profiler.gpu": "Ожидание видеокарты и передача кадра"
 }

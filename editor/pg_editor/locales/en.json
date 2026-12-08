@@ -422,5 +422,22 @@
  "project.migrate_failed": "Could not move the project, everything stays as it was.",
  "preset.door": "Door",
  "data.new": "New data (.pgdata)",
- "data.none": "First write a class: public sealed class EnemyData : GameData"
+ "data.none": "First write a class: public sealed class EnemyData : GameData",
+ "panel.profiler": "Profiler",
+ "profiler.freeze": "Freeze",
+ "profiler.part": "Part",
+ "profiler.average": "Average, ms",
+ "profiler.worst": "Worst, ms",
+ "profiler.start": "Start the game to see where the frame time goes.",
+ "profiler.head": "Frame: {0} ms  ·  {1} FPS  ·  worst {2} ms",
+ "profiler.memory": "Memory: {0} MB, game code {1} MB  ·  garbage {2} KB per frame  ·  collections {3}\nVideo memory: {4} MB  ·  draw calls {5}  ·  triangles {6}  ·  objects {7}",
+ "profiler.input": "Input",
+ "profiler.objects": "Creating and destroying objects",
+ "profiler.physics": "Physics",
+ "profiler.animation": "Animation",
+ "profiler.placing": "Placing objects",
+ "profiler.cameras": "Cameras",
+ "profiler.culling": "Culling",
+ "profiler.draw": "Drawing: CPU",
+ "profiler.gpu": "Waiting for GPU and frame transfer"
 }

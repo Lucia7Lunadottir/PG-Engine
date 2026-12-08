@@ -26,6 +26,7 @@ from ..panels.graph import GraphEditor
 from ..panels.hierarchy import HierarchyPanel
 from ..panels.input_editor import InputEditor
 from ..panels.inspector import InspectorPanel
+from ..panels.profiler import ProfilerPanel
 from ..panels.project import ProjectPanel
 from ..panels.ui_designer import UiDesigner
 from ..scene.game_view import GameView
@@ -80,9 +81,10 @@ class MainWindow(QMainWindow):
 
     def _build_docks(self):
         self.hierarchy, self.inspector = HierarchyPanel(self.doc), InspectorPanel(self.doc)
-        self.files, self.console, self.animation, self.docks = ProjectPanel(), ConsolePanel(), AnimationPanel(self.doc), {}
+        self.files, self.console, self.animation, self.profiler, self.docks = ProjectPanel(), ConsolePanel(), AnimationPanel(self.doc), ProfilerPanel(), {}
         for name, widget, area in (("hierarchy", self.hierarchy, LEFT), ("inspector", self.inspector, RIGHT),
-                                   ("project", self.files, BOTTOM), ("console", self.console, BOTTOM), ("animation", self.animation, BOTTOM)):
+                                   ("project", self.files, BOTTOM), ("console", self.console, BOTTOM), ("animation", self.animation, BOTTOM),
+                                   ("profiler", self.profiler, BOTTOM)):
             dock = QDockWidget()
             dock.setObjectName(name)
             call(dock.setWindowTitle, tr(f"panel.{name}"))
@@ -92,6 +94,7 @@ class MainWindow(QMainWindow):
         self.setCorner(Qt.Corner.BottomRightCorner, RIGHT)
         self.tabifyDockWidget(self.docks["project"], self.docks["console"])
         self.tabifyDockWidget(self.docks["console"], self.docks["animation"])
+        self.tabifyDockWidget(self.docks["animation"], self.docks["profiler"])
         self.docks["project"].raise_()
         self.resizeDocks([self.docks["hierarchy"], self.docks["inspector"]], [270, 380], Qt.Orientation.Horizontal)
         self.resizeDocks([self.docks["project"]], [190], Qt.Orientation.Vertical)
@@ -214,6 +217,7 @@ class MainWindow(QMainWindow):
 
     def _play_changed(self):
         self.menus.show_play(self.play)
+        self.profiler.use(self.play.session)
         if self.play.playing:
             self.game_place.bring()
         else:

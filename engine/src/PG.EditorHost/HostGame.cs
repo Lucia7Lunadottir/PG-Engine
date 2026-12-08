@@ -15,14 +15,16 @@ namespace PG.EditorHost;
 /// <summary>Общее для редактора и игры: сцена, сообщения, передача картинки. Кадр — только по просьбе.</summary>
 public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.Engine.Game
 {
-    private const int MaxSize = 4096;
+    private const int MaxSize = 4096, ProfileEvery = 12;
     private readonly LodSwitch lods = new();
     private PG.Rendering.Animation.ModelBatches batches = null!;
     private PG.Rendering.Animation.SceneFaces faces = null!;
     private TerrainView lands = null!;
+    private long drawing;
     private Texture? staging;
 
     protected Messages Messages => messages;
+    protected Profiler Profiler { get; } = new();
     protected Scene Scene { get; private set; } = null!;
     protected AssetLibrary Assets { get; private set; } = null!;
     protected SceneView SceneView { get; private set; } = null!;
@@ -156,15 +158,22 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                 case "refresh":
                     if (Assets.Refresh()) SceneView.Refresh("MeshRenderer");
                     return false;
+                case "profile":
+                    Profiler.Turn(new ComponentReader(m).Bool("on", true));
+                    return false;
                 case "frame":
+                    Profiler.Begin();
                     Resize(new ComponentReader(m));
                     Prepare(new ComponentReader(m));
+                    long start = Profiler.Start();
                     var eye = Matrix.Invert(Camera.ViewMatrix).TranslationVector;
                     lods.Update(eye, Camera.VerticalFieldOfView);
                     var back = GraphicsDevice.Presenter.BackBuffer;
                     lands.Update(eye, Camera.VerticalFieldOfView, back.Height);
                     faces.Update();
                     batches.Collect(new PG.Rendering.Animation.CameraCone(Camera.ViewMatrix, Camera.VerticalFieldOfView, (float)back.Width / back.Height, Camera.FarClipPlane));
+                    Profiler.End("culling", start);
+                    drawing = Profiler.Start();
                     return true;
                 default:
                     return false;
@@ -290,8 +299,27 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         ]);
     }
 
+    /// <summary>Сколько объектов в игре.</summary>
+    protected virtual int ObjectCount => SceneView.Records.All.Count;
+
+    private void TellProfile()
+    {
+        Profiler.Finish();
+        if (!Profiler.On || Profiler.Count < ProfileEvery) return;
+        var report = Profiler.Take();
+        messages.Send(new
+        {
+            type = "profile", frames = report.Frames, parts = report.Parts, garbage = report.Garbage, heap = GC.GetTotalMemory(false), memory = Environment.WorkingSet,
+            collections = new[] { GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2) }, objects = ObjectCount,
+            draws = GraphicsDevice.FrameDrawCalls, triangles = GraphicsDevice.FrameTriangleCount,
+            buffers = (long)GraphicsDevice.BuffersMemory, textures = (long)GraphicsDevice.TextureMemory,
+        });
+    }
+
     protected override void EndDraw(bool present)
     {
+        Profiler.End("draw", drawing);
+        long start = Profiler.Start();
         var back = GraphicsDevice.Presenter.BackBuffer;
         if (staging is null || staging.Width != back.Width || staging.Height != back.Height)
         {
@@ -302,6 +330,8 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         var mapped = GraphicsContext.CommandList.MapSubResource(staging, 0, MapMode.Read);
         long offset = memory.Write(mapped.DataBox.DataPointer, mapped.DataBox.RowPitch, back.Width * 4, back.Height);
         GraphicsContext.CommandList.UnmapSubResource(mapped);
+        Profiler.End("gpu", start);
+        TellProfile();
         messages.Send(new { type = "frame", width = back.Width, height = back.Height, offset });
         base.EndDraw(present);
     }

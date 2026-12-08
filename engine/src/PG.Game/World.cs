@@ -26,6 +26,9 @@ public sealed class World : IDisposable
     /// <summary>Время. Поле, а не свойство: системы читают его по ссылке.</summary>
     public Time Time;
 
+    /// <summary>Куда уходит время кадра.</summary>
+    public Profiler Profiler { get; set; } = new();
+
     public EntityStore Store { get; }
 
     public InputActions Input { get; } = new();
@@ -183,13 +186,17 @@ public sealed class World : IDisposable
     {
         Time.Delta = delta;
         Time.Total += delta;
+        long start = Profiler.Start();
         Input.Update(delta);
         readInput(Input);
+        Profiler.End("input", start);
         for (int i = 0; i < systems.Count; i++)
         {
+            start = Profiler.Start();
             try
             {
                 systems[i].Run();
+                Profiler.End(systems[i].Name, start);
             }
             catch (Exception e)
             {
@@ -198,9 +205,13 @@ public sealed class World : IDisposable
                 Failed?.Invoke(broken.Name, e);
             }
         }
+        start = Profiler.Start();
         SpawnAsked();
         DestroyDoomed();
+        Profiler.End("objects", start);
+        start = Profiler.Start();
         Physics?.Step(delta);
+        Profiler.End("physics", start);
     }
 
     /// <summary>То же без мусора, для каждого кадра. Убранные объекты надо пропускать самим.</summary>

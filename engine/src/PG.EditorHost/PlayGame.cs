@@ -32,6 +32,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         world.Failed += (system, e) => Messages.Send(new { type = "error", text = $"{system}: {e.Message}\n{UserLines(e)}" });
         world.Destroyed += Gone;
         world.Spawning += Appear;
+        world.Profiler = Profiler;
         world.Layers = layers;
         world.Data.Read = Spawner.Find;
         world.Input.Load(actions);
@@ -169,10 +170,13 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
             cameras.Look = preview || paused ? default : LookInput(delta);
             cameras.Aspect = (float)GraphicsDevice.Presenter.BackBuffer.Width / GraphicsDevice.Presenter.BackBuffer.Height;
         }
+        long start = Profiler.Start();
         animators?.Step(delta);
+        Profiler.End("animation", start);
         TellWatched();
         oneStep = false;
         if (runs || paused) input.End();        // что нажимали на паузе, игру не касается
+        start = Profiler.Start();
         for (var all = world.Walk(); all.MoveNext();)
             if (all.Current is { Value: { IsNull: false } entity, Key: var id } && SceneView.Find(id) is { } shown)
             {
@@ -182,7 +186,10 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
                 if (shown.Get<Stride.Engine.ModelComponent>() is { } body) body.Enabled = seen;
                 if (shown.Get<PG.Rendering.Animation.BatchedModel>() is { } model) model.Visible = seen;
             }
+        Profiler.End("placing", start);
+        start = Profiler.Start();
         LookThroughCamera(camera);
+        Profiler.End("cameras", start);
     }
 
     private static void Place(Entity shown, in Transform t)

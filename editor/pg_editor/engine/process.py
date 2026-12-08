@@ -20,6 +20,7 @@ class EngineProcess(QObject):
     missing = pyqtSignal()      # движок не собран или нет dotnet
     printed = pyqtSignal(str)   # строка журнала
     animator = pyqtSignal(dict) # что делает аниматор в игре
+    profile = pyqtSignal(dict)  # куда уходит время кадра
     controls = pyqtSignal(dict) # что нажато в игре
     clip = pyqtSignal(dict)     # что за клип: длина, дорожки
     model = pyqtSignal(dict)    # размеры прочитанной модели
@@ -96,7 +97,7 @@ class EngineProcess(QObject):
                 continue
             handler = {"ready": self._on_ready, "frame": self._on_frame, "error": self.error.emit,
                        "model": self.model.emit, "clip": self.clip.emit, "animator": self.animator.emit,
-                       "controls": self.controls.emit}.get(message.get("type"))
+                       "controls": self.controls.emit, "profile": self.profile.emit}.get(message.get("type"))
             if handler:
                 handler(message)
 
