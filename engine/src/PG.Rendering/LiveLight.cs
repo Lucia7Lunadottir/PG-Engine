@@ -20,6 +20,7 @@ public static class PgLiveKeys
     public static readonly ValueParameterKey<Vector4> Horizon = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Ground = ParameterKeys.NewValue<Vector4>();
     public static readonly ObjectParameterKey<Buffer> Cells = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Glows = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Lamps = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Probes = ParameterKeys.NewObject<Buffer>();
 }
@@ -31,13 +32,17 @@ public static class PgLiveKeys
 public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
 {
     private const int GroupSize = 64, MostLamps = 32;
-    private const float Fresh = .15f;           // сколько нового берём за раз: меньше — ровнее, больше — быстрее
+    // сколько нового берём за раз: меньше — ровнее, больше — быстрее. Пока что-то меняется — Fresh, дальше всё меньше, до Calm: иначе свет дрожал бы
+    private const float Fresh = .15f, Calm = .02f, Slowing = 6f;
 
     private ComputeEffectShader? shader;
     private ProbeGrid grid;
     private ColorCells? cells;
-    private Buffer? cellBuffer, lampBuffer;
+    private Buffer? cellBuffer, glowBuffer, lampBuffer;
     private IReadOnlyList<BakeLamp> lamps = [];
+    private readonly List<BakeLamp> lampsBefore = [];
+    private readonly Row[] skyBefore = new Row[3];
+    private long shownSince;                    // сколько точек обновлено с последней перемены
     private int frame, first, done, rays = 32, perFrame = 512;
 
     public bool On => cells is not null;
@@ -47,17 +52,32 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         bool same = On && where == grid;
         (grid, cells, rays, perFrame) = (where, scene, raysEach, probesPerFrame);
         cellBuffer = Buffer.Structured.New(device, scene.Cells);
+        glowBuffer = Buffer.Structured.New(device, scene.Glows);
+        shownSince = 0;
         if (!same) done = 0;        // первый круг — сразу, без плавности
     }
 
     public void Light(IReadOnlyList<BakeLamp> all) => lamps = all;
 
-    public void Stop() => (cells, cellBuffer) = (null, null);
+    /// <summary>Лампы или небо поменялись: свет снова должен догонять быстро.</summary>
+    private void Watch()
+    {
+        if (lamps.SequenceEqual(lampsBefore) && light.Sky.SequenceEqual(skyBefore)) return;
+        lampsBefore.Clear();
+        lampsBefore.AddRange(lamps);
+        for (int i = 0; i < skyBefore.Length; i++) skyBefore[i] = light.Sky[i];
+        shownSince = 0;
+    }
+
+    private float Part() => done < grid.Count ? 1 : Math.Clamp(Slowing * grid.Count / Math.Max(1, shownSince), Calm, Fresh);
+
+    public void Stop() => (cells, cellBuffer, glowBuffer) = (null, null, null);
 
     /// <summary>Один раз за кадр, перед рисованием.</summary>
     public void Run(RenderDrawContext context)
     {
         if (cells is not { } scene || light.Live(grid.Count) is not { } probes) return;
+        Watch();
         var commands = context.CommandList;
         int count = Math.Min(perFrame, grid.Count), known = Math.Min(MostLamps, lamps.Count);
         lampBuffer ??= Buffer.New<Row>(device, MostLamps * 3, BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Dynamic);
@@ -74,12 +94,13 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         to.Set(PgLiveKeys.Counts, new Vector4(grid.X, grid.Y, grid.Z, rays));
         to.Set(PgLiveKeys.Box, new Vector4(scene.Start.ToStride(), scene.Size));
         to.Set(PgLiveKeys.Cubes, new Vector4(scene.X, scene.Y, scene.Z, known));
-        to.Set(PgLiveKeys.Turn, new Vector4(frame++ % 4096, first, done < grid.Count ? 1 : Fresh, 0));
+        to.Set(PgLiveKeys.Turn, new Vector4(frame++ % 4096, first, Part(), 0));
         var sky = light.Sky;
         to.Set(PgLiveKeys.Top, Dim(sky[0]));
         to.Set(PgLiveKeys.Horizon, Dim(sky[1]));
         to.Set(PgLiveKeys.Ground, Dim(sky[2]));
         to.Set(PgLiveKeys.Cells, cellBuffer!);
+        to.Set(PgLiveKeys.Glows, glowBuffer!);
         to.Set(PgLiveKeys.Lamps, lampBuffer);
         to.Set(PgLiveKeys.Probes, probes);
         int groups = (count + GroupSize - 1) / GroupSize;
@@ -87,6 +108,7 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         shader.Draw(context);
         commands.ResourceBarrierTransition(probes, BarrierLayout.ShaderResource);
         first = (first + groups * GroupSize) % grid.Count;
+        shownSince += groups * GroupSize;
         done = Math.Min(grid.Count, done + groups * GroupSize);
     }
 

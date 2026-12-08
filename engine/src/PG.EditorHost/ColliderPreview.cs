@@ -67,7 +67,7 @@ public sealed class ColliderPreview(GraphicsDevice device, Scene scene, SceneVie
             },
         };
         model.Materials.Add(green);
-        var entity = new Entity("Collider") { new ModelComponent(model) { IsShadowCaster = false } };
+        var entity = new Entity("Collider") { new ModelComponent(model) { IsShadowCaster = false, RenderGroup = GizmoLayer.Group } };
         entity.Scene = scene;
         return new Contour(entity, buffer, body);
     }

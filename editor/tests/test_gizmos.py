@@ -174,3 +174,46 @@ def test_collider_contour(real):                        # noqa: F811
     del item["components"]["Collider"]
     real.doc.edit("x", "scene", {"1": item})
     assert lines() == 0
+
+
+def gizmo_frame(engine, camera, n=8, **extra):
+    for _ in range(n):
+        count = len(engine.frames)
+        engine.request(**{**view(camera), **extra})
+        wait(lambda: len(engine.frames) > count)
+    return engine.frames[-1]
+
+
+@built
+def test_gizmos_are_not_reflected(real):                # noqa: F811
+    """Выделенный куб — за спиной камеры: в зеркале виден он сам, но не его рамка и не контур."""
+    from test_mirrors import reds, stage
+    camera = stage(real)
+    real.doc.select("scene", ["c"])
+    real.doc.patch("x", "scene", "c", ["components", "Collider", "Shape"], "Sphere")
+
+    def green_and_yellow(**extra):
+        camera.yaw += .5                                # неподвижное зеркало не перерисовывается: шевелим камеру
+        image = gizmo_frame(real, camera, **extra)
+        assert reds(image)
+        return sum(green(c) or yellow(c) for x in range(400) for y in range(300) if (c := image.pixelColor(x, y)))
+    plain = green_and_yellow(outline=False, colliders=False)
+    assert abs(green_and_yellow(outline=True, colliders=True) - plain) < 5
+
+
+@built
+@pytest.mark.parametrize("msaa", ["Off", "X2", "X4", "X8"])
+def test_gizmos_with_any_antialiasing(real, msaa):      # noqa: F811
+    camera = cube_scene(real)
+    real.send(type="settings", settings={"Antialiasing": msaa})
+    assert count_colors(real, camera, yellow, outline=True) > 50
+    wall = scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("cube", [0, 1, 0], [0] * 3, [1] * 3), ("cube", [0, 1, 0], [0] * 3, [3, 3, 3]))
+    real.doc.reset(wall)
+    real.doc.select("scene", ["1"])
+    assert count_colors(real, camera, yellow, outline=True) == 0        # рамка внутри большого куба: не видно
+
+
+@built
+def test_grid_in_an_empty_scene(real):                  # noqa: F811
+    real.doc.reset({"scene": {}})
+    assert gizmo_frame(real, OrbitCamera(), grid=True) != gizmo_frame(real, OrbitCamera(), grid=False)

@@ -61,7 +61,7 @@ public sealed class SelectionOutline
         {
             if (scene.Find(id) is not { } owner || scene.BoxOf(id) is not { } box) continue;
             if (!frames.TryGetValue(id, out var frame))
-                frames[id] = frame = new Entity("Selection") { new ModelComponent(model) { IsShadowCaster = false } };
+                frames[id] = frame = new Entity("Selection") { new ModelComponent(model) { IsShadowCaster = false, RenderGroup = GizmoLayer.Group } };
             if (frame.Transform.Parent != owner.Transform)
             {
                 scene.Anchor(owner);

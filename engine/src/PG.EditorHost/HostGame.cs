@@ -504,11 +504,13 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Stride.
         var occlusion = PG.Rendering.Animation.GpuAnimationFeature.AddTo(compositor, probes, live);
         this.occlusion = occlusion;
         occlusion.Enabled = HidesBehindWalls && Quality.Now.HideBehindWalls;
+        var gizmos = new GizmoLayer(GraphicsDevice);
+        gizmos.AddTo(compositor);
         var forward = (ForwardRenderer)compositor.SingleView;
-        forward.PostEffects = new PG.Rendering.Animation.DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, Assets.Materials.Screen);
+        forward.PostEffects = new PG.Rendering.Animation.DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, Assets.Materials.Screen, gizmos);
         foreach (var feature in compositor.RenderFeatures.OfType<PG.Rendering.Animation.IndirectMeshFeature>()) feature.Screen = Assets.Materials.Screen;
         shadows = UseCalmShadows(compositor);
-        mirrors = new PG.Rendering.Mirrors.Mirrors(GraphicsDevice, Scene, SceneView, Assets, compositor, forward, occlusion, shadows);
+        mirrors = new PG.Rendering.Mirrors.Mirrors(GraphicsDevice, Scene, SceneView, Assets, compositor, forward, occlusion, shadows, gizmos);
         forward.LightShafts = new Stride.Rendering.Images.LightShafts();
         Camera.Slot = compositor.Cameras[0].ToSlotId();
         SceneView.UseWorldViews(

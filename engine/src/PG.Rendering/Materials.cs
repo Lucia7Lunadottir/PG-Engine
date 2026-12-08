@@ -127,6 +127,15 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
         return new(color.R * picture.R, color.G * picture.G, color.B * picture.B);
     }
 
+    /// <summary>Сколько света поверхность даёт сама. У Unlit свечение — просто её цвет, освещать им нечего.</summary>
+    public static System.Numerics.Vector3 Glow(MaterialLook look)
+    {
+        var color = look.Emission.ToLinear();
+        return look.Style == "Unlit" ? default : new System.Numerics.Vector3(color.R, color.G, color.B) * Math.Max(0, look.EmissionPower);
+    }
+
+    public System.Numerics.Vector3 Glow(Material material) => looks.TryGetValue(material, out var look) ? Glow(look) : default;
+
     public System.Numerics.Vector3 Average(Material material) => looks.TryGetValue(material, out var look) ? Average(look) : new(.5f);
 
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Material, Material> outlines = [];

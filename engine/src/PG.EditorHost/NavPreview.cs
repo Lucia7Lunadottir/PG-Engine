@@ -66,7 +66,7 @@ public sealed class NavPreview(GraphicsDevice device, Scene scene, SceneView vie
         buffer = Buffer.Vertex.New(device, vertices);
         var model = new Model { new Mesh { Draw = new MeshDraw { PrimitiveType = PrimitiveType.TriangleList, VertexBuffers = [new VertexBufferBinding(buffer, VertexPositionNormalTexture.Layout, vertices.Length)], DrawCount = vertices.Length }, BoundingBox = box, BoundingSphere = BoundingSphere.FromBox(box) } };
         model.Materials.Add(materials.Create(look));
-        shown = new Entity("Navigation") { new ModelComponent(model) { IsShadowCaster = false } };
+        shown = new Entity("Navigation") { new ModelComponent(model) { IsShadowCaster = false, RenderGroup = GizmoLayer.Group } };
         shown.Scene = scene;
     }
 }

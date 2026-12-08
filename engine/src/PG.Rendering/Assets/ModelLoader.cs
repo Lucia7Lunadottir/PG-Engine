@@ -44,8 +44,8 @@ public sealed record LoadedModel(IReadOnlyList<ModelPart> Parts, Vector3 Min, Ve
     /// <summary>У модели есть кости или анимации. Нет — Animator двигает сам объект.</summary>
     public bool Moves { get; init; }
 
-    /// <summary>Треугольники для физики. Читаются из файла, только когда кому-то понадобятся.</summary>
-    public Lazy<(Vector3[] Points, int[] Indices)?> Solid { get; init; } = new(() => null);
+    /// <summary>Треугольники для физики и отражённого света; Ends — где в Indices кончается каждая деталь из Parts. Читаются из файла, только когда кому-то понадобятся.</summary>
+    public Lazy<(Vector3[] Points, int[] Indices, int[] Ends)?> Solid { get; init; } = new(() => null);
 }
 
 /// <summary>Читает .glb и .gltf.</summary>
@@ -91,7 +91,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         // у куба упрощать нечего, а круглым вдали столько граней ни к чему
         var settings = new ModelSettings { LodLevels = name is "Cube" or "Plane" ? 0 : 2 };
         var part = new ModelPart(Build(shape, settings, min, max), materials.Create(new MaterialLook()), name, null);
-        return new LoadedModel([part], min, max, new PoseBank(device, rig)) { Solid = new(() => Primitives.Solid(name)) };
+        return new LoadedModel([part], min, max, new PoseBank(device, rig)) { Solid = new(() => Primitives.Solid(name) is var (points, indices) ? (points, indices, [indices.Length]) : null) };
     }
 
     /// <summary>Открыть .glb или .gltf; соседние файлы (.bin, картинки) берутся оттуда же.</summary>
@@ -104,7 +104,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         return reader.ReadSchema2(Path.GetFileName(path));
     }
 
-    private static (Vector3[], int[])? ReadSolid(string path, ModelSettings settings)
+    private static (Vector3[], int[], int[])? ReadSolid(string path, ModelSettings settings)
     {
         try
         {
@@ -114,13 +114,14 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
             var reader = RigReader.For(scene);
             var shapes = SharpGLTF.Schema2.Node.Flatten(scene).SelectMany(n => (n.Mesh?.Primitives ?? []).Select(p => MeshShape.Read(p, n, reader, adjust))).OfType<MeshShape>().ToList();
             var rest = reader.Build(adjust).Rest();
-            var (points, indices) = (new List<Vector3>(), new List<int>());
+            var (points, indices, ends) = (new List<Vector3>(), new List<int>(), new List<int>());
             foreach (var shape in shapes)
             {
                 indices.AddRange(shape.Indices.Select(i => i + points.Count));
                 points.AddRange(shape.Placed(rest));
+                ends.Add(indices.Count);
             }
-            return (points.ToArray(), indices.ToArray());
+            return (points.ToArray(), indices.ToArray(), ends.ToArray());
         }
         catch (Exception e)         // файл успели убрать: останется коробка
         {

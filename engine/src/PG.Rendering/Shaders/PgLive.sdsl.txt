@@ -16,6 +16,7 @@ shader PgLive : ComputeShaderBase
     stage float4 Ground;
 
     stage StructuredBuffer<uint> Cells;
+    stage StructuredBuffer<uint> Glows;         // как светится кубик: ColorCells.Pack
     stage StructuredBuffer<Row> Lamps;          // по три строки: место и дальность (0 — солнце), куда светит и край прожектора, цвет и внутренний край
     stage RWStructuredBuffer<Row> Probes;       // см. LightSimpleAmbient
 
@@ -29,11 +30,23 @@ shader PgLive : ComputeShaderBase
         return Cells[at.x + size.x * (at.y + size.y * at.z)];
     }
 
+    float3 Glow(int3 at)
+    {
+        int3 size = (int3)(Cubes.xyz + 0.5f);
+        uint packed = Glows[at.x + size.x * (at.y + size.y * at.z)];
+        if (packed == 0)
+        {
+            return float3(0, 0, 0);
+        }
+        return float3(packed & 255u, (packed >> 8) & 255u, (packed >> 16) & 255u) / 255.0f * exp2((float)(packed >> 24) - 128.0f);
+    }
+
     // Идём по кубикам до первого занятого. Возвращает расстояние, меньше нуля — не встретили.
-    float March(float3 from, float3 way, float reach, out float3 normal, out float3 color)
+    float March(float3 from, float3 way, float reach, out float3 normal, out float3 color, out float3 glow)
     {
         normal = -way;
         color = float3(0, 0, 0);
+        glow = float3(0, 0, 0);
         way += float3(1e-5f, 1.1e-5f, 1.2e-5f);
         float3 place = (from - Box.xyz) / Box.w;
         float limit = reach / Box.w;
@@ -65,6 +78,7 @@ shader PgLive : ComputeShaderBase
             else if (free)
             {
                 color = float3(cell & 255u, (cell >> 8) & 255u, (cell >> 16) & 255u) / 255.0f;
+                glow = Glow(at);
                 return (gone + walked) * Box.w;
             }
             if (next.x < next.y && next.x < next.z)
@@ -137,7 +151,8 @@ shader PgLive : ComputeShaderBase
             }
             float3 n;
             float3 k;
-            if (March(at, way, far - Box.w, n, k) < 0)
+            float3 s;
+            if (March(at, way, far - Box.w, n, k, s) < 0)
             {
                 sum += c.xyz * facing;
             }
@@ -175,7 +190,8 @@ shader PgLive : ComputeShaderBase
             float3 way = float3(cos(around) * wide, y, sin(around) * wide);
             float3 normal;
             float3 color;
-            float far = March(from, way, 1000, normal, color);
+            float3 glow;
+            float far = March(from, way, 1000, normal, color, glow);
             float3 light = float3(0, 0, 0);
             if (far < 0)
             {
@@ -184,7 +200,7 @@ shader PgLive : ComputeShaderBase
             else
             {
                 float3 at = from + way * far + normal * Box.w * 0.55f;
-                light = color * (Direct(at, normal) + min(Stored(at, normal), 4));
+                light = glow + color * (Direct(at, normal) + min(Stored(at, normal), 4));
             }
             float4 weight = float4(way * 2, 1) / rays;
             r += weight * light.x;

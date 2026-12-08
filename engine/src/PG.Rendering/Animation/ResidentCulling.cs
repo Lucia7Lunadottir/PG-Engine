@@ -123,9 +123,14 @@ public sealed class IndirectMeshFeature : MeshRenderFeature
     /// <summary>Копия экрана для стекла и воды.</summary>
     public ScreenCopy? Screen { get; set; }
 
+    /// <summary>Слой гизмо: ему нужна глубина кадра.</summary>
+    public GizmoLayer? Gizmos { get; set; }
+
     public override void Draw(RenderDrawContext context, RenderView view, RenderViewStage stage, int start, int end)
     {
-        if (RenderSystem.RenderStages[stage.Index].Name == "Transparent") Screen?.Take(context, view);
+        var name = RenderSystem.RenderStages[stage.Index].Name;
+        if (name == "Transparent") Screen?.Take(context, view);
+        if (name is "Opaque" or "Transparent" or "Main") Gizmos?.Watch(context.CommandList, view);
         context.CommandList.SetStencilReference(StencilProcessor.Reference);
         int from = start;
         for (int i = start; i < end; i++)

@@ -96,4 +96,26 @@ public sealed class BakingTests
         var all = new LightBaker(scene).Bake(new ProbeGrid(new(-1, 0, 0), 3, 1, 1, 1), 512, 2);
         Assert.True(all[1].Light(Vector3.UnitY).X > .3f, all[1].ToString());
     }
+
+    [Fact]
+    public void GlowingFloorLightsWhatIsAboveIt()
+    {
+        var floor = Floor();
+        var scene = new BakeScene(floor.ToArray(), [Vector3.Zero, Vector3.Zero], [], _ => Vector3.Zero, [new(3, 0, 0), new(3, 0, 0)]);       // чёрный, но светится
+        var light = new LightBaker(scene).Bake(new ProbeGrid(new(0, 1, 0), 1, 1, 1, 1), 2048, 1)[0].Light(-Vector3.UnitY);
+        Assert.True(light.X > 2 && light.Y == 0, light.ToString());
+        var cells = ColorCells.Make(scene, new(-10, -1, -10), new(20, 4, 20), .5f);
+        Assert.All(Enumerable.Range(0, cells.Cells.Length), i => Assert.Equal(cells.Cells[i] != 0, cells.Glows[i] != 0));
+        Assert.All(ColorCells.Make(scene with { Glows = null }, new(-10, -1, -10), new(20, 4, 20), .5f).Glows, g => Assert.Equal(0u, g));
+    }
+
+    [Theory, InlineData(.01f, .5f, 0f), InlineData(1f, 1f, 1f), InlineData(100f, 3f, 40f), InlineData(0f, 0f, 0f)]
+    public void GlowSurvivesPacking(float x, float y, float z)
+    {
+        uint p = ColorCells.Pack(new(x, y, z));
+        var back = new Vector3(p & 255, p >> 8 & 255, p >> 16 & 255) / 255 * MathF.Pow(2, (p >> 24) - 128f);
+        float most = Math.Max(x, Math.Max(y, z));
+        if (most == 0) Assert.Equal(0u, p);
+        else Assert.True((back - new Vector3(x, y, z)).Length() < most * .01f, back.ToString());
+    }
 }

@@ -1,4 +1,6 @@
 """Запекание света: от кнопки до картинки."""
+import json
+
 import pytest
 from PyQt6.QtCore import QObject
 from PyQt6.QtGui import QColor
@@ -111,3 +113,39 @@ def test_live_light_follows_the_scene(real, tmp_path, model):    # noqa: F811
     assert sum(below(real)) < sum(red) * .8
     real.doc.edit("x", "scene", {"p": None})
     assert not shoot(real, OrbitCamera(), 3).isNull()
+
+
+@built
+@pytest.mark.parametrize("model", [False, True])
+def test_glowing_material_lights_the_room_without_baking(real, tmp_path, model):    # noqa: F811
+    """Ни ламп, ни неба: светит только материал пола."""
+    room(real, tmp_path, "#000000", model)
+    data = {"Color": "#000000", "Emission": "#ff0000", "EmissionPower": 5.0}
+    (tmp_path / "Glow.pgmat").write_text(json.dumps(data))
+    real.doc.patch("x", "scene", "f", ["components", "MeshRenderer", "Material"], "Glow.pgmat")
+    real.doc.patch("x", "scene", "l", ["components", "Light", "Intensity"], 0.0)
+    real.doc.patch("x", "scene", "s", ["components", "Sky", "Intensity"], 0.0)
+    shoot(real, OrbitCamera())
+    dark = below(real)
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Realtime")
+    settle(real)
+    lit = below(real)
+    assert lit[0] > dark[0] + 40 and lit[0] > 2 * lit[1], (dark, lit)
+    real.send(type="materials", materials={"Glow.pgmat": {**data, "Emission": "#00ff00"}})     # перекрасили — свет сменился сам
+    settle(real)
+    settle(real)
+    assert below(real)[1] > 2 * below(real)[0], below(real)
+    real.send(type="materials", materials={"Glow.pgmat": {**data, "EmissionPower": 0}})
+    for _ in range(4):
+        settle(real)
+    assert below(real) == pytest.approx(dark, abs=12)
+
+
+@built
+def test_live_light_does_not_tremble(real, tmp_path):           # noqa: F811
+    room(real, tmp_path, "#ff8030")
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Realtime")
+    for _ in range(14):
+        settle(real)
+    seen = [below(real)[0] for _ in range(20)]
+    assert max(seen) - min(seen) < 2, seen

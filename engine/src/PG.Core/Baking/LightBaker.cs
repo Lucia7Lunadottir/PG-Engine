@@ -5,8 +5,8 @@ namespace PG.Core.Baking;
 /// <summary>Лампа для запекания. Range меньше или равен нулю — солнце, Way — куда светит. Cos — косинусы внешнего и внутреннего края прожектора; −1 — светит во все стороны.</summary>
 public readonly record struct BakeLamp(Vector3 Place, Vector3 Way, Vector3 Color, float Range, float CosOuter, float CosInner);
 
-/// <summary>Сцена для запекания: по три точки и одному цвету на треугольник.</summary>
-public sealed record BakeScene(Vector3[] Points, Vector3[] Colors, IReadOnlyList<BakeLamp> Lamps, Func<Vector3, Vector3> Sky);
+/// <summary>Сцена для запекания: по три точки, одному цвету и одному свечению на треугольник. Glows пусто — ничего не светится.</summary>
+public sealed record BakeScene(Vector3[] Points, Vector3[] Colors, IReadOnlyList<BakeLamp> Lamps, Func<Vector3, Vector3> Sky, Vector3[]? Glows = null);
 
 /// <summary>Сетка световых точек: первая, сколько по осям, шаг в метрах.</summary>
 public readonly record struct ProbeGrid(Vector3 Start, int X, int Y, int Z, float Step)
@@ -89,6 +89,7 @@ public sealed class LightBaker(BakeScene scene)
                 }
                 normal = -normal;
             }
+            if (scene.Glows is { } glows) sum += part * glows[hit.Triangle];
             if (n == bounces) break;
             part *= scene.Colors[hit.Triangle];
             from = from + way * hit.Distance + normal * Skin;

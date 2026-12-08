@@ -80,7 +80,7 @@ public class SidePass
         foreach (var stage in main.ShadowMapRenderStages) own.ShadowMapRenderStages.Add(stage);        // сами тени — готовые: CalmShadows
         var slot = new SceneCameraSlot();
         compositor.Cameras.Add(slot);
-        camera = new SceneCameraRenderer { Camera = slot, Child = own, RenderMask = RenderGroupMask.All & ~(RenderGroupMask)(1u << (int)Glass) };
+        camera = new SceneCameraRenderer { Camera = slot, Child = own, RenderMask = RenderGroupMask.All & ~(RenderGroupMask)(1u << (int)Glass) & ~GizmoLayer.Mask };
         small = new Small(this) { Enabled = false };
         Camera = new CameraComponent { UseCustomViewMatrix = true, UseCustomProjectionMatrix = true, Slot = slot.ToSlotId() };
         scene.Entities.Add(new Entity("Side camera") { Camera });

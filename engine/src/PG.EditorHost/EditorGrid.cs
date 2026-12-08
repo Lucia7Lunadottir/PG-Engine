@@ -1,3 +1,4 @@
+using PG.Rendering;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Graphics;
@@ -44,10 +45,10 @@ public sealed class EditorGrid
             Attributes =
             {
                 // только свечение: материал со светом и прозрачностью на линиях даёт чёрный кадр
-                Emissive = new MaterialEmissiveMapFeature(new ComputeColor(new Color4(.82f, .84f, .88f, 1f))),
+                Emissive = new MaterialEmissiveMapFeature(new ComputeColor(new Color4(.6f, .62f, .67f, 1f))),
             },
         }));
-        entity = new Entity("Editor grid") { new ModelComponent(model) { IsShadowCaster = false } };
+        entity = new Entity("Editor grid") { new ModelComponent(model) { IsShadowCaster = false, RenderGroup = GizmoLayer.Group } };
         entity.Scene = scene;
     }
 

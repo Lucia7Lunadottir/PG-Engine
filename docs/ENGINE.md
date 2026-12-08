@@ -96,13 +96,13 @@ new BeaconView(),
 
 | Шаг | Что делает | Файл |
 |---|---|---|
-| 1 | собирает неподвижные предметы и лампы | `PG.EditorHost/SceneBaker.cs` |
+| 1 | собирает неподвижные предметы, их свечение и лампы | `PG.EditorHost/SceneBaker.cs` |
 | 2 | превращает их в цветные кубики | `PG.Core/Baking/ColorCells.cs` |
 | 3 | видеокарта пускает лучи по кубикам | `PG.Rendering/Shaders/PgLive.sdsl.txt` |
 | 4 | цвет хранится в сетке точек | `PG.Rendering/ProbeLight.cs` |
 | 5 | предметы берут цвет у ближних точек | `PG.Rendering/Shaders/LightSimpleAmbient.sdsl.txt` |
 
-Попробуй: в `PG.Rendering/LiveLight.cs` число `Fresh`. Больше — свет быстрее догоняет перемены, но рябит.
+Попробуй: в `PG.Rendering/LiveLight.cs` число `Fresh`. Больше — свет быстрее догоняет перемены, но пока он меняется, рябит сильнее.
 
 ## Как чинить
 

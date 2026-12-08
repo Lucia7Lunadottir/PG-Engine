@@ -37,9 +37,12 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
             }
     }
 
+    /// <summary>Что собрали: по три точки, цвету и свечению на треугольник.</summary>
+    private sealed record Surfaces(List<Vector3> Points, List<Vector3> Colors, List<Vector3> Glows);
+
     public BakeScene Collect()
     {
-        var (points, colors, lamps) = (new List<Vector3>(), new List<Vector3>(), new List<BakeLamp>());
+        var (to, lamps) = (new Surfaces([], [], []), new List<BakeLamp>());
         Func<Vector3, Vector3> sky = _ => Vector3.Zero;
         foreach (var (id, record) in view.Records.All)
         {
@@ -48,10 +51,10 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
             var world = entity.Transform.WorldMatrix.ToNumerics();
             if (record.Components.TryGetValue("Sky", out var above)) sky = SkyOf(new ComponentReader(above));
             if (record.Components.TryGetValue("Light", out var lamp)) lamps.Add(LampOf(new ComponentReader(lamp), world));
-            if (record.Components.TryGetValue("Terrain", out var land) && lands.GridOf(entity) is { } grid) AddLand(grid, new ComponentReader(land), world, points, colors);
-            if (record.Components.TryGetValue("MeshRenderer", out var mesh) && !Moving.Any(record.Components.ContainsKey)) AddMesh(new ComponentReader(mesh), world, points, colors);
+            if (record.Components.TryGetValue("Terrain", out var land) && lands.GridOf(entity) is { } grid) AddLand(grid, new ComponentReader(land), world, to);
+            if (record.Components.TryGetValue("MeshRenderer", out var mesh) && !Moving.Any(record.Components.ContainsKey)) AddMesh(new ComponentReader(mesh), world, to);
         }
-        return new BakeScene([.. points], [.. colors], lamps, sky);
+        return new BakeScene([.. to.Points], [.. to.Colors], lamps, sky, [.. to.Glows]);
     }
 
     private static Vector3 Linear(Vector3 color)
@@ -77,34 +80,36 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
         return new BakeLamp(world.Translation, way, color, sun ? 0 : Math.Max(.1f, c.Float("Range", 12)), kind == "Spot" ? MathF.Cos(angle) : -1, MathF.Cos(angle * (1 - soft)));
     }
 
-    private void AddMesh(ComponentReader c, in Matrix4x4 world, List<Vector3> points, List<Vector3> colors)
+    private void AddMesh(ComponentReader c, in Matrix4x4 world, Surfaces to)
     {
         var (name, own) = (c.Text("Model", ""), assets.Look(c.Text("Material", "")));
         if (assets.Model(name) is { } file)
         {
-            if (file.Solid.Value is { } solid) Add(solid.Points, solid.Indices, world, Average(assets.MaterialsOf(name, file, c.Text("Material", ""))), points, colors);
+            if (file.Solid.Value is not { } solid) return;
+            var looks = assets.MaterialsOf(name, file, c.Text("Material", ""));         // у каждой детали свой: светится окно, а не весь дом
+            for (int part = 0, start = 0; part < Math.Min(looks.Length, solid.Ends.Length); start = solid.Ends[part++])
+                Add(solid.Points, solid.Indices.AsSpan(start..solid.Ends[part]), world, assets.Materials.Average(looks[part]), assets.Materials.Glow(looks[part]), to);
             return;
         }
         var (shape, indices) = Primitives.Solid(c.Text("Mesh", "Cube"));
-        Add(shape, indices, world, own is null ? Linear(c.Color("Color", Vector3.One)) : assets.Materials.Average(own), points, colors);
+        Add(shape, indices, world, own is null ? Linear(c.Color("Color", Vector3.One)) : assets.Materials.Average(own), own is null ? default : Materials.Glow(own), to);
     }
 
-    private Vector3 Average(IReadOnlyList<Stride.Rendering.Material> looks) => looks.Aggregate(Vector3.Zero, (sum, m) => sum + assets.Materials.Average(m)) / Math.Max(1, looks.Count);
-
-    private static void Add(Vector3[] from, int[] indices, in Matrix4x4 world, Vector3 color, List<Vector3> points, List<Vector3> colors, bool clockwise = true)
+    private static void Add(Vector3[] from, ReadOnlySpan<int> indices, in Matrix4x4 world, Vector3 color, Vector3 glow, Surfaces to, bool clockwise = true)
     {
         // у Stride лицо треугольника — по часовой стрелке, у лучей — наоборот
         bool mirrored = clockwise != world.GetDeterminant() < 0;
         for (int i = 0; i + 2 < indices.Length; i += 3)
         {
-            points.Add(Vector3.Transform(from[indices[i]], world));
-            points.Add(Vector3.Transform(from[indices[mirrored ? i + 2 : i + 1]], world));
-            points.Add(Vector3.Transform(from[indices[mirrored ? i + 1 : i + 2]], world));
-            colors.Add(color);
+            to.Points.Add(Vector3.Transform(from[indices[i]], world));
+            to.Points.Add(Vector3.Transform(from[indices[mirrored ? i + 2 : i + 1]], world));
+            to.Points.Add(Vector3.Transform(from[indices[mirrored ? i + 1 : i + 2]], world));
+            to.Colors.Add(color);
+            to.Glows.Add(glow);
         }
     }
 
-    private static void AddLand(TerrainGrid grid, ComponentReader c, in Matrix4x4 world, List<Vector3> points, List<Vector3> colors)
+    private static void AddLand(TerrainGrid grid, ComponentReader c, in Matrix4x4 world, Surfaces to)
     {
         int side = grid.Side;
         float step = grid.Size / (side - 1);
@@ -117,6 +122,6 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
                 int a = y * side + x, b = a + TerrainSkip, d = a + TerrainSkip * side;
                 indices.AddRange([a, d, b, b, d, d + TerrainSkip]);
             }
-        Add(shape, [.. indices], world, Linear(c.Color("Layer1", new(.4f, .6f, .3f))), points, colors, clockwise: false);
+        Add(shape, [.. indices], world, Linear(c.Color("Layer1", new(.4f, .6f, .3f))), default, to, clockwise: false);
     }
 }
