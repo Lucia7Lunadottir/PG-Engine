@@ -14,7 +14,7 @@ public sealed class ListenOnce(bool silent) : IDisposable
         device ??= new AudioDevice(silent);
         if (!File.Exists(path) || Voice.Open_(path, 0) is not { } made) return;
         voice = made;
-        voice.Update(default, 0);
+        voice.Update(new Ears(default, System.Numerics.Vector3.UnitX, default), 0);
         voice.Seek(from);
         voice.Play();
     }

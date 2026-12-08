@@ -156,6 +156,14 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
 
     protected override void Step() => oneStep = true;
 
+    /// <summary>Кто слушает: герой, если камера следит за ним. В катсцене камера сама по себе — слушает она.</summary>
+    private Friflo.Engine.ECS.Entity? Listens()
+    {
+        if (director?.Main is not { } main) return null;
+        if (main.Id == HeroCamera.Id) return Characters.Hero(world!);
+        return world!.Find(main.Follow) is { IsNull: false } target && target.HasComponent<Movement>() ? target : null;
+    }
+
     private PlaySound? sound;
     private JsonElement mixer;
     private bool muted, metered;
@@ -264,7 +272,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         start = Profiler.Start();
         LookThroughCamera(camera);
         start = Profiler.Start();
-        sound?.Step(Camera.ViewMatrix, Math.Max(delta, 0), runs);
+        sound?.Step(Camera.ViewMatrix, Listens(), Math.Max(delta, 0), runs);
         Profiler.End("sound", start);
         Profiler.End("cameras", start);
     }

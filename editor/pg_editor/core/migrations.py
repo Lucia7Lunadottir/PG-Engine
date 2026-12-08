@@ -14,7 +14,12 @@ def _camera(old):
     return new
 
 
-BY_COMPONENT = {"VirtualCamera": _camera}
+def _sound(old):
+    """Первый день звука: кривая называлась иначе и была слишком крутой."""
+    return {**old, "Rolloff": "Smooth"} if old.get("Rolloff") == "Logarithmic" else old
+
+
+BY_COMPONENT = {"VirtualCamera": _camera, "AudioSource": _sound}
 
 
 def upgrade(name, values):

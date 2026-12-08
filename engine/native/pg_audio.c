@@ -227,25 +227,38 @@ PG_API float pg_bus_peak(int bus)
 }
 
 // --- голос: один играющий звук -------------------------------------------------------------------------------
-typedef struct { ma_node_base node; Number open; float now, z[2]; } Tone;     // приглушение за стеной
+// обработка голоса: громкость в каждом ухе и приглушение за стеной. Всё меняется плавно, без щелчков и рывков
+typedef struct { ma_node_base node; Number open, left, right, mono; float now, gain[2], joined, z[2]; int fresh; } Tone;
 typedef struct { ma_sound sound; Tone tone; } Voice;
-typedef struct { float volume, pitch, open, doppler; int loop, spatial; float position[3], velocity[3]; } VoiceDesc;
+typedef struct { float left, right, mono, pitch, open; int loop; } VoiceDesc;
 
 static Voice* voices[MAX_VOICES];
 
 static void tone_process(ma_node* self, const float** in, ma_uint32* in_frames, float** out, ma_uint32* out_frames)
 {
     Tone* t = (Tone*)self;
-    float want = get(&t->open);
+    float open = get(&t->open), gain[2] = { get(&t->left), get(&t->right) }, mono = get(&t->mono);
+    if (t->fresh)
+    {
+        t->now = open;
+        t->joined = mono;
+        t->gain[0] = gain[0];
+        t->gain[1] = gain[1];
+        t->fresh = 0;
+    }
     for (ma_uint32 i = 0; i < *out_frames; i++)
     {
-        t->now += (want - t->now) * .0005f;
+        t->now += (open - t->now) * .0005f;
+        t->joined += (mono - t->joined) * .0007f;
         // 1 — всё слышно; к нулю остаётся только глухой низ
-        float k = t->now >= .999f ? 1 : .015f + .985f * t->now * t->now * t->now;
+        float k = t->now >= .999f ? 1 : .03f + .97f * t->now * t->now * t->now, middle = (in[0][i * 2] + in[0][i * 2 + 1]) / 2;
         for (int c = 0; c < 2; c++)
         {
-            t->z[c] += (in[0][i * 2 + c] - t->z[c]) * k;
-            out[0][i * 2 + c] = t->z[c];
+            t->gain[c] += (gain[c] - t->gain[c]) * .0007f;
+            float x = in[0][i * 2 + c];
+            x += (middle - x) * t->joined;
+            t->z[c] += (x - t->z[c]) * k;
+            out[0][i * 2 + c] = t->z[c] * t->gain[c];
         }
     }
     (void)in_frames;
@@ -258,7 +271,6 @@ static ma_result sound_from_file(const char* path, ma_uint32 flags, ma_node* to,
     ma_sound_config c = ma_sound_config_init_2(&engine);
     c.flags = flags;
     c.pInitialAttachment = to;
-    c.volumeSmoothTimeInPCMFrames = RATE / 100;
 #ifdef _WIN32
     wchar_t wide[4096];
     if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, 4096)) return MA_INVALID_ARGS;
@@ -287,8 +299,9 @@ PG_API int pg_voice_add(const char* path, int bus, int stream)
         return -1;
     }
     put(&v->tone.open, 1);
-    v->tone.now = 1;
-    ma_uint32 flags = stream ? MA_SOUND_FLAG_STREAM : MA_SOUND_FLAG_DECODE;
+    v->tone.fresh = 1;
+    // стороны и дальность считаем сами: у miniaudio они слишком резкие
+    ma_uint32 flags = (stream ? MA_SOUND_FLAG_STREAM : MA_SOUND_FLAG_DECODE) | MA_SOUND_FLAG_NO_SPATIALIZATION;
     if (sound_from_file(path, flags, (ma_node*)&v->tone, &v->sound) != MA_SUCCESS)
     {
         ma_node_uninit(&v->tone.node, NULL);
@@ -296,10 +309,6 @@ PG_API int pg_voice_add(const char* path, int bus, int stream)
         return -1;
     }
     ma_node_attach_output_bus(&v->tone.node, 0, buses[bus], 0);
-    // как слабеет вдали, считает игра; здесь только лево, право и высота тона от скорости.
-    // Модель none выключила бы и стороны, поэтому linear с нулевым ослаблением
-    ma_sound_set_attenuation_model(&v->sound, ma_attenuation_model_linear);
-    ma_sound_set_rolloff(&v->sound, 0);
     voices[n] = v;
     return n;
 }
@@ -320,13 +329,11 @@ PG_API void pg_voice_set(int n, const VoiceDesc* d)
 {
     Voice* v = voice_at(n);
     if (!v) return;
-    ma_sound_set_volume(&v->sound, d->volume);
     ma_sound_set_pitch(&v->sound, d->pitch > .01f ? d->pitch : .01f);
     ma_sound_set_looping(&v->sound, d->loop != 0);
-    ma_sound_set_spatialization_enabled(&v->sound, d->spatial != 0);
-    ma_sound_set_position(&v->sound, d->position[0], d->position[1], d->position[2]);
-    ma_sound_set_velocity(&v->sound, d->velocity[0], d->velocity[1], d->velocity[2]);
-    ma_sound_set_doppler_factor(&v->sound, d->doppler);
+    put(&v->tone.left, d->left);
+    put(&v->tone.right, d->right);
+    put(&v->tone.mono, d->mono);
     put(&v->tone.open, d->open);
 }
 
@@ -365,15 +372,6 @@ PG_API float pg_voice_time(int n, float* length)
 }
 
 // --- всё вместе ------------------------------------------------------------------------------------------------
-PG_API void pg_listener(const float* position, const float* forward, const float* up, const float* velocity)
-{
-    if (!opened) return;
-    ma_engine_listener_set_position(&engine, 0, position[0], position[1], position[2]);
-    ma_engine_listener_set_direction(&engine, 0, forward[0], forward[1], forward[2]);
-    ma_engine_listener_set_world_up(&engine, 0, up[0], up[1], up[2]);
-    ma_engine_listener_set_velocity(&engine, 0, velocity[0], velocity[1], velocity[2]);
-}
-
 // silent — без колонок: для проверок. Звук тогда забирают через pg_audio_read
 PG_API int pg_audio_open(int silent)
 {

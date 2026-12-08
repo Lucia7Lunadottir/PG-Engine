@@ -1,4 +1,3 @@
-using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace PG.Sounds;
@@ -12,13 +11,12 @@ internal static unsafe partial class Native
     public struct BusDesc { public float Volume, Lowpass, Highpass, Echo, EchoTime, Chorus, Reverb, Size, Damp; }
 
     [StructLayout(LayoutKind.Sequential)]
-    public struct VoiceDesc { public float Volume, Pitch, Open, Doppler; public int Loop, Spatial; public Vector3 Position, Velocity; }
+    public struct VoiceDesc { public float Left, Right, Mono, Pitch, Open; public int Loop; }
 
     [LibraryImport(Library)] public static partial int pg_audio_open(int silent);
     [LibraryImport(Library)] public static partial void pg_audio_close();
     [LibraryImport(Library)] public static partial void pg_audio_run(int on);
     [LibraryImport(Library)] public static partial void pg_audio_read(float* to, int frames);
-    [LibraryImport(Library)] public static partial void pg_listener(Vector3* position, Vector3* forward, Vector3* up, Vector3* velocity);
     [LibraryImport(Library)] public static partial int pg_bus_add(int parent);
     [LibraryImport(Library)] public static partial void pg_bus_set(int bus, BusDesc* d);
     [LibraryImport(Library)] public static partial float pg_bus_peak(int bus);

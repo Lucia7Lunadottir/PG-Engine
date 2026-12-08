@@ -57,9 +57,9 @@ public sealed class AudioTests : IDisposable
     }
 
     /// <summary>Сколько громкости в левом и правом ухе за последние мгновения. Уши в нуле, смотрят в −Z.</summary>
-    private (float Left, float Right) Hear(float seconds = .3f, Vector3 ears = default, bool run = true)
+    private (float Left, float Right) Hear(float seconds = .3f, Vector3 ears = default, bool run = true, Vector3? right = null)
     {
-        for (float t = 0; t < seconds; t += 1f / 60) player.Step(new Listener(ears, -Vector3.UnitZ, Vector3.UnitY), 1f / 60, run);
+        for (float t = 0; t < seconds; t += 1f / 60) player.Step(new Listener(ears, right ?? Vector3.UnitX), 1f / 60, run);
         var (l, r) = (0f, 0f);
         var all = player.Device?.Heard ?? [];
         for (int i = 0; i < all.Length; i += 2) (l, r) = (l + all[i] * all[i], r + all[i + 1] * all[i + 1]);
@@ -134,16 +134,67 @@ public sealed class AudioTests : IDisposable
         (l, r) = Hear();
         Assert.True(l > r * 1.5f, $"{l} {r}");
         world.Find("a")!.Value.GetComponent<Transform>().Position = new(10, 0, 0);
-        Assert.True(Loud() < near * .7f);
+        Assert.True(Loud(.6f) < near * .7f);
         world.Find("a")!.Value.GetComponent<Transform>().Position = new(21, 0, 0);
         Assert.True(Loud() < .001f);
     }
 
     [Theory]
-    [InlineData(.5f, 1)]
-    [InlineData(2, .5f)]
-    [InlineData(30, 0)]
-    public void DistanceCurve(float distance, float want) => Assert.Equal(want, Voice.Distance(distance, 1, 30, false), 3);
+    [InlineData(.5f, 1, AudioRolloff.Smooth)]
+    [InlineData(1, 1, AudioRolloff.Smooth)]
+    [InlineData(11, .25f, AudioRolloff.Smooth)]
+    [InlineData(21, 0, AudioRolloff.Smooth)]
+    [InlineData(11, .5f, AudioRolloff.Linear)]
+    [InlineData(2, .5f, AudioRolloff.Realistic)]
+    public void DistanceCurve(float distance, float want, AudioRolloff rolloff) => Assert.Equal(want, Voice.Distance(distance, 1, 21, rolloff), 3);
+
+    /// <summary>Её жалоба 08.12: крутишь камеру — звук то тише, то громче.</summary>
+    [Theory]
+    [InlineData(3, 1, 30)]
+    [InlineData(20, 50, 500)]
+    [InlineData(100, 50, 500)]
+    public void TurningCameraDoesNotChangeLoudness(float distance, float near, float far)
+    {
+        Put("a", FormattableString.Invariant($"\"AudioSource\":{{\"Clip\":\"tone.wav\",\"Loop\":true,\"MinDistance\":{near},\"MaxDistance\":{far}}}"), FormattableString.Invariant($"{distance},0,0"));
+        var all = new List<float>();
+        for (int i = 0; i < 12; i++)
+        {
+            var (l, r) = Hear(.5f, right: new Vector3(MathF.Cos(i * .52f), 0, MathF.Sin(i * .52f)));
+            all.Add(MathF.Sqrt(l * l + r * r));
+        }
+        Assert.True(all.Max() / all.Min() < 1.06f, string.Join(' ', all));
+    }
+
+    [Fact]
+    public void InsideMinDistanceVolumeIsSteadyEverywhere()
+    {
+        Put("a", "\"AudioSource\":{\"Clip\":\"tone.wav\",\"Loop\":true,\"MinDistance\":50,\"MaxDistance\":500}");
+        var all = new List<float>();
+        foreach (float x in new[] { 0f, 1, 5, 20, 45, 49 })
+        {
+            var (l, r) = Hear(1f, new(x, 0, 3));
+            all.Add(MathF.Sqrt(l * l + r * r));
+        }
+        Assert.True(all.Max() / all.Min() < 1.06f, string.Join(' ', all));
+        var (nearLeft, nearRight) = Hear(1, new(-2, 0, 0));
+        Assert.InRange(nearRight / nearLeft, .95f, 1.1f);            // вплотную звук вокруг, а не в одном ухе
+    }
+
+    [Fact]
+    public void WalkingAwayIsSmoothAndOnlyQuieter()
+    {
+        Put("a", "\"AudioSource\":{\"Clip\":\"tone.wav\",\"Loop\":true,\"MinDistance\":2,\"MaxDistance\":20}");
+        float last = float.MaxValue, biggest = 0;
+        for (float x = 0; x <= 21; x += .5f)
+        {
+            var (l, r) = Hear(.5f, new(x, 0, 0));
+            float now = MathF.Sqrt(l * l + r * r);
+            Assert.True(now <= last + .01f, $"на {x} м стало громче: {last} -> {now}");
+            if (last < 100) biggest = Math.Max(biggest, last - now);
+            last = now;
+        }
+        Assert.True(last < .001f && biggest < .05f, $"рывок {biggest}");
+    }
 
     [Fact]
     public void OneShotsFromCode()
@@ -271,12 +322,13 @@ public sealed class AudioTests : IDisposable
     private sealed class Wall : IPhysics
     {
         public bool On;
+        public float At = .5f;
         public void Step(float delta) { }
         public void Remove(Friflo.Engine.ECS.Entity entity) { }
         public IReadOnlyList<ContactEvent> Contacts(ContactKind kind, bool trigger) => [];
         public IReadOnlyList<Friflo.Engine.ECS.Entity> Inside(Vector3 center, float radius, ulong layers) => [];
         public void Slide(Friflo.Engine.ECS.Entity self, ref Vector3 position, ref Vector3 velocity, in Capsule shape, float force, float delta) { }
-        public SweepHit? Sweep(Friflo.Engine.ECS.Entity self, Vector3 from, Vector3 way, float radius, ulong layers = ulong.MaxValue) => On ? new SweepHit(from, Vector3.UnitY, .5f, default) : null;
+        public SweepHit? Sweep(Friflo.Engine.ECS.Entity self, Vector3 from, Vector3 way, float radius, ulong layers = ulong.MaxValue) => On ? new SweepHit(from, Vector3.UnitY, At, default) : null;
         public void Dispose() { }
     }
 
@@ -285,12 +337,15 @@ public sealed class AudioTests : IDisposable
     {
         var wall = new Wall();
         world.Physics = wall;
-        Put("a", "\"AudioSource\":{\"Clip\":\"high.wav\",\"Loop\":true,\"Occlusion\":1}", "0,0,-1");
+        Put("a", "\"AudioSource\":{\"Clip\":\"high.wav\",\"Loop\":true,\"Occlusion\":1,\"MinDistance\":1}", "0,0,-5");
         float clear = Loud(.5f);
         wall.On = true;
-        Assert.True(Loud(2) < clear * .2f);
+        Assert.True(Loud(3) < clear * .5f);
+        wall.At = .95f;             // пол под самим источником — не стена
+        Assert.True(Loud(3) > clear * .9f);
+        wall.At = .5f;
         wall.On = false;
-        Assert.True(Loud(2) > clear * .8f);
+        Assert.True(Loud(3) > clear * .9f);
         world.Physics = null;
     }
 

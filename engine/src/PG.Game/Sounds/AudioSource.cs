@@ -2,7 +2,8 @@ using PG.Core;
 
 namespace PG;
 
-public enum AudioRolloff { Logarithmic, Linear }
+/// <summary>Как слабеет от Min до Max: Smooth — плавно, Linear — ровно, Realistic — как в жизни: сначала быстро, потом долго тихо.</summary>
+public enum AudioRolloff { Smooth, Linear, Realistic }
 
 /// <summary>Звук на объекте: костёр, шаги, голос. В своей системе: <c>ref AudioSource sound</c>, затем <c>sound.Play()</c>.</summary>
 public struct AudioSource : IComponent
@@ -85,8 +86,8 @@ public struct AudioSource : IComponent
         Spatial = c.Bool("Spatial", true);
         MinDistance = c.Float("MinDistance", 1);
         MaxDistance = c.Float("MaxDistance", 30);
-        Rolloff = c.Text("Rolloff", "") == nameof(AudioRolloff.Linear) ? AudioRolloff.Linear : AudioRolloff.Logarithmic;
-        Occlusion = c.Float("Occlusion", .7f);
+        Rolloff = Enum.TryParse<AudioRolloff>(c.Text("Rolloff", ""), out var rolloff) ? rolloff : AudioRolloff.Smooth;
+        Occlusion = c.Float("Occlusion", 0);
         Doppler = c.Float("Doppler", 0);
     }
 }

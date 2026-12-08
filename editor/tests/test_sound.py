@@ -150,4 +150,4 @@ def test_old_scene_with_sound_opens(win):
     items = {"x": {"name": "a", "components": {"AudioSource": {"Clip": "a.wav", "Volume": .5, "Loop": True, "Spatial": False}}}}
     SECTIONS["scene"].repair(items)
     source = items["x"]["components"]["AudioSource"]
-    assert json.dumps(source) and source["Group"] == "Effects" and source["Volume"] == .5 and source["Loop"]
+    assert source["Rolloff"] == "Smooth" and json.dumps(source) and source["Group"] == "Effects" and source["Volume"] == .5 and source["Loop"]

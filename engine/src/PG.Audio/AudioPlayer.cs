@@ -4,8 +4,8 @@ using Friflo.Engine.ECS;
 
 namespace PG.Sounds;
 
-/// <summary>Где уши: место, куда смотрят, где верх.</summary>
-public readonly record struct Listener(Vector3 Position, Vector3 Forward, Vector3 Up);
+/// <summary>Кто слушает. Position — место ушей: у героя, а не у камеры, иначе поворот камеры менял бы громкость. Right — право на экране. Self — тело, которое звук не загораживает.</summary>
+public readonly record struct Listener(Vector3 Position, Vector3 Right, Entity Self = default);
 
 /// <summary>Звук одного мира: источники на объектах, разовые звуки, музыка и зоны. Зовётся раз в кадр из главного потока.</summary>
 public sealed unsafe class AudioPlayer : IAudio, IDisposable
@@ -29,7 +29,7 @@ public sealed unsafe class AudioPlayer : IAudio, IDisposable
     private Mixer? mixer;
     private IReadOnlyList<MixGroup> groups = Mixer.Standard;
     private readonly ConcurrentDictionary<string, float> volumes = new();
-    private Vector3? ears;
+    private Ears? ears;
     private bool held;
 
     private (string Clip, float Volume, float Fade)? music;
@@ -80,14 +80,14 @@ public sealed unsafe class AudioPlayer : IAudio, IDisposable
         device!.Run(run);
         if (!run) return;
         Hold(Paused);
-        Hear(listener, delta);
+        var now = Hear(listener, delta);
         if (zones.Music(listener.Position) is { } zone && zone.Clip != playing && music is null) music = (zone.Clip, zone.Volume, zone.Fade);
         mixer!.Muted = Muted;
         mixer.Room = zones.Room(listener.Position);
         foreach (var (group, volume) in volumes) mixer.SetVolume(group, volume);
-        Sources(listener.Position, delta);
-        Shots(listener.Position, delta);
-        Songs(listener.Position, delta);
+        Sources(now, delta);
+        Shots(now, delta);
+        Songs(now, delta);
         mixer.Step(delta);
         device.Advance(delta);
     }
@@ -103,13 +103,22 @@ public sealed unsafe class AudioPlayer : IAudio, IDisposable
         return true;
     }
 
-    private void Hear(Listener l, float delta)
+    private const float Follow = .08f, Jump = 12;
+
+    /// <summary>Уши едут за слушателем плавно; перескочил далеко (другая сцена, катсцена) — сразу там.</summary>
+    private Ears Hear(Listener l, float delta)
     {
-        Vector3 at = l.Position, forward = l.Forward, up = l.Up, speed = ears is { } before && delta > 0 ? (at - before) / delta : default;
-        if (speed.Length() > 100) speed = default;      // камера перескочила, а не пролетела
-        ears = at;
-        Native.pg_listener(&at, &forward, &up, &speed);
+        if (ears is not { } before || Vector3.Distance(before.Position, l.Position) > Jump) ears = new Ears(l.Position, l.Right, default);
+        else
+        {
+            var at = Vector3.Lerp(before.Position, l.Position, 1 - MathF.Exp(-delta / Follow));
+            ears = new Ears(at, l.Right, delta > 0 ? (at - before.Position) / delta : default);
+        }
+        self = l.Self;
+        return ears.Value;
     }
+
+    private Entity self;
 
     private void Hold(bool on)
     {
@@ -139,7 +148,7 @@ public sealed unsafe class AudioPlayer : IAudio, IDisposable
     }
 
     // --- источники на объектах ---------------------------------------------------------------------------
-    private void Sources(Vector3 listener, float delta)
+    private void Sources(Ears listener, float delta)
     {
         foreach (var entity in sources.Entities)
         {
@@ -194,20 +203,20 @@ public sealed unsafe class AudioPlayer : IAudio, IDisposable
         }
     }
 
-    private void Place(Entity entity, in AudioSource s, Voice voice, Vector3 listener, float delta)
+    private void Place(Entity entity, in AudioSource s, Voice voice, Ears listener, float delta)
     {
         var at = where(world.IdOf(entity)) is { } m ? m.Translation : entity.HasComponent<Transform>() ? entity.GetComponent<Transform>().Position : default;
         voice.Velocity = delta > 0 && s.Doppler > 0 && voice.Position != default ? (at - voice.Position) / delta : default;
         (voice.Position, voice.Volume, voice.Loop, voice.Spatial, voice.Near, voice.Far, voice.Doppler) = (at, Math.Max(0, s.Volume), s.Loop, s.Spatial, s.MinDistance, s.MaxDistance, s.Doppler);
-        voice.Linear = s.Rolloff == AudioRolloff.Linear;
+        voice.Rolloff = s.Rolloff;
         if (s.RandomPitch == 0) voice.Pitch = s.Pitch;
-        if (s is { Spatial: true, Occlusion: > 0 } && voice.Playing) voice.Open = 1 - s.Occlusion * walls.Between(entity, at, listener, delta);
+        if (s is { Spatial: true, Occlusion: > 0 } && voice.Playing) voice.Open = 1 - s.Occlusion * walls.Between(entity, at, listener.Position, self, delta);
         else voice.Open = 1;
         voice.Update(listener, delta);
     }
 
     // --- разовые звуки ------------------------------------------------------------------------------------
-    private void Shots(Vector3 listener, float delta)
+    private void Shots(Ears listener, float delta)
     {
         while (asked.TryDequeue(out var order)) Shoot(order, listener);
         for (int i = shots.Count - 1; i >= 0; i--)
@@ -220,9 +229,9 @@ public sealed unsafe class AudioPlayer : IAudio, IDisposable
         }
     }
 
-    private void Shoot(SoundOrder order, Vector3 listener)
+    private void Shoot(SoundOrder order, Ears listener)
     {
-        float loud = order.Volume * (order.At is { } at ? Voice.Distance(Vector3.Distance(at, listener), order.MinDistance, order.MaxDistance, false) : 1);
+        float loud = order.Volume * (order.At is { } at ? Voice.Distance(Vector3.Distance(at, listener.Position), order.MinDistance, order.MaxDistance, AudioRolloff.Smooth) : 1);
         if (loud <= .0005f) return;                     // всё равно не слышно
         if (shots.Count >= MostShots)
         {
@@ -243,7 +252,7 @@ public sealed unsafe class AudioPlayer : IAudio, IDisposable
     }
 
     // --- музыка -------------------------------------------------------------------------------------------
-    private void Songs(Vector3 listener, float delta)
+    private void Songs(Ears listener, float delta)
     {
         if (music is { } wish)
         {

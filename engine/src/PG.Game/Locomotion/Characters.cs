@@ -67,6 +67,13 @@ public static class Characters
 
     public static bool Any(World world) => world.Store.Query<Movement>().Count > 0;
 
+    /// <summary>Первый герой; null — его нет.</summary>
+    public static Entity? Hero(World world)
+    {
+        foreach (var entity in world.Store.Query<Movement>().Entities) return entity;
+        return null;
+    }
+
     public static bool HidesBody(Entity entity) => entity.HasComponent<HeroView>() && entity.GetComponent<HeroView>().HideBody;
 
     /// <summary>На сколько градусов герой сейчас расширяет камеру, которая за ним следит.</summary>

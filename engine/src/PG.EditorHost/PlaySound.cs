@@ -4,6 +4,7 @@ using PG.Rendering;
 using PG.Rendering.Assets;
 using PG.Sounds;
 using Stride.Core.Mathematics;
+using Entity = Friflo.Engine.ECS.Entity;
 
 namespace PG.EditorHost;
 
@@ -48,11 +49,17 @@ public sealed class PlaySound : IDisposable
     /// <summary>Открыт «Микшер»: ему нужны полоски громкости.</summary>
     public bool Watched { set => watched = value; }
 
-    public void Step(Matrix view, float delta, bool run)
+    /// <summary>hero — за кем следит камера: уши у него, а не у камеры. null — слушает камера.</summary>
+    public void Step(Matrix view, Entity? hero, float delta, bool run)
     {
         var eye = Matrix.Invert(view);
-        static System.Numerics.Vector3 To(Vector3 v) => new(v.X, v.Y, v.Z);
-        player.Step(new Listener(To(eye.TranslationVector), To(-new Vector3(eye.M31, eye.M32, eye.M33)), To(new Vector3(eye.M21, eye.M22, eye.M23))), delta, run);
+        var at = new System.Numerics.Vector3(eye.M41, eye.M42, eye.M43);
+        if (hero is { IsNull: false } h && h.HasComponent<PG.Transform>())
+        {
+            at = h.GetComponent<PG.Transform>().Position;
+            if (h.HasComponent<CharacterBody>()) at.Y += h.GetComponent<CharacterBody>().Feet + h.GetComponent<CharacterBody>().Height * .9f;
+        }
+        player.Step(new Listener(at, System.Numerics.Vector3.Normalize(new(eye.M11, eye.M12, eye.M13)), hero ?? default), delta, run);
         wait -= delta;
         if (!watched || wait > 0 || player.Mixer is not { } mixer) return;
         wait = TellEvery;

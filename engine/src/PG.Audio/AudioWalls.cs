@@ -3,10 +3,14 @@ using Friflo.Engine.ECS;
 
 namespace PG.Sounds;
 
-/// <summary>Есть ли стена между звуком и ушами. Лучи дорогие, поэтому проверяем несколько раз в секунду, а меняем плавно.</summary>
+/// <summary>
+/// Насколько звук загорожен. Пускаем пять лучей: вышли из-за угла — слышно не рывком, а по мере того, как открывается вид.
+/// Загораживают только неподвижные стены: ящик, прохожий и сам герой — нет. Пол, на котором звук лежит, — тоже нет.
+/// </summary>
 internal sealed class AudioWalls(World world)
 {
-    private const float Every = .12f, Smooth = .15f;
+    private const float Every = .15f, Smooth = .35f, Around = .9f;      // метров в стороны расходятся лучи
+    private const float Near = .8f;                                     // стена вплотную к звуку — это то, на чём он стоит
 
     private sealed class State
     {
@@ -16,8 +20,8 @@ internal sealed class AudioWalls(World world)
 
     private readonly Dictionary<int, State> states = [];
 
-    /// <summary>0 — слышно прямо, 1 — за стеной.</summary>
-    public float Between(Entity source, Vector3 at, Vector3 ears, float delta)
+    /// <summary>0 — слышно прямо, 1 — за глухой стеной.</summary>
+    public float Between(Entity source, Vector3 at, Vector3 ears, Entity self, float delta)
     {
         if (world.Physics is not { } physics) return 0;
         if (!states.TryGetValue(source.Id, out var s)) states[source.Id] = s = new State { Wait = source.Id % 8 * Every / 8 };
@@ -25,7 +29,7 @@ internal sealed class AudioWalls(World world)
         if (s.Wait <= 0 || s.Fresh)
         {
             s.Wait = Every;
-            s.Goal = Blocked(physics, source, at, ears) ? 1 : 0;
+            s.Goal = Blocked(physics, source, at, ears, self);
             if (s.Fresh) s.Now = s.Goal;
             s.Fresh = false;
         }
@@ -33,12 +37,24 @@ internal sealed class AudioWalls(World world)
         return s.Now;
     }
 
-    private static bool Blocked(IPhysics physics, Entity source, Vector3 at, Vector3 ears)
+    private float Blocked(IPhysics physics, Entity source, Vector3 at, Vector3 ears, Entity self)
     {
-        var way = ears - at;
-        if (way.LengthSquared() < .01f) return false;
-        if (physics.Sweep(source, at, way, 0) is not { } hit) return false;
-        // сам герой звук не загораживает: камера смотрит из-за его спины
-        return hit.Entity.IsNull || !hit.Entity.HasComponent<CharacterController>();
+        var way = at - ears;
+        float length = way.Length();
+        if (length < Near * 2) return 0;
+        var side = Vector3.Cross(way / length, Vector3.UnitY);
+        side = side.LengthSquared() > .01f ? Vector3.Normalize(side) * Around : Vector3.UnitX * Around;
+        int walls = 0;
+        foreach (var shift in (ReadOnlySpan<Vector3>)[Vector3.Zero, side, -side, Vector3.UnitY * Around, Vector3.UnitY * (Around * 2)])
+            if (Wall(physics, source, ears, at + shift, self)) walls++;
+        return walls / 5f;
+    }
+
+    private bool Wall(IPhysics physics, Entity source, Vector3 from, Vector3 to, Entity self)
+    {
+        var way = to - from;
+        if (physics.Sweep(self, from, way, 0) is not { } hit || hit.Entity == source) return false;
+        if ((1 - hit.Fraction) * way.Length() < Near) return false;
+        return hit.Entity.IsNull || world.IsStill(hit.Entity);
     }
 }
