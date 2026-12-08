@@ -1,6 +1,7 @@
 """Частицы: компонент ParticleSystem."""
 import pytest
 from PyQt6.QtCore import QPointF
+from PyQt6.QtGui import QVector3D
 
 from pg_editor.core import presets
 from pg_editor.scene.camera import OrbitCamera
@@ -32,6 +33,23 @@ def test_seen_and_gone(real, tmp_path, blend, shape):            # noqa: F811
     assert reds(shoot(real, OrbitCamera(), 12)) > 40
     real.doc.edit("x", "scene", {"p": None})
     assert reds(shoot(real, OrbitCamera(), 3)) == 0
+
+
+@built
+def test_dark_smoke_darkens_and_is_round(real, tmp_path):        # noqa: F811
+    """Одна большая чёрная частица: в середине темно, а в углу её квадрата — небо, как было."""
+    scene(real, tmp_path, Emission="Burst", Loop=False, Count=1, Lifetime=30, LifetimeSpread=0, Radius=0, StartSize=6, EndSize=6, SizeSpread=0, StartColor="#000000", EndColor="#000000", Blend="Transparent")
+    camera = OrbitCamera()
+    camera.target = QVector3D(0, 0, 0)
+    shoot(real, camera)
+    for _ in range(40):
+        pause(100)
+        image = shoot(real, camera, 1)
+    sky, middle = image.pixelColor(5, 5).lightness(), image.pixelColor(200, 150).lightness()
+    assert middle < sky * .5, (middle, sky)
+    changed = [image.pixelColor(x, 150).lightness() < sky - 12 for x in range(400)]
+    wide = sum(changed)
+    assert 20 < wide < 390 and not any(image.pixelColor(200 + int(s * wide * .46), 150 + int(q * wide * .46)).lightness() < sky - 40 for s in (-1, 1) for q in (-1, 1))
 
 
 @built

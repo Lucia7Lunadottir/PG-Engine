@@ -20,6 +20,8 @@ shader PgParticleColor : ComputeColor, PgInstanceStream, Texturing
 
     override float4 Compute()
     {
-        return PgPaint();
+        float4 paint = PgPaint();
+        float alpha = saturate(paint.a);
+        return float4(paint.rgb * alpha, alpha);        // Stride смешивает уже умноженное на прозрачность
     }
 };
