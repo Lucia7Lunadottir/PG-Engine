@@ -171,7 +171,7 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
         else
         {
             parts.DiffuseModel = look.Style == "Skin" ? new OwnLight { Shader = "PgSkinLight" } : new MaterialDiffuseLambertModelFeature();
-            parts.SpecularModel = new MaterialSpecularMicrofacetModelFeature();
+            parts.SpecularModel = new MaterialSpecularMicrofacetModelFeature { Environment = new MaterialSpecularMicrofacetEnvironmentGGXPolynomial() };      // таблицы Stride у нас нет, без неё отражения чёрные
         }
         if (graph?.Color("Normal") is { } bump) parts.Surface = new MaterialNormalMapFeature(bump) { ScaleAndBias = true };
         else if (look.Normal is { } normal)

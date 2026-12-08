@@ -8,7 +8,7 @@ using Stride.Rendering.Lights;
 namespace PG.Rendering.Views;
 
 /// <summary>Небо: плавный переход цветов и рассеянный свет от него.</summary>
-public sealed class SkyView(GraphicsDevice device) : IComponentView
+public sealed class SkyView(GraphicsDevice device, ProbeLight light) : IComponentView
 {
     /// <summary>Во сколько раз рассеянный свет слабее самой картинки неба.</summary>
     public const float LightPower = .8f;
@@ -26,6 +26,12 @@ public sealed class SkyView(GraphicsDevice device) : IComponentView
         if (!cache.TryGetValue(key, out var texture)) cache[key] = texture = Paint(top, horizon, ground);
 
         float power = Math.Max(0f, c.Float("Intensity", 1f));
+        System.Numerics.Vector3 Bright(Vector3 c)
+        {
+            var linear = new Color3(c.X, c.Y, c.Z).ToLinear();
+            return new System.Numerics.Vector3(linear.R, linear.G, linear.B) * power;
+        }
+        light.ShowSky(Bright(top), Bright(horizon), Bright(ground));
         var average = (top + horizon * 2 + ground) / 4;
         entity.Add(new BackgroundComponent { Texture = texture, Intensity = power * 1.4f });
         entity.Add(new LightComponent

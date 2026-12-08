@@ -48,7 +48,11 @@ public sealed class PostProcessingView : IWorldView
         effects.DepthOfField.Enabled = c.Bool("DepthOfField", false);
         effects.DepthOfField.AutoFocus = true;
         effects.LightStreak.Enabled = effects.LensFlare.Enabled = c.Bool("LensFlare", false);
-        effects.LocalReflections.Enabled = false;
+        var quality = c.Text("Reflections", "Off");
+        effects.LocalReflections.Enabled = quality != "Off";
+        // Full — чётко, Half — вдвое меньше точек, Low — лучи и сборка вдвое меньше
+        effects.LocalReflections.RayTracePassResolution = quality == "Full" ? LocalReflections.ResolutionMode.Full : LocalReflections.ResolutionMode.Half;
+        effects.LocalReflections.ResolvePassResolution = quality == "Low" ? LocalReflections.ResolutionMode.Half : LocalReflections.ResolutionMode.Full;
         effects.Outline.Enabled = false;
     }
 }

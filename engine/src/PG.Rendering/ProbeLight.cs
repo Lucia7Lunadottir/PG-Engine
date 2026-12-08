@@ -10,21 +10,37 @@ namespace PG.Rendering;
 /// <summary>Запечённый свет в памяти видеокарты: его читает шейдер LightSimpleAmbient.</summary>
 public sealed class ProbeLight(GraphicsDevice device)
 {
+    private const int Head = 5;
+
+    private readonly Vector4[] sky = new Vector4[3];
+    private (ProbeGrid Grid, Probe[] Probes, float Power)? baked;
     private Buffer? buffer;
 
-    /// <summary>Пустой — света нет, и шейдер берёт обычный свет неба.</summary>
-    public Buffer Buffer => buffer ??= Buffer.Structured.New(device, new Vector4[8]);
+    /// <summary>Без запечённого света шейдер берёт обычный свет неба.</summary>
+    public Buffer Buffer => buffer ??= Buffer.Structured.New(device, Rows());
 
-    public void Show(ProbeGrid grid, Probe[] probes, float power)
+    private Vector4[] Rows()
     {
-        var rows = new Vector4[2 + probes.Length * 3];
-        rows[0] = new Vector4(grid.Start, grid.Step);
-        rows[1] = new Vector4(grid.X, grid.Y, grid.Z, power);
-        for (int i = 0; i < probes.Length; i++) (rows[2 + i * 3], rows[3 + i * 3], rows[4 + i * 3]) = (probes[i].R, probes[i].G, probes[i].B);
-        buffer = Buffer.Structured.New(device, rows);       // прежний может ещё рисоваться: его уберёт сборщик мусора
+        var rows = new Vector4[Head + Math.Max(1, baked?.Probes.Length ?? 0) * 3];
+        sky.CopyTo(rows, 2);
+        if (baked is not { } light) return rows;
+        rows[0] = new Vector4(light.Grid.Start, light.Grid.Step);
+        rows[1] = new Vector4(light.Grid.X, light.Grid.Y, light.Grid.Z, light.Power);
+        for (int i = 0; i < light.Probes.Length; i++)
+            (rows[Head + i * 3], rows[Head + 1 + i * 3], rows[Head + 2 + i * 3]) = (light.Probes[i].R, light.Probes[i].G, light.Probes[i].B);
+        return rows;
     }
 
-    public void Clear() => buffer = null;
+    public void Show(ProbeGrid grid, Probe[] probes, float power) => (baked, buffer) = ((grid, probes, power), null);       // прежний буфер может ещё рисоваться: его уберёт сборщик мусора
+
+    public void Clear() => (baked, buffer) = (null, null);
+
+    /// <summary>Какое небо отражать. Цвета линейные.</summary>
+    public void ShowSky(System.Numerics.Vector3 top, System.Numerics.Vector3 horizon, System.Numerics.Vector3 ground)
+    {
+        (sky[0], sky[1], sky[2]) = (new Vector4(top, 1), new Vector4(horizon, 1), new Vector4(ground, 1));
+        buffer = null;
+    }
 }
 
 /// <summary>Отдаёт запечённый свет каждому, кого рисуют.</summary>

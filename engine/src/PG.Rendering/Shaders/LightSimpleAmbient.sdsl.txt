@@ -1,7 +1,7 @@
 // Замена встроенного шейдера Stride (MIT): там, где свет запечён, вместо ровного света неба — свет из сетки точек. См. ProbeLight.cs.
 namespace Stride.Rendering.Lights
 {
-    shader LightSimpleAmbient : EnvironmentLight, MaterialPixelShadingStream, PositionStream4
+    shader LightSimpleAmbient : EnvironmentLight, MaterialPixelShadingStream, PositionStream4, Transformation
     {
         struct PgProbeRow
         {
@@ -16,16 +16,29 @@ namespace Stride.Rendering.Lights
 
         rgroup PerView.PgBaked
         {
-            stage StructuredBuffer<PgProbeRow> PgProbes;    // начало и шаг; число точек и сила; дальше по три строки на точку
+            stage StructuredBuffer<PgProbeRow> PgProbes;    // начало и шаг; число точек и сила; небо: верх (w — есть ли), горизонт, земля; дальше по три строки на точку
         }
 
         float3 PgCorner(int3 at, int3 count, float4 n)
         {
-            int i = 2 + (at.x + count.x * (at.y + count.y * at.z)) * 3;
+            int i = 5 + (at.x + count.x * (at.y + count.y * at.z)) * 3;
             return float3(dot(PgProbes[i].V, n), dot(PgProbes[i + 1].V, n), dot(PgProbes[i + 2].V, n));
         }
 
-        float3 PgAround(float3 usual)
+        // Небо в отражении: чем шершавее, тем ровнее.
+        float3 PgSky(float3 way, float rough, float3 usual)
+        {
+            if (PgProbes[2].V.w <= 0)
+            {
+                return usual;
+            }
+            float high = way.y * (1.0f - rough * 0.7f);
+            float3 up = lerp(PgProbes[3].V.xyz, PgProbes[2].V.xyz, pow(saturate(high), 0.55f));
+            float3 down = lerp(PgProbes[3].V.xyz, PgProbes[4].V.xyz, saturate(-high * lerp(6.0f, 1.5f, rough)));
+            return lerp(high >= 0 ? up : down, usual, rough * rough * 0.6f);
+        }
+
+        float3 PgAround(float3 usual, float3 normal)
         {
             float4 grid = PgProbes[0].V;
             float4 size = PgProbes[1].V;
@@ -33,7 +46,7 @@ namespace Stride.Rendering.Lights
             {
                 return usual;
             }
-            float3 place = (streams.PositionWS.xyz + streams.normalWS * grid.w * 0.3f - grid.xyz) / grid.w;
+            float3 place = (streams.PositionWS.xyz + normal * grid.w * 0.3f - grid.xyz) / grid.w;
             float3 last = size.xyz - 1;
             float3 edge = min(place, last - place) + 0.5f;
             float inside = saturate(min(edge.x, min(edge.y, edge.z)) * 2);
@@ -45,7 +58,7 @@ namespace Stride.Rendering.Lights
             int3 count = (int3)(size.xyz + 0.5f);
             int3 low = min((int3)place, count - 2);
             float3 t = place - low;
-            float4 n = float4(streams.normalWS, 1);
+            float4 n = float4(normal, 1);
             float3 a = lerp(lerp(PgCorner(low, count, n), PgCorner(low + int3(1, 0, 0), count, n), t.x), lerp(PgCorner(low + int3(0, 1, 0), count, n), PgCorner(low + int3(1, 1, 0), count, n), t.x), t.y);
             float3 b = lerp(lerp(PgCorner(low + int3(0, 0, 1), count, n), PgCorner(low + int3(1, 0, 1), count, n), t.x), lerp(PgCorner(low + int3(0, 1, 1), count, n), PgCorner(low + int3(1, 1, 1), count, n), t.x), t.y);
             return lerp(usual, max(lerp(a, b, t.z), 0) * size.w, inside);
@@ -54,9 +67,13 @@ namespace Stride.Rendering.Lights
         override void PrepareEnvironmentLight()
         {
             base.PrepareEnvironmentLight();
-            float3 lightColor = PgAround(AmbientLight) * streams.matAmbientOcclusion;
+            float3 lightColor = PgAround(AmbientLight, streams.normalWS) * streams.matAmbientOcclusion;
             streams.envLightDiffuseColor = lightColor;
-            streams.envLightSpecularColor = lightColor;
+            float3 way = reflect(normalize(streams.PositionWS.xyz - Eye.xyz), streams.normalWS);
+            float3 there = PgAround(AmbientLight, way);
+            // в комнате неба не видно: отражается настолько, насколько оттуда светло
+            float open = saturate(dot(there, float3(1, 1, 1)) / max(dot(AmbientLight, float3(1, 1, 1)), 0.0001f));
+            streams.envLightSpecularColor = lerp(there, PgSky(way, saturate(streams.alphaRoughness), AmbientLight), open) * streams.matAmbientOcclusion;
         }
     };
 }

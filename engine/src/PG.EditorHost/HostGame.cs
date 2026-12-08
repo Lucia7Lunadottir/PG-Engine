@@ -73,7 +73,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
             grass = new GrassView(GraphicsDevice, Scene, lands),
             particles = new ParticleView(GraphicsDevice, Scene, Assets.Picture),
             baked = new LightProbesView(probes, Assets),
-            new SkyView(GraphicsDevice),
+            new SkyView(GraphicsDevice, probes),
         ]);
         faces = new PG.Rendering.Animation.SceneFaces(SceneView);
         SetupDrawing();
