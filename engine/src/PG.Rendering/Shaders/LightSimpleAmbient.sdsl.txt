@@ -1,0 +1,62 @@
+// Замена встроенного шейдера Stride (MIT): там, где свет запечён, вместо ровного света неба — свет из сетки точек. См. ProbeLight.cs.
+namespace Stride.Rendering.Lights
+{
+    shader LightSimpleAmbient : EnvironmentLight, MaterialPixelShadingStream, PositionStream4
+    {
+        struct PgProbeRow
+        {
+            float4 V;
+        };
+
+        cbuffer PerView.Lighting
+        {
+            [Color]
+            float3 AmbientLight;
+        }
+
+        rgroup PerView.PgBaked
+        {
+            stage StructuredBuffer<PgProbeRow> PgProbes;    // начало и шаг; число точек и сила; дальше по три строки на точку
+        }
+
+        float3 PgCorner(int3 at, int3 count, float4 n)
+        {
+            int i = 2 + (at.x + count.x * (at.y + count.y * at.z)) * 3;
+            return float3(dot(PgProbes[i].V, n), dot(PgProbes[i + 1].V, n), dot(PgProbes[i + 2].V, n));
+        }
+
+        float3 PgAround(float3 usual)
+        {
+            float4 grid = PgProbes[0].V;
+            float4 size = PgProbes[1].V;
+            if (size.w <= 0)
+            {
+                return usual;
+            }
+            float3 place = (streams.PositionWS.xyz + streams.normalWS * grid.w * 0.3f - grid.xyz) / grid.w;
+            float3 last = size.xyz - 1;
+            float3 edge = min(place, last - place) + 0.5f;
+            float inside = saturate(min(edge.x, min(edge.y, edge.z)) * 2);
+            if (inside <= 0)
+            {
+                return usual;
+            }
+            place = clamp(place, 0, last);
+            int3 count = (int3)(size.xyz + 0.5f);
+            int3 low = min((int3)place, count - 2);
+            float3 t = place - low;
+            float4 n = float4(streams.normalWS, 1);
+            float3 a = lerp(lerp(PgCorner(low, count, n), PgCorner(low + int3(1, 0, 0), count, n), t.x), lerp(PgCorner(low + int3(0, 1, 0), count, n), PgCorner(low + int3(1, 1, 0), count, n), t.x), t.y);
+            float3 b = lerp(lerp(PgCorner(low + int3(0, 0, 1), count, n), PgCorner(low + int3(1, 0, 1), count, n), t.x), lerp(PgCorner(low + int3(0, 1, 1), count, n), PgCorner(low + int3(1, 1, 1), count, n), t.x), t.y);
+            return lerp(usual, max(lerp(a, b, t.z), 0) * size.w, inside);
+        }
+
+        override void PrepareEnvironmentLight()
+        {
+            base.PrepareEnvironmentLight();
+            float3 lightColor = PgAround(AmbientLight) * streams.matAmbientOcclusion;
+            streams.envLightDiffuseColor = lightColor;
+            streams.envLightSpecularColor = lightColor;
+        }
+    };
+}

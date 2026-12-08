@@ -10,6 +10,8 @@ namespace PG.Rendering.Views;
 /// <summary>Небо: плавный переход цветов и рассеянный свет от него.</summary>
 public sealed class SkyView(GraphicsDevice device) : IComponentView
 {
+    /// <summary>Во сколько раз рассеянный свет слабее самой картинки неба.</summary>
+    public const float LightPower = .8f;
     private const int FaceSize = 128;
     private readonly Dictionary<(Vector3, Vector3, Vector3), Texture> cache = [];
 
@@ -29,7 +31,7 @@ public sealed class SkyView(GraphicsDevice device) : IComponentView
         entity.Add(new LightComponent
         {
             Type = new LightAmbient { Color = new ColorRgbProvider(new Color3(average.X, average.Y, average.Z)) },
-            Intensity = power * .8f,
+            Intensity = power * LightPower,
         });
     }
 

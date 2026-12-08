@@ -28,6 +28,8 @@ class Menus:
         world = self._menu("menu.environment")
         for preset in presets.ENVIRONMENT:
             self._action(world, f"preset.{preset}", lambda p=preset: window.show_environment(p))
+        world.addSeparator()
+        self._action(world, "bake.start", window.baking.bake)
         prefab = self._menu("menu.prefab")
         self._action(prefab, "prefab.create", window.workspace.create_prefab, "Ctrl+Shift+P")
         self._commands(prefab, commands.PREFAB)

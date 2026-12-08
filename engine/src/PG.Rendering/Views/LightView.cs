@@ -12,7 +12,8 @@ namespace PG.Rendering.Views;
 
 public sealed class LightView(GraphicsDevice device) : IComponentView
 {
-    private const float SunPower = 2.4f, LampPower = 12f, SunRaysSize = 200f, SunRaysScale = .012f;
+    public const float SunPower = 2.4f, LampPower = 12f;
+    private const float SunRaysSize = 200f, SunRaysScale = .012f;
     private readonly Dictionary<float, MeshDraw> cubes = [];
 
     public string Component => "Light";

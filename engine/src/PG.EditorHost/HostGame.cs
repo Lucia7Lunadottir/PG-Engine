@@ -1,5 +1,6 @@
 using System.Text.Json;
 using PG.Core;
+using PG.Core.Baking;
 using PG.Rendering;
 using PG.Rendering.Assets;
 using PG.Rendering.Views;
@@ -22,6 +23,8 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     private TerrainView lands = null!;
     private GrassView grass = null!;
     private ParticleView particles = null!;
+    private LightProbesView baked = null!;
+    private ProbeLight probes = null!;
     private long drawing;
     private Texture? staging;
 
@@ -61,6 +64,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
             max = new[] { model.Max.X, model.Max.Y, model.Max.Z },
         });
         batches = new PG.Rendering.Animation.ModelBatches(GraphicsDevice, Scene, materials.OutlineOf);
+        probes = new ProbeLight(GraphicsDevice);
         SceneView = new SceneView(Scene,
         [
             new MeshView(new Primitives(GraphicsDevice), Assets, lods, batches),
@@ -68,6 +72,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
             lands = new TerrainView(GraphicsDevice, Assets),
             grass = new GrassView(GraphicsDevice, Scene, lands),
             particles = new ParticleView(GraphicsDevice, Scene, Assets.Picture),
+            baked = new LightProbesView(probes, Assets),
             new SkyView(GraphicsDevice),
         ]);
         faces = new PG.Rendering.Animation.SceneFaces(SceneView);
@@ -145,6 +150,9 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     EditMaterials(m);
                     SceneView.Refresh("MeshRenderer");
                     return false;
+                case "bake":
+                    Bake(new ComponentReader(m));
+                    return false;
                 case "shaders":
                     EditGraphs(m);
                     SceneView.Refresh("MeshRenderer");
@@ -188,6 +196,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     Assets.Materials.Tick(clock.Elapsed.TotalSeconds);
                     grass.Update();
                     particles.Update(Passed());
+                    baked.Update();
                     lands.Update(eye, Camera.VerticalFieldOfView, back.Height);
                     faces.Update();
                     batches.Collect(new PG.Rendering.Animation.CameraCone(Camera.ViewMatrix, Camera.VerticalFieldOfView, (float)back.Width / back.Height, Camera.FarClipPlane));
@@ -320,6 +329,38 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
 
     private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
 
+    private CancellationTokenSource? baking;
+
+    /// <summary>Запечь свет: сцена собирается сейчас, лучи считаются в стороне и рисовать не мешают.</summary>
+    private void Bake(ComponentReader request)
+    {
+        baking?.Cancel();
+        var (id, file) = (request.Text("id", ""), request.Text("file", ""));
+        if (!request.Bool("on", true) || Assets.Folder is not { } folder || !SceneView.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue("LightProbes", out var json)) return;
+        var c = new ComponentReader(json);
+        var size = System.Numerics.Vector3.Max(c.Vector("Size", new(20, 6, 20)), new System.Numerics.Vector3(.5f));
+        float step = Math.Max(.1f, c.Float("Step", 1));
+        while (size.X / step * (size.Y / step) * (size.Z / step) > 200_000) step *= 1.26f;       // иначе считать полдня
+        var grid = new ProbeGrid(SceneView.Find(id)!.Transform.WorldMatrix.TranslationVector.ToNumerics() - size / 2, (int)(size.X / step) + 2, (int)(size.Y / step) + 2, (int)(size.Z / step) + 2, step);
+        var scene = new SceneBaker(SceneView, Assets, lands).Collect();
+        int rays = (int)Math.Clamp(c.Float("Rays", 256), 16, 8192), bounces = (int)Math.Clamp(c.Float("Bounces", 3), 1, 8);
+        var stop = (baking = new CancellationTokenSource()).Token;
+        Task.Run(() =>
+        {
+            try
+            {
+                var found = new LightBaker(scene).Bake(grid, rays, bounces, part => messages.Send(new { type = "bake", id, part }), stop);
+                ProbeFile.Write(Path.Combine(folder, file), grid, found);
+                messages.Send(new { type = "bake", id, file, part = 1 });
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception e)
+            {
+                messages.Send(new { type = "bake", id, error = e.Message });
+            }
+        }, stop);
+    }
+
     private void EditGraphs(JsonElement message)
     {
         if (message.TryGetProperty("shaders", out var all) && all.ValueKind == JsonValueKind.Object)
@@ -347,7 +388,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
     private void SetupDrawing()
     {
         var compositor = SceneSystem.GraphicsCompositor = GraphicsCompositorHelper.CreateDefault(true);
-        var occlusion = PG.Rendering.Animation.GpuAnimationFeature.AddTo(compositor);
+        var occlusion = PG.Rendering.Animation.GpuAnimationFeature.AddTo(compositor, probes);
         occlusion.Enabled = HidesBehindWalls;
         var forward = (ForwardRenderer)compositor.SingleView;
         forward.PostEffects = new PG.Rendering.Animation.DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, Assets.Materials.Screen);

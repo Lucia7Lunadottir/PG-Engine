@@ -7,6 +7,10 @@ namespace PG.Rendering.Assets;
 public static class TextureLoader
 {
     private const int MaxSize = 8192;
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Texture, object> Averages = [];
+
+    /// <summary>Средний цвет картинки.</summary>
+    public static Stride.Core.Mathematics.Color3 Average(Texture texture) => Averages.TryGetValue(texture, out var found) ? (Stride.Core.Mathematics.Color3)found : new(1f, 1f, 1f);
 
     public static Texture Load(GraphicsDevice device, ReadOnlySpan<byte> file, bool linear = false)
     {
@@ -17,7 +21,10 @@ public static class TextureLoader
         try
         {
             var boxes = levels.Select((l, i) => new DataBox(pins[i].AddrOfPinnedObject(), l.Width * 4, l.Width * l.Height * 4)).ToArray();
-            return Texture.New(device, TextureDescription.New2D(image.Width, image.Height, levels.Count, linear ? PixelFormat.R8G8B8A8_UNorm : PixelFormat.R8G8B8A8_UNorm_SRgb, TextureFlags.ShaderResource), boxes);
+            var made = Texture.New(device, TextureDescription.New2D(image.Width, image.Height, levels.Count, linear ? PixelFormat.R8G8B8A8_UNorm : PixelFormat.R8G8B8A8_UNorm_SRgb, TextureFlags.ShaderResource), boxes);
+            var last = levels[^1].Pixels;
+            Averages.Add(made, new Stride.Core.Mathematics.Color3(last[0] / 255f, last[1] / 255f, last[2] / 255f));
+            return made;
         }
         finally
         {

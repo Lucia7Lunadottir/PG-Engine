@@ -11,6 +11,7 @@ from ..kit import call, qt, tr
 from .animator import AnimatorActions
 from .animation import AnimationActions
 from .assets import AssetActions
+from .baking import BakeActions
 from .code_editor import find_component, open_script
 from .controls import ControlsActions
 from .extensions import Extensions
@@ -58,6 +59,7 @@ class MainWindow(QMainWindow):
         self.clips = AnimationActions(self.doc, self.workspace, self.animation, self.viewport, self.engine)
         self.animators = AnimatorActions(self)
         self.shaders = ShaderActions(self.doc, self.workspace, self.shader_page, lambda: self.tabs.setCurrentWidget(self.shader_page))
+        self.baking = BakeActions(self.doc, self.workspace, self.engine, self.statusBar().showMessage)
         self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
         self.panels, self.renames = MyPanels(self), Renames(self.doc, self.workspace, self.files)
         self.search, self.extensions = SearchActions(self), Extensions(self)

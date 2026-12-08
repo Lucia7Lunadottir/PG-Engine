@@ -22,6 +22,7 @@ class EngineProcess(QObject):
     animator = pyqtSignal(dict) # что делает аниматор в игре
     profile = pyqtSignal(dict)  # куда уходит время кадра
     controls = pyqtSignal(dict) # что нажато в игре
+    bake = pyqtSignal(dict)     # запекание света: сколько готово
     clip = pyqtSignal(dict)     # что за клип: длина, дорожки
     model = pyqtSignal(dict)    # размеры прочитанной модели
     error = pyqtSignal(dict)    # ошибка в коде игры
@@ -97,7 +98,7 @@ class EngineProcess(QObject):
                 continue
             handler = {"ready": self._on_ready, "frame": self._on_frame, "error": self.error.emit,
                        "model": self.model.emit, "clip": self.clip.emit, "animator": self.animator.emit,
-                       "controls": self.controls.emit, "profile": self.profile.emit}.get(message.get("type"))
+                       "controls": self.controls.emit, "bake": self.bake.emit, "profile": self.profile.emit}.get(message.get("type"))
             if handler:
                 handler(message)
 

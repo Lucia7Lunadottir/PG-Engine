@@ -99,6 +99,7 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
             if (look.Style == "Skin") pass.Parameters.Set(PgSkinLightKeys.PgScatter, new Vector4(scatter.R, scatter.G, scatter.B, Math.Clamp(look.ScatterPower, 0, 1)));
             StencilProcessor.Mark(pass, look.Stencil, look.StencilBit);
         }
+        looks.Add(material, look);
         if (look.Outline > 0) outlines.Add(material, Contour(look));
         if (look.Graph is not null)
         {
@@ -108,6 +109,18 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
         }
         return material;
     }
+
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Material, MaterialLook> looks = [];
+
+    /// <summary>Какого цвета поверхность в среднем: для отражённого света.</summary>
+    public System.Numerics.Vector3 Average(MaterialLook look)
+    {
+        var color = look.Color.ToLinear();
+        var picture = look.Texture is { } t ? Assets.TextureLoader.Average(t).ToLinear() : new Color3(1f, 1f, 1f);
+        return new(color.R * picture.R, color.G * picture.G, color.B * picture.B);
+    }
+
+    public System.Numerics.Vector3 Average(Material material) => looks.TryGetValue(material, out var look) ? Average(look) : new(.5f);
 
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Material, Material> outlines = [];
 
