@@ -9,6 +9,7 @@ from ..core import schema
 from .color import ColorButton
 from .event_field import EventEditor
 from .shapes_field import ShapesEditor
+from .sound_fields import GroupEditor, SoundEditor
 from .reference_fields import ClipEditor, EntityEditor, FileEditor
 from .number_box import DragLabel, FloatBox, IntBox
 
@@ -165,4 +166,4 @@ class ColorEditor(FieldEditor):
 
 
 EDITORS = {"float": FloatEditor, "int": IntEditor, "vec3": Vec3Editor, "bool": BoolEditor,
-           "str": StrEditor, "enum": EnumEditor, "color": ColorEditor, "file": FileEditor, "clip": ClipEditor, "shapes": ShapesEditor, "entity": EntityEditor, "event": EventEditor}
+           "str": StrEditor, "enum": EnumEditor, "color": ColorEditor, "file": FileEditor, "clip": ClipEditor, "shapes": ShapesEditor, "entity": EntityEditor, "event": EventEditor, "sound": SoundEditor, "audio_group": GroupEditor}

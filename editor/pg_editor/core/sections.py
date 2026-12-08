@@ -207,5 +207,5 @@ class InputSection(Section):
         items.clear()
 
 
-SECTIONS = {"data": DataSection(), "pages": PageSection(), "controllers": ControllerSection(), "clips": ClipSection(), "models": ModelSection(), "input": InputSection(), "materials": MaterialSection(), "scene": SceneSection(), "prefabs": PrefabSection(), "ui": UiSection(),
+SECTIONS = {"mixer": InputSection(), "data": DataSection(), "pages": PageSection(), "controllers": ControllerSection(), "clips": ClipSection(), "models": ModelSection(), "input": InputSection(), "materials": MaterialSection(), "scene": SceneSection(), "prefabs": PrefabSection(), "ui": UiSection(),
             **{name: GraphSection(types) for name, types in schema.GRAPHS.items()}}

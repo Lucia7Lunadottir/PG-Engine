@@ -20,7 +20,7 @@
 | ECS | Friflo.Engine.ECS 3.6.0 — **взят** | MIT | Android |
 | Физика | Box3D — **взят** | MIT | сборка для Windows и Android |
 | Навигация | DotRecast | Zlib (по каталогу пакетов) | многопоток |
-| Звук | miniaudio + Hexa.NET.MiniAudio | уточнить | Android |
+| Звук | miniaudio 0.11.23, свои эффекты (`engine/native/pg_audio.c`) | общественное достояние | Android |
 | Анимация героев | ozz-animation (C++) | MIT | C#-обёртки не нашли |
 | Толпа на видеокарте | готового не нашли | — | пишем сами |
 

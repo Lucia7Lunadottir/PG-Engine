@@ -58,8 +58,12 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         scenes.Start(SceneName);
         scenes.CanvasShown += items => ui?.UseCanvas(items);
         physics = null;
+        sound?.Dispose();
+        sound = null;
         if (!preview)
         {
+            sound = new PlaySound(world, SceneView, Assets, Messages) { Muted = muted, Watched = metered };
+            sound.UseMixer(mixer);
             physics = new ScenePhysics(world, SceneView);
             physics.Start();
         }
@@ -152,6 +156,22 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
 
     protected override void Step() => oneStep = true;
 
+    private PlaySound? sound;
+    private JsonElement mixer;
+    private bool muted, metered;
+
+    protected override void MixerChanged(JsonElement groups)
+    {
+        mixer = groups.Clone();
+        sound?.UseMixer(mixer);
+    }
+
+    protected override void SoundChanged(ComponentReader c)
+    {
+        (muted, metered) = (c.Bool("muted", muted), c.Bool("meters", metered));
+        if (sound is not null) (sound.Muted, sound.Watched) = (muted, metered);
+    }
+
     private bool camerasMoved;          // анимация поменяла поля камеры
 
     private CameraDirector MakeDirector()
@@ -243,6 +263,9 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
         Profiler.End("placing", start);
         start = Profiler.Start();
         LookThroughCamera(camera);
+        start = Profiler.Start();
+        sound?.Step(Camera.ViewMatrix, Math.Max(delta, 0), runs);
+        Profiler.End("sound", start);
         Profiler.End("cameras", start);
     }
 
@@ -341,6 +364,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory memory, Game
     protected override void Destroy()
     {
         world?.Dispose();
+        sound?.Dispose();
         input.Dispose();
         base.Destroy();
     }

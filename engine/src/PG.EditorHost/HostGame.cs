@@ -115,6 +115,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     EditControllers(m);
                     UseActions(m);
                     UseProject(m);
+                    if (m.TryGetProperty("mixer", out var mix)) MixerChanged(mix);
                     SceneView.Apply(m.GetProperty("entities"));
                     SceneLoaded();
                     if (m.TryGetProperty("ui", out var items)) CanvasChanged(items);
@@ -157,6 +158,12 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     return false;
                 case "ui":
                     if (FollowsEditor && m.TryGetProperty("ui", out var canvas)) CanvasChanged(canvas);
+                    return false;
+                case "mixer":
+                    if (m.TryGetProperty("groups", out var groups)) MixerChanged(groups);
+                    return false;
+                case "sound":
+                    SoundChanged(new ComponentReader(m));
                     return false;
                 case "settings":
                     UseSettings(m);
@@ -266,6 +273,12 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
 
     /// <summary>Один кадр на паузе.</summary>
     protected virtual void Step() { }
+
+    /// <summary>Группы микшера.</summary>
+    protected virtual void MixerChanged(JsonElement groups) { }
+
+    /// <summary>Кнопки звука в редакторе: выключить, показывать громкость.</summary>
+    protected virtual void SoundChanged(ComponentReader request) { }
 
     /// <summary>В редакторе выделили объекты.</summary>
     protected virtual void Selected(IEnumerable<string> ids) { }

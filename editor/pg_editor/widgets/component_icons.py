@@ -7,7 +7,7 @@ COMPONENTS = {
     "VolumetricFog": ("fog", "subtext"), "PostProcessing": ("sparkle", "#b07ee0"), "Terrain": ("terrain", "#5fb56a"), "ParticleSystem": ("sparkle", "#e8925a"), "LightProbes": ("light", "#f0c94a"), "UiDocument": ("grid", "#b07ee0"), "Grass": ("tree", "#8fc24f"),
     "LightZone": ("zone", "#e0b030"), "Crowd": ("crowd", "#e8925a"), "ThirdPersonMovement": ("hero", "#5fb56a"),
     **{n: ("hero", "#5fb56a") for n in ("FirstPersonMovement", "CharacterController", "GravityCharacter", "JumpController", "DashController", "MovementCameraFOV")},
-    "AudioSource": ("audio", "#e8925a"), "Animator": ("animation", "#45b8ac"), "FootIK": ("animation", "#45b8ac"),
+    "AudioSource": ("audio", "#e8925a"), "MusicZone": ("audio", "#b08ae0"), "ReverbZone": ("audio", "#6fb0d8"), "Animator": ("animation", "#45b8ac"), "FootIK": ("animation", "#45b8ac"),
     "BlendShapes": ("hero", "#b07ee0"), "MeshRenderer": ("cube", "text"), "RigidBody": ("body", "#e5626e"), "Collider": ("collider", "#5fb56a"), "Door": ("collider", "#c9822f"), "Joint": ("body", "#c9822f"),
     "Transform": ("transform", "text"), "ShadowProxy": ("tree", "subtext"), "VatAnimation": ("animation", "#45b8ac"), "Rig": ("hero", "#45b8ac"),
     "Material": ("material", "#b07ee0"), "Model": ("mesh", "#5c9ded"),

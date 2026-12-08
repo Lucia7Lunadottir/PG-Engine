@@ -5,6 +5,7 @@
     <NoWarn>CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="PG.Audio" />
     <ProjectReference Include="../PG.Core/PG.Core.csproj" />
     <ProjectReference Include="../PG.Ui/PG.Ui.csproj" />
     <ProjectReference Include="../../vendor/Friflo.Engine.ECS/Friflo.Engine.ECS.csproj" />

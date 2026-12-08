@@ -44,6 +44,12 @@ GROUPS = {
         "camera_sequence": ("Camera Sequence", {"CameraManager": {"Mode": "Sequencer"}}),
         "target_group": ("Target Group", {"TargetGroup": {}}),
     },
+    "audio": {
+        "sound": ("Sound", {"AudioSource": {}}),
+        "music": ("Music", {"AudioSource": {"Group": "Music", "Loop": True, "Spatial": False}}),
+        "music_zone": ("Music Zone", {"Transform": {"Scale": [10, 5, 10]}, "MusicZone": {}}),
+        "reverb_zone": ("Reverb Zone", {"Transform": {"Scale": [10, 5, 10]}, "ReverbZone": {}}),
+    },
     "game": {
         "empty": ("Entity", {}),
         "model": ("Model", {"MeshRenderer": {"Color": "#ffffff"}}),

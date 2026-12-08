@@ -12,7 +12,7 @@ GROUPS = {
     "physics": ("RigidBody", "Collider", "Door", "Joint", "GroundSurface", "RunLimitZone"),
     "hero": ("ThirdPersonMovement", "FirstPersonMovement", "CharacterController", "GravityCharacter", "JumpController", "DashController", "MovementCameraFOV", "Animator", "FootIK", "BlendShapes", "Rig", "NavAgent"),
     "crowd": ("Crowd", "VatAnimation"),
-    "audio": ("AudioSource",),
+    "audio": ("AudioSource", "MusicZone", "ReverbZone"),
     "interface": ("UiDocument",),
 }
 

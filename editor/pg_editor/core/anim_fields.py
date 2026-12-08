@@ -8,7 +8,7 @@ from .anim_clip import OBJECT
 KINDS = ("float", "int", "bool", "vec3", "color")
 # меняются каждый кадр без пересборки; остальное (ландшафт, физика, частицы) строится заново и для анимации не годится
 COMPONENTS = ("Light", "Sky", "VolumetricFog", "PostProcessing", "LightZone", "VirtualCamera", "Camera", "GroundSurface",
-              "ThirdPersonMovement", "GravityCharacter", "JumpController", "MovementCameraFOV")
+              "AudioSource", "ReverbZone", "ThirdPersonMovement", "GravityCharacter", "JumpController", "MovementCameraFOV")
 MATERIAL = ("Color", "Metallic", "Roughness", "Emission", "EmissionPower", "Opacity")
 MESH = ("Color", "Metallic", "Roughness")
 

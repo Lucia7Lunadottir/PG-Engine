@@ -18,6 +18,7 @@ from .sources import SOURCES
 from .layer_row import LayerRow
 from .model_contents import ModelContents
 from .prefab_bar import PrefabBar
+from .sound_view import SoundView
 
 MERGE_TIME = .8                 # секунд: правки одного поля подряд (колесо, перетаскивание) — одна отмена
 
@@ -181,6 +182,15 @@ class InspectorPanel(QScrollArea):
             column.addWidget(widget)
         self.ids, self.cards, self.signature = [], [], None
         self.setWidget(page)
+
+    def show_sound(self, path):
+        """Щёлкнули по звуку в «Проекте»: показать волну. None — «Свойства» закреплены."""
+        if self.locked:
+            return None
+        view = SoundView(path)
+        self.ids, self.cards, self.signature = [], [], None
+        self.setWidget(view)
+        return view
 
     def lock(self, on):
         self.locked = (self.section, list(self.ids)) if on and self.ids else None

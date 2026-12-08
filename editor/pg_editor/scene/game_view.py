@@ -9,6 +9,7 @@ from ..kit import call, qt, tr
 from ..widgets.keys import button_name, key_name
 from . import camera_guides
 from .input_monitor import InputMonitor
+from .mute_button import MuteButton
 from .mouse_grab import MouseGrab
 
 MAX_FPS = 240
@@ -55,6 +56,8 @@ class GameView(QWidget):
         self.screens.move(10, 10)
         self.monitor = InputMonitor(self)
         self.monitor.move(self.screens.sizeHint().width() + 28, 10)
+        self.mute = MuteButton(self)
+        self.mute.move(self.screens.sizeHint().width() + 76, 10)
         self.screens.activated.connect(lambda i: self.use_screen(self.screens.itemData(i)))
 
     def show_session(self, session, playing=True):
@@ -68,6 +71,7 @@ class GameView(QWidget):
         self.image = self.image if keep else None       # при остановке картинка не мигает чёрным
         self.pressed, self.mouse = set(), None
         self.monitor.use(session if self.playing else None)
+        self.mute.use(session if self.playing else None)
         self.grab_mouse.stop()
         if session:
             session.frame.connect(self._show)

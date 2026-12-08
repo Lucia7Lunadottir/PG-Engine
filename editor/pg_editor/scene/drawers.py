@@ -86,8 +86,35 @@ class MarkDrawer(Drawer):
             p.drawText(QRectF(at.x() - 14, at.y() - 14, 28, 28), Qt.AlignmentFlag.AlignCenter, self.mark)
 
 
+class SoundDrawer(Drawer):
+    """Где слышно: до внутреннего круга — в полную силу, за внешним — тишина. Круги — только у выделенного."""
+    def draw(self, p, projector, matrix, values, highlight):
+        at = matrix.map(ZERO)
+        if mark := projector.point(at):
+            p.setPen(highlight or QColor("#e8925a"))
+            p.drawText(QRectF(mark.x() - 14, mark.y() - 14, 28, 28), Qt.AlignmentFlag.AlignCenter, "♪")
+        if not highlight or not values["Spatial"]:
+            return
+        for radius, style in ((values["MinDistance"], Qt.PenStyle.SolidLine), (values["MaxDistance"], Qt.PenStyle.DashLine)):
+            p.setPen(QPen(QColor("#e8925a"), 1.4, style))
+            for across, up in (((1, 0, 0), (0, 0, 1)), ((1, 0, 0), (0, 1, 0)), ((0, 0, 1), (0, 1, 0))):
+                for line in projector.polyline(circle(at, radius, QVector3D(*across), QVector3D(*up))):
+                    p.drawLine(*line)
+
+
+class AreaDrawer(Drawer):
+    """Зона размером с объект."""
+    def __init__(self, color):
+        self.color = color
+
+    def draw(self, p, projector, matrix, _values, highlight):
+        fill = QColor(self.color)
+        fill.setAlpha(22)
+        draw_box(p, projector, matrix, QPen(highlight or QColor(self.color), 1.6), fill)
+
+
 # поверх картинки движка
 OVERLAY = {"LightZone": ZoneDrawer(), "Crowd": RingDrawer(),
-           "VolumetricFog": MarkDrawer("☁")}
+           "VolumetricFog": MarkDrawer("☁"), "AudioSource": SoundDrawer(), "MusicZone": AreaDrawer("#b08ae0"), "ReverbZone": AreaDrawer("#6fb0d8")}
 # когда движка нет
 SKETCH = {**OVERLAY, "MeshRenderer": MeshDrawer()}

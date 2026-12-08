@@ -18,4 +18,5 @@ dotnet test engine/tests/PG.Game.Tests -v quiet --nologo
 dotnet test engine/tests/PG.Devices.Tests -v quiet --nologo
 dotnet test engine/tests/PG.Editor.Tests -v quiet --nologo
 dotnet test engine/tests/PG.Physics.Tests -v quiet --nologo
+dotnet test engine/tests/PG.Audio.Tests -v quiet --nologo
 echo "Всё в порядке."

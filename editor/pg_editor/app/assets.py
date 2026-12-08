@@ -20,6 +20,7 @@ HOMES = {**dict.fromkeys(MODELS + CONVERTIBLE, "Models"), **dict.fromkeys(TEXTUR
 
 
 class AssetActions(QObject):
+    sound_dropped = pyqtSignal(object, object)      # файл, место
     settings_opened = pyqtSignal(str)       # раздел: materials или models
 
     def __init__(self, doc, workspace, viewport):
@@ -122,6 +123,8 @@ class AssetActions(QObject):
             self._paint(self.material_for(path), self.viewport.context.pick(pos))
         elif suffix == SUFFIX:
             self._paint(path, self.viewport.context.pick(pos))
+        elif suffix in (".wav", ".mp3", ".ogg", ".flac"):
+            self.sound_dropped.emit(path, point)
         else:
             self.workspace.place_prefab(str(path), point)
 

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PG.Audio.Tests" />
+    <ProjectReference Include="../PG.Game/PG.Game.csproj" />
+    <!-- собирает engine/build.sh из engine/native -->
+    <None Include="../../native/build/libpgaudio.so" Link="libpgaudio.so" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../native/build/libpgaudio.so')" />
+    <None Include="../../native/build-win/pgaudio.dll" Link="pgaudio.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../native/build-win/pgaudio.dll')" />
+  </ItemGroup>
+</Project>

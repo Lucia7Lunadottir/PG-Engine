@@ -29,6 +29,7 @@ from ..panels.graph.panel import GraphEditor
 from ..panels.hierarchy.panel import HierarchyPanel
 from ..panels.input.panel import InputEditor
 from ..panels.inspector.panel import InspectorPanel
+from ..panels.mixer.panel import MixerPanel
 from ..panels.profiler.panel import ProfilerPanel
 from ..panels.project.panel import ProjectPanel
 from ..panels.ui_designer.panel import UiDesigner
@@ -38,6 +39,7 @@ from .pages import PageActions
 from .play import PlayController
 from .renames import Renames
 from .shaders import ShaderActions
+from .sound import SoundActions
 from .settings import SettingsActions
 from .search_window import SearchActions
 from .workspace import Workspace
@@ -63,6 +65,7 @@ class MainWindow(QMainWindow):
         FieldKeys(self.inspector).wanted.connect(self.clips.key_field)
         self.animators = AnimatorActions(self)
         self.shaders = ShaderActions(self.doc, self.workspace, self.shader_page, lambda: self.tabs.setCurrentWidget(self.shader_page))
+        self.sound = SoundActions(self)
         self.pages = PageActions(self.doc, self.workspace, self.ui_page, lambda: self.tabs.setCurrentWidget(self.ui_page))
         self.baking = BakeActions(self.doc, self.workspace, self.engine, self.statusBar().showMessage)
         self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
@@ -98,9 +101,10 @@ class MainWindow(QMainWindow):
         self.properties.addWidget(self.inspector)
         self.properties.addWidget(self.ui_page.pages.styles)
         self.files, self.console, self.animation, self.profiler, self.docks = ProjectPanel(), ConsolePanel(), AnimationPanel(self.doc), ProfilerPanel(), {}
+        self.mixer = MixerPanel(self.doc)
         for name, widget, area in (("hierarchy", self.hierarchy, LEFT), ("inspector", self.properties, RIGHT),
                                    ("project", self.files, BOTTOM), ("console", self.console, BOTTOM), ("animation", self.animation, BOTTOM),
-                                   ("profiler", self.profiler, BOTTOM)):
+                                   ("profiler", self.profiler, BOTTOM), ("mixer", self.mixer, BOTTOM)):
             dock = QDockWidget()
             dock.setObjectName(name)
             call(dock.setWindowTitle, tr(f"panel.{name}"))
@@ -111,6 +115,7 @@ class MainWindow(QMainWindow):
         self.tabifyDockWidget(self.docks["project"], self.docks["console"])
         self.tabifyDockWidget(self.docks["console"], self.docks["animation"])
         self.tabifyDockWidget(self.docks["animation"], self.docks["profiler"])
+        self.tabifyDockWidget(self.docks["profiler"], self.docks["mixer"])
         self.docks["project"].raise_()
         self.resizeDocks([self.docks["hierarchy"], self.docks["inspector"]], [270, 380], Qt.Orientation.Horizontal)
         self.resizeDocks([self.docks["project"]], [190], Qt.Orientation.Vertical)
@@ -163,6 +168,8 @@ class MainWindow(QMainWindow):
         self.files.picked.connect(lambda path: path.endswith(".cs") and Path(path).is_file() and self.inspector.show_script(path))
         self.files.place_prefab.connect(lambda path: self.workspace.place_prefab(path, self.viewport.camera.target))
         self.files.place_model.connect(lambda path: self.assets.place_model(path, self.viewport.camera.target))
+        self.files.picked.connect(self.sound.show_file)
+        self.assets.sound_dropped.connect(self.sound.place)
         self.files.picked.connect(self.assets.open_settings)
         self.files.files_dropped.connect(self.assets.bring_all)
         self.files.open_page.connect(self.pages.open)
@@ -243,6 +250,7 @@ class MainWindow(QMainWindow):
     def _play_changed(self):
         self.menus.show_play(self.play)
         self.profiler.use(self.play.session)
+        self.mixer.use(self.play.session)
         if self.play.playing:
             self.game_place.bring()
         else:
@@ -272,6 +280,7 @@ class MainWindow(QMainWindow):
         self.extensions.builder.stop()
         self.extensions.stop()
         self.pages.stop()
+        self.sound.stop()
         self.assets.converter.stop()
         self.controls.watch.stop()
         if self.engine:

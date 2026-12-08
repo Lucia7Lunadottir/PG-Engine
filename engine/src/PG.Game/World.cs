@@ -46,6 +46,8 @@ public sealed class World : IDisposable
 
     public IPhysics? Physics { get; set; }
 
+    public IAudio? Sound { get; set; }
+
     /// <summary>Система упала: её имя и ошибка. После этого она больше не запускается.</summary>
     public event Action<string, Exception>? Failed;
 
@@ -152,6 +154,9 @@ public sealed class World : IDisposable
     }
 
     public Entity? Find(string id) => entities.TryGetValue(id, out var entity) ? entity : null;
+
+    /// <summary>id объекта сцены; пусто — такого нет.</summary>
+    public string IdOf(Entity entity) => entity.IsNull ? "" : ids.GetValueOrDefault(entity.Id, "");
 
     public string NameOf(Entity entity) => RecordOf(entity)?.Name ?? "";
 

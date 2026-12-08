@@ -9,6 +9,7 @@ using Stride.Games;
 // PG.EditorHost --describe <игра>               — перечислить компоненты игры
 // PG.EditorHost --editor <расширения> <проект> — расширения редактора на C#
 // PG.EditorHost --pages                         — раскладывать страницы HTML для дизайнера
+// PG.EditorHost --sound                         — послушать файл звука
 // PG.EditorHost --gamepads                      — следить за геймпадами
 // Разговор — через stdin и stdout, журнал — в stderr. См. docs/PROTOCOL.md.
 var answers = Console.Out;
@@ -29,6 +30,7 @@ static GameCode Engine()
     var code = new GameCode();
     Characters.AddTo(code);
     Animators.AddTo(code);
+    AudioComponents.AddTo(code);
     PG.Cameras.CameraComponents.AddTo(code);
     return code;
 }
@@ -44,6 +46,9 @@ switch (args)
         return 0;
     case ["--pages"]:
         PageServer.Run(Console.In, answers);
+        return 0;
+    case ["--sound"]:
+        SoundServer.Run(Console.In, answers);
         return 0;
     case ["--gamepads"]:
         GamepadWatch.Run(Console.In, answers);

@@ -8,6 +8,7 @@ _box = tempfile.mkdtemp(prefix="pg-tests-")
 for name in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
     os.environ[name] = _box
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["PG_SILENT"] = "1"            # звук считается, но в колонки не идёт
 os.environ["EQUESTRIA_LANG"] = "ru"
 sys.path.insert(0, str(Path(__file__).parents[1]))
 
