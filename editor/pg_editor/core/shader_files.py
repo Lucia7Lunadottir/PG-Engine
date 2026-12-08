@@ -1,14 +1,9 @@
-"""Shader Graph на диске: *.pgshader, {"nodes": {id: узел или провод}}.
-
-Открытые графы лежат в разделе документа «shader» все вместе; у каждой записи поле file — из какого она файла.
-"""
+"""Shader Graph на диске: *.pgshader."""
 from dataclasses import replace
-import json
-from pathlib import Path
 
-from . import schema
-from .sections import SECTIONS
-from .document import new_id, write_file
+from . import graph_files, schema
+from .document import new_id
+from .graph_files import by_file, with_file                      # noqa: F401
 
 SUFFIX, SECTION, FORMAT = ".pgshader", "shader", 2
 NAMED = {"Float": ("Value", "float"), "Color": ("Color", "color"), "Texture": ("File", "file")}
@@ -25,36 +20,12 @@ def starter():
 
 def load(path):
     """ValueError, если файл испорчен."""
-    try:
-        raw = json.loads(Path(path).read_text(encoding="utf-8"))
-        nodes = raw["nodes"]
-        SECTIONS[SECTION].repair(nodes)
-    except (KeyError, TypeError, AttributeError, IndexError) as error:
-        raise ValueError(f"bad shader: {error!r}") from error
-    return nodes if raw.get("format", 1) >= FORMAT else upgraded(nodes)
+    version, nodes = graph_files.read(path, SECTION)
+    return nodes if version >= FORMAT else upgraded(nodes)
 
 
 def save(path, nodes):
-    write_file(path, {"format": FORMAT, "nodes": nodes})
-
-
-def with_file(nodes, key):
-    """Записи файла для документа. Номера свои: два файла — копии друг друга — не перепутаются."""
-    names = {i: new_id() for i in nodes}
-    result = {}
-    for i, v in nodes.items():
-        ends = {end: [names[v[end][0]], v[end][1]] for end in ("from", "to")} if v["type"] == "link" else {}
-        result[names[i]] = {**v, **ends, "file": key}
-    return result
-
-
-def by_file(items):
-    """{файл: его записи} по разделу документа."""
-    result = {}
-    for i, v in items.items():
-        if key := v.get("file"):
-            result.setdefault(key, {})[i] = {k: x for k, x in v.items() if k != "file"}
-    return result
+    graph_files.write(path, nodes, FORMAT)
 
 
 def exposed(nodes):
@@ -93,3 +64,13 @@ def upgraded(nodes):
 
 def learn(key, nodes):
     schema.SHADERS[key], schema.SURFACES[key] = exposed(nodes), surface(nodes)
+
+
+def forget():
+    schema.SHADERS.clear()
+    schema.SURFACES.clear()
+
+
+def stores():
+    """Где редактор помнит выученное о файлах."""
+    return schema.SHADERS, schema.SURFACES

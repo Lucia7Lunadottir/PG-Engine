@@ -35,6 +35,6 @@ Particles.Stop(Sparks);
 
 ## Чего пока нет
 
-Сортировки прозрачных (`Transparent` может наложиться не в том порядке), VFX Graph, перевода её 522 префабов из Unity.
+Сортировки прозрачных у `GPU`, перевода её 522 префабов из Unity.
 
 Код: `engine/src/PG.Particles` (движение, без графики), `engine/src/PG.Rendering/Views/Particles` (рисование).

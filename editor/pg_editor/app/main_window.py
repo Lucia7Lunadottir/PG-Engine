@@ -18,6 +18,7 @@ from .controls import ControlsActions
 from .extensions import Extensions
 from .file_links import FileLinks
 from .game_dock import GamePlace
+from .graphs import ShaderActions, VfxActions
 from .layers_window import LayersWindow
 from .maximize import Maximizer
 from .menus import Menus
@@ -42,7 +43,6 @@ from .pages import PageActions
 from .play import PlayController
 from .references import References
 from .renames import Renames
-from .shaders import ShaderActions
 from .sound import SoundActions
 from .settings import SettingsActions
 from .search_window import SearchActions
@@ -70,6 +70,7 @@ class MainWindow(QMainWindow):
         FieldKeys(self.inspector).wanted.connect(self.clips.key_field)
         self.animators = AnimatorActions(self)
         self.shaders = ShaderActions(self.doc, self.workspace, self.shader_page, lambda: self.tabs.setCurrentWidget(self.shader_page))
+        self.effects = VfxActions(self.doc, self.workspace, self.vfx_page, lambda: self.tabs.setCurrentWidget(self.vfx_page))
         self.sound, self.languages = SoundActions(self), TextActions(self)
         self.pages = PageActions(self.doc, self.workspace, self.ui_page, lambda: self.tabs.setCurrentWidget(self.ui_page))
         self.baking = BakeActions(self.doc, self.workspace, self.engine, self.statusBar().showMessage)
@@ -94,9 +95,9 @@ class MainWindow(QMainWindow):
         self.viewport = self.scene_page.viewport
         self.game_view, self.input_editor, self.animator = GameView(), InputEditor(self.doc), AnimatorPanel(self.doc)
         self.ui_page = InterfacePage(self.doc)
-        self.shader_page = GraphEditor(self.doc, "shader")
+        self.shader_page, self.vfx_page = GraphEditor(self.doc, "shader"), GraphEditor(self.doc, "vfx")
         for page, key in ((self.scene_page, "tab.scene"), (self.game_view, "tab.game"), (self.ui_page, "tab.ui"), (self.input_editor, "tab.input"),
-                          (self.shader_page, "tab.shader"), (GraphEditor(self.doc, "vfx"), "tab.vfx"), (self.animator, "tab.animator")):
+                          (self.shader_page, "tab.shader"), (self.vfx_page, "tab.vfx"), (self.animator, "tab.animator")):
             call(self.tabs.addTab, page, tr(key))
         self.setCentralWidget(self.tabs)
 
@@ -177,8 +178,6 @@ class MainWindow(QMainWindow):
         self.files.picked.connect(self.assets.open_settings)
         self.files.files_dropped.connect(self.assets.bring_all)
         self.files.open_page.connect(self.pages.open)
-        self.files.open_shader.connect(self.shaders.open)
-        self.files.shader_requested.connect(self.shaders.new)
         self.files.convert_requested.connect(lambda path: self.assets.convert(path, self.viewport.camera.target))
 
     @property

@@ -1,5 +1,5 @@
 // Цвет земли: четыре слоя, у каждого цвет и, если выбрана, картинка. Сколько какого слоя — в цвете вершины. См. TerrainView.cs.
-shader PgTerrainColor : ComputeColor, PositionStream4, Texturing
+shader PgTerrainColor : ComputeColor, PositionStream4, NormalStream, Transformation, Texturing
 {
     cbuffer PerMaterial
     {
@@ -7,6 +7,8 @@ shader PgTerrainColor : ComputeColor, PositionStream4, Texturing
         stage float4 Tint1;
         stage float4 Tint2;
         stage float4 Tint3;
+        stage float4 Soft;      // насколько глубокие следы на каждом слое, метров
+        stage float4 TrackArea; // сколько метров в карте следов и в её клетке
     }
 
     rgroup PerMaterial
@@ -15,6 +17,7 @@ shader PgTerrainColor : ComputeColor, PositionStream4, Texturing
         stage Texture2D Picture1;
         stage Texture2D Picture2;
         stage Texture2D Picture3;
+        stage Texture2D Tracks; // следы вокруг камеры: TrackMap.cs
     }
 
     stream float4 Weights : COLOR;
@@ -24,10 +27,25 @@ shader PgTerrainColor : ComputeColor, PositionStream4, Texturing
         return picture.Sample(LinearRepeatSampler, streams.PositionWS.xz * tint.w).rgb * tint.rgb;
     }
 
+    float Pressed(float2 at)
+    {
+        return Tracks.SampleLevel(LinearRepeatSampler, at / TrackArea.x, 0).r;
+    }
+
     override float4 Compute()
     {
         float4 w = streams.Weights / max(dot(streams.Weights, float4(1, 1, 1, 1)), 0.001f);
         float3 color = Layer(Picture0, Tint0) * w.x + Layer(Picture1, Tint1) * w.y + Layer(Picture2, Tint2) * w.z + Layer(Picture3, Tint3) * w.w;
+        float deep = dot(w, Soft) * saturate((TrackArea.x * 0.48f - max(abs(streams.PositionWS.x - Eye.x), abs(streams.PositionWS.z - Eye.z))) * 0.3f);
+        if (deep > 0.0005f)
+        {
+            float2 at = streams.PositionWS.xz;
+            float e = TrackArea.y;
+            float2 slope = float2(Pressed(at + float2(e, 0)) - Pressed(at - float2(e, 0)), Pressed(at + float2(0, e)) - Pressed(at - float2(0, e))) * deep / (2 * e);
+            // поверхность продавлена: свет ложится на стенки следа, а на дне темнее
+            streams.normalWS = normalize(streams.normalWS + float3(slope.x, 0, slope.y));
+            color *= 1 - Pressed(at) * saturate(deep * 5) * 0.45f;
+        }
         return float4(color, 1);
     }
 };

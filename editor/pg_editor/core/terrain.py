@@ -34,6 +34,11 @@ def _encode(array, old="", rows=None):
     return MARK + ",".join(ready)
 
 
+def encoded(heights):
+    """Строка для поля Heights."""
+    return _encode(np.ascontiguousarray(heights, "<f4"))
+
+
 @lru_cache(maxsize=256)
 def _unpack(text, limit):
     try:

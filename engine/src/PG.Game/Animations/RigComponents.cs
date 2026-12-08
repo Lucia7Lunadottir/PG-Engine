@@ -69,7 +69,7 @@ public static class RigComponents
     public static void AddTo(GameCode code)
     {
         code.AddComponent("SpringBone", c => new SpringBone { Settings = Read(c), EndObject = new ObjectLink(c.Text("EndObject", "")) });
-        code.AddComponent("SpringCollider", c => new SpringCollider { Bone = c.Text("Bone", ""), Offset = c.Vector("Offset", Vector3.Zero), Tail = c.Vector("Tail", Vector3.Zero), Radius = Math.Max(0, c.Float("Radius", .05f)) });
+        code.AddComponent("SpringCollider", ReadCollider);
         code.AddComponent("TwoBoneIK", c => new TwoBoneIK { Bone = c.Text("Bone", ""), Target = new ObjectLink(c.Text("Target", "")), Hint = new ObjectLink(c.Text("Hint", "")), Weight = Part(c), Rotate = c.Bool("RotateLikeTarget", false) });
         code.AddComponent("ChainIK", c => new ChainIK { Root = c.Text("Root", ""), Tip = c.Text("Tip", ""), Target = new ObjectLink(c.Text("Target", "")), Weight = Part(c) });
         code.AddComponent("AimIK", c => new AimIK { Bones = c.Text("Bones", ""), Target = new ObjectLink(c.Text("Target", "")), Weight = Part(c), Limit = Math.Clamp(c.Float("Limit", 70), 0, 180) });
@@ -77,7 +77,18 @@ public static class RigComponents
 
     private static float Part(ComponentReader c) => Math.Clamp(c.Float("Weight", 1), 0, 1);
 
-    private static SpringSettings Read(ComponentReader c)
+    public static SpringCollider ReadCollider(ComponentReader c) => new() { Bone = c.Text("Bone", ""), Offset = c.Vector("Offset", Vector3.Zero), Tail = c.Vector("Tail", Vector3.Zero), Radius = Math.Max(0, c.Float("Radius", .05f)) };
+
+    /// <summary>Где этот шар или капсула в мире. model — где стоит модель, own — где сам объект с компонентом.</summary>
+    public static SpringShape ShapeOf(in SpringCollider c, BonePose pose, in Matrix4x4 model, in Matrix4x4 own)
+    {
+        int bone = c.Bone.Length > 0 ? pose.Find(c.Bone) : -1;
+        var at = bone >= 0 ? pose.PlaceOf(bone) * model : own;
+        float size = Math.Max(Vector3.TransformNormal(Vector3.UnitX, at).Length(), Math.Max(Vector3.TransformNormal(Vector3.UnitY, at).Length(), Vector3.TransformNormal(Vector3.UnitZ, at).Length()));
+        return new SpringShape(Vector3.Transform(c.Offset, at), Vector3.Transform(c.Offset + c.Tail, at), c.Radius * size);
+    }
+
+    public static SpringSettings Read(ComponentReader c)
     {
         Vector2 Ends(string name, float root, float tip) => c.Vector2(name, new Vector2(root, tip));
         return new SpringSettings(c.Text("Bones", ""), c.Text("Exclude", ""), c.Text("End", ""), Math.Clamp(c.Float("Stiffness", .15f), 0, 1), Math.Clamp(c.Float("Damping", .08f), 0, 1), c.Float("GravityPower", .02f),

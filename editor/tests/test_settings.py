@@ -7,6 +7,7 @@ from pg_editor.core import presets, project_settings, schema
 from pg_editor.panels.settings.pages import GROUPS
 from pg_editor.scene.camera import OrbitCamera
 from test_engine import built, real, shoot                       # noqa: F401
+from test_play import errors, game, pause, play                  # noqa: F401
 from test_prefabs import project                                 # noqa: F401
 
 
@@ -119,3 +120,23 @@ def test_antialiasing_is_taken_at_the_start(real, tmp_path, level):      # noqa:
 
 
 EDGES = {}
+
+
+@built
+@pytest.mark.parametrize("mode", ["Quality", "Performance"])
+def test_upscaled_game_looks_the_same(game, tmp_path, mode):     # noqa: F811
+    """FSR: размер кадра прежний, и картинка почти та же."""
+    def picture():
+        play(game)
+        pause(400)
+        image = game.game_view.image.copy()
+        game.play.stop()
+        assert not errors(game), errors(game)
+        return image
+    usual = picture()
+    project_settings.save(tmp_path, {"Quality": {"Upscaling": mode}})
+    upscaled = picture()
+    assert usual.size() == upscaled.size()
+    spots = [(x, y) for x in range(0, usual.width(), 5) for y in range(0, usual.height(), 5)]
+    far = [abs(usual.pixelColor(*s).lightness() - upscaled.pixelColor(*s).lightness()) for s in spots]
+    assert sum(far) / len(far) < 3 and any(far), sum(far) / len(far)

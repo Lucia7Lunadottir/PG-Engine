@@ -63,6 +63,17 @@ public sealed class SpringChain(SpringSettings s)
         Show(pose, rotation);
     }
 
+    /// <summary>Какие кости качаются, отрезками в координатах модели: так их показывает редактор.</summary>
+    public IEnumerable<Vector3> Lines(BonePose pose)
+    {
+        if (!built) Build(pose);
+        for (int i = 0; i < links.Count; i++)
+        {
+            yield return pose.At(links[i].Node);
+            yield return TailOf(pose, i);
+        }
+    }
+
     // --- какие кости ------------------------------------------------------------------------------
     private static IEnumerable<string> Names(string text) => text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 

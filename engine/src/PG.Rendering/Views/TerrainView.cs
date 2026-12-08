@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using PG.Core;
+using PG.Core.Terrains;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Graphics;
@@ -9,7 +10,7 @@ using Buffer = Stride.Graphics.Buffer;
 namespace PG.Rendering.Views;
 
 /// <summary>Земля кусками: дальние проще, а после кисти пересчитываются только задетые.</summary>
-public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary assets) : IComponentView
+public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary assets, GroundMarks marks) : IComponentView
 {
     private sealed class Land
     {
@@ -30,6 +31,7 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
         if (!lands.TryGetValue(entity, out var land)) lands.Add(entity, land = new Land());
         var (old, grid) = (land.Grid, Read(c));
         land.Grid = grid;
+        Version++;
         int across = (grid.Side - 1) / TerrainChunk.Cells;
         bool fresh = old is null || old.Side != grid.Side || old.Size != grid.Size;
         if (fresh)
@@ -49,7 +51,7 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
             model.Meshes.Add(land.Chunks[i].Mesh!);
         }
         land.Material ??= new TerrainMaterial(device);
-        land.Material.Show(c, assets.Picture);
+        land.Material.Show(c, assets.Picture, marks.Picture);
         model.Materials.Add(land.Material.Material);
         entity.Add(land.Model = new ModelComponent(model));
         if (!live.Exists(l => l.Land == land)) live.Add((entity, land));
@@ -58,9 +60,75 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
     /// <summary>Земля этого объекта; null — её нет.</summary>
     public TerrainGrid? GridOf(Entity entity) => lands.TryGetValue(entity, out var land) && land.Model?.Entity is not null ? land.Grid : null;
 
+    /// <summary>Вся земля сцены и где она стоит.</summary>
+    public IEnumerable<(Entity Entity, TerrainGrid Grid, Vector3 Center)> All
+    {
+        get
+        {
+            foreach (var (entity, land) in live)
+                if (land is { Grid: { } grid, Model.Entity: not null } && entity.InScene()) yield return (entity, grid, entity.Transform.WorldMatrix.TranslationVector);
+        }
+    }
+
+    /// <summary>Меняется, когда земля другая.</summary>
+    public int Version { get; private set; }
+
+    /// <summary>Высота земли в этом месте мира; null — её там нет.</summary>
+    public float? HeightAt(float x, float z)
+    {
+        float? best = null;
+        foreach (var (_, grid, center) in All)
+            if (LandBrush.Height(grid.Heights, grid.Side, grid.Size, new(x - center.X, z - center.Z)) is { } h && !(best >= h + center.Y)) best = h + center.Y;
+        return best;
+    }
+
+    /// <summary>Землю копнули в игре: массивы уже новые, показать.</summary>
+    public void Reshape(Entity entity, LandArea area)
+    {
+        if (!lands.TryGetValue(entity, out var land) || land.Grid is not { } grid) return;
+        land.Grid = grid with { Version = grid.Version + 1 };
+        Version++;
+        var changed = land.Chunks.Where(c => c.Area.Touches(area)).ToArray();
+        Parallel.ForEach(changed, c => c.Build(grid));
+        foreach (var chunk in changed) chunk.Refresh(device);
+    }
+
+    private int linked = -1, shown;
+
+    /// <summary>Земель несколько: на стыках свет считается по высотам соседа. Пересчитываются только куски у края.</summary>
+    private void Link()
+    {
+        if (linked == Version) return;
+        linked = Version;
+        var all = All.ToArray();
+        if (all.Length < 2) return;
+        foreach (var (entity, grid, center) in all)
+        {
+            var others = all.Where(o => o.Entity != entity && o.Grid.Side == grid.Side && o.Grid.Size == grid.Size).ToArray();
+            grid.Outside = (x, z) => Beyond(others, grid, center, x, z);
+            var edge = lands.GetOrCreateValue(entity).Chunks.Where(c => c.Area is var a && (a.X0 < 0 || a.Z0 < 0 || a.X1 >= grid.Side || a.Z1 >= grid.Side)).ToArray();
+            Parallel.ForEach(edge, c => c.Build(grid));
+            foreach (var chunk in edge) chunk.Refresh(device);
+        }
+    }
+
+    private static float? Beyond((Entity Entity, TerrainGrid Grid, Vector3 Center)[] others, TerrainGrid grid, Vector3 center, int x, int z)
+    {
+        int cells = grid.Side - 1;
+        foreach (var (_, other, at) in others)
+        {
+            int ox = x - (int)MathF.Round((at.X - center.X) / grid.Step), oz = z - (int)MathF.Round((at.Z - center.Z) / grid.Step);
+            if (ox >= 0 && oz >= 0 && ox <= cells && oz <= cells) return other.Heights[oz * grid.Side + ox] + at.Y - center.Y;
+        }
+        return null;
+    }
+
     /// <summary>Перед кадром: какой кусок насколько подробно рисовать.</summary>
     public void Update(Vector3 eye, float fieldOfView, int height)
     {
+        int seen = live.Count(l => l.Entity.InScene());
+        if (seen != shown) (shown, Version) = (seen, Version + 1);        // землю включили или выключили
+        Link();
         float pixels = height / (2 * MathF.Tan(MathUtil.DegreesToRadians(fieldOfView) / 2));
         for (int i = live.Count - 1; i >= 0; i--)
         {
@@ -70,6 +138,7 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
                 foreach (var chunk in land.Chunks) chunk.Dispose();     // землю убрали: память видеокарты вернуть сразу
                 lands.Remove(entity);
                 live.RemoveAt(i);
+                Version++;
                 continue;
             }
             foreach (var chunk in land.Chunks) chunk.Choose(eye - entity.Transform.WorldMatrix.TranslationVector, pixels, land.Grid!.Step);

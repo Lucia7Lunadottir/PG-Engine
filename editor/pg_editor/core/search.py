@@ -11,7 +11,7 @@ SCENE, ASSET, COMMAND, ALL = "scene", "asset", "command", "all"      # ALL — �
 # тип файла -> расширения
 FILE_TYPES = {"model": ("glb", "gltf"), "material": ("pgmat",), "texture": ("png", "jpg", "jpeg", "bmp", "tga"), "clip": ("anim", "pganim"),
               "controller": ("pgcontroller", "controller"), "prefab": ("pgprefab",), "scene": ("pgscene",), "script": ("cs",),
-              "audio": ("wav", "ogg", "mp3", "flac"), "data": ("pgdata",), "panel": ("pgpanel",), "shader": ("pgshader",)}
+              "audio": ("wav", "ogg", "mp3", "flac"), "data": ("pgdata",), "panel": ("pgpanel",), "shader": ("pgshader",), "vfx": ("pgvfx",)}
 TYPE_OF = {suffix: kind for kind, suffixes in FILE_TYPES.items() for suffix in suffixes}
 
 

@@ -1,13 +1,9 @@
-using PG.Core;
 using PG.Rendering;
 using PG.Simulation;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Graphics;
 using Stride.Rendering;
-using Stride.Rendering.Materials;
-using Stride.Rendering.Materials.ComputeColors;
-using Buffer = Stride.Graphics.Buffer;
 
 namespace PG.EditorHost;
 
@@ -17,10 +13,10 @@ public sealed class ColliderPreview(GraphicsDevice device, Scene scene, SceneVie
     private const int Most = 300;               // выделили весь лес — контуры только у первых
 
     /// <summary>Контур на экране и тело, по которому он нарисован.</summary>
-    private sealed record Contour(Entity Entity, Buffer Buffer, BodySetup Body);
+    private sealed record Contour(GizmoLines Lines, BodySetup Body);
 
     private readonly Dictionary<string, Contour> shown = [];
-    private readonly Material green = Green(device);
+    private readonly Material green = GizmoLines.Paint(device, new Color4(.2f, .9f, .2f, 1));
 
     /// <summary>Перед кадром.</summary>
     public void Update(IEnumerable<string> selected, bool visible)
@@ -32,8 +28,7 @@ public sealed class ColliderPreview(GraphicsDevice device, Scene scene, SceneVie
             if (shown.TryGetValue(id, out var old) && !SameShape(old.Body, body)) Hide(id);
             if (!shown.TryGetValue(id, out var now) && (now = Draw(body)) is not null) shown[id] = now;
             if (now is null) continue;
-            now.Entity.Transform.Position = body.Position.ToStride();
-            now.Entity.Transform.Rotation = body.Rotation.ToStride();
+            now.Lines.Place(body.Position.ToStride(), body.Rotation.ToStride());
         }
     }
 
@@ -54,38 +49,13 @@ public sealed class ColliderPreview(GraphicsDevice device, Scene scene, SceneVie
 
     private Contour? Draw(BodySetup body)
     {
-        var points = BodyLines.Of(body).Select(p => new VertexPositionNormalTexture(p.ToStride(), Vector3.UnitY, Vector2.Zero)).ToArray();
-        if (points.Length == 0) return null;
-        var buffer = Buffer.Vertex.New(device, points);
-        var box = BoundingBox.FromPoints(points.Select(p => p.Position).ToArray());
-        var model = new Model
-        {
-            new Mesh
-            {
-                Draw = new MeshDraw { PrimitiveType = PrimitiveType.LineList, VertexBuffers = [new VertexBufferBinding(buffer, VertexPositionNormalTexture.Layout, points.Length)], DrawCount = points.Length },
-                BoundingBox = box, BoundingSphere = BoundingSphere.FromBox(box),
-            },
-        };
-        model.Materials.Add(green);
-        var entity = new Entity("Collider") { new ModelComponent(model) { IsShadowCaster = false, RenderGroup = GizmoLayer.Group } };
-        entity.Scene = scene;
-        return new Contour(entity, buffer, body);
+        var points = BodyLines.Of(body);
+        return points.Count == 0 ? null : new Contour(new GizmoLines(device, scene, green, points), body);
     }
 
     private void Hide(string id)
     {
         if (!shown.Remove(id, out var old)) return;
-        old.Entity.Scene = null;
-        old.Buffer.Dispose();
-    }
-
-    private static Material Green(GraphicsDevice device)
-    {
-        var material = Material.New(device, new MaterialDescriptor
-        {
-            Attributes = { Emissive = new MaterialEmissiveMapFeature(new ComputeColor(new Color4(.2f, .9f, .2f, 1f))) { Intensity = new ComputeFloat(1.2f) } },
-        });
-        OnTop.Mark(material);
-        return material;
+        old.Lines.Dispose();
     }
 }

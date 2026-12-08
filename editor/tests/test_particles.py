@@ -72,6 +72,26 @@ def test_particles_light_the_floor(real, tmp_path, simulation):  # noqa: F811
 
 
 @built
+@pytest.mark.parametrize("behind", [False, True])
+def test_near_transparent_covers_the_far_one(real, tmp_path, behind):    # noqa: F811
+    """Линия частиц вдоль взгляда, за жизнь краснеют: у ближнего конца красные — картинка красная, у дальнего — синяя."""
+    # рождаются в одном месте и летят по оси Y объекта: от камеры или к ней
+    scene(real, tmp_path, Shape="Cone", Angle=0, Radius=0, Rate=60, Speed=3, SpeedSpread=0, Lifetime=2, LifetimeSpread=0, StartSize=2.5, SizeSpread=0, Blend="Transparent",
+          Colors=[[0, "#0000ff", 1], [.5, "#0000ff", 1], [.5, "#ff0000", 1], [1, "#ff0000", 1]])
+    camera = OrbitCamera()
+    camera.look_from("front")
+    eye = camera.position() - camera.target
+    real.doc.patch("x", "scene", "p", ["components", "Transform", "Rotation"], [90.0 if (eye.z() > 0) != behind else -90.0, 0.0, 0.0])
+    real.doc.patch("x", "scene", "p", ["components", "Transform", "Position"], [camera.target.x(), camera.target.y(), camera.target.z()])
+    shoot(real, camera)
+    for _ in range(60):
+        pause(50)
+        image = shoot(real, camera, 1)
+    c = image.pixelColor(200, 150)
+    assert (c.red() > c.blue()) != behind, c.name()
+
+
+@built
 def test_burst_ends(real, tmp_path):                             # noqa: F811
     scene(real, tmp_path, Emission="Burst", Count=2000, Loop=False, Lifetime=1.5, LifetimeSpread=0)
     shoot(real, OrbitCamera())

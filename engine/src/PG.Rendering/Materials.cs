@@ -71,6 +71,8 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
     /// <summary>Материалы с графом: им каждый кадр нужно время.</summary>
     private readonly HashSet<Material> living = [], screens = [];
 
+    public ShaderSources? Shaders => shaders;
+
     /// <summary>Что видно сквозь прозрачное.</summary>
     public ScreenCopy Screen { get; } = new(device);
 

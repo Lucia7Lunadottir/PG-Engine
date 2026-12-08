@@ -33,6 +33,7 @@ public sealed class AssetLibrary
         textures = new(files, (_, path) => TextureLoader.Load(device, GameFiles.ReadAllBytes(path)));
         maps = new(files, (_, path) => TextureLoader.Load(device, GameFiles.ReadAllBytes(path), linear: true));
         graphs = new GraphFiles(files);
+        Vfx = new VfxFiles(files, materials.Shaders);
         clips = new(files, (_, path) => ClipFiles.Read(path));
         materialFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
         controllerFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
@@ -50,12 +51,16 @@ public sealed class AssetLibrary
 
     public Materials Materials { get; }
 
+    /// <summary>Эффекты VFX Graph.</summary>
+    public VfxFiles Vfx { get; }
+
     public void Open(string project)
     {
         files.Open(project);
         textures.Clear();
         maps.Clear();
         graphs.Clear();
+        Vfx.Clear();
         models.Clear();
         clips.Clear();
         materialFiles.Clear();
@@ -87,7 +92,7 @@ public sealed class AssetLibrary
     public void Edit(string name, JsonElement values) => edited[name] = values.Clone();
 
     /// <summary>Проверить, не пересохранили ли файлы в других программах.</summary>
-    public bool Refresh() => textures.ForgetChanged() | maps.ForgetChanged() | graphs.ForgetChanged() | models.ForgetChanged() | materialFiles.ForgetChanged() | RefreshSettings() | RefreshClips();
+    public bool Refresh() => textures.ForgetChanged() | maps.ForgetChanged() | graphs.ForgetChanged() | Vfx.ForgetChanged() | models.ForgetChanged() | materialFiles.ForgetChanged() | RefreshSettings() | RefreshClips();
 
     /// <summary>Выгрузить модели и картинки, которых нет в этих объектах. Понадобятся снова — прочитаются снова.</summary>
     public void Trim(IEnumerable<EntityRecord> records, IEnumerable<(string Model, string Material)> inCode)
@@ -102,6 +107,17 @@ public sealed class AssetLibrary
                 if (new ComponentReader(mesh).Json("Materials") is { ValueKind: JsonValueKind.Object } slots)
                     foreach (var slot in slots.EnumerateObject())
                         if (slot.Value.ValueKind == JsonValueKind.String) usedMaterials.Add(slot.Value.GetString()!);
+            }
+            if (record.Components.TryGetValue("VisualEffect", out var effect) && Vfx.Find(new ComponentReader(effect).Text("Graph", "")) is { } vfx)
+                foreach (var output in vfx.Systems.SelectMany(s => s.Outputs))
+                {
+                    usedModels.Add(output.Model);
+                    usedPictures.Add(output.Texture);
+                }
+            if (record.Components.TryGetValue("Trees", out var trees))
+            {
+                usedModels.Add(new ComponentReader(trees).Text("Model", ""));
+                usedMaterials.Add(new ComponentReader(trees).Text("Material", ""));
             }
             if (record.Components.TryGetValue("Image", out var image)) usedPictures.Add(new ComponentReader(image).Text("Sprite", ""));
             if (record.Components.TryGetValue("ParticleSystem", out var dust))

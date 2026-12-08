@@ -139,6 +139,52 @@ public sealed class PhysicsTests(ITestOutputHelper log) : IDisposable
         Assert.Equal(5.5f, At(high).Y, 1);
     }
 
+    [Theory]
+    [InlineData(129, 100)]
+    [InlineData(257, 60)]
+    [InlineData(20, 40)]
+    public void DugLandLetsThingsFall(int n, float size)
+    {
+        var heights = new float[n * n];
+        var land = Make(new BodySetup { Shape = Shape.Land, Offset = new(-size / 2, 0, -size / 2), Size = new(size, 1, size), Heights = heights });
+        // у стыка кусков, посередине земли: яма должна достаться всем четырём
+        var ball = Make(new BodySetup { Motion = Motion.Dynamic, Shape = Shape.Sphere, Position = new(0, 1, 0) });
+        var far = Make(new BodySetup { Motion = Motion.Dynamic, Shape = Shape.Sphere, Position = new(size * .4f, 1, size * .4f) });
+        Run(2);
+        Assert.Equal(.5f, At(ball).Y, 1);
+        foreach (float depth in new[] { -3f, -150f })           // вторая глубже, чем земля ждала
+        {
+            int low = n * 3 / 8, high = n * 5 / 8;
+            for (int z = low; z <= high; z++)
+                for (int x = low; x <= high; x++) heights[z * n + x] = depth;
+            physics.Reshape(land, heights, low, low, high, high);
+            Run(depth < -100 ? 8 : 3);
+            Assert.Equal(depth + .5f, At(ball).Y, .2f);
+            Assert.Equal(.5f, At(far).Y, .2f);
+        }
+        physics.Remove(land);
+        Run(2);
+        Assert.True(At(far).Y < -3);
+    }
+
+    [Fact]
+    public void GroveStopsRaysAndGoesAway()
+    {
+        Floor();
+        var grove = Make(new BodySetup { Position = new(0, -50, 0) });
+        var trunk = new BodySetup { Shape = Shape.Cylinder, Size = new(1, 4, 1), Center = new(0, 2, 0) };
+        bool Blocked(float x) => physics.Sweep(default, new(x, 1, -10), new(0, 0, 20), 0) is { } hit && hit.Entity.Id == grove.Id;
+        physics.SetMany(grove, trunk, [new(0, 0, 0), new(8, 0, 0)]);
+        Run(.1f);
+        Assert.True(Blocked(0) && Blocked(8) && !Blocked(4));
+        physics.SetMany(grove, trunk, [new(8, 0, 0)]);
+        Run(.1f);
+        Assert.True(!Blocked(0) && Blocked(8));
+        grove.DeleteEntity();
+        Run(.1f);
+        Assert.False(Blocked(8));
+    }
+
     [Fact]
     public void RayFindsNearest()
     {

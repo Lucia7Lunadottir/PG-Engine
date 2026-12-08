@@ -21,12 +21,12 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
 {
     private const int MaxSize = 4096, ProfileEvery = 12;
     /// <summary>Из чего состоит сообщение reset, по порядку: каждая часть — то же, что отдельное сообщение.</summary>
-    private static readonly string[] Parts = ["shaders", "materials", "models", "clips", "controllers", "actions", "prefabs", "mixer"];
+    private static readonly string[] Parts = ["shaders", "vfx", "materials", "models", "clips", "controllers", "actions", "prefabs", "mixer"];
 
     private readonly Commands commands = new();
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly FrameSender? sender = memory is null ? null : new FrameSender(memory, messages);
-    private SceneDrawing drawing = null!;
+    private SceneDrawing drawing = null!;         // появится в BeginRun: первый кадр Stride готовит раньше
     private long drawStarted;
     private double last;
     private bool asked;                 // редактор попросил кадр
@@ -38,6 +38,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     protected SceneView SceneView => drawing.View;
     protected ModelBatches Batches => drawing.Batches;
     protected ParticleView ParticleSystems => drawing.Particles;
+    protected SceneDrawing Drawing => drawing;
     protected CameraComponent Camera { get; } = new() { NearClipPlane = .1f, FarClipPlane = 3000f, UseCustomViewMatrix = true };
 
     /// <summary>Как называется сцена, открытая в редакторе.</summary>
@@ -181,6 +182,8 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         if (!Assets.Refresh()) return;
         SceneView.Refresh("MeshRenderer");
         SceneView.Refresh("Terrain");
+        SceneView.Refresh("Trees");
+        SceneView.Refresh("VisualEffect");
     }
 
     private void UseSettings(JsonElement message)
@@ -219,6 +222,13 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         GraphicsDeviceManager.PreferredBackBufferWidth = width;
         GraphicsDeviceManager.PreferredBackBufferHeight = height;
         GraphicsDeviceManager.ApplyChanges();
+    }
+
+    protected override bool BeginDraw()
+    {
+        bool ready = base.BeginDraw();
+        if (ready) drawing?.Marks.Upload(GraphicsContext.CommandList);
+        return ready;
     }
 
     protected override void EndDraw(bool present)

@@ -11,6 +11,11 @@ public sealed class AssetCommands(AssetLibrary assets, SceneView view, SceneDraw
     public void AddTo(Commands commands)
     {
         commands.On("shaders", m => Edit(m, "shaders", assets.EditGraph));
+        commands.On("vfx", m =>
+        {
+            Edit(m, "vfx", assets.Vfx.Edit);
+            view.Refresh("VisualEffect");
+        });
         commands.On("materials", m =>
         {
             drawing.ForgetMirrors();

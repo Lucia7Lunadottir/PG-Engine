@@ -1,7 +1,7 @@
 """Процесс движка, который повторяет за документом: сцена, материалы, папка проекта."""
 from pathlib import Path
 
-from ..core import audio_mixer, layers, project_settings, shader_files
+from ..core import audio_mixer, graph_files, layers, project_settings
 from ..core.input_model import ordered
 from .process import HOST, EngineProcess
 
@@ -11,7 +11,7 @@ def whole(doc, project):
     data = doc.data
     return {"scene": Path(doc.path).stem if doc.path else "", "actions": ordered(data["input"]), "entities": data["scene"], "materials": data["materials"], "models": data["models"],
             "clips": data["clips"], "controllers": data["controllers"], "language": doc.language, "mixer": audio_mixer.as_list(data["mixer"]), "settings": project_settings.load(project),
-            "shaders": shader_files.by_file(data["shader"]), "prefabs": data["prefabs"], "data": data["data"], "layers": layers.load(project)}
+            "shaders": graph_files.by_file(data["shader"]), "vfx": graph_files.by_file(data["vfx"]), "prefabs": data["prefabs"], "data": data["data"], "layers": layers.load(project)}
 
 
 class SceneSync(EngineProcess):
@@ -68,7 +68,9 @@ class SceneSync(EngineProcess):
         elif section == "mixer":
             self.send(type="mixer", groups=audio_mixer.as_list(self.doc.data["mixer"]))
         elif section == "shader":
-            self.send(type="shaders", shaders=shader_files.by_file(self.doc.data["shader"]))
+            self.send(type="shaders", shaders=graph_files.by_file(self.doc.data["shader"]))
+        elif section == "vfx":
+            self.send(type="vfx", vfx=graph_files.by_file(self.doc.data["vfx"]))
         elif section == "materials":
             self.send(type="materials", materials={i: v for i, v in items.items() if v})
 

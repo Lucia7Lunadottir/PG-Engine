@@ -28,8 +28,6 @@ PG_API int pg_lock( unsigned char* to )
 typedef struct
 {
 	b3WorldId id;
-	b3HeightFieldData** fields; // земля: Box3D её не копирует, храним до конца мира
-	int fieldCount;
 	b3BodyId ground; // неподвижная точка, к которой крепят двери и верёвки
 } pg_world;
 
@@ -45,11 +43,13 @@ typedef struct
 	float position[3], rotation[4], velocity[3];
 	float size[3], center[3];
 	float mass, friction, bounce, gravity;
-	const float* heights; // PG_LAND: countX * countX
-	int count;
+	const float* heights; // PG_LAND: countX * countZ
+	int countX, countZ;
 	uint64_t layer, collides; // слой и с кем сталкивается
 	const void* solid; // PG_MESH: b3MeshData у неподвижных, b3HullData у остальных
 	float scale[3];
+	float low, high; // PG_LAND: между какими высотами она бывает; у соседних кусков одинаковые, иначе на стыке ступенька
+	void* field; // PG_LAND: сюда вернётся форма. Box3D её не копирует: убрать после тела, pg_field_destroy
 } pg_body_desc;
 
 typedef struct { int user; float position[3], rotation[4], velocity[3]; } pg_move;
@@ -87,8 +87,6 @@ PG_API pg_world* pg_create( float gravity, int threads )
 PG_API void pg_destroy( pg_world* w )
 {
 	b3DestroyWorld( w->id );
-	for ( int i = 0; i < w->fieldCount; ++i ) b3DestroyHeightField( w->fields[i] );
-	free( w->fields );
 	free( w );
 }
 
@@ -128,34 +126,29 @@ static void add_cylinder( b3BodyId body, const b3ShapeDef* shape, b3Vec3 c, floa
 	b3DestroyHull( hull );
 }
 
-static void add_land( pg_world* w, b3BodyId body, const b3ShapeDef* shape, const pg_body_desc* d )
+static void add_land( b3BodyId body, const b3ShapeDef* shape, pg_body_desc* d )
 {
-	int n = d->count, cells = ( n - 1 ) * ( n - 1 );
-	float low = d->heights[0], high = low;
-	for ( int i = 1; i < n * n; ++i )
-	{
-		low = d->heights[i] < low ? d->heights[i] : low;
-		high = d->heights[i] > high ? d->heights[i] : high;
-	}
-	uint8_t* materials = calloc( (size_t)cells, 1 );
-	float* heights = malloc( sizeof( float ) * n * n );
-	memcpy( heights, d->heights, sizeof( float ) * n * n );
+	int x = d->countX, z = d->countZ;
+	uint8_t* materials = calloc( (size_t)( x - 1 ) * ( z - 1 ), 1 );
+	float* heights = malloc( sizeof( float ) * x * z );
+	memcpy( heights, d->heights, sizeof( float ) * x * z );
 	b3HeightFieldDef def = { 0 };
 	def.heights = heights;
 	def.materialIndices = materials;
-	def.scale = (b3Vec3){ d->size[0] / ( n - 1 ), 1.0f, d->size[2] / ( n - 1 ) };
-	def.countX = n;
-	def.countZ = n;
-	def.globalMinimumHeight = low - 1.0f;
-	def.globalMaximumHeight = high + 1.0f;
+	def.scale = (b3Vec3){ d->size[0] / ( x - 1 ), 1.0f, d->size[2] / ( z - 1 ) };
+	def.countX = x;
+	def.countZ = z;
+	def.globalMinimumHeight = d->low;
+	def.globalMaximumHeight = d->high;
 	b3HeightFieldData* field = b3CreateHeightField( &def );
 	free( materials );
 	free( heights );
+	d->field = field;
 	if ( field == NULL ) return;
-	w->fields = realloc( w->fields, sizeof( void* ) * ( w->fieldCount + 1 ) );
-	w->fields[w->fieldCount++] = field;
 	b3CreateHeightFieldShape( body, shape, field );
 }
+
+PG_API void pg_field_destroy( void* field ) { b3DestroyHeightField( field ); }
 
 // --- форма модели: сама модель одна, тел с ней сколько угодно -------------------------------------
 PG_API void* pg_mesh_create( const float* points, int count, const int* indices, int triangles )
@@ -209,7 +202,7 @@ static void add_solid( b3BodyId body, b3ShapeDef* shape, const pg_body_desc* d )
 	b3CreateTransformedHullShape( body, shape, d->solid, zero, scale );
 }
 
-PG_API uint64_t pg_body_create( pg_world* w, const pg_body_desc* d )
+PG_API uint64_t pg_body_create( pg_world* w, pg_body_desc* d )
 {
 	b3BodyDef body = b3DefaultBodyDef();
 	body.type = d->motion == 2 ? b3_dynamicBody : d->motion == 1 ? b3_kinematicBody : b3_staticBody;
@@ -248,7 +241,7 @@ PG_API uint64_t pg_body_create( pg_world* w, const pg_body_desc* d )
 	}
 	else if ( d->shape == PG_CYLINDER ) add_cylinder( id, &shape, c, hx, hy, hz );
 	else if ( d->shape == PG_MESH && d->solid ) add_solid( id, &shape, d );
-	else if ( d->shape == PG_LAND ) add_land( w, id, &shape, d );
+	else if ( d->shape == PG_LAND ) add_land( id, &shape, d );
 	else
 	{
 		b3Transform at = { c, { { 0, 0, 0 }, 1 } };

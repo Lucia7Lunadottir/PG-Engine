@@ -91,7 +91,9 @@ public sealed partial class PlayGame
     /// <summary>Игра стоит, а камеру выделили: показать, что видит именно она.</summary>
     private void Solo(string id)
     {
-        if (preview && director is not null) director.Solo = id;
+        if (!preview) return;
+        solo = id;
+        if (cameras is not null) cameras.Solo = id;
     }
 
     private void UpdateAnimators()

@@ -73,10 +73,11 @@ public sealed class MirrorPass(GraphicsDevice device, Scene scene, GraphicsCompo
     }
 
     /// <summary>Посмотреть на сцену из-за плоскости. Изображение получается перевёрнутым слева направо: иначе у моделей пропали бы лица и остались изнанки.</summary>
-    public void Look(CameraComponent from, Vector3 point, Vector3 normal)
+    /// <remarks>scale — какую часть экрана рисует игра.</remarks>
+    public void Look(CameraComponent from, Vector3 point, Vector3 normal, float scale)
     {
         var back = Device.Presenter.BackBuffer;
-        (Width, Height) = (back.Width, back.Height);
+        (Width, Height) = (Math.Max(1, (int)(back.Width * scale)), Math.Max(1, (int)(back.Height * scale)));
         var view = Reflection(point, normal) * from.ViewMatrix * Matrix.Scaling(-1, 1, 1);
         Camera.NearClipPlane = from.NearClipPlane;
         Camera.FarClipPlane = from.FarClipPlane;

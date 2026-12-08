@@ -96,6 +96,9 @@ public sealed class Mirrors
     /// <summary>Снимок ещё не весь: нужен новый кадр.</summary>
     public bool Unfinished { get; private set; }
 
+    /// <summary>Какую часть экрана рисует игра: зеркалу больше не нужно.</summary>
+    public float Scale { get; set; } = 1;
+
     /// <summary>Материалы поправили.</summary>
     public void Forget() => things.Forget();
 
@@ -136,7 +139,7 @@ public sealed class Mirrors
             bool same = pane.Pass.Drawn && pane.Seen == things.State && pane.Eye == camera.ViewMatrix && pane.Point == face.Point && pane.Normal == face.Normal && pane.Age++ < Longest;
             if (same) continue;
             (pane.Seen, pane.Eye, pane.Point, pane.Normal, pane.Age) = (things.State, camera.ViewMatrix, face.Point, face.Normal, 0);
-            pane.Pass.Look(camera, face.Point, face.Normal);
+            pane.Pass.Look(camera, face.Point, face.Normal, Scale);
             pane.Pass.Enabled = true;
             cones.Add(new Animation.CameraCone(pane.Pass.Camera.ViewMatrix, camera.VerticalFieldOfView, aspect, camera.FarClipPlane));
         }

@@ -1,0 +1,116 @@
+// Общее для всех VFX Graph: память частиц, случайность, вихри. Само тело пишет VfxWriter.cs.
+shader PgVfx : ComputeShaderBase
+{
+    struct Row
+    {
+        float4 V;
+    };
+
+    stage float4 Count;     // сколько мест; рождение: с какого места, сколько и который по счёту; рисование: w — вытягивание
+    stage float4 Clock;     // время, сколько прошло, 1 — частицы едут вместе с объектом
+    stage float4 AxisX;     // как повёрнут объект
+    stage float4 AxisY;
+    stage float4 AxisZ;
+    stage float4 Place;     // где он сейчас
+    stage float4 Past;      // и где был в прошлом кадре
+
+    stage float4 Land;      // середина земли под эффектом и её размер; 0 — земли нет
+    stage float4 LandSide;  // сколько на ней точек по стороне
+
+    stage StructuredBuffer<float> Heights;
+    stage StructuredBuffer<Row> Values;         // числа графа, с 96-й строки — кривые по 64
+    stage RWStructuredBuffer<Row> State;        // по четыре строки: место и возраст, скорость и жизнь, цвет, размер-угол-вращение-случайность
+    stage RWStructuredBuffer<Row> Table;        // то, что рисуется: см. ParticleRows
+    stage RWStructuredBuffer<uint> Orders;
+
+    uint PgMix(uint v)
+    {
+        v = v * 747796405u + 2891336453u;
+        v = ((v >> ((v >> 28) + 4u)) ^ v) * 277803737u;
+        return (v >> 22) ^ v;
+    }
+
+    // Случайное от 0 до 1: у частицы для этого узла всегда одно и то же.
+    float PgRandom(float seed, float which)
+    {
+        return (PgMix(PgMix((uint)(seed + 0.5f)) + (uint)(which + 0.5f) * 7919u) & 0xffffffu) / 16777215.0f;
+    }
+
+    float3 PgRandom3(float seed, float which)
+    {
+        return float3(PgRandom(seed, which), PgRandom(seed, which + 101), PgRandom(seed, which + 211));
+    }
+
+    float3 PgRing(float seed, float which)
+    {
+        float turn = PgRandom(seed, which) * 6.2831853f;
+        return float3(cos(turn), 0, sin(turn));
+    }
+
+    float3 PgBall(float seed, float which)
+    {
+        float up = PgRandom(seed, which) * 2 - 1;
+        return PgRing(seed, which + 101) * sqrt(max(1 - up * up, 0)) + float3(0, up, 0);
+    }
+
+    // Направление внутри конуса; у того же узла совпадает с местом на круге
+    float3 PgCone(float seed, float which, float angle)
+    {
+        float lean = angle * sqrt(PgRandom(seed, which + 1));
+        return PgRing(seed, which) * sin(lean) + float3(0, cos(lean), 0);
+    }
+
+    float3 PgWhirl(float3 p, float t)
+    {
+        return float3(sin(p.y * 1.7f + t * 0.9f) + cos(p.z * 2.3f - t * 0.6f), sin(p.z * 1.9f + t * 0.7f) + cos(p.x * 2.1f - t), sin(p.x * 1.6f + t * 0.8f) + cos(p.y * 2.5f - t * 0.5f));
+    }
+
+    float3 PgVortex(float3 from, float strength, float pull)
+    {
+        float far = max(length(from.xz), 0.05f);
+        float3 side = float3(-from.z, 0, from.x) / far;
+        return side * strength - float3(from.x, 0, from.z) / far * pull;
+    }
+
+    float3 PgToward(float3 way)
+    {
+        return way / max(length(way), 0.2f);
+    }
+
+    float4 PgRamp(int which, float part)
+    {
+        float at = saturate(part) * 63;
+        float low = min(floor(at), 62);
+        int row = 96 + which * 64 + (int)(low + 0.5f);
+        return lerp(Values[row].V, Values[row + 1].V, at - low);
+    }
+
+    // Высота земли в этом месте мира; очень низко — её там нет.
+    float PgLand(float3 at)
+    {
+        float2 part = (at.xz - Land.xz) / max(Land.w, 0.001f) + 0.5f;
+        if (Land.w <= 0 || any(part < 0) || any(part > 1))
+        {
+            return -100000;
+        }
+        int side = (int)(LandSide.x + 0.5f);
+        float2 place = part * (side - 1);
+        int2 low = min((int2)place, side - 2);
+        float2 t = place - low;
+        int row = low.y * side + low.x;
+        float top = lerp(Heights[row], Heights[row + 1], t.x);
+        float bottom = lerp(Heights[row + side], Heights[row + side + 1], t.x);
+        return lerp(top, bottom, t.y) + Land.y;
+    }
+
+    float3 PgLandNormal(float3 at)
+    {
+        float e = Land.w / max(LandSide.x - 1, 1);
+        return normalize(float3(PgLand(at - float3(e, 0, 0)) - PgLand(at + float3(e, 0, 0)), 2 * e, PgLand(at - float3(0, 0, e)) - PgLand(at + float3(0, 0, e))));
+    }
+
+    float3 PgTurned(float3 v)
+    {
+        return AxisX.xyz * v.x + AxisY.xyz * v.y + AxisZ.xyz * v.z;
+    }
+};

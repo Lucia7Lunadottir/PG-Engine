@@ -132,6 +132,7 @@ public static class Animators
     public static void AddTo(GameCode code)
     {
         RigComponents.AddTo(code);
+        GroundTracks.AddTo(code);
         code.Add(new GameComponent(Name, typeof(Animator),
         (entity, _) => { if (!entity.HasComponent<Animator>()) entity.AddComponent(new Animator { Parameters = new AnimatorParameters() }); },
             entity => entity.RemoveComponent<Animator>()));

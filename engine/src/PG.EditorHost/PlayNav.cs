@@ -20,6 +20,9 @@ public sealed class PlayNav : IDisposable
         wanted = true;
     }
 
+    /// <summary>Земля, какой она стала в игре.</summary>
+    public Func<string, float[]?>? Dug { get; set; }
+
     /// <summary>Что-то неподвижное появилось или исчезло.</summary>
     public void Changed() => (wanted, wait) = (true, Quiet);
 
@@ -30,7 +33,7 @@ public sealed class PlayNav : IDisposable
         if (wanted && wait <= 0 && (built || navigator.HasAgents || view.Records.With(NavScene.Settings).Count > 0))
         {
             (wanted, built) = (false, true);
-            navigator.Build(NavScene.Collect(view), NavScene.SettingsOf(view.Records));
+            navigator.Build(NavScene.Collect(view, Dug), NavScene.SettingsOf(view.Records));
         }
         navigator.Step(delta);
     }

@@ -49,8 +49,8 @@
 Цель: контуры Collider станут синими.
 
 1. Открой `engine/src/PG.EditorHost/ColliderPreview.cs`.
-2. Внизу найди `new Color4(.2f, .9f, .2f, 1f)`. Это красный, зелёный, синий, непрозрачность.
-3. Впиши `.2f, .4f, 1f, 1f`.
+2. Найди `new Color4(.2f, .9f, .2f, 1)`. Это красный, зелёный, синий, непрозрачность.
+3. Впиши `.2f, .4f, 1f, 1`.
 4. Закрой редактор и запусти `./start.sh`. Движок соберётся сам.
 5. Выдели куб.
 
@@ -109,6 +109,7 @@ new BeaconView(),
 | 0 | решает, когда пересчитать | `PG.EditorHost/SceneLight.cs` |
 | 1 | собирает неподвижные предметы, их свечение и лампы | `PG.EditorHost/SceneBaker.cs` |
 | 2 | превращает их в цветные кубики | `PG.Core/Baking/ColorCells.cs` |
+| 2б | складывает поверх боксы побольше (твоя идея): пустой луч перешагивает целиком | `PG.Core/Baking/BoxScene.cs` |
 | 3 | видеокарта пускает лучи по кубикам | `PG.Rendering/Shaders/PgLive.sdsl.txt` |
 | 4 | где стоят точки света | `PG.Core/Baking/Cascades.cs` |
 | 5 | их цвет лежит в видеопамяти | `PG.Rendering/ProbeLight.cs` |

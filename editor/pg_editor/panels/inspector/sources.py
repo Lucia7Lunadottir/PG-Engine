@@ -27,6 +27,14 @@ class SceneSource(Source):
             fields = schema.COMPONENTS.get(name)
             if fields is not None and all(name in item["components"] for item in items):
                 yield Group(name, ("components", name), fields, None if name in ("Transform", "RectTransform") else name)
+                yield from self._graph_values(name, items)
+
+    @staticmethod
+    def _graph_values(name, items):
+        """Числа, которые VFX Graph отдал объекту: узлы с именем."""
+        graphs = {item["components"][name].get("Graph", "") for item in items} if name == "VisualEffect" else ()
+        if len(graphs) == 1 and (fields := schema.EFFECTS.get(*graphs)):
+            yield Group("Values", ("components", name, "Values"), fields, None)
 
 
 class GraphSource(Source):

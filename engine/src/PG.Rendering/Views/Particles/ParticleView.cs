@@ -30,6 +30,9 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
     /// <summary>Игра идёт: кому не велено, тот сам не начинает.</summary>
     public bool InGame { get; set; }
 
+    /// <summary>Где камера: прозрачные сортируются по расстоянию до неё.</summary>
+    public System.Numerics.Vector3 Eye { get; set; }
+
     /// <summary>Во что ударяются частицы; даёт идущая игра.</summary>
     public ParticleHit? Hit { get; set; }
 
@@ -43,7 +46,7 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
         var style = look.Look switch { ParticleShape.Horizontal => ParticleStyle.Horizontal, ParticleShape.Mesh => ParticleStyle.Mesh, _ => ParticleStyle.Billboard };
         var mesh = style == ParticleStyle.Mesh ? ParticlePart.Copy(device, assets.Model(look.Model)?.Parts.FirstOrDefault()?.Levels[^1] ?? primitives.Get("Cube")) : ParticlePart.Square(device);
         var paint = ParticlePart.Paint(device, look.Additive, assets.Picture(look.Texture), style);
-        IParticles field = look.Gpu ? new GpuParticles(device, scene, look, style, mesh, paint) : new CpuParticles(device, scene, look, style, mesh, paint, () => Hit);
+        IParticles field = look.Gpu ? new GpuParticles(device, scene, look, style, mesh, paint) : new CpuParticles(device, scene, look, style, mesh, paint, () => Hit, () => Eye);
         var mark = new ParticleMark(field, look);
         entity.Add(mark);
         live.Add(mark);
@@ -67,7 +70,7 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
                 live.RemoveAt(i);
                 continue;
             }
-            bool shown = mark.Enabled && InScene(entity);
+            bool shown = mark.Enabled && entity.InScene();
             if (!shown) mark.Field.Hide();
             else
             {
@@ -99,12 +102,5 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
     {
         foreach (var mark in live)
             if (mark.Shown && mark.Look.Light > 0 && mark.Entity is { } entity) yield return mark.Field.Shine(entity.Transform.WorldMatrix);
-    }
-
-    private static bool InScene(Entity entity)
-    {
-        for (var e = entity; e is not null; e = e.Transform.Parent?.Entity)
-            if (e.Scene is not null) return true;
-        return false;
     }
 }

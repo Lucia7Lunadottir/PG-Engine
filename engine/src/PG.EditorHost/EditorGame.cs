@@ -13,6 +13,7 @@ public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame
     private EditorGrid? grid;
     private SelectionOutline? outline;
     private ColliderPreview? colliders;
+    private RigPreview? rigs;
     private string[] selected = [];
 
     protected override void Listen(Commands to)
@@ -98,6 +99,8 @@ public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame
         outline.Update(SceneView, request.Bool("outline", true));
         colliders ??= new ColliderPreview(GraphicsDevice, Scene, SceneView);
         colliders.Update(selected, request.Bool("colliders", true));
+        rigs ??= new RigPreview(GraphicsDevice, Scene, SceneView);
+        rigs.Update(selected, request.Bool("colliders", true));
         if (walkable is null)
         {
             walkable = new NavPreview(GraphicsDevice, Scene, SceneView, Assets.Materials);

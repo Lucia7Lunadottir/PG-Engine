@@ -36,6 +36,16 @@ public sealed class CpuParticles : IParticles
             return rows;
         }
 
+        private float[] far = [];
+
+        /// <summary>Прозрачные рисуются от дальних к ближним, иначе дальняя легла бы поверх ближней.</summary>
+        public void Sort(System.Numerics.Vector3 eye)
+        {
+            if (far.Length < count) far = new float[rows.Length];
+            for (int i = 0; i < count; i++) far[i] = -(rows[i].Place - eye).LengthSquared();
+            Array.Sort(far, rows, 0, count);
+        }
+
         public void Show(Vector3 low, Vector3 high)
         {
             Shown = count > 0;
@@ -55,11 +65,13 @@ public sealed class CpuParticles : IParticles
     private readonly Part main;
     private readonly Part? trails;
     private readonly Func<ParticleHit?> hit;
+    private readonly Func<System.Numerics.Vector3> eye;
+    private readonly bool sorted;
 
-    /// <summary>hit — во что ударяются; null — пока не во что: игра стоит.</summary>
-    public CpuParticles(GraphicsDevice device, Scene scene, ParticleSettings look, ParticleStyle style, Mesh mesh, Material material, Func<ParticleHit?> hit)
+    /// <summary>hit — во что ударяются; null — пока не во что: игра стоит. eye — где камера.</summary>
+    public CpuParticles(GraphicsDevice device, Scene scene, ParticleSettings look, ParticleStyle style, Mesh mesh, Material material, Func<ParticleHit?> hit, Func<System.Numerics.Vector3> eye)
     {
-        this.hit = hit;
+        (this.hit, this.eye, sorted) = (hit, eye, !look.Additive);
         Emitter = new Emitter(look);
         main = new Part(device, scene, style, mesh, material);
         if (look.Trails) trails = new Part(device, scene, ParticleStyle.Trail, ParticlePart.Square(device), ParticlePart.Paint(device, look.Additive, null, ParticleStyle.Trail));
@@ -83,6 +95,7 @@ public sealed class CpuParticles : IParticles
         Emitter.Step(place, delta, hit());
         var (low, high) = Emitter.Write(main.Room(Emitter.Count), place);
         Vector3 a = new(low.X, low.Y, low.Z), b = new(high.X, high.Y, high.Z);
+        if (sorted) main.Sort(eye());
         main.Show(a, b);
         if (trails is null) return;
         Emitter.WriteTrails(trails.Room(Emitter.TrailCount), place);

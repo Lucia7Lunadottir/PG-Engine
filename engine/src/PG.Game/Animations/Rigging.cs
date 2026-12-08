@@ -60,7 +60,7 @@ public sealed class Rigging(World world)
             if (!part.IsNull) Reach(part, pose, place, back);
         owner.Shapes.Clear();
         foreach (var part in owner.Parts)
-            if (!part.IsNull && part.HasComponent<SpringCollider>()) owner.Shapes.Add(ShapeOf(part, pose, place));
+            if (!part.IsNull && part.HasComponent<SpringCollider>()) owner.Shapes.Add(RigComponents.ShapeOf(part.GetComponent<SpringCollider>(), pose, place, world.PlaceOf(part)));
         foreach (var part in owner.Parts)
             if (!part.IsNull && part.HasComponent<SpringBone>()) Swing(owner, part, pose, place, delta);
     }
@@ -84,15 +84,6 @@ public sealed class Rigging(World world)
     {
         var bones = aim.Bones.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         foreach (var bone in bones) pose.Look(bone, point, -Vector3.UnitZ, aim.Weight / bones.Length, aim.Limit * MathF.PI / 180);
-    }
-
-    private SpringShape ShapeOf(Entity part, BonePose pose, in Matrix4x4 place)
-    {
-        ref readonly var c = ref part.GetComponent<SpringCollider>();
-        int bone = c.Bone.Length > 0 ? pose.Find(c.Bone) : -1;
-        var at = bone >= 0 ? pose.PlaceOf(bone) * place : world.PlaceOf(part);
-        float size = Math.Max(Vector3.TransformNormal(Vector3.UnitX, at).Length(), Math.Max(Vector3.TransformNormal(Vector3.UnitY, at).Length(), Vector3.TransformNormal(Vector3.UnitZ, at).Length()));
-        return new SpringShape(Vector3.Transform(c.Offset, at), Vector3.Transform(c.Offset + c.Tail, at), c.Radius * size);
     }
 
     private void Swing(Owner owner, Entity part, BonePose pose, in Matrix4x4 place, float delta)

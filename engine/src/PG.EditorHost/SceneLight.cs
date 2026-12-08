@@ -72,7 +72,7 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         box.Entity.Transform.UpdateWorldMatrix();
         var size = SceneBaker.SizeOf(box.Settings);
         var low = box.Entity.Transform.WorldMatrix.TranslationVector.ToNumerics() - size / 2;
-        var plan = Cascades.Plan(low, size, Math.Max(.1f, box.Settings.Float("Step", 1)), eye);
+        var plan = Cascades.Plan(low, size, Math.Max(.1f, box.Settings.Float("Step", 1)) * Quality.Now.PlasmaCoarse, eye);
         probes.ShowLive(plan, Math.Max(0, box.Settings.Float("Power", 1)));
         bool edited = changed is not null && now - changed >= Calm;
         bool moved = scene is not null && !Covers(cubes, plan);
@@ -101,7 +101,7 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
     /// <summary>Разложить сцену на цветные кубики: вокруг каждого слоя точек свой набор.</summary>
     private void Build(BakeScene from, Cascade[] plan, ComponentReader c)
     {
-        int rays = (int)Math.Clamp(c.Float("LiveRays", 64), 8, 256), each = (int)Math.Clamp(c.Float("PointsPerFrame", 512), 64, 8192), lag = (int)Math.Clamp(c.Float("Lag", 0), 0, 60);
+        int rays = (int)Math.Clamp(c.Float("LiveRays", 64) / Quality.Now.PlasmaCoarse, 8, 256), each = (int)Math.Clamp(c.Float("PointsPerFrame", 512), 64, 8192), lag = (int)Math.Clamp(c.Float("Lag", 0), 0, 60);
         Task.Run(() =>
         {
             try

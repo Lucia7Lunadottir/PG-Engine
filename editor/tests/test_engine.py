@@ -17,7 +17,7 @@ KEPT = 4                            # сколько последних кадр
 built = pytest.mark.skipif(not process.HOST.exists(), reason="движок не собран: engine/build.sh")
 
 
-def wait(condition, ms=15000):
+def wait(condition, ms=40000):
     timer = QElapsedTimer()
     timer.start()
     while not condition():

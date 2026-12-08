@@ -26,28 +26,34 @@ public sealed class SceneDrawing
     private readonly CalmShadows shadows;
     private readonly Mirrors mirrors;
     private readonly FogView fog;
+    private readonly Upscaler upscaler;
     private readonly ParticleLamps sparks;
-    private readonly bool hidesBehindWalls;
+    private readonly bool inGame;
 
-    /// <summary>hidesBehindWalls — не рисовать тех, кто за стеной.</summary>
-    public SceneDrawing(GraphicsDevice device, Scene scene, AssetLibrary assets, Messages messages, bool hidesBehindWalls)
+    /// <summary>inGame — идёт игра: не рисовать тех, кто за стеной, и увеличивать картинку через FSR.</summary>
+    public SceneDrawing(GraphicsDevice device, Scene scene, AssetLibrary assets, Messages messages, bool inGame)
     {
-        (this.assets, this.messages, this.hidesBehindWalls) = (assets, messages, hidesBehindWalls);
+        (this.assets, this.messages, this.inGame) = (assets, messages, inGame);
         Batches = new ModelBatches(device, scene, assets.Materials.OutlineOf);
         var probes = new ProbeLight(device);
         var live = new LiveLight(device, probes);
         var baked = new LightProbesView(probes, live, assets);
         var primitives = new Primitives(device);
-        lands = new TerrainView(device, assets);
+        Marks = new GroundMarks(device);
+        lands = new TerrainView(device, assets, Marks);
         grass = new GrassView(device, scene, lands);
+        Trees = new TreesView(assets, () => Batches, lands);
         Particles = new ParticleView(device, scene, assets, primitives);
+        Effects = new VfxView(device, scene, assets, primitives, lands);
         View = new SceneView(scene,
         [
             new MeshView(primitives, assets, lods, Batches),
             new LightView(device),
             lands,
             grass,
+            Trees,
             Particles,
+            Effects,
             baked,
             new SkyView(device, probes),
         ]);
@@ -57,6 +63,7 @@ public sealed class SceneDrawing
         Light = new SceneLight(View, assets, lands, new GlowLamps(scene), sparks, baked, probes, live, messages);
 
         Compositor = GraphicsCompositorHelper.CreateDefault(true);
+        Compositor.Game = upscaler = new Upscaler(Compositor.Game);
         occlusion = GpuAnimationFeature.AddTo(Compositor, probes, live);
         var gizmos = new GizmoLayer(device);
         gizmos.AddTo(Compositor);
@@ -76,6 +83,10 @@ public sealed class SceneDrawing
     public SceneLight Light { get; }
     public ModelBatches Batches { get; }
     public ParticleView Particles { get; }
+    public VfxView Effects { get; }
+    public TreesView Trees { get; }
+    public GroundMarks Marks { get; }
+    public TerrainView Lands => lands;
     public GraphicsCompositor Compositor { get; }
 
     /// <summary>Перед каждым кадром. alive — в сцене кто-то движется сам; passed — сколько секунд прошло для частиц.</summary>
@@ -86,13 +97,17 @@ public sealed class SceneDrawing
         lods.Update(eye, camera.VerticalFieldOfView);
         assets.Materials.Tick(time);
         grass.Update();
+        Trees.Update();
+        Particles.Eye = eye.ToNumerics();
         Particles.Update(passed);
+        Effects.Update(passed);
         sparks.Update();
         Light.Follow(alive, eye.ToNumerics());
         fog.Light(Light.Around);
         lands.Update(eye, camera.VerticalFieldOfView, picture.Height);
         faces.Update();
         shadows.Every = alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие
+        shadows.Scale = mirrors.Scale = upscaler.Scale = inGame ? Quality.Now.Scale : 1;         // в редакторе — всегда чётко
         mirrors.Update(camera, aspect, alive);
         if (mirrors.Unfinished) messages.Send(new { type = "again" });
         Batches.Collect(new CameraCone(camera.ViewMatrix, camera.VerticalFieldOfView, aspect, camera.FarClipPlane) { Others = mirrors.Cones });
@@ -108,11 +123,11 @@ public sealed class SceneDrawing
         Quality.Now = quality;
         HideBehindWalls();
         Light.QualityChanged();
-        foreach (var component in (string[])["Light", "Grass", "ParticleSystem"]) View.Refresh(component);
+        foreach (var component in (string[])["Light", "Grass", "ParticleSystem", "VisualEffect"]) View.Refresh(component);
         View.ShowWorld();
     }
 
-    private void HideBehindWalls() => occlusion.Enabled = hidesBehindWalls && Quality.Now.HideBehindWalls;
+    private void HideBehindWalls() => occlusion.Enabled = inGame && Quality.Now.HideBehindWalls;
 
     /// <summary>Тени считаем не каждый кадр.</summary>
     private static CalmShadows Calm(GraphicsCompositor compositor)

@@ -1,0 +1,27 @@
+// FSR 1, вторая половина (RCAS): вернуть резкость. Способ AMD FidelityFX Super Resolution 1.0, лицензия MIT. См. Upscaler.cs.
+shader PgFsrSharp : ImageEffectShader
+{
+    stage float PgSharp;        // 1 — резче всего, 0 — не трогать
+
+    float3 Pixel(float2 off)
+    {
+        return sqrt(saturate(Texture0.SampleLevel(PointSampler, streams.TexCoord + off * Texture0TexelSize.xy, 0).rgb));
+    }
+
+    stage override float4 Shading()
+    {
+        float3 b = Pixel(float2(0, -1));
+        float3 d = Pixel(float2(-1, 0));
+        float3 e = Pixel(float2(0, 0));
+        float3 f = Pixel(float2(1, 0));
+        float3 h = Pixel(float2(0, 1));
+        float3 low = min(min(b, d), min(f, h));
+        float3 high = max(max(b, d), max(f, h));
+        float3 down = min(low, e) / max(4 * high, 0.0001f);
+        float3 up = (1 - max(high, e)) / min(4 * low - 4, -0.0001f);
+        float3 each = max(-down, up);
+        float lobe = max(-0.1875f, min(max(each.r, max(each.g, each.b)), 0)) * PgSharp;
+        float3 color = saturate((lobe * (b + d + f + h) + e) / (4 * lobe + 1));
+        return float4(color * color, 1);
+    }
+};

@@ -59,6 +59,9 @@ internal sealed class Body(ulong id, Entity entity, Motion motion, Vector3 offse
     public readonly Entity Entity = entity;
     public readonly int EntityId = entity.Id;
     public readonly Motion Motion = motion;
+
+    /// <summary>Форма куска земли в памяти физики; 0 — не земля.</summary>
+    public nint Field;
     /// <summary>В прошлый раз тело вели: если больше не ведут, его надо остановить.</summary>
     public bool Driven;
     public Vector3 Position, Velocity;

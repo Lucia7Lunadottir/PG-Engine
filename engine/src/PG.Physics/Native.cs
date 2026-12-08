@@ -17,10 +17,12 @@ internal static unsafe partial class Native
         public Vector3 Velocity, Size, Center;
         public float Mass, Friction, Bounce, Gravity;
         public float* Heights;
-        public int Count;
+        public int CountX, CountZ;
         public ulong Layer, CollidesWith;
         public nint Solid;
         public Vector3 Scale;
+        public float Low, High;
+        public nint Field;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -54,6 +56,7 @@ internal static unsafe partial class Native
     [LibraryImport(Library)] public static partial int pg_broken(nint world, int* result, int max);
     [LibraryImport(Library)] public static partial nint pg_mesh_create(Vector3* points, int count, int* indices, int triangles);
     [LibraryImport(Library)] public static partial void pg_mesh_destroy(nint mesh);
+    [LibraryImport(Library)] public static partial void pg_field_destroy(nint field);
     [LibraryImport(Library)] public static partial nint pg_hull_create(Vector3* points, int count);
     [LibraryImport(Library)] public static partial void pg_hull_destroy(nint hull);
     [LibraryImport(Library)] public static partial int pg_hull_lines(nint hull, Vector3* to, int max);

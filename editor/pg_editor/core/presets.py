@@ -30,6 +30,7 @@ GROUPS = {
     },
     "world": {
         "terrain": ("Terrain", {"Terrain": {}}),
+        "trees": ("Trees", {"Trees": {}}),
         "door": ("Door", {"Transform": {"Position": [0, 1, 0], "Scale": [1, 2, 0.1]}, "MeshRenderer": {"Mesh": "Cube", "Color": "#a8794f"}, "Collider": {}, "Door": {}}),
         "nav_mesh": ("Navigation", {"NavMesh": {}}),
         "tree": ("Tree", {"MeshRenderer": {"Mesh": "Tree", "Color": "#5fa36a"}, "ShadowProxy": {"Shape": "Tree"}}),
@@ -59,6 +60,7 @@ GROUPS = {
         "hero1": _hero("FirstPersonMovement"),
         "walker": ("Walker", {"MeshRenderer": {"Mesh": "Pony", "Color": "#c9822f"}, "NavAgent": {}}),
         "particles": ("Particles", {"ParticleSystem": {}}),
+        "vfx": ("Visual Effect", {"VisualEffect": {}}),
         "crowd": ("Crowd", {"Crowd": {}, "MeshRenderer": {"Mesh": "Pony"}, "VatAnimation": {}}),
     },
 }

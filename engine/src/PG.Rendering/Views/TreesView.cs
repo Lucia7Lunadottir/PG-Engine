@@ -1,0 +1,91 @@
+using PG.Core;
+using PG.Core.Terrains;
+using PG.Rendering.Animation;
+using PG.Rendering.Assets;
+using Stride.Core;
+using Stride.Core.Mathematics;
+using Stride.Engine;
+
+namespace PG.Rendering.Views;
+
+/// <summary>Отметка на объекте: здесь посажен лес.</summary>
+public sealed class TreeMark : EntityComponent
+{
+    /// <summary>Пустой конструктор требует Stride.</summary>
+    public TreeMark() { }
+
+    internal TreeMark(ResidentSet? set, List<TreePlace> places, float sink) => (Set, Places, Sink) = (set, places, sink);
+
+    [DataMemberIgnore] internal ResidentSet? Set { get; }
+    /// <summary>На сколько метров ствол уходит в землю.</summary>
+    [DataMemberIgnore] public float Sink { get; }
+    [DataMemberIgnore] internal Vector3 At;
+    [DataMemberIgnore] internal int Land = -1;
+
+    /// <summary>Деревья. Меняешь — позови Changed.</summary>
+    [DataMemberIgnore] public List<TreePlace> Places { get; } = [];
+
+    public void Changed() => Land = -1;
+}
+
+/// <summary>Компонент Trees: сколько угодно копий одной модели на земле. Кого рисовать, решает видеокарта.</summary>
+public sealed class TreesView(AssetLibrary assets, Func<ModelBatches> batches, TerrainView lands) : IComponentView
+{
+    private readonly List<TreeMark> live = [];
+
+    public string Component => "Trees";
+
+    public void Show(Entity entity, ComponentReader c)
+    {
+        var (name, material) = (c.Text("Model", ""), c.Text("Material", ""));
+        var set = assets.Model(name) is { Poses: not null } file ? batches().Instances(file, assets.MaterialsOf(name, file, material), c.Bool("Shadows", true)) : null;
+        var mark = new TreeMark(set, TreeData.Read(c.Text("Places", "")), c.Float("Sink", 0));
+        entity.Add(mark);
+        live.Add(mark);
+    }
+
+    /// <summary>Где стоит дерево в мире: на земле, а где её нет — на высоте самого объекта.</summary>
+    public System.Numerics.Vector3 PlaceOf(Entity entity, in TreePlace tree, float sink)
+    {
+        var at = entity.Transform.WorldMatrix.TranslationVector;
+        float x = at.X + tree.X, z = at.Z + tree.Z;
+        return new(x, (lands.HeightAt(x, z) ?? at.Y) - sink * tree.Scale, z);
+    }
+
+    /// <summary>Перед кадром.</summary>
+    public void Update()
+    {
+        for (int i = live.Count - 1; i >= 0; i--)
+        {
+            var mark = live[i];
+            if (mark.Entity is not { } entity)
+            {
+                mark.Set?.Dispose();
+                live.RemoveAt(i);
+                continue;
+            }
+            if (mark.Set is not { } set) continue;
+            entity.Transform.UpdateWorldMatrix();
+            var at = entity.Transform.WorldMatrix.TranslationVector;
+            bool shown = entity.InScene();
+            int now = shown ? lands.Version : -2;
+            if (mark.Land != now || mark.At != at)
+            {
+                (mark.Land, mark.At) = (now, at);
+                Plant(set, entity, mark, shown);
+            }
+            set.Refresh();
+        }
+    }
+
+    private void Plant(ResidentSet set, Entity entity, TreeMark mark, bool shown)
+    {
+        var all = new MeshInstance[shown ? mark.Places.Count : 0];
+        for (int i = 0; i < all.Length; i++)
+        {
+            var tree = mark.Places[i];
+            all[i] = new MeshInstance(PlaceOf(entity, tree, mark.Sink)) { Rotation = System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitY, tree.Turn), Scale = new System.Numerics.Vector3(tree.Scale) };
+        }
+        set.Replace(all, all.Length);
+    }
+}

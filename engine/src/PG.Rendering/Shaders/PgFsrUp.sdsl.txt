@@ -1,0 +1,77 @@
+// FSR 1, первая половина (EASU): увеличить картинку, не размывая края. Способ AMD FidelityFX Super Resolution 1.0, лицензия MIT. См. Upscaler.cs.
+shader PgFsrUp : ImageEffectShader
+{
+    // способ ждёт цвет, каким его видит глаз, а не линейный: корень — почти то же самое
+    float3 Pixel(float2 at)
+    {
+        return sqrt(saturate(Texture0.SampleLevel(PointSampler, (at + 0.5f) * Texture0TexelSize.xy, 0).rgb));
+    }
+
+    float Bright(float3 c)
+    {
+        return c.b * 0.5f + c.r * 0.5f + c.g;
+    }
+
+    // куда идёт край и насколько он резок; a — сверху, b — слева, c — середина, d — справа, e — снизу
+    float3 Edge(float w, float a, float b, float c, float d, float e)
+    {
+        float x = d - b;
+        float y = e - a;
+        float longX = saturate(abs(x) / max(max(abs(d - c), abs(c - b)), 0.00001f));
+        float longY = saturate(abs(y) / max(max(abs(e - c), abs(c - a)), 0.00001f));
+        return float3(x, y, longX * longX + longY * longY) * w;
+    }
+
+    // одна точка; в последнем числе — её вес
+    float4 Tap(float2 off, float2 dir, float2 wide, float lobe, float edge, float3 c)
+    {
+        float2 v = float2(dot(off, dir), dot(off, float2(-dir.y, dir.x))) * wide;
+        float far = min(dot(v, v), edge);
+        float hill = 0.4f * far - 1;
+        float window = lobe * far - 1;
+        hill = 1.5625f * hill * hill - 0.5625f;
+        float w = hill * window * window;
+        return float4(c * w, w);
+    }
+
+    stage override float4 Shading()
+    {
+        float2 place = streams.TexCoord / Texture0TexelSize.xy - 0.5f;
+        float2 fp = floor(place);
+        float2 p = place - fp;
+        float3 b = Pixel(fp + float2(0, -1));
+        float3 c = Pixel(fp + float2(1, -1));
+        float3 e = Pixel(fp + float2(-1, 0));
+        float3 f = Pixel(fp);
+        float3 g = Pixel(fp + float2(1, 0));
+        float3 h = Pixel(fp + float2(2, 0));
+        float3 i = Pixel(fp + float2(-1, 1));
+        float3 j = Pixel(fp + float2(0, 1));
+        float3 k = Pixel(fp + float2(1, 1));
+        float3 l = Pixel(fp + float2(2, 1));
+        float3 n = Pixel(fp + float2(0, 2));
+        float3 o = Pixel(fp + float2(1, 2));
+        float bl = Bright(b); float cl = Bright(c); float el = Bright(e); float fl = Bright(f); float gl = Bright(g); float hl = Bright(h);
+        float il = Bright(i); float jl = Bright(j); float kl = Bright(k); float ll = Bright(l); float nl = Bright(n); float ol = Bright(o);
+        float3 edge = Edge((1 - p.x) * (1 - p.y), bl, el, fl, gl, jl) + Edge(p.x * (1 - p.y), cl, fl, gl, hl, kl)
+                    + Edge((1 - p.x) * p.y, fl, il, jl, kl, nl) + Edge(p.x * p.y, gl, jl, kl, ll, ol);
+        float2 dir = edge.xy;
+        float size = dot(dir, dir);
+        dir = size < 0.00003f ? float2(1, 0) : dir / sqrt(size);
+        float len = edge.z * 0.5f;
+        len *= len;
+        float stretch = 1.0f / max(abs(dir.x), abs(dir.y));
+        float2 wide = float2(1 + (stretch - 1) * len, 1 - 0.5f * len);
+        float lobe = 0.5f - 0.29f * len;
+        float most = 1.0f / lobe;
+        float4 sum = Tap(float2(0, -1) - p, dir, wide, lobe, most, b) + Tap(float2(1, -1) - p, dir, wide, lobe, most, c)
+                   + Tap(float2(-1, 0) - p, dir, wide, lobe, most, e) + Tap(float2(0, 0) - p, dir, wide, lobe, most, f)
+                   + Tap(float2(1, 0) - p, dir, wide, lobe, most, g) + Tap(float2(2, 0) - p, dir, wide, lobe, most, h)
+                   + Tap(float2(-1, 1) - p, dir, wide, lobe, most, i) + Tap(float2(0, 1) - p, dir, wide, lobe, most, j)
+                   + Tap(float2(1, 1) - p, dir, wide, lobe, most, k) + Tap(float2(2, 1) - p, dir, wide, lobe, most, l)
+                   + Tap(float2(0, 2) - p, dir, wide, lobe, most, n) + Tap(float2(1, 2) - p, dir, wide, lobe, most, o);
+        // не ярче и не темнее четырёх соседей: иначе вокруг краёв появились бы ореолы
+        float3 color = clamp(sum.rgb / sum.w, min(min(f, g), min(j, k)), max(max(f, g), max(j, k)));
+        return float4(color * color, 1);
+    }
+};

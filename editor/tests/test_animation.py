@@ -8,7 +8,7 @@ from PyQt6.QtGui import QDropEvent
 
 from pg_editor.core import clips, glb, presets
 from test_assets import blender
-from test_engine import built, wait
+from test_engine import built, real, shoot, wait                  # noqa: F401
 from test_play import errors, game, pause, play                  # noqa: F401
 from test_tools import place
 
@@ -247,3 +247,26 @@ def test_ik_components(game, tmp_path, pole, component, fields):     # noqa: F81
     changed = sum(before.pixelColor(x, y) != win.game_view.image.pixelColor(x, y) for x in range(0, before.width(), 8) for y in range(0, before.height(), 8))
     assert (changed > 8) == (component == "AimIK"), changed
     assert not errors(win), errors(win)
+
+
+@blender
+@built
+def test_spring_parts_are_shown_when_selected(real, tmp_path, pole):     # noqa: F811
+    """Выделили столб с цепочкой и шаром: видны голубые и оранжевые линии. Выделение сняли — нет."""
+    from pg_editor.scene.camera import OrbitCamera
+    shutil.copy(pole, tmp_path / "Pole.glb")
+    real.open_project(tmp_path)
+    item = presets.make(real.doc, "model")
+    item["components"]["MeshRenderer"]["Model"] = "Pole.glb"
+    item["components"]["SpringBone"] = {"Bones": "Bone"}
+    item["components"]["SpringCollider"] = {"Bone": "Bone", "Radius": 1.0}
+    real.doc.reset({"scene": {"p": item}})
+
+    def colors(chosen):
+        real.doc.select("scene", chosen)
+        image = shoot(real, OrbitCamera(), 4)
+        all_ = [image.pixelColor(x, y) for x in range(0, 400) for y in range(0, 300)]
+        return sum(c.red() > 200 and 60 < c.green() < 190 and c.blue() < 120 for c in all_)
+    assert colors([]) < 5
+    assert colors(["p"]) > 40
+    assert colors([]) < 5

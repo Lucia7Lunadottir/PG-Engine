@@ -14,6 +14,9 @@ public static class PgTerrainColorKeys
     public static readonly ValueParameterKey<Vector4> Tint1 = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Tint2 = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Tint3 = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Soft = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> TrackArea = ParameterKeys.NewValue<Vector4>();
+    public static readonly ObjectParameterKey<Texture> Tracks = ParameterKeys.NewObject<Texture>();
     public static readonly ObjectParameterKey<Texture> Picture0 = ParameterKeys.NewObject<Texture>();
     public static readonly ObjectParameterKey<Texture> Picture1 = ParameterKeys.NewObject<Texture>();
     public static readonly ObjectParameterKey<Texture> Picture2 = ParameterKeys.NewObject<Texture>();
@@ -40,8 +43,15 @@ public sealed class TerrainMaterial(GraphicsDevice device)
     });
 
     /// <summary>Показать слои из компонента Terrain.</summary>
-    public void Show(ComponentReader c, Func<string, Texture?> find)
+    /// <remarks>tracks — следы вокруг камеры.</remarks>
+    public void Show(ComponentReader c, Func<string, Texture?> find, Texture tracks)
     {
+        foreach (var pass in Material.Passes)
+        {
+            pass.Parameters.Set(PgTerrainColorKeys.Soft, new Vector4(Soft(c, 1), Soft(c, 2), Soft(c, 3), Soft(c, 4)));
+            pass.Parameters.Set(PgTerrainColorKeys.TrackArea, new Vector4(PG.Core.Terrains.TrackMap.Area, PG.Core.Terrains.TrackMap.Cell, 0, 0));
+            pass.Parameters.Set(PgTerrainColorKeys.Tracks, tracks);
+        }
         for (int i = 0; i < TerrainData.Layers; i++)
         {
             var color = c.Color($"Layer{i + 1}", new(.4f, .6f, .3f));
@@ -53,4 +63,6 @@ public sealed class TerrainMaterial(GraphicsDevice device)
             }
         }
     }
+
+    private static float Soft(ComponentReader c, int layer) => Math.Clamp(c.Float($"Softness{layer}", 0), 0, 1);
 }

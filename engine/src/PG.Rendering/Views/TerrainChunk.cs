@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using PG.Core.Terrains;
 using Stride.Core.Mathematics;
 using Stride.Graphics;
 using Stride.Rendering;
@@ -7,11 +8,15 @@ using Buffer = Stride.Graphics.Buffer;
 namespace PG.Rendering.Views;
 
 /// <summary>Высоты и цвета всей земли: по ним строятся куски.</summary>
-public sealed record TerrainGrid(int Side, float Size, float[] Heights, Color[] Colors)
+/// <remarks>Version меняется, когда землю копают в игре: сами массивы остаются теми же.</remarks>
+public sealed record TerrainGrid(int Side, float Size, float[] Heights, Color[] Colors, int Version = 0)
 {
     public float Step => Size / (Side - 1);
 
-    public float At(int x, int z) => Heights[Math.Clamp(z, 0, Side - 1) * Side + Math.Clamp(x, 0, Side - 1)];
+    /// <summary>Высоты за краем: их знает соседняя земля. Без неё свет на стыке двух земель ломался бы.</summary>
+    public Func<int, int, float?>? Outside { get; set; }
+
+    public float At(int x, int z) => ((uint)x >= (uint)Side || (uint)z >= (uint)Side) && Outside?.Invoke(x, z) is { } there ? there : Heights[Math.Clamp(z, 0, Side - 1) * Side + Math.Clamp(x, 0, Side - 1)];
 }
 
 /// <summary>Квадрат земли 64×64 клетки. Вершины одни, а подробность — это какую часть общего списка треугольников рисовать.</summary>
@@ -27,6 +32,9 @@ public sealed class TerrainChunk(int left, int top) : IDisposable
         VertexElement.Position<Vector3>(), VertexElement.Normal<Vector3>(), VertexElement.Color<Color>());
     private static readonly (int Start, int Count)[] Ranges = new (int, int)[Levels];
     private static readonly ushort[] Triangles = AllTriangles();
+
+    /// <summary>Какие точки земли в этом куске; соседние тоже: от них зависит свет на границе.</summary>
+    public LandArea Area => new(left - 1, top - 1, left + Cells + 1, top + Cells + 1);
 
     private readonly Vertex[] vertices = new Vertex[Row * Row + 4 * Row];
     private readonly float[] errors = new float[Levels];
@@ -79,16 +87,34 @@ public sealed class TerrainChunk(int left, int top) : IDisposable
         return worst;
     }
 
-    public void Upload(GraphicsDevice device, Buffer indices)
+    /// <summary>Землю копнули в игре: та же сетка, новые вершины.</summary>
+    public void Refresh(GraphicsDevice device)
     {
-        buffer?.Dispose();
+        if (Mesh is null) return;
+        var old = buffer;
         buffer = Buffer.Vertex.New(device, vertices);
+        Mesh.Draw.VertexBuffers[0] = new VertexBufferBinding(buffer, Layout, vertices.Length);
+        var box = Box();
+        (Mesh.BoundingBox, Mesh.BoundingSphere) = (box, BoundingSphere.FromBox(box));
+        old?.Dispose();
+    }
+
+    private BoundingBox Box()
+    {
         var box = BoundingBox.Empty;
         foreach (var v in vertices)
         {
             box.Minimum = Vector3.Min(box.Minimum, v.Position);
             box.Maximum = Vector3.Max(box.Maximum, v.Position);
         }
+        return box;
+    }
+
+    public void Upload(GraphicsDevice device, Buffer indices)
+    {
+        buffer?.Dispose();
+        buffer = Buffer.Vertex.New(device, vertices);
+        var box = Box();
         Mesh = new Mesh
         {
             Draw = new MeshDraw

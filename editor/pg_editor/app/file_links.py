@@ -8,5 +8,8 @@ class FileLinks(QObject):
         window.files.material_requested.connect(window.assets.new_material)
         window.files.data_requested.connect(window.assets.new_data)
         window.assets.made.connect(window.files.rename)         # новый файл сразу ждёт имени
-        window.shaders.made.connect(window.files.rename)
-        window.renames.moved_file.connect(window.shaders.renamed)
+        for graphs, opened, wanted in ((window.shaders, window.files.open_shader, window.files.shader_requested), (window.effects, window.files.open_vfx, window.files.vfx_requested)):
+            opened.connect(graphs.open)
+            wanted.connect(graphs.new)
+            graphs.made.connect(window.files.rename)
+            window.renames.moved_file.connect(graphs.renamed)

@@ -48,7 +48,7 @@ public sealed class CalmShadows(ShadowMapRenderer inner) : IShadowMapRenderer
         if (fresh)
         {
             clock.Restart();
-            inner.Collect(context, datas);
+            CollectFull(context, datas);
             kept.Clear();
             if (main is not null && datas.TryGetValue(main, out var found))
                 foreach (var (light, map) in found.RenderLightsWithShadows)
@@ -65,6 +65,20 @@ public sealed class CalmShadows(ShadowMapRenderer inner) : IShadowMapRenderer
                 if (kept.TryGetValue(light, out var map)) data.RenderLightsWithShadows[light] = map;
         }
     }
+
+    /// <summary>Размер карты теней Stride берёт от размера картинки. Маленькой картинке (FSR, маленькое окно) досталась бы грубая карта, и по полу пошла бы рябь.</summary>
+    private void CollectFull(RenderContext context, Datas datas)
+    {
+        var size = main?.ViewSize ?? Vector2.One;
+        if (main is not null) main.ViewSize = size * Math.Max(1 / Scale, LeastView / Math.Max(size.X, size.Y));
+        inner.Collect(context, datas);
+        if (main is not null) main.ViewSize = size;
+    }
+
+    private const float LeastView = 1000;
+
+    /// <summary>Какую часть экрана рисует игра.</summary>
+    public float Scale { get; set; } = 1;
 
     /// <summary>
     /// Наш шейдер ShadowMapReceiverDirectional выбирает каскад по месту в мире, а не по глубине: она у отражений своя. Для этого ему нужны середины каскадов на карте.

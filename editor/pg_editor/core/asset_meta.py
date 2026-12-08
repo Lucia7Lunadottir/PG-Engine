@@ -10,7 +10,7 @@ import uuid
 from .document import write_file
 
 SUFFIX = ".meta"
-LINKING = (".pgscene", ".pgprefab", ".pgdata", ".pgmat", ".pgshader", ".pgcontroller", ".meta")       # где бывают ссылки на другие файлы
+LINKING = (".pgscene", ".pgprefab", ".pgdata", ".pgmat", ".pgshader", ".pgvfx", ".pgcontroller", ".meta")       # где бывают ссылки на другие файлы
 
 
 def path_of(asset):

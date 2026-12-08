@@ -21,7 +21,7 @@ public sealed partial class PlayGame
             physics?.Update(ids[i]);
             animators?.Update(ids[i]);
         }
-        if (others is not null) FindCamera();
+        if (others is not null) cameras?.Find();
     }
 
     /// <summary>Код игры включил или выключил объект вместе с детьми. Выключенный не исчезает: его числа ждут, как в Unity.</summary>
@@ -36,7 +36,7 @@ public sealed partial class PlayGame
             physics?.Switch(one, active);
             if (SceneView.Records.All[one].Components.ContainsKey(Animators.Name)) animators?.Update(one);
         }
-        FindCamera();
+        cameras?.Find();
     }
 
     /// <summary>Код игры попросил копии префабов.</summary>
@@ -95,7 +95,7 @@ public sealed partial class PlayGame
         nav?.Changed();
         physics?.UpdateAll(ids);
         foreach (var id in ids) animators?.Update(id);
-        FindCamera();
+        cameras?.Find();
         clock.Restart();            // долгая загрузка — не повод миру прыгнуть вперёд
     }
 }

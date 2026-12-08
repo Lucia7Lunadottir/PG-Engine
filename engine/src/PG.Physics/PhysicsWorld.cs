@@ -39,11 +39,25 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
     public void Add(Entity entity, BodySetup setup, Vector3 position, Quaternion rotation)
     {
         Remove(entity);
-        if (!free.TryPop(out int place))
+        if (setup is { Shape: Shape.Land, Heights: not null })
         {
-            place = bodies.Count;
-            bodies.Add(null);
+            AddLand(entity, setup, position);
+            return;
         }
+        int place = byEntity[entity.Id] = NewPlace();
+        Make(place, entity, setup, Describe(place, setup, position, rotation));
+        if (setup.Motion == Motion.Dynamic && !entity.HasComponent<Velocity>()) entity.AddComponent(new Velocity());
+    }
+
+    private int NewPlace()
+    {
+        if (free.TryPop(out int place)) return place;
+        bodies.Add(null);
+        return bodies.Count - 1;
+    }
+
+    private Native.BodyDesc Describe(int place, BodySetup setup, Vector3 position, Quaternion rotation)
+    {
         var desc = new Native.BodyDesc
         {
             Motion = (int)setup.Motion, Shape = (int)setup.Shape, Sensor = setup.Sensor ? 1 : 0, LockRotation = setup.LockRotation ? 1 : 0,
@@ -53,28 +67,24 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
             Mass = Math.Max(.001f, setup.Mass), Friction = Math.Max(0f, setup.Friction), Bounce = Math.Clamp(setup.Bounce, 0f, 1f), Gravity = setup.Gravity,
             Layer = setup.Layer, CollidesWith = setup.CollidesWith,
         };
-        if (setup.Solid is { } solid)
-        {
-            desc.Solid = solids.Get(solid, setup.Motion == Motion.Static && !setup.Sensor);
-            desc.Scale = setup.SolidScale;
-            if (desc.Solid == 0) desc.Shape = (int)Shape.Box;
-        }
-        ulong id;
-        fixed (float* heights = setup.Heights)
-        {
-            desc.Heights = heights;
-            desc.Count = setup.Heights is null ? 0 : (int)Math.Sqrt(setup.Heights.Length);
-            id = Native.pg_body_create(world, &desc);
-        }
-        byEntity[entity.Id] = place;
+        if (setup.Solid is not { } solid) return desc;
+        desc.Solid = solids.Get(solid, setup.Motion == Motion.Static && !setup.Sensor);
+        desc.Scale = setup.SolidScale;
+        if (desc.Solid == 0) desc.Shape = (int)Shape.Box;
+        return desc;
+    }
+
+    private void Make(int place, Entity entity, BodySetup setup, Native.BodyDesc desc)
+    {
+        ulong id = Native.pg_body_create(world, &desc);
         // сравнивать будем с тем, что сейчас записано в объекте, иначе первый же кадр «поправит» тело не туда
         var now = entity.GetComponent<Transform>();
-        bodies[place] = new Body(id, entity, setup.Motion, setup.Offset, setup.Follows) { CollidesWith = setup.CollidesWith, Home = setup.Home, Position = now.Position, Rotation = now.Rotation };
-        if (setup.Motion == Motion.Dynamic && !entity.HasComponent<Velocity>()) entity.AddComponent(new Velocity());
+        bodies[place] = new Body(id, entity, setup.Motion, setup.Offset, setup.Follows) { CollidesWith = setup.CollidesWith, Home = setup.Home, Position = now.Position, Rotation = now.Rotation, Field = desc.Field };
     }
 
     public void Remove(Entity entity)
     {
+        RemoveExtra(entity);
         if (!byEntity.Remove(entity.Id, out int index)) return;
         Forget(index);
     }
@@ -149,9 +159,15 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
         if (bodies[index] is not { } body) return;
         joints.Remove(body.EntityId);       // само соединение физика уберёт вместе с телом
         contacts.Forget(index);
-        Native.pg_body_destroy(body.Id);
+        Destroy(body);
         bodies[index] = null;
         freed.Add(index);
+    }
+
+    private static void Destroy(Body body)
+    {
+        Native.pg_body_destroy(body.Id);
+        if (body.Field != 0) Native.pg_field_destroy(body.Field);
     }
 
     private Body? BodyOf(int index) => index >= 0 && index < bodies.Count ? bodies[index] : null;
@@ -166,6 +182,8 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
             {
                 // номер удалённого объекта мог достаться новому
                 if (byEntity.TryGetValue(body.EntityId, out int own) && own == i) byEntity.Remove(body.EntityId);
+                lands.Remove(body.EntityId);
+                groves.Remove(body.EntityId);
                 Forget(i);
                 continue;
             }
@@ -258,6 +276,8 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
     public void Dispose()
     {
         lock (Worlds) Native.pg_destroy(world);
+        foreach (var body in bodies)
+            if (body is { Field: not 0 }) Native.pg_field_destroy(body.Field);
         solids.Free();
     }
 }

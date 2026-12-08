@@ -1,21 +1,22 @@
 """Лепка и покраска ландшафта. Весь мазок — одна отмена."""
 import itertools
 
-from PyQt6.QtGui import QPen
+from PyQt6.QtGui import QPen, QVector3D
 
-from ...core import ground, terrain
+from ...core import ground, neighbors, presets, terrain
 from ...core.schema import Field
 from ...kit import qt
 from ..drawers import circle
 from .base import Tool
 
+NEIGHBOR = "Neighbor"              # не кисть: поставить рядом ещё один ландшафт
 INVERSE = {"Raise": "Lower", "Lower": "Raise"}
 _stroke = itertools.count(1)
 
 
 class TerrainTool(Tool):
     name, shortcut = "terrain", "T"
-    options = (Field("Brush", "enum", "Raise", options=tuple(terrain.BRUSHES)),
+    options = (Field("Brush", "enum", "Raise", options=(*terrain.BRUSHES, NEIGHBOR)),
                Field("Radius", "float", 8.0, min=.5, max=500), Field("Strength", "float", .3, min=.01, max=10),
                Field("Layer", "int", 2, min=1, max=terrain.LAYERS))
 
@@ -33,6 +34,8 @@ class TerrainTool(Tool):
 
     def press(self, pos, additive):
         point = self.ctx.ground(pos, snap=False)
+        if self.values["Brush"] == NEIGHBOR:
+            return self._grow(point)
         self.target_id = self._choose(point) if point is not None else None
         if self.target_id is None:
             return
@@ -46,14 +49,27 @@ class TerrainTool(Tool):
         self.cursor = self.ctx.ground(pos, snap=False)
         if self.cursor is None or self.target_id not in self.ctx.scene:
             return
-        item = self.ctx.doc.copy("scene", self.target_id)
-        parts = item["components"]
-        land = ground.terrains(self.ctx.scene).get(self.target_id)
-        if land is None:
+        radius, changed = self.values["Radius"], {}
+        lands = ground.terrains(self.ctx.scene)
+        for i, land in lands.items():           # у края кисть задевает и соседа
+            own = i == self.target_id or self.target_id in lands and neighbors.side_of(lands[self.target_id], land)
+            if own and max(abs(self.cursor.x() - land.center.x()), abs(self.cursor.z() - land.center.z())) <= land.size / 2 + radius:
+                values = self.ctx.scene[i]["components"]["Terrain"]
+                changed[i] = terrain.brushed(values, land, self.brush, self.cursor, radius, self.values["Strength"], self.level, self.values["Layer"] - 1)
+        if not changed:
             return
-        parts["Terrain"] = terrain.brushed(parts["Terrain"], land, self.brush, self.cursor, self.values["Radius"],
-                                           self.values["Strength"], self.level, self.values["Layer"] - 1)
-        self.ctx.doc.edit("tool.terrain", "scene", {self.target_id: item}, self.merge)
+        items = {}
+        for i, values in neighbors.welded(self.ctx.scene, changed).items():
+            items[i] = self.ctx.doc.copy("scene", i)
+            items[i]["components"]["Terrain"] = values
+        self.ctx.doc.edit("tool.terrain", "scene", items, self.merge)
+
+    def _grow(self, point):
+        """Новый ландшафт там, куда щёлкнули, вплотную к соседнему."""
+        place = neighbors.free_place(self.ctx.scene, point) if point is not None else None
+        if place:
+            record = neighbors.made(self.ctx.scene, *place)
+            presets.add(self.ctx.doc, {**record, "order": self.ctx.doc.next_order("scene")})
 
     def release(self, _pos):
         self.target_id = None
@@ -62,7 +78,13 @@ class TerrainTool(Tool):
         self.cursor = self.target_id = None
 
     def paint(self, p):
-        if self.cursor is not None:
+        if self.cursor is not None and self.values["Brush"] != NEIGHBOR:
             p.setPen(QPen(qt.theme_color("accent"), 2.5))
             for line in self.ctx.projector().polyline(self.ctx.draped(circle(self.cursor, self.values["Radius"]))):
+                p.drawLine(*line)
+        elif self.cursor is not None and (place := neighbors.free_place(self.ctx.scene, self.cursor)):
+            p.setPen(QPen(qt.theme_color("accent"), 2.5))
+            (x, y, z), half = place[1], ground.terrains(self.ctx.scene)[place[0]].size / 2
+            corners = [QVector3D(x + dx * half, y, z + dz * half) for dx, dz in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]
+            for line in self.ctx.projector().polyline(corners):
                 p.drawLine(*line)

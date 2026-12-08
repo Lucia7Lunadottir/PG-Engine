@@ -27,6 +27,18 @@ public sealed class ScenePhysics(World world, SceneView view)
             if (new ComponentReader(record.Components["Joint"]).Text("Connected", "") == id) Connect(other);
     }
 
+    /// <summary>Землю копнули в игре.</summary>
+    public void Reshape(string id, float[] heights, PG.Core.Terrains.LandArea area)
+    {
+        if (world.Find(id) is { } entity) physics.Reshape(entity, heights, area.X0, area.Z0, area.X1, area.Z1);
+    }
+
+    /// <summary>Стволы леса.</summary>
+    public void Grow(string id, BodySetup trunk, IReadOnlyList<System.Numerics.Vector3> places)
+    {
+        if (world.Find(id) is { IsNull: false } entity) physics.SetMany(entity, trunk, places);
+    }
+
     /// <summary>Объект включили или выключили: выключенного физика не замечает.</summary>
     public void Switch(string id, bool on)
     {
