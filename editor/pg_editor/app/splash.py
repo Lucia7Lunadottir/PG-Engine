@@ -1,0 +1,127 @@
+"""Заставка при запуске: лого, что сейчас грузится, золотая полоса."""
+import math
+
+from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer
+from PyQt6.QtGui import QColor, QFont, QGuiApplication, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QRadialGradient
+from PyQt6.QtWidgets import QApplication, QWidget
+
+from ..kit import ROOT, tr
+
+LOGO = ROOT.parents[1] / "Logo.png"
+WIDTH, HEIGHT, EDGE = 680, 400, 18
+DARK, DEEP, PURPLE, GOLD = QColor("#1b0f33"), QColor("#2f1a5c"), QColor("#8244c5"), QColor("#ffd000")
+LONGEST = 15000                 # мс: дольше движок не ждём, редактор нужнее
+
+
+def app_icon():
+    return QIcon(str(LOGO))
+
+
+def hexagon(x, y, size):
+    """Как на лого: остриём вверх."""
+    return QPolygonF([QPointF(x + size * math.sin(math.radians(60 * n)), y - size * math.cos(math.radians(60 * n))) for n in range(6)])
+
+
+class Splash(QWidget):
+    def __init__(self):
+        super().__init__(None, Qt.WindowType.SplashScreen | Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setFixedSize(WIDTH, HEIGHT)
+        self.part, self.shown, self.text, self.logo, self.window_, self.ready = 0.0, 0.0, "", QPixmap(str(LOGO)), None, False
+        if screen := QGuiApplication.primaryScreen():
+            self.move(screen.geometry().center() - self.rect().center())
+        self.timer = QTimer(self)
+        self.timer.setInterval(16)
+        self.timer.timeout.connect(self._flow)
+        self.timer.start()
+
+    def step(self, part, key):
+        """Дошли до этой доли; key — что делаем дальше."""
+        self.part, self.text = part, str(tr(key))
+        self.shown = max(self.shown, part - .12)        # пока идёт тяжёлая работа, таймер молчит
+        self.repaint()
+        QApplication.processEvents()
+
+    def _flow(self):
+        """Полоса догоняет плавно."""
+        if abs(self.part - self.shown) > .001:
+            self.shown += (self.part - self.shown) * .12
+            self.update()
+
+    # --- когда открыть окно --------------------------------------------------------------
+    def wait_for(self, window):
+        """Показать окно, когда движок готов или его не будет вовсе."""
+        self.window_, engine = window, window.engine
+        if engine is None or engine.alive or not engine.host.exists():
+            return self.finish()
+        engine.ready.connect(lambda _device: self.finish())
+        engine.lost.connect(lambda _key: self.finish())
+        QTimer.singleShot(LONGEST, self.finish)
+
+    def finish(self):
+        if self.ready:
+            return
+        self.ready = True
+        self.timer.stop()
+        self.window_.show()
+        self.window_.raise_()
+        self.close()
+        self.deleteLater()
+
+    # --- картинка ---------------------------------------------------------------------------
+    def paintEvent(self, _event):
+        p = QPainter(self)
+        p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+        shape = QPainterPath()
+        shape.addRoundedRect(QRectF(self.rect()), EDGE, EDGE)
+        p.setClipPath(shape)
+        self._background(p)
+        p.drawPixmap(QRectF(64, 96, 168, 168).toRect(), self.logo)
+        self._words(p)
+        self._bar(p)
+
+    def _background(self, p):
+        fill = QLinearGradient(0, 0, WIDTH, HEIGHT)
+        fill.setColorAt(0, DEEP)
+        fill.setColorAt(1, DARK)
+        p.fillRect(self.rect(), fill)
+        glow = QRadialGradient(148, 180, 300)
+        glow.setColorAt(0, QColor(130, 68, 197, 110))
+        glow.setColorAt(1, QColor(130, 68, 197, 0))
+        p.fillRect(self.rect(), glow)
+        size = 46
+        for row in range(-1, 8):                # соты справа, к краю заметнее
+            for column in range(6, 11):
+                x, y = (column + (row % 2) / 2) * size * math.sqrt(3), row * size * 1.5
+                fade = max(0.0, (x - WIDTH * .55) / (WIDTH * .45))
+                p.setPen(QPen(QColor(190, 140, 255, int(60 * fade)), 1.5))
+                p.setBrush(QColor(130, 68, 197, int(34 * fade)) if (row * 5 + column * 3) % 4 == 0 else Qt.BrushStyle.NoBrush)
+                p.drawPolygon(hexagon(x, y, size - 3))
+
+    def _words(self, p):
+        font = QFont(p.font())
+        font.setPixelSize(58)
+        font.setWeight(QFont.Weight.Bold)
+        p.setFont(font)
+        p.setPen(QColor("white"))
+        p.drawText(QRectF(268, 118, WIDTH - 280, 80), Qt.AlignmentFlag.AlignVCenter, "PG Engine")
+        font.setPixelSize(17)
+        font.setWeight(QFont.Weight.Normal)
+        p.setFont(font)
+        p.setPen(QColor(220, 200, 255))
+        p.drawText(QRectF(272, 194, WIDTH - 290, 30), Qt.AlignmentFlag.AlignVCenter, str(tr("splash.about")))
+        font.setPixelSize(14)
+        p.setFont(font)
+        p.drawText(QRectF(64, HEIGHT - 84, WIDTH - 128, 24), Qt.AlignmentFlag.AlignVCenter, self.text)
+
+    def _bar(self, p):
+        line = QRectF(64, HEIGHT - 52, WIDTH - 128, 8)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(255, 255, 255, 28))
+        p.drawRoundedRect(line, 4, 4)
+        full = QRectF(line.left(), line.top(), max(8.0, line.width() * min(1.0, self.shown)), line.height())
+        gold = QLinearGradient(full.left(), 0, full.right() + 1, 0)
+        gold.setColorAt(0, PURPLE)
+        gold.setColorAt(1, GOLD)
+        p.setBrush(gold)
+        p.drawRoundedRect(full, 4, 4)
