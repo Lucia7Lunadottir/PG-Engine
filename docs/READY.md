@@ -26,7 +26,7 @@
 
 ## Отражённый свет, как Lumen (её идея с кубиками): готово 08.12
 
-Light Probes, `Mode` = `Realtime`. Пределы: `LIGHTING.md`.
+Light Probes, `Mode` = `Plasma`. Пределы: `LIGHTING.md`.
 
 ## SSR (её замысел): готово 08.12
 
