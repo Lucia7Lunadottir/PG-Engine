@@ -9,6 +9,11 @@ public sealed record EntityRecord(
     bool Active,
     IReadOnlyDictionary<string, JsonElement> Components)
 {
+    private KeyValuePair<string, JsonElement>[]? pairs;
+
+    /// <summary>Компоненты списком: обходить его можно без мусора.</summary>
+    public KeyValuePair<string, JsonElement>[] Pairs => pairs ??= [.. Components];
+
     /// <summary>Место среди братьев в дереве объектов.</summary>
     public double Order { get; init; }
 

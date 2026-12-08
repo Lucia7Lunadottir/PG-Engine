@@ -154,6 +154,67 @@ public partial struct Spawner : IComponent
 
 
 @built
+def test_prefab_copy_is_used_again(win, tmp_path, game):   # noqa: F811
+    """Убранная копия префаба появляется снова: видна лучу на новом месте, а на старом её нет. И мусора почти не создаёт."""
+    folder = tmp_path / "Новый проект"
+    folder.mkdir()
+    win.workspace.make_project(folder, like_unity=True)
+    project = folder / "Assets"
+    layers.save(project, {"layers": ["Coin"], "ignore": [], "tags": ["Gold"]})
+    cube = presets.create(win.doc, "cube")
+    win.doc.edit("x", "scene", {cube: {**win.doc.copy("scene", cube), "name": "Coin", "layer": "Coin", "tags": ["Gold"]}})
+    prefabs.create(win.doc, cube, "Prefabs/Coin.pgprefab")       # ещё не сохранён на диск
+    win.doc.edit("x", "scene", {cube: None})
+    (project / "Scripts/Spawner.cs").write_text("""
+public partial struct Spawner : IComponent
+{
+    public PrefabLink What;
+    [HideInInspector] public int Step;
+
+    static long Memory, Busy;
+    static ObjectLink Shot;
+
+    void Update(in Time time)
+    {
+        Step++;
+        int at = Step % 10, turn = Step / 10;
+        if (turn is >= 1 and <= 5)
+        {
+            if (at == 0) What.Instantiate(new Vector3(turn * 10, 30, 0));
+            if (at == 5)
+            {
+                var seen = Physics.Raycast(new Vector3(turn * 10, 60, 0), -Vector3.UnitY, out var hit, 100, Layers.Coin);
+                var old = Physics.Raycast(new Vector3(turn * 10 - 10, 60, 0), -Vector3.UnitY, out _, 100, Layers.Coin);
+                Console.WriteLine($"TURN {turn} {Tags.Gold.FindAll().Count} {seen} {old} {hit.Object.Position.X}");
+                Tags.Gold.Find().Destroy();
+            }
+        }
+        if (Step is >= 400 and < 1000) { if (Step % 2 == 0) Shot = What.Instantiate(new Vector3(0, 30, 0)); else Shot.Destroy(); }
+        if (Step is 700 or 1100) Memory = GC.GetTotalAllocatedBytes();
+        if (Step == 999) Busy = GC.GetTotalAllocatedBytes() - Memory;
+        if (Step == 1399) Console.WriteLine($"GARBAGE {(GC.GetTotalAllocatedBytes() - Memory) / 299} {(Busy - (GC.GetTotalAllocatedBytes() - Memory)) / 150}");
+    }
+}
+""")
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    assert not errors(win), errors(win)
+    assert (folder / "Library/bin/Game.dll").exists() and not (project / ".pg").exists()
+    win.doc.select("scene", [pony(win)])
+    win.inspector.add_component("Spawner")
+    win.doc.patch("x", "scene", pony(win), ["components", "Spawner", "What"], "Prefabs/Coin.pgprefab")
+    play(win)
+    wait(lambda: any("GARBAGE" in x for _l, x in win.lines), 60000)
+    text = [x for _l, x in win.lines]
+    for turn in range(1, 6):
+        assert any(f"TURN {turn} 1 True False {turn * 10}" in x for x in text), text
+    garbage = next(int(x.split()[-1]) for x in text if "GARBAGE" in x)
+    print("мусор:", next(x for x in text if "GARBAGE" in x))
+    assert -1000 < garbage < 2000
+    assert not errors(win), errors(win)
+
+
+@built
 def test_shader_cache_lives_in_library(tmp_path):
     import conftest
     from pg_editor.app.main_window import MainWindow

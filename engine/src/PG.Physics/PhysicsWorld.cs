@@ -26,7 +26,10 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
 
     public PhysicsWorld() => world = Native.pg_create(Earth, Math.Clamp(Environment.ProcessorCount / 2, 1, MaxThreads));
 
-    public void Add(Entity entity, BodySetup setup)
+    public void Add(Entity entity, BodySetup setup) => Add(entity, setup, setup.Position, setup.Rotation);
+
+    /// <summary>То же тело в другом месте: копии префаба.</summary>
+    public void Add(Entity entity, BodySetup setup, Vector3 position, Quaternion rotation)
     {
         Remove(entity);
         if (!free.TryPop(out int place))
@@ -37,7 +40,7 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
         var desc = new Native.BodyDesc
         {
             Motion = (int)setup.Motion, Shape = (int)setup.Shape, Sensor = setup.Sensor ? 1 : 0, LockRotation = setup.LockRotation ? 1 : 0,
-            User = place, Position = setup.Position + setup.Offset, Rotation = Quaternion.Normalize(setup.Rotation),
+            User = place, Position = position + setup.Offset, Rotation = Quaternion.Normalize(rotation),
             // совсем плоское тело проваливается, слишком лёгкое — дрожит
             Size = setup.Shape == Shape.Land ? setup.Size : Vector3.Max(Vector3.Abs(setup.Size), new Vector3(.02f)), Center = setup.Center,
             Mass = Math.Max(.001f, setup.Mass), Friction = Math.Max(0f, setup.Friction), Bounce = Math.Clamp(setup.Bounce, 0f, 1f), Gravity = setup.Gravity,

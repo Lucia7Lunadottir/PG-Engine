@@ -16,6 +16,10 @@ public sealed class World : IDisposable
     private readonly Dictionary<string, Entity> entities = [];
     private readonly Dictionary<string, EntityRecord> shown = [];
     private readonly Dictionary<int, string> ids = [];
+    private readonly Dictionary<string, List<string>> children = [];
+    private readonly List<SpawnOrder> asked = [];
+    private readonly List<string> gone = [];
+    private readonly HashSet<string> going = [];
     private readonly System.Collections.Concurrent.ConcurrentQueue<SpawnOrder> spawns = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<Entity> doomed = new();      // системы работают в нескольких потоках
 
@@ -46,6 +50,9 @@ public sealed class World : IDisposable
     /// <summary>Файлы .pgdata.</summary>
     public DataStore Data { get; }
 
+    /// <summary>Копии префабов, которые ждут своей очереди.</summary>
+    public PrefabCopies Copies { get; } = new();
+
     public LayerSet Layers { get; set; } = new([], []);
 
     public World(GameCode code)
@@ -72,9 +79,9 @@ public sealed class World : IDisposable
     private void SpawnAsked()
     {
         if (spawns.IsEmpty) return;
-        var list = new List<SpawnOrder>();
-        while (spawns.TryDequeue(out var order)) list.Add(order);
-        Spawning?.Invoke(list);
+        asked.Clear();
+        while (spawns.TryDequeue(out var order)) asked.Add(order);
+        Spawning?.Invoke(asked);
     }
 
     public string LayerOf(Entity entity) => RecordOf(entity)?.Layer ?? Layer.Usual;
@@ -90,19 +97,32 @@ public sealed class World : IDisposable
     private void DestroyDoomed()
     {
         if (doomed.IsEmpty) return;
-        var gone = new List<string>();
+        gone.Clear();
+        going.Clear();
         while (doomed.TryDequeue(out var entity))
-            if (!entity.IsNull && ids.TryGetValue(entity.Id, out var id) && !gone.Contains(id)) AddTree(id, gone);
+            if (!entity.IsNull && ids.TryGetValue(entity.Id, out var id)) AddTree(id);
         if (gone.Count == 0) return;
         foreach (var id in gone) Put(id, null);
         Destroyed?.Invoke(gone);
+        foreach (var id in gone) Copies.Return(id);
     }
 
-    private void AddTree(string id, List<string> list)
+    private void AddTree(string id)
     {
-        list.Add(id);
-        foreach (var (child, record) in shown)
-            if (record.Parent == id && !list.Contains(child)) AddTree(child, list);
+        if (!going.Add(id)) return;
+        gone.Add(id);
+        if (children.TryGetValue(id, out var own))
+            foreach (var child in own) AddTree(child);
+    }
+
+    /// <summary>Запомнить, чей это ребёнок.</summary>
+    private void Adopt(string id, string? before, string? now)
+    {
+        if (before == now) return;
+        if (before is not null && children.TryGetValue(before, out var old)) old.Remove(id);
+        if (now is null) return;
+        if (!children.TryGetValue(now, out var own)) children[now] = own = [];
+        own.Add(id);
     }
 
     public void Load(SceneRecords scene)
@@ -127,6 +147,7 @@ public sealed class World : IDisposable
                 gone.DeleteEntity();
             }
             shown.Remove(id);
+            Adopt(id, old?.Parent, null);
             return;
         }
         if (!entities.TryGetValue(id, out var entity))
@@ -136,12 +157,14 @@ public sealed class World : IDisposable
             old = null;
         }
         if (entity.IsNull) return;          // игра сама удалила этот объект
-        foreach (var (name, values) in record.Components)
+        foreach (var (name, values) in record.Pairs)
             if (old is null || !old.Components.TryGetValue(name, out var before) || before.GetRawText() != values.GetRawText())
                 PutComponent(entity, name, new ComponentReader(values));
-        foreach (var name in old?.Components.Keys ?? [])
-            if (!record.Components.ContainsKey(name) && known.TryGetValue(name, out var component))
-                component.Remove(entity);
+        if (old is not null)
+            foreach (var (name, _) in old.Pairs)
+                if (!record.Components.ContainsKey(name) && known.TryGetValue(name, out var component))
+                    component.Remove(entity);
+        Adopt(id, shown.GetValueOrDefault(id)?.Parent, record.Parent);
         shown[id] = record;
     }
 

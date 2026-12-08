@@ -12,6 +12,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     private readonly Dictionary<string, Entity> entities = [];
     private readonly Dictionary<string, EntityRecord> shown = [];
     private readonly Dictionary<(string, IComponentView), EntityComponent[]> parts = [];
+    private readonly Dictionary<string, Entity> resting = [];        // убранные копии префабов: ждут следующего раза
     private IReadOnlyList<IWorldView> worldViews = [];
 
     public SceneRecords Records { get; } = new();
@@ -21,6 +22,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     public void Clear()
     {
         foreach (var id in entities.Keys.ToArray()) Remove(id);
+        DropResting();
         shown.Clear();
         parts.Clear();
         Records.Clear();
@@ -42,8 +44,52 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     /// <summary>Показать заново всё с этим компонентом: изменился материал или модель.</summary>
     public void Refresh(string component)
     {
+        DropResting();
         foreach (var (id, record) in Records.All)
             if (record.Components.ContainsKey(component)) Show(id, record, everything: true);
+    }
+
+    /// <summary>Появилась копия префаба. Если такая уже была, она просто снова видна.</summary>
+    public void Wake(string id, EntityRecord record)
+    {
+        Records.Put(id, record);
+        if (resting.Remove(id, out var entity))
+        {
+            entities[id] = entity;
+            SetVisible(entity, true);
+        }
+        if (!ReferenceEquals(shown.GetValueOrDefault(id), record)) Show(id, record);
+    }
+
+    /// <summary>Поставить к родителю: когда все части копии уже есть.</summary>
+    public void Join(string id) => Attach(id, entities[id]);
+
+    /// <summary>Убрать копию так, чтобы её можно было вернуть.</summary>
+    public void Rest(string id)
+    {
+        Records.Put(id, null);
+        if (!entities.Remove(id, out var entity)) return;
+        SetVisible(entity, false);
+        resting[id] = entity;
+    }
+
+    private static void SetVisible(Entity entity, bool on)
+    {
+        for (int i = 0; i < entity.Components.Count; i++)
+        {
+            if (entity.Components[i] is ActivableEntityComponent part) part.Enabled = on;
+            else if (entity.Components[i] is Animation.BatchedModel model) model.Visible = on;
+        }
+    }
+
+    private void DropResting()
+    {
+        foreach (var id in resting.Keys.ToArray())
+        {
+            entities[id] = resting[id];
+            Remove(id);
+        }
+        resting.Clear();
     }
 
     public void UseWorldViews(IReadOnlyList<IWorldView> value)

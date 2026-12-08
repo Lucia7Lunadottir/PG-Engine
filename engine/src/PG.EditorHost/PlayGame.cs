@@ -8,7 +8,7 @@ using Entity = Stride.Engine.Entity;
 namespace PG.EditorHost;
 
 /// <summary>Окно «Игра»: работают системы и физика, смотрим из камеры сцены. preview — мир стоит, виден только кадр.</summary>
-public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode code, bool preview) : HostGame(messages, memory)
+public sealed partial class PlayGame(Messages messages, FrameMemory memory, GameCode code, bool preview) : HostGame(messages, memory)
 {
     private const float PausedStep = 1f / 60f;
     private const float LongestStep = .1f;      // после зависания мир не прыгает далеко вперёд
@@ -53,19 +53,6 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
         clock.Restart();
     }
 
-    /// <summary>Код игры убрал объекты: пусть исчезнут и с экрана.</summary>
-    private void Gone(IReadOnlyList<string> ids)
-    {
-        using var changes = JsonSerializer.SerializeToDocument(ids.ToDictionary(id => id, _ => (string?)null));
-        SceneView.Apply(changes.RootElement);
-        foreach (var id in ids)
-        {
-            physics?.Update(id);
-            animators?.Update(id);
-        }
-        FindCamera();
-    }
-
     protected override void SceneChanged(IEnumerable<string> ids)
     {
         foreach (var id in ids)
@@ -76,20 +63,6 @@ public sealed class PlayGame(Messages messages, FrameMemory memory, GameCode cod
             animators?.Update(id);
         }
         FindCamera();
-    }
-
-    /// <summary>Код игры попросил копии префабов.</summary>
-    private void Appear(IReadOnlyList<SpawnOrder> orders)
-    {
-        using var made = JsonSerializer.SerializeToDocument(Spawner.Make(orders));
-        SceneView.Apply(made.RootElement);
-        foreach (var item in made.RootElement.EnumerateObject())
-            if (SceneView.Records.IsActive(item.Name)) world!.Put(item.Name, SceneView.Records.All[item.Name]);
-        foreach (var order in orders)
-            if (order.Rotation is { } turn && world!.Find(order.Id) is { IsNull: false } root) root.GetComponent<Transform>().Rotation = turn;
-        SceneChanged(made.RootElement.EnumerateObject().Select(i => i.Name));
-        foreach (var order in orders)
-            if (order.Velocity != default && world!.Find(order.Id) is { IsNull: false } root && root.HasComponent<Velocity>()) root.GetComponent<Velocity>().Linear = order.Velocity;
     }
 
     private PlaySpawner Spawner => spawner ??= new PlaySpawner(() => Assets.Folder, Messages);

@@ -8,12 +8,15 @@ public readonly struct ObjectLink
 {
     private readonly string? id;
     private readonly Entity direct;
+    private readonly int life;          // которая по счёту жизнь копии префаба; 0 — неважно
 
     public ObjectLink(string id) => this.id = id;
 
+    internal ObjectLink(string id, int life) => (this.id, this.life) = (id, life);
+
     public ObjectLink(Entity entity) => direct = entity;
 
-    internal Entity Entity => !direct.IsNull ? direct : World.Current is { } world && id is { Length: > 0 } && world.Find(id) is { IsNull: false } found ? found : default;
+    internal Entity Entity => !direct.IsNull ? direct : World.Current is { } world && id is { Length: > 0 } && (life == 0 || world.Copies.LifeOf(id) == life) && world.Find(id) is { IsNull: false } found ? found : default;
 
     /// <summary>Объект выбран и ещё жив.</summary>
     public bool Exists => !Entity.IsNull;

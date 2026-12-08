@@ -1,0 +1,73 @@
+using System.Text.Json;
+using PG.Core;
+
+namespace PG.EditorHost;
+
+/// <summary>Объекты, которые во время игры создаёт и убирает её код.</summary>
+public sealed partial class PlayGame
+{
+    /// <summary>Код игры убрал объекты: пусть исчезнут и с экрана.</summary>
+    private void Gone(IReadOnlyList<string> ids)
+    {
+        Dictionary<string, string?>? others = null;
+        for (int i = 0; i < ids.Count; i++)
+        {
+            if (Spawner.Keeps(ids[i])) SceneView.Rest(ids[i]);
+            else (others ??= [])[ids[i]] = null;
+        }
+        if (others is not null) SceneView.Apply(JsonSerializer.SerializeToElement(others));
+        for (int i = 0; i < ids.Count; i++)
+        {
+            physics?.Update(ids[i]);
+            animators?.Update(ids[i]);
+        }
+        if (others is not null) FindCamera();
+    }
+
+    /// <summary>Код игры попросил копии префабов.</summary>
+    private void Appear(IReadOnlyList<SpawnOrder> orders)
+    {
+        for (int i = 0; i < orders.Count; i++)
+        {
+            var order = orders[i];
+            if (Spawner.Get(order) is not { } copy) continue;
+            if (copy.Simple) ShowSimple(copy, order);
+            else ShowComplex(copy, order);
+            if (order.Velocity != default && world!.Find(order.Id) is { IsNull: false } root && root.HasComponent<Velocity>()) root.GetComponent<Velocity>().Linear = order.Velocity;
+        }
+    }
+
+    private void ShowSimple(SpawnCopy copy, in SpawnOrder order)
+    {
+        for (int i = 0; i < copy.Ids.Length; i++) SceneView.Wake(copy.Ids[i], copy.Records[i]);
+        for (int i = 0; i < copy.Ids.Length; i++)
+        {
+            SceneView.Join(copy.Ids[i]);
+            if (SceneView.Records.IsActive(copy.Ids[i])) world!.Put(copy.Ids[i], copy.Records[i]);
+        }
+        Turn(order);
+        for (int i = 0; i < copy.Ids.Length; i++)
+        {
+            if (copy.Character[i]) ScenePhysics.MeasureCharacter(world!, SceneView, copy.Ids[i]);
+            physics?.Appear(copy.Ids[i], copy.Records[i]);
+            if (copy.Records[i].Components.ContainsKey(Animators.Name)) animators?.Update(copy.Ids[i]);
+        }
+    }
+
+    private void ShowComplex(SpawnCopy copy, in SpawnOrder order)
+    {
+        SceneView.Apply(copy.Json);
+        foreach (var id in copy.Ids)
+            if (SceneView.Records.IsActive(id)) world!.Put(id, SceneView.Records.All[id]);
+        Turn(order);
+        SceneChanged(copy.Ids);
+    }
+
+    private void Turn(in SpawnOrder order)
+    {
+        if (world!.Find(order.Id) is not { IsNull: false } root) return;
+        ref var place = ref root.GetComponent<Transform>();
+        place.Position = order.Position;
+        if (order.Rotation is { } turn) place.Rotation = turn;
+    }
+}

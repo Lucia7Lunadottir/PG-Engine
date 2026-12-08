@@ -25,6 +25,20 @@ public sealed class SceneRecords
         found.Clear();
     }
 
+    /// <summary>Добавить готовую запись (копия префаба в игре) или убрать (null).</summary>
+    public void Put(string id, EntityRecord? record)
+    {
+        if (records.Remove(id, out var old)) Forget(old);
+        if (record is null) return;
+        records[id] = record;
+        Forget(record);
+    }
+
+    private void Forget(EntityRecord record)
+    {
+        foreach (var pair in record.Pairs) found.Remove(pair.Key);
+    }
+
     /// <summary>changes: {id: запись или null для удаления}.</summary>
     public void Apply(JsonElement changes)
     {

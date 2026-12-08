@@ -19,11 +19,11 @@ public readonly struct PrefabLink(string path)
     public ObjectLink Instantiate(Vector3 position, Quaternion? rotation, Vector3 velocity)
     {
         if (!Exists || World.Current is not { } world) return default;
-        var order = new SpawnOrder(Guid.NewGuid().ToString("N")[..12], path, position, rotation, velocity);
-        world.Spawn(order);
-        return new ObjectLink(order.Id);
+        var id = world.Copies.Take(path);
+        world.Spawn(new SpawnOrder(id, path, position, rotation, velocity));
+        return new ObjectLink(id, world.Copies.LifeOf(id));
     }
 }
 
 /// <summary>Просьба поставить копию префаба.</summary>
-public sealed record SpawnOrder(string Id, string Prefab, Vector3 Position, Quaternion? Rotation, Vector3 Velocity);
+public readonly record struct SpawnOrder(string Id, string Prefab, Vector3 Position, Quaternion? Rotation, Vector3 Velocity);

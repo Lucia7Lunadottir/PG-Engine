@@ -135,3 +135,69 @@ public class WorldTests
         Assert.True(world.Find("a")!.Value.HasComponent<Mover>());
     }
 }
+
+public class PrefabCopiesTests
+{
+    private static EntityRecord Bullet() => EntityRecord.Parse(JsonDocument.Parse("""{"name":"Bullet","components":{"Transform":{},"Mover":{}}}""").RootElement);
+
+    private static World Build()
+    {
+        var world = World.Current = new World(GameCode.Load(typeof(WorldTests).Assembly));
+        var record = Bullet();
+        world.Spawning += orders => { for (int i = 0; i < orders.Count; i++) world.Put(orders[i].Id, record); };
+        return world;
+    }
+
+    /// <summary>Копия служит второй раз, но ссылка на прошлую пулю новую не трогает.</summary>
+    [Fact]
+    public void OldLinkDoesNotSeeNewLife()
+    {
+        using var world = Build();
+        var prefab = new PrefabLink("Bullet.pgprefab");
+        var first = prefab.Instantiate(Vector3.Zero);
+        Assert.False(first.Exists);
+        world.Step(.01f);
+        Assert.True(first.Exists);
+        first.Destroy();
+        first.Destroy();
+        world.Step(.01f);
+        Assert.False(first.Exists);
+        var second = prefab.Instantiate(Vector3.Zero);
+        var third = prefab.Instantiate(Vector3.Zero);
+        world.Step(.01f);
+        Assert.True(second.Exists && third.Exists && !first.Exists);
+        first.Destroy();
+        world.Step(.01f);
+        Assert.True(second.Exists && third.Exists);
+        Assert.Equal(2, world.Entities().Count());
+    }
+
+    [Fact]
+    public void ShootingMakesNoGarbage()
+    {
+        using var world = Build();
+        var prefab = new PrefabLink("Bullet.pgprefab");
+        long Cost(int frames)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < frames; i++)
+            {
+                var bullet = prefab.Instantiate(Vector3.Zero);
+                world.Step(.01f);
+                bullet.Destroy();
+                world.Step(.01f);
+            }
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        long Quiet(int frames)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < frames * 2; i++) world.Step(.01f);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        Cost(300);
+        Quiet(300);
+        long extra = (Cost(1000) - Quiet(1000)) / 1000;
+        Assert.True(extra < 16, $"{extra} байт на выстрел");
+    }
+}

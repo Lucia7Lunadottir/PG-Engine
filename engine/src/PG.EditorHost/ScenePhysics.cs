@@ -27,6 +27,19 @@ public sealed class ScenePhysics(World world, SceneView view)
             if (new ComponentReader(record.Components["Joint"]).Text("Connected", "") == id) Connect(other);
     }
 
+    private readonly Dictionary<string, (EntityRecord Record, BodySetup? Setup)> copies = [];
+
+    /// <summary>Появилась копия префаба. Из чего её тело, читаем один раз.</summary>
+    public void Appear(string id, EntityRecord record)
+    {
+        if (world.Find(id) is not { } entity) return;
+        if (!copies.TryGetValue(id, out var known) || !ReferenceEquals(known.Record, record))
+            copies[id] = known = (record, BodyReader.Read(view.Records, id, BoxOf, world.Layers));
+        if (known.Setup is not { } setup) return;
+        ref var now = ref entity.GetComponent<Transform>();
+        physics.Add(entity, setup, now.Position, now.Rotation);
+    }
+
     private void Connect(string id)
     {
         if (world.Find(id) is not { IsNull: false } entity || !view.Records.All.TryGetValue(id, out var record)) return;
