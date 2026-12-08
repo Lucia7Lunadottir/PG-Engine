@@ -46,6 +46,8 @@
  "color.paste": "Paste color",
  "event.add": "＋ Add call",
  "event.nothing": "Nothing",
+ "splash.build": "Building the engine: it has changed…",
+ "engine.build_failed": "The engine failed to build; the previous one is used.",
  "splash.about": "A game engine for pony games",
  "splash.editor": "Starting the editor…",
  "splash.windows": "Arranging windows…",

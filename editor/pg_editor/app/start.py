@@ -24,21 +24,29 @@ def run(argv):
     app.setWindowIcon(app_icon())
     splash = Splash()
     splash.show()
-    splash.step(.1, "splash.editor")
+    from . import engine_build
+    trouble = ""
+    if engine_build.needed():
+        splash.step(.05, "splash.build")
+        trouble = engine_build.build(splash, .05, .6)
+    splash.step(.62, "splash.editor")
     from ..engine.link import EngineLink
     from .layout_keys import LayoutKeys
     from .main_window import MainWindow
+    from ..panels.console.panel import log
     from .remote import Remote
-    splash.step(.35, "splash.windows")
+    splash.step(.7, "splash.windows")
     manager = kit.qt.ThemeManager(app, (kit.ROOT / "style.qss").read_text(encoding="utf-8"))
     layout_keys = LayoutKeys(app)
     app.installEventFilter(layout_keys)
     window = MainWindow(manager, EngineLink)
     if len(argv) > 1:
-        splash.step(.6, "splash.project")
+        splash.step(.8, "splash.project")
         window.workspace.show_project(argv[1])
     remote = Remote(window)
     remote.start()
-    splash.step(.85, "splash.engine")
+    splash.step(.9, "splash.engine")
     splash.wait_for(window)
+    if trouble:
+        log.error("%s\n%s", kit.tr("engine.build_failed"), trouble)
     return app.exec()

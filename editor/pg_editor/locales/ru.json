@@ -46,6 +46,8 @@
  "color.paste": "Вставить цвет",
  "event.add": "＋ Что вызвать",
  "event.nothing": "Ничего",
+ "splash.build": "Собираю движок: он изменился…",
+ "engine.build_failed": "Движок не собрался, работает прежний.",
  "splash.about": "Игровой движок для пони-игр",
  "splash.editor": "Запускаю редактор…",
  "splash.windows": "Расставляю окна…",
