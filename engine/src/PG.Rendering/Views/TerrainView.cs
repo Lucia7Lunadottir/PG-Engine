@@ -9,16 +9,16 @@ using Buffer = Stride.Graphics.Buffer;
 namespace PG.Rendering.Views;
 
 /// <summary>Земля кусками: дальние проще, а после кисти пересчитываются только задетые.</summary>
-public sealed class TerrainView(GraphicsDevice device, Materials materials) : IComponentView
+public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary assets) : IComponentView
 {
     private sealed class Land
     {
         public TerrainGrid? Grid;
         public TerrainChunk[] Chunks = [];
         public ModelComponent? Model;
+        public TerrainMaterial? Material;
     }
 
-    private readonly Lazy<Material> material = new(materials.VertexColored);
     private readonly Lazy<Buffer> indices = new(() => TerrainChunk.Indices(device));
     private readonly ConditionalWeakTable<Entity, Land> lands = [];
     private readonly List<(Entity Entity, Land Land)> live = [];
@@ -48,7 +48,9 @@ public sealed class TerrainView(GraphicsDevice device, Materials materials) : IC
             if (changed[i]) land.Chunks[i].Upload(device, indices.Value);
             model.Meshes.Add(land.Chunks[i].Mesh!);
         }
-        model.Materials.Add(material.Value);
+        land.Material ??= new TerrainMaterial(device);
+        land.Material.Show(c, assets.Picture);
+        model.Materials.Add(land.Material.Material);
         entity.Add(land.Model = new ModelComponent(model));
         if (!live.Exists(l => l.Land == land)) live.Add((entity, land));
     }
@@ -88,22 +90,7 @@ public sealed class TerrainView(GraphicsDevice device, Materials materials) : IC
     {
         int side = TerrainData.Side(c);
         var paint = TerrainData.Paint(c.Text("Paint", ""), side);
-        var layers = new System.Numerics.Vector3[TerrainData.Layers];
-        for (int i = 0; i < layers.Length; i++) layers[i] = c.Color($"Layer{i + 1}", new(.4f, .6f, .3f));
-        var colors = new Color[side * side];
-        Parallel.For(0, side, z =>
-        {
-            for (int i = z * side; i < (z + 1) * side; i++) colors[i] = Blend(paint.AsSpan(i * TerrainData.Layers, TerrainData.Layers), layers);
-        });
+        var colors = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Color>(paint).ToArray();       // сколько какого слоя: красит шейдер
         return new TerrainGrid(side, c.Float("Size", 100f), TerrainData.Heights(c.Text("Heights", ""), side), colors);
-    }
-
-    private static Color Blend(ReadOnlySpan<byte> weights, System.Numerics.Vector3[] layers)
-    {
-        System.Numerics.Vector3 sum = default;
-        float total = 0;
-        for (int i = 0; i < layers.Length; i++) { sum += layers[i] * weights[i]; total += weights[i]; }
-        sum /= Math.Max(total, 1f);
-        return new Color(sum.X, sum.Y, sum.Z, 1f);
     }
 }

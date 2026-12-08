@@ -1,0 +1,33 @@
+// Цвет земли: четыре слоя, у каждого цвет и, если выбрана, картинка. Сколько какого слоя — в цвете вершины. См. TerrainView.cs.
+shader PgTerrainColor : ComputeColor, PositionStream4, Texturing
+{
+    cbuffer PerMaterial
+    {
+        stage float4 Tint0;     // w — сколько раз картинка повторяется на метр
+        stage float4 Tint1;
+        stage float4 Tint2;
+        stage float4 Tint3;
+    }
+
+    rgroup PerMaterial
+    {
+        stage Texture2D Picture0;
+        stage Texture2D Picture1;
+        stage Texture2D Picture2;
+        stage Texture2D Picture3;
+    }
+
+    stream float4 Weights : COLOR;
+
+    float3 Layer(Texture2D picture, float4 tint)
+    {
+        return picture.Sample(LinearRepeatSampler, streams.PositionWS.xz * tint.w).rgb * tint.rgb;
+    }
+
+    override float4 Compute()
+    {
+        float4 w = streams.Weights / max(dot(streams.Weights, float4(1, 1, 1, 1)), 0.001f);
+        float3 color = Layer(Picture0, Tint0) * w.x + Layer(Picture1, Tint1) * w.y + Layer(Picture2, Tint2) * w.z + Layer(Picture3, Tint3) * w.w;
+        return float4(color, 1);
+    }
+};

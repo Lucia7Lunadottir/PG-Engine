@@ -336,3 +336,22 @@ def test_terrain_goes_away_and_comes_back(real):
     assert not is_red(shoot(real, camera, 2), centre)
     real.doc.undo.undo()
     assert is_red(shoot(real, camera, 2), centre)
+
+
+@built
+def test_terrain_picture(real, tmp_path):
+    """Картинка слоя видна на земле, повторяется и перекрашивается цветом слоя."""
+    from test_assets import png
+    png(tmp_path / "Textures/red.png", (255, 0, 0))
+    real.open_project(tmp_path)
+    real.doc.reset(scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("terrain", [0] * 3, [0] * 3, [1] * 3)))
+    camera = OrbitCamera()
+    centre = QPointF(200, 200)
+    real.doc.patch("x", "scene", "1", ["components", "Terrain", "Layer1"], "#ffffff")
+    assert not is_red(shoot(real, camera), centre)
+    real.doc.patch("x", "scene", "1", ["components", "Terrain", "Texture1"], "Textures/red.png")
+    assert is_red(shoot(real, camera), centre)
+    real.doc.patch("x", "scene", "1", ["components", "Terrain", "Layer1"], "#0000ff")
+    assert not is_red(shoot(real, camera), centre)
+    real.doc.patch("x", "scene", "1", ["components", "Terrain", "Texture1"], "Textures/none.png")
+    assert not is_red(shoot(real, camera), centre)

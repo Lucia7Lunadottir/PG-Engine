@@ -62,7 +62,7 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
         [
             new MeshView(new Primitives(GraphicsDevice), Assets, lods, batches),
             new LightView(GraphicsDevice),
-            lands = new TerrainView(GraphicsDevice, materials),
+            lands = new TerrainView(GraphicsDevice, Assets),
             new SkyView(GraphicsDevice),
         ]);
         faces = new PG.Rendering.Animation.SceneFaces(SceneView);
@@ -156,7 +156,11 @@ public abstract class HostGame(Messages messages, FrameMemory memory) : Stride.E
                     Selected(m.GetProperty("ids").EnumerateArray().Select(i => i.GetString() ?? ""));
                     return false;
                 case "refresh":
-                    if (Assets.Refresh()) SceneView.Refresh("MeshRenderer");
+                    if (Assets.Refresh())
+                    {
+                        SceneView.Refresh("MeshRenderer");
+                        SceneView.Refresh("Terrain");
+                    }
                     return false;
                 case "profile":
                     Profiler.Turn(new ComponentReader(m).Bool("on", true));

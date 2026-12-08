@@ -36,9 +36,6 @@ public sealed class Materials(GraphicsDevice device)
         return cache[look] = Create(color, look);
     }
 
-    /// <summary>Материал, который красит по цвету вершин (ландшафт).</summary>
-    public Material VertexColored() => Create(new ComputeVertexStreamColor(), new MaterialLook { Roughness = .9f });
-
     private Material Create(IComputeColor diffuse, MaterialLook look)
     {
         var parts = new MaterialAttributes

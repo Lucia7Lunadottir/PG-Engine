@@ -117,6 +117,9 @@ public sealed class AssetLibrary
         return cut < 0 ? list?.FirstOrDefault() : list?.FirstOrDefault(c => c.Name == name[(cut + 1)..]);
     }
 
+    /// <summary>Картинка; null — не выбрана или не читается.</summary>
+    public Texture? Picture(string name) => textures.Get(name);
+
     public LoadedModel? Model(string name) => models.Get(name);
 
     public MaterialLook? Look(string name)
