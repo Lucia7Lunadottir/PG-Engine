@@ -16,6 +16,7 @@ from .build import BuildActions
 from .code_editor import find_component, open_script
 from .controls import ControlsActions
 from .extensions import Extensions
+from .file_links import FileLinks
 from .game_dock import GamePlace
 from .layers_window import LayersWindow
 from .maximize import Maximizer
@@ -75,7 +76,7 @@ class MainWindow(QMainWindow):
         self.panels, self.renames = MyPanels(self), Renames(self.doc, self.workspace, self.files)
         self.settings_window = SettingsActions(self)
         self.search, self.extensions, self.builds = SearchActions(self), Extensions(self), BuildActions(self)
-        self.menus, self.maximizer = Menus(self), Maximizer(self)
+        self.menus, self.maximizer, self.links = Menus(self), Maximizer(self), FileLinks(self)
         self._connect()
         self._title()
         for key, restore in (("geometry", self.restoreGeometry), ("layout", self.restoreState)):
@@ -178,7 +179,6 @@ class MainWindow(QMainWindow):
         self.files.open_shader.connect(self.shaders.open)
         self.files.shader_requested.connect(self.shaders.new)
         self.files.data_requested.connect(self.assets.new_data)
-        self.files.material_requested.connect(self.assets.new_material)
         self.files.convert_requested.connect(lambda path: self.assets.convert(path, self.viewport.camera.target))
 
     @property

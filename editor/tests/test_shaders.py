@@ -252,10 +252,33 @@ def test_cutout_makes_holes(real, tmp_path):                     # noqa: F811
     assert not is_red(show(real, tmp_path, Material="G.pgmat"), CENTRE)
 
 
+def new_shader(win, folder):
+    """Новый шейдер, открытый на вкладке."""
+    win.shaders.new(folder)
+    path = next(folder.glob("*.pgshader"))
+    win.shaders.open(path)
+    return path
+
+
+def test_shader_comes_alone(project, tmp_path):                  # noqa: F811
+    project.shaders.new(tmp_path)
+    assert len(list(tmp_path.glob("*.pgshader"))) == 1 and not list(tmp_path.glob("*.pgmat"))
+
+
+def test_renamed_shader_is_saved_under_its_new_name(project, tmp_path):  # noqa: F811
+    win, old = project, new_shader(project, tmp_path)
+    win.doc.patch("x", "shader", next(iter(win.shader_page.view.nodes())), ["x"], 77.0)
+    old.rename(tmp_path / "Вода.pgshader")
+    win.renames.moved(old, tmp_path / "Вода.pgshader")
+    assert win.shader_page.file == "Вода.pgshader" and len(win.shader_page.view.nodes()) == 2 and set(schema.SHADERS) == {"Вода.pgshader"}
+    win.workspace.save_to(str(tmp_path / "Scenes/Main.pgscene"))
+    assert [p.name for p in tmp_path.glob("*.pgshader")] == ["Вода.pgshader"] and any(v.get("x") == 77 for v in shader_files.load(tmp_path / "Вода.pgshader").values())
+
+
 def test_shader_file_is_opened_edited_and_saved(project, tmp_path):     # noqa: F811
     win = project
-    win.shaders.new(tmp_path)
-    path = next(tmp_path.glob("*.pgshader"))
+    path = new_shader(win, tmp_path)
+    (tmp_path / "M.pgmat").write_text(json.dumps({"Shader": path.name}))
     key, view = path.name, win.shader_page.view
     assert win.tabs.currentWidget() is win.shader_page and len(view.nodes()) == 2 and schema.SHADERS[key][0].name == "Color"
     item = next(i for i, n in view.nodes().items() if n.kind == "Color")
@@ -273,8 +296,7 @@ def test_shader_file_is_opened_edited_and_saved(project, tmp_path):     # noqa: 
 
 def test_two_copies_of_a_shader_do_not_mix(project, tmp_path):   # noqa: F811
     win = project
-    win.shaders.new(tmp_path)
-    first = next(tmp_path.glob("*.pgshader"))
+    first = new_shader(win, tmp_path)
     (tmp_path / "Copy.pgshader").write_bytes(first.read_bytes())
     win.shaders.open(tmp_path / "Copy.pgshader")
     assert len(win.shader_page.view.nodes()) == 2
@@ -320,7 +342,7 @@ def test_wire_dropped_in_the_void_offers_fitting_nodes(project, tmp_path):      
 def test_click_on_chosen_node_brings_its_properties_back(project, tmp_path):     # noqa: F811
     win = project
     win.show()
-    win.shaders.new(tmp_path)
+    material(tmp_path, Shader=new_shader(win, tmp_path).name)
     view = win.shader_page.view
     noise = view.items_by_id[view.add("Noise", QPointF(-100, 150))]
     view.centerOn(noise)

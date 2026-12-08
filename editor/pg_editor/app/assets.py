@@ -22,6 +22,7 @@ HOMES = {**dict.fromkeys(MODELS + CONVERTIBLE, "Models"), **dict.fromkeys(TEXTUR
 
 class AssetActions(QObject):
     sound_dropped = pyqtSignal(object, object)      # файл, место
+    made = pyqtSignal(str)                  # создан файл: его надо назвать
     settings_opened = pyqtSignal(str)       # раздел: materials или models
 
     def __init__(self, doc, workspace, viewport):
@@ -77,7 +78,7 @@ class AssetActions(QObject):
             self.files.create(path)
         except OSError as error:
             return self.workspace.error("file.save_failed", error)
-        self.open_settings(path)
+        self.made.emit(str(path))
 
     def new_data(self, folder, kind):
         """Новый файл данных класса kind."""
@@ -86,7 +87,7 @@ class AssetActions(QObject):
             data_files.save(path, data_files.make(kind))
         except OSError as error:
             return self.workspace.error("file.save_failed", error)
-        self.open_settings(path)
+        self.made.emit(str(path))
 
     def open_settings(self, path):
         """Щёлкнули по файлу: показать в «Свойствах» его настройки."""

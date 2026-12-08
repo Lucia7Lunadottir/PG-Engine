@@ -15,6 +15,16 @@ OWN = (".cs", ".pgmat", ".pgshader", ".pgscene", ".pgprefab", ".pganim", ".anim"
 class ProjectModel(QFileSystemModel):
     """Файлы проекта. Миниатюры приходят позже, чем сам файл."""
 
+    renaming = False
+
+    def setData(self, index, value, role=Qt.ItemDataRole.EditRole):
+        """Переименовать. Старое имя Qt спрашивает у data(), а мы там прячем расширение: файл бы не нашёлся."""
+        self.renaming = True
+        try:
+            return super().setData(index, value, role)
+        finally:
+            self.renaming = False
+
     def refresh_icon(self, index):
         self.dataChanged.emit(index, index, [Qt.ItemDataRole.DecorationRole])
 
@@ -22,7 +32,7 @@ class ProjectModel(QFileSystemModel):
         if role == Qt.ItemDataRole.DecorationRole and index.column() == 0 and self.iconProvider():
             return self.iconProvider().icon(self.fileInfo(index))
         text = super().data(index, role)
-        if role == Qt.ItemDataRole.DisplayRole and index.column() == 0 and isinstance(text, str) and text.endswith(OWN):
+        if not self.renaming and role == Qt.ItemDataRole.DisplayRole and index.column() == 0 and isinstance(text, str) and text.endswith(OWN):
             return text.rsplit(".", 1)[0]
         return text
 

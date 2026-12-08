@@ -127,6 +127,7 @@ def test_model_box_is_used_for_click_and_ground(win):
 def test_material_lives_in_its_own_file(project, tmp_path):     # noqa: F811
     win = project
     win.assets.new_material(tmp_path / "Materials")
+    win.assets.open_settings(next((tmp_path / "Materials").glob("*.pgmat")))
     key = win.doc.selection["materials"][0]
     assert (tmp_path / key).exists() and win.inspector.section == "materials"
     editor = next(e for p, e in win.inspector.editors if p[-1] == "Roughness")
@@ -279,7 +280,7 @@ def test_files_dropped_into_project_panel_are_copied(project, tmp_path):        
     mime.setUrls([QUrl.fromLocalFile(str(outside / "A.png"))])
     for _ in range(2):                                           # второй раз не затирает, а даёт новое имя
         drop = QDropEvent(QPointF(400, 300), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
-        assert win.files.eventFilter(win.files.tiles.viewport(), drop)
+        assert win.files.drops.eventFilter(win.files.tiles.viewport(), drop)
     assert sorted(p.name for p in (tmp_path / "Textures").iterdir()) == ["A 2.png", "A.png"]
     assert (outside / "A.png").exists()                          # исходник остался на месте
     shutil.rmtree(outside)

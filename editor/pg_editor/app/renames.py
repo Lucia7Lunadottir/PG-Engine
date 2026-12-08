@@ -1,7 +1,7 @@
 """Файл переименовали в «Проекте»: паспорт едет следом, ссылки исправляются."""
 from pathlib import Path
 
-from PyQt6.QtCore import QObject
+from PyQt6.QtCore import QObject, pyqtSignal
 
 from ..core import asset_meta
 from ..kit import tr
@@ -11,6 +11,8 @@ SECTIONS = ("data", "materials", "models", "clips", "controllers", "pages")     
 
 
 class Renames(QObject):
+    moved_file = pyqtSignal(str, str)       # прежний ключ, новый
+
     def __init__(self, doc, workspace, files):
         super().__init__(workspace)
         self.doc, self.workspace = doc, workspace
@@ -32,6 +34,7 @@ class Renames(QObject):
         for section in SECTIONS:
             data = self.doc.data[section]
             self.doc.data[section] = {asset_meta.relinked(k, a, b): asset_meta.relinked(v, a, b) for k, v in data.items()}
+        self.moved_file.emit(a, b)
         scene = self.doc.data["scene"]
         changes = {i: r for i, e in scene.items() if (r := asset_meta.relinked(e, a, b)) != e}
         if changes:

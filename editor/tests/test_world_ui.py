@@ -72,13 +72,14 @@ def test_drag_object_to_project_makes_prefab(project):          # noqa: F811
     mime = win.hierarchy.tree.mimeData([win.hierarchy.items[cube]])
     assert mime.hasFormat(ENTITY)
     drop = QDropEvent(QPointF(5, 5), win.hierarchy.tree.supportedDropActions(), mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
-    assert win.files.eventFilter(win.files.tiles.viewport(), drop)
+    assert win.files.drops.eventFilter(win.files.tiles.viewport(), drop)
     assert drop.dropAction() != Qt.DropAction.MoveAction         # иначе дерево удалило бы объект
     QApplication.processEvents()
     assert win.doc.data["scene"][cube]["source"]["prefab"] == "Prefabs/Cube.pgprefab"
     empty = QMimeData()         # событие данные не хранит: держим сами
     foreign = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, empty, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
-    assert not win.files.eventFilter(win.files.tiles.viewport(), foreign)
+    win.files.drops.eventFilter(win.files.tiles.viewport(), foreign)
+    assert not foreign.isAccepted()
 
 
 def test_project_files_for_code_hints(project, tmp_path):       # noqa: F811

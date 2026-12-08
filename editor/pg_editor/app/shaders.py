@@ -1,15 +1,16 @@
 """Связывает вкладку «Шейдеры» с файлами .pgshader."""
 from pathlib import Path
 
-from PyQt6.QtCore import QObject
+from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..core import schema, shader_files as files
-from ..core.document import write_file
+from ..core import asset_meta, schema, shader_files as files
 from ..kit import tr
 from ..panels.project.panel import free_path
 
 
 class ShaderActions(QObject):
+    made = pyqtSignal(str)          # создан файл: его надо назвать
+
     def __init__(self, doc, workspace, editor, show):
         """show() — переключиться на вкладку."""
         super().__init__(workspace)
@@ -66,13 +67,25 @@ class ShaderActions(QObject):
         self.show()
 
     def new(self, folder):
-        """Новый шейдер и рядом — материал с ним, чтобы сразу бросить на объект."""
         path = free_path(folder, str(tr("shader.name")), files.SUFFIX)
-        material = free_path(folder, path.stem, ".pgmat")
+        nodes = files.starter()
         try:
-            files.save(path, files.starter())
-            write_file(material, {**schema.defaults(schema.MATERIAL), "Shader": path.resolve().relative_to(self.project).as_posix()})
+            files.save(path, nodes)
         except OSError as error:
             return self.workspace.error("file.save_failed", error)
-        self.open(path)
-        self._learn()
+        files.learn(path.resolve().relative_to(self.project).as_posix(), nodes)
+        self.made.emit(str(path))
+
+    def renamed(self, old, new):
+        """Файл или папку переименовали: открытые графы едут следом, иначе при сохранении вернулся бы старый файл."""
+        def fresh(key):
+            return asset_meta.relinked(key, old, new)
+        items = self.doc.data[files.SECTION]
+        for item in [i for i, v in items.items() if v.get("file") and fresh(v["file"]) != v["file"]]:
+            items[item] = {**items[item], "file": fresh(items[item]["file"])}
+        self.opened = {fresh(key) for key in self.opened}
+        known = {fresh(key): fields for key, fields in schema.SHADERS.items()}
+        schema.SHADERS.clear()
+        schema.SHADERS.update(known)
+        if fresh(self.editor.file) != self.editor.file:
+            self.editor.open_file(fresh(self.editor.file))

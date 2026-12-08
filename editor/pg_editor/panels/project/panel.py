@@ -1,18 +1,19 @@
 """Файлы проекта: плиткой или списком, с сортировкой."""
 from pathlib import Path
 
-from PyQt6.QtCore import QEvent, QSize, Qt, QTimer, QUrl, pyqtSignal
+from PyQt6.QtCore import QSize, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QAction, QDesktopServices
-from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QLineEdit, QListView, QMenu, QSlider, QSplitter, QStackedWidget,
+from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QSlider, QSplitter, QStackedWidget,
                              QToolButton, QTreeView, QVBoxLayout, QWidget)
 
 from ...core import schema
-from ...core.mime import ENTITY, entity_ids
 from ...kit import call, qt, tr
 from ...widgets.file_icons import FileIcons
 from ...widgets.icons import set_icon
 from ...widgets.thumbnails import Thumbnails
+from .drops import ProjectDrops
 from .tree import FolderTree, ProjectModel
+from .views import RenameDelegate, TileView
 
 SORTS = {"name": (0, Qt.SortOrder.AscendingOrder), "type": (2, Qt.SortOrder.AscendingOrder),
          "date": (3, Qt.SortOrder.DescendingOrder)}
@@ -51,16 +52,18 @@ class ProjectPanel(QWidget):
     def __init__(self):
         super().__init__()
         self.root = self.folder = None
+        self.fresh = None                       # только что созданный файл, которому дают имя
         self.model = ProjectModel(self)
         self.thumbnails = Thumbnails(self)
         self.model.rowsInserted.connect(self._hide_service)
+        self.model.fileRenamed.connect(self._renamed)
         self.thumbnails.ready.connect(self._thumbnail)
         self.folders = FolderTree()
         self.folders.entered.connect(self.enter)
         self._icons()
         qt.on_theme_change(lambda _theme: self._icons())
         self.model.setReadOnly(False)           # переименование по F2
-        self.tree, self.tiles, self.empty = QTreeView(), QListView(), QLabel()
+        self.tree, self.tiles, self.empty = QTreeView(), TileView(), QLabel()
         self.views, self.stack = QStackedWidget(), QStackedWidget()
         self.empty.setObjectName("hint")
         self.empty.setWordWrap(True)
@@ -84,29 +87,6 @@ class ProjectPanel(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(self.stack)
         self.tiles_action.setChecked(True)
-
-    def eventFilter(self, watched, event):
-        kinds = QEvent.Type
-        if event.type() in (kinds.DragEnter, kinds.DragMove, kinds.Drop) and self._is_foreign(event):
-            event.setDropAction(Qt.DropAction.CopyAction)
-            event.accept()
-            if event.type() == kinds.Drop:
-                view = self.tiles if watched is self.tiles.viewport() else self.tree
-                self.files_dropped.emit([u.toLocalFile() for u in event.mimeData().urls()], str(self._folder_at(view, event.position().toPoint())))
-            return True
-        if event.type() in (kinds.DragEnter, kinds.DragMove, kinds.Drop) and event.mimeData().hasFormat(ENTITY):
-            event.setDropAction(Qt.DropAction.CopyAction)       # не Move: иначе дерево сцены удалит строку
-            event.accept()
-            if event.type() == kinds.Drop:
-                ids = entity_ids(event.mimeData())
-                QTimer.singleShot(0, lambda: self.entity_dropped.emit(ids))  # когда перетаскивание совсем закончится
-            return True
-        return super().eventFilter(watched, event)
-
-    def _is_foreign(self, event):
-        """Файлы из проводника, а не из самой этой панели."""
-        paths = [Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()]
-        return bool(self.root and paths) and not any(p.is_relative_to(self.root) for p in paths)
 
     def _folder_at(self, view, pos):
         index = view.indexAt(pos)
@@ -136,19 +116,18 @@ class ProjectPanel(QWidget):
         for column in (1, 2, 3):
             self.tree.hideColumn(column)
         self.tiles.setModel(self.model)
-        self.tiles.setViewMode(QListView.ViewMode.IconMode)
-        self.tiles.setResizeMode(QListView.ResizeMode.Adjust)
-        self.tiles.setMovement(QListView.Movement.Static)
-        self.tiles.setUniformItemSizes(True)
-        self.tiles.setWordWrap(True)
         self.resize_tiles(56)
+        self.drops = ProjectDrops(self)
+        self.drops.files.connect(lambda paths, place: self.files_dropped.emit(paths, str(self._folder_at(*place))))
+        self.drops.entities.connect(self.entity_dropped)
         for view in (self.tree, self.tiles):
             view.setEditTriggers(QAbstractItemView.EditTrigger.EditKeyPressed)
             view.setDragEnabled(True)           # префаб можно перетащить в сцену
             view.setDragDropMode(QAbstractItemView.DragDropMode.DragOnly)
             view.setDefaultDropAction(Qt.DropAction.CopyAction)
-            view.viewport().setAcceptDrops(True)        # а объект из дерева сцены — сюда: станет префабом
-            view.viewport().installEventFilter(self)
+            self.drops.watch(view)              # а объект из дерева сцены — сюда: станет префабом
+            view.setItemDelegate(RenameDelegate(view))
+            view.itemDelegate().finished.connect(self._named)
             view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             view.customContextMenuRequested.connect(lambda pos, v=view: self._menu(v, pos))
             view.clicked.connect(lambda index: self.picked.emit(self.model.filePath(index)))
@@ -192,7 +171,7 @@ class ProjectPanel(QWidget):
 
     def resize_tiles(self, size):
         self.tiles.setIconSize(QSize(size, size))
-        self.tiles.setGridSize(QSize(size + 48, size + 44))
+        self.tiles.setGridSize(QSize(size + 56, size + 50))
 
     def _find(self, text):
         """Поиск по всему проекту: показывает список."""
@@ -239,8 +218,27 @@ class ProjectPanel(QWidget):
         path = Path(path).resolve()
         self.enter(path.parent)
         index = self.model.index(str(path))
-        self.tiles.setCurrentIndex(index)
-        self.tiles.scrollTo(index)
+        for view in (self.tiles, self.tree):
+            view.setCurrentIndex(index)
+            view.scrollTo(index)
+
+    def rename(self, path):
+        """Файл только что создан: показать его и сразу дать назвать, как в Unity."""
+        self.search.clear()
+        self.reveal(path)
+        self.fresh, view = str(Path(path).resolve()), self.views.currentWidget()
+        view.setFocus()
+        QTimer.singleShot(0, lambda: view.edit(self.model.index(self.fresh or "")))
+
+    def _named(self):
+        """Имя дали или нажали Esc: теперь можно показать настройки файла."""
+        if self.fresh:
+            path, self.fresh = self.fresh, None
+            QTimer.singleShot(0, lambda: (self.reveal(path), self.picked.emit(path)))
+
+    def _renamed(self, folder, old, new):
+        if self.fresh == str(Path(folder) / old):
+            self.fresh = str(Path(folder) / new)
 
     def new_folder(self, where):
         path = free_path(where, str(tr("folder.name")))
@@ -249,6 +247,7 @@ class ProjectPanel(QWidget):
         except OSError as error:
             self.failed.emit(str(error))
             return None
+        self.rename(path)
         return path
 
     def _open(self, view, index):

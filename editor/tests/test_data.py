@@ -49,6 +49,7 @@ def test_whole_path_and_live_edit(game, tmp_path):               # noqa: F811
     win.files.data_requested.emit(str(tmp_path / "Data"), "EnemyData")
     win.files.data_requested.emit(str(tmp_path / "Data"), "EnemyData")
     first, second = "Data/EnemyData.pgdata", "Data/EnemyData 2.pgdata"
+    win.assets.open_settings(tmp_path / second)
     assert win.inspector.section == "data" and win.inspector.ids == [second] and win.inspector.cards
     win.doc.patch("x", "data", second, ["values", "Health"], 99.0)
     win.assets.open_settings(tmp_path / first)

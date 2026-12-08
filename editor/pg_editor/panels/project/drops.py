@@ -1,0 +1,48 @@
+"""Что можно бросить в панель «Проект»: файлы снаружи и объекты сцены."""
+from pathlib import Path
+
+from PyQt6.QtCore import QEvent, QObject, Qt, QTimer, pyqtSignal
+
+from ...core.mime import ENTITY, entity_ids
+
+
+class ProjectDrops(QObject):
+    files = pyqtSignal(list, object)        # файлы снаружи, куда на экране: (список, место)
+    entities = pyqtSignal(list)
+
+    KINDS = (QEvent.Type.DragEnter, QEvent.Type.DragMove, QEvent.Type.Drop)
+
+    def __init__(self, panel):
+        super().__init__(panel)
+        self.panel = panel
+
+    def watch(self, view):
+        view.viewport().setAcceptDrops(True)
+        view.viewport().installEventFilter(self)
+
+    def eventFilter(self, watched, event):
+        if event.type() not in self.KINDS:
+            return False
+        dropped = event.type() == QEvent.Type.Drop
+        if self._is_foreign(event):
+            self._accept(event)
+            if dropped:
+                self.files.emit([u.toLocalFile() for u in event.mimeData().urls()], (watched.parent(), event.position().toPoint()))
+        elif event.mimeData().hasFormat(ENTITY):
+            self._accept(event)
+            if dropped:
+                ids = entity_ids(event.mimeData())
+                QTimer.singleShot(0, lambda: self.entities.emit(ids))       # когда перетаскивание совсем закончится
+        else:
+            event.ignore()          # свои файлы внутри панели лежат там, где лежат
+        return True
+
+    @staticmethod
+    def _accept(event):
+        event.setDropAction(Qt.DropAction.CopyAction)       # не Move: иначе дерево сцены удалит строку
+        event.accept()
+
+    def _is_foreign(self, event):
+        """Файлы из проводника, а не из самой этой панели."""
+        root, paths = self.panel.root, [Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()]
+        return bool(root and paths) and not any(p.is_relative_to(root) for p in paths)
