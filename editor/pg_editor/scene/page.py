@@ -13,6 +13,7 @@ from .tools.placers import PLACERS
 from .tools.spaces import SPACES
 from .viewport import Viewport
 
+DRAW_MODES = ("Shaded", "Wireframe", "ShadedWireframe", "NoShadows")     # имена — как в движке (SceneDraw)
 SNAP_STEP = Field("step", "float", .5, min=.01, max=100)
 ICON = QSize(20, 20)
 
@@ -106,9 +107,19 @@ class ScenePage(QWidget):
         for name in VIEWS:
             call(views.addItem, tr(f"view.{name}"), name)
         views.activated.connect(lambda i: self.viewport.look_from(views.itemData(i)))
-        for widget in (self.spaces, self._icon_button(self.snap_box), self.targets, step, self._icon_button(self.align_box), views, *scene_buttons(self, self.viewport.gizmos)):
+        self.draws = QComboBox()
+        for name in DRAW_MODES:
+            call(self.draws.addItem, tr(f"draw.{name}"), name)
+        call(self.draws.setToolTip, tr("draw.hint"))
+        self.draws.activated.connect(lambda i: self.draw_as(self.draws.itemData(i)))
+        for widget in (self.spaces, self._icon_button(self.snap_box), self.targets, step, self._icon_button(self.align_box), views, self.draws, *scene_buttons(self, self.viewport.gizmos)):
             row.addWidget(widget)
         return row
+
+    def draw_as(self, mode):
+        """Обычно, каркасом или без теней — меняется только картинка «Сцены», не игра."""
+        self.viewport.draw = mode
+        self.viewport.update()
 
     def use_space(self, name):
         self.viewport.context.space_name = name

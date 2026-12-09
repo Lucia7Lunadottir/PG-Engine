@@ -32,6 +32,7 @@ class Viewport(QWidget):
         super().__init__()
         self.doc, self.camera = doc, OrbitCamera()
         self.engine, self.image, self.version, self.requested = engine, None, 0, None
+        self.draw = "Shaded"                          # как рисовать: DRAW_MODES
         self.gizmos = GizmoOptions(self)
         self.gizmos.changed.connect(self.update)
         self.context = ToolContext(doc, self.camera, lambda: (self.width(), self.height()), self.gizmos)
@@ -77,7 +78,7 @@ class Viewport(QWidget):
         eye, target, scale = self.camera.position(), self.camera.target, self.devicePixelRatioF()
         view = {"eye": [eye.x(), eye.y(), eye.z()], "target": [target.x(), target.y(), target.z()], "fov": 60,
                 "width": round(self.width() * scale), "height": round(self.height() * scale),
-                **{name: self.gizmos.shows(name) for name in ("grid", "outline", "colliders", "navigation")}}
+                "draw": self.draw, **{name: self.gizmos.shows(name) for name in ("grid", "outline", "colliders", "navigation")}}
         if (self.version, view) != self.requested:
             self.requested = (self.version, view)
             self.engine.request(**view)

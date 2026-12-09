@@ -181,3 +181,13 @@ def test_section_without_visible_fields_disappears(win):
     assert "Action Clips" in shown()
     win.doc.patch("x", "scene", cube, ["components", "Animator", "Controller"], "a.pgcontroller")
     assert shown() == []
+
+
+def test_scene_draw_list_asks_engine(win):
+    """Список «Обычно / Каркас / Без теней» над «Сценой»: движок получает выбранное в просьбе о кадре."""
+    page, asked = win.scene_page, []
+    page.viewport.engine = type("Engine", (), {"request": lambda _self, **view: asked.append(view)})()
+    assert [page.draws.itemData(i) for i in range(page.draws.count())] == ["Shaded", "Wireframe", "ShadedWireframe", "NoShadows"]
+    page.draws.activated.emit(1)
+    page.viewport._request_frame()
+    assert asked[-1]["draw"] == "Wireframe"

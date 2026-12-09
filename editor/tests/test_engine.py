@@ -404,3 +404,45 @@ def test_grass_without_terrain_is_nothing(real):
     real.doc.patch("x", "scene", "1", ["components", "Grass"], {"BottomColor": "#ff0000", "TopColor": "#ff0000"})
     real.doc.patch("x", "scene", "1", ["components", "MeshRenderer", "Color"], "#00ff00")
     assert _grass(shoot(real, OrbitCamera())) == 0
+
+
+@built
+def test_scene_draw_modes(real):
+    """Вид «Сцены»: каркас — у куба видны только рёбра; без теней — под кубом светло; Game всегда обычный."""
+    from PyQt6.QtGui import QColor
+    real.doc.reset(scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("cube", [0, 1, 0], [0] * 3, [2, 2, 2])))
+    camera = OrbitCamera()
+    centre = QPointF(200, 150)
+
+    def frame(draw, n=3):
+        for _ in range(n):
+            count = len(real.frames)
+            real.request(**view(camera), draw=draw)
+            wait(lambda: len(real.frames) > count)
+        return real.frames[-1]
+    shaded = frame("Shaded")
+    assert is_red(shaded, centre)
+    wire = frame("Wireframe")
+    reds = sum(is_red(wire, QPointF(x, y)) for x in range(120, 280, 4) for y in range(80, 220, 4))
+    assert not is_red(wire, centre) and reds > 5                 # середина грани пустая, рёбра красные
+    assert is_red(frame("Shaded"), centre)                        # и обратно — без перезапуска
+    both = frame("ShadedWireframe")
+    blacks = sum(QColor(both.pixel(x, y)).lightness() < 40 for x in range(120, 280, 2) for y in range(80, 220, 2))
+    assert is_red(both, centre) and blacks > 20, blacks          # грань красная, по рёбрам — чёрные линии
+    plain = frame("Shaded")
+    assert sum(QColor(plain.pixel(x, y)).lightness() < 40 for x in range(120, 280, 2) for y in range(80, 220, 2)) < blacks / 4
+    floor = presets.make(real.doc, "plane")
+    floor["components"]["Transform"].update(Scale=[20, 1, 20])
+    floor["components"]["MeshRenderer"]["Color"] = "#ffffff"
+    sun = presets.make(real.doc, "light")
+    sun["components"]["Transform"]["Rotation"] = [-50, 30, 0]                 # наискось: тень ложится рядом с кубом
+    real.doc.edit("x", "scene", {"floor": floor, "sun": sun})
+    camera.look_from("top")
+    camera.distance = 10
+
+    def dark(image):
+        return sum(QColor(image.pixel(x, y)).lightness() < 190 and not is_red(image, QPointF(x, y))
+                   for x in range(0, 400, 5) for y in range(0, 300, 5))
+    with_shadow, without = dark(frame("Shaded", 6)), dark(frame("NoShadows", 6))
+    assert with_shadow > 20 and without < with_shadow / 4, (with_shadow, without)
+    assert dark(frame("Shaded", 6)) > 20                         # тени вернулись

@@ -39,8 +39,16 @@ public sealed class CalmShadows(ShadowMapRenderer inner) : IShadowMapRenderer
     public LightShadowMapTexture FindShadowMap(RenderView renderView, RenderLight light) =>
         kept.GetValueOrDefault(light) is { } ready && (Borrowers.Contains(renderView) || renderView == main) ? ready : inner.FindShadowMap(renderView, light);
 
+    /// <summary>Вид «без теней» в «Сцене»: в этом кадре теней нет совсем.</summary>
+    public bool Off { get; set; }
+
     public void Collect(RenderContext context, Datas datas)
     {
+        if (Off)
+        {
+            foreach (var data in datas.Values) data.RenderLightsWithShadows.Clear();
+            return;
+        }
         RenderViewsWithShadows.ExceptWith(Borrowers);
         main = RenderViewsWithShadows.FirstOrDefault() ?? main;
         drawn = false;

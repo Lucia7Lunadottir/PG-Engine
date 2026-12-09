@@ -48,6 +48,8 @@ public sealed class EditorView(GraphicsDevice device, Scene scene, SceneView vie
     /// <returns>Просить ли ещё кадр: навигация ещё строится.</returns>
     public bool Prepare(CameraComponent camera, ComponentReader request, bool show)
     {
+        // как рисовать: «Сцена» — как выбрали в её меню, Game — всегда обычно
+        PG.Rendering.SceneLook.Now = show && Enum.TryParse<PG.Rendering.SceneDraw>(request.Text("draw", "Shaded"), true, out var draw) ? draw : PG.Rendering.SceneDraw.Shaded;
         if (show)
         {
             Vector3 eye = ToVector(request, "eye"), target = ToVector(request, "target");

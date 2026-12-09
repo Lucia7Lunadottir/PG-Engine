@@ -24,6 +24,7 @@ public sealed class SceneDrawing
     private readonly GrassView grass;
     private readonly Occlusion occlusion;
     private readonly CalmShadows shadows;
+    private readonly GizmoLayer gizmos;
     private readonly Mirrors mirrors;
     private readonly FogView fog;
     private readonly FogDome dome;
@@ -69,7 +70,7 @@ public sealed class SceneDrawing
         Compositor = GraphicsCompositorHelper.CreateDefault(true);
         Compositor.Game = upscaler = new Upscaler(Compositor.Game);
         occlusion = GpuAnimationFeature.AddTo(Compositor, probes, live);
-        var gizmos = new GizmoLayer(device);
+        gizmos = new GizmoLayer(device);
         gizmos.AddTo(Compositor);
         var forward = (ForwardRenderer)Compositor.SingleView;
         var effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos);
@@ -93,6 +94,8 @@ public sealed class SceneDrawing
     public TerrainView Lands => lands;
     public GraphicsCompositor Compositor { get; }
 
+    private SceneDraw drawn;
+
     /// <summary>Перед каждым кадром. alive — в сцене кто-то движется сам; passed — сколько секунд прошло для частиц.</summary>
     public void Update(CameraComponent camera, Texture picture, bool alive, float passed, double time)
     {
@@ -112,6 +115,19 @@ public sealed class SceneDrawing
         lands.Update(eye, camera.VerticalFieldOfView, picture.Height);
         faces.Update();
         shadows.Every = alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие
+        shadows.Off = SceneLook.Now == SceneDraw.NoShadows;
+        if (SceneLook.Now != drawn)                     // каркас и обратно: Stride помнит, как рисовать модель, — попросить пересчитать
+        {
+            drawn = SceneLook.Now;
+            gizmos.ShowWires(drawn == SceneDraw.ShadedWireframe);
+            foreach (var feature in Compositor.RenderFeatures.OfType<RootEffectRenderFeature>())
+            {
+                var effects = feature.RenderData.GetData(feature.RenderEffectKey);     // как в Stride: объект × место эффекта
+                foreach (var item in feature.RenderObjects)
+                    for (int slot = 0; slot < feature.EffectPermutationSlotCount; slot++)
+                        effects[item.StaticObjectNode * feature.EffectPermutationSlotCount + slot]?.InvalidatePipelineState();
+            }
+        }
         shadows.Scale = mirrors.Scale = upscaler.Scale = inGame ? Quality.Now.Scale : 1;         // в редакторе — всегда чётко
         mirrors.Update(camera, aspect, alive);
         if (mirrors.Unfinished) messages.Send(new { type = "again" });

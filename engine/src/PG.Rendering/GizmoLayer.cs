@@ -33,8 +33,26 @@ public sealed class GizmoLayer(GraphicsDevice device)
             foreach (var usual in feature.RenderStageSelectors.OfType<MeshTransparentRenderStageSelector>()) usual.RenderGroup &= ~Mask;
             feature.RenderStageSelectors.Add(new SimpleGroupToRenderStageSelector { EffectName = "StrideForwardShadingEffect", RenderGroup = Mask, RenderStage = stage });
             feature.PipelineProcessors.Add(new Look { Stage = stage });
+            feature.PipelineProcessors.Add(new SceneLook { Gizmos = stage });    // каркас в «Сцене»: всё, кроме слоя гизмо
+            wired.Add((feature, new SimpleGroupToRenderStageSelector { EffectName = "StrideForwardShadingEffect", RenderGroup = RenderGroupMask.Group0, RenderStage = stage }));
             if (feature is Animation.IndirectMeshFeature own) own.Gizmos = this;
         }
+    }
+
+    private readonly List<(MeshRenderFeature Feature, RenderStageSelector Wires)> wired = [];
+    private bool wires;
+
+    /// <summary>
+    /// Каркас поверх обычного: обычные модели (группа 0) попадают ещё и в слой гизмо, а там SceneLook рисует их тёмными рёбрами.
+    /// Stride сам заново раскладывает модели по слоям, когда меняется список выборщиков, — поэтому добавляем и убираем.
+    /// </summary>
+    public void ShowWires(bool on)
+    {
+        if (on == wires) return;
+        wires = on;
+        foreach (var (feature, selector) in wired)
+            if (on) feature.RenderStageSelectors.Add(selector);
+            else feature.RenderStageSelectors.Remove(selector);
     }
 
     /// <summary>Кадр рисуют: запомнить его глубину.</summary>
