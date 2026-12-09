@@ -76,6 +76,10 @@ public sealed class InspectorTests
                 "choices" => new[] { new[] { "Smile", "Smile" }, new[] { "Blink", "Blink" } },
                 "switch_component" or "reset_component" or "move_component" or "add_component" or "remove_component" => Component(what, Id(), with),
                 "copy_component" or "paste_component" or "open_code" => Note(what, with),
+                "layers_and_tags" => new { layers = new[] { "Default", "Water" }, tags = new[] { "Player" } },
+                "translate" => with.GetProperty("keys").EnumerateArray().ToDictionary(k => k.GetString()!, k => k.GetString()!),
+                "set_layer" => Patch(Id(), "layer", with.GetProperty("layer")),
+                "set_tags" => Patch(Id(), "tags", with.GetProperty("tags")),
                 _ => null,
             };
             return new { type = "reply", id = call.GetProperty("id").GetInt32(), ok = true, result };
@@ -112,6 +116,13 @@ public sealed class InspectorTests
         private object? Note(string what, JsonElement with)
         {
             Edits.Add($"{what}:{with.GetProperty("component").GetString()}");
+            return null;
+        }
+
+        private object? Patch(string id, string key, JsonElement value)
+        {
+            Scene[id]![key] = JsonNode.Parse(value.GetRawText());
+            Edits.Add($"{key}={value.GetRawText()}");
             return null;
         }
 
@@ -189,7 +200,7 @@ public sealed class InspectorTests
         Assert.Contains("Cast Shadows", shown);                       // имя поля — словами, как в Unity
         Assert.Equal(new Vector3(1, 2, 3), root.Q<Vector3Field>()!.value);
         Assert.Equal(2f, root.Query<FloatField>().First(f => f.label == "Intensity").value);
-        Assert.Equal("Directional", root.Q<DropdownField>()!.value);
+        Assert.Equal("Directional", root.Query<Inspector.ComponentCard>().ElementAt(1).Q<DropdownField>()!.value);
         Assert.Equal("Лампа", root.Q<TextField>()!.value);
         Assert.Contains("Target — пока в старых «Свойствах»", shown);    // чего ещё не умеет — говорит прямо
         Assert.DoesNotContain("Range", shown);                        // только у ламп Point и Spot
@@ -201,7 +212,7 @@ public sealed class InspectorTests
         var (editor, window) = Open();
         var root = window.rootVisualElement;
         root.Query<FloatField>().First(f => f.label == "Intensity").value = 5;
-        root.Q<DropdownField>()!.value = "Point";
+        root.Query<Inspector.ComponentCard>().ElementAt(1).Q<DropdownField>()!.value = "Point";
         root.Q<TextField>()!.value = "Фонарь";
         Assert.Equal(["Light.Intensity=5", "Light.Type=\"Point\"", "name=Фонарь"], editor.Edits);
         editor.Say(new { type = "changed" });
@@ -313,5 +324,19 @@ public sealed class InspectorTests
         Assert.Equal(["open_code:Chaser", "copy_component:Chaser", "paste_component:Chaser"], editor.Edits);
         var shapes = window.rootVisualElement.Query<Inspector.ComponentCard>().First(c => c.Query<Inspector.ShapesField>().Any());
         Assert.DoesNotContain(shapes.Query<Button>(), b => b.text == "Открыть код");    // встроенный компонент — кода нет
+    }
+
+    [Fact]
+    public void LayerAndTagsUnderTheName()
+    {
+        var (editor, window) = Open();
+        var row = window.rootVisualElement.Q<Inspector.LayerRow>()!;
+        var layer = row.Q<DropdownField>()!;
+        Assert.Equal("Default", layer.value);
+        layer.value = "Water";
+        Assert.Equal("layer=\"Water\"", editor.Edits[^1]);
+        Click(row.Query<Button>().First(b => b.text == "—"));              // теги: пока нет ни одного
+        row.Query<Toggle>().First(t => t.label == "Player").value = true;
+        Assert.Equal("tags=[\"Player\"]", editor.Edits[^1]);
     }
 }

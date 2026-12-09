@@ -47,6 +47,11 @@ public static class EditorStyle
         .pg-event { gap: 6px }
         .pg-strip-field { gap: 6px }
         .pg-rect { gap: 6px }
+        .pg-layer-row { gap: 4px }
+        .pg-layer-row .unity-base-field__label { min-width: 0 }
+        .pg-tags-label { color: var(--dim) }
+        .pg-tags { flex-grow: 1; justify-content: flex-start; background: var(--field); border: 1px solid var(--line) }
+        .pg-tag-list { flex-direction: column; gap: 2px; padding: 6px; border: 1px solid var(--line); border-radius: 4px }
         .unity-slider__input { flex-grow: 0; width: 64px; min-height: 0 }
         .unity-slider__input input { min-width: 0 }
         .pg-terrain, .pg-terrain-page, .pg-palette-wrap { gap: 6px }

@@ -1,8 +1,5 @@
 """Команды пульта, которые меняют сцену. Все идут через документ: отменяются Ctrl+Z."""
-from PyQt6.QtGui import QGuiApplication
-
-from ..core import component_ops, presets, rects, scene_ops, schema
-from ..core.document import replaced
+from ..core import component_ops, presets, scene_ops, schema
 from .remote_base import RemoteError, command, edit
 
 
@@ -51,34 +48,6 @@ class EditCommands:
                        merge=("remote", str(merge)) if merge else None)
 
     @edit
-    def set_fields(self, id, component, values):
-        """Change several fields of one component at once: one undo (a UI element's Position and Size)."""
-        entity = self._entity(id)
-        if component not in entity["components"]:
-            raise RemoteError(f"entity has no {component}; use add_component")
-        checked = {name: self._checked(component, name, value) for name, value in values.items()}
-        component_ops.write(self.doc, [id], component, checked)
-
-    @edit
-    def anchor_rect(self, id, across, down, snap=False):
-        """Change a UI element's anchors without moving it (Left/Center/Right/Stretch, Top/Center/Bottom/Stretch); snap — also stick it to them."""
-        scene = self.doc.data["scene"]
-        rect = self._entity(id)["components"].get(rects.RECT)
-        if rect is None or across not in rects.ACROSS or down not in rects.DOWN:
-            raise RemoteError("needs a RectTransform and anchors from Left/Center/Right/Stretch, Top/Center/Bottom/Stretch")
-        parent = scene[id]["parent"]
-        around = rects.box_of(scene, parent) if parent in scene else (0, 0, 1920, 1080)
-        self.doc.patch("ui.anchors", "scene", id, ["components", rects.RECT], rects.anchored(rect, across, down, around, bool(snap)))
-
-    @edit
-    def set_material(self, key, path, value, merge=None):
-        """Change one value of a material file (path inside it, like ["Values", "Tint"]); merge — same tag in a row is one undo."""
-        record = self.doc.data["materials"].get(key)
-        if record is None:
-            raise RemoteError(f"material {key} is not open")
-        self.doc.edit(f"change {path[-1]}", "materials", {key: replaced(record, tuple(path), value)}, ("remote", str(merge)) if merge else None)
-
-    @edit
     def add_component(self, id, component):
         """Add a component with default values."""
         if component not in schema.COMPONENTS:
@@ -102,49 +71,6 @@ class EditCommands:
         if component == "Transform" or component not in self._entity(id)["components"]:
             raise RemoteError(f"cannot remove {component}")
         component_ops.remove(self.doc, [id], component)
-
-    @edit
-    def switch_component(self, id, component, on):
-        """Switch a component on or off (the checkbox in its header)."""
-        if component not in self._entity(id)["components"]:
-            raise RemoteError(f"entity has no {component}")
-        component_ops.switch(self.doc, [id], component, bool(on))
-
-    @edit
-    def reset_component(self, id, component):
-        """Put every field of a component back to its default."""
-        if component not in self._entity(id)["components"]:
-            raise RemoteError(f"entity has no {component}")
-        component_ops.reset(self.doc, [id], component)
-
-    @edit
-    def move_component(self, id, component, step):
-        """Move a component up (-1) or down (1) in its entity's list."""
-        if component not in self._entity(id)["components"]:
-            raise RemoteError(f"entity has no {component}")
-        component_ops.move(self.doc, [id], component, int(step))
-
-    @command
-    def copy_component(self, id, component):
-        """Copy a component's values to the clipboard (as the card menu does)."""
-        if component not in self._entity(id)["components"]:
-            raise RemoteError(f"entity has no {component}")
-        QGuiApplication.clipboard().setText(component_ops.to_text(self._entity(id), component))
-
-    @edit
-    def paste_component(self, id, component):
-        """Paste values copied from the same kind of component."""
-        if component not in self._entity(id)["components"]:
-            raise RemoteError(f"entity has no {component}")
-        if values := component_ops.from_text(QGuiApplication.clipboard().text(), component):
-            component_ops.write(self.doc, [id], component, values)
-
-    @command
-    def open_code(self, component):
-        """Open the script of a component from the project's code."""
-        if not schema.is_project_component(component):
-            raise RemoteError(f"{component} is not from the project's scripts")
-        self.window.inspector.code_wanted.emit(component)
 
     @edit
     def set_active(self, id, active):

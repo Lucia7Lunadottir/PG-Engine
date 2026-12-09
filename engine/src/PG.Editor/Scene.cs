@@ -90,6 +90,20 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
         set => Call("rename", ("name", value));
     }
 
+    /// <summary>Слой объекта, как gameObject.layer в Unity (здесь — по имени).</summary>
+    public string Layer
+    {
+        get => Data.TryGetProperty("layer", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "Default";
+        set => Call("set_layer", ("layer", value));
+    }
+
+    /// <summary>Теги объекта: их может быть несколько.</summary>
+    public IReadOnlyList<string> Tags
+    {
+        get => Data.TryGetProperty("tags", out var v) && v.ValueKind == JsonValueKind.Array ? [.. v.EnumerateArray().Where(t => t.ValueKind == JsonValueKind.String).Select(t => t.GetString()!)] : [];
+        set => Call("set_tags", ("tags", value.ToArray()));
+    }
+
     public bool Active
     {
         get => Data.GetProperty("active").GetBoolean();

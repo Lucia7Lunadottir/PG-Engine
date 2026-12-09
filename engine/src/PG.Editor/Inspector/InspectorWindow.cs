@@ -58,6 +58,7 @@ public sealed class InspectorWindow : EditorWindow
             return;
         }
         root.Add(Head(shown));
+        root.Add(new LayerRow(shown));
         foreach (var component in shown.Components) root.Add(Card(shown, component));
         if (shown.Components.Contains("MeshRenderer")) root.Add(new ObjectMaterials(shown));
         root.Add(new AddComponentPanel(shown));
