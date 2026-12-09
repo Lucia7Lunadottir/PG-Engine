@@ -20,8 +20,14 @@ public sealed record MaterialLook
     public Texture? Normal { get; init; }
     public float NormalStrength { get; init; } = 1f;
 
-    /// <summary>Lit — обычный свет, Toon — мультяшный, Skin — кожа и листья, Cloth — ткань, Unlit — без света.</summary>
+    /// <summary>Lit — обычный свет, Toon — мультяшный, Skin — кожа и листья, Cloth — ткань, Hair — волосы, Eye — глаз, Unlit — без света.</summary>
     public string Style { get; init; } = "Lit";
+
+    /// <summary>У волос и глаз: Realistic — как в жизни, Painted — как в Kingdom Hearts: тени не падают, рисунок решает текстура.</summary>
+    public string Look { get; init; } = "Realistic";
+
+    public HairLook Hair { get; init; } = new();
+    public EyeLook Eye { get; init; } = new();
 
     /// <summary>Opaque, Cutout (дырки), Transparent, Additive (светится поверх).</summary>
     public string Blend { get; init; } = "Opaque";
@@ -105,6 +111,7 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
             var scatter = look.Scatter.ToLinear();
             if (look.Style == "Cloth") pass.Parameters.Set(PgClothLightKeys.PgFuzz, new Vector4(scatter.R, scatter.G, scatter.B, Math.Clamp(look.ScatterPower, 0, 1)));
             if (look.Style == "Skin") pass.Parameters.Set(PgSkinLightKeys.PgScatter, new Vector4(scatter.R, scatter.G, scatter.B, Math.Clamp(look.ScatterPower, 0, 1)));
+            CharacterLooks.Fill(pass.Parameters, look);
             StencilProcessor.Mark(pass, look.Stencil, look.StencilBit);
         }
         looks.Add(material, look);
@@ -189,7 +196,8 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
         parts.Diffuse = new MaterialDiffuseMapFeature(ColorOf(look));
         parts.MicroSurface = new MaterialGlossinessMapFeature(graph?.Number("Roughness") ?? new ComputeFloat(1f - Math.Clamp(look.Roughness, .05f, 1f)));
         parts.Specular = new MaterialMetalnessMapFeature(graph?.Number("Metallic") ?? new ComputeFloat(Math.Clamp(look.Metallic, 0f, 1f)));
-        if (look.Style == "Cloth") parts.DiffuseModel = new OwnLight { Shader = "PgClothLight" };
+        if (CharacterLooks.Describe(parts, look)) { }
+        else if (look.Style == "Cloth") parts.DiffuseModel = new OwnLight { Shader = "PgClothLight" };
         else if (look.Style == "Toon") parts.DiffuseModel = new MaterialDiffuseCelShadingModelFeature();
         else
         {

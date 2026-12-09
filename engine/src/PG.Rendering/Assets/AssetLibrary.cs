@@ -229,8 +229,14 @@ public sealed class AssetLibrary
         return graphs.Look(c.Text("Shader", ""), Own(json), Part(json, "Surface"), (file, linear) => (linear ? maps : textures).Get(file)) ?? Plain(c);
     }
 
-    private MaterialLook Plain(ComponentReader c) => new()
+    private MaterialLook Plain(ComponentReader c)
     {
+        var (hair, eye) = CharacterLooks.Read(c.Float, (f, v) => c.Color(f, v).ToColor(), c.Text);
+        return new MaterialLook
+    {
+        Look = c.Text("Look", "Realistic"),
+        Hair = hair,
+        Eye = eye,
         Normal = maps.Get(c.Text("NormalMap", "")),
         NormalStrength = c.Float("NormalStrength", 1f),
         Style = c.Text("Style", "Lit"),
@@ -252,4 +258,5 @@ public sealed class AssetLibrary
         EmissionPower = Math.Max(0f, c.Float("EmissionPower", 0f)),
         Opacity = Math.Clamp(c.Float("Opacity", 1f), 0f, 1f),
     };
+    }
 }

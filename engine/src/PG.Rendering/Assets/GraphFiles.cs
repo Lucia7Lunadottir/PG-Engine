@@ -51,8 +51,10 @@ public sealed class GraphFiles(ProjectFiles files)
         float Number(string field, float usual) => above.Float(field, s.Float(field, usual));
         string Text(string field, string usual) => above.Text(field, s.Text(field, usual));
         Color3 Color(string field, System.Numerics.Vector3 usual) => above.Color(field, s.Color(field, usual)).ToColor();
+        var (hair, eye) = CharacterLooks.Read(Number, Color, Text);
         return new MaterialLook
         {
+            Look = Text("Look", "Realistic"), Hair = hair, Eye = eye,
             Graph = new GraphLook(graph, values, graph.Pictures.Select(p => picture(File_(p, own), p.Linear)).ToArray()),
             GraphGlow = graph.Glow(values.Select(v => new System.Numerics.Vector3(v.X, v.Y, v.Z)).ToArray()) is var glow ? new Color3(glow.X, glow.Y, glow.Z) : default,
             Color = Color("Color", System.Numerics.Vector3.One), Metallic = Number("Metallic", 0), Roughness = Number("Roughness", .6f), Opacity = Number("Alpha", 1),

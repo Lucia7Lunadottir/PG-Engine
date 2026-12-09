@@ -1,0 +1,36 @@
+// Глаз. Realistic: мягкий свет белка и острый влажный блик роговицы. Painted — как в Kingdom Hearts: тени не падают,
+// свет почти ровный, блик — чёткая точка.
+namespace Stride.Rendering.Materials
+{
+    shader PgEyeLight : IMaterialSurfaceShading, MaterialPixelShadingStream, Math, ShadowStream, NormalStream, Transformation, PositionStream4
+    {
+        cbuffer PerMaterial
+        {
+            stage float4 PgEyeLook;     // сила блика; 1 — Painted
+        }
+
+        override float3 ComputeDirectLightContribution()
+        {
+            bool painted = PgEyeLook.y > 0.5f;
+            float3 n = streams.normalWS;
+            float3 l = streams.lightDirectionWS;
+            float3 v = normalize(Eye.xyz - streams.PositionWS.xyz);
+            float nh = saturate(dot(n, normalize(l + v)));
+            float facing = dot(n, l);
+            float3 light = streams.lightColor * streams.lightAttenuation * streams.lightDirectAmbientOcclusion;
+            float3 albedo = streams.matDiffuseVisible;
+            if (painted)
+            {
+                float dot_ = smoothstep(0.985f, 0.99f, nh) * saturate(facing * 4.0f);
+                return light / PI * (albedo * lerp(0.75f, 1.0f, saturate(facing * 0.5f + 0.5f)) + dot_ * PgEyeLook.x * 3.0f);
+            }
+            float wet = (pow(nh, 900.0f) * 12.0f + pow(nh, 60.0f) * 0.12f) * PgEyeLook.x * saturate(facing * 4.0f);
+            return light / PI * (albedo * saturate((facing + 0.3f) / 1.3f) + wet) * streams.shadowColor;
+        }
+
+        override float3 ComputeEnvironmentLightContribution()
+        {
+            return streams.matDiffuseVisible * streams.envLightDiffuseColor * (PgEyeLook.y > 0.5f ? 1.15f : 1.0f);
+        }
+    };
+}

@@ -1,0 +1,71 @@
+// Волосы. Realistic: мягкий свет, два блика вдоль пряди (Kajiya-Kay: первый — цвета света, второй — цвета волос и ниже),
+// просвечивание против света. Painted — как в Kingdom Hearts: тени на волосы не падают, свет мягкий, блик — ровное «кольцо».
+// Направление пряди берётся из развёртки (по U или V), поэтому касательные у модели не нужны.
+namespace Stride.Rendering.Materials
+{
+    shader PgHairLight : IMaterialSurfaceShading, MaterialPixelShadingStream, Math, ShadowStream, NormalStream, Transformation, PositionStream4, Texturing
+    {
+        cbuffer PerMaterial
+        {
+            stage float4 PgHairShine;       // цвет первого блика и его сила
+            stage float4 PgHairSecond;      // цвет второго блика (умножается на цвет волос) и сила
+            stage float4 PgHairShape;       // сдвиг первого, сдвиг второго, резкость первого, резкость второго
+            stage float4 PgHairMode;        // просвечивание; 1 — Painted; 1 — пряди вдоль U, 0 — вдоль V
+        }
+
+        stage stream float3 PgStrand;
+
+        override void PrepareForLightingAndShading()
+        {
+            float3 n = streams.normalWS;
+            float3 dpx = ddx(streams.PositionWS.xyz);
+            float3 dpy = ddy(streams.PositionWS.xyz);
+            float2 dux = ddx(streams.TexCoord);
+            float2 duy = ddy(streams.TexCoord);
+            float3 px = cross(n, dpx);
+            float3 py = cross(dpy, n);
+            float3 along = PgHairMode.z > 0.5f ? py * dux.x + px * duy.x : py * dux.y + px * duy.y;
+            along = along - n * dot(along, n);
+            float3 spare = abs(n.y) < 0.9f ? float3(0, 1, 0) : float3(1, 0, 0);
+            streams.PgStrand = dot(along, along) > 1e-16f ? normalize(along) : normalize(cross(n, spare));
+        }
+
+        float PgStrandShine(float3 strand, float3 n, float3 h, float shift, float sharp)
+        {
+            float3 s = normalize(strand + n * shift);
+            float th = dot(s, h);
+            return smoothstep(-1.0f, 0.0f, th) * pow(sqrt(max(1.0f - th * th, 0.0f)), max(sharp, 1.0f));
+        }
+
+        override float3 ComputeDirectLightContribution()
+        {
+            bool painted = PgHairMode.y > 0.5f;
+            float3 n = streams.normalWS;
+            float3 l = streams.lightDirectionWS;
+            float3 v = normalize(Eye.xyz - streams.PositionWS.xyz);
+            float3 h = normalize(l + v);
+            float3 shadow = painted ? float3(1, 1, 1) : streams.shadowColor;
+            float3 light = streams.lightColor * streams.lightAttenuation * streams.lightDirectAmbientOcclusion;
+            float facing = dot(n, l);
+            float3 albedo = streams.matDiffuseVisible;
+            float first = PgStrandShine(streams.PgStrand, n, h, PgHairShape.x, PgHairShape.z);
+            if (painted)
+            {
+                float soft = lerp(0.55f, 1.0f, saturate(facing * 0.5f + 0.5f));
+                float ring = smoothstep(0.45f, 0.6f, first) * saturate(facing * 3.0f + 0.5f);
+                return light / PI * (albedo * soft + PgHairShine.rgb * PgHairShine.w * ring);
+            }
+            float second = PgStrandShine(streams.PgStrand, n, h, PgHairShape.y, PgHairShape.w);
+            float lit = saturate(facing * 4.0f);
+            float3 shine = (PgHairShine.rgb * PgHairShine.w * first + PgHairSecond.rgb * albedo * PgHairSecond.w * second) * lit;
+            float through = pow(saturate(dot(v, -normalize(l + n * 0.35f))), 3.0f) * PgHairMode.x;
+            float wrap = saturate((facing + 0.45f) / 1.45f);
+            return light / PI * ((albedo * wrap + shine) * shadow + through * albedo * lerp(shadow, float3(1, 1, 1), 0.85f));
+        }
+
+        override float3 ComputeEnvironmentLightContribution()
+        {
+            return streams.matDiffuseVisible * streams.envLightDiffuseColor * (PgHairMode.y > 0.5f ? 1.15f : 1.0f);
+        }
+    };
+}

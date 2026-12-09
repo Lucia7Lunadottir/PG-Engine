@@ -1,0 +1,42 @@
+// Цвет глаза: радужка лежит глубже роговицы, поэтому при взгляде сбоку смещается (параллакс), а у края темнеет кольцом.
+// Направления на поверхности берутся из развёртки: касательные у модели не нужны.
+shader PgEyeColor : ComputeColor, Texturing, NormalStream, PositionStream4, Transformation
+{
+    cbuffer PerMaterial
+    {
+        stage float4 PgIrisShape;       // середина радужки (u, v), радиус в долях развёртки, глубина
+        stage float4 PgIrisTint;        // цвет (умножается на картинку), тёмное кольцо по краю
+    }
+
+    rgroup PerMaterial
+    {
+        stage Texture2D PgIrisPicture;
+    }
+
+    override float4 Compute()
+    {
+        float2 uv = streams.TexCoord;
+        float radius = max(PgIrisShape.z, 0.001f);
+        float far = length(uv - PgIrisShape.xy) / radius;
+        float inside = 1.0f - smoothstep(0.9f, 1.0f, far);
+        float3 dpx = ddx(streams.PositionWS.xyz);
+        float3 dpy = ddy(streams.PositionWS.xyz);
+        float2 dux = ddx(uv);
+        float2 duy = ddy(uv);
+        float3 n = normalize(cross(dpx, dpy));
+        if (dot(n, streams.normalWS) < 0)
+        {
+            n = -n;
+        }
+        float3 px = cross(n, dpx);
+        float3 py = cross(dpy, n);
+        float3 t = py * dux.x + px * duy.x;
+        float3 b = py * dux.y + px * duy.y;
+        float3 v = normalize(Eye.xyz - streams.PositionWS.xyz);
+        float2 side = float2(dot(v, normalize(t + 1e-8f)), dot(v, normalize(b + 1e-8f)));
+        uv -= side / max(dot(v, n), 0.25f) * radius * PgIrisShape.w * inside;
+        float4 color = PgIrisPicture.Sample(LinearSampler, uv);
+        color.rgb *= PgIrisTint.rgb * (1.0f - PgIrisTint.w * smoothstep(0.7f, 1.0f, far) * inside);
+        return color;
+    }
+};
