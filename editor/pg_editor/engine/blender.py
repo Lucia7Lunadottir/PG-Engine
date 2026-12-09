@@ -2,6 +2,8 @@
 from pathlib import Path
 import shutil
 
+import subprocess
+
 from PyQt6.QtCore import QObject, QProcess, pyqtSignal
 
 SCRIPT = """
@@ -18,6 +20,25 @@ if not source.lower().endswith(".blend"):
         bpy.ops.wm.obj_import(filepath=source)
 bpy.ops.export_scene.gltf(filepath=target, export_format="GLB", export_apply=True)
 """
+
+
+def convert_now(source, timeout=600):
+    """Без окна и сразу: для переводчика сцен Unity. Готовый .glb рядом или None — Blender нет или не вышло."""
+    program, source = shutil.which("blender"), Path(source)
+    target, draft = source.with_suffix(".glb"), source.with_name(f".{source.stem}.new.glb")
+    if target.exists() and target.stat().st_mtime >= source.stat().st_mtime:
+        return target
+    if not program:
+        return None
+    try:
+        subprocess.run([program, "--background", "--disable-autoexec", "--python-exit-code", "1", "--python-expr", SCRIPT, "--", str(source), str(draft)],
+                       capture_output=True, timeout=timeout, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if not draft.exists():
+        return None
+    draft.replace(target)
+    return target
 
 
 class ModelConverter(QObject):

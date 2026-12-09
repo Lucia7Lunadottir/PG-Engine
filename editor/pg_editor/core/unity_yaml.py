@@ -11,14 +11,55 @@ def _inline(text):
     if text.startswith("{") and text.endswith("}"):
         pairs = (p.split(":", 1) for p in text[1:-1].split(",") if ":" in p)
         return {k.strip(): v.strip() for k, v in pairs}
-    if text.startswith('"') and "\\" in text:
-        return re.sub(r"\\u([0-9A-Fa-f]{4})", lambda m: chr(int(m[1], 16)), text.strip('"'))
+    if text.startswith('"') and text.endswith('"') and len(text) > 1:
+        return _quoted(text[1:-1])
+    if text.startswith("'") and text.endswith("'") and len(text) > 1:
+        return text[1:-1].replace("''", "'")
     return [] if text == "[]" else text.strip("'\"")
+
+
+ESCAPES = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\", "/": "/", "0": "\0", " ": " "}
+
+
+def _quoted(body):
+    """Строка в двойных кавычках: \\n, \\u0410 и прочие."""
+    return re.sub(r"\\(u[0-9A-Fa-f]{4}|.)", lambda m: chr(int(m[1][1:], 16)) if m[1][0] == "u" and len(m[1]) == 5 else ESCAPES.get(m[1], m[1]), body)
+
+
+def _joined(lines):
+    """Unity переносит длинное значение на следующие строки, глубже отступом: склеить обратно.
+    В кавычках перенос — пробел, пустая строка — перевод строки, как в YAML."""
+    result, n = [], 0
+    while n < len(lines):
+        line = lines[n]
+        indent = len(line) - len(line.lstrip(" "))
+        body = line[indent:]
+        while body.startswith("- "):            # у ключа в элементе списка отступ дальше на «- »
+            indent, body = indent + 2, body[2:]
+        key, colon, value = body.partition(":")
+        value = value.strip()
+        n += 1
+        if colon and value and not body.startswith("{"):
+            parts = [line]
+            while n < len(lines) and lines[n].strip() and len(lines[n]) - len(lines[n].lstrip(" ")) > indent or n < len(lines) and not lines[n].strip() and value.startswith(('"', "'")) and _open(" ".join(parts)):
+                parts.append("\n" if not lines[n].strip() else lines[n].strip())
+                n += 1
+            line = parts[0] + "".join((" " + p if p != "\n" else "\\n") if not parts[0].rstrip().endswith("\\") else p for p in parts[1:])
+        result.append(line)
+    return result
+
+
+def _open(text):
+    """Кавычка или скобка значения ещё не закрыта."""
+    value = text.partition(":")[2].strip()
+    if value.startswith('"'):
+        return len(re.findall(r'(?<!\\)"', value)) % 2 == 1
+    return value.startswith("'") and value.count("'") % 2 == 1
 
 
 def _rows(text):
     """(отступ, начало элемента списка, ключ или None, значение)."""
-    for line in text.splitlines():
+    for line in _joined(text.splitlines()):
         indent = len(line) - len(line.lstrip(" "))
         body = line[indent:]
         item = body.startswith("- ")
