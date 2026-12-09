@@ -1,5 +1,5 @@
 {
- "inspector.new": "Inspector",
+ "inspector.new": "Inspector (new)",
  "terrain.layer_add": "Add Layer",
  "terrain.layer_remove": "Remove Layer",
  "terrain.tab.neighbor": "Create Neighbor Terrains",
@@ -152,7 +152,7 @@
  "tab.shader": "Shader Graph",
  "tab.vfx": "VFX Graph",
  "panel.hierarchy": "Hierarchy",
- "panel.inspector": "Inspector (old)",
+ "panel.inspector": "Inspector",
  "panel.project": "Project",
  "panel.console": "Console",
  "inspector.empty": "Select something to see its properties.",

@@ -19,7 +19,7 @@ class ExtensionWindows(QObject):
         super().__init__(window)
         self.window, self.doc, self.editors, self.menus, self.docks, self.views, self.number = window, window.doc, set(), [], {}, {}, 0
         window.inspector.extensions = self
-        self.front_new = True               # новые «Свойства» поверх старых; тесты старых «Свойств» держат старые впереди
+        self.front_new = False              # новые «Свойства» пока позади старых: они медленные, пока рисуются не виджетами Qt
 
     @property
     def project(self):
