@@ -31,10 +31,19 @@ public sealed class PostProcessingView : IWorldView
 
     public string Component => "PostProcessing";
 
+    /// <summary>Поменялась экспозиция для света в настоящих величинах.</summary>
+    public event Action? ExposureChanged;
+
     public void Show(ComponentReader? values)
     {
         renderer.MSAALevel = Quality.Now.Antialiasing switch { "Off" => MultisampleCount.None, "X2" => MultisampleCount.X2, "X8" => MultisampleCount.X8, _ => MultisampleCount.X4 };
         var c = values ?? new ComponentReader();        // пустой: все значения по умолчанию
+        float ev = c.Float("PhysicalExposure", LightPhysics.DayEv100);
+        if (ev != LightView.Ev100)
+        {
+            LightView.Ev100 = ev;
+            ExposureChanged?.Invoke();                  // свет в люксах и люменах пересчитать
+        }
         float bloom = c.Float("Bloom", .3f), shade = c.Float("Vignette", 0f), noise = c.Float("FilmGrain", 0f);
         effects.Bloom.Enabled = effects.BrightFilter.Enabled = bloom > 0f;
         effects.Bloom.Amount = bloom;

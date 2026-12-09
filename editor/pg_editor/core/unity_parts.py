@@ -39,7 +39,10 @@ class LightPart(Part):
         kind = self.TYPES.get(str(data.get("m_Type")), "Point")
         shadows = (data.get("m_Shadows") or {}).get("m_Type", "0") if isinstance(data.get("m_Shadows"), dict) else "0"
         parts["Light"] = {"Type": kind, "Color": color(data.get("m_Color")), "Intensity": number(data.get("m_Intensity"), 1), "Range": number(data.get("m_Range"), 10),
-                          "Angle": number(data.get("m_SpotAngle"), 30), "CastShadows": str(shadows) != "0"}
+                          "Angle": number(data.get("m_SpotAngle"), 30), "CastShadows": str(shadows) != "0",
+                          # «Filter and Temperature» в Unity: цвет — фильтр поверх температуры
+                          "Appearance": "Temperature" if number(data.get("m_UseColorTemperature")) > .5 else "Color",
+                          "Temperature": number(data.get("m_ColorTemperature"), 6570)}
 
 
 class AudioPart(Part):

@@ -77,7 +77,9 @@ public sealed class SceneDrawing
         foreach (var feature in Compositor.RenderFeatures.OfType<IndirectMeshFeature>()) feature.Screen = assets.Materials.Screen;
         shadows = Calm(Compositor);
         mirrors = new Mirrors(device, scene, View, assets, Compositor, forward, occlusion, shadows, gizmos);
-        View.UseWorldViews([fog, new PostProcessingView(forward), new LampShadowLimit(scene)]);
+        var post = new PostProcessingView(forward);
+        post.ExposureChanged += () => View.Refresh("Light");       // свет в люксах и люменах зависит от экспозиции
+        View.UseWorldViews([fog, post, new LampShadowLimit(scene)]);
         HideBehindWalls();
     }
 

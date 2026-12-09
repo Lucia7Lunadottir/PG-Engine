@@ -14,11 +14,39 @@ public sealed class LightView : IComponentView
 {
     public const float SunPower = 2.4f, LampPower = 12f;
 
+    /// <summary>Экспозиция камеры для света в настоящих величинах (PostProcessing → Physical Exposure).</summary>
+    public static float Ev100 { get; set; } = LightPhysics.DayEv100;
+
+    /// <summary>Солнце 100 000 лк при EV100 15 — наше обычное солнце (Intensity 1). Лампы — по той же мерке.</summary>
+    private static readonly float Calibration = SunPower / LightPhysics.Exposed(100000, "Lux", LightPhysics.DayEv100);
+
+    /// <summary>Яркость для Stride: в наших единицах — как раньше, в настоящих — через экспозицию.</summary>
+    public static float Power(ComponentReader c, string kind)
+    {
+        float value = Math.Max(0f, c.Float("Intensity", 1f));
+        var units = c.Text("Units", "Engine");
+        if (units == "Engine") return value * (kind == "Directional" ? SunPower : LampPower);
+        // у солнца бывают только люксы; у лампы люксов нет — это канделы
+        units = kind == "Directional" ? "Lux" : units == "Lux" ? "Candela" : units;
+        return LightPhysics.Exposed(value, units, Ev100) * Calibration;
+    }
+
+    /// <summary>Цвет: обычный или фильтр поверх температуры.</summary>
+    public static System.Numerics.Vector3 Tint(ComponentReader c)
+    {
+        var color = c.Color("Color", System.Numerics.Vector3.One);
+        if (c.Text("Appearance", "Color") != "Temperature") return color;
+        var linear = new Color3(color.X, color.Y, color.Z).ToLinear();                 // фильтр — цвет sRGB, температура — линейная
+        var mixed = new System.Numerics.Vector3(linear.R, linear.G, linear.B) * LightPhysics.Temperature(c.Float("Temperature", 6570));
+        var back = new Color3(mixed.X, mixed.Y, mixed.Z).ToSRgb();
+        return new System.Numerics.Vector3(back.R, back.G, back.B);
+    }
+
     public string Component => "Light";
 
     public void Show(Entity entity, ComponentReader c)
     {
-        var color = new ColorRgbProvider(c.Color("Color", System.Numerics.Vector3.One).ToColor());
+        var color = new ColorRgbProvider(Tint(c).ToColor());
         var kind = c.Text("Type", "Directional");
         bool shadows = c.Bool("CastShadows", true) && Quality.Now.Shadows != "Off";
         float range = Math.Max(.1f, c.Float("Range", 12f));
@@ -31,7 +59,7 @@ public sealed class LightView : IComponentView
         entity.Add(new LightComponent
         {
             Type = light,
-            Intensity = Math.Max(0f, c.Float("Intensity", 1f)) * (kind == "Directional" ? SunPower : LampPower),
+            Intensity = Power(c, kind),
         });
     }
 
