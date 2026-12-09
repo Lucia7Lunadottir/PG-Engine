@@ -9,7 +9,10 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QProgressBar, QPushButton, QScrollArea, QSlider,
                              QVBoxLayout, QWidget)
 
-from ...kit import call, tr
+from ...core.schema import Field
+from ...kit import call, qt, tr
+from ...widgets.fields import EDITORS
+from ...widgets.component_icons import COMPONENTS, component_icon
 
 # элементы, у которых дети в строку; остальные — столбиком
 ROW = {"unity-base-field", "pg-card-head", "pg-actions", "pg-rect-grid", "pg-event-row", "pg-layer-row", "pg-anchor-row", "pg-pair", "pg-head",
@@ -17,6 +20,54 @@ ROW = {"unity-base-field", "pg-card-head", "pg-actions", "pg-rect-grid", "pg-eve
 # рисованные мышью части (кривые, градиент, якоря, звук): виджетов для них нет — пока их правят старые «Свойства»
 DRAWN = {"pg-strip", "pg-ramp-bar", "pg-wave", "pg-anchor-grid", "pg-swatch-picture"}
 SLIDER_STEPS = 1000
+
+# Как выглядело окно, нарисованное движком (engine/src/PG.Editor/EditorStyle.cs), — теперь стилем Qt. Цвета — из темы редактора.
+STYLE = """
+WidgetView, WidgetView > QWidget > QWidget {{ background: {base}; }}
+QWidget {{ color: {text}; font-size: 13px; }}
+QLabel[pg~="unity-base-field__label"] {{ color: {subtext}; min-width: 120px; max-width: 120px; }}
+QLabel[pg~="pg-short"] {{ min-width: 0px; max-width: 16px; }}
+QLabel[pg~="unity-help-box"], QLabel[pg~="pg-hint"] {{ background: {crust}; border: 1px solid {line}; border-radius: 6px; padding: 8px; color: {subtext}; }}
+QPushButton {{ background: {mantle}; color: {text}; border: none; border-radius: 6px; padding: 6px 12px; }}
+QPushButton:hover {{ background: {accent}; }}
+QPushButton:disabled {{ color: {subtext}; }}
+QPushButton[pg~="unity-foldout__toggle"] {{ background: transparent; font-weight: bold; text-align: left; padding: 4px 0; }}
+QPushButton[pg~="unity-foldout__toggle"]:hover {{ color: {accent}; }}
+QPushButton[pg~="pg-more"] {{ background: transparent; color: {subtext}; padding: 2px 8px; }}
+QLineEdit, QComboBox {{ background: {crust}; color: {text}; border: 1px solid {line}; border-radius: 4px; padding: 4px 8px; min-height: 19px; }}
+QLineEdit:focus, QComboBox:focus {{ border-color: {accent}; }}
+QCheckBox::indicator {{ width: 16px; height: 16px; border-radius: 3px; border: 1px solid {line}; background: {crust}; }}
+QCheckBox::indicator:checked {{ background: {accent}; border-color: {accent}; }}
+QWidget[pg~="pg-card"] {{ border-top: 1px solid {line}; padding-top: 2px; }}
+"""
+
+
+def style_sheet():
+    colors = {name: qt.theme_color(name).name() for name in ("base", "text", "subtext", "crust", "mantle", "accent")}
+    line = qt.theme_color("text")
+    line.setAlpha(36)
+    return STYLE.format(**colors, line=f"rgba({line.red()}, {line.green()}, {line.blue()}, 36)")
+
+
+# поле движка -> редактор поля из старых «Свойств» (widgets/fields.py): тот же вид и поведение — тянуть мышью, выбрать цвет
+OWN_EDITORS = {"unity-float-field": "float", "unity-integer-field": "int", "unity-color-field": "color"}
+
+
+def reshape(node):
+    """Карточка: в движке её «⋮» и галочка висят поверх заголовка (position: absolute). Здесь — в одну строку с заголовком.
+    Поле числа и цвета — редактором старых «Свойств»; образец цвета движка не нужен: он есть у редактора."""
+    own = next((OWN_EDITORS[c] for c in node.get("c", ()) if c in OWN_EDITORS), None)
+    children = [reshape(c) for c in node.get("n", ())]
+    if own:
+        children = [{**c, "c": [*c.get("c", ()), f"pg-{own}"]} if c["t"] == "input" else c for c in children
+                    if "unity-color-field__swatch" not in c.get("c", ())]
+    if "pg-card" in node.get("c", ()) and len(children) == 2 and "pg-card-head" in children[1].get("c", ()):
+        fold, head = children
+        inner = fold.get("n", [])
+        if inner and inner[0]["t"] == "button":
+            title = {"k": fold["k"] + "/title", "t": "div", "r": True, "c": ["pg-card-title"], "n": [inner[0], head]}
+            children = [{**fold, "n": [title, *inner[1:]]}]
+    return {**node, "n": children} if children else node
 
 
 def _classes(node):
@@ -28,6 +79,9 @@ def kind(node):
     tag, a = node["t"], node.get("a", {})
     if _classes(node) & DRAWN:
         return "drawn"
+    for own in OWN_EDITORS.values():
+        if f"pg-{own}" in _classes(node):
+            return own
     if tag == "input":
         return {"checkbox": "check", "range": "slider"}.get(a.get("type", ""), "line")
     if tag in ("button", "select", "progress"):
@@ -56,6 +110,13 @@ class WidgetView(QScrollArea):
         super().__init__()
         self.setWidgetResizable(True)
         self.made, self.top, self.shown = {}, None, []
+        self.setStyleSheet(style_sheet())
+        view = self
+
+        def recolor(_theme):            # сменили тему — окно перекрашивается сразу
+            if not sip.isdeleted(view):
+                view.setStyleSheet(style_sheet())
+        qt.on_theme_change(recolor)
         holder = QWidget()
         self.column = QVBoxLayout(holder)
         self.column.setContentsMargins(8, 8, 8, 8)
@@ -69,7 +130,7 @@ class WidgetView(QScrollArea):
     # --- дерево -> виджеты --------------------------------------------------------------------------------
     def show_tree(self, tree):
         seen, self.shown = set(), []
-        top = self._build(tree, seen)
+        top = self._build(reshape(tree), seen)
         if top is not self.top:
             if self.top is not None:
                 self.column.removeWidget(self.top)
@@ -98,7 +159,17 @@ class WidgetView(QScrollArea):
                 for child in children:
                     made.layout.addWidget(child)
                 made.children = children
+                classes = node.get("c", ())
+                if "pg-card-title" in classes and children:
+                    made.layout.setStretch(0, 1)            # заголовок раздела тянется, галочка и «⋮» — справа
+                if "unity-foldout__content" in classes:
+                    made.layout.setContentsMargins(14, 0, 0, 0)
         self.shown.append((made.widget, not node.get("h")))
+        classes = " ".join(node.get("c", ()))
+        if made.widget.property("pg") != classes:          # стиль по классам элемента (STYLE)
+            made.widget.setProperty("pg", classes)
+            made.widget.style().unpolish(made.widget)
+            made.widget.style().polish(made.widget)
         made.widget.setEnabled("disabled" not in node.get("a", {}))
         made.node = node
         return made.widget
@@ -106,6 +177,8 @@ class WidgetView(QScrollArea):
     def _make(self, want, key):
         def tell(kind_, **values):
             self.said.emit({"type": kind_, "key": key, **values})
+        if want in OWN_EDITORS.values():
+            return self._own(want, tell)
         return {"row": self._box, "column": self._box, "check": self._check, "slider": self._slider, "line": self._line, "select": self._select,
                 "button": self._button, "progress": self._progress, "drawn": self._drawn}.get(want, self._label)(want, tell)
 
@@ -116,6 +189,12 @@ class WidgetView(QScrollArea):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8 if want == "row" else 6)
         return Made(want, box, layout)
+
+    @staticmethod
+    def _own(want, tell):
+        editor = EDITORS[want](Field("value", want, "#ffffff" if want == "color" else 0))
+        editor.edited.connect(lambda value: tell("set", value=str(value) if want == "color" else f"{value:g}"))
+        return Made(want, editor)
 
     @staticmethod
     def _check(want, tell):
@@ -183,10 +262,15 @@ class WidgetView(QScrollArea):
             text = _text(node)
             if w.text() != text:
                 w.setText(text)
+            if len(text) <= 2 and "unity-base-field__label" in node.get("c", ()):       # X, Y, Z у вектора — узкие
+                node["c"] = [*node["c"], "pg-short"]
         elif made.kind == "button":
             text = _text(node)
             if w.text() != text:
                 w.setText(text)
+                name = text.lstrip("▾▸ ").strip()
+                if "unity-foldout__toggle" in node.get("c", ()) and name in COMPONENTS:      # значок компонента, как в старых «Свойствах»
+                    w.setIcon(component_icon(name))
         elif made.kind == "check":
             w.blockSignals(True)
             w.setTristate("mixed" in a)
@@ -203,6 +287,15 @@ class WidgetView(QScrollArea):
             w.blockSignals(False)
         elif made.kind == "select":
             self._fill(w, a)
+        elif made.kind in ("float", "int", "color") and not w.hasFocus() and not any(c.hasFocus() for c in w.findChildren(QWidget)):
+            value = a.get("value", "")
+            try:
+                value = value if made.kind == "color" else (int(float(value)) if made.kind == "int" else float(value))
+            except ValueError:
+                return
+            w.blockSignals(True)
+            w.set_value(value)
+            w.blockSignals(False)
         elif made.kind == "progress":
             w.setRange(0, 1000)
             w.setValue(round(float(a.get("value", 0) or 0) * 1000))

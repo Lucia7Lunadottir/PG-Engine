@@ -1,7 +1,8 @@
 """«Свойства (новые)» настоящими виджетами Qt: дерево элементов из C# (PG.Ui/UiWidgets.cs) → виджеты, правки — обратно, с отменой."""
-from PyQt6.QtWidgets import QCheckBox, QComboBox, QLineEdit
+from PyQt6.QtWidgets import QCheckBox, QComboBox
 
 from pg_editor.core import presets
+from pg_editor.widgets.fields import EDITORS
 from pg_editor.panels.extensions.widget_view import WidgetView, kind
 from test_engine import built, wait
 from test_play import errors, game, pause                        # noqa: F401
@@ -25,14 +26,11 @@ def test_fields_are_real_widgets_and_edit_with_undo(game):      # noqa: F811
     wait(lambda: view.widget_of("Intensity") is not None, 20000)
     assert "▾ Light" in view.texts() and "▾ Transform" in view.texts()
     light = lambda: win.doc.data["scene"][lamp]["components"]["Light"]     # noqa: E731
-    # число: печатают в настоящем QLineEdit
-    field = view.widget_of("Intensity", "line")
-    assert isinstance(field, QLineEdit)
+    # число — тем же полем, что в старых «Свойствах» (его тянут мышью и печатают)
+    field = view.widget_of("Intensity", "float")
+    assert isinstance(field, EDITORS["float"])
     count = win.doc.undo.count()
-    field.setFocus()
-    field.setText("4.5")
-    field.setModified(True)
-    field.editingFinished.emit()
+    field.edited.emit(4.5)
     wait(lambda: light()["Intensity"] == 4.5, 20000)
     assert win.doc.undo.count() == count + 1
     # галочка
@@ -47,7 +45,7 @@ def test_fields_are_real_widgets_and_edit_with_undo(game):      # noqa: F811
     wait(lambda: light()["Type"] == "Point", 20000)
     # правка снаружи видна в виджете, а то, что печатают сейчас, не сбивается
     win.doc.patch("x", "scene", lamp, ["components", "Light", "Intensity"], 7.0)
-    wait(lambda: view.widget_of("Intensity", "line").text() == "7", 20000)
+    wait(lambda: view.widget_of("Intensity", "float").box.value() == 7, 20000)
     win.doc.undo.undo()
     assert not errors(win), errors(win)
 
@@ -60,13 +58,13 @@ def test_foldout_closes_and_the_same_widgets_stay(game):         # noqa: F811
     lamp = presets.create(win.doc, "lamp")
     win.doc.select("scene", [lamp])
     wait(lambda: view.widget_of("Intensity") is not None, 20000)
-    field = view.widget_of("Intensity", "line")
+    field = view.widget_of("Intensity", "float")
     view.widget_of("▾ Light").click()
     wait(lambda: not field.isVisibleTo(view), 20000)
     wait(lambda: view.widget_of("▸ Light") is not None, 20000)
     view.widget_of("▸ Light").click()
     wait(lambda: field.isVisibleTo(view), 20000)
-    assert view.widget_of("Intensity", "line") is field
+    assert view.widget_of("Intensity", "float") is field
 
 
 def test_kinds_of_elements():
