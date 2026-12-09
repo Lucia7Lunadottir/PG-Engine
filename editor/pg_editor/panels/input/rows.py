@@ -1,6 +1,6 @@
 """Строки назначений во вкладке «Управление». Новый вид назначения = класс + строка в ROWS."""
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout
+from PyQt6.QtWidgets import QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout
 
 from ...core import input_model as model
 from ...kit import call, tr
@@ -69,13 +69,19 @@ class KeysRow(BindingRow):
     sides = ("up", "left", "down", "right")
 
     def build(self):
-        self.buttons = {}
-        for side in self.sides:
-            self.label(f"input.{side}")
+        """Клавиши сеткой по две в ряд: узкая колонка свойств не обрезает строку."""
+        self.buttons, grid = {}, QGridLayout()
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(4)
+        for n, side in enumerate(self.sides):
+            text = QLabel()
+            call(text.setText, tr(f"input.{side}"))
             button = KeyButton(self.binding.get(side, ""))
             button.picked.connect(lambda name, s=side: self.set(**{s: name}))
-            self.row.addWidget(button)
+            grid.addWidget(text, n // 2, (n % 2) * 2)
+            grid.addWidget(button, n // 2, (n % 2) * 2 + 1)
             self.buttons[side] = button
+        self.row.addLayout(grid)
 
 
 class PairRow(KeysRow):
