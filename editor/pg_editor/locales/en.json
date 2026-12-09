@@ -897,5 +897,7 @@
  "input.properties": "Properties",
  "input.name": "Name",
  "input.type": "Type",
- "input.gesture": "Interaction"
+ "input.gesture": "Interaction",
+ "project.delete_ask": "Move to the trash?",
+ "project.delete_failed": "Could not move to the trash:"
 }

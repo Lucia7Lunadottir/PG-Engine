@@ -17,6 +17,12 @@ class ProjectModel(QFileSystemModel):
 
     renaming = False
 
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        # в папку положили первый файл или убрали последний — у неё другой значок
+        self.rowsInserted.connect(lambda parent, *_: parent.isValid() and self.refresh_icon(parent))
+        self.rowsRemoved.connect(lambda parent, *_: parent.isValid() and self.refresh_icon(parent))
+
     def setData(self, index, value, role=Qt.ItemDataRole.EditRole):
         """Переименовать. Старое имя Qt спрашивает у data(), а мы там прячем расширение: файл бы не нашёлся."""
         self.renaming = True

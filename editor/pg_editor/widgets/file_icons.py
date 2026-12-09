@@ -1,4 +1,6 @@
 """Иконки файлов проекта. Новый вид файла = строка в BY_SUFFIX."""
+from pathlib import Path
+
 from PyQt6.QtCore import QFileInfo
 from PyQt6.QtWidgets import QFileIconProvider
 
@@ -23,7 +25,15 @@ class FileIcons(QFileIconProvider):
             return super().icon(info)
         if self.thumbnails and (small := self.thumbnails.icon(info)):
             return small
-        name = "folder" if info.isDir() else BY_SUFFIX.get(info.suffix().lower(), "file")
+        name = ("folder_full" if self._has_files(info) else "folder") if info.isDir() else BY_SUFFIX.get(info.suffix().lower(), "file")
         if name not in self.cache:
-            self.cache[name] = picture(name, COLORS.get(name, "text"))
+            self.cache[name] = picture(name, COLORS.get(name, COLORS["folder"] if name == "folder_full" else "text"))
         return self.cache[name]
+
+    @staticmethod
+    def _has_files(info):
+        """В папке что-то есть, кроме паспортов (.meta) и скрытого: тогда значок с листами, пустая — пустая."""
+        try:
+            return any(not p.name.startswith(".") and not p.name.endswith(".meta") for p in Path(info.filePath()).iterdir())
+        except OSError:
+            return False

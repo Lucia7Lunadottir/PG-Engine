@@ -1,4 +1,4 @@
-"""Что можно бросить в панель «Проект»: файлы снаружи и объекты сцены."""
+"""Что можно бросить в панель «Проект»: файлы снаружи, свои файлы и папки (переложить) и объекты сцены."""
 from pathlib import Path
 
 from PyQt6.QtCore import QEvent, QObject, Qt, QTimer, pyqtSignal
@@ -9,6 +9,7 @@ from ...core.mime import ENTITY, entity_ids
 class ProjectDrops(QObject):
     files = pyqtSignal(list, object)        # файлы снаружи, куда на экране: (список, место)
     entities = pyqtSignal(list)
+    inside = pyqtSignal(list, object)       # свои файлы и папки — переложить: (полные пути, место)
 
     KINDS = (QEvent.Type.DragEnter, QEvent.Type.DragMove, QEvent.Type.Drop)
 
@@ -33,9 +34,21 @@ class ProjectDrops(QObject):
             if dropped:
                 ids = entity_ids(event.mimeData())
                 QTimer.singleShot(0, lambda: self.entities.emit(ids))       # когда перетаскивание совсем закончится
+        elif self._is_own(event):
+            event.setDropAction(Qt.DropAction.MoveAction)
+            event.accept()
+            if dropped:
+                paths = [u.toLocalFile() for u in event.mimeData().urls()]
+                place = (watched.parent(), event.position().toPoint())
+                QTimer.singleShot(0, lambda: self.inside.emit(paths, place))     # когда перетаскивание совсем закончится
         else:
-            event.ignore()          # свои файлы внутри панели лежат там, где лежат
+            event.ignore()
         return True
+
+    def _is_own(self, event):
+        """Файлы и папки из самой этой панели."""
+        root, paths = self.panel.root, [Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()]
+        return bool(root and paths) and all(p.is_relative_to(root) for p in paths)
 
     @staticmethod
     def _accept(event):

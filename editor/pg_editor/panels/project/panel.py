@@ -13,6 +13,7 @@ from ...widgets.file_icons import FileIcons
 from ...widgets.icons import on_theme, set_icon
 from ...widgets.thumbnails import Thumbnails
 from .drops import ProjectDrops
+from .file_ops import FileOps, free_path  # noqa: F401  free_path берут и другие части редактора
 from .tree import FolderTree, ProjectModel
 from .views import RenameDelegate, TileView
 
@@ -26,14 +27,6 @@ CONVERTIBLE = (".blend", ".fbx", ".obj")       # превращает в .glb Bl
 OPENS = {".pgscene": "open_scene", ".pgtimeline": "open_timeline", ".pgprefab": "place_prefab", ".pgshader": "open_shader", ".pgvfx": "open_vfx", ".prefab": "open_unity", ".cs": "open_script", **dict.fromkeys((".pgmat", ".pgdata"), "picked"),
          **dict.fromkeys((".glb", ".gltf"), "place_model"), **dict.fromkeys(CONVERTIBLE, "convert_requested"), **dict.fromkeys((".pgcontroller", ".controller"), "open_controller"),
          **dict.fromkeys((".html", ".htm"), "open_page")}
-
-
-def free_path(folder, name, suffix=""):
-    """Имя, которого ещё нет: «Папка», «Папка 2», «Папка 3»…"""
-    path, number = Path(folder) / f"{name}{suffix}", 2
-    while path.exists():
-        path, number = Path(folder) / f"{name} {number}{suffix}", number + 1
-    return path
 
 
 class ProjectPanel(QWidget):
@@ -98,6 +91,11 @@ class ProjectPanel(QWidget):
         outer.addWidget(self.stack)
         self.tiles_action.setChecked(True)
 
+    def folder_of(self, view):
+        """Куда вставлять: в плитках — открытая папка, в дереве — выделенная папка или папка выделенного файла."""
+        chosen = self.ops.selected(view) if view is self.tree else []
+        return (chosen[0] if chosen[0].is_dir() else chosen[0].parent) if chosen else (self.folder or self.root)
+
     def _folder_at(self, view, pos):
         index = view.indexAt(pos)
         path = Path(self.model.filePath(index)) if index.isValid() else (self.folder if view is self.tiles else self.root)
@@ -130,12 +128,16 @@ class ProjectPanel(QWidget):
         self.drops = ProjectDrops(self)
         self.drops.files.connect(lambda paths, place: self.files_dropped.emit(paths, str(self._folder_at(*place))))
         self.drops.entities.connect(self.entity_dropped)
+        self.ops = FileOps(self)                # копировать, вырезать, вставить, удалить, переложить мышью
+        self.ops.failed.connect(self.failed)
+        self.drops.inside.connect(lambda paths, place: self.ops.move(paths, self._folder_at(*place)))
         for view in (self.tree, self.tiles):
             view.setEditTriggers(QAbstractItemView.EditTrigger.EditKeyPressed)
             view.setDragEnabled(True)           # префаб можно перетащить в сцену
             view.setDragDropMode(QAbstractItemView.DragDropMode.DragOnly)
             view.setDefaultDropAction(Qt.DropAction.CopyAction)
             self.drops.watch(view)              # а объект из дерева сцены — сюда: станет префабом
+            self.ops.attach(view)
             view.setItemDelegate(RenameDelegate(view))
             view.itemDelegate().finished.connect(self._named)
             view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -293,5 +295,6 @@ class ProjectPanel(QWidget):
         menu.addAction(str(tr("scripts.new")), lambda: self.script_requested.emit(str(folder)))
         if index.isValid():
             menu.addAction(str(tr("edit.rename")), lambda: view.edit(index))
+        self.ops.fill_menu(menu, view, folder)
         menu.addAction(str(tr("project.show")), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))))
         menu.exec(view.viewport().mapToGlobal(pos))

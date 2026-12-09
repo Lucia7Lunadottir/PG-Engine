@@ -19,6 +19,7 @@ class Renames(QObject):
         super().__init__(workspace)
         self.doc, self.workspace = doc, workspace
         files.model.fileRenamed.connect(self._renamed)
+        files.ops.moved.connect(lambda old, new: self.moved(Path(old), Path(new)))     # переложили в «Проекте»: мышью или вырезать-вставить
         workspace.project_opened.connect(lambda _folder: self.check())
         # вернулась в редактор (например, из файлового менеджера) — посмотреть, что переложили без него
         QGuiApplication.instance().applicationStateChanged.connect(lambda state: state == Qt.ApplicationState.ApplicationActive and self.check())

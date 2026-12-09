@@ -897,5 +897,7 @@
  "input.properties": "Свойства",
  "input.name": "Имя",
  "input.type": "Тип",
- "input.gesture": "Как нажимать"
+ "input.gesture": "Как нажимать",
+ "project.delete_ask": "Убрать в корзину?",
+ "project.delete_failed": "Не удалось убрать в корзину:"
 }

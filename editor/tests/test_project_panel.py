@@ -88,3 +88,47 @@ def test_new_file_waits_for_its_name(project, tmp_path):        # noqa: F811
     editor(panel).setText("Лес")
     QTest.keyClick(editor(panel), Qt.Key.Key_Return)
     wait(lambda: (tmp_path / "Лес").is_dir() and not folder.exists())
+
+
+def test_copy_cut_paste_delete_and_drag(project, tmp_path, monkeypatch):      # noqa: F811
+    """«Проект» как файловый менеджер: копия со своим паспортом; вырезать-вставить и перетащить — ссылки едут следом;
+    удалить — в корзину (в тесте корзина подменена), с вопросом; пустая папка и с файлами — разные значки."""
+    import json
+    from pg_editor.core import presets
+    from PyQt6.QtCore import QFile, QFileInfo
+    from PyQt6.QtWidgets import QMessageBox
+    win, panel = project, project.files
+    trash = []
+    monkeypatch.setattr(QFile, "moveToTrash", lambda path: (trash.append(path), __import__("os").remove(path), (True, ""))[-1])
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    (tmp_path / "Red.pgmat").write_text('{"Color": "#ff0000"}')
+    (tmp_path / "Box").mkdir()
+    cube = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Red.pgmat")
+    win.renames.check()                                          # паспорт у файла есть
+    ops = panel.ops
+    ops.copy([tmp_path / "Red.pgmat"])
+    ops.paste(tmp_path / "Box")
+    assert (tmp_path / "Box/Red.pgmat").exists() and not (tmp_path / "Box/Red.pgmat.meta").exists()   # своего номера ещё нет — не чужой
+    ops.cut([tmp_path / "Red.pgmat"])
+    ops.paste(tmp_path / "Box")                                  # там уже есть Red — ляжет рядом под новым именем
+    material = lambda: win.doc.data["scene"][cube]["components"]["MeshRenderer"]["Material"]      # noqa: E731
+    assert material() == "Box/Red 2.pgmat" and (tmp_path / "Box/Red 2.pgmat.meta").exists()
+    (tmp_path / "Deep").mkdir()
+    heard = []
+    panel.drops.inside.connect(lambda paths, place: heard.append(paths))
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(tmp_path / "Box"))])
+    drop = QDropEvent(QPointF(5, 5), Qt.DropAction.MoveAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    panel.drops.eventFilter(panel.tiles.viewport(), drop)       # бросили свою папку мышью над панелью
+    wait(lambda: heard == [[str(tmp_path / "Box")]], 5000)
+    ops.move([tmp_path / "Box"], tmp_path / "Deep")              # куда именно — решает место под мышью; здесь — сразу в Deep
+    assert material() == "Deep/Box/Red 2.pgmat"
+    ops.move([tmp_path / "Deep"], tmp_path / "Deep/Box")        # папку в саму себя — нельзя
+    assert (tmp_path / "Deep/Box").is_dir()
+    ops.delete([tmp_path / "Deep/Box/Red.pgmat"])
+    assert not (tmp_path / "Deep/Box/Red.pgmat").exists() and any(p.endswith("Red.pgmat") for p in trash)
+    icons = panel.model.iconProvider()
+    (tmp_path / "Empty").mkdir()
+    assert icons._has_files(QFileInfo(str(tmp_path / "Deep"))) and not icons._has_files(QFileInfo(str(tmp_path / "Empty")))
+    assert json.loads((tmp_path / "Deep/Box/Red 2.pgmat").read_text())["Color"] == "#ff0000"
