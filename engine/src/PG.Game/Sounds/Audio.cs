@@ -12,13 +12,17 @@ public readonly record struct SoundOrder(string Clip, Vector3? At, float Volume,
 /// </summary>
 public readonly record struct TimedSound(string Key, string Clip, float At, float Volume, string Group, Vector3? Position, bool Playing);
 
-/// <summary>Звук мира. Мир о его устройстве ничего не знает.</summary>
-public interface IAudio
+/// <summary>Куда Timeline называет свои звуки: в игре — звук мира, в редакторе — его собственный.</summary>
+public interface ITimedSounds
 {
-    void Play(SoundOrder order);
-
     /// <summary>Звук Timeline на этот кадр.</summary>
     void Timed(TimedSound sound);
+}
+
+/// <summary>Звук мира. Мир о его устройстве ничего не знает.</summary>
+public interface IAudio : ITimedSounds
+{
+    void Play(SoundOrder order);
 
     /// <summary>Сменить музыку; пустое имя — выключить.</summary>
     void Music(string clip, float volume, float fade);
