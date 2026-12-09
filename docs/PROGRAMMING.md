@@ -1,0 +1,338 @@
+# Как у нас программировать
+
+Пошагово, от простого к сложному. Каждый пример — целый файл: положи его
+в `Assets/Scripts`, нажми **Ctrl+B**, повесь компонент на объект в «Свойствах»,
+**F5**. Все примеры отсюда собирает тест (`editor/tests/test_programming_guide.py`):
+если пример перестанет работать с движком, тест это скажет.
+
+Первые шаги с одной строкой — `FIRST_CODE.md`. Здесь — всё остальное.
+
+
+## 1. Компонент и Update
+
+Компонент — `partial struct` с полями. Поля видны в «Свойствах».
+`Update` зовётся каждый кадр для каждого объекта с этим компонентом.
+
+```csharp
+public partial struct Spinner : IComponent
+{
+    [Range(0, 720)]
+    public float DegreesPerSecond = 90f;
+
+    void Update(ref Transform transform, in Time time)
+    {
+        transform.Turn(DegreesPerSecond * time.Delta);
+    }
+}
+```
+
+**Что писать в скобках.** Всё, что нужно методу, — его параметры:
+
+| Параметр | Что даёт |
+|---|---|
+| `ref Transform transform` | своё место; `ref` — буду менять |
+| `in Time time` | время: `time.Delta` — секунды за кадр |
+| `in GameInput input` | управление (раздел 2) |
+| `ObjectLink self` | «я сам»: имя, удалить себя, чужие компоненты (раздел 3) |
+| `ref Animator animator` | любой другой компонент этого же объекта |
+
+`ref` — меняю, `in` — только читаю. Свои поля компонента
+(`DegreesPerSecond`) метод может и читать, и менять.
+
+**Чем это отличается от Update в Unity.** Там у каждого объекта свой вызов,
+и внутри можно взять что угодно. Здесь движок сам прогоняет `Update` по всем
+объектам с компонентом сразу, на нескольких ядрах. Поэтому то, что нужно,
+пишут в скобках — так движок знает, кому что можно делать одновременно.
+Пользоваться `Update` можно и нужно: сто пони со `Spinner` — это быстро.
+
+
+## 2. Управление
+
+Действия задаются на вкладке «Управление». По ним редактор сам пишет
+`GameInput`: у каждого действия своё поле. Обычные: `Move` и `Jump`.
+
+```csharp
+public partial struct Walker : IComponent
+{
+    public float Speed = 4f;
+
+    void Update(ref Transform transform, in Time time, in GameInput input)
+    {
+        var move = input.Move;                                  // стик или WASD, от -1 до 1
+        transform.Position += new Vector3(move.X, 0, -move.Y) * Speed * time.Delta;
+        if (input.Jump.Pressed)                                 // нажали в этом кадре
+            Debug.Log("прыжок");
+    }
+}
+```
+
+У кнопки: `Pressed` — нажали в этом кадре, `Held` — держат,
+`Released` — отпустили.
+
+
+## 3. «Я сам» и другие объекты
+
+`ObjectLink` — ссылка на объект. Параметр `ObjectLink self` — сам объект.
+Поле `public ObjectLink …` — объект, который перетаскивают в «Свойствах».
+
+```csharp
+public partial struct Follower : IComponent
+{
+    public ObjectLink Target;                                   // перетащи сюда объект
+    public float Lag = 3f;
+
+    void Update(ref Transform transform, in Time time)
+    {
+        if (!Target.Exists)
+            return;
+        transform.Position = Vector3.Lerp(transform.Position, Target.Position, Lag * time.Delta);
+    }
+}
+
+public partial struct LifeTime : IComponent
+{
+    public float Seconds = 2f;
+
+    void Update(ObjectLink self, in Time time)
+    {
+        Seconds -= time.Delta;                                  // своё поле меняется прямо так
+        if (Seconds <= 0)
+            self.Destroy();
+    }
+}
+```
+
+Найти по имени: `ObjectLink.Find("Door")`. Чужой компонент:
+`Target.Has<Health>()`, `Target.Get<Health>()`, `Target.Set(health)`.
+Включить или выключить: `Target.SetActive(false)`.
+
+
+## 4. Касания и зоны
+
+Методы с такими именами движок зовёт сам: `OnTriggerEnter`, `OnTriggerStay`,
+`OnTriggerExit` — для зон (`Is Trigger` у Collider), `OnCollisionEnter`,
+`OnCollisionStay`, `OnCollisionExit` — для ударов.
+
+```csharp
+public partial struct Coin : IComponent
+{
+    public int Value = 1;
+
+    void OnTriggerEnter(Contact contact, ObjectLink self)
+    {
+        if (contact.Other.Name != "Pony")
+            return;
+        Debug.Log($"монета +{Value}");
+        self.Destroy();
+    }
+}
+```
+
+`Contact`: `Other` — кто коснулся, `Point` — где, `Normal` — куда смотрит
+поверхность, `Speed` — с какой скоростью ударились.
+
+
+## 5. Префабы: поставить копию
+
+Поле `PrefabLink` — сюда перетаскивают файл `.pgprefab`.
+
+```csharp
+public partial struct Shooter : IComponent
+{
+    public PrefabLink Bullet;
+    public float BulletSpeed = 20f;
+
+    void Update(in Transform transform, in GameInput input)
+    {
+        if (input.Jump.Pressed && Bullet.Exists)
+            Bullet.Instantiate(transform.Position + transform.Forward, transform.Rotation, transform.Forward * BulletSpeed);
+    }
+}
+```
+
+Копия появляется в конце кадра; ссылкой, которую вернул `Instantiate`,
+можно пользоваться сразу.
+
+
+## 6. События: что вызвать, выбирают в «Свойствах»
+
+```csharp
+public partial struct PressurePlate : IComponent
+{
+    public GameEvent OnPressed;                                 // в «Свойствах»: ＋ и что вызвать
+
+    void OnTriggerEnter(Contact contact)
+    {
+        OnPressed.Invoke();
+    }
+}
+```
+
+В «Свойствах» у поля `On Pressed` выбирают объект и метод:
+открыть дверь, сыграть Timeline, включить объект. Подробнее — `EVENTS.md`.
+
+
+## 7. Физика
+
+Скорость тела с RigidBody — компонент `Velocity`. Луч — `Physics.Raycast`.
+
+```csharp
+public partial struct Booster : IComponent
+{
+    public float Push = 8f;
+
+    void Update(ref Velocity velocity, in Transform transform, in GameInput input)
+    {
+        if (input.Jump.Pressed && Physics.Raycast(transform.Position, -Vector3.UnitY, out RayHit ground, 1.1f))
+            velocity.Linear.Y = Push;                           // толкнуть вверх, только стоя на земле
+    }
+}
+```
+
+Ещё: `Physics.SphereCast`, `Physics.OverlapSphere(центр, радиус)`,
+`Physics.CheckSphere`. Подробнее — `PHYSICS.md`.
+
+
+## 8. Звук, частицы, анимация
+
+```csharp
+public partial struct Bell : IComponent
+{
+    public ObjectLink Sparks;                                   // объект с ParticleSystem
+
+    void OnCollisionEnter(Contact contact)
+    {
+        Audio.Play("Audio/bell.wav", contact.Point);            // один раз, в этом месте
+        if (Sparks.Exists)
+            Particles.Emit(Sparks, 20, contact.Point);
+    }
+}
+
+public partial struct PonyMood : IComponent
+{
+    void Update(ref Animator animator, in GameInput input)
+    {
+        animator.SetBool("Running", input.Move.Length() > .5f);
+        if (input.Jump.Pressed)
+            animator.SetTrigger("Jump");
+    }
+}
+```
+
+Музыка: `Audio.PlayMusic("Audio/theme.ogg")`. Громкость группы:
+`Audio.SetVolume("Music", .5f)`. Подробнее — `SOUND.md`, `ANIMATION.md`, `PARTICLES.md`.
+
+
+## 9. Интерфейс, сцены, сохранения, Timeline
+
+```csharp
+public partial struct ScoreKeeper : IComponent
+{
+    public int Score;
+    public ObjectLink Cutscene;                                 // объект с компонентом Director
+
+    void OnTriggerEnter(Contact contact)
+    {
+        Score++;
+        Ui.SetText("#score", Score.ToString());                 // элемент страницы с id="score"
+        Prefs.SetInt("best", Math.Max(Score, Prefs.GetInt("best")));
+        if (Score == 10 && Cutscene.Exists)
+            Cutscene.Director.Play();
+        if (Score == 20)
+            Scenes.Load("Level2");                              // файл Scenes/Level2.pgscene
+    }
+}
+```
+
+Подробнее — `UI.md`, `SCENES.md`, `TIMELINE.md`.
+
+
+## 10. Одно правило на всех: система
+
+Когда правило касается сразу многих разных объектов, пишут не `Update`
+внутри компонента, а отдельную систему: статический метод с `[System]`.
+
+```csharp
+public partial struct Wind : IComponent
+{
+    public float Strength = 1f;
+}
+
+public static class WindSystem
+{
+    [System]
+    public static void Blow(ref Transform transform, in Wind wind, in Time time)
+    {
+        transform.Position.X += MathF.Sin(time.Total) * wind.Strength * time.Delta;
+    }
+}
+```
+
+`[System(Order = -10)]` — раньше остальных. Долгая работа на каждом объекте
+(путь, зрение) — `[Heavy]` рядом с `[System]`, она поделится между ядрами.
+
+
+## 11. Несколько ядер
+
+**Сама по себе.** `Update` и системы движок уже делит между ядрами: у каждого объекта
+свой вызов, и они идут одновременно. Обычную работу он делит от нескольких тысяч
+объектов (раздать лёгкую работу дольше, чем сделать). Тяжёлую — путь, зрение,
+выбор цели — пометь `[Heavy]`, и делить начнёт уже с нескольких десятков.
+
+**Правило одно:** каждый объект меняет только себя. Своё место, свои поля, свои
+компоненты через `ref`. Чужие объекты в `Update` только читают.
+
+**Свой цикл** — `Jobs.For`: номер от 0 до count, каждый номер пишет только в своё место.
+
+```csharp
+public partial struct Hunter : IComponent
+{
+    public ObjectLink Prey;
+    public float Speed = 3f;
+
+    [Heavy]                                                     // считает много: делить между ядрами уже с десятков
+    void Update(ref Transform transform, in Time time)
+    {
+        if (!Prey.Exists)
+            return;
+        var way = Prey.Position - transform.Position;
+        if (way.LengthSquared() > .01f)
+            transform.Position += Vector3.Normalize(way) * Speed * time.Delta;
+    }
+}
+
+public static class Waves
+{
+    private static readonly float[] heights = new float[4096];  // заводится один раз: в кадре мусора нет
+
+    public static float[] Height(float now)
+    {
+        Jobs.For(heights.Length, new Wave { Into = heights, Now = now });     // 4096 точек на всех ядрах
+        return heights;
+    }
+
+    private struct Wave : IJobFor                               // struct: вызов встраивается прямо в цикл
+    {
+        public float[] Into;
+        public float Now;
+
+        public void Execute(int i) => Into[i] = MathF.Sin(Now + i * .1f);
+    }
+}
+```
+
+Короче, но с мусором: `Jobs.For(count, i => result[i] = Think(i));` — так
+удобно для пробы, а в кадре лучше `struct` с `IJobFor`. Подробнее — `JOBS.md`.
+
+
+## Чего пока нет
+
+Честно, чтобы не искать:
+
+- `Start`, `Awake`, `OnEnable`, `OnDisable`, `OnDestroy` — нет. Начальные
+  значения пишут прямо у полей (`public float Speed = 2f;`).
+- Корутин (`yield return`) нет: ждать — таймером в своём поле, как `LifeTime` выше.
+- Нельзя внутри `Update` свободно ходить по всем объектам сцены, как в Unity.
+  Для этого — поля `ObjectLink`, `ObjectLink.Find` и события.
+
+Это записано в `ROADMAP.md`.
