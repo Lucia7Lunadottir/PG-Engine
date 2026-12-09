@@ -112,6 +112,8 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
 
     private readonly List<LightMover> movers = [];
     private bool stirred;               // кто-то из них сдвинулся
+    private bool calmBefore;            // до последней перемены свет долго стоял: перемена разовая
+    private const int SteadyFrames = 10, ReplaceRays = 4;
 
     /// <summary>Движущиеся предметы: первые — самые важные.</summary>
     public void Move(IReadOnlyList<LightMover> all)
@@ -172,7 +174,8 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
     {
         var (layer, walk, set) = (light.Layers[index], walks[index], shader!.Parameters);
         set.Set(PgLiveKeys.Grid, new Vector4(layer.Start.ToStride(), layer.Step));
-        set.Set(PgLiveKeys.Counts, new Vector4(layer.X, layer.Y, layer.Z, rays));
+        // первый обход после разовой перемены заменяет свет целиком одной оценкой: лучей больше, чтобы стены не шли пятнами (её снимок 10.12)
+        set.Set(PgLiveKeys.Counts, new Vector4(layer.X, layer.Y, layer.Z, !walk.Round && calmBefore ? rays * ReplaceRays : rays));
         set.Set(PgLiveKeys.First, new Vector4(layer.FirstX, layer.FirstY, layer.FirstZ, light.RowOf(index)));
         set.Set(PgLiveKeys.Scene, new Vector4(volumes.Length, Math.Min(index, volumes.Length - 1), MostLamps * LampRows, knownLamps));
         float part = walk.Round ? Math.Clamp(Slowing * layer.Count / Math.Max(1, walk.Done), Calm, Quick ? QuickFresh : Fresh) : 1;
@@ -201,6 +204,7 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         if (walks.Length != now.Count || !seen.Zip(now).All(p => p.First.SameLattice(p.Second))) walks = now.Select(_ => new Walk()).ToArray();
         else if (changedCells && seen.SequenceEqual(now) || !lamps.SequenceEqual(lampsBefore) || !light.Sky.SequenceEqual(skyBefore))
         {
+            calmBefore = frame - lit > SteadyFrames;     // разовая перемена, а не лампа, которая движется всё время
             lit = frame;
             // свет стал другим: первый обход заменяет старый целиком, дальше — снова копим. Иначе прежний свет вымывался бы долями и оставался тенью
             foreach (var walk in walks) (walk.Done, walk.Round) = (0, false);

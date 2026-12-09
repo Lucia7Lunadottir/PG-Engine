@@ -457,6 +457,10 @@ shader PgLive : ComputeShaderBase
             return;
         }
         int rays = (int)(Counts.w + 0.5f);
+        if (!Known(slot, cell))
+        {
+            rays *= 4;              // новая точка: её первая оценка — сразу весь её свет, пусть будет ровной, без пятен
+        }
         float shift = frac(Turn.x * 0.618034f + me * 0.7548777f);
         float4 r = float4(0, 0, 0, 0);
         float4 g = float4(0, 0, 0, 0);

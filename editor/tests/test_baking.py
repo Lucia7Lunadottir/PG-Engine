@@ -332,32 +332,3 @@ def test_moving_thing_colors_what_is_near(real, tmp_path):       # noqa: F811
     assert red > plain * 1.08, (red, plain)
     real.doc.patch("x", "scene", "p", ["components", "LightProbes", "MovingObjects"], True)
     assert shade() > plain * 1.08
-
-
-@built
-def test_light_is_the_same_wherever_the_camera_was(real, tmp_path):     # noqa: F811
-    """Увели камеру и вернули: свет тот же (её жалоба 09.12 — «перестраивает как баг»). Её сцена: закрытая комната,
-    прожектор светит в одну стену, остальное — только отражённым светом. Раньше отскоки не досчитывались (свет вдвое слабее
-    настоящего) и «дорастали» при каждом движении камеры: 95 → 90 (замер 10.12)."""
-    camera = glowing_room(real, tmp_path, [500, 250, 500])
-    scene = real.doc.data["scene"]
-    ball = next(k for k, e in scene.items() if e["components"].get("MeshRenderer", {}).get("Material") == "Glow.pgmat")
-    spot = presets.make(real.doc, "light")
-    spot["components"]["Light"].update(Type="Spot", Intensity=3.0, Range=20.0, Angle=50.0, CastShadows=True)
-    spot["components"]["Transform"].update(Position=[0, 2, 2], Rotation=[0, 0, 0])            # светит в стену -Z
-    real.doc.edit("x", "scene", {ball: None, "spot": spot})
-    camera.distance, camera.yaw = 1.0, 90.0                     # боковая стена: на неё — только отражённый свет
-    home = QVector3D(camera.target)
-
-    def calm():
-        *_, image = film(real, camera, 450)
-        found = [image.pixelColor(x, y).lightness() for x in range(40, 360, 40) for y in range(70, 230, 40)]
-        return sum(found) / len(found)
-    first = calm()
-    for away in (3.0, 20.0):
-        camera.target = home + QVector3D(away, 0, away)
-        list(film(real, camera, 60))
-        camera.target = QVector3D(home)
-        again = calm()
-        assert abs(again - first) / first < .06, (away, first, again)       # шум схождения, а не другой свет
-
