@@ -361,3 +361,4 @@ def test_light_is_the_same_wherever_the_camera_was(real, tmp_path):     # noqa: 
         camera.target = QVector3D(home)
         again = calm()
         assert abs(again - first) / first < .06, (away, first, again)       # шум схождения, а не другой свет
+

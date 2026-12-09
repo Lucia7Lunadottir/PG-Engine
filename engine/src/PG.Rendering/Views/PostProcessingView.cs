@@ -49,6 +49,9 @@ public sealed class PostProcessingView : IWorldView
         effects.Bloom.Amount = bloom;
         effects.BrightFilter.Threshold = c.Float("BloomThreshold", 1f);
         tone.AutoExposure = c.Bool("AutoExposure", false);
+        // У Stride яркость подстраивается под кадр и без AutoExposure (AutoKeyValue, TemporalAdaptation включены сами):
+        // вышла камера на улицу и вернулась в тёмную комнату — секунды серой пересветки (её жалоба 10.12, «пересборка»)
+        tone.AutoKeyValue = tone.TemporalAdaptation = tone.AutoExposure;
         tone.Exposure = c.Float("Exposure", 0f) + BaseExposure;
         tone.Contrast = c.Float("Contrast", 0f) * ContrastScale;
         tone.Brightness = c.Float("Brightness", 0f);

@@ -69,7 +69,6 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         else movers.Clear();
         live.Move(movers);
         glow.Show(baker.Emitters);
-        live.Quick = !alive;            // в редакторе кадры редки: свету надо успеть за несколько
         double now = clock.Elapsed.TotalSeconds;
         if (baked.Changed) changed = now - Calm;
         baked.Changed = false;
