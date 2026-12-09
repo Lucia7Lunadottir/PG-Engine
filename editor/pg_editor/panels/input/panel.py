@@ -1,15 +1,28 @@
-"""Вкладка «Управление»: действия игры и чем они вызываются."""
+"""Вкладка «Управление» в три колонки: наборы действий → действия с привязками → свойства выбранного."""
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPushButton,
-                             QScrollArea, QVBoxLayout, QWidget)
+from PyQt6.QtGui import QFont
+from PyQt6.QtWidgets import (QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QScrollArea, QToolButton, QTreeWidget,
+                             QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from ...core import input_model as model
 from ...core.document import new_id
 from ...kit import call, tr
-from .head import GestureBar, MapBar
+from .head import GestureBar, MapList
 from .rows import FOR_TYPE, NEW, make_row
 
-ID = Qt.ItemDataRole.UserRole
+ACTION, BINDING = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1    # id действия; номер привязки (у действия — None)
+
+
+def binding_title(binding):
+    """Как привязку назвать в дереве: «Space», «W / S / A / D», «Нижняя (A / ✕)»."""
+    def one(path):
+        if not path:
+            return str(tr("input.press"))
+        name = str(tr(f"control.{path.replace('/', '')}"))
+        return name if not name.startswith("control.") else path.split("/")[-1]
+    if binding["kind"] == "keys":
+        return " / ".join(one(binding[side]) for side in ("up", "down", "left", "right") if side in binding)
+    return one(binding.get("path", ""))
 
 
 class InputEditor(QWidget):
@@ -18,44 +31,76 @@ class InputEditor(QWidget):
 
     def __init__(self, doc):
         super().__init__()
-        self.doc, self.current, self.rows, self.pressed = doc, None, [], set()
-        self.actions, self.page, self.pads = QListWidget(), QScrollArea(), QLabel()
+        self.doc, self.current, self.binding, self.rows, self.pressed = doc, None, None, [], set()
+        self.tree, self.page, self.pads = QTreeWidget(), QScrollArea(), QLabel()
         self.name, self.type = QLineEdit(), QComboBox()
-        self.map, self.maps, self.gesture, self.open_rows = model.FIRST_MAP, MapBar(), GestureBar(), set()
+        self.map, self.maps, self.gesture, self.open_rows = model.FIRST_MAP, MapList(), GestureBar(), set()
         self._layout()
         self.maps.chosen.connect(self._use_map)
         self.maps.added.connect(self.add)
         self.maps.renamed.connect(self._rename_map)
         self.gesture.edited.connect(lambda values: self._edit(**values))
-        self.actions.currentItemChanged.connect(self._choose)
+        self.tree.currentItemChanged.connect(self._choose)
+        self.tree.customContextMenuRequested.connect(self._menu)
         self.name.editingFinished.connect(self._rename)
         self.type.activated.connect(lambda i: self._edit(type=self.type.itemData(i)))
         doc.changed.connect(lambda section, _ids: section == "input" and self.refresh())
         self.show_gamepads([], [])
         self.refresh()
 
+    # --- три колонки -------------------------------------------------------------------
     def _layout(self):
-        self.page.setWidgetResizable(True)
-        self.pads.setObjectName("hint")
-        self.pads.setWordWrap(True)
-        for name in model.TYPES:
-            call(self.type.addItem, tr(f"input.type_{name}"), name)
-        add, remove, bind = QPushButton(), QPushButton(), QPushButton()
-        for button, key, slot in ((add, "input.add", self.add), (remove, "edit.delete", self.remove), (bind, "input.bind", lambda: self._bind_menu(bind))):
-            call(button.setText, tr(key))
-            button.clicked.connect(lambda _=False, s=slot: s())
-        left, right, head, body = QVBoxLayout(), QVBoxLayout(), QHBoxLayout(), QHBoxLayout(self)
-        for widget in (self.maps, self.actions, add, remove, self.pads):
-            left.addWidget(widget)
-        for widget in (self.name, self.type, self.gesture, bind):
-            head.addWidget(widget)
-        right.addLayout(head)
-        right.addWidget(self.page)
-        for column, stretch in ((left, 1), (right, 3)):
-            column.setSpacing(10)
-            body.addLayout(column, stretch)
+        body = QHBoxLayout(self)
         body.setContentsMargins(14, 14, 14, 14)
         body.setSpacing(14)
+        first = QVBoxLayout()
+        first.addWidget(self.maps, 1)
+        self.pads.setObjectName("hint")
+        self.pads.setWordWrap(True)
+        first.addWidget(self.pads)
+        body.addLayout(first, 2)
+        body.addLayout(self._actions_column(), 3)
+        body.addLayout(self._properties_column(), 4)
+
+    def _actions_column(self):
+        column, head = QVBoxLayout(), QHBoxLayout()
+        title, add = QLabel(), QToolButton()
+        title.setObjectName("cardTitle")
+        call(title.setText, tr("input.actions"))
+        add.setText("＋")
+        call(add.setToolTip, tr("input.add"))
+        add.clicked.connect(lambda _=False: self.add())
+        head.addWidget(title, 1)
+        head.addWidget(add)
+        self.tree.setHeaderHidden(True)
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tree.setIndentation(18)
+        column.addLayout(head)
+        column.addWidget(self.tree, 1)
+        return column
+
+    def _properties_column(self):
+        column, form, self.form_box = QVBoxLayout(), QFormLayout(), QWidget()
+        title = QLabel()
+        title.setObjectName("cardTitle")
+        call(title.setText, tr("input.properties"))
+        for name in model.TYPES:
+            call(self.type.addItem, tr(f"input.type_{name}"), name)
+        for key, widget in (("input.name", self.name), ("input.type", self.type), ("input.gesture", self.gesture)):
+            label = QLabel()
+            call(label.setText, tr(key))
+            form.addRow(label, widget)
+        self.form_box.setLayout(form)
+        self.form = form
+        self.bind = QToolButton()
+        call(self.bind.setText, tr("input.bind"))
+        self.bind.clicked.connect(lambda _=False: self._bind_menu(self.bind))
+        self.page.setWidgetResizable(True)
+        column.addWidget(title)
+        column.addWidget(self.form_box)
+        column.addWidget(self.bind, 0, Qt.AlignmentFlag.AlignLeft)
+        column.addWidget(self.page, 1)
+        return column
 
     # --- данные -> экран --------------------------------------------------------
     def refresh(self):
@@ -66,23 +111,38 @@ class InputEditor(QWidget):
             self.map = names[0]
         shown = sorted((i for i in items if model.map_of(items[i]) == self.map), key=lambda i: items[i]["order"])
         if self.current not in shown:
-            self.current = next(iter(shown), None)
+            self.current, self.binding = next(iter(shown), None), None
+        if self.current and self.binding is not None and self.binding >= len(items[self.current]["bindings"]):
+            self.binding = None                                 # привязку убрали
         self.maps.show_maps(names, self.map)
-        self.actions.blockSignals(True)
-        self.actions.clear()
+        self.tree.blockSignals(True)
+        self.tree.clear()
+        bold = QFont(self.tree.font())
+        bold.setBold(True)
         for item_id in shown:
-            row = QListWidgetItem(items[item_id]["name"], self.actions)
-            row.setData(ID, item_id)
-            if item_id == self.current:
-                self.actions.setCurrentItem(row)
-        self.actions.blockSignals(False)
-        self._show_action()
+            top = QTreeWidgetItem(self.tree, [items[item_id]["name"]])
+            top.setData(0, ACTION, item_id)
+            top.setFont(0, bold)
+            for number, binding in enumerate(items[item_id]["bindings"]):
+                row = QTreeWidgetItem(top, [binding_title(binding)])
+                row.setData(0, ACTION, item_id)
+                row.setData(0, BINDING, number)
+                if item_id == self.current and number == self.binding:
+                    self.tree.setCurrentItem(row)
+            top.setExpanded(True)
+            if item_id == self.current and self.binding is None:
+                self.tree.setCurrentItem(top)
+        self.tree.blockSignals(False)
+        self._show_selected()
 
-    def _show_action(self):
+    def _show_selected(self):
+        """Третья колонка: выбрано действие — его имя, тип, жест и все привязки; привязка — только она."""
         action = self.doc.data["input"].get(self.current)
+        on_action = action is not None and self.binding is None
         for widget in (self.name, self.type):
             widget.setEnabled(action is not None)
-        self.gesture.setVisible(False)
+        self.form_box.setVisible(action is None or on_action)
+        self.bind.setVisible(on_action)
         self.rows, page = [], QWidget()
         page.setObjectName("inspectorPage")
         column = QVBoxLayout(page)
@@ -91,11 +151,13 @@ class InputEditor(QWidget):
             self.name.setText(action["name"])
             self.type.setCurrentIndex(self.type.findData(action["type"]))
             self.gesture.show_action(action)
-            for number, binding in enumerate(action["bindings"]):
-                row = make_row(binding)
+            self.form.setRowVisible(self.gesture, action["type"] == "Button")
+            numbers = range(len(action["bindings"])) if on_action else [self.binding]
+            for number in numbers:
+                row = make_row(action["bindings"][number])
                 row.edited.connect(lambda value, n=number: self._set_binding(n, value))
                 row.removed.connect(lambda n=number: self._set_binding(n, None))
-                row.more.setChecked((self.current, number) in self.open_rows)
+                row.more.setChecked((self.current, number) in self.open_rows or not on_action)
                 row.opened.connect(lambda on, key=(self.current, number): (self.open_rows.add if on else self.open_rows.discard)(key))
                 column.addWidget(row)
                 self.rows.append(row)
@@ -123,10 +185,30 @@ class InputEditor(QWidget):
         self.shown.emit(False)
 
     # --- действия человека -> данные ------------------------------------------------
-    def _choose(self, row):
-        if row:
-            self.current = row.data(ID)
-            self._show_action()
+    def choose(self, action_id, binding=None):
+        """Выбрать действие или его привязку (номер), как щелчком в дереве."""
+        self.current, self.binding = action_id, binding
+        self.refresh()
+
+    def _choose(self, item):
+        if item:
+            self.current, self.binding = item.data(0, ACTION), item.data(0, BINDING)
+            self._show_selected()
+
+    def _menu(self, at):
+        item = self.tree.itemAt(at)
+        if item is None:
+            return
+        self._choose(item)
+        menu = QMenu(self)
+        if self.binding is None:
+            add = menu.addMenu(str(tr("input.bind")))
+            for key in FOR_TYPE[self.doc.data["input"][self.current]["type"]]:
+                add.addAction(str(tr(key)), lambda k=key: self.add_binding(k))
+            menu.addAction(str(tr("edit.delete")), self.remove)
+        else:
+            menu.addAction(str(tr("edit.delete")), lambda n=self.binding: self._set_binding(n, None))
+        menu.exec(self.tree.viewport().mapToGlobal(at))
 
     def _edit(self, **values):
         if self.current in self.doc.data["input"]:
@@ -147,7 +229,7 @@ class InputEditor(QWidget):
             call(self.name.setToolTip, tr("input.bad_name"))
 
     def _use_map(self, name):
-        self.map, self.current = name, None
+        self.map, self.current, self.binding = name, None, None
         self.refresh()
 
     def _rename_map(self, old, new):
@@ -158,6 +240,7 @@ class InputEditor(QWidget):
         bindings = self.doc.copy("input", self.current)["bindings"]
         if value is None:               # номера сдвинулись
             self.open_rows = {key for key in self.open_rows if key[0] != self.current}
+            self.binding = None
         bindings[number:number + 1] = [value] if value else []
         self._edit(bindings=bindings)
 
@@ -167,6 +250,7 @@ class InputEditor(QWidget):
         while f"Action{number}" in taken:
             number += 1
         item_id = self.current = new_id()
+        self.binding = None
         self.doc.edit("input.add", "input", {item_id: {"name": f"Action{number}", "type": "Button", "map": to_map or self.map, "bindings": [],
                                                       "order": self.doc.next_order("input")}})
 
@@ -175,6 +259,7 @@ class InputEditor(QWidget):
             self.doc.edit("edit.delete", "input", {self.current: None})
 
     def add_binding(self, key):
+        self.binding = len(self.doc.data["input"][self.current]["bindings"])          # новую сразу видно в свойствах
         self._edit(bindings=self.doc.copy("input", self.current)["bindings"] + [dict(NEW[key])])
 
     def _bind_menu(self, button):

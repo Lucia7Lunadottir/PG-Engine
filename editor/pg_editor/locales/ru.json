@@ -891,5 +891,11 @@
  "ui.snap_tip": "Заодно поставить элемент к якорям",
  "inspector.point": "Показать, где это",
  "material.built_in": "встроенный",
- "material.shader_tip": "Встроенный шейдер или свой из проекта (.pgshader)"
+ "material.shader_tip": "Встроенный шейдер или свой из проекта (.pgshader)",
+ "input.maps": "Наборы действий",
+ "input.actions": "Действия",
+ "input.properties": "Свойства",
+ "input.name": "Имя",
+ "input.type": "Тип",
+ "input.gesture": "Как нажимать"
 }

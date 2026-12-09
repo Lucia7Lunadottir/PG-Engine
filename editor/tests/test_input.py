@@ -69,8 +69,8 @@ def test_names_become_csharp_words():
 # --- вкладка --------------------------------------------------------------------------------
 def choose(win, name):
     editor = win.input_editor
-    row = next(i for i in range(editor.actions.count()) if editor.actions.item(i).text() == name)
-    editor.actions.setCurrentRow(row)
+    row = next(editor.tree.topLevelItem(i) for i in range(editor.tree.topLevelItemCount()) if editor.tree.topLevelItem(i).text(0) == name)
+    editor.tree.setCurrentItem(row)
     return editor
 
 
@@ -240,18 +240,18 @@ def test_game_beside_scene(live):
 def test_maps(project, tmp_path, monkeypatch):                   # noqa: F811
     from PyQt6.QtWidgets import QInputDialog
     win, editor = project, project.input_editor
-    count = editor.actions.count()
+    count = editor.tree.topLevelItemCount()
     for bad in ("меню", "Game", ""):
         monkeypatch.setattr(QInputDialog, "getText", lambda *a, n=bad, **k: (n, True))
         editor.maps._add()
     assert model.maps(win.doc.data["input"]) == ["Game"]
     monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Menu", True))
     editor.maps._add()
-    assert model.maps(win.doc.data["input"]) == ["Game", "Menu"] and editor.actions.count() == 1 and editor.map == "Menu"
+    assert model.maps(win.doc.data["input"]) == ["Game", "Menu"] and editor.tree.topLevelItemCount() == 1 and editor.map == "Menu"
     editor.add()
-    assert editor.actions.count() == 2
+    assert editor.tree.topLevelItemCount() == 2
     editor.maps.chosen.emit("Game")
-    assert editor.actions.count() == count
+    assert editor.tree.topLevelItemCount() == count
     monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("World", True))
     editor.maps._rename()
     assert model.maps(win.doc.data["input"]) == ["World", "Menu"]
@@ -261,7 +261,7 @@ def test_maps(project, tmp_path, monkeypatch):                   # noqa: F811
     editor.maps.chosen.emit("Menu")
     editor.remove()
     editor.remove()
-    assert editor.map == "Game" and editor.actions.count() == count      # пустой набор пропал
+    assert editor.map == "Game" and editor.tree.topLevelItemCount() == count      # пустой набор пропал
 
 
 def test_gesture(project):                                       # noqa: F811
@@ -328,3 +328,24 @@ def test_quick_tap_rebind_and_monitor(game):                     # noqa: F811
     wait(lambda: any("JUMP F" in line for line in heard))
     view.grab()
     assert not errors(game), errors(game)
+
+
+
+def test_three_columns_maps_actions_bindings(project):          # noqa: F811
+    """Наборы — действия с привязками веточками — свойства выбранного: у привязки видна только она, с подробностями."""
+    win = project
+    editor = choose(win, "Jump")
+    jump = editor.tree.currentItem()
+    titles = [jump.child(i).text(0) for i in range(jump.childCount())]
+    assert titles == ["Space", "Нижняя (A / ✕)"]                 # привязки — веточками под действием
+    move = next(editor.tree.topLevelItem(i) for i in range(editor.tree.topLevelItemCount()) if editor.tree.topLevelItem(i).text(0) == "Move")
+    assert move.child(0).text(0) == "W / S / A / D"
+    assert len(editor.rows) == 2 and editor.name.isVisibleTo(editor)     # действие: имя, тип и все привязки
+    editor.tree.setCurrentItem(jump.child(1))
+    assert len(editor.rows) == 1 and editor.rows[0].more.isChecked()     # привязка: только она, подробности открыты
+    assert not editor.form_box.isVisibleTo(editor)
+    editor.tree.setCurrentItem(jump)
+    editor.add_binding("input.key")
+    jump = choose(win, "Jump").tree.currentItem()
+    assert jump.childCount() == 3
+    assert editor.maps.names() == ["Game"]
