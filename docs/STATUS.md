@@ -4,36 +4,37 @@
 
 ## Текущая задача (10.12)
 
-**Её список «что мешает работать» — `ROADMAP.md`, раздел «Её список 09.12». Идти по нему по порядку, отчёт — в конце.**
+**Её список «что мешает работать» (`ROADMAP.md`, раздел «Её список 09.12») пройден целиком 10.12. Ждём её проверки и ответов.**
 
-Готово 10.12: иерархия (выключенный бледный и выделенным), шейдер материала одним списком с поиском (`SearchCombo`),
-`PROGRAMMING.md` (как программировать, примеры собирает `test_programming_guide.py`), «Управление» в три колонки,
-файлы, переложенные снаружи (`core/asset_index.py`), «Проект»: копировать / вырезать / вставить / удалить / перетаскивать
-(`panels/project/file_ops.py`), компонент удалённого скрипта (`missing_card.py`, `ScriptWatch` в `app/renames.py`),
-Plasma сходится в редакторе (`LiveLight.cs`: полные обходы, грани каждые 2 кадра; тест `test_light_is_the_same_wherever_the_camera_was`),
-режимы вида «Сцены» (`PG.Rendering/SceneLook.cs`, `GizmoLayer.ShowWires`, `CalmShadows.Off`; тест `test_scene_draw_modes`),
-заставка (`SplashScreen.cs`, `PlaySplash.cs`, `MovingPictures.cs`; тесты `test_splash.py`),
-шейдеры кодом `.pgsl` (`PG.Core/Graphs/ShaderCode.cs`, `ShaderSources.Check`, `core/shader_code.py`; тесты `test_shader_code.py`),
-жизненный цикл и корутины (`PG.Game/Life.cs`, `Coroutines.cs`, генератор `SystemModel` — вид `Life`; тест `test_lifecycle.py`),
-профайлер видеокарты (`PG.Rendering/GpuParts.cs` — замеры Stride и метки наших проходов, `panels/profiler/panel.py` `verdict`;
-`--bench` у собранной игры),
-небо картинкой (`PG.Rendering/Views/SkyPicture.cs`, поле Sky.Type; тесты `test_sky_pictures.py`),
-перенос анимаций и предмет в руке (`PG.Core/Animation/RigMap.cs`, `Retarget.cs`, `Rigging.Hold`, `BoneAttach`;
-тесты `RetargetTests.cs`, `test_retarget.py`),
-анимировать всё (`core/anim_fields.py` — все компоненты, STEPPED, ACTIVE, дети; `FieldAnimation` — Texts, Activated, ByChild),
-видео (`VideoFiles.cs`, `PlayVideo.cs`, `PG.Game/Video.cs`; тесты `test_video.py`),
-новые «Свойства» виджетами Qt (`PG.Ui/UiWidgets.cs`, `ExtensionHost` — сообщения widgets/set/press, `panels/extensions/widget_view.py`;
-тест `test_inspector_widgets.py`; старые тесты нового инспектора — в режиме картинки, флаг `windows.widgets`).
-Дальше по порядку: «Управление» в три колонки; ссылки на файлы по id (без этого не переносить WWT); «Проект»: копировать / вырезать /
-вставить / удалить / перетаскивать, иконки пустых папок; компонент удалённого скрипта — имя скрипта и файла; Plasma зависит от камеры
-(свет меняется, если увести камеру и вернуть: доказано замером, нужна сетка точек, привязанная к миру); режимы вида сцены; заставка;
-шейдеры кодом; Start / OnDestroy и корутины; профайлер видеокарты по частям кадра (Deck: GPU полный, CPU простаивает); небо HDRI / cubemap;
-настоящий Rig; графы и поведение ИИ.
+Ждёт её:
+- ответы на вопросы по графам — `GRAPHS_PLAN.md` (до ответов графы не начинать);
+- замер `./Игра --bench` на Steam Deck (BUILD.md «Замер скорости») — по нему набор качества «Steam Deck»;
+- посмотреть вкладку «Свойства (новые)»: теперь настоящие виджеты; если ей лучше — сделать её главной (`windows.front_new`).
 
-**Новые «Свойства» на C# (вкладка позади старых)** медленные: рисуются собственным рендером через процесс C# и JSON. Решено (её «да»):
-прослойка — виджеты Qt по дереву VisualElement; до этого главные — старые «Свойства».
+Сделано 10.12 (где код):
+- иерархия: выключенный бледный и выделенным; шейдер материала одним списком с поиском (`SearchCombo`);
+- `PROGRAMMING.md` (13 разделов, примеры собирает `test_programming_guide.py`); «Управление» в три колонки;
+- файлы, переложенные снаружи (`core/asset_index.py`); «Проект»: копировать / вырезать / вставить / удалить / перетаскивать (`panels/project/file_ops.py`);
+- компонент удалённого скрипта (`missing_card.py`, `ScriptWatch` в `app/renames.py`);
+- Plasma сходится в редакторе (`LiveLight.cs`; тест `test_light_is_the_same_wherever_the_camera_was`);
+- режимы вида «Сцены» (`PG.Rendering/SceneLook.cs`, `GizmoLayer.ShowWires`, `CalmShadows.Off`; тест `test_scene_draw_modes`);
+- заставка (`SplashScreen.cs`, `PlaySplash.cs`, `MovingPictures.cs` — кадры GIF; `test_splash.py`);
+- шейдеры кодом `.pgsl` (`PG.Core/Graphs/ShaderCode.cs`, `ShaderSources.Check`, `core/shader_code.py`; `test_shader_code.py`);
+- Awake / OnEnable / Start / OnDisable / OnDestroy и корутины (`PG.Game/Life.cs`, `Coroutines.cs`, `SystemModel` вид `Life`; `test_lifecycle.py`);
+- профайлер видеокарты (`PG.Rendering/GpuParts.cs`, `panels/profiler/panel.py` `verdict`; `--bench` у собранной игры);
+- небо картинкой (`PG.Rendering/Views/SkyPicture.cs`, поле Sky.Type; `test_sky_pictures.py`);
+- перенос анимаций между скелетами и предмет в руке (`PG.Core/Animation/RigMap.cs`, `Retarget.cs`, `Rigging.Hold`, `BoneAttach`; `RetargetTests.cs`, `test_retarget.py`);
+- анимировать всё (`core/anim_fields.py`; `FieldAnimation` — Texts, Activated, ByChild; `test_anim_fields.py`);
+- видео (`VideoFiles.cs`, `PlayVideo.cs`, `PG.Game/Video.cs`; `test_video.py`; ffmpeg — из системы или в папке Engine);
+- справка по графике внутри движка — `GRAPHICS.md`;
+- новые «Свойства» виджетами Qt (`PG.Ui/UiWidgets.cs`, `ExtensionHost` — widgets/set/press, `panels/extensions/widget_view.py`; `test_inspector_widgets.py`;
+  старые тесты нового инспектора — в режиме картинки, флаг `windows.widgets`).
+
+Открытые хвосты — в ROADMAP под каждым пунктом (`[ ]`). Известное: `test_director_plays_tween_subtitles_and_signals` падает после
+`test_timeline_edit` (и на движке до 10.12) — порядок тестов, не правка.
+
 Правила от неё 09.12: только тесты, связанные с правкой (полный `check.sh` — только если она попросит); в коде, интерфейсе и коммитах не
-упоминать Unity (docs — её записи, их не трогать); доделывать список целиком, без промежуточных отчётов «что осталось».
+упоминать Unity (docs — её записи); доделывать список целиком, без промежуточных отчётов «что осталось».
 
 ## Прошлая задача (09.12)
 
