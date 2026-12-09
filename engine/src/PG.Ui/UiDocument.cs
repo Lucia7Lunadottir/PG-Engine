@@ -58,6 +58,9 @@ public sealed class UiDocument
 
     public UiElement? Focused => focus.Now;
 
+    /// <summary>Где мышь была в последний раз (на странице).</summary>
+    public Vector2 Pointer => mouse;
+
     /// <summary>delta — сколько секунд прошло: для плавных переходов.</summary>
     public IReadOnlyList<UiDraw> Draw(Vector2 size, float delta = 0)
     {

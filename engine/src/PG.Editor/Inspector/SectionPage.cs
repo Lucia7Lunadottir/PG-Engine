@@ -82,6 +82,8 @@ public sealed class SectionPage : VisualElement
         },
         value => Write(path, value, null))
     {
+        Section = section,
+        Path = path,
         Continue = value => Write(path, value, EditMerge.Key($"{section}/{string.Join(",", ids)}/{string.Join('/', path)}")),
     };
 

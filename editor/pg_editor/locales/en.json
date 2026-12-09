@@ -888,5 +888,6 @@
  "materials.from_model": "From model",
  "bones.add": "＋ bone",
  "ui.snap": "Snap to anchors",
- "ui.snap_tip": "Like Alt in Unity: also move the element to the anchors"
+ "ui.snap_tip": "Like Alt in Unity: also move the element to the anchors",
+ "inspector.point": "Show where it is"
 }

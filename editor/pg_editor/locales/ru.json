@@ -888,5 +888,6 @@
  "materials.from_model": "Из модели",
  "bones.add": "＋ кость",
  "ui.snap": "Прижать к якорям",
- "ui.snap_tip": "Как Alt в Unity: заодно поставить элемент к якорям"
+ "ui.snap_tip": "Как Alt в Unity: заодно поставить элемент к якорям",
+ "inspector.point": "Показать, где это"
 }

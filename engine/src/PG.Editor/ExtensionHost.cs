@@ -148,6 +148,17 @@ public sealed class ExtensionHost
         }
     }
 
+    /// <summary>Мышь над полем — ключ анимации с его значением в этот момент.</summary>
+    private static void KeyField(View view)
+    {
+        for (var node = view.Document.At(view.Document.Pointer); node is not null; node = node.Parent)
+            if (node.Owner is VisualElement element && FieldSlot.Of(element) is { Path: { } path } slot)
+            {
+                Current.Bridge.Call("key_field", new() { ["section"] = slot.Section, ["path"] = path, ["value"] = slot.Read() });
+                return;
+            }
+    }
+
     private static string[] Strings(JsonElement m, string name) =>
         m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array ? [.. v.EnumerateArray().Where(s => s.ValueKind == JsonValueKind.String).Select(s => s.GetString()!)] : [];
 
@@ -185,7 +196,9 @@ public sealed class ExtensionHost
                 Drop(view, at, Strings(m, "entities"), Strings(m, "files"));
                 break;
             case "text":
-                view.Document.Type(m.GetProperty("text").GetString() ?? "");
+                var letter = m.GetProperty("text").GetString() ?? "";
+                if (!view.Document.Typing && letter is "i" or "I" or "ш" or "Ш") KeyField(view);      // как в старых «Свойствах»: I над полем — ключ анимации
+                else view.Document.Type(letter);
                 break;
             case "key":
                 view.Document.Key(m.GetProperty("key").GetString() ?? "");

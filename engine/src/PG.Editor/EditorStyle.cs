@@ -47,6 +47,7 @@ public static class EditorStyle
         .pg-event { gap: 6px }
         .pg-strip-field { gap: 6px }
         .pg-rect { gap: 6px }
+        .pg-ping { flex-grow: 0; background: transparent; padding: 2px 6px; color: var(--dim) }
         .pg-lock { flex-grow: 0; background: transparent; padding: 2px 6px }
         .pg-prefab, .pg-model { gap: 4px; padding: 6px 0 }
         .pg-sound, .pg-section-page, .pg-script-page { gap: 8px }

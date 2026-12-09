@@ -686,3 +686,34 @@ def test_model_shows_what_is_inside(game, painted_glb):         # noqa: F811
     wait(lambda: "▾ Материалы · 2" in texts(win), 30000)
     assert any(x.startswith("▾ Сетки") for x in texts(win)) and "Body" in texts(win) and "Skin" in texts(win)
     assert not errors(win), errors(win)
+
+
+@built
+def test_key_over_field_and_ping_reference(game):               # noqa: F811
+    """Как у старых «Свойств»: I над полем — ключ анимации с его значением; ◎ у ссылки — показать, на что она указывает."""
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 1100)
+    dock.show()
+    keys, pointed = [], []
+    win.clips.key_field = lambda section, path, value: keys.append((section, path, value))
+    win.inspector.point_at = lambda scope, key: pointed.append((scope, key))
+    aim, cube = presets.create(win.doc, "empty"), presets.create(win.doc, "cube")
+    component_ops.add(win.doc, [aim], "AimIK")
+    win.doc.patch("x", "scene", aim, ["components", "AimIK", "Target"], cube)
+    win.doc.patch("x", "scene", aim, ["components", "AimIK", "Limit"], 33.0)
+    win.doc.select("scene", [aim])
+    wait(lambda: "Limit" in texts(win) and "◎" in texts(win), 20000)
+    pause(300)
+    view = win.extensions.windows.views[VIEW]
+    fx, fy, fw, fh = field_right_of(win, "Limit")
+    view.said.emit({"type": "mouse", "x": fx + 10, "y": fy + fh / 2, "held": False})     # мышь над полем
+    view.said.emit({"type": "text", "text": "ш"})               # та же клавиша I в русской раскладке
+    wait(lambda: keys, 20000)
+    assert keys[0][0] == "scene" and keys[0][1] == ("components", "AimIK", "Limit") and keys[0][2] == 33.0
+    press(win, near(win, "◎", where(win, "Target")[1]))
+    wait(lambda: pointed == [("scene", cube)], 20000)
+    assert win.doc.selection["scene"] == [aim]                   # выделение не сменилось
+    assert not errors(win), errors(win)

@@ -38,6 +38,17 @@ public interface IDropTarget
 
 public sealed class ObjectField : BaseField<SceneObject?>, IDropTarget
 {
+    /// <summary>◎ рядом со ссылкой: показать, на что она указывает (объект в иерархии, файл в «Проекте»), как щелчок по ссылке в Unity.</summary>
+    internal static Button PingButton(Func<(string Scope, string Key)?> what)
+    {
+        var ping = new Button(() =>
+        {
+            if (what() is { } w) ExtensionHost.Current.Bridge.Call("point_at", new() { ["scope"] = w.Scope, ["key"] = w.Key });
+        }) { text = "◎", tooltip = Inspector.EditorWords.Of("inspector.point") };
+        ping.AddToClassList("pg-ping");
+        return ping;
+    }
+
     public bool Drop(IReadOnlyList<string> entities, IReadOnlyList<string> files)
     {
         if (entities.Count == 0) return false;
@@ -54,6 +65,7 @@ public sealed class ObjectField : BaseField<SceneObject?>, IDropTarget
     {
         AddToClassList("unity-object-field");
         Field.Set("dropdown", "");                      // раскрывается списком с поиском
+        Add(PingButton(() => value is { } o ? ("scene", o.Id) : null));
         Fill();
         Bindings.Watch(this, Fill);
     }
@@ -107,6 +119,7 @@ public sealed class AssetField : BaseField<string>, IDropTarget
         this.extensions = extensions;
         AddToClassList("unity-asset-field");
         Field.Set("dropdown", "");                      // раскрывается списком с поиском
+        Add(ObjectField.PingButton(() => value is { Length: > 0 } file ? ("asset", file) : null));
         var folder = ExtensionHost.Current?.Folder ?? "";
         var files = Directory.Exists(folder)
             ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Where(f => extensions.Length == 0 || extensions.Any(e => f.EndsWith("." + e.TrimStart('.'), StringComparison.OrdinalIgnoreCase)))
@@ -134,6 +147,17 @@ public sealed record FieldSlot(SceneObject Owner, string Component, string Field
     /// </summary>
     public Action<object?> Continue { get => continued ?? Write; init => continued = value; }
 
+    /// <summary>Раздел документа и путь до значения в записи: для ключа анимации (I над полем). null — ключ сюда не ставят.</summary>
+    public string Section { get; init; } = "scene";
+    public string[]? Path { get; init; }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, FieldSlot> fields = new();
+
+    /// <summary>Ячейка, с которой связано поле (Bind); null — поле ни с чем не связано.</summary>
+    public static FieldSlot? Of(VisualElement element) => fields.TryGetValue(element, out var slot) ? slot : null;
+
+    internal static void Remember(VisualElement element, FieldSlot slot) => fields.AddOrUpdate(element, slot);
+
     /// <summary>Выделено несколько объектов, и у них это значение разное: поле покажет «—».</summary>
     public Func<bool>? Mixed { get; init; }
 
@@ -152,6 +176,7 @@ public sealed record FieldSlot(SceneObject Owner, string Component, string Field
         }
         return new(last, component, field, () => last.Get(component, field), v => Many(v, null))
         {
+            Path = ["components", component, field],
             Continue = v => Many(v, EditMerge.Key($"{string.Join(",", ids)}/{component}/{field}")),
             Mixed = () => targets.Select(t => t.Get(component, field).GetRawText()).Distinct().Count() > 1,
         };
@@ -160,6 +185,7 @@ public sealed record FieldSlot(SceneObject Owner, string Component, string Field
     public static FieldSlot Of(SceneObject target, string component, string field) =>
         new(target, component, field, () => target.Get(component, field), v => target.Set(component, field, v ?? ""))
         {
+            Path = ["components", component, field],
             Continue = v => target.Set(component, field, v ?? "", EditMerge.Key($"{target.Id}/{component}/{field}")),
         };
 }
@@ -222,6 +248,7 @@ public static class Bindings
     public static void Bind<T>(this INotifyValueChanged<T> field, FieldSlot slot)
     {
         if (field is not VisualElement element) return;
+        FieldSlot.Remember(element, slot);
         bool alive = true;
         void Load()
         {

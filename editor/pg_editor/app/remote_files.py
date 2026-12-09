@@ -38,6 +38,18 @@ class FileCommands:
         self.window.sound.set_loop(self._file(path), float(start), float(end))
 
     @command
+    def point_at(self, scope, key):
+        """Show where a reference points (scope scene — the object in the hierarchy, asset — the file in the Project). Selection stays."""
+        if scope not in ("scene", "asset"):
+            raise RemoteError("scope is scene or asset")
+        self.window.inspector.point_at(scope, key)
+
+    @command
+    def key_field(self, section, path, value):
+        """Animation key for an Inspector field at the current time, as the I key over a field does."""
+        self.window.clips.key_field(section, tuple(path), value)
+
+    @command
     def open_asset(self, path):
         """Show a project file's settings in the Inspector (a material, a model…), as clicking it in the Project does."""
         self.window.assets.open_settings(Path(self.window.workspace.project or ".") / path)
