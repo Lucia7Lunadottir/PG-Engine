@@ -36,6 +36,16 @@ public sealed partial class PlayGame
         else made.Dispose();
     }
 
+    private PlayVideo? video;
+
+    /// <summary>Ролики на весь экран (Video.Play) — только в игре.</summary>
+    private void StartVideo()
+    {
+        video?.Dispose();
+        video = preview || ui is null || uiRenderer is null || world is null ? null : new PlayVideo(ui, uiRenderer, Assets);
+        if (world is not null) world.Video = video;
+    }
+
     /// <summary>Заставка идёт — мир ждёт. wall — настоящее время кадра.</summary>
     private bool Splashing(float wall)
     {

@@ -137,6 +137,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     {
         asked = false;
         while (!asked) Hear(messages.Take());
+        Assets.StepVideos(GraphicsContext.CommandList, (float)time.Elapsed.TotalSeconds);
         base.Update(time);
     }
 

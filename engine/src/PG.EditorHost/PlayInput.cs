@@ -93,6 +93,15 @@ public sealed class PlayInput(Messages messages) : IDisposable
 
     private HashSet<string> padsBefore = [];
 
+    /// <summary>Нажали ли что-нибудь в этом кадре — не мешая игре (Begin уже был). Для пропуска ролика.</summary>
+    public bool NewPress()
+    {
+        var pads = actions.Now.Pressed.Where(n => n.StartsWith("Pad/", StringComparison.Ordinal)).ToHashSet();
+        bool any = fresh.Count > 0 || pads.Except(padsBefore).Any();
+        padsBefore = pads;
+        return any;
+    }
+
     /// <summary>Перед кадром.</summary>
     public void Begin()
     {

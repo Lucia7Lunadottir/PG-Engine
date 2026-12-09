@@ -119,7 +119,7 @@ SURFACES = {}                   # файл .pgshader -> поля его узла
 DATA = {}                       # классы файлов .pgdata: имя -> поля
 BEHAVIOURS = {}                 # скрипты состояний аниматора из C#-кода проекта: имя класса -> поля
 # что умеют вызывать события: компонент -> {метод: что ему нужно}. Object — у любого объекта
-BUILT_IN_CALLS = {"Object": {"Destroy": "", "LoadScene": "str", "SetLanguage": "str", "Quit": ""}, "Animator": {"SetTrigger": "str", "Play": "int"},
+BUILT_IN_CALLS = {"Object": {"Destroy": "", "LoadScene": "str", "SetLanguage": "str", "PlayVideo": "str", "Quit": ""}, "Animator": {"SetTrigger": "str", "Play": "int"},
                   "NavAgent": {"ResetPath": ""}, "ParticleSystem": {"Play": "", "Stop": "", "Emit": "int"},
                   "AudioSource": {"Play": "", "Stop": "", "Pause": "", "UnPause": "", "PlayClip": "str"}}
 CALLS = dict(BUILT_IN_CALLS)

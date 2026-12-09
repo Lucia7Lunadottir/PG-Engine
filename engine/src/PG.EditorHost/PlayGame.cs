@@ -130,6 +130,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         Ui.CursorFree = false;
         world.Pages = ui = new PlayUi(world, SceneView, Assets, uiRenderer, name => Messages.Send(new { type = "error", key = "play.no_page", text = name }));
         StartSplash();
+        StartVideo();
         ITimedSounds? Sounds() => preview ? PreviewSounds : world.Sound;
         Timeline.ITrackPlayer[] players =
         [
@@ -226,6 +227,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         }
         cameras?.Listen((float)GraphicsDevice.Presenter.BackBuffer.Width / GraphicsDevice.Presenter.BackBuffer.Height, !preview && !paused, real);
         if (!paused || preview) ui?.Step(splashing ? wall : runs ? real : passed);
+        if (runs) video?.Step(wall, input.NewPress());
         if (runs || paused) TellCursor();
         long start = Profiler.Start();
         animators?.Step(delta);
@@ -275,6 +277,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         sound?.Dispose();
         previewSounds?.Dispose();
         splash?.Dispose();
+        video?.Dispose();
         films?.Dispose();
         nav?.Dispose();
         input.Dispose();

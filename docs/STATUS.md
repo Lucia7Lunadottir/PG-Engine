@@ -20,7 +20,8 @@ Plasma сходится в редакторе (`LiveLight.cs`: полные об
 небо картинкой (`PG.Rendering/Views/SkyPicture.cs`, поле Sky.Type; тесты `test_sky_pictures.py`),
 перенос анимаций и предмет в руке (`PG.Core/Animation/RigMap.cs`, `Retarget.cs`, `Rigging.Hold`, `BoneAttach`;
 тесты `RetargetTests.cs`, `test_retarget.py`),
-анимировать всё (`core/anim_fields.py` — все компоненты, STEPPED, ACTIVE, дети; `FieldAnimation` — Texts, Activated, ByChild).
+анимировать всё (`core/anim_fields.py` — все компоненты, STEPPED, ACTIVE, дети; `FieldAnimation` — Texts, Activated, ByChild),
+видео (`VideoFiles.cs`, `PlayVideo.cs`, `PG.Game/Video.cs`; тесты `test_video.py`).
 Дальше по порядку: «Управление» в три колонки; ссылки на файлы по id (без этого не переносить WWT); «Проект»: копировать / вырезать /
 вставить / удалить / перетаскивать, иконки пустых папок; компонент удалённого скрипта — имя скрипта и файла; Plasma зависит от камеры
 (свет меняется, если увести камеру и вернуть: доказано замером, нужна сетка точек, привязанная к миру); режимы вида сцены; заставка;

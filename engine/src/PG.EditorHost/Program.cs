@@ -37,6 +37,7 @@ static GameCode Engine()
     PG.UI.CanvasComponents.AddTo(code);
     NavComponents.AddTo(code);
     LanguageComponents.AddTo(code);
+    Video.AddTo(code);
     Particles.AddTo(code);
     Vfx.AddTo(code);
     Application.AddTo(code);

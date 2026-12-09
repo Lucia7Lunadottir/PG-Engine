@@ -26,8 +26,11 @@ public sealed class AssetLibrary
     /// <summary>Папка проекта.</summary>
     public string? Folder => files.Folder;
 
+    private readonly GraphicsDevice device;
+
     public AssetLibrary(GraphicsDevice device, Materials materials)
     {
+        this.device = device;
         loader = new ModelLoader(device, materials);
         Materials = materials;
         textures = new(files, (_, path) => TextureLoader.Load(device, GameFiles.ReadAllBytes(path)));
@@ -57,6 +60,8 @@ public sealed class AssetLibrary
     public void Open(string project)
     {
         files.Open(project);
+        videos?.Dispose();
+        videos = null;
         textures.Clear();
         maps.Clear();
         graphs.Clear();
@@ -187,7 +192,15 @@ public sealed class AssetLibrary
     public string? Find(string name) => files.Find(name);
 
     /// <summary>Картинка; null — не выбрана или не читается.</summary>
-    public Texture? Picture(string name) => textures.Get(name);
+    public Texture? Picture(string name) => VideoFiles.Is(name) ? Videos.Picture(name) : textures.Get(name);
+
+    /// <summary>Видео как картинки: телевизор в сцене, ролик на странице. Кадры обновляет <see cref="VideoFiles.Step"/>.</summary>
+    public VideoFiles Videos => videos ??= new VideoFiles(device, files.Find);
+
+    private VideoFiles? videos;
+
+    /// <summary>Раз в кадр: свежие кадры видео — в их текстуры. Видео не было — ничего не стоит.</summary>
+    public void StepVideos(Stride.Graphics.CommandList commands, float delta) => videos?.Step(commands, delta);
 
     /// <summary>Материалы деталей модели. own — материал объекта: он главнее материалов модели.</summary>
     /// <summary>slots — поле Materials у MeshRenderer: материалы отдельных деталей.</summary>
@@ -229,7 +242,7 @@ public sealed class AssetLibrary
     private MaterialLook Read(JsonElement json)
     {
         var c = new ComponentReader(json);
-        return graphs.Look(c.Text("Shader", ""), Own(json), Part(json, "Surface"), (file, linear) => (linear ? maps : textures).Get(file)) ?? Plain(c);
+        return graphs.Look(c.Text("Shader", ""), Own(json), Part(json, "Surface"), (file, linear) => linear ? maps.Get(file) : Picture(file)) ?? Plain(c);
     }
 
     private MaterialLook Plain(ComponentReader c)
@@ -253,7 +266,7 @@ public sealed class AssetLibrary
         Stencil = c.Text("Stencil", "None"),
         StencilBit = (int)c.Float("StencilNumber", 0),
         Color = c.Color("Color", System.Numerics.Vector3.One).ToColor(),
-        Texture = textures.Get(c.Text("Texture", "")),
+        Texture = Picture(c.Text("Texture", "")),             // и видео: телевизор
         Tiling = c.Float("Tiling", 1f),
         Metallic = c.Float("Metallic", 0f),
         Roughness = c.Float("Roughness", .6f),

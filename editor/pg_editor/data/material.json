@@ -3,7 +3,7 @@
  "Style": {"kind": "enum", "default": "Lit", "options": ["Lit", "Toon", "Skin", "Cloth", "Hair", "Eye", "Unlit"], "when": {"Shader": [""]}},
  "Look": {"kind": "enum", "default": "Realistic", "options": ["Realistic", "Painted"], "when": {"Shader": [""], "Style": ["Hair", "Eye"]}},
  "Color": {"kind": "color", "default": "#ffffff", "when": {"Shader": [""]}},
- "Texture": {"kind": "file", "default": "", "options": ["png", "jpg", "jpeg", "bmp", "tga"], "when": {"Shader": [""]}},
+ "Texture": {"kind": "file", "default": "", "options": ["png", "jpg", "jpeg", "bmp", "tga", "mp4", "webm", "mkv", "mov", "ogv"], "when": {"Shader": [""]}},
  "Tiling": {"kind": "float", "default": 1, "min": 0.01, "max": 1000, "when": {"Shader": [""]}},
  "NormalMap": {"kind": "file", "default": "", "options": ["png", "jpg", "jpeg", "bmp", "tga"], "when": {"Shader": [""]}},
  "NormalStrength": {"kind": "float", "default": 1, "min": 0, "max": 1, "when": {"Shader": [""]}},
