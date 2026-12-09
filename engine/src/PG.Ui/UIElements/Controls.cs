@@ -190,9 +190,37 @@ public class Slider : BaseField<float>
     public float lowValue { get => Number(Field, "min", 0); set => Field.Set("min", Text(value)); }
     public float highValue { get => Number(Field, "max", 100); set => Field.Set("max", Text(value)); }
 
+    private FloatField? input;
+
+    /// <summary>Число рядом с полоской, как в Unity: его можно вписать, а полоска показывает его же.</summary>
+    public bool showInputField
+    {
+        get => input is not null;
+        set
+        {
+            if (value == (input is not null)) return;
+            if (!value)
+            {
+                Remove(input!);
+                input = null;
+                return;
+            }
+            input = new FloatField();
+            input.AddToClassList("unity-slider__input");
+            input.SetValueWithoutNotify(Read());
+            input.RegisterValueChangedCallback(e => this.value = e.newValue);
+            Field.Changed += _ => input?.SetValueWithoutNotify(Read());
+            Add(input);
+        }
+    }
+
     protected override float Read() => Number(Field, "value", lowValue);
 
-    protected override void Write(float v) => Field.Set("value", Text(Math.Clamp(v, Math.Min(lowValue, highValue), Math.Max(lowValue, highValue))));
+    protected override void Write(float v)
+    {
+        Field.Set("value", Text(Math.Clamp(v, Math.Min(lowValue, highValue), Math.Max(lowValue, highValue))));
+        input?.SetValueWithoutNotify(Read());
+    }
 }
 
 public class SliderInt : BaseField<int>
@@ -204,9 +232,37 @@ public class SliderInt : BaseField<int>
     public int lowValue { get => (int)Number(Field, "min", 0); set => Field.Set("min", Text(value)); }
     public int highValue { get => (int)Number(Field, "max", 100); set => Field.Set("max", Text(value)); }
 
+    private IntegerField? input;
+
+    /// <summary>Число рядом с полоской, как в Unity.</summary>
+    public bool showInputField
+    {
+        get => input is not null;
+        set
+        {
+            if (value == (input is not null)) return;
+            if (!value)
+            {
+                Remove(input!);
+                input = null;
+                return;
+            }
+            input = new IntegerField();
+            input.AddToClassList("unity-slider__input");
+            input.SetValueWithoutNotify(Read());
+            input.RegisterValueChangedCallback(e => this.value = e.newValue);
+            Field.Changed += _ => input?.SetValueWithoutNotify(Read());
+            Add(input);
+        }
+    }
+
     protected override int Read() => (int)MathF.Round(Number(Field, "value", lowValue));
 
-    protected override void Write(int v) => Field.Set("value", Text(Math.Clamp(v, Math.Min(lowValue, highValue), Math.Max(lowValue, highValue))));
+    protected override void Write(int v)
+    {
+        Field.Set("value", Text(Math.Clamp(v, Math.Min(lowValue, highValue), Math.Max(lowValue, highValue))));
+        input?.SetValueWithoutNotify(Read());
+    }
 }
 
 /// <summary>Поле ввода текста.</summary>

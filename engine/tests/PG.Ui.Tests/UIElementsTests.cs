@@ -217,4 +217,26 @@ public sealed class UIElementsTests
         doc.Mouse(new Vector2(50, 120), false);                             // отпустили: мимо — больше не наше
         Assert.Equal(["move 10,20 False", "down 10,20", "move 30,120 True", "up 40"], seen);
     }
+
+    [Fact]
+    public void SliderShowsItsNumberLikeUnity()
+    {
+        var (doc, root) = Page();
+        var size = new Slider("Размер", 0, 100) { showInputField = true };
+        size.style.width = 300;
+        root.Add(size);
+        float? told = null;
+        size.RegisterValueChangedCallback(e => told = e.newValue);
+        size.value = 40;
+        var number = size.Q<FloatField>()!;
+        Assert.Equal(40, number.value);                                  // полоска -> число
+        number.value = 75;
+        Assert.Equal(75, size.value);                                    // вписали число -> полоска и событие
+        Assert.Equal(75, told);
+        number.value = 500;
+        Assert.Equal(100, size.value);                                   // за край — до края, как в Unity
+        Assert.Equal(100, number.value);
+        size.showInputField = false;
+        Assert.Null(size.Q<FloatField>());
+    }
 }

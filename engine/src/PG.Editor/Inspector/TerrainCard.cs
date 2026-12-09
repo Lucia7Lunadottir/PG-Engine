@@ -111,9 +111,9 @@ public sealed partial class TerrainCard : ICustomCard
         shapes.AddToClassList("pg-pair");
         var shapeButtons = new Dictionary<string, Button>();
         page.Add(shapes);                               // кнопки форм — ниже, когда всё, что они обновляют, уже есть
-        var size = new Slider(W("terrain.size"), .5f, 100) { value = State.Radius };
+        var size = new Slider(W("terrain.size"), .5f, 100) { value = State.Radius, showInputField = true };
         size.RegisterValueChangedCallback(e => { State.Radius = e.newValue; UsePaint(); });
-        var strength = new Slider(W("terrain.opacity"), .01f, 2) { value = State.Strength };
+        var strength = new Slider(W("terrain.opacity"), .01f, 2) { value = State.Strength, showInputField = true };
         strength.RegisterValueChangedCallback(e => { State.Strength = e.newValue; UsePaint(); });
         var height = new FloatField(W("terrain.height")) { value = State.Height };
         height.RegisterValueChangedCallback(e => { State.Height = e.newValue; UsePaint(); });
@@ -209,7 +209,7 @@ public sealed partial class TerrainCard : ICustomCard
     {
         var page = Column("pg-terrain-page");
         page.Add(Help("terrain.help.trees"));
-        var radius = new Slider(W("option.Radius"), .5f, 100) { value = State.TreeRadius };
+        var radius = new Slider(W("option.Radius"), .5f, 100) { value = State.TreeRadius, showInputField = true };
         radius.RegisterValueChangedCallback(e => { State.TreeRadius = e.newValue; UseTrees(); });
         var gap = new FloatField(W("option.Gap")) { value = State.Gap };
         gap.RegisterValueChangedCallback(e => { State.Gap = Math.Max(.1f, e.newValue); UseTrees(); });

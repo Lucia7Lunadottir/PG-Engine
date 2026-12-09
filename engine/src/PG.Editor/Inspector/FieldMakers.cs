@@ -22,11 +22,11 @@ internal sealed class NumberMaker : IFieldMaker
         bool range = f.Slider && f.Min > -1e5f && f.Max < 1e5f;
         if (f.Kind == "int")
         {
-            var whole = range ? (BaseField<int>)new SliderInt(label, (int)f.Min, (int)f.Max) : new IntegerField(label);
+            var whole = range ? (BaseField<int>)new SliderInt(label, (int)f.Min, (int)f.Max) { showInputField = true } : new IntegerField(label);
             whole.Bind(slot);
             return whole;
         }
-        var number = range ? (BaseField<float>)new Slider(label, f.Min, f.Max) : new FloatField(label);
+        var number = range ? (BaseField<float>)new Slider(label, f.Min, f.Max) { showInputField = true } : new FloatField(label);
         number.Bind(slot);
         return number;
     }

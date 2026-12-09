@@ -47,6 +47,8 @@ public static class EditorStyle
         .pg-event { gap: 6px }
         .pg-strip-field { gap: 6px }
         .pg-rect { gap: 6px }
+        .unity-slider__input { flex-grow: 0; width: 64px; min-height: 0 }
+        .unity-slider__input input { min-width: 0 }
         .pg-terrain, .pg-terrain-page, .pg-palette-wrap { gap: 6px }
         .pg-tabs { gap: 4px; flex-wrap: wrap }
         .pg-tab { padding: 5px 10px; background: var(--field) }

@@ -308,13 +308,14 @@ def test_dragging_a_slider_is_one_undo(game):                    # noqa: F811
     view = win.extensions.windows.views[VIEW]
     x, y, w, h = where(win, "Open Angle")
     start, count, before = angle(), win.doc.undo.count(), angle()
-    track = (view.width() - 60, y + h / 2)
-    drag(view, (x + 200, track[1]), track, step_ms=150)          # с середины до правого края, через несколько значений, как рукой
+    tx, ty, tw, th = next(d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 6) < 1 and abs(d["box"][1] + 3 - y - h / 2) < 8)
+    track = (tx + tw - 3, ty + th / 2)                           # правый край полоски (справа от неё — число)
+    drag(view, (tx + tw * .4, track[1]), track, step_ms=150)     # через несколько значений, как рукой
     wait(lambda: angle() != before, 20000)
     wait(lambda: not win.extensions.busy)
     assert win.doc.undo.count() == count + 1
     pause(1000)                                                  # пауза: следующее движение — своя отмена
-    drag(view, track, (x + 230, track[1]), step_ms=150)
+    drag(view, track, (tx + tw * .3, track[1]), step_ms=150)
     wait(lambda: not win.extensions.busy)
     wait(lambda: win.doc.undo.count() == count + 2, 20000)
     win.doc.undo.undo()

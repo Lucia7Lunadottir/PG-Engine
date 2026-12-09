@@ -262,7 +262,7 @@ public sealed class GradientField(string label, FieldSlot slot) : KeyStrip<(floa
         var key = keys[chosen];
         var color = new ColorField { value = key.Color };
         color.RegisterValueChangedCallback(e => ChangeChosen(key with { Color = e.newValue }));
-        var alpha = new Slider("Прозр.", 0, 1) { value = key.Alpha };
+        var alpha = new Slider("Прозр.", 0, 1) { value = key.Alpha, showInputField = true };
         alpha.RegisterValueChangedCallback(e => ChangeChosen(key with { Alpha = e.newValue }));
         color.style.flexGrow = 1;
         alpha.style.flexGrow = 1;
