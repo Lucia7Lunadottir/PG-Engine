@@ -22,7 +22,7 @@ SORTS = {"name": (0, Qt.SortOrder.AscendingOrder), "type": (2, Qt.SortOrder.Asce
 SERVICE = (".meta", ".pgmodel")
 CONVERTIBLE = (".blend", ".fbx", ".obj")       # превращает в .glb Blender
 # двойной щелчок по файлу: какой сигнал ProjectPanel сработает
-OPENS = {".pgscene": "open_scene", ".pgprefab": "place_prefab", ".pgshader": "open_shader", ".pgvfx": "open_vfx", ".prefab": "open_unity", ".cs": "open_script", **dict.fromkeys((".pgmat", ".pgdata"), "picked"),
+OPENS = {".pgscene": "open_scene", ".pgtimeline": "open_timeline", ".pgprefab": "place_prefab", ".pgshader": "open_shader", ".pgvfx": "open_vfx", ".prefab": "open_unity", ".cs": "open_script", **dict.fromkeys((".pgmat", ".pgdata"), "picked"),
          **dict.fromkeys((".glb", ".gltf"), "place_model"), **dict.fromkeys(CONVERTIBLE, "convert_requested"), **dict.fromkeys((".pgcontroller", ".controller"), "open_controller"),
          **dict.fromkeys((".html", ".htm"), "open_page")}
 
@@ -43,6 +43,8 @@ class ProjectPanel(QWidget):
     open_controller = pyqtSignal(str)
     open_shader = pyqtSignal(str)
     open_vfx = pyqtSignal(str)
+    open_timeline = pyqtSignal(str)
+    timeline_requested = pyqtSignal(str)
     open_unity = pyqtSignal(str)
     open_page = pyqtSignal(str)
     shader_requested = pyqtSignal(str)
@@ -279,6 +281,7 @@ class ProjectPanel(QWidget):
         menu.addAction(str(tr("material.new")), lambda: self.material_requested.emit(str(folder)))
         menu.addAction(str(tr("shader.new")), lambda: self.shader_requested.emit(str(folder)))
         menu.addAction(str(tr("vfx.new")), lambda: self.vfx_requested.emit(str(folder)))
+        menu.addAction(str(tr("timeline.new")), lambda: self.timeline_requested.emit(str(folder)))
         data = menu.addMenu(str(tr("data.new")))
         for kind in sorted(schema.DATA):
             data.addAction(kind, lambda k=kind: self.data_requested.emit(str(folder), k))

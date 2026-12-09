@@ -20,6 +20,7 @@ public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame
     {
         to.On("select", m => Select(m.GetProperty("ids").EnumerateArray().Select(i => i.GetString() ?? "")));
         to.On("preview", m => Preview(new ComponentReader(m)));
+        to.On("timeline", m => Timelines.Show(m));
     }
 
     private void Select(IEnumerable<string> ids)
@@ -33,6 +34,10 @@ public sealed class EditorGame(Messages messages, FrameMemory memory) : HostGame
     private FieldAnimation? fields;
 
     private FieldAnimation Fields => fields ??= new FieldAnimation(SceneView, Assets.Materials.Animated, null);
+
+    private Timeline.TimelinePreview? timelines;
+
+    private Timeline.TimelinePreview Timelines => timelines ??= new Timeline.TimelinePreview(SceneView, Assets, Fields);
 
     protected override void SceneChanged(IEnumerable<string> ids)
     {

@@ -1,0 +1,221 @@
+"""Окно Timeline: лента дорожек и «Свойства» выбранного клипа, ключа или дорожки. Правки сразу пишутся в файл и видны в сцене."""
+import time as clock
+from pathlib import Path
+from types import SimpleNamespace
+
+from PyQt6.QtCore import QTimer, Qt, pyqtSignal
+from PyQt6.QtGui import QKeySequence, QShortcut
+from PyQt6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QMenu, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget
+
+from ...core import schema
+from ...core.timeline_model import KINDS, TimelineModel, get, item_fields, track_fields
+from ...kit import call, tr
+from ...widgets.fields import EDITORS
+from ...widgets.icons import set_icon
+from ...widgets.number_box import FloatBox
+from ...widgets.timeline_view import TimelineView
+
+
+class TimelinePanel(QWidget):
+    preview = pyqtSignal(object, float)         # что показать в сцене (данные файла; None — вернуть сцену) и секунда
+
+    def __init__(self, doc):
+        super().__init__()
+        self.doc, self.project, self.path, self.model = doc, None, None, None
+        self.time, self.playing, self.last, self.chosen = 0.0, False, 0.0, (-1, -1)
+        self.timer = QTimer(self)
+        self.timer.setInterval(16)
+        self.timer.timeout.connect(self._tick)
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        column.addLayout(self._bar())
+        split = QSplitter(Qt.Orientation.Horizontal)
+        self.view = TimelineView()
+        self.form_host = QScrollArea()
+        self.form_host.setWidgetResizable(True)
+        split.addWidget(self.view)
+        split.addWidget(self.form_host)
+        split.setStretchFactor(0, 3)
+        split.setStretchFactor(1, 1)
+        column.addWidget(split, 1)
+        self._connect()
+        self._show_form()
+
+    # --- из чего состоит -------------------------------------------------------------------------
+    def _button(self, row, icon, key, slot):
+        button = QToolButton()
+        button.setObjectName("tool")
+        set_icon(button, icon)
+        call(button.setToolTip, tr(key))
+        button.clicked.connect(lambda _=False: slot())
+        row.addWidget(button)
+        return button
+
+    def _bar(self):
+        row = QHBoxLayout()
+        row.setContentsMargins(8, 4, 8, 4)
+        row.setSpacing(6)
+        self.title = QLabel()
+        row.addWidget(self.title)
+        self.play_button = self._button(row, "play", "timeline.play", self.toggle)
+        self._button(row, "stop", "timeline.stop", self.stop)
+        self.clock = FloatBox(0, 1e5)
+        self.clock.setFixedWidth(80)
+        self.clock.valueChanged.connect(self.scrub)
+        row.addWidget(self.clock)
+        self.add = QToolButton()
+        self.add.setObjectName("tool")
+        set_icon(self.add, "plus")
+        call(self.add.setToolTip, tr("timeline.add_track"))
+        self.add.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(self.add)
+        for kind in KINDS:
+            menu.addAction(str(tr(f"timeline.track_{kind.lower()}")), lambda k=kind: self.add_track(k))
+        self.add.setMenu(menu)
+        row.addWidget(self.add)
+        row.addStretch(1)
+        return row
+
+    def _connect(self):
+        v = self.view
+        v.scrubbed.connect(self.scrub)
+        v.picked.connect(self._picked)
+        v.add_wanted.connect(self._add_item)
+        v.remove_wanted.connect(self._remove)
+        v.drag_started.connect(lambda: self.model and self.model.remember())
+        v.placed.connect(lambda t, i, start, length: self.model.place(t, i, start, length) or self._changed(form=False))
+        v.dropped.connect(self._save)
+        for keys, slot in (("Ctrl+Z", self.undo), ("Ctrl+Shift+Z", self.redo), ("Space", self.toggle)):
+            QShortcut(QKeySequence(keys), self, slot, context=Qt.ShortcutContext.WidgetWithChildrenShortcut)
+
+    # --- файл ------------------------------------------------------------------------------------
+    def open(self, path):
+        self.stop()
+        self.path, self.model, self.chosen = Path(path), TimelineModel.read(Path(path)), (-1, -1)
+        self.title.setText(self.path.stem)
+        self.view.show_model(self.model)
+        self._show_form()
+        self._show()
+
+    def close_file(self):
+        self.stop()
+        self.path = self.model = None
+        self.title.setText("")
+        self.view.show_model(TimelineModel())
+        self.preview.emit(None, 0.0)
+
+    def _save(self):
+        if self.model and self.path:
+            self.model.write(self.path)
+
+    def _changed(self, form=True):
+        self.view.show_model(self.model)
+        if form:
+            self._show_form()
+        self._show()
+
+    def undo(self):
+        if self.model:
+            self.model.undo()
+            self._save()
+            self._changed()
+
+    def redo(self):
+        if self.model:
+            self.model.redo()
+            self._save()
+            self._changed()
+
+    # --- время -----------------------------------------------------------------------------------
+    def scrub(self, time):
+        self.time = max(0.0, float(time))
+        self._show()
+
+    def toggle(self):
+        if not self.model:
+            return
+        self.playing = not self.playing
+        self.last = clock.monotonic()
+        set_icon(self.play_button, "pause" if self.playing else "play")
+        self.timer.start() if self.playing else self.timer.stop()
+
+    def stop(self):
+        self.playing = False
+        self.timer.stop()
+        set_icon(self.play_button, "play")
+        self.scrub(0.0)
+
+    def _tick(self):
+        now = clock.monotonic()
+        self.time += now - self.last
+        self.last = now
+        if self.model and self.time > self.model.length:
+            self.time = 0.0
+        self._show()
+
+    def _show(self):
+        self.view.show_time(self.time)
+        self.clock.blockSignals(True)
+        self.clock.setValue(round(self.time, 3))
+        self.clock.blockSignals(False)
+        if self.model:
+            self.preview.emit(self.model.data, self.time)
+
+    # --- правки ----------------------------------------------------------------------------------
+    def add_track(self, kind):
+        if not self.model:
+            return
+        chosen = self.doc.selection.get("scene") or [""]
+        row = self.model.add_track(kind, chosen[0] if chosen[0] in self.doc.data["scene"] else "")
+        self._save()
+        self.chosen = (row, -1)
+        self._changed()
+
+    def _add_item(self, track, time):
+        self.chosen = (track, self.model.add_item(track, time))
+        self._save()
+        self._changed()
+
+    def _remove(self, track, item):
+        self.model.remove(track, item)
+        self.chosen = (-1, -1)
+        self._save()
+        self._changed()
+
+    def _picked(self, track, item):
+        self.chosen = (track, item)
+        self._show_form()
+
+    # --- «Свойства» выбранного -------------------------------------------------------------------
+    def _show_form(self):
+        holder = QWidget()
+        form = QFormLayout(holder)
+        track, item = self.chosen
+        if not self.model or not 0 <= track < len(self.model.tracks):
+            form.addRow(QLabel(str(tr("timeline.hint" if self.model else "timeline.none"))))
+            self.form_host.setWidget(holder)
+            return
+        data = self.model.tracks[track]
+        spots = self.model.spots(data)
+        target = data if item < 0 or item >= len(spots) else spots[item]
+        fields = track_fields(data["type"]) if target is data else item_fields(data["type"])
+        values = {f.name: get(target, f.name) if get(target, f.name) is not None else f.default for f in fields}
+        context = SimpleNamespace(doc=self.doc, project=self.project, item_id=data.get("target", ""), command_items=lambda: [])
+        for field in fields:
+            if not schema.visible(field, values):
+                continue
+            editor = EDITORS[field.kind](field)
+            editor.attach(context)
+            editor.set_value(values[field.name])
+            editor.edited.connect(lambda value, name=field.name, row=track, at=item if target is not data else -1: self._edit(row, at, name, value))
+            form.addRow(editor.label(), editor)
+        self.form_host.setWidget(holder)
+
+    def _edit(self, track, item, name, value):
+        if item < 0:
+            self.model.set_track(track, name, value)
+        else:
+            self.model.set_item(track, item, name, value)
+        self._save()
+        self._changed(form=name in ("move", "turn", "resize"))
