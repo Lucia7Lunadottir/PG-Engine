@@ -237,3 +237,21 @@ def test_many_edits_are_told_once(win):
     for _ in range(50):
         win.doc.undo.undo()
     assert made[0] not in win.hierarchy.items
+
+
+def test_window_follows_the_equestria_theme(win):
+    """Сменили персонажа (тему Equestria OS) — окна на новом интерфейсе получают её цвета сразу, без переоткрытия."""
+    from conftest import _themes
+    view = ExtensionView()
+    told = []
+    view.said.connect(told.append)
+    before = _themes.name
+    try:
+        _themes.apply("Rainbow Dash")
+        dash = [m for m in told if m["type"] == "theme"][-1]["colors"]
+        _themes.apply("Rarity")
+        rarity = [m for m in told if m["type"] == "theme"][-1]["colors"]
+    finally:
+        _themes.apply(before)
+    assert set(dash) == {"text", "dim", "field", "button", "accent", "back"}
+    assert dash["accent"] != rarity["accent"]                    # цвета — свои у каждого персонажа

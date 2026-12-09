@@ -2,6 +2,9 @@
 
 Элементы окна — PG.UIElements в процессе расширений; здесь нет своих кнопок и полей: только картинка по списку рисования.
 """
+import weakref
+
+from PyQt6 import sip
 from PyQt6.QtCore import QElapsedTimer, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QPainter
 from PyQt6.QtWidgets import QWidget
@@ -31,6 +34,13 @@ class ExtensionView(QWidget):
         self.ticks, self.since = QTimer(self), QElapsedTimer()
         self.ticks.setInterval(TICK_MS)
         self.ticks.timeout.connect(self._tick)
+        ref = weakref.ref(self)
+
+        def recolor(_theme):            # сменили тему (персонажа Equestria OS) — окно перекрашивается сразу, как иконки
+            alive = ref()
+            if alive is not None and not sip.isdeleted(alive):
+                alive.send_theme()
+        qt.on_theme_change(recolor)
 
     # --- что прислали --------------------------------------------------------------------------------
     def show_draws(self, draws):
@@ -43,8 +53,12 @@ class ExtensionView(QWidget):
 
     def start(self):
         """Окно показали: цвета темы и размер."""
-        self.said.emit({"type": "theme", "colors": {css: qt.theme_color(name).name() for css, name in THEME.items()}})
+        self.send_theme()
         self._tell_size()
+
+    def send_theme(self):
+        """Цвета темы редактора — в переменные CSS окна (--text, --accent…)."""
+        self.said.emit({"type": "theme", "colors": {css: qt.theme_color(name).name() for css, name in THEME.items()}})
 
     # --- рисовать ------------------------------------------------------------------------------------
     def paintEvent(self, _event):
