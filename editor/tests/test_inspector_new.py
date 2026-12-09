@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QVector3D
 
-from pg_editor.core import component_ops, presets
+from pg_editor.core import component_ops, presets, ui_presets
 from pg_editor.panels.extensions.view import ExtensionView
 from test_assets import blender, painted_glb               # noqa: F401
 from test_engine import built, wait
@@ -320,4 +320,45 @@ def test_dragging_a_slider_is_one_undo(game):                    # noqa: F811
     win.doc.undo.undo()
     win.doc.undo.undo()
     assert angle() == start
+    assert not errors(win), errors(win)
+
+
+@built
+def test_rect_transform_card_like_unity(game):                  # noqa: F811
+    """RectTransform: четыре числа зависят от якорей; Width пишет размер одной правкой; клетка «Stretch» растягивает, не сдвигая."""
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 1100)
+    dock.show()
+    image = ui_presets.create(win.doc, "ui_image")
+    rect = lambda: win.doc.data["scene"][image]["components"]["RectTransform"]      # noqa: E731
+    wait(lambda: "Pos X" in texts(win) and "Width" in texts(win), 20000)
+    assert "Size" not in texts(win)                              # место и размер показывают четыре числа
+    pause(300)
+    view = win.extensions.windows.views[VIEW]
+    count = win.doc.undo.count()
+    x, y, w, h = where(win, "Width")
+    fx, fy, fw, fh = min((d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 27) < 2
+                          and abs(d["box"][1] + 13 - y - h) < 8 and d["box"][0] > x), key=lambda b: b[0])
+    click(view, fx + fw / 2, fy + fh / 2)                        # поле справа от подписи
+    for key in ("End",) + ("Backspace",) * 6:
+        view.said.emit({"type": "key", "key": key})
+    view.said.emit({"type": "text", "text": "250"})
+    view.said.emit({"type": "key", "key": "Enter"})
+    wait(lambda: rect()["Size"][0] == 250, 20000)
+    wait(lambda: not win.extensions.busy)
+    assert win.doc.undo.count() == count + 1
+    box = lambda: win.doc.data["scene"][image]["components"]["RectTransform"]["Position"]   # noqa: E731
+    before = box()
+    pause(300)
+    anchors = min((d["box"] for d in view.picture.draws if not d.get("text") and 40 < d["box"][2] < 60 and abs(d["box"][3] - 56) < 2), key=lambda b: b[1])
+    press(win, anchors)
+    pause(400)
+    cells = sorted({tuple(d["box"]) for d in view.picture.draws if not d.get("text") and abs(d["box"][2] - 40) < 2 and abs(d["box"][3] - 40) < 2}, key=lambda b: (b[1], b[0]))
+    assert len(cells) == 16
+    press(win, cells[-1])                                        # Stretch · Stretch
+    wait(lambda: rect()["AnchorMin"] == [0.0, 0.0] and rect()["AnchorMax"] == [1.0, 1.0], 20000)
+    wait(lambda: "Left" in texts(win) and "Bottom" in texts(win), 20000)
     assert not errors(win), errors(win)

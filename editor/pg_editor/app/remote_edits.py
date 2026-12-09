@@ -1,5 +1,5 @@
 """Команды пульта, которые меняют сцену. Все идут через документ: отменяются Ctrl+Z."""
-from ..core import component_ops, presets, scene_ops, schema
+from ..core import component_ops, presets, rects, scene_ops, schema
 from .remote_base import RemoteError, command, edit
 
 
@@ -46,6 +46,26 @@ class EditCommands:
             raise RemoteError(f"entity has no {component}; use add_component")
         self.doc.patch("agent", "scene", id, ("components", component, field), self._checked(component, field, value),
                        merge=("remote", str(merge)) if merge else None)
+
+    @edit
+    def set_fields(self, id, component, values):
+        """Change several fields of one component at once: one undo (a UI element's Position and Size)."""
+        entity = self._entity(id)
+        if component not in entity["components"]:
+            raise RemoteError(f"entity has no {component}; use add_component")
+        checked = {name: self._checked(component, name, value) for name, value in values.items()}
+        component_ops.write(self.doc, [id], component, checked)
+
+    @edit
+    def anchor_rect(self, id, across, down, snap=False):
+        """Change a UI element's anchors without moving it (Left/Center/Right/Stretch, Top/Center/Bottom/Stretch); snap — also stick it to them."""
+        scene = self.doc.data["scene"]
+        rect = self._entity(id)["components"].get(rects.RECT)
+        if rect is None or across not in rects.ACROSS or down not in rects.DOWN:
+            raise RemoteError("needs a RectTransform and anchors from Left/Center/Right/Stretch, Top/Center/Bottom/Stretch")
+        parent = scene[id]["parent"]
+        around = rects.box_of(scene, parent) if parent in scene else (0, 0, 1920, 1080)
+        self.doc.patch("ui.anchors", "scene", id, ["components", rects.RECT], rects.anchored(rect, across, down, around, bool(snap)))
 
     @edit
     def add_component(self, id, component):

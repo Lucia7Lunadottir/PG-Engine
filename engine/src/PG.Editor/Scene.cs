@@ -117,6 +117,13 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
 
     public void RemoveComponent(string component) => Call("remove_component", ("component", component));
 
+    /// <summary>Несколько полей компонента одной правкой (одна отмена): место и размер элемента интерфейса.</summary>
+    internal void SetFields(string component, Dictionary<string, object> values) =>
+        Call("set_fields", ("component", component), ("values", values.ToDictionary(p => p.Key, p => Bridge.Plain(p.Value))));
+
+    /// <summary>Якоря элемента интерфейса, не сдвигая его: across — Left/Center/Right/Stretch, down — Top/Center/Bottom/Stretch. snap — заодно прижать.</summary>
+    internal void Anchor(string across, string down, bool snap) => Call("anchor_rect", ("across", across), ("down", down), ("snap", snap));
+
     /// <summary>Из чего выбирать в поле-списке: клипы проекта, кости модели, группы микшера. Пары (значение, как показать).</summary>
     public IReadOnlyList<(string Value, string Title)> Choices(string component, string field) =>
         [.. Call("choices", ("component", component), ("field", field)).EnumerateArray().Select(p => (p[0].GetString() ?? "", p[1].GetString() ?? ""))];

@@ -46,6 +46,17 @@ public static class EditorStyle
         .pg-pair { gap: 6px }
         .pg-event { gap: 6px }
         .pg-strip-field { gap: 6px }
+        .pg-rect { gap: 6px }
+        .pg-anchor-button { width: 56px; height: 56px; padding: 6px; flex-grow: 0 }
+        .pg-rect-grid { display: flex; flex-direction: row; flex-wrap: wrap; flex-grow: 1; gap: 4px }
+        .pg-rect-number { width: 48% }
+        .pg-rect-number .unity-base-field__label { min-width: 52px }
+        .pg-anchor-grid { flex-direction: column; gap: 4px; padding: 6px; border: 1px solid var(--line); border-radius: 4px; align-self: flex-start }
+        .pg-anchor-row { gap: 4px }
+        .pg-anchor-cell { width: 40px; height: 40px; padding: 5px; flex-grow: 0 }
+        .pg-anchor-icon { position: relative; width: 100%; height: 100%; border: 1px solid var(--dim); pointer-events: none }
+        .pg-anchor-inner { position: absolute; background: var(--accent); pointer-events: none }
+        .pg-anchor-custom { opacity: .4 }
         .pg-strip { height: 56px; position: relative; background: var(--field); border: 1px solid var(--line); border-radius: 4px; overflow: hidden }
         .pg-ramp-bar, .pg-key, .pg-key-chosen, .pg-stop, .pg-stop-chosen { pointer-events: none }   /* мышь ловит сама полоска: точки во время перетаскивания перерисовываются */
         .pg-ramp-bar { position: absolute; bottom: 0; background: var(--accent); opacity: .35 }
