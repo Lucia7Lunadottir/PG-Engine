@@ -28,9 +28,9 @@ namespace Stride.Rendering.Lights
         float PgLayer(int c, float3 at, float3 normal, out float4 r, out float4 g, out float4 b, out float open)
         {
             open = 0;
-            float4 grid = PgProbes[5 + c * 3].V;
-            float4 size = PgProbes[6 + c * 3].V;
-            int3 first = (int3)(PgProbes[7 + c * 3].V.xyz + 0.5f);
+            float4 grid = PgProbes[6 + c * 3].V;            // строки слоёв с шестой: ProbeLight.LayerRow
+            float4 size = PgProbes[7 + c * 3].V;
+            int3 first = (int3)(PgProbes[8 + c * 3].V.xyz + 0.5f);
             r = float4(0, 0, 0, 0);
             g = float4(0, 0, 0, 0);
             b = float4(0, 0, 0, 0);

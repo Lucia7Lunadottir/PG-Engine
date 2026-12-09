@@ -21,10 +21,11 @@ def test_light_shows_only_useful_fields(win):
     assert "Range" in shown(win) and "Angle" not in shown(win)
     win.doc.patch("x", "scene", i, ["components", "Light", "Type"], "Spot")
     assert {"Range", "Angle", "Softness"} <= shown(win)
-    win.doc.patch("x", "scene", i, ["components", "Light", "GodRays"], True)
-    assert "RaysDensity" in shown(win)
-    win.doc.patch("x", "scene", i, ["components", "Light", "GodRays"], False)
-    assert "RaysDensity" not in shown(win)
+    assert "GodRays" not in shown(win)                  # лучи — это туман (VolumetricFog), а не отдельный эффект света
+    fog = presets.create(win.doc, "fog")
+    assert "RaysStrength" in shown(win)
+    win.doc.patch("x", "scene", fog, ["components", "VolumetricFog", "LightRays"], False)
+    assert "RaysStrength" not in shown(win)
 
 
 def test_environment_menu_finds_or_creates(win):

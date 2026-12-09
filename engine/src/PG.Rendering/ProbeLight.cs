@@ -15,7 +15,7 @@ namespace PG.Rendering;
 public sealed class ProbeLight(GraphicsDevice device)
 {
     public const int RowsPerProbe = 4;
-    private const int SkyRow = 2, LayerRow = 5, RowsPerLayer = 3, Head = LayerRow + Cascades.Levels * RowsPerLayer;
+    private const int SkyRow = 2, VolumeRow = 5, LayerRow = 6, RowsPerLayer = 3, Head = LayerRow + Cascades.Levels * RowsPerLayer;
 
     private readonly Vector4[] sky = new Vector4[3];
     private Cascade[] layers = [];
@@ -23,6 +23,7 @@ public sealed class ProbeLight(GraphicsDevice device)
     private float power;
     private Vector4 fog;
     private float fogStart;
+    private Vector4 volume;
     private Buffer? buffer;
     private bool headChanged;
 
@@ -67,11 +68,12 @@ public sealed class ProbeLight(GraphicsDevice device)
     }
 
     /// <summary>Туман: цвет линейный, уже с поправкой на темноту вокруг. density 0 — тумана нет.</summary>
-    public void ShowFog(System.Numerics.Vector3 color, float density, float start)
+    /// <summary>rays — свет в тумане: сила, вытянутость к свету (−1…1), до скольких метров, сколько шагов; нули — лучей нет.</summary>
+    public void ShowFog(System.Numerics.Vector3 color, float density, float start, Vector4 rays = default)
     {
         var next = new Vector4(color, density);
-        if (next == fog && start == fogStart) return;
-        (fog, fogStart, headChanged) = (next, start, true);
+        if (next == fog && start == fogStart && rays == volume) return;
+        (fog, fogStart, volume, headChanged) = (next, start, rays, true);
     }
 
     /// <summary>Перед кадром: отправить видеокарте перемены. Сами точки при этом остаются.</summary>
@@ -91,6 +93,7 @@ public sealed class ProbeLight(GraphicsDevice device)
     {
         rows[0] = new Vector4(layers.Length, power, fogStart, 0);
         rows[1] = fog;
+        rows[VolumeRow] = volume;
         sky.CopyTo(rows, SkyRow);
         for (int i = 0; i < layers.Length; i++)
         {

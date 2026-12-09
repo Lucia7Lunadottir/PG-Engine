@@ -5,24 +5,28 @@ namespace PG.Rendering.Views;
 
 /// <summary>
 /// Туман, который густеет с расстоянием. Считается в шейдере каждой точки (MaterialSurfacePixelStageCompositor), поэтому частицы
-/// и прозрачное тонут в нём правильно. Небо при CoverSky становится цветом тумана. Лучи в нём дают источники света с GodRays.
+/// и прозрачное тонут в нём правильно. Небо при CoverSky становится цветом тумана. Лучи — свет источников в самом тумане, с их тенями.
 /// </summary>
 public sealed class FogView(ProbeLight probes) : IWorldView
 {
     private System.Numerics.Vector3 color, light = System.Numerics.Vector3.One;
-    private float density, start;
+    private float density, start, scattering, anisotropy, reach, ambient = 1;
+    private int painted = -1;
 
     public string Component => "VolumetricFog";
 
     /// <summary>Чем закрыть небо; null — небо видно как есть. Цвет sRGB, как у неба.</summary>
     public Vector3? Sky { get; private set; }
 
+    /// <summary>В тумане видны лучи света: тогда нужен и купол неба (FogDome).</summary>
+    public bool HasRays => density > 0 && scattering > 0 && Quality.Now.FogSteps > 0;
+
     /// <summary>Туман или его небо поменялись.</summary>
     public event Action? Changed;
 
     public void Show(ComponentReader? values)
     {
-        density = 0;
+        (density, scattering) = (0, 0);
         bool cover = false;
         if (values is { } c)
         {
@@ -32,6 +36,11 @@ public sealed class FogView(ProbeLight probes) : IWorldView
             density = Math.Max(0f, c.Float("Density", .02f));
             start = Math.Max(0f, c.Float("Start", 2f));
             cover = c.Bool("CoverSky", true) && density > 0;
+            // свет в тумане, как Volumetric Fog в Unity HDRP: лучи — это туман, освещённый светом с тенями
+            scattering = c.Bool("LightRays", true) ? Math.Max(0f, c.Float("RaysStrength", 1f)) : 0;
+            anisotropy = Math.Clamp(c.Float("Anisotropy", .6f), -.95f, .95f);
+            reach = Math.Max(1f, c.Float("RaysDistance", 60f));
+            ambient = Math.Clamp(c.Float("Ambient", .35f), 0, 1);
         }
         Paint(cover);
     }
@@ -39,15 +48,17 @@ public sealed class FogView(ProbeLight probes) : IWorldView
     /// <summary>Насколько светло вокруг: сам туман не светится, в тёмной комнате он тёмный.</summary>
     public void Light(System.Numerics.Vector3 around)
     {
-        if (light == around) return;
+        if (light == around && painted == Quality.Now.FogSteps) return;     // качество лучей могли поменять в «Настройках»
         light = around;
         Paint(Sky is not null);
     }
 
     private void Paint(bool cover)
     {
-        var lit = color * light;
-        probes.ShowFog(lit, density, start);
+        var lit = color * light * (HasRays ? ambient : 1);      // с лучами туман светится и сам по себе слабее: его место занимает свет источников
+        painted = Quality.Now.FogSteps;
+        int steps = scattering > 0 ? painted : 0;
+        probes.ShowFog(lit, density, start, new Vector4(steps > 0 ? scattering : 0, anisotropy, reach, steps));
         var sky = cover ? new Color3(lit.X, lit.Y, lit.Z).ToSRgb() : (Color3?)null;
         var next = sky is { } s ? new Vector3(MathF.Round(s.R, 2), MathF.Round(s.G, 2), MathF.Round(s.B, 2)) : (Vector3?)null;
         if (next == Sky) return;

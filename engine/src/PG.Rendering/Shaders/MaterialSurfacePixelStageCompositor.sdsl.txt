@@ -1,12 +1,19 @@
 // Замена встроенного шейдера Stride (MIT): через него проходит цвет каждого материала, поэтому туман считается здесь,
 // по расстоянию до самой точки. Прозрачное (частицы, VFX, стекло) тонет в тумане по своему расстоянию, а не по стене за ним.
 // Цвет у прозрачного умножен на прозрачность заранее; у сложения прозрачность 0 — оно просто гаснет в тумане.
+// Лучи (God Rays) — как Volumetric Fog в Unity HDRP: идём от глаза до точки несколькими шагами и спрашиваем у каждого света,
+// сколько его доходит до этого места тумана с учётом тени. Где тень от стены или листвы — туман тёмный, между ними — полоса света.
 namespace Stride.Rendering.Materials
 {
-    shader MaterialSurfacePixelStageCompositor : ShadingBase, Transformation, PositionStream, MaterialPixelShadingStream, DirectLightGroupArray, EnvironmentLightArray, PgProbeData
+    shader MaterialSurfacePixelStageCompositor : ShadingBase, Transformation, PositionStream, MaterialPixelShadingStream, DirectLightGroupArray, EnvironmentLightArray, PgProbeData, ShadowStream
     {
         compose IMaterialSurface materialPixelStage;
         compose IStreamInitializer streamInitializerPixelStage;
+
+        cbuffer PerMaterial
+        {
+            stage float PgSkyDome;      // 1 — купол неба тумана (FogDome.cs): рисует только свет в тумане
+        }
 
         stage override float4 Shading()
         {
@@ -20,9 +27,61 @@ namespace Stride.Rendering.Materials
             {
                 float far = max(0, distance(Eye.xyz, streams.PositionWS.xyz) - PgProbes[0].V.z);
                 float clear = exp(-far * density);
-                color.rgb = color.rgb * clear + PgProbes[1].V.rgb * (1 - clear) * color.a;
+                float3 rays = PgRays(streams.PositionWS.xyz, density);
+                if (PgSkyDome > 0.5f) return float4(rays, 0);           // купол: только лучи, складываются с небом
+                color.rgb = color.rgb * clear + PgProbes[1].V.rgb * (1 - clear) * color.a + rays * color.a;
             }
+            else if (PgSkyDome > 0.5f) return float4(0, 0, 0, 0);
             return color;
+        }
+
+        // Хеньи — Гринстейн: g > 0 — туман светится сильнее, когда смотришь в сторону света (лучи сквозь листву против солнца)
+        float PgPhase(float cosine, float g)
+        {
+            float g2 = g * g;
+            return (1 - g2) / (12.566f * pow(max(1 + g2 - 2 * g * cosine, 0.0001f), 1.5f));
+        }
+
+        float3 PgRays(float3 target, float density)
+        {
+            float4 volume = PgProbes[5].V;                  // сила, вытянутость, до скольких метров, сколько шагов (ProbeLight.VolumeRow)
+            int steps = (int)(volume.w + 0.5f);
+            if (steps <= 0 || volume.x <= 0) return float3(0, 0, 0);
+            float3 ray = target - Eye.xyz;
+            float length = max(sqrt(dot(ray, ray)), 0.001f);
+            float3 direction = ray / length;
+            float reach = min(length, volume.z);
+            float step = reach / steps;
+            // сдвиг шагов от точки к точке экрана: вместо полос от шагов — мелкое зерно, которое глаз сглаживает
+            float2 pixel = streams.ShadingPosition.xy;
+            float jitter = frac(52.9829189f * frac(dot(pixel, float2(0.06711056f, 0.00583715f))));
+            float4 saved = streams.PositionWS;
+            float savedDepth = streams.DepthVS;
+            float3 sum = 0;
+            for (int s = 0; s < steps; s++)
+            {
+                float t = (s + jitter) * step;
+                float3 at = Eye.xyz + direction * t;
+                streams.PositionWS = float4(at, 1);
+                streams.DepthVS = mul(float4(at, 1), ViewProjection).w;   // по ней тень выбирает каскад
+                float3 light = 0;
+                foreach (var lightGroup in directLightGroups)
+                {
+                    lightGroup.PrepareDirectLights();
+                    const int most = lightGroup.GetMaxLightCount();
+                    int count = lightGroup.GetLightCount();
+                    for (int i = 0; i < most; i++)
+                    {
+                        if (i >= count) break;
+                        lightGroup.PrepareDirectLight(i);
+                        light += streams.lightColor * streams.lightAttenuation * streams.shadowColor * PgPhase(dot(direction, streams.lightDirectionWS), volume.y);
+                    }
+                }
+                sum += light * exp(-density * t);
+            }
+            streams.PositionWS = saved;
+            streams.DepthVS = savedDepth;
+            return sum * density * step * volume.x * 3.14159f;
         }
     };
 }

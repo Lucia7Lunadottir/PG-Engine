@@ -10,11 +10,9 @@ using Stride.Rendering.Lights;
 
 namespace PG.Rendering.Views;
 
-public sealed class LightView(GraphicsDevice device) : IComponentView
+public sealed class LightView : IComponentView
 {
     public const float SunPower = 2.4f, LampPower = 12f;
-    private const float SunRaysSize = 200f, SunRaysScale = .012f;
-    private readonly Dictionary<float, MeshDraw> cubes = [];
 
     public string Component => "Light";
 
@@ -35,12 +33,6 @@ public sealed class LightView(GraphicsDevice device) : IComponentView
             Type = light,
             Intensity = Math.Max(0f, c.Float("Intensity", 1f)) * (kind == "Directional" ? SunPower : LampPower),
         });
-        // лучи рисуются по карте теней, без теней их не бывает
-        if (c.Bool("GodRays", false) && shadows)
-        {
-            bool sun = kind == "Directional";       // солнце светит сквозь всю толщу воздуха: той же густоты ему слишком много
-            AddRays(entity, sun ? SunRaysSize : range * 2, c.Float("RaysDensity", .05f) * (sun ? SunRaysScale : 1f));
-        }
     }
 
     private static LightPoint Point(ColorRgbProvider color, float range, bool shadows)
@@ -87,21 +79,5 @@ public sealed class LightView(GraphicsDevice device) : IComponentView
         sun.Shadow.Size = Quality.Now.Shadows == "Low" ? LightShadowMapSize.Medium : LightShadowMapSize.Large;      // четверть карты теней: LampShadowLimit
         sun.Shadow.Filter = new LightShadowMapFilterTypePcf { FilterSize = LightShadowMapFilterTypePcfSize.Filter5x5 };
         return sun;
-    }
-
-    /// <summary>Видимые лучи света внутри куба вокруг источника.</summary>
-    private void AddRays(Entity entity, float size, float density)
-    {
-        var rays = new LightShaftComponent { DensityFactor = Math.Max(0f, density), SampleCount = 48, SeparateBoundingVolumes = false };
-        entity.Add(rays);
-        var box = new BoundingBox(new Vector3(-size / 2), new Vector3(size / 2));
-        if (!cubes.TryGetValue(size, out var cube)) cubes[size] = cube = GeometricPrimitive.Cube.New(device, size).ToMeshDraw();
-        var mesh = new Mesh
-        {
-            Draw = cube,
-            BoundingBox = box,
-            BoundingSphere = BoundingSphere.FromBox(box),
-        };
-        entity.Add(new LightShaftBoundingVolumeComponent { Model = new Model { mesh }, LightShaft = rays });
     }
 }

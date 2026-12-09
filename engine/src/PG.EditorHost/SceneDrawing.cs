@@ -26,6 +26,7 @@ public sealed class SceneDrawing
     private readonly CalmShadows shadows;
     private readonly Mirrors mirrors;
     private readonly FogView fog;
+    private readonly FogDome dome;
     private readonly Upscaler upscaler;
     private readonly ParticleLamps sparks;
     private readonly bool inGame;
@@ -46,10 +47,11 @@ public sealed class SceneDrawing
         Particles = new ParticleView(device, scene, assets, primitives);
         Effects = new VfxView(device, scene, assets, primitives, lands);
         fog = new FogView(probes);
+        dome = new FogDome(device, scene, primitives);
         View = new SceneView(scene,
         [
             new MeshView(primitives, assets, lods, Batches),
-            new LightView(device),
+            new LightView(),
             lands,
             grass,
             Trees,
@@ -75,7 +77,6 @@ public sealed class SceneDrawing
         foreach (var feature in Compositor.RenderFeatures.OfType<IndirectMeshFeature>()) feature.Screen = assets.Materials.Screen;
         shadows = Calm(Compositor);
         mirrors = new Mirrors(device, scene, View, assets, Compositor, forward, occlusion, shadows, gizmos);
-        forward.LightShafts = new Stride.Rendering.Images.LightShafts();
         View.UseWorldViews([fog, new PostProcessingView(forward), new LampShadowLimit(scene)]);
         HideBehindWalls();
     }
@@ -105,6 +106,7 @@ public sealed class SceneDrawing
         sparks.Update();
         Light.Follow(alive, eye.ToNumerics());
         fog.Light(Light.Around);
+        dome.Update(eye, camera.FarClipPlane, fog.HasRays);
         lands.Update(eye, camera.VerticalFieldOfView, picture.Height);
         faces.Update();
         shadows.Every = alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие
