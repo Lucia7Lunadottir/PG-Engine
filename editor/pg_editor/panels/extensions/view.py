@@ -55,7 +55,8 @@ class ExtensionView(QWidget):
         self.update()
 
     def start(self):
-        """Окно показали: цвета темы и размер."""
+        """Окно показали (или процесс окон перезапустился — он размера ещё не знает): цвета темы и размер."""
+        self.sent = None
         self.send_theme()
         self._tell_size()
 

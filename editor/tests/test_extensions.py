@@ -166,6 +166,22 @@ def test_component_editor_in_inspector(garden):
     slide(win.inspector, "Сила", 0.0)                            # связанное поле меняет компонент
     wait(lambda: intensity() == 0)
     idle(win)
+    dock = win.extensions.windows.docks["builtin:inspector"]
+    dock.setFloating(True)
+    dock.resize(460, 1200)
+    dock.show()
+    view = win.extensions.windows.views["builtin:inspector"]      # и в новых «Свойствах» — под полями Light
+    wait(lambda: any(d.get("text") == "Вдвое ярче" for d in view.picture.draws), 20000)
+    box = next(d["box"] for d in view.picture.draws if d.get("text") == "Вдвое ярче")
+    click(view, box[0] + box[2] / 2, box[1] + box[3] / 2)
+    wait(lambda: intensity() == 0 and not win.extensions.busy)   # 0 · 2 = 0: нажали без ошибки
+    win.doc.patch("x", "scene", lamp, ["components", "Light", "Intensity"], 3.0)
+    idle(win)
+    pause(300)
+    box = next(d["box"] for d in view.picture.draws if d.get("text") == "Вдвое ярче")
+    click(view, box[0] + box[2] / 2, box[1] + box[3] / 2)
+    wait(lambda: intensity() == 6)
+    idle(win)
     win.doc.delete("x", "scene", [lamp])
     pause(400)
     assert not errors(win), errors(win)

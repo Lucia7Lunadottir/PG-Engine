@@ -174,6 +174,7 @@ public sealed class InspectorWindow : EditorWindow
             into.Add(element);
             rows.Add((element, field, component));
         }
+        if (all.Count == 1 && ExtensionHost.Current.EditorFor(component, target) is { } extra) card.Add(extra);     // [CustomEditor] из расширений
         return shell;
     }
 

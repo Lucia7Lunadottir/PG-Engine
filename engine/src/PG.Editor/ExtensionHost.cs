@@ -235,6 +235,28 @@ public sealed class ExtensionHost
         Build(views[view], window.CreateGUI);
     }
 
+    /// <summary>
+    /// Редактор компонента из расширения ([CustomEditor]) для «Свойств»: его интерфейс под полями карточки, как у старых «Свойств».
+    /// null — такого нет. Упал при постройке — вместо него объяснение, окно «Свойств» не падает.
+    /// </summary>
+    internal VisualElement? EditorFor(string component, SceneObject target)
+    {
+        if (!editors.TryGetValue(component, out var type)) return null;
+        var holder = new VisualElement();
+        holder.AddToClassList("pg-extension-editor");
+        if (Try(() =>
+        {
+            var editor = (ComponentEditor)Activator.CreateInstance(type)!;
+            editor.target = target;
+            holder.Add(editor.CreateInspectorGUI());
+        }) is { } problem)
+        {
+            Tell(problem);
+            holder.Add(new HelpBox($"{type.Name}: {problem.Message}", HelpBoxMessageType.Error));
+        }
+        return holder;
+    }
+
     private void OpenInspector(string name, string component, string target)
     {
         if (!editors.TryGetValue(component, out var type)) return;
