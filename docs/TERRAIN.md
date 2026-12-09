@@ -83,6 +83,19 @@
 `Splines` с точками сплайнов (`editor/pg_editor/core/land_splines.py`), а форму считает движок (`engine/src/PG.Core/Terrains/LandSplines.cs`).
 Двигать сплайны из кода игры пока нельзя.
 
+## Карта высот из файла и в файл
+
+Меню ⋮ компонента Terrain → **Импорт карты высот…** / **Экспорт карты высот…**, как Import/Export Raw в Unity.
+
+| Формат | Как устроен |
+|---|---|
+| PNG | 16 бит серым (обычная картинка тоже подойдёт). Верх картинки — дальний край земли (+Z), как карта сверху |
+| RAW, R16 | 16 бит без заголовка, младший байт первым, первая строка — ближний край (-Z). Так сохраняет Unity |
+
+Чёрное и белое — это высоты в метрах: при импорте их спросят. Наш PNG помнит их сам, поэтому экспорт и обратный импорт дают ту же землю.
+Картинка любого размера растягивается на точность земли (`Resolution`). Импорт — одна отмена на все выбранные земли.
+Сплайны и правила при экспорте не попадают в файл: сохраняется только лепка.
+
 ## Лес
 
 1. **Создать → Лес**, выбери модель в поле `Model`.
@@ -129,6 +142,7 @@ Terrain.Load(save);
 | Что | Файл |
 |---|---|
 | кисти в игре | `engine/src/PG.Core/Terrains/LandBrush.cs` |
+| карта высот | `editor/pg_editor/core/heightmaps.py`, меню — `panels/inspector/heightmap_files.py` |
 | сплайны земли | `engine/src/PG.Core/Terrains/LandSplines.cs`; в редакторе `editor/pg_editor/core/land_splines.py`, линия — `scene/rails.py` |
 | рассыпка | `engine/src/PG.Core/Terrains/ScatterRule.cs`, `engine/src/PG.Rendering/Views/ScatterView.cs` |
 | правила раскраски | `engine/src/PG.Core/Terrains/PaintRules.cs`; поле-список в «Свойствах» — `editor/pg_editor/widgets/list_field.py` |

@@ -13,6 +13,7 @@ from ...widgets.component_icons import entity_icon
 from ...widgets.icons import set_icon
 from ...widgets.code_view import CodeView
 from .add_component import AddComponentPopup
+from . import heightmap_files
 from .component_card import ComponentCard
 from .sources import SOURCES
 from .layer_row import LayerRow
@@ -271,16 +272,16 @@ class InspectorPanel(QScrollArea):
     def _component_action(self, ids, what, name):
         ids = [i for i in ids if i in self.doc.data["scene"]]
         clipboard = QGuiApplication.clipboard()
-        if what == "remove":
-            ops.remove(self.doc, ids, name)
-        elif what == "reset":
-            ops.reset(self.doc, ids, name)
+        if what in ("remove", "reset"):
+            getattr(ops, what)(self.doc, ids, name)
         elif what in ("up", "down"):
             ops.move(self.doc, ids, name, -1 if what == "up" else 1)
         elif what == "copy":
             clipboard.setText(ops.to_text(self.doc.data["scene"][ids[-1]], name))
         elif what == "paste" and (values := ops.from_text(clipboard.text(), name)):
             ops.write(self.doc, ids, name, values)
+        elif what in heightmap_files.ACTIONS and ids:
+            heightmap_files.ACTIONS[what](self, self.doc, ids)
 
 
 def _at(record, path):

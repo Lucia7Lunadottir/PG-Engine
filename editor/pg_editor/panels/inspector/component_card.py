@@ -12,6 +12,7 @@ from ...widgets.icons import set_icon
 LABEL_WIDTH = 116
 # пункты меню: имя и есть ли черта перед ним
 ACTIONS = (("reset", False), ("up", True), ("down", False), ("copy", True), ("paste", False), ("remove", True))
+EXTRA = {"Terrain": ("heightmap_import", "heightmap_export")}     # свои пункты меню у компонента
 
 
 class FieldsHeader(QPushButton):
@@ -102,6 +103,10 @@ class ComponentCard(QFrame):
             if line:
                 menu.addSeparator()
             menu.addAction(str(tr(f"component.{what}")), lambda w=what: self.action.emit(w, name))
+        if name in EXTRA:
+            menu.addSeparator()
+            for what in EXTRA[name]:
+                menu.addAction(str(tr(f"component.{what}")), lambda w=what: self.action.emit(w, name))
         if schema.is_project_component(name):
             menu.addSeparator()
             menu.addAction(str(tr("inspector.code")), lambda: self.code_wanted.emit(name))

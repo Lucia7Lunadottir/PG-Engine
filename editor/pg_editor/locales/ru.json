@@ -1,4 +1,11 @@
 {
+ "component.heightmap_import": "Импорт карты высот…",
+ "component.heightmap_export": "Экспорт карты высот…",
+ "heightmap.range": "Высоты карты",
+ "heightmap.low": "Чёрное",
+ "heightmap.high": "Белое",
+ "heightmap.broken": "Файл не читается как карта высот: нужен PNG или RAW 16 бит, квадратный.",
+ "heightmap.saved": "Сохранено. Чёрное — {0} м, белое — {1} м.",
  "list.add": "Добавить",
  "list.up": "Выше",
  "list.down": "Ниже",

@@ -1,4 +1,11 @@
 {
+ "component.heightmap_import": "Import Heightmap…",
+ "component.heightmap_export": "Export Heightmap…",
+ "heightmap.range": "Heightmap Range",
+ "heightmap.low": "Black",
+ "heightmap.high": "White",
+ "heightmap.broken": "This file is not a heightmap: use a square 16-bit PNG or RAW.",
+ "heightmap.saved": "Saved. Black is {0} m, white is {1} m.",
  "list.add": "Add",
  "list.up": "Up",
  "list.down": "Down",

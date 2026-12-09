@@ -222,3 +222,46 @@ public partial struct Diver : IComponent
     told = next(t for _l, t in win.lines if t.startswith("BED")).replace(",", ".").replace("-0.0", "0.0")
     assert told == "BED -3.0 0.0 -3.0", told
     assert not errors(win), errors(win)
+
+
+# --- карта высот из файла и в файл ----------------------------------------------------------------------
+@pytest.mark.parametrize("name", ["land.png", "land.raw"])
+def test_heightmap_round_trip_through_the_menu(win, tmp_path, monkeypatch, name):
+    from PyQt6.QtWidgets import QDialog, QFileDialog, QMessageBox
+    from pg_editor.panels.inspector import heightmap_files
+    land = presets.create(win.doc, "terrain")
+    shape = np.fromfunction(lambda z, x: np.sin(x * .1) * 4 + z * .2 - 3, (129, 129)).astype("<f4")
+    win.doc.patch("x", "scene", land, ["components", "Terrain", "Heights"], tr.encoded(shape))
+    path = str(tmp_path / name)
+    told = []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (path, ""))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (path, ""))
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: told.append(a[2]))
+    monkeypatch.setattr(heightmap_files.RangeDialog, "exec", lambda self: told.append(self.values()) or QDialog.DialogCode.Accepted)
+    card = next(c for c in win.inspector.cards if c.group.title == "Terrain")
+    from pg_editor.kit import tr as text
+    assert {str(text("component.heightmap_import")), str(text("component.heightmap_export"))} <= {a.text() for a in card.build_menu().actions()}
+    win.inspector._component_action([land], "heightmap_export", "Terrain")
+    win.doc.patch("x", "scene", land, ["components", "Terrain", "Heights"], "")
+    win.inspector._component_action([land], "heightmap_import", "Terrain")
+    back = tr.heights_of(win.doc.data["scene"][land]["components"]["Terrain"]["Heights"])
+    if name.endswith(".png"):
+        assert told[-1] == pytest.approx((float(shape.min()), float(shape.max())), abs=1e-3)     # PNG сам помнит диапазон
+        assert np.abs(back - shape).max() < .01
+    else:
+        assert told[-1] == (0.0, 50.0)                                              # RAW не помнит: спросили
+        assert back.min() == pytest.approx(0, abs=1e-3) and back.max() == pytest.approx(50, abs=1e-3)
+    win.doc.undo.undo()
+    assert win.doc.data["scene"][land]["components"]["Terrain"]["Heights"] == ""     # импорт — одна отмена
+
+
+def test_broken_heightmap_is_refused(win, tmp_path, monkeypatch):
+    from PyQt6.QtWidgets import QFileDialog, QMessageBox
+    land = presets.create(win.doc, "terrain")
+    bad = tmp_path / "bad.raw"
+    bad.write_bytes(b"\x01\x02\x03")
+    warned = []
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (str(bad), ""))
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: warned.append(a[2]))
+    win.inspector._component_action([land], "heightmap_import", "Terrain")
+    assert warned and win.doc.data["scene"][land]["components"]["Terrain"]["Heights"] == ""
