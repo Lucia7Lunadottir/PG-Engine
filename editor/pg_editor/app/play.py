@@ -11,6 +11,18 @@ from ..kit import tr
 from ..panels.console.panel import log
 
 
+WARNING, ERROR = "[Warning] ", "[Error] "       # так помечает строки Debug.LogWarning и Debug.LogError (engine/src/PG.Game/Debug.cs)
+
+
+def _print(line):
+    """Строка, которую напечатала игра: Debug.LogWarning — предупреждение, Debug.LogError — ошибка."""
+    if line.startswith(WARNING):
+        log.warning(line[len(WARNING):])
+    elif line.startswith(ERROR):
+        log.error(line[len(ERROR):])
+    else:
+        log.info(line)
+
 class PlayController(QObject):
     changed = pyqtSignal()              # началось, закончилось или собирается
     starting = pyqtSignal()             # сейчас начнётся игра
@@ -136,7 +148,7 @@ class PlayController(QObject):
         project = self.workspace.project
         game = scripts.game_dll(project) if self._has_scripts() else "none"
         self.session = PlaySession(self.doc, game, project)
-        self.session.printed.connect(log.info)
+        self.session.printed.connect(_print)
         self.session.error.connect(lambda m: log.error(f"{tr(m['key'])} {m.get('text', '')}".strip() if "key" in m else m.get("text", "")))
         self.session.missing.connect(lambda: self._ended("engine.missing"))
         self.session.ended.connect(lambda: self._ended("play.crashed"))

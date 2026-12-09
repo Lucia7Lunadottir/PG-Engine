@@ -113,3 +113,24 @@ def test_code_changes_the_light(game, tmp_path):                 # noqa: F811
     after = colors(win)
     assert after["left red"] + after["right red"] > 4 * (before["left red"] + before["right red"]) + 30 and not errors(win), (before, after, errors(win))
     assert doc.data["scene"][sun]["components"]["Light"]["Color"] != "#ff0000"        # сцена в редакторе не тронута
+
+
+@built
+def test_find_by_name_and_debug_levels(game, tmp_path):          # noqa: F811
+    win, doc = game, game.doc
+    box = presets.create(doc, "cube")
+    doc.edit("x", "scene", {box: {**doc.data["scene"][box], "name": "Treasure"}})
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Seek.cs").write_text("""public partial struct Seek : IComponent { int n; void Update() { if (++n != 10) return;
+        var found = ObjectLink.Find("Treasure");
+        Debug.Log("FOUND " + found.Name + " " + ObjectLink.Find("Nothing").Exists);
+        Debug.LogWarning("CAREFUL"); Debug.LogError("BROKEN"); Debug.Assert(1 > 2, "MATH"); } }""")
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    presets.create(doc, "empty")
+    win.inspector.add_component("Seek")
+    play(win)
+    wait(lambda: any("MATH" in t for _l, t in win.lines), 20000)
+    said = {t: level for level, t in win.lines}
+    assert said["FOUND Treasure False"] == "INFO", said
+    assert said["CAREFUL"] == "WARNING" and said["BROKEN"] == "ERROR" and said["Assert: MATH"] == "ERROR", said

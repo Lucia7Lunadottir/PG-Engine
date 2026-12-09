@@ -95,6 +95,19 @@ public partial struct LightChanger : IComponent
 - `Transform`: `Forward`, `Right`, `Up`, `EulerAngles`, `LookAt(точка)`, `Rotate(x, y, z)` вокруг своих осей, `Translate(Vector3.forward * speed * time.Delta)`, `TransformPoint`.
 - Материал из кода — `docs/SHADERS.md`, «Материал из кода».
 
+## Найти объект и написать в «Консоль»
+
+```csharp
+var chest = ObjectLink.Find("Treasure");          // как GameObject.Find; нет — chest.Exists == false
+var hero = Tags.Player.Find();                    // по метке
+Debug.Log("нашла " + chest.Name);
+Debug.LogWarning("осторожно");                    // жёлтым
+Debug.LogError("сломалось");                      // красным
+```
+
+Поиск идёт по всем объектам: найди один раз (например, когда поле ещё пустое) и запомни, а не ищи каждый кадр.
+`chest.Parent` — на ком объект висит.
+
 ## Если не вышло
 
 Красный текст в «Консоли» называет файл и строку: `Scripts/Mover.cs:22`.

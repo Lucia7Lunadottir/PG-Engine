@@ -214,6 +214,10 @@ public sealed class World : IDisposable
     public IReadOnlyList<ObjectLink> Tagged(string tag) =>
         shown.Where(r => r.Value.Tags.Contains(tag)).OrderBy(r => r.Value.Order).Select(r => new ObjectLink(r.Key)).Where(l => l.Exists).ToList();
 
+    /// <summary>Объекты с таким именем, в порядке списка объектов.</summary>
+    public IReadOnlyList<ObjectLink> Named(string name) =>
+        shown.Where(r => r.Value.Name == name).OrderBy(r => r.Value.Order).Select(r => new ObjectLink(r.Key)).Where(l => l.Exists).ToList();
+
     private EntityRecord? RecordOf(Entity entity) => !entity.IsNull && ids.TryGetValue(entity.Id, out var id) ? shown.GetValueOrDefault(id) : null;
 
     private void DestroyDoomed()

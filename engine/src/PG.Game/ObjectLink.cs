@@ -18,6 +18,18 @@ public readonly struct ObjectLink
 
     internal Entity Entity => !direct.IsNull ? direct : World.Current is { } world && id is { Length: > 0 } && (life == 0 || world.Copies.LifeOf(id) == life) && world.Find(id) is { IsNull: false } found ? found : default;
 
+    /// <summary>
+    /// Первый объект с таким именем, как GameObject.Find в Unity; нет — пустая ссылка (<c>Exists</c> — false).
+    /// Ищет по всем объектам, поэтому лучше найти один раз и запомнить в поле, а не искать каждый кадр.
+    /// </summary>
+    public static ObjectLink Find(string name) => FindAll(name) is [var first, ..] ? first : default;
+
+    /// <summary>Все объекты с таким именем.</summary>
+    public static IReadOnlyList<ObjectLink> FindAll(string name) => World.Current?.Named(name) ?? [];
+
+    /// <summary>На ком висит; пусто — объект в корне сцены.</summary>
+    public ObjectLink Parent => World.Current?.ParentOf(Entity) is { IsNull: false } parent ? new ObjectLink(parent) : default;
+
     /// <summary>Объект выбран и ещё жив.</summary>
     public bool Exists => !Entity.IsNull;
 
