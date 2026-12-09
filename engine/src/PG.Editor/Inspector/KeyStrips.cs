@@ -97,18 +97,18 @@ public abstract class KeyStrip<TKey> : VisualElement
     }
 
     /// <summary>Записать все точки по порядку времени; выбранная остаётся выбранной.</summary>
-    protected void Write()
+    protected void Write(bool continued = false)
     {
         var mine = keys[chosen];
         keys = [.. keys.OrderBy(TimeOf)];
         chosen = keys.IndexOf(mine);
-        slot.Write(keys.Select(Plain).ToList());
+        (continued ? slot.Continue : slot.Write)(keys.Select(Plain).ToList());
     }
 
     protected void ChangeChosen(TKey key)
     {
         keys[chosen] = key;
-        Write();
+        Write(continued: true);                         // печатают время, тянут прозрачность — одна отмена
     }
 
     protected Button RemoveButton() => new(() =>

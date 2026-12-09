@@ -172,7 +172,8 @@ class Extensions(QObject):
         if name in LATER:
             self.later.append((name, arguments))
             return None
-        if name in COMMANDS and not self.macro and getattr(COMMANDS[name], "edits", False):
+        continued = name == "set" and arguments.get("merge")      # тянут ползунок: склеится с прошлой правкой, а пачка помешала бы
+        if name in COMMANDS and not self.macro and not continued and getattr(COMMANDS[name], "edits", False):
             self.macro = True               # всё, что сделает это нажатие, отменится одним Ctrl+Z
             self.doc.undo.beginMacro("extension")
             self.doc.hold()

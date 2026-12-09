@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QVector3D
 
-from pg_editor.core import presets
+from pg_editor.core import component_ops, presets
 from pg_editor.panels.extensions.view import ExtensionView
 from test_assets import blender, painted_glb               # noqa: F401
 from test_engine import built, wait
@@ -198,11 +198,13 @@ def test_event_field_like_unity_event(game):                     # noqa: F811
 
 
 
-def drag(view, start, end):
-    """Нажать в одной точке, протянуть, отпустить в другой."""
+def drag(view, start, end, step_ms=0):
+    """Нажать в одной точке, протянуть, отпустить в другой. step_ms — пауза между движениями, как рукой."""
     view.said.emit({"type": "mouse", "x": start[0], "y": start[1], "held": False})
     view.said.emit({"type": "mouse", "x": start[0], "y": start[1], "held": True})
     for k in range(1, 5):
+        if step_ms:
+            pause(step_ms)
         view.said.emit({"type": "mouse", "x": start[0] + (end[0] - start[0]) * k / 4, "y": start[1] + (end[1] - start[1]) * k / 4, "held": True})
     view.said.emit({"type": "mouse", "x": end[0], "y": end[1], "held": False})
 
@@ -285,4 +287,37 @@ def test_material_slots_follow_the_model(game, painted_glb):    # noqa: F811
     wait(lambda: "Из модели" in texts(win), 20000)
     press(win, where(win, "Из модели"))
     wait(lambda: own() == {}, 20000)
+    assert not errors(win), errors(win)
+
+
+@built
+def test_dragging_a_slider_is_one_undo(game):                    # noqa: F811
+    """Тянут ползунок через много значений — одна отмена, как в Unity; новое движение после паузы — уже вторая."""
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 900)
+    dock.show()
+    door = presets.create(win.doc, "cube")
+    component_ops.add(win.doc, [door], "Door")
+    win.doc.select("scene", [door])
+    angle = lambda: win.doc.data["scene"][door]["components"]["Door"]["OpenAngle"]       # noqa: E731
+    wait(lambda: "Open Angle" in texts(win), 20000)
+    pause(300)
+    view = win.extensions.windows.views[VIEW]
+    x, y, w, h = where(win, "Open Angle")
+    start, count, before = angle(), win.doc.undo.count(), angle()
+    track = (view.width() - 60, y + h / 2)
+    drag(view, (x + 200, track[1]), track, step_ms=150)          # с середины до правого края, через несколько значений, как рукой
+    wait(lambda: angle() != before, 20000)
+    wait(lambda: not win.extensions.busy)
+    assert win.doc.undo.count() == count + 1
+    pause(1000)                                                  # пауза: следующее движение — своя отмена
+    drag(view, track, (x + 230, track[1]), step_ms=150)
+    wait(lambda: not win.extensions.busy)
+    wait(lambda: win.doc.undo.count() == count + 2, 20000)
+    win.doc.undo.undo()
+    win.doc.undo.undo()
+    assert angle() == start
     assert not errors(win), errors(win)

@@ -39,12 +39,13 @@ class EditCommands:
         return value
 
     @edit
-    def set(self, id, component, field, value):
-        """Change one field of a component."""
+    def set(self, id, component, field, value, merge=None):
+        """Change one field of a component. Edits with the same merge tag in a row are one undo (dragging a slider)."""
         entity = self._entity(id)
         if component not in entity["components"]:
             raise RemoteError(f"entity has no {component}; use add_component")
-        self.doc.patch("agent", "scene", id, ("components", component, field), self._checked(component, field, value))
+        self.doc.patch("agent", "scene", id, ("components", component, field), self._checked(component, field, value),
+                       merge=("remote", str(merge)) if merge else None)
 
     @edit
     def add_component(self, id, component):

@@ -24,7 +24,7 @@ def test_slowest_part_is_first(win):
 @built
 def test_real_game_tells_where_time_goes(game):     # noqa: F811
     win = game
-    write(win, "System.Threading.Thread.Sleep(5);")
+    write(win, "System.Threading.Thread.Sleep(12);")
     build(win)
     give_mover(win)
     heard = []
@@ -36,8 +36,9 @@ def test_real_game_tells_where_time_goes(game):     # noqa: F811
     win.docks["profiler"].raise_()
     wait(lambda: len(heard) > 3)
     parts = heard[-1]["parts"]
-    slow = max(parts, key=lambda n: parts[n][0])
-    assert parts[slow][0] > 4.5 and slow not in ("physics", "draw", "gpu"), parts     # спит именно её система
+    systems = {n: v for n, v in parts.items() if n not in ("physics", "draw", "gpu", "input", "cameras")}
+    slow = max(systems, key=lambda n: systems[n][0])               # рисование зависит от нагрузки машины: с ним не сравниваем
+    assert slow == "Mover.Update" and parts[slow][0] > 10, parts    # спит именно её система, и профайлер это видит
     assert {"physics", "draw", "gpu", "input", "cameras"} <= parts.keys() and heard[-1]["draws"] > 0 and heard[-1]["memory"] > 1 << 20
     assert sum(average for average, _worst in parts.values()) <= sum(heard[-1]["frames"]) / len(heard[-1]["frames"]) * 1.05     # ничего не посчитано дважды
     win.docks["profiler"].hide()

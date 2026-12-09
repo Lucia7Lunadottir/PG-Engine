@@ -93,8 +93,40 @@ public sealed class AssetField : BaseField<string>
 /// </summary>
 public sealed record FieldSlot(SceneObject Owner, string Component, string Field, Func<JsonElement> Read, Action<object?> Write)
 {
+    private readonly Action<object?>? continued;
+
+    /// <summary>
+    /// Записать как продолжение той же правки: ползунок тянут, в поле печатают — одна отмена на всё движение.
+    /// Добавить/убрать строку, выбрать метод — обычный <see cref="Write"/>, каждая своя отмена.
+    /// </summary>
+    public Action<object?> Continue { get => continued ?? Write; init => continued = value; }
+
     public static FieldSlot Of(SceneObject target, string component, string field) =>
-        new(target, component, field, () => target.Get(component, field), v => target.Set(component, field, v ?? ""));
+        new(target, component, field, () => target.Get(component, field), v => target.Set(component, field, v ?? ""))
+        {
+            Continue = v => target.Set(component, field, v ?? "", EditMerge.Key($"{target.Id}/{component}/{field}")),
+        };
+}
+
+/// <summary>
+/// Правки одного и того же поля подряд (тянут ползунок, крутят колесо, печатают) — одна отмена, как в Unity.
+/// Другое поле или пауза дольше <see cref="Pause"/> — уже новая отмена. Так же делают старые «Свойства» (MERGE_TIME).
+/// </summary>
+public static class EditMerge
+{
+    public static readonly TimeSpan Pause = TimeSpan.FromSeconds(.8);
+    private static string last = "";
+    private static DateTime when;
+    private static int number;
+
+    /// <summary>Метка для правки поля what: та же, что у прошлой, если это продолжение.</summary>
+    public static string Key(string what)
+    {
+        var now = DateTime.UtcNow;
+        if (what != last || now - when > Pause) number++;
+        (last, when) = (what, now);
+        return $"{what}#{number}";
+    }
 }
 
 /// <summary>Кто перечитывает себя, когда сцена изменилась: связанные поля, списки объектов.</summary>
@@ -150,7 +182,7 @@ public static class Bindings
         }
         Load();
         Watch(element, Load);
-        field.RegisterValueChangedCallback(e => slot.Write((object?)e.newValue ?? ""));
+        field.RegisterValueChangedCallback(e => slot.Continue((object?)e.newValue ?? ""));
     }
 
     private static T Parse<T>(JsonElement json)

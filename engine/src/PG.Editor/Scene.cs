@@ -145,9 +145,13 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
     public Vector3 GetVector(string component, string field) => Bridge.Vector(Field(component, field));
 
     /// <summary>Изменить поле: число, bool, string, Vector3, enum или SceneObject.</summary>
-    public void Set(string component, string field, object value)
+    public void Set(string component, string field, object value) => Set(component, field, value, null);
+
+    /// <summary>merge — правки с одной меткой подряд редактор склеивает в одну отмену (тянут ползунок, печатают).</summary>
+    internal void Set(string component, string field, object value, string? merge)
     {
-        Call("set", ("component", component), ("field", field), ("value", Bridge.Plain(value)));
+        if (merge is null) Call("set", ("component", component), ("field", field), ("value", Bridge.Plain(value)));
+        else Call("set", ("component", component), ("field", field), ("value", Bridge.Plain(value)), ("merge", merge));
     }
 
     public void Delete() => Call("delete");

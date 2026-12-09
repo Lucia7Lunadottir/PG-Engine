@@ -100,7 +100,7 @@ public sealed class ListField : VisualElement
             var all = Rows();
             if (n >= all.Count) return;
             all[n][f.Name] = Bridge.Plain(value);
-            Write(all);
+            slot.Continue(all);                         // печатают в поле строки — одна отмена
         });
 }
 
