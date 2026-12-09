@@ -413,3 +413,24 @@ def test_slot_repaints_only_its_part(real, tmp_path, painted_glb):      # noqa: 
     none, one, both = greens(), greens(Materials={"Body": "Green.pgmat"}), greens(Material="Green.pgmat")
     assert none == 0 < one < both, (none, one, both)
     assert greens(Material="Green.pgmat", Materials={"Body": "Materials/Pony/Body.pgmat"}) < both
+
+
+def test_material_shader_is_one_list(project, tmp_path):          # noqa: F811
+    """Шейдер материала — один список: встроенные и шейдеры проекта; выбор пишет Shader и Style одной правкой, остальное не трогает."""
+    win = project
+    (tmp_path / "Red.pgmat").write_text('{"Color": "#ff0000", "Roughness": 0.5}')
+    (tmp_path / "Shaders").mkdir()
+    (tmp_path / "Shaders/Glow.pgshader").write_text('{"format": 1, "nodes": {}}')
+    win.assets.open_settings(tmp_path / "Red.pgmat")
+    card = next(c for c in win.inspector.cards if c.group.title == "Material")
+    names = [card.shader.itemText(i) for i in range(card.shader.count())]
+    assert "Glow" in names and any(n.startswith("Toon") for n in names)
+    count = win.doc.undo.count()
+    card.shader.activated.emit(card.shader.findText("Glow"))
+    assert win.doc.data["materials"]["Red.pgmat"]["Shader"] == "Shaders/Glow.pgshader"
+    toon = next(i for i in range(card.shader.count()) if card.shader.itemText(i).startswith("Toon"))
+    card = next(c for c in win.inspector.cards if c.group.title == "Material")
+    card.shader.activated.emit(toon)
+    record = win.doc.data["materials"]["Red.pgmat"]
+    assert record["Shader"] == "" and record["Style"] == "Toon" and record["Roughness"] == .5
+    assert win.doc.undo.count() == count + 2                         # каждый выбор — одна отмена

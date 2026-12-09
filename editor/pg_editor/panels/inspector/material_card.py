@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton, QVBoxLayou
 
 from ...kit import tr
 from ...widgets.thumbnails import Thumbnails
+from .cards import CARDS
 from .component_card import ComponentCard
 
 BALL = QSize(36, 36)
@@ -32,8 +33,10 @@ class MaterialCard(QFrame):
         column.addWidget(self._head())
         column.addWidget(self.body)
         for group in groups:
-            card = ComponentCard(group, inspector, (key, group.title) in inspector.folded)
+            card = CARDS.get(group.title, ComponentCard)(group, inspector, (key, group.title) in inspector.folded)
             card.edited.connect(self.edited)
+            # несколько полей разом (шейдер: файл и встроенный) — одной правкой всей группы
+            card.ready_set.connect(lambda path, values: self.edited.emit(tuple(path), values))
             card.folded.connect(lambda name, on: (inspector.folded.add if on else inspector.folded.discard)((key, name)))
             self.fields.append(card)
             inside.addWidget(card)

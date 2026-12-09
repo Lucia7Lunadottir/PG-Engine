@@ -889,5 +889,7 @@
  "bones.add": "＋ bone",
  "ui.snap": "Snap to anchors",
  "ui.snap_tip": "Also move the element to the anchors",
- "inspector.point": "Show where it is"
+ "inspector.point": "Show where it is",
+ "material.built_in": "built-in",
+ "material.shader_tip": "A built-in shader or your own from the project (.pgshader)"
 }

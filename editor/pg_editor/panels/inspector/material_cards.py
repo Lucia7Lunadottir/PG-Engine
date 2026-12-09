@@ -3,7 +3,7 @@ from pathlib import Path
 
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
-from ...core import mesh_materials
+from ...core import mesh_materials, several
 from ...core.document import replaced
 from .material_card import MaterialCard
 from .sources import SOURCES
@@ -56,4 +56,6 @@ class MaterialCards(QWidget):
     def _edit(self, key, path, value):
         record = self.doc.data[SECTION].get(key)
         if record is not None:
-            self.doc.edit(f"change {path[-1]}", SECTION, {key: replaced(record, path, value)}, self.inspector.merge_key((key, path)))
+            if isinstance(value, dict) and isinstance(several.at(record, path), dict):
+                value = {**several.at(record, path), **value}        # несколько полей разом: остальные значения записи остаются
+            self.doc.edit(f"change {path[-1] if path else key}", SECTION, {key: replaced(record, path, value)}, self.inspector.merge_key((key, path)))

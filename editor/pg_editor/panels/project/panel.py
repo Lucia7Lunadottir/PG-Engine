@@ -1,6 +1,7 @@
 """Файлы проекта: плиткой или списком, с сортировкой."""
 from pathlib import Path
 
+from PyQt6 import sip
 from PyQt6.QtCore import QSize, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QAction, QDesktopServices
 from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QSlider, QSplitter, QStackedWidget,
@@ -241,13 +242,13 @@ class ProjectPanel(QWidget):
         self.point(path)
         self.fresh, view = str(Path(path).resolve()), self.views.currentWidget()
         view.setFocus()
-        QTimer.singleShot(0, lambda: view.edit(self.model.index(self.fresh or "")))
+        QTimer.singleShot(0, lambda: sip.isdeleted(self) or view.edit(self.model.index(self.fresh or "")))     # панель могли закрыть
 
     def _named(self):
         """Имя дали или нажали Esc: теперь можно показать настройки файла."""
         if self.fresh:
             path, self.fresh = self.fresh, None
-            QTimer.singleShot(0, lambda: (self.reveal(path), self.picked.emit(path)))
+            QTimer.singleShot(0, lambda: sip.isdeleted(self) or (self.reveal(path), self.picked.emit(path)))
 
     def _renamed(self, folder, old, new):
         if self.fresh == str(Path(folder) / old):
