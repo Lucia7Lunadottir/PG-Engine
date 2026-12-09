@@ -29,8 +29,23 @@ public sealed class Row : VisualElement
 }
 
 /// <summary>Объект сцены из списка. Список обновляется, когда меняется сцена.</summary>
-public sealed class ObjectField : BaseField<SceneObject?>
+/// <summary>Поле, в которое можно бросить объект из иерархии или файл из «Проекта», как в Unity.</summary>
+public interface IDropTarget
 {
+    /// <summary>entities — id объектов сцены, files — полные пути. true — поле взяло.</summary>
+    bool Drop(IReadOnlyList<string> entities, IReadOnlyList<string> files);
+}
+
+public sealed class ObjectField : BaseField<SceneObject?>, IDropTarget
+{
+    public bool Drop(IReadOnlyList<string> entities, IReadOnlyList<string> files)
+    {
+        if (entities.Count == 0) return false;
+        Fill();                                         // объект мог появиться только что
+        value = new SceneObject(entities[0]);
+        return true;
+    }
+
     private List<SceneObject> objects = [];
 
     public ObjectField() : this(null) { }
@@ -68,10 +83,28 @@ public sealed class ObjectField : BaseField<SceneObject?>
 }
 
 /// <summary>Файл проекта: <c>new AssetField("Модель", "glb")</c>. Список — файлы с этими расширениями.</summary>
-public sealed class AssetField : BaseField<string>
+public sealed class AssetField : BaseField<string>, IDropTarget
 {
+    private readonly string[] extensions = [];
+
+    /// <summary>Файл проекта с подходящим расширением — путь от папки проекта; чужой файл или не тот вид — не берём.</summary>
+    public bool Drop(IReadOnlyList<string> entities, IReadOnlyList<string> files)
+    {
+        var folder = ExtensionHost.Current?.Folder ?? "";
+        foreach (var file in files)
+        {
+            var relative = Path.GetRelativePath(folder, file).Replace('\\', '/');
+            if (relative.StartsWith("..") || Path.IsPathRooted(relative)) continue;
+            if (extensions.Length > 0 && !extensions.Any(e => relative.EndsWith("." + e.TrimStart('.'), StringComparison.OrdinalIgnoreCase))) continue;
+            value = relative;
+            return true;
+        }
+        return false;
+    }
+
     public AssetField(string label, params string[] extensions) : base(label, new UiElement("select"))
     {
+        this.extensions = extensions;
         AddToClassList("unity-asset-field");
         Field.Set("dropdown", "");                      // раскрывается списком с поиском
         var folder = ExtensionHost.Current?.Folder ?? "";

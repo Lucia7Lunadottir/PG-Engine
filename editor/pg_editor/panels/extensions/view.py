@@ -9,6 +9,7 @@ from PyQt6.QtCore import QElapsedTimer, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QPainter
 from PyQt6.QtWidgets import QWidget
 
+from ...core.mime import ENTITY, entity_ids
 from ...kit import qt
 from ..page_designer.picture import PagePicture
 
@@ -31,6 +32,7 @@ class ExtensionView(QWidget):
         self.fit, self.picture, self.held, self.sent = fit, PagePicture(), False, None
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAcceptDrops(True)       # объект из иерархии, файл из «Проекта» — прямо в поле, как в Unity
         self.setMinimumHeight(40 if fit else 120)
         self.ticks, self.since = QTimer(self), QElapsedTimer()
         self.ticks.setInterval(TICK_MS)
@@ -118,6 +120,19 @@ class ExtensionView(QWidget):
     def wheelEvent(self, event):
         at = event.position()
         self.said.emit({"type": "wheel", "x": at.x(), "y": at.y(), "notches": event.angleDelta().y() / 120})
+
+    def dragEnterEvent(self, event):
+        if event.mimeData().hasFormat(ENTITY) or event.mimeData().hasUrls():
+            event.acceptProposedAction()
+
+    def dragMoveEvent(self, event):
+        self.dragEnterEvent(event)
+
+    def dropEvent(self, event):
+        mime, at = event.mimeData(), event.position()
+        files = [u.toLocalFile() for u in mime.urls() if u.isLocalFile()]
+        self.said.emit({"type": "drop", "x": at.x(), "y": at.y(), "entities": entity_ids(mime) if mime.hasFormat(ENTITY) else [], "files": files})
+        event.acceptProposedAction()
 
     def keyPressEvent(self, event):
         if event.key() in KEYS:

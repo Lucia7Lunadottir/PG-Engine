@@ -125,7 +125,7 @@ public sealed class ExtensionHost
                 Inspector.Schema.Read(m.GetProperty("components"), m.TryGetProperty("groups", out var groups) ? groups : null,
                     m.TryGetProperty("calls", out var calls) ? calls : null);
                 break;
-            case "size" or "mouse" or "leave" or "wheel" or "text" or "key" or "tick" or "theme":
+            case "size" or "mouse" or "leave" or "wheel" or "text" or "key" or "tick" or "theme" or "drop":
                 if (views.TryGetValue(Text("view"), out var view)) Input(view, m);
                 break;
             case "selection":
@@ -140,6 +140,17 @@ public sealed class ExtensionHost
                 if (views.Remove(Text("view"), out var gone)) (gone.Owner as EditorWindow)?.OnDestroy();
                 break;
         }
+    }
+
+    private static string[] Strings(JsonElement m, string name) =>
+        m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array ? [.. v.EnumerateArray().Where(s => s.ValueKind == JsonValueKind.String).Select(s => s.GetString()!)] : [];
+
+    /// <summary>Отдать брошенное полю под мышью или тому, кто вокруг него (ObjectField, AssetField). true — взяли.</summary>
+    private static bool Drop(View view, Vector2 at, string[] entities, string[] files)
+    {
+        for (var node = view.Document.At(at); node is not null; node = node.Parent)
+            if (node.Owner is IDropTarget target && target.Drop(entities, files)) return true;
+        return false;
     }
 
     /// <summary>Мышь, клавиши и размер окна — в страницу, как в игре.</summary>
@@ -163,6 +174,9 @@ public sealed class ExtensionHost
                 break;
             case "wheel":
                 view.Document.Wheel(at, Number("notches"));
+                break;
+            case "drop":                                // перетащили объект из иерархии или файл из «Проекта»
+                Drop(view, at, Strings(m, "entities"), Strings(m, "files"));
                 break;
             case "text":
                 view.Document.Type(m.GetProperty("text").GetString() ?? "");

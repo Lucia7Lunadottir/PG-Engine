@@ -1,10 +1,11 @@
 """«Свойства» на новом интерфейсе (PG.Editor/Inspector): вкладка рядом со старыми, те же данные, та же отмена."""
 from pathlib import Path
 
-from PyQt6.QtCore import QPointF
-from PyQt6.QtGui import QGuiApplication, QVector3D
+from PyQt6.QtCore import QMimeData, QPointF, Qt
+from PyQt6.QtGui import QDropEvent, QGuiApplication, QVector3D
 
 from pg_editor.core import component_ops, presets, ui_presets
+from pg_editor.core.mime import ENTITY
 from pg_editor.panels.extensions.view import ExtensionView
 from test_assets import blender, painted_glb               # noqa: F401
 from test_engine import built, wait
@@ -516,4 +517,45 @@ def test_several_selected_like_unity(game):                     # noqa: F811
     assert place(one)[1:] == [2.0, 3.0] and place(two)[1:] == [5.0, 6.0]          # Y и Z у каждого свои
     win.doc.select("scene", [one, box])
     wait(lambda: "▾ Transform" in texts(win) and "▾ Light" not in texts(win), 20000)       # Light есть не у всех
+    assert not errors(win), errors(win)
+
+
+def field_right_of(win, label):
+    view = win.extensions.windows.views[VIEW]
+    x, y, w, h = where(win, label)
+    return min((d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 27) < 2
+                and abs(d["box"][1] + 13 - y - h) < 8 and d["box"][0] > x), key=lambda b: b[0])
+
+
+@built
+def test_drop_object_and_file_into_fields(game):               # noqa: F811
+    """Как в Unity: объект из иерархии бросили в поле-ссылку, файл материала — в поле файла."""
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 1100)
+    dock.show()
+    lamp, cube = presets.create(win.doc, "empty"), presets.create(win.doc, "cube")
+    component_ops.add(win.doc, [lamp], "AimIK")
+    win.doc.select("scene", [lamp])
+    wait(lambda: "Target" in texts(win), 20000)
+    pause(300)
+    view = win.extensions.windows.views[VIEW]
+    fx, fy, fw, fh = field_right_of(win, "Target")
+    mime = QMimeData()
+    mime.setData(ENTITY, cube.encode())
+    drop = QDropEvent(QPointF(fx + fw / 2, fy + fh / 2), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    view.dropEvent(drop)                                         # то же, что отпустить мышь над полем
+    wait(lambda: win.doc.data["scene"][lamp]["components"]["AimIK"]["Target"] == cube, 20000)
+    (Path(win.workspace.project) / "Red.pgmat").write_text('{"Color": "#ff0000"}')
+    win.doc.select("scene", [cube])
+    wait(lambda: "Material" in texts(win), 20000)
+    pause(300)
+    fx, fy, fw, fh = field_right_of(win, "Material")
+    view.said.emit({"type": "drop", "x": fx + fw / 2, "y": fy + fh / 2, "entities": [], "files": [str(Path(win.workspace.project) / "Red.pgmat")]})
+    wait(lambda: win.doc.data["scene"][cube]["components"]["MeshRenderer"]["Material"] == "Red.pgmat", 20000)
+    view.said.emit({"type": "drop", "x": fx + fw / 2, "y": fy + fh / 2, "entities": [], "files": ["/etc/hostname"]})   # чужой файл не берётся
+    pause(500)
+    assert win.doc.data["scene"][cube]["components"]["MeshRenderer"]["Material"] == "Red.pgmat"
     assert not errors(win), errors(win)
