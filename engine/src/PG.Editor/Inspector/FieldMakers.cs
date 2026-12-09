@@ -122,7 +122,7 @@ internal sealed class ChoiceMaker : IFieldMaker
         var text = new TextField(label);
         text.style.flexGrow = 1;
         text.Bind(slot);
-        var add = new DropdownField(null, [.. pairs.Select(p => p.Value)], -1) { formatListItemCallback = v => v.Length == 0 ? "＋ кость" : v };
+        var add = new DropdownField(null, [.. pairs.Select(p => p.Value)], -1) { formatListItemCallback = v => v.Length == 0 ? EditorWords.Of("bones.add") : v };
         add.AddToClassList("pg-add-bone");
         add.RegisterValueChangedCallback(e =>
         {
@@ -143,7 +143,7 @@ internal sealed class ChoiceMaker : IFieldMaker
         var file = new AssetField(label, [.. f.Options]);
         file.style.flexGrow = 1;
         file.Bind(slot);
-        var listen = new Button(() => { if (file.value.Length > 0) Project.Listen(file.value); }) { text = "▶", tooltip = "Послушать" };
+        var listen = new Button(() => { if (file.value.Length > 0) Project.Listen(file.value); }) { text = "▶", tooltip = EditorWords.Of("sound.listen") };
         listen.AddToClassList("pg-listen");
         row.Add(file);
         row.Add(listen);
@@ -171,7 +171,7 @@ internal sealed class LaterMaker : IFieldMaker
 
     public VisualElement Make(SchemaField f, FieldSlot slot)
     {
-        var note = new Label($"{Schema.Label(f.Name)} — пока в старых «Свойствах»");
+        var note = new Label(EditorWords.Of("inspector.later", Schema.Label(f.Name)));
         note.AddToClassList("pg-later");
         return note;
     }

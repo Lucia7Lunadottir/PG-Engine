@@ -6,7 +6,7 @@ namespace PG.Editor.Inspector;
 public sealed class AddComponentPanel : VisualElement
 {
     private readonly SceneObject target;
-    private readonly TextField search = new() { placeholder = "Поиск" };
+    private readonly TextField search = new() { placeholder = EditorWords.Of("hierarchy.search") };
     private readonly VisualElement list = new();
     private readonly VisualElement drawer = new();
 
@@ -15,7 +15,7 @@ public sealed class AddComponentPanel : VisualElement
         this.target = target;
         AddToClassList("pg-add");
         style.flexDirection = FlexDirection.Column;
-        var open = new Button(Flip) { text = "＋ Добавить компонент" };
+        var open = new Button(Flip) { text = EditorWords.Of("inspector.add_component") };
         open.AddToClassList("pg-add-button");
         Add(open);
         drawer.style.display = DisplayStyle.None;

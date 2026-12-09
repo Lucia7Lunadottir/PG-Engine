@@ -9,7 +9,7 @@ namespace PG.Editor.Inspector;
 /// </summary>
 public sealed class EventField : VisualElement
 {
-    private const string Nothing = "Ничего";
+    private static string Nothing => EditorWords.Of("event.nothing");
     private readonly FieldSlot slot;
     private readonly VisualElement rows = new();
     private List<Call> calls = [];
@@ -25,7 +25,7 @@ public sealed class EventField : VisualElement
         Add(new Label(label));
         rows.style.flexDirection = FlexDirection.Column;
         Add(rows);
-        var add = new Button(() => Write([.. calls, new Call(slot.Owner.Id, "", default)])) { text = "＋ Добавить вызов" };
+        var add = new Button(() => Write([.. calls, new Call(slot.Owner.Id, "", default)])) { text = EditorWords.Of("event.add") };
         add.AddToClassList("pg-event-add");
         Add(add);
         Load();
@@ -66,7 +66,7 @@ public sealed class EventField : VisualElement
         var owner = call.Object.Length > 0 ? new SceneObject(call.Object) : null;
         who.SetValueWithoutNotify(owner);
         who.RegisterValueChangedCallback(e => Replace(n, new Call(e.newValue?.Id ?? "", "", default)));
-        var remove = new Button(() => Write([.. calls.Where((_, k) => k != n)])) { text = "✕", tooltip = "Убрать вызов" };
+        var remove = new Button(() => Write([.. calls.Where((_, k) => k != n)])) { text = "✕", tooltip = EditorWords.Of("event.remove") };
         remove.AddToClassList("pg-listen");
         top.Add(who);
         top.Add(remove);

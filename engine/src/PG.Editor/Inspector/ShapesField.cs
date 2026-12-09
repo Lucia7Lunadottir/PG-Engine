@@ -22,7 +22,7 @@ public sealed class ShapesField : VisualElement
         {
             names = [];
         }
-        if (names.Count == 0) Add(new Label("У модели нет форм (blend shapes)"));
+        if (names.Count == 0) Add(new Label(EditorWords.Of("shapes.none")));
         foreach (var (name, _) in names)
         {
             var slider = new Slider(name, 0, 1);

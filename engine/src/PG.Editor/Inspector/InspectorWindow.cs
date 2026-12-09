@@ -15,7 +15,7 @@ public sealed class InspectorWindow : EditorWindow
 
     public override void CreateGUI()
     {
-        titleContent = "Свойства";
+        titleContent = EditorWords.Of("panel.inspector");
         Schema.changed += Rebuild;
         Rebuild();
     }
@@ -54,7 +54,7 @@ public sealed class InspectorWindow : EditorWindow
         shown = shape.Length > 0 ? Selection.Active : null;
         if (shown is null)
         {
-            root.Add(new HelpBox("Ничего не выбрано", HelpBoxMessageType.Info));
+            root.Add(new HelpBox(EditorWords.Of("inspector.empty"), HelpBoxMessageType.Info));
             return;
         }
         root.Add(Head(shown));
@@ -92,7 +92,7 @@ public sealed class InspectorWindow : EditorWindow
         var card = shell.Fields;
         if (!Schema.Components.TryGetValue(component, out var fields))
         {
-            card.Add(new Label("Нет описания: компонент из скрипта, который ещё не собран"));
+            card.Add(new Label(EditorWords.Of("inspector.no_schema")));
             return shell;
         }
         VisualElement into = card;

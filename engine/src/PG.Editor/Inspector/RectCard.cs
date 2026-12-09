@@ -78,7 +78,7 @@ public sealed class RectCard : ICustomCard
         var picker = new VisualElement();
         picker.AddToClassList("pg-anchor-grid");
         picker.style.display = DisplayStyle.None;
-        var anchors = new Button(() => picker.style.display = picker.style.display.value == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None) { tooltip = "Якоря" };
+        var anchors = new Button(() => picker.style.display = picker.style.display.value == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None) { tooltip = EditorWords.Of("ui.anchors") };
         anchors.AddToClassList("pg-anchor-button");
         row.Add(anchors);
         var grid = new VisualElement();
@@ -98,7 +98,7 @@ public sealed class RectCard : ICustomCard
         }
         row.Add(grid);
         top.Add(row);
-        var snap = new Toggle("Прижать к якорям") { tooltip = "Как Alt в Unity: заодно поставить элемент к якорям" };
+        var snap = new Toggle(EditorWords.Of("ui.snap")) { tooltip = EditorWords.Of("ui.snap_tip") };
         foreach (var down in Down)
         {
             var line = new Row();

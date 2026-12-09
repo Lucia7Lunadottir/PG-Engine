@@ -875,5 +875,18 @@
  "materials.title": "Материалы",
  "materials.inside": "внутри модели",
  "materials.one": "Материал «{}»",
- "field.locked": "К этому входу Surface подведён провод: значение решает граф"
+ "field.locked": "К этому входу Surface подведён провод: значение решает граф",
+ "inspector.later": "{} — пока в старых «Свойствах»",
+ "inspector.no_schema": "Нет описания: компонент из скрипта, который ещё не собран",
+ "inspector.enabled": "Включён",
+ "event.remove": "Убрать вызов",
+ "list.add_row": "＋ Добавить строку",
+ "ramp.remove": "Убрать точку",
+ "ramp.time": "Время",
+ "ramp.value": "Значение",
+ "ramp.alpha": "Прозр.",
+ "materials.from_model": "Из модели",
+ "bones.add": "＋ кость",
+ "ui.snap": "Прижать к якорям",
+ "ui.snap_tip": "Как Alt в Unity: заодно поставить элемент к якорям"
 }

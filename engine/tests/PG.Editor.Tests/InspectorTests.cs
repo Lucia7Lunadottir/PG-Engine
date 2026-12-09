@@ -41,6 +41,17 @@ public sealed class InspectorTests
                          "Faces": [1, 2], "Rules": [3, {"Layer": "x"}], "Mats": "нет"}}}}
             """)!.AsObject();
         public string Selected = "lamp";
+
+        /// <summary>Переводы редактора — из его же файла, как отвечает настоящий.</summary>
+        private static readonly Dictionary<string, string> Russian = ReadRussian();
+
+        private static Dictionary<string, string> ReadRussian()
+        {
+            for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+                if (Path.Combine(dir.FullName, "editor/pg_editor/locales/ru.json") is var file && File.Exists(file))
+                    return JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file))!;
+            return [];
+        }
         public readonly List<string> Edits = [];
         private readonly Queue<string> input = new();
         public readonly List<JsonElement> Heard = [];
@@ -77,7 +88,7 @@ public sealed class InspectorTests
                 "switch_component" or "reset_component" or "move_component" or "add_component" or "remove_component" => Component(what, Id(), with),
                 "copy_component" or "paste_component" or "open_code" => Note(what, with),
                 "layers_and_tags" => new { layers = new[] { "Default", "Water" }, tags = new[] { "Player" } },
-                "translate" => with.GetProperty("keys").EnumerateArray().ToDictionary(k => k.GetString()!, k => k.GetString()!),
+                "translate" => with.GetProperty("keys").EnumerateArray().ToDictionary(k => k.GetString()!, k => Russian.GetValueOrDefault(k.GetString()!, k.GetString()!)),
                 "set_layer" => Patch(Id(), "layer", with.GetProperty("layer")),
                 "set_tags" => Patch(Id(), "tags", with.GetProperty("tags")),
                 _ => null,
@@ -232,7 +243,7 @@ public sealed class InspectorTests
         Assert.Equal("Ящик", window.rootVisualElement.Q<TextField>()!.value);
         editor.Selected = "";
         editor.Say(new { type = "selection" });
-        Assert.Contains("Ничего не выбрано", Shown(editor));
+        Assert.Contains("Выделите что-нибудь, и здесь появятся свойства.", Shown(editor));
     }
 
     [Fact]
@@ -244,7 +255,7 @@ public sealed class InspectorTests
         light.Q(className: "pg-card-head")!.Q<Toggle>()!.value = false;                     // галочка в заголовке
         Click(light.Query<Button>().First(b => b.text == "Ниже"));
         Assert.Equal(["switch_component:Light", "move_component:Light"], editor.Edits);
-        Assert.DoesNotContain(root.Query<Inspector.ComponentCard>().First().Query<Button>(), b => b.text == "Убрать");   // Transform не убирают
+        Assert.DoesNotContain(root.Query<Inspector.ComponentCard>().First().Query<Button>(), b => b.text == "Убрать компонент");   // Transform не убирают
         var add = root.Q<Inspector.AddComponentPanel>()!;
         Click(add.Query<Button>().First(b => b.text == "＋ Добавить компонент"));
         Assert.Contains(add.Query<Label>(), l => l.text == "Физика");
@@ -319,8 +330,8 @@ public sealed class InspectorTests
         editor.Say(new { type = "changed" });
         var chaser = window.rootVisualElement.Query<Inspector.ComponentCard>().First(c => c.Query<Button>().Any(b => b.text == "Chaser.cs"));
         Click(chaser.Query<Button>().First(b => b.text == "Chaser.cs"));          // как в Unity: строка Script открывает код
-        Click(chaser.Query<Button>().First(b => b.text == "Копировать"));
-        Click(chaser.Query<Button>().First(b => b.text == "Вставить"));
+        Click(chaser.Query<Button>().First(b => b.text == "Скопировать значения"));
+        Click(chaser.Query<Button>().First(b => b.text == "Вставить значения"));
         Assert.Equal(["open_code:Chaser", "copy_component:Chaser", "paste_component:Chaser"], editor.Edits);
         var shapes = window.rootVisualElement.Query<Inspector.ComponentCard>().First(c => c.Query<Inspector.ShapesField>().Any());
         Assert.DoesNotContain(shapes.Query<Button>(), b => b.text == "Открыть код");    // встроенный компонент — кода нет

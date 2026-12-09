@@ -22,7 +22,7 @@ public sealed class ListField : VisualElement
         Add(new Label(label));
         rows.style.flexDirection = FlexDirection.Column;
         Add(rows);
-        var add = new Button(() => Write([.. Rows(), Defaults()])) { text = "＋ Добавить строку" };
+        var add = new Button(() => Write([.. Rows(), Defaults()])) { text = EditorWords.Of("list.add_row") };
         add.AddToClassList("pg-event-add");
         Add(add);
         Load();
@@ -62,9 +62,9 @@ public sealed class ListField : VisualElement
         var number = new Label($"#{n + 1}");
         number.style.flexGrow = 1;
         head.Add(number);
-        if (n > 0) head.Add(Small("↑", "Выше", () => Swap(n, n - 1)));
-        if (n < count - 1) head.Add(Small("↓", "Ниже", () => Swap(n, n + 1)));
-        head.Add(Small("✕", "Убрать строку", () => Write([.. Rows().Where((_, k) => k != n)])));
+        if (n > 0) head.Add(Small("↑", EditorWords.Of("list.up"), () => Swap(n, n - 1)));
+        if (n < count - 1) head.Add(Small("↓", EditorWords.Of("list.down"), () => Swap(n, n + 1)));
+        head.Add(Small("✕", EditorWords.Of("list.remove"), () => Write([.. Rows().Where((_, k) => k != n)])));
         card.Add(head);
         foreach (var f in spec.Item ?? [])
         {

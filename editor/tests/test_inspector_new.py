@@ -103,8 +103,8 @@ def test_card_menu_and_add_component(game):                      # noqa: F811
     click(win.extensions.windows.views[VIEW], x - 20, y + h / 2)    # галочка слева от ⋮
     wait(lambda: "Light" in item().get("off", ()), 20000)
     press(win, near(win, "⋮", light_y))
-    wait(lambda: "Убрать" in texts(win), 20000)
-    press(win, where(win, "Убрать"))
+    wait(lambda: "Убрать компонент" in texts(win), 20000)
+    press(win, where(win, "Убрать компонент"))
     wait(lambda: "Light" not in item()["components"], 20000)
     wait(lambda: "▾ Light" not in texts(win), 20000)
     wait(lambda: not win.extensions.busy)
@@ -174,10 +174,10 @@ def test_event_field_like_unity_event(game):                     # noqa: F811
     win.doc.edit("x", "scene", {thing: {**win.doc.data["scene"][thing], "components": {**win.doc.data["scene"][thing]["components"], "Button": {"OnClick": []}}}})
     win.doc.select("scene", [thing])
     calls = lambda: win.doc.data["scene"][thing]["components"]["Button"]["OnClick"]      # noqa: E731
-    wait(lambda: "＋ Добавить вызов" in texts(win), 20000)
+    wait(lambda: "＋ Что вызвать" in texts(win), 20000)
     pause(300)
     count = win.doc.undo.count()
-    press(win, where(win, "＋ Добавить вызов"))
+    press(win, where(win, "＋ Что вызвать"))
     wait(lambda: len(calls()) == 1, 20000)
     assert calls()[0]["object"] == thing and calls()[0]["call"] == ""
     wait(lambda: "Ничего" in texts(win), 20000)
@@ -378,7 +378,7 @@ def test_material_is_edited_right_on_the_object(game):          # noqa: F811
     cube = presets.create(win.doc, "cube")
     win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Red.pgmat")
     win.doc.select("scene", [cube])
-    wait(lambda: "▾ Материал: Red" in texts(win) and "Roughness" in texts(win), 20000)
+    wait(lambda: "▾ Материал «Red»" in texts(win) and "Roughness" in texts(win), 20000)
     pause(300)
     view = win.extensions.windows.views[VIEW]
     x, y, w, h = where(win, "Roughness")
@@ -395,7 +395,7 @@ def test_material_is_edited_right_on_the_object(game):          # noqa: F811
     assert rough() == .5                                         # напечатанное «0.1» — одна отмена
     (Path(win.workspace.project) / "Bad.pgmat").write_text("junk")
     win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Bad.pgmat")
-    wait(lambda: "▾ Материал: Red" not in texts(win), 20000)
+    wait(lambda: "▾ Материал «Red»" not in texts(win), 20000)
     assert not errors(win), errors(win)
 
 
@@ -419,13 +419,13 @@ def test_copy_and_paste_component_values(game):                 # noqa: F811
         wait(lambda: text in texts(win), 20000)
         press(win, where(win, text))
     win.doc.select("scene", [one])
-    menu_action("Копировать")
+    menu_action("Скопировать значения")
     wait(lambda: '"Intensity"' in QGuiApplication.clipboard().text(), 20000)
     wait(lambda: not win.extensions.busy)
     win.doc.select("scene", [two])
-    wait(lambda: "Копировать" not in texts(win), 20000)          # другой объект — карточки заново, меню закрыто
+    wait(lambda: "Скопировать значения" not in texts(win), 20000)          # другой объект — карточки заново, меню закрыто
     count = win.doc.undo.count()
-    menu_action("Вставить")
+    menu_action("Вставить значения")
     wait(lambda: power(two) == 9.0, 20000)
     wait(lambda: not win.extensions.busy)
     assert win.doc.undo.count() == count + 1

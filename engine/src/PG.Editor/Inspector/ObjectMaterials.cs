@@ -52,7 +52,7 @@ public sealed class ObjectMaterials : VisualElement
     private VisualElement Card(JsonElement material, bool several)
     {
         var key = material.GetProperty("key").GetString()!;
-        var card = new Foldout { text = $"Материал: {material.GetProperty("title").GetString()}", value = !several };     // несколько — свёрнуты, как в старых
+        var card = new Foldout { text = EditorWords.Of("materials.one", material.GetProperty("title").GetString()), value = !several };     // несколько — свёрнуты, как в старых
         card.AddToClassList("pg-card");
         card.AddToClassList("pg-material");
         card.tooltip = key;

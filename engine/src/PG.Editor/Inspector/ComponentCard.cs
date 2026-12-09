@@ -26,7 +26,7 @@ public sealed class ComponentCard : VisualElement
         {
             var on = new Toggle { value = target.IsOn(component) };
             on.RegisterValueChangedCallback(e => target.SetOn(component, e.newValue));
-            on.tooltip = "Включён";
+            on.tooltip = EditorWords.Of("inspector.enabled");
             head.Add(on);
             Bindings.Watch(on, () => on.SetValueWithoutNotify(target.IsOn(component)));
         }
@@ -35,17 +35,17 @@ public sealed class ComponentCard : VisualElement
         head.Add(more);
         actions.AddToClassList("pg-actions");
         actions.style.display = DisplayStyle.None;
-        Action(actions, "Сбросить", () => target.ResetComponent(component));
-        Action(actions, "Копировать", () => target.CopyComponent(component));
-        Action(actions, "Вставить", () => target.PasteComponent(component));
+        Action(actions, EditorWords.Of("component.reset"), () => target.ResetComponent(component));
+        Action(actions, EditorWords.Of("component.copy"), () => target.CopyComponent(component));
+        Action(actions, EditorWords.Of("component.paste"), () => target.PasteComponent(component));
         if (!fixedPart)                                 // Transform всегда первый и всегда есть
         {
-            Action(actions, "Выше", () => target.MoveComponent(component, -1));
-            Action(actions, "Ниже", () => target.MoveComponent(component, 1));
-            Action(actions, "Убрать", () => target.RemoveComponent(component));
+            Action(actions, EditorWords.Of("component.up"), () => target.MoveComponent(component, -1));
+            Action(actions, EditorWords.Of("component.down"), () => target.MoveComponent(component, 1));
+            Action(actions, EditorWords.Of("component.remove"), () => target.RemoveComponent(component));
         }
         bool script = Schema.GroupOf(component).Key == "scripts";
-        if (script) Action(actions, "Открыть код", () => OpenCode(component));
+        if (script) Action(actions, EditorWords.Of("inspector.code"), () => OpenCode(component));
         body.Add(actions);                              // действия — первой строкой под заголовком
         if (script)                                     // как в Unity: первая строка — сам скрипт, щелчок открывает код
         {
@@ -53,7 +53,7 @@ public sealed class ComponentCard : VisualElement
             row.AddToClassList("unity-base-field");
             var title = new Label("Script");
             title.AddToClassList("unity-base-field__label");
-            var file = new Button(() => OpenCode(component)) { text = $"{component}.cs", tooltip = "Открыть код" };
+            var file = new Button(() => OpenCode(component)) { text = $"{component}.cs", tooltip = EditorWords.Of("inspector.code") };
             file.AddToClassList("pg-script");
             row.Add(title);
             row.Add(file);

@@ -117,7 +117,7 @@ public abstract class KeyStrip<TKey> : VisualElement
         keys.RemoveAt(chosen);
         chosen = Math.Max(0, chosen - 1);
         Write();
-    }) { text = "✕", tooltip = "Убрать точку" };
+    }) { text = "✕", tooltip = EditorWords.Of("ramp.remove") };
 
     protected static float Clamp01(float v) => Math.Clamp(v, 0, 1);
 
@@ -183,9 +183,9 @@ public sealed class RampField(string label, FieldSlot slot) : KeyStrip<(float Ti
     protected override void ShowChosen()
     {
         var key = keys[chosen];
-        var time = new FloatField("Время") { value = key.Time };
+        var time = new FloatField(EditorWords.Of("ramp.time")) { value = key.Time };
         time.RegisterValueChangedCallback(e => ChangeChosen(key with { Time = Clamp01(e.newValue) }));
-        var value = new FloatField("Значение") { value = key.Value };
+        var value = new FloatField(EditorWords.Of("ramp.value")) { value = key.Value };
         value.RegisterValueChangedCallback(e => ChangeChosen(key with { Value = e.newValue }));
         chosenRow.Add(time);
         chosenRow.Add(value);
@@ -262,7 +262,7 @@ public sealed class GradientField(string label, FieldSlot slot) : KeyStrip<(floa
         var key = keys[chosen];
         var color = new ColorField { value = key.Color };
         color.RegisterValueChangedCallback(e => ChangeChosen(key with { Color = e.newValue }));
-        var alpha = new Slider("Прозр.", 0, 1) { value = key.Alpha, showInputField = true };
+        var alpha = new Slider(EditorWords.Of("ramp.alpha"), 0, 1) { value = key.Alpha, showInputField = true };
         alpha.RegisterValueChangedCallback(e => ChangeChosen(key with { Alpha = e.newValue }));
         color.style.flexGrow = 1;
         alpha.style.flexGrow = 1;

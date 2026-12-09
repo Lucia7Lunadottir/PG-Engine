@@ -875,5 +875,18 @@
  "materials.title": "Materials",
  "materials.inside": "inside the model",
  "materials.one": "Material “{}”",
- "field.locked": "This Surface input is wired: the graph decides"
+ "field.locked": "This Surface input is wired: the graph decides",
+ "inspector.later": "{} — still in the old Inspector",
+ "inspector.no_schema": "No description: the component's script isn't built yet",
+ "inspector.enabled": "Enabled",
+ "event.remove": "Remove call",
+ "list.add_row": "＋ Add row",
+ "ramp.remove": "Remove point",
+ "ramp.time": "Time",
+ "ramp.value": "Value",
+ "ramp.alpha": "Alpha",
+ "materials.from_model": "From model",
+ "bones.add": "＋ bone",
+ "ui.snap": "Snap to anchors",
+ "ui.snap_tip": "Like Alt in Unity: also move the element to the anchors"
 }

@@ -9,7 +9,7 @@ namespace PG.Editor.Inspector;
 /// </summary>
 public sealed class MaterialsField : VisualElement
 {
-    private const string FromModel = "Из модели";
+    private static string FromModel => EditorWords.Of("materials.from_model");
     private readonly FieldSlot slot;
     private readonly Dictionary<string, (DropdownField Field, string Base)> slots = [];
 
