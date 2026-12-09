@@ -1,6 +1,6 @@
 """Дерево объектов сцены с папками и поиском."""
 from PyQt6.QtCore import QItemSelectionModel, QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QBrush, QDrag, QMouseEvent
+from PyQt6.QtGui import QBrush, QColor, QDrag, QIcon, QMouseEvent, QPalette
 from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLineEdit, QMenu, QToolButton, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -15,6 +15,20 @@ from ...widgets.icons import set_icon
 ID = Qt.ItemDataRole.UserRole
 LIT = 1500                          # мс: сколько светится объект, на который указали
 Drop = QAbstractItemView.DropIndicatorPosition
+
+
+OFF_ALPHA = .45                 # выключенный объект и всё внутри него — бледнее, как в иерархии Unity
+
+
+def working(scene, item_id):
+    """Включён сам и все родители: только тогда объект есть в игре."""
+    seen = set()
+    while item_id in scene and item_id not in seen:
+        seen.add(item_id)
+        if not scene[item_id]["active"]:
+            return False
+        item_id = scene[item_id]["parent"]
+    return True
 
 
 class EntityTree(QTreeWidget):
@@ -133,7 +147,8 @@ class HierarchyPanel(QWidget):
         scroll = self.tree.verticalScrollBar().value()
         self.tree.clear()
         ordered = self.doc.ordered("scene")
-        self.items = {item_id: self._make_item(item_id, entity) for item_id, entity in ordered}
+        scene = self.doc.data["scene"]
+        self.items = {item_id: self._make_item(item_id, entity, working(scene, item_id)) for item_id, entity in ordered}
         for item_id, entity in ordered:
             self.items.get(entity["parent"], self.tree.invisibleRootItem()).addChild(self.items[item_id])
         for item_id, item in self.items.items():
@@ -143,17 +158,23 @@ class HierarchyPanel(QWidget):
         self.busy = False
         self._show_selection()
 
-    def _make_item(self, item_id, entity):
+    def _make_item(self, item_id, entity, on=True):
+        """on — объект работает: включён сам и все, в ком он лежит. Нет — серый вместе с иконкой, как в Unity."""
         item = QTreeWidgetItem([entity["name"]])
         item.setData(0, ID, item_id)
         item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
         font = item.font(0)
-        font.setItalic(not entity["active"])
         font.setBold(entity["folder"])
         item.setFont(0, font)
-        if "source" in entity:
-            item.setForeground(0, qt.text_color("accent"))      # копия префаба
-        item.setIcon(0, entity_icon(entity))
+        color = qt.text_color("accent") if "source" in entity else None      # копия префаба
+        icon = entity_icon(entity)
+        if not on:
+            color = QColor(color or self.tree.palette().color(QPalette.ColorRole.Text))
+            color.setAlphaF(OFF_ALPHA)
+            icon = QIcon(icon.pixmap(QSize(16, 16), QIcon.Mode.Disabled))
+        if color is not None:
+            item.setForeground(0, color)
+        item.setIcon(0, icon)
         return item
 
     def _filter(self, text):

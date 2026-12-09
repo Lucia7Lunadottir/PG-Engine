@@ -177,3 +177,18 @@ def test_any_number_can_be_typed(win, low, high, typed, value):
 def test_strength_has_no_made_up_limit():
     from pg_editor.core import schema
     assert all(f.max >= 1e6 for f in (*schema.MATERIAL, *schema.COMPONENTS["Light"]) if f.name in ("EmissionPower", "Intensity", "Range"))
+
+
+def test_switched_off_object_and_its_children_are_grey(win):
+    """Как в иерархии Unity: выключили объект — бледные и он, и всё внутри него; включили — снова обычные."""
+    parent, child, other = (presets.create(win.doc, "cube") for _ in range(3))
+    win.doc.patch("x", "scene", child, ["parent"], parent)
+    alpha = lambda i: win.hierarchy.items[i].foreground(0).color().alphaF() if win.hierarchy.items[i].foreground(0).style() != Qt.BrushStyle.NoBrush else 1.0   # noqa: E731
+    assert alpha(parent) == alpha(child) == 1.0
+    win.doc.patch("x", "scene", parent, ["active"], False)
+    QApplication.processEvents()
+    assert alpha(parent) < .6 and alpha(child) < .6               # ребёнок выключенного тоже не работает
+    assert alpha(other) == 1.0
+    win.doc.undo.undo()
+    QApplication.processEvents()
+    assert alpha(parent) == alpha(child) == 1.0
