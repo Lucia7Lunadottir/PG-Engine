@@ -366,6 +366,7 @@
  "tool.terrain": "Terrain",
  "tool.terrain.hint": "Create a terrain and sculpt with the mouse. Ctrl inverts raise and lower",
  "option.Brush": "Brush",
+ "option.Shape": "Brush Shape",
  "option.Strength": "Strength",
  "option.Layer": "Layer",
  "group.primitive": "Primitives",

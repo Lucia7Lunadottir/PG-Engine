@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QApplication
 from pg_editor import commands, kit
 from pg_editor.core import presets, scene_ops as so, schema
 from pg_editor.core.document import validate
+from pg_editor.panels.inspector.terrain_card import LAYER_FIELD
 from pg_editor.scene.tools import TOOLS
 from helpers import drag, pony
 
@@ -29,8 +30,9 @@ def test_every_component_has_working_inspector(win):
     item["components"] = {**{n: schema.defaults(schema.COMPONENTS[n]) for n in names}, **item["components"]}
     win.doc.edit("x", "scene", {i: item})
     QApplication.processEvents()
+    in_palette = {(name, f.name) for name in ("Terrain",) for f in schema.COMPONENTS[name] if LAYER_FIELD.match(f.name)}     # слои — в палитре TerrainCard
     assert len(win.inspector.editors) == sum(
-        f.kind not in ("hidden", "header") for name, fields in schema.COMPONENTS.items() if name != "RectTransform" for f in fields)
+        f.kind not in ("hidden", "header") and (name, f.name) not in in_palette for name, fields in schema.COMPONENTS.items() if name != "RectTransform" for f in fields)
     path, editor = next(e for e in win.inspector.editors if list(e[0][-2:]) == ["RigidBody", "Mass"])
     editor.box.setValue(7.5)
     assert win.doc.data["scene"][pony(win)]["components"]["RigidBody"]["Mass"] == 7.5

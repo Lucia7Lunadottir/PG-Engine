@@ -366,6 +366,7 @@
  "tool.terrain": "Ландшафт",
  "tool.terrain.hint": "Создайте ландшафт и лепите мышью. Ctrl — наоборот: опускать вместо подъёма",
  "option.Brush": "Кисть",
+ "option.Shape": "Форма кисти",
  "option.Strength": "Сила",
  "option.Layer": "Краска",
  "group.primitive": "Фигуры",
