@@ -134,3 +134,19 @@ def test_find_by_name_and_debug_levels(game, tmp_path):          # noqa: F811
     said = {t: level for level, t in win.lines}
     assert said["FOUND Treasure False"] == "INFO", said
     assert said["CAREFUL"] == "WARNING" and said["BROKEN"] == "ERROR" and said["Assert: MATH"] == "ERROR", said
+
+
+@built
+def test_time_scale_stops_the_world_but_not_real_time(game, tmp_path):      # noqa: F811
+    win, doc = game, game.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Slow.cs").write_text("""public partial struct Slow : IComponent { int n; float world, real; void Update(in Time time) { n++;
+        if (n == 20) Time.Scale = 0; if (n > 20) { world += time.Delta; real += time.UnscaledDelta; }
+        if (n == 80) Console.WriteLine("SLOW " + (world == 0) + " " + (real > 0.05f)); } }""")
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    presets.create(doc, "empty")
+    win.inspector.add_component("Slow")
+    play(win)
+    wait(lambda: any(t.startswith("SLOW") for _l, t in win.lines), 20000)
+    assert ("INFO", "SLOW True True") in win.lines, win.lines[-5:]

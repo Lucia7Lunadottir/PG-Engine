@@ -59,6 +59,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         foreach (var id in SceneView.Records.All.Keys) ScenePhysics.MeasureCharacter(world, SceneView, id);
         placing = new PlayPlacing(world, SceneView);
         scenes.Start(SceneName);
+        Time.Scale = 1;                 // прошлый запуск мог оставить игру замедленной
         physics = null;
         sound?.Dispose();
         sound = null;
@@ -153,11 +154,13 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         if (paused || preview) delta = oneStep ? PausedStep : 0f;
         if (paused && !preview) camera = delta;
         bool runs = !preview && (!paused || oneStep);
+        float real = delta;
+        if (runs) delta *= Time.Scale;          // Time.Scale из кода игры: замедление и пауза мира
         passed = runs || preview ? delta : 0;
         if (runs)
         {
             input.Begin();
-            world.Step(delta);
+            world.Step(delta, real);
             languages?.Step();
             long started = Profiler.Start();
             nav?.Step(delta);
@@ -166,8 +169,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
             lands?.Step();
             renderer?.Step();
         }
-        cameras?.Listen((float)GraphicsDevice.Presenter.BackBuffer.Width / GraphicsDevice.Presenter.BackBuffer.Height, !preview && !paused, delta);
-        if (!paused || preview) ui?.Step(passed);
+        cameras?.Listen((float)GraphicsDevice.Presenter.BackBuffer.Width / GraphicsDevice.Presenter.BackBuffer.Height, !preview && !paused, real);
+        if (!paused || preview) ui?.Step(runs ? real : passed);
         if (runs || paused) TellCursor();
         long start = Profiler.Start();
         animators?.Step(delta);

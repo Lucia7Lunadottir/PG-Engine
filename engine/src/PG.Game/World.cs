@@ -334,12 +334,14 @@ public sealed class World : IDisposable
     }
 
     /// <summary>Один кадр игры.</summary>
-    public void Step(float delta)
+    /// <summary>unscaled — настоящее время кадра, без Time.Scale; не задано — то же, что delta.</summary>
+    public void Step(float delta, float unscaled = -1)
     {
         Time.Delta = delta;
+        Time.UnscaledDelta = unscaled < 0 ? delta : unscaled;
         Time.Total += delta;
         long start = Profiler.Start();
-        Input.Update(delta);
+        Input.Update(Time.UnscaledDelta);
         readInput(Input);
         Profiler.End("input", start);
         for (int i = 0; i < systems.Count; i++)
