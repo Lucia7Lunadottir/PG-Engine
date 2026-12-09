@@ -11,7 +11,7 @@ public class ScatterRuleTests
         new(new Vector2(40, 40), density, spacing, 7, layer, .5f, -1000, 1000, 0, maxSlope, .8f, 1.2f, true);
 
     /// <summary>Левая половина ровная и травяная (слой 1), правая — крутая и каменная (слой 3).</summary>
-    private static LandSample? Land(float x, float z) => x < 0 ? new LandSample(0, 2, new(1, 0, 0, 0)) : new LandSample(x, 45, new(0, 0, 1, 0));
+    private static LandSample? Land(float x, float z) => x < 0 ? new LandSample(0, 2, [1, 0, 0, 0, 0, 0, 0, 0]) : new LandSample(x, 45, [0, 0, 1, 0, 0, 0, 0, 0]);
 
     [Fact]
     public void SameRuleSamePlaces() => Assert.Equal(Rule().Generate(Vector2.Zero, Land), Rule().Generate(Vector2.Zero, Land));

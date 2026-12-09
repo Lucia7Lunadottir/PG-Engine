@@ -2,7 +2,6 @@ using System.Buffers;
 using System.Runtime.InteropServices;
 using PG.Core;
 using PG.Core.Terrains;
-using Stride.Core.Mathematics;
 
 namespace PG.Rendering.Views;
 
@@ -13,12 +12,19 @@ namespace PG.Rendering.Views;
 /// </summary>
 internal sealed class TerrainPatch
 {
-    private string heightText = "", paintText = "";
-    private string[] heightBands = [], paintBands = [];
+    /// <summary>Поле строкой и куда оно ложится: байт на точку в строке, в массиве и с какого байта точки.</summary>
+    private sealed record Source(string Name, int PerPoint, int Stride, int Offset)
+    {
+        public string Text = "";
+        public string[] Bands = [];
+    }
+
+    private readonly Source heightsField = new("Heights", sizeof(float), sizeof(float), 0);
+    private readonly Source low = new("Paint", TerrainData.PerField, TerrainData.Layers, 0), high = new("Paint2", TerrainData.PerField, TerrainData.Layers, TerrainData.PerField);
     private string rest = "";                   // всё, кроме лепки и краски: поменялось — читать заново
     private bool plain;                         // без сплайнов и правил
     private float[] heights = [];               // лепка и краска как в файле; у земли без сплайнов и правил — это и есть сетка
-    private Color[] colors = [];
+    private byte[] weights = [];
 
     /// <summary>
     /// Новая сетка на месте старой и какие куски перестроить; null — так нельзя (другой размер, старая строка, испорченная полоса):
@@ -26,29 +32,16 @@ internal sealed class TerrainPatch
     /// </summary>
     public bool[]? Apply(TerrainGrid grid, ComponentReader c, int across)
     {
-        int side = grid.Side;
-        if (TerrainData.Side(c) != side || Rest(c) != rest) return null;
-        string ht = c.Text("Heights", ""), pt = c.Text("Paint", "");
-        // строка та же — полосы не нужны (у новой земли краска вообще пустая)
-        string[] hb = ht == heightText ? heightBands : TerrainData.Bands(ht) ?? [], pb = pt == paintText ? paintBands : TerrainData.Bands(pt) ?? [];
-        if (ht != heightText && hb.Length != heightBands.Length || pt != paintText && pb.Length != paintBands.Length || hb.Length == 0 && ht != heightText || pb.Length == 0 && pt != paintText) return null;
+        if (TerrainData.Side(c) != grid.Side || Rest(c) != rest) return null;
         var changed = new bool[across * across];
-        if (!ReferenceEquals(hb, heightBands))
-            for (int b = 0; b < hb.Length; b++)
-                if (hb[b] != heightBands[b] && !Patch(hb[b], b, side, sizeof(float), MemoryMarshal.AsBytes(heights.AsSpan()), changed, across, plain)) return null;
-        if (!ReferenceEquals(pb, paintBands))
-            for (int b = 0; b < pb.Length; b++)
-                if (pb[b] != paintBands[b] && !Patch(pb[b], b, side, TerrainData.Layers, MemoryMarshal.AsBytes(colors.AsSpan()), changed, across, plain)) return null;
-        (heightBands, paintBands, heightText, paintText) = (hb, pb, ht, pt);
+        if (!Take(heightsField, c, MemoryMarshal.AsBytes(heights.AsSpan()), grid.Side, changed, across)
+            || !Take(low, c, weights, grid.Side, changed, across) || !Take(high, c, weights, grid.Side, changed, across)) return null;
         if (!plain)
         {
             // сплайны и правила считаются по всей земле заново, но в те же массивы сетки
             heights.CopyTo(grid.Heights, 0);
-            var paint = MemoryMarshal.AsBytes(grid.Colors.AsSpan());
-            MemoryMarshal.AsBytes(colors.AsSpan()).CopyTo(paint);
-            var bytes = paint.ToArray();
-            LandShape.Apply(c, grid.Heights, bytes, side, grid.Size);
-            bytes.CopyTo(paint);
+            weights.CopyTo(grid.Weights, 0);
+            LandShape.Apply(c, grid.Heights, grid.Weights, grid.Side, grid.Size);
         }
         return changed;
     }
@@ -56,34 +49,43 @@ internal sealed class TerrainPatch
     /// <summary>Запомнить землю, прочитанную целиком.</summary>
     public void Remember(TerrainGrid grid, ComponentReader c)
     {
-        (heightText, paintText) = (c.Text("Heights", ""), c.Text("Paint", ""));
-        heightBands = TerrainData.Bands(heightText) ?? [];
-        paintBands = TerrainData.Bands(paintText) ?? [];
-        (rest, plain) = (Rest(c), LandShape.Plain(c));
-        if (plain) (heights, colors) = (grid.Heights, grid.Colors);
-        else
+        foreach (var field in (Source[])[heightsField, low, high])
         {
-            heights = TerrainData.Heights(c.Text("Heights", ""), grid.Side);
-            colors = MemoryMarshal.Cast<byte, Color>(TerrainData.Paint(c.Text("Paint", ""), grid.Side)).ToArray();
+            field.Text = c.Text(field.Name, "");
+            field.Bands = TerrainData.Bands(field.Text) ?? [];
         }
+        (rest, plain) = (Rest(c), LandShape.Plain(c));
+        if (plain) (heights, weights) = (grid.Heights, grid.Weights);
+        else (heights, weights) = (TerrainData.Heights(c.Text("Heights", ""), grid.Side), TerrainData.Weights(c, grid.Side));
     }
 
     private static string Rest(ComponentReader c) =>
         c.Values.ValueKind != System.Text.Json.JsonValueKind.Object ? "" :
-            string.Join("\n", c.Values.EnumerateObject().Where(p => p.Name is not ("Heights" or "Paint")).Select(p => p.Name + "=" + p.Value.GetRawText()));
+            string.Join("\n", c.Values.EnumerateObject().Where(p => p.Name is not ("Heights" or "Paint" or "Paint2")).Select(p => p.Name + "=" + p.Value.GetRawText()));
+
+    /// <summary>Поле поменялось — переложить его изменившиеся полосы. false — так нельзя, читать заново.</summary>
+    private bool Take(Source field, ComponentReader c, Span<byte> into, int side, bool[] changed, int across)
+    {
+        string text = c.Text(field.Name, "");
+        if (text == field.Text) return true;                    // строка та же (у новой земли краска вообще пустая)
+        if (TerrainData.Bands(text) is not { } bands || bands.Length != field.Bands.Length) return false;
+        for (int b = 0; b < bands.Length; b++)
+            if (bands[b] != field.Bands[b] && !Patch(bands[b], b, side, field, into, changed, across, plain)) return false;
+        (field.Text, field.Bands) = (text, bands);
+        return true;
+    }
 
     /// <summary>Распаковать полосу во временный буфер, отметить куски, где точки другие, и переложить на место.</summary>
-    private static bool Patch(string band, int b, int side, int perPoint, Span<byte> into, bool[] changed, int across, bool exact)
+    private static bool Patch(string band, int b, int side, Source field, Span<byte> into, bool[] changed, int across, bool exact)
     {
         int top = b * TerrainData.BandRows, rows = Math.Min(TerrainData.BandRows, side - top);
         if (rows <= 0) return false;
-        int row = side * perPoint, length = rows * row;
+        int row = side * field.PerPoint, length = rows * row;
         var temp = ArrayPool<byte>.Shared.Rent(length);
         try
         {
             var fresh = temp.AsSpan(0, length);
             if (!TerrainData.Fill(band, fresh)) return false;
-            var old = into.Slice(top * row, length);
             for (int r = 0; r < rows; r++)
             {
                 int z = top + r;
@@ -91,7 +93,7 @@ internal sealed class TerrainPatch
                 {
                     // как Differs у TerrainView: кусок видит и соседнюю точку, от неё свет на краю
                     int left = Math.Max(0, cx * TerrainChunk.Cells - 1), right = Math.Min(side, (cx + 1) * TerrainChunk.Cells + 2);
-                    if (exact && fresh.Slice(r * row + left * perPoint, (right - left) * perPoint).SequenceEqual(old.Slice(r * row + left * perPoint, (right - left) * perPoint))) continue;
+                    if (exact && Same(fresh, r * row, into, z * side, left, right, field)) continue;
                     for (int cz = Math.Max(0, (z - 1) / TerrainChunk.Cells - 1); cz < across; cz++)
                     {
                         int z0 = cz * TerrainChunk.Cells - 2, z1 = (cz + 1) * TerrainChunk.Cells + 2;      // с запасом: от соседей зависит склон
@@ -100,13 +102,23 @@ internal sealed class TerrainPatch
                         changed[cz * across + cx] = true;
                     }
                 }
+                for (int x = 0; x < side; x++)
+                    fresh.Slice(r * row + x * field.PerPoint, field.PerPoint).CopyTo(into.Slice((z * side + x) * field.Stride + field.Offset, field.PerPoint));
             }
-            fresh.CopyTo(old);
             return true;
         }
         finally
         {
             ArrayPool<byte>.Shared.Return(temp);
         }
+    }
+
+    private static bool Same(Span<byte> fresh, int from, Span<byte> into, int point, int left, int right, Source field)
+    {
+        if (field.Stride == field.PerPoint)
+            return fresh.Slice(from + left * field.PerPoint, (right - left) * field.PerPoint).SequenceEqual(into.Slice((point + left) * field.Stride, (right - left) * field.PerPoint));
+        for (int x = left; x < right; x++)
+            if (!fresh.Slice(from + x * field.PerPoint, field.PerPoint).SequenceEqual(into.Slice((point + x) * field.Stride + field.Offset, field.PerPoint))) return false;
+        return true;
     }
 }

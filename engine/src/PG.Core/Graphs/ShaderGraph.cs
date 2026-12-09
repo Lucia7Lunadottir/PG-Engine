@@ -123,7 +123,7 @@ internal sealed class GraphWriter(JsonElement json) : GraphCode(json)
                 _ => (vertex ? "0" : $"streams.PgData.{port.ToLowerInvariant()}", 1),
             },
             // доли четырёх слоёв краски земли (с правилами и сплайнами); у обычных моделей — первый слой
-            "TerrainLayers" => (vertex ? "0" : $"PgLayers().{"xyzw"[Math.Clamp(port.Length > 5 ? port[5] - '1' : 0, 0, 3)]}", 1),
+            "TerrainLayers" => (vertex ? "0" : $"PgLayers({LayerOf(port) / 4}).{"xyzw"[LayerOf(port) % 4]}", 1),
             "SceneColor" => (Screen ? $"PgBehind({In(n, "Shift", 2, "float2(0, 0)")})" : "float3(0, 0, 0)", 3),
             "SceneDepth" => (Screen ? "PgThickness()" : "0", 1),
             "Noise" => ($"PgFractal({Uv(n)} * {In(n, "Scale", 1, "10")}, {In(n, "Detail", 1, "1")}, {In(n, "Roughness", 1, "0.5f")}, {In(n, "Contrast", 1, "1")})", 1),
@@ -133,6 +133,9 @@ internal sealed class GraphWriter(JsonElement json) : GraphCode(json)
             _ => ("0", 1),
         };
     }
+
+    /// <summary>Номер слоя с нуля из имени выхода Layer1…Layer8.</summary>
+    private static int LayerOf(string port) => int.TryParse(port.AsSpan(Math.Min(5, port.Length)), out int n) ? Math.Clamp(n - 1, 0, 7) : 0;
 
     /// <summary>Цвет узла на глаз: числа и цвета считаем честно, узоры и картинки принимаем за серые.</summary>
     private Vector3 Guess(string n, Vector3[] now, int deep)

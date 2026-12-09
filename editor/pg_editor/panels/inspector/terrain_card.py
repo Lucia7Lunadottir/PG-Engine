@@ -30,17 +30,7 @@ class TerrainCard(ComponentCard):
 
     def _fields(self, context):
         self.context = context
-        settings, inside = QWidget(), QVBoxLayout()
-        inside.setContentsMargins(0, 0, 0, 0)
-        inside.addLayout(super()._fields(context))
-        files = QHBoxLayout()
-        for what in ("heightmap_import", "heightmap_export"):        # как Import Raw / Export Raw в Unity
-            button = QPushButton()
-            call(button.setText, tr(f"component.{what}"))
-            button.clicked.connect(lambda _=False, w=what: self.action.emit(w, self.group.title))
-            files.addWidget(button)
-        inside.addLayout(files)
-        settings.setLayout(inside)
+        settings = self._settings_page(context)
         outer, bar, group = QVBoxLayout(), QHBoxLayout(), QButtonGroup(self)
         outer.setSpacing(10)
         self.pages, self.tab_buttons = [], {}
@@ -48,6 +38,7 @@ class TerrainCard(ComponentCard):
         self.paint.tool_changed.connect(lambda values: self.tool_wanted.emit("terrain", values))
         self.paint.edited.connect(lambda name, value: self.edited.emit((*self.group.path, name), value))
         self.paint.flatten_all.connect(self._flatten_all)
+        self.paint.replaced.connect(lambda values: self.edited.emit(self.group.path, values))
         for name, icon in TABS:
             button = QToolButton()
             button.setCheckable(True)
@@ -68,6 +59,21 @@ class TerrainCard(ComponentCard):
             self.pages.append(page)
         self.open_tab(TerrainCard.tab)
         return outer
+
+    def _settings_page(self, context):
+        """Обычные поля Terrain и карта высот, как Terrain Settings в Unity."""
+        settings, inside = QWidget(), QVBoxLayout()
+        inside.setContentsMargins(0, 0, 0, 0)
+        inside.addLayout(super()._fields(context))
+        files = QHBoxLayout()
+        for what in ("heightmap_import", "heightmap_export"):        # как Import Raw / Export Raw в Unity
+            button = QPushButton()
+            call(button.setText, tr(f"component.{what}"))
+            button.clicked.connect(lambda _=False, w=what: self.action.emit(w, self.group.title))
+            files.addWidget(button)
+        inside.addLayout(files)
+        settings.setLayout(inside)
+        return settings
 
     def open_tab(self, name, use=False):
         """Открыть страницу; use — щёлкнули сами: взять и инструмент сцены, как в Unity."""

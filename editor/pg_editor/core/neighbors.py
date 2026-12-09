@@ -36,7 +36,7 @@ def free_place(scene, point):
 def made(scene, sample, place):
     """Новый объект: те же слои, края — от соседей."""
     old = scene[sample]
-    values = {**old["components"]["Terrain"], "Heights": "", "Paint": ""}
+    values = {**old["components"]["Terrain"], "Heights": "", "Paint": "", "Paint2": ""}
     side = terrain.side_of(values)
     center = type(tf.origin(scene, sample))(*place)
     new, heights = terrain.Terrain(values, center), np.zeros((side, side))

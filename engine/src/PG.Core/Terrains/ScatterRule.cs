@@ -3,7 +3,7 @@ using System.Numerics;
 namespace PG.Core.Terrains;
 
 /// <summary>Что земля знает о точке: высота (в мире), крутизна в градусах и доли четырёх слоёв краски (0…1).</summary>
-public readonly record struct LandSample(float Height, float Slope, Vector4 Layers);
+public readonly record struct LandSample(float Height, float Slope, float[] Layers);
 
 /// <summary>
 /// Рассыпка по правилам, как scattering в Worldbuilding Unity: камни, кусты, деревья там, где подходит земля.
@@ -47,7 +47,7 @@ public sealed record ScatterRule(Vector2 Area, float Density, float Spacing, int
     {
         if (land.Height < MinHeight || land.Height > MaxHeight || land.Slope < MinSlope || land.Slope > MaxSlope) return false;
         if (Layer == 0) return true;
-        float share = Layer switch { 1 => land.Layers.X, 2 => land.Layers.Y, 3 => land.Layers.Z, _ => land.Layers.W };
+        float share = Layer <= land.Layers.Length ? land.Layers[Layer - 1] : 0;
         return share >= LayerAmount && roll <= share;
     }
 

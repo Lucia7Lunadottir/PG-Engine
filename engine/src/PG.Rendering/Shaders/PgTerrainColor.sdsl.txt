@@ -1,4 +1,4 @@
-// Цвет земли: четыре слоя, у каждого цвет и, если выбрана, картинка. Сколько какого слоя — в цвете вершины. См. TerrainView.cs.
+// Цвет земли: до восьми слоёв, у каждого цвет и, если выбрана, картинка. Сколько какого слоя — в двух цветах вершины. См. TerrainView.cs.
 shader PgTerrainColor : ComputeColor, PositionStream4, NormalStream, Transformation, Texturing
 {
     cbuffer PerMaterial
@@ -7,7 +7,12 @@ shader PgTerrainColor : ComputeColor, PositionStream4, NormalStream, Transformat
         stage float4 Tint1;
         stage float4 Tint2;
         stage float4 Tint3;
-        stage float4 Soft;      // насколько глубокие следы на каждом слое, метров
+        stage float4 Tint4;
+        stage float4 Tint5;
+        stage float4 Tint6;
+        stage float4 Tint7;
+        stage float4 Soft;      // насколько глубокие следы на слоях 1–4, метров
+        stage float4 Soft2;     // …и на слоях 5–8
         stage float4 TrackArea; // сколько метров в карте следов и в её клетке
     }
 
@@ -17,14 +22,21 @@ shader PgTerrainColor : ComputeColor, PositionStream4, NormalStream, Transformat
         stage Texture2D Picture1;
         stage Texture2D Picture2;
         stage Texture2D Picture3;
+        stage Texture2D Picture4;
+        stage Texture2D Picture5;
+        stage Texture2D Picture6;
+        stage Texture2D Picture7;
         stage Texture2D Tracks; // следы вокруг камеры: TrackMap.cs
     }
 
-    stream float4 Weights : COLOR;
+    stream float4 Weights : COLOR0;     // слои 1–4
+    stream float4 Weights2 : COLOR1;    // слои 5–8
 
-    float3 Layer(Texture2D picture, float4 tint)
+    // слой, которого в точке нет, не читается вовсе: обычно в точке два-три слоя из восьми
+    float3 Layer(Texture2D picture, float4 tint, float share)
     {
-        return picture.Sample(LinearRepeatSampler, streams.PositionWS.xz * tint.w).rgb * tint.rgb;
+        [branch] if (share < 0.002f) return float3(0, 0, 0);
+        return picture.Sample(LinearRepeatSampler, streams.PositionWS.xz * tint.w).rgb * tint.rgb * share;
     }
 
     float Pressed(float2 at)
@@ -34,9 +46,12 @@ shader PgTerrainColor : ComputeColor, PositionStream4, NormalStream, Transformat
 
     override float4 Compute()
     {
-        float4 w = streams.Weights / max(dot(streams.Weights, float4(1, 1, 1, 1)), 0.001f);
-        float3 color = Layer(Picture0, Tint0) * w.x + Layer(Picture1, Tint1) * w.y + Layer(Picture2, Tint2) * w.z + Layer(Picture3, Tint3) * w.w;
-        float deep = dot(w, Soft) * saturate((TrackArea.x * 0.48f - max(abs(streams.PositionWS.x - Eye.x), abs(streams.PositionWS.z - Eye.z))) * 0.3f);
+        float sum = max(dot(streams.Weights, float4(1, 1, 1, 1)) + dot(streams.Weights2, float4(1, 1, 1, 1)), 0.001f);
+        float4 w = streams.Weights / sum;
+        float4 v = streams.Weights2 / sum;
+        float3 color = Layer(Picture0, Tint0, w.x) + Layer(Picture1, Tint1, w.y) + Layer(Picture2, Tint2, w.z) + Layer(Picture3, Tint3, w.w)
+                     + Layer(Picture4, Tint4, v.x) + Layer(Picture5, Tint5, v.y) + Layer(Picture6, Tint6, v.z) + Layer(Picture7, Tint7, v.w);
+        float deep = (dot(w, Soft) + dot(v, Soft2)) * saturate((TrackArea.x * 0.48f - max(abs(streams.PositionWS.x - Eye.x), abs(streams.PositionWS.z - Eye.z))) * 0.3f);
         if (deep > 0.0005f)
         {
             float2 at = streams.PositionWS.xz;

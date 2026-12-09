@@ -37,7 +37,7 @@ public class LandSplineTests
     public void RoadIsFlatAlongItsLineAndPainted()
     {
         var h = Hills();
-        var paint = TerrainData.Paint("", Side);
+        var paint = TerrainData.Join(TerrainData.Paint("", Side), TerrainData.Paint("", Side, first: false));
         var road = Read("""[{"Mode": "Road", "Width": 6, "Falloff": 4, "Layer": 3, "Points": [[-50, 1, 0], [0, 1, 0], [50, 1, 0]]}]""");
         LandSpline.Shape(h, Side, Size, road);
         LandSpline.Paint(paint, h, Side, Size, road);
@@ -72,7 +72,7 @@ public class LandSplineTests
     {
         var h = Hills();
         var before = (float[])h.Clone();
-        var paint = TerrainData.Paint("", Side);
+        var paint = TerrainData.Join(TerrainData.Paint("", Side), TerrainData.Paint("", Side, first: false));
         var mask = Read("""[{"Mode": "Mask", "Closed": true, "Falloff": 1, "Layer": 2, "Points": [[-20, 0, -20], [20, 0, -20], [20, 0, 20], [-20, 0, 20]]}]""");
         LandSpline.Shape(h, Side, Size, mask);
         LandSpline.Paint(paint, h, Side, Size, mask);
@@ -81,7 +81,7 @@ public class LandSplineTests
         Assert.Equal(2, LayerAt(paint, 50, 75));
         Assert.Equal(1, LayerAt(paint, 10, 10));
         for (int i = 0; i < Side * Side; i++)
-            Assert.Equal(255, paint[i * 4] + paint[i * 4 + 1] + paint[i * 4 + 2] + paint[i * 4 + 3]);
+            Assert.Equal(255, Enumerable.Range(0, TerrainData.Layers).Sum(n => paint[i * TerrainData.Layers + n]));
     }
 
     [Fact]

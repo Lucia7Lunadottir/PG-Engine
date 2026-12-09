@@ -117,8 +117,9 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
         if (best is not { } b) return null;
         int ix = Math.Clamp((int)MathF.Round((x - b.Center.X + b.Grid.Size / 2) / b.Grid.Step), 0, b.Grid.Side - 1);
         int iz = Math.Clamp((int)MathF.Round((z - b.Center.Z + b.Grid.Size / 2) / b.Grid.Step), 0, b.Grid.Side - 1);
-        var c = b.Grid.Colors[iz * b.Grid.Side + ix];
-        return new LandSample(b.Height, PaintRule.SlopeAt(b.Grid.Heights, b.Grid.Side, b.Grid.Step, ix, iz), new System.Numerics.Vector4(c.R, c.G, c.B, c.A) / 255f);
+        var shares = new float[TerrainData.Layers];
+        for (int n = 0; n < shares.Length; n++) shares[n] = b.Grid.Weights[(iz * b.Grid.Side + ix) * TerrainData.Layers + n] / 255f;
+        return new LandSample(b.Height, PaintRule.SlopeAt(b.Grid.Heights, b.Grid.Side, b.Grid.Step, ix, iz), shares);
     }
 
     /// <summary>Землю копнули в игре: массивы уже новые, показать.</summary>
@@ -192,7 +193,7 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
         {
             int at = z * n + left;
             if (!a.Heights.AsSpan(at, right - left).SequenceEqual(b.Heights.AsSpan(at, right - left))
-                || !a.Colors.AsSpan(at, right - left).SequenceEqual(b.Colors.AsSpan(at, right - left))) return true;
+                || !a.Weights.AsSpan(at * TerrainData.Layers, (right - left) * TerrainData.Layers).SequenceEqual(b.Weights.AsSpan(at * TerrainData.Layers, (right - left) * TerrainData.Layers))) return true;
         }
         return false;
     }
@@ -203,7 +204,6 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
         // сплайны и правила раскраски ложатся поверх лепки и краски кистью при каждой сборке: поля в файле не меняются
         var (heights, paint) = LandShape.Read(c);
         float size = c.Float("Size", 100f);
-        var colors = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Color>(paint).ToArray();       // сколько какого слоя: красит шейдер
-        return new TerrainGrid(side, size, heights, colors);
+        return new TerrainGrid(side, size, heights, paint);       // сколько какого слоя: красит шейдер
     }
 }

@@ -47,12 +47,14 @@ public class LandTests
         float before = At(h, 0, 0) - At(h, 4, 0);
         for (int i = 0; i < 50; i++) LandBrush.Smooth(h, Side, Size, default, 8, 1);
         Assert.True(At(h, 0, 0) - At(h, 4, 0) < before);
-        var paint = new byte[Side * Side * 4];
-        for (int i = 0; i < paint.Length; i += 4) paint[i] = 255;
+        var paint = new byte[Side * Side * TerrainData.Layers];             // восемь долей на точку
+        for (int i = 0; i < paint.Length; i += TerrainData.Layers) paint[i] = 255;
         LandBrush.Paint(paint, Side, Size, default, 5, 3, 1);
-        int middle = (Side / 2 * Side + Side / 2) * 4;
-        Assert.Equal([0, 0, 0, 255], paint[middle..(middle + 4)]);
-        Assert.Equal([255, 0, 0, 0], paint[..4]);
+        int middle = (Side / 2 * Side + Side / 2) * TerrainData.Layers;
+        Assert.Equal([0, 0, 0, 255, 0, 0, 0, 0], paint[middle..(middle + 8)]);
+        Assert.Equal([255, 0, 0, 0, 0, 0, 0, 0], paint[..8]);
+        LandBrush.Paint(paint, Side, Size, default, 5, 5, 1);                // шестой слой
+        Assert.Equal([0, 0, 0, 0, 0, 255, 0, 0], paint[middle..(middle + 8)]);
     }
 
     [Fact]

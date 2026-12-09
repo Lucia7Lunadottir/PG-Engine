@@ -119,10 +119,7 @@ public sealed class PlayLands : ILands
             case LandTool.Flatten: return LandBrush.Flatten(grid.Heights, grid.Side, grid.Size, at, edit.Radius, edit.Place.Y - center.Y, edit.Amount);
             case LandTool.Smooth: return LandBrush.Smooth(grid.Heights, grid.Side, grid.Size, at, edit.Radius, edit.Amount);
             default:
-                var paint = System.Runtime.InteropServices.MemoryMarshal.AsBytes(grid.Colors.AsSpan()).ToArray();
-                var area = LandBrush.Paint(paint, grid.Side, grid.Size, at, edit.Radius, Math.Clamp(edit.Layer, 1, TerrainData.Layers) - 1, edit.Amount);
-                System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Stride.Core.Mathematics.Color>(paint).CopyTo(grid.Colors);
-                return area;
+                return LandBrush.Paint(grid.Weights, grid.Side, grid.Size, at, edit.Radius, Math.Clamp(edit.Layer, 1, TerrainData.Layers) - 1, edit.Amount);
         }
     }
 
@@ -156,9 +153,11 @@ public sealed class PlayLands : ILands
         {
             int x = (int)MathF.Round((place.X - at.X) / grid.Step + (grid.Side - 1) / 2f), z = (int)MathF.Round((place.Z - at.Z) / grid.Step + (grid.Side - 1) / 2f);
             if (x < 0 || z < 0 || x >= grid.Side || z >= grid.Side) continue;
-            var c = grid.Colors[z * grid.Side + x];
-            byte most = Math.Max(Math.Max(c.R, c.G), Math.Max(c.B, c.A));
-            return c.R == most ? 1 : c.G == most ? 2 : c.B == most ? 3 : 4;
+            var shares = grid.Weights.AsSpan((z * grid.Side + x) * TerrainData.Layers, TerrainData.Layers);
+            int most = 0;
+            for (int n = 1; n < shares.Length; n++)
+                if (shares[n] > shares[most]) most = n;
+            return most + 1;
         }
         return 0;
     }
@@ -215,15 +214,19 @@ public sealed class PlayLands : ILands
     }
 
     // --- сохранение -------------------------------------------------------------------------------------
-    private sealed record Saved(string Heights, string Paint);
+    /// <summary>Paint — слои 1–4, Paint2 — 5–8 (в старых сохранениях его нет).</summary>
+    private sealed record Saved(string Heights, string Paint, string? Paint2 = null);
 
     private sealed record SavedAll(Dictionary<string, Saved> Lands, Dictionary<string, string> Trees);
 
     public string Save()
     {
         Apply();
-        var lands = touched.ToDictionary(t => t.Key, t => new Saved(
-            TreeData.Pack(System.Runtime.InteropServices.MemoryMarshal.AsBytes(t.Value.Heights.AsSpan())), TreeData.Pack(System.Runtime.InteropServices.MemoryMarshal.AsBytes(t.Value.Colors.AsSpan()))));
+        var lands = touched.ToDictionary(t => t.Key, t =>
+        {
+            var (low, high) = TerrainData.Split(t.Value.Weights);
+            return new Saved(TreeData.Pack(System.Runtime.InteropServices.MemoryMarshal.AsBytes(t.Value.Heights.AsSpan())), TreeData.Pack(low), TreeData.Pack(high));
+        });
         lock (gate) return JsonSerializer.Serialize(new SavedAll(lands, Groves.ToDictionary(g => g.Id, g => TreeData.Write(g.Mark.Places))));
     }
 
@@ -245,9 +248,10 @@ public sealed class PlayLands : ILands
             var scene = new ComponentReader(View.Records.All[id].Components["Terrain"]);
             // из сохранения — земля, какой стала; иначе — как в сцене, со сплайнами и правилами раскраски
             var (heights, paint) = all.Lands?.GetValueOrDefault(id) is { } one
-                ? (TerrainData.Heights(one.Heights, grid.Side), TerrainData.Paint(one.Paint, grid.Side)) : LandShape.Read(scene);
+                ? (TerrainData.Heights(one.Heights, grid.Side), TerrainData.Join(TerrainData.Paint(one.Paint, grid.Side), TerrainData.Paint(one.Paint2 ?? "", grid.Side, first: false)))
+                : LandShape.Read(scene);
             heights.CopyTo(grid.Heights, 0);
-            System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Stride.Core.Mathematics.Color>(paint).CopyTo(grid.Colors);
+            paint.CopyTo(grid.Weights, 0);
             Show(id, entity, grid, new LandArea(0, 0, grid.Side - 1, grid.Side - 1), true);
         }
         lock (gate)

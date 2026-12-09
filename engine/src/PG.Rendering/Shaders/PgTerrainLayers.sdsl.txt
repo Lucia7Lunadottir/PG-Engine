@@ -1,11 +1,13 @@
-// Граф с нодой TerrainLayers: сколько какого слоя краски в этой точке земли. Доли лежат в цвете вершины (TerrainChunk.cs).
+// Граф с нодой TerrainLayers: сколько какого слоя краски в этой точке земли. Доли лежат в двух цветах вершины (TerrainChunk.cs).
 shader PgTerrainLayers
 {
-    stream float4 PgWeights : COLOR;
+    stream float4 PgWeights : COLOR0;
+    stream float4 PgWeights2 : COLOR1;
 
-    float4 PgLayers()
+    // index 0 — слои 1–4, 1 — слои 5–8; в сумме все восемь дают 1
+    float4 PgLayers(int index)
     {
-        float4 w = streams.PgWeights;
-        return w / max(dot(w, float4(1, 1, 1, 1)), 0.001f);
+        float sum = max(dot(streams.PgWeights, float4(1, 1, 1, 1)) + dot(streams.PgWeights2, float4(1, 1, 1, 1)), 0.001f);
+        return (index == 0 ? streams.PgWeights : streams.PgWeights2) / sum;
     }
 };

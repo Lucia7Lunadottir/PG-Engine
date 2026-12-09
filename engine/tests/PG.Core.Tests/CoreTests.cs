@@ -56,6 +56,11 @@ public class CoreTests
         Assert.All(TerrainData.Heights(text), h => Assert.Equal(0f, h));
         Assert.Equal(513 * 513, TerrainData.Heights(text, 513).Length);
         Assert.Equal(255, TerrainData.Paint(text)[0]);
+        var both = TerrainData.Join(TerrainData.Paint(""), TerrainData.Paint("", first: false));
+        Assert.Equal([255, 0, 0, 0, 0, 0, 0, 0], both[..8]);                 // пустое Paint2 — слоёв 5–8 нет
+        var (low, high) = TerrainData.Split(both);
+        Assert.Equal(TerrainData.Paint(""), low);
+        Assert.All(high, b => Assert.Equal(0, b));
     }
 
     [Fact]

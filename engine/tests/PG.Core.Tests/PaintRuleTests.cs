@@ -21,7 +21,7 @@ public class PaintRuleTests
         return h;
     }
 
-    private static byte[] Grass() => TerrainData.Paint("", Side);       // всё — первый слой
+    private static byte[] Grass() => TerrainData.Join(TerrainData.Paint("", Side), TerrainData.Paint("", Side, first: false));       // всё — первый слой
 
     private static int LayerAt(byte[] paint, int x, int z)
     {
@@ -42,7 +42,7 @@ public class PaintRuleTests
         Assert.Equal(3, LayerAt(paint, 20, 16));         // склон 45° — камень
         Assert.Equal(4, LayerAt(paint, 32, 16));         // плато наверху — снег
         for (int i = 0; i < Side * Side; i++)
-            Assert.Equal(255, paint[i * 4] + paint[i * 4 + 1] + paint[i * 4 + 2] + paint[i * 4 + 3]);
+            Assert.Equal(255, Enumerable.Range(0, TerrainData.Layers).Sum(n => paint[i * TerrainData.Layers + n]));
     }
 
     [Fact]

@@ -1,4 +1,6 @@
 {
+ "terrain.layer_add": "Добавить слой",
+ "terrain.layer_remove": "Убрать слой",
  "terrain.tab.neighbor": "Соседняя земля",
  "terrain.tab.paint": "Рисование",
  "terrain.tab.trees": "Лес",

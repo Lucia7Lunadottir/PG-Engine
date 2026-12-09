@@ -32,7 +32,7 @@ class TerrainDrawer(Drawer):
 
     @staticmethod
     def _colors(terrain, values, points):
-        layers = np.array([QColor(values[f"Layer{n + 1}"]).getRgb()[:3] for n in range(LAYERS)], float)
+        layers = np.array([QColor(values.get(f"Layer{n + 1}", "#808080")).getRgb()[:3] for n in range(LAYERS)], float)
         stride = terrain.cells // CELLS
         weights = terrain.paint[:-1:stride, :-1:stride].astype(float)
         weights /= np.maximum(weights.sum(-1, keepdims=True), 1)

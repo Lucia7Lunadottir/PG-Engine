@@ -1,3 +1,4 @@
+using PG.Core;
 using System.Runtime.InteropServices;
 using PG.Core.Terrains;
 using Stride.Core.Mathematics;
@@ -7,9 +8,9 @@ using Buffer = Stride.Graphics.Buffer;
 
 namespace PG.Rendering.Views;
 
-/// <summary>Высоты и цвета всей земли: по ним строятся куски.</summary>
+/// <summary>Высоты и краска всей земли: по ним строятся куски. Weights — по восемь долей слоёв на точку (TerrainData.Weights).</summary>
 /// <remarks>Version меняется, когда землю копают в игре: сами массивы остаются теми же.</remarks>
-public sealed record TerrainGrid(int Side, float Size, float[] Heights, Color[] Colors, int Version = 0)
+public sealed record TerrainGrid(int Side, float Size, float[] Heights, byte[] Weights, int Version = 0)
 {
     public float Step => Size / (Side - 1);
 
@@ -26,10 +27,10 @@ public sealed class TerrainChunk(int left, int top) : IDisposable
     private const int Row = Cells + 1;
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Vertex { public Vector3 Position, Normal; public Color Color; }
+    private struct Vertex { public Vector3 Position, Normal; public Color Low, High; }      // доли слоёв 1–4 и 5–8
 
     private static readonly VertexDeclaration Layout = new(
-        VertexElement.Position<Vector3>(), VertexElement.Normal<Vector3>(), VertexElement.Color<Color>());
+        VertexElement.Position<Vector3>(), VertexElement.Normal<Vector3>(), VertexElement.Color<Color>(0), VertexElement.Color<Color>(1));
     private static readonly (int Start, int Count)[] Ranges = new (int, int)[Levels];
     private static readonly ushort[] Triangles = AllTriangles();
 
@@ -56,7 +57,8 @@ public sealed class TerrainChunk(int left, int top) : IDisposable
             {
                 Position = new Vector3(gx * step - half, grid.At(gx, gz), gz * step - half),
                 Normal = Vector3.Normalize(new Vector3(grid.At(gx - 1, gz) - grid.At(gx + 1, gz), 2 * step, grid.At(gx, gz - 1) - grid.At(gx, gz + 1))),
-                Color = grid.Colors[gz * grid.Side + gx],
+                Low = Part(grid.Weights, gz * grid.Side + gx, 0),
+                High = Part(grid.Weights, gz * grid.Side + gx, TerrainData.PerField),
             };
         }
         for (int level = 1; level < Levels; level++) errors[level] = Math.Max(errors[level - 1], Error(1 << level));
@@ -68,6 +70,12 @@ public sealed class TerrainChunk(int left, int top) : IDisposable
             v.Position.Y -= skirt;
             vertices[Row * Row + edge * Row + i] = v;
         }
+    }
+
+    private static Color Part(byte[] w, int point, int from)
+    {
+        int at = point * TerrainData.Layers + from;
+        return new Color(w[at], w[at + 1], w[at + 2], w[at + 3]);
     }
 
     /// <summary>На сколько метров упрощённая земля расходится с настоящей.</summary>

@@ -38,7 +38,7 @@ public static class LandBrush
         });
     }
 
-    /// <summary>Покрасить слоем с нуля. paint — по четыре числа на точку.</summary>
+    /// <summary>Покрасить слоем с нуля. paint — по восемь долей на точку (TerrainData.Weights).</summary>
     public static LandArea Paint(byte[] paint, int side, float size, Vector2 at, float radius, int layer, float strength) =>
         Each(side, size, at, radius, (i, force) =>
         {

@@ -4,7 +4,7 @@
 """
 from abc import ABC, abstractmethod
 import base64
-from functools import lru_cache
+from functools import cached_property, lru_cache
 import json
 import zlib
 
@@ -14,7 +14,8 @@ from . import land_splines
 
 RES = 129                   # точек по стороне, если не выбрано иное
 SIDES = (129, 257, 513, 1025)
-LAYERS = 4
+LAYERS = 8                  # слоёв краски; в сцене это два поля: Paint — слои 1–4, Paint2 — 5–8
+PER_FIELD = 4
 
 
 BAND = 64                   # сетка хранится полосами по столько рядов: кисть перепаковывает только задетые
@@ -87,11 +88,12 @@ def heights_of(text, side=RES):
 
 
 @lru_cache(maxsize=32)
-def paint_of(text, side=RES):
-    array = _decode(text, "u1", LAYERS)
+def paint_of(text, side=RES, first=True):
+    """Одно поле краски, по четыре доли на точку. Пустое Paint — всё первым слоем, пустое Paint2 — нули."""
+    array = _decode(text, "u1", PER_FIELD)
     if array is None:
-        array = np.zeros((side, side, LAYERS), "u1")
-        array[..., 0] = 255
+        array = np.zeros((side, side, PER_FIELD), "u1")
+        array[..., 0] = 255 if first else 0
     array = _fit(array, side)
     array.setflags(write=False)
     return array
@@ -109,8 +111,15 @@ class Terrain:
         """lines — поле Splines (land_splines.for_terrain): дороги и реки меняют только то, на что встают объекты, не саму лепку."""
         self.size, self.center = values["Size"], center
         self.cells = side_of(values) - 1
-        self.heights, self.paint = heights_of(values["Heights"], self.cells + 1), paint_of(values["Paint"], self.cells + 1)
+        self.heights = heights_of(values["Heights"], self.cells + 1)
+        self._paint = (values["Paint"], values.get("Paint2", ""))
         self.ground = land_splines.shaped(self.heights, self.size, json.dumps(lines)) if lines else self.heights
+
+    @cached_property
+    def paint(self):
+        """Доли всех восьми слоёв, (side, side, 8). Собирается только кистью краски."""
+        low, high = self._paint
+        return np.concatenate([paint_of(low, self.cells + 1), paint_of(high, self.cells + 1, False)], -1)
 
     @property
     def step(self):
@@ -216,6 +225,15 @@ class Paint(TerrainBrush):
 BRUSHES = {"Raise": Raise(), "Lower": Lower(), "Smooth": Smooth(), "Flatten": Flatten(), "SetHeight": Flatten(), "Paint": Paint()}
 
 
+def painted(values, weights, rows=None):
+    """Значения Terrain с новой краской (side, side, 8). Paint2 пишется, только если слои 5–8 где-то есть."""
+    low, high = (np.ascontiguousarray(weights[..., n:n + PER_FIELD]).astype("u1") for n in (0, PER_FIELD))
+    result = {**values, "Paint": _encode(low, values["Paint"], rows)}
+    if high.any() or values.get("Paint2"):
+        result["Paint2"] = _encode(high, values.get("Paint2", ""), rows)
+    return result
+
+
 def brushed(values, terrain, brush, point, radius, strength, target, layer, shape="Soft"):
     """Значения компонента Terrain после одного касания кисти."""
     window = terrain.window(point.x(), point.z(), radius)
@@ -227,7 +245,7 @@ def brushed(values, terrain, brush, point, radius, strength, target, layer, shap
     if brush == "Paint":
         result = terrain.paint.copy()
         result[window] = np.clip(np.rint(paint), 0, 255)
-        return {**values, "Paint": _encode(result, values["Paint"], window[0])}
+        return painted(values, result, window[0])
     result = terrain.heights.copy()
     result[window] = heights
     return {**values, "Heights": _encode(result, values["Heights"], window[0])}

@@ -1,4 +1,6 @@
 {
+ "terrain.layer_add": "Add Layer",
+ "terrain.layer_remove": "Remove Layer",
  "terrain.tab.neighbor": "Create Neighbor Terrains",
  "terrain.tab.paint": "Paint Terrain",
  "terrain.tab.trees": "Paint Trees",

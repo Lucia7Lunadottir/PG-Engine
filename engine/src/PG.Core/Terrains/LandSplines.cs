@@ -153,7 +153,7 @@ public static class LandShape
         int side = TerrainData.Side(c);
         float size = c.Float("Size", 100f);
         var heights = TerrainData.Heights(c.Text("Heights", ""), side);         // каждый раз новые массивы: менять можно
-        var paint = TerrainData.Paint(c.Text("Paint", ""), side);
+        var paint = TerrainData.Weights(c, side);              // по восемь долей на точку
         Apply(c, heights, paint, side, size);
         return (heights, paint);
     }

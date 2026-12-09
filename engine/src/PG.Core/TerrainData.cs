@@ -6,7 +6,11 @@ namespace PG.Core;
 public static class TerrainData
 {
     public const int Resolution = 129;
-    public const int Layers = 4;
+    /// <summary>Сколько слоёв краски бывает у земли. В файле они лежат двумя полями: Paint — слои 1–4, Paint2 — 5–8.</summary>
+    public const int Layers = 8;
+
+    /// <summary>Слоёв в одном поле краски.</summary>
+    public const int PerField = 4;
     private static readonly int[] Sides = [129, 257, 513, 1025];
 
     /// <summary>Сколько точек по стороне выбрано в «Свойствах».</summary>
@@ -20,12 +24,40 @@ public static class TerrainData
         return Array.TrueForAll(heights, float.IsFinite) ? Fit(heights, 1, side, v => v) : new float[side * side];
     }
 
-    public static byte[] Paint(string text, int side = Resolution)
+    /// <summary>Одно поле краски, по четыре доли на точку. Пустое Paint — всё первым слоем, пустое Paint2 — нули.</summary>
+    public static byte[] Paint(string text, int side = Resolution, bool first = true)
     {
-        if (Unpack(text, Layers) is { } paint) return Fit(paint, Layers, side, v => (byte)MathF.Round(v));
-        paint = new byte[side * side * Layers];
-        for (int i = 0; i < paint.Length; i += Layers) paint[i] = 255;
+        if (Unpack(text, PerField) is { } paint) return Fit(paint, PerField, side, v => (byte)MathF.Round(v));
+        paint = new byte[side * side * PerField];
+        if (first)
+            for (int i = 0; i < paint.Length; i += PerField) paint[i] = 255;
         return paint;
+    }
+
+    /// <summary>Доли всех восьми слоёв подряд для каждой точки: Paint и Paint2 вместе.</summary>
+    public static byte[] Weights(ComponentReader c, int side) => Join(Paint(c.Text("Paint", ""), side), Paint(c.Text("Paint2", ""), side, first: false));
+
+    public static byte[] Join(byte[] low, byte[] high)
+    {
+        var all = new byte[low.Length * 2];
+        for (int i = 0, n = low.Length / PerField; i < n; i++)
+        {
+            low.AsSpan(i * PerField, PerField).CopyTo(all.AsSpan(i * Layers));
+            high.AsSpan(i * PerField, PerField).CopyTo(all.AsSpan(i * Layers + PerField));
+        }
+        return all;
+    }
+
+    /// <summary>Обратно на два поля: слои 1–4 и 5–8.</summary>
+    public static (byte[] Low, byte[] High) Split(byte[] all)
+    {
+        var (low, high) = (new byte[all.Length / 2], new byte[all.Length / 2]);
+        for (int i = 0, n = all.Length / Layers; i < n; i++)
+        {
+            all.AsSpan(i * Layers, PerField).CopyTo(low.AsSpan(i * PerField));
+            all.AsSpan(i * Layers + PerField, PerField).CopyTo(high.AsSpan(i * PerField));
+        }
+        return (low, high);
     }
 
     /// <summary>Сетка другого размера: точность в «Свойствах» поменяли, а форма земли остаётся.</summary>

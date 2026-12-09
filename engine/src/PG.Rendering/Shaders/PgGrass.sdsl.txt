@@ -47,8 +47,9 @@ shader PgGrass : PgSight
             return 1;
         }
         uint2 near = (uint2)(at + 0.5f);
-        uint paint = Paint[near.y * (uint)(Grid.x + 0.5f) + near.x];
-        return ((paint >> (8u * (uint)(Grid.y + 0.5f))) & 255u) / 255.0f;
+        uint layer = (uint)(Grid.y + 0.5f);
+        uint paint = Paint[(near.y * (uint)(Grid.x + 0.5f) + near.x) * 2u + layer / 4u];     // слои 1–4, потом 5–8
+        return ((paint >> (8u * (layer % 4u))) & 255u) / 255.0f;
     }
 
     override void Compute()

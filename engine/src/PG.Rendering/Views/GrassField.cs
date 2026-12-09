@@ -127,7 +127,7 @@ public sealed class GrassField : IndirectPart, IDisposable
         heights?.Dispose();
         paint?.Dispose();
         heights = Buffer.Structured.New(device, land.Heights);
-        paint = Buffer.Structured.New(device, System.Runtime.InteropServices.MemoryMarshal.Cast<Color, uint>(land.Colors).ToArray());
+        paint = Buffer.Structured.New(device, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(land.Weights).ToArray());     // два числа на точку: слои 1–4 и 5–8
     }
 
     /// <summary>Пучок: несколько травинок веером. Высота 1, толщина травинки 1; настоящие размеры знает шейдер.</summary>

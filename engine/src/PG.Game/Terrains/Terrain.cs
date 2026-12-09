@@ -48,7 +48,7 @@ public static class Terrain
 
     public static void Smooth(Vector3 point, float radius, float strength = .5f) => Lands?.Edit(new(LandTool.Smooth, point, radius, strength));
 
-    /// <summary>Покрасить слоем 1–4: тропинка, выжженная трава.</summary>
+    /// <summary>Покрасить слоем 1–8: тропинка, выжженная трава.</summary>
     public static void Paint(Vector3 point, float radius, int layer, float strength = 1) => Lands?.Edit(new(LandTool.Paint, point, radius, strength, layer));
 
     /// <summary>Высота земли в этом месте; null — земли здесь нет.</summary>
@@ -57,7 +57,7 @@ public static class Terrain
     /// <summary>Куда смотрит склон.</summary>
     public static Vector3 Normal(Vector3 point) => Lands?.Normal(point) ?? Vector3.UnitY;
 
-    /// <summary>Какого слоя здесь больше всего, 1–4: звук шагов по снегу. 0 — земли нет.</summary>
+    /// <summary>Какого слоя здесь больше всего, 1–8: звук шагов по снегу. 0 — земли нет.</summary>
     public static int Layer(Vector3 point) => Lands?.Layer(point) ?? 0;
 
     /// <summary>Всё, что в игре выкопали, насыпали, покрасили, посадили и срубили, одной строкой: положи её в сохранение.</summary>

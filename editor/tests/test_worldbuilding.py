@@ -317,3 +317,21 @@ def test_brush_patch_draws_the_same_as_a_fresh_read(real, ruled):     # noqa: F8
     real.doc.reset({"scene": data})
     fresh = shoot(real, camera, 6)
     assert patched == fresh
+
+
+@built
+def test_sixth_layer_is_drawn_by_the_engine(real):           # noqa: F811
+    """Слои 5–8 лежат в Paint2 и доходят до шейдера вторым цветом вершины."""
+    land, sky, sun = (presets.make(real.doc, p) for p in ("terrain", "sky", "light"))
+    weights = np.zeros((129, 129, 8), "u1")
+    weights[..., 0] = 255
+    weights[40:90, :, 0], weights[40:90, :, 5] = 0, 255          # полоса шестым слоем
+    land["components"]["Terrain"] = tr.painted({**land["components"]["Terrain"], "LayerCount": 6, "Layer6": "#ff2020"}, weights)
+    real.doc.reset({"scene": {"t": land, "s": sky, "l": sun}})
+    camera = OrbitCamera()
+    camera.target, camera.distance, camera.pitch, camera.yaw = QVector3D(0, 0, 0), 120.0, 89.0, 0.0
+    image = shoot(real, camera, 6)
+    assert reddish(image) > 30, reddish(image)
+    assert reddish(image.copy(0, 0, image.width(), image.height() // 5)) == 0
+    real.doc.patch("x", "scene", "t", ["components", "Terrain", "Layer6"], "#20ff20")
+    assert reddish(shoot(real, camera, 6)) == 0

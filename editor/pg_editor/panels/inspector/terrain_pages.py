@@ -50,6 +50,7 @@ def layer_icon(layer, project, size=52):
 class PaintPage(QWidget):
     tool_changed = pyqtSignal(dict)             # значения инструмента «terrain»
     edited = pyqtSignal(str, object)            # поле компонента Terrain, значение
+    replaced = pyqtSignal(dict)                 # все значения Terrain разом: слой добавили или убрали
     flatten_all = pyqtSignal(float)             # выровнять всю землю на эту высоту
 
     def __init__(self, context):
@@ -80,9 +81,27 @@ class PaintPage(QWidget):
         self.grid.setSpacing(4)
         self.layer_form = QFormLayout()
         column.addWidget(self.palette)
+        column.addLayout(self._layer_buttons())
         column.addLayout(self.layer_form)
         column.addStretch(1)
         self._shown()
+
+    def _layer_buttons(self):
+        """Добавить слой и убрать выбранный, как Add Layer / Remove Layer в Unity."""
+        row = QGridLayout()
+        self.add_layer, self.remove_layer = QPushButton(), QPushButton()
+        call(self.add_layer.setText, tr("terrain.layer_add"))
+        call(self.remove_layer.setText, tr("terrain.layer_remove"))
+        self.add_layer.clicked.connect(lambda: self.replaced.emit(terrain_layers.added(self.values)))
+        self.remove_layer.clicked.connect(self._remove)
+        row.addWidget(self.add_layer, 0, 0)
+        row.addWidget(self.remove_layer, 0, 1)
+        return row
+
+    def _remove(self):
+        number = STATE["Layer"]
+        STATE["Layer"] = max(1, number - 1)
+        self.replaced.emit(terrain_layers.removed(self.values, number))
 
     def _numbers(self):
         """Размер, сила и высота кисти."""
@@ -129,6 +148,9 @@ class PaintPage(QWidget):
         for widget in (self.rows["Height"], self.labels["Height"], self.flatten):
             widget.setVisible(mode == "set_height")
         self.palette.setVisible(mode == "paint")
+        total = terrain_layers.count(self.values) if self.values else 0
+        self.add_layer.setVisible(mode == "paint" and total < terrain.LAYERS)
+        self.remove_layer.setVisible(mode == "paint" and total > 1)
         for name, editor in self.layer_editors.items():
             editor.setVisible(mode == "paint")
             self.labels[name].setVisible(mode == "paint")
@@ -142,6 +164,9 @@ class PaintPage(QWidget):
         self.values = values
         layers = terrain_layers.layers_of(values)
         project = getattr(self.context, "project", None)
+        STATE["Layer"] = min(STATE["Layer"], len(layers))
+        while len(self.swatches) > len(layers):         # слой убрали
+            self.swatches.pop().deleteLater()
         while len(self.swatches) < len(layers):
             n = len(self.swatches) + 1
             swatch = QToolButton()

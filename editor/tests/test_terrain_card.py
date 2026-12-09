@@ -75,3 +75,35 @@ def test_brush_shapes_differ():
     soft, hard, noise = (t.falloff(0, 0, 10, window, s) for s in ("Soft", "Hard", "Noise"))
     assert hard.sum() > soft.sum() > noise.sum() > 0
     assert hard.max() == pytest.approx(1) and soft.max() == pytest.approx(1)
+
+
+# --- до восьми слоёв ---------------------------------------------------------------------------------------
+def paint_mode(card):
+    card.tab_buttons["paint"].click()
+    card.paint.mode.setCurrentIndex(list(terrain_pages.MODES).index("paint"))
+    card.paint.mode.activated.emit(card.paint.mode.currentIndex())
+
+
+def test_layers_are_added_painted_and_removed(card):
+    from pg_editor.core import terrain_layers
+    win = card.win
+    paint_mode(card)
+    assert len(card.paint.swatches) == 4
+    for _ in range(3):
+        card.paint.add_layer.click()
+    assert values(win)["LayerCount"] == 7 and len(card.paint.swatches) == 7
+    card.paint.swatches[5].click()                              # шестой слой
+    card.paint.layer_editors["Layer6"].edited.emit("#ff0000")
+    drag(win.viewport, screen(win, QVector3D(-2, 0, 0)), screen(win, QVector3D(2, 0, 0)))
+    low, high = tr.paint_of(values(win)["Paint"]), tr.paint_of(values(win)["Paint2"], first=False)
+    assert high[64, 64, 1] > 100 and low[64, 64, 0] < 150     # шестой — это второй в Paint2
+    count = win.doc.undo.count()
+    card.paint.swatches[1].click()                              # убрать второй: шестой станет пятым
+    card.paint.remove_layer.click()
+    v = values(win)
+    assert v["LayerCount"] == 6 and v["Layer5"] == "#ff0000" and win.doc.undo.count() == count + 1
+    high = tr.paint_of(v["Paint2"], first=False)
+    assert high[64, 64, 0] > 100                                # краска переехала вместе со слоем
+    weights = tr.Terrain(v, QVector3D()).paint.astype(int)
+    assert (weights.sum(-1) >= 250).all()                       # доли не потерялись
+    assert len(terrain_layers.layers_of(v)) == 6 and len(card.paint.swatches) == 6
