@@ -25,6 +25,14 @@ public sealed class World : IDisposable
     private readonly System.Collections.Concurrent.ConcurrentQueue<SpawnOrder> spawns = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<Entity> doomed = new();      // системы работают в нескольких потоках
 
+    private readonly WorldLife life;
+
+    /// <summary>Чьи Awake, Start, OnEnable, OnDisable или OnDestroy зовутся сейчас: для систем, которые пишет генератор.</summary>
+    public IReadOnlyList<Entity> Lives => life.Now;
+
+    /// <summary>Корутины объектов (ObjectLink.StartCoroutine).</summary>
+    internal Coroutines Coroutines { get; }
+
     /// <summary>Время. Поле, а не свойство: системы читают его по ссылке.</summary>
     public Time Time;
 
@@ -168,8 +176,12 @@ public sealed class World : IDisposable
         known = [];
         foreach (var component in code.Components) known.TryAdd(component.Name, component);      // движок главнее, как и в «Свойствах»
         Store = new EntityStore { JobRunner = threads };
-        systems = code.Systems.Select(create => create()).OrderBy(s => s.Order).ThenBy(s => s.Name, StringComparer.Ordinal).ToList();
-        foreach (var system in systems) system.Start(this);
+        life = new WorldLife((name, e) => Failed?.Invoke(name, e));
+        Coroutines = new Coroutines((name, e) => Failed?.Invoke(name, e));
+        var made = code.Systems.Select(create => create()).OrderBy(s => s.Order).ThenBy(s => s.Name, StringComparer.Ordinal).ToList();
+        foreach (var system in made) system.Start(this);
+        foreach (var system in made.OfType<ILifeSystem>()) life.Add(system);
+        systems = [.. made.Where(s => s is not ILifeSystem)];
     }
 
     public Entity? Find(string id) => entities.TryGetValue(id, out var entity) ? entity : null;
@@ -281,6 +293,11 @@ public sealed class World : IDisposable
         var old = shown.GetValueOrDefault(id);
         if (record is null || !record.Components.ContainsKey("Transform"))
         {
+            if (entities.TryGetValue(id, out var leaving) && !leaving.IsNull)
+            {
+                life.Leave(leaving);                // OnDisable и OnDestroy — пока компоненты на месте
+                Coroutines.Stop(leaving);
+            }
             if (entities.Remove(id, out var gone) && !gone.IsNull)
             {
                 Physics?.Remove(gone);
@@ -292,7 +309,8 @@ public sealed class World : IDisposable
             Adopt(id, old?.Parent, null);
             return;
         }
-        if (!entities.TryGetValue(id, out var entity))
+        bool fresh = !entities.TryGetValue(id, out var entity);
+        if (fresh)
         {
             entity = entities[id] = Store.CreateEntity();
             ids[entity.Id] = id;
@@ -309,6 +327,15 @@ public sealed class World : IDisposable
                     component.Remove(entity);
         Adopt(id, shown.GetValueOrDefault(id)?.Parent, record.Parent);
         shown[id] = record;
+        if (fresh) life.Born(entity);
+    }
+
+    /// <summary>Объект включили или выключили (SetActive): OnEnable или OnDisable; выключенный теряет корутины.</summary>
+    public void Switched(Entity entity, bool on)
+    {
+        if (entity.IsNull) return;
+        life.Switched(entity, on);
+        if (!on) Coroutines.Stop(entity);
     }
 
     private void PutComponent(Entity entity, string name, ComponentReader values)
@@ -359,6 +386,7 @@ public sealed class World : IDisposable
         Input.Update(Time.UnscaledDelta);
         readInput(Input);
         Profiler.End("input", start);
+        life.Welcome();                         // новым объектам: Awake, OnEnable, Start — до их первого Update
         for (int i = 0; i < systems.Count; i++)
         {
             start = Profiler.Start();
@@ -374,6 +402,9 @@ public sealed class World : IDisposable
                 Failed?.Invoke(broken.Name, e);
             }
         }
+        start = Profiler.Start();
+        Coroutines.Step(Time.Delta, Time.UnscaledDelta);
+        Profiler.End("coroutines", start);
         said.Clear();
         RunCalls();
         while (switches.TryDequeue(out var order)) ActiveAsked?.Invoke(order.Id, order.On);
@@ -399,6 +430,8 @@ public sealed class World : IDisposable
 
     public void Dispose()
     {
+        foreach (var entity in entities.Values)          // игра кончилась: OnDisable и OnDestroy, как при удалении
+            if (!entity.IsNull) life.Leave(entity);
         if (Current == this) Current = null;
         Physics?.Dispose();
         threads.Dispose();

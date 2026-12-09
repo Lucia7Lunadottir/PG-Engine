@@ -9,7 +9,7 @@ namespace PG.Generators
     {
         private const int MaxComponents = 5;
         private const int HeavyChunk = 8;       // тяжёлой системе хватит стольких объектов на ядро
-        private const string Animation = "animation";
+        private const string Animation = "animation", Life = "life";
 
         /// <summary>Методы компонента, которые зовёт движок -> чьё касание или событие; у Update его нет.</summary>
         public static readonly Dictionary<string, string> Calls = new Dictionary<string, string>
@@ -18,6 +18,7 @@ namespace PG.Generators
             ["OnTriggerEnter"] = "Enter, true", ["OnTriggerStay"] = "Stay, true", ["OnTriggerExit"] = "Exit, true",
             ["OnCollisionEnter"] = "Enter, false", ["OnCollisionStay"] = "Stay, false", ["OnCollisionExit"] = "Exit, false",
             ["OnAnimationEvent"] = Animation,
+            ["Awake"] = Life, ["OnEnable"] = Life, ["Start"] = Life, ["OnDisable"] = Life, ["OnDestroy"] = Life,
         };
 
         private SystemModel(string className, string source)
@@ -45,7 +46,7 @@ namespace PG.Generators
             }
 
             var contact = owner is null ? "" : Calls[method.Name];
-            bool isEvent = contact.Length > 0, isAnimation = contact == Animation;
+            bool isEvent = contact.Length > 0, isAnimation = contact == Animation, isLife = contact == Life;
             var components = new List<string>();
             var arguments = new List<string>();
             if (owner is not null)
@@ -56,7 +57,7 @@ namespace PG.Generators
             foreach (var p in method.Parameters)
             {
                 var kind = p.Type.ToDisplayString();
-                if (kind == "PG.Contact" && (!isEvent || isAnimation) || kind == "PG.AnimationEvent" && !isAnimation)
+                if (kind == "PG.Contact" && (!isEvent || isAnimation || isLife) || kind == "PG.AnimationEvent" && !isAnimation)
                 {
                     problems.Add(Diagnostic.Create(Problems.OnlyContact, p.Locations[0]));
                     return null;
@@ -114,8 +115,17 @@ namespace PG.Generators
             var target = method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + (isOwned ? ".Pg" : ".") + method.Name;
             var call = $"{target}({string.Join(", ", arguments)});";
             var order = method.GetAttributes().Where(IsSystem).SelectMany(a => a.NamedArguments).Where(a => a.Key == "Order").Select(a => a.Value.Value).FirstOrDefault() ?? 0;
-            string body;
-            if (contact.Length > 0)
+            string body, kind = "";
+            if (contact == Life)
+            {
+                // Awake, Start…: зовутся для объектов из world.Lives, когда те появились, включились или исчезают
+                var missing = string.Concat(components.Select(c => $" || !self.HasComponent<{c}>()"));
+                kind = $"    public global::PG.LifeKind Kind => global::PG.LifeKind.{method.Name};\n";
+                body = "    private global::PG.World world = null!;\n    public void Start(global::PG.World w) => world = w;\n"
+                     + "    public void Run()\n    {\n        var lives = world.Lives;\n        for (int n = 0; n < lives.Count; n++)\n        {\n"
+                     + $"            var self = lives[n];\n            if (self.IsNull{missing}) continue;\n            {call}\n        }}\n    }}\n";
+            }
+            else if (contact.Length > 0)
             {
                 var missing = string.Concat(components.Select(c => $" || !self.HasComponent<{c}>()"));
                 body = "    private global::PG.World world = null!;\n    public void Start(global::PG.World w) => world = w;\n"
@@ -142,8 +152,8 @@ namespace PG.Generators
                      + $"            for (int i = 0; i < s0.Length; i++) {call}\n        }});\n"
                      + (heavy ? $"        job.MinParallelChunkLength = {HeavyChunk};\n" : "") + "    }\n";
             }
-            return $"internal sealed class {className} : global::PG.ISystem\n{{\n"
-                 + $"    public string Name => \"{method.ContainingType.Name}.{method.Name}\";\n    public int Order => {order};\n{body}}}\n";
+            return $"internal sealed class {className} : global::PG.{(kind.Length > 0 ? "ILifeSystem" : "ISystem")}\n{{\n"
+                 + $"    public string Name => \"{method.ContainingType.Name}.{method.Name}\";\n    public int Order => {order};\n{kind}{body}}}\n";
         }
 
         public static bool IsSystem(AttributeData a) => a.AttributeClass?.ToDisplayString() == "PG.SystemAttribute";

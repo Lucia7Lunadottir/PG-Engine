@@ -31,7 +31,12 @@ public sealed partial class PlayGame
         foreach (var one in SceneView.Below(id))
         {
             bool active = SceneView.Records.IsActive(one);
-            if (world.Find(one) is { IsNull: false } entity) entity.Enabled = active;
+            if (world.Find(one) is { IsNull: false } entity)
+            {
+                bool changed = entity.Enabled != active;
+                entity.Enabled = active;
+                if (changed) world.Switched(entity, active);        // OnEnable / OnDisable
+            }
             else if (active) world.Put(one, SceneView.Records.All[one]);
             physics?.Switch(one, active);
             if (SceneView.Records.All[one].Components.ContainsKey(Animators.Name)) animators?.Update(one);

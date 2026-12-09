@@ -325,13 +325,84 @@ public static class Waves
 удобно для пробы, а в кадре лучше `struct` с `IJobFor`. Подробнее — `JOBS.md`.
 
 
+## 12. Начало и конец: Awake, Start, OnEnable, OnDisable, OnDestroy
+
+Методы с такими именами движок зовёт сам, в скобках — то же, что у `Update`.
+
+```csharp
+public partial struct Door : IComponent
+{
+    public float OpenAngle = 90f;
+    public float Closed;
+
+    void Awake(in Transform transform)                          // объект появился: сцена, копия префаба, включили
+    {
+        Closed = transform.EulerAngles.Y;
+    }
+
+    void Start(ObjectLink self)                                 // перед его первым Update
+    {
+        Debug.Log($"дверь {self.Name} готова");
+    }
+
+    void OnEnable() => Debug.Log("включили");                   // и после Awake, и после SetActive(true)
+    void OnDisable() => Debug.Log("выключили");                 // SetActive(false) и перед удалением
+    void OnDestroy() => Debug.Log("удалили");                   // Destroy, смена сцены, конец игры
+}
+```
+
+Порядок для новых объектов: всем `Awake`, потом всем `OnEnable`, потом всем `Start` — в начале кадра,
+до `Update`. Поэтому в `Awake` уже можно искать другие объекты сцены. `Awake` и `Start` — один раз за жизнь
+объекта. Начальные значения по-прежнему удобнее писать прямо у полей.
+
+
+## 13. Корутины: подождать, не считая время самой
+
+Корутина — метод с `yield return`. Запускает её объект: `self.StartCoroutine(...)`.
+
+```csharp
+public partial struct Blinker : IComponent
+{
+    public float Every = .5f;
+
+    void Start(ObjectLink self)
+    {
+        self.StartCoroutine(Blink(self, Every));
+    }
+
+    static IEnumerator Blink(ObjectLink self, float every)
+    {
+        bool on = true;
+        while (true)
+        {
+            self.Light.Intensity = on ? 2 : 0;
+            on = !on;
+            yield return new WaitForSeconds(every);
+        }
+    }
+}
+```
+
+| `yield return` | ждёт |
+|---|---|
+| `null` | следующего кадра |
+| `new WaitForSeconds(2)` | 2 секунды игры (`Time.Scale` замедляет) |
+| `new WaitForSecondsRealtime(2)` | 2 настоящие секунды |
+| `new WaitUntil(() => условие)` / `new WaitWhile(...)` | пока условие станет правдой / перестанет |
+| другой метод с `yield` | выполнит его и вернётся |
+| корутину, которую вернул `StartCoroutine` | пока она кончится |
+
+Метод корутины — `static`, а объект передают параметром: компонент — `struct`, и `this` внутри корутины был бы
+копией. Свои поля из корутины — через `self.Get<Blinker>()` и `self.Set(...)`.
+
+Корутины идут после `Update`, в главном потоке. Объект выключили или удалили — его корутины кончаются.
+Остановить самой: `self.StopCoroutine(корутина)`, `self.StopAllCoroutines()`.
+
+
 ## Чего пока нет
 
 Честно, чтобы не искать:
 
-- `Start`, `Awake`, `OnEnable`, `OnDisable`, `OnDestroy` — нет. Начальные
-  значения пишут прямо у полей (`public float Speed = 2f;`).
-- Корутин (`yield return`) нет: ждать — таймером в своём поле, как `LifeTime` выше.
 - Нельзя внутри `Update` свободно ходить по всем объектам сцены, как в Unity.
   Для этого — поля `ObjectLink`, `ObjectLink.Find` и события.
 

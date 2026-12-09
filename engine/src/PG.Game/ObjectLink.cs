@@ -73,6 +73,16 @@ public readonly struct ObjectLink
     /// <summary>Убрать объект из игры вместе с детьми. Исчезнет в конце кадра; сцена в редакторе не меняется.</summary>
     public void Destroy() => World.Current?.Destroy(Entity);
 
+    /// <summary>Корутина: метод с yield return. Идёт, пока объект жив и включён.</summary>
+    public Coroutine? StartCoroutine(System.Collections.IEnumerator routine) => Exists && World.Current is { } world ? world.Coroutines.Start(Entity, routine) : null;
+
+    public void StopCoroutine(Coroutine? coroutine)
+    {
+        if (coroutine is not null) World.Current?.Coroutines.Stop(coroutine);
+    }
+
+    public void StopAllCoroutines() => World.Current?.Coroutines.Stop(Entity);
+
     /// <summary>Рендерер объекта: <c>self.MeshRenderer.Material.Color = new Vector3(1, 0, 0);</c></summary>
     public MeshRendererLink MeshRenderer => MeshRendererLink.Of(this);
 

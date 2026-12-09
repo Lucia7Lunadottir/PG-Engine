@@ -33,6 +33,8 @@ public class GeneratorTests
     [InlineData("public static class S { [System, Heavy] public static void M(ref A a) {} } public partial struct B : IComponent { public int N; [Heavy] void Update() { N++; } }")]
     [InlineData("public partial struct B : IComponent { public GameEvent OnOpen; public int N; public void Open() { N++; OnOpen.Invoke(); } public void Hit(float power, ObjectLink self) { N += (int)power; } public void Two(int a, int b) {} public void Same() {} public void Same(int a) {} private void Hidden() {} public void Name(string text) {} }")]
     [InlineData("public sealed class Hit : StateMachineBehaviour { [SerializeField] private float power = 1; public override void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex) { animator.SetFloat(\"x\", power); } }")]
+    [InlineData("public partial struct B : IComponent { public int N; void Awake(ObjectLink self) { N = 1; } void OnEnable() {} void Start(ref Transform t, in Time time) { self_(); } void OnDisable() {} void OnDestroy(ObjectLink self) { self.StopAllCoroutines(); } static void self_() {} "
+                + "void Update(ObjectLink self) { self.StartCoroutine(Go()); } static System.Collections.IEnumerator Go() { yield return new WaitForSeconds(1); yield return new WaitUntil(() => true); yield return null; } }")]
     [InlineData("")]
     public void GoodCode(string code) => Assert.DoesNotContain(Check(code), id => id is not ("CS0169" or "CS8618" or "CS0649"));
 
@@ -45,6 +47,7 @@ public class GeneratorTests
     [InlineData("PG008", "public partial struct B : IComponent { void Update(Contact c) {} }")]
     [InlineData("PG008", "public partial struct B : IComponent { void OnTriggerEnter(AnimationEvent e) {} }")]
     [InlineData("PG008", "public partial struct B : IComponent { void OnAnimationEvent(Contact c) {} }")]
+    [InlineData("PG008", "public partial struct B : IComponent { void Start(Contact c) {} }")]
     [InlineData("PG007", "public struct B : IComponent { void OnTriggerEnter() {} }")]
     [InlineData("PG007", "public struct B : IComponent { void Update(ref Transform t) {} }")]
     [InlineData("PG002", "public partial struct B : IComponent { void Update(Transform t) {} }")]

@@ -47,6 +47,8 @@ ENGINE = """<Project>
     <!-- Random — наш; тот, что в .NET, — System.Random -->
     <Using Include="PG.Random" Alias="Random" />
     <Using Include="System.Numerics" />
+    <!-- IEnumerator: корутины -->
+    <Using Include="System.Collections" />
     <Reference Include="{folder}/PG.Game.dll" Private="false" />
     <Reference Include="{folder}/PG.Core.dll" Private="false" />
     <Reference Include="{folder}/PG.Ui.dll" Private="false" />
