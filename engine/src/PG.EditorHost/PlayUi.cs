@@ -189,6 +189,32 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         renderer.End(context, target);
     }
 
+    private const string Subtitles = """
+        <style>
+          #pg-subtitles { position: absolute; left: 10%; right: 10%; bottom: 48px; display: flex; flex-direction: column; align-items: center; gap: 4px }
+          #pg-speaker { color: #ffd88a; font-size: 22px; font-weight: bold }
+          #pg-line { color: #ffffff; font-size: 26px; background: rgba(0, 0, 0, 0.5); padding: 8px 18px; border-radius: 10px; text-align: center }
+        </style>
+        <div id="pg-subtitles"><div id="pg-speaker"></div><div id="pg-line"></div></div>
+        """;
+
+    /// <summary>Встроенные субтитры внизу экрана (Timeline): кто говорит и что; alpha 0 — спрятать.</summary>
+    public void Subtitle(string speaker, string text, float alpha)
+    {
+        if (!pages.TryGetValue("", out var page))
+        {
+            if (alpha <= 0) return;
+            pages[""] = page = new Page(new UiDocument(HtmlReader.Read(Subtitles, _ => null), renderer), null);
+        }
+        var root = page.Document.Root;
+        var (who, line) = (root.Find("#pg-speaker"), root.Find("#pg-line"));
+        if (who is null || line is null || root.Find("#pg-subtitles") is not { } box) return;
+        (who.Text, line.Text) = (speaker, text);
+        who.SetStyle("display", speaker.Length > 0 ? "block" : "none");
+        box.SetStyle("opacity", Math.Clamp(alpha, 0, 1).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+        box.SetStyle("display", alpha > 0 && text.Length > 0 ? "flex" : "none");
+    }
+
     public UiElement? Find(string selector) => Documents.Select(d => d.Root.Find(selector)).FirstOrDefault(e => e is not null);
 
     public IEnumerable<UiElement> FindAll(string selector) => Documents.SelectMany(d => d.Root.FindAll(selector));

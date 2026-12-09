@@ -18,6 +18,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     private SceneAnimators? animators;
     private PlayInstances? instances;
     private PlayRenderer? renderer;
+    private Timeline.PlayTimelines? timelines;
     private PlayUi? ui;
     private PG.Rendering.Interface.UiRenderer? uiRenderer;
     private bool uiBusy, cursorFree;
@@ -93,6 +94,12 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         uiRenderer ??= new PG.Rendering.Interface.UiRenderer(GraphicsDevice, EffectSystem, Assets.Picture);
         Ui.CursorFree = false;
         world.Pages = ui = new PlayUi(world, SceneView, Assets, uiRenderer, name => Messages.Send(new { type = "error", key = "play.no_page", text = name }));
+        timelines = preview ? null : new Timeline.PlayTimelines(world, SceneView, Assets,
+        [
+            new Timeline.AnimationTrackPlayer(world, animators, Assets, fields), new Timeline.PropertyTrackPlayer(fields), new Timeline.AudioTrackPlayer(world, SceneView),
+            new Timeline.TextTrackPlayer(ui), new Timeline.EffectTrackPlayer(world), new Timeline.TweenTrackPlayer(world), new Timeline.ActivationTrackPlayer(),
+            new Timeline.SignalTrackPlayer(world),
+        ]);
         cameras = new PlayCameras(world, SceneView, Camera) { Solo = solo };
         if (!cameras.Any && !preview && !Characters.Any(world)) Messages.Send(new { type = "error", key = "play.no_camera" });
         clock.Restart();
@@ -167,6 +174,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
             Profiler.End("navigation", started);
             scenes?.Step();
             lands?.Step();
+            timelines?.Step(delta);
             renderer?.Step();
         }
         cameras?.Listen((float)GraphicsDevice.Presenter.BackBuffer.Width / GraphicsDevice.Presenter.BackBuffer.Height, !preview && !paused, real);

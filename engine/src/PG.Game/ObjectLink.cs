@@ -78,4 +78,7 @@ public readonly struct ObjectLink
 
     /// <summary>Свет объекта: <c>self.Light.Intensity = 3;</c></summary>
     public LightLink Light => LightLink.Of(this);
+
+    /// <summary>Timeline объекта (компонент Director): <c>self.Director.Play();</c></summary>
+    public DirectorLink Director => DirectorLink.Of(this);
 }

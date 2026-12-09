@@ -6,10 +6,19 @@ namespace PG;
 /// <summary>Звук, который попросил код. At — где; null — одинаково слышно везде.</summary>
 public readonly record struct SoundOrder(string Clip, Vector3? At, float Volume, float Pitch, string Group, float MinDistance, float MaxDistance);
 
+/// <summary>
+/// Звук, который должен звучать прямо сейчас (Timeline): с этой секунды файла и с этой громкостью. Его надо называть каждый кадр:
+/// о ком в кадре не сказали, тот замолкает. Key — чей он; Playing — false на паузе.
+/// </summary>
+public readonly record struct TimedSound(string Key, string Clip, float At, float Volume, string Group, Vector3? Position, bool Playing);
+
 /// <summary>Звук мира. Мир о его устройстве ничего не знает.</summary>
 public interface IAudio
 {
     void Play(SoundOrder order);
+
+    /// <summary>Звук Timeline на этот кадр.</summary>
+    void Timed(TimedSound sound);
 
     /// <summary>Сменить музыку; пустое имя — выключить.</summary>
     void Music(string clip, float volume, float fade);

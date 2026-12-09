@@ -58,6 +58,8 @@ public sealed class World : IDisposable
 
     public IRenderControl? Renderer { get; set; }
 
+    public ITimelineControl? Timelines { get; set; }
+
     /// <summary>Система упала: её имя и ошибка. После этого она больше не запускается.</summary>
     public event Action<string, Exception>? Failed;
 

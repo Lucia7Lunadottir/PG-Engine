@@ -457,6 +457,7 @@
  "component.group_hero": "Character",
  "component.group_crowd": "Crowd",
  "component.group_audio": "Audio",
+ "component.group_timeline": "Timeline",
  "component.group_other": "Other",
  "console.collapse": "Collapse",
  "bones.pick": "Choose a bone",

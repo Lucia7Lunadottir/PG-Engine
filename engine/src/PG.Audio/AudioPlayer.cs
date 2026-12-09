@@ -8,7 +8,7 @@ namespace PG.Sounds;
 public readonly record struct Listener(Vector3 Position, Vector3 Right, Entity Self = default);
 
 /// <summary>Звук одного мира: источники на объектах, разовые звуки, музыка и зоны. Зовётся раз в кадр из главного потока.</summary>
-public sealed unsafe class AudioPlayer : IAudio, IDisposable
+public sealed unsafe partial class AudioPlayer : IAudio, IDisposable
 {
     private const int MostShots = 64, MostKept = 128;
 
@@ -87,6 +87,7 @@ public sealed unsafe class AudioPlayer : IAudio, IDisposable
         foreach (var (group, volume) in volumes) mixer.SetVolume(group, volume);
         Sources(now, delta);
         Shots(now, delta);
+        TimedVoices(now, delta);
         Songs(now, delta);
         mixer.Step(delta);
         device.Advance(delta);
@@ -96,7 +97,7 @@ public sealed unsafe class AudioPlayer : IAudio, IDisposable
     private bool Wake()
     {
         if (device is not null) return true;
-        if (asked.IsEmpty && music is null && sources.Count == 0 && !zones.Any) return false;
+        if (asked.IsEmpty && music is null && sources.Count == 0 && !zones.Any && timed.IsEmpty) return false;
         device = new AudioDevice(silent);
         mixer = new Mixer();
         mixer.Use(groups);

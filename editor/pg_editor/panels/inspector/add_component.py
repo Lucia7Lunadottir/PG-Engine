@@ -13,6 +13,7 @@ GROUPS = {
     "hero": ("ThirdPersonMovement", "FirstPersonMovement", "CharacterController", "GravityCharacter", "JumpController", "DashController", "MovementCameraFOV", "Animator", "FootIK", "TwoBoneIK", "ChainIK", "AimIK", "SpringBone", "SpringCollider", "BlendShapes", "Rig", "NavAgent", "NavObstacle", "NavMesh"),
     "crowd": ("Crowd", "VatAnimation"),
     "audio": ("AudioSource", "MusicZone", "ReverbZone"),
+    "timeline": ("Director",),
     "interface": ("UiDocument", "Canvas", "CanvasGroup", "Image", "Text", "Button", "Slider", "Toggle", "InputField", "Dropdown", "ScrollRect", "Mask", "HorizontalLayoutGroup", "VerticalLayoutGroup", "GridLayoutGroup", "ContentSizeFitter", "LayoutElement", "Shadow", "Outline", "RectTransform", "LocalizeText", "LocalizeImage", "LanguageList", "LanguageOnly"),
 }
 

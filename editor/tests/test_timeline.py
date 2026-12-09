@@ -1,0 +1,110 @@
+"""Timeline в игре: Director, дорожки и API кода (engine/src/PG.EditorHost/Timeline, engine/src/PG.Core/Timeline)."""
+import json
+
+from PyQt6.QtGui import QColor
+
+from pg_editor.core import presets
+from test_engine import built, wait                              # noqa: F401
+from test_play import errors, game, play                         # noqa: F401
+
+WATCH = """
+public partial struct Watch : IComponent
+{
+    int n;
+
+    void Update(ObjectLink self, in Transform transform)
+    {
+        n++;
+        if (n == 30 || n == 200) Console.WriteLine($"AT {n} {transform.Position.Y:0.0} {self.Director.IsPlaying} {self.Director.Time > 0}".Replace(',', '.'));
+    }
+
+    public void Ring(string word) => Console.WriteLine("SIGNAL " + word);
+}
+"""
+
+
+def cut(box):
+    return {"format": 1, "length": 30, "tracks": [
+        {"id": "move", "type": "Tween", "target": box, "clips": [{"start": .5, "length": 1, "ease": "OutBack", "to": {"position": [0, 5, 0]}}]},
+        {"id": "say", "type": "Text", "clips": [{"start": 0, "length": 30, "speaker": "Пони", "text": "Привет"}]},
+        {"id": "ring", "type": "Signal", "signals": [{"time": 1, "target": box, "method": "Watch.Ring", "argument": "dong"}]},
+    ]}
+
+
+def bottom_white(win):
+    image = win.game_view.image
+    h, w = image.height(), image.width()
+    return sum(1 for x in range(0, w, 2) for y in range(int(h * .75), h, 2) if min(QColor(image.pixel(x, y)).getRgb()[:3]) > 235)
+
+
+@built
+def test_director_plays_tween_subtitles_and_signals(game, tmp_path):     # noqa: F811
+    win, doc = game, game.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Watch.cs").write_text(WATCH)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    box = presets.create(doc, "cube")
+    win.inspector.add_component("Watch")
+    (tmp_path / "Cut.pgtimeline").write_text(json.dumps(cut(box)))
+    win.inspector.add_component("Director")
+    doc.patch("x", "scene", box, ["components", "Director", "Timeline"], "Cut.pgtimeline")
+    play(win)
+    wait(lambda: any(t.startswith("AT 200") for _l, t in win.lines), 30000)
+    said = [t for _l, t in win.lines]
+    early = next(t for t in said if t.startswith("AT 30"))
+    late = next(t for t in said if t.startswith("AT 200"))
+    assert early.split()[3:] == ["True", "True"], early                 # идёт сам (PlayOnAwake), время бежит
+    assert float(late.split()[2]) > 4.5 and late.split()[3] == "True", late     # куб приехал наверх, Timeline ещё идёт
+    assert said.count("SIGNAL dong") == 1, said
+    assert bottom_white(win) > 20 and not errors(win), errors(win)      # субтитры внизу
+
+
+REMOTE = """
+public partial struct Remote : IComponent
+{
+    int n;
+
+    void Update(ObjectLink self)
+    {
+        n++;
+        if (n == 20) self.Director.Pause();
+        if (n == 60) Console.WriteLine($"PAUSED {self.Director.IsPlaying} {self.Director.Time < 1}");
+        if (n == 61) self.Director.Time = 3;
+        if (n == 80) Console.WriteLine($"SOUGHT {self.Director.Time >= 3}");
+    }
+}
+"""
+
+
+def brightness(win):
+    image = win.game_view.image
+    return sum(QColor(image.pixel(x, y)).lightness() for x in range(0, image.width(), 8) for y in range(0, image.height(), 8))
+
+
+@built
+def test_activation_property_and_control_from_code(game, tmp_path):        # noqa: F811
+    win, doc = game, game.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Remote.cs").write_text(REMOTE)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    sun = next(i for i, e in doc.data["scene"].items() if "Light" in e["components"])
+    ball = presets.create(doc, "sphere")
+    holder = presets.create(doc, "empty")
+    win.inspector.add_component("Remote")
+    win.inspector.add_component("Director")
+    (tmp_path / "Dark.pgtimeline").write_text(json.dumps({"format": 1, "length": 10, "tracks": [
+        {"id": "dim", "type": "Property", "target": sun, "field": "Light.Intensity", "keys": [{"time": 0, "value": 0, "ease": "Step"}]},
+        {"id": "hide", "type": "Activation", "target": ball, "clips": [{"start": 5, "length": 1}]}]}))
+    doc.patch("x", "scene", holder, ["components", "Director", "Timeline"], "Dark.pgtimeline")
+    play(win)
+    wait(lambda: any(t.startswith("SOUGHT") for _l, t in win.lines), 30000)
+    said = [t for _l, t in win.lines]
+    assert "PAUSED False True" in said and "SOUGHT True" in said, said[-6:]
+    dark = brightness(win)
+    win.play.stop()
+    doc.patch("x", "scene", holder, ["components", "Director", "Timeline"], "")
+    play(win)
+    wait(lambda: any(t.startswith("SOUGHT") for _l, t in win.lines[len(said):]), 30000)
+    assert brightness(win) > dark * 1.1 and not errors(win), (dark, brightness(win), errors(win))      # с Timeline солнце погашено

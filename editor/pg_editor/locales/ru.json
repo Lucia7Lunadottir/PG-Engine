@@ -457,6 +457,7 @@
  "component.group_hero": "Персонаж",
  "component.group_crowd": "Толпа",
  "component.group_audio": "Звук",
+ "component.group_timeline": "Timeline",
  "component.group_other": "Прочее",
  "console.collapse": "Сложить",
  "bones.pick": "Выбери кость",

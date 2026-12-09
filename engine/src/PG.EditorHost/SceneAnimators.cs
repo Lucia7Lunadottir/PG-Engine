@@ -127,6 +127,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     /// <summary>Дверь, лифт, монетка: костей нет, движется сам объект.</summary>
     private void MoveObject(Actor actor, float delta)
     {
+        if (takeovers.ContainsKey(actor.Id)) return;         // двигает Timeline
         Choose(actor, actor.Entity, delta);
         if (actor.Settings.ClipFor(actor.Activity) is not { } name || assets.Clip(name) is not { } clip) return;
         bool action = actor.Activity >= Activity.Action1;
@@ -148,8 +149,26 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     /// <summary>За кем следит окно «Аниматор».</summary>
     public ControllerPlayer? Watch(string id) => actors.GetValueOrDefault(id)?.Controller?.Player;
 
+    private readonly Dictionary<string, MixLayer> takeovers = [];
+
+    /// <summary>Timeline ведёт этого персонажа: позу решают клипы его дорожки с весами. null — отпустить.</summary>
+    public void Override(string id, MixLayer? layer)
+    {
+        if (layer is null) takeovers.Remove(id);
+        else takeovers[id] = layer;
+    }
+
+    public bool Overridden(string id) => takeovers.ContainsKey(id);
+
     private void Play(Actor actor, float delta)
     {
+        if (takeovers.TryGetValue(actor.Id, out var layer))
+        {
+            if (actor.Bones.Length != actor.Pose!.Bank.Bones) actor.Bones = new Matrix4x4[actor.Pose.Bank.Bones];
+            actor.Pose.Bank.Rig.Mix([layer], actor.Bones, Correction(actor, delta));        // персонажи считаются в нескольких потоках: массив у каждого свой
+            actor.Pose.ShowMixed(actor.Bones);
+            return;
+        }
         if (actor.Controller is { } controller)
         {
             var parameters = actor.Entity.GetComponent<Animator>().Parameters;
