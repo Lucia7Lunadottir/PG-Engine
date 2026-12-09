@@ -25,9 +25,14 @@ public sealed class SectionPage : VisualElement
             Add(new HelpBox(EditorWords.Of("inspector.empty"), HelpBoxMessageType.Info));
             return;
         }
+        var head = new Row();
+        head.AddToClassList("pg-pair");
         var title = new Label(ids.Length > 1 ? EditorWords.Of("inspector.many", ids.Length) : ids[^1]);
         title.AddToClassList("pg-group");
-        Add(title);
+        title.style.flexGrow = 1;
+        head.Add(title);
+        head.Add(InspectorWindow.LockButton(what.TryGetProperty("locked", out var l) && l.ValueKind == JsonValueKind.True));
+        Add(head);
         Bindings.Watch(this, Load);                     // первым: поля ниже читают уже свежую запись
         Load();
         var owner = new SceneObject("");                // ссылки на объекты сцены здесь не про объект: списки — общие
@@ -52,6 +57,7 @@ public sealed class SectionPage : VisualElement
             }
             Add(card);
         }
+        if (section == "models" && ids.Length == 1) Add(new ModelContents(ids[0]));
     }
 
     private void Load()

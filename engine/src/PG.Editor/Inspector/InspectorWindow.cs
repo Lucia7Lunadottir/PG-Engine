@@ -102,12 +102,29 @@ public sealed class InspectorWindow : EditorWindow
             many.AddToClassList("pg-group");
             root.Add(many);
         }
-        root.Add(Head(targets));
+        bool locked = what is { } w && w.TryGetProperty("locked", out var l) && l.ValueKind == JsonValueKind.True;
+        root.Add(Head(targets, locked));
+        if (targets.Any(t => t.IsFolder)) return;      // папка: только имя, как у старых «Свойств»
         root.Add(new LayerRow(targets));
+        if (targets.Count == 1) root.Add(new PrefabBar(shown));
         foreach (var component in Common(targets)) root.Add(Card(targets, component));
         if (targets.Count == 1 && shown.Components.Contains("MeshRenderer")) root.Add(new ObjectMaterials(shown));    // несколько — материалы могут быть разные
         root.Add(new AddComponentPanel(targets));
         Reveal();
+    }
+
+    /// <summary>Замок, как в Unity: «Свойства» не переключаются, что бы ни выделили. Тот же замок, что у старых.</summary>
+    internal static Button LockButton(bool locked)
+    {
+        Button? button = null;
+        button = new Button(() =>
+        {
+            locked = !locked;
+            button!.text = locked ? "🔒" : "🔓";
+            ExtensionHost.Current.Bridge.Call("inspector_lock", new() { ["on"] = locked });
+        }) { text = locked ? "🔒" : "🔓", tooltip = EditorWords.Of("inspector.lock") };
+        button.AddToClassList("pg-lock");
+        return button;
     }
 
     /// <summary>Компоненты, которые есть у всех выделенных, в порядке последнего — как в Unity.</summary>
@@ -119,7 +136,7 @@ public sealed class InspectorWindow : EditorWindow
     }
 
     /// <summary>Галочка «включён» и имя, как вверху «Свойств» в Unity. Несколько выделенных — «—», где разное; правка — всем.</summary>
-    private static VisualElement Head(IReadOnlyList<SceneObject> all)
+    private static VisualElement Head(IReadOnlyList<SceneObject> all, bool locked)
     {
         var target = all[^1];
         var row = new Row();
@@ -131,6 +148,7 @@ public sealed class InspectorWindow : EditorWindow
         name.RegisterValueChangedCallback(e => { foreach (var t in all) t.Name = e.newValue; });
         row.Add(on);
         row.Add(name);
+        row.Add(LockButton(locked));
         void Load()                                     // переименовали или выключили в другом месте
         {
             on.SetValueWithoutNotify(target.Active);
@@ -174,6 +192,7 @@ public sealed class InspectorWindow : EditorWindow
             into.Add(element);
             rows.Add((element, field, component));
         }
+        if (all.Count == 1 && component == "VisualEffect") card.Add(new GraphValues(target));                     // числа, что отдал VFX Graph
         if (all.Count == 1 && ExtensionHost.Current.EditorFor(component, target) is { } extra) card.Add(extra);     // [CustomEditor] из расширений
         return shell;
     }

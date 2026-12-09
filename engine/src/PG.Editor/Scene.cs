@@ -90,6 +90,9 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
         set => Call("rename", ("name", value));
     }
 
+    /// <summary>Папка в иерархии: у неё нет компонентов, только имя и вложенные объекты.</summary>
+    public bool IsFolder => Data.TryGetProperty("folder", out var f) && f.ValueKind == JsonValueKind.True;
+
     /// <summary>Слой объекта, как gameObject.layer в Unity (здесь — по имени).</summary>
     public string Layer
     {

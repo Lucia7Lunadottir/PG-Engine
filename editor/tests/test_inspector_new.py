@@ -601,3 +601,88 @@ def test_files_from_the_project_are_shown_too(game):           # noqa: F811
     press(win, where(win, "Своя петля"))
     wait(lambda: asset_meta.read(tone).get("loop_end") == 2.0, 20000)
     assert not errors(win), errors(win)
+
+
+@built
+def test_lock_folder_and_prefab_like_the_old_inspector(game):   # noqa: F811
+    """Замок держит показанное; у папки — только имя; у копии префаба — строка префаба, «Вернуть» откатывает правку."""
+    from pg_editor.core import scene_ops
+    from test_tools import place
+    win = game
+    win.told = []
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 1000)
+    dock.show()
+    root = place(win, "cube", 0, .5, 0)
+    win.doc.select("scene", [root])
+    win.workspace.create_prefab()
+    color = lambda: win.doc.data["scene"][root]["components"]["MeshRenderer"]["Color"]       # noqa: E731
+    first = color()
+    win.doc.patch("x", "scene", root, ["components", "MeshRenderer", "Color"], "#010203")
+    win.doc.select("scene", [root])
+    wait(lambda: any(x.startswith("◆ ") and "изменён" in x for x in texts(win)), 20000)
+    pause(300)
+    press(win, where(win, "Вернуть как в префабе"))
+    wait(lambda: color() == first, 20000)
+    wait(lambda: not win.extensions.busy)
+    press(win, where(win, "🔓"))                                # закрепить на кубе
+    wait(lambda: win.inspector.locked is not None, 20000)
+    lamp = presets.create(win.doc, "lamp")
+    win.doc.select("scene", [lamp])
+    pause(1000)
+    assert "▾ Light" not in texts(win) and "▾ Mesh Renderer" in texts(win)
+    press(win, where(win, "🔒"))
+    wait(lambda: win.inspector.locked is None, 20000)
+    win.doc.select("scene", [lamp])
+    wait(lambda: "▾ Light" in texts(win), 20000)
+    folder = scene_ops.create_folder(win.doc, "Папка")
+    win.doc.select("scene", [folder])
+    wait(lambda: "Папка" in texts(win) and "▾ Transform" not in texts(win), 20000)
+    assert "Слой" not in texts(win) and "＋ Добавить компонент" not in texts(win)
+    assert not errors(win), errors(win)
+
+
+@built
+def test_vfx_graph_values_in_the_card(game):                    # noqa: F811
+    """Числа, что VFX Graph отдаёт объекту (узлы с именем), — раздел Values в карточке VisualEffect, как у старых «Свойств»."""
+    from pg_editor.core import schema
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 1400)
+    dock.show()
+    schema.EFFECTS["Spark.pgvfx"] = (schema.Field("Power", "float", 1.0),)
+    try:
+        item = presets.create(win.doc, "vfx")
+        win.doc.patch("x", "scene", item, ["components", "VisualEffect", "Graph"], "Spark.pgvfx")
+        win.doc.select("scene", [item])
+        wait(lambda: "▾ Values" in texts(win) and "Power" in texts(win), 20000)
+        pause(300)
+        type_into(win, "Power", "5")
+        wait(lambda: win.doc.data["scene"][item]["components"]["VisualEffect"].get("Values", {}).get("Power") == 5, 20000)
+    finally:
+        schema.EFFECTS.pop("Spark.pgvfx", None)
+    assert not errors(win), errors(win)
+
+
+@blender
+@built
+def test_model_shows_what_is_inside(game, painted_glb):         # noqa: F811
+    """Модель из «Проекта»: её настройки и что внутри — сетки, материалы (щелчок открывает материал)."""
+    import shutil
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 1400)
+    dock.show()
+    home = Path(win.workspace.project)
+    (home / "Models").mkdir(exist_ok=True)
+    model = Path(shutil.copy(painted_glb, home / "Models/Pony.glb"))
+    win.assets.open_settings(model)
+    wait(lambda: "▾ Материалы · 2" in texts(win), 30000)
+    assert any(x.startswith("▾ Сетки") for x in texts(win)) and "Body" in texts(win) and "Skin" in texts(win)
+    assert not errors(win), errors(win)

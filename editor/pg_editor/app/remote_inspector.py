@@ -2,7 +2,8 @@
 якоря, материалы на объекте, слой и теги. Правки — через документ, поэтому отменяются обычным Ctrl+Z."""
 from PyQt6.QtGui import QGuiApplication
 
-from ..core import component_ops, layers, rects, schema, several
+from ..core import component_ops, layers, prefabs, rects, schema, several
+from ..kit import tr
 from ..core.document import replaced
 from ..panels.inspector.sources import SOURCES
 from .remote_base import RemoteError, command, edit
@@ -24,10 +25,40 @@ class InspectorCommands:
         records = self.doc.data[section]
         ids = [i for i in (panel.locked[1] if panel.locked else self.doc.selection[section]) if i in records]
         if section == "scene":
-            return {"kind": "scene", "ids": ids}
+            return {"kind": "scene", "ids": ids, "locked": panel.locked is not None}
         groups = SOURCES[section].groups([records[i] for i in ids]) if ids else ()
-        return {"kind": "section", "section": section, "ids": ids,
+        return {"kind": "section", "section": section, "ids": ids, "locked": panel.locked is not None,
                 "groups": [{"title": g.title, "path": list(g.path), "fields": schema.plain({g.title: g.fields})[g.title]} for g in groups]}
+
+    @command
+    def inspector_lock(self, on):
+        """Lock the Inspector on what it shows now (the lock button): selecting something else no longer changes it."""
+        self.window.inspector.lock(bool(on))
+
+    @command
+    def prefab_state(self, id):
+        """Whose copy the entity is: {name, modified}, or none."""
+        instance = prefabs.find(self.doc, id)
+        if instance is None:
+            return None
+        return {"name": instance.path.rsplit("/", 1)[-1].removesuffix(".pgprefab"), "modified": instance.is_modified()}
+
+    @edit
+    def prefab_action(self, id, what):
+        """Apply the copy's changes to its prefab, or revert them (apply / revert)."""
+        if what not in ("apply", "revert"):
+            raise RemoteError("what is apply or revert")
+        try:
+            getattr(prefabs, what)(self.doc, id)
+        except prefabs.PrefabError as error:
+            raise RemoteError(str(tr(str(error)))) from error
+
+    @command
+    def graph_values(self, id):
+        """Numbers a VFX Graph gives the entity (its named nodes): fields like a component's, or none."""
+        effect = self._entity(id)["components"].get("VisualEffect")
+        fields = schema.EFFECTS.get(effect.get("Graph", "")) if effect else None
+        return schema.plain({"Values": fields})["Values"] if fields else []
 
     @command
     def section_get(self, section, id):

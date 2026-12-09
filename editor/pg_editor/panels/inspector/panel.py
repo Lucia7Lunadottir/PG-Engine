@@ -210,6 +210,7 @@ class InspectorPanel(QScrollArea):
         self.locked = (self.section, list(self.ids)) if on and self.ids else None
         self.signature = None
         self.refresh()
+        self.showing_changed.emit()
 
     def _card(self, group):
         card, ids = CARDS.get(group.title, ComponentCard)(group, self, group.title in self.folded), list(self.ids)

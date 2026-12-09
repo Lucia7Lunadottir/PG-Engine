@@ -2,6 +2,7 @@
 Звук играет тот же плеер редактора, что и у старых «Свойств»: послушать можно только одно сразу."""
 from pathlib import Path
 
+from ..core import glb
 from .remote_base import RemoteError, command
 
 
@@ -35,3 +36,22 @@ class FileCommands:
     def sound_loop(self, path, start, end):
         """Keep loop marks in the file's passport: start and end seconds; zeros — no loop."""
         self.window.sound.set_loop(self._file(path), float(start), float(end))
+
+    @command
+    def open_asset(self, path):
+        """Show a project file's settings in the Inspector (a material, a model…), as clicking it in the Project does."""
+        self.window.assets.open_settings(Path(self.window.workspace.project or ".") / path)
+
+    @command
+    def model_contents(self, id):
+        """What is inside a model (a record of the models section): meshes with triangles, materials with their files, clips, shapes, bones."""
+        record = self.doc.data["models"].get(id)
+        if record is None or not self.window.workspace.project:
+            raise RemoteError(f"no model {id}")
+        try:
+            inside = glb.contents(Path(self.window.workspace.project) / id)
+        except (OSError, ValueError) as error:
+            raise RemoteError(str(error)) from error
+        links = record.get("Materials", {})
+        return {"meshes": [[n, c] for n, c in inside["meshes"].items()], "materials": [[n, links.get(n, "")] for n in inside["materials"]],
+                "clips": inside["clips"], "shapes": inside["shapes"], "bones": inside["bones"]}
