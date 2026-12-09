@@ -1,0 +1,89 @@
+"""Материалы из кода игры: Renderer.Set и Renderer.SetMaterial (engine/src/PG.Game/Renderer.cs)."""
+import json
+
+from PyQt6.QtGui import QColor
+
+from pg_editor.core import presets
+from test_engine import built, wait                              # noqa: F401
+from test_play import errors, game, play                         # noqa: F401
+
+CODE = """
+public partial struct Paint : IComponent
+{
+    public ObjectLink Left, Right;
+    int n;
+
+    void Update()
+    {
+        n++;
+        if (n == 40) Renderer.Set(Left, "Color", new Vector3(1, 0, 0));
+        if (n == 140) { Renderer.Set(Left, "Emission", new Vector3(1, 0, 0)); Renderer.Set(Left, "EmissionPower", 2); Renderer.SetMaterial(Right, "Blue.pgmat"); }
+        if (n == 20 || n == 120 || n == 240) Console.WriteLine("AT " + n);
+    }
+}
+"""
+
+
+def colors(win):
+    """Сколько красных и синих точек слева и справа."""
+    image = win.game_view.image
+    found = {"left red": 0, "right red": 0, "left blue": 0, "right blue": 0}
+    for x in range(0, image.width(), 4):
+        for y in range(0, image.height(), 4):
+            c = QColor(image.pixel(x, y))
+            side = "left" if x < image.width() / 2 else "right"
+            if c.red() > 80 and c.red() > 2 * max(c.green(), c.blue()):
+                found[f"{side} red"] += 1
+            if c.blue() > 80 and c.blue() > 2 * max(c.green(), c.red()):
+                found[f"{side} blue"] += 1
+    return found
+
+
+@built
+def test_code_paints_one_object_not_its_material(game, tmp_path):     # noqa: F811
+    win, doc = game, game.doc
+    for i in [i for i, e in doc.data["scene"].items() if e["name"] == "Pony"]:
+        doc.edit("x", "scene", {i: None})
+    (tmp_path / "Gray.pgmat").write_text(json.dumps({"Color": "#808080"}))
+    (tmp_path / "Blue.pgmat").write_text(json.dumps({"Color": "#2040ff"}))
+    camera = next(i for i, e in doc.data["scene"].items() if "Camera" in e["components"])
+    doc.patch("x", "scene", camera, ["components", "Transform"], {"Position": [0, 1.5, 6], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]})
+    sides = []
+    for x in (-1.3, 1.3):
+        cube = presets.create(doc, "cube")
+        doc.patch("x", "scene", cube, ["components", "Transform"], {"Position": [x, 1.5, 0], "Rotation": [0, 0, 0], "Scale": [2, 2, 2]})
+        doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Gray.pgmat")
+        sides.append(cube)
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Paint.cs").write_text(CODE)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    presets.create(doc, "empty")
+    win.inspector.add_component("Paint")
+    holder = doc.selection["scene"][0]
+    doc.patch("x", "scene", holder, ["components", "Paint", "Left"], sides[0])
+    doc.patch("x", "scene", holder, ["components", "Paint", "Right"], sides[1])
+    play(win)
+    wait(lambda: any(t == "AT 20" for _l, t in win.lines), 20000)
+    before = colors(win)
+    assert before["left red"] == before["right red"] == 0, before
+    wait(lambda: any(t == "AT 120" for _l, t in win.lines), 20000)
+    painted = colors(win)
+    assert painted["left red"] > 30 and painted["right red"] == 0, painted        # второй куб с тем же материалом не покраснел
+    wait(lambda: any(t == "AT 240" for _l, t in win.lines), 20000)
+    last = colors(win)
+    assert last["right blue"] > 30 and last["left red"] > 30 and not errors(win), (last, errors(win))
+
+
+@built
+def test_unknown_field_is_a_clear_error(game, tmp_path):        # noqa: F811
+    win, doc = game, game.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Bad.cs").write_text('public partial struct Bad : IComponent { int n; void Update() { if (++n == 5) Renderer.Set(default, "Colour", 1); } }')
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    presets.create(doc, "empty")
+    win.inspector.add_component("Bad")
+    play(win)
+    wait(lambda: errors(win), 20000)
+    assert any("Colour" in str(e) for e in errors(win)), errors(win)

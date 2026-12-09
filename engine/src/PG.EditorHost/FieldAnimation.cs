@@ -15,6 +15,7 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
 
     private readonly Dictionary<(string Id, string Target), Vector3> last = [];
     private readonly Dictionary<string, EntityRecord> before = [];
+    private readonly Dictionary<string, Dictionary<string, Vector3>> fromCode = [];
 
     /// <summary>Поле такого компонента изменилось.</summary>
     public event Action<string>? Changed;
@@ -24,7 +25,9 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
     {
         if (clip.Fields.Count == 0 || !view.Records.All.TryGetValue(id, out var record)) return;
         before.TryAdd(id, record);
-        var changed = OwnMaterial(id, clip, record);
+        var animated = clip.Fields.Keys.Where(k => k.IndexOf('.') is > 0 and var d && IsMaterial(record, k[..d], k[(d + 1)..])).Select(k => k[(k.IndexOf('.') + 1)..]);
+        var mine = fromCode.TryGetValue(id, out var coded) ? coded.Keys : Enumerable.Empty<string>();     // поля, которые меняет код, тоже остаются живыми
+        var changed = OwnMaterial(id, animated.Concat(mine).Distinct(), record);
         foreach (var (target, frames) in clip.Fields)
         {
             float at = Math.Clamp(part, 0, 1) * (frames.Length - 1);
@@ -46,10 +49,42 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
         foreach (var target in clip.Fields.Keys) Changed?.Invoke(target.Split('.')[0]);
     }
 
+    /// <summary>Код игры меняет поле материала объекта (Renderer.Set). Значения помнятся: новый личный материал получает их все.</summary>
+    public void SetFromCode(string id, string field, Vector3 value)
+    {
+        if (!view.Records.All.TryGetValue(id, out var record)) return;
+        if (!fromCode.TryGetValue(id, out var mine)) fromCode[id] = mine = [];
+        mine[field] = value;
+        before.TryAdd(id, record);
+        if (OwnMaterial(id, mine.Keys.Concat(Animated(record)).Distinct(), record) is { } changed)
+        {
+            view.Change(id, changed);
+            foreach (var (name, v) in mine) materials.Set(id, name, v);      // материал новый: в нём только то, что в файле
+        }
+        else materials.Set(id, field, value);
+    }
+
+    /// <summary>Код игры надел другой материал: личные правки пропадают, как в Unity.</summary>
+    public void SetMaterialFromCode(string id, string material)
+    {
+        if (!view.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue(Mesh, out var json)) return;
+        before.TryAdd(id, record);
+        fromCode.Remove(id);
+        var node = JsonObject.Create(json)!;
+        node["Material"] = material;
+        node.Remove(MeshView.Instance);
+        node.Remove(MeshView.AnimatedFields);
+        view.Change(id, With(record, Mesh, node));
+    }
+
+    private static string[] Animated(EntityRecord record) =>
+        record.Components.TryGetValue(Mesh, out var json) && new ComponentReader(json).Text(MeshView.AnimatedFields, "") is { Length: > 0 } fields ? fields.Split(',') : [];
+
     /// <summary>Объект поправили в редакторе: прежняя запись больше не нужна.</summary>
     public void Forget(string id)
     {
         before.Remove(id);
+        fromCode.Remove(id);
         foreach (var key in last.Keys.Where(k => k.Id == id).ToList()) last.Remove(key);
     }
 
@@ -65,9 +100,9 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
         || component == Mesh && field is "Color" or "Metallic" or "Roughness" && record.Components.TryGetValue(Mesh, out var json) && new ComponentReader(json).Text("Material", "").Length == 0;
 
     /// <summary>Материал обычно общий на всех; анимированному объекту нужен свой. null — он уже есть или не нужен.</summary>
-    private static EntityRecord? OwnMaterial(string id, Clip clip, EntityRecord record)
+    private static EntityRecord? OwnMaterial(string id, IEnumerable<string> wanted, EntityRecord record)
     {
-        var fields = string.Join(',', clip.Fields.Keys.Where(k => k.IndexOf('.') is > 0 and var d && IsMaterial(record, k[..d], k[(d + 1)..])).Select(k => k[(k.IndexOf('.') + 1)..]));
+        var fields = string.Join(',', wanted.Order(StringComparer.Ordinal));
         if (fields.Length == 0 || !record.Components.TryGetValue(Mesh, out var json)) return null;
         var c = new ComponentReader(json);
         if (c.Text(MeshView.Instance, "") == id && c.Text(MeshView.AnimatedFields, "") == fields) return null;

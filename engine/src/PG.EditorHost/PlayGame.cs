@@ -17,6 +17,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     private ScenePhysics? physics;
     private SceneAnimators? animators;
     private PlayInstances? instances;
+    private PlayRenderer? renderer;
     private PlayUi? ui;
     private PG.Rendering.Interface.UiRenderer? uiRenderer;
     private bool uiBusy, cursorFree;
@@ -79,6 +80,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         }
         var fields = new FieldAnimation(SceneView, Assets.Materials.Animated, world);
         fields.Changed += component => camerasMoved |= component == "VirtualCamera";
+        renderer = preview ? null : new PlayRenderer(world, fields);
         animators = new SceneAnimators(world, SceneView, Assets, preview ? null : code, fields);
         animators.Failed += (name, e) => Messages.Send(new { type = "error", text = $"{name}: {e.Message}\n{UserLines(e)}" });
         if (!preview) animators.Problem += (key, file) => Messages.Send(new { type = "error", key, text = file });
@@ -162,6 +164,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
             Profiler.End("navigation", started);
             scenes?.Step();
             lands?.Step();
+            renderer?.Step();
         }
         cameras?.Listen((float)GraphicsDevice.Presenter.BackBuffer.Width / GraphicsDevice.Presenter.BackBuffer.Height, !preview && !paused, delta);
         if (!paused || preview) ui?.Step(passed);

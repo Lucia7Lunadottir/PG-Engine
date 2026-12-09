@@ -56,6 +56,8 @@ public sealed class World : IDisposable
 
     public IVfxControl? Vfx { get; set; }
 
+    public IRenderControl? Renderer { get; set; }
+
     /// <summary>Система упала: её имя и ошибка. После этого она больше не запускается.</summary>
     public event Action<string, Exception>? Failed;
 
