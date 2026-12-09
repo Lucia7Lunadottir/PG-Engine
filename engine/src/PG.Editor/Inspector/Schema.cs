@@ -65,6 +65,9 @@ public static partial class Schema
         changed?.Invoke();
     }
 
+    /// <summary>Описание одного поля, как его присылает редактор (поля материала приходят отдельно от компонентов).</summary>
+    internal static SchemaField Parse(JsonElement f) => Field(f);
+
     private static SchemaField Field(JsonElement f)
     {
         float Number(string name, float usual) => f.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : usual;

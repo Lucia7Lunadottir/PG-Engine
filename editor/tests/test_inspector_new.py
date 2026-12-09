@@ -362,3 +362,37 @@ def test_rect_transform_card_like_unity(game):                  # noqa: F811
     wait(lambda: rect()["AnchorMin"] == [0.0, 0.0] and rect()["AnchorMax"] == [1.0, 1.0], 20000)
     wait(lambda: "Left" in texts(win) and "Bottom" in texts(win), 20000)
     assert not errors(win), errors(win)
+
+
+@built
+def test_material_is_edited_right_on_the_object(game):          # noqa: F811
+    """Материал объекта — прямо в его «Свойствах»: правка меняет сам материал, Ctrl+Z возвращает; испорченный файл не ломает окно."""
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 1600)
+    dock.show()
+    (Path(win.workspace.project) / "Red.pgmat").write_text('{"Color": "#ff0000", "Roughness": 0.5}')
+    cube = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Red.pgmat")
+    win.doc.select("scene", [cube])
+    wait(lambda: "▾ Материал: Red" in texts(win) and "Roughness" in texts(win), 20000)
+    pause(300)
+    view = win.extensions.windows.views[VIEW]
+    x, y, w, h = where(win, "Roughness")
+    fx, fy, fw, fh = min((d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 27) < 2
+                          and abs(d["box"][1] + 13 - y - h) < 8 and d["box"][0] > x), key=lambda b: b[0])
+    click(view, fx + fw / 2, fy + fh / 2)
+    for key in ("End",) + ("Backspace",) * 6:
+        view.said.emit({"type": "key", "key": key})
+    view.said.emit({"type": "text", "text": "0.1"})
+    rough = lambda: win.doc.data["materials"]["Red.pgmat"]["Roughness"]          # noqa: E731
+    wait(lambda: rough() == .1, 20000)
+    wait(lambda: not win.extensions.busy)
+    win.doc.undo.undo()
+    assert rough() == .5                                         # напечатанное «0.1» — одна отмена
+    (Path(win.workspace.project) / "Bad.pgmat").write_text("junk")
+    win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Bad.pgmat")
+    wait(lambda: "▾ Материал: Red" not in texts(win), 20000)
+    assert not errors(win), errors(win)

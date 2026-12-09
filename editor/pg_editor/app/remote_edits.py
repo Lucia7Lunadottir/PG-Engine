@@ -1,5 +1,6 @@
 """Команды пульта, которые меняют сцену. Все идут через документ: отменяются Ctrl+Z."""
 from ..core import component_ops, presets, rects, scene_ops, schema
+from ..core.document import replaced
 from .remote_base import RemoteError, command, edit
 
 
@@ -66,6 +67,14 @@ class EditCommands:
         parent = scene[id]["parent"]
         around = rects.box_of(scene, parent) if parent in scene else (0, 0, 1920, 1080)
         self.doc.patch("ui.anchors", "scene", id, ["components", rects.RECT], rects.anchored(rect, across, down, around, bool(snap)))
+
+    @edit
+    def set_material(self, key, path, value, merge=None):
+        """Change one value of a material file (path inside it, like ["Values", "Tint"]); merge — same tag in a row is one undo."""
+        record = self.doc.data["materials"].get(key)
+        if record is None:
+            raise RemoteError(f"material {key} is not open")
+        self.doc.edit(f"change {path[-1]}", "materials", {key: replaced(record, tuple(path), value)}, ("remote", str(merge)) if merge else None)
 
     @edit
     def add_component(self, id, component):

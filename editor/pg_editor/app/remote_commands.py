@@ -7,7 +7,8 @@ from pathlib import Path
 import tempfile
 import uuid
 
-from ..core import field_choices, presets, schema
+from ..core import field_choices, mesh_materials, presets, schema
+from ..panels.inspector.sources import SOURCES
 from ..panels.console.panel import log
 from .remote_base import COMMANDS, RemoteError, command
 from .remote_edits import EditCommands
@@ -76,6 +77,29 @@ class RemoteCommands(EditCommands):
         if not full.is_file():
             raise RemoteError(f"no file {path}")
         self.window.sound.listen(str(full))
+
+    @command
+    def materials_of(self, id):
+        """Materials the entity uses, read into the document: [{key, title, groups: [{title, path, fields}]}] — to edit them right on the object."""
+        item = self.doc.data["scene"].get(id)
+        mesh, project = (item or {"components": {}})["components"].get("MeshRenderer"), self.window.workspace.project
+        result = []
+        for key in mesh_materials.used(self.doc, project, mesh) if mesh and project else ():
+            try:
+                key = self.window.assets.files.open(self.doc, Path(project) / key)
+            except (OSError, ValueError):
+                continue                    # испорченный файл: о нём скажут, когда его откроют
+            groups = SOURCES["materials"].groups([self.doc.data["materials"][key]])
+            result.append({"key": key, "title": Path(key).stem,
+                           "groups": [{"title": g.title, "path": list(g.path), "fields": schema.plain({g.title: g.fields})[g.title]} for g in groups]})
+        return result
+
+    @command
+    def get_material(self, key):
+        """A material's values, as edited right now."""
+        if key not in self.doc.data["materials"]:
+            raise RemoteError(f"material {key} is not open")
+        return self.doc.data["materials"][key]
 
     @command
     def presets(self):
