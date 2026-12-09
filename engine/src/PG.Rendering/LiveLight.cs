@@ -39,10 +39,14 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
     private const int GroupSize = 64, MostLamps = 32, LampRows = 3, VolumeRows = 3;
     private const int MostMovers = 16, MoversAt = MostLamps * LampRows + Cascades.Levels * VolumeRows;
     private const int NumbersPerBox = 12;                        // шесть граней; у каждой — свет и кадр, когда он посчитан
+    private const int QuickRemember = 2;                         // редактор: грани обновляют отскоки чаще — свет досчитывается за секунды
     private const int Remember = 16;                             // столько кадров грань верит отскокам, если лампы не менялись
     // сколько нового берём за раз: меньше — ровнее, больше — быстрее. Пока что-то меняется — Fresh, дальше всё меньше, до Calm: иначе свет дрожал бы
     private const float Fresh = .15f, Calm = .005f, Slowing = 3f, QuickFresh = .3f;
-    private const int QuickRounds = 12, CalmRounds = 40, AfterMove = 3, QuickFrames = 2, QuickFramesFar = 16;         // редактор: сколько раз обойти все точки и за сколько кадров один обход
+    private const int FullRounds = 96;                           // редактор: столько обходов после перемены свет заменяется целиком — отскоки
+    // редактор: сколько раз обойти все точки и за сколько кадров один обход. Обходов много, потому что свет — среднее всех обходов:
+    // после 12 (было) в тёмных углах оставался шум, и каждый пересчёт застывал с другими пятнами (её жалоба 09.12)
+    private const int QuickRounds = 144, CalmRounds = 64, AfterMove = 3, QuickFrames = 2, QuickFramesFar = 16, QuickFramesCalm = 1;
     private const int RoundFrames = 32;                          // игра: за сколько кадров обойти все слои
 
     /// <summary>Где остановились в слое.</summary>
@@ -85,6 +89,8 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         int numbers = lookBuffer.ElementCount / 2 * NumbersPerBox;
         if (shineBuffer is null || shineBuffer.ElementCount != numbers) Freed.Swap(ref shineBuffer, Buffer.Structured.New(device, new uint[numbers], true));
         born = frame;
+        // Кубики переложены — свет считается заново, даже если просто отъехала камера: со старым светом точек и новыми гранями
+        // отскоки набирали лишнее (замер 10.12: 196 → 216). Полный пересчёт сходится к тому же за пару секунд
         changedCells = true;
     }
 
@@ -160,7 +166,7 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         // грань считаем заново, если её свет старше: кубики новые, лампы сменились или давно не проверяли отскоки
         // четвёртое: можно ли брать отскоки из точек. В первом обходе после перемены света в точках ещё старый свет,
         // и белые стены гоняли бы его друг другу по кругу: он не успевал погаснуть
-        set.Set(PgLiveKeys.Memory, new Vector4(frame, Math.Max(born, Math.Max(frame - Math.Max(Remember, lag), Math.Min(lit, frame - lag))), born, walks.All(w => w.Round) ? 1 : 0));
+        set.Set(PgLiveKeys.Memory, new Vector4(frame, Math.Max(born, Math.Max(frame - Math.Max(Quick ? QuickRemember : Remember, lag), Math.Min(lit, frame - lag))), born, walks.All(w => w.Round) ? 1 : 0));
         set.Set(PgLiveKeys.Lamps, lampBuffer!);
         set.Set(PgLiveKeys.Probes, light.Buffer);
         for (int i = 0; i < light.Layers.Count; i++) Run(context, i, known);
@@ -175,7 +181,12 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         set.Set(PgLiveKeys.Counts, new Vector4(layer.X, layer.Y, layer.Z, rays));
         set.Set(PgLiveKeys.First, new Vector4(layer.FirstX, layer.FirstY, layer.FirstZ, light.RowOf(index)));
         set.Set(PgLiveKeys.Scene, new Vector4(volumes.Length, Math.Min(index, volumes.Length - 1), MostLamps * LampRows, knownLamps));
-        float part = walk.Round ? Math.Clamp(Slowing * layer.Count / Math.Max(1, walk.Done), Calm, Quick ? QuickFresh : Fresh) : 1;
+        // Каждый обход — ещё один отскок света. В закрытой светлой комнате их нужен не один десяток, поэтому первые обходы после
+        // перемены заменяют свет целиком (отскоки набираются полностью), а следующие уже сглаживают шум. Раньше со второго обхода
+        // брали лишь долю — свет не досчитывался и «дорастал» при каждом движении камеры (её жалоба 09.12, замер 10.12)
+        long rounds = walk.Done / Math.Max(1, layer.Count);
+        int full = Quick ? FullRounds : 1;                       // игра: как раньше — там обход длинный, полные замены мерцали бы
+        float part = rounds < full ? 1 : Math.Clamp(Slowing / (rounds - full + 1f), Calm, Quick ? QuickFresh : Fresh);
         set.Set(PgLiveKeys.Turn, new Vector4(frame % 4096, walk.First, part, index));
         int groups = (Math.Min(Share(index), layer.Count) + GroupSize - 1) / GroupSize, count = groups * GroupSize;
         shader.ThreadGroupCounts = new Int3(groups, 1, 1);
@@ -186,10 +197,14 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         walk.First = (walk.First + count) % layer.Count;
     }
 
+    /// <summary>Слой уже обошли пару раз с последней перемены: дальше только копим среднее.</summary>
+    private bool Calming(int index) => walks[index].Round && walks[index].Owed == 0 && walks[index].Done >= 2L * light.Layers[index].Count;
+
     /// <summary>Сколько точек слоя обновить за этот кадр: ближнему — половина.</summary>
     private int Share(int index)
     {
-        if (Quick) return light.Layers[index].Count / (light.Layers.Count == 1 ? QuickFrames : QuickFramesFar) + 1;
+        if (Quick)                      // пока что-то меняется — понемногу, чтобы редактор не лагал; успокоилось — добираем среднее быстрее
+            return light.Layers[index].Count / (light.Layers.Count == 1 ? QuickFrames : Calming(index) ? QuickFramesCalm : QuickFramesFar) + 1;
         int all = Math.Max(perFrame, light.Layers.Count == 1 ? 0 : light.Layers.Sum(c => c.Count) / RoundFrames);
         return light.Layers.Count == 1 ? all : index == 0 ? all / 2 : all / 2 / (light.Layers.Count - 1);
     }

@@ -100,7 +100,7 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
     private static ColorCells Cubes(BakeScene from, Cascade layer, float spare, float cube) =>
         ColorCells.Make(from, layer.Start - new System.Numerics.Vector3(spare), layer.Size + new System.Numerics.Vector3(spare * 2), cube);
 
-    private const int Spare = 4;                            // на сколько точек кубиков больше с каждой стороны
+    private const int Spare = 8;                            // на сколько точек кубиков больше с каждой стороны: камера ездит, а кубики годятся (было 4 — перекладывались каждые 2 м)
 
     /// <summary>Разложить сцену на цветные кубики: вокруг каждого слоя точек свой набор.</summary>
     private void Build(BakeScene from, Cascade[] plan, ComponentReader c)
