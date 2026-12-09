@@ -28,16 +28,35 @@ def points_of(doc, path_id):
     return [*points, points[0]] if closed and len(points) > 2 else points
 
 
-def paint(p, projector, doc):
-    for item_id, entity in doc.data["scene"].items():
-        if "CameraPath" not in entity["components"] or not tf.visible(doc.data["scene"], item_id):
+SPLINE_COLORS = {"Road": "#c9a46a", "River": "#4aa3e0", "Mask": "#8fc24f"}
+
+
+def paint(p, projector, doc, hidden=frozenset()):
+    """Рельсы камеры и сплайны земли: одна и та же линия через точки-детей."""
+    scene = doc.data["scene"]
+    for item_id, entity in scene.items():
+        parts = entity["components"]
+        if not tf.visible(scene, item_id):
             continue
-        points = points_of(doc, item_id)
-        p.setPen(QPen(QColor(COLOR), 2.5))
-        for line in projector.polyline(curve(points)):
-            p.drawLine(*line)
-        p.setBrush(QColor(COLOR))
-        for number, point in enumerate(points, 1):
-            if at := projector.point(point):
-                p.drawEllipse(at, 5, 5)
-                p.drawText(at + QPointF(8, -6), str(number))
+        if "CameraPath" in parts and "CameraPath" not in hidden:
+            points, color = points_of(doc, item_id), COLOR
+        elif "TerrainSpline" in parts and "TerrainSpline" not in hidden:
+            values = parts["TerrainSpline"]
+            points = [QVector3D(tf.origin(scene, i)) for i, e in doc.ordered("scene") if e["parent"] == item_id and not e["folder"]]
+            if values.get("Closed") and len(points) > 2:
+                points = [*points, points[0]]
+            color = SPLINE_COLORS.get(values.get("Mode"), COLOR)
+        else:
+            continue
+        _line(p, projector, points, color)
+
+
+def _line(p, projector, points, color):
+    p.setPen(QPen(QColor(color), 2.5))
+    for line in projector.polyline(curve(points)):
+        p.drawLine(*line)
+    p.setBrush(QColor(color))
+    for number, point in enumerate(points, 1):
+        if at := projector.point(point):
+            p.drawEllipse(at, 5, 5)
+            p.drawText(at + QPointF(8, -6), str(number))

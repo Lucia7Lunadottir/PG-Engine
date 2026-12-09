@@ -1,7 +1,7 @@
 """Процесс движка, который повторяет за документом: сцена, материалы, папка проекта."""
 from pathlib import Path
 
-from ..core import audio_mixer, graph_files, layers, project_settings
+from ..core import audio_mixer, graph_files, land_splines, layers, project_settings
 from ..core.input_model import ordered
 from .process import HOST, EngineProcess
 
@@ -9,7 +9,9 @@ from .process import HOST, EngineProcess
 def whole(doc, project):
     """Всё, что движку надо знать о сцене. То же самое кладётся в собранную игру."""
     data = doc.data
-    return {"scene": Path(doc.path).stem if doc.path else "", "actions": ordered(data["input"]), "entities": data["scene"], "materials": data["materials"], "models": data["models"],
+    found = land_splines.splines(data["scene"])
+    entities = {i: land_splines.with_splines(data["scene"], i, e, found) for i, e in data["scene"].items()} if found else data["scene"]
+    return {"scene": Path(doc.path).stem if doc.path else "", "actions": ordered(data["input"]), "entities": entities, "materials": data["materials"], "models": data["models"],
             "clips": data["clips"], "controllers": data["controllers"], "language": doc.language, "mixer": audio_mixer.as_list(data["mixer"]), "settings": project_settings.load(project),
             "shaders": graph_files.by_file(data["shader"]), "vfx": graph_files.by_file(data["vfx"]), "prefabs": data["prefabs"], "data": data["data"], "layers": layers.load(project)}
 
@@ -40,7 +42,11 @@ class SceneSync(EngineProcess):
         """Отправить накопленные правки сцены."""
         if self.pending and self.alive:
             ids, self.pending = self.pending, set()
-            self.send(type="change", entities={i: self.doc.data["scene"].get(i) for i in ids})
+            scene = self.doc.data["scene"]
+            if land_splines.touches(scene, ids):            # сплайн или его точку сдвинули: земля под ним другая
+                ids |= {i for i, e in scene.items() if "Terrain" in e["components"]}
+            found = land_splines.splines(scene)
+            self.send(type="change", entities={i: land_splines.with_splines(scene, i, scene.get(i), found) for i in ids})
 
     def request(self, channel="scene", **view):
         self.flush()

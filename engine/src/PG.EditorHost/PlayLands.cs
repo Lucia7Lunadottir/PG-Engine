@@ -243,11 +243,10 @@ public sealed class PlayLands : ILands
             // о нетронутой земле в сохранении ни слова: она снова такая, как в сцене
             if (all is null || all.Lands?.GetValueOrDefault(id) is null && !touched.ContainsKey(id)) continue;
             var scene = new ComponentReader(View.Records.All[id].Components["Terrain"]);
-            var one = all.Lands?.GetValueOrDefault(id) ?? new Saved(scene.Text("Heights", ""), scene.Text("Paint", ""));
-            TerrainData.Heights(one.Heights, grid.Side).CopyTo(grid.Heights, 0);
-            // краска из сцены — ещё без правил раскраски; из сохранения — уже с ними
-            var paint = TerrainData.Paint(one.Paint, grid.Side);
-            if (all.Lands?.GetValueOrDefault(id) is null) paint = PaintRule.Apply(paint, grid.Heights, grid.Side, grid.Size, PaintRule.Read(scene.Json("Rules")));
+            // из сохранения — земля, какой стала; иначе — как в сцене, со сплайнами и правилами раскраски
+            var (heights, paint) = all.Lands?.GetValueOrDefault(id) is { } one
+                ? (TerrainData.Heights(one.Heights, grid.Side), TerrainData.Paint(one.Paint, grid.Side)) : LandShape.Read(scene);
+            heights.CopyTo(grid.Heights, 0);
             System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Stride.Core.Mathematics.Color>(paint).CopyTo(grid.Colors);
             Show(id, entity, grid, new LandArea(0, 0, grid.Side - 1, grid.Side - 1), true);
         }

@@ -189,8 +189,7 @@ class Viewport(QWidget):
         for item_id, entity in sorted(self.doc.data["scene"].items(), key=lambda e: "Terrain" not in e[1]["components"]):
             if drawers.keys() & entity["components"].keys() and tf.visible(self.doc.data["scene"], item_id):
                 self._entity(p, projector, item_id, entity, drawers)
-        if "CameraPath" not in hidden:
-            rails.paint(p, projector, self.doc)
+        rails.paint(p, projector, self.doc, hidden)
         if self.gizmos.shows("names"):
             self._name(p, projector)
         self.tool.paint(p)

@@ -29,7 +29,7 @@ def test_each_switch_hides_its_icons(win, options, kind, component):
     item = place(win, "cube", 1, 1, 1)
     components = win.doc.data["scene"][item]["components"]
     win.doc.edit("x", "scene", {item: {**win.doc.data["scene"][item], "components": {"Transform": components["Transform"], component: schema.fill({}, schema.COMPONENTS[component])}}})
-    if component == "CameraPath":           # рельсы рисуются по точкам-детям
+    if component in ("CameraPath", "TerrainSpline"):        # рельсы и сплайны земли рисуются по точкам-детям
         for x in (0, 2):
             place(win, "cube", x, 1, 0, parent=item)
     win.doc.select("scene", [])

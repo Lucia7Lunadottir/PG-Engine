@@ -1,15 +1,16 @@
 """Где земля: ландшафты сцены, а где их нет — плоскость y = 0."""
 import numpy as np
 
-from . import transforms as tf
+from . import land_splines, transforms as tf
 from .terrain import Terrain
 
 RAY_STEPS = 1500
 
 
 def terrains(scene):
-    return {i: Terrain(e["components"]["Terrain"], tf.origin(scene, i)) for i, e in scene.items()
-            if "Terrain" in e["components"] and tf.visible(scene, i)}
+    found = land_splines.splines(scene)
+    return {i: Terrain(e["components"]["Terrain"], tf.origin(scene, i), land_splines.for_terrain(scene, i, found) if found else ())
+            for i, e in scene.items() if "Terrain" in e["components"] and tf.visible(scene, i)}
 
 
 def heights(scene_terrains, x, z):

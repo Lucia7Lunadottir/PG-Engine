@@ -174,10 +174,9 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
     private static TerrainGrid Read(ComponentReader c)
     {
         int side = TerrainData.Side(c);
-        var heights = TerrainData.Heights(c.Text("Heights", ""), side);
+        // сплайны и правила раскраски ложатся поверх лепки и краски кистью при каждой сборке: поля в файле не меняются
+        var (heights, paint) = LandShape.Read(c);
         float size = c.Float("Size", 100f);
-        // правила по высоте и склону ложатся поверх ручной краски при каждой сборке: сама краска в файле не меняется
-        var paint = PaintRule.Apply(TerrainData.Paint(c.Text("Paint", ""), side), heights, side, size, PaintRule.Read(c.Json("Rules")));
         var colors = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Color>(paint).ToArray();       // сколько какого слоя: красит шейдер
         return new TerrainGrid(side, size, heights, colors);
     }

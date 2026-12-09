@@ -32,6 +32,9 @@ GROUPS = {
         "terrain": ("Terrain", {"Terrain": {}}),
         "trees": ("Trees", {"Trees": {}}),
         "scatter": ("Scatter", {"Scatter": {}}),
+        "road": ("Road", {"TerrainSpline": {"Mode": "Road", "Layer": 3}}),
+        "river": ("River", {"TerrainSpline": {"Mode": "River", "Width": 8, "Layer": 2}}),
+        "area": ("Area", {"TerrainSpline": {"Mode": "Mask", "Closed": True, "Falloff": 2, "Layer": 2}}),
         "door": ("Door", {"Transform": {"Position": [0, 1, 0], "Scale": [1, 2, 0.1]}, "MeshRenderer": {"Mesh": "Cube", "Color": "#a8794f"}, "Collider": {}, "Door": {}}),
         "nav_mesh": ("Navigation", {"NavMesh": {}}),
         "tree": ("Tree", {"MeshRenderer": {"Mesh": "Tree", "Color": "#5fa36a"}, "ShadowProxy": {"Shape": "Tree"}}),
@@ -94,7 +97,11 @@ def add(doc, record):
 
 # заготовки из нескольких объектов: имя -> [(заготовка ребёнка, имя, место)]
 CHILDREN = {"vcam_rail": [("empty", f"Point {n + 1}", [n * 4 - 6, 3, 8 - abs(n * 2 - 3)]) for n in range(4)],
-            **{name: [("vcam", f"Camera {n + 1}", [n * 4 - 2, 3, 8]) for n in range(2)] for name in ("clear_shot", "state_cameras", "camera_sequence")}}
+            **{name: [("vcam", f"Camera {n + 1}", [n * 4 - 2, 3, 8]) for n in range(2)] for name in ("clear_shot", "state_cameras", "camera_sequence")},
+            # сплайны земли: точки — дети, двигаются обычным перемещением
+            "road": [("empty", f"Point {n + 1}", [n * 10 - 15, 0, (n % 2) * 6 - 3]) for n in range(4)],
+            "river": [("empty", f"Point {n + 1}", [n * 12 - 18, 0, (n % 2) * 8 - 4]) for n in range(4)],
+            "area": [("empty", f"Point {n + 1}", place) for n, place in enumerate([[-8, 0, -8], [8, 0, -8], [8, 0, 8], [-8, 0, 8]])]}
 
 
 def create(doc, preset, parent=None):

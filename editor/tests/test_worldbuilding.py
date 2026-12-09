@@ -1,5 +1,6 @@
 """Worldbuilding: правила раскраски земли по высоте и склону (engine/src/PG.Core/Terrains/PaintRules.cs)."""
 import numpy as np
+import pytest
 from PyQt6.QtGui import QColor, QVector3D
 
 from pg_editor.core import presets, terrain as tr
@@ -105,4 +106,119 @@ def test_scatter_has_trunks_in_game(game, tmp_path):            # noqa: F811
     wait(lambda: any(t.startswith("FOUND") for _l, t in win.lines), 40000)
     told = next(t for _l, t in win.lines if t.startswith("FOUND")).replace(",", ".")
     assert told == "FOUND True True 3.0 1 False", told
+    assert not errors(win), errors(win)
+
+
+# --- сплайны: дороги, реки, области -------------------------------------------------------------------
+def spline_scene(doc, preset, places, **values):
+    """Земля и сплайн с точками в этих местах."""
+    from pg_editor.core import presets as p
+    land = p.create(doc, "terrain")
+    line = p.create(doc, preset)
+    doc.patch("x", "scene", line, ["components", "TerrainSpline"], {**doc.data["scene"][line]["components"]["TerrainSpline"], **values})
+    kids = [i for i, e in doc.ordered("scene") if e["parent"] == line]
+    for kid, place in zip(kids, places):
+        doc.patch("x", "scene", kid, ["components", "Transform", "Position"], [float(v) for v in place])
+    return land, line, kids
+
+
+def test_river_lowers_the_ground_objects_stand_on(win):
+    from pg_editor.core import ground
+    land, line, kids = spline_scene(win.doc, "river", [[-40, 0, 0], [-10, 0, 0], [10, 0, 0], [40, 0, 0]], Depth=3.0, Width=8.0)
+    scene = win.doc.data["scene"]
+    assert ground.height_at(scene, 0, 0) == pytest.approx(-3, abs=.05)
+    assert ground.height_at(scene, 0, 20) == pytest.approx(0, abs=1e-3)
+    assert scene[land]["components"]["Terrain"]["Heights"] == ""            # сама лепка не тронута
+    win.doc.patch("x", "scene", line, ["active"], False)
+    assert ground.height_at(win.doc.data["scene"], 0, 0) == pytest.approx(0, abs=1e-3)
+
+
+def test_engine_gets_splines_inside_the_terrain(win):
+    from pg_editor.engine.scene_sync import whole
+    land, line, kids = spline_scene(win.doc, "road", [[-30, 2, 5], [0, 2, 5], [30, 2, 5], [40, 2, 5]], Layer=3)
+    win.doc.patch("x", "scene", land, ["components", "Transform", "Position"], [10.0, 1.0, 0.0])
+    sent = whole(win.doc, None)["entities"][land]["components"]["Terrain"]["Splines"]
+    assert sent[0]["Mode"] == "Road" and sent[0]["Layer"] == 3
+    assert sent[0]["Points"][0] == [-40, 1, 5]                              # от середины земли
+    assert "Splines" not in win.doc.data["scene"][land]["components"]["Terrain"]
+
+
+def test_moving_a_point_resends_the_terrain(win):
+    from pg_editor.engine.scene_sync import SceneSync
+    land, line, kids = spline_scene(win.doc, "road", [[-30, 0, 0], [0, 0, 0], [30, 0, 0], [40, 0, 0]])
+    sync = SceneSync.__new__(SceneSync)
+    sent = []
+    sync.doc, sync.pending, sync.send = win.doc, {kids[1]}, lambda **m: sent.append(m)
+    type(sync).alive = property(lambda self: True)
+    try:
+        sync.flush()
+    finally:
+        del type(sync).alive
+    assert land in sent[0]["entities"]
+    assert sent[0]["entities"][land]["components"]["Terrain"]["Splines"][0]["Points"][1] == [0, 0, 0]
+
+
+def test_editor_and_engine_shape_alike():
+    """Та же река, что в LandSplineTests.RiverCutsBelowTheLineButNeverRaises."""
+    import json
+    from pg_editor.core import land_splines
+    h = land_splines.shaped(np.zeros((129, 129), "<f4"), 128, json.dumps([{"Mode": "River", "Width": 10, "Falloff": 4, "Depth": 3, "Points": [[0, 0, -50], [0, 0, 50]]}]))
+    assert h[64, 64] == pytest.approx(-3, abs=.01)
+    assert -3 <= h[64, 67] <= -.5
+    assert h[64, 90] == 0
+
+
+@built
+def test_road_paints_its_layer_in_the_engine(real):            # noqa: F811
+    real.doc.reset({"scene": {}})
+    land, line, kids = spline_scene(real.doc, "road", [[-60, 0, 0], [-20, 0, 0], [20, 0, 0], [60, 0, 0]], Width=10.0, Layer=2)
+    presets.create(real.doc, "sky")
+    presets.create(real.doc, "light")
+    real.doc.patch("x", "scene", land, ["components", "Terrain", "Layer2"], "#ff2020")
+    camera = OrbitCamera()
+    camera.target, camera.distance, camera.pitch, camera.yaw = QVector3D(0, 0, 0), 120.0, 89.0, 0.0
+    image = shoot(real, camera, 6)
+    middle = reddish(image.copy(0, image.height() // 2 - 10, image.width(), 20))
+    assert middle > 20, middle                                  # полоса дороги красная
+    assert reddish(image.copy(0, 0, image.width(), image.height() // 4)) == 0
+    real.doc.patch("x", "scene", line, ["components", "TerrainSpline", "Layer"], 0)
+    assert reddish(shoot(real, camera, 6)) == 0                 # без слоя — только форма
+
+
+def reddish(image):
+    """Красное при любом свете: красный заметно сильнее зелёного и синего."""
+    found = [QColor(image.pixel(x, y)) for x in range(0, image.width(), 3) for y in range(0, image.height(), 3)]
+    return sum(1 for c in found if c.red() > c.green() + 40 and c.red() > c.blue() + 30)
+
+
+@built
+def test_river_bed_is_solid_in_game(game, tmp_path):            # noqa: F811
+    """Физика и Terrain.Height видят русло, а не землю до реки."""
+    win, doc = game, game.doc
+    for i in [i for i, e in doc.data["scene"].items() if e["name"] in ("Pony", "Ground", "Plane")]:
+        doc.edit("x", "scene", {i: None})
+    spline_scene(doc, "river", [[-40, 0, 0], [-10, 0, 0], [10, 0, 0], [40, 0, 0]], Depth=3.0, Width=8.0)
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Diver.cs").write_text("""
+public partial struct Diver : IComponent
+{
+    int n;
+    void Update()
+    {
+        if (++n != 30) return;
+        Physics.Raycast(new Vector3(0, 10, 0), -Vector3.UnitY, out var bed);
+        Physics.Raycast(new Vector3(0, 10, 20), -Vector3.UnitY, out var bank);
+        Console.WriteLine($"BED {bed.Point.Y:0.0} {bank.Point.Y:0.0} {Terrain.Height(Vector3.Zero):0.0}");
+    }
+}
+""")
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    assert not errors(win), errors(win)
+    presets.create(doc, "empty")
+    win.inspector.add_component("Diver")
+    play(win)
+    wait(lambda: any(t.startswith("BED") for _l, t in win.lines), 40000)
+    told = next(t for _l, t in win.lines if t.startswith("BED")).replace(",", ".").replace("-0.0", "0.0")
+    assert told == "BED -3.0 0.0 -3.0", told
     assert not errors(win), errors(win)
