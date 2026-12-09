@@ -63,11 +63,12 @@ class AnimationActions(QObject):
 
     def key_field(self, section, path, value):
         """В «Свойствах» над полем нажали I: запомнить его значение в этот момент времени."""
-        target, key = anim_fields.target_of(section, path), anim_fields.to_key(value)
-        item = self.doc.data["scene"].get(self.panel.item)
-        if not (target and item and key is not None):
+        target, item = anim_fields.target_of(section, path), self.doc.data["scene"].get(self.panel.item)
+        field = anim_fields.find(self.doc, self.workspace.project, item, target[1]) if target and item and target[0] == "Field" else None
+        if target and target[0] == "Field" and field is None:
             return self.window_says("anim.no_field")
-        if target[0] == "Field" and not anim_fields.find(self.doc, self.workspace.project, item, target[1]):
+        key = anim_fields.to_key(value, field)
+        if not (target and item and key is not None):
             return self.window_says("anim.no_field")
         if not self.panel.own:
             idle = item["components"].get("Animator", {}).get("Idle", "")

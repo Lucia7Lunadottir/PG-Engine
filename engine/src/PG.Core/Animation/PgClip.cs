@@ -20,6 +20,7 @@ public static class PgClip
         var tracks = new List<ClipTrack>();
         var shapes = new Dictionary<string, float[]>();
         var fields = new Dictionary<string, Vector3[]>();
+        var texts = new Dictionary<string, string[]>();
         var events = new List<ClipEvent>();
         ClipTrack own = new("");
         if (json.ValueKind == JsonValueKind.Object && json.TryGetProperty("tracks", out var list) && list.ValueKind == JsonValueKind.Array)
@@ -27,6 +28,11 @@ public static class PgClip
             {
                 var t = new ComponentReader(track);
                 var target = t.Text("target", "");
+                if (t.Text("kind", "") == "Field" && Words(track, length) is { } words)
+                {
+                    texts[target] = words;          // выбор из списка, файл, ссылка — ступеньками
+                    continue;
+                }
                 if (Keys(track) is not { Count: > 0 } keys) continue;
                 T[] All<T>(Func<Vector3, T> make) => Enumerable.Range(0, Clip.FramesIn(length)).Select(i => make(At(keys, Clip.TimeOf(i, length), smooth))).ToArray();
                 switch (t.Text("kind", ""))
@@ -40,7 +46,17 @@ public static class PgClip
                     case "Scale": own = own with { Scales = All(v => v) }; break;
                 }
             }
-        return new Clip(name, length, c.Bool("loop", true), tracks) { Shapes = shapes, Own = own, Events = events, Fields = fields };
+        return new Clip(name, length, c.Bool("loop", true), tracks) { Shapes = shapes, Own = own, Events = events, Fields = fields, Texts = texts };
+    }
+
+    /// <summary>Дорожка со строками: в каждом кадре — значение последнего ключа до него. null — строк в ней нет.</summary>
+    private static string[]? Words(JsonElement track, float length)
+    {
+        if (!track.TryGetProperty("keys", out var all) || all.ValueKind != JsonValueKind.Array) return null;
+        var keys = all.EnumerateArray().Where(k => k.ValueKind == JsonValueKind.Array && k.GetArrayLength() >= 2 && k[0].ValueKind == JsonValueKind.Number && k[1].ValueKind == JsonValueKind.String)
+            .Select(k => (Time: k[0].GetSingle(), Text: k[1].GetString()!)).OrderBy(k => k.Time).ToList();
+        if (keys.Count == 0) return null;
+        return [.. Enumerable.Range(0, Clip.FramesIn(length)).Select(i => keys.LastOrDefault(k => k.Time <= Clip.TimeOf(i, length) + 1e-4f, keys[0]).Text)];
     }
 
     /// <summary>Как в редакторе: сначала вокруг Z, затем X, затем Y.</summary>

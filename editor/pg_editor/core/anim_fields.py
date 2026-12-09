@@ -6,9 +6,10 @@ from . import schema
 from .anim_clip import OBJECT
 
 KINDS = ("float", "int", "bool", "vec2", "vec3", "color")
-# меняются каждый кадр без пересборки; остальное (ландшафт, физика, частицы) строится заново и для анимации не годится
-COMPONENTS = ("RectTransform", "CanvasGroup", "Image", "Text", "Slider", "Shadow", "Outline", "Light", "Sky", "VolumetricFog", "PostProcessing", "LightZone", "VirtualCamera", "Camera", "GroundSurface",
-              "AudioSource", "ReverbZone", "ThirdPersonMovement", "GravityCharacter", "JumpController", "MovementCameraFOV")
+STEPPED = ("enum", "file", "str", "entity", "sound", "clip", "bone", "text_key", "audio_group")     # без плавности: ступенькой
+# Transform — свои дорожки Position, Rotation, Scale; физика живёт своим телом и поле в нём на лету не меняется
+SKIPPED = ("Transform", "Collider", "RigidBody", "Joint", "Door", "CharacterController")
+ACTIVE = "Object.Active"        # объект включён: дорожка-галочка, видна в игре и в Timeline
 MATERIAL = ("Color", "Metallic", "Roughness", "Emission", "EmissionPower", "Opacity")
 MESH = ("Color", "Metallic", "Roughness")
 
@@ -29,10 +30,11 @@ def material_of(doc, project, item):
 
 def fields(doc, project, item):
     """[(имя, поле)] — всё, что у этого объекта можно анимировать."""
-    result = []
+    result = [(ACTIVE, schema.Field("Active", "bool", True))]
     for name in item["components"]:
-        if name in COMPONENTS or schema.is_project_component(name):
-            result += [(f"{name}.{f.name}", f) for f in schema.COMPONENTS[name] if f.kind in KINDS]
+        if name not in SKIPPED and name in schema.COMPONENTS:            # любой компонент: тяжёлые (земля, навигация) просто пересоберутся
+            result += [(f"{name}.{f.name}", f) for f in schema.COMPONENTS[name]
+                       if f.kind in STEPPED or f.kind in KINDS and not (name == "MeshRenderer" and f.name in MESH)]    # цвет куба — ниже, с материалом
     if "MeshRenderer" not in item["components"]:
         return result
     material = material_of(doc, project, item)
@@ -44,17 +46,54 @@ def fields(doc, project, item):
     return result + [(f"Material.{f.name}", f) for f in schema.MATERIAL if f.name in MATERIAL]
 
 
+DEPTH = 3                       # поля детей, внуков и правнуков: «Arm/Lamp/Light.Intensity»
+
+
 def of(doc, project, item_id):
+    """Поля объекта и его детей: у ребёнка перед полем путь по именам."""
     item = doc.data["scene"].get(item_id)
-    return fields(doc, project, item) if item else []
+    if not item:
+        return []
+    return fields(doc, project, item) + [(f"{path}/{name}", f) for path, child in _children(doc.data["scene"], item_id, "", DEPTH)
+                                         for name, f in fields(doc, project, child)]
+
+
+def _children(scene, item_id, above, depth):
+    if depth == 0:
+        return
+    for child_id, child in scene.items():
+        if child.get("parent") == item_id and not child.get("folder"):
+            path = f"{above}/{child['name']}" if above else child["name"]
+            yield path, child
+            yield from _children(scene, child_id, path, depth - 1)
+
+
+def _resolve(doc, item, target):
+    """«Lamp/Light.Intensity» у родителя → (ребёнок, «Light.Intensity»)."""
+    if "/" not in target:
+        return item, target
+    path, field = target.rsplit("/", 1)
+    scene = doc.data["scene"]
+    now = next((i for i, v in scene.items() if v is item), None)
+    for name in path.split("/"):
+        now = next((i for i, v in scene.items() if v.get("parent") == now and v["name"] == name), None)
+        if now is None:
+            return None, field
+    return scene[now], field
 
 
 def find(doc, project, item, target):
-    return next((f for name, f in fields(doc, project, item) if name == target), None)
+    item, target = _resolve(doc, item, target)
+    return next((f for name, f in fields(doc, project, item) if name == target), None) if item else None
 
 
 def value(doc, project, item, target):
     """Что в поле сейчас."""
+    item, target = _resolve(doc, item, target)
+    if item is None:
+        return None
+    if target == ACTIVE:
+        return item.get("active", True)
     component, *path = target.split(".")
     values = material_of(doc, project, item) if component == "Material" else item["components"].get(component)
     for key in path:
@@ -63,8 +102,10 @@ def value(doc, project, item, target):
     return field.default if values is None and field else values
 
 
-def to_key(value):
-    """Значение поля -> число или три числа. None — такое не анимируется."""
+def to_key(value, field=None):
+    """Значение поля -> число или три числа; у выбора, файла, ссылки — сама строка. None — такое не анимируется."""
+    if field is not None and field.kind in STEPPED:
+        return str(value)
     if isinstance(value, str):
         digits = value[1:7]
         if not value.startswith("#") or len(digits) != 6:
@@ -80,6 +121,8 @@ def to_key(value):
 
 def from_key(field, key):
     """Обратно: что показать в редакторе поля."""
+    if field.kind in STEPPED:
+        return str(key)
     if field.kind == "color":
         return "#" + "".join(f"{round(min(1, max(0, n)) * 255):02x}" for n in key)
     if field.kind == "bool":

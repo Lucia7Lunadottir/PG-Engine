@@ -12,7 +12,8 @@ MODES = (("", "flat"), ("auto", "auto"), ("linear", "linear"), ("step", "step"),
 
 
 def parts(value):
-    return value if isinstance(value, list) else [value]
+    """Строка (выбор, файл) — ступенька без высоты: на графике ключи в одну линию."""
+    return value if isinstance(value, list) else [0.0] if isinstance(value, str) else [value]
 
 
 class CurveSpace(QWidget):

@@ -62,7 +62,7 @@ class AnimTargets(QWidget):
                 self.value.removeWidget(self.field_editor)
                 self.field_editor.deleteLater()
             self.field, self.field_editor = field, EDITORS[field.kind](field)
-            self.field_editor.edited.connect(lambda value: self.edited.emit(anim_fields.to_key(value)))
+            self.field_editor.edited.connect(lambda value, f=field: self.edited.emit(anim_fields.to_key(value, f)))
             self.value.addWidget(self.field_editor)
         self.field_editor.set_value(anim_fields.from_key(field, key))
         self.value.setCurrentWidget(self.field_editor)

@@ -205,7 +205,8 @@ class AnimationPanel(QWidget):
         """Значение, пока ключей нет: у объекта — как в сцене."""
         kind, target = self.target
         if kind == "Field" and self.item in self.doc.data["scene"]:
-            return anim_fields.to_key(anim_fields.value(self.doc, self.project, self.doc.data["scene"][self.item], target))
+            item = self.doc.data["scene"][self.item]
+            return anim_fields.to_key(anim_fields.value(self.doc, self.project, item, target), anim_fields.find(self.doc, self.project, item, target))
         if kind in ac.OBJECT and self.item in self.doc.data["scene"]:
             return list(self.doc.data["scene"][self.item]["components"]["Transform"][kind])
         return ac.rest(kind)

@@ -39,8 +39,8 @@ def _good(kind, key):
     if len(key) == 3 and key[2] not in MODES and not (isinstance(key[2], dict) and all(_like(key[2].get(side), key[1]) for side in ("in", "out"))):
         return False
     value = key[1]
-    if kind == "Field" and (_number(value) or isinstance(value, list) and len(value) == 2 and all(map(_number, value))):
-        return True
+    if kind == "Field" and (_number(value) or isinstance(value, str) or isinstance(value, list) and len(value) == 2 and all(map(_number, value))):
+        return True             # строка — выбор из списка, файл, ссылка: меняется ступенькой
     return _number(value) if kind in NUMBERS else isinstance(value, list) and len(value) == 3 and all(map(_number, value))
 
 
@@ -119,7 +119,7 @@ def _gentle(before, after, through):
 
 def _auto(keys, n):
     """Наклон сам собой: плавно через соседей, но на вершине не перелетает."""
-    if n in (0, len(keys) - 1):
+    if n in (0, len(keys) - 1) or any(isinstance(k[1], str) for k in keys[max(0, n - 1):n + 2]):
         return [0.0] * len(_parts(keys[n][1]))
     (ta, va, *_), (tb, vb, *_), (tc, vc, *_) = keys[n - 1:n + 2]
     if tb - ta < 1e-6 or tc - tb < 1e-6:
@@ -142,7 +142,7 @@ def curve(keys, n, time, smooth=True):
     """Значение между ключами n и n + 1."""
     (a, va, *more), (b, vb, *_) = keys[n], keys[n + 1]
     t, mode = (time - a) / (b - a) if b > a else 1.0, more[0] if more else ""
-    if mode == "step":
+    if mode == "step" or isinstance(va, str) or isinstance(vb, str):         # выбор из списка, файл: плавно не бывает
         return vb if t >= 1 else va
     if mode == "linear" or mode == "" and not smooth:
         mixed = [x + (y - x) * t for x, y in zip(_parts(va), _parts(vb))]

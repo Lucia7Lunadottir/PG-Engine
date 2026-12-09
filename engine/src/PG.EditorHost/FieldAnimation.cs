@@ -20,10 +20,28 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
     /// <summary>Поле такого компонента изменилось.</summary>
     public event Action<string>? Changed;
 
-    /// <summary>part — доля клипа, от нуля до единицы.</summary>
+    /// <summary>Дорожка «Object.Active»: объект включили или выключили. Только в игре: в редакторе включение — правка сцены.</summary>
+    public event Action<string, bool>? Activated;
+
+    public const string Active = "Object.Active";
+
+    /// <summary>part — доля клипа, от нуля до единицы. Поле ребёнка — «Lamp/Light.Intensity»: путь по именам детей, потом поле.</summary>
     public void Apply(string id, Clip clip, float part)
     {
-        if (clip.Fields.Count == 0 || !view.Records.All.TryGetValue(id, out var record)) return;
+        if (clip.Fields.Count + clip.Texts.Count == 0) return;
+        if (clip.Fields.Keys.Concat(clip.Texts.Keys).Any(k => k.Contains('/')))
+        {
+            foreach (var (path, own) in ByChild(clip))
+                if (path.Length == 0) Apply(id, own, part);
+                else if (Child(id, path) is { } child)
+                {
+                    if (!borrowed.TryGetValue(id, out var lent)) borrowed[id] = lent = [];
+                    lent.Add(child);                // вернуть вместе с родителем
+                    Apply(child, own, part);
+                }
+            return;
+        }
+        if (!view.Records.All.TryGetValue(id, out var record)) return;
         before.TryAdd(id, record);
         var animated = clip.Fields.Keys.Where(k => k.IndexOf('.') is > 0 and var d && IsMaterial(record, k[..d], k[(d + 1)..])).Select(k => k[(k.IndexOf('.') + 1)..]);
         var mine = fromCode.TryGetValue(id, out var coded) ? coded.Keys : Enumerable.Empty<string>();     // поля, которые меняет код, тоже остаются живыми
@@ -36,6 +54,13 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
             int dot = target.IndexOf('.');
             if (dot <= 0) continue;
             var (component, field) = (target[..dot], target[(dot + 1)..]);
+            if (target == Active)
+            {
+                bool on = value.X > .5f;
+                if (!last.TryGetValue((id, target), out var was) || was.X > .5f != on) Activated?.Invoke(id, on);
+                last[(id, target)] = value;
+                continue;
+            }
             if (IsMaterial(record, component, field)) materials.Set(id, field, value);
             else if (world is not null && world.SetField(world.Find(id) ?? default, component, field, value)) continue;
             else if (!last.TryGetValue((id, target), out var old) || old != value || !ReferenceEquals(record, view.Records.All[id]))
@@ -44,9 +69,57 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
                 changed = Put(changed ?? record, component, field, value) ?? changed;
             }
         }
+        foreach (var (target, frames) in clip.Texts)
+        {
+            var text = frames[Math.Clamp((int)(Math.Clamp(part, 0, 1) * (frames.Length - 1) + 1e-4f), 0, frames.Length - 1)];
+            int dot = target.IndexOf('.');
+            if (dot <= 0 || lastText.TryGetValue((id, target), out var old) && old == text && ReferenceEquals(record, view.Records.All[id])) continue;
+            lastText[(id, target)] = text;
+            changed = PutText(changed ?? record, target[..dot], target[(dot + 1)..], text) ?? changed;
+        }
         if (changed is null || ReferenceEquals(changed, record)) return;
         view.Change(id, changed);
-        foreach (var target in clip.Fields.Keys) Changed?.Invoke(target.Split('.')[0]);
+        foreach (var target in clip.Fields.Keys.Concat(clip.Texts.Keys)) Changed?.Invoke(target.Split('.')[0]);
+    }
+
+    private readonly Dictionary<(string Id, string Target), string> lastText = [];
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Clip, Dictionary<string, Clip>> split = [];
+
+    /// <summary>Клип по детям: путь → поля этого ребёнка без пути. Считается один раз на клип.</summary>
+    private Dictionary<string, Clip> ByChild(Clip clip) => split.GetValue(clip, c =>
+    {
+        static string PathOf(string key) => key.LastIndexOf('/') is var cut and >= 0 ? key[..cut] : "";
+        static string FieldOf(string key) => key[(key.LastIndexOf('/') + 1)..];
+        return c.Fields.Keys.Concat(c.Texts.Keys).Select(PathOf).Distinct().ToDictionary(path => path, path => new Clip(c.Name, c.Length, c.Loop, [])
+        {
+            Fields = c.Fields.Where(f => PathOf(f.Key) == path).ToDictionary(f => FieldOf(f.Key), f => f.Value),
+            Texts = c.Texts.Where(f => PathOf(f.Key) == path).ToDictionary(f => FieldOf(f.Key), f => f.Value),
+        });
+    });
+
+    private readonly Dictionary<(string Id, string Path), string> children = [];
+    private readonly Dictionary<string, HashSet<string>> borrowed = [];
+
+    /// <summary>Ребёнок по пути имён «Arm/Lamp»; null — такого нет.</summary>
+    private string? Child(string id, string path)
+    {
+        if (children.TryGetValue((id, path), out var known) && view.Records.All.ContainsKey(known)) return known;
+        string? now = id;
+        foreach (var name in path.Split('/'))
+        {
+            now = view.Records.All.FirstOrDefault(r => r.Value.Parent == now && r.Value.Name == name).Key;
+            if (now is null) return null;
+        }
+        return children[(id, path)] = now;
+    }
+
+    /// <summary>Строка — в поле компонента: выбор из списка, файл, ссылка.</summary>
+    private static EntityRecord? PutText(EntityRecord record, string component, string field, string text)
+    {
+        if (!record.Components.TryGetValue(component, out var json) || json.ValueKind != JsonValueKind.Object) return null;
+        var node = JsonObject.Create(json)!;
+        node[field] = text;
+        return With(record, component, node);
     }
 
     /// <summary>Код игры меняет поле материала объекта (Renderer.Set). Значения помнятся: новый личный материал получает их все.</summary>
@@ -96,11 +169,14 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
         before.Remove(id);
         fromCode.Remove(id);
         foreach (var key in last.Keys.Where(k => k.Id == id).ToList()) last.Remove(key);
+        foreach (var key in lastText.Keys.Where(k => k.Id == id).ToList()) lastText.Remove(key);
     }
 
     /// <summary>Вернуть объект таким, какой он в сцене.</summary>
     public void Restore(string id)
     {
+        if (borrowed.Remove(id, out var kids))
+            foreach (var kid in kids) Restore(kid);
         if (before.Remove(id, out var record)) view.Change(id, record);
         Forget(id);
     }

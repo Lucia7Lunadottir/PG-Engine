@@ -173,3 +173,84 @@ def test_script_number_and_light_are_animated(game, tmp_path):   # noqa: F811
     wait(lambda: any("POWER True" in x for _l, x in win.lines), 15000)
     pause(500)
     assert not errors(win), errors(win)
+
+
+# --- анимировать всё -----------------------------------------------------------------------------------
+def test_every_component_and_choices_can_be_keyed(win):
+    """Любой компонент, кроме физики; выбор из списка и файл — ступенькой; и сам объект: включён или нет."""
+    cube = place(win, "cube", 0, 0, 0)
+    win.doc.select("scene", [cube])
+    for name in ("ParticleSystem", "AudioSource"):
+        win.inspector.add_component(name)
+    names = dict(anim_fields.of(win.doc, win.workspace.project, cube))
+    assert anim_fields.ACTIVE in names and "MeshRenderer.Material" in names and "AudioSource.Clip" in names
+    assert any(n.startswith("ParticleSystem.") for n in names) and not any(n.startswith("Collider.") for n in names)
+    field = names["MeshRenderer.Mesh"]
+    assert anim_fields.to_key("Sphere", field) == "Sphere" and anim_fields.from_key(field, "Sphere") == "Sphere"
+    clip = ac.set_key(ac.set_key(ac.empty(), "Field", "MeshRenderer.Mesh", 0, "Cube"), "Field", "MeshRenderer.Mesh", 1, "Sphere")
+    assert ac.sample(clip, "Field", "MeshRenderer.Mesh", .99) == "Cube" and ac.sample(clip, "Field", "MeshRenderer.Mesh", 1) == "Sphere"
+
+
+def test_childrens_fields_are_in_parents_clip(win):
+    """Фонарь — ребёнок пони: его свет ключуется в клипе пони как «Lamp/Light.Intensity»."""
+    parent = place(win, "cube", 0, 0, 0)
+    lamp = place(win, "lamp", 0, 2, 0)
+    win.doc.edit("x", "scene", {lamp: {**win.doc.copy("scene", lamp), "parent": parent, "name": "Lamp"}})
+    names = dict(anim_fields.of(win.doc, win.workspace.project, parent))
+    assert "Lamp/Light.Intensity" in names and "Lamp/Object.Active" in names
+    item = win.doc.data["scene"][parent]
+    assert anim_fields.value(win.doc, win.workspace.project, item, "Lamp/Light.Intensity") == win.doc.data["scene"][lamp]["components"]["Light"]["Intensity"]
+    assert anim_fields.find(win.doc, win.workspace.project, item, "Lamp/Light.Intensity").kind == "float"
+
+
+@built
+def test_child_light_follows_parent_clip(real, tmp_path):        # noqa: F811
+    """В клипе куба — свет его ребёнка: в просмотре клипа свет гаснет, после — возвращается."""
+    (tmp_path / "c.pganim").write_text(json.dumps({"length": 1, "loop": False, "tracks": [
+        {"kind": "Field", "target": "Lamp/Light.Intensity", "keys": [[0, 0.0], [1, 0.0]]}]}))
+    real.open_project(str(tmp_path))
+    data = scene(("cube", [0, 1, 0], [0] * 3, [1] * 3), ("light", [0, 3, 2], [-60, 0, 0], [1] * 3), ("cube", [0, 0, 0], [0] * 3, [20, .1, 20]))
+    data["scene"]["1"].update(parent="0", name="Lamp")
+    data["scene"]["1"]["components"]["Light"].update(Type="Point", Intensity=30.0, Range=10.0, Color="#ffffff")
+    data["scene"]["2"]["components"]["MeshRenderer"]["Color"] = "#ffffff"
+    real.doc.reset(data)
+    camera = OrbitCamera()
+
+    def light(clip):
+        real.send(type="preview", id="0", clip=clip, time=.5)
+        image = shoot(real, camera, 6)
+        return QColor(image.pixel(200, 250)).lightness()
+    lit = light("")
+    dark = light("c.pganim")
+    assert dark < lit - 15, (lit, dark)
+    assert light("") > lit - 5                                     # после просмотра — как было
+
+
+@built
+def test_clip_switches_material_and_object_in_game(game, tmp_path):     # noqa: F811
+    """Клип меняет файл материала (красный → зелёный) и выключает второй куб."""
+    win = game
+    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+        win.doc.edit("x", "scene", {item: None})
+    (tmp_path / "Materials").mkdir(exist_ok=True)
+    for name, color in (("Red", "#ff0000"), ("Green", "#00ff00")):
+        (tmp_path / f"Materials/{name}.pgmaterial").write_text(json.dumps({"Color": color, "Roughness": 1}))
+    cube = place(win, "cube", 0, 1, 0)
+    win.doc.patch("x", "scene", cube, ["components", "Transform", "Scale"], [4, 4, 4])
+    win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Materials/Red.pgmaterial")
+    tracks = [{"kind": "Field", "target": "MeshRenderer.Material", "keys": [[0, "Materials/Red.pgmaterial"], [.6, "Materials/Green.pgmaterial"]]}]
+    (tmp_path / "Animations").mkdir(exist_ok=True)
+    (tmp_path / "Animations/swap.pganim").write_text(json.dumps({**ac.empty(), "length": 2.0, "loop": False, "tracks": tracks}))
+    (tmp_path / "Animations/off.pganim").write_text(json.dumps({**ac.empty(), "length": 2.0, "loop": False,
+                                                                "tracks": [{"kind": "Field", "target": "Object.Active", "keys": [[0, 1.0], [.6, 0.0]]}]}))
+    win.doc.select("scene", [cube])
+    win.inspector.add_component("Animator")
+    win.doc.patch("x", "scene", cube, ["components", "Animator", "Idle"], "Animations/swap.pganim")
+    play(win)
+    wait(lambda: center(win.game_view.image).green() > 2 * center(win.game_view.image).red() + 20, 15000)    # стал зелёным
+    win.play.stop()
+    win.doc.patch("x", "scene", cube, ["components", "Animator", "Idle"], "Animations/off.pganim")
+    play(win)
+    wait(lambda: is_red(win.game_view.image, QPointF(win.game_view.image.width() / 2, win.game_view.image.height() / 2)))
+    wait(lambda: not is_red(win.game_view.image, QPointF(win.game_view.image.width() / 2, win.game_view.image.height() / 2)), 15000)     # выключился
+    assert not errors(win), errors(win)

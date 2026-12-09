@@ -183,3 +183,18 @@ public sealed class AnimationTests
     public void ClipOfOtherSkeletonDoesNotMatch() =>
         Assert.Equal(0, MakeRig().Matches(new Clip("x", 1, true, [new("Dragon/Wing") { Rotations = [Quaternion.Identity] }])));
 }
+
+public class TextTrackTests
+{
+    [Fact]
+    public void ChoiceTrackChangesInSteps()
+    {
+        using var json = System.Text.Json.JsonDocument.Parse("""{"length": 1, "tracks": [{"kind": "Field", "target": "MeshRenderer.Material", "keys": [[0, "Red.pgmat"], [0.5, "Green.pgmat"]]}]}""");
+        var clip = PG.Core.Animation.PgClip.Read("c", json.RootElement);
+        var frames = clip.Texts["MeshRenderer.Material"];
+        Xunit.Assert.Equal("Red.pgmat", frames[0]);
+        Xunit.Assert.Equal("Red.pgmat", frames[frames.Length / 2 - 1]);
+        Xunit.Assert.Equal("Green.pgmat", frames[^1]);
+        Xunit.Assert.Empty(clip.Fields);
+    }
+}

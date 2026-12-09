@@ -39,6 +39,9 @@ public sealed record Clip(string Name, float Length, bool Loop, IReadOnlyList<Cl
     /// <summary>Любые поля: «Light.Intensity», «Material.Color» -> значения через равные промежутки. Число лежит в X.</summary>
     public IReadOnlyDictionary<string, Vector3[]> Fields { get; init; } = new Dictionary<string, Vector3[]>();
 
+    /// <summary>Поля-строки: выбор из списка, файл, ссылка на объект -> значение в каждом кадре. Меняются ступенькой.</summary>
+    public IReadOnlyDictionary<string, string[]> Texts { get; init; } = new Dictionary<string, string[]>();
+
     public IReadOnlyList<ClipEvent> Events { get; init; } = [];
 
     /// <summary>Скелет, для которого клип сделан (модель, из файла которой он взят). Другой скелет играет его через перенос (<see cref="Retarget"/>).</summary>
