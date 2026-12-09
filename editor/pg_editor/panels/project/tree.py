@@ -5,7 +5,7 @@ from PyQt6.QtCore import QDir, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QFileSystemModel
 from PyQt6.QtWidgets import QTreeView
 
-from ...kit import qt
+from ...widgets.icons import on_theme
 from ...widgets.file_icons import FileIcons
 
 
@@ -45,7 +45,7 @@ class FolderTree(QTreeView):
         self.files = QFileSystemModel(self)
         self.files.setFilter(QDir.Filter.Dirs | QDir.Filter.NoDotAndDotDot)
         self._icons()
-        qt.on_theme_change(lambda _theme: self._icons())
+        on_theme(self, lambda me: me._icons())
         self.setModel(self.files)
         self.setHeaderHidden(True)
         self.setIndentation(14)

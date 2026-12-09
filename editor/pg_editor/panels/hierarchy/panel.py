@@ -10,7 +10,7 @@ from ...core.mime import ENTITY, entity_ids
 from ...kit import call, qt, tr
 from ...widgets.create_menu import fill_create_menu
 from ...widgets.component_icons import entity_icon
-from ...widgets.icons import set_icon
+from ...widgets.icons import on_theme, set_icon
 
 ID = Qt.ItemDataRole.UserRole
 LIT = 1500                          # мс: сколько светится объект, на который указали
@@ -110,7 +110,7 @@ class HierarchyPanel(QWidget):
         doc.changed.connect(lambda section, _ids: section == "scene" and self.refresh())
         doc.selected.connect(lambda section: section == "scene" and self._show_selection())
         doc.loaded.connect(self.rebuild)
-        qt.on_theme_change(lambda _theme: self.rebuild())
+        on_theme(self, lambda me: me.rebuild())
         self.rebuild()
 
     def _layout(self):

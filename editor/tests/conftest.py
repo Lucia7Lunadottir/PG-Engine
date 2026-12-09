@@ -17,7 +17,7 @@ os.environ["EQUESTRIA_LANG"] = "ru"
 sys.path.insert(0, str(Path(__file__).parents[1]))
 
 import pytest  # noqa: E402
-from PyQt6.QtCore import QSettings  # noqa: E402
+from PyQt6.QtCore import QEvent, QSettings  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 QSettings.setPath(QSettings.Format.NativeFormat, QSettings.Scope.UserScope, _box)
@@ -44,4 +44,6 @@ def win():
     w.doc.undo.setClean()
     w.workspace.can_discard = lambda: True  # поздний ответ процесса окон мог снова «испачкать» сцену: окно «Сохранить?» повесило бы тест
     w.close()
+    w.deleteLater()                         # закрытое окно не должно жить дальше: иначе смена темы перерисовывает и его
+    _app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     assert not _errors, _errors       # ошибка внутри обработчика Qt = провал теста

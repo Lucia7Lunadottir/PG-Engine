@@ -7,9 +7,9 @@ from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel, 
                              QToolButton, QTreeView, QVBoxLayout, QWidget)
 
 from ...core import schema
-from ...kit import call, qt, tr
+from ...kit import call, tr
 from ...widgets.file_icons import FileIcons
-from ...widgets.icons import set_icon
+from ...widgets.icons import on_theme, set_icon
 from ...widgets.thumbnails import Thumbnails
 from .drops import ProjectDrops
 from .tree import FolderTree, ProjectModel
@@ -70,7 +70,7 @@ class ProjectPanel(QWidget):
         self.folders = FolderTree()
         self.folders.entered.connect(self.enter)
         self._icons()
-        qt.on_theme_change(lambda _theme: self._icons())
+        on_theme(self, lambda me: me._icons())
         self.model.setReadOnly(False)           # переименование по F2
         self.tree, self.tiles, self.empty = QTreeView(), TileView(), QLabel()
         self.views, self.stack = QStackedWidget(), QStackedWidget()

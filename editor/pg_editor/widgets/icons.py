@@ -38,6 +38,17 @@ def picture(name, role="text"):
     return QIcon(_pixmap(name, role if role.startswith("#") else qt.theme_color(role).name()))
 
 
+def on_theme(widget, act):
+    """Сменили тему — act(widget). Подписка не держит виджет живым: закрытое окно не перерисовывается вместе с открытыми."""
+    ref = weakref.ref(widget)
+
+    def call(_theme):
+        alive = ref()
+        if alive is not None and not sip.isdeleted(alive):
+            act(alive)
+    qt.on_theme_change(call)
+
+
 def set_icon(target, name):
     """Поставить иконку кнопке или действию; при смене темы она перекрасится."""
     target.setIcon(icon(name))
