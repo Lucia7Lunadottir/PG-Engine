@@ -16,6 +16,8 @@ shader PgLive : ComputeShaderBase
     stage float4 Ground;
     stage float4 Memory;    // номер кадра; свет грани, посчитанный раньше второго числа, устарел; раньше третьего — он вообще от других кубиков; четвёртое — брать ли отскоки из точек
 
+    stage float4 Area;      // w > 0 — пересчитать только коробки точек возле движущихся предметов: x — сколько коробок, y — сколько всего точек
+    stage float4 AreaBoxes[32];     // по две строки на коробку: первый узел (w — с какого потока она) и размер в узлах
     stage float4 Crowd;     // где в Lamps движущиеся предметы и сколько их
 
     stage StructuredBuffer<uint> Cells;         // номер кубика с единицы; 0 — пусто. См. BoxScene.cs
@@ -449,6 +451,21 @@ shader PgLive : ComputeShaderBase
         uint total = (uint)(count.x * count.y * count.z);
         uint me = ((uint)(Turn.y + 0.5f) + streams.DispatchThreadId.x) % total;
         int3 cell = int3(me % (uint)count.x, (me / (uint)count.x) % (uint)count.y, me / (uint)(count.x * count.y));
+        if (Area.w > 0.5f)
+        {
+            uint i = streams.DispatchThreadId.x;
+            if (i >= (uint)(Area.y + 0.5f)) return;
+            int k = 0;
+            int boxes = (int)(Area.x + 0.5f);
+            for (int n = 1; n < boxes; n++)
+            {
+                if (i >= (uint)(AreaBoxes[n * 2].w + 0.5f)) k = n;
+            }
+            int3 box = (int3)(AreaBoxes[k * 2 + 1].xyz + 0.5f);
+            i -= (uint)(AreaBoxes[k * 2].w + 0.5f);
+            cell = min((int3)(AreaBoxes[k * 2].xyz + 0.5f) + int3(i % (uint)box.x, (i / (uint)box.x) % (uint)box.y, i / (uint)(box.x * box.y)), count - 1);
+            me = (uint)(cell.x + count.x * (cell.y + count.y * cell.z));
+        }
         float3 from = Grid.xyz + float3(cell) * Grid.w;
         int slot = Slot(cell);
         if (!Needed(from))
