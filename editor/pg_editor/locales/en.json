@@ -1,4 +1,8 @@
 {
+ "list.add": "Add",
+ "list.up": "Up",
+ "list.down": "Down",
+ "list.remove": "Remove",
  "panel.timeline": "Timeline",
  "timeline.play": "Play / pause (Space)",
  "timeline.stop": "Stop: back to start",

@@ -1,4 +1,8 @@
 {
+ "list.add": "Добавить",
+ "list.up": "Выше",
+ "list.down": "Ниже",
+ "list.remove": "Убрать",
  "panel.timeline": "Timeline",
  "timeline.play": "Играть / пауза (пробел)",
  "timeline.stop": "Стоп: в начало",

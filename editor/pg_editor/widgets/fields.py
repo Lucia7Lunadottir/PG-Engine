@@ -175,5 +175,7 @@ class ColorEditor(FieldEditor):
         self.button.show_color(value)
 
 
+from .list_field import ListEditor      # noqa: E402  список сам берёт редакторы отсюда
+
 EDITORS = {"float": FloatEditor, "int": IntEditor, "vec3": Vec3Editor, "vec2": Vec2Editor, "bool": BoolEditor,
-           "str": StrEditor, "enum": EnumEditor, "color": ColorEditor, "file": FileEditor, "clip": ClipEditor, "shapes": ShapesEditor, "bone": BoneEditor, "bones": BonesEditor, "entity": EntityEditor, "event": EventEditor, "sound": SoundEditor, "audio_group": GroupEditor, "text_key": TextKeyEditor, "materials": MaterialSlots, "ramp": RampEditor, "gradient": GradientEditor}
+           "str": StrEditor, "enum": EnumEditor, "color": ColorEditor, "file": FileEditor, "clip": ClipEditor, "shapes": ShapesEditor, "bone": BoneEditor, "bones": BonesEditor, "entity": EntityEditor, "event": EventEditor, "sound": SoundEditor, "audio_group": GroupEditor, "text_key": TextKeyEditor, "materials": MaterialSlots, "ramp": RampEditor, "gradient": GradientEditor, "list": ListEditor}

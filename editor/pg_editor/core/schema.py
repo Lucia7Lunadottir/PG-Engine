@@ -27,6 +27,7 @@ class Field:
     unless: dict = None       # наоборот: не показывать, если другие поля равны одному из значений
     locked: bool = False      # видно, но менять нельзя
     keep: bool = False        # …но заполненное показывать всегда: иначе его было бы не убрать
+    item: tuple = ()          # у списка (kind list): поля одной строки
 
 
 @dataclass(frozen=True)
@@ -42,8 +43,14 @@ def _load(name):
     return json.loads((ROOT / "data" / name).read_text(encoding="utf-8"))
 
 
+def _field(name, spec):
+    if "item" in spec:              # список: у строки свои поля
+        spec = {**spec, "item": _fields(spec["item"])}
+    return Field(name, **spec)
+
+
 def _fields(raw):
-    return tuple(Field(name, **spec) for name, spec in raw.items())
+    return tuple(_field(name, spec) for name, spec in raw.items())
 
 
 def _nodes(filename):
@@ -92,6 +99,8 @@ def valid(value, field):
     if field.kind in ("vec2", "vec3"):
         return isinstance(value, list) and len(value) == int(field.kind[-1]) and all(
             isinstance(n, (int, float)) and not isinstance(n, bool) for n in value)
+    if field.kind == "list":
+        return isinstance(value, list)
     return number if field.kind == "float" else type(value) is type(field.default)
 
 
