@@ -1,7 +1,8 @@
 """Дерево объектов сцены с папками и поиском."""
 from PyQt6.QtCore import QItemSelectionModel, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QBrush, QColor, QDrag, QIcon, QMouseEvent, QPalette
-from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLineEdit, QMenu, QToolButton, QTreeWidget,
+from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QHBoxLayout, QLineEdit, QMenu, QStyle, QStyledItemDelegate, QStyleOptionViewItem,
+                             QToolButton, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from ... import commands
@@ -13,11 +14,26 @@ from ...widgets.component_icons import entity_icon
 from ...widgets.icons import on_theme, set_icon
 
 ID = Qt.ItemDataRole.UserRole
+OFF = Qt.ItemDataRole.UserRole + 1          # объект не работает (выключен сам или его родитель)
 LIT = 1500                          # мс: сколько светится объект, на который указали
 Drop = QAbstractItemView.DropIndicatorPosition
 
 
 OFF_ALPHA = .45                 # выключенный объект и всё внутри него — бледнее
+
+
+class OffDelegate(QStyledItemDelegate):
+    """Выключенный — бледный и когда выделен: цвет текста выделения не перекрывает бледность."""
+
+    def paint(self, painter, option, index):
+        if not index.data(OFF) or not option.state & QStyle.StateFlag.State_Selected:
+            return super().paint(painter, option, index)
+        own = QStyleOptionViewItem(option)
+        self.initStyleOption(own, index)
+        style = own.widget.style() if own.widget else QApplication.style()
+        style.drawPrimitive(QStyle.PrimitiveElement.PE_PanelItemViewItem, own, painter, own.widget)     # фон выделения — как у всех
+        own.state &= ~QStyle.StateFlag.State_Selected                                                  # текст и иконка — свои, бледные
+        style.drawControl(QStyle.ControlElement.CE_ItemViewItem, own, painter, own.widget)
 
 
 def working(scene, item_id):
@@ -36,6 +52,7 @@ class EntityTree(QTreeWidget):
 
     def __init__(self):
         super().__init__()
+        self.setItemDelegate(OffDelegate(self))
         self.setHeaderHidden(True)
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
@@ -168,6 +185,7 @@ class HierarchyPanel(QWidget):
         item.setFont(0, font)
         color = qt.text_color("accent") if "source" in entity else None      # копия префаба
         icon = entity_icon(entity)
+        item.setData(0, OFF, not on)
         if not on:
             color = QColor(color or self.tree.palette().color(QPalette.ColorRole.Text))
             color.setAlphaF(OFF_ALPHA)

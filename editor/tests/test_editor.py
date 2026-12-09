@@ -192,3 +192,21 @@ def test_switched_off_object_and_its_children_are_grey(win):
     win.doc.undo.undo()
     QApplication.processEvents()
     assert alpha(parent) == alpha(child) == 1.0
+
+
+def test_selected_switched_off_object_stays_dim(win):
+    """Выделение не перекрывает бледность: выделенный выключенный текст темнее выделенного включённого."""
+    from PyQt6.QtGui import QColor
+    off, on = presets.create(win.doc, "cube"), presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", off, ["active"], False)
+    win.resize(1400, 900)
+    win.show()
+
+    def brightest(item_id):
+        win.doc.select("scene", [item_id])
+        QApplication.processEvents()
+        tree = win.hierarchy.tree
+        rect = tree.visualItemRect(win.hierarchy.items[item_id])
+        image = tree.viewport().grab(rect).toImage()
+        return max(QColor(image.pixel(x, y)).lightness() for x in range(image.width()) for y in range(image.height()))
+    assert brightest(off) < brightest(on) - 25
