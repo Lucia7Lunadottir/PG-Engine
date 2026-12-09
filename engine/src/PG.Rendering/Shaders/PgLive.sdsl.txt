@@ -14,7 +14,7 @@ shader PgLive : ComputeShaderBase
     stage float4 Top;
     stage float4 Horizon;
     stage float4 Ground;
-    stage float4 Memory;    // номер кадра; свет грани, посчитанный раньше второго числа, устарел; раньше третьего — он вообще от других кубиков
+    stage float4 Memory;    // номер кадра; свет грани, посчитанный раньше второго числа, устарел; раньше третьего — он вообще от других кубиков; четвёртое — брать ли отскоки из точек
 
     stage float4 Crowd;     // где в Lamps движущиеся предметы и сколько их
 
@@ -433,7 +433,7 @@ shader PgLive : ComputeShaderBase
         }
         uint look = Looks[(cube - 1) * 2];
         float3 color = float3(look & 255u, (look >> 8) & 255u, (look >> 16) & 255u) / 255.0f;
-        float3 light = Glow(Looks[(cube - 1) * 2 + 1]) + color * (Direct(at, normal) + min(Stored(layer, at, normal), 4));
+        float3 light = Glow(Looks[(cube - 1) * 2 + 1]) + color * (Direct(at, normal) + min(Stored(layer, at, normal), 4) * Memory.w);
         if (when >= Memory.z && when > 0.5f)
         {
             light = lerp(Glow(Shine[slot]), light, 0.5f);       // луч попал в другое место той же грани: усредняем
@@ -481,7 +481,7 @@ shader PgLive : ComputeShaderBase
             {
                 int row = (int)(Crowd.x + 0.5f) + who * 5;
                 float3 spot = from + way * met + side * 0.05f;
-                light = Lamps[row + 4].V.xyz + Lamps[row + 3].V.xyz * (Direct(spot, side) + min(Stored((int)(Turn.w + 0.5f), spot, side), 4));
+                light = Lamps[row + 4].V.xyz + Lamps[row + 3].V.xyz * (Direct(spot, side) + min(Stored((int)(Turn.w + 0.5f), spot, side), 4) * Memory.w);
             }
             else if (far < 0)
             {
@@ -503,9 +503,13 @@ shader PgLive : ComputeShaderBase
         float4 oldR = Probes[slot].V;
         float4 oldG = Probes[slot + 1].V;
         float4 oldB = Probes[slot + 2].V;
-        if (!known && Seed(from, oldR, oldG, oldB))
+        // не «!known && Seed(…)»: в шейдере && не останавливается на первой лжи, и Seed каждый раз обнулял бы накопленный свет
+        if (!known)
         {
-            age = 2;            // начинаем со света крупного слоя, а не с черноты
+            if (Seed(from, oldR, oldG, oldB))
+            {
+                age = 2;            // начинаем со света крупного слоя, а не с черноты
+            }
         }
         // новая точка копит лучи честно: первый раз целиком, потом половина, треть…
         float fresh = max(max(Turn.z, 1.0f / (age + 1)), Busy(from) * 0.12f);

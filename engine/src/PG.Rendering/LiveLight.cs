@@ -158,7 +158,9 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         set.Set(PgLiveKeys.Looks, lookBuffer!);
         set.Set(PgLiveKeys.Shine, shineBuffer!);
         // грань считаем заново, если её свет старше: кубики новые, лампы сменились или давно не проверяли отскоки
-        set.Set(PgLiveKeys.Memory, new Vector4(frame, Math.Max(born, Math.Max(frame - Math.Max(Remember, lag), Math.Min(lit, frame - lag))), born, 0));
+        // четвёртое: можно ли брать отскоки из точек. В первом обходе после перемены света в точках ещё старый свет,
+        // и белые стены гоняли бы его друг другу по кругу: он не успевал погаснуть
+        set.Set(PgLiveKeys.Memory, new Vector4(frame, Math.Max(born, Math.Max(frame - Math.Max(Remember, lag), Math.Min(lit, frame - lag))), born, walks.All(w => w.Round) ? 1 : 0));
         set.Set(PgLiveKeys.Lamps, lampBuffer!);
         set.Set(PgLiveKeys.Probes, light.Buffer);
         for (int i = 0; i < light.Layers.Count; i++) Run(context, i, known);
@@ -180,7 +182,7 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         shader.Draw(context);
         walk.Done += count;
         walk.Owed = Math.Max(0, walk.Owed - count);
-        walk.Round |= walk.First + count >= layer.Count;
+        walk.Round |= walk.Done >= layer.Count;      // все точки с последней перемены, а не «дошли до конца списка»: обход мог начаться с середины
         walk.First = (walk.First + count) % layer.Count;
     }
 
@@ -200,7 +202,8 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         else if (changedCells && seen.SequenceEqual(now) || !lamps.SequenceEqual(lampsBefore) || !light.Sky.SequenceEqual(skyBefore))
         {
             lit = frame;
-            foreach (var walk in walks) walk.Done = 0;
+            // свет стал другим: первый обход заменяет старый целиком, дальше — снова копим. Иначе прежний свет вымывался бы долями и оставался тенью
+            foreach (var walk in walks) (walk.Done, walk.Round) = (0, false);
         }
         else
             for (int i = 0; i < walks.Length; i++)

@@ -264,14 +264,16 @@ def test_light_does_not_jump_when_the_camera_moves(real, tmp_path):     # noqa: 
         found = [image.pixelColor(x + i, y + k).red() for i in range(0, 20, 4) for k in range(0, 20, 4)]
         return sum(found) / len(found)
     places = [(x, y) for x in range(20, 380, 40) for y in range(60, 200, 35)]
-    before, worst = None, 0
+    before, worst, bright = None, 0, 0
     for image in film(real, camera, 65, .04):                   # два с половиной метра: слой переедет дважды, а камера ещё в комнате
         now = [patch(image, *at) for at in places]
         if before:
             same = [abs(a - b) for a, b in zip(now, before) if max(a, b) < 180]         # сам шар едет по экрану, это не скачок света
             worst = max(worst, sum(same) / max(1, len(same)))
+            bright = max(bright, sum(now) / len(now))
         before = now
-    assert worst < 2, worst
+    # доля от яркости: порог в единицах был подобран, когда Plasma по ошибке светила вчетверо слабее (09.12.2026)
+    assert worst < max(2, bright * .017), (worst, bright)
 
 
 @built
