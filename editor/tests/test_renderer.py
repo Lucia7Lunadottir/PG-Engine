@@ -16,7 +16,7 @@ public partial struct Paint : IComponent
     void Update()
     {
         n++;
-        if (n == 40) Renderer.Set(Left, "Color", new Vector3(1, 0, 0));
+        if (n == 40) Left.MeshRenderer.Material.Color = new Vector3(1, 0, 0);       // как в Unity
         if (n == 140) { Renderer.Set(Left, "Emission", new Vector3(1, 0, 0)); Renderer.Set(Left, "EmissionPower", 2); Renderer.SetMaterial(Right, "Blue.pgmat"); }
         if (n == 20 || n == 120 || n == 240) Console.WriteLine("AT " + n);
     }

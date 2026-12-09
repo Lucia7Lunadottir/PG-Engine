@@ -27,23 +27,25 @@
 ```csharp
 public partial struct Lamp : IComponent
 {
-    public ObjectLink Bulb;
-
-    void Update(in Time time)
+    void Update(ObjectLink self, in Time time)       // self — сам объект с этим компонентом
     {
-        Renderer.Set(Bulb, "Emission", new Vector3(1, .8f, .3f));     // цвет — от 0 до 1
-        Renderer.Set(Bulb, "EmissionPower", 2 + MathF.Sin(time.Total * 3));
+        self.MeshRenderer.Material.Emission = new Vector3(1, .8f, .3f);     // цвет — от 0 до 1
+        self.MeshRenderer.Material.EmissionPower = 2 + MathF.Sin(time.Total * 3);
+        self.MeshRenderer.Material.Set("Speed", 2);                       // число из Shader Graph
     }
 }
 ```
+
+Чужой объект — полем `public ObjectLink Bulb;`: перетащи его в «Свойствах», дальше `Bulb.MeshRenderer.Material.Color = …`.
+Поля материала только записываются: прочитать их нельзя, системы идут в нескольких потоках. То же самое короче: `Renderer.Set(self, "Color", …)`.
 
 | Поле | Что это |
 |---|---|
 | `Color`, `Emission` | цвет, `Vector3` от 0 до 1 |
 | `Metallic`, `Roughness`, `EmissionPower`, `Opacity` | число |
-| `Values.Имя` | число или цвет из Shader Graph: узел с этим именем |
+| `Set("Имя", …)` (у `Renderer.Set` — `"Values.Имя"`) | число или цвет из Shader Graph: узел с этим именем |
 
-`Renderer.SetMaterial(Bulb, "Materials/Red.pgmat")` надевает другой материал целиком; личные правки при этом пропадают.
+`self.MeshRenderer.SetMaterial("Materials/Red.pgmat")` надевает другой материал целиком; личные правки при этом пропадают.
 
 Шейдер не пересобирается: видеокарте уходят только новые числа, поэтому менять можно хоть каждый кадр.
 Звать можно из любой системы: правки применяются в том же кадре, перед рисованием. Ошибку в имени поля покажет «Консоль».
