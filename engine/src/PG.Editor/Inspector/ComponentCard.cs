@@ -14,8 +14,13 @@ public sealed class ComponentCard : VisualElement
     /// <summary>Сюда кладут поля.</summary>
     public VisualElement Fields => body;
 
-    public ComponentCard(SceneObject target, string component)
+    public ComponentCard(SceneObject target, string component) : this([target], component) { }
+
+    /// <summary>Карточка у нескольких выделенных: галочка и действия — всем сразу (одна отмена на нажатие).</summary>
+    public ComponentCard(IReadOnlyList<SceneObject> all, string component)
     {
+        var target = all[^1];
+        void Each(Action<SceneObject> act) { foreach (var t in all) act(t); }
         AddToClassList("pg-card");
         style.flexDirection = FlexDirection.Column;
         body = new Foldout { text = Schema.Label(component) };
@@ -25,24 +30,28 @@ public sealed class ComponentCard : VisualElement
         if (!fixedPart)
         {
             var on = new Toggle { value = target.IsOn(component) };
-            on.RegisterValueChangedCallback(e => target.SetOn(component, e.newValue));
+            on.RegisterValueChangedCallback(e => Each(t => t.SetOn(component, e.newValue)));
             on.tooltip = EditorWords.Of("inspector.enabled");
             head.Add(on);
-            Bindings.Watch(on, () => on.SetValueWithoutNotify(target.IsOn(component)));
+            Bindings.Watch(on, () =>
+            {
+                on.SetValueWithoutNotify(target.IsOn(component));
+                on.showMixedValue = all.Select(t => t.IsOn(component)).Distinct().Count() > 1;
+            });
         }
         var more = new Button(() => actions.style.display = actions.style.display.value == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None) { text = "⋮" };
         more.AddToClassList("pg-more");
         head.Add(more);
         actions.AddToClassList("pg-actions");
         actions.style.display = DisplayStyle.None;
-        Action(actions, EditorWords.Of("component.reset"), () => target.ResetComponent(component));
+        Action(actions, EditorWords.Of("component.reset"), () => Each(t => t.ResetComponent(component)));
         Action(actions, EditorWords.Of("component.copy"), () => target.CopyComponent(component));
-        Action(actions, EditorWords.Of("component.paste"), () => target.PasteComponent(component));
+        Action(actions, EditorWords.Of("component.paste"), () => Each(t => t.PasteComponent(component)));
         if (!fixedPart)                                 // Transform всегда первый и всегда есть
         {
-            Action(actions, EditorWords.Of("component.up"), () => target.MoveComponent(component, -1));
-            Action(actions, EditorWords.Of("component.down"), () => target.MoveComponent(component, 1));
-            Action(actions, EditorWords.Of("component.remove"), () => target.RemoveComponent(component));
+            Action(actions, EditorWords.Of("component.up"), () => Each(t => t.MoveComponent(component, -1)));
+            Action(actions, EditorWords.Of("component.down"), () => Each(t => t.MoveComponent(component, 1)));
+            Action(actions, EditorWords.Of("component.remove"), () => Each(t => t.RemoveComponent(component)));
         }
         bool script = Schema.GroupOf(component).Key == "scripts";
         if (script) Action(actions, EditorWords.Of("inspector.code"), () => OpenCode(component));

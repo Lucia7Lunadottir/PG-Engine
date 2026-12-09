@@ -48,7 +48,7 @@ public class Button : TextElement
 /// Поле с подписью, как BaseField в Unity: подпись и само поле в ряд. Значение живёт в поле страницы (input, select),
 /// поэтому мышь, клавиатура и геймпад работают как на страницах HTML.
 /// </summary>
-public abstract class BaseField<T> : VisualElement, INotifyValueChanged<T>
+public abstract class BaseField<T> : VisualElement, INotifyValueChanged<T>, IMixedValue
 {
     private readonly Label? title;
     private T last;
@@ -105,6 +105,17 @@ public abstract class BaseField<T> : VisualElement, INotifyValueChanged<T>
 
     /// <summary>Подпись поля, как labelElement в Unity: её можно сузить или покрасить. null — подписи нет.</summary>
     public Label? labelElement => title;
+
+    /// <summary>У выделенных объектов значения разные: поле показывает «—», а не одно из них. Как в Unity.</summary>
+    public bool showMixedValue
+    {
+        get => Field.Attributes.ContainsKey("mixed");
+        set
+        {
+            if (value) Field.Set("mixed", "");
+            else Field.Unset("mixed");
+        }
+    }
 
     public T value
     {

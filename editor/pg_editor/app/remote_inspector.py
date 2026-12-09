@@ -11,6 +11,24 @@ class InspectorCommands:
     """Нужны _entity и _checked из EditCommands: оба — части одного пульта (RemoteCommands)."""
 
     @edit
+    def set_many(self, ids, component, field, value, merge=None):
+        """Change one field on several entities at once: one undo. For a vector only the changed numbers are applied,
+        so each entity keeps its own other axes (like Unity with several selected)."""
+        value = self._checked(component, field, value)
+        last = self._entity(ids[-1])["components"].get(component, {}).get(field)
+        changes = {}
+        for i in ids:
+            item = self._entity(i)
+            if component not in item["components"]:
+                raise RemoteError(f"entity {i} has no {component}")
+            own = item["components"][component].get(field)
+            new = value
+            if _vector(own) and _vector(last) and _vector(value) and len(own) == len(last) == len(value):
+                new = [v if v != was else mine for v, was, mine in zip(value, last, own)]
+            changes[i] = replaced(item, ("components", component, field), new)
+        self.doc.edit("agent", "scene", changes, ("remote", str(merge)) if merge else None)
+
+    @edit
     def set_fields(self, id, component, values):
         """Change several fields of one component at once: one undo (a UI element's Position and Size)."""
         entity = self._entity(id)
@@ -103,3 +121,8 @@ class InspectorCommands:
     def edit_layers(self):
         """Open the project's list of layers and tags."""
         self.window.inspector.layers_wanted.emit()
+
+
+def _vector(value):
+    """Несколько чисел (место, поворот), а не список событий."""
+    return isinstance(value, list) and bool(value) and all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in value)

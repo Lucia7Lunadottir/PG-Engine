@@ -88,7 +88,7 @@ public sealed class AssetField : BaseField<string>
 }
 
 /// <summary>
-/// Где лежит значение поля: откуда его читать и куда писать. Поле компонента — <see cref="Of"/>;
+/// Где лежит значение поля: откуда его читать и куда писать. Поле компонента — <see cref="Of(SceneObject, string, string)"/>;
 /// поле строки списка (правила раскраски земли) — та же ячейка, только внутри списка. Поля «Свойств» работают с ячейкой и не знают, где она.
 /// </summary>
 public sealed record FieldSlot(SceneObject Owner, string Component, string Field, Func<JsonElement> Read, Action<object?> Write)
@@ -100,6 +100,29 @@ public sealed record FieldSlot(SceneObject Owner, string Component, string Field
     /// Добавить/убрать строку, выбрать метод — обычный <see cref="Write"/>, каждая своя отмена.
     /// </summary>
     public Action<object?> Continue { get => continued ?? Write; init => continued = value; }
+
+    /// <summary>Выделено несколько объектов, и у них это значение разное: поле покажет «—».</summary>
+    public Func<bool>? Mixed { get; init; }
+
+    /// <summary>Поле у всех выделенных: показывает последнего, правка — всем сразу одной отменой (вектор — только тронутые числа).</summary>
+    public static FieldSlot Of(IReadOnlyList<SceneObject> targets, string component, string field)
+    {
+        if (targets.Count == 1) return Of(targets[0], component, field);
+        var last = targets[^1];
+        var ids = targets.Select(t => t.Id).ToArray();
+        void Many(object? v, string? merge)
+        {
+            var with = new Dictionary<string, object?> { ["ids"] = ids, ["component"] = component, ["field"] = field, ["value"] = Bridge.Plain(v ?? "") };
+            if (merge is not null) with["merge"] = merge;
+            SceneObject.Forget();
+            ExtensionHost.Current.Bridge.Call("set_many", with);
+        }
+        return new(last, component, field, () => last.Get(component, field), v => Many(v, null))
+        {
+            Continue = v => Many(v, EditMerge.Key($"{string.Join(",", ids)}/{component}/{field}")),
+            Mixed = () => targets.Select(t => t.Get(component, field).GetRawText()).Distinct().Count() > 1,
+        };
+    }
 
     public static FieldSlot Of(SceneObject target, string component, string field) =>
         new(target, component, field, () => target.Get(component, field), v => target.Set(component, field, v ?? ""))
@@ -173,6 +196,7 @@ public static class Bindings
             try
             {
                 field.SetValueWithoutNotify(Parse<T>(slot.Read()));
+                if (field is IMixedValue mixed) mixed.showMixedValue = slot.Mixed?.Invoke() == true;
             }
             catch (Exception e) when (e is EditorException or InvalidOperationException or FormatException)
             {

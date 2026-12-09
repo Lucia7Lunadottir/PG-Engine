@@ -184,6 +184,11 @@ public sealed class UiDocument
         pressed = now;
         Mark(pressed, e => e.Pressed = true);
         var field = Field(now);
+        if (field is { Disabled: false } && UiControls.IsText(field) && UiControls.IsMixed(field))
+        {
+            field.Unset("mixed");                       // «—» стирается: печатают новое значение для всех
+            field.Set("value", "");
+        }
         focus.Set(field is { Disabled: false } && UiControls.IsText(field) ? field : null);
         range = field is not null && UiControls.IsRange(field) ? field : null;
         if (range is not null && at is { } x) Pull(range, x);
@@ -242,6 +247,11 @@ public sealed class UiDocument
     {
         if (UiControls.IsCheck(e))
         {
+            if (UiControls.IsMixed(e))                  // «—» у галочки: щелчок ставит её всем
+            {
+                e.Unset("mixed");
+                e.Unset("checked");
+            }
             UiControls.Toggle(e);
             Tell(e);
         }

@@ -469,3 +469,51 @@ def test_terrain_card_like_unity(game):                          # noqa: F811
     press(win, where(win, "Настройки"))
     wait(lambda: "Resolution" in texts(win) and "Импорт карты высот…" in texts(win), 20000)
     assert not errors(win), errors(win)
+
+
+def type_into(win, label, text):
+    """Щёлкнуть в поле справа от подписи и вписать text (старое стирается)."""
+    view = win.extensions.windows.views[VIEW]
+    x, y, w, h = where(win, label)
+    fx, fy, fw, fh = min((d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 27) < 2
+                          and abs(d["box"][1] + 13 - y - h) < 8 and d["box"][0] > x), key=lambda b: b[0])
+    click(view, fx + fw / 2, fy + fh / 2)
+    for key in ("End",) + ("Backspace",) * 12:
+        view.said.emit({"type": "key", "key": key})
+    view.said.emit({"type": "text", "text": text})
+    view.said.emit({"type": "key", "key": "Enter"})
+
+
+@built
+def test_several_selected_like_unity(game):                     # noqa: F811
+    """Две лампы: разная сила — «—»; вписали число — у обеих, одной отменой. Общие компоненты — только они."""
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 1000)
+    dock.show()
+    one, two, box = presets.create(win.doc, "lamp"), presets.create(win.doc, "lamp"), presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", one, ["components", "Light", "Intensity"], 2.0)
+    win.doc.patch("x", "scene", two, ["components", "Light", "Intensity"], 7.0)
+    power = lambda i: win.doc.data["scene"][i]["components"]["Light"]["Intensity"]       # noqa: E731
+    win.doc.select("scene", [one, two])
+    wait(lambda: "▾ Light" in texts(win) and "—" in texts(win), 20000)
+    pause(300)
+    count = win.doc.undo.count()
+    type_into(win, "Intensity", "3")
+    wait(lambda: power(one) == power(two) == 3, 20000)
+    wait(lambda: not win.extensions.busy)
+    assert win.doc.undo.count() == count + 1
+    win.doc.undo.undo()
+    assert (power(one), power(two)) == (2.0, 7.0)
+    win.doc.patch("x", "scene", one, ["components", "Transform", "Position"], [1.0, 2.0, 3.0])
+    win.doc.patch("x", "scene", two, ["components", "Transform", "Position"], [4.0, 5.0, 6.0])
+    place = lambda i: win.doc.data["scene"][i]["components"]["Transform"]["Position"]      # noqa: E731
+    pause(300)
+    type_into(win, "Position", "9")                              # первое поле справа — X
+    wait(lambda: place(one)[0] == place(two)[0] == 9, 20000)
+    assert place(one)[1:] == [2.0, 3.0] and place(two)[1:] == [5.0, 6.0]          # Y и Z у каждого свои
+    win.doc.select("scene", [one, box])
+    wait(lambda: "▾ Transform" in texts(win) and "▾ Light" not in texts(win), 20000)       # Light есть не у всех
+    assert not errors(win), errors(win)

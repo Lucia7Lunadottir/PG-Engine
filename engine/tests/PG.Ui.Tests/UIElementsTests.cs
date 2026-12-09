@@ -239,4 +239,27 @@ public sealed class UIElementsTests
         size.showInputField = false;
         Assert.Null(size.Q<FloatField>());
     }
+
+    [Fact]
+    public void MixedValueShowsDashUntilTyped()
+    {
+        var (doc, root) = Page();
+        var power = new FloatField("Сила") { value = 7, showMixedValue = true };
+        power.style.width = 300;
+        var on = new Toggle("Вкл") { showMixedValue = true };
+        root.Add(power);
+        root.Add(on);
+        Assert.Contains("—", Texts(doc));
+        Assert.DoesNotContain("7", Texts(doc));
+        var input = power.Node.Children.Last().Box;
+        Click(doc, new Vector2(input.X + 5, input.Y + input.Height / 2));
+        doc.Type("3");
+        doc.Key("Enter");
+        Assert.Equal(3, power.value);                                   // «—» стёрлось, вписали новое
+        Assert.False(power.showMixedValue);
+        var box = on.Node.Children.Last().Box;
+        Click(doc, new Vector2(box.X + 3, box.Y + 3));
+        Assert.True(on.value);                                          // галочка с чертой: щелчок ставит её
+        Assert.False(on.showMixedValue);
+    }
 }

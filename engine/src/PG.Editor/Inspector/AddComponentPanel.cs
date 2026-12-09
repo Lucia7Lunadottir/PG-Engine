@@ -5,14 +5,17 @@ namespace PG.Editor.Inspector;
 /// <summary>«Добавить компонент» с поиском и группами, как в Unity. Уже добавленные не показываются.</summary>
 public sealed class AddComponentPanel : VisualElement
 {
-    private readonly SceneObject target;
+    private readonly IReadOnlyList<SceneObject> targets;
     private readonly TextField search = new() { placeholder = EditorWords.Of("hierarchy.search") };
     private readonly VisualElement list = new();
     private readonly VisualElement drawer = new();
 
-    public AddComponentPanel(SceneObject target)
+    public AddComponentPanel(SceneObject target) : this([target]) { }
+
+    /// <summary>Несколько выделенных: в списке то, чего нет хотя бы у одного; добавляется тем, у кого нет.</summary>
+    public AddComponentPanel(IReadOnlyList<SceneObject> targets)
     {
-        this.target = target;
+        this.targets = targets;
         AddToClassList("pg-add");
         style.flexDirection = FlexDirection.Column;
         var open = new Button(Flip) { text = EditorWords.Of("inspector.add_component") };
@@ -38,7 +41,7 @@ public sealed class AddComponentPanel : VisualElement
     private void Fill()
     {
         list.Clear();
-        var owned = target.Components.ToHashSet();
+        var owned = targets.Select(t => t.Components.ToHashSet()).Aggregate((a, b) => { a.IntersectWith(b); return a; });
         var words = search.value.Trim();
         var wanted = Schema.Components.Keys.Where(n => !owned.Contains(n) && n != "Transform")
             .Where(n => words.Length == 0 || n.Contains(words, StringComparison.OrdinalIgnoreCase) || Schema.Label(n).Contains(words, StringComparison.OrdinalIgnoreCase));
@@ -49,7 +52,7 @@ public sealed class AddComponentPanel : VisualElement
             list.Add(title);
             foreach (var name in group.OrderBy(n => n))
             {
-                var pick = new Button(() => target.AddComponent(name)) { text = Schema.Label(name) };
+                var pick = new Button(() => { foreach (var t in targets.Where(t => !t.Components.Contains(name))) t.AddComponent(name); }) { text = Schema.Label(name) };
                 pick.AddToClassList("pg-pick");
                 list.Add(pick);
             }

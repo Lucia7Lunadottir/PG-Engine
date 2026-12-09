@@ -63,7 +63,9 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
         int first = draws.Count;
         Body(s, box, a);
         if (e.Tag == "progress") Progress(e, box, a);
-        if (UiControls.IsCheck(e) && !s.OwnLook && e.Attributes.ContainsKey("checked"))
+        if (UiControls.IsCheck(e) && !s.OwnLook && UiControls.IsMixed(e))          // разные у выделенных — черта, как в Unity
+            draws.Add(new UiDraw(box.Inside(new UiEdges(box.Height / 2 - 1, Tick, box.Height / 2 - 1, Tick)), a.Clip, Dim(s.Color, a.Opacity)) { Radius = 1 });
+        else if (UiControls.IsCheck(e) && !s.OwnLook && e.Attributes.ContainsKey("checked"))
             draws.Add(new UiDraw(box.Inside(new UiEdges(Tick, Tick, Tick, Tick)), a.Clip, Dim(s.Color, a.Opacity)) { Radius = 3 });
         if (UiControls.IsRange(e) && !s.OwnLook) Range(e, box, a);
         var inside = s.Clips ? a with { Clip = a.Clip.Cut(box) } : a;

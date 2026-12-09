@@ -35,8 +35,15 @@ public class IntegerField : BaseField<int>
 }
 
 /// <summary>Три числа в ряд: X, Y, Z.</summary>
-public class Vector3Field : VisualElement, INotifyValueChanged<Vector3>
+public class Vector3Field : VisualElement, INotifyValueChanged<Vector3>, IMixedValue
 {
+    /// <summary>Разные у выделенных — «—» в каждом числе.</summary>
+    public bool showMixedValue
+    {
+        get => x.showMixedValue;
+        set { foreach (var f in new[] { x, y, z }) f.showMixedValue = value; }
+    }
+
     private readonly FloatField x = new("X"), y = new("Y"), z = new("Z");
     private Vector3 last;
 
@@ -93,8 +100,15 @@ public class Vector3Field : VisualElement, INotifyValueChanged<Vector3>
 }
 
 /// <summary>Два числа в ряд: X, Y.</summary>
-public class Vector2Field : VisualElement, INotifyValueChanged<Vector2>
+public class Vector2Field : VisualElement, INotifyValueChanged<Vector2>, IMixedValue
 {
+    /// <summary>Разные у выделенных — «—» в каждом числе.</summary>
+    public bool showMixedValue
+    {
+        get => x.showMixedValue;
+        set { foreach (var f in new[] { x, y }) f.showMixedValue = value; }
+    }
+
     private readonly FloatField x = new("X"), y = new("Y");
     private Vector2 last;
 

@@ -44,6 +44,12 @@ public sealed class ChangeEvent<T> : EventBase
     public T newValue { get; internal set; } = default!;
 }
 
+/// <summary>Поле умеет показать «—»: у выделенных объектов значения разные (showMixedValue в Unity).</summary>
+public interface IMixedValue
+{
+    bool showMixedValue { get; set; }
+}
+
 public delegate void EventCallback<in TEvent>(TEvent evt);
 
 /// <summary>Поле со значением: Toggle, Slider, TextField, DropdownField.</summary>

@@ -7,8 +7,12 @@ public sealed class LayerRow : VisualElement
 {
     private const string Edit = "\u0001edit";        // последняя строка списка — не слой, а «изменить список»
 
-    public LayerRow(SceneObject target)
+    public LayerRow(SceneObject target) : this([target]) { }
+
+    /// <summary>Несколько выделенных: показан последний, «—» где разное; слой и тег ставятся всем.</summary>
+    public LayerRow(IReadOnlyList<SceneObject> all)
     {
+        var target = all[^1];
         EditorWords.Load(["layers.layer", "layers.tags", "layers.edit"]);
         string shown = "";
         AddToClassList("pg-layer-row");
@@ -41,7 +45,7 @@ public sealed class LayerRow : VisualElement
                 layer.SetValueWithoutNotify(e.previousValue);
                 ExtensionHost.Current.Bridge.Call("edit_layers");
             }
-            else target.Layer = e.newValue;
+            else foreach (var t in all) t.Layer = e.newValue;
         });
         void Load()
         {
@@ -63,6 +67,7 @@ public sealed class LayerRow : VisualElement
             if (!layers.Contains(now)) layers.Add(now);
             layer.choices = [.. layers, Edit];
             layer.SetValueWithoutNotify(now);
+            layer.showMixedValue = all.Select(t => t.Layer).Distinct().Count() > 1;
             tags.text = mine.Count > 0 ? string.Join(", ", mine) : "—";
             var state = string.Join("|", known) + "#" + string.Join("|", mine) + list.style.display.value;
             if (state == shown) return;
@@ -70,8 +75,11 @@ public sealed class LayerRow : VisualElement
             list.Clear();
             foreach (var tag in known.Concat(mine).Distinct())
             {
-                var on = new Toggle(tag) { value = mine.Contains(tag) };
-                on.RegisterValueChangedCallback(e => target.Tags = [.. target.Tags.Where(t => t != tag), .. e.newValue ? new[] { tag } : []]);
+                var on = new Toggle(tag) { value = mine.Contains(tag), showMixedValue = all.Select(t => t.Tags.Contains(tag)).Distinct().Count() > 1 };
+                on.RegisterValueChangedCallback(e =>
+                {
+                    foreach (var t in all) t.Tags = [.. t.Tags.Where(x => x != tag), .. e.newValue ? new[] { tag } : []];
+                });
                 list.Add(on);
             }
             list.Add(new Button(() => ExtensionHost.Current.Bridge.Call("edit_layers")) { text = EditorWords.Of("layers.edit") });
