@@ -6,7 +6,10 @@ using Stride.Core.Mathematics;
 
 namespace PG.EditorHost;
 
-/// <summary>Окно «Игра»: работают системы и физика, смотрим из камеры сцены. preview — мир стоит, виден только кадр.</summary>
+/// <summary>
+/// Мир игры. Идёт игра — работают системы и физика, смотрим из камеры сцены. preview — режим редактирования: мир стоит, код игры не работает,
+/// и этот же мир показывают оба окна редактора: «Сцена» (камера редактора, EditorView) и Game (камера игры и интерфейс), как в Unity.
+/// </summary>
 public sealed partial class PlayGame(Messages messages, FrameMemory? memory, GameCode code, bool preview) : HostGame(messages, memory)
 {
     private const float PausedStep = 1f / 60f;
@@ -36,6 +39,37 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     private PlaySpawner? spawner;
     private PlayCameras? cameras;
     private string solo = "";           // камера, которую выделили в редакторе
+    private EditorView? editor;
+    private FieldAnimation? editorFields, sceneFields;
+    private Timeline.EditTimeline? editTimeline;
+    private PG.Sounds.PreviewSounds? previewSounds;
+    private readonly Dictionary<string, bool> activeBefore = [];
+
+    /// <summary>Звук окна Timeline в редакторе.</summary>
+    private PG.Sounds.PreviewSounds PreviewSounds => previewSounds ??= new PG.Sounds.PreviewSounds(name =>
+    {
+        var files = new PG.Rendering.Assets.ProjectFiles();
+        if (Assets.Folder is { } home) files.Open(home);
+        return files.Find(name);
+    }, Environment.GetEnvironmentVariable("PG_SILENT") == "1");
+
+    /// <summary>Объект впервые показывает Timeline или клип: запомнить, включён ли он в сцене.</summary>
+    private void Touch(string id)
+    {
+        if (SceneView.Records.All.TryGetValue(id, out var record)) activeBefore.TryAdd(id, record.Active);
+    }
+
+    /// <summary>Вернуть объект таким, какой он в сцене.</summary>
+    private void PutBack(string id)
+    {
+        sceneFields?.Restore(id);
+        world?.Reset(id);
+        if (activeBefore.Remove(id, out bool active)) SetActive(id, active);
+        animators?.Override(id, null);
+        world?.Particles?.Play(id);          // в редакторе эффекты снова идут сами
+        world?.Vfx?.Play(id);
+    }
+    private bool sceneView;             // этот кадр — для «Сцены»: камера редактора, без интерфейса
 
     protected override void SceneLoaded()
     {
@@ -67,11 +101,11 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         nav?.Dispose();
         nav = null;
         (lands, tracks) = (null, null);
+        _ = new PlayParticles(world, SceneView, ParticleSystems, inGame: !preview);
+        _ = new PlayVfx(world, SceneView, Drawing.Effects, inGame: !preview);
         if (!preview)
         {
             nav = new PlayNav(world, SceneView);
-            _ = new PlayParticles(world, SceneView, ParticleSystems);
-            _ = new PlayVfx(world, SceneView, Drawing.Effects);
             sound = new PlaySound(world, SceneView, Assets, Messages) { Muted = muted, Watched = metered };
             sound.UseMixer(mixer);
             physics = new ScenePhysics(world, SceneView);
@@ -80,7 +114,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
             nav.Dug = lands.HeightsOf;
             tracks = new PlayTracks(world, Drawing.Marks, Drawing.Lands);
         }
-        var fields = new FieldAnimation(SceneView, Assets.Materials.Animated, world);
+        var fields = sceneFields = new FieldAnimation(SceneView, Assets.Materials.Animated, world);
         fields.Changed += component => camerasMoved |= component == "VirtualCamera";
         renderer = preview ? null : new PlayRenderer(world, fields);
         animators = new SceneAnimators(world, SceneView, Assets, preview ? null : code, fields);
@@ -94,12 +128,15 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         uiRenderer ??= new PG.Rendering.Interface.UiRenderer(GraphicsDevice, EffectSystem, Assets.Picture);
         Ui.CursorFree = false;
         world.Pages = ui = new PlayUi(world, SceneView, Assets, uiRenderer, name => Messages.Send(new { type = "error", key = "play.no_page", text = name }));
-        timelines = preview ? null : new Timeline.PlayTimelines(world, SceneView, Assets,
+        ITimedSounds? Sounds() => preview ? PreviewSounds : world.Sound;
+        Timeline.ITrackPlayer[] players =
         [
-            new Timeline.AnimationTrackPlayer(world, animators, Assets, fields), new Timeline.PropertyTrackPlayer(fields), new Timeline.AudioTrackPlayer(world, SceneView),
+            new Timeline.AnimationTrackPlayer(world, animators, Assets, fields), new Timeline.PropertyTrackPlayer(fields), new Timeline.AudioTrackPlayer(Sounds, SceneView),
             new Timeline.TextTrackPlayer(ui), new Timeline.EffectTrackPlayer(world), new Timeline.TweenTrackPlayer(world), new Timeline.ActivationTrackPlayer(),
             new Timeline.SignalTrackPlayer(world),
-        ]);
+        ];
+        timelines = preview ? null : new Timeline.PlayTimelines(world, SceneView, Assets, players);
+        editTimeline = preview ? new Timeline.EditTimeline(world, players, Touch, PutBack) : null;
         cameras = new PlayCameras(world, SceneView, Camera) { Solo = solo };
         if (!cameras.Any && !preview && !Characters.Any(world)) Messages.Send(new { type = "error", key = "play.no_camera" });
         clock.Restart();
@@ -107,6 +144,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
 
     protected override void SceneChanged(IEnumerable<string> ids)
     {
+        editor?.SceneChanged(ids);
         foreach (var id in ids)
         {
             world?.Put(id, SceneView.Records.IsActive(id) ? SceneView.Records.All.GetValueOrDefault(id) : null);
@@ -123,7 +161,10 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
 
     private void TellQuit() => Messages.Send(new { type = "quit" });
 
-    protected override void DrawInterface(Stride.Graphics.Texture target) => ui?.Draw(GraphicsContext, target);
+    protected override void DrawInterface(Stride.Graphics.Texture target)
+    {
+        if (!sceneView) ui?.Draw(GraphicsContext, target);
+    }
 
     /// <summary>Редактору надо знать, чья сейчас мышь: интерфейса или героя.</summary>
     private void TellCursor()
@@ -136,7 +177,9 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         Messages.Send(new { type = "cursor", over, free = cursorFree });
     }
 
-    protected override bool Alive => passed > 0;
+    protected override bool Alive => passed > 0 && !preview;
+
+    protected override int TimelineSounds => previewSounds?.Playing ?? 0;
 
     protected override bool Streams => Alive && !preview;
 
@@ -155,15 +198,16 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     protected override void Prepare(ComponentReader request)
     {
         if (world is null) return;
-        float delta = Math.Min((float)clock.Elapsed.TotalSeconds, LongestStep);
+        float delta = Math.Min((float)clock.Elapsed.TotalSeconds, LongestStep), wall = delta;
         clock.Restart();
+        sceneView = preview && EditorView.Wants(request);
         float camera = delta;           // в предпросмотре мир стоит, а камера плавно доезжает
         if (paused || preview) delta = oneStep ? PausedStep : 0f;
         if (paused && !preview) camera = delta;
         bool runs = !preview && (!paused || oneStep);
         float real = delta;
         if (runs) delta *= Time.Scale;          // Time.Scale из кода игры: замедление и пауза мира
-        passed = runs || preview ? delta : 0;
+        passed = runs ? delta : preview ? wall : 0;          // в редакторе частицы и VFX живут, а мир стоит
         if (runs)
         {
             input.Begin();
@@ -193,7 +237,9 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         instances?.Step();
         Profiler.End("placing", start);
         start = Profiler.Start();
-        cameras?.Look(camera);
+        if (editor?.Prepare(Camera, request, sceneView) == true) Messages.Send(new { type = "again" });
+        if (preview) previewSounds?.Step(wall);
+        if (!sceneView) cameras?.Look(camera);
         if (runs) tracks?.Step(Matrix.Invert(Camera.ViewMatrix).TranslationVector.ToNumerics(), delta, SceneView.Records.First("Terrain")?.Float("TracksFade", 0) ?? 0);
         start = Profiler.Start();
         sound?.Step(Camera.ViewMatrix, cameras?.Listener(), Math.Max(delta, 0), runs);
@@ -224,6 +270,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     {
         world?.Dispose();
         sound?.Dispose();
+        previewSounds?.Dispose();
         nav?.Dispose();
         input.Dispose();
         base.Destroy();

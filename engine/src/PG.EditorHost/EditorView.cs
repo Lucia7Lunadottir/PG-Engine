@@ -1,0 +1,138 @@
+using PG.Core;
+using PG.Rendering;
+using PG.Rendering.Animation;
+using PG.Rendering.Assets;
+using Stride.Core.Mathematics;
+using Stride.Engine;
+using Stride.Graphics;
+
+namespace PG.EditorHost;
+
+/// <summary>
+/// Вид «Сцены» поверх мира режима редактирования: камера редактора, сетка, рамки выделения, коллайдеры, кости, навигация и показ клипа
+/// из окна «Анимация». Тот же мир показывает и окно Game — из игровой камеры, без всего этого.
+/// </summary>
+public sealed class EditorView(GraphicsDevice device, Scene scene, SceneView view, AssetLibrary assets, FieldAnimation fields, Action<string> holdPose, Func<string, Friflo.Engine.ECS.Entity?> inWorld, Action<string> putBack)
+{
+    private readonly System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+    private NavPreview? walkable;
+    private EditorGrid? grid;
+    private SelectionOutline? outline;
+    private ColliderPreview? colliders;
+    private RigPreview? rigs;
+    private string[] selected = [];
+    private (string Id, BatchedModel? Model)? previewed;
+
+    /// <summary>Кадр «Сцены», а не Game: request без view или с view = scene.</summary>
+    public static bool Wants(ComponentReader request) => request.Text("view", request.Json("eye").ValueKind == System.Text.Json.JsonValueKind.Array ? "scene" : "game") == "scene";
+
+    public void Listen(Commands to)
+    {
+        to.On("select", m => Select(m.GetProperty("ids").EnumerateArray().Select(i => i.GetString() ?? "")));
+        to.On("preview", m => Preview(new ComponentReader(m)));
+    }
+
+    private void Select(IEnumerable<string> ids)
+    {
+        selected = ids.ToArray();
+        outline?.Select(selected);
+    }
+
+    public void SceneChanged(IEnumerable<string> ids)
+    {
+        foreach (var id in ids) fields.Forget(id);
+        walkable?.Changed(watch.Elapsed.TotalSeconds);
+    }
+
+    /// <summary>Кадр «Сцены»: камера редактора и всё, что видно только в редакторе. show = false — кадр Game: всё это спрятать.</summary>
+    /// <returns>Просить ли ещё кадр: навигация ещё строится.</returns>
+    public bool Prepare(CameraComponent camera, ComponentReader request, bool show)
+    {
+        if (show)
+        {
+            Vector3 eye = ToVector(request, "eye"), target = ToVector(request, "target");
+            camera.VerticalFieldOfView = request.Float("fov", 60);
+            camera.ViewMatrix = Matrix.LookAtRH(eye, target, Vector3.UnitY);
+            grid ??= new EditorGrid(device, scene);
+            grid.Follow(target, (eye - target).Length(), request.Bool("grid", true));
+        }
+        else grid?.Follow(Vector3.Zero, 1, false);
+        if (outline is null)
+        {
+            outline = new SelectionOutline(device);
+            outline.Select(selected);
+        }
+        outline.Update(view, show && request.Bool("outline", true));
+        colliders ??= new ColliderPreview(device, scene, view);
+        colliders.Update(selected, show && request.Bool("colliders", true));
+        rigs ??= new RigPreview(device, scene, view);
+        rigs.Update(selected, show && request.Bool("colliders", true));
+        if (walkable is null)
+        {
+            walkable = new NavPreview(device, scene, view, assets.Materials);
+            walkable.Changed(watch.Elapsed.TotalSeconds);
+        }
+        return walkable.Step(watch.Elapsed.TotalSeconds, show && request.Bool("navigation", true));
+    }
+
+    /// <summary>Показать объект в какой-то момент анимации (окно «Анимация»).</summary>
+    private void Preview(ComponentReader request)
+    {
+        var id = request.Text("id", "");
+        if (previewed is { } old && old.Id != id) Restore(old.Id, old.Model);
+        previewed = null;
+        if (view.Find(id) is not { } entity) return;
+        var model = entity.Get<BatchedModel>();
+        if (assets.Clip(request.Text("clip", "")) is not { } clip)
+        {
+            Restore(id, model);
+            return;
+        }
+        previewed = (id, model);
+        holdPose(id);
+        int frame = (int)MathF.Round(Math.Clamp(request.Float("time", 0) / clip.Length, 0, 1) * (clip.Frames - 1));
+        if (model is not null)
+        {
+            model.Pose.Bank.Preview(clip, frame);
+            model.Pose.Show(PoseBank.PreviewFrame);
+            model.ShowShapes(clip.Shapes.Select(s => (Shape: IndexOf(model.File.Shapes, s.Key), s.Value)).Where(s => s.Shape >= 0).ToList(), (float)frame / (clip.Frames - 1));
+        }
+        fields.Apply(id, clip, (float)frame / (clip.Frames - 1));
+        if (inWorld(id) is { IsNull: false } own && own.HasComponent<Transform>())      // картинку каждый кадр ставит мир: двигать надо его объект
+        {
+            ref var t = ref own.GetComponent<Transform>();
+            if (clip.Own.Positions is { } p) t.Position = p[frame];
+            if (clip.Own.Rotations is { } r) t.Rotation = r[frame];
+            if (clip.Own.Scales is { } s) t.Scale = s[frame];
+        }
+    }
+
+    /// <summary>Вернуть объект таким, какой он в сцене.</summary>
+    private void Restore(string id, BatchedModel? model)
+    {
+        if (model is not null)
+        {
+            model.Pose.Show(0);
+            model.ShowShapes([], 0);
+        }
+        fields.Restore(id);
+        putBack(id);
+        holdPose("");
+    }
+
+    /// <summary>Какой объект сейчас показывает клип: его позу аниматор не трогает.</summary>
+    public string Previewed => previewed?.Id ?? "";
+
+    private static int IndexOf(IReadOnlyList<string> list, string name)
+    {
+        for (int i = 0; i < list.Count; i++)
+            if (list[i] == name) return i;
+        return -1;
+    }
+
+    private static Vector3 ToVector(ComponentReader c, string name)
+    {
+        var v = c.Vector(name, default);
+        return new Vector3(v.X, v.Y, v.Z);
+    }
+}

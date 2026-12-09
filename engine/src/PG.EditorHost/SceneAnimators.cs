@@ -80,7 +80,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
                     c.Attach(actor.Entity.GetComponent<Animator>().Parameters, new ObjectLink(actor.Entity), code, Missing, (name, e) => Failed?.Invoke(name, e));
                 }
             }
-            if (actor.Entity.IsNull) continue;
+            if (actor.Entity.IsNull || id == Held) continue;
             if (!actor.Entity.HasComponent<Animator>()) actor.Entity.AddComponent(new Animator { Parameters = new AnimatorParameters() });       // цепочка без анимаций
             if (actor.Model is not { File.Moves: true, Pose: { } pose })
             {
@@ -159,6 +159,9 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     }
 
     public bool Overridden(string id) => takeovers.ContainsKey(id);
+
+    /// <summary>Чью позу сейчас показывает окно «Анимация»: её аниматор не трогает. Пусто — ничью.</summary>
+    public string Held { get; set; } = "";
 
     private void Play(Actor actor, float delta)
     {

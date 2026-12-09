@@ -6,6 +6,7 @@ from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 from ..core import data_files, scene_ops
 from ..core.sections import SECTIONS
 from ..engine import scripts
+from ..engine.game_channel import GameChannel
 from ..engine.play import PlaySession
 from ..kit import tr
 from ..panels.console.panel import log
@@ -29,7 +30,7 @@ class PlayController(QObject):
     building_soon = pyqtSignal()        # сейчас начнётся сборка: дописать файлы
 
     def __init__(self, doc, workspace, view, preview=False):
-        """preview — показывать вид из камеры, пока игра стоит."""
+        """preview — движок «Сцены»: пока игра стоит, окно Game показывает его мир из игровой камеры."""
         super().__init__(workspace)
         self.doc, self.workspace, self.view = doc, workspace, view
         self.session, self.play_after_build = None, False
@@ -126,7 +127,7 @@ class PlayController(QObject):
         """Вид из камеры: живёт, только пока его видно и игра не идёт."""
         wanted = self.preview_allowed and self.view.isVisible() and not self.playing
         if wanted and not self.preview:
-            self.preview = PlaySession(self.doc, None, self.workspace.project)
+            self.preview = GameChannel(self.preview_allowed)
             self.preview.ended.connect(self._stop_preview)
             self.view.show_session(self.preview, playing=False)
             self.preview.start()

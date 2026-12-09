@@ -11,11 +11,12 @@ public sealed class PlayParticles : IParticleControl
     private readonly World world;
     private readonly SceneView view;
 
-    public PlayParticles(World world, SceneView view, ParticleView particles)
+    /// <summary>inGame = false — режим редактирования: системы, которым не велено начинать сами, всё равно видны.</summary>
+    public PlayParticles(World world, SceneView view, ParticleView particles, bool inGame = true)
     {
         (this.world, this.view) = (world, view);
         world.Particles = this;
-        particles.InGame = true;
+        particles.InGame = inGame;
         particles.Hit = Hit;
     }
 

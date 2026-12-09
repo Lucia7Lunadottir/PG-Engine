@@ -3,9 +3,8 @@ using PG;
 using PG.EditorHost;
 using Stride.Games;
 
-// PG.EditorHost <файл картинки>                 — рисовать сцену для редактора
+// PG.EditorHost <файл картинки>                 — мир режима редактирования: «Сцена» и окно Game
 // PG.EditorHost <файл картинки> --play <игра>   — запустить игру
-// PG.EditorHost <файл картинки> --preview         — вид из камеры, игра стоит
 // PG.EditorHost --describe <игра>               — перечислить компоненты игры
 // PG.EditorHost --editor <расширения> <проект> — расширения редактора на C#
 // PG.EditorHost --pages                         — раскладывать страницы HTML для дизайнера
@@ -74,16 +73,13 @@ switch (args)
     case ["--player", var data, "--check"] when PlayerSetup.Find(data) is { } built:
         return PlayerRun.Check(built, LoadBuilt(built.Code));
     case [var frame]:
-        Run(new FrameMemory(frame), m => new EditorGame(new Messages(Console.In, answers), m));
-        return 0;
-    case [var frame, "--preview"]:
-        Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, Engine(), preview: true));
+        Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, Engine(), preview: true));        // «Сцена» и Game — один мир
         return 0;
     case [var frame, "--play", var path]:
         Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, LoadGame(path, Engine()), preview: false));
         return 0;
     default:
-        Console.Error.WriteLine("usage: PG.EditorHost <frame file> [--play <game.dll> | --preview] | --describe <game.dll> | --gamepads");
+        Console.Error.WriteLine("usage: PG.EditorHost <frame file> [--play <game.dll>] | --describe <game.dll> | --gamepads");
         return 2;
 }
 

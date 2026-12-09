@@ -14,6 +14,9 @@ internal sealed class TimedVoices(Func<string, string, Voice?> open)
 
     public bool Any => voices.Count > 0;
 
+    /// <summary>Сколько звучит прямо сейчас.</summary>
+    public int Playing => voices.Values.Count(v => v.Voice is { Playing: true });
+
     public void Step(IEnumerable<TimedSound> asked, Ears listener, float delta)
     {
         heard.Clear();

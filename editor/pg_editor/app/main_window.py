@@ -65,7 +65,7 @@ class MainWindow(QMainWindow):
         self._build_tabs()
         self._build_docks()
         self.assets = self.inspector.assets = AssetActions(self.doc, self.workspace, self.viewport)
-        self.play = PlayController(self.doc, self.workspace, self.game_view, preview=self.engine is not None)
+        self.play = PlayController(self.doc, self.workspace, self.game_view, preview=self.engine)
         self.clips = AnimationActions(self.doc, self.workspace, self.animation, self.viewport, self.engine)
         FieldKeys(self.inspector).wanted.connect(self.clips.key_field)
         self.animators = AnimatorActions(self)

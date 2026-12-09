@@ -48,7 +48,7 @@ docs/
 | инструмент сцены | класс `Tool` + строка в `scene/tools/__init__.py` | нет |
 | вид компонента в 3D | класс `IComponentView` + строка в `SceneDrawing` | нет |
 | то, что в мире одно (туман) | класс `IWorldView` + строка в `SceneDrawing` | нет |
-| просьба редактора к движку | `commands.On("имя", …)`: общая — `HostGame.ListenAlways`, файлы — `AssetCommands`, игра — `PlayCommands`, вкладка «Сцена» — `EditorGame.Listen`; строка в `PROTOCOL.md` | нет |
+| просьба редактора к движку | `commands.On("имя", …)`: общая — `HostGame.ListenAlways`, файлы — `AssetCommands`, игра — `PlayCommands`, вкладка «Сцена» — `EditorView.Listen`; строка в `PROTOCOL.md` | нет |
 | вид света в редакторе | класс `LightGizmo` + строка в `LIGHTS` | нет |
 | готовые наборы значений | `data/component_presets.json` | нет |
 | значок или рамка поверх 3D | класс `Drawer` + строка в `OVERLAY` | нет |

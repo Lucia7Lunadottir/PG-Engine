@@ -9,11 +9,11 @@ public sealed class PlayVfx : IVfxControl
 {
     private readonly SceneView view;
 
-    public PlayVfx(World world, SceneView view, VfxView effects)
+    public PlayVfx(World world, SceneView view, VfxView effects, bool inGame = true)
     {
         this.view = view;
         world.Vfx = this;
-        effects.InGame = true;
+        effects.InGame = inGame;
     }
 
     private VfxEffect? Of(string id) => VfxView.EffectOf(view.Find(id));

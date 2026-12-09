@@ -4,11 +4,12 @@ using PG.Rendering;
 namespace PG.EditorHost.Timeline;
 
 /// <summary>Звуки дорожки: называет плееру каждый кадр, что звучит, с какой секунды файла и как громко. Перекрытие — плавный переход.</summary>
-public sealed class AudioTrackPlayer(World world, SceneView view) : TrackPlayer<AudioTrack>
+/// <remarks>sounds — куда называть звуки: в игре звук мира, в редакторе — свой (PreviewSounds).</remarks>
+public sealed class AudioTrackPlayer(Func<ITimedSounds?> sounds, SceneView view) : TrackPlayer<AudioTrack>
 {
     protected override void Play(AudioTrack track, in TrackFrame frame)
     {
-        if (world.Sound is not { } sound) return;
+        if (sounds() is not { } sound) return;
         string id = frame.Target(track);
         System.Numerics.Vector3? place = null;
         for (int i = 0; i < track.Items.Count; i++)

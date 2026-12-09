@@ -14,6 +14,9 @@ public sealed class PreviewSounds(Func<string, string?> find, bool silent) : ITi
 
     public void Timed(TimedSound sound) => asked.Add(sound);
 
+    /// <summary>Сколько звуков Timeline звучит: для замеров и проверок.</summary>
+    public int Playing => voices?.Playing ?? 0;
+
     /// <summary>Раз в кадр редактора: delta — настоящее время с прошлого кадра.</summary>
     public void Step(float delta)
     {

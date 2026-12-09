@@ -9,7 +9,7 @@ namespace PG.EditorHost.Timeline;
 /// </summary>
 public sealed class TweenTrackPlayer(World world) : TrackPlayer<TweenTrack>
 {
-    private readonly Dictionary<string, (TweenItem Item, Transform From)> started = [];
+    private readonly Dictionary<string, (int Item, Transform From)> started = [];        // какой по счёту кусок идёт и откуда он начал
 
     protected override void Play(TweenTrack track, in TrackFrame frame)
     {
@@ -17,14 +17,24 @@ public sealed class TweenTrackPlayer(World world) : TrackPlayer<TweenTrack>
         if (id.Length == 0 || world.Find(id) is not { IsNull: false } entity || !entity.HasComponent<Transform>()) return;
         ref var t = ref entity.GetComponent<Transform>();
         float time = frame.Time;
-        var item = track.Items.LastOrDefault(i => time >= i.Start) ;
-        if (item is null) return;
-        if (!started.TryGetValue(key, out var s) || !ReferenceEquals(s.Item, item)) started[key] = s = (item, t);
+        int index = LastStarted(track, time);
+        if (index < 0) return;
+        var item = track.Items[index];
+        // кусок узнаём по номеру, а не по ссылке: окно Timeline в редакторе присылает файл заново с каждым кадром
+        if (!started.TryGetValue(key, out var s) || s.Item != index) started[key] = s = (index, t);
         float k = time >= item.End ? 1 : TimelineMath.Progress(item, time);
         var (from, to) = (Point(item.From, s.From, s.From, false), Target(item, entity, s.From));
         t.Position = Vector3.Lerp(from.Position, to.Position, k);
         t.Scale = Vector3.Lerp(from.Scale, to.Scale, k);
         t.Rotation = Quaternion.Normalize(Quaternion.Slerp(from.Rotation, to.Rotation, k));
+    }
+
+    private static int LastStarted(TweenTrack track, float time)
+    {
+        int found = -1;
+        for (int i = 0; i < track.Items.Count; i++)
+            if (time >= track.Items[i].Start) found = i;
+        return found;
     }
 
     private Transform Target(TweenItem item, Friflo.Engine.ECS.Entity self, Transform start)

@@ -42,9 +42,9 @@ class SceneSync(EngineProcess):
             ids, self.pending = self.pending, set()
             self.send(type="change", entities={i: self.doc.data["scene"].get(i) for i in ids})
 
-    def request(self, **view):
+    def request(self, channel="scene", **view):
         self.flush()
-        super().request(**view)
+        super().request(channel, **view)
 
     def _actions(self):
         return ordered(self.doc.data["input"])

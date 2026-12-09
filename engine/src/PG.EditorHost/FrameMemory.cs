@@ -5,25 +5,29 @@ using System.Runtime.Intrinsics.X86;
 namespace PG.EditorHost;
 
 /// <summary>
-/// Общая память, через которую редактор получает картинку. В ней два места: пока редактор показывает одно,
-/// движок пишет в другое, поэтому картинку никому не нужно копировать лишний раз.
+/// Общая память, через которую редактор получает картинку. У каждого окна (lane: «Сцена» и Game) свои два места: пока редактор
+/// показывает одно, движок пишет в другое, поэтому картинку никому не нужно копировать лишний раз.
 /// </summary>
 public sealed unsafe class FrameMemory(string path) : IDisposable
 {
-    private const int Slots = 2;
+    private const int Slots = 2, Lanes = 2;
     private MemoryMappedFile? file;
     private MemoryMappedViewAccessor? view;
     private byte* memory;
     private long capacity;
-    private int slot;
+    private readonly int[] slot = new int[Lanes];
+    private long scene;                 // сколько места у одного кадра «Сцены»
 
     /// <summary>Записать кадр из памяти видеокарты. Возвращает, с какого байта файла он начинается.</summary>
-    public long Write(nint source, int rowPitch, int rowBytes, int rows)
+    public long Write(nint source, int rowPitch, int rowBytes, int rows, int lane = 0)
     {
         long size = Align((long)rowBytes * rows);
-        if (size * Slots > capacity) Grow(size * Slots);
-        slot = (slot + 1) % Slots;
-        long offset = slot * size;
+        lane = Math.Clamp(lane, 0, Lanes - 1);
+        if (lane == 0) scene = Math.Max(scene, size);       // места окна Game — сразу за местами «Сцены»; сдвинутся, только если «Сцена» выросла
+        long start = lane == 0 ? 0 : scene * Slots;
+        if (start + size * Slots > capacity) Grow(start + size * Slots);
+        slot[lane] = (slot[lane] + 1) % Slots;
+        long offset = start + slot[lane] * size;
         if (rowPitch == rowBytes) StreamCopy((byte*)source, memory + offset, (long)rowBytes * rows);
         else
             for (int y = 0; y < rows; y++) StreamCopy((byte*)source + (long)y * rowPitch, memory + offset + (long)y * rowBytes, rowBytes);

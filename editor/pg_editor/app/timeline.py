@@ -53,5 +53,6 @@ class TimelineLink(QObject):
             engine.send(type="timeline")
         else:
             chosen = self.window.doc.selection.get("scene") or [""]
-            engine.send(type="timeline", timeline=data, time=time, director=chosen[0])
+            engine.send(type="timeline", timeline=data, time=time, director=chosen[0], playing=self.panel.playing)
         self.window.viewport.refresh()
+        self.window.game_view.wake()            # тот же мир: окно Game тоже показывает этот момент

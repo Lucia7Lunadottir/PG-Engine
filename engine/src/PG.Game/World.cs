@@ -263,6 +263,19 @@ public sealed class World : IDisposable
     /// Объект добавили, изменили или убрали (null) в редакторе. Меняются только те компоненты, которые
     /// правда изменились: если подкрутили скорость, объект не прыгнет на старое место.
     /// </summary>
+    /// <summary>Вернуть объекту всё, как в сцене: редактор что-то показывал на нём (Timeline, клип).</summary>
+    public void Reset(string id)
+    {
+        if (!shown.TryGetValue(id, out var record) || !entities.TryGetValue(id, out var entity) || entity.IsNull) return;
+        foreach (var (name, values) in record.Pairs) PutComponent(entity, name, new ComponentReader(values));
+    }
+
+    /// <summary>Включить и выключить, о чём просили, не запуская систем: режим редактирования.</summary>
+    public void ApplySwitches()
+    {
+        while (switches.TryDequeue(out var order)) ActiveAsked?.Invoke(order.Id, order.On);
+    }
+
     public void Put(string id, EntityRecord? record)
     {
         var old = shown.GetValueOrDefault(id);

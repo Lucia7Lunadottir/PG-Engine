@@ -16,7 +16,8 @@ STOP_TIMEOUT = 2000             # мс: сколько ждать, пока дв
 
 
 class EngineProcess(QObject):
-    frame = pyqtSignal(object)  # FrameImage
+    frame = pyqtSignal(object)  # FrameImage для «Сцены»
+    game_frame = pyqtSignal(object)     # кадр того же мира из игровой камеры: окно Game в режиме редактирования
     ready = pyqtSignal(str)     # название видеокарты
     ended = pyqtSignal()        # процесс закончился сам, без нашей просьбы
     missing = pyqtSignal()      # движок не собран или нет dotnet
@@ -36,7 +37,8 @@ class EngineProcess(QObject):
     def __init__(self, host=HOST, program="dotnet", arguments=()):
         super().__init__()
         self.host, self.program, self.arguments = Path(host), program, list(arguments)
-        self.process, self.alive, self.waiting, self.wanted, self.closing = None, False, False, None, False
+        self.process, self.alive, self.waiting, self.closing = None, False, False, False
+        self.wanted, self.asked = {}, "scene"           # кадры, которых ждут: канал (scene, game) -> вид; чей кадр сейчас рисуется
         # XDG_RUNTIME_DIR — в памяти и закрыта от других пользователей
         self.folder = tempfile.TemporaryDirectory(prefix="pg-engine-", dir=os.environ.get("XDG_RUNTIME_DIR"))
         self.memory = Path(self.folder.name) / "frame"
@@ -80,15 +82,16 @@ class EngineProcess(QObject):
         if self.alive:
             self.process.write(json.dumps(message).encode() + b"\n")
 
-    def request(self, **view):
-        """Нужен кадр. Пока движок рисует прошлый, запоминаем только последнюю просьбу."""
+    def request(self, channel="scene", **view):
+        """Нужен кадр для «Сцены» или для Game (channel). Пока движок рисует прошлый, у каждого канала помним только последнюю просьбу."""
         if not self.alive:
             return
         if self.waiting:
-            self.wanted = view
+            self.wanted[channel] = view
             return
-        self.waiting, self.wanted = True, None
-        self.send(type="frame", **view)
+        self.waiting, self.asked = True, channel
+        self.wanted.pop(channel, None)
+        self.send(type="frame", view=channel, **view)
 
     # --- оттуда ---------------------------------------------------------------------
     def _read_log(self):
@@ -118,8 +121,9 @@ class EngineProcess(QObject):
 
     def _on_frame(self, message):
         image = self.reader.read(message["width"], message["height"], message.get("offset", 0))
-        self.waiting = False
+        self.waiting, served = False, self.asked
         if image is not None:
-            self.frame.emit(image)
-        if self.wanted:
-            self.request(**self.wanted)
+            (self.game_frame if served == "game" else self.frame).emit(image)
+        for channel in sorted(self.wanted, key=lambda c: c == served):      # по очереди: сначала тот, кого не рисовали
+            if self.alive and not self.waiting:
+                self.request(channel, **self.wanted.pop(channel))

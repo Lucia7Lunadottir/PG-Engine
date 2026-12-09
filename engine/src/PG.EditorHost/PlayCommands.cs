@@ -29,6 +29,11 @@ public sealed partial class PlayGame
         to.On("watch", m => watched = new ComponentReader(m).Text("id", ""));
         to.On("controllers", _ => UpdateAnimators());
         to.On("refresh", _ => RereadFiles());
+        if (!preview) return;
+        editorFields = new FieldAnimation(SceneView, Assets.Materials.Animated, null);
+        editor = new EditorView(GraphicsDevice, Scene, SceneView, Assets, editorFields, id => { if (animators is not null) animators.Held = id; }, id => world?.Find(id), PutBack);
+        editor.Listen(to);
+        to.On("timeline", m => editTimeline?.Show(m));
     }
 
     private static void With(JsonElement message, string part, Action<JsonElement> action)

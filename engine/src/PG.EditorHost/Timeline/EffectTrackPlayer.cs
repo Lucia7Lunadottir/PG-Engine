@@ -5,19 +5,21 @@ namespace PG.EditorHost.Timeline;
 /// <summary>Частицы и VFX: кусок начался — запустить (и выпустить Burst, послать Event, выставить числа), кончился — остановить.</summary>
 public sealed class EffectTrackPlayer(World world) : TrackPlayer<EffectTrack>
 {
-    private readonly Dictionary<string, EffectItem?> running = [];
+    private readonly Dictionary<string, int> running = [];        // какой по счёту кусок идёт; -1 — никакой. По номеру: окно редактора присылает файл заново каждый кадр
 
     protected override void Play(EffectTrack track, in TrackFrame frame)
     {
         string id = frame.Target(track), key = KeyOf(frame.Director, track);
         if (id.Length == 0) return;
         float time = frame.Time;
-        var item = track.Items.FirstOrDefault(i => time >= i.Start && time < i.End);
-        running.TryGetValue(key, out var before);
-        if (ReferenceEquals(item, before)) return;
-        running[key] = item;
-        if (before is not null && item is null) Halt(track, id);
-        if (item is not null && frame.Playing) Start(track, id, item);
+        int index = -1;
+        for (int i = 0; i < track.Items.Count && index < 0; i++)
+            if (time >= track.Items[i].Start && time < track.Items[i].End) index = i;
+        bool same = running.TryGetValue(key, out int before) && before == index;
+        running[key] = index;
+        // вне кусков эффект держим выключенным каждый кадр: его могли пересоздать (поправили настройки), и он начал бы сам. Запуск — один раз на кусок
+        if (index < 0) Halt(track, id);
+        else if (!same) Start(track, id, track.Items[index]);
     }
 
     private void Start(EffectTrack track, string id, EffectItem item)
@@ -43,6 +45,6 @@ public sealed class EffectTrackPlayer(World world) : TrackPlayer<EffectTrack>
 
     protected override void Stop(EffectTrack track, string director, string target)
     {
-        if (running.Remove(KeyOf(director, track), out var item) && item is not null && target.Length > 0) Halt(track, target);
+        if (running.Remove(KeyOf(director, track), out int index) && index >= 0 && target.Length > 0) Halt(track, target);
     }
 }

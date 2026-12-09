@@ -69,6 +69,9 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     /// <summary>В сцене сейчас кто-то движется сам: идёт игра.</summary>
     protected virtual bool Alive => false;
 
+    /// <summary>Сколько звуков Timeline звучит в редакторе.</summary>
+    protected virtual int TimelineSounds => 0;
+
     /// <summary>Кадры идут один за другим, и можно отдать прошлый. Иначе кадр может оказаться последним: нужен самый свежий.</summary>
     protected virtual bool Streams => false;
 
@@ -201,8 +204,11 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     }
 
     // --- кадр -------------------------------------------------------------------------------------------
+    private int lane;       // какому окну кадр: 0 — «Сцене», 1 — Game
+
     private void BeginFrame(ComponentReader request)
     {
+        lane = request.Text("view", "scene") == "game" ? 1 : 0;
         Profiler.Begin();
         Resize(request);
         Prepare(request);
@@ -241,7 +247,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         if (sender is null) WindowShot.Take(GraphicsContext.CommandList, back);      // собранная игра: картинку показывает её собственное окно
         else
         {
-            sender.Send(GraphicsContext.CommandList, back, Streams);
+            sender.Send(GraphicsContext.CommandList, back, Streams, lane);
             Profiler.End("gpu", start);
             TellProfile();
             sender.Tell(back);
@@ -259,7 +265,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
             type = "profile", frames = report.Frames, parts = report.Parts, garbage = report.Garbage, heap = GC.GetTotalMemory(false), memory = Environment.WorkingSet,
             collections = new[] { GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2) }, objects = SceneView.Records.All.Count,
             draws = GraphicsDevice.FrameDrawCalls, triangles = GraphicsDevice.FrameTriangleCount / 3,      // Stride считает вершины
-            buffers = (long)GraphicsDevice.BuffersMemory, textures = (long)GraphicsDevice.TextureMemory,
+            buffers = (long)GraphicsDevice.BuffersMemory, textures = (long)GraphicsDevice.TextureMemory, sounds = TimelineSounds,
         });
     }
 }
