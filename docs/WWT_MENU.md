@@ -23,7 +23,11 @@
    свет, камера, Cinemachine, звук, частицы, туман и Volume. Перевод Menu.unity — 829 объектов за секунду.
    [ ] Земля: высоты у Unity в двоичном `Menu Terrain.asset`; рядом есть `Menu terrain.raw` (513×513) — нужны её размер и высота.
    [ ] Настройки Volume и тумана из профилей (пока — что они есть). [ ] Что Unity цепляет к костям модели, пока стоит на самой модели.
-2. [ ] **Переводчик холстов UGUI**: все детали выше; в движок добавить Dropdown, Scrollbar, ContentSizeFitter; шрифты TextMeshPro (исходные TTF).
+2. [x] **Переводчик холстов UGUI** (09.12): RectTransform один в один, Canvas + CanvasScaler, CanvasGroup, Image и RawImage
+   (встроенные картинки Unity — скругление или своя галочка и стрелка), TextMeshPro и старый Text (шрифт — исходный .ttf из шрифта TMP),
+   Button с OnClick, Toggle, Slider, раскладки, LayoutElement, ContentSizeFitter, Mask и RectMask2D, ScrollRect, её LocalizeText.
+   Меню уже видно в игре (Пони и кнопки).
+   [ ] Холсты в мире (книги). [ ] В движок: Dropdown, Scrollbar, тень текста (Shadow). [ ] EventTrigger. [ ] Таблицы её локализации в проект.
 3. [ ] **Её скрипты меню** на нашем API: кнопки, книги, сохранения, язык, переход в игру.
 4. [ ] **Чего в движке ещё нет**: перевод VFX Graph и Timeline из Unity, камеры книг (Cinemachine).
 

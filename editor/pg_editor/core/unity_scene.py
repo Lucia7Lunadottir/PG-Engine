@@ -3,6 +3,7 @@
 Что не перевелось, собирается в lost: «имя компонента: сколько раз». Ничего не теряется молча.
 """
 from collections import Counter
+from pathlib import Path
 
 from PyQt6.QtGui import QQuaternion
 
@@ -12,6 +13,7 @@ from .unity_files import Bringer
 from .unity_graph import OBJECT, PLACE, RECT, Loader, ref
 from .unity_materials import Materials
 from .unity_parts import PARTS, QUIET_KINDS, QUIET_SCRIPTS
+from .unity_ui import UI_PARTS, border_of, draw_built_in, font_of, rect
 from .unity_prefab import Look, turn
 from .unity_yaml import number, vector
 
@@ -22,7 +24,7 @@ class Context:
     """Что видит перевод одного компонента: файлы, потерянное и соседей по объекту."""
 
     def __init__(self, converter):
-        self.converter, self.lost, self.neighbors, self.nodes = converter, Counter(), {}, []
+        self.converter, self.lost, self.neighbors, self.nodes, self.fonts, self.borders = converter, Counter(), {}, [], {}, {}
         self.materials = Materials(converter.files, converter.bringer, converter.project)
         self.look = Look(converter.files, converter.project, set())
         self.lost_names = self.look.lost
@@ -38,16 +40,42 @@ class Context:
 
     def has_script(self, name):
         """Есть ли на объекте скрипт с этим именем."""
-        return any(self.converter.script_name(n) == name for n in self.nodes if n.kind == SCRIPT)
+        return self.script(name) is not None
+
+    def script(self, name):
+        """Запись соседнего скрипта с этим именем или None."""
+        return next((n.data for n in self.nodes if n.kind == SCRIPT and self.converter.script_name(n) == name), None)
+
+    def id_of(self, unity):
+        """Наш номер объекта по номеру Unity (объекта или его места); None — такого нет."""
+        return self.converter.ids.get(unity)
+
+    def drawn(self, name):
+        """Своя картинка вместо встроенной в Unity: рисуется один раз в Packages/unity-built-in."""
+        where = f"Packages/unity-built-in/{name}.png"
+        target = self.converter.project / where
+        if not target.exists():
+            draw_built_in(name, target)
+        return where
+
+    def font(self, guid):
+        if guid not in self.fonts:
+            self.fonts[guid] = font_of(self.converter.files, self.bring, guid)
+        return self.fonts[guid]
+
+    def border(self, guid):
+        if guid not in self.borders:
+            self.borders[guid] = border_of(self.converter.files, guid)
+        return self.borders[guid]
 
 
 class Converter:
     def __init__(self, scene_path, files, project, convert=None):
-        self.path, self.files, self.project = scene_path, files, project
+        self.path, self.files, self.project = scene_path, files, Path(project)
         self.bringer = Bringer(files, project, convert)
         self.ctx = Context(self)
         self.nodes = Loader(files.find).load(scene_path, "scene")
-        self.scripts = {}
+        self.scripts, self.ids = {}, {}
 
     def run(self):
         """({id: запись нашей сцены}, Counter потерянного)."""
@@ -57,12 +85,15 @@ class Converter:
         for i, node in self.nodes.items():
             if "m_GameObject" in node.data and node.kind not in (PLACE, RECT):
                 parts.setdefault(ref(node.data["m_GameObject"]), []).append(node)
-        items, ids = {}, {}
-        for order, place in enumerate(self._ordered(places)):
+        items, ids, order = {}, self.ids, self._ordered(places)
+        for place in order:                     # номера раздаются заранее: ссылки бывают и на тех, кто ниже
+            own = ref(places[place].data.get("m_GameObject"))
+            if own in objects:
+                ids[place] = ids[own] = new_id()
+        for order, place in enumerate(order):
             own = ref(places[place].data.get("m_GameObject"))
             if own not in objects:
                 continue
-            ids[place] = new_id()
             parent = ids.get(ref(places[place].data.get("m_Father")))
             items[ids[place]] = self._item(objects[own], places[place], parts.get(own, []), parent, order)
         for item in items.values():
@@ -91,6 +122,8 @@ class Converter:
         q = vector(data.get("m_LocalRotation"), "xyzw")
         rotation = turn(*q) if any(q) else QQuaternion()
         components = {"Transform": {"Position": [x, y, -z], "Rotation": tf.euler(rotation), "Scale": vector(data.get("m_LocalScale"), default=1.0)}}
+        if place.kind == RECT:
+            components["RectTransform"] = rect(data)
         self.ctx.neighbors, self.ctx.nodes = {n.kind: n.data for n in nodes}, nodes
         for node in nodes:
             self._component(node, components)
@@ -105,7 +138,7 @@ class Converter:
         name = self.script_name(node) if node.kind == SCRIPT else ""
         if name in QUIET_SCRIPTS:
             return
-        part = next((p for p in PARTS if node.kind in p.kinds or name and name in p.scripts), None)
+        part = next((p for p in (*PARTS, *UI_PARTS) if node.kind in p.kinds or name and name in p.scripts), None)
         if part is None:
             self.ctx.lose(name or f"Unity {node.kind}")
             return

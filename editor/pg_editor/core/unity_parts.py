@@ -122,6 +122,7 @@ class VirtualCameraPart(Part):
 # не нужны у нас вовсе: служебное Unity и URP
 QUIET_KINDS = {"4", "224", "222", "33", "199", "81"}
 QUIET_SCRIPTS = {"UniversalAdditionalLightData", "UniversalAdditionalCameraData", "HierarchyFolderTransform", "SeparatorNameChanger", "ProbeVolumePerSceneData",
-                 "ProbeVolume", "EventSystem", "InputSystemUIInputModule", "StandaloneInputModule", "CinemachineBrain", "GraphicRaycaster"}
+                 "ProbeVolume", "EventSystem", "InputSystemUIInputModule", "StandaloneInputModule", "CinemachineBrain", "GraphicRaycaster",
+                 "CanvasScaler"}             # CanvasScaler читает перевод Canvas
 
 PARTS = [CameraPart(), LightPart(), AudioPart(), ModelPart(), MeshPart(), ParticlesPart(), VolumePart(), FogPart(), VirtualCameraPart()]

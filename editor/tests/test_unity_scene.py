@@ -109,3 +109,106 @@ def test_prefab_instance_with_changes_and_a_child_on_it(tmp_path):
 def test_wrapped_yaml_lines_and_escapes():
     raw = parse('a: {fileID: 1, guid: b,\n    type: 3}\nt: "\\u041C\\u0438\n  \\u0440\\n2"\nn: 5\n')
     assert raw == {"a": {"fileID": "1", "guid": "b", "type": "3"}, "t": "Ми р\n2", "n": "5"}
+
+
+UI = HEAD + """--- !u!1 &10
+GameObject:
+  m_Component:
+  - component: {fileID: 11}
+  - component: {fileID: 12}
+  - component: {fileID: 13}
+  m_Name: Menu
+  m_IsActive: 1
+--- !u!224 &11
+RectTransform:
+  m_GameObject: {fileID: 10}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 21}
+  m_Father: {fileID: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0, y: 0}
+--- !u!223 &12
+Canvas:
+  m_GameObject: {fileID: 10}
+  m_RenderMode: 0
+  m_SortingOrder: 3
+--- !u!114 &13
+MonoBehaviour:
+  m_GameObject: {fileID: 10}
+  m_Script: {fileID: 11500000, guid: cccc0000cccc0000cccc0000cccc0001, type: 3}
+  m_ReferenceResolution: {x: 1280, y: 720}
+  m_MatchWidthOrHeight: 1
+--- !u!1 &20
+GameObject:
+  m_Component:
+  - component: {fileID: 21}
+  - component: {fileID: 22}
+  - component: {fileID: 23}
+  m_Name: Play
+  m_IsActive: 1
+--- !u!224 &21
+RectTransform:
+  m_GameObject: {fileID: 20}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 11}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 120, y: -80}
+  m_SizeDelta: {x: 200, y: 50}
+  m_Pivot: {x: 0, y: 1}
+--- !u!114 &22
+MonoBehaviour:
+  m_GameObject: {fileID: 20}
+  m_Script: {fileID: 11500000, guid: cccc0000cccc0000cccc0000cccc0002, type: 3}
+  m_Color: {r: 0, g: 0, b: 1, a: 0.5}
+  m_Sprite: {fileID: 10905, guid: 0000000000000000f000000000000000, type: 0}
+  m_Type: 1
+--- !u!114 &23
+MonoBehaviour:
+  m_GameObject: {fileID: 20}
+  m_Script: {fileID: 11500000, guid: cccc0000cccc0000cccc0000cccc0003, type: 3}
+  m_Interactable: 1
+  m_Colors:
+    m_HighlightedColor: {r: 1, g: 0, b: 0, a: 1}
+    m_PressedColor: {r: 0, g: 1, b: 0, a: 1}
+    m_DisabledColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+    m_FadeDuration: 0.2
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 10}
+        m_TargetAssemblyTypeName: PG.MenuManagement.Menu, PG.Menu
+        m_MethodName: StartGame
+        m_Mode: 1
+        m_Arguments:
+          m_IntArgument: 0
+"""
+
+
+def test_canvas_with_a_button(tmp_path):
+    assets = tmp_path / "Unity" / "Assets"
+    assets.mkdir(parents=True)
+    for n, name in enumerate(("CanvasScaler", "Image", "Button"), 1):
+        (assets / f"{name}.cs").write_text("")
+        (assets / f"{name}.cs.meta").write_text(f"guid: cccc0000cccc0000cccc0000cccc000{n}\n")
+    (assets / "Menu.unity").write_text(UI)
+    ours = tmp_path / "Ours"
+    items, lost = unity_scene.convert(assets / "Menu.unity", UnityFiles(assets), ours)
+    by_name = {e["name"]: (i, e) for i, e in items.items()}
+    menu, play = by_name["Menu"][1]["components"], by_name["Play"][1]["components"]
+    assert menu["Canvas"]["Reference"] == [1280.0, 720.0] and menu["Canvas"]["Match"] == 1 and menu["Canvas"]["Order"] == 3
+    rect = play["RectTransform"]
+    assert rect["Position"] == [120.0, -80.0] and rect["Size"] == [200.0, 50.0] and rect["AnchorMin"] == [0.0, 1.0] and rect["Pivot"] == [0.0, 1.0]
+    image = play["Image"]
+    assert image["Color"] == "#0000ff" and image["Alpha"] == .5 and image["Radius"] == 4 and image["Sprite"] == ""     # встроенный UISprite — скругление
+    button = play["Button"]
+    assert button["HoverColor"] == "#ff0000" and button["FadeTime"] == .2
+    assert button["OnClick"] == [{"object": by_name["Menu"][0], "call": "Menu.StartGame", "value": None}]
+    assert not lost
