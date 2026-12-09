@@ -39,7 +39,7 @@ public sealed class PlayLands : ILands
     {
         get
         {
-            foreach (var (id, _) in View.Records.With("Trees"))
+            foreach (var (id, _) in View.Records.With("Trees").Concat(View.Records.With("Scatter")))
                 if (View.Records.IsActive(id) && View.Find(id) is { } entity && entity.Get<TreeMark>() is { } mark) yield return (id, entity, mark);
         }
     }
@@ -128,8 +128,10 @@ public sealed class PlayLands : ILands
 
     private void Grow(string id, Entity entity, TreeMark mark)
     {
-        var c = new ComponentReader(View.Records.All[id].Components["Trees"]);
-        bool solid = c.Bool("Collider", true);
+        var parts = View.Records.All[id].Components;
+        var c = new ComponentReader(parts.TryGetValue("Trees", out var forest) ? forest : parts["Scatter"]);
+        drawing.Trees.Ready(mark);
+        bool solid = c.Bool("Collider", forest.ValueKind != System.Text.Json.JsonValueKind.Undefined);
         float radius = Math.Max(.02f, c.Float("TrunkRadius", .25f)), height = Math.Max(.1f, c.Float("TrunkHeight", 3));
         var trunk = new BodySetup { Shape = Shape.Cylinder, Size = new Vector3(radius * 2, height, radius * 2), Center = new Vector3(0, height / 2, 0), Friction = .6f };
         physics.Grow(id, trunk, solid ? [.. mark.Places.Select(t => drawing.Trees.PlaceOf(entity, t, mark.Sink))] : []);
@@ -191,6 +193,7 @@ public sealed class PlayLands : ILands
     private void Cut(string id, TreeMark mark)
     {
         cut.Add(id);
+        mark.Kept = true;
         mark.Changed();
     }
 
@@ -242,7 +245,10 @@ public sealed class PlayLands : ILands
             var scene = new ComponentReader(View.Records.All[id].Components["Terrain"]);
             var one = all.Lands?.GetValueOrDefault(id) ?? new Saved(scene.Text("Heights", ""), scene.Text("Paint", ""));
             TerrainData.Heights(one.Heights, grid.Side).CopyTo(grid.Heights, 0);
-            System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Stride.Core.Mathematics.Color>(TerrainData.Paint(one.Paint, grid.Side)).CopyTo(grid.Colors);
+            // краска из сцены — ещё без правил раскраски; из сохранения — уже с ними
+            var paint = TerrainData.Paint(one.Paint, grid.Side);
+            if (all.Lands?.GetValueOrDefault(id) is null) paint = PaintRule.Apply(paint, grid.Heights, grid.Side, grid.Size, PaintRule.Read(scene.Json("Rules")));
+            System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Stride.Core.Mathematics.Color>(paint).CopyTo(grid.Colors);
             Show(id, entity, grid, new LandArea(0, 0, grid.Side - 1, grid.Side - 1), true);
         }
         lock (gate)
@@ -251,6 +257,7 @@ public sealed class PlayLands : ILands
                 if (all?.Trees?.GetValueOrDefault(id) is not { } trees) continue;
                 mark.Places.Clear();
                 mark.Places.AddRange(TreeData.Read(trees));
+                mark.Kept = true;
                 mark.Changed();
             }
         Settle();

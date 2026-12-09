@@ -319,6 +319,7 @@
  "prefab.nested": "Nested prefabs are not supported yet. Unpack the inner one first.",
  "prefab.modified": "modified",
  "preset.trees": "Trees",
+ "preset.scatter": "Scatter",
  "tool.trees": "Plant trees",
  "tool.trees.hint": "Create a Trees object, choose its model and plant with the mouse. Ctrl — cut down",
  "preset.terrain": "Terrain",

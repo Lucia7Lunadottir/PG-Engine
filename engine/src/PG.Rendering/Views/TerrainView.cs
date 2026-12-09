@@ -82,6 +82,19 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
         return best;
     }
 
+    /// <summary>Что земля знает о точке мира: высота, крутизна, доли слоёв краски (с правилами раскраски). null — земли тут нет.</summary>
+    public LandSample? SampleAt(float x, float z)
+    {
+        (TerrainGrid Grid, Vector3 Center, float Height)? best = null;
+        foreach (var (_, grid, center) in All)
+            if (LandBrush.Height(grid.Heights, grid.Side, grid.Size, new(x - center.X, z - center.Z)) is { } h && !(best?.Height >= h + center.Y)) best = (grid, center, h + center.Y);
+        if (best is not { } b) return null;
+        int ix = Math.Clamp((int)MathF.Round((x - b.Center.X + b.Grid.Size / 2) / b.Grid.Step), 0, b.Grid.Side - 1);
+        int iz = Math.Clamp((int)MathF.Round((z - b.Center.Z + b.Grid.Size / 2) / b.Grid.Step), 0, b.Grid.Side - 1);
+        var c = b.Grid.Colors[iz * b.Grid.Side + ix];
+        return new LandSample(b.Height, PaintRule.SlopeAt(b.Grid.Heights, b.Grid.Side, b.Grid.Step, ix, iz), new System.Numerics.Vector4(c.R, c.G, c.B, c.A) / 255f);
+    }
+
     /// <summary>Землю копнули в игре: массивы уже новые, показать.</summary>
     public void Reshape(Entity entity, LandArea area)
     {

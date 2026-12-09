@@ -186,6 +186,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         SceneView.Refresh("MeshRenderer");
         SceneView.Refresh("Terrain");
         SceneView.Refresh("Trees");
+        SceneView.Refresh("Scatter");
         SceneView.Refresh("VisualEffect");
     }
 

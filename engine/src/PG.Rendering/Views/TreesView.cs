@@ -26,6 +26,23 @@ public sealed class TreeMark : EntityComponent
     [DataMemberIgnore] public List<TreePlace> Places { get; } = [];
 
     public void Changed() => Land = -1;
+
+    /// <summary>Рассыпка: места считаются из правил заново, когда земля другая. null — места посажены руками (лес).</summary>
+    [DataMemberIgnore] public Func<List<TreePlace>>? Grow { get; init; }
+
+    /// <summary>Код игры срубил или посадил: дальше места живут как у леса и сами не пересчитываются.</summary>
+    [DataMemberIgnore] public bool Kept { get; set; }
+
+    private int grown = int.MinValue;
+
+    /// <summary>Пересчитать рассыпку, если земля с прошлого раза другая.</summary>
+    public void Refresh(int land)
+    {
+        if (Grow is not { } grow || Kept || grown == land) return;
+        grown = land;
+        Places.Clear();
+        Places.AddRange(grow());
+    }
 }
 
 /// <summary>Компонент Trees: сколько угодно копий одной модели на земле. Кого рисовать, решает видеокарта.</summary>
@@ -34,6 +51,15 @@ public sealed class TreesView(AssetLibrary assets, Func<ModelBatches> batches, T
     private readonly List<TreeMark> live = [];
 
     public string Component => "Trees";
+
+    /// <summary>Чужая отметка (рассыпка): рисовать так же, как лес.</summary>
+    internal void Adopt(TreeMark mark) => live.Add(mark);
+
+    /// <summary>Места рассыпки по нынешней земле: физике нужны раньше, чем кадр их нарисует.</summary>
+    public void Ready(TreeMark mark) => mark.Refresh(lands.Version);
+
+    internal ResidentSet? SetFor(string name, string material, bool shadows) =>
+        assets.Model(name) is { Poses: not null } file ? batches().Instances(file, assets.MaterialsOf(name, file, material), shadows) : null;
 
     public void Show(Entity entity, ComponentReader c)
     {
@@ -72,6 +98,7 @@ public sealed class TreesView(AssetLibrary assets, Func<ModelBatches> batches, T
             if (mark.Land != now || mark.At != at)
             {
                 (mark.Land, mark.At) = (now, at);
+                if (shown) mark.Refresh(now);
                 Plant(set, entity, mark, shown);
             }
             set.Refresh();

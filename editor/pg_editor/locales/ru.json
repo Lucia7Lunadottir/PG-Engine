@@ -319,6 +319,7 @@
  "prefab.nested": "Префаб внутри префаба пока не поддерживается. Сначала отвяжите внутренний.",
  "prefab.modified": "изменён",
  "preset.trees": "Лес",
+ "preset.scatter": "Рассыпка",
  "tool.trees": "Посадка леса",
  "tool.trees.hint": "Создай объект Trees, выбери ему модель и сажай мышью. Ctrl — рубить",
  "preset.terrain": "Ландшафт",

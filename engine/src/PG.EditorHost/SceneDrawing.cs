@@ -53,6 +53,7 @@ public sealed class SceneDrawing
             lands,
             grass,
             Trees,
+            new ScatterView(Trees, lands),
             Particles,
             Effects,
             baked,

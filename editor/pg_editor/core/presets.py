@@ -31,6 +31,7 @@ GROUPS = {
     "world": {
         "terrain": ("Terrain", {"Terrain": {}}),
         "trees": ("Trees", {"Trees": {}}),
+        "scatter": ("Scatter", {"Scatter": {}}),
         "door": ("Door", {"Transform": {"Position": [0, 1, 0], "Scale": [1, 2, 0.1]}, "MeshRenderer": {"Mesh": "Cube", "Color": "#a8794f"}, "Collider": {}, "Door": {}}),
         "nav_mesh": ("Navigation", {"NavMesh": {}}),
         "tree": ("Tree", {"MeshRenderer": {"Mesh": "Tree", "Color": "#5fa36a"}, "ShadowProxy": {"Shape": "Tree"}}),
