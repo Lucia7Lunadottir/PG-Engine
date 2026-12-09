@@ -12,6 +12,7 @@ from ..panels.inspector.sources import SOURCES
 from ..panels.console.panel import log
 from .remote_base import COMMANDS, RemoteError, command
 from .remote_edits import EditCommands
+from .remote_terrain import TerrainCommands
 
 def describe():
     """[{name, description, parameters: {имя: обязателен}}]"""
@@ -20,7 +21,7 @@ def describe():
             for name, method in COMMANDS.items()]
 
 
-class RemoteCommands(EditCommands):
+class RemoteCommands(EditCommands, TerrainCommands):
     def __init__(self, window):
         self.window, self.doc, self.history = window, window.doc, []
         window.console.written.connect(lambda level, text: self.history.append({"level": level, "text": text}))

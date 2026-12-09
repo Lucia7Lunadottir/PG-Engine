@@ -99,7 +99,7 @@ public sealed class InspectorWindow : EditorWindow
         if (custom is not null) card.Add(custom.Top(target));
         foreach (var field in fields)
         {
-            if (field.Kind == "hidden" || custom?.Replaces.Contains(field.Name) == true) continue;
+            if (field.Kind == "hidden" || custom?.Replaces(field.Name) == true) continue;
             if (field.Kind == "header")
             {
                 var section = new Foldout { text = Schema.Label(field.Name) };

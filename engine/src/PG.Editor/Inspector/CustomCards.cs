@@ -10,8 +10,8 @@ public interface ICustomCard
 {
     string Component { get; }
 
-    /// <summary>Поля, которые карточка показывает сама: обычными их не строить.</summary>
-    IReadOnlySet<string> Replaces { get; }
+    /// <summary>Поле карточка показывает сама: обычным его не строить.</summary>
+    bool Replaces(string field);
 
     /// <summary>Своя часть карточки — над обычными полями.</summary>
     VisualElement Top(SceneObject target);
@@ -19,7 +19,7 @@ public interface ICustomCard
 
 public static class CustomCards
 {
-    public static readonly ICustomCard[] All = [new RectCard()];
+    public static readonly ICustomCard[] All = [new RectCard(), new TerrainCard()];
 
     public static ICustomCard? For(string component) => All.FirstOrDefault(c => c.Component == component);
 }

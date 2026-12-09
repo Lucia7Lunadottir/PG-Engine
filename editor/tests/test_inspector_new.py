@@ -429,3 +429,42 @@ def test_copy_and_paste_component_values(game):                 # noqa: F811
     wait(lambda: not win.extensions.busy)
     assert win.doc.undo.count() == count + 1
     assert not errors(win), errors(win)
+
+
+@built
+def test_terrain_card_like_unity(game):                          # noqa: F811
+    """Terrain: вкладки берут инструмент сцены, «Рисование» → краска показывает палитру, слой добавляется одной отменой, «Настройки» — обычные поля."""
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(480, 1400)
+    dock.show()
+    tools = []
+    win.inspector.tool_wanted.disconnect()
+    win.inspector.tool_wanted.connect(lambda name, values: tools.append((name, dict(values))))
+    ground = presets.create(win.doc, "terrain")
+    win.doc.select("scene", [ground])
+    values = lambda: win.doc.data["scene"][ground]["components"]["Terrain"]          # noqa: E731
+    wait(lambda: "Рисование" in texts(win) and "Лес" in texts(win) and "Настройки" in texts(win), 20000)
+    pause(300)
+    press(win, where(win, "Рисование"))
+    wait(lambda: tools and tools[-1][0] == "terrain", 20000)
+    press(win, where(win, "Поднять или опустить"))
+    wait(lambda: "Краска (слои)" in texts(win), 20000)
+    press(win, where(win, "Краска (слои)"))
+    wait(lambda: "Слой 1" in texts(win) and tools[-1][1]["Brush"] == "Paint", 20000)
+    pause(300)
+    count, layers = win.doc.undo.count(), values().get("LayerCount", 4)
+    press(win, where(win, "Добавить слой"))
+    wait(lambda: values().get("LayerCount", 4) == layers + 1, 20000)
+    wait(lambda: not win.extensions.busy)
+    assert win.doc.undo.count() == count + 1
+    wait(lambda: f"Слой {layers + 1}" in texts(win), 20000)
+    pause(300)
+    press(win, where(win, f"Слой {layers + 1}"))
+    wait(lambda: tools[-1][1]["Layer"] == layers + 1, 20000)
+    assert "Повтор, м" in texts(win)                             # поля выбранного слоя
+    press(win, where(win, "Настройки"))
+    wait(lambda: "Resolution" in texts(win) and "Импорт карты высот…" in texts(win), 20000)
+    assert not errors(win), errors(win)

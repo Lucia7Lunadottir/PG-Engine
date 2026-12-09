@@ -16,7 +16,7 @@ public sealed class RectCard : ICustomCard
     private static readonly Dictionary<string, (float, float)> DownValues = new() { ["Top"] = (1, 1), ["Center"] = (.5f, .5f), ["Bottom"] = (0, 0), ["Stretch"] = (0, 1) };
 
     public string Component => "RectTransform";
-    public IReadOnlySet<string> Replaces { get; } = new HashSet<string> { "Position", "Size" };
+    public bool Replaces(string field) => field is "Position" or "Size";
 
     /// <summary>Значения RectTransform, которые нужны карточке.</summary>
     internal readonly record struct Rect(Vector2 Position, Vector2 Size, Vector2 Pivot, Vector2 Min, Vector2 Max)

@@ -47,6 +47,20 @@ public static class EditorStyle
         .pg-event { gap: 6px }
         .pg-strip-field { gap: 6px }
         .pg-rect { gap: 6px }
+        .pg-terrain, .pg-terrain-page, .pg-palette-wrap { gap: 6px }
+        .pg-tabs { gap: 4px; flex-wrap: wrap }
+        .pg-tab { padding: 5px 10px; background: var(--field) }
+        .pg-tab-on { background: var(--accent) }
+        .pg-hint { color: var(--dim); white-space: normal }
+        .pg-brush { width: 52px; height: 52px; padding: 2px; flex-grow: 0; background: var(--field); border: 2px solid transparent }
+        .pg-brush-on { border-color: var(--accent) }
+        .pg-brush .unity-image { width: 100%; height: 100%; pointer-events: none }
+        .pg-palette { flex-wrap: wrap; gap: 4px }
+        .pg-swatch { width: 70px; flex-direction: column; padding: 4px; gap: 2px; flex-grow: 0; background: var(--field); border: 2px solid transparent }
+        .pg-swatch-on { border-color: var(--accent) }
+        .pg-swatch-picture { width: 52px; height: 52px; border-radius: 3px; pointer-events: none }
+        .pg-swatch-picture .unity-image { width: 100%; height: 100%; opacity: .85 }
+        .pg-swatch .unity-label { font-size: 11px; pointer-events: none }
         .pg-script { flex-grow: 1; justify-content: flex-start; text-align: left; background: var(--field); border: 1px solid var(--line) }
         .pg-anchor-button { width: 56px; height: 56px; padding: 6px; flex-grow: 0 }
         .pg-rect-grid { display: flex; flex-direction: row; flex-wrap: wrap; flex-grow: 1; gap: 4px }

@@ -54,6 +54,7 @@ public sealed class ExtensionHost
         (Bridge, Folder, Current, this.painter) = (bridge, folder, this, painter);
         SceneObject.Forget();                           // знание об объектах, привязки и описание — только от этого редактора
         Bindings.Forget();
+        Inspector.EditorWords.Forget();
         Inspector.Schema.Forget();
         foreach (var type in extensions is null ? [] : TypesOf(extensions))
         {
