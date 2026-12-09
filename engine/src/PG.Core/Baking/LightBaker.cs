@@ -127,10 +127,10 @@ public sealed class LightBaker(BakeScene scene)
         return sum;
     }
 
-    /// <summary>Как слабеет лампа: то же самое, что в шейдере LightUtil.</summary>
+    /// <summary>Как слабеет лампа: то же самое, что в шейдере PgLive. Вплотную свет не растёт без конца, но предел — не дальше полуметра.</summary>
     public static float Fading(float far, float range)
     {
-        float near = range * .1f, edge = Math.Clamp(1 - MathF.Pow(far / range, 4), 0, 1);
+        float near = MathF.Min(range * .1f, .5f), edge = Math.Clamp(1 - MathF.Pow(far / range, 4), 0, 1);
         return edge * edge / MathF.Max(far * far, near * near);
     }
 

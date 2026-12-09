@@ -134,7 +134,11 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         if (!request.Bool("on", true) || assets.Folder is not { } folder || !view.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue("LightProbes", out var json)) return;
         var c = new ComponentReader(json);
         var grid = SceneBaker.GridOf(view.Find(id)!, c, MostBaked);
-        var all = new SceneBaker(view, assets, lands).Collect();
+        var collector = new SceneBaker(view, assets, lands);
+        var all = collector.Collect();
+        var lit = new List<BakeLamp>();
+        collector.Lamps(lit);           // и светящиеся предметы: в кубики они не идут, их свет — лампы внутри них
+        all = all with { Lamps = lit };
         int rays = (int)Math.Clamp(c.Float("Rays", 256), 16, 8192), bounces = (int)Math.Clamp(c.Float("Bounces", 3), 1, 8);
         var stop = (baking = new CancellationTokenSource()).Token;
         Task.Run(() =>

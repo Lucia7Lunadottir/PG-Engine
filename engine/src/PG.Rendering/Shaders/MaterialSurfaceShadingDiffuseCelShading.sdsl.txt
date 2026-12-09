@@ -1,0 +1,33 @@
+// Замена встроенного шейдера Stride (MIT): мультяшный свет. У встроенного граница «светло — темно» зависела и от того, как далеко лампа:
+// ослабление с расстоянием у лампы уже в двух метрах меньше порога, и сторона, обращённая к ней, оставалась чёрной.
+// Теперь граница — только по углу к свету, а расстояние, как обычно, просто ослабляет свет.
+namespace Stride.Rendering.Materials
+{
+    class MaterialSurfaceShadingDiffuseCelShading<bool TIsEnergyConservative, float FakeNDotL> : IMaterialSurfaceShading, Math, MaterialPixelShadingStream, LightStream, ShadowGroup
+    {
+        compose IMaterialCelShadingLightFunction celLightFunction;
+
+        override float3 ComputeDirectLightContribution()
+        {
+            float facing = FakeNDotL > 0 ? streams.NdotL * FakeNDotL : streams.NdotL;
+            float3 celLight = celLightFunction.Compute(facing) * streams.lightAttenuation;
+            float3 lighting = celLight * streams.lightColor * streams.shadowColor * streams.lightDirectAmbientOcclusion;
+            var diffuseColor = streams.matDiffuseVisible;
+            if (TIsEnergyConservative)
+            {
+                diffuseColor *= (1 - streams.matSpecularVisible);
+            }
+            return diffuseColor / PI * lighting;
+        }
+
+        override float3 ComputeEnvironmentLightContribution()
+        {
+            var diffuseColor = streams.matDiffuseVisible;
+            if (TIsEnergyConservative)
+            {
+                diffuseColor *= (1 - streams.matSpecularVisible);
+            }
+            return diffuseColor * celLightFunction.ComputeColor(streams.envLightDiffuseColor);
+        }
+    };
+}
