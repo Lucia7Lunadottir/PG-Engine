@@ -1,9 +1,11 @@
-"""Файл переименовали в «Проекте»: паспорт едет следом, ссылки исправляются."""
+"""Файл переименовали в «Проекте» или переложили файловым менеджером: паспорт едет следом, ссылки исправляются."""
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtCore import QObject, Qt, pyqtSignal
+from PyQt6.QtGui import QGuiApplication
 
 from ..core import asset_meta
+from ..core.asset_index import AssetIndex
 from ..kit import tr
 from ..panels.console.panel import log
 
@@ -17,6 +19,17 @@ class Renames(QObject):
         super().__init__(workspace)
         self.doc, self.workspace = doc, workspace
         files.model.fileRenamed.connect(self._renamed)
+        workspace.project_opened.connect(lambda _folder: self.check())
+        # вернулась в редактор (например, из файлового менеджера) — посмотреть, что переложили без него
+        QGuiApplication.instance().applicationStateChanged.connect(lambda state: state == Qt.ApplicationState.ApplicationActive and self.check())
+
+    def check(self):
+        """Файлы, переложенные не в редакторе: ссылки на них исправить так же, как при переименовании."""
+        if not self.workspace.project:
+            return
+        project = Path(self.workspace.project)
+        for old, new in AssetIndex(project).moves():
+            self.moved(project / old, project / new)
 
     def _renamed(self, folder, old, new):
         if self.workspace.project:
