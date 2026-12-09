@@ -170,16 +170,14 @@ def test_component_editor_in_inspector(garden):
     dock.setFloating(True)
     dock.resize(460, 1200)
     dock.show()
-    view = win.extensions.windows.views["builtin:inspector"]      # и в новых «Свойствах» — под полями Light
-    wait(lambda: any(d.get("text") == "Вдвое ярче" for d in view.picture.draws), 20000)
-    box = next(d["box"] for d in view.picture.draws if d.get("text") == "Вдвое ярче")
-    click(view, box[0] + box[2] / 2, box[1] + box[3] / 2)
+    view = win.extensions.windows.views["builtin:inspector"]      # и в новых «Свойствах» — настоящей кнопкой Qt, под полями Light
+    wait(lambda: view.widget_of("Вдвое ярче") is not None, 20000)
+    view.widget_of("Вдвое ярче").click()
     wait(lambda: intensity() == 0 and not win.extensions.busy)   # 0 · 2 = 0: нажали без ошибки
     win.doc.patch("x", "scene", lamp, ["components", "Light", "Intensity"], 3.0)
     idle(win)
     pause(300)
-    box = next(d["box"] for d in view.picture.draws if d.get("text") == "Вдвое ярче")
-    click(view, box[0] + box[2] / 2, box[1] + box[3] / 2)
+    view.widget_of("Вдвое ярче").click()
     wait(lambda: intensity() == 6)
     idle(win)
     win.doc.delete("x", "scene", [lamp])

@@ -245,6 +245,24 @@ public sealed class UiDocument
         }
     }
 
+    // --- мост к настоящим виджетам редактора (UiWidgets) --------------------------------------------------
+    /// <summary>Поле поменяли в виджете редактора: как будто здесь.</summary>
+    public void Set(UiElement e, string value)
+    {
+        if (e.Disabled) return;
+        if (UiControls.IsCheck(e))
+        {
+            e.Unset("mixed");
+            if (value == "true") e.Set("checked", "");
+            else e.Unset("checked");
+        }
+        else e.Set("value", value);
+        Tell(e);
+    }
+
+    /// <summary>Нажали кнопку в виджете редактора.</summary>
+    public void Press(UiElement e) => Click(e);
+
     /// <summary>Галочка переключилась, список пролистнулся.</summary>
     private void Use(UiElement e)
     {

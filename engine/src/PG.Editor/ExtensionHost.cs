@@ -25,6 +25,9 @@ public sealed class ExtensionHost
         public readonly UiDocument Document;
         public Vector2 Size;
         public string Shown = "";
+
+        /// <summary>Редактор показывает окно настоящими виджетами (Qt), а не картинкой.</summary>
+        public bool Widgets;
         public DateTime Last = DateTime.UtcNow;
 
         public View(VisualElement root, object owner, IExtensionPainter painter)
@@ -127,6 +130,16 @@ public sealed class ExtensionHost
                 break;
             case "size" or "mouse" or "leave" or "wheel" or "text" or "key" or "tick" or "theme" or "drop":
                 if (views.TryGetValue(Text("view"), out var view)) Input(view, m);
+                break;
+            case "widgets":                             // окно — настоящими виджетами редактора
+                if (views.TryGetValue(Text("view"), out var shown)) (shown.Widgets, shown.Shown) = (true, "");
+                break;
+            case "set" or "press":                      // поменяли поле или нажали кнопку в виджете
+                if (views.TryGetValue(Text("view"), out var on) && UiWidgets.Find(on.Document.Root, Text("key")) is { } element)
+                {
+                    if (Text("type") == "set") on.Document.Set(element, Text("value"));
+                    else on.Document.Press(element);
+                }
                 break;
             case "sound_look":                          // длина и картинка звука, который попросили посмотреть
                 Inspector.SoundPage.Looked(m.GetProperty("answer"));
@@ -297,6 +310,15 @@ public sealed class ExtensionHost
     {
         foreach (var (name, view) in views)
         {
+            if (view.Widgets)
+            {
+                var tree = JsonSerializer.Serialize(UiWidgets.Tree(view.Root.Node));
+                if (tree == view.Shown) continue;
+                view.Shown = tree;
+                using var parsed = JsonDocument.Parse(tree);
+                Bridge.Send(new { type = "widgets", view = name, title = view.Title, tree = parsed.RootElement.Clone() });
+                continue;
+            }
             if (view.Size.X < 1 || view.Size.Y < 1) continue;
             var now = DateTime.UtcNow;
             float delta = (float)Math.Min(.1, (now - view.Last).TotalSeconds);

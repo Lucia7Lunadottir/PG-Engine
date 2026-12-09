@@ -1,5 +1,6 @@
 {
  "inspector.new": "Свойства (новые)",
+ "inspector.drawn": "↗ это правится в старых «Свойствах»",
  "terrain.layer_add": "Добавить слой",
  "terrain.layer_remove": "Убрать слой",
  "terrain.tab.neighbor": "Соседняя земля",

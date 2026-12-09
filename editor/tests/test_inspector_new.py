@@ -1,6 +1,7 @@
 """«Свойства» на новом интерфейсе (PG.Editor/Inspector): вкладка рядом со старыми, те же данные, та же отмена."""
 from pathlib import Path
 
+import pytest
 from PyQt6.QtCore import QMimeData, QPointF, Qt
 from PyQt6.QtGui import QDropEvent, QGuiApplication, QVector3D
 
@@ -13,6 +14,12 @@ from test_extensions import click
 from test_play import errors, game, pause                        # noqa: F401
 
 VIEW = "builtin:inspector"
+
+
+@pytest.fixture(autouse=True)
+def drawn(win):
+    """Здесь проверяется сам C#-инспектор щелчками по картинке; настоящие виджеты — test_inspector_widgets.py."""
+    win.extensions.windows.widgets = False
 
 
 def texts(win):

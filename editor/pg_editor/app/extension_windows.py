@@ -5,6 +5,7 @@ from PyQt6.QtWidgets import QDockWidget, QMenu
 
 from ..kit import tr
 from ..panels.extensions.view import ExtensionView
+from ..panels.extensions.widget_view import WidgetView
 
 
 BUILTIN = "builtin:"
@@ -19,7 +20,8 @@ class ExtensionWindows(QObject):
         super().__init__(window)
         self.window, self.doc, self.editors, self.menus, self.docks, self.views, self.number = window, window.doc, set(), [], {}, {}, 0
         window.inspector.extensions = self
-        self.front_new = False              # новые «Свойства» пока позади старых: они медленные, пока рисуются не виджетами Qt
+        self.front_new = False              # новые «Свойства» пока позади старых: кривые и градиенты правятся только там
+        self.widgets = True                 # встроенные окна — настоящими виджетами Qt; False — картинкой, как окна расширений
 
     @property
     def project(self):
@@ -70,7 +72,7 @@ class ExtensionWindows(QObject):
             if view not in self.docks:
                 dock = QDockWidget(str(tr(title)), self.window)
                 dock.setObjectName(view)
-                dock.setWidget(self._new_view(view))
+                dock.setWidget(self._new_widget_view(view) if self.widgets else self._new_view(view))
                 self.window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
                 self.window.tabifyDockWidget(self.window.docks["inspector"], dock)
                 (dock if self.front_new else self.window.docks["inspector"]).raise_()      # новые «Свойства» — главные; старые позади, на всякий случай
@@ -94,6 +96,18 @@ class ExtensionWindows(QObject):
         view.said.connect(lambda message: self.said.emit({**message, "view": name}))
         self.views[name] = view
         return view
+
+    def _new_widget_view(self, name):
+        view = WidgetView()
+        view.said.connect(lambda message: self.said.emit({**message, "view": name}))
+        view.drawn_wanted.connect(lambda: self.window.docks["inspector"].raise_())        # кривые, градиенты — в старых «Свойствах»
+        self.views[name] = view
+        return view
+
+    def update_widgets(self, message):
+        view = self.views.get(message["view"])
+        if isinstance(view, WidgetView):
+            view.show_tree(message["tree"])
 
     @property
     def item_id(self):
@@ -136,7 +150,7 @@ class ExtensionWindows(QObject):
 
     def update(self, message):
         view = self.views.get(message["view"])
-        if view is not None:
+        if isinstance(view, ExtensionView):
             view.show_draws(message["draws"])
             if message["view"] in self.docks:
                 self.docks[message["view"]].setWindowTitle(message["title"])
