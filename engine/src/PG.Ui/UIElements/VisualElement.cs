@@ -216,7 +216,7 @@ public class VisualElement
     }
 }
 
-/// <summary>Прямоугольник на экране, как Rect в Unity.</summary>
+/// <summary>Прямоугольник на экране, как Rect.</summary>
 public readonly record struct Rect(float x, float y, float width, float height)
 {
     public float xMax => x + width;

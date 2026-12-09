@@ -29,7 +29,7 @@ public sealed class Row : VisualElement
 }
 
 /// <summary>Объект сцены из списка. Список обновляется, когда меняется сцена.</summary>
-/// <summary>Поле, в которое можно бросить объект из иерархии или файл из «Проекта», как в Unity.</summary>
+/// <summary>Поле, в которое можно бросить объект из иерархии или файл из «Проекта».</summary>
 public interface IDropTarget
 {
     /// <summary>entities — id объектов сцены, files — полные пути. true — поле взяло.</summary>
@@ -38,7 +38,7 @@ public interface IDropTarget
 
 public sealed class ObjectField : BaseField<SceneObject?>, IDropTarget
 {
-    /// <summary>◎ рядом со ссылкой: показать, на что она указывает (объект в иерархии, файл в «Проекте»), как щелчок по ссылке в Unity.</summary>
+    /// <summary>◎ рядом со ссылкой: показать, на что она указывает (объект в иерархии, файл в «Проекте»), как щелчок по ссылке.</summary>
     internal static Button PingButton(Func<(string Scope, string Key)?> what)
     {
         var ping = new Button(() =>
@@ -90,7 +90,7 @@ public sealed class ObjectField : BaseField<SceneObject?>, IDropTarget
 
     protected override SceneObject? Read() => objects.FirstOrDefault(o => Shown(o) == Field.Get("value"));
 
-    /// <summary>Объекта уже нет в сцене — «Missing», как в Unity, а не ошибка.</summary>
+    /// <summary>Объекта уже нет в сцене — «Missing», а не ошибка.</summary>
     protected override void Write(SceneObject? o) => Field.Set("value", o is null ? "—" : objects.FirstOrDefault(k => k.Id == o.Id) is { } known ? Shown(known) : $"Missing  #{o.Id}");
 }
 
@@ -191,7 +191,7 @@ public sealed record FieldSlot(SceneObject Owner, string Component, string Field
 }
 
 /// <summary>
-/// Правки одного и того же поля подряд (тянут ползунок, крутят колесо, печатают) — одна отмена, как в Unity.
+/// Правки одного и того же поля подряд (тянут ползунок, крутят колесо, печатают) — одна отмена.
 /// Другое поле или пауза дольше <see cref="Pause"/> — уже новая отмена. Так же делают старые «Свойства» (MERGE_TIME).
 /// </summary>
 public static class EditMerge

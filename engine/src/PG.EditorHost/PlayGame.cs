@@ -8,7 +8,7 @@ namespace PG.EditorHost;
 
 /// <summary>
 /// Мир игры. Идёт игра — работают системы и физика, смотрим из камеры сцены. preview — режим редактирования: мир стоит, код игры не работает,
-/// и этот же мир показывают оба окна редактора: «Сцена» (камера редактора, EditorView) и Game (камера игры и интерфейс), как в Unity.
+/// и этот же мир показывают оба окна редактора: «Сцена» (камера редактора, EditorView) и Game (камера игры и интерфейс).
 /// </summary>
 public sealed partial class PlayGame(Messages messages, FrameMemory? memory, GameCode code, bool preview) : HostGame(messages, memory)
 {

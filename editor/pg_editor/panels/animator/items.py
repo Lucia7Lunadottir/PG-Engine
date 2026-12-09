@@ -36,7 +36,7 @@ class StateItem(QGraphicsItem):
         p.setPen(QPen(qt.theme_color("accent") if self.isSelected() else qt.theme_color("crust"), 3 if self.isSelected() else 1.5))
         p.setBrush(color)
         box = QRectF(0, 0, WIDTH, HEIGHT)
-        if self.group:                          # шестиугольник, как в Unity
+        if self.group:                          # шестиугольник
             p.drawPolygon(QPolygonF([QPointF(x, y) for x, y in ((14, 0), (WIDTH - 14, 0), (WIDTH, HEIGHT / 2), (WIDTH - 14, HEIGHT), (14, HEIGHT), (0, HEIGHT / 2))]))
         else:
             p.drawRoundedRect(box, 6, 6)
@@ -65,7 +65,7 @@ class StateItem(QGraphicsItem):
 
 
 class ArrowItem(QGraphicsItem):
-    """Все стрелки между двумя состояниями в одну сторону: как в Unity, рисуются одной, с тремя наконечниками."""
+    """Все стрелки между двумя состояниями в одну сторону:, рисуются одной, с тремя наконечниками."""
 
     def __init__(self, view, start, end):
         super().__init__()

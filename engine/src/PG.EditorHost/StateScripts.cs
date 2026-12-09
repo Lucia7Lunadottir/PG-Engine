@@ -24,7 +24,7 @@ public sealed class StateScripts
         player.Remember = Any;
     }
 
-    /// <summary>Скрипт группы, как в Unity, слышит и все состояния внутри неё.</summary>
+    /// <summary>Скрипт группы, слышит и все состояния внутри неё.</summary>
     private void Inherit(int layer, int state, ControllerLayer all)
     {
         for (int g = all.States[state].Group, depth = 0; g >= 0 && g < all.Groups.Count && depth < 100; g = all.Groups[g].Parent, depth++)

@@ -15,7 +15,7 @@ public interface IRenderControl
 }
 
 /// <summary>
-/// Материал объекта из кода, как <c>renderer.material</c> в Unity: первая правка даёт объекту личную копию материала,
+/// Материал объекта из кода: первая правка даёт объекту личную копию материала,
 /// остальные, кто носит тот же материал, не меняются. Шейдер не пересобирается: видеокарте уходят только новые числа.
 /// <code>
 /// Renderer.Set(Lamp, "Color", new Vector3(1, .2f, .2f));      // цвет — от 0 до 1
@@ -41,7 +41,7 @@ public static class Renderer
     /// <summary>Цвет: <c>Renderer.Set(lamp, "Color", Color.red)</c>. Прозрачность цвета не используется: для неё поле Opacity.</summary>
     public static void Set(ObjectLink who, string field, Color value) => Send(who, field, value.RGB);
 
-    /// <summary>Надеть другой материал. Личные правки, сделанные раньше, при этом пропадают, как в Unity.</summary>
+    /// <summary>Надеть другой материал. Личные правки, сделанные раньше, при этом пропадают.</summary>
     public static void SetMaterial(ObjectLink who, string material) => Control?.SetMaterial(who.Id, material ?? "");
 
     private static void Send(ObjectLink who, string field, Vector3 value)
@@ -64,7 +64,7 @@ public sealed class MeshRendererLink
     /// <summary>Один на объект: каждый кадр новых не появляется, мусора нет.</summary>
     internal static MeshRendererLink Of(ObjectLink owner) => owner.Id is { Length: > 0 } id ? known.GetOrAdd(id, _ => new MeshRendererLink(new ObjectLink(id))) : new MeshRendererLink(owner);
 
-    /// <summary>Материал объекта. Первая правка даёт объекту личную копию, как <c>renderer.material</c> в Unity.</summary>
+    /// <summary>Материал объекта. Первая правка даёт объекту личную копию.</summary>
     public MaterialLink Material { get; }
 
     /// <summary>Надеть другой материал (файл .pgmat). Личные правки при этом пропадают.</summary>

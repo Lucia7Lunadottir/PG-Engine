@@ -36,7 +36,7 @@ public sealed class FogView(ProbeLight probes) : IWorldView
             density = Math.Max(0f, c.Float("Density", .02f));
             start = Math.Max(0f, c.Float("Start", 2f));
             cover = c.Bool("CoverSky", true) && density > 0;
-            // свет в тумане, как Volumetric Fog в Unity HDRP: лучи — это туман, освещённый светом с тенями
+            // свет в тумане, как Volumetric Fog: лучи — это туман, освещённый светом с тенями
             scattering = c.Bool("LightRays", true) ? Math.Max(0f, c.Float("RaysStrength", 1f)) : 0;
             anisotropy = Math.Clamp(c.Float("Anisotropy", .6f), -.95f, .95f);
             reach = Math.Max(1f, c.Float("RaysDistance", 60f));

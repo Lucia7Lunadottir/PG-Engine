@@ -1,4 +1,4 @@
-# Управление: как Input System из Unity
+# Управление: как Input System
 
 Решено 07.12.2026: повторяем идею. Код Unity не копируем: его лицензия это не разрешает.
 
@@ -80,7 +80,7 @@ public partial struct Door : IComponent
 }
 ```
 
-`Pressed` и `Released` — сама кнопка, `Started`, `Performed`, `Canceled` — жест, как в Unity.
+`Pressed` и `Released` — сама кнопка, `Started`, `Performed`, `Canceled` — жест.
 
 | Команда | Что делает |
 |---|---|

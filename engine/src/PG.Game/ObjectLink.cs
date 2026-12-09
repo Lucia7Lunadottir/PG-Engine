@@ -19,7 +19,7 @@ public readonly struct ObjectLink
     internal Entity Entity => !direct.IsNull ? direct : World.Current is { } world && id is { Length: > 0 } && (life == 0 || world.Copies.LifeOf(id) == life) && world.Find(id) is { IsNull: false } found ? found : default;
 
     /// <summary>
-    /// Первый объект с таким именем, как GameObject.Find в Unity; нет — пустая ссылка (<c>Exists</c> — false).
+    /// Первый объект с таким именем; нет — пустая ссылка (<c>Exists</c> — false).
     /// Ищет по всем объектам, поэтому лучше найти один раз и запомнить в поле, а не искать каждый кадр.
     /// </summary>
     public static ObjectLink Find(string name) => FindAll(name) is [var first, ..] ? first : default;
@@ -73,13 +73,13 @@ public readonly struct ObjectLink
     /// <summary>Убрать объект из игры вместе с детьми. Исчезнет в конце кадра; сцена в редакторе не меняется.</summary>
     public void Destroy() => World.Current?.Destroy(Entity);
 
-    /// <summary>Рендерер объекта, как в Unity: <c>self.MeshRenderer.Material.Color = new Vector3(1, 0, 0);</c></summary>
+    /// <summary>Рендерер объекта: <c>self.MeshRenderer.Material.Color = new Vector3(1, 0, 0);</c></summary>
     public MeshRendererLink MeshRenderer => MeshRendererLink.Of(this);
 
     /// <summary>Свет объекта: <c>self.Light.Intensity = 3;</c></summary>
     public LightLink Light => LightLink.Of(this);
 
-    /// <summary>Интерфейс объекта, как UIDocument в Unity: <c>link.UIDocument.rootVisualElement.Q&lt;Button&gt;("play")</c>.</summary>
+    /// <summary>Интерфейс объекта, как UIDocument: <c>link.UIDocument.rootVisualElement.Q&lt;Button&gt;("play")</c>.</summary>
     public UIDocument UIDocument => new(this);
 
     /// <summary>Timeline объекта (компонент Director): <c>self.Director.Play();</c></summary>

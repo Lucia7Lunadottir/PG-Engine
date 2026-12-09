@@ -3,7 +3,7 @@ using PG.UIElements;
 namespace PG.Editor.Inspector;
 
 /// <summary>
-/// Карточка компонента, как в «Свойствах» Unity: стрелка с названием, галочка «включён», ⋮ с действиями; под ними поля.
+/// Карточка компонента: стрелка с названием, галочка «включён», ⋮ с действиями; под ними поля.
 /// Действия пока строкой под заголовком: всплывающих меню в интерфейсе ещё нет.
 /// </summary>
 public sealed class ComponentCard : VisualElement
@@ -24,7 +24,7 @@ public sealed class ComponentCard : VisualElement
         AddToClassList("pg-card");
         style.flexDirection = FlexDirection.Column;
         body = new Foldout { text = Schema.Label(component) };
-        bool fixedPart = component == "Transform";             // как в Unity: Transform не выключают и не убирают
+        bool fixedPart = component == "Transform";             // Transform не выключают и не убирают
         var head = new Row();
         head.AddToClassList("pg-card-head");
         if (!fixedPart)
@@ -56,7 +56,7 @@ public sealed class ComponentCard : VisualElement
         bool script = Schema.GroupOf(component).Key == "scripts";
         if (script) Action(actions, EditorWords.Of("inspector.code"), () => OpenCode(component));
         body.Add(actions);                              // действия — первой строкой под заголовком
-        if (script)                                     // как в Unity: первая строка — сам скрипт, щелчок открывает код
+        if (script)                                     // первая строка — сам скрипт, щелчок открывает код
         {
             var row = new Row();
             row.AddToClassList("unity-base-field");

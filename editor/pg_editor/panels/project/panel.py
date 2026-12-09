@@ -237,7 +237,7 @@ class ProjectPanel(QWidget):
         self.reveal(path)
 
     def rename(self, path):
-        """Файл только что создан: показать его и сразу дать назвать, как в Unity."""
+        """Файл только что создан: показать его и сразу дать назвать."""
         self.point(path)
         self.fresh, view = str(Path(path).resolve()), self.views.currentWidget()
         view.setFocus()

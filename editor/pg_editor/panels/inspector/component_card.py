@@ -1,4 +1,4 @@
-"""Компонент в «Свойствах», как в Unity: стрелка, значок, выключатель, название, меню «⋮»."""
+"""Компонент в «Свойствах»: стрелка, значок, выключатель, название, меню «⋮»."""
 from PyQt6.QtCore import QSize, Qt, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
@@ -163,7 +163,7 @@ class ComponentCard(QFrame):
             self.headers[-1].rows.append(editor)
 
     def _script_row(self):
-        """Как в Unity: первая строка — сам скрипт, щелчок открывает код."""
+        """Первая строка — сам скрипт, щелчок открывает код."""
         button, label = QPushButton(), QLabel("Script")
         button.setObjectName("reference")
         button.setText(f"{self.group.title}.cs")

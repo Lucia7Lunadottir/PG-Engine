@@ -1,4 +1,4 @@
-"""Окно «Аниматор»: контроллер анимаций, как Animator в Unity."""
+"""Окно «Аниматор»: контроллер анимаций, как Animator."""
 from pathlib import Path
 
 from PyQt6.QtCore import pyqtSignal

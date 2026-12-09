@@ -155,7 +155,7 @@ public sealed class ControllerPlayer
 
     private bool Fires(Transition t, float before, float time)
     {
-        if (t.Conditions.Count == 0 && t.ExitTime is null) return false;        // такая стрелка никогда не срабатывает, как и в Unity
+        if (t.Conditions.Count == 0 && t.ExitTime is null) return false;        // такая стрелка никогда не срабатывает
         if (t.ExitTime is { } exit)
         {
             // доля меньше единицы проверяется на каждом круге

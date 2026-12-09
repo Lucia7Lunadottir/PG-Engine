@@ -4,7 +4,7 @@ using Xunit;
 
 namespace PG.Core.Tests;
 
-/// <summary>Свет в настоящих величинах: температура и единицы, как в Unity HDRP.</summary>
+/// <summary>Свет в настоящих величинах: температура и единицы.</summary>
 public class LightPhysicsTests
 {
     [Fact]

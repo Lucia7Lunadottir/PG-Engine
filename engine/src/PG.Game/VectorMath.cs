@@ -3,11 +3,11 @@ using System.Numerics;
 namespace PG;
 
 /// <summary>
-/// То, что в Unity есть у Vector3 и Quaternion: <c>Vector3.up</c>, <c>v.normalized</c>, <c>Quaternion.Euler(0, 90, 0)</c>, <c>Quaternion.LookRotation(dir)</c>.
+/// Привычные удобства для Vector3 и Quaternion: <c>Vector3.up</c>, <c>v.normalized</c>, <c>Quaternion.Euler(0, 90, 0)</c>, <c>Quaternion.LookRotation(dir)</c>.
 /// Углы в градусах и в том же порядке, что в «Свойствах»: Euler(x, y, z) — ровно тот поворот, который там покажут эти числа.
 /// Вперёд у нас — минус Z (Transform.Forward), поэтому <c>Vector3.forward</c> = (0, 0, -1).
 /// </summary>
-public static class UnityMath
+public static class VectorMath
 {
     private const float Deg = 180 / MathF.PI, Rad = MathF.PI / 180;
 

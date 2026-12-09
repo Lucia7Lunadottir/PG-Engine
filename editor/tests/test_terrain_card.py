@@ -1,4 +1,4 @@
-"""Terrain в «Свойствах», как в Unity: инструменты сверху, кисть и палитра слоёв (panels/inspector/terrain_card.py)."""
+"""Terrain в «Свойствах»: инструменты сверху, кисть и палитра слоёв (panels/inspector/terrain_card.py)."""
 import numpy as np
 import pytest
 from PyQt6.QtGui import QVector3D

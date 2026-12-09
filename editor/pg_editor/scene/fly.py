@@ -1,4 +1,4 @@
-"""Полёт по сцене, как в Unity: держим правую кнопку, летаем на WASD, Q — вниз, E — вверх, Shift — быстрее."""
+"""Полёт по сцене: держим правую кнопку, летаем на WASD, Q — вниз, E — вверх, Shift — быстрее."""
 import time
 
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal

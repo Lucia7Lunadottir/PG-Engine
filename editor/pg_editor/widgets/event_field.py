@@ -1,4 +1,4 @@
-"""Событие (GameEvent) в «Свойствах»: что вызвать, у какого объекта и с каким значением. Как UnityEvent."""
+"""Событие (GameEvent) в «Свойствах»: что вызвать, у какого объекта и с каким значением."""
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout, QWidget
 

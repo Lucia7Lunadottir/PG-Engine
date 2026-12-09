@@ -3,7 +3,7 @@ using PG.UIElements;
 namespace PG.Editor.Inspector;
 
 /// <summary>
-/// Своя карточка компонента, как CustomEditor в Unity: рисует часть полей по-своему (якоря RectTransform),
+/// Своя карточка компонента, как CustomEditor: рисует часть полей по-своему (якоря RectTransform),
 /// остальные поля — обычные. Новая карточка = новый класс в <see cref="CustomCards.All"/>.
 /// </summary>
 public interface ICustomCard

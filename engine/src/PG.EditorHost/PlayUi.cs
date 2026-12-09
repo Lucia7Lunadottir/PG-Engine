@@ -57,7 +57,7 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
 
     private UiDocument? Open(string id, string file)
     {
-        // без файла — пустая страница: её собирают из кода (rootVisualElement), как UIDocument без UXML в Unity
+        // без файла — пустая страница: её собирают из кода (rootVisualElement), как UIDocument без UXML
         var html = file.Length > 0 ? Read(file) : "";
         if (html is null)
         {

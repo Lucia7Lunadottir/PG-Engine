@@ -1,4 +1,4 @@
-"""Страница «Рисование» у Terrain в «Свойствах», как Paint Terrain в Unity: что делает кисть, её форма и размер, палитра слоёв."""
+"""Страница «Рисование» у Terrain в «Свойствах», как Paint Terrain: что делает кисть, её форма и размер, палитра слоёв."""
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +16,7 @@ MODES = {"raise_lower": "Raise", "paint": "Paint", "set_height": "SetHeight", "s
 SIZE = Field("Radius", "float", 8.0, min=.5, max=100, slider=True)
 OPACITY = Field("Strength", "float", .3, min=.01, max=2, slider=True)
 HEIGHT = Field("Height", "float", 0.0, min=-1000, max=1000)
-# что выбрано на странице: помнится, пока открыт редактор, как в Unity
+# что выбрано на странице: помнится, пока открыт редактор
 STATE = {"mode": "raise_lower", "Shape": "Soft", "Radius": 8.0, "Strength": .3, "Height": 0.0, "Layer": 1}
 
 
@@ -87,7 +87,7 @@ class PaintPage(QWidget):
         self._shown()
 
     def _layer_buttons(self):
-        """Добавить слой и убрать выбранный, как Add Layer / Remove Layer в Unity."""
+        """Добавить слой и убрать выбранный, как Add Layer / Remove Layer."""
         row = QGridLayout()
         self.add_layer, self.remove_layer = QPushButton(), QPushButton()
         call(self.add_layer.setText, tr("terrain.layer_add"))

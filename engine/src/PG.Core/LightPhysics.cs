@@ -3,7 +3,7 @@ using System.Numerics;
 namespace PG.Core;
 
 /// <summary>
-/// Свет в настоящих величинах, как в Unity HDRP: цвет по температуре (кельвины) и яркость в люксах, люменах, канделах, EV100.
+/// Свет в настоящих величинах: цвет по температуре (кельвины) и яркость в люксах, люменах, канделах, EV100.
 /// Сколько из этого увидит камера, решает экспозиция EV100 (PostProcessing → Physical Exposure): 15 — солнечный день,
 /// 12 — пасмурно, 8–10 — комната, 5 — ночь при луне. При 15 солнце в 100 000 лк выглядит как наше обычное солнце.
 /// </summary>
@@ -11,7 +11,7 @@ public static class LightPhysics
 {
     public const float DayEv100 = 15;
 
-    /// <summary>Цвет чёрного тела этой температуры, самый яркий канал = 1 (как Mathf.CorrelatedColorTemperatureToRGB в Unity).</summary>
+    /// <summary>Цвет чёрного тела этой температуры, самый яркий канал = 1.</summary>
     public static Vector3 Temperature(float kelvin)
     {
         double t = Math.Clamp(kelvin, 1000, 40000);

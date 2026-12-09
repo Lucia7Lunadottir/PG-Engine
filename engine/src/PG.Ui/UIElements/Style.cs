@@ -4,7 +4,7 @@ namespace PG.UIElements;
 
 /// <summary>
 /// Стиль элемента из кода, как <c>element.style</c> в UI Toolkit. Каждое свойство — строка CSS этого элемента:
-/// главнее USS и CSS файла, как inline-стиль в Unity. Прочитать можно то, что сам поставил.
+/// главнее USS и CSS файла, как inline-стиль. Прочитать можно то, что сам поставил.
 /// </summary>
 public sealed class Style
 {

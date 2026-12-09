@@ -45,7 +45,7 @@ public class Button : TextElement
 }
 
 /// <summary>
-/// Поле с подписью, как BaseField в Unity: подпись и само поле в ряд. Значение живёт в поле страницы (input, select),
+/// Поле с подписью, как BaseField: подпись и само поле в ряд. Значение живёт в поле страницы (input, select),
 /// поэтому мышь, клавиатура и геймпад работают как на страницах HTML.
 /// </summary>
 public abstract class BaseField<T> : VisualElement, INotifyValueChanged<T>, IMixedValue
@@ -103,10 +103,10 @@ public abstract class BaseField<T> : VisualElement, INotifyValueChanged<T>, IMix
         set { if (title is not null) title.text = value; }
     }
 
-    /// <summary>Подпись поля, как labelElement в Unity: её можно сузить или покрасить. null — подписи нет.</summary>
+    /// <summary>Подпись поля, как labelElement: её можно сузить или покрасить. null — подписи нет.</summary>
     public Label? labelElement => title;
 
-    /// <summary>У выделенных объектов значения разные: поле показывает «—», а не одно из них. Как в Unity.</summary>
+    /// <summary>У выделенных объектов значения разные: поле показывает «—», а не одно из них.</summary>
     public bool showMixedValue
     {
         get => Field.Attributes.ContainsKey("mixed");
@@ -159,7 +159,7 @@ public class Toggle : BaseField<bool>
     public Toggle(string? label) : base(label, Checkbox())
     {
         AddToClassList("unity-toggle");
-        labelElement?.RegisterCallback<ClickEvent>(_ =>                // щелчок по подписи переключает, как в Unity
+        labelElement?.RegisterCallback<ClickEvent>(_ =>                // щелчок по подписи переключает
         {
             if (!enabledSelf) return;
             bool mixed = showMixedValue;
@@ -213,7 +213,7 @@ public class Slider : BaseField<float>
 
     private FloatField? input;
 
-    /// <summary>Число рядом с полоской, как в Unity: его можно вписать, а полоска показывает его же.</summary>
+    /// <summary>Число рядом с полоской: его можно вписать, а полоска показывает его же.</summary>
     public bool showInputField
     {
         get => input is not null;
@@ -255,7 +255,7 @@ public class SliderInt : BaseField<int>
 
     private IntegerField? input;
 
-    /// <summary>Число рядом с полоской, как в Unity.</summary>
+    /// <summary>Число рядом с полоской.</summary>
     public bool showInputField
     {
         get => input is not null;
@@ -310,7 +310,7 @@ public class TextField : BaseField<string>
 /// <summary>
 /// Список: <c>new DropdownField("Язык", ["Русский", "English"], 0)</c>. Щелчок мышью раскрывает строки
 /// (длинный список — с поиском), на геймпаде листается влево и вправо. Подписи вместо значений —
-/// <see cref="formatListItemCallback"/>, как в Unity.
+/// <see cref="formatListItemCallback"/>.
 /// </summary>
 public class DropdownField : BaseField<string>
 {
@@ -350,7 +350,7 @@ public class DropdownField : BaseField<string>
         }
     }
 
-    /// <summary>В Unity — отдельно для выбранного значения; здесь то же, что и для строк списка.</summary>
+    /// <summary>Подпись выбранного значения: та же, что у строк списка.</summary>
     public Func<string, string>? formatSelectedValueCallback
     {
         get => format;
@@ -374,7 +374,7 @@ public class DropdownField : BaseField<string>
     protected override void Write(string v) => Field.Set("value", v ?? "");
 }
 
-/// <summary>Полоска. Значение от lowValue до highValue (как в Unity, по умолчанию 0…100).</summary>
+/// <summary>Полоска. Значение от lowValue до highValue (по умолчанию 0…100).</summary>
 public class ProgressBar : VisualElement
 {
     public ProgressBar() : base(new UiElement("progress")) => AddToClassList("unity-progress-bar");

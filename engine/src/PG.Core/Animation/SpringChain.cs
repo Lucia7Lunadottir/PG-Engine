@@ -15,7 +15,7 @@ public sealed record SpringSettings(string Bones, string Exclude, string End, fl
 /// </summary>
 public sealed class SpringChain(SpringSettings s)
 {
-    private const float Usual = 1f / 120;           // её Unity считал два раза за кадр при 60 кадрах: в таких шагах заданы все силы
+    private const float Usual = 1f / 120;           // в её прежней игре считалось два раза за кадр при 60 кадрах: в таких шагах заданы все силы
     private const float Longest = .05f, Teleport = 3, Breath = .04f;
     private const int MostSteps = 6, Tightening = 8;
 

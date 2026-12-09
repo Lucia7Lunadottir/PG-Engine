@@ -93,7 +93,7 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
     /// <summary>Папка в иерархии: у неё нет компонентов, только имя и вложенные объекты.</summary>
     public bool IsFolder => Data.TryGetProperty("folder", out var f) && f.ValueKind == JsonValueKind.True;
 
-    /// <summary>Слой объекта, как gameObject.layer в Unity (здесь — по имени).</summary>
+    /// <summary>Слой объекта, по имени.</summary>
     public string Layer
     {
         get => Data.TryGetProperty("layer", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "Default";

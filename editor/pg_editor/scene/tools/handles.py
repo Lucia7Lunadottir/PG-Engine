@@ -211,7 +211,7 @@ class ScaleTool(HandleTool):
     GAP = .25
 
     def directions(self):
-        """Растягивать можно только по осям самого объекта, режим тут не влияет (как в Unity)."""
+        """Растягивать можно только по осям самого объекта, режим тут не влияет."""
         return SPACES["local"].axes(self.ctx.scene, self.ids()[-1])
 
     def handles(self):

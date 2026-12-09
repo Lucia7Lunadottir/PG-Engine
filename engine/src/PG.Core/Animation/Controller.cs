@@ -59,7 +59,7 @@ public sealed record StateGroup(string Name, int Parent)
 /// <summary>Слой. Mask — какие кости он двигает; null — все, что есть в клипах.</summary>
 public sealed record ControllerLayer(string Name, float Weight, IReadOnlySet<string>? Mask, IReadOnlyList<ControllerState> States, IReadOnlyList<StateGroup> Groups, IReadOnlyList<Transition> Any);
 
-/// <summary>Контроллер анимаций, как Animator Controller в Unity: файл .pgcontroller.</summary>
+/// <summary>Контроллер анимаций, как Animator Controller: файл .pgcontroller.</summary>
 public sealed record Controller(IReadOnlyList<Parameter> Parameters, IReadOnlyList<ControllerLayer> Layers)
 {
     public int Find(string parameter)

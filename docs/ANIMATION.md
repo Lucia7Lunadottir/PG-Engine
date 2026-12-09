@@ -59,7 +59,7 @@ public sealed class Attack : StateMachineBehaviour
 }
 ```
 
-Методы называются как в Unity: `OnStateEnter`, `OnStateUpdate`, `OnStateExit`, `OnStateMachineEnter`, `OnStateMachineExit`.
+Методы называются: `OnStateEnter`, `OnStateUpdate`, `OnStateExit`, `OnStateMachineEnter`, `OnStateMachineExit`.
 При переводе `.controller` имена классов и значения полей сохраняются. Сам C# переносишь ты; когда класс с таким именем
 появится в Scripts, значения встанут на место. Отличия: `animator.gameObject` → `animator.Object`,
 `stateInfo.normalizedTime` → `stateInfo.NormalizedTime`. У каждого персонажа свой экземпляр скрипта.

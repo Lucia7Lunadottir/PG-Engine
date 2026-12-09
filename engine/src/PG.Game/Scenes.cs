@@ -25,7 +25,7 @@ public sealed class SceneLoad
     public bool AllowSceneActivation { get; set; } = true;
 }
 
-/// <summary>Переход между сценами, как в Unity: <c>Scenes.Load("Level2");</c> Имя — название файла без .pgscene.</summary>
+/// <summary>Переход между сценами: <c>Scenes.Load("Level2");</c> Имя — название файла без .pgscene.</summary>
 public static class Scenes
 {
     /// <summary>Загрузить в конце кадра. Игра на это время остановится.</summary>

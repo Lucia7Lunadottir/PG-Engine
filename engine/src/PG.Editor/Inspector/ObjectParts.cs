@@ -117,7 +117,7 @@ public sealed class GraphValues : VisualElement
     }
 }
 
-/// <summary>Что внутри модели: сетки, материалы (щелчок — открыть материал), анимации, мимика, кости. Как раскрытая модель в Unity.</summary>
+/// <summary>Что внутри модели: сетки, материалы (щелчок — открыть материал), анимации, мимика, кости.</summary>
 public sealed class ModelContents : VisualElement
 {
     public ModelContents(string id)

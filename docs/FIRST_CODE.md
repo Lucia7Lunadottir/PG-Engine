@@ -68,9 +68,9 @@ transform.Position.Y = 0.5f + MathF.Abs(MathF.Sin(time.Total * 4));   // 3
 `input.Jump.Pressed` — прыжок именно в этом кадре, `input.Jump.Held` — пока держат. Остальное — на
 вкладке «Управление».
 
-## Цвет и математика, как в Unity
+## Цвет и математика
 
-`Color` и `Mathf` называются и работают так же, как в Unity: код оттуда переносится как есть.
+`Color` и `Mathf` называются и работают так же: код оттуда переносится как есть.
 
 ```csharp
 public partial struct LightChanger : IComponent

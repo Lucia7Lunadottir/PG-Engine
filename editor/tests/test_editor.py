@@ -180,7 +180,7 @@ def test_strength_has_no_made_up_limit():
 
 
 def test_switched_off_object_and_its_children_are_grey(win):
-    """Как в иерархии Unity: выключили объект — бледные и он, и всё внутри него; включили — снова обычные."""
+    """Выключили объект — бледные и он, и всё внутри него; включили — снова обычные."""
     parent, child, other = (presets.create(win.doc, "cube") for _ in range(3))
     win.doc.patch("x", "scene", child, ["parent"], parent)
     alpha = lambda i: win.hierarchy.items[i].foreground(0).color().alphaF() if win.hierarchy.items[i].foreground(0).style() != Qt.BrushStyle.NoBrush else 1.0   # noqa: E731

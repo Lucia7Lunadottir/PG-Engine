@@ -1,4 +1,4 @@
-"""Окно поиска и выбора, как Select Object и Search в Unity: вкладки, типы, плитка или список."""
+"""Окно поиска и выбора, как Select Object и Search: вкладки, типы, плитка или список."""
 from pathlib import Path
 
 from PyQt6.QtCore import QEvent, QFileInfo, QSize, Qt, pyqtSignal

@@ -4,7 +4,7 @@ using PG.UIElements;
 namespace PG.Editor.Inspector;
 
 /// <summary>
-/// Terrain, как в Unity: сверху инструменты (соседняя земля, рисование, лес, настройки), под ними страница инструмента.
+/// Terrain: сверху инструменты (соседняя земля, рисование, лес, настройки), под ними страница инструмента.
 /// Кисть рисует в сцене инструмент редактора «terrain», лес — «trees»; карточка выбирает их и их значения.
 /// Делает то же, что panels/inspector/terrain_card.py; правки — командами редактора (app/remote_terrain.py).
 /// </summary>
@@ -16,7 +16,7 @@ public sealed partial class TerrainCard : ICustomCard
     private static readonly string[] Parts = ["Color", "Texture", "Tiling", "Softness"];
     private const int MostLayers = 8;
 
-    /// <summary>Что выбрано на страницах: помнится между объектами, пока открыт редактор, как в Unity.</summary>
+    /// <summary>Что выбрано на страницах: помнится между объектами, пока открыт редактор.</summary>
     private static class State
     {
         public static string Tab = "paint", Mode = "raise_lower", Shape = "Soft";
@@ -62,7 +62,7 @@ public sealed partial class TerrainCard : ICustomCard
             title.text = W($"terrain.tab.{tab}");
             foreach (var (name, page) in pages) page.style.display = name == tab ? DisplayStyle.Flex : DisplayStyle.None;
             foreach (var (name, button) in buttons) button.EnableInClassList("pg-tab-on", name == tab);
-            if (!use) return;                           // щёлкнули сами — взять и инструмент сцены, как в Unity
+            if (!use) return;                           // щёлкнули сами — взять и инструмент сцены
             if (tab == "neighbor") UseTool("terrain", new() { ["Brush"] = "Neighbor" });
             else if (tab == "paint") UsePaint();
             else if (tab == "trees") UseTrees();
@@ -238,7 +238,7 @@ public sealed partial class TerrainCard : ICustomCard
         return page;
     }
 
-    /// <summary>Обычные поля Terrain и карта высот, как Terrain Settings в Unity.</summary>
+    /// <summary>Обычные поля Terrain и карта высот, как Terrain Settings.</summary>
     private static VisualElement SettingsPage(SceneObject target)
     {
         var page = Column("pg-terrain-page");

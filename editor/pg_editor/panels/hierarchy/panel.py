@@ -17,7 +17,7 @@ LIT = 1500                          # мс: сколько светится об
 Drop = QAbstractItemView.DropIndicatorPosition
 
 
-OFF_ALPHA = .45                 # выключенный объект и всё внутри него — бледнее, как в иерархии Unity
+OFF_ALPHA = .45                 # выключенный объект и всё внутри него — бледнее
 
 
 def working(scene, item_id):
@@ -159,7 +159,7 @@ class HierarchyPanel(QWidget):
         self._show_selection()
 
     def _make_item(self, item_id, entity, on=True):
-        """on — объект работает: включён сам и все, в ком он лежит. Нет — серый вместе с иконкой, как в Unity."""
+        """on — объект работает: включён сам и все, в ком он лежит. Нет — серый вместе с иконкой."""
         item = QTreeWidgetItem([entity["name"]])
         item.setData(0, ID, item_id)
         item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)

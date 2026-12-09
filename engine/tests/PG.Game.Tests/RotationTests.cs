@@ -5,7 +5,7 @@ using Transform = PG.Transform;
 
 namespace PG.Game.Tests;
 
-/// <summary>Повороты как в Unity и ровно как в «Свойствах».</summary>
+/// <summary>Повороты и ровно как в «Свойствах».</summary>
 public class RotationTests
 {
     [Fact]

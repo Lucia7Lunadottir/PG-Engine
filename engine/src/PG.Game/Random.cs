@@ -3,8 +3,8 @@ using System.Numerics;
 namespace PG;
 
 /// <summary>
-/// Случайное, как в Unity: <c>Random.Range(1, 10)</c>, <c>center + Random.insideUnitSphere * 5</c>. Звать можно из любой системы, в том числе многопоточной.
-/// Имена с маленькой буквы — те же, что в Unity.
+/// Случайное: <c>Random.Range(1, 10)</c>, <c>center + Random.insideUnitSphere * 5</c>. Звать можно из любой системы, в том числе многопоточной.
+/// Есть и имена с маленькой буквы — привычные по другим движкам.
 /// </summary>
 public static class Random
 {

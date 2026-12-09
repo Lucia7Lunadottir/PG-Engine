@@ -6,7 +6,7 @@ public abstract class EventBase
     public VisualElement? target { get; internal set; }
 }
 
-/// <summary>Нажали и отпустили. Всплывает к родителям, как в Unity.</summary>
+/// <summary>Нажали и отпустили. Всплывает к родителям.</summary>
 public sealed class ClickEvent : EventBase;
 
 /// <summary>Мышь зашла на элемент.</summary>
@@ -44,7 +44,7 @@ public sealed class ChangeEvent<T> : EventBase
     public T newValue { get; internal set; } = default!;
 }
 
-/// <summary>Поле умеет показать «—»: у выделенных объектов значения разные (showMixedValue в Unity).</summary>
+/// <summary>Поле умеет показать «—»: у выделенных объектов значения разные</summary>
 public interface IMixedValue
 {
     bool showMixedValue { get; set; }

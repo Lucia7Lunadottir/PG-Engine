@@ -293,7 +293,7 @@ def test_material_slots_follow_the_model(game, painted_glb):    # noqa: F811
 
 @built
 def test_dragging_a_slider_is_one_undo(game):                    # noqa: F811
-    """Тянут ползунок через много значений — одна отмена, как в Unity; новое движение после паузы — уже вторая."""
+    """Тянут ползунок через много значений — одна отмена; новое движение после паузы — уже вторая."""
     win = game
     wait(lambda: VIEW in win.extensions.windows.docks, 30000)
     dock = win.extensions.windows.docks[VIEW]
@@ -529,7 +529,7 @@ def field_right_of(win, label):
 
 @built
 def test_drop_object_and_file_into_fields(game):               # noqa: F811
-    """Как в Unity: объект из иерархии бросили в поле-ссылку, файл материала — в поле файла."""
+    """Объект из иерархии бросили в поле-ссылку, файл материала — в поле файла."""
     win = game
     wait(lambda: VIEW in win.extensions.windows.docks, 30000)
     dock = win.extensions.windows.docks[VIEW]

@@ -2,7 +2,7 @@ using PG.UIElements;
 
 namespace PG.Editor.Inspector;
 
-/// <summary>Слой и теги объекта под его именем, как в шапке «Свойств» Unity. «Изменить список…» открывает настройки слоёв проекта.</summary>
+/// <summary>Слой и теги объекта под его именем. «Изменить список…» открывает настройки слоёв проекта.</summary>
 public sealed class LayerRow : VisualElement
 {
     private const string Edit = "\u0001edit";        // последняя строка списка — не слой, а «изменить список»

@@ -4,7 +4,7 @@ using System.Numerics;
 namespace PG;
 
 /// <summary>
-/// Свет объекта, как <c>GetComponent&lt;Light&gt;()</c> в Unity: <c>self.Light.Intensity = 3;</c>, <c>self.Light.Color = Color.red;</c>.
+/// Свет объекта: <c>self.Light.Intensity = 3;</c>, <c>self.Light.Color = Color.red;</c>.
 /// Поля только записываются: системы идут в нескольких потоках, а сам свет живёт у рендерера. Правки применяются в этом же кадре.
 /// Выключить свет целиком — <c>self.SetActive(false)</c>.
 /// </summary>

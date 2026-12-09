@@ -6,7 +6,7 @@ namespace PG.Core.Terrains;
 public readonly record struct LandSample(float Height, float Slope, float[] Layers);
 
 /// <summary>
-/// Рассыпка по правилам, как scattering в Worldbuilding Unity: камни, кусты, деревья там, где подходит земля.
+/// Рассыпка по правилам, как scattering: камни, кусты, деревья там, где подходит земля.
 /// Места не хранятся в сцене, а считаются заново из правил: поменяла землю или правило — рассыпка следует за ней.
 /// Одинаковый Seed — одинаковые места на любом компьютере.
 /// </summary>

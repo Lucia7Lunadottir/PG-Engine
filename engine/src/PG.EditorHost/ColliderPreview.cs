@@ -7,7 +7,7 @@ using Stride.Rendering;
 
 namespace PG.EditorHost;
 
-/// <summary>Зелёные контуры Collider у выделенных объектов и их детей, как в Unity. Форму спрашиваем у самой физики (BodyReader), поэтому контур не врёт.</summary>
+/// <summary>Зелёные контуры Collider у выделенных объектов и их детей. Форму спрашиваем у самой физики (BodyReader), поэтому контур не врёт.</summary>
 public sealed class ColliderPreview(GraphicsDevice device, Scene scene, SceneView view)
 {
     private const int Most = 300;               // выделили весь лес — контуры только у первых

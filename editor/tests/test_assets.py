@@ -318,7 +318,7 @@ def test_model_is_found_when_folder_ends_with_slash(real, tmp_path, painted_glb)
 
 
 def test_file_from_outside_is_copied_when_dropped_on_a_field(win, tmp_path):
-    """Как в Unity: бросили на поле файл с рабочего стола — он лёг в проект, а в поле путь внутри проекта."""
+    """Бросили на поле файл с рабочего стола — он лёг в проект, а в поле путь внутри проекта."""
     from PyQt6.QtCore import QEvent, QMimeData, QPointF, Qt, QUrl
     from PyQt6.QtGui import QDragMoveEvent, QDropEvent
     from pg_editor.core import presets

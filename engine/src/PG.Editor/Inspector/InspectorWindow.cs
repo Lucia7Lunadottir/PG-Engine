@@ -113,7 +113,7 @@ public sealed class InspectorWindow : EditorWindow
         Reveal();
     }
 
-    /// <summary>Замок, как в Unity: «Свойства» не переключаются, что бы ни выделили. Тот же замок, что у старых.</summary>
+    /// <summary>Замок: «Свойства» не переключаются, что бы ни выделили. Тот же замок, что у старых.</summary>
     internal static Button LockButton(bool locked)
     {
         Button? button = null;
@@ -127,7 +127,7 @@ public sealed class InspectorWindow : EditorWindow
         return button;
     }
 
-    /// <summary>Компоненты, которые есть у всех выделенных, в порядке последнего — как в Unity.</summary>
+    /// <summary>Компоненты, которые есть у всех выделенных, в порядке последнего.</summary>
     private static IReadOnlyList<string> Common(IReadOnlyList<SceneObject> all)
     {
         var shared = all.Select(t => t.Components.ToHashSet()).Aggregate((a, b) => { a.IntersectWith(b); return a; });
@@ -135,7 +135,7 @@ public sealed class InspectorWindow : EditorWindow
         return [.. all[^1].Components.Where(c => shared.Contains(c) && !(flat && c == "Transform"))];
     }
 
-    /// <summary>Галочка «включён» и имя, как вверху «Свойств» в Unity. Несколько выделенных — «—», где разное; правка — всем.</summary>
+    /// <summary>Галочка «включён» и имя вверху «Свойств». Несколько выделенных — «—», где разное; правка — всем.</summary>
     private static VisualElement Head(IReadOnlyList<SceneObject> all, bool locked)
     {
         var target = all[^1];

@@ -9,7 +9,7 @@ using Buffer = Stride.Graphics.Buffer;
 
 namespace PG.EditorHost;
 
-/// <summary>Линии поверх сцены: каждые две точки — отрезок. Видны сквозь всё, как контуры в Unity.</summary>
+/// <summary>Линии поверх сцены: каждые две точки — отрезок. Видны сквозь всё, как контуры.</summary>
 public sealed class GizmoLines : IDisposable
 {
     private readonly Entity entity;

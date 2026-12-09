@@ -1,6 +1,6 @@
 namespace PG;
 
-/// <summary>Математика, как в Unity: <c>Mathf.Lerp</c>, <c>Mathf.Clamp01</c>, <c>Mathf.PingPong</c>. Всё во float.</summary>
+/// <summary>Математика: <c>Mathf.Lerp</c>, <c>Mathf.Clamp01</c>, <c>Mathf.PingPong</c>. Всё во float.</summary>
 public static class Mathf
 {
     public const float PI = MathF.PI, Deg2Rad = MathF.PI / 180, Rad2Deg = 180 / MathF.PI, Epsilon = float.Epsilon, Infinity = float.PositiveInfinity, NegativeInfinity = float.NegativeInfinity;
@@ -33,7 +33,7 @@ public static class Mathf
     public static int FloorToInt(float f) => (int)MathF.Floor(f);
     public static int RoundToInt(float f) => (int)MathF.Round(f, MidpointRounding.ToEven);
 
-    /// <summary>1 или -1; у нуля — 1, как в Unity.</summary>
+    /// <summary>1 или -1; у нуля — 1.</summary>
     public static float Sign(float f) => f >= 0 ? 1 : -1;
 
     public static float Clamp(float value, float min, float max) => value < min ? min : value > max ? max : value;

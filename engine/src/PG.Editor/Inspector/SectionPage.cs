@@ -95,7 +95,7 @@ public sealed class SectionPage : VisualElement
     }
 }
 
-/// <summary>Скрипт из «Проекта»: имя, «Открыть код» и сам код, как у файла .cs в «Свойствах» Unity.</summary>
+/// <summary>Скрипт из «Проекта»: имя, «Открыть код» и сам код.</summary>
 public sealed class ScriptPage : VisualElement
 {
     private const int MostLines = 400;

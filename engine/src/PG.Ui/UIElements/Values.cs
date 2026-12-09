@@ -6,7 +6,7 @@ public enum LengthUnit { Pixel, Percent }
 
 public enum StyleKeyword { Undefined, Null, Auto, None, Initial }
 
-/// <summary>Длина, как в Unity: точки или проценты. <c>style.width = 200</c>, <c>style.width = Length.Percent(50)</c>.</summary>
+/// <summary>Длина: точки или проценты. <c>style.width = 200</c>, <c>style.width = Length.Percent(50)</c>.</summary>
 public readonly record struct Length(float value, LengthUnit unit = LengthUnit.Pixel)
 {
     public static Length Percent(float value) => new(value, LengthUnit.Percent);

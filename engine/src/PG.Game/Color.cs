@@ -4,7 +4,7 @@ using System.Numerics;
 namespace PG;
 
 /// <summary>
-/// Цвет, как в Unity: каналы от 0 до 1 (r, g, b и прозрачность a). <c>Color.red</c>, <c>Color.Lerp(a, b, t)</c>, <c>Color.Hex("#ff8800")</c>.
+/// Цвет: каналы от 0 до 1 (r, g, b и прозрачность a). <c>Color.red</c>, <c>Color.Lerp(a, b, t)</c>, <c>Color.Hex("#ff8800")</c>.
 /// В «Свойствах» поле <c>public Color Tint = Color.white;</c> — выбор цвета.
 /// </summary>
 public struct Color : IEquatable<Color>

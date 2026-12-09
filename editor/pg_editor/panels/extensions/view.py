@@ -32,7 +32,7 @@ class ExtensionView(QWidget):
         self.fit, self.picture, self.held, self.sent = fit, PagePicture(), False, None
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setAcceptDrops(True)       # объект из иерархии, файл из «Проекта» — прямо в поле, как в Unity
+        self.setAcceptDrops(True)       # объект из иерархии, файл из «Проекта» — прямо в поле
         self.setMinimumHeight(40 if fit else 120)
         self.ticks, self.since = QTimer(self), QElapsedTimer()
         self.ticks.setInterval(TICK_MS)

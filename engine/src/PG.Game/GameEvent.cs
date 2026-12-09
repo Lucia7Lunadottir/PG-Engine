@@ -21,7 +21,7 @@ public sealed record EventCall(ObjectLink Object, string Method, EventArgument A
 public sealed record GameCall(string Component, string Method, string Kind, Action<Entity, EventArgument> Run);
 
 /// <summary>
-/// Событие, как UnityEvent: <c>public GameEvent OnOpen;</c> в компоненте. Что вызвать, выбирают в «Свойствах»; в коде — <c>OnOpen.Invoke()</c>.
+/// Событие: <c>public GameEvent OnOpen;</c> в компоненте. Что вызвать, выбирают в «Свойствах»; в коде — <c>OnOpen.Invoke()</c>.
 /// Вызовы выполняются в конце кадра по одному, поэтому звать можно из любой системы.
 /// </summary>
 public struct GameEvent

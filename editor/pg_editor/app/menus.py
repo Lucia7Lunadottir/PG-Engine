@@ -164,7 +164,7 @@ class Menus:
         return button
 
     def _middle(self, bar, play):
-        """Игра — ровно посередине, как в Unity: справа столько же места, сколько слева занимают кнопки."""
+        """Игра — ровно посередине: справа столько же места, сколько слева занимают кнопки."""
         left, right, balance = QWidget(), QWidget(), QWidget()
         for space in (left, right):
             space.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)

@@ -3,7 +3,7 @@ using PG.UIElements;
 namespace PG;
 
 /// <summary>
-/// Интерфейс объекта, как UIDocument в Unity. rootVisualElement — корень страницы (компонент UiDocument: HTML, UXML или пустая)
+/// Интерфейс объекта, как UIDocument. rootVisualElement — корень страницы (компонент UiDocument: HTML, UXML или пустая)
 /// или холста (Canvas). Собирай в C# или ищи готовое: <c>root.Q&lt;Button&gt;("play").clicked += Play</c>.
 /// </summary>
 public readonly struct UIDocument(ObjectLink owner)

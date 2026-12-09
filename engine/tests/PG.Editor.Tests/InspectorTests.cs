@@ -208,7 +208,7 @@ public sealed class InspectorTests
         Assert.Contains("▾ Transform", shown);
         Assert.Contains("▾ Light", shown);
         Assert.Contains("Intensity", shown);
-        Assert.Contains("Cast Shadows", shown);                       // имя поля — словами, как в Unity
+        Assert.Contains("Cast Shadows", shown);                       // имя поля — словами
         Assert.Equal(new Vector3(1, 2, 3), root.Q<Vector3Field>()!.value);
         Assert.Equal(2f, root.Query<FloatField>().First(f => f.label == "Intensity").value);
         Assert.Equal("Directional", root.Query<Inspector.ComponentCard>().ElementAt(1).Q<DropdownField>()!.value);
@@ -329,7 +329,7 @@ public sealed class InspectorTests
         editor.Say(new { type = "selection" });
         editor.Say(new { type = "changed" });
         var chaser = window.rootVisualElement.Query<Inspector.ComponentCard>().First(c => c.Query<Button>().Any(b => b.text == "Chaser.cs"));
-        Click(chaser.Query<Button>().First(b => b.text == "Chaser.cs"));          // как в Unity: строка Script открывает код
+        Click(chaser.Query<Button>().First(b => b.text == "Chaser.cs"));          // строка Script открывает код
         Click(chaser.Query<Button>().First(b => b.text == "Скопировать значения"));
         Click(chaser.Query<Button>().First(b => b.text == "Вставить значения"));
         Assert.Equal(["open_code:Chaser", "copy_component:Chaser", "paste_component:Chaser"], editor.Edits);

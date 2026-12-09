@@ -52,7 +52,7 @@ public readonly struct RayHit(ObjectLink found, Vector3 point, Vector3 normal, f
     public float Distance => distance;
 }
 
-/// <summary>Физика из кода игры, как в Unity: <c>if (Physics.Raycast(from, direction, out var hit, 10)) …</c>. Зоны (IsTrigger) луч не замечает.</summary>
+/// <summary>Физика из кода игры: <c>if (Physics.Raycast(from, direction, out var hit, 10)) …</c>. Зоны (IsTrigger) луч не замечает.</summary>
 public static class Physics
 {
     /// <summary>Пустить луч. ignore — кого не замечать: обычно себя.</summary>

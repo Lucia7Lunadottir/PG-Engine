@@ -4,7 +4,7 @@ using PG.UIElements;
 namespace PG.Editor.Inspector;
 
 /// <summary>
-/// Событие, как UnityEvent в «Свойствах»: список вызовов «у какого объекта — какой метод — с каким значением».
+/// Событие в «Свойствах»: список вызовов «у какого объекта — какой метод — с каким значением».
 /// Значение в сцене — [{object, call, value}]; любая правка записывает список целиком, одной отменой.
 /// </summary>
 public sealed class EventField : VisualElement

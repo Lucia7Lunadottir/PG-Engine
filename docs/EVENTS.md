@@ -1,4 +1,4 @@
-# События (как UnityEvent)
+# События
 
 ```csharp
 public partial struct Button3D : IComponent

@@ -1,4 +1,4 @@
-"""Лучи (God Rays) как в Unity HDRP: туман, освещённый светом с тенями (MaterialSurfacePixelStageCompositor, FogDome)."""
+"""Лучи (God Rays): туман, освещённый светом с тенями (MaterialSurfacePixelStageCompositor, FogDome)."""
 import numpy as np
 from PyQt6.QtGui import QVector3D
 

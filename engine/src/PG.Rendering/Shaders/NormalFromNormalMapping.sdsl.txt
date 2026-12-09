@@ -1,5 +1,5 @@
 // Замена встроенного шейдера Stride: карта нормалей без касательных в модели. Оси картинки берутся с экрана,
-// поэтому работает у всего: форм, моделей с костями, земли. Зелёный канал — вверх, как в glTF, Blender и Unity.
+// поэтому работает у всего: форм, моделей с костями, земли. Зелёный канал — вверх, как в glTF и Blender.
 shader NormalFromNormalMapping : Transformation, NormalBase, NormalStream, PositionStream4, Texturing
 {
     override stage void GenerateNormal_VS()

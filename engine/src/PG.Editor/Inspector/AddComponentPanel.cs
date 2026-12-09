@@ -2,7 +2,7 @@ using PG.UIElements;
 
 namespace PG.Editor.Inspector;
 
-/// <summary>«Добавить компонент» с поиском и группами, как в Unity. Уже добавленные не показываются.</summary>
+/// <summary>«Добавить компонент» с поиском и группами. Уже добавленные не показываются.</summary>
 public sealed class AddComponentPanel : VisualElement
 {
     private readonly IReadOnlyList<SceneObject> targets;
@@ -23,7 +23,7 @@ public sealed class AddComponentPanel : VisualElement
         Add(open);
         drawer.style.display = DisplayStyle.None;
         drawer.style.flexDirection = FlexDirection.Column;
-        list.AddToClassList("pg-add-list");                     // своя прокрутка, как всплывающее окошко в Unity
+        list.AddToClassList("pg-add-list");                     // своя прокрутка, как всплывающее окошко
         search.RegisterValueChangedCallback(_ => Fill());
         drawer.Add(search);
         drawer.Add(list);

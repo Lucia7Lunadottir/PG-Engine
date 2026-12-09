@@ -1,4 +1,4 @@
-"""Terrain в «Свойствах», как в Unity: сверху инструменты (соседняя земля, рисование, лес, настройки), под ними — страница инструмента.
+"""Terrain в «Свойствах»: сверху инструменты (соседняя земля, рисование, лес, настройки), под ними — страница инструмента.
 Кисть рисует в сцене инструмент «terrain» (scene/tools/terrain.py), лес — «trees». Здесь только выбор и их значения."""
 import re
 
@@ -61,12 +61,12 @@ class TerrainCard(ComponentCard):
         return outer
 
     def _settings_page(self, context):
-        """Обычные поля Terrain и карта высот, как Terrain Settings в Unity."""
+        """Обычные поля Terrain и карта высот, как Terrain Settings."""
         settings, inside = QWidget(), QVBoxLayout()
         inside.setContentsMargins(0, 0, 0, 0)
         inside.addLayout(super()._fields(context))
         files = QHBoxLayout()
-        for what in ("heightmap_import", "heightmap_export"):        # как Import Raw / Export Raw в Unity
+        for what in ("heightmap_import", "heightmap_export"):        # как Import Raw / Export Raw
             button = QPushButton()
             call(button.setText, tr(f"component.{what}"))
             button.clicked.connect(lambda _=False, w=what: self.action.emit(w, self.group.title))
@@ -76,7 +76,7 @@ class TerrainCard(ComponentCard):
         return settings
 
     def open_tab(self, name, use=False):
-        """Открыть страницу; use — щёлкнули сами: взять и инструмент сцены, как в Unity."""
+        """Открыть страницу; use — щёлкнули сами: взять и инструмент сцены."""
         TerrainCard.tab = name
         self.tab_buttons[name].setChecked(True)
         index = [n for n, _ in TABS].index(name)
@@ -132,7 +132,7 @@ class TerrainCard(ComponentCard):
         self.tool_wanted.emit("trees", dict(TREE_OPTIONS))
 
     def _flatten_all(self, height):
-        """Вся земля на одной высоте: одна отмена, как Flatten Tile в Unity."""
+        """Вся земля на одной высоте: одна отмена, как Flatten Tile."""
         side = terrain.side_of(self.values)
         self.edited.emit((*self.group.path, "Heights"), terrain.encoded(np.full((side, side), height, "<f4")))
 

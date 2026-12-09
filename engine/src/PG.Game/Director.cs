@@ -16,7 +16,7 @@ public interface ITimelineControl
 }
 
 /// <summary>
-/// Компонент Director объекта, как PlayableDirector в Unity: <c>self.Director.Play();</c>, <c>cutscene.Director.Time = 3;</c>.
+/// Компонент Director объекта, как PlayableDirector: <c>self.Director.Play();</c>, <c>cutscene.Director.Time = 3;</c>.
 /// Звать можно из любой системы: команды применятся в этом же кадре.
 /// </summary>
 public sealed class DirectorLink

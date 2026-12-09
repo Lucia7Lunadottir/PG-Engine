@@ -1,4 +1,4 @@
-"""RectTransform в «Свойствах», как в Unity: якоря картинкой и четыре числа. Что они значат, зависит от якорей."""
+"""RectTransform в «Свойствах»: якоря картинкой и четыре числа. Что они значат, зависит от якорей."""
 from PyQt6.QtWidgets import QFormLayout, QGridLayout, QHBoxLayout, QWidget
 
 from ...core import rects

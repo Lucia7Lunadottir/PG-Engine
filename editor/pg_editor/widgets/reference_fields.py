@@ -69,7 +69,7 @@ class ReferenceEditor(QWidget):
 
     # --- общее ------------------------------------------------------------------------------
     def point(self):
-        """Щелчок по самой ссылке, как в Unity: показать, на что она указывает. Меняют её кружком справа или мышью."""
+        """Щелчок по самой ссылке: показать, на что она указывает. Меняют её кружком справа или мышью."""
         show = getattr(self.context, "point_at", None)
         if self.value and show:
             show(self.scope, self.value)
@@ -85,7 +85,7 @@ class ReferenceEditor(QWidget):
     def eventFilter(self, watched, event):
         if event.type() == QEvent.Type.KeyPress and event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             if self.value:
-                self.edited.emit("")            # как в Unity: Delete очищает ссылку
+                self.edited.emit("")            # Delete очищает ссылку
             return True
         if event.type() == QEvent.Type.ShortcutOverride and event.key() == Qt.Key.Key_Delete:
             event.accept()                      # иначе Delete удалил бы объект сцены
@@ -102,7 +102,7 @@ class ReferenceEditor(QWidget):
         return super().eventFilter(watched, event)
 
     def foreign(self, _mime):
-        """Подходящий файл не из проекта: его скопируем к себе, как Unity. None — такого нет."""
+        """Подходящий файл не из проекта: его скопируем к себе. None — такого нет."""
         return None
 
     def _bring(self, path):

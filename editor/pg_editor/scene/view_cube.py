@@ -1,4 +1,4 @@
-"""Оси в углу сцены, как в Unity: щёлкнули по оси — смотрим вдоль неё."""
+"""Оси в углу сцены: щёлкнули по оси — смотрим вдоль неё."""
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QColor, QFont, QPen, QVector3D
 

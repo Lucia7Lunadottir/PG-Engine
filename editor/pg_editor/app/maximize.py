@@ -1,4 +1,4 @@
-"""Развернуть панель на всё окно, как в Unity: двойной щелчок по заголовку или Shift+Space над панелью."""
+"""Развернуть панель на всё окно: двойной щелчок по заголовку или Shift+Space над панелью."""
 from PyQt6.QtCore import QEvent, QObject, Qt
 from PyQt6.QtGui import QCursor, QKeySequence, QShortcut
 from PyQt6.QtWidgets import QApplication, QDockWidget, QTabBar

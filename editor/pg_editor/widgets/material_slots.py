@@ -1,4 +1,4 @@
-"""Материалы модели: слот на каждый, как список Materials в Unity."""
+"""Материалы модели: слот на каждый, как список Materials."""
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 

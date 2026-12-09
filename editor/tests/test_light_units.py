@@ -1,4 +1,4 @@
-"""Свет как в Unity HDRP: цвет по температуре и яркость в люксах при экспозиции EV100 (LightView.cs, core LightPhysics.cs)."""
+"""Свет: цвет по температуре и яркость в люксах при экспозиции EV100 (LightView.cs, core LightPhysics.cs)."""
 from PyQt6.QtGui import QColor, QVector3D
 
 from pg_editor.core import presets
@@ -30,7 +30,7 @@ def light(real, **values):
 @built
 def test_temperature_tints_the_light(real):                     # noqa: F811
     camera = floor(real)
-    light(real, Appearance="Temperature", Temperature=2000.0, Color="#ffffff")        # фильтр белый, как в Unity
+    light(real, Appearance="Temperature", Temperature=2000.0, Color="#ffffff")        # фильтр белый
     warm = middle(real, camera)
     light(real, Temperature=12000.0)
     cold = middle(real, camera)

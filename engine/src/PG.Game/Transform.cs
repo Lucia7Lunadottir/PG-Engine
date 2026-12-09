@@ -34,7 +34,7 @@ public struct Transform : IComponent
         if ((target - Position).LengthSquared() > 1e-12f) Rotation = Quaternion.LookRotation(target - Position, up);
     }
 
-    /// <summary>Повернуть на столько градусов вокруг своих осей, как transform.Rotate в Unity.</summary>
+    /// <summary>Повернуть на столько градусов вокруг своих осей.</summary>
     public void Rotate(Vector3 degrees) => Rotation = Quaternion.Normalize(Rotation * Quaternion.Euler(degrees));
 
     public void Rotate(float x, float y, float z) => Rotate(new Vector3(x, y, z));

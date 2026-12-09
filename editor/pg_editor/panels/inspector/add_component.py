@@ -1,4 +1,4 @@
-"""Окошко «Добавить компонент» с поиском и группами, как в Unity."""
+"""Окошко «Добавить компонент» с поиском и группами."""
 from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
 from PyQt6.QtWidgets import QFrame, QLineEdit, QTreeWidget, QTreeWidgetItem, QVBoxLayout
 

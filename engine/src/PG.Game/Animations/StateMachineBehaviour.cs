@@ -17,7 +17,7 @@ public readonly struct AnimatorStateInfo(string name, float time, float length, 
 }
 
 /// <summary>
-/// Скрипт состояния аниматора, как в Unity. Класс пишут в Scripts, вешают на состояние или группу в окне «Аниматор».
+/// Скрипт состояния аниматора. Класс пишут в Scripts, вешают на состояние или группу в окне «Аниматор».
 /// У каждого персонажа свой экземпляр. Поля видны справа: public или с пометкой [SerializeField].
 /// </summary>
 public abstract class StateMachineBehaviour

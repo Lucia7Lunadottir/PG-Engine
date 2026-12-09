@@ -5,7 +5,7 @@ using PG.UIElements;
 namespace PG.Editor.Inspector;
 
 /// <summary>
-/// RectTransform, как в Unity: кнопка якорей (картинка) и четыре числа. Что числа значат, зависит от якорей:
+/// RectTransform: кнопка якорей (картинка) и четыре числа. Что числа значат, зависит от якорей:
 /// растянут по оси — отступы Left/Right (Top/Bottom), нет — Pos X и Width (Pos Y и Height). Как rect_card.py.
 /// </summary>
 public sealed class RectCard : ICustomCard

@@ -166,7 +166,7 @@ public sealed class UiDocument
         if (held && !down)
         {
             if (at is { } q && popup.Pick(q) is { } value) Choose(value);
-            else if (at is not { } r || !popup.Has(r)) popup.Close();       // мимо — только закрыть, как в Unity
+            else if (at is not { } r || !popup.Has(r)) popup.Close();       // мимо — только закрыть
         }
         down = held;
         if (at is { } place) mouse = place;

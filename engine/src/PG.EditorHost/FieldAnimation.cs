@@ -64,7 +64,7 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
         else materials.Set(id, field, value);
     }
 
-    /// <summary>Код игры надел другой материал: личные правки пропадают, как в Unity.</summary>
+    /// <summary>Код игры надел другой материал: личные правки пропадают.</summary>
     public void SetMaterialFromCode(string id, string material)
     {
         if (!view.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue(Mesh, out var json)) return;

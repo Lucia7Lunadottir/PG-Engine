@@ -3,7 +3,7 @@ using PG.UIElements;
 
 namespace PG.Editor.Inspector;
 
-/// <summary>Мимика (BlendShapes): ползунок 0…1 на каждую форму модели, как веса blend shapes в Unity. Значение — {форма: вес}.</summary>
+/// <summary>Мимика (BlendShapes): ползунок 0…1 на каждую форму модели, как веса blend shapes. Значение — {форма: вес}.</summary>
 public sealed class ShapesField : VisualElement
 {
     private readonly FieldSlot slot;

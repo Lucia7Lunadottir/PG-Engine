@@ -1,4 +1,4 @@
-"""Скрипты как в Unity: Update внутри компонента, ползунки, заголовки, ссылки."""
+"""Скрипты: Update внутри компонента, ползунки, заголовки, ссылки."""
 from pg_editor.core import schema
 from test_engine import built, wait
 from test_play import build, errors, game, pause, play, pony_pixel        # noqa: F401

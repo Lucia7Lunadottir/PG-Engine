@@ -3,7 +3,7 @@ using System.Numerics;
 namespace PG.Sounds;
 
 /// <summary>
-/// Звук окна Timeline в редакторе, как в Unity: слышно, пока Timeline играет. Свои колонки, свои голоса; игра для этого не нужна.
+/// Звук окна Timeline в редакторе: слышно, пока Timeline играет. Свои колонки, свои голоса; игра для этого не нужна.
 /// find — полный путь файла проекта.
 /// </summary>
 public sealed class PreviewSounds(Func<string, string?> find, bool silent) : ITimedSounds, IDisposable

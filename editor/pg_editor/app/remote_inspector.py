@@ -80,7 +80,7 @@ class InspectorCommands:
     @edit
     def set_many(self, ids, component, field, value, merge=None):
         """Change one field on several entities at once: one undo. For a vector only the changed numbers are applied,
-        so each entity keeps its own other axes (like Unity with several selected)."""
+        so each entity keeps its own other axes."""
         value = self._checked(component, field, value)
         last = self._entity(ids[-1])["components"].get(component, {}).get(field)
         changes = {}

@@ -30,7 +30,7 @@ public static partial class Schema
 
     /// <summary>
     /// Что событие может вызвать у объекта: «Door.Open» → что нужно методу ("" — ничего, "float", "str"…).
-    /// Object — у любого объекта, остальное — по его компонентам. Как список методов у UnityEvent.
+    /// Object — у любого объекта, остальное — по его компонентам.
     /// </summary>
     public static IReadOnlyDictionary<string, string> CallsOf(IEnumerable<string> owned) =>
         owned.Prepend("Object").Where(calls.ContainsKey).SelectMany(c => calls[c].Select(m => (Key: $"{c}.{m.Key}", m.Value)))
@@ -80,7 +80,7 @@ public static partial class Schema
             f.TryGetProperty("item", out var item) && item.ValueKind == JsonValueKind.Array ? [.. item.EnumerateArray().Select(Field)] : null);
     }
 
-    /// <summary>WalkSpeed -> Walk Speed, как в Unity; anchor_x -> Anchor X (как schema.label в редакторе).</summary>
+    /// <summary>WalkSpeed -> Walk Speed; anchor_x -> Anchor X (как schema.label в редакторе).</summary>
     public static string Label(string name) => name == name.ToLowerInvariant()
         ? string.Join(' ', name.Split('_').Select(w => w.Length > 0 ? char.ToUpperInvariant(w[0]) + w[1..] : w))
         : Words().Replace(name, " ");

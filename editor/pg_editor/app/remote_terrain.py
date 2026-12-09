@@ -59,14 +59,14 @@ class TerrainCommands:
 
     @edit
     def terrain_flatten(self, id, height):
-        """The whole ground at one height, like Flatten Tile in Unity."""
+        """The whole ground at one height, like Flatten Tile."""
         values = self._terrain(id)
         side = terrain.side_of(values)
         self.doc.patch("terrain.flatten_all", "scene", id, ("components", "Terrain", "Heights"), terrain.encoded(np.full((side, side), float(height), "<f4")))
 
     @command
     def terrain_heightmap(self, id, what):
-        """Import or export the heightmap through a file dialog, like Import Raw / Export Raw in Unity."""
+        """Import or export the heightmap through a file dialog, like Import Raw / Export Raw."""
         self._terrain(id)
         if what not in heightmap_files.ACTIONS:
             raise RemoteError(f"what is one of {list(heightmap_files.ACTIONS)}")

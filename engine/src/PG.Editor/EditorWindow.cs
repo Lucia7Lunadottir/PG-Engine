@@ -2,7 +2,7 @@ using PG.UIElements;
 
 namespace PG.Editor;
 
-/// <summary>Своё окно редактора, как EditorWindow в Unity с UI Toolkit.</summary>
+/// <summary>Своё окно редактора, как EditorWindow с UI Toolkit.</summary>
 public abstract class EditorWindow
 {
     /// <summary>Сюда складывают элементы окна.</summary>

@@ -3,7 +3,7 @@ using Xunit;
 
 namespace PG.Game.Tests;
 
-/// <summary>Mathf и Color ведут себя как в Unity: код оттуда переносится без сюрпризов.</summary>
+/// <summary>Mathf и Color ведут себя: код оттуда переносится без сюрпризов.</summary>
 public class MathfTests
 {
     [Theory]

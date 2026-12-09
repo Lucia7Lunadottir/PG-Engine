@@ -4,7 +4,7 @@ using PG.UIElements;
 namespace PG.Editor.Inspector;
 
 /// <summary>
-/// Материалы модели, как список Materials у MeshRenderer в Unity: строка на каждый слот модели.
+/// Материалы модели, как список Materials у MeshRenderer: строка на каждый слот модели.
 /// Значение — {слот: файл .pgmat} только для заменённых: выбрали материал самой модели или «из модели» — слот снова следует за моделью.
 /// </summary>
 public sealed class MaterialsField : VisualElement

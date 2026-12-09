@@ -44,7 +44,7 @@ class TerrainTool(Tool):
         brush = self.values["Brush"]
         self.brush = INVERSE.get(brush, brush) if additive else brush
         self.level, self.merge = point.y(), ("terrain", next(_stroke))
-        if brush == "SetHeight":            # как Set Height в Unity: высота от низа земли, а не та, где нажали
+        if brush == "SetHeight":            # как Set Height: высота от низа земли, а не та, где нажали
             self.level = ground.terrains(self.ctx.scene)[self.target_id].center.y() + self.values["Height"]
         self.move(pos)
 

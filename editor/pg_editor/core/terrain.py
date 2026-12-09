@@ -105,7 +105,7 @@ def side_of(values):
 
 
 class Terrain:
-    """Ландшафт в мире. Стоит ровно: учитывается только положение, как в Unity."""
+    """Ландшафт в мире. Стоит ровно: учитывается только положение."""
 
     def __init__(self, values, center, lines=()):
         """lines — поле Splines (land_splines.for_terrain): дороги и реки меняют только то, на что встают объекты, не саму лепку."""
@@ -172,7 +172,7 @@ def _noise(x, z):
     return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz
 
 
-# формы кисти, как набор кистей у Terrain в Unity: d2 — квадрат расстояния в радиусах
+# формы кисти, как набор кистей у Terrain: d2 — квадрат расстояния в радиусах
 SHAPES = {
     "Soft": lambda d2, x, z, r: np.clip(1 - d2, 0, 1) ** 2,
     "Hard": lambda d2, x, z, r: np.clip((1 - np.sqrt(d2)) / .15, 0, 1),

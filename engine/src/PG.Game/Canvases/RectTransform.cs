@@ -3,7 +3,7 @@ using PG.Core;
 
 namespace PG.UI;
 
-/// <summary>Место элемента интерфейса внутри родителя, как RectTransform в Unity. Ось Y вверх, якоря от нижнего левого угла.</summary>
+/// <summary>Место элемента интерфейса внутри родителя, как RectTransform. Ось Y вверх, якоря от нижнего левого угла.</summary>
 public record struct RectTransform : IComponent
 {
     /// <summary>К каким долям родителя привязан. Одинаковые — держится за точку, разные — растягивается вместе с родителем.</summary>

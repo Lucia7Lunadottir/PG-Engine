@@ -29,8 +29,8 @@
 
 ## Самое главное правило
 
-Данные сцены меняют **только** через `doc.edit` или `doc.patch`. Это как
-`Undo.RecordObject` в Unity: иначе Ctrl+Z не узнает о правке.
+Данные сцены меняют **только** через `doc.edit` или `doc.patch`:
+иначе Ctrl+Z не узнает о правке.
 
 ```python
 doc.patch("edit.name", "scene", item_id, ["components", "Light", "Intensity"], 2.0)

@@ -7,7 +7,7 @@ namespace PG.Core.Terrains;
 public enum SplineMode { Road, River, Mask }
 
 /// <summary>
-/// Сплайн земли, как в Worldbuilding Unity: дорога выравнивает полосу по линии, река прорезает русло, маска красит область.
+/// Сплайн земли: дорога выравнивает полосу по линии, река прорезает русло, маска красит область.
 /// Точки — в метрах от середины земли (Y — от её высоты). Ни высоты, ни краска в файле не меняются: сплайны ложатся при каждой сборке.
 /// </summary>
 public sealed record LandSpline(SplineMode Mode, Vector3[] Points, bool Closed, float Width, float Falloff, float Depth, int Layer)

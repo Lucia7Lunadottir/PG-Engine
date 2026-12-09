@@ -24,7 +24,7 @@ public sealed partial class PlayGame
         if (others is not null) cameras?.Find();
     }
 
-    /// <summary>Код игры включил или выключил объект вместе с детьми. Выключенный не исчезает: его числа ждут, как в Unity.</summary>
+    /// <summary>Код игры включил или выключил объект вместе с детьми. Выключенный не исчезает: его числа ждут.</summary>
     private void SetActive(string id, bool on)
     {
         if (world is null || !SceneView.SetActive(id, on)) return;

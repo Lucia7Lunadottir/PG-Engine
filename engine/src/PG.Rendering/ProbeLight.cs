@@ -70,7 +70,7 @@ public sealed class ProbeLight(GraphicsDevice device)
 
     /// <summary>Туман: цвет линейный, уже с поправкой на темноту вокруг. density 0 — тумана нет.</summary>
     /// <summary>rays — свет в тумане: сила, вытянутость к свету (−1…1), до скольких метров, сколько шагов; нули — лучей нет.</summary>
-    /// <summary>tint — цвет самого тумана: им окрашен свет источников в нём, как Albedo у тумана в Unity HDRP.</summary>
+    /// <summary>tint — цвет самого тумана: им окрашен свет источников в нём, как Albedo у тумана.</summary>
     public void ShowFog(System.Numerics.Vector3 color, float density, float start, Vector4 rays = default, System.Numerics.Vector3 tint = default)
     {
         var next = new Vector4(color, density);

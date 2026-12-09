@@ -219,7 +219,7 @@ public sealed class UIElementsTests
     }
 
     [Fact]
-    public void SliderShowsItsNumberLikeUnity()
+    public void SliderShowsItsNumber()
     {
         var (doc, root) = Page();
         var size = new Slider("Размер", 0, 100) { showInputField = true };
@@ -234,7 +234,7 @@ public sealed class UIElementsTests
         Assert.Equal(75, size.value);                                    // вписали число -> полоска и событие
         Assert.Equal(75, told);
         number.value = 500;
-        Assert.Equal(100, size.value);                                   // за край — до края, как в Unity
+        Assert.Equal(100, size.value);                                   // за край — до края
         Assert.Equal(100, number.value);
         size.showInputField = false;
         Assert.Null(size.Q<FloatField>());

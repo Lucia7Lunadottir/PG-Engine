@@ -4,7 +4,7 @@ namespace PG.Pages;
 
 /// <summary>
 /// Поля: ввод текста, галочка, ползунок, список. Список на геймпаде листается влево и вправо;
-/// список с атрибутом dropdown (DropdownField) мышью раскрывается, как в Unity.
+/// список с атрибутом dropdown (DropdownField) мышью раскрывается.
 /// </summary>
 internal static class UiControls
 {
@@ -42,7 +42,7 @@ internal static class UiControls
     public static bool CanFocus(UiElement e) => !e.Disabled && (e.Tag is "button" or "input" or "select" || e.Attributes.ContainsKey("onclick") || e.Attributes.ContainsKey("tabindex"));
 
     /// <summary>Что написано на элементе.</summary>
-    /// <summary>У выделенных объектов значения разные: поле показывает «—», как showMixedValue в Unity.</summary>
+    /// <summary>У выделенных объектов значения разные: поле показывает «—», как showMixedValue.</summary>
     public static bool IsMixed(UiElement e) => e.Attributes.ContainsKey("mixed");
 
     public static string Words(UiElement e)

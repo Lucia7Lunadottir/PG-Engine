@@ -5,7 +5,7 @@ namespace PG.Pages;
 public enum UiGroup { None, Row, Column, Grid }
 
 /// <summary>
-/// Место элемента холста: якоря, как RectTransform в Unity, и правила расстановки детей. Ось Y вверх.
+/// Место элемента холста: якоря, как RectTransform, и правила расстановки детей. Ось Y вверх.
 /// У элементов страниц HTML его нет: их расставляет UiLayout.
 /// </summary>
 public sealed class UiRect
