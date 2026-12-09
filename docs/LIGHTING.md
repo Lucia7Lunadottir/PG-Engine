@@ -135,3 +135,22 @@
 
 - https://docs.unity3d.com/6000.7/Documentation/Manual/surface-cache-gi-introduction.html
 - https://www.unrealengine.com/tech-blog/virtual-shadow-maps-in-fortnite-battle-royale-chapter-4
+
+## Свет из кода
+
+Как `GetComponent<Light>()` в Unity, только короче:
+
+```csharp
+public partial struct Flicker : IComponent
+{
+    void Update(ObjectLink self, in Time time)
+    {
+        self.Light.Intensity = 1 + Mathf.PingPong(time.Total * 4, .5f);
+        self.Light.Color = Color.Lerp(Color.white, Color.red, .3f);
+    }
+}
+```
+
+`Intensity`, `Color`, `Range`, `Angle`, `Softness`, `CastShadows`. Поля только записываются. Выключить свет — `self.SetActive(false)`.
+Сцена в редакторе не меняется: после игры свет такой, каким был.
+

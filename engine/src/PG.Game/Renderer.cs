@@ -9,6 +9,9 @@ public interface IRenderControl
     void Set(string id, string field, Vector3 value);
 
     void SetMaterial(string id, string material);
+
+    /// <summary>Поле компонента сцены: «Light», «Intensity». kind — что это: number, color или bool.</summary>
+    void SetField(string id, string component, string field, Vector3 value, string kind);
 }
 
 /// <summary>

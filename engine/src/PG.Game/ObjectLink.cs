@@ -63,4 +63,7 @@ public readonly struct ObjectLink
 
     /// <summary>Рендерер объекта, как в Unity: <c>self.MeshRenderer.Material.Color = new Vector3(1, 0, 0);</c></summary>
     public MeshRendererLink MeshRenderer => MeshRendererLink.Of(this);
+
+    /// <summary>Свет объекта: <c>self.Light.Intensity = 3;</c></summary>
+    public LightLink Light => LightLink.Of(this);
 }

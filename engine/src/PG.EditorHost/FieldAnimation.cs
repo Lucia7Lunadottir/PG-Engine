@@ -77,6 +77,16 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
         view.Change(id, With(record, Mesh, node));
     }
 
+    /// <summary>Код игры меняет поле компонента сцены (self.Light.Intensity). kind — на случай, если в сцене поля ещё нет.</summary>
+    public void SetFieldFromCode(string id, string component, string field, Vector3 value, string kind)
+    {
+        if (!view.Records.All.TryGetValue(id, out var record)) return;
+        before.TryAdd(id, record);
+        if (Put(record, component, field, value, kind) is not { } changed) return;
+        view.Change(id, changed);
+        Changed?.Invoke(component);
+    }
+
     private static string[] Animated(EntityRecord record) =>
         record.Components.TryGetValue(Mesh, out var json) && new ComponentReader(json).Text(MeshView.AnimatedFields, "") is { Length: > 0 } fields ? fields.Split(',') : [];
 
@@ -115,7 +125,7 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
         record with { Components = new Dictionary<string, JsonElement>(record.Components) { [component] = JsonSerializer.SerializeToElement(values) } };
 
     /// <summary>Поле в том же виде, в каком оно лежит в сцене: число, галочка, цвет или три числа.</summary>
-    private static EntityRecord? Put(EntityRecord record, string component, string field, Vector3 v)
+    private static EntityRecord? Put(EntityRecord record, string component, string field, Vector3 v, string kind = "")
     {
         if (!record.Components.TryGetValue(component, out var json) || json.ValueKind != JsonValueKind.Object) return null;
         var node = JsonObject.Create(json)!;
@@ -127,7 +137,13 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
             JsonValueKind.String when now.GetString()!.StartsWith('#') => $"#{Byte(v.X):x2}{Byte(v.Y):x2}{Byte(v.Z):x2}",
             JsonValueKind.Number => v.X,
             _ => null,
-        } : null;
+        } : kind switch
+        {
+            "color" => $"#{Byte(v.X):x2}{Byte(v.Y):x2}{Byte(v.Z):x2}",
+            "bool" => v.X > .5f,
+            "number" => v.X,
+            _ => null,
+        };
         if (value is null) return null;
         node[field] = value;
         return With(record, component, node);

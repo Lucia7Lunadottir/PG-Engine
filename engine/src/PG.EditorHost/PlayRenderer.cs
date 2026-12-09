@@ -7,7 +7,7 @@ namespace PG.EditorHost;
 public sealed class PlayRenderer : IRenderControl
 {
     private readonly FieldAnimation fields;
-    private readonly ConcurrentQueue<(string Id, string Field, Vector3 Value, string? Material)> asked = new();
+    private readonly ConcurrentQueue<(string Id, string Field, Vector3 Value, string? Material, string? Component, string Kind)> asked = new();
 
     public PlayRenderer(World world, FieldAnimation fields)
     {
@@ -15,9 +15,11 @@ public sealed class PlayRenderer : IRenderControl
         world.Renderer = this;
     }
 
-    public void Set(string id, string field, Vector3 value) => asked.Enqueue((id, field, value, null));
+    public void Set(string id, string field, Vector3 value) => asked.Enqueue((id, field, value, null, null, ""));
 
-    public void SetMaterial(string id, string material) => asked.Enqueue((id, "", default, material));
+    public void SetMaterial(string id, string material) => asked.Enqueue((id, "", default, material, null, ""));
+
+    public void SetField(string id, string component, string field, Vector3 value, string kind) => asked.Enqueue((id, field, value, null, component, kind));
 
     /// <summary>Раз в кадр, после систем.</summary>
     public void Step()
@@ -25,6 +27,7 @@ public sealed class PlayRenderer : IRenderControl
         while (asked.TryDequeue(out var a))
             if (a.Id.Length == 0) continue;
             else if (a.Material is { } material) fields.SetMaterialFromCode(a.Id, material);
+            else if (a.Component is { } component) fields.SetFieldFromCode(a.Id, component, a.Field, a.Value, a.Kind);
             else fields.SetFromCode(a.Id, a.Field, a.Value);
     }
 }

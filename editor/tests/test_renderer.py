@@ -90,3 +90,24 @@ def test_unknown_field_is_a_clear_error(game, tmp_path):        # noqa: F811
     play(win)
     wait(lambda: errors(win), 20000)
     assert any("Colour" in str(e) for e in errors(win)), errors(win)
+
+
+@built
+def test_code_changes_the_light(game, tmp_path):                 # noqa: F811
+    win, doc = game, game.doc
+    sun = next(i for i, e in doc.data["scene"].items() if "Light" in e["components"])
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Sunset.cs").write_text("""public partial struct Sunset : IComponent { public ObjectLink Sun; int n; void Update() { n++;
+        if (n == 40) { Sun.Light.Color = Color.red; Sun.Light.Intensity = 3; } if (n == 20 || n == 140) Console.WriteLine("AT " + n); } }""")
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    presets.create(doc, "empty")
+    win.inspector.add_component("Sunset")
+    doc.patch("x", "scene", doc.selection["scene"][0], ["components", "Sunset", "Sun"], sun)
+    play(win)
+    wait(lambda: any(t == "AT 20" for _l, t in win.lines), 20000)
+    before = colors(win)
+    wait(lambda: any(t == "AT 140" for _l, t in win.lines), 20000)
+    after = colors(win)
+    assert after["left red"] + after["right red"] > 4 * (before["left red"] + before["right red"]) + 30 and not errors(win), (before, after, errors(win))
+    assert doc.data["scene"][sun]["components"]["Light"]["Color"] != "#ff0000"        # сцена в редакторе не тронута
