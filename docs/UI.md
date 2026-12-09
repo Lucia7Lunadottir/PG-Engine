@@ -19,7 +19,7 @@
 - `CanvasGroup`: прозрачность и блокировка сразу для всех детей.
 
 ```csharp
-using PG.UI;                                        // компоненты холста
+using PG.UI;                                        // компоненты холста, как UnityEngine.UI
 
 public partial struct Menu : IComponent
 {
@@ -37,9 +37,9 @@ public partial struct Menu : IComponent
 }
 ```
 
-## UI Toolkit в C#
+## UI Toolkit в C#, как в Unity
 
-`using PG.UIElements;`. Объекту нужен компонент **UiDocument**; страницу можно не выбирать —
+`using PG.UIElements;` — те же имена, что `UnityEngine.UIElements`. Объекту нужен компонент **UiDocument**; страницу можно не выбирать —
 тогда она пустая, и её собирают из кода. У холста (Canvas) `rootVisualElement` тоже есть.
 
 ```csharp
@@ -88,7 +88,7 @@ public partial struct MainMenu : IComponent
 `-unity-font-style`, `-unity-text-align`, `-unity-font-definition` (шрифт ищется по имени файла), пути `project://database/Assets/…`.
 Чего не понял — пишет в консоль. Код: `engine/src/PG.Ui/UIElements/` (`UxmlReader.cs`, `UssReader.cs`).
 
-**Имена:** элементы UI Toolkit — `PG.UIElements`; компоненты холста (Image, Text, Slider…) — `PG.UI`.
+**Имена как в Unity:** элементы UI Toolkit — `PG.UIElements`; компоненты холста (Image, Text, Slider…) — `PG.UI`, как `UnityEngine.UI`.
 Кнопка ввода (Held, Pressed) называется `ButtonControl`, как в Input System.
 
 ## 2. HTML и CSS
