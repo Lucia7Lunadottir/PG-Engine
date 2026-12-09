@@ -83,13 +83,12 @@ public sealed class Upscaler : SceneRendererBase
     private void Prepare(GraphicsDevice device, Texture screen)
     {
         int width = Part(screen.ViewWidth), height = Part(screen.ViewHeight);
-        // прежние уберёт сборщик мусора: они могут ещё рисоваться
         if (color is null || color.Width != width || color.Height != height)
         {
-            color = Texture.New2D(device, width, height, Fine, TextureFlags.RenderTarget | TextureFlags.ShaderResource);
-            depth = Texture.New2D(device, width, height, PixelFormat.D24_UNorm_S8_UInt, TextureFlags.DepthStencil | TextureFlags.ShaderResource);
+            Freed.Swap(ref color, Texture.New2D(device, width, height, Fine, TextureFlags.RenderTarget | TextureFlags.ShaderResource));
+            Freed.Swap(ref depth, Texture.New2D(device, width, height, PixelFormat.D24_UNorm_S8_UInt, TextureFlags.DepthStencil | TextureFlags.ShaderResource));
         }
         if (wide is null || wide.Width != screen.ViewWidth || wide.Height != screen.ViewHeight)
-            wide = Texture.New2D(device, screen.ViewWidth, screen.ViewHeight, Fine, TextureFlags.RenderTarget | TextureFlags.ShaderResource);
+            Freed.Swap(ref wide, Texture.New2D(device, screen.ViewWidth, screen.ViewHeight, Fine, TextureFlags.RenderTarget | TextureFlags.ShaderResource));
     }
 }

@@ -28,7 +28,7 @@ public sealed class LandHeights(GraphicsDevice device, TerrainView lands) : IDis
             (Place, Side) = (new Vector4(center, grid.Size), grid.Side);
             if (ReferenceEquals(shown, grid)) return;
             shown = grid;
-            heights = Buffer.Structured.New(device, grid.Heights);          // прежний может ещё рисоваться: его уберёт сборщик мусора
+            Freed.Swap(ref heights, Buffer.Structured.New(device, grid.Heights));
             return;
         }
         Place = default;

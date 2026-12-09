@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using PG.Rendering.Animation;
 using PG.Rendering.Assets;
 using Stride.Core.Mathematics;
@@ -100,12 +101,18 @@ public abstract class ParticlePart : IndirectPart, IDisposable
     }
 
     // --- из чего сделаны ----------------------------------------------------------------------------
+    // сетки у всех источников одинаковые: хранятся один раз, иначе каждая правка компонента занимала бы ещё немного видеопамяти
+    private static readonly ConditionalWeakTable<GraphicsDevice, Tuple<VertexBufferBinding, IndexBufferBinding>> squares = [];
+    private static readonly ConditionalWeakTable<Buffer, Buffer> skins = [];
+
     /// <summary>Квадратик, который шейдер повернёт к камере.</summary>
     public static Mesh Square(GraphicsDevice device)
     {
-        VertexPositionNormalTexture Corner(float x, float y) => new(new Vector3(x, y, 0), Vector3.UnitZ, new Vector2(x + .5f, .5f - y));
-        VertexPositionNormalTexture[] corners = [Corner(-.5f, -.5f), Corner(.5f, -.5f), Corner(.5f, .5f), Corner(-.5f, .5f)];
-        return WithSkin(device, new VertexBufferBinding(Buffer.Vertex.New(device, corners), VertexPositionNormalTexture.Layout, 4), new IndexBufferBinding(Buffer.Index.New(device, new[] { 0, 1, 2, 0, 2, 3 }), true, 6));
+        static VertexPositionNormalTexture Corner(float x, float y) => new(new Vector3(x, y, 0), Vector3.UnitZ, new Vector2(x + .5f, .5f - y));
+        var (points, indices) = squares.GetValue(device, static d => new(
+            new VertexBufferBinding(Buffer.Vertex.New(d, new[] { Corner(-.5f, -.5f), Corner(.5f, -.5f), Corner(.5f, .5f), Corner(-.5f, .5f) }), VertexPositionNormalTexture.Layout, 4),
+            new IndexBufferBinding(Buffer.Index.New(d, new[] { 0, 1, 2, 0, 2, 3 }), true, 6)));
+        return WithSkin(device, points, indices);
     }
 
     /// <summary>Частица — модель.</summary>
@@ -114,11 +121,12 @@ public abstract class ParticlePart : IndirectPart, IDisposable
     /// <summary>Наш шейдер работает только на моделях с костями: даём пустые.</summary>
     private static Mesh WithSkin(GraphicsDevice device, VertexBufferBinding points, IndexBufferBinding indices)
     {
+        var skin = skins.GetValue(points.Buffer, _ => Buffer.Vertex.New(device, new SkinVertex[points.Count]));
         var mesh = new Mesh
         {
             Draw = new MeshDraw
             {
-                PrimitiveType = PrimitiveType.TriangleList, VertexBuffers = [points, new(Buffer.Vertex.New(device, new SkinVertex[points.Count]), SkinVertex.Layout, points.Count)], IndexBuffer = indices,
+                PrimitiveType = PrimitiveType.TriangleList, VertexBuffers = [points, new(skin, SkinVertex.Layout, points.Count)], IndexBuffer = indices,
                 DrawCount = 0,      // сколько рисовать, скажет видеокарта
             },
         };

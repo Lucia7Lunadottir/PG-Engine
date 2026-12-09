@@ -36,18 +36,26 @@ public sealed class ProbeLight(GraphicsDevice device)
     public int RowOf(int layer) => Head + layers.Take(layer).Sum(c => c.Count) * RowsPerProbe;
 
     /// <summary>Запечённый свет.</summary>
-    public void Show(ProbeGrid grid, Probe[] probes, float strength) => (layers, baked, power, buffer) = ([Cascade.Still(grid)], probes, strength, null);      // прежний буфер может ещё рисоваться: его уберёт сборщик мусора
+    public void Show(ProbeGrid grid, Probe[] probes, float strength)
+    {
+        (layers, baked, power) = ([Cascade.Still(grid)], probes, strength);
+        Freed.Swap(ref buffer, null);
+    }
 
     /// <summary>Живой свет. Слои только переехали — он не мигает, а продолжается.</summary>
     public void ShowLive(Cascade[] plan, float strength)
     {
         bool same = baked is null && plan.Length == layers.Length && plan.Zip(layers).All(p => p.First.SameLattice(p.Second));
-        if (!same) buffer = null;
+        if (!same) Freed.Swap(ref buffer, null);
         else if (!plan.SequenceEqual(layers) || power != strength) headChanged = true;
         (layers, baked, power) = (plan, null, strength);
     }
 
-    public void Clear() => (layers, baked, buffer) = ([], null, null);
+    public void Clear()
+    {
+        (layers, baked) = ([], null);
+        Freed.Swap(ref buffer, null);
+    }
 
     /// <summary>Какое небо отражать. Цвета линейные.</summary>
     public void ShowSky(System.Numerics.Vector3 top, System.Numerics.Vector3 horizon, System.Numerics.Vector3 ground)

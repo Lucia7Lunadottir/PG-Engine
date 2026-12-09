@@ -34,7 +34,7 @@ public sealed class PoseBank : IDisposable
         Append(rig.Bake(clip, frame));
         for (int i = 0; i < Bones * 3; i++) rows[PreviewFrame * Bones * 3 + i] = rows[start + i];
         rows.RemoveRange(start, rows.Count - start);
-        buffer = null;
+        Freed.Swap(ref buffer, null);
     }
 
     public void Dispose()
@@ -91,8 +91,8 @@ public sealed class PoseBank : IDisposable
         if (!mixedChanged) return;
         mixedChanged = false;
         if (mixedBuffer is null || mixedBuffer.ElementCount < mixed.Length)
-            mixedBuffer = Buffer.New<Vector4>(device, mixed.Length, BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Dynamic);
-        mixedBuffer.SetData(commands, (ReadOnlySpan<Vector4>)mixed);
+            Freed.Swap(ref mixedBuffer, Buffer.New<Vector4>(device, mixed.Length, BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Dynamic));
+        mixedBuffer!.SetData(commands, (ReadOnlySpan<Vector4>)mixed);
     }
 
     public ClipRange Get(Clip clip)
@@ -100,7 +100,7 @@ public sealed class PoseBank : IDisposable
         if (ranges.TryGetValue(clip, out var known)) return known;
         var range = new ClipRange(rows.Count / 3 / Bones, clip.Frames, clip.Length, clip.Loop);
         Append(rig.Bake(clip));
-        buffer = null;          // прежний буфер может ещё рисоваться, поэтому его уберёт сборщик мусора
+        Freed.Swap(ref buffer, null);
         return ranges[clip] = range;
     }
 

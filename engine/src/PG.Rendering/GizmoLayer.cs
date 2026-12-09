@@ -63,6 +63,8 @@ public sealed class GizmoLayer(GraphicsDevice device)
         var depth = Depth(commands, target);
         if (color is null || color.Width != target.Width || color.Height != target.Height || color.MultisampleCount != samples)
         {
+            if (flat != color) flat?.Dispose();
+            color?.Dispose();
             color = New(target, Colors, TextureFlags.RenderTarget | (samples == MultisampleCount.None ? TextureFlags.ShaderResource : 0), samples);
             flat = samples == MultisampleCount.None ? color : New(target, Colors, TextureFlags.RenderTarget | TextureFlags.ShaderResource, MultisampleCount.None);
         }
@@ -92,7 +94,7 @@ public sealed class GizmoLayer(GraphicsDevice device)
             next = (found.Format, found.MultisampleCount);
         }
         if (blank is null || blank.Width != target.Width || blank.Height != target.Height || blank.Format != format || blank.MultisampleCount != count)
-            blank = New(target, format, TextureFlags.DepthStencil, count);
+            Freed.Swap(ref blank, New(target, format, TextureFlags.DepthStencil, count));
         commands.Clear(blank, DepthStencilClearOptions.DepthBuffer | DepthStencilClearOptions.Stencil);
         return blank;
     }

@@ -83,7 +83,7 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         blockBuffer = Fill(blockBuffer, made.Blocks);
         lookBuffer = Fill(lookBuffer, made.Looks);
         int numbers = lookBuffer.ElementCount / 2 * NumbersPerBox;
-        if (shineBuffer is null || shineBuffer.ElementCount != numbers) shineBuffer = Buffer.Structured.New(device, new uint[numbers], true);
+        if (shineBuffer is null || shineBuffer.ElementCount != numbers) Freed.Swap(ref shineBuffer, Buffer.Structured.New(device, new uint[numbers], true));
         born = frame;
         changedCells = true;
     }
@@ -97,9 +97,10 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         {
             var roomy = new uint[System.Numerics.BitOperations.RoundUpToPowerOf2((uint)Math.Max(Least, all.Length))];
             all.CopyTo(roomy, 0);
-            now = Buffer.Structured.New(device, roomy);
+            pending.RemoveAll(p => p.To == now);
+            Freed.Swap(ref now, Buffer.Structured.New(device, roomy));
         }
-        return now;
+        return now!;
     }
 
     private const int Least = 1024;
@@ -124,8 +125,12 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
 
     public void Stop()
     {
-        (volumes, boxes, cellBuffer, blockBuffer, lookBuffer, shineBuffer) = ([], null, null, null, null, null);
+        (volumes, boxes) = ([], null);
         pending.Clear();
+        Freed.Swap(ref cellBuffer, null);
+        Freed.Swap(ref blockBuffer, null);
+        Freed.Swap(ref lookBuffer, null);
+        Freed.Swap(ref shineBuffer, null);
     }
 
     /// <summary>Один раз за кадр, перед рисованием.</summary>

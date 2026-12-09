@@ -44,7 +44,7 @@ public sealed class ScreenCopy(GraphicsDevice device)
         if (!Wanted || commands.RenderTargets[0] is not { } screen) return;
         Wanted = false;         // один раз за кадр
         if (copy is null || copy.Width != screen.Width || copy.Height != screen.Height || copy.Format != screen.Format)
-            copy = Texture.New2D(device, screen.Width, screen.Height, screen.Format, TextureFlags.ShaderResource | TextureFlags.RenderTarget);     // прежнюю уберёт сборщик мусора: она может ещё рисоваться
+            Freed.Swap(ref copy, Texture.New2D(device, screen.Width, screen.Height, screen.Format, TextureFlags.ShaderResource | TextureFlags.RenderTarget));
         if (screen.IsMultiSampled) commands.CopyMultisample(screen, 0, copy, 0);
         else commands.Copy(screen, copy);
         commands.ResourceBarrierTransition(screen, BarrierLayout.RenderTarget);
@@ -59,7 +59,7 @@ public sealed class ScreenCopy(GraphicsDevice device)
     {
         if (!Needed || depth is null || depth.IsMultiSampled) return;
         if (depths is null || depths.Width != depth.Width || depths.Height != depth.Height || depths.Format != depth.Format)
-            depths = Texture.New2D(device, depth.Width, depth.Height, depth.Format, TextureFlags.DepthStencil | TextureFlags.ShaderResource);
+            Freed.Swap(ref depths, Texture.New2D(device, depth.Width, depth.Height, depth.Format, TextureFlags.DepthStencil | TextureFlags.ShaderResource));
         using (context.PushRenderTargetsAndRestore())
         {
             context.CommandList.SetRenderTarget(null, null);

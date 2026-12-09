@@ -33,7 +33,7 @@ public sealed class MirrorPass(GraphicsDevice device, Scene scene, GraphicsCompo
     {
         var commands = context.CommandList;
         if (picture is null || picture.Width != screen.Width || picture.Height != screen.Height || picture.Format != screen.Format)
-            picture = Texture.New2D(Device, screen.Width, screen.Height, screen.Format, TextureFlags.ShaderResource | TextureFlags.RenderTarget);      // прежнюю уберёт сборщик мусора: она может ещё рисоваться
+            Freed.Swap(ref picture, Texture.New2D(Device, screen.Width, screen.Height, screen.Format, TextureFlags.ShaderResource | TextureFlags.RenderTarget));
         if (store.Foggy || Matte)
         {
             store.Run(context, screen, depth, picture, new Viewport(0, 0, picture.Width, picture.Height), Camera.ViewMatrix, cut, Matrix.Invert(Camera.ViewMatrix).TranslationVector, mirror: true);
@@ -52,8 +52,10 @@ public sealed class MirrorPass(GraphicsDevice device, Scene scene, GraphicsCompo
     {
         using (context.PushRenderTargetsAndRestore())
         {
-            Scale(context, picture!, half = Fit(half, 2));
-            Scale(context, half, soft = Fit(soft, 4));
+            Freed.Swap(ref half, Fit(half, 2));
+            Freed.Swap(ref soft, Fit(soft, 4));
+            Scale(context, picture!, half!);
+            Scale(context, half!, soft!);
         }
     }
 

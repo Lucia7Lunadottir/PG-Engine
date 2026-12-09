@@ -59,6 +59,7 @@ public sealed class CapturePass(GraphicsDevice device, Scene scene, GraphicsComp
         (Width, Height) = (side, side);
         if (at.Picture is null || at.Picture.Height != side * 2)
         {
+            at.Picture?.Dispose();
             at.Picture = Texture.New2D(Device, side * Spot.Columns, side * 2, PixelFormat.R16G16B16A16_Float, TextureFlags.RenderTarget | TextureFlags.ShaderResource);
             (at.Done, at.Next, at.Calm) = (0, 0, 0);
         }

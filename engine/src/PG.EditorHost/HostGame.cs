@@ -237,6 +237,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         long start = Profiler.Start();
         var back = GraphicsDevice.Presenter.BackBuffer;
         DrawInterface(back);
+        Freed.Collect(GraphicsDevice, GraphicsContext.CommandList);
         if (sender is null) WindowShot.Take(GraphicsContext.CommandList, back);      // собранная игра: картинку показывает её собственное окно
         else
         {

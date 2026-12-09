@@ -13,7 +13,8 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light) : IComponen
     /// <summary>Во сколько раз рассеянный свет слабее самой картинки неба.</summary>
     public const float LightPower = .8f;
     private const int FaceSize = 128;
-    private readonly Dictionary<(Vector3, Vector3, Vector3), Texture> cache = [];
+    private const int Remembered = 8;       // столько последних картинок неба: за смену дня и ночи их бывают тысячи
+    private readonly List<((Vector3, Vector3, Vector3) Key, Texture Picture)> cache = [];
 
     public string Component => "Sky";
 
@@ -22,8 +23,7 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light) : IComponen
         var top = c.Color("TopColor", new(.25f, .5f, .9f)).ToStride();
         var horizon = c.Color("HorizonColor", new(.8f, .88f, .95f)).ToStride();
         var ground = c.Color("GroundColor", new(.4f, .4f, .4f)).ToStride();
-        var key = (top, horizon, ground);
-        if (!cache.TryGetValue(key, out var texture)) cache[key] = texture = Paint(top, horizon, ground);
+        var texture = Picture((top, horizon, ground));
 
         float power = Math.Max(0f, c.Float("Intensity", 1f));
         System.Numerics.Vector3 Bright(Vector3 c)
@@ -39,6 +39,20 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light) : IComponen
             Type = new LightAmbient { Color = new ColorRgbProvider(new Color3(average.X, average.Y, average.Z)) },
             Intensity = power * LightPower,
         });
+    }
+
+    private Texture Picture((Vector3 Top, Vector3 Horizon, Vector3 Ground) key)
+    {
+        int at = cache.FindIndex(c => c.Key == key);
+        var found = at >= 0 ? cache[at] : (key, Paint(key.Top, key.Horizon, key.Ground));
+        if (at >= 0) cache.RemoveAt(at);
+        cache.Add(found);           // последняя — самая нужная
+        if (cache.Count > Remembered)
+        {
+            cache[0].Picture.Dispose();
+            cache.RemoveAt(0);
+        }
+        return found.Item2;
     }
 
     private Texture Paint(Vector3 top, Vector3 horizon, Vector3 ground)
