@@ -35,6 +35,9 @@ public static class Renderer
     /// <summary>Цвет (Color, Emission) или вектор графа. Цвет — от 0 до 1.</summary>
     public static void Set(ObjectLink who, string field, Vector3 value) => Send(who, field, value);
 
+    /// <summary>Цвет: <c>Renderer.Set(lamp, "Color", Color.red)</c>. Прозрачность цвета не используется: для неё поле Opacity.</summary>
+    public static void Set(ObjectLink who, string field, Color value) => Send(who, field, value.RGB);
+
     /// <summary>Надеть другой материал. Личные правки, сделанные раньше, при этом пропадают, как в Unity.</summary>
     public static void SetMaterial(ObjectLink who, string material) => Control?.SetMaterial(who.Id, material ?? "");
 
@@ -75,11 +78,11 @@ public sealed class MaterialLink
 
     internal MaterialLink(ObjectLink owner) => this.owner = owner;
 
-    /// <summary>Цвет, от 0 до 1.</summary>
-    public Vector3 Color { set => Renderer.Set(owner, "Color", value); }
+    /// <summary>Цвет: <c>Color.red</c>, <c>Color.Lerp(a, b, t)</c> или три числа от 0 до 1.</summary>
+    public Color Color { set => Renderer.Set(owner, "Color", value.RGB); }
 
     /// <summary>Цвет свечения, от 0 до 1. Светится, если EmissionPower больше нуля.</summary>
-    public Vector3 Emission { set => Renderer.Set(owner, "Emission", value); }
+    public Color Emission { set => Renderer.Set(owner, "Emission", value.RGB); }
 
     public float EmissionPower { set => Renderer.Set(owner, "EmissionPower", value); }
 
@@ -95,4 +98,6 @@ public sealed class MaterialLink
 
     /// <summary>Цвет или вектор из Shader Graph: узел Color или Vector3 с этим именем.</summary>
     public void Set(string name, Vector3 value) => Renderer.Set(owner, "Values." + name, value);
+
+    public void Set(string name, Color value) => Renderer.Set(owner, "Values." + name, value.RGB);
 }

@@ -49,6 +49,7 @@ public static class Describer
             int i => About("int", i),
             bool b => About("bool", b),
             Vector3 v => About("vec3", new[] { v.X, v.Y, v.Z }),
+            PG.Color c => About("color", c.ToHex()),
             ObjectLink => About("entity", ""),
             GameEvent => About("event", Array.Empty<object>()),
             PrefabLink => new Dictionary<string, object>(About("file", "")) { ["options"] = new[] { "pgprefab" } },

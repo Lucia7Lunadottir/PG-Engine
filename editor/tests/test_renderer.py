@@ -3,7 +3,7 @@ import json
 
 from PyQt6.QtGui import QColor
 
-from pg_editor.core import presets
+from pg_editor.core import presets, schema
 from test_engine import built, wait                              # noqa: F401
 from test_play import errors, game, play                         # noqa: F401
 
@@ -11,12 +11,13 @@ CODE = """
 public partial struct Paint : IComponent
 {
     public ObjectLink Left, Right;
+    public Color Tint = Color.red;
     int n;
 
     void Update()
     {
         n++;
-        if (n == 40) Left.MeshRenderer.Material.Color = new Vector3(1, 0, 0);       // как в Unity
+        if (n <= 40) Left.MeshRenderer.Material.Color = Color.Lerp(Color.black, Tint, Mathf.Clamp01(n / 40f));      // как в Unity
         if (n == 140) { Renderer.Set(Left, "Emission", new Vector3(1, 0, 0)); Renderer.Set(Left, "EmissionPower", 2); Renderer.SetMaterial(Right, "Blue.pgmat"); }
         if (n == 20 || n == 120 || n == 240) Console.WriteLine("AT " + n);
     }
@@ -63,10 +64,12 @@ def test_code_paints_one_object_not_its_material(game, tmp_path):     # noqa: F8
     holder = doc.selection["scene"][0]
     doc.patch("x", "scene", holder, ["components", "Paint", "Left"], sides[0])
     doc.patch("x", "scene", holder, ["components", "Paint", "Right"], sides[1])
+    tint = schema.COMPONENTS["Paint"]
+    assert next(f for f in tint if f.name == "Tint").kind == "color"          # поле Color — выбор цвета в «Свойствах»
     play(win)
     wait(lambda: any(t == "AT 20" for _l, t in win.lines), 20000)
     before = colors(win)
-    assert before["left red"] == before["right red"] == 0, before
+    assert before["right red"] == 0, before
     wait(lambda: any(t == "AT 120" for _l, t in win.lines), 20000)
     painted = colors(win)
     assert painted["left red"] > 30 and painted["right red"] == 0, painted        # второй куб с тем же материалом не покраснел

@@ -75,6 +75,7 @@ namespace PG.Generators
                     var type_ = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                     body += $"        if (global::System.Enum.TryParse<{type_}>(r.Text(\"{field.Name}\", \"\"), out var v_{field.Name})) c.{field.Name} = v_{field.Name};\n";
                 }
+                else if (kind == "PG.Color") body += $"        c.{field.Name} = new global::PG.Color(r.Color(\"{field.Name}\", c.{field.Name}.RGB), c.{field.Name}.a);\n";
                 else if (kind == "int") body += $"        c.{field.Name} = (int)r.Float(\"{field.Name}\", c.{field.Name});\n";
                 else if (Readers.TryGetValue(kind, out var reader)) body += $"        c.{field.Name} = r.{reader}(\"{field.Name}\", c.{field.Name});\n";
                 else problems.Add(Diagnostic.Create(Problems.BadField, field.Locations[0], field.Name));

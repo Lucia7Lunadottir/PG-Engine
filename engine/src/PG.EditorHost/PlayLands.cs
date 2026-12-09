@@ -7,7 +7,6 @@ using PG.Rendering;
 using PG.Rendering.Views;
 using PG.Simulation;
 using Stride.Engine;
-using Color = Stride.Core.Mathematics.Color;
 
 namespace PG.EditorHost;
 
@@ -122,7 +121,7 @@ public sealed class PlayLands : ILands
             default:
                 var paint = System.Runtime.InteropServices.MemoryMarshal.AsBytes(grid.Colors.AsSpan()).ToArray();
                 var area = LandBrush.Paint(paint, grid.Side, grid.Size, at, edit.Radius, Math.Clamp(edit.Layer, 1, TerrainData.Layers) - 1, edit.Amount);
-                System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Color>(paint).CopyTo(grid.Colors);
+                System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Stride.Core.Mathematics.Color>(paint).CopyTo(grid.Colors);
                 return area;
         }
     }
@@ -243,7 +242,7 @@ public sealed class PlayLands : ILands
             var scene = new ComponentReader(View.Records.All[id].Components["Terrain"]);
             var one = all.Lands?.GetValueOrDefault(id) ?? new Saved(scene.Text("Heights", ""), scene.Text("Paint", ""));
             TerrainData.Heights(one.Heights, grid.Side).CopyTo(grid.Heights, 0);
-            System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Color>(TerrainData.Paint(one.Paint, grid.Side)).CopyTo(grid.Colors);
+            System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Stride.Core.Mathematics.Color>(TerrainData.Paint(one.Paint, grid.Side)).CopyTo(grid.Colors);
             Show(id, entity, grid, new LandArea(0, 0, grid.Side - 1, grid.Side - 1), true);
         }
         lock (gate)

@@ -68,6 +68,30 @@ transform.Position.Y = 0.5f + MathF.Abs(MathF.Sin(time.Total * 4));   // 3
 `input.Jump.Pressed` — прыжок именно в этом кадре, `input.Jump.Held` — пока держат. Остальное — на
 вкладке «Управление».
 
+## Цвет и математика, как в Unity
+
+`Color` и `Mathf` называются и работают так же, как в Unity: код оттуда переносится как есть.
+
+```csharp
+public partial struct LightChanger : IComponent
+{
+    public Color From = Color.white;        // в «Свойствах» — выбор цвета
+    public Color To = Color.red;
+    public float Speed = 2f;
+
+    void Update(ObjectLink self, in Time time)
+    {
+        float t = Mathf.PingPong(time.Total * Speed, 1);       // 0 → 1 → 0 → …
+        self.MeshRenderer.Material.Color = Color.Lerp(From, To, t);
+    }
+}
+```
+
+- `Color`: `Color.red` и другие, `Color.Lerp`, `Color.Hex("#ff8800")`, `Color.HSVToRGB`, `c.r`, `c.g`, `c.b`, `c.a`.
+- `Mathf`: `Lerp`, `InverseLerp`, `Clamp`, `Clamp01`, `SmoothStep`, `SmoothDamp`, `MoveTowards`, `PingPong`, `Repeat`, `DeltaAngle`, `Approximately`, `Sin`, `PI`, `Deg2Rad`…
+- Для векторов — `Vector3.Lerp`, `Vector3.Distance`, `Vector3.Normalize` из .NET.
+- Материал из кода — `docs/SHADERS.md`, «Материал из кода».
+
 ## Если не вышло
 
 Красный текст в «Консоли» называет файл и строку: `Scripts/Mover.cs:22`.
