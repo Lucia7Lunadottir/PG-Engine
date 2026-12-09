@@ -27,7 +27,7 @@
    (встроенные картинки Unity — скругление или своя галочка и стрелка), TextMeshPro и старый Text (шрифт — исходный .ttf из шрифта TMP),
    Button с OnClick, Toggle, Slider, раскладки, LayoutElement, ContentSizeFitter, Mask и RectMask2D, ScrollRect, её LocalizeText.
    Меню уже видно в игре (Пони и кнопки).
-   [ ] Холсты в мире (книги). [ ] В движок: Dropdown, Scrollbar, тень текста (Shadow). [ ] EventTrigger. [ ] Таблицы её локализации в проект.
+   [ ] Холсты в мире (книги). [ ] В движок: Dropdown, Scrollbar, тень текста (Shadow). [ ] EventTrigger. [x] Таблицы её локализации (все CSV с колонкой key) — надписи меню по-русски.
 3. [ ] **Её скрипты меню** на нашем API: кнопки, книги, сохранения, язык, переход в игру.
 4. [ ] **Чего в движке ещё нет**: перевод VFX Graph и Timeline из Unity, камеры книг (Cinemachine).
 

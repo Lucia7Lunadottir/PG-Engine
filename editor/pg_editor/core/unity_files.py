@@ -62,6 +62,28 @@ class Bringer:
     def __init__(self, files, project, convert=None):
         self.files, self.project, self.convert, self.done = files, Path(project), convert, {}
 
+    def bring_file(self, source):
+        """Файл по пути, а не по номеру: таблицы языков ищутся по содержимому."""
+        where = self.files.relative(source)
+        target = self.project / where
+        if not target.exists() or target.stat().st_size != Path(source).stat().st_size:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+        return where.as_posix()
+
+    def bring_tables(self):
+        """Её таблицы языков: CSV, у которых первый столбец «key» (LOCALIZATION.md). Только из Assets: в пакетах — те же копии."""
+        found = []
+        for table in sorted(self.files.assets.rglob("*.csv")):
+            try:
+                with open(table, encoding="utf-8-sig", errors="replace") as f:
+                    head = f.readline()
+            except OSError:
+                continue
+            if head.split(",")[0].strip().strip('"').lower() == "key":
+                found.append(self.bring_file(table))
+        return found
+
     def bring(self, guid):
         if guid in self.done:
             return self.done[guid]

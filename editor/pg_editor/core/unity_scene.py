@@ -99,6 +99,8 @@ class Converter:
         for item in items.values():
             if item["parent"] not in items:
                 item["parent"] = None
+        if any("LocalizeText" in item["components"] for item in items.values()):
+            self.bringer.bring_tables()
         return items, self.ctx.lost + Counter(self.ctx.lost_names)
 
     def _ordered(self, places):
