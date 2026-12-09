@@ -131,7 +131,7 @@ class MainWindow(QMainWindow):
         self._connect_files()
         self.tabs.currentChanged.connect(lambda _i: self.inspector.show_section(self.section))
         for moment in (self.tabs.currentChanged, self.ui_page.stack.currentChanged):
-            moment.connect(lambda _i: self.properties.setCurrentIndex(1 if self.tabs.currentWidget() is self.ui_page and self.ui_page.stack.currentIndex() else 0))
+            moment.connect(lambda _i: self.extensions.windows.show_properties(1 if self.tabs.currentWidget() is self.ui_page and self.ui_page.stack.currentIndex() else 0))
         self.workspace.project_opened.connect(self.files.set_root)
         self.ui_page.view.picture_dropped.connect(lambda path, x, y: self.pages.drop_picture(self.assets.bring(path), x, y))
         self.inspector.layers_wanted.connect(self.show_layers)
@@ -252,7 +252,7 @@ class MainWindow(QMainWindow):
     def show_environment(self, preset):
         self.tabs.setCurrentWidget(self.scene_page)
         presets.find_or_create(self.doc, preset)
-        self.docks["inspector"].raise_()
+        self.extensions.windows.inspector_dock().raise_()
 
     def set_theme(self, choice):
         if self.themes:

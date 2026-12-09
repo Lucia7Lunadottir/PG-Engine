@@ -16,7 +16,7 @@ public sealed class InspectorWindow : EditorWindow
 
     public override void CreateGUI()
     {
-        titleContent = EditorWords.Of("panel.inspector");
+        titleContent = EditorWords.Of("inspector.new");
         Schema.changed += Rebuild;
         Rebuild();
     }

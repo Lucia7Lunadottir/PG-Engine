@@ -1,5 +1,5 @@
 {
- "inspector.new": "Свойства (новые)",
+ "inspector.new": "Свойства",
  "terrain.layer_add": "Добавить слой",
  "terrain.layer_remove": "Убрать слой",
  "terrain.tab.neighbor": "Соседняя земля",
@@ -152,7 +152,7 @@
  "tab.shader": "Шейдеры",
  "tab.vfx": "Эффекты",
  "panel.hierarchy": "Объекты",
- "panel.inspector": "Свойства",
+ "panel.inspector": "Свойства (старые)",
  "panel.project": "Проект",
  "panel.console": "Консоль",
  "inspector.empty": "Выделите что-нибудь, и здесь появятся свойства.",

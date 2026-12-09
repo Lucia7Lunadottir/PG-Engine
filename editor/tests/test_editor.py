@@ -137,7 +137,7 @@ def test_language_switch(win):
     try:
         assert win.tabs.tabText(0) == "Сцена"
         kit.catalog.set_language("en", persist=False)
-        assert win.tabs.tabText(0) == "Scene" and win.docks["inspector"].windowTitle() == "Inspector"
+        assert win.tabs.tabText(0) == "Scene" and win.docks["inspector"].windowTitle() == "Inspector (old)"
         assert win.menus.create.title() == "Create" and win.menus.undo.text() == "Undo"
     finally:
         kit.catalog.set_language("ru", persist=False)

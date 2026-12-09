@@ -19,6 +19,7 @@ class ExtensionWindows(QObject):
         super().__init__(window)
         self.window, self.doc, self.editors, self.menus, self.docks, self.views, self.number = window, window.doc, set(), [], {}, {}, 0
         window.inspector.extensions = self
+        self.front_new = True               # новые «Свойства» поверх старых; тесты старых «Свойств» держат старые впереди
 
     @property
     def project(self):
@@ -72,10 +73,20 @@ class ExtensionWindows(QObject):
                 dock.setWidget(self._new_view(view))
                 self.window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
                 self.window.tabifyDockWidget(self.window.docks["inspector"], dock)
-                self.window.docks["inspector"].raise_()  # рядом, но не поверх: старые «Свойства» остаются открытыми
+                (dock if self.front_new else self.window.docks["inspector"]).raise_()      # новые «Свойства» — главные; старые позади, на всякий случай
                 self.docks[view] = dock
             self.said.emit({"type": "open", "name": name, "view": view})
             self.views[view].start()
+
+    def inspector_dock(self):
+        """Вкладка «Свойств», которую показывать: новые, если процесс окон их открыл, иначе старые."""
+        return self.docks.get(f"{BUILTIN}inspector") or self.window.docks["inspector"]
+
+    def show_properties(self, page):
+        """Стили элемента страницы есть только у старой вкладки: на это время она — впереди."""
+        self.window.properties.setCurrentIndex(page)
+        if page == 1:
+            self.window.docks["inspector"].raise_()
 
     # --- окна ------------------------------------------------------------------------------------------
     def _new_view(self, name, fit=False):
