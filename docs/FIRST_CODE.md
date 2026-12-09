@@ -89,7 +89,10 @@ public partial struct LightChanger : IComponent
 
 - `Color`: `Color.red` и другие, `Color.Lerp`, `Color.Hex("#ff8800")`, `Color.HSVToRGB`, `c.r`, `c.g`, `c.b`, `c.a`.
 - `Mathf`: `Lerp`, `InverseLerp`, `Clamp`, `Clamp01`, `SmoothStep`, `SmoothDamp`, `MoveTowards`, `PingPong`, `Repeat`, `DeltaAngle`, `Approximately`, `Sin`, `PI`, `Deg2Rad`…
-- Для векторов — `Vector3.Lerp`, `Vector3.Distance`, `Vector3.Normalize` из .NET.
+- `Vector3`: `Vector3.up`, `right`, `forward`, `zero`, `one`; `v.normalized`, `v.magnitude`; `Vector3.Angle`, `SignedAngle`, `MoveTowards`, `ClampMagnitude`, `ProjectOnPlane`, `SmoothDamp`; из .NET — `Lerp`, `Distance`, `Dot`, `Cross`.
+- **Вперёд у нас — минус Z**, поэтому `Vector3.forward` = (0, 0, -1). `transform.Forward` с ним согласован.
+- `Quaternion`: `Quaternion.Euler(x, y, z)` — тот же поворот, что покажут «Свойства» для этих чисел; `q.eulerAngles`, `AngleAxis`, `LookRotation`, `RotateTowards`, `FromToRotation`, `Angle`, `identity`; из .NET — `Slerp`.
+- `Transform`: `Forward`, `Right`, `Up`, `EulerAngles`, `LookAt(точка)`, `Rotate(x, y, z)` вокруг своих осей, `Translate(Vector3.forward * speed * time.Delta)`, `TransformPoint`.
 - Материал из кода — `docs/SHADERS.md`, «Материал из кода».
 
 ## Если не вышло
