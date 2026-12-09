@@ -124,6 +124,12 @@ class ScenePage(QWidget):
         self.viewport.use(name)
         self._show_options(self.viewport.tool)
 
+    def take_tool(self, name, values):
+        """Инструмент выбрали в «Свойствах» (карточка Terrain): взять его с этими значениями."""
+        self.use(name)
+        self.viewport.tool.values.update(values)
+        self._show_options(self.viewport.tool)
+
     def _show_options(self, tool):
         row = self.options.layout()
         while row.count():

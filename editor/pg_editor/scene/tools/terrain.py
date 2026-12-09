@@ -18,7 +18,8 @@ class TerrainTool(Tool):
     name, shortcut = "terrain", "T"
     options = (Field("Brush", "enum", "Raise", options=(*terrain.BRUSHES, NEIGHBOR)),
                Field("Radius", "float", 8.0, min=.5, max=500), Field("Strength", "float", .3, min=.01, max=10),
-               Field("Layer", "int", 2, min=1, max=terrain.LAYERS))
+               Field("Layer", "int", 2, min=1, max=terrain.LAYERS), Field("Shape", "enum", "Soft", options=tuple(terrain.SHAPES)),
+               Field("Height", "float", 0.0, min=-10000, max=10000))
 
     def __init__(self, context):
         super().__init__(context)
@@ -43,6 +44,8 @@ class TerrainTool(Tool):
         brush = self.values["Brush"]
         self.brush = INVERSE.get(brush, brush) if additive else brush
         self.level, self.merge = point.y(), ("terrain", next(_stroke))
+        if brush == "SetHeight":            # как Set Height в Unity: высота от низа земли, а не та, где нажали
+            self.level = ground.terrains(self.ctx.scene)[self.target_id].center.y() + self.values["Height"]
         self.move(pos)
 
     def move(self, pos):
@@ -55,7 +58,7 @@ class TerrainTool(Tool):
             own = i == self.target_id or self.target_id in lands and neighbors.side_of(lands[self.target_id], land)
             if own and max(abs(self.cursor.x() - land.center.x()), abs(self.cursor.z() - land.center.z())) <= land.size / 2 + radius:
                 values = self.ctx.scene[i]["components"]["Terrain"]
-                changed[i] = terrain.brushed(values, land, self.brush, self.cursor, radius, self.values["Strength"], self.level, self.values["Layer"] - 1)
+                changed[i] = terrain.brushed(values, land, self.brush, self.cursor, radius, self.values["Strength"], self.level, self.values["Layer"] - 1, self.values["Shape"])
         if not changed:
             return
         items = {}

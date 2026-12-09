@@ -11,16 +11,16 @@ from ...core.document import replaced
 from ...kit import call, tr
 from ...widgets.component_icons import entity_icon
 from ...widgets.icons import set_icon
-from ...widgets.code_view import CodeView
 from .add_component import AddComponentPopup
 from . import heightmap_files
+from .cards import CARDS
 from .component_card import ComponentCard
+from .script_page import script_page
 from .sources import SOURCES
 from .layer_row import LayerRow
 from .material_cards import MaterialCards
 from .model_contents import ModelContents
 from .prefab_bar import PrefabBar
-from .rect_card import RectCard
 from .sound_view import SoundView
 
 MERGE_TIME = .8                 # секунд: правки одного поля подряд (колесо, перетаскивание) — одна отмена
@@ -31,6 +31,7 @@ class InspectorPanel(QScrollArea):
     script_wanted = pyqtSignal(str)     # открыть скрипт в редакторе кода
     layers_wanted = pyqtSignal()        # настроить слои и теги
     file_wanted = pyqtSignal(str)       # открыть настройки файла проекта
+    tool_wanted = pyqtSignal(str, dict)  # взять инструмент сцены с этими значениями
 
     def __init__(self, doc):
         super().__init__()
@@ -185,17 +186,8 @@ class InspectorPanel(QScrollArea):
         """Щёлкнули по скрипту в «Проекте»: показать код."""
         if self.locked:
             return
-        page, button = QWidget(), QPushButton()
-        page.setObjectName("inspectorPage")
-        column = QVBoxLayout(page)
-        title = QLabel(Path(path).name)
-        title.setObjectName("cardTitle")
-        call(button.setText, tr("inspector.code"))
-        button.clicked.connect(lambda: self.script_wanted.emit(str(path)))
-        for widget in (title, button, CodeView(Path(path).read_text(encoding="utf-8", errors="replace"))):
-            column.addWidget(widget)
         self.ids, self.cards, self.signature = [], [], None
-        self.setWidget(page)
+        self.setWidget(script_page(path, self.script_wanted.emit))
 
     def show_sound(self, path, loop):
         """Щёлкнули по звуку в «Проекте»: показать волну. None — «Свойства» закреплены."""
@@ -212,7 +204,9 @@ class InspectorPanel(QScrollArea):
         self.refresh()
 
     def _card(self, group):
-        card, ids = (RectCard if group.title == "RectTransform" else ComponentCard)(group, self, group.title in self.folded), list(self.ids)
+        card, ids = CARDS.get(group.title, ComponentCard)(group, self, group.title in self.folded), list(self.ids)
+        if hasattr(card, "tool_wanted"):            # карточка с инструментами сцены (Terrain)
+            card.tool_wanted.connect(self.tool_wanted)
         card.edited.connect(lambda path, value: self._patch(ids, path, value))
         card.ready_set.connect(lambda path, values: self._apply_set(ids, path, values))
         card.action.connect(lambda what, name: self._component_action(ids, what, name))

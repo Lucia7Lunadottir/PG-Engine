@@ -139,6 +139,7 @@ class MainWindow(QMainWindow):
         self.console.open_code.connect(self._open_place)
         self.inspector.script_wanted.connect(lambda path: open_script(path, self.workspace.project))
         self.inspector.code_wanted.connect(self._open_component)
+        self.inspector.tool_wanted.connect(lambda name, values: (self.tabs.setCurrentWidget(self.scene_page), self.scene_page.take_tool(name, values)))
         self.doc.selected.connect(lambda _section: self._count())
         self.tabs.currentChanged.connect(lambda _i: self._count())
         self.hierarchy.command.connect(self.run_in_scene)

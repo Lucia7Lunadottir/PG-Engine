@@ -140,11 +140,35 @@ class Terrain:
             return slice(max(0, int(low) - 2), max(0, min(self.cells + 1, int(high) + 4)))
         return part(z, self.center.z()), part(x, self.center.x())
 
-    def falloff(self, x, z, radius, window):
-        """Сила кисти в точках окна: 1 в центре, 0 за радиусом."""
+    def falloff(self, x, z, radius, window, shape="Soft"):
+        """Сила кисти в точках окна: 1 в центре, 0 за радиусом. shape — форма кисти (SHAPES)."""
         xs, zs = self.axes()
-        d2 = ((xs[window[1]][None, :] - x) ** 2 + (zs[window[0]][:, None] - z) ** 2) / radius ** 2
-        return np.clip(1 - d2, 0, 1) ** 2
+        gx, gz = xs[window[1]][None, :], zs[window[0]][:, None]
+        d2 = ((gx - x) ** 2 + (gz - z) ** 2) / radius ** 2
+        return SHAPES.get(shape, SHAPES["Soft"])(d2, gx, gz, radius)
+
+
+def _hash(x, z):
+    h = (x * 374761393 + z * 668265263) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return (h ^ (h >> 16)) / 0xFFFFFFFF
+
+
+def _noise(x, z):
+    """Гладкий шум 0…1 по координатам мира."""
+    ix, iz = np.floor(x).astype(np.int64), np.floor(z).astype(np.int64)
+    fx, fz = x - ix, z - iz
+    fx, fz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+    a, b, c, d = _hash(ix, iz), _hash(ix + 1, iz), _hash(ix, iz + 1), _hash(ix + 1, iz + 1)
+    return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz
+
+
+# формы кисти, как набор кистей у Terrain в Unity: d2 — квадрат расстояния в радиусах
+SHAPES = {
+    "Soft": lambda d2, x, z, r: np.clip(1 - d2, 0, 1) ** 2,
+    "Hard": lambda d2, x, z, r: np.clip((1 - np.sqrt(d2)) / .15, 0, 1),
+    "Noise": lambda d2, x, z, r: np.clip(1 - d2, 0, 1) ** 2 * _noise(x * 6 / r, z * 6 / r),
+}
 
 
 # --- кисти ------------------------------------------------------------------------
@@ -189,13 +213,13 @@ class Paint(TerrainBrush):
         return heights, paint + np.where(k > 0, np.copysign(np.ceil(np.abs((goal - paint) * k)), goal - paint), 0)
 
 
-BRUSHES = {"Raise": Raise(), "Lower": Lower(), "Smooth": Smooth(), "Flatten": Flatten(), "Paint": Paint()}
+BRUSHES = {"Raise": Raise(), "Lower": Lower(), "Smooth": Smooth(), "Flatten": Flatten(), "SetHeight": Flatten(), "Paint": Paint()}
 
 
-def brushed(values, terrain, brush, point, radius, strength, target, layer):
+def brushed(values, terrain, brush, point, radius, strength, target, layer, shape="Soft"):
     """Значения компонента Terrain после одного касания кисти."""
     window = terrain.window(point.x(), point.z(), radius)
-    force = terrain.falloff(point.x(), point.z(), radius, window) * strength
+    force = terrain.falloff(point.x(), point.z(), radius, window, shape) * strength
     if not force.size:
         return values               # мимо земли
     heights, paint = BRUSHES[brush].stroke(terrain.heights[window].astype("f8"), terrain.paint[window].astype("f8"),
