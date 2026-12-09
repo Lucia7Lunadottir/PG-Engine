@@ -13,6 +13,9 @@ public readonly struct ComponentReader(JsonElement json)
         return json.ValueKind == JsonValueKind.Object && json.TryGetProperty(name, out value) && value.ValueKind == kind;
     }
 
+    /// <summary>Вся запись компонента как есть.</summary>
+    public JsonElement Values => json;
+
     /// <summary>Как есть: для списков и вложенных записей.</summary>
     public JsonElement Json(string name) => json.ValueKind == JsonValueKind.Object && json.TryGetProperty(name, out var value) ? value : default;
 

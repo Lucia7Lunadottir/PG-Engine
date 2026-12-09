@@ -53,6 +53,28 @@ public static class TerrainData
         return result;
     }
 
+    /// <summary>Сколько рядов сетки в одной полосе строки (editor: core/terrain.py, BAND).</summary>
+    public const int BandRows = 64;
+
+    /// <summary>Полосы строки нового вида; null — строка старая, одним куском.</summary>
+    public static string[]? Bands(string text) => text.StartsWith("2:", StringComparison.Ordinal) ? text[2..].Split(',') : null;
+
+    /// <summary>Распаковать полосу прямо в готовое место, без новых массивов. false — полоса испорчена или другого размера.</summary>
+    public static bool Fill(string band, Span<byte> into)
+    {
+        try
+        {
+            using var zip = new ZLibStream(new MemoryStream(Convert.FromBase64String(band)), CompressionMode.Decompress);
+            if (zip.ReadAtLeast(into, into.Length, throwOnEndOfStream: false) != into.Length) return false;
+            Span<byte> more = stackalloc byte[1];
+            return zip.Read(more) == 0;
+        }
+        catch (Exception e) when (e is FormatException or InvalidDataException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Квадратная сетка знакомого размера или null, если строка пустая либо испорчена. Полосы распаковываются на всех ядрах.</summary>
     private static byte[]? Unpack(string text, int perPoint)
     {

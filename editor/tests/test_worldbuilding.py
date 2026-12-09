@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 from PyQt6.QtGui import QColor, QVector3D
 
-from pg_editor.core import presets, terrain as tr
+from pg_editor.core import ground, presets, terrain as tr
 from pg_editor.scene.camera import OrbitCamera
 from test_engine import built, real, shoot                       # noqa: F401
 from test_play import errors, game, play                          # noqa: F401
@@ -288,3 +288,32 @@ def test_terrain_takes_a_shader_graph_with_its_layers(real, tmp_path):     # noq
     image = shoot(real, camera, 6)
     assert reddish(image) > 30, reddish(image)                  # склон — красный из графа
     assert green(image) > .05                                   # ровное — зелёное из графа
+
+
+# --- мазок кистью не пересобирает всю землю -----------------------------------------------------------------
+@built
+@pytest.mark.parametrize("ruled", [False, True])
+def test_brush_patch_draws_the_same_as_a_fresh_read(real, ruled):     # noqa: F811
+    """Движок кладёт мазок в прежние массивы (TerrainPatch.cs): картинка как у земли, прочитанной с нуля."""
+    land, sky, sun = (presets.make(real.doc, p) for p in ("terrain", "sky", "light"))
+    land["components"]["Terrain"]["Resolution"] = "257"
+    if ruled:
+        land["components"]["Terrain"]["Rules"] = [{"Layer": 3, "MinSlope": 20, "MaxSlope": 90, "Blend": 2, "Noise": 0, "Strength": 1}]
+    real.doc.reset({"scene": {"t": land, "s": sky, "l": sun}})
+    camera = OrbitCamera()
+    camera.target, camera.distance, camera.pitch, camera.yaw = QVector3D(0, 0, 0), 90.0, 60.0, 30.0
+    shoot(real, camera, 4)
+    values = real.doc.data["scene"]["t"]["components"]["Terrain"]
+    center = QVector3D(10, 0, -20)
+    for brush, k in (("Raise", 0), ("Raise", 1), ("Paint", 2), ("Smooth", 3)):
+        land_now = ground.terrains(real.doc.data["scene"])["t"]
+        values = tr.brushed(real.doc.data["scene"]["t"]["components"]["Terrain"], land_now, brush, center + QVector3D(k * 6, 0, 0), 12, 3, 0, 1)
+        real.doc.patch("x", "scene", "t", ["components", "Terrain"], values)
+        shoot(real, camera, 4)
+    patched = shoot(real, camera, 6)
+    data = real.doc.data["scene"]
+    real.doc.reset({"scene": {}})
+    shoot(real, camera, 4)
+    real.doc.reset({"scene": data})
+    fresh = shoot(real, camera, 6)
+    assert patched == fresh

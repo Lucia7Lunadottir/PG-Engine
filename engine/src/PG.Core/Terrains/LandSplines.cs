@@ -153,10 +153,21 @@ public static class LandShape
         int side = TerrainData.Side(c);
         float size = c.Float("Size", 100f);
         var heights = TerrainData.Heights(c.Text("Heights", ""), side);         // каждый раз новые массивы: менять можно
+        var paint = TerrainData.Paint(c.Text("Paint", ""), side);
+        Apply(c, heights, paint, side, size);
+        return (heights, paint);
+    }
+
+    /// <summary>Есть ли у земли сплайны или правила: без них форма — это просто лепка и краска.</summary>
+    public static bool Plain(ComponentReader c) => LandSpline.Read(c.Json("Splines")).Count == 0 && PaintRule.Read(c.Json("Rules")).Count == 0;
+
+    /// <summary>Наложить сплайны и правила на готовые массивы, на месте.</summary>
+    public static void Apply(ComponentReader c, float[] heights, byte[] paint, int side, float size)
+    {
         var splines = LandSpline.Read(c.Json("Splines"));
         LandSpline.Shape(heights, side, size, splines);
-        var paint = PaintRule.Apply(TerrainData.Paint(c.Text("Paint", ""), side), heights, side, size, PaintRule.Read(c.Json("Rules")));
+        var ruled = PaintRule.Apply(paint, heights, side, size, PaintRule.Read(c.Json("Rules")));
+        if (!ReferenceEquals(ruled, paint)) ruled.CopyTo(paint, 0);
         LandSpline.Paint(paint, heights, side, size, splines);          // поверх правил: дорога на склоне остаётся дорогой, а не камнем
-        return (heights, paint);
     }
 }

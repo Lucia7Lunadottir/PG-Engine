@@ -18,6 +18,7 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
         public TerrainChunk[] Chunks = [];
         public ModelComponent? Model;
         public TerrainMaterial? Material;
+        public readonly TerrainPatch Patch = new();
     }
 
     private readonly Lazy<Buffer> indices = new(() => TerrainChunk.Indices(device));
@@ -29,6 +30,11 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
     public void Show(Entity entity, ComponentReader c)
     {
         if (!lands.TryGetValue(entity, out var land)) lands.Add(entity, land = new Land());
+        if (land is { Grid: { } known, Model: { } shown } && land.Patch.Apply(known, c, (known.Side - 1) / TerrainChunk.Cells) is { } touched)
+        {
+            Patched(entity, land, known, shown, c, touched);
+            return;
+        }
         var (old, grid) = (land.Grid, Read(c));
         land.Grid = grid;
         Version++;
@@ -60,6 +66,21 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
         }
         entity.Add(land.Model = new ModelComponent(model));
         if (!live.Exists(l => l.Land == land)) live.Add((entity, land));
+        land.Patch.Remember(grid, c);
+    }
+
+    /// <summary>Мазок кистью: та же модель и те же массивы, перестраиваются только задетые куски.</summary>
+    private void Patched(Entity entity, Land land, TerrainGrid known, ModelComponent shown, ComponentReader c, bool[] touched)
+    {
+        var grid = land.Grid = known with { Version = known.Version + 1 };
+        Version++;
+        Parallel.For(0, land.Chunks.Length, i =>
+        {
+            if (touched[i]) land.Chunks[i].Build(grid);
+        });
+        for (int i = 0; i < touched.Length; i++)
+            if (touched[i]) land.Chunks[i].Refresh(device);
+        entity.Add(shown);
     }
 
     /// <summary>Земля этого объекта; null — её нет.</summary>
