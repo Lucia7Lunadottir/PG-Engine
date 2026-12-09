@@ -899,5 +899,6 @@
  "input.type": "Type",
  "input.gesture": "Interaction",
  "project.delete_ask": "Move to the trash?",
- "project.delete_failed": "Could not move to the trash:"
+ "project.delete_failed": "Could not move to the trash:",
+ "inspector.missing_script": "Script not found: the component «{}» was in {}. Its data on the object is kept: bring the script back and build (Ctrl+B). Not needed — remove the component via ⋮."
 }

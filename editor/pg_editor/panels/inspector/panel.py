@@ -15,6 +15,7 @@ from .add_component import AddComponentPopup
 from . import heightmap_files
 from .cards import CARDS
 from .component_card import ComponentCard
+from .missing_card import card_for
 from .script_page import script_page
 from .sources import SOURCES
 from .layer_row import LayerRow
@@ -213,7 +214,7 @@ class InspectorPanel(QScrollArea):
         self.showing_changed.emit()
 
     def _card(self, group):
-        card, ids = CARDS.get(group.title, ComponentCard)(group, self, group.title in self.folded), list(self.ids)
+        card, ids = card_for(group, CARDS.get(group.title, ComponentCard))(group, self, group.title in self.folded), list(self.ids)
         if hasattr(card, "tool_wanted"):            # карточка с инструментами сцены (Terrain)
             card.tool_wanted.connect(self.tool_wanted)
         card.edited.connect(lambda path, value: self._patch(ids, path, value))

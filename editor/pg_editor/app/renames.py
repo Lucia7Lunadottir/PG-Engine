@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, Qt, pyqtSignal
 from PyQt6.QtGui import QGuiApplication
 
-from ..core import asset_meta
+from ..core import asset_meta, schema, script_files
 from ..core.asset_index import AssetIndex
 from ..kit import tr
 from ..panels.console.panel import log
@@ -57,3 +57,26 @@ class Renames(QObject):
         files = asset_meta.relink_files(project, a, b, skip={Path(self.doc.path)} if self.doc.path else ())
         if changes or files:
             log.info("%s %s → %s", tr("assets.relinked"), a, b)
+
+
+class ScriptWatch(QObject):
+    """Скрипт удалили (в «Проекте» или файловым менеджером): его компоненты до следующей сборки — «скрипт не найден»,
+    а не обычные карточки, будто ничего не случилось."""
+    def __init__(self, window):
+        super().__init__(window)
+        self.window = window
+        window.workspace.project_opened.connect(lambda _folder: self.check())
+        QGuiApplication.instance().applicationStateChanged.connect(lambda state: state == Qt.ApplicationState.ApplicationActive and self.check())
+        window.files.ops.moved.connect(lambda *_: self.check())
+
+    def check(self):
+        project = self.window.workspace.project
+        if not project:
+            return
+        declared = script_files.declared(project)
+        gone = {name for name in schema.COMPONENTS if schema.is_project_component(name) and name not in declared}
+        if gone:
+            schema.forget_project_components(gone)
+            self.window.inspector.signature = None          # те же объекты, но другие карточки
+            self.window.inspector.refresh()
+            self.window.extensions.send_schema()

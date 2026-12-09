@@ -42,7 +42,7 @@ from ..scene.page import ScenePage
 from .pages import PageActions
 from .play import PlayController
 from .references import References
-from .renames import Renames
+from .renames import Renames, ScriptWatch
 from .sound import SoundActions
 from .settings import SettingsActions
 from .search_window import SearchActions
@@ -75,7 +75,7 @@ class MainWindow(QMainWindow):
         self.pages = PageActions(self.doc, self.workspace, self.ui_page, lambda: self.tabs.setCurrentWidget(self.ui_page))
         self.baking = BakeActions(self.doc, self.workspace, self.engine, self.statusBar().showMessage)
         self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
-        self.panels, self.renames = MyPanels(self), Renames(self.doc, self.workspace, self.files)
+        self.panels, self.renames, self.script_watch = MyPanels(self), Renames(self.doc, self.workspace, self.files), ScriptWatch(self)
         self.settings_window = SettingsActions(self)
         self.search, self.extensions, self.builds = SearchActions(self), Extensions(self), BuildActions(self)
         self.menus, self.maximizer, self.links, self.references = Menus(self), Maximizer(self), FileLinks(self), References(self)

@@ -152,6 +152,17 @@ def set_project_components(raw):
     BEHAVIOURS.update(states)
 
 
+def forget_project_components(names):
+    """Скрипт с этими компонентами удалили: до следующей сборки их нет (в «Свойствах» — «скрипт не найден»)."""
+    for name in set(names) - _BUILT_IN:
+        COMPONENTS.pop(name, None)
+
+
+def is_missing(name):
+    """Компонент есть у объекта, но описания нет: скрипт удалён или ещё не собран."""
+    return name not in COMPONENTS
+
+
 def plain(fields=None):
     """Описание компонентов для C# («Свойства» на новом интерфейсе, PG.Editor/Inspector/Schema.cs): только данные, без классов."""
     def one(f):

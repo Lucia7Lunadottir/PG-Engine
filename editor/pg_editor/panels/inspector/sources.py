@@ -25,9 +25,13 @@ class SceneSource(Source):
             if name == "Transform" and flat:
                 continue                    # у элемента интерфейса место другое
             fields = schema.COMPONENTS.get(name)
-            if fields is not None and all(name in item["components"] for item in items):
-                yield Group(name, ("components", name), fields, None if name in ("Transform", "RectTransform") else name)
-                yield from self._graph_values(name, items)
+            if not all(name in item["components"] for item in items):
+                continue
+            if fields is None:
+                yield Group(name, ("components", name), (), name)          # скрипт не найден: карточка скажет, какой файл вернуть
+                continue
+            yield Group(name, ("components", name), fields, None if name in ("Transform", "RectTransform") else name)
+            yield from self._graph_values(name, items)
 
     @staticmethod
     def _graph_values(name, items):
