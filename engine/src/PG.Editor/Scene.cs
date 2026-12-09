@@ -117,6 +117,21 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
 
     public void RemoveComponent(string component) => Call("remove_component", ("component", component));
 
+    /// <summary>Из чего выбирать в поле-списке: клипы проекта, кости модели, группы микшера. Пары (значение, как показать).</summary>
+    public IReadOnlyList<(string Value, string Title)> Choices(string component, string field) =>
+        [.. Call("choices", ("component", component), ("field", field)).EnumerateArray().Select(p => (p[0].GetString() ?? "", p[1].GetString() ?? ""))];
+
+    /// <summary>Компонент включён (галочка в его заголовке).</summary>
+    public bool IsOn(string component) => !(Data.TryGetProperty("off", out var off) && off.ValueKind == JsonValueKind.Array && off.EnumerateArray().Any(e => e.GetString() == component));
+
+    public void SetOn(string component, bool on) => Call("switch_component", ("component", component), ("on", on));
+
+    /// <summary>Все поля компонента — как у нового.</summary>
+    public void ResetComponent(string component) => Call("reset_component", ("component", component));
+
+    /// <summary>Выше (-1) или ниже (1) в списке компонентов.</summary>
+    public void MoveComponent(string component, int step) => Call("move_component", ("component", component), ("step", step));
+
     /// <summary>Все компоненты объекта с их полями, как в файле сцены.</summary>
     internal JsonElement ComponentValues => Data.GetProperty("components");
 
@@ -143,7 +158,7 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
 
     private JsonElement Call(string name, params (string Key, object? Value)[] with)
     {
-        if (name is not ("get" or "exists")) known.Remove(id);         // объект меняется: прежнее знание устарело
+        if (name is not ("get" or "exists" or "choices")) known.Remove(id);         // объект меняется: прежнее знание устарело
         var all = new Dictionary<string, object?> { ["id"] = id };
         foreach (var (key, value) in with) all[key] = value;
         return ExtensionHost.Current.Bridge.Call(name, all);
@@ -160,6 +175,9 @@ public static class Project
 {
     /// <summary>Полный путь к папке проекта.</summary>
     public static string Folder => ExtensionHost.Current.Folder;
+
+    /// <summary>Послушать звук проекта в редакторе; тот же файл ещё раз — остановить.</summary>
+    public static void Listen(string path) => ExtensionHost.Current.Bridge.Call("listen", new() { ["path"] = path });
 
     /// <summary>Файлы проекта с этим расширением: <c>Files("png")</c>. Пути — от папки проекта.</summary>
     public static IReadOnlyList<string> Files(string extension) => Directory.EnumerateFiles(Folder, "*." + extension.TrimStart('.'), SearchOption.AllDirectories)

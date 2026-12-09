@@ -1,10 +1,8 @@
 """Мимика: ползунок на каждую фигуру модели."""
-from pathlib import Path
-
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QGridLayout, QLabel, QSlider, QWidget
 
-from ..core import glb
+from ..core import field_choices
 from ..kit import tr
 
 
@@ -30,10 +28,7 @@ class ShapesEditor(QWidget):
         model = (item or {"components": {}})["components"].get("MeshRenderer", {}).get("Model", "")
         if not model or not self.context.project:
             return None, []
-        try:
-            return model, glb.shapes(Path(self.context.project) / model)
-        except (OSError, ValueError):
-            return model, []
+        return model, field_choices.shapes_of(self.context.doc.data["scene"], self.context.item_id, self.context.project)
 
     def set_value(self, value):
         self.value = dict(value) if isinstance(value, dict) else {}

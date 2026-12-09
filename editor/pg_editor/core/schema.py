@@ -156,6 +156,8 @@ def plain(fields=None):
     """Описание компонентов для C# («Свойства» на новом интерфейсе, PG.Editor/Inspector/Schema.cs): только данные, без классов."""
     def one(f):
         data = {"name": f.name, "kind": f.kind, "default": f.default, "min": f.min, "max": f.max, "options": list(f.options), "slider": f.slider, "tip": f.tip}
+        if f.item:
+            data["item"] = [one(i) for i in f.item]        # список: поля одной строки
         for rule in ("when", "unless"):
             if getattr(f, rule):
                 data[rule] = {k: list(v) if isinstance(v, (list, tuple)) else [v] for k, v in getattr(f, rule).items()}

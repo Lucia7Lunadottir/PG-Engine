@@ -31,7 +31,14 @@ public sealed class InspectorTests
             {"lamp": {"name": "Лампа", "active": true, "folder": false, "parent": null, "components": {
                 "Transform": {"Position": [1, 2, 3], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]},
                 "Light": {"Type": "Directional", "Intensity": 2, "Range": 12, "CastShadows": true, "Target": ""}}},
-             "box": {"name": "Ящик", "active": true, "folder": false, "parent": null, "components": {"Transform": {"Position": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}}}}
+             "box": {"name": "Ящик", "active": true, "folder": false, "parent": null, "components": {"Transform": {"Position": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}}},
+             "face": {"name": "Лицо", "active": true, "folder": false, "parent": null, "components": {"Transform": {"Position": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]},
+                "BlendShapes": {"Weights": {"Smile": 0.5}}}},
+             "ground": {"name": "Земля", "active": true, "folder": false, "parent": null, "components": {"Transform": {"Position": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]},
+                "Painter": {"Rules": [{"Layer": 2, "MinHeight": 0}]}}},
+             "junk": {"name": "Мусор", "active": true, "folder": false, "parent": null, "components": {"Transform": {"Position": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]},
+                "Junk": {"Calls": [5, null, {"object": 7, "call": [], "value": {}}, {"object": "", "call": ""}], "Curve": "мусор", "Fade": [[0, 5, 1], ["a", "#ffffff", 1]],
+                         "Faces": [1, 2], "Rules": [3, {"Layer": "x"}], "Mats": "нет"}}}}
             """)!.AsObject();
         public string Selected = "lamp";
         public readonly List<string> Edits = [];
@@ -66,6 +73,8 @@ public sealed class InspectorTests
                 "scene" => Scene.Select(p => new { id = p.Key, name = p.Value!["name"]!.GetValue<string>(), folder = false, components = Array.Empty<string>() }).ToArray(),
                 "set" => Set(Id(), with),
                 "rename" => Rename(Id(), with.GetProperty("name").GetString()!),
+                "choices" => new[] { new[] { "Smile", "Smile" }, new[] { "Blink", "Blink" } },
+                "switch_component" or "reset_component" or "move_component" or "add_component" or "remove_component" => Component(what, Id(), with),
                 _ => null,
             };
             return new { type = "reply", id = call.GetProperty("id").GetInt32(), ok = true, result };
@@ -76,6 +85,26 @@ public sealed class InspectorTests
             string component = with.GetProperty("component").GetString()!, field = with.GetProperty("field").GetString()!;
             Scene[id]!["components"]![component]![field] = JsonNode.Parse(with.GetProperty("value").GetRawText());
             Edits.Add($"{component}.{field}={with.GetProperty("value").GetRawText()}");
+            return null;
+        }
+
+        private object? Component(string what, string id, JsonElement with)
+        {
+            string component = with.GetProperty("component").GetString()!;
+            var parts = Scene[id]!["components"]!.AsObject();
+            switch (what)
+            {
+                case "add_component":
+                    parts[component] = new JsonObject();
+                    break;
+                case "remove_component":
+                    parts.Remove(component);
+                    break;
+                case "switch_component":
+                    Scene[id]!["off"] = with.GetProperty("on").GetBoolean() ? new JsonArray() : new JsonArray(component);
+                    break;
+            }
+            Edits.Add($"{what}:{component}");
             return null;
         }
 
@@ -99,6 +128,14 @@ public sealed class InspectorTests
 
     private static readonly object Schema = new
     {
+        RigidBody = new object[] { new { name = "Mass", kind = "float", @default = 1 } },
+        BlendShapes = new object[] { new { name = "Weights", kind = "shapes", @default = new { } } },
+        Junk = new object[] { new { name = "Calls", kind = "event", @default = Array.Empty<object>() }, new { name = "Curve", kind = "ramp", @default = Array.Empty<object>() },
+            new { name = "Fade", kind = "gradient", @default = Array.Empty<object>() }, new { name = "Faces", kind = "shapes", @default = new { } },
+            new { name = "Rules", kind = "list", @default = Array.Empty<object>(), item = new object[] { new { name = "Layer", kind = "int", @default = 3 } } },
+            new { name = "Mats", kind = "materials", @default = new { } } },
+        Painter = new object[] { new { name = "Rules", kind = "list", @default = Array.Empty<object>(), item = new object[] {
+            new { name = "Layer", kind = "int", @default = 3, min = 1, max = 8 }, new { name = "MinHeight", kind = "float", @default = -1000 } } } },
         Transform = new object[]
         {
             new { name = "Position", kind = "vec3", @default = new[] { 0, 0, 0 } },
@@ -121,7 +158,7 @@ public sealed class InspectorTests
     private static (FakeEditor Editor, Inspector.InspectorWindow Window) Open()
     {
         var editor = new FakeEditor();
-        editor.Say(new { type = "schema", components = Schema });
+        editor.Say(new { type = "schema", components = Schema, groups = new { Transform = new[] { "other", "Прочее" }, Light = new[] { "render", "Рисование" }, RigidBody = new[] { "physics", "Физика" } } });
         editor.Say(new { type = "open", name = "inspector", view = View });
         editor.Say(new { type = "size", view = View, width = 420, height = 900 });
         return (editor, Window(editor));
@@ -177,5 +214,80 @@ public sealed class InspectorTests
         editor.Selected = "";
         editor.Say(new { type = "selection" });
         Assert.Contains("Ничего не выбрано", Shown(editor));
+    }
+
+    [Fact]
+    public void CardSwitchActionsAndAddComponent()
+    {
+        var (editor, window) = Open();
+        var root = window.rootVisualElement;
+        var light = root.Query<Inspector.ComponentCard>().ElementAt(1);
+        light.Q(className: "pg-card-head")!.Q<Toggle>()!.value = false;                     // галочка в заголовке
+        Click(light.Query<Button>().First(b => b.text == "Ниже"));
+        Assert.Equal(["switch_component:Light", "move_component:Light"], editor.Edits);
+        Assert.DoesNotContain(root.Query<Inspector.ComponentCard>().First().Query<Button>(), b => b.text == "Убрать");   // Transform не убирают
+        var add = root.Q<Inspector.AddComponentPanel>()!;
+        Click(add.Query<Button>().First(b => b.text == "＋ Добавить компонент"));
+        Assert.Contains(add.Query<Label>(), l => l.text == "Физика");
+        Assert.DoesNotContain(add.Query<Button>(), b => b.text == "Light");  // уже есть
+        add.Q<TextField>()!.value = "rigid";
+        Click(add.Query<Button>().First(b => b.text == "Rigid Body"));
+        Assert.Equal("add_component:RigidBody", editor.Edits[^1]);
+        editor.Say(new { type = "changed" });
+        Assert.Contains("▾ Rigid Body", Shown(editor));                   // компонент добавился — карточка появилась
+    }
+
+    /// <summary>Нажать на кнопку так, как это делает щелчок мыши: событие узла.</summary>
+    private static void Click(Button button) => typeof(PG.Pages.UiElement).GetMethod("Click", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(button.Node, null);
+
+    [Fact]
+    public void BlendShapeSlidersWriteTheWholeWeights()
+    {
+        var (editor, window) = Open();
+        editor.Selected = "face";
+        editor.Say(new { type = "selection" });
+        editor.Say(new { type = "changed" });
+        var shapes = window.rootVisualElement.Q<Inspector.ShapesField>()!;
+        var sliders = shapes.Query<Slider>().ToList();
+        Assert.Equal(["Smile", "Blink"], sliders.Select(s => s.label));
+        Assert.Equal(.5f, sliders[0].value);                          // прочитано из сцены
+        sliders[1].value = 1;
+        Assert.Equal("""BlendShapes.Weights={"Smile":0.5,"Blink":1}""", editor.Edits[^1]);
+    }
+
+    [Fact]
+    public void ListRowsUseTheSameFieldsAndWriteTheWholeList()
+    {
+        var (editor, window) = Open();
+        editor.Selected = "ground";
+        editor.Say(new { type = "selection" });
+        editor.Say(new { type = "changed" });
+        var list = window.rootVisualElement.Q<Inspector.ListField>()!;
+        Assert.Contains(list.Query<Label>(), l => l.text == "#1");
+        var layer = list.Query<IntegerField>().Single();
+        Assert.Equal(2, layer.value);                                    // прочитано из строки
+        layer.value = 5;
+        Assert.Equal("""Painter.Rules=[{"Layer":5,"MinHeight":0}]""", editor.Edits[^1]);
+        Click(list.Query<Button>().First(b => b.text == "＋ Добавить строку"));
+        Assert.Equal("""Painter.Rules=[{"Layer":5,"MinHeight":0},{"Layer":3,"MinHeight":-1000}]""", editor.Edits[^1]);
+        editor.Say(new { type = "changed" });
+        Assert.Equal(2, list.Query<IntegerField>().Count());              // строк стало две — перестроился
+        Click(list.Query<Button>().Where(b => b.text == "✕").First());
+        Assert.Equal("""Painter.Rules=[{"Layer":3,"MinHeight":-1000}]""", editor.Edits[^1]);
+    }
+
+    [Fact]
+    public void BrokenValuesAreShownAsEmptyNotAsAnError()
+    {
+        var (editor, window) = Open();
+        editor.Selected = "junk";
+        editor.Say(new { type = "selection" });
+        editor.Say(new { type = "changed" });
+        var root = window.rootVisualElement;
+        Assert.NotNull(root.Q<Inspector.EventField>());                   // карточка построилась целиком
+        Assert.NotNull(root.Q<Inspector.RampField>());
+        Assert.NotNull(root.Q<Inspector.GradientField>());
+        Assert.NotNull(root.Q<Inspector.ListField>());
+        Assert.DoesNotContain(editor.Heard, m => m.GetProperty("type").GetString() == "error");
     }
 }

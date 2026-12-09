@@ -38,6 +38,7 @@ public sealed class ObjectField : BaseField<SceneObject?>
     public ObjectField(string? label) : base(label, new UiElement("select"))
     {
         AddToClassList("unity-object-field");
+        Field.Set("dropdown", "");                      // раскрывается списком с поиском
         Fill();
         Bindings.Watch(this, Fill);
     }
@@ -62,7 +63,8 @@ public sealed class ObjectField : BaseField<SceneObject?>
 
     protected override SceneObject? Read() => objects.FirstOrDefault(o => Shown(o) == Field.Get("value"));
 
-    protected override void Write(SceneObject? o) => Field.Set("value", o is null ? "—" : Shown(o));
+    /// <summary>Объекта уже нет в сцене — «Missing», как в Unity, а не ошибка.</summary>
+    protected override void Write(SceneObject? o) => Field.Set("value", o is null ? "—" : objects.FirstOrDefault(k => k.Id == o.Id) is { } known ? Shown(known) : $"Missing  #{o.Id}");
 }
 
 /// <summary>Файл проекта: <c>new AssetField("Модель", "glb")</c>. Список — файлы с этими расширениями.</summary>
@@ -71,6 +73,7 @@ public sealed class AssetField : BaseField<string>
     public AssetField(string label, params string[] extensions) : base(label, new UiElement("select"))
     {
         AddToClassList("unity-asset-field");
+        Field.Set("dropdown", "");                      // раскрывается списком с поиском
         var folder = ExtensionHost.Current?.Folder ?? "";
         var files = Directory.Exists(folder)
             ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Where(f => extensions.Length == 0 || extensions.Any(e => f.EndsWith("." + e.TrimStart('.'), StringComparison.OrdinalIgnoreCase)))
@@ -82,6 +85,16 @@ public sealed class AssetField : BaseField<string>
     protected override string Read() => Field.Get("value");
 
     protected override void Write(string v) => Field.Set("value", v ?? "");
+}
+
+/// <summary>
+/// Где лежит значение поля: откуда его читать и куда писать. Поле компонента — <see cref="Of"/>;
+/// поле строки списка (правила раскраски земли) — та же ячейка, только внутри списка. Поля «Свойств» работают с ячейкой и не знают, где она.
+/// </summary>
+public sealed record FieldSlot(SceneObject Owner, string Component, string Field, Func<JsonElement> Read, Action<object?> Write)
+{
+    public static FieldSlot Of(SceneObject target, string component, string field) =>
+        new(target, component, field, () => target.Get(component, field), v => target.Set(component, field, v ?? ""));
 }
 
 /// <summary>Кто перечитывает себя, когда сцена изменилась: связанные поля, списки объектов.</summary>
@@ -114,7 +127,11 @@ public static class Bindings
     /// Связать поле с полем компонента: показывает его значение и меняет его. Изменили в «Свойствах» — обновится и здесь.
     /// <c>speed.BindProperty(hero, "ThirdPersonMovement", "RunSpeed");</c>
     /// </summary>
-    public static void BindProperty<T>(this INotifyValueChanged<T> field, SceneObject target, string component, string name)
+    public static void BindProperty<T>(this INotifyValueChanged<T> field, SceneObject target, string component, string name) =>
+        field.Bind(FieldSlot.Of(target, component, name));
+
+    /// <summary>Связать поле с ячейкой: полем компонента или полем строки в списке компонента.</summary>
+    public static void Bind<T>(this INotifyValueChanged<T> field, FieldSlot slot)
     {
         if (field is not VisualElement element) return;
         bool alive = true;
@@ -123,7 +140,7 @@ public static class Bindings
             if (!alive) return;
             try
             {
-                field.SetValueWithoutNotify(Parse<T>(target.Get(component, name)));
+                field.SetValueWithoutNotify(Parse<T>(slot.Read()));
             }
             catch (Exception e) when (e is EditorException or InvalidOperationException or FormatException)
             {
@@ -133,7 +150,7 @@ public static class Bindings
         }
         Load();
         Watch(element, Load);
-        field.RegisterValueChangedCallback(e => target.Set(component, name, (object?)e.newValue ?? ""));
+        field.RegisterValueChangedCallback(e => slot.Write((object?)e.newValue ?? ""));
     }
 
     private static T Parse<T>(JsonElement json)

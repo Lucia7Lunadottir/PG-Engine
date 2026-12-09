@@ -158,6 +158,8 @@ public class VisualElement
     }
 
     /// <summary>Слушать узел один раз: щелчки и наведение мыши.</summary>
+    private bool pointing;
+
     private void Hook()
     {
         if (hooked) return;
@@ -167,6 +169,24 @@ public class VisualElement
         {
             if (on) Send(new PointerEnterEvent());
             else Send(new PointerLeaveEvent());
+        };
+        Node.Pointer += (kind, at) =>
+        {
+            var local = at - new System.Numerics.Vector2(Node.Box.X, Node.Box.Y);
+            switch (kind)
+            {
+                case "down":
+                    pointing = true;
+                    Send(new PointerDownEvent { position = at, localPosition = local });
+                    break;
+                case "up":
+                    pointing = false;
+                    Send(new PointerUpEvent { position = at, localPosition = local });
+                    break;
+                default:
+                    Send(new PointerMoveEvent { position = at, localPosition = local, pressed = pointing });
+                    break;
+            }
         };
     }
 

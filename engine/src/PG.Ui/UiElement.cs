@@ -89,6 +89,14 @@ public sealed class UiElement(string tag)
     /// <summary>Нажали и отпустили на этом элементе.</summary>
     public event Action? Clicked;
 
+    /// <summary>
+    /// Мышь: "down", "move", "up" и где она на странице. Нажали на элементе — до отпускания он получает и движения,
+    /// даже если мышь ушла с него (перетаскивание точки на кривой). Всплывает к родителям.
+    /// </summary>
+    public event Action<string, System.Numerics.Vector2>? Pointer;
+
+    internal void Point(string kind, System.Numerics.Vector2 at) => Pointer?.Invoke(kind, at);
+
     /// <summary>Игрок поменял значение: ползунок, галочку, текст, список. Новое значение — текстом.</summary>
     public event Action<string>? Changed;
 

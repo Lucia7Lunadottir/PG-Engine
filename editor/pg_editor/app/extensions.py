@@ -9,6 +9,7 @@ from ..engine import extensions as ext
 from ..kit import tr
 from ..panels.console.panel import log
 from ..panels.project.panel import free_path
+from ..panels.inspector.add_component import group_of
 from .extension_windows import ExtensionWindows
 from .remote_base import COMMANDS, RemoteError
 from .remote_commands import RemoteCommands
@@ -139,7 +140,8 @@ class Extensions(QObject):
         self.windows.open_builtins()
 
     def send_schema(self):
-        self._say(type="schema", components=schema.plain())          # через _say: на всё, что сказали, процесс отвечает «готово»
+        groups = {name: [group_of(name), str(tr(f"component.group_{group_of(name)}"))] for name in schema.COMPONENTS}
+        self._say(type="schema", components=schema.plain(), groups=groups, calls=schema.CALLS)      # через _say: на всё, что сказали, процесс отвечает «готово»
 
     def _done(self):
         self.busy = max(0, self.busy - 1)

@@ -68,6 +68,8 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
         if (UiControls.IsRange(e) && !s.OwnLook) Range(e, box, a);
         var inside = s.Clips ? a with { Clip = a.Clip.Cut(box) } : a;
         if ((e.Children.Count == 0 || e.Rect is not null) && UiControls.Words(e).Length + (e.Focused ? 1 : 0) > 0) Words(e, inside);
+        if (UiControls.DropsDown(e) && !s.OwnLook)     // стрелка раскрывающегося списка у правого края
+            Line(new UiBox(e.Box.X + e.Box.Width - s.FontSize - 6, e.Box.Y + (e.Box.Height - s.FontSize) / 2, s.FontSize, s.FontSize), "▾", s, Dim(s.Color, a.Opacity * .7f), inside);
         if (a.Turn is not null)
             for (int i = first; i < draws.Count; i++) draws[i] = draws[i] with { Turn = a.Turn };
         foreach (var child in e.Children) Paint(child, inside);

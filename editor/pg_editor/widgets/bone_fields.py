@@ -1,10 +1,9 @@
 """Поле «кость»: выбрать из скелета модели, а не вписывать имя по буквам."""
-from pathlib import Path
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
-from ..core import glb, schema
+from ..core import field_choices, schema
 from ..kit import call, tr
 
 ON, OFF = Qt.CheckState.Checked, Qt.CheckState.Unchecked
@@ -99,17 +98,9 @@ class BoneEditor(QWidget):
 
     def bones(self):
         """Кости модели объекта, а если её нет — ближайшего родителя."""
-        scene = self.context.doc.data["scene"] if self.context else {}
-        item = scene.get(self.context.item_id) if self.context else None
-        while item:
-            model = item["components"].get("MeshRenderer", {}).get("Model", "")
-            if model and self.context.project:
-                try:
-                    return glb.bones(Path(self.context.project) / model)
-                except (OSError, ValueError):
-                    return []
-            item = scene.get(item.get("parent"))
-        return []
+        if not self.context:
+            return []
+        return field_choices.bones_near(self.context.doc.data["scene"], self.context.item_id, self.context.project)
 
     def pick(self):
         self.picker = BonePicker(self.window(), self.bones(), self.value, self.several)

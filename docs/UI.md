@@ -76,6 +76,8 @@ public partial struct MainMenu : IComponent
 | Классы | `AddToClassList`, `RemoveFromClassList`, `EnableInClassList`, `ClassListContains` |
 | Стиль | `style.width = 200`, `style.width = Length.Percent(50)`, `style.flexDirection = FlexDirection.Row`, `style.display = DisplayStyle.None`, `style.unityTextAlign = TextAnchor.MiddleCenter`, … и `style.Set("box-shadow", …)` для остального CSS |
 | События | `RegisterCallback<ClickEvent>`, `PointerEnterEvent`, `PointerLeaveEvent`, `RegisterValueChangedCallback` (ChangeEvent), `button.clicked += …` |
+| Мышь | `PointerDownEvent`, `PointerMoveEvent` (`pressed` — тянут), `PointerUpEvent`: `position` и `localPosition`. Нажали на элементе — до отпускания он получает движения и за своим краем |
+| Список | `DropdownField` раскрывается по щелчку (больше 12 строк — с поиском), подписи — `formatListItemCallback`; `<select>` из HTML-страницы листается ‹ › как на геймпаде |
 | Поля | `value`, `SetValueWithoutNotify`, `label`, `SetEnabled(false)` |
 
 Готовые элементы страницы и холста находятся так же: `root.Q<Button>("play")` на HTML-кнопке `<button id="play">`.

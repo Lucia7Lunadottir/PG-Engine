@@ -121,7 +121,8 @@ public sealed class ExtensionHost
                 OpenBuiltin(Text("name"), Text("view"));
                 break;
             case "schema":
-                Inspector.Schema.Read(m.GetProperty("components"));
+                Inspector.Schema.Read(m.GetProperty("components"), m.TryGetProperty("groups", out var groups) ? groups : null,
+                    m.TryGetProperty("calls", out var calls) ? calls : null);
                 break;
             case "size" or "mouse" or "leave" or "wheel" or "text" or "key" or "tick" or "theme":
                 if (views.TryGetValue(Text("view"), out var view)) Input(view, m);
@@ -270,7 +271,9 @@ public sealed class ExtensionHost
     private void Tell(Exception e)
     {
         while (e is TargetInvocationException { InnerException: { } inner }) e = inner;
-        var lines = e.ToString().Split('\n').Where(l => l.Contains(".cs:line")).Select(l => l.Trim().Replace(Folder + Path.DirectorySeparatorChar, "")).Where(l => !l.Contains("PG.Editor/") && !l.Contains("PG.Editor\\")).Take(3);
+        var all = e.ToString().Split('\n').Where(l => l.Contains(".cs:line")).Select(l => l.Trim().Replace(Folder + Path.DirectorySeparatorChar, "")).ToList();
+        var theirs = all.Where(l => !l.Contains("PG.Editor/") && !l.Contains("PG.Editor\\")).ToList();
+        var lines = (theirs.Count > 0 ? theirs : all).Take(3);         // упало встроенное окно: тогда строки движка, а не пусто
         Bridge.Send(new { type = "error", text = string.Join('\n', lines.Prepend($"{e.GetType().Name}: {e.Message}")) });
     }
 

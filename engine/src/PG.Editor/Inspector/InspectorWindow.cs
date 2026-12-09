@@ -59,6 +59,7 @@ public sealed class InspectorWindow : EditorWindow
         }
         root.Add(Head(shown));
         foreach (var component in shown.Components) root.Add(Card(shown, component));
+        root.Add(new AddComponentPanel(shown));
         Reveal();
     }
 
@@ -85,12 +86,12 @@ public sealed class InspectorWindow : EditorWindow
     /// <summary>Карточка компонента: раскрывашка с его полями; заголовок поля (header) — своя раскрывашка внутри.</summary>
     private VisualElement Card(SceneObject target, string component)
     {
-        var card = new Foldout { text = Schema.Label(component) };
-        card.AddToClassList("pg-card");
+        var shell = new ComponentCard(target, component);
+        var card = shell.Fields;
         if (!Schema.Components.TryGetValue(component, out var fields))
         {
             card.Add(new Label("Нет описания: компонент из скрипта, который ещё не собран"));
-            return card;
+            return shell;
         }
         VisualElement into = card;
         foreach (var field in fields)
@@ -105,12 +106,12 @@ public sealed class InspectorWindow : EditorWindow
                 rows.Add((section, field, component));
                 continue;
             }
-            var element = FieldMakers.For(field.Kind).Make(field, target, component);
+            var element = FieldMakers.For(field.Kind).Make(field, FieldSlot.Of(target, component, field.Name));
             if (field.Tip.Length > 0) element.tooltip = field.Tip;
             into.Add(element);
             rows.Add((element, field, component));
         }
-        return card;
+        return shell;
     }
 
     /// <summary>Спрятать поля, которые сейчас не нужны (when / unless).</summary>

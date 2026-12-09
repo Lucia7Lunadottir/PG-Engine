@@ -67,6 +67,7 @@ public class LightTools : ComponentEditor
 | `VisualElement`, `Row`, `Foldout`, `ScrollView` | столбик, ряд, сворачиваемый раздел, прокрутка |
 
 У каждого поля: `value`, `SetValueWithoutNotify`, `RegisterValueChangedCallback(e => … e.newValue)`, `BindProperty`.
+`Bind(FieldSlot)` — то же для любой «ячейки»: откуда читать и куда писать (так «Свойства» связывают поля строк списка).
 
 У каждого элемента — всё из `UI.md` («UI Toolkit в C#»): `Add`, `Q<T>("имя")`, `AddToClassList`, `RegisterCallback<ClickEvent>`, `SetEnabled`,
 `tooltip` и `style` (`width`, `flexDirection`, `backgroundColor`, `unityFontStyleAndWeight`, …; любое другое CSS — `style.Set(…)`).

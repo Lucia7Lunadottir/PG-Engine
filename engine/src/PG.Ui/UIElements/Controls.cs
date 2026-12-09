@@ -230,24 +230,60 @@ public class TextField : BaseField<string>
     protected override void Write(string v) => Field.Set("value", v ?? "");
 }
 
-/// <summary>Список: <c>new DropdownField("Язык", ["Русский", "English"], 0)</c>. На геймпаде листается влево и вправо.</summary>
+/// <summary>
+/// Список: <c>new DropdownField("Язык", ["Русский", "English"], 0)</c>. Щелчок мышью раскрывает строки
+/// (длинный список — с поиском), на геймпаде листается влево и вправо. Подписи вместо значений —
+/// <see cref="formatListItemCallback"/>, как в Unity.
+/// </summary>
 public class DropdownField : BaseField<string>
 {
+    private Func<string, string>? format;
+
     public DropdownField() : this(null, [], -1) { }
 
     public DropdownField(string? label, List<string> choices, int defaultIndex = 0) : base(label, new UiElement("select"))
     {
         AddToClassList("unity-dropdown-field");
+        Field.Set("dropdown", "");
         this.choices = choices;
         if (defaultIndex >= 0 && defaultIndex < choices.Count) SetValueWithoutNotify(choices[defaultIndex]);
     }
 
+    /// <summary>&lt;select&gt; из HTML-страницы игры: листается, а не раскрывается.</summary>
     internal DropdownField(UiElement node) : base(node, true) { }
 
     public List<string> choices
     {
         get => [.. Field.Get("options").Split('\n', StringSplitOptions.RemoveEmptyEntries)];
-        set => Field.Set("options", string.Join("\n", value));
+        set
+        {
+            Field.Set("options", string.Join("\n", value));
+            Relabel();
+        }
+    }
+
+    /// <summary>Как показать значение в списке и в поле: <c>clip.formatListItemCallback = path => Path.GetFileNameWithoutExtension(path);</c></summary>
+    public Func<string, string>? formatListItemCallback
+    {
+        get => format;
+        set
+        {
+            format = value;
+            Relabel();
+        }
+    }
+
+    /// <summary>В Unity — отдельно для выбранного значения; здесь то же, что и для строк списка.</summary>
+    public Func<string, string>? formatSelectedValueCallback
+    {
+        get => format;
+        set => formatListItemCallback = value;
+    }
+
+    private void Relabel()
+    {
+        if (format is null) Field.Unset("labels");
+        else Field.Set("labels", string.Join("\n", Field.Get("options").Split('\n').Select(v => format(v).Replace('\n', ' '))));
     }
 
     public int index

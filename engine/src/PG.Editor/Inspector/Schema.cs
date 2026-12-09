@@ -5,7 +5,7 @@ namespace PG.Editor.Inspector;
 
 /// <summary>Поле компонента, как его описывает редактор (editor/pg_editor/data/components.json и компоненты из скриптов).</summary>
 public sealed record SchemaField(string Name, string Kind, JsonElement Default, float Min, float Max, IReadOnlyList<string> Options, bool Slider,
-    IReadOnlyDictionary<string, JsonElement[]> When, IReadOnlyDictionary<string, JsonElement[]> Unless, string Tip)
+    IReadOnlyDictionary<string, JsonElement[]> When, IReadOnlyDictionary<string, JsonElement[]> Unless, string Tip, IReadOnlyList<SchemaField>? Item = null)
 {
     /// <summary>Нужно ли сейчас поле: угол конуса есть только у прожектора (как schema.visible в редакторе).</summary>
     public bool Visible(Func<string, JsonElement?> value)
@@ -25,6 +25,19 @@ public sealed record SchemaField(string Name, string Kind, JsonElement Default, 
 public static partial class Schema
 {
     private static Dictionary<string, IReadOnlyList<SchemaField>> components = [];
+    private static Dictionary<string, (string Key, string Title)> groups = [];
+    private static Dictionary<string, Dictionary<string, string>> calls = [];
+
+    /// <summary>
+    /// Что событие может вызвать у объекта: «Door.Open» → что нужно методу ("" — ничего, "float", "str"…).
+    /// Object — у любого объекта, остальное — по его компонентам. Как список методов у UnityEvent.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> CallsOf(IEnumerable<string> owned) =>
+        owned.Prepend("Object").Where(calls.ContainsKey).SelectMany(c => calls[c].Select(m => (Key: $"{c}.{m.Key}", m.Value)))
+            .GroupBy(p => p.Key).ToDictionary(g => g.Key, g => g.First().Value);
+
+    /// <summary>Группа компонента для «Добавить компонент»: ключ и название на языке редактора.</summary>
+    public static (string Key, string Title) GroupOf(string component) => groups.GetValueOrDefault(component, ("other", "Other"));
 
     public static IReadOnlyDictionary<string, IReadOnlyList<SchemaField>> Components => components;
 
@@ -34,11 +47,17 @@ public static partial class Schema
     internal static void Forget()
     {
         components = [];
+        groups = [];
+        calls = [];
         changed = null;                                 // окна прошлого процесса окон больше не слушают
     }
 
-    internal static void Read(JsonElement all)
+    internal static void Read(JsonElement all, JsonElement? grouped = null, JsonElement? methods = null)
     {
+        if (methods is { ValueKind: JsonValueKind.Object } m)
+            calls = m.EnumerateObject().ToDictionary(c => c.Name, c => c.Value.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? ""));
+        if (grouped is { ValueKind: JsonValueKind.Object } g)
+            groups = g.EnumerateObject().ToDictionary(p => p.Name, p => (p.Value[0].GetString() ?? "other", p.Value[1].GetString() ?? ""));
         var next = new Dictionary<string, IReadOnlyList<SchemaField>>();
         foreach (var component in all.EnumerateObject())
             next[component.Name] = [.. component.Value.EnumerateArray().Select(Field)];
@@ -54,7 +73,8 @@ public static partial class Schema
             : new Dictionary<string, JsonElement[]>();
         return new SchemaField(f.GetProperty("name").GetString() ?? "", f.GetProperty("kind").GetString() ?? "", f.TryGetProperty("default", out var d) ? d.Clone() : default,
             Number("min", -1e6f), Number("max", 1e6f), f.TryGetProperty("options", out var o) && o.ValueKind == JsonValueKind.Array ? [.. o.EnumerateArray().Select(x => x.ToString())] : [],
-            f.TryGetProperty("slider", out var s) && s.ValueKind == JsonValueKind.True, Rules("when"), Rules("unless"), f.TryGetProperty("tip", out var tip) ? tip.GetString() ?? "" : "");
+            f.TryGetProperty("slider", out var s) && s.ValueKind == JsonValueKind.True, Rules("when"), Rules("unless"), f.TryGetProperty("tip", out var tip) ? tip.GetString() ?? "" : "",
+            f.TryGetProperty("item", out var item) && item.ValueKind == JsonValueKind.Array ? [.. item.EnumerateArray().Select(Field)] : null);
     }
 
     /// <summary>WalkSpeed -> Walk Speed, как в Unity; anchor_x -> Anchor X (как schema.label в редакторе).</summary>

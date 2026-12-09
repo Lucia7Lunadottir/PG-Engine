@@ -9,25 +9,25 @@ public interface IFieldMaker
     /// <summary>Виды полей из описания: "float", "vec3"…</summary>
     IReadOnlyCollection<string> Kinds { get; }
 
-    VisualElement Make(SchemaField field, SceneObject target, string component);
+    VisualElement Make(SchemaField field, FieldSlot slot);
 }
 
 internal sealed class NumberMaker : IFieldMaker
 {
     public IReadOnlyCollection<string> Kinds => ["float", "int"];
 
-    public VisualElement Make(SchemaField f, SceneObject target, string component)
+    public VisualElement Make(SchemaField f, FieldSlot slot)
     {
         string label = Schema.Label(f.Name);
         bool range = f.Slider && f.Min > -1e5f && f.Max < 1e5f;
         if (f.Kind == "int")
         {
             var whole = range ? (BaseField<int>)new SliderInt(label, (int)f.Min, (int)f.Max) : new IntegerField(label);
-            whole.BindProperty(target, component, f.Name);
+            whole.Bind(slot);
             return whole;
         }
         var number = range ? (BaseField<float>)new Slider(label, f.Min, f.Max) : new FloatField(label);
-        number.BindProperty(target, component, f.Name);
+        number.Bind(slot);
         return number;
     }
 }
@@ -36,26 +36,26 @@ internal sealed class SimpleMaker : IFieldMaker
 {
     public IReadOnlyCollection<string> Kinds => ["bool", "str", "color", "enum", "text_key"];
 
-    public VisualElement Make(SchemaField f, SceneObject target, string component)
+    public VisualElement Make(SchemaField f, FieldSlot slot)
     {
         string label = Schema.Label(f.Name);
         switch (f.Kind)
         {
             case "bool":
                 var check = new Toggle(label);
-                check.BindProperty(target, component, f.Name);
+                check.Bind(slot);
                 return check;
             case "color":
                 var color = new ColorField(label);
-                color.BindProperty(target, component, f.Name);
+                color.Bind(slot);
                 return color;
             case "enum":
                 var list = new DropdownField(label, [.. f.Options], 0);
-                list.BindProperty(target, component, f.Name);
+                list.Bind(slot);
                 return list;
             default:
                 var text = new TextField(label);
-                text.BindProperty(target, component, f.Name);
+                text.Bind(slot);
                 return text;
         }
     }
@@ -65,16 +65,16 @@ internal sealed class VectorMaker : IFieldMaker
 {
     public IReadOnlyCollection<string> Kinds => ["vec2", "vec3"];
 
-    public VisualElement Make(SchemaField f, SceneObject target, string component)
+    public VisualElement Make(SchemaField f, FieldSlot slot)
     {
         if (f.Kind == "vec2")
         {
             var two = new Vector2Field(Schema.Label(f.Name));
-            two.BindProperty<Vector2>(target, component, f.Name);
+            two.Bind<Vector2>(slot);
             return two;
         }
         var three = new Vector3Field(Schema.Label(f.Name));
-        three.BindProperty<Vector3>(target, component, f.Name);
+        three.Bind<Vector3>(slot);
         return three;
     }
 }
@@ -83,17 +83,84 @@ internal sealed class LinkMaker : IFieldMaker
 {
     public IReadOnlyCollection<string> Kinds => ["entity", "file"];
 
-    public VisualElement Make(SchemaField f, SceneObject target, string component)
+    public VisualElement Make(SchemaField f, FieldSlot slot)
     {
         if (f.Kind == "entity")
         {
             var link = new ObjectField(Schema.Label(f.Name));
-            link.BindProperty<SceneObject?>(target, component, f.Name);
+            link.Bind<SceneObject?>(slot);
             return link;
         }
         var file = new AssetField(Schema.Label(f.Name), [.. f.Options]);
-        file.BindProperty(target, component, f.Name);
+        file.Bind(slot);
         return file;
+    }
+}
+
+/// <summary>
+/// Выбор из того, что знает редактор: клип анимации, кость модели, группа микшера; звук — файл с кнопкой «послушать».
+/// Несколько костей — список через запятую и «＋ кость».
+/// </summary>
+internal sealed class ChoiceMaker : IFieldMaker
+{
+    public IReadOnlyCollection<string> Kinds => ["clip", "bone", "bones", "audio_group", "sound"];
+
+    public VisualElement Make(SchemaField f, FieldSlot slot)
+    {
+        string label = Schema.Label(f.Name);
+        if (f.Kind == "sound") return Sound(f, slot, label);
+        var pairs = Choices(slot);
+        var titles = pairs.ToDictionary(p => p.Value, p => p.Title);
+        if (f.Kind != "bones")
+        {
+            var one = new DropdownField(label, [.. pairs.Select(p => p.Value)], -1) { formatListItemCallback = v => titles.GetValueOrDefault(v, v) };
+            one.Bind(slot);
+            return one;
+        }
+        var row = new Row();
+        row.AddToClassList("pg-pair");
+        var text = new TextField(label);
+        text.style.flexGrow = 1;
+        text.Bind(slot);
+        var add = new DropdownField(null, [.. pairs.Select(p => p.Value)], -1) { formatListItemCallback = v => v.Length == 0 ? "＋ кость" : v };
+        add.AddToClassList("pg-add-bone");
+        add.RegisterValueChangedCallback(e =>
+        {
+            if (e.newValue.Length == 0) return;
+            var now = text.value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+            if (!now.Contains(e.newValue)) text.value = string.Join(", ", now.Append(e.newValue));
+            add.SetValueWithoutNotify("");
+        });
+        row.Add(text);
+        row.Add(add);
+        return row;
+    }
+
+    private static VisualElement Sound(SchemaField f, FieldSlot slot, string label)
+    {
+        var row = new Row();
+        row.AddToClassList("pg-pair");
+        var file = new AssetField(label, [.. f.Options]);
+        file.style.flexGrow = 1;
+        file.Bind(slot);
+        var listen = new Button(() => { if (file.value.Length > 0) Project.Listen(file.value); }) { text = "▶", tooltip = "Послушать" };
+        listen.AddToClassList("pg-listen");
+        row.Add(file);
+        row.Add(listen);
+        return row;
+    }
+
+    /// <summary>Редактор не ответил (объект уже удалили): пустой список, а не падение окна.</summary>
+    private static IReadOnlyList<(string Value, string Title)> Choices(FieldSlot slot)
+    {
+        try
+        {
+            return slot.Owner.Choices(slot.Component, slot.Field);
+        }
+        catch (EditorException)
+        {
+            return [("", "")];
+        }
     }
 }
 
@@ -102,7 +169,7 @@ internal sealed class LaterMaker : IFieldMaker
 {
     public IReadOnlyCollection<string> Kinds => [];
 
-    public VisualElement Make(SchemaField f, SceneObject target, string component)
+    public VisualElement Make(SchemaField f, FieldSlot slot)
     {
         var note = new Label($"{Schema.Label(f.Name)} — пока в старых «Свойствах»");
         note.AddToClassList("pg-later");
@@ -112,7 +179,7 @@ internal sealed class LaterMaker : IFieldMaker
 
 public static class FieldMakers
 {
-    public static readonly IFieldMaker[] All = [new NumberMaker(), new SimpleMaker(), new VectorMaker(), new LinkMaker()];
+    public static readonly IFieldMaker[] All = [new NumberMaker(), new SimpleMaker(), new VectorMaker(), new LinkMaker(), new ChoiceMaker(), new EventMaker(), new ShapesMaker(), new StripMaker(), new ListMaker(), new MaterialsMaker()];
 
     private static readonly IFieldMaker Later = new LaterMaker();
 

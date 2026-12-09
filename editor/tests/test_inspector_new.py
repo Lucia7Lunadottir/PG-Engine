@@ -1,6 +1,12 @@
 """«Свойства» на новом интерфейсе (PG.Editor/Inspector): вкладка рядом со старыми, те же данные, та же отмена."""
+from pathlib import Path
+
+from PyQt6.QtCore import QPointF
+from PyQt6.QtGui import QVector3D
+
 from pg_editor.core import presets
 from pg_editor.panels.extensions.view import ExtensionView
+from test_assets import blender, painted_glb               # noqa: F401
 from test_engine import built, wait
 from test_extensions import click
 from test_play import errors, game, pause                        # noqa: F401
@@ -65,3 +71,218 @@ def test_long_inspector_scrolls(game):                           # noqa: F811
     for _ in range(6):
         view.said.emit({"type": "wheel", "x": 100.0, "y": 100.0, "notches": -3.0})
     wait(lambda: where(win, "Cast Shadows")[1] < view.height() - 10, 20000)     # прокрутили — видно
+
+
+def near(win, text, y):
+    """Тот из одинаковых текстов (⋮ у каждой карточки), что ближе всех к строке y."""
+    view = win.extensions.windows.views[VIEW]
+    return min((d["box"] for d in view.picture.draws if d.get("text") == text), key=lambda box: abs(box[1] - y))
+
+
+def press(win, box):
+    x, y, w, h = box
+    click(win.extensions.windows.views[VIEW], x + w / 2, y + h / 2)
+
+
+@built
+def test_card_menu_and_add_component(game):                      # noqa: F811
+    """⋮ → «Убрать» снимает компонент, галочка выключает, «Добавить компонент» по группам добавляет — всё с отменой."""
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(420, 900)
+    dock.show()
+    lamp = presets.create(win.doc, "lamp")
+    win.doc.select("scene", [lamp])
+    item = lambda: win.doc.data["scene"][lamp]                    # noqa: E731
+    wait(lambda: "▾ Light" in texts(win), 20000)
+    pause(300)
+    light_y = where(win, "▾ Light")[1]
+    x, y, w, h = near(win, "⋮", light_y)
+    click(win.extensions.windows.views[VIEW], x - 20, y + h / 2)    # галочка слева от ⋮
+    wait(lambda: "Light" in item().get("off", ()), 20000)
+    press(win, near(win, "⋮", light_y))
+    wait(lambda: "Убрать" in texts(win), 20000)
+    press(win, where(win, "Убрать"))
+    wait(lambda: "Light" not in item()["components"], 20000)
+    wait(lambda: "▾ Light" not in texts(win), 20000)
+    wait(lambda: not win.extensions.busy)
+    win.doc.undo.undo()
+    assert "Light" in item()["components"]
+    wait(lambda: "▾ Light" in texts(win), 20000)
+    press(win, where(win, "＋ Добавить компонент"))
+    wait(lambda: "Физика" in texts(win), 20000)
+    assert "Light" not in texts(win)                             # что уже есть — не предлагают
+    view = win.extensions.windows.views[VIEW]
+    group = next(d for d in view.picture.draws if d.get("text") == "Физика")
+    assert group["clip"][3] <= 320 and group["clip"][1] + group["clip"][3] < view.height()   # своя прокрутка, не за краем окна
+    press(win, where(win, "Поиск"))
+    view.said.emit({"type": "text", "text": "rigid"})
+    wait(lambda: "Rigid Body" in texts(win) and "Физика" in texts(win) and "Графика" not in texts(win), 20000)
+    pause(300)
+    press(win, where(win, "Rigid Body"))
+    wait(lambda: "RigidBody" in item()["components"], 20000)
+    wait(lambda: "▾ Rigid Body" in texts(win), 20000)
+    assert not errors(win), errors(win)
+
+
+@built
+def test_list_fields_open_as_dropdowns(game):                    # noqa: F811
+    """Группа микшера — раскрывающийся список из редактора; выбор — одна отмена. ▶ у звука просит редактор послушать (без звука в тесте)."""
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(420, 900)
+    dock.show()
+    heard = []
+    win.sound.listen = lambda path, start=0.0: heard.append(path)
+    sound = presets.create(win.doc, "sound")
+    win.doc.patch("x", "scene", sound, ["components", "AudioSource", "Clip"], "a.wav")
+    (Path(win.workspace.project) / "a.wav").write_bytes(b"RIFF")
+    win.doc.select("scene", [sound])
+    group = lambda: win.doc.data["scene"][sound]["components"]["AudioSource"]["Group"]    # noqa: E731
+    wait(lambda: "Effects" in texts(win), 20000)
+    pause(300)
+    count = win.doc.undo.count()
+    press(win, where(win, "Effects"))
+    wait(lambda: texts(win).count("Voice") == 1 and "Music" in texts(win), 20000)       # строки списка поверх окна
+    press(win, where(win, "Voice"))
+    wait(lambda: group() == "Voice", 20000)
+    wait(lambda: not win.extensions.busy)
+    assert win.doc.undo.count() == count + 1
+    wait(lambda: "Music" not in texts(win), 20000)                                         # закрылся
+    press(win, where(win, "▶"))
+    wait(lambda: heard, 20000)
+    assert heard[0].endswith("a.wav")
+    win.doc.undo.undo()
+    assert group() == "Effects"
+    assert not errors(win), errors(win)
+
+
+@built
+def test_event_field_like_unity_event(game):                     # noqa: F811
+    """Событие: «＋ Добавить вызов» → объект этот же, метод из списка, значение по методу; ✕ убирает. Каждое — одна отмена."""
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 1000)
+    dock.show()
+    thing = presets.create(win.doc, "empty")
+    win.doc.edit("x", "scene", {thing: {**win.doc.data["scene"][thing], "components": {**win.doc.data["scene"][thing]["components"], "Button": {"OnClick": []}}}})
+    win.doc.select("scene", [thing])
+    calls = lambda: win.doc.data["scene"][thing]["components"]["Button"]["OnClick"]      # noqa: E731
+    wait(lambda: "＋ Добавить вызов" in texts(win), 20000)
+    pause(300)
+    count = win.doc.undo.count()
+    press(win, where(win, "＋ Добавить вызов"))
+    wait(lambda: len(calls()) == 1, 20000)
+    assert calls()[0]["object"] == thing and calls()[0]["call"] == ""
+    wait(lambda: "Ничего" in texts(win), 20000)
+    pause(300)
+    press(win, where(win, "Ничего"))
+    wait(lambda: "Object.LoadScene" in texts(win), 20000)
+    press(win, where(win, "Object.LoadScene"))
+    wait(lambda: calls()[0]["call"] == "Object.LoadScene" and calls()[0]["value"] == "", 20000)
+    wait(lambda: not win.extensions.busy)
+    assert win.doc.undo.count() == count + 2
+    pause(300)
+    press(win, where(win, "✕"))
+    wait(lambda: calls() == [], 20000)
+    wait(lambda: not win.extensions.busy)
+    win.doc.undo.undo()
+    assert calls()[0]["call"] == "Object.LoadScene"
+    assert not errors(win), errors(win)
+
+
+
+def drag(view, start, end):
+    """Нажать в одной точке, протянуть, отпустить в другой."""
+    view.said.emit({"type": "mouse", "x": start[0], "y": start[1], "held": False})
+    view.said.emit({"type": "mouse", "x": start[0], "y": start[1], "held": True})
+    for k in range(1, 5):
+        view.said.emit({"type": "mouse", "x": start[0] + (end[0] - start[0]) * k / 4, "y": start[1] + (end[1] - start[1]) * k / 4, "held": True})
+    view.said.emit({"type": "mouse", "x": end[0], "y": end[1], "held": False})
+
+
+@built
+def test_curve_and_gradient_points_are_dragged(game):          # noqa: F811
+    """Кривая и градиент частиц: щелчок по полоске ставит точку, перетаскивание двигает её — одна отмена на движение."""
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 2600)
+    dock.show()
+    sparks = presets.create(win.doc, "particles")
+    win.doc.select("scene", [sparks])
+    part = lambda: win.doc.data["scene"][sparks]["components"]["ParticleSystem"]       # noqa: E731
+    wait(lambda: "Size Over Life" in texts(win), 20000)
+    pause(300)
+    view = win.extensions.windows.views[VIEW]
+
+    def strip_below(label):
+        """Полоска под подписью — когда окно уже разложилось: два раза подряд на одном месте."""
+        def now():
+            y = where(win, label)[1]
+            return min((d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 56) < 3 and d["box"][1] > y), key=lambda b: b[1])
+        seen = [None]
+
+        def settled():
+            box, seen[0] = now(), seen[0]
+            same, seen[0] = box == seen[0], box
+            pause(200)
+            return same
+        wait(settled, 20000)
+        return seen[0]
+
+    before, count = len(part()["SizeOverLife"]), win.doc.undo.count()
+    x, y, w, h = strip_below("Size Over Life")
+    drag(view, (x + w * .5, y + h * .5), (x + w * .6, y + h * .2))
+    wait(lambda: len(part()["SizeOverLife"]) == before + 1, 20000)
+    wait(lambda: not win.extensions.busy)
+    assert win.doc.undo.count() == count + 1                     # всё движение — одна правка
+    added = min(part()["SizeOverLife"], key=lambda k: abs(k[0] - .6))
+    assert abs(added[0] - .6) < .05 and added[1] > .7            # протянули вправо и вверх: начали с середины высоты
+    colors = len(part()["Colors"])
+    x, y, w, h = strip_below("Colors")
+    click(view, x + w * .3, y + h / 2)
+    wait(lambda: len(part()["Colors"]) == colors + 1, 20000)
+    wait(lambda: not win.extensions.busy)
+    win.doc.undo.undo()
+    assert len(part()["Colors"]) == colors
+    assert not errors(win), errors(win)
+
+
+@blender
+@built
+def test_material_slots_follow_the_model(game, painted_glb):    # noqa: F811
+    """Слоты материалов модели: видно, что стоит из модели; выбрали другой — записан только он; «Из модели» — убран."""
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(520, 1400)
+    dock.show()
+    win.assets.drop(str(painted_glb), QVector3D(0, 0, 0), QPointF())
+    pony = win.doc.selection["scene"][0]
+    (Path(win.workspace.project) / "Gold.pgmat").write_text('{"Color": "#ffcc00"}')
+    body = "Materials/Pony/Body.pgmat  (из модели)"
+    win.doc.select("scene", [])
+    win.doc.select("scene", [pony])
+    wait(lambda: body in texts(win), 30000)
+    pause(300)
+    press(win, where(win, body))
+    wait(lambda: "Gold.pgmat" in texts(win), 20000)
+    press(win, where(win, "Gold.pgmat"))
+    own = lambda: win.doc.data["scene"][pony]["components"]["MeshRenderer"]["Materials"]    # noqa: E731
+    wait(lambda: own() == {"Body": "Gold.pgmat"}, 20000)
+    wait(lambda: not win.extensions.busy)
+    pause(300)
+    press(win, where(win, "Gold.pgmat"))
+    wait(lambda: "Из модели" in texts(win), 20000)
+    press(win, where(win, "Из модели"))
+    wait(lambda: own() == {}, 20000)
+    assert not errors(win), errors(win)

@@ -41,5 +41,6 @@ def win():
     yield w
     _app.processEvents()
     w.doc.undo.setClean()
+    w.workspace.can_discard = lambda: True  # поздний ответ процесса окон мог снова «испачкать» сцену: окно «Сохранить?» повесило бы тест
     w.close()
     assert not _errors, _errors       # ошибка внутри обработчика Qt = провал теста

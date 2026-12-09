@@ -15,6 +15,28 @@ public sealed class PointerEnterEvent : EventBase;
 /// <summary>Мышь ушла с элемента.</summary>
 public sealed class PointerLeaveEvent : EventBase;
 
+/// <summary>Мышь над элементом или тянет его: position — на странице, localPosition — от левого верхнего угла элемента.</summary>
+public abstract class PointerEventBase : EventBase
+{
+    public System.Numerics.Vector2 position { get; internal set; }
+    public System.Numerics.Vector2 localPosition { get; internal set; }
+    /// <summary>0 — левая кнопка.</summary>
+    public int button { get; internal set; }
+}
+
+/// <summary>Нажали кнопку мыши. До отпускания элемент получает и PointerMoveEvent, даже за своим краем.</summary>
+public sealed class PointerDownEvent : PointerEventBase;
+
+/// <summary>Мышь сдвинулась: над элементом или пока его тянут.</summary>
+public sealed class PointerMoveEvent : PointerEventBase
+{
+    /// <summary>Кнопка зажата: тянут.</summary>
+    public bool pressed { get; internal set; }
+}
+
+/// <summary>Отпустили кнопку мыши.</summary>
+public sealed class PointerUpEvent : PointerEventBase;
+
 /// <summary>Поле поменяло значение: <c>slider.RegisterValueChangedCallback(e => Volume(e.newValue))</c>.</summary>
 public sealed class ChangeEvent<T> : EventBase
 {

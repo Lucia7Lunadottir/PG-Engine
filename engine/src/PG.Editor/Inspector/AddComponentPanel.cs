@@ -1,0 +1,58 @@
+using PG.UIElements;
+
+namespace PG.Editor.Inspector;
+
+/// <summary>«Добавить компонент» с поиском и группами, как в Unity. Уже добавленные не показываются.</summary>
+public sealed class AddComponentPanel : VisualElement
+{
+    private readonly SceneObject target;
+    private readonly TextField search = new() { placeholder = "Поиск" };
+    private readonly VisualElement list = new();
+    private readonly VisualElement drawer = new();
+
+    public AddComponentPanel(SceneObject target)
+    {
+        this.target = target;
+        AddToClassList("pg-add");
+        style.flexDirection = FlexDirection.Column;
+        var open = new Button(Flip) { text = "＋ Добавить компонент" };
+        open.AddToClassList("pg-add-button");
+        Add(open);
+        drawer.style.display = DisplayStyle.None;
+        drawer.style.flexDirection = FlexDirection.Column;
+        list.AddToClassList("pg-add-list");                     // своя прокрутка, как всплывающее окошко в Unity
+        search.RegisterValueChangedCallback(_ => Fill());
+        drawer.Add(search);
+        drawer.Add(list);
+        Add(drawer);
+    }
+
+    private void Flip()
+    {
+        bool show = drawer.style.display.value == DisplayStyle.None;
+        drawer.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+        if (show) Fill();
+    }
+
+    /// <summary>Подходящие по поиску, по группам; щелчок — добавить.</summary>
+    private void Fill()
+    {
+        list.Clear();
+        var owned = target.Components.ToHashSet();
+        var words = search.value.Trim();
+        var wanted = Schema.Components.Keys.Where(n => !owned.Contains(n) && n != "Transform")
+            .Where(n => words.Length == 0 || n.Contains(words, StringComparison.OrdinalIgnoreCase) || Schema.Label(n).Contains(words, StringComparison.OrdinalIgnoreCase));
+        foreach (var group in wanted.GroupBy(n => Schema.GroupOf(n)).OrderBy(g => g.Key.Key))
+        {
+            var title = new Label(group.Key.Title);
+            title.AddToClassList("pg-group");
+            list.Add(title);
+            foreach (var name in group.OrderBy(n => n))
+            {
+                var pick = new Button(() => target.AddComponent(name)) { text = Schema.Label(name) };
+                pick.AddToClassList("pg-pick");
+                list.Add(pick);
+            }
+        }
+    }
+}

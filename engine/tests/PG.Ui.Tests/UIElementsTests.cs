@@ -111,4 +111,110 @@ public sealed class UIElementsTests
         Assert.Equal("Привет", root.Q<Label>("t")!.text);
         Assert.Same(root.Q<Button>("play"), root.Q<Button>("play"));   // одна обёртка на узел
     }
+
+    private static void Click(UiDocument doc, Vector2 at)
+    {
+        doc.Mouse(at, false);
+        doc.Mouse(at, true);
+        doc.Mouse(at, false);
+    }
+
+    private static List<string> Texts(UiDocument doc) => [.. doc.Draw(new(400, 600)).Where(d => d.Text.Length > 0).Select(d => d.Text)];
+
+    [Fact]
+    public void DropdownOpensPicksAndCloses()
+    {
+        var (doc, root) = Page();
+        var quality = new DropdownField("Качество", ["low", "mid", "high"], 0) { formatListItemCallback = v => v.ToUpperInvariant() };
+        quality.style.width = 300;
+        root.Add(quality);
+        var other = new Button { text = "Другое" };
+        other.style.height = 30;
+        root.Add(other);
+        string? picked = null;
+        quality.RegisterValueChangedCallback(e => picked = e.newValue);
+        doc.Draw(new(400, 600));
+        Assert.Contains("LOW", Texts(doc));                                // в поле — подпись, а не значение
+        Assert.DoesNotContain("HIGH", Texts(doc));
+        var box = quality.Node.Children.Last().Box;                         // сам список — после подписи
+        var at = new Vector2(box.X + box.Width - 30, box.Y + box.Height / 2);
+        Click(doc, at);
+        Assert.NotNull(doc.OpenList);
+        var high = doc.Draw(new(400, 600)).Last(d => d.Text == "HIGH").Box;     // строки — поверх страницы
+        Click(doc, new Vector2(high.X + 5, high.Y + high.Height / 2));
+        Assert.Equal("high", quality.value);
+        Assert.Equal("high", picked);
+        Assert.Null(doc.OpenList);
+        int clicks = 0;
+        other.clicked += () => clicks++;
+        Click(doc, at);                                                    // снова открыть
+        var o = other.layout;
+        Click(doc, new Vector2(o.x + 5, o.y + 5));                         // мимо: только закрыть, кнопку не нажимать
+        Assert.Null(doc.OpenList);
+        Assert.Equal(0, clicks);
+        Click(doc, new Vector2(o.x + 5, o.y + 5));
+        Assert.Equal(1, clicks);
+    }
+
+    [Fact]
+    public void LongDropdownSearchesScrollsAndTakesKeys()
+    {
+        var (doc, root) = Page();
+        var files = new DropdownField("Файл", [.. Enumerable.Range(0, 40).Select(i => $"file{i:00}.png")], 0);
+        root.Add(files);
+        doc.Draw(new(400, 600));
+        var box = files.Node.Children.Last().Box;
+        Click(doc, new Vector2(box.X + box.Width / 2, box.Y + box.Height / 2));
+        Assert.True(doc.Typing);                                           // буквы идут в поиск списка
+        Assert.Contains("⌕  Поиск", Texts(doc));
+        Assert.DoesNotContain("file30.png", Texts(doc));                   // за краем: 12 строк
+        doc.Wheel(new Vector2(box.X + 20, box.Bottom + 60), -10);
+        Assert.Contains("file30.png", Texts(doc));
+        doc.Type("3");
+        Assert.Equal(["file03.png", "file13.png", "file23.png", "file30.png"], Texts(doc).Where(t => t.StartsWith("file") && t != files.value).Take(4));
+        doc.Key("Down");
+        doc.Key("Enter");
+        Assert.Equal("file13.png", files.value);
+        Assert.False(doc.Typing);
+        Click(doc, new Vector2(box.X + box.Width / 2, box.Y + box.Height / 2));
+        doc.Key("Escape");
+        Assert.Null(doc.OpenList);
+        Assert.Equal("file13.png", files.value);
+    }
+
+    [Fact]
+    public void HtmlSelectStillTurnsLikeOnAGamepad()
+    {
+        var page = HtmlReader.Read("<select id=s><option>a</option><option>b</option></select>", _ => null);
+        var doc = new UiDocument(page, new Ruler());
+        doc.Draw(new(400, 600));
+        var s = page.Root.Everyone().First(e => e.Tag == "select");
+        Click(doc, new Vector2(s.Box.X + s.Box.Width - 3, s.Box.Y + s.Box.Height / 2));
+        Assert.Null(doc.OpenList);
+        Assert.Equal("b", s.Get("value"));
+    }
+
+    [Fact]
+    public void PointerEventsFollowTheDragOutsideTheElement()
+    {
+        var (doc, root) = Page();
+        var pad = new VisualElement();
+        pad.style.width = 100;
+        pad.style.height = 50;
+        pad.style.backgroundColor = "white";
+        var below = new Button { text = "Ниже" };
+        root.Add(pad);
+        root.Add(below);
+        var seen = new List<string>();
+        pad.RegisterCallback<PointerDownEvent>(e => seen.Add($"down {e.localPosition.X},{e.localPosition.Y}"));
+        pad.RegisterCallback<PointerMoveEvent>(e => seen.Add($"move {e.localPosition.X},{e.localPosition.Y} {e.pressed}"));
+        pad.RegisterCallback<PointerUpEvent>(e => seen.Add($"up {e.localPosition.X}"));
+        doc.Draw(new(400, 300));
+        doc.Mouse(new Vector2(10, 20), false);
+        doc.Mouse(new Vector2(10, 20), true);
+        doc.Mouse(new Vector2(30, 120), true);                              // тянем за край, над другой кнопкой
+        doc.Mouse(new Vector2(40, 120), false);
+        doc.Mouse(new Vector2(50, 120), false);                             // отпустили: мимо — больше не наше
+        Assert.Equal(["move 10,20 False", "down 10,20", "move 30,120 True", "up 40"], seen);
+    }
 }

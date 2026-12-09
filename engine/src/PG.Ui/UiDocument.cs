@@ -11,6 +11,8 @@ public sealed class UiDocument
     private readonly UiMotion motion;
     private readonly UiFocus focus;
     private readonly List<UiDraw> draws = [];
+    private readonly UiListPopup popup = new();
+    private int popupRevision;
     private Vector2 screen, mouse;
     private int revision = -1;
     private bool moving, down;
@@ -33,10 +35,13 @@ public sealed class UiDocument
     public event Action<UiElement, string>? Changed;
 
     /// <summary>Мышь над чем-то видимым: игре этот щелчок не нужен.</summary>
-    public bool Busy => over is not null || bar is not null;
+    public bool Busy => over is not null || bar is not null || popup.Field is not null;
 
     /// <summary>В поле печатают: буквы игре не нужны.</summary>
-    public bool Typing => focus.Now is { } e && UiControls.IsText(e);
+    public bool Typing => focus.Now is { } e && UiControls.IsText(e) || popup.Field is not null;
+
+    /// <summary>Чей список сейчас раскрыт.</summary>
+    public UiElement? OpenList => popup.Field;
 
     /// <summary>Есть что выбирать с геймпада.</summary>
     public bool CanNavigate => focus.Any;
@@ -56,7 +61,7 @@ public sealed class UiDocument
     /// <summary>delta — сколько секунд прошло: для плавных переходов.</summary>
     public IReadOnlyList<UiDraw> Draw(Vector2 size, float delta = 0)
     {
-        bool changed = size != screen || revision != Root.Revision;
+        bool changed = size != screen || revision != Root.Revision || popupRevision != popup.Revision;
         if (!changed && !moving) return draws;
         if (changed)
         {
@@ -72,11 +77,26 @@ public sealed class UiDocument
         else new RectLayout(layout, measure).Arrange(Root, inner);
         draws.Clear();
         new UiPainter(layout, inner, draws, measure).Paint(Root, zoom);
+        if (popup.Field is { } list && (!Visible(list) || !Inside(list) || list.Disabled)) popup.Close();
+        int below = draws.Count;
+        popup.Paint(draws, inner, measure);
+        for (int i = below; i < draws.Count && zoom != 1; i++)
+            draws[i] = draws[i] with { Box = Zoomed(draws[i].Box), Clip = Zoomed(draws[i].Clip), FontSize = draws[i].FontSize * zoom, Soft = draws[i].Soft * zoom };
+        popupRevision = popup.Revision;
         if (changed) focus.Check();
         return draws;
     }
 
     private float zoom = 1;
+
+    private UiBox Zoomed(UiBox b) => new(b.X * zoom, b.Y * zoom, b.Width * zoom, b.Height * zoom);
+
+    /// <summary>Элемент ещё на странице, а не убран вместе с родителем.</summary>
+    private bool Inside(UiElement e)
+    {
+        while (e.Parent is { } up) e = up;
+        return e == Root;
+    }
 
     private static void Restyle(UiElement e)
     {
@@ -103,6 +123,7 @@ public sealed class UiDocument
     public void Mouse(Vector2? where, bool held)
     {
         var at = where / zoom;
+        if (popup.Field is not null && OnList(at, held)) return;
         var now = at is { } p ? At(p) : null;
         if (now != over)
         {
@@ -110,15 +131,51 @@ public sealed class UiDocument
             Mark(now, e => e.Hovered = true);
             over = now;
         }
-        if (held && !down) Press(now, at);
+        if (held && !down)
+        {
+            Press(now, at);
+            grabbed = bar is null ? now : null;
+            if (at is { } d) Point(grabbed, "down", d);
+        }
         else if (held && bar is not null && at is { } to) UiScroll.Drag(bar, to.Y - mouse.Y);
         else if (held && range is not null && at is { } x) Pull(range, x);
-        else if (!held && down) Release(now);
+        else if (!held && down)
+        {
+            if (at is { } u) Point(grabbed ?? now, "up", u);
+            grabbed = null;
+            Release(now);
+        }
+        else if (at is { } m && m != mouse) Point(held ? grabbed : now, "move", m);
         down = held;
         if (at is { } place) mouse = place;
     }
 
-    public void Wheel(Vector2 at, float notches) => UiScroll.Wheel(Root, at / zoom, notches);
+    public void Wheel(Vector2 at, float notches)
+    {
+        if (popup.Has(at / zoom)) popup.Scroll(notches);
+        else if (popup.Field is null) UiScroll.Wheel(Root, at / zoom, notches);
+    }
+
+    /// <summary>Мышь, пока список раскрыт: строки подсвечиваются, щелчок по строке выбирает, мимо — закрывает. true — мышь занята списком.</summary>
+    private bool OnList(Vector2? at, bool held)
+    {
+        if (at is { } p) popup.Hover(p);
+        if (held && !down)
+        {
+            if (at is { } q && popup.Pick(q) is { } value) Choose(value);
+            else if (at is not { } r || !popup.Has(r)) popup.Close();       // мимо — только закрыть, как в Unity
+        }
+        down = held;
+        if (at is { } place) mouse = place;
+        return true;
+    }
+
+    private void Choose(string value)
+    {
+        if (popup.Field is not { } field) return;
+        popup.Close();
+        if (UiControls.SetValue(field, value)) Tell(field);
+    }
 
     private void Press(UiElement? now, Vector2? at)
     {
@@ -132,7 +189,13 @@ public sealed class UiDocument
         if (range is not null && at is { } x) Pull(range, x);
     }
 
-    private UiElement? range;
+    private UiElement? range, grabbed;
+
+    /// <summary>Сказать элементу и его родителям, что делает мышь.</summary>
+    private static void Point(UiElement? from, string kind, Vector2 at)
+    {
+        for (var e = from; e is not null; e = e.Parent) e.Point(kind, at);
+    }
 
     /// <summary>Нажали на полоску или ручку, а поле — вокруг них.</summary>
     private static UiElement? Field(UiElement? e)
@@ -182,6 +245,7 @@ public sealed class UiDocument
             UiControls.Toggle(e);
             Tell(e);
         }
+        else if (UiControls.DropsDown(e)) popup.Show(e);
         else if (UiControls.IsList(e)) Turn(e, mouse.X < e.Box.X + e.Box.Width / 2 && over is not null ? -1 : 1);
     }
 
@@ -209,6 +273,11 @@ public sealed class UiDocument
     /// <summary>Стрелка или стик: (0, 1) — вниз.</summary>
     public void Navigate(Vector2 way)
     {
+        if (popup.Field is not null)
+        {
+            if (way.Y != 0) popup.Key(way.Y < 0 ? "Up" : "Down");
+            return;
+        }
         if (focus.Now is { } e && way.X != 0 && Turn(e, Math.Sign(way.X))) return;
         focus.Move(way);
     }
@@ -218,16 +287,31 @@ public sealed class UiDocument
     /// <summary>Нажали «выбрать».</summary>
     public void Submit()
     {
+        if (popup.Field is not null)
+        {
+            Key("Enter");
+            return;
+        }
         if (focus.Now is { } e) Click(e);
     }
 
     public void Type(string text)
     {
+        if (popup.Field is not null)
+        {
+            popup.Type(text);
+            return;
+        }
         if (Typing && UiControls.Type(focus.Now!, text)) Tell(focus.Now!);
     }
 
     public void Key(string key)
     {
+        if (popup.Field is not null)
+        {
+            if (popup.Key(key) is { } value) Choose(value);
+            return;
+        }
         if (!Typing) return;
         if (key is "Enter" or "Escape") focus.Set(null);
         else if (UiControls.Press(focus.Now!, key)) Tell(focus.Now!);

@@ -28,11 +28,37 @@ public static class EditorStyle
         .unity-button:disabled { opacity: .45 }
         input, select { background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; flex-grow: 1; min-width: 40px }
         input:focus, select:focus { border-color: var(--accent) }
-        input.pg-checkbox { flex-grow: 0; width: 18px; height: 18px; padding: 0 }
+        input, select { min-height: 27px }               /* пустое поле не схлопывается в полоску */
+        input.pg-checkbox { flex-grow: 0; width: 16px; height: 16px; min-width: 0; min-height: 0; padding: 0; border-radius: 3px }
+        input.pg-checkbox:checked { background: var(--accent); border-color: var(--accent); color: var(--accent) }
         .unity-help-box { background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 8px; color: var(--dim) }
         .unity-foldout { display: flex; flex-direction: column }
         .unity-foldout__toggle { background: transparent; color: var(--text); padding: 4px 0; justify-content: flex-start; text-align: left; font-weight: bold }
-        .pg-card { border-top: 1px solid var(--line); padding-top: 2px }
+        .pg-card { border-top: 1px solid var(--line); padding-top: 2px; position: relative }
+        .pg-card-head { position: absolute; right: 0; top: 2px; gap: 6px }
+        .pg-more { background: transparent; padding: 2px 8px; color: var(--dim) }
+        .pg-actions { gap: 6px; flex-wrap: wrap; padding: 4px 0 }
+        .pg-action { padding: 4px 10px }
+        .pg-add { margin-top: 10px; gap: 6px }
+        .pg-add-button { align-self: center; min-width: 220px }
+        .pg-listen { padding: 2px 10px; flex-grow: 0 }
+        .pg-add-bone { flex-grow: 0; width: 110px }
+        .pg-pair { gap: 6px }
+        .pg-event { gap: 6px }
+        .pg-strip-field { gap: 6px }
+        .pg-strip { height: 56px; position: relative; background: var(--field); border: 1px solid var(--line); border-radius: 4px; overflow: hidden }
+        .pg-ramp-bar, .pg-key, .pg-key-chosen, .pg-stop, .pg-stop-chosen { pointer-events: none }   /* мышь ловит сама полоска: точки во время перетаскивания перерисовываются */
+        .pg-ramp-bar { position: absolute; bottom: 0; background: var(--accent); opacity: .35 }
+        .pg-key, .pg-key-chosen { position: absolute; width: 10px; height: 10px; margin-left: -5px; margin-top: -5px; border-radius: 5px; background: var(--text) }
+        .pg-key-chosen { background: var(--accent); border: 2px solid var(--text) }
+        .pg-stop, .pg-stop-chosen { position: absolute; width: 10px; height: 14px; margin-left: -5px; margin-top: -14px; border: 1px solid var(--back); border-radius: 2px }
+        .pg-stop-chosen { border: 2px solid var(--text) }
+        .pg-event-row { gap: 4px; padding: 6px; border: 1px solid var(--line); border-radius: 4px; margin-bottom: 4px }
+        .pg-event-add { align-self: flex-start; padding: 4px 10px }
+        select { padding-right: 24px; text-align: left }
+        .pg-add-list { display: flex; flex-direction: column; max-height: 320px; overflow: auto }
+        .pg-group { color: var(--dim); font-weight: bold; margin-top: 6px }
+        .pg-pick { background: transparent; justify-content: flex-start; text-align: left; padding: 3px 10px }
         .pg-later { color: var(--dim); font-style: italic }
         .unity-foldout__toggle:hover { background: transparent; color: var(--accent) }
         .unity-foldout__content { padding-left: 14px; display: flex; flex-direction: column; gap: 6px }

@@ -1,6 +1,5 @@
 """Команды пульта, которые меняют сцену. Все идут через документ: отменяются Ctrl+Z."""
 from ..core import component_ops, presets, scene_ops, schema
-from ..core.document import replaced
 from .remote_base import RemoteError, command, edit
 
 
@@ -53,7 +52,7 @@ class EditCommands:
         if component not in schema.COMPONENTS:
             raise RemoteError(f"unknown component {component!r}")
         if component not in self._entity(id)["components"]:
-            self.doc.edit("agent", "scene", {id: replaced(self._entity(id), ("components", component), schema.defaults(schema.COMPONENTS[component]))})
+            component_ops.add(self.doc, [id], component)        # и то, без чего он не работает (COMPONENT_NEEDS)
 
     @command
     def selection(self):
@@ -71,6 +70,27 @@ class EditCommands:
         if component == "Transform" or component not in self._entity(id)["components"]:
             raise RemoteError(f"cannot remove {component}")
         component_ops.remove(self.doc, [id], component)
+
+    @edit
+    def switch_component(self, id, component, on):
+        """Switch a component on or off (the checkbox in its header)."""
+        if component not in self._entity(id)["components"]:
+            raise RemoteError(f"entity has no {component}")
+        component_ops.switch(self.doc, [id], component, bool(on))
+
+    @edit
+    def reset_component(self, id, component):
+        """Put every field of a component back to its default."""
+        if component not in self._entity(id)["components"]:
+            raise RemoteError(f"entity has no {component}")
+        component_ops.reset(self.doc, [id], component)
+
+    @edit
+    def move_component(self, id, component, step):
+        """Move a component up (-1) or down (1) in its entity's list."""
+        if component not in self._entity(id)["components"]:
+            raise RemoteError(f"entity has no {component}")
+        component_ops.move(self.doc, [id], component, int(step))
 
     @edit
     def set_active(self, id, active):

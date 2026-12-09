@@ -2,10 +2,13 @@ using System.Globalization;
 
 namespace PG.Pages;
 
-/// <summary>Поля: ввод текста, галочка, ползунок, список. Список на геймпаде листается влево и вправо, поэтому он не раскрывается.</summary>
+/// <summary>
+/// Поля: ввод текста, галочка, ползунок, список. Список на геймпаде листается влево и вправо;
+/// список с атрибутом dropdown (DropdownField) мышью раскрывается, как в Unity.
+/// </summary>
 internal static class UiControls
 {
-    private const string Options = "options";
+    private const string OptionsKey = "options";
 
     public static bool IsText(UiElement e) => e.Tag == "input" && !IsCheck(e) && !IsRange(e);
 
@@ -14,6 +17,26 @@ internal static class UiControls
     public static bool IsRange(UiElement e) => e.Tag == "input" && e.Get("type") == "range";
 
     public static bool IsList(UiElement e) => e.Tag == "select";
+
+    /// <summary>Раскрывается по щелчку мыши.</summary>
+    public static bool DropsDown(UiElement e) => IsList(e) && e.Attributes.ContainsKey("dropdown");
+
+    public static string[] Options(UiElement e) => e.Get(OptionsKey).Length == 0 ? [] : e.Get(OptionsKey).Split('\n');
+
+    /// <summary>Что показывать вместо значения (у клипа — имя, а не путь). Строк столько же, сколько значений.</summary>
+    public static string[] Labels(UiElement e)
+    {
+        var values = Options(e);
+        var labels = e.Get("labels").Split('\n');
+        return labels.Length == values.Length ? labels : values;
+    }
+
+    private static string LabelOf(UiElement e)
+    {
+        var value = e.Get("value");
+        int at = Array.IndexOf(Options(e), value);
+        return at >= 0 ? Labels(e)[at] : value;
+    }
 
     /// <summary>На нём можно остановиться с геймпада.</summary>
     public static bool CanFocus(UiElement e) => !e.Disabled && (e.Tag is "button" or "input" or "select" || e.Attributes.ContainsKey("onclick") || e.Attributes.ContainsKey("tabindex"));
@@ -26,6 +49,7 @@ internal static class UiControls
             var value = e.Get("value");
             return value.Length == 0 ? e.Get("placeholder") : e.Get("type") == "password" ? new string('•', value.Length) : value;
         }
+        if (DropsDown(e)) return LabelOf(e) is { Length: > 0 } label ? label : "—";
         if (IsList(e)) return $"‹  {e.Get("value")}  ›";
         if (e.Tag == "input") return "";
         return e.Style.Upper ? e.Text.ToUpper(CultureInfo.CurrentCulture) : e.Text;
@@ -34,7 +58,7 @@ internal static class UiControls
     public static void AddOption(UiElement list, string text, UiElement option)
     {
         if (list.Tag != "select" || text.Length == 0) return;
-        list.Set(Options, list.Get(Options) is { Length: > 0 } before ? before + "\n" + text : text);
+        list.Set(OptionsKey, list.Get(OptionsKey) is { Length: > 0 } before ? before + "\n" + text : text);
         if (list.Get("value").Length == 0 || option.Attributes.ContainsKey("selected")) list.Set("value", text);
     }
 
@@ -75,7 +99,7 @@ internal static class UiControls
             return true;
         }
         if (!IsList(e)) return false;
-        var all = e.Get(Options).Split('\n');
+        var all = e.Get(OptionsKey).Split('\n');
         int now = Math.Max(0, Array.IndexOf(all, e.Get("value")));
         changed = SetValue(e, all[(now + way + all.Length) % all.Length]);
         return true;

@@ -7,7 +7,7 @@ from pathlib import Path
 import tempfile
 import uuid
 
-from ..core import presets, schema
+from ..core import field_choices, presets, schema
 from ..panels.console.panel import log
 from .remote_base import COMMANDS, RemoteError, command
 from .remote_edits import EditCommands
@@ -57,6 +57,25 @@ class RemoteCommands(EditCommands):
         """Every component type and its fields."""
         return {name: {f.name: {"kind": f.kind, "default": f.default, **({"options": list(f.options)} if f.options else {})}
                        for f in fields if f.kind != "hidden"} for name, fields in schema.COMPONENTS.items()}
+
+    @command
+    def choices(self, id, component, field):
+        """What a list field can be set to: [[value, title]] (clips, bones, mixer groups)."""
+        found = next((f for f in schema.COMPONENTS.get(component, ()) if f.name == field), None)
+        if found is None:
+            raise RemoteError(f"no field {component}.{field}")
+        listed = field_choices.choices(self.doc, self.window.workspace.project, id, found.kind)
+        if listed is None:
+            raise RemoteError(f"{component}.{field} is not a list field")
+        return [list(pair) for pair in listed]
+
+    @command
+    def listen(self, path):
+        """Play a sound file of the project in the editor; the same file again stops it."""
+        full = Path(self.window.workspace.project or ".") / path
+        if not full.is_file():
+            raise RemoteError(f"no file {path}")
+        self.window.sound.listen(str(full))
 
     @command
     def presets(self):

@@ -14,7 +14,8 @@ from ..page_designer.picture import PagePicture
 
 # клавиши, которые поле ввода понимает без буквы
 KEYS = {Qt.Key.Key_Left: "Left", Qt.Key.Key_Right: "Right", Qt.Key.Key_Home: "Home", Qt.Key.Key_End: "End", Qt.Key.Key_Backspace: "Backspace",
-        Qt.Key.Key_Delete: "Delete", Qt.Key.Key_Return: "Enter", Qt.Key.Key_Enter: "Enter", Qt.Key.Key_Escape: "Escape"}
+        Qt.Key.Key_Delete: "Delete", Qt.Key.Key_Return: "Enter", Qt.Key.Key_Enter: "Enter", Qt.Key.Key_Escape: "Escape",
+        Qt.Key.Key_Up: "Up", Qt.Key.Key_Down: "Down"}
 # переменные CSS окна (PG.Editor/EditorStyle.cs) -> цвета темы редактора
 THEME = {"text": "text", "dim": "subtext", "field": "crust", "button": "mantle", "accent": "accent", "back": "base"}
 TICK_MS, SETTLE_MS = 33, 400     # после мыши ещё немного кадров: плавные переходы (:hover, transition)
