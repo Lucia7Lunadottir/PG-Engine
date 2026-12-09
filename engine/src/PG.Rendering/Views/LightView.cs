@@ -46,12 +46,23 @@ public sealed class LightView(GraphicsDevice device) : IComponentView
     private static LightPoint Point(ColorRgbProvider color, float range, bool shadows)
     {
         var light = new LightPoint { Color = color, Radius = range };
-        light.Shadow.Enabled = shadows;
-        light.Shadow.Type = LightPointShadowMapType.DualParaboloid;
-        light.Shadow.Size = LightShadowMapSize.Medium;
-        light.Shadow.BiasParameters.DepthBias = .06f;           // иначе на освещённом полу рябь
-        light.Shadow.BiasParameters.NormalOffsetScale = 30f;
+        LampShadow(light.Shadow, shadows);
         return light;
+    }
+
+    /// <summary>
+    /// Тени лампы. Прежние (две полусферы, без сглаживания) рисовали тень ступеньками; куб из шести сторон и размытый край — ровно.
+    /// На «Низком» качестве — по-старому, но с размытым краем: так дешевле.
+    /// </summary>
+    public static void LampShadow(LightPointShadowMap shadow, bool on)
+    {
+        bool low = Quality.Now.Shadows == "Low";
+        shadow.Enabled = on;
+        shadow.Type = low ? LightPointShadowMapType.DualParaboloid : LightPointShadowMapType.CubeMap;
+        shadow.Size = LightShadowMapSize.Medium;
+        shadow.Filter = new LightShadowMapFilterTypePcf { FilterSize = low ? LightShadowMapFilterTypePcfSize.Filter3x3 : LightShadowMapFilterTypePcfSize.Filter5x5 };
+        shadow.BiasParameters.DepthBias = .06f;           // иначе на освещённом полу рябь
+        shadow.BiasParameters.NormalOffsetScale = 30f;
     }
 
     /// <summary>angle — полный угол конуса, softness — какая доля края размыта (0–1).</summary>
@@ -64,6 +75,7 @@ public sealed class LightView(GraphicsDevice device) : IComponentView
         };
         light.Shadow.Enabled = shadows;
         light.Shadow.Size = LightShadowMapSize.Medium;
+        light.Shadow.Filter = new LightShadowMapFilterTypePcf { FilterSize = LightShadowMapFilterTypePcfSize.Filter5x5 };
         return light;
     }
 

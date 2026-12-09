@@ -327,7 +327,9 @@ shader PgLive : ComputeShaderBase
                 }
                 way /= far;
                 float edge = saturate(1 - pow(far / a.w, 4));
-                power = edge * edge / max(far * far, a.w * a.w * 0.01f);
+                // вплотную к лампе свет не растёт без конца; предел — не дальше полуметра: у светящегося шара дальность до 60 м,
+                // и прежний предел (десятая доля дальности) гасил ему свет на всё ближе шести метров
+                power = edge * edge / max(far * far, min(a.w * a.w * 0.01f, 0.25f));
                 if (b.w > -1)
                 {
                     float beam = saturate((dot(-way, b.xyz) - b.w) / max(c.w - b.w, 0.0001f));
@@ -459,6 +461,7 @@ shader PgLive : ComputeShaderBase
         float4 r = float4(0, 0, 0, 0);
         float4 g = float4(0, 0, 0, 0);
         float4 b = float4(0, 0, 0, 0);
+        float sky = 0;
         for (int i = 0; i < rays; i++)
         {
             float y = 1 - 2 * (i + frac(shift * 7.31f)) / rays;
@@ -483,6 +486,7 @@ shader PgLive : ComputeShaderBase
             else if (far < 0)
             {
                 light = Sky(way);
+                sky += 1.0f / rays;
             }
             else
             {
@@ -494,7 +498,8 @@ shader PgLive : ComputeShaderBase
             b += weight * light.z;
         }
         bool known = Known(slot, cell);
-        float age = known ? Probes[slot + 3].V.w : 0;
+        float age = known ? floor(Probes[slot + 3].V.w) : 0;
+        float open = known ? frac(Probes[slot + 3].V.w) * 2 : sky;
         float4 oldR = Probes[slot].V;
         float4 oldG = Probes[slot + 1].V;
         float4 oldB = Probes[slot + 2].V;
@@ -507,6 +512,8 @@ shader PgLive : ComputeShaderBase
         Probes[slot].V = lerp(oldR, r, fresh);
         Probes[slot + 1].V = lerp(oldG, g, fresh);
         Probes[slot + 2].V = lerp(oldB, b, fresh);
-        Probes[slot + 3].V = float4(First.xyz + float3(cell), Solid(from) ? 0.25f : min(age + 1, 1000));       // последнее — возраст; меньше единицы — точка внутри стены, верить ей нельзя
+        open = min(lerp(open, sky, fresh), 0.998f);
+        // последнее — возраст, а в дробной части — сколько неба видно отсюда (половиной); меньше единицы — точка внутри стены, верить ей нельзя
+        Probes[slot + 3].V = float4(First.xyz + float3(cell), Solid(from) ? 0.25f : min(age + 1, 999) + open * 0.5f);
     }
 };

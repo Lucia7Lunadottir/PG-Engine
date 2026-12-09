@@ -24,8 +24,10 @@ namespace Stride.Rendering.Lights
         }
 
         // Свет одного слоя в этом месте. Возвращает, насколько ему верить: у края слоя и там, где ещё не посчитано, — меньше.
-        float PgLayer(int c, float3 at, float3 normal, out float4 r, out float4 g, out float4 b)
+        // open — сколько неба видно отсюда; у запечённого света этого не знают: -1.
+        float PgLayer(int c, float3 at, float3 normal, out float4 r, out float4 g, out float4 b, out float open)
         {
+            open = 0;
             float4 grid = PgProbes[5 + c * 3].V;
             float4 size = PgProbes[6 + c * 3].V;
             int3 first = (int3)(PgProbes[7 + c * 3].V.xyz + 0.5f);
@@ -55,6 +57,7 @@ namespace Stride.Rendering.Lights
             float3 t = place - low;
             float sum = 0;
             float ripe = 0;
+            float sky = 0;
             for (int i = 0; i < 8; i++)
             {
                 int3 corner = int3(i & 1, (i >> 1) & 1, i >> 2);
@@ -77,6 +80,7 @@ namespace Stride.Rendering.Lights
                 {
                     continue;       // внутри стены света нет
                 }
+                sky += (key.w >= 999.9f ? -1 : frac(key.w) * 2) * weight;
                 r += PgProbes[slot].V * weight;
                 g += PgProbes[slot + 1].V * weight;
                 b += PgProbes[slot + 2].V * weight;
@@ -87,6 +91,7 @@ namespace Stride.Rendering.Lights
                 return 0;
             }
             r /= sum;
+            open = sky / sum;
             g /= sum;
             b /= sum;
             return c + 1 < (int)(PgProbes[0].V.x + 0.5f) ? inside * ripe / sum : inside;      // молодые точки проявляются постепенно
@@ -94,12 +99,13 @@ namespace Stride.Rendering.Lights
 
         // Отражённый свет в этом месте: ближний слой, у его края — следующий, за последним — обычный свет неба.
         // normal — для поверхности, way — для отражения: точки читаются один раз на двоих.
-        float3 PgAround(float3 usual, float3 normal, float3 way, out float3 there)
+        float3 PgAround(float3 usual, float3 normal, float3 way, out float3 there, out float open)
         {
             float4 red = float4(0, 0, 0, 0);
             float4 green = float4(0, 0, 0, 0);
             float4 blue = float4(0, 0, 0, 0);
             float left = 1;
+            open = 0;
             int layers = (int)(PgProbes[0].V.x + 0.5f);
             float power = PgProbes[0].V.y;
             for (int c = 0; c < layers; c++)
@@ -107,7 +113,9 @@ namespace Stride.Rendering.Lights
                 float4 r;
                 float4 g;
                 float4 b;
-                float part = PgLayer(c, streams.PositionWS.xyz, normal, r, g, b) * left;
+                float o;
+                float part = PgLayer(c, streams.PositionWS.xyz, normal, r, g, b, o) * left;
+                open += o * part;
                 red += r * part;
                 green += g * part;
                 blue += b * part;
@@ -117,6 +125,7 @@ namespace Stride.Rendering.Lights
                     break;
                 }
             }
+            open += left;          // за последним слоем — открытое небо
             float4 n = float4(normal, 1);
             float4 w = float4(way, 1);
             // доли слоёв уже учтены в red, green, blue; четвёртое число у них — средний свет
@@ -130,9 +139,10 @@ namespace Stride.Rendering.Lights
             base.PrepareEnvironmentLight();
             float3 way = reflect(normalize(streams.PositionWS.xyz - Eye.xyz), streams.normalWS);
             float3 there;
-            streams.envLightDiffuseColor = PgAround(AmbientLight, streams.normalWS, way, there) * streams.matAmbientOcclusion;
-            // в комнате неба не видно: отражается настолько, насколько оттуда светло
-            float open = saturate(dot(there, float3(1, 1, 1)) / max(dot(AmbientLight, float3(1, 1, 1)), 0.0001f));
+            float open;
+            streams.envLightDiffuseColor = PgAround(AmbientLight, streams.normalWS, way, there, open) * streams.matAmbientOcclusion;
+            // в комнате неба не видно: живой свет знает, сколько его видно из каждой точки. У запечённого не знают — гадаем по яркости
+            open = open < 0 ? saturate(dot(there, float3(1, 1, 1)) / max(dot(AmbientLight, float3(1, 1, 1)), 0.0001f)) : saturate(open);
             streams.envLightSpecularColor = lerp(there, PgSky(way, saturate(streams.alphaRoughness), AmbientLight), open) * streams.matAmbientOcclusion;
         }
     };

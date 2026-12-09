@@ -41,11 +41,7 @@ public sealed class GlowLamps(Scene scene, bool shadows = true)
     private (Entity, LightComponent, LightPoint) Make()
     {
         var point = new LightPoint { Color = new ColorRgbProvider(new Color3(1, 1, 1)) };
-        point.Shadow.Enabled = shadows;
-        point.Shadow.Type = LightPointShadowMapType.DualParaboloid;
-        point.Shadow.Size = LightShadowMapSize.Medium;
-        point.Shadow.BiasParameters.DepthBias = .06f;
-        point.Shadow.BiasParameters.NormalOffsetScale = 30f;
+        PG.Rendering.Views.LightView.LampShadow(point.Shadow, shadows);
         var light = new LightComponent { Type = point };
         var entity = new Entity("Glow") { light };
         entity.Scene = scene;
