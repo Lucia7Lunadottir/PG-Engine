@@ -30,6 +30,12 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
 
     public bool MouseOver => Documents.Any(d => d.Busy);
 
+    /// <summary>Страница поверх всего (заставка): пока она есть, остальные не видны и мышь не получают.</summary>
+    public UiDocument? Cover { get; set; }
+
+    /// <summary>Страница не от объекта (заставка): её onclick никого не зовут.</summary>
+    public UiDocument? OpenPage(string file) => Open("", file);
+
     /// <summary>В поле ввода печатают: клавиши игре не нужны.</summary>
     public bool Typing => Documents.Any(d => d.Typing);
 
@@ -163,6 +169,11 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         fontsReady = true;
         passed += delta;
         Pad(delta);
+        if (Cover is not null)
+        {
+            mouse.Clear();
+            return;
+        }
         while (mouse.TryDequeue(out var one)) Hear(one.At, one.Held);
         Hear(last.At, last.Held);
     }
@@ -185,7 +196,7 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
 
     public void Draw(Stride.Graphics.GraphicsContext context, Stride.Graphics.Texture target)
     {
-        var all = Order().ToList();
+        var all = Cover is { } cover ? [cover] : Order().ToList();
         if (all.Count == 0) return;
         float scale = target.Height / Height;
         size = new Vector2(target.Width, target.Height) / scale;

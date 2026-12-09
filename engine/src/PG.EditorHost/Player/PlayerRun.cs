@@ -17,7 +17,7 @@ public static class PlayerRun
         var window = new Window(setup.Name);
         var controls = new PlayerWindow(window);
         var messages = new PlayerMessages(setup, controls);
-        using var game = new PlayGame(messages, null, code, preview: false);
+        using var game = new PlayGame(messages, null, code, preview: false) { Built = true };
         messages.Game = game;
         messages.Going = () =>
         {

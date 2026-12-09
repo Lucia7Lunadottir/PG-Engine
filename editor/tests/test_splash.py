@@ -1,74 +1,66 @@
-"""Заставка."""
-import os
-from types import SimpleNamespace
+"""Заставка перед первой сценой: картинки, GIF, пропуск клавишей. Настройки — страница «Заставка»."""
+from pathlib import Path
 
-import pytest
-from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtWidgets import QWidget
+from PIL import Image
+from PyQt6.QtCore import Qt
 
-from pg_editor.app import engine_build
-from pg_editor.app.splash import LOGO, Splash, app_icon
-
-
-class Engine(QObject):
-    ready, lost = pyqtSignal(str), pyqtSignal(str)
-    alive, host = False, LOGO                   # файл, который точно есть
+from pg_editor.core import project_settings
+from test_engine import built, wait
+from test_input import key
+from test_play import errors, game, pause, play                 # noqa: F401
 
 
-@pytest.fixture
-def waiting(win):
-    window, splash = QWidget(), Splash()
-    window.engine = Engine()
-    splash.show()
-    splash.step(.5, "splash.engine")
-    splash.wait_for(window)
-    return splash, window
+def magenta(image):
+    """Сколько точек кадра — фон заставки."""
+    return sum((c := image.pixelColor(x, y)).red() > 200 and c.blue() > 200 and c.green() < 60
+               for x in range(0, image.width(), 8) for y in range(0, image.height(), 8))
 
 
-def test_logo_is_there(win):
-    assert LOGO.exists() and not app_icon().isNull()
+def colour_in_middle(image):
+    c = image.pixelColor(image.width() // 2, image.height() // 2)
+    return c.red(), c.green(), c.blue()
 
 
-@pytest.mark.parametrize("signal", ["ready", "lost"])
-def test_window_waits_for_the_engine(waiting, signal):
-    splash, window = waiting
-    assert splash.isVisible() and not window.isVisible()
-    getattr(window.engine, signal).emit("x")
-    assert window.isVisible() and not splash.isVisible()
-    window.engine.ready.emit("x")               # второй раз — ничего страшного
+def splash(win, **values):
+    project = win.workspace.project
+    settings = project_settings.load(project)
+    settings["Splash"].update(Show=True, InEditor=True, Background="#ff00ff", **values)
+    project_settings.save(project, settings)
 
 
-@pytest.mark.parametrize("engine", [None, SimpleNamespace(alive=True, host=LOGO), SimpleNamespace(alive=False, host=LOGO.with_name("нет"))])
-def test_window_does_not_wait_in_vain(win, engine):
-    window, splash = QWidget(), Splash()
-    window.engine = engine
-    splash.wait_for(window)
-    assert window.isVisible()
+@built
+def test_splash_shows_pictures_then_the_scene(game):
+    """Сначала фон и картинка, GIF меняет кадры; потом — сцена, и заставка больше не мешает."""
+    frames = [Image.new("RGB", (64, 64), colour) for colour in ((0, 255, 0), (0, 0, 255))]
+    frames[0].save(Path(game.workspace.project) / "logo.gif", save_all=True, append_images=frames[1:], duration=200, loop=0)
+    splash(game, Logos=[{"Image": "logo.gif", "Seconds": 2.5, "Motion": "None", "Size": .5}])
+    seen = []
+    game.play.toggle()
+    wait(lambda: game.play.playing or not game.play.building, 60000)
+    wait(lambda: game.game_view.image is not None, 20000)
+    game.play.session.frame.connect(lambda image: seen.append(colour_in_middle(image)) if magenta(image) > 50 else None)
+    wait(lambda: len(seen) > 30, 20000)
+    assert any(g > 150 and b < 100 for _r, g, b in seen) and any(b > 150 and g < 100 for _r, g, b in seen), seen[:10]   # оба кадра GIF
+    wait(lambda: magenta(game.game_view.image) == 0, 20000)          # заставка ушла сама
+    assert not errors(game), errors(game)
 
 
-def test_builds_only_when_sources_are_newer(tmp_path):
-    engine, host = tmp_path / "engine", tmp_path / "host.dll"
-    (engine / "src/bin").mkdir(parents=True)
-    (engine / "build.sh").write_text("")
-    (engine / "src/A.cs").write_text("")
-    assert engine_build.needed(host, engine)                     # движка ещё нет
-    host.write_text("")
-    os.utime(host, (2e9, 2e9))
-    assert not engine_build.needed(host, engine)
-    (engine / "src/bin/x.dll").write_text("")
-    os.utime(engine / "src/bin/x.dll", (3e9, 3e9))
-    assert not engine_build.needed(host, engine)                 # готовое — не исходник
-    os.utime(engine / "src/A.cs", (3e9, 3e9))
-    assert engine_build.needed(host, engine)
+@built
+def test_any_key_skips_splash(game):
+    Image.new("RGB", (64, 64), (0, 255, 0)).save(Path(game.workspace.project) / "logo.png")
+    splash(game, Logos=[{"Image": "logo.png", "Seconds": 60, "Motion": "Fade", "Size": .5}])
+    play(game)
+    assert magenta(game.game_view.image) > 50                         # идёт
+    pause(500)
+    for down in (True, False):
+        key(game.game_view, Qt.Key.Key_Space, down, 65)
+    wait(lambda: magenta(game.game_view.image) == 0, 10000)
+    assert not errors(game), errors(game)
 
 
-@pytest.mark.parametrize("body,trouble", [("sleep 0.4", ""), ("echo беда; exit 1", "беда"), (None, "x")])
-def test_build_goes_under_the_splash(win, tmp_path, body, trouble):
-    script, splash = tmp_path / "build.sh", Splash()
-    if body:
-        script.write_text(f"#!/bin/sh\n{body}\n")
-        script.chmod(0o755)
-    splash.show()
-    found = engine_build.build(splash, .1, .6, script, tmp_path / "host.dll")
-    assert bool(found) == bool(trouble) and (trouble in found or not body)
-    assert .1 <= max(splash.part, .1) < .6
+def test_splash_page_in_settings(win):
+    from pg_editor.panels.settings.pages import GROUPS
+    pages = [p.name for group in GROUPS.values() for p in group]
+    assert "Splash" in pages
+    values = project_settings.load(None)["Splash"]
+    assert values["Show"] is False and values["Skip"] is True and values["Logos"] == []

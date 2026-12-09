@@ -190,8 +190,14 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         SceneView.Refresh("VisualEffect");
     }
 
+    private JsonElement settings;
+
+    /// <summary>Страница «Настроек» проекта (Quality, Splash…): то, что прислал редактор или лежит в сборке.</summary>
+    protected ComponentReader ProjectSettings(string page) => new(new ComponentReader(settings).Json(page));
+
     private void UseSettings(JsonElement message)
     {
+        if (message.TryGetProperty("settings", out var given) && given.ValueKind == JsonValueKind.Object) settings = given.Clone();
         if (message.TryGetProperty("settings", out var all) && all.ValueKind == JsonValueKind.Object && all.TryGetProperty("Quality", out var values))
             drawing.Use(Quality.Read(new ComponentReader(values)));
     }

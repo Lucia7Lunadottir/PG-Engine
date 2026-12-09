@@ -80,6 +80,19 @@ public sealed class PlayInput(Messages messages) : IDisposable
 
     public bool Holds(string control) => held.Contains(control);
 
+    /// <summary>Нажали хоть что-нибудь: клавишу, кнопку мыши или геймпада. Для заставки, пока мир стоит.</summary>
+    public bool AnyPressed()
+    {
+        Begin();
+        var pads = actions.Now.Pressed.Where(n => n.StartsWith("Pad/", StringComparison.Ordinal)).ToHashSet();
+        bool any = fresh.Count > 0 || pads.Except(padsBefore).Any();      // кнопку держали с самого начала — это не нажатие
+        padsBefore = pads;
+        End();
+        return any;
+    }
+
+    private HashSet<string> padsBefore = [];
+
     /// <summary>Перед кадром.</summary>
     public void Begin()
     {

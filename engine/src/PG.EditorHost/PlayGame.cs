@@ -125,9 +125,10 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         instances = new PlayInstances(world, Batches, Assets, name => Messages.Send(new { type = "error", key = "play.no_model", text = name }));
         languages = new PlayLanguages(SceneView);
         languages.Load(Assets.Folder, Language);
-        uiRenderer ??= new PG.Rendering.Interface.UiRenderer(GraphicsDevice, EffectSystem, Assets.Picture);
+        uiRenderer ??= new PG.Rendering.Interface.UiRenderer(GraphicsDevice, EffectSystem, Picture);
         Ui.CursorFree = false;
         world.Pages = ui = new PlayUi(world, SceneView, Assets, uiRenderer, name => Messages.Send(new { type = "error", key = "play.no_page", text = name }));
+        StartSplash();
         ITimedSounds? Sounds() => preview ? PreviewSounds : world.Sound;
         Timeline.ITrackPlayer[] players =
         [
@@ -204,7 +205,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         float camera = delta;           // в предпросмотре мир стоит, а камера плавно доезжает
         if (paused || preview) delta = oneStep ? PausedStep : 0f;
         if (paused && !preview) camera = delta;
-        bool runs = !preview && (!paused || oneStep);
+        bool splashing = Splashing(wall);
+        bool runs = !preview && (!paused || oneStep) && !splashing;
         float real = delta;
         if (runs) delta *= Time.Scale;          // Time.Scale из кода игры: замедление и пауза мира
         passed = runs ? delta : preview ? wall : 0;          // в редакторе частицы и VFX живут, а мир стоит
@@ -222,7 +224,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
             renderer?.Step();
         }
         cameras?.Listen((float)GraphicsDevice.Presenter.BackBuffer.Width / GraphicsDevice.Presenter.BackBuffer.Height, !preview && !paused, real);
-        if (!paused || preview) ui?.Step(runs ? real : passed);
+        if (!paused || preview) ui?.Step(splashing ? wall : runs ? real : passed);
         if (runs || paused) TellCursor();
         long start = Profiler.Start();
         animators?.Step(delta);
@@ -242,7 +244,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         if (!sceneView) cameras?.Look(camera);
         if (runs) tracks?.Step(Matrix.Invert(Camera.ViewMatrix).TranslationVector.ToNumerics(), delta, SceneView.Records.First("Terrain")?.Float("TracksFade", 0) ?? 0);
         start = Profiler.Start();
-        sound?.Step(Camera.ViewMatrix, cameras?.Listener(), Math.Max(delta, 0), runs);
+        if (!splashing) sound?.Step(Camera.ViewMatrix, cameras?.Listener(), Math.Max(delta, 0), runs);       // у заставки свои колонки
         Profiler.End("sound", start);
         Profiler.End("cameras", start);
     }
@@ -271,6 +273,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         world?.Dispose();
         sound?.Dispose();
         previewSounds?.Dispose();
+        splash?.Dispose();
+        films?.Dispose();
         nav?.Dispose();
         input.Dispose();
         base.Destroy();

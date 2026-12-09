@@ -5,6 +5,20 @@
   "Version": {"kind": "str", "default": "1.0"},
   "Icon": {"kind": "file", "default": "", "options": ["png", "jpg", "jpeg", "bmp"]}
  },
+ "Splash": {
+  "Show": {"kind": "bool", "default": false},
+  "Background": {"kind": "color", "default": "#000000"},
+  "Logos": {"kind": "list", "default": [], "item": {
+   "Image": {"kind": "file", "default": "", "options": ["png", "jpg", "jpeg", "gif"]},
+   "Seconds": {"kind": "float", "default": 2.5, "min": 0.2, "max": 30},
+   "Motion": {"kind": "enum", "default": "Fade", "options": ["Fade", "Zoom", "Slide", "None"]},
+   "Size": {"kind": "float", "default": 0.5, "min": 0.05, "max": 1, "slider": true}}},
+  "Page": {"kind": "file", "default": "", "options": ["html"]},
+  "PageSeconds": {"kind": "float", "default": 3, "min": 0.2, "max": 60},
+  "Sound": {"kind": "sound", "default": "", "options": ["wav", "mp3", "ogg", "flac"]},
+  "Skip": {"kind": "bool", "default": true},
+  "InEditor": {"kind": "bool", "default": false}
+ },
  "Quality": {
   "Antialiasing": {"kind": "enum", "default": "X4", "options": ["Off", "X2", "X4", "X8"]},
   "Upscaling": {"kind": "enum", "default": "Off", "options": ["Off", "Quality", "Balanced", "Performance"]},
