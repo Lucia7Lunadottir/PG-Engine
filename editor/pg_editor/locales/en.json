@@ -1,4 +1,5 @@
 {
+ "inspector.new": "Inspector (new)",
  "terrain.layer_add": "Add Layer",
  "terrain.layer_remove": "Remove Layer",
  "terrain.tab.neighbor": "Create Neighbor Terrains",

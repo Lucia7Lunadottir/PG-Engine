@@ -46,6 +46,7 @@ public sealed class Bridge(TextReader input, TextWriter output)
     public static object? Plain(object? value) => value switch
     {
         Vector3 v => List(v),
+        Vector2 v => new[] { v.X, v.Y },
         Enum e => e.ToString(),
         SceneObject o => o.Id,
         null => "",

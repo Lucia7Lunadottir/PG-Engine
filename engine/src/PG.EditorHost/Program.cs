@@ -51,7 +51,8 @@ switch (args)
         return 0;
     case ["--editor", var path, var folder]:
         Console.SetOut(new ConsoleToEditor(answers));       // Console.WriteLine расширения — в «Консоль»
-        new PG.Editor.ExtensionHost(PG.Editor.ExtensionHost.Load(path), new PG.Editor.Bridge(Console.In, answers), Path.GetFullPath(folder),
+        // "-" или нет файла: расширений у проекта нет, работают встроенные окна («Свойства»)
+        new PG.Editor.ExtensionHost(File.Exists(path) ? PG.Editor.ExtensionHost.Load(path) : null, new PG.Editor.Bridge(Console.In, answers), Path.GetFullPath(folder),
             new PG.EditorHost.PageServer.ExtensionPainter(Path.GetFullPath(folder))).Run();
         return 0;
     case ["--pages"]:

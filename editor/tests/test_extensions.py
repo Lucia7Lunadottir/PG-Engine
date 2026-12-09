@@ -145,10 +145,10 @@ def test_crash_is_explained_and_everything_lives(garden):
     assert "ой-ой" in errors(win)[0] and "Planter.cs" in errors(win)[0]
     open_window(win)
     win.extensions.windows.docks["window:Planter"].close()               # закрыл человек
-    wait(lambda: not win.extensions.windows.docks)
+    wait(lambda: "window:Planter" not in win.extensions.windows.docks)
     open_window(win)
     win.extensions.run_menu("Мои/Закрыть")                       # закрыл сам код
-    wait(lambda: not win.extensions.windows.docks)
+    wait(lambda: "window:Planter" not in win.extensions.windows.docks)
 
 
 @built
@@ -176,7 +176,7 @@ def test_code_is_not_run_until_the_person_builds_it(game, tmp_path):     # noqa:
     (tmp_path / "Editor").mkdir()
     (tmp_path / "Editor/Planter.cs").write_text(CODE)
     game.workspace.show_project(tmp_path)
-    assert game.extensions.process is None
+    assert not game.extensions.mine                              # работают только встроенные окна, её код — нет
     game.play.build()
     wait(lambda: game.extensions.windows.editors, 60000)
     game.workspace.show_project(tmp_path)                        # своё, собранное здесь — запускается само
@@ -184,7 +184,7 @@ def test_code_is_not_run_until_the_person_builds_it(game, tmp_path):     # noqa:
     game.extensions.stop()
     (tmp_path / "Editor/Planter.cs").write_text(CODE + "// изменили без меня")
     game.workspace.show_project(tmp_path)
-    assert game.extensions.process is None
+    assert not game.extensions.mine
 
 
 @built

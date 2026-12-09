@@ -7,6 +7,10 @@ from ..kit import tr
 from ..panels.extensions.view import ExtensionView
 
 
+BUILTIN = "builtin:"
+BUILTINS = {"inspector": "inspector.new"}      # встроенное окно -> его название
+
+
 class ExtensionWindows(QObject):
     said = pyqtSignal(dict)             # сообщение расширениям: нажали, закрыли
     menu_chosen = pyqtSignal(str)
@@ -22,20 +26,23 @@ class ExtensionWindows(QObject):
 
     def open(self, message):
         """Расширения запустились: показать их меню."""
-        self.editors = set(message["editors"])
+        editors, self.editors = self.editors, set(message["editors"])
         for item in message["menus"]:
             self._add_menu(item["path"], item["shortcut"])
-        self._refresh_inspector()
+        if editors != self.editors:         # «Свойства» перестраиваются, только если дополнения к ним правда другие:
+            self._refresh_inspector()       # иначе сбросили бы то, что в них сейчас открыто (звук, скрипт)
 
     def clear(self):
-        self.editors = set()
+        had, self.editors = self.editors, set()
         for name in list(self.docks):
-            self.close_dock(name)
+            if not name.startswith(BUILTIN):
+                self.close_dock(name)
         for menu in self.menus:
             self.window.menuBar().removeAction(menu.menuAction())
             menu.deleteLater()
-        self.menus, self.views = [], {}
-        self._refresh_inspector()
+        self.menus, self.views = [], {name: view for name, view in self.views.items() if name.startswith(BUILTIN)}
+        if had:
+            self._refresh_inspector()
 
     def _add_menu(self, path, shortcut):
         *parents, name = [part for part in path.split("/") if part] or ["?"]
@@ -53,6 +60,22 @@ class ExtensionWindows(QObject):
         action.setShortcut(QKeySequence(shortcut))
         action.triggered.connect(lambda _=False: self.menu_chosen.emit(path))
         where.addAction(action)
+
+    # --- встроенные окна на новом интерфейсе ---------------------------------------------------------------
+    def open_builtins(self):
+        """«Свойства (новые)»: вкладка рядом со старыми. Живёт, пока открыт редактор; процесс окон перезапустился — окно то же."""
+        for name, title in BUILTINS.items():
+            view = f"{BUILTIN}{name}"
+            if view not in self.docks:
+                dock = QDockWidget(str(tr(title)), self.window)
+                dock.setObjectName(view)
+                dock.setWidget(self._new_view(view))
+                self.window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+                self.window.tabifyDockWidget(self.window.docks["inspector"], dock)
+                self.window.docks["inspector"].raise_()  # рядом, но не поверх: старые «Свойства» остаются открытыми
+                self.docks[view] = dock
+            self.said.emit({"type": "open", "name": name, "view": view})
+            self.views[view].start()
 
     # --- окна ------------------------------------------------------------------------------------------
     def _new_view(self, name, fit=False):

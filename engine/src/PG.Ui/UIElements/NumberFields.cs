@@ -56,6 +56,7 @@ public class Vector3Field : VisualElement, INotifyValueChanged<Vector3>
         foreach (var part in new[] { x, y, z })
         {
             part.style.flexGrow = 1;
+            if (part.labelElement is { } letter) letter.style.minWidth = 14;     // X, Y, Z — узкие подписи
             part.RegisterValueChangedCallback(_ => Changed());
             Add(part);
         }
@@ -88,6 +89,63 @@ public class Vector3Field : VisualElement, INotifyValueChanged<Vector3>
         var before = last;
         last = now;
         Send(new ChangeEvent<Vector3> { previousValue = before, newValue = now });
+    }
+}
+
+/// <summary>Два числа в ряд: X, Y.</summary>
+public class Vector2Field : VisualElement, INotifyValueChanged<Vector2>
+{
+    private readonly FloatField x = new("X"), y = new("Y");
+    private Vector2 last;
+
+    public Vector2Field() : this(null) { }
+
+    public Vector2Field(string? label)
+    {
+        AddToClassList("unity-vector2-field");
+        style.flexDirection = FlexDirection.Row;
+        style.alignItems = Align.Center;
+        if (!string.IsNullOrEmpty(label))
+        {
+            var title = new Label(label);
+            title.style.minWidth = 120;
+            Add(title);
+        }
+        foreach (var part in new[] { x, y })
+        {
+            part.style.flexGrow = 1;
+            if (part.labelElement is { } letter) letter.style.minWidth = 14;     // X, Y, Z — узкие подписи
+            part.RegisterValueChangedCallback(_ => Changed());
+            Add(part);
+        }
+    }
+
+    public Vector2 value
+    {
+        get => new(x.value, y.value);
+        set
+        {
+            if (value == this.value) return;
+            var before = this.value;
+            SetValueWithoutNotify(value);
+            Send(new ChangeEvent<Vector2> { previousValue = before, newValue = value });
+        }
+    }
+
+    public void SetValueWithoutNotify(Vector2 v)
+    {
+        x.SetValueWithoutNotify(v.X);
+        y.SetValueWithoutNotify(v.Y);
+        last = v;
+    }
+
+    private void Changed()
+    {
+        var now = value;
+        if (now == last) return;
+        var before = last;
+        last = now;
+        Send(new ChangeEvent<Vector2> { previousValue = before, newValue = now });
     }
 }
 

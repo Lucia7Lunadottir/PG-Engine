@@ -1,0 +1,135 @@
+using System.Text.Json;
+using PG.UIElements;
+
+namespace PG.Editor.Inspector;
+
+/// <summary>
+/// «Свойства» на новом интерфейсе: имя объекта и его компоненты с полями по описанию (Schema). Правка идёт через редактор,
+/// поэтому Ctrl+Z работает как раньше. Встроенное окно: открывает сам редактор (сообщение "open"), не меню.
+/// </summary>
+public sealed class InspectorWindow : EditorWindow
+{
+    private string shape = "";                      // что сейчас построено: объект и его компоненты
+    private readonly List<(VisualElement Element, SchemaField Field, string Component)> rows = [];
+    private SceneObject? shown;
+
+    public override void CreateGUI()
+    {
+        titleContent = "Свойства";
+        Schema.changed += Rebuild;
+        Rebuild();
+    }
+
+    public override void OnSelectionChange() => Rebuild();
+
+    /// <summary>Сцена поменялась: значения поля перечитали сами (Bindings); здесь — состав компонентов и «показывать, когда».</summary>
+    public override void OnHierarchyChange()
+    {
+        if (Shape() != shape) Rebuild();
+        else Reveal();
+    }
+
+    public override void OnDestroy() => Schema.changed -= Rebuild;
+
+    private string Shape()
+    {
+        var target = Selection.Active;
+        if (target is null) return "";
+        try
+        {
+            return target.Id + "|" + string.Join(",", target.Components) + "|" + Schema.Components.Count;
+        }
+        catch (Exception e) when (e is EditorException or InvalidOperationException or KeyNotFoundException)
+        {
+            return "";
+        }
+    }
+
+    private void Rebuild()
+    {
+        var root = rootVisualElement;
+        root.Clear();
+        rows.Clear();
+        shape = Shape();
+        shown = shape.Length > 0 ? Selection.Active : null;
+        if (shown is null)
+        {
+            root.Add(new HelpBox("Ничего не выбрано", HelpBoxMessageType.Info));
+            return;
+        }
+        root.Add(Head(shown));
+        foreach (var component in shown.Components) root.Add(Card(shown, component));
+        Reveal();
+    }
+
+    /// <summary>Галочка «включён» и имя, как вверху «Свойств» в Unity.</summary>
+    private static VisualElement Head(SceneObject target)
+    {
+        var row = new Row();
+        row.AddToClassList("pg-head");
+        var on = new Toggle { value = target.Active };
+        on.RegisterValueChangedCallback(e => target.Active = e.newValue);
+        var name = new TextField { value = target.Name };
+        name.style.flexGrow = 1;
+        name.RegisterValueChangedCallback(e => target.Name = e.newValue);
+        row.Add(on);
+        row.Add(name);
+        Bindings.Watch(row, () =>                       // переименовали или выключили в другом месте
+        {
+            on.SetValueWithoutNotify(target.Active);
+            name.SetValueWithoutNotify(target.Name);
+        });
+        return row;
+    }
+
+    /// <summary>Карточка компонента: раскрывашка с его полями; заголовок поля (header) — своя раскрывашка внутри.</summary>
+    private VisualElement Card(SceneObject target, string component)
+    {
+        var card = new Foldout { text = Schema.Label(component) };
+        card.AddToClassList("pg-card");
+        if (!Schema.Components.TryGetValue(component, out var fields))
+        {
+            card.Add(new Label("Нет описания: компонент из скрипта, который ещё не собран"));
+            return card;
+        }
+        VisualElement into = card;
+        foreach (var field in fields)
+        {
+            if (field.Kind == "hidden") continue;
+            if (field.Kind == "header")
+            {
+                var section = new Foldout { text = Schema.Label(field.Name) };
+                section.AddToClassList("pg-section");
+                card.Add(section);
+                into = section;
+                rows.Add((section, field, component));
+                continue;
+            }
+            var element = FieldMakers.For(field.Kind).Make(field, target, component);
+            if (field.Tip.Length > 0) element.tooltip = field.Tip;
+            into.Add(element);
+            rows.Add((element, field, component));
+        }
+        return card;
+    }
+
+    /// <summary>Спрятать поля, которые сейчас не нужны (when / unless).</summary>
+    private void Reveal()
+    {
+        if (shown is null) return;
+        JsonElement values;
+        try
+        {
+            values = shown.ComponentValues;
+        }
+        catch (Exception e) when (e is EditorException or InvalidOperationException or KeyNotFoundException)
+        {
+            return;
+        }
+        foreach (var (element, field, component) in rows)
+        {
+            bool visible = field.Visible(name => values.TryGetProperty(component, out var c) && c.TryGetProperty(name, out var v) ? v : null);
+            element.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+    }
+}

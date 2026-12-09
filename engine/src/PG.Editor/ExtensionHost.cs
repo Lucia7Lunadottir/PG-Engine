@@ -45,10 +45,17 @@ public sealed class ExtensionHost
 
     private readonly IExtensionPainter painter;
 
-    public ExtensionHost(Assembly extensions, Bridge bridge, string folder, IExtensionPainter painter)
+    /// <summary>Встроенные окна редактора на новом интерфейсе: открывает сам редактор по имени ("open").</summary>
+    private static readonly Dictionary<string, Type> builtins = new() { ["inspector"] = typeof(Inspector.InspectorWindow) };
+
+    /// <summary>extensions — сборка расширений проекта; null — их нет, работают только встроенные окна.</summary>
+    public ExtensionHost(Assembly? extensions, Bridge bridge, string folder, IExtensionPainter painter)
     {
         (Bridge, Folder, Current, this.painter) = (bridge, folder, this, painter);
-        foreach (var type in TypesOf(extensions))
+        SceneObject.Forget();                           // знание об объектах, привязки и описание — только от этого редактора
+        Bindings.Forget();
+        Inspector.Schema.Forget();
+        foreach (var type in extensions is null ? [] : TypesOf(extensions))
         {
             foreach (var method in type.GetMethods(Any))
                 if (method.GetCustomAttribute<MenuItemAttribute>() is { } item) menus[item.Path] = method;
@@ -109,6 +116,12 @@ public sealed class ExtensionHost
                 break;
             case "inspect":
                 OpenInspector(Text("view"), Text("component"), Text("target"));
+                break;
+            case "open":
+                OpenBuiltin(Text("name"), Text("view"));
+                break;
+            case "schema":
+                Inspector.Schema.Read(m.GetProperty("components"));
                 break;
             case "size" or "mouse" or "leave" or "wheel" or "text" or "key" or "tick" or "theme":
                 if (views.TryGetValue(Text("view"), out var view)) Input(view, m);
@@ -187,6 +200,17 @@ public sealed class ExtensionHost
         if (!views.Remove(NameOf(type), out var view)) return;
         Bridge.Send(new { type = "hide", view = NameOf(type) });
         ((EditorWindow)view.Owner).OnDestroy();
+    }
+
+    /// <summary>Открытое окно по имени вида ("builtin:inspector", "window:…"); null — такого нет.</summary>
+    public EditorWindow? WindowOf(string view) => views.TryGetValue(view, out var found) ? found.Owner as EditorWindow : null;
+
+    private void OpenBuiltin(string name, string view)
+    {
+        if (!builtins.TryGetValue(name, out var type) || views.ContainsKey(view)) return;
+        var window = (EditorWindow)Activator.CreateInstance(type)!;
+        views[view] = new View(window.rootVisualElement, window, painter);
+        Build(views[view], window.CreateGUI);
     }
 
     private void OpenInspector(string name, string component, string target)

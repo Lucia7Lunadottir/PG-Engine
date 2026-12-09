@@ -146,13 +146,14 @@ class ExtensionProcess(QObject):
     heard = pyqtSignal(dict)        # сообщение от расширений
     ended = pyqtSignal()            # процесс закончился сам
 
-    def __init__(self, project, host=HOST):
+    def __init__(self, project, host=HOST, mine=True):
+        """mine — запускать и расширения проекта; иначе только встроенные окна («Свойства»)."""
         super().__init__()
         self.process, self.closing = QProcess(self), False
         self.process.readyReadStandardOutput.connect(self._read)
         self.process.finished.connect(lambda *_: self.closing or self.ended.emit())
         self.process.errorOccurred.connect(lambda error: error == QProcess.ProcessError.FailedToStart and not self.closing and self.ended.emit())
-        self.process.start("dotnet", [str(host), "--editor", str(dll(project)), str(project)])
+        self.process.start("dotnet", [str(host), "--editor", str(dll(project)) if mine else "-", str(project)])
 
     def send(self, **message):
         if not self.closing:

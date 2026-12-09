@@ -9,7 +9,11 @@ public static class Scene
     /// <summary>В сцене что-то изменилось.</summary>
     public static event Action? changed;
 
-    internal static void Changed() => changed?.Invoke();
+    internal static void Changed()
+    {
+        SceneObject.Forget();
+        changed?.Invoke();
+    }
 
     /// <summary>Все объекты, кроме папок.</summary>
     public static IReadOnlyList<SceneObject> All => Call("scene").EnumerateArray().Where(e => !e.GetProperty("folder").GetBoolean())
@@ -73,7 +77,12 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
     /// <summary>Объект ещё есть в сцене.</summary>
     public bool Exists => ExtensionHost.Current.Bridge.Call("exists", new() { ["id"] = id }).GetBoolean();
 
-    private JsonElement Data => Call("get");
+    // что знаем об объектах до следующего изменения сцены: «Свойства» читают десятки полей, а спрашивать редактор каждый раз долго
+    private static readonly Dictionary<string, JsonElement> known = [];
+
+    internal static void Forget() => known.Clear();
+
+    private JsonElement Data => known.TryGetValue(id, out var data) ? data : known[id] = Call("get");
 
     public string Name
     {
@@ -108,6 +117,9 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
 
     public void RemoveComponent(string component) => Call("remove_component", ("component", component));
 
+    /// <summary>Все компоненты объекта с их полями, как в файле сцены.</summary>
+    internal JsonElement ComponentValues => Data.GetProperty("components");
+
     /// <summary>Значение поля как есть.</summary>
     internal JsonElement Get(string component, string field) => Field(component, field);
 
@@ -118,7 +130,10 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
     public Vector3 GetVector(string component, string field) => Bridge.Vector(Field(component, field));
 
     /// <summary>Изменить поле: число, bool, string, Vector3, enum или SceneObject.</summary>
-    public void Set(string component, string field, object value) => Call("set", ("component", component), ("field", field), ("value", Bridge.Plain(value)));
+    public void Set(string component, string field, object value)
+    {
+        Call("set", ("component", component), ("field", field), ("value", Bridge.Plain(value)));
+    }
 
     public void Delete() => Call("delete");
 
@@ -128,6 +143,7 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
 
     private JsonElement Call(string name, params (string Key, object? Value)[] with)
     {
+        if (name is not ("get" or "exists")) known.Remove(id);         // объект меняется: прежнее знание устарело
         var all = new Dictionary<string, object?> { ["id"] = id };
         foreach (var (key, value) in with) all[key] = value;
         return ExtensionHost.Current.Bridge.Call(name, all);

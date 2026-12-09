@@ -150,3 +150,14 @@ def set_project_components(raw):
     DATA.update(data)
     BEHAVIOURS.clear()
     BEHAVIOURS.update(states)
+
+
+def plain(fields=None):
+    """Описание компонентов для C# («Свойства» на новом интерфейсе, PG.Editor/Inspector/Schema.cs): только данные, без классов."""
+    def one(f):
+        data = {"name": f.name, "kind": f.kind, "default": f.default, "min": f.min, "max": f.max, "options": list(f.options), "slider": f.slider, "tip": f.tip}
+        for rule in ("when", "unless"):
+            if getattr(f, rule):
+                data[rule] = {k: list(v) if isinstance(v, (list, tuple)) else [v] for k, v in getattr(f, rule).items()}
+        return data
+    return {name: [one(f) for f in all_] for name, all_ in (fields or COMPONENTS).items()}

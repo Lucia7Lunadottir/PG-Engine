@@ -103,6 +103,9 @@ public abstract class BaseField<T> : VisualElement, INotifyValueChanged<T>
         set { if (title is not null) title.text = value; }
     }
 
+    /// <summary>Подпись поля, как labelElement в Unity: её можно сузить или покрасить. null — подписи нет.</summary>
+    public Label? labelElement => title;
+
     public T value
     {
         get => Read();
@@ -318,6 +321,7 @@ public class Foldout : VisualElement
     public Foldout() : base(new UiElement("div"))
     {
         AddToClassList("unity-foldout");
+        style.flexDirection = FlexDirection.Column;             // заголовок сверху, содержимое под ним
         header.AddToClassList("unity-foldout__toggle");
         header.clicked += () => value = !value;
         content.AddToClassList("unity-foldout__content");

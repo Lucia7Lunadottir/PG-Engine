@@ -4,6 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QSettings, QTimer
 from PyQt6.QtWidgets import QMessageBox
 
+from ..core import schema
 from ..engine import extensions as ext
 from ..kit import tr
 from ..panels.console.panel import log
@@ -21,7 +22,7 @@ class Extensions(QObject):
     def __init__(self, window):
         super().__init__(window)
         self.window, self.doc, self.workspace = window, window.doc, window.workspace
-        self.process, self.macro, self.busy, self.later = None, False, 0, []
+        self.process, self.macro, self.busy, self.later, self.mine = None, False, 0, [], False
         self.windows = ExtensionWindows(window)
         self.windows.said.connect(lambda message: self._say(**message))
         self.windows.menu_chosen.connect(self.run_menu)
@@ -50,23 +51,25 @@ class Extensions(QObject):
         self.builder.stop()
         self.stop()
         mark = ext.trust_mark(self.project) if ext.has_extensions(self.project) else ""
-        if mark and self.settings.value(f"extensions/{self.project}") == mark:
-            self.start()
+        # встроенные окна («Свойства») работают всегда; расширения проекта — только свои, уже собранные здесь
+        self.start(mine=bool(mark) and self.settings.value(f"extensions/{self.project}") == mark)
 
     def build(self):
+        self.send_schema()                  # скрипты пересобрали: у компонентов могли появиться поля
         if self.project and ext.has_extensions(self.project):
             self.builder.build(self.project)
 
     def _built(self):
         mark = ext.trust_mark(self.project)
-        if self.process and self.settings.value(f"extensions/{self.project}") == mark:
+        if self.process and self.mine and self.settings.value(f"extensions/{self.project}") == mark:
             return                          # уже работает эта самая сборка
         self.settings.setValue(f"extensions/{self.project}", mark)
         self.start()
 
-    def start(self):
+    def start(self, mine=True):
         self.stop()
-        self.process = ext.ExtensionProcess(self.project)
+        self.mine = mine
+        self.process = ext.ExtensionProcess(self.project, mine=mine)
         self.process.heard.connect(self._heard)
         self.process.ended.connect(self._ended)
 
@@ -124,10 +127,19 @@ class Extensions(QObject):
 
     # --- оттуда -----------------------------------------------------------------------------------
     def _heard(self, message):
-        handler = {"hello": self.windows.open, "call": self._call, "draws": self.windows.update, "show": self.windows.show, "hide": lambda m: self.windows.close_dock(m["view"]),
+        handler = {"hello": self._hello, "call": self._call, "draws": self.windows.update, "show": self.windows.show, "hide": lambda m: self.windows.close_dock(m["view"]),
                    "done": lambda _m: self._done(), "error": lambda m: log.error(m["text"]), "log": lambda m: log.info(m["text"])}.get(message.get("type"))
         if handler:
             handler(message)
+
+    def _hello(self, message):
+        """Процесс окон запустился: меню расширений, описание компонентов, встроенные окна."""
+        self.windows.open(message)
+        self.send_schema()
+        self.windows.open_builtins()
+
+    def send_schema(self):
+        self._say(type="schema", components=schema.plain())          # через _say: на всё, что сказали, процесс отвечает «готово»
 
     def _done(self):
         self.busy = max(0, self.busy - 1)
