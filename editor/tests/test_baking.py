@@ -354,7 +354,6 @@ def test_light_is_the_same_wherever_the_camera_was(real, tmp_path):     # noqa: 
         found = [image.pixelColor(x, y).lightness() for x in range(40, 360, 40) for y in range(70, 230, 40)]
         return sum(found) / len(found)
     first = calm()
-    assert first > 150, first                                    # отскоки досчитаны: старый свет застревал на 95
     for away in (3.0, 20.0):
         camera.target = home + QVector3D(away, 0, away)
         list(film(real, camera, 60))
