@@ -8,8 +8,13 @@ using Stride.Rendering.Lights;
 namespace PG.Rendering.Views;
 
 /// <summary>Небо: плавный переход цветов и рассеянный свет от него.</summary>
-public sealed class SkyView(GraphicsDevice device, ProbeLight light) : IComponentView
+public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog) : IComponentView
 {
+    private BackgroundComponent? shown;
+    private (Vector3 Top, Vector3 Horizon, Vector3 Ground) colors;
+    private float brightness;
+    private bool listening;
+
     /// <summary>Во сколько раз рассеянный свет слабее самой картинки неба.</summary>
     public const float LightPower = .8f;
     private const int FaceSize = 128;
@@ -23,7 +28,6 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light) : IComponen
         var top = c.Color("TopColor", new(.25f, .5f, .9f)).ToStride();
         var horizon = c.Color("HorizonColor", new(.8f, .88f, .95f)).ToStride();
         var ground = c.Color("GroundColor", new(.4f, .4f, .4f)).ToStride();
-        var texture = Picture((top, horizon, ground));
 
         float power = Math.Max(0f, c.Float("Intensity", 1f));
         System.Numerics.Vector3 Bright(Vector3 c)
@@ -33,12 +37,24 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light) : IComponen
         }
         light.ShowSky(Bright(top), Bright(horizon), Bright(ground));
         var average = (top + horizon * 2 + ground) / 4;
-        entity.Add(new BackgroundComponent { Texture = texture, Intensity = power * 1.4f });
+        (colors, brightness) = ((top, horizon, ground), power * 1.4f);
+        entity.Add(shown = new BackgroundComponent());
+        Fogged();
+        if (!listening) fog.Changed += Fogged;
+        listening = true;
         entity.Add(new LightComponent
         {
             Type = new LightAmbient { Color = new ColorRgbProvider(new Color3(average.X, average.Y, average.Z)) },
             Intensity = power * LightPower,
         });
+    }
+
+    /// <summary>Туман закрывает небо: вдали он густой до конца, поэтому небо — просто его цвет.</summary>
+    private void Fogged()
+    {
+        if (shown is null) return;
+        if (fog.Sky is { } c) (shown.Texture, shown.Intensity) = (Picture((c, c, c)), 1);
+        else (shown.Texture, shown.Intensity) = (Picture(colors), brightness);
     }
 
     private Texture Picture((Vector3 Top, Vector3 Horizon, Vector3 Ground) key)

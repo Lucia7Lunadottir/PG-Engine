@@ -45,6 +45,7 @@ public sealed class SceneDrawing
         Trees = new TreesView(assets, () => Batches, lands);
         Particles = new ParticleView(device, scene, assets, primitives);
         Effects = new VfxView(device, scene, assets, primitives, lands);
+        fog = new FogView(probes);
         View = new SceneView(scene,
         [
             new MeshView(primitives, assets, lods, Batches),
@@ -55,7 +56,7 @@ public sealed class SceneDrawing
             Particles,
             Effects,
             baked,
-            new SkyView(device, probes),
+            new SkyView(device, probes, fog),
         ]);
         Particles.Find = id => View.Find(id);
         faces = new SceneFaces(View);
@@ -74,7 +75,6 @@ public sealed class SceneDrawing
         shadows = Calm(Compositor);
         mirrors = new Mirrors(device, scene, View, assets, Compositor, forward, occlusion, shadows, gizmos);
         forward.LightShafts = new Stride.Rendering.Images.LightShafts();
-        fog = new FogView(effects.Inner);
         View.UseWorldViews([fog, new PostProcessingView(forward), new LampShadowLimit(scene)]);
         HideBehindWalls();
     }

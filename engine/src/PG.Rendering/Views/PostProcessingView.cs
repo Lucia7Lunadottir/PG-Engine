@@ -22,6 +22,7 @@ public sealed class PostProcessingView : IWorldView
         this.renderer = renderer;
         effects = ((Animation.DepthKeepingEffects)renderer.PostEffects).Inner;
         effects.Antialiasing.Enabled = false;
+        effects.Fog.Enabled = false;          // туман считают сами материалы: FogView
         tone = effects.ColorTransforms.Transforms.Get<ToneMap>() ?? new ToneMap();
         if (!effects.ColorTransforms.Transforms.Contains(tone)) effects.ColorTransforms.Transforms.Add(tone);
         effects.ColorTransforms.Transforms.Add(vignette);

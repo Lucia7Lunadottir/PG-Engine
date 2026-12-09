@@ -1,0 +1,28 @@
+// Замена встроенного шейдера Stride (MIT): через него проходит цвет каждого материала, поэтому туман считается здесь,
+// по расстоянию до самой точки. Прозрачное (частицы, VFX, стекло) тонет в тумане по своему расстоянию, а не по стене за ним.
+// Цвет у прозрачного умножен на прозрачность заранее; у сложения прозрачность 0 — оно просто гаснет в тумане.
+namespace Stride.Rendering.Materials
+{
+    shader MaterialSurfacePixelStageCompositor : ShadingBase, Transformation, PositionStream, MaterialPixelShadingStream, DirectLightGroupArray, EnvironmentLightArray, PgProbeData
+    {
+        compose IMaterialSurface materialPixelStage;
+        compose IStreamInitializer streamInitializerPixelStage;
+
+        stage override float4 Shading()
+        {
+            streams.viewWS = normalize(Eye.xyz - streams.PositionWS.xyz);
+            streams.shadingColor = 0;
+            streamInitializerPixelStage.ResetStream();
+            materialPixelStage.Compute();
+            float4 color = float4(streams.shadingColor, streams.shadingColorAlpha);
+            float density = PgProbes[1].V.w;                // туман: строка 1 — цвет и густота, строка 0.z — откуда начинается
+            if (density > 0)
+            {
+                float far = max(0, distance(Eye.xyz, streams.PositionWS.xyz) - PgProbes[0].V.z);
+                float clear = exp(-far * density);
+                color.rgb = color.rgb * clear + PgProbes[1].V.rgb * (1 - clear) * color.a;
+            }
+            return color;
+        }
+    };
+}

@@ -1,0 +1,13 @@
+// Общий буфер отражённого света и тумана: его читают LightSimpleAmbient и MaterialSurfacePixelStageCompositor. Что в какой строке — ProbeLight.cs.
+shader PgProbeData
+{
+    struct PgProbeRow
+    {
+        float4 V;
+    };
+
+    rgroup PerView.PgBaked
+    {
+        stage StructuredBuffer<PgProbeRow> PgProbes;
+    }
+};

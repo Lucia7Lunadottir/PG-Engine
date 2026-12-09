@@ -1,22 +1,13 @@
 // Замена встроенного шейдера Stride (MIT): там, где свет запечён, вместо ровного света неба — свет из сетки точек. См. ProbeLight.cs.
 namespace Stride.Rendering.Lights
 {
-    shader LightSimpleAmbient : EnvironmentLight, MaterialPixelShadingStream, PositionStream4, Transformation
+    shader LightSimpleAmbient : EnvironmentLight, MaterialPixelShadingStream, PositionStream4, Transformation, PgProbeData
     {
-        struct PgProbeRow
-        {
-            float4 V;
-        };
 
         cbuffer PerView.Lighting
         {
             [Color]
             float3 AmbientLight;
-        }
-
-        rgroup PerView.PgBaked
-        {
-            stage StructuredBuffer<PgProbeRow> PgProbes;    // что в какой строке — ProbeLight.cs
         }
 
         // Небо в отражении: чем шершавее, тем ровнее.

@@ -13,6 +13,8 @@ export TMPDIR="$out/tmp"
 ls -S editor/tests/test_*.py | xargs -P "${PG_JOBS:-6}" -I{} sh -c '
     log="$1/$(basename "$2").log"
     made="$1/t-$(basename "$2" .py)"
+    # тесты пишут гигабайты: если места почти нет, лучше остановиться, чем уронить систему
+    [ "$(df -Pk "$1" | awk "NR == 2 { print \$4 }")" -gt 8000000 ] || { echo "мало места на диске: $2 не запущен"; exit 1; }
     timeout 900 python3 -m pytest -q -p no:cacheprovider -W ignore --basetemp="$made" "$2" > "$log" 2>&1; code=$?
     rm -rf "$made"
     [ $code -eq 0 ] || [ $code -eq 5 ] || { cat "$log"; exit 1; }

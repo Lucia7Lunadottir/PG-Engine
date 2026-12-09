@@ -29,7 +29,7 @@ public static class ShaderCache
         try
         {
             Directory.CreateDirectory(folder);
-            if (!Fresh) Copy(Stock ?? Shared, folder);
+            if (!Fresh) Copy(Stock ?? Shared, folder, Linked && Stock is null);
             VirtualFileSystem.RemountFileSystem(Mount, folder);
             current = folder;
         }
@@ -61,8 +61,14 @@ public static class ShaderCache
         if (current is { } folder) Copy(folder, place);
     }
 
+    /// <summary>
+    /// Для тестов (PG_SHADER_LINKS): проект ссылается на общий запас, а не копирует его. Иначе каждый тестовый проект занимал 280 МБ,
+    /// и прогон всех тестов съедал весь диск. Файлы кэша не меняются: имя — отпечаток содержимого.
+    /// </summary>
+    private static bool Linked => Environment.GetEnvironmentVariable("PG_SHADER_LINKS") is { Length: > 0 };
+
     /// <summary>Только то, чего там ещё нет. Файл появляется под своим именем уже целым: сбой посреди записи кэш не испортит.</summary>
-    private static void Copy(string from, string to)
+    private static void Copy(string from, string to, bool link = false)
     {
         if (from == to || !Directory.Exists(from)) return;
         Directory.CreateDirectory(to);
@@ -72,7 +78,8 @@ public static class ShaderCache
             if (File.Exists(target) || file.EndsWith(Half, StringComparison.Ordinal)) continue;
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             var draft = $"{target}.{Environment.ProcessId}{Half}";
-            File.Copy(file, draft, true);
+            if (link) File.CreateSymbolicLink(draft, file);
+            else File.Copy(file, draft, true);
             File.Move(draft, target, true);
         }
     }

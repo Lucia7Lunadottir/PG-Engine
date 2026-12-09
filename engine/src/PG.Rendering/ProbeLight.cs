@@ -9,7 +9,7 @@ namespace PG.Rendering;
 
 /// <summary>
 /// Отражённый свет в памяти видеокарты: его читает шейдер LightSimpleAmbient, а живой (Plasma) пишет PgLive.
-/// Строки: 0 — сколько слоёв и сила; 2…4 — небо: верх (w — есть ли), горизонт, земля; с 5 — по три на слой: начало и шаг,
+/// Строки: 0 — сколько слоёв и сила, откуда начинается туман; 1 — цвет тумана и густота (0 — тумана нет); 2…4 — небо: верх (w — есть ли), горизонт, земля; с 5 — по три на слой: начало и шаг,
 /// число точек и первая строка, первый узел решётки. Дальше сами точки, по четыре строки: красный, зелёный, синий и узел, чей это свет, с возрастом точки.
 /// </summary>
 public sealed class ProbeLight(GraphicsDevice device)
@@ -21,6 +21,8 @@ public sealed class ProbeLight(GraphicsDevice device)
     private Cascade[] layers = [];
     private Probe[]? baked;
     private float power;
+    private Vector4 fog;
+    private float fogStart;
     private Buffer? buffer;
     private bool headChanged;
 
@@ -64,6 +66,14 @@ public sealed class ProbeLight(GraphicsDevice device)
         headChanged = true;
     }
 
+    /// <summary>Туман: цвет линейный, уже с поправкой на темноту вокруг. density 0 — тумана нет.</summary>
+    public void ShowFog(System.Numerics.Vector3 color, float density, float start)
+    {
+        var next = new Vector4(color, density);
+        if (next == fog && start == fogStart) return;
+        (fog, fogStart, headChanged) = (next, start, true);
+    }
+
     /// <summary>Перед кадром: отправить видеокарте перемены. Сами точки при этом остаются.</summary>
     public void Upload(CommandList commands)
     {
@@ -79,7 +89,8 @@ public sealed class ProbeLight(GraphicsDevice device)
 
     private void Describe(Vector4[] rows)
     {
-        rows[0] = new Vector4(layers.Length, power, 0, 0);
+        rows[0] = new Vector4(layers.Length, power, fogStart, 0);
+        rows[1] = fog;
         sky.CopyTo(rows, SkyRow);
         for (int i = 0; i < layers.Length; i++)
         {

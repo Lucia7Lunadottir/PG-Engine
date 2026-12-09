@@ -12,6 +12,7 @@ for name in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
     os.environ[name] = _box
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["PG_SILENT"] = "1"            # звук считается, но в колонки не идёт
+os.environ["PG_SHADER_LINKS"] = "1"      # тестовый проект ссылается на общий кэш шейдеров, а не копирует 280 МБ
 os.environ["EQUESTRIA_LANG"] = "ru"
 sys.path.insert(0, str(Path(__file__).parents[1]))
 
