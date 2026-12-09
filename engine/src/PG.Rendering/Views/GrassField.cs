@@ -115,7 +115,7 @@ public sealed class GrassField : IndirectPart, IDisposable
         to.Set(PgGrassKeys.Blades, seen.Tufts);
         to.Set(PgGrassKeys.Orders, seen.Orders);
         shader.ThreadGroupCounts = new Int3(groups, groups, 1);
-        shader.Draw(context);
+        using (GpuParts.Measure(context, GpuParts.Grass)) shader.Draw(context);
         commands.ResourceBarrierTransition(seen.Orders, BarrierLayout.IndirectArgument);
         commands.ResourceBarrierTransition(seen.Tufts, BarrierLayout.ShaderResource);
     }

@@ -123,7 +123,11 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         commands.On("settings", UseSettings);
         commands.On("bake", m => drawing.Light.Bake(new ComponentReader(m)));
         commands.On("refresh", _ => RefreshFiles());
-        commands.On("profile", m => Profiler.Turn(new ComponentReader(m).Bool("on", true)));
+        commands.On("profile", m =>
+        {
+            Profiler.Turn(new ComponentReader(m).Bool("on", true));
+            gpuParts.Turn(Profiler.On);                 // и видеокарту: на Steam Deck упор бывает в неё
+        });
         commands.On("frame", m => BeginFrame(new ComponentReader(m)));
         new AssetCommands(Assets, SceneView, drawing, messages).AddTo(commands);
     }
@@ -262,8 +266,11 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         base.EndDraw(present);
     }
 
+    private readonly PG.Rendering.GpuParts gpuParts = new();
+
     private void TellProfile()
     {
+        gpuParts.Collect(Profiler.Add);
         Profiler.Finish();
         if (!Profiler.On || Profiler.Count < ProfileEvery) return;
         var report = Profiler.Take();

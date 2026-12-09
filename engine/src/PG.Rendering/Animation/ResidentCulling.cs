@@ -66,7 +66,7 @@ public sealed class ResidentCulling
         shader.Parameters.Set(PgCullingKeys.All, all);
         shader.Parameters.Set(PgCullingKeys.Visible, seen.Visible);
         shader.Parameters.Set(PgCullingKeys.Orders, seen.Orders);
-        shader.Draw(context);
+        using (GpuParts.Measure(context, GpuParts.Culling)) shader.Draw(context);
         commands.ResourceBarrierTransition(seen.Orders, BarrierLayout.IndirectArgument);
         commands.ResourceBarrierTransition(seen.Visible, BarrierLayout.ShaderResource);
         return seen;

@@ -77,6 +77,7 @@ public sealed class GizmoLayer(GraphicsDevice device)
         var view = context.RenderContext.RenderView;
         var mine = view.RenderStages.FirstOrDefault(s => s.Index == stage.Index);
         if (mine.SortedRenderNodes is not { Count: > 0 }) return;           // показывать нечего — ничего и не стоит
+        using var measured = GpuParts.Measure(context, GpuParts.Gizmos);
         var commands = context.CommandList;
         var depth = Depth(commands, target);
         if (color is null || color.Width != target.Width || color.Height != target.Height || color.MultisampleCount != samples)

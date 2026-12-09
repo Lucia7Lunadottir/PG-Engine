@@ -114,7 +114,7 @@ public sealed class VfxRun : IDisposable
         Tell(shader.Parameters, values);
         shader.Parameters.Set(PgVfxKeys.Count, new Vector4(Capacity, next, fresh, serial % 1000003));
         shader.ThreadGroupCounts = new Int3((Capacity + GroupSize - 1) / GroupSize, 1, 1);
-        shader.Draw(context);
+        using (GpuParts.Measure(context, GpuParts.Vfx)) shader.Draw(context);
         commands.UnorderedAccessBarrier(state);
         next = (next + fresh) % Capacity;
         serial += fresh;

@@ -190,7 +190,7 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         set.Set(PgLiveKeys.Turn, new Vector4(frame % 4096, walk.First, part, index));
         int groups = (Math.Min(Share(index), layer.Count) + GroupSize - 1) / GroupSize, count = groups * GroupSize;
         shader.ThreadGroupCounts = new Int3(groups, 1, 1);
-        shader.Draw(context);
+        using (GpuParts.Measure(context, GpuParts.Plasma)) shader.Draw(context);
         walk.Done += count;
         walk.Owed = Math.Max(0, walk.Owed - count);
         walk.Round |= walk.Done >= layer.Count;      // все точки с последней перемены, а не «дошли до конца списка»: обход мог начаться с середины

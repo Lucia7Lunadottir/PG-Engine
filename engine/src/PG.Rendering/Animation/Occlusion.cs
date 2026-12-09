@@ -67,7 +67,7 @@ public sealed class Occlusion
             shader.ThreadGroupCounts = new Int3((width + GroupSize - 1) / GroupSize, (height + GroupSize - 1) / GroupSize, 1);
             shader.Parameters.Set(PgDepthKeys.Sizes, new Vector4(width, height, depth.ViewWidth, depth.ViewHeight));
             shader.Parameters.Set(PgDepthKeys.Starts, new Vector4(Start(level), level == 0 ? -1 : Start(level - 1), 0, 0));
-            shader.Draw(context);
+            using (GpuParts.Measure(context, GpuParts.Occlusion)) shader.Draw(context);
             context.CommandList.UnorderedAccessBarrier(list);
         }
         context.CommandList.ResourceBarrierTransition(list, BarrierLayout.ShaderResource);

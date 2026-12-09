@@ -59,6 +59,7 @@ public class SidePass
 
         protected override void DrawCore(RenderContext context, RenderDrawContext drawContext)
         {
+            using (GpuParts.Measure(drawContext, GpuParts.Mirrors))
             using (drawContext.PushRenderTargetsAndRestore())
             {
                 owner.Target();

@@ -77,7 +77,7 @@ public sealed class Upscaler : SceneRendererBase
         context.CommandList.ResourceBarrierTransition(to, BarrierLayout.RenderTarget);
         effect.SetInput(0, from);
         effect.SetOutput(to);
-        effect.Draw(context);
+        using (GpuParts.Measure(context, GpuParts.Upscale)) effect.Draw(context);
     }
 
     private void Prepare(GraphicsDevice device, Texture screen)

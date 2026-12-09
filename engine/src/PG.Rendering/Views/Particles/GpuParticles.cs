@@ -126,7 +126,7 @@ public sealed class GpuParticles : ParticlePart, IParticles
         to.Set(PgParticlesKeys.Particles, particles);
         to.Set(PgParticlesKeys.Orders, Orders);
         shader.ThreadGroupCounts = new Int3((count + GroupSize - 1) / GroupSize, 1, 1);
-        shader.Draw(context);
+        using (GpuParts.Measure(context, GpuParts.Particles)) shader.Draw(context);
         commands.ResourceBarrierTransition(Orders, BarrierLayout.IndirectArgument);
         commands.ResourceBarrierTransition(particles, BarrierLayout.ShaderResource);
     }

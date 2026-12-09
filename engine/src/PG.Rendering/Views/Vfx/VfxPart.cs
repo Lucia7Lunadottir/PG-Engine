@@ -37,7 +37,7 @@ public sealed class VfxPart(GraphicsDevice device, Scene scene, VfxEffect effect
         to.Set(PgVfxKeys.Table, table);
         to.Set(PgVfxKeys.Orders, Orders);
         shader.ThreadGroupCounts = new Int3((run.Capacity + VfxRun.GroupSize - 1) / VfxRun.GroupSize, 1, 1);
-        shader.Draw(context);
+        using (GpuParts.Measure(context, GpuParts.Vfx)) shader.Draw(context);
         commands.ResourceBarrierTransition(Orders, BarrierLayout.IndirectArgument);
         commands.ResourceBarrierTransition(table, BarrierLayout.ShaderResource);
     }

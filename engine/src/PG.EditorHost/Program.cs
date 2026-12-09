@@ -68,6 +68,8 @@ switch (args)
         return 0;
     case [] when PlayerSetup.Find() is { } built:
         return PlayerRun.Play(built, LoadBuilt(built.Code));
+    case ["--bench"] when PlayerSetup.Find() is { } built:          // собранная игра: «./Игра --bench» — замер на Steam Deck
+        return PlayerRun.Bench(built, LoadBuilt(built.Code));
     case ["--player", var data] when PlayerSetup.Find(data) is { } built:
         return PlayerRun.Play(built, LoadBuilt(built.Code));
     case ["--player", var data, "--bench"] when PlayerSetup.Find(data) is { } built:

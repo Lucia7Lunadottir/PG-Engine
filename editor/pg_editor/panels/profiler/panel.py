@@ -11,6 +11,18 @@ HISTORY = 400                   # столько последних кадров
 GOOD, BAD = 1000 / 60, 1000 / 30        # мс: 60 и 30 кадров в секунду
 KNOWN = ("input", "objects", "physics", "navigation", "animation", "placing", "cameras", "sound", "culling", "draw", "gpu")
 MEGABYTE = 1 << 20
+GPU, GPU_TOTAL = "gpu/", "gpu/total"      # части видеокарты (engine/src/PG.Rendering/GpuParts.cs); total — весь её кадр
+WAIT = "gpu"                              # процессор ждёт видеокарту и отдаёт кадр: это не его работа
+
+
+def verdict(parts):
+    """(видеокарта, процессор, во что упирается кадр) в мс; None — замеров видеокарты ещё нет."""
+    if GPU_TOTAL not in parts:
+        return None
+    gpu = parts[GPU_TOTAL][0]
+    cpu = sum(average for name, (average, _worst) in parts.items() if not name.startswith(GPU) and name != WAIT)
+    side = "gpu" if gpu > cpu * 1.1 else "cpu" if cpu > gpu * 1.1 else "both"
+    return gpu, cpu, side
 
 
 class FrameGraph(QWidget):
@@ -108,7 +120,10 @@ class ProfilerPanel(QWidget):
         self.graph.frames.extend(report["frames"])
         self.graph.update()
         average = sum(report["frames"]) / len(report["frames"])
-        self.head.setText(str(tr("profiler.head", f"{average:.1f}", f"{1000 / max(average, .01):.0f}", f"{max(report['frames']):.1f}")))
+        head = str(tr("profiler.head", f"{average:.1f}", f"{1000 / max(average, .01):.0f}", f"{max(report['frames']):.1f}"))
+        if found := verdict(report["parts"]):
+            head += "\n" + str(tr("profiler.bound", f"{found[0]:.1f}", f"{found[1]:.1f}", tr(f"profiler.bound_{found[2]}")))
+        self.head.setText(head)
         self._fill(report["parts"])
         self.memory.setText(str(tr("profiler.memory", f"{report['memory'] / MEGABYTE:.0f}", f"{report['heap'] / MEGABYTE:.0f}", f"{report['garbage'] / 1024:.1f}",
                                    " / ".join(map(str, report["collections"])), f"{(report['buffers'] + report['textures']) / MEGABYTE:.0f}",
@@ -117,9 +132,11 @@ class ProfilerPanel(QWidget):
     def _fill(self, parts):
         """Самое долгое — сверху. Строки не создаются заново, чтобы выделение не сбивалось."""
         for name, (average, worst) in parts.items():
+            if name == GPU_TOTAL:
+                continue                    # он в заголовке: внутри него все остальные части видеокарты
             row = self.rows.get(name)
             if row is None:
-                row = self.rows[name] = _Row([str(tr(f"profiler.{name}")) if name in KNOWN else name])
+                row = self.rows[name] = _Row([_title(name)])
                 for column in (1, 2):
                     row.setTextAlignment(column, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 self.table.addTopLevelItem(row)
@@ -127,6 +144,12 @@ class ProfilerPanel(QWidget):
         for name in self.rows.keys() - parts.keys():
             self.rows[name].show(0, 0)
         self.table.sortItems(1, Qt.SortOrder.DescendingOrder)
+
+
+def _title(name):
+    if name.startswith(GPU):
+        return str(tr("profiler.on_gpu", tr(f"profiler.gpu_{name[len(GPU):]}")))
+    return str(tr(f"profiler.{name}")) if name in KNOWN else name
 
 
 class _Row(QTreeWidgetItem):

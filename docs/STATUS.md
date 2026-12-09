@@ -14,7 +14,9 @@ Plasma сходится в редакторе (`LiveLight.cs`: полные об
 режимы вида «Сцены» (`PG.Rendering/SceneLook.cs`, `GizmoLayer.ShowWires`, `CalmShadows.Off`; тест `test_scene_draw_modes`),
 заставка (`SplashScreen.cs`, `PlaySplash.cs`, `MovingPictures.cs`; тесты `test_splash.py`),
 шейдеры кодом `.pgsl` (`PG.Core/Graphs/ShaderCode.cs`, `ShaderSources.Check`, `core/shader_code.py`; тесты `test_shader_code.py`),
-жизненный цикл и корутины (`PG.Game/Life.cs`, `Coroutines.cs`, генератор `SystemModel` — вид `Life`; тест `test_lifecycle.py`).
+жизненный цикл и корутины (`PG.Game/Life.cs`, `Coroutines.cs`, генератор `SystemModel` — вид `Life`; тест `test_lifecycle.py`),
+профайлер видеокарты (`PG.Rendering/GpuParts.cs` — замеры Stride и метки наших проходов, `panels/profiler/panel.py` `verdict`;
+`--bench` у собранной игры).
 Дальше по порядку: «Управление» в три колонки; ссылки на файлы по id (без этого не переносить WWT); «Проект»: копировать / вырезать /
 вставить / удалить / перетаскивать, иконки пустых папок; компонент удалённого скрипта — имя скрипта и файла; Plasma зависит от камеры
 (свет меняется, если увести камеру и вернуть: доказано замером, нужна сетка точек, привязанная к миру); режимы вида сцены; заставка;

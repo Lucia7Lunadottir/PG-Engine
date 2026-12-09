@@ -1,0 +1,62 @@
+using System.Threading.Channels;
+using Stride.Core.Diagnostics;
+using Stride.Core.Mathematics;
+using Stride.Rendering;
+using StrideProfiler = Stride.Core.Diagnostics.Profiler;
+
+namespace PG.Rendering;
+
+/// <summary>
+/// Сколько видеокарта тратит на каждую часть кадра. Свои части Stride размечает сам (тени, непрозрачное, прозрачное,
+/// эффекты), наши — через <see cref="Measure"/>. Видеокарта отвечает с опозданием на пару кадров: для средних это не важно.
+/// Пока профайлер закрыт, ничего не меряется и не стоит.
+/// </summary>
+public sealed class GpuParts
+{
+    public const string Prefix = "gpu/";
+
+    public static readonly ProfilingKey Plasma = new("PG.Plasma"), Grass = new("PG.Grass"), Particles = new("PG.Particles"), Vfx = new("PG.Vfx"),
+        Occlusion = new("PG.Occlusion"), Culling = new("PG.Culling"), Mirrors = new("PG.Mirrors"), Upscale = new("PG.Upscale"),
+        Gizmos = new("PG.Gizmos");
+
+    /// <summary>
+    /// Что показывать: замеры Stride вложены друг в друга (кадр → рендерер → тени), поэтому берём только конечные части —
+    /// их сумма не считает ничего дважды. total — весь кадр видеокарты, для вывода «упор в видеокарту или в процессор».
+    /// </summary>
+    private static readonly Dictionary<string, string> Shown = new()
+    {
+        ["GraphicsCompositor"] = "total", ["ShadowMapRenderer"] = "shadows", ["Compositing.Opaque"] = "opaque",
+        ["Compositing.Transparent"] = "transparent", ["Compositing.MSAA Resolve"] = "msaa", ["PostProcessingEffects"] = "post",
+        ["PG.Plasma"] = "plasma", ["PG.Grass"] = "grass", ["PG.Particles"] = "particles", ["PG.Vfx"] = "vfx", ["PG.Occlusion"] = "occlusion",
+        ["PG.Culling"] = "culling", ["PG.Mirrors"] = "mirrors", ["PG.Upscale"] = "upscale", ["PG.Gizmos"] = "gizmos",
+    };
+
+    private ChannelReader<ProfilingEvent>? events;
+
+    public bool On => events is not null;
+
+    /// <summary>Замерить часть кадра на видеокарте: using (GpuParts.Measure(context, GpuParts.Grass)) { … }.</summary>
+    public static QueryManager.Scope Measure(RenderDrawContext context, ProfilingKey key) => context.QueryManager.BeginProfile(Color4.White, key);
+
+    public void Turn(bool on)
+    {
+        if (on == On) return;
+        if (on)
+        {
+            StrideProfiler.EnableAll();
+            events = StrideProfiler.Subscribe();
+            return;
+        }
+        StrideProfiler.Unsubscribe(events!);
+        StrideProfiler.DisableAll();
+        events = null;
+    }
+
+    /// <summary>Пришедшие замеры видеокарты — в профайлер: «gpu/grass», «gpu/shadows», «gpu/total»…</summary>
+    public void Collect(Action<string, double> add)
+    {
+        if (events is null) return;
+        while (events.TryRead(out var e))
+            if (e.IsGPUEvent() && e.Type == ProfilingMessageType.End && Shown.TryGetValue(e.Key.Name, out var name)) add(Prefix + name, e.ElapsedTime.TotalMilliseconds);
+    }
+}
