@@ -173,7 +173,7 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
             if (!view.Records.IsActive(id) || view.Find(id) is not { } entity) continue;
             entity.Transform.UpdateWorldMatrix();
             var world = entity.Transform.WorldMatrix.ToNumerics();
-            if (record.Components.TryGetValue("Sky", out var above)) sky = SkyOf(new ComponentReader(above));
+            if (record.Components.TryGetValue("Sky", out var above)) sky = SkyOf(new ComponentReader(above), assets.Find);
             if (record.Components.TryGetValue("Light", out var lamp)) lamps.Add(LampOf(new ComponentReader(lamp), world));
             if (record.Components.TryGetValue("Terrain", out var land) && lands.GridOf(entity) is { } grid) AddLand(grid, new ComponentReader(land), world, to);
             if (!record.Components.TryGetValue("MeshRenderer", out var mesh)) continue;
@@ -188,8 +188,13 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
         return new Vector3(c.R, c.G, c.B);
     }
 
-    private static Func<Vector3, Vector3> SkyOf(ComponentReader c)
+    private static Func<Vector3, Vector3> SkyOf(ComponentReader c, Func<string, string?> find)
     {
+        if (PG.Rendering.Views.SkyPicture.Of(c, find) is { } picture)          // небо картинкой: свет — из неё
+        {
+            float strength = Math.Max(0, c.Float("Intensity", 1)) * SkyView.LightPower;
+            return way => picture.Sample(way) * strength;
+        }
         Vector3 top = Linear(c.Color("TopColor", new(.25f, .5f, .9f))), horizon = Linear(c.Color("HorizonColor", new(.8f, .88f, .95f))), ground = Linear(c.Color("GroundColor", new(.4f, .4f, .4f)));
         float power = Math.Max(0, c.Float("Intensity", 1)) * SkyView.LightPower;
         return way => power * (way.Y >= 0 ? Vector3.Lerp(horizon, top, MathF.Pow(way.Y, .55f)) : Vector3.Lerp(horizon, ground, MathF.Min(1, -way.Y * 6)));

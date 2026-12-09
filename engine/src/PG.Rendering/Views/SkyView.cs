@@ -7,10 +7,11 @@ using Stride.Rendering.Lights;
 
 namespace PG.Rendering.Views;
 
-/// <summary>Небо: плавный переход цветов и рассеянный свет от него.</summary>
-public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog) : IComponentView
+/// <summary>Небо: плавный переход цветов или картинка (<see cref="SkyPicture"/>) и рассеянный свет от него. find — полный путь файла проекта.</summary>
+public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog, Func<string, string?> find) : IComponentView
 {
     private BackgroundComponent? shown;
+    private Texture? picture;
     private (Vector3 Top, Vector3 Horizon, Vector3 Ground) colors;
     private float brightness;
     private bool listening;
@@ -35,9 +36,13 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog
             var linear = new Color3(c.X, c.Y, c.Z).ToLinear();
             return new System.Numerics.Vector3(linear.R, linear.G, linear.B) * power;
         }
-        light.ShowSky(Bright(top), Bright(horizon), Bright(ground));
-        var average = (top + horizon * 2 + ground) / 4;
-        (colors, brightness) = ((top, horizon, ground), power * 1.4f);
+        var image = SkyPicture.Of(c, find);
+        if (image is null) light.ShowSky(Bright(top), Bright(horizon), Bright(ground));
+        else light.ShowSky(image.Bands.Top * power, image.Bands.Horizon * power, image.Bands.Ground * power);       // свет — из самой картинки
+        picture = image?.Cube(device);
+        var bands = image?.Bands;
+        var average = bands is { } b ? Gamma((b.Top + b.Horizon * 2 + b.Ground) / 4) : (top + horizon * 2 + ground) / 4;
+        (colors, brightness) = ((top, horizon, ground), image is null ? power * 1.4f : power);
         entity.Add(shown = new BackgroundComponent());
         Fogged();
         if (!listening) fog.Changed += Fogged;
@@ -54,7 +59,7 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog
     {
         if (shown is null) return;
         if (fog.Sky is { } c) (shown.Texture, shown.Intensity) = (Picture((c, c, c)), 1);
-        else (shown.Texture, shown.Intensity) = (Picture(colors), brightness);
+        else (shown.Texture, shown.Intensity) = (picture ?? Picture(colors), brightness);
     }
 
     private Texture Picture((Vector3 Top, Vector3 Horizon, Vector3 Ground) key)
@@ -81,7 +86,7 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog
             pixels[face] = new Color[FaceSize * FaceSize];
             for (int y = 0; y < FaceSize; y++)
             for (int x = 0; x < FaceSize; x++)
-                pixels[face][y * FaceSize + x] = At(Direction(face, x, y).Y, top, horizon, ground);
+                pixels[face][y * FaceSize + x] = At(Direction(face, x, y, FaceSize).Y, top, horizon, ground);
             handles[face] = System.Runtime.InteropServices.GCHandle.Alloc(pixels[face], System.Runtime.InteropServices.GCHandleType.Pinned);
             faces[face] = new DataBox(handles[face].AddrOfPinnedObject(), FaceSize * 4, FaceSize * FaceSize * 4);
         }
@@ -103,14 +108,18 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog
         return new Color(c.X, c.Y, c.Z, 1f);
     }
 
-    private static Vector3 Direction(int face, int x, int y)
+    /// <summary>Свет окружения считается в цвете экрана, как у градиента.</summary>
+    private static Vector3 Gamma(System.Numerics.Vector3 linear) => new(MathF.Pow(linear.X, 1 / 2.2f), MathF.Pow(linear.Y, 1 / 2.2f), MathF.Pow(linear.Z, 1 / 2.2f));
+
+    /// <summary>Куда смотрит точка (x, y) стороны face кубической текстуры: стороны +X, −X, +Y, −Y, +Z, −Z, как у видеокарты.</summary>
+    public static System.Numerics.Vector3 Direction(int face, int x, int y, int size)
     {
-        float u = (x + .5f) / FaceSize * 2 - 1, v = 1 - (y + .5f) / FaceSize * 2;
-        return Vector3.Normalize(face switch
+        float u = (x + .5f) / size * 2 - 1, v = 1 - (y + .5f) / size * 2;
+        return System.Numerics.Vector3.Normalize(face switch
         {
-            0 => new Vector3(1, v, -u), 1 => new Vector3(-1, v, u),
-            2 => new Vector3(u, 1, -v), 3 => new Vector3(u, -1, v),
-            4 => new Vector3(u, v, 1), _ => new Vector3(-u, v, -1),
+            0 => new System.Numerics.Vector3(1, v, -u), 1 => new System.Numerics.Vector3(-1, v, u),
+            2 => new System.Numerics.Vector3(u, 1, -v), 3 => new System.Numerics.Vector3(u, -1, v),
+            4 => new System.Numerics.Vector3(u, v, 1), _ => new System.Numerics.Vector3(-u, v, -1),
         });
     }
 }

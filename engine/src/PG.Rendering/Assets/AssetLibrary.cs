@@ -183,6 +183,9 @@ public sealed class AssetLibrary
         return cut < 0 ? list?.FirstOrDefault() : list?.FirstOrDefault(c => c.Name == name[(cut + 1)..]);
     }
 
+    /// <summary>Полный путь файла проекта; null — нет такого.</summary>
+    public string? Find(string name) => files.Find(name);
+
     /// <summary>Картинка; null — не выбрана или не читается.</summary>
     public Texture? Picture(string name) => textures.Get(name);
 

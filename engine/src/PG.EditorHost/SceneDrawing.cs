@@ -60,7 +60,7 @@ public sealed class SceneDrawing
             Particles,
             Effects,
             baked,
-            new SkyView(device, probes, fog),
+            new SkyView(device, probes, fog, assets.Find),
         ]);
         Particles.Find = id => View.Find(id);
         faces = new SceneFaces(View);
