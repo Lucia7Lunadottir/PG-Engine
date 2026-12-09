@@ -1,5 +1,8 @@
+using System.Numerics;
 using System.Reflection;
 using System.Text.Json;
+using PG.Pages;
+using PG.UIElements;
 
 namespace PG.Editor;
 
@@ -11,11 +14,28 @@ public sealed class ExtensionHost
 {
     private const BindingFlags Any = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 
-    /// <summary>Открытое окно или дополнение в «Свойствах».</summary>
-    private sealed class View(VisualElement root, object owner)
+    /// <summary>
+    /// Открытое окно или дополнение в «Свойствах»: страница с корнем окна. Раскладывает её тот же движок интерфейса, что и игру;
+    /// редактор только рисует готовый список и присылает мышь и клавиши.
+    /// </summary>
+    private sealed class View
     {
-        public readonly VisualElement Root = root;
-        public readonly object Owner = owner;
+        public readonly VisualElement Root;
+        public readonly object Owner;
+        public readonly UiDocument Document;
+        public Vector2 Size;
+        public string Shown = "";
+        public DateTime Last = DateTime.UtcNow;
+
+        public View(VisualElement root, object owner, IExtensionPainter painter)
+        {
+            (Root, Owner) = (root, owner);
+            var page = HtmlReader.Read($"<style>{EditorStyle.Css}</style>", _ => null);
+            root.AddToClassList("pg-window");
+            page.Root.Add(root.Node);
+            Document = new UiDocument(page, painter.Measure);
+        }
+
         public string Title => Owner is EditorWindow { titleContent: { Length: > 0 } title } ? title : Owner.GetType().Name;
     }
 
@@ -23,9 +43,11 @@ public sealed class ExtensionHost
     private readonly Dictionary<string, Type> editors = [];
     private readonly Dictionary<string, View> views = [];
 
-    public ExtensionHost(Assembly extensions, Bridge bridge, string folder)
+    private readonly IExtensionPainter painter;
+
+    public ExtensionHost(Assembly extensions, Bridge bridge, string folder, IExtensionPainter painter)
     {
-        (Bridge, Folder, Current) = (bridge, folder, this);
+        (Bridge, Folder, Current, this.painter) = (bridge, folder, this, painter);
         foreach (var type in TypesOf(extensions))
         {
             foreach (var method in type.GetMethods(Any))
@@ -88,12 +110,8 @@ public sealed class ExtensionHost
             case "inspect":
                 OpenInspector(Text("view"), Text("component"), Text("target"));
                 break;
-            case "event":
-                if (views.TryGetValue(Text("view"), out var view))
-                {
-                    int id = m.GetProperty("element").GetInt32();
-                    view.Root.All().FirstOrDefault(e => e.Id == id && e.enabledSelf)?.Receive(m.GetProperty("value"));
-                }
+            case "size" or "mouse" or "leave" or "wheel" or "text" or "key" or "tick" or "theme":
+                if (views.TryGetValue(Text("view"), out var view)) Input(view, m);
                 break;
             case "selection":
                 Selection.Changed();
@@ -109,9 +127,40 @@ public sealed class ExtensionHost
         }
     }
 
+    /// <summary>Мышь, клавиши и размер окна — в страницу, как в игре.</summary>
+    private static void Input(View view, JsonElement m)
+    {
+        float Number(string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : 0;
+        var at = new Vector2(Number("x"), Number("y"));
+        switch (m.GetProperty("type").GetString())
+        {
+            case "size":
+                view.Size = new Vector2(Number("width"), Number("height"));
+                break;
+            case "theme":                               // цвета темы редактора: переменные CSS окна
+                foreach (var color in m.GetProperty("colors").EnumerateObject()) view.Document.Root.SetStyle("--" + color.Name, color.Value.GetString() ?? "");
+                break;
+            case "mouse":
+                view.Document.Mouse(at, m.GetProperty("held").GetBoolean());
+                break;
+            case "leave":
+                view.Document.Mouse(null, false);
+                break;
+            case "wheel":
+                view.Document.Wheel(at, Number("notches"));
+                break;
+            case "text":
+                view.Document.Type(m.GetProperty("text").GetString() ?? "");
+                break;
+            case "key":
+                view.Document.Key(m.GetProperty("key").GetString() ?? "");
+                break;
+        }
+    }
+
     private static void Refresh(View view)
     {
-        foreach (var element in view.Root.All()) element.Refresh();
+        Bindings.Refresh();
         (view.Owner as EditorWindow)?.OnHierarchyChange();
         (view.Owner as ComponentEditor)?.OnHierarchyChange();
     }
@@ -126,7 +175,7 @@ public sealed class ExtensionHost
         {
             var window = (EditorWindow)Activator.CreateInstance(type)!;
             window.titleContent = title;
-            views[name] = view = new View(window.rootVisualElement, window);
+            views[name] = view = new View(window.rootVisualElement, window, painter);
             Build(view, window.CreateGUI);
         }
         Bridge.Send(new { type = "show", view = name, title = view.Title });
@@ -145,7 +194,7 @@ public sealed class ExtensionHost
         if (!editors.TryGetValue(component, out var type)) return;
         var editor = (ComponentEditor)Activator.CreateInstance(type)!;
         editor.target = new SceneObject(target);
-        var view = views[name] = new View(new VisualElement(), editor);
+        var view = views[name] = new View(new VisualElement(), editor, painter);
         Build(view, () => view.Root.Add(editor.CreateInspectorGUI()));
     }
 
@@ -153,7 +202,7 @@ public sealed class ExtensionHost
     private void Build(View view, Action build)
     {
         if (Try(build) is not { } problem) return;
-        view.Root.Add(new HelpBox(problem.Message));
+        view.Root.Add(new HelpBox(problem.Message, HelpBoxMessageType.Error));
         Tell(problem);
     }
 
@@ -162,14 +211,21 @@ public sealed class ExtensionHost
         if (Try(action) is { } problem) Tell(problem);
     }
 
-    /// <summary>После каждого события: отправить окна, в которых что-то изменилось.</summary>
+    /// <summary>После каждого события: разложить окна и отправить те, что выглядят иначе. Плавные переходы идут по "tick".</summary>
     private void Flush()
     {
         foreach (var (name, view) in views)
         {
-            if (!view.Root.Dirty) continue;
-            view.Root.Dirty = false;
-            Bridge.Send(new { type = "tree", view = name, title = view.Title, root = view.Root.ToTree() });
+            if (view.Size.X < 1 || view.Size.Y < 1) continue;
+            var now = DateTime.UtcNow;
+            float delta = (float)Math.Min(.1, (now - view.Last).TotalSeconds);
+            view.Last = now;
+            var draws = view.Document.Draw(view.Size, delta);
+            var text = JsonSerializer.Serialize(draws.Select(painter.Show));
+            if (text == view.Shown) continue;
+            view.Shown = text;
+            using var json = JsonDocument.Parse(text);
+            Bridge.Send(new { type = "draws", view = name, title = view.Title, draws = json.RootElement.Clone(), typing = view.Document.Typing });
         }
     }
 

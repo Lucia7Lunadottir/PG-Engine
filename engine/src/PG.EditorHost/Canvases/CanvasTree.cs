@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using PG.Pages;
+using PG.UI;
 
 namespace PG.EditorHost;
 
@@ -188,7 +189,7 @@ public sealed class CanvasTree
         return p.Text is { } text ? Words(s, text, p.Image is null ? shadow : null) : s with { Color = Vector4.One };
     }
 
-    private static UiStyle Picture(UiStyle s, in PG.Image i, Vector3 tint)
+    private static UiStyle Picture(UiStyle s, in PG.UI.Image i, Vector3 tint)
     {
         float part = i.Type == ImageType.Filled ? Math.Clamp(i.FillAmount, 0, 1) : 1;
         return s with
@@ -198,7 +199,7 @@ public sealed class CanvasTree
         };
     }
 
-    private static UiStyle Words(UiStyle s, in PG.Text t, UiShadow? shadow) => s with
+    private static UiStyle Words(UiStyle s, in PG.UI.Text t, UiShadow? shadow) => s with
     {
         Color = Paint(t.Color, t.Alpha), FontSize = Math.Clamp(t.FontSize, 1, 400), Font = t.Font ?? "", Bold = t.Bold, Italic = t.Italic, Spacing = t.Spacing, LineHeight = Math.Clamp(t.LineHeight, .5f, 5), NoWrap = !t.Wrap, BestFit = t.BestFit,
         TextAlign = t.Align.ToString().ToLowerInvariant(), TextHeight = (int)t.Vertical / 2f, TextShadow = shadow,

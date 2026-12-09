@@ -1,7 +1,7 @@
 using System.Numerics;
 using PG.Core;
 
-namespace PG;
+namespace PG.UI;
 
 /// <summary>Кнопка. Цвета умножаются на цвет картинки. В «Свойствах» называется Button.</summary>
 public struct UiButton : IComponent

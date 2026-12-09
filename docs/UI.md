@@ -1,6 +1,6 @@
 # Интерфейс игры
 
-Два способа, можно вместе.
+Три способа, можно вместе. Внутри это один и тот же интерфейс: страницы, холсты и элементы UI Toolkit — узлы одного дерева.
 
 ## 1. Холст, как UGUI
 
@@ -19,6 +19,8 @@
 - `CanvasGroup`: прозрачность и блокировка сразу для всех детей.
 
 ```csharp
+using PG.UI;                                        // компоненты холста, как UnityEngine.UI
+
 public partial struct Menu : IComponent
 {
     public ObjectLink Panel, Health;
@@ -34,6 +36,58 @@ public partial struct Menu : IComponent
     }
 }
 ```
+
+## UI Toolkit в C#, как в Unity
+
+`using PG.UIElements;` — те же имена, что `UnityEngine.UIElements`. Объекту нужен компонент **UiDocument**; страницу можно не выбирать —
+тогда она пустая, и её собирают из кода. У холста (Canvas) `rootVisualElement` тоже есть.
+
+```csharp
+using PG.UIElements;
+
+public partial struct MainMenu : IComponent
+{
+    bool built;
+
+    void Update()
+    {
+        if (built || ObjectLink.Find("Menu").UIDocument.rootVisualElement is not { } root) return;
+        built = true;
+        var play = new Button(StartGame) { name = "play", text = "Играть" };
+        play.style.width = 300;
+        play.style.backgroundColor = Color.red;
+        play.AddToClassList("menu-button");                 // стиль из CSS/USS страницы
+        play.RegisterCallback<PointerEnterEvent>(_ => play.style.backgroundColor = Color.blue);
+        root.Add(play);
+
+        var volume = new Slider("Громкость", 0, 1) { value = .8f };
+        volume.RegisterValueChangedCallback(e => Audio.Volume = e.newValue);
+        root.Add(volume);
+    }
+
+    static void StartGame() => Scenes.Load("Level1");
+}
+```
+
+| Элементы | `VisualElement`, `Label`, `Button`, `Toggle`, `Slider`, `SliderInt`, `TextField`, `DropdownField`, `ProgressBar`, `Image`, `ScrollView`, `Foldout`, `HelpBox` |
+|---|---|
+| Дерево | `Add`, `Insert`, `Remove`, `RemoveAt`, `Clear`, `RemoveFromHierarchy`, `parent`, `childCount`, `this[i]`, `BringToFront` |
+| Поиск | `Q<Button>("play")`, `Q(className: "card")`, `Query<Button>().ToList()` |
+| Классы | `AddToClassList`, `RemoveFromClassList`, `EnableInClassList`, `ClassListContains` |
+| Стиль | `style.width = 200`, `style.width = Length.Percent(50)`, `style.flexDirection = FlexDirection.Row`, `style.display = DisplayStyle.None`, `style.unityTextAlign = TextAnchor.MiddleCenter`, … и `style.Set("box-shadow", …)` для остального CSS |
+| События | `RegisterCallback<ClickEvent>`, `PointerEnterEvent`, `PointerLeaveEvent`, `RegisterValueChangedCallback` (ChangeEvent), `button.clicked += …` |
+| Поля | `value`, `SetValueWithoutNotify`, `label`, `SetEnabled(false)` |
+
+Готовые элементы страницы и холста находятся так же: `root.Q<Button>("play")` на HTML-кнопке `<button id="play">`.
+
+**UXML и USS из Unity — как есть.** Положи `.uxml` и `.uss` в проект (папки те же, что были в Unity) и выбери `.uxml` в UiDocument.
+Получатся те же элементы, что из кода, — `root.Q<Button>("play")` находит кнопку из UXML. Понимает `<Style src>`, `<Template>` и `<Instance>`,
+атрибуты `name class style text label value tooltip enabled`, в USS — селекторы по типу (`Button {}`), `:root`, `:hover`,
+`-unity-font-style`, `-unity-text-align`, `-unity-font-definition` (шрифт ищется по имени файла), пути `project://database/Assets/…`.
+Чего не понял — пишет в консоль. Код: `engine/src/PG.Ui/UIElements/` (`UxmlReader.cs`, `UssReader.cs`).
+
+**Имена как в Unity:** элементы UI Toolkit — `PG.UIElements`; компоненты холста (Image, Text, Slider…) — `PG.UI`, как `UnityEngine.UI`.
+Кнопка ввода (Held, Pressed) называется `ButtonControl`, как в Input System.
 
 ## 2. HTML и CSS
 

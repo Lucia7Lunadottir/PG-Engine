@@ -79,6 +79,9 @@ public readonly struct ObjectLink
     /// <summary>Свет объекта: <c>self.Light.Intensity = 3;</c></summary>
     public LightLink Light => LightLink.Of(this);
 
+    /// <summary>Интерфейс объекта, как UIDocument в Unity: <c>link.UIDocument.rootVisualElement.Q&lt;Button&gt;("play")</c>.</summary>
+    public UIDocument UIDocument => new(this);
+
     /// <summary>Timeline объекта (компонент Director): <c>self.Director.Play();</c></summary>
     public DirectorLink Director => DirectorLink.Of(this);
 }

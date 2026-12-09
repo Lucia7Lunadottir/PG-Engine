@@ -89,4 +89,7 @@ public struct Color : IEquatable<Color>
     public override readonly bool Equals(object? obj) => obj is Color c && Equals(c);
     public override readonly int GetHashCode() => HashCode.Combine(r, g, b, a);
     public override readonly string ToString() => string.Create(CultureInfo.InvariantCulture, $"RGBA({r:0.###}, {g:0.###}, {b:0.###}, {a:0.###})");
+
+    /// <summary>Цвет в стиле интерфейса: <c>button.style.backgroundColor = Color.red</c>.</summary>
+    public static implicit operator UIElements.StyleColor(Color c) => new(new Vector4(c.r, c.g, c.b, c.a));
 }

@@ -1,4 +1,5 @@
 using PG.Core;
+using PG.UI;
 
 namespace PG.EditorHost;
 
@@ -8,10 +9,10 @@ public record struct CanvasParts
     public bool Active, Mask, Scroll, HasButton, Interactable, IsOn, Password;
     public RectTransform Rect;
     public CanvasGroup? Group;
-    public PG.Image? Image;
-    public PG.Text? Text;
-    public PG.Shadow? Shadow;
-    public PG.Outline? Outline;
+    public PG.UI.Image? Image;
+    public PG.UI.Text? Text;
+    public PG.UI.Shadow? Shadow;
+    public PG.UI.Outline? Outline;
     public LayoutGroup? Layout;
     public ContentSizeFitter? Fitter;
     public LayoutElement? Element;
@@ -38,9 +39,9 @@ public record struct CanvasParts
         T? Part<T>(string name, Func<ComponentReader, T> read) where T : struct => Find(name) is { } c ? read(c) : null;
         var p = Empty with
         {
-            Active = record.Active, Rect = Part(nameof(RectTransform), RectTransform.Read) ?? RectTransform.Read(default), Group = Part(nameof(CanvasGroup), CanvasGroup.Read), Image = Part(nameof(PG.Image), PG.Image.Read),
-            Text = Part(nameof(PG.Text), PG.Text.Read), Shadow = Part(nameof(PG.Shadow), PG.Shadow.Read), Outline = Part(nameof(PG.Outline), PG.Outline.Read), Fitter = Part(nameof(ContentSizeFitter), ContentSizeFitter.Read),
-            Element = Part(nameof(LayoutElement), LayoutElement.Read), Mask = Find(nameof(PG.Mask)) is not null, Scroll = Find(nameof(ScrollRect)) is not null,
+            Active = record.Active, Rect = Part(nameof(RectTransform), RectTransform.Read) ?? RectTransform.Read(default), Group = Part(nameof(CanvasGroup), CanvasGroup.Read), Image = Part(nameof(PG.UI.Image), PG.UI.Image.Read),
+            Text = Part(nameof(PG.UI.Text), PG.UI.Text.Read), Shadow = Part(nameof(PG.UI.Shadow), PG.UI.Shadow.Read), Outline = Part(nameof(PG.UI.Outline), PG.UI.Outline.Read), Fitter = Part(nameof(ContentSizeFitter), ContentSizeFitter.Read),
+            Element = Part(nameof(LayoutElement), LayoutElement.Read), Mask = Find(nameof(PG.UI.Mask)) is not null, Scroll = Find(nameof(ScrollRect)) is not null,
             Layout = Part(CanvasComponents.Horizontal, c => LayoutGroup.Read(c, GroupKind.Row)) ?? Part(CanvasComponents.Vertical, c => LayoutGroup.Read(c, GroupKind.Column)) ?? Part(CanvasComponents.Grid, c => LayoutGroup.Read(c, GroupKind.Grid)),
         };
         if (Part(nameof(LocalizeText), LocalizeText.Read) is { } words) p.Use(words);
@@ -59,8 +60,8 @@ public record struct CanvasParts
         string Link(string component, string field) => record.Components.TryGetValue(component, out var json) ? new ComponentReader(json).Text(field, "") : "";
         var p = Empty with
         {
-            Active = e.Enabled, Rect = Part<RectTransform>(e) ?? default, Group = Part<CanvasGroup>(e), Image = Part<PG.Image>(e), Text = Part<PG.Text>(e), Shadow = Part<PG.Shadow>(e), Outline = Part<PG.Outline>(e),
-            Layout = Part<LayoutGroup>(e), Fitter = Part<ContentSizeFitter>(e), Element = Part<LayoutElement>(e), Mask = e.HasComponent<PG.Mask>(), Scroll = e.HasComponent<ScrollRect>(),
+            Active = e.Enabled, Rect = Part<RectTransform>(e) ?? default, Group = Part<CanvasGroup>(e), Image = Part<PG.UI.Image>(e), Text = Part<PG.UI.Text>(e), Shadow = Part<PG.UI.Shadow>(e), Outline = Part<PG.UI.Outline>(e),
+            Layout = Part<LayoutGroup>(e), Fitter = Part<ContentSizeFitter>(e), Element = Part<LayoutElement>(e), Mask = e.HasComponent<PG.UI.Mask>(), Scroll = e.HasComponent<ScrollRect>(),
         };
         if (e.HasComponent<LocalizeText>()) p.Use(e.GetComponent<LocalizeText>());
         if (e.HasComponent<LocalizeImage>() && p.Image is { } image) p.Image = image with { Sprite = Localization.FileFor(image.Sprite) };

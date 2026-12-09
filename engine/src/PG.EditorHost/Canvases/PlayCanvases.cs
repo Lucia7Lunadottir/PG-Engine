@@ -4,6 +4,7 @@ using System.Text.Json;
 using PG.Core;
 using PG.Pages;
 using PG.Rendering;
+using PG.UI;
 
 namespace PG.EditorHost;
 
@@ -15,6 +16,9 @@ public sealed class PlayCanvases(World world, SceneView view, IUiMeasure measure
 
     /// <summary>Холсты от нижнего к верхнему.</summary>
     public IEnumerable<(UiDocument Document, int Order)> All => trees.Values.Select(t => (t.Document, OrderOf(t.Root)));
+
+    /// <summary>Корень холста, если этот объект — холст.</summary>
+    public UiElement? RootOf(string id) => trees.TryGetValue(id, out var tree) ? tree.Document.Root : null;
 
     private int OrderOf(string id) => world.Find(id) is { IsNull: false } e && e.HasComponent<Canvas>() ? e.GetComponent<Canvas>().Order : 0;
 

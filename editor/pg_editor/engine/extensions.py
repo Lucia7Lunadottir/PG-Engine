@@ -40,8 +40,10 @@ ENGINE = """<Project>
   <!-- Где лежит движок на этом компьютере. Переписывается при каждой сборке. -->
   <ItemGroup>
     <Using Include="PG.Editor" />
+    <Using Include="PG.UIElements" />
     <Using Include="System.Numerics" />
     <Reference Include="{folder}/PG.Editor.dll" Private="false" />
+    <Reference Include="{folder}/PG.Ui.dll" Private="false" />
   </ItemGroup>
 </Project>
 """

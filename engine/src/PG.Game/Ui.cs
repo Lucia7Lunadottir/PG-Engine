@@ -11,6 +11,9 @@ public interface IUiPages
 
     /// <summary>Мышь над кнопкой или панелью.</summary>
     bool MouseOver { get; }
+
+    /// <summary>Корень страницы (UiDocument) или холста (Canvas) этого объекта; null — у объекта их нет.</summary>
+    UiElement? RootOf(string objectId);
 }
 
 /// <summary>

@@ -1,7 +1,7 @@
 using System.Numerics;
 using PG.Core;
 
-namespace PG;
+namespace PG.UI;
 
 /// <summary>Место элемента интерфейса внутри родителя, как RectTransform в Unity. Ось Y вверх, якоря от нижнего левого угла.</summary>
 public record struct RectTransform : IComponent

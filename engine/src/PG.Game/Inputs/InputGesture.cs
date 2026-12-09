@@ -18,12 +18,12 @@ internal abstract class InputGesture
     }
 
     /// <summary>b уже знает, нажата ли кнопка; held — сколько её держали, и в кадре отпускания тоже.</summary>
-    public abstract void Step(ref Button b, float held, float delta);
+    public abstract void Step(ref ButtonControl b, float held, float delta);
 }
 
 internal sealed class PressGesture : InputGesture
 {
-    public override void Step(ref Button b, float held, float delta) =>
+    public override void Step(ref ButtonControl b, float held, float delta) =>
         (b.Started, b.Performed, b.Canceled, b.Progress) = (b.Pressed, b.Pressed, b.Released, b.Held ? 1 : 0);
 }
 
@@ -31,7 +31,7 @@ internal sealed class HoldGesture(float time) : InputGesture
 {
     private bool done;
 
-    public override void Step(ref Button b, float held, float delta)
+    public override void Step(ref ButtonControl b, float held, float delta)
     {
         if (b.Pressed) done = false;
         b.Started = b.Pressed;
@@ -44,7 +44,7 @@ internal sealed class HoldGesture(float time) : InputGesture
 
 internal sealed class TapGesture(float time) : InputGesture
 {
-    public override void Step(ref Button b, float held, float delta)
+    public override void Step(ref ButtonControl b, float held, float delta)
     {
         b.Started = b.Pressed;
         b.Performed = b.Released && held <= time;
@@ -57,7 +57,7 @@ internal sealed class MultiTapGesture(float gap, int count) : InputGesture
     private int taps;
     private float since;
 
-    public override void Step(ref Button b, float held, float delta)
+    public override void Step(ref ButtonControl b, float held, float delta)
     {
         since += delta;
         if (taps > 0 && since > gap)

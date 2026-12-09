@@ -38,7 +38,7 @@ public struct JumpController : IHeroPart
         UltraJumpDuration = c.Float("UltraJumpDuration", .53f);
     }
 
-    internal void Update(Button jump, in CharacterBody body, in Transform t, ref Movement movement, ref GravityCharacter gravity, ref CharacterController controller, float delta)
+    internal void Update(ButtonControl jump, in CharacterBody body, in Transform t, ref Movement movement, ref GravityCharacter gravity, ref CharacterController controller, float delta)
     {
         (held, age) = (held + delta, age + delta);
         if (IsJumping && controller.IsGrounded && age > LeaveTime) Land(ref movement);

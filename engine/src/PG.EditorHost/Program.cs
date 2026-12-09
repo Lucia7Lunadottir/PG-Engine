@@ -34,7 +34,7 @@ static GameCode Engine()
     Characters.AddTo(code);
     Animators.AddTo(code);
     AudioComponents.AddTo(code);
-    CanvasComponents.AddTo(code);
+    PG.UI.CanvasComponents.AddTo(code);
     NavComponents.AddTo(code);
     LanguageComponents.AddTo(code);
     Particles.AddTo(code);
@@ -51,7 +51,8 @@ switch (args)
         return 0;
     case ["--editor", var path, var folder]:
         Console.SetOut(new ConsoleToEditor(answers));       // Console.WriteLine расширения — в «Консоль»
-        new PG.Editor.ExtensionHost(PG.Editor.ExtensionHost.Load(path), new PG.Editor.Bridge(Console.In, answers), Path.GetFullPath(folder)).Run();
+        new PG.Editor.ExtensionHost(PG.Editor.ExtensionHost.Load(path), new PG.Editor.Bridge(Console.In, answers), Path.GetFullPath(folder),
+            new PG.EditorHost.PageServer.ExtensionPainter(Path.GetFullPath(folder))).Run();
         return 0;
     case ["--pages"]:
         PageServer.Run(Console.In, answers);

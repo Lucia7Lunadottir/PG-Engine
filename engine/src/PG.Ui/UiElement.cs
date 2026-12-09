@@ -62,7 +62,24 @@ public sealed class UiElement(string tag)
         }
     }
 
-    public bool Hovered { get; internal set; }
+    /// <summary>Мышь над ним. Меняется — событие HoverChanged (PointerEnterEvent и PointerLeaveEvent у VisualElement).</summary>
+    public bool Hovered
+    {
+        get => hovered;
+        internal set
+        {
+            if (hovered == value) return;
+            hovered = value;
+            HoverChanged?.Invoke(value);
+        }
+    }
+
+    private bool hovered;
+
+    public event Action<bool>? HoverChanged;
+
+    /// <summary>Обёртка UI Toolkit (PG.UIElements.VisualElement) этого узла; null — её ещё не спрашивали.</summary>
+    public object? Owner { get; set; }
     public bool Pressed { get; internal set; }
 
     /// <summary>Выбран с геймпада или клавиатуры; в поле ввода — в него печатают.</summary>

@@ -4,6 +4,10 @@
 
 Всё событийное, как UI Toolkit: окно строится **один раз**, дальше живёт событиями.
 
+**Элементы — те же, что в игре** (`PG.UIElements`, как `UnityEngine.UIElements`; подключены сами). Раскладывает и рисует их тот же
+движок интерфейса, что и игру: стили, классы и USS работают одинаково. Редактор только показывает готовую картинку
+и отдаёт ей мышь и клавиши. Цвета берутся из темы редактора (переменные `--text`, `--accent`, `--field`… — `PG.Editor/EditorStyle.cs`).
+
 ## Первое окно
 
 1. **Вид → Новое расширение на C#.** Появится `Editor/MyWindow.cs` с примером.
@@ -53,19 +57,20 @@ public class LightTools : ComponentEditor
 
 | Элемент | Что это |
 |---|---|
-| `Label`, `HelpBox`, `Separator`, `ProgressBar` | надпись, подсказка, черта, полоска |
+| `Label`, `HelpBox`, `Separator`, `ProgressBar`, `Image` | надпись, подсказка, черта, полоска, картинка |
 | `Button` | `button.clicked += …` |
 | `Toggle`, `TextField`, `IntegerField`, `FloatField` | галочка, текст, числа |
 | `Slider`, `SliderInt` | ползунки |
 | `Vector3Field`, `ColorField` | вектор, цвет |
 | `DropdownField`, `EnumField<T>` | выпадающие списки |
 | `ObjectField`, `AssetField` | объект сцены, файл проекта |
-| `VisualElement`, `Row`, `Foldout` | столбик, ряд, сворачиваемый раздел |
+| `VisualElement`, `Row`, `Foldout`, `ScrollView` | столбик, ряд, сворачиваемый раздел, прокрутка |
 
 У каждого поля: `value`, `SetValueWithoutNotify`, `RegisterValueChangedCallback(e => … e.newValue)`, `BindProperty`.
 
-У каждого элемента: `Add`, `Remove`, `Clear`, `Q<T>("имя")`, `SetEnabled`, `tooltip` и `style`
-(`flexDirection`, `display`, `flexGrow`, `backgroundColor`, `color`, `fontSize`, `bold`, `width`, `height`, `borderRadius`, `padding`).
+У каждого элемента — всё из `UI.md` («UI Toolkit в C#»): `Add`, `Q<T>("имя")`, `AddToClassList`, `RegisterCallback<ClickEvent>`, `SetEnabled`,
+`tooltip` и `style` (`width`, `flexDirection`, `backgroundColor`, `unityFontStyleAndWeight`, …; любое другое CSS — `style.Set(…)`).
+`ObjectField`, `AssetField`, `Separator`, `Row`, `BindProperty` — только в редакторе (`PG.Editor`).
 
 ## События
 
@@ -102,5 +107,5 @@ if (EditorDialog.Ask("Удалить все сферы?"))
 
 - `Update` каждый кадр и рисование в окне сцены.
 - Компонентов твоей игры как типов: к полям обращаются по имени, `"Chaser", "Speed"`.
-- UXML: есть только свой простой `.pgpanel` (`PANELS.md`); его кнопка умеет звать пункт меню: `run="menu path='Мои/Лес'"`.
+- Загрузить UXML в окно расширения из кода (в игре UXML уже читается). Есть свой простой `.pgpanel` (`PANELS.md`).
 - После пересборки окна закрываются.

@@ -13,7 +13,7 @@ internal sealed class InputAction(string map, InputGesture gesture, List<InputBi
     public string Map { get; } = map;
     public IReadOnlyList<InputBinding> Bindings { get; } = bindings;
     public Vector2 Value { get; private set; }
-    public Button Button { get; private set; }
+    public ButtonControl Button { get; private set; }
 
     /// <summary>Настройки сменили на ходу: зажатая кнопка не нажимается второй раз.</summary>
     public void Continue(InputAction old) => (Value, Button, waitRelease) = (old.Value, old.Button with { Pressed = false, Released = false }, old.waitRelease);
@@ -32,7 +32,7 @@ internal sealed class InputAction(string map, InputGesture gesture, List<InputBi
 
         bool held = Value.Length() >= PressPoint, before = Button.Held;
         float time = before ? Button.Time + delta : 0f;
-        var b = new Button { Held = held, Pressed = held && !before, Released = !held && before, Time = held ? time : 0f };
+        var b = new ButtonControl { Held = held, Pressed = held && !before, Released = !held && before, Time = held ? time : 0f };
         gesture.Step(ref b, time, delta);
         if (!on) b.Performed = false;           // меню открыли посреди жеста
         Button = b;

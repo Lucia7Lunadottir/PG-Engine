@@ -272,6 +272,8 @@ def test_picture_dropped_becomes_image(page, tmp_path):
 
 # --- игра ---------------------------------------------------------------------------------------------
 CODE = """
+using PG.UI;                    // компоненты холста, как UnityEngine.UI
+
 public partial struct Menu7 : IComponent
 {
     public ObjectLink Panel, Bar;

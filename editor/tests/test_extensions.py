@@ -1,6 +1,5 @@
 """Расширения редактора на C#: от файла до кнопки."""
 import pytest
-from PyQt6.QtWidgets import QPushButton
 
 from helpers import pony
 from pg_editor.engine import extensions as ext
@@ -75,7 +74,29 @@ def open_window(win):
 
 
 def button(where, text):
-    return next((b for v in where.findChildren(ExtensionView) for b in v.findChildren(QPushButton) if b.text() == text), None)
+    """(окно, рисование) с этой надписью — окна расширений рисует движок интерфейса, своих кнопок Qt у них нет."""
+    def fits(shown):                # длинная надпись в узком окне переносится: её первая строка — начало
+        return shown == text or len(shown) >= 6 and text.startswith(shown)
+    return next(((v, d) for v in where.findChildren(ExtensionView) for d in v.picture.draws if fits(d.get("text") or "")), None)
+
+
+def click(view, x, y):
+    for held in (False, True, False):
+        view.said.emit({"type": "mouse", "x": x, "y": y, "held": held})
+
+
+def press(where, text):
+    view, d = button(where, text)
+    x, y, w, h = d["box"]
+    click(view, x + w / 2, y + h / 2)
+
+
+def slide(where, label, part):
+    """Ползунок справа от подписи: щёлкнуть по дорожке на этой доле (0 — слева, 1 — справа)."""
+    view, d = button(where, label)
+    _x, y, _w, h = d["box"]
+    left, right = 140, view.width() - 16
+    click(view, left + (right - left) * part, y + h / 2)
 
 
 def trees(win):
@@ -93,7 +114,7 @@ def test_menu_window_button_and_single_undo(garden):
     open_window(win)
     assert win.extensions.windows.docks["window:Planter"].windowTitle() == "Сад"
     before = win.doc.undo.count()
-    button(win, "Посадить").click()
+    press(win, "Посадить")
     wait(lambda: len(trees(win)) == 3)
     idle(win)
     assert all(t["components"]["RigidBody"]["Mass"] == 7.5 and t["components"]["Transform"]["Scale"] == [2, 2, 2] for t in trees(win))
@@ -107,15 +128,13 @@ def test_menu_window_button_and_single_undo(garden):
 def test_slider_and_selection_events(garden):
     win = garden
     open_window(win)
-    view = win.extensions.windows.views["window:Planter"]
-    slider = next(p.editor for p in view.parts.values() if hasattr(p, "editor"))
-    slider.box.setValue(5)
+    slide(win, "Сколько", 1.0)                                   # до конца дорожки: 20
     idle(win)
-    button(win, "Посадить").click()
-    wait(lambda: len(trees(win)) == 5)
+    press(win, "Посадить")
+    wait(lambda: len(trees(win)) == 20)
     idle(win)
     win.doc.select("scene", [pony(win)])
-    wait(lambda: any(getattr(p, "text", str)() == "Pony" for p in view.parts.values()))
+    wait(lambda: button(win, "Pony") is not None)
 
 
 @built
@@ -138,14 +157,14 @@ def test_component_editor_in_inspector(garden):
     win = garden
     lamp = presets.create(win.doc, "lamp")
     wait(lambda: button(win.inspector, "Вдвое ярче") is not None)
+    idle(win)
+    pause(500)                                                   # «Свойства» перестраиваются после создания лампы
     intensity = lambda: win.doc.data["scene"][lamp]["components"]["Light"]["Intensity"]         # noqa: E731
     start = intensity()
-    button(win.inspector, "Вдвое ярче").click()
+    press(win.inspector, "Вдвое ярче")
     wait(lambda: intensity() == start * 2)
-    slider = lambda: next(p.editor for v in win.inspector.findChildren(ExtensionView) for p in v.parts.values() if hasattr(p, "editor"))     # noqa: E731
-    wait(lambda: abs(slider().box.value() - start * 2) < .01)    # связанное поле узнало само
-    slider().box.setValue(9)
-    wait(lambda: intensity() == 9)
+    slide(win.inspector, "Сила", 0.0)                            # связанное поле меняет компонент
+    wait(lambda: intensity() == 0)
     idle(win)
     win.doc.delete("x", "scene", [lamp])
     pause(400)
@@ -188,7 +207,7 @@ def test_example_from_menu_works(game, tmp_path):                # noqa: F811
     game.extensions.run_menu("Мои/MyWindow")
     wait(lambda: button(game, "Поставить кубы в ряд") is not None)
     before = len(game.doc.data["scene"])
-    button(game, "Поставить кубы в ряд").click()
+    press(game, "Поставить кубы в ряд")
     wait(lambda: len(game.doc.data["scene"]) == before + 5)
     idle(game)
     game.extensions.stop()

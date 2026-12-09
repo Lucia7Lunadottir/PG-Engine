@@ -1,7 +1,7 @@
 using System.Numerics;
 using PG.Core;
 
-namespace PG;
+namespace PG.UI;
 
 public enum GroupKind { Row, Column, Grid }
 

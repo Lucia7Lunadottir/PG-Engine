@@ -1,7 +1,7 @@
 """Что расширения показывают на экране: меню, окна и дополнения к «Свойствам»."""
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QKeySequence
-from PyQt6.QtWidgets import QDockWidget, QMenu, QScrollArea
+from PyQt6.QtWidgets import QDockWidget, QMenu
 
 from ..kit import tr
 from ..panels.extensions.view import ExtensionView
@@ -55,9 +55,9 @@ class ExtensionWindows(QObject):
         where.addAction(action)
 
     # --- окна ------------------------------------------------------------------------------------------
-    def _new_view(self, name):
-        view = ExtensionView(self)
-        view.acted.connect(lambda element, value: self.said.emit({"type": "event", "view": name, "element": element, "value": value}))
+    def _new_view(self, name, fit=False):
+        view = ExtensionView(fit)
+        view.said.connect(lambda message: self.said.emit({**message, "view": name}))
         self.views[name] = view
         return view
 
@@ -68,13 +68,10 @@ class ExtensionWindows(QObject):
     def show(self, message):
         name = message["view"]
         if name not in self.docks:
-            dock, area = QDockWidget(message["title"], self.window), QScrollArea()
+            dock = QDockWidget(message["title"], self.window)
             dock.setObjectName(name)
-            area.setWidgetResizable(True)
             view = self._new_view(name)
-            view.column.setContentsMargins(10, 10, 10, 10)
-            area.setWidget(view)
-            dock.setWidget(area)
+            dock.setWidget(view)
             self.window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
             self.window.tabifyDockWidget(self.window.docks["inspector"], dock)
             dock.closed = lambda: self._closed(name)
@@ -82,6 +79,7 @@ class ExtensionWindows(QObject):
             self.docks[name] = dock
         self.docks[name].show()
         self.docks[name].raise_()
+        self.views[name].start()
 
     def eventFilter(self, watched, event):
         if event.type() == event.Type.Close and hasattr(watched, "closed"):
@@ -105,7 +103,7 @@ class ExtensionWindows(QObject):
     def update(self, message):
         view = self.views.get(message["view"])
         if view is not None:
-            view.show_tree(message["root"])
+            view.show_draws(message["draws"])
             if message["view"] in self.docks:
                 self.docks[message["view"]].setWindowTitle(message["title"])
 
@@ -116,9 +114,10 @@ class ExtensionWindows(QObject):
             return None
         self.number += 1
         name = f"inspector:{self.number}"
-        view = self._new_view(name)
+        view = self._new_view(name, fit=True)
         view.destroyed.connect(lambda: self._forget(name))
         self.said.emit({"type": "inspect", "view": name, "component": component, "target": item_id})
+        view.start()
         return view
 
     def _forget(self, name):

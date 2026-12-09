@@ -7,7 +7,7 @@ from . import layout
 from .document import write_file
 
 FILE, FORMAT = "Input.pginput", 1
-TYPES = {"Button": ("Button", "Button"), "Axis": ("float", "Axis"), "Vector2": ("Vector2", "Vector")}   # тип -> (тип C#, чтение)
+TYPES = {"Button": ("ButtonControl", "Button"), "Axis": ("float", "Axis"), "Vector2": ("Vector2", "Vector")}   # тип -> (тип C#, чтение)
 GESTURES = {"Press": None, "Hold": .4, "Tap": .2, "MultiTap": .3}     # жест -> сколько секунд
 FIRST_MAP = "Game"
 RESERVED = {"Device", "Read"}

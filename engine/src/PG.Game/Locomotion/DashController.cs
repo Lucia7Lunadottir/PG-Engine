@@ -18,7 +18,7 @@ public struct DashController : IHeroPart
         DashCooldown = c.Float("DashCooldown", .1f);
     }
 
-    internal void Update(Button dash, in CharacterBody body, in Transform t, ref CharacterController controller, float delta)
+    internal void Update(ButtonControl dash, in CharacterBody body, in Transform t, ref CharacterController controller, float delta)
     {
         (left, wait) = (left - delta, wait - delta);
         if (dash.Performed && wait <= 0) (left, wait) = (DashDuration, Math.Max(DashDuration, DashCooldown));

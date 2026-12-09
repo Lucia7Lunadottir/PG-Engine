@@ -1,7 +1,7 @@
 namespace PG;
 
 /// <summary>Кнопка.</summary>
-public struct Button
+public struct ButtonControl
 {
     /// <summary>Нажата сейчас.</summary>
     public bool Held;

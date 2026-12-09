@@ -7,7 +7,7 @@ namespace PG.Game.Tests;
 public struct TestInput : IGameInput<TestInput>
 {
     public Vector2 Move;
-    public Button Jump;
+    public ButtonControl Jump;
 
     public static TestInput Read(InputActions a) => new() { Move = a.Vector("Move"), Jump = a.Button("Jump") };
 }

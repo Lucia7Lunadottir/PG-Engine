@@ -1,7 +1,7 @@
 using System.Numerics;
 using PG.Core;
 
-namespace PG;
+namespace PG.UI;
 
 /// <summary>Simple — растянуть; Sliced — углы не растягиваются (рамка); Filled — видна только часть (полоса здоровья).</summary>
 public enum ImageType { Simple, Sliced, Filled }

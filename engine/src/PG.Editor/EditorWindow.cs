@@ -1,3 +1,5 @@
+using PG.UIElements;
+
 namespace PG.Editor;
 
 /// <summary>Своё окно редактора, как EditorWindow в Unity с UI Toolkit.</summary>

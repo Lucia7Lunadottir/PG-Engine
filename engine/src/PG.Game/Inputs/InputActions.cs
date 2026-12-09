@@ -32,7 +32,7 @@ public sealed class InputActions
 
     public float Axis(string action) => Vector(action).X;
 
-    public Button Button(string action) => actions.TryGetValue(action, out var a) ? a.Button : default;
+    public ButtonControl Button(string action) => actions.TryGetValue(action, out var a) ? a.Button : default;
 
     /// <summary>Чем вызвать действие на устройстве, которым играют: «Space», «A», «✕».</summary>
     public string Label(string action)

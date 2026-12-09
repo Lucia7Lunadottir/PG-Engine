@@ -38,7 +38,7 @@ def test_default_file_and_code(project, tmp_path):              # noqa: F811
     win = project
     assert [a["name"] for a in model.ordered(win.doc.data["input"])][:3] == ["Move", "Look", "Jump"]
     code = (tmp_path / ".pg/GameInput.g.cs").read_text()
-    assert "public Vector2 Move;" in code and "public Button Jump;" in code
+    assert "public Vector2 Move;" in code and "public ButtonControl Jump;" in code
     win.input_editor.add()
     assert win.isWindowModified()
     win.workspace.save()

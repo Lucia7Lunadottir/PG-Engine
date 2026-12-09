@@ -57,14 +57,20 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
 
     private UiDocument? Open(string id, string file)
     {
-        if (file.Length == 0) return null;
-        if (Read(file) is not { } html)
+        // без файла — пустая страница: её собирают из кода (rootVisualElement), как UIDocument без UXML в Unity
+        var html = file.Length > 0 ? Read(file) : "";
+        if (html is null)
         {
             if (told.Add(file)) missing(file);
             return null;
         }
         var folder = Path.GetDirectoryName(file) ?? "";
-        var page = HtmlReader.Read(html, name => Read(Near(folder, name)) ?? Read(name));
+        Func<string, string?> near = name => Read(Near(folder, name)) ?? Read(name);
+        // UXML Unity — те же элементы UI Toolkit (PG.UIElements), стили — USS
+        var lost = new List<string>();
+        var page = file.EndsWith(".uxml", StringComparison.OrdinalIgnoreCase) ? PG.UIElements.UxmlReader.Read(html, near, lost) : HtmlReader.Read(html, near);
+        if (lost.Count > 0 && told.Add(file + "?"))        // в консоль редактора предупреждением, как Debug.LogWarning
+            Console.WriteLine($"[Warning] {file}: не понято — {string.Join(", ", lost.Distinct())}");
         foreach (var e in page.Root.Everyone().Where(e => e.Tag == "img"))
             if (assets.Picture(Near(folder, e.Get("src"))) is not null) e.Set("src", Near(folder, e.Get("src")));
         foreach (var (family, font) in page.Fonts) fonts.Add(family, Near(folder, font));
@@ -214,6 +220,9 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         box.SetStyle("opacity", Math.Clamp(alpha, 0, 1).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
         box.SetStyle("display", alpha > 0 && text.Length > 0 ? "flex" : "none");
     }
+
+    public UiElement? RootOf(string objectId) =>
+        pages.TryGetValue(objectId, out var page) ? page.Document.Root : canvases.RootOf(objectId);
 
     public UiElement? Find(string selector) => Documents.Select(d => d.Root.Find(selector)).FirstOrDefault(e => e is not null);
 

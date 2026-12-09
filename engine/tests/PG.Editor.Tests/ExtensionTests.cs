@@ -1,5 +1,7 @@
 using System.Numerics;
 using System.Text.Json;
+using PG.Pages;
+using PG.UIElements;
 using Xunit;
 
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
@@ -21,11 +23,13 @@ public static class Tools
 public sealed class Counter : EditorWindow
 {
     public static int Built, Destroyed;
+    public static Counter? Last;
     private int count;
 
     public override void CreateGUI()
     {
         Built++;
+        Last = this;
         var label = new Label("Нажато: 0") { name = "count" };
         var row = new Row();
         var more = new Button(() => label.text = $"Нажато: {++count}") { text = "Ещё" };
@@ -33,10 +37,12 @@ public sealed class Counter : EditorWindow
         speed.RegisterValueChangedCallback(e => label.text = $"{e.previousValue} → {e.newValue}");
         var crash = new Button { text = "Упасть" };
         crash.clicked += () => throw new InvalidOperationException("бум");
-        var grow = new Button(() => rootVisualElement.Add(new HelpBox("новое"))) { text = "Добавить" };
+        var grow = new Button(() => rootVisualElement.Add(new HelpBox("новое", HelpBoxMessageType.Info))) { text = "Добавить" };
+        var name = new TextField("Имя") { name = "name" };
+        name.style.height = 30;
         row.Add(more);
         row.Add(crash);
-        foreach (var element in new VisualElement[] { label, row, speed, grow }) rootVisualElement.Add(element);
+        foreach (var element in new VisualElement[] { label, row, speed, grow, name }) rootVisualElement.Add(element);
     }
 
     public override void OnSelectionChange() => rootVisualElement.Q<Label>("count")!.text = "выделили";
@@ -55,9 +61,11 @@ public sealed class Broken : EditorWindow
 [CustomEditor("Chaser")]
 public sealed class ChaserEditor : ComponentEditor
 {
+    public static FloatField? Last;
+
     public override VisualElement CreateInspectorGUI()
     {
-        var speed = new FloatField("Быстро");
+        var speed = Last = new FloatField("Быстро");
         speed.BindProperty(target, "Chaser", "Speed");
         return speed;
     }
@@ -65,41 +73,54 @@ public sealed class ChaserEditor : ComponentEditor
 
 public sealed class ExtensionTests
 {
+    /// <summary>Шрифт в тестах: каждая буква — половина размера. Рисование — только место и текст.</summary>
+    private sealed class Painter : IExtensionPainter
+    {
+        private sealed class Ruler : IUiMeasure
+        {
+            public float Advance(char letter, float size, bool bold, string font) => size / 2;
+
+            public Vector2 Picture(string name) => default;
+        }
+
+        public IUiMeasure Measure { get; } = new Ruler();
+
+        public object Show(UiDraw d) => new { box = new[] { d.Box.X, d.Box.Y, d.Box.Width, d.Box.Height }, text = d.Text };
+    }
+
     /// <summary>Редактор на бумажке: его сообщения и ответы записаны заранее.</summary>
     private static List<JsonElement> Talk(params object[] messages)
     {
         var input = new StringReader(string.Join('\n', messages.Select(m => JsonSerializer.Serialize(m))));
         var output = new StringWriter();
-        new ExtensionHost(typeof(Tools).Assembly, new Bridge(input, output), "/project").Run();
+        new ExtensionHost(typeof(Tools).Assembly, new Bridge(input, output), "/project", new Painter()).Run();
         return output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => JsonDocument.Parse(l).RootElement).ToList();
     }
 
     private static IEnumerable<JsonElement> Of(List<JsonElement> all, string type) => all.Where(m => m.GetProperty("type").GetString() == type);
 
-    private static IEnumerable<JsonElement> Flat(JsonElement e) => e.GetProperty("children").EnumerateArray().SelectMany(Flat).Prepend(e);
-
-    private static List<string> Labels(JsonElement tree) =>
-        Flat(tree.GetProperty("root")).Where(e => e.TryGetProperty("label", out _)).Select(e => e.GetProperty("label").GetString()!).ToList();
+    /// <summary>Все надписи последней присланной картинки окна.</summary>
+    private static List<string> Texts(JsonElement draws) =>
+        [.. draws.GetProperty("draws").EnumerateArray().Select(d => d.GetProperty("text").GetString() ?? "").Where(t => t.Length > 0)];
 
     private const string View = "window:PG.Editor.Tests.Counter";
 
-    /// <summary>Открыть окно в живом разговоре и нажимать на элементы по их надписи.</summary>
-    private static List<JsonElement> Press(params (string Label, object Value)[] presses)
-    {
-        var talk = new Conversation();
-        talk.Say(new { type = "menu", path = "Мои/Окно" });
-        foreach (var (label, value) in presses) talk.Say(new { type = "event", view = View, element = talk.IdOf(label), value });
-        return talk.All;
-    }
-
+    /// <summary>Окно в живом разговоре: открыть, задать размер, нажимать мышью на элементы.</summary>
     private sealed class Conversation
     {
         public readonly List<JsonElement> All = [];
         private readonly Queue<string> input = new();
         private readonly ExtensionHost host;
-        private JsonElement tree;
 
-        public Conversation() => host = new ExtensionHost(typeof(Tools).Assembly, new Bridge(new Reader(input), new Writer(this)), "/project");
+        public Conversation() => host = new ExtensionHost(typeof(Tools).Assembly, new Bridge(new Reader(input), new Writer(this)), "/project", new Painter());
+
+        public static Conversation Window()
+        {
+            var talk = new Conversation();
+            talk.Say(new { type = "menu", path = "Мои/Окно" });
+            talk.Say(new { type = "size", view = View, width = 400, height = 600 });
+            return talk;
+        }
 
         public void Say(object message)
         {
@@ -107,14 +128,20 @@ public sealed class ExtensionTests
             host.Run();
         }
 
-        public int IdOf(string label) => Flat(tree.GetProperty("root")).First(e => e.TryGetProperty("label", out var l) && l.GetString() == label).GetProperty("id").GetInt32();
-
-        private void Heard(string line)
+        /// <summary>Подвести мышь, нажать и отпустить посередине элемента.</summary>
+        public void Click(VisualElement e, string view = View)
         {
-            var message = JsonDocument.Parse(line).RootElement;
-            All.Add(message);
-            if (message.GetProperty("type").GetString() == "tree") tree = message;
+            float x = e.layout.x + e.layout.width / 2, y = e.layout.y + e.layout.height / 2;
+            Say(new { type = "mouse", view, x, y, held = false });
+            Say(new { type = "mouse", view, x, y, held = true });
+            Say(new { type = "mouse", view, x, y, held = false });
         }
+
+        public void Click(string text) => Click(Counter.Last!.rootVisualElement.Query<Button>().First(b => b.text == text));
+
+        public List<string> Shown => Texts(Of(All, "draws").Last());
+
+        private void Heard(string line) => All.Add(JsonDocument.Parse(line).RootElement);
 
         private sealed class Reader(Queue<string> lines) : TextReader
         {
@@ -146,37 +173,61 @@ public sealed class ExtensionTests
     }
 
     [Fact]
-    public void WindowIsBuiltOnceAndLivesByEvents()
+    public void WindowIsBuiltOnceAndLivesByMouse()
     {
         int built = Counter.Built;
-        var all = Press(("Ещё", true), ("Ещё", true), ("Скорость", 7.5), ("Скорость", 99));
+        var talk = Conversation.Window();
+        Assert.Contains("Нажато: 0", talk.Shown);                  // разложено тем же движком и прислано картинкой
+        talk.Click("Ещё");
+        talk.Click("Ещё");
         Assert.Equal(built + 1, Counter.Built);
-        Assert.Equal(["Нажато: 0", "Нажато: 1", "Нажато: 2", "1 → 7.5", "7.5 → 10"], Of(all, "tree").Select(t => Labels(t)[0].Replace(',', '.')));
+        Assert.Contains("Нажато: 2", talk.Shown);
+        Counter.Last!.rootVisualElement.Q<Slider>()!.value = 7.5f;   // событие поля
+        talk.Say(new { type = "tick", view = View });
+        Assert.Contains("1 → 7.5", talk.Shown.Select(s => s.Replace(',', '.')));
     }
 
     [Fact]
     public void NothingChangedNothingSent()
     {
-        var all = Press(("Ещё", true));
-        Assert.Equal(2, Of(all, "tree").Count());
-        Assert.Equal(3, Press(("Добавить", true), ("Добавить", true)).Count(m => m.GetProperty("type").GetString() == "tree"));
-        Assert.DoesNotContain(Of(Talk(new { type = "selection" }, new { type = "changed" }), "tree"), _ => true);
+        var talk = Conversation.Window();
+        int before = Of(talk.All, "draws").Count();
+        talk.Say(new { type = "tick", view = View });
+        talk.Say(new { type = "tick", view = View });
+        Assert.Equal(before, Of(talk.All, "draws").Count());
+        talk.Click("Добавить");
+        Assert.Contains("новое", talk.Shown);
+        Assert.DoesNotContain(Of(Talk(new { type = "selection" }, new { type = "changed" }), "draws"), _ => true);
     }
 
     [Fact]
     public void CrashAndNonsenseKeepWindowAlive()
     {
-        var all = Press(("Упасть", true), ("Скорость", "чепуха"), ("Ещё", true));
-        Assert.Contains(Of(all, "error"), e => e.GetProperty("text").GetString()!.Contains("бум"));
-        Assert.Equal("Нажато: 1", Labels(Of(all, "tree").Last())[0]);
-        Talk(new { type = "event", view = "нет", element = 1, value = 1 });
+        var talk = Conversation.Window();
+        talk.Click("Упасть");
+        talk.Say(new { type = "mouse", view = "нет такого", x = 1, y = 1, held = true });
+        talk.Click("Ещё");
+        Assert.Contains(Of(talk.All, "error"), e => e.GetProperty("text").GetString()!.Contains("бум"));
+        Assert.Contains("Нажато: 1", talk.Shown);
+    }
+
+    [Fact]
+    public void TypingGoesIntoTheField()
+    {
+        var talk = Conversation.Window();
+        var name = Counter.Last!.rootVisualElement.Q<TextField>("name")!;
+        talk.Click(name);
+        talk.Say(new { type = "text", view = View, text = "Пони" });
+        talk.Say(new { type = "key", view = View, key = "Backspace" });
+        Assert.Equal("Лиэри", name.value);
+        Assert.True(Of(talk.All, "draws").Last().GetProperty("typing").GetBoolean());
     }
 
     [Fact]
     public void BrokenWindowExplainsItself()
     {
-        var all = Talk(new { type = "menu", path = "Мои/Сломанное" });
-        Assert.Equal(["начало", "не построилось"], Labels(Of(all, "tree").Single()));
+        var all = Talk(new { type = "menu", path = "Мои/Сломанное" }, new { type = "size", view = "window:PG.Editor.Tests.Broken", width = 400, height = 300 });
+        Assert.Equal(["начало", "не построилось"], Texts(Of(all, "draws").Single()));
         Assert.Single(Of(all, "show"));
     }
 
@@ -184,8 +235,9 @@ public sealed class ExtensionTests
     public void SelectionEventAndClosing()
     {
         int before = Counter.Destroyed;
-        var all = Talk(new { type = "menu", path = "Мои/Окно" }, new { type = "selection" }, new { type = "menu", path = "Мои/Закрыть" }, new { type = "menu", path = "Мои/Окно" }, new { type = "close", view = View });
-        Assert.Contains(Of(all, "tree"), t => Labels(t)[0] == "выделили");
+        var all = Talk(new { type = "menu", path = "Мои/Окно" }, new { type = "size", view = View, width = 400, height = 600 }, new { type = "selection" },
+            new { type = "menu", path = "Мои/Закрыть" }, new { type = "menu", path = "Мои/Окно" }, new { type = "close", view = View });
+        Assert.Contains(Of(all, "draws"), t => Texts(t).Contains("выделили"));
         Assert.Equal(before + 2, Counter.Destroyed);
         Assert.Single(Of(all, "hide"));
     }
@@ -235,12 +287,15 @@ public sealed class ExtensionTests
         var talk = new[]
         {
             (object)new { type = "inspect", view = "i", component = "Chaser", target = "hero" }, new { type = "reply", id = 1, ok = true, result = Hero(4) },
+            new { type = "size", view = "i", width = 300, height = 200 },
             new { type = "changed" }, new { type = "reply", id = 2, ok = true, result = Hero(6) },
             new { type = "changed" }, new { type = "reply", id = 3, ok = false, error = "no entity" },
         };
         var all = Talk(talk);
-        Assert.Equal([4f, 6f], Of(all, "tree").Take(2).Select(t => Flat(t.GetProperty("root")).Last().GetProperty("value").GetSingle()));
-        Assert.False(Flat(Of(all, "tree").Last().GetProperty("root")).Last().GetProperty("enabled").GetBoolean());       // объект удалили — поле погасло
+        var shown = Of(all, "draws").Select(Texts).ToList();
+        Assert.Contains("4", shown[0]);
+        Assert.Contains(shown, t => t.Contains("6"));
+        Assert.False(ChaserEditor.Last!.enabledSelf);                // объект удалили — поле погасло
         Assert.Empty(Of(all, "error"));
     }
 

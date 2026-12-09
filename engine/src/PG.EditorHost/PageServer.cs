@@ -32,6 +32,24 @@ public static class PageServer
         }
     }
 
+    /// <summary>Окна расширений редактора: те же шрифты и тот же список рисования, что у дизайнера страниц.</summary>
+    public sealed class ExtensionPainter : PG.Editor.IExtensionPainter
+    {
+        private readonly Func<string, string?> find;
+
+        public ExtensionPainter(string project)
+        {
+            find = name => Path.Combine(project, name) is var path && File.Exists(path) ? path : null;
+            var ruler = new Ruler(find);
+            ruler.Font.Files = new UiFonts(() => project).Read;
+            Measure = ruler;
+        }
+
+        public IUiMeasure Measure { get; }
+
+        public object Show(UiDraw draw) => PageServer.Show(draw, find);
+    }
+
     public static void Run(TextReader input, TextWriter output)
     {
         while (input.ReadLine() is { } line)

@@ -92,3 +92,55 @@ def test_missing_page_is_told(page):
     play(win)
     wait(lambda: errors(win), 20000)
     assert "нет.html" in errors(win)[0]
+
+
+TOOLKIT = """
+using PG.UIElements;
+
+public partial struct Built : IComponent
+{
+    bool made;
+
+    void Update()
+    {
+        if (made || ObjectLink.Find("Menu").UIDocument.rootVisualElement is not { } root) return;
+        made = true;
+        var play = new Button(() => Console.WriteLine("BUILT CLICK")) { name = "play", text = "Играть" };
+        play.style.position = Position.Absolute;
+        play.style.left = 0;
+        play.style.top = 0;
+        play.style.width = Length.Percent(100);
+        play.style.height = Length.Percent(100);
+        play.style.backgroundColor = Color.red;
+        play.RegisterCallback<PointerEnterEvent>(_ => play.style.backgroundColor = Color.blue);
+        root.Add(play);
+        Console.WriteLine($"BUILT {root.Q<Button>("play")?.text}");
+    }
+}
+"""
+
+
+@built
+def test_interface_built_in_code_like_ui_toolkit(game, tmp_path):     # noqa: F811
+    """UiDocument без файла: скрипт собирает кнопку через rootVisualElement, мышь её подсвечивает и нажимает."""
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Built.cs").write_text(TOOLKIT)
+    game.play.build()
+    wait(lambda: not game.play.building, 60000)
+    assert not errors(game), errors(game)
+    item = presets.create(game.doc, "empty")
+    game.doc.patch("x", "scene", item, ["name"], "Menu")
+    game.doc.select("scene", [item])
+    for name in ("UiDocument", "Built"):
+        game.inspector.add_component(name)
+    view = game.game_view
+    play(game)
+    wait(lambda: any("BUILT Играть" in x for _l, x in game.lines), 20000)
+    wait(lambda: view.image is not None and color(view, .5, .5).red() > 200, 20000)
+    mouse(view, QEvent.Type.MouseMove, .5, .5)
+    wait(lambda: color(view, .5, .5).blue() > 200, 15000)        # PointerEnterEvent перекрасил
+    for kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+        mouse(view, kind, .5, .5)
+        pause(200)
+    wait(lambda: any("BUILT CLICK" in x for _l, x in game.lines), 15000)
+    assert not errors(game), errors(game)
