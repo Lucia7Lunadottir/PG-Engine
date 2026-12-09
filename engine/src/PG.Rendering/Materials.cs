@@ -104,7 +104,15 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
     public Material Create(MaterialLook look)
     {
         if (cache.TryGetValue(look, out var found)) return found;
-        if (look.Graph is { } graph && shaders is not null) graph.Register(shaders);
+        if (look.Graph is { } graph && shaders is not null)
+        {
+            graph.Register(shaders);
+            if (graph.Problems(shaders) is { Count: > 0 } problems)      // ошибка в шейдере кодом: обычный материал и строка в консоли
+            {
+                foreach (var problem in problems) Console.WriteLine($"[Error] {problem}");
+                return cache[look] = Create(look with { Graph = null, Color = new Stride.Core.Mathematics.Color3(1, 0, 1) });
+            }
+        }
         var material = cache[look] = Material.New(device, new MaterialDescriptor { Attributes = Describe(look) });
         foreach (var pass in material.Passes)
         {

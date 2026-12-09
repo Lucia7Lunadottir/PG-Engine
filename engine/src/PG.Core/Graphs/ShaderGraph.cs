@@ -21,6 +21,16 @@ public sealed record ShaderGraph(string Id, IReadOnlyDictionary<string, string> 
     /// <summary>Файл прежнего формата: в нём сила свечения 0 при подведённом проводе значила «как есть».</summary>
     public bool Old { get; init; }
 
+    /// <summary>Шейдер кодом (.pgsl): его файл. Пусто — граф.</summary>
+    public string File { get; init; } = "";
+
+    /// <summary>Шейдер кодом: строка файла = CodeLines[вход] + строка собранного шейдера. Чтобы ошибку назвать по-человечески.</summary>
+    public IReadOnlyDictionary<string, int> CodeLines { get; init; } = new Dictionary<string, int>();
+
+    /// <summary>Ошибка сборщика шейдеров → «Lava.pgsl:7: …».</summary>
+    public string Explain(string port, string error) => System.Text.RegularExpressions.Regex.Replace(error, @"\S*\.sdsl\((\d+),\d+\):\s*(?:SDSL\d+:\s*)?",
+        m => $"{File}:{int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) + CodeLines.GetValueOrDefault(port)}: ");
+
     public const int Format = 2;
 
     /// <summary>Сдвиг вершин: волны, ветер. Считается раньше остального, в другом месте видеокарты.</summary>

@@ -14,6 +14,7 @@ public sealed class ShaderSources
 {
     private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.FlattenHierarchy;
     private readonly ShaderSourceManager? manager;
+    private readonly EffectCompiler? compiler;
 
     public ShaderSources(EffectSystem effects)
     {
@@ -22,6 +23,7 @@ public sealed class ShaderSources
             compiler = Get(compiler, "Compiler");
         if (compiler is EffectCompiler real)
         {
+            this.compiler = real;
             var loader = typeof(EffectCompiler).GetMethod("GetFileShaderLoader", Any)?.Invoke(real, null);
             manager = loader is null ? null : Get(loader, "SourceManager") as ShaderSourceManager;
         }
@@ -40,6 +42,28 @@ public sealed class ShaderSources
     }
 
     public void Add(string name, string source) => manager?.AddShaderSource(name, source, $"{name}.sdsl");
+
+    /// <summary>
+    /// Собирается ли шейдер name сам по себе. null — да (или проверить нечем); иначе ошибки из его файла.
+    /// Нужна для шейдеров кодом: ошибка в них ронял бы Stride посреди кадра.
+    /// </summary>
+    public string? Check(string name)
+    {
+        if (compiler is null) return null;
+        var mixin = new Stride.Shaders.ShaderMixinSource { Name = name };
+        mixin.Mixins.Add(new Stride.Shaders.ShaderClassSource(name));
+        var parameters = new CompilerParameters();
+        try
+        {
+            var log = compiler.Compile(mixin, parameters.EffectParameters, parameters, Stride.Core.Storage.ObjectId.FromBytes(System.Text.Encoding.UTF8.GetBytes(name))).WaitForResult().CompilationLog;
+            var mine = log.Messages.Where(m => m.Type >= Stride.Core.Diagnostics.LogMessageType.Error && m.Text.Contains($"{name}.sdsl(", StringComparison.Ordinal)).Select(m => m.Text).ToList();
+            return mine.Count == 0 ? null : string.Join("\n", mine);
+        }
+        catch (Exception e)              // сама проверка не должна ронять движок: не смогли — значит, не знаем
+        {
+            return e.Message.Contains($"{name}.sdsl(", StringComparison.Ordinal) ? e.Message : null;
+        }
+    }
 
     private static object? Get(object from, string name)
     {

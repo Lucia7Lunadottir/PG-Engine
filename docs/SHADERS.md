@@ -101,11 +101,65 @@ public partial struct Lamp : IComponent
 
 **Волны и ветер.** Вход `VertexOffset` двигает вершины в мире: `Time` → `Sine` → `Combine.G` → `VertexOffset`.
 
+## Шейдер кодом
+
+Правая кнопка в «Проекте» → **Новый шейдер → Кодом**. Появится `Shader.pgsl` с заготовкой; двойной щелчок
+откроет его в редакторе кода. В материале он в том же списке `Shader`, с пометкой «код».
+
+```hlsl
+// Лава: бежит и светится
+Properties
+{
+    Color Tint = #ff7a30;       // поля материала: один шейдер — много материалов
+    Float Speed = 0.4;
+    Texture Main = "lava.png";
+    Normal Bumps;               // карта нормалей
+}
+
+Options
+{
+    Style = Lit;                // Lit, Toon, Skin, Cloth, Hair, Eye, Unlit
+    Blend = Opaque;             // или Transparent
+}
+
+Surface
+{
+    float2 uv = UV + float2(Time * Speed, 0);
+    float3 lava = Main.Sample(uv).rgb * Tint;
+    Color = lava;
+    Emission = lava * (1 + Noise(uv * 6));
+    Normal = Bumps.Sample(uv);
+    Roughness = 0.8;
+}
+
+Vertex
+{
+    Offset = float3(0, sin(Time + WorldPosition.x) * 0.05, 0);     // волна
+}
+```
+
+Внутри `Surface` и `Vertex` — обычный HLSL: `float3`, `lerp`, `saturate`, `sin`, `if`, циклы. Без `return`.
+
+| | |
+|---|---|
+| Выходы `Surface` | `Color`, `Normal`, `Metallic`, `Roughness`, `Emission`, `Alpha`; что не задано — берётся из материала |
+| Выход `Vertex` | `Offset` — сдвиг вершины в мире, метры |
+| Готовое | `Time`, `UV`, `WorldPosition`, `WorldNormal`, `ViewDirection` |
+| Функции | `Noise(p)`, `Voronoi(p)`, `Checker(p)`, `Fresnel(сила)` (в `Vertex` — нет) |
+| Картинка | `Main.Sample(uv)` — цвет и альфа; у `Normal` — сразу нормаль |
+
+Ошибка в коде — объект станет розовым, а в «Консоли» строка вида `Lava.pgsl:21: Expected closing parenthesis`.
+Поправила файл, вернулась в редактор — материал обновился сам.
+
+Ограничения те же, что у графа: 64 числа и 8 картинок. Свечение кода Plasma пока не видит (у графа видит).
+
 ## Где код
 
 | Что | Файл |
 |---|---|
-| граф → код | `engine/src/PG.Core/ShaderGraph.cs` |
+| граф → код | `engine/src/PG.Core/Graphs/ShaderGraph.cs` |
+| шейдер кодом → то же | `engine/src/PG.Core/Graphs/ShaderCode.cs`, в редакторе `editor/pg_editor/core/shader_code.py` |
+| проверка и ошибки | `PG.Rendering/ShaderSources.cs` (`Check`), `GraphLook.Problems` |
 | готовые функции | `engine/src/PG.Rendering/Shaders/PgGraphBase.sdsl.txt` |
 | материал | `engine/src/PG.Rendering/Materials.cs` |
 | слоты материалов | `editor/pg_editor/core/mesh_materials.py`, в движке `AssetLibrary.PartLook` |

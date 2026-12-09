@@ -1,6 +1,7 @@
 """Движок для вкладки «Сцена»: повторяет за документом и сам поднимается после падения."""
 from PyQt6.QtCore import QTimer, pyqtSignal
 
+from .console_lines import from_scene_engine
 from .process import HOST
 from .scene_sync import SceneSync
 
@@ -17,7 +18,7 @@ class EngineLink(SceneSync):
         doc.selected.connect(lambda section: section == "scene" and self._select())
         self.frame.connect(lambda _image: setattr(self, "restarts", 0))
         self.missing.connect(lambda: self.lost.emit("engine.missing"))
-        self.printed.connect(print)
+        self.printed.connect(from_scene_engine)        # ошибки шейдеров кодом видны в консоли
         self.ended.connect(self._restart)
 
     def _reset(self):

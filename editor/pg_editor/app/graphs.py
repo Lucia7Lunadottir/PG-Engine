@@ -1,9 +1,10 @@
 """Связывает вкладки графов с их файлами: «Шейдеры» — .pgshader, «VFX» — .pgvfx."""
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtCore import QObject, Qt, pyqtSignal
+from PyQt6.QtGui import QGuiApplication
 
-from ..core import asset_meta, shader_files, vfx_files
+from ..core import asset_meta, shader_code, shader_files, vfx_files
 from ..kit import tr
 from ..panels.project.panel import free_path
 
@@ -98,7 +99,24 @@ class GraphActions(QObject):
 
 
 class ShaderActions(GraphActions):
+    """Ещё и шейдеры кодом (.pgsl): их правят в другой программе, поэтому поля перечитываются, когда возвращаешься в редактор."""
     files, words = shader_files, "shader"
+
+    def __init__(self, doc, workspace, editor, show):
+        super().__init__(doc, workspace, editor, show)
+        QGuiApplication.instance().applicationStateChanged.connect(lambda state: state == Qt.ApplicationState.ApplicationActive and self.learn_code())
+
+    def _opened(self, folder):
+        super()._opened(folder)
+        self.learn_code()
+
+    def learn_code(self):
+        if not self.workspace.project:
+            return
+        for path in self.project.rglob(f"*{shader_code.SUFFIX}"):
+            key = path.relative_to(self.project).as_posix()
+            if not any(part.startswith(".") for part in Path(key).parts):
+                shader_code.learn(self.project, key)
 
 
 class VfxActions(GraphActions):

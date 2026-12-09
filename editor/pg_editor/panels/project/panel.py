@@ -7,13 +7,13 @@ from PyQt6.QtGui import QAction, QDesktopServices
 from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QSlider, QSplitter, QStackedWidget,
                              QToolButton, QTreeView, QVBoxLayout, QWidget)
 
-from ...core import schema
 from ...kit import call, tr
 from ...widgets.file_icons import FileIcons
 from ...widgets.icons import on_theme, set_icon
 from ...widgets.thumbnails import Thumbnails
 from .drops import ProjectDrops
 from .file_ops import FileOps, free_path  # noqa: F401  free_path берут и другие части редактора
+from .new_menu import fill_new
 from .tree import FolderTree, ProjectModel
 from .views import RenameDelegate, TileView
 
@@ -24,7 +24,7 @@ SORTS = {"name": (0, Qt.SortOrder.AscendingOrder), "type": (2, Qt.SortOrder.Asce
 SERVICE = (".meta", ".pgmodel")
 CONVERTIBLE = (".blend", ".fbx", ".obj")       # превращает в .glb Blender
 # двойной щелчок по файлу: какой сигнал ProjectPanel сработает
-OPENS = {".pgscene": "open_scene", ".pgtimeline": "open_timeline", ".pgprefab": "place_prefab", ".pgshader": "open_shader", ".pgvfx": "open_vfx", ".prefab": "open_unity", ".cs": "open_script", **dict.fromkeys((".pgmat", ".pgdata"), "picked"),
+OPENS = {".pgscene": "open_scene", ".pgtimeline": "open_timeline", ".pgprefab": "place_prefab", ".pgshader": "open_shader", ".pgvfx": "open_vfx", ".prefab": "open_unity", ".cs": "open_script", ".pgsl": "open_script", **dict.fromkeys((".pgmat", ".pgdata"), "picked"),
          **dict.fromkeys((".glb", ".gltf"), "place_model"), **dict.fromkeys(CONVERTIBLE, "convert_requested"), **dict.fromkeys((".pgcontroller", ".controller"), "open_controller"),
          **dict.fromkeys((".html", ".htm"), "open_page")}
 
@@ -280,19 +280,9 @@ class ProjectPanel(QWidget):
         index, folder = view.indexAt(pos), self._folder_at(view, pos)
         path = Path(self.model.filePath(index)) if index.isValid() else folder
         menu = QMenu(self)
-        menu.addAction(str(tr("folder.new")), lambda: self.new_folder(folder))
-        menu.addAction(str(tr("material.new")), lambda: self.material_requested.emit(str(folder)))
-        menu.addAction(str(tr("shader.new")), lambda: self.shader_requested.emit(str(folder)))
-        menu.addAction(str(tr("vfx.new")), lambda: self.vfx_requested.emit(str(folder)))
-        menu.addAction(str(tr("timeline.new")), lambda: self.timeline_requested.emit(str(folder)))
-        data = menu.addMenu(str(tr("data.new")))
-        for kind in sorted(schema.DATA):
-            data.addAction(kind, lambda k=kind: self.data_requested.emit(str(folder), k))
-        if not schema.DATA:
-            data.addAction(str(tr("data.none"))).setEnabled(False)
+        fill_new(menu, self, folder)
         if path.suffix.lower() in CONVERTIBLE:
             menu.addAction(str(tr("model.convert")), lambda: self.convert_requested.emit(str(path)))
-        menu.addAction(str(tr("scripts.new")), lambda: self.script_requested.emit(str(folder)))
         if index.isValid():
             menu.addAction(str(tr("edit.rename")), lambda: view.edit(index))
         self.ops.fill_menu(menu, view, folder)

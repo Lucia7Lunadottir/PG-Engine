@@ -9,11 +9,13 @@ namespace PG.Rendering.Assets;
 public sealed class GraphFiles(ProjectFiles files)
 {
     private readonly FileCache<JsonDocument> read = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
+    private readonly FileCache<string> code = new(files, (_, path) => System.Text.Encoding.UTF8.GetString(GameFiles.ReadAllBytes(path)));
     private readonly Dictionary<string, ShaderGraph?> graphs = [], edited = [];
 
     public void Clear()
     {
         read.Clear();
+        code.Clear();
         graphs.Clear();
         edited.Clear();
     }
@@ -23,7 +25,7 @@ public sealed class GraphFiles(ProjectFiles files)
 
     public bool ForgetChanged()
     {
-        bool changed = read.ForgetChanged();
+        bool changed = read.ForgetChanged() | code.ForgetChanged();
         if (changed) graphs.Clear();
         return changed;
     }
@@ -32,9 +34,20 @@ public sealed class GraphFiles(ProjectFiles files)
     {
         if (edited.TryGetValue(name, out var now)) return now;
         if (graphs.TryGetValue(name, out var known)) return known;
+        if (name.EndsWith(ShaderCode.Suffix, StringComparison.OrdinalIgnoreCase)) return graphs[name] = Code(name);
         var file = read.Get(name)?.RootElement;
         return graphs[name] = file is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty("nodes", out var nodes) && ShaderGraph.Read(nodes) is { } graph
             ? graph with { Old = new ComponentReader(root).Float("format", 1) < ShaderGraph.Format } : null;
+    }
+
+    /// <summary>Шейдер кодом (.pgsl). Что не понято — в консоль редактора, с номером строки.</summary>
+    private ShaderGraph? Code(string name)
+    {
+        if (code.Get(name) is not { } text) return null;
+        var problems = new List<string>();
+        var graph = ShaderCode.Read(text, problems);
+        foreach (var problem in problems) Console.WriteLine($"[Warning] {name}:{problem}");
+        return graph is null ? null : graph with { File = name };
     }
 
     /// <summary>Какие картинки нужны материалу с этим графом.</summary>

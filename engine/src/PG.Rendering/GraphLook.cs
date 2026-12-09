@@ -49,6 +49,10 @@ public sealed class GraphLook(ShaderGraph graph, Vector4[] values, Texture?[] pi
 
     private string Name(string port) => $"PgGraph{graph.Id}{port}";
 
+    /// <summary>Шейдер кодом: ошибки сборки, уже со строками его файла. Граф всегда собирается — его не проверяем.</summary>
+    public List<string> Problems(ShaderSources shaders) =>
+        graph.File.Length == 0 ? [] : [.. graph.Sources.Keys.Select(port => shaders.Check(Name(port)) is { } error ? graph.Explain(port, error) : null).OfType<string>().Distinct()];
+
     public IComputeColor? Color(string port) => Has(port) ? new ComputeShaderClassColor { MixinReference = Name(port) } : null;
 
     /// <summary>Сдвиг вершин; null — граф их не трогает.</summary>

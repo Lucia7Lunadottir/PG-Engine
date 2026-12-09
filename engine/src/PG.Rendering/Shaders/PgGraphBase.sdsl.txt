@@ -133,4 +133,25 @@ shader PgGraphBase : Transformation, PositionStream4, NormalStream, Texturing
         float3 n = color.xyz * 2.0f - 1.0f;
         return float3(n.xy * strength, n.z);
     }
+
+    // Короткие имена для шейдеров кодом (.pgsl): Noise(uv * 8) и т. п.
+    stage float Noise(float2 p)
+    {
+        return PgFractal(p, 1, 0.5f, 1);
+    }
+
+    stage float Voronoi(float2 p)
+    {
+        return PgVoronoi(p, 1);
+    }
+
+    stage float Checker(float2 p)
+    {
+        return PgChecker(p);
+    }
+
+    stage float Fresnel(float power)
+    {
+        return PgFresnel(power);
+    }
 };

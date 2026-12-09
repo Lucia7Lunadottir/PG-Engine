@@ -1,4 +1,4 @@
-"""Шейдер материала одним списком: встроенные (Lit, Toon, Skin…) и шейдеры проекта (.pgshader) вместе.
+"""Шейдер материала одним списком: встроенные (Lit, Toon, Skin…) и шейдеры проекта (.pgshader — граф, .pgsl — код) вместе.
 В записи материала это два поля: Style — встроенный, Shader — файл шейдера (пусто — встроенный)."""
 from pathlib import Path
 
@@ -33,7 +33,7 @@ class MaterialShaderCard(ComponentCard):
         if not project:
             return []
         root = Path(project)
-        return sorted(p.relative_to(root).as_posix() for p in root.rglob("*.pgshader")
+        return sorted(p.relative_to(root).as_posix() for p in (*root.rglob("*.pgshader"), *root.rglob("*.pgsl"))
                       if not any(part.startswith(".") for part in p.relative_to(root).parts))
 
     def show_values(self, item):
@@ -46,7 +46,7 @@ class MaterialShaderCard(ComponentCard):
         if files or now:
             self.shader.insertSeparator(self.shader.count())
         for file in dict.fromkeys([*files, *([now] if now else [])]):
-            self.shader.addItem(Path(file).stem, file)
+            self.shader.addItem(Path(file).stem + (f"  ({tr('material.code_shader')})" if file.endswith(".pgsl") else ""), file)
         self.shader.setCurrentIndex(self.shader.findData(now if now else BUILT_IN + self.values.get("Style", "Lit")))
         self.shader.blockSignals(False)
 

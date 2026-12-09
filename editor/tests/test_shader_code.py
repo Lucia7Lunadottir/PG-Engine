@@ -1,0 +1,106 @@
+"""Шейдеры кодом: файлы .pgsl. Тот же путь, что у Shader Graph: материал → движок."""
+import json
+
+import pytest
+from PyQt6.QtGui import QColor
+
+from test_assets import CENTRE, show
+from test_engine import built, is_red, real                      # noqa: F401
+
+RED = """// просто красный
+Properties
+{
+    Color Paint = #ff0000;
+}
+
+Options { Style = Unlit; }
+
+Surface
+{
+    Color = Paint;
+}
+"""
+
+
+def code(folder, text, **own):
+    (folder / "S.pgsl").write_text(text)
+    (folder / "S.pgmat").write_text(json.dumps({"Shader": "S.pgsl", "Values": own}))
+
+
+def middle(image):
+    return QColor(image.pixel(CENTRE.toPoint()))
+
+
+@built
+def test_code_colours_the_object(real, tmp_path):                # noqa: F811
+    code(tmp_path, RED)
+    assert is_red(show(real, tmp_path, Material="S.pgmat"), CENTRE)
+    code(tmp_path, RED, Paint="#00ff00")                         # материал меняет свойство, не трогая код
+    real.refresh_files()
+    c = middle(show(real, tmp_path, Material="S.pgmat"))
+    assert c.green() > 150 and c.red() < 80, c.getRgb()
+
+
+@built
+def test_code_with_everything(real, tmp_path):                   # noqa: F811
+    """Картинка, шум, время, свечение, сдвиг вершин — всё собирается, и куб виден."""
+    from PIL import Image
+    Image.new("RGB", (8, 8), (0, 0, 255)).save(tmp_path / "blue.png")
+    code(tmp_path, """
+Properties { Texture Main = "blue.png"; Float Speed = 0.5; Normal Bumps; Color Glow = #000000; }
+Surface
+{
+    float2 uv = UV * 2 + float2(Time * Speed, 0);
+    float3 picture = Main.Sample(uv).rgb;
+    Color = picture * (0.5f + 0.5f * Noise(uv * 4));
+    Normal = Bumps.Sample(uv);
+    Roughness = 0.3;
+    Metallic = Checker(uv) * 0;
+    Emission = Glow + Fresnel(3) * 0;
+}
+Vertex { Offset = float3(0, sin(Time + WorldPosition.x) * 0.0f, 0); }
+""")
+    c = middle(show(real, tmp_path, Material="S.pgmat"))
+    assert c.blue() > c.red() + 40 and c.blue() > c.green() + 40, c.getRgb()
+
+
+@built
+@pytest.mark.parametrize("bad", ["", "Surface { Color = nonsense(; }", "Properties { Wrong }", "Surface {"])
+def test_bad_code_does_not_crash(real, tmp_path, bad):           # noqa: F811
+    code(tmp_path, bad)
+    assert middle(show(real, tmp_path, Material="S.pgmat")).isValid()
+
+
+# --- редактор ----------------------------------------------------------------------------------------
+def test_properties_become_material_fields():
+    from pg_editor.core import shader_code
+    text = shader_code.STARTER + "\n// Float Hidden = 3;\n"
+    fields = {f.name: f for f in shader_code.properties(text)}
+    assert list(fields) == ["Tint", "Speed", "Main"]
+    assert (fields["Tint"].kind, fields["Tint"].default) == ("color", "#ffffff")
+    assert (fields["Speed"].kind, fields["Speed"].default) == ("float", .2)
+    assert fields["Main"].kind == "file"
+    surface = {f.name: f for f in shader_code.surface(text)}
+    assert surface["Style"].default == "Lit" and surface["Color"].locked and not surface["Metallic"].locked
+
+
+def test_new_code_shader_from_project_menu(win, tmp_path, monkeypatch):
+    from PyQt6.QtWidgets import QMenu
+    from pg_editor.panels.project.new_menu import fill_new
+    renamed = []
+    monkeypatch.setattr(win.files, "rename", renamed.append)
+    menu = QMenu()
+    fill_new(menu, win.files, tmp_path)
+    shaders = next(a.menu() for a in menu.actions() if a.menu())
+    shaders.actions()[1].trigger()
+    made = tmp_path / "Shader.pgsl"
+    assert made.exists() and renamed == [str(made)] and "Surface" in made.read_text()
+
+
+def test_material_lists_and_shows_code_shader(win, tmp_path):
+    from pg_editor.app import graphs
+    from pg_editor.core import schema
+    win.workspace.make_project(tmp_path)
+    (tmp_path / "Lava.pgsl").write_text("Properties { Color Hot = #ff4400; }\nSurface { Color = Hot; }\n")
+    next(a for a in win.findChildren(graphs.ShaderActions)).learn_code()
+    assert [f.name for f in schema.SHADERS["Lava.pgsl"]] == ["Hot"]
