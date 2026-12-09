@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from PyQt6.QtCore import QPointF
-from PyQt6.QtGui import QVector3D
+from PyQt6.QtGui import QGuiApplication, QVector3D
 
 from pg_editor.core import component_ops, presets, ui_presets
 from pg_editor.panels.extensions.view import ExtensionView
@@ -395,4 +395,37 @@ def test_material_is_edited_right_on_the_object(game):          # noqa: F811
     (Path(win.workspace.project) / "Bad.pgmat").write_text("junk")
     win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Bad.pgmat")
     wait(lambda: "▾ Материал: Red" not in texts(win), 20000)
+    assert not errors(win), errors(win)
+
+
+@built
+def test_copy_and_paste_component_values(game):                 # noqa: F811
+    """⋮ → «Копировать» у одной лампы, «Вставить» у другой: значения перенеслись одной отменой."""
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 1000)
+    dock.show()
+    one, two = presets.create(win.doc, "lamp"), presets.create(win.doc, "lamp")
+    win.doc.patch("x", "scene", one, ["components", "Light", "Intensity"], 9.0)
+    power = lambda i: win.doc.data["scene"][i]["components"]["Light"]["Intensity"]       # noqa: E731
+
+    def menu_action(text):
+        wait(lambda: "▾ Light" in texts(win), 20000)
+        pause(300)
+        press(win, near(win, "⋮", where(win, "▾ Light")[1]))
+        wait(lambda: text in texts(win), 20000)
+        press(win, where(win, text))
+    win.doc.select("scene", [one])
+    menu_action("Копировать")
+    wait(lambda: '"Intensity"' in QGuiApplication.clipboard().text(), 20000)
+    wait(lambda: not win.extensions.busy)
+    win.doc.select("scene", [two])
+    wait(lambda: "Копировать" not in texts(win), 20000)          # другой объект — карточки заново, меню закрыто
+    count = win.doc.undo.count()
+    menu_action("Вставить")
+    wait(lambda: power(two) == 9.0, 20000)
+    wait(lambda: not win.extensions.busy)
+    assert win.doc.undo.count() == count + 1
     assert not errors(win), errors(win)

@@ -36,16 +36,34 @@ public sealed class ComponentCard : VisualElement
         actions.AddToClassList("pg-actions");
         actions.style.display = DisplayStyle.None;
         Action(actions, "Сбросить", () => target.ResetComponent(component));
+        Action(actions, "Копировать", () => target.CopyComponent(component));
+        Action(actions, "Вставить", () => target.PasteComponent(component));
         if (!fixedPart)                                 // Transform всегда первый и всегда есть
         {
             Action(actions, "Выше", () => target.MoveComponent(component, -1));
             Action(actions, "Ниже", () => target.MoveComponent(component, 1));
             Action(actions, "Убрать", () => target.RemoveComponent(component));
         }
+        bool script = Schema.GroupOf(component).Key == "scripts";
+        if (script) Action(actions, "Открыть код", () => OpenCode(component));
         body.Add(actions);                              // действия — первой строкой под заголовком
+        if (script)                                     // как в Unity: первая строка — сам скрипт, щелчок открывает код
+        {
+            var row = new Row();
+            row.AddToClassList("unity-base-field");
+            var title = new Label("Script");
+            title.AddToClassList("unity-base-field__label");
+            var file = new Button(() => OpenCode(component)) { text = $"{component}.cs", tooltip = "Открыть код" };
+            file.AddToClassList("pg-script");
+            row.Add(title);
+            row.Add(file);
+            body.Add(row);
+        }
         Add(body);
         Add(head);                                      // поверх заголовка раскрывашки: рисуется и нажимается после неё
     }
+
+    private static void OpenCode(string component) => ExtensionHost.Current.Bridge.Call("open_code", new() { ["component"] = component });
 
     private static void Action(Row into, string text, Action act)
     {

@@ -33,7 +33,7 @@ public sealed class InspectorTests
                 "Light": {"Type": "Directional", "Intensity": 2, "Range": 12, "CastShadows": true, "Target": ""}}},
              "box": {"name": "Ящик", "active": true, "folder": false, "parent": null, "components": {"Transform": {"Position": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]}}},
              "face": {"name": "Лицо", "active": true, "folder": false, "parent": null, "components": {"Transform": {"Position": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]},
-                "BlendShapes": {"Weights": {"Smile": 0.5}}}},
+                "BlendShapes": {"Weights": {"Smile": 0.5}}, "Chaser": {"Speed": 4}}},
              "ground": {"name": "Земля", "active": true, "folder": false, "parent": null, "components": {"Transform": {"Position": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]},
                 "Painter": {"Rules": [{"Layer": 2, "MinHeight": 0}]}}},
              "junk": {"name": "Мусор", "active": true, "folder": false, "parent": null, "components": {"Transform": {"Position": [0, 0, 0], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]},
@@ -75,6 +75,7 @@ public sealed class InspectorTests
                 "rename" => Rename(Id(), with.GetProperty("name").GetString()!),
                 "choices" => new[] { new[] { "Smile", "Smile" }, new[] { "Blink", "Blink" } },
                 "switch_component" or "reset_component" or "move_component" or "add_component" or "remove_component" => Component(what, Id(), with),
+                "copy_component" or "paste_component" or "open_code" => Note(what, with),
                 _ => null,
             };
             return new { type = "reply", id = call.GetProperty("id").GetInt32(), ok = true, result };
@@ -108,6 +109,12 @@ public sealed class InspectorTests
             return null;
         }
 
+        private object? Note(string what, JsonElement with)
+        {
+            Edits.Add($"{what}:{with.GetProperty("component").GetString()}");
+            return null;
+        }
+
         private object? Rename(string id, string name)
         {
             Scene[id]!["name"] = name;
@@ -129,6 +136,7 @@ public sealed class InspectorTests
     private static readonly object Schema = new
     {
         RigidBody = new object[] { new { name = "Mass", kind = "float", @default = 1 } },
+        Chaser = new object[] { new { name = "Speed", kind = "float", @default = 3 } },
         BlendShapes = new object[] { new { name = "Weights", kind = "shapes", @default = new { } } },
         Junk = new object[] { new { name = "Calls", kind = "event", @default = Array.Empty<object>() }, new { name = "Curve", kind = "ramp", @default = Array.Empty<object>() },
             new { name = "Fade", kind = "gradient", @default = Array.Empty<object>() }, new { name = "Faces", kind = "shapes", @default = new { } },
@@ -158,7 +166,7 @@ public sealed class InspectorTests
     private static (FakeEditor Editor, Inspector.InspectorWindow Window) Open()
     {
         var editor = new FakeEditor();
-        editor.Say(new { type = "schema", components = Schema, groups = new { Transform = new[] { "other", "Прочее" }, Light = new[] { "render", "Рисование" }, RigidBody = new[] { "physics", "Физика" } } });
+        editor.Say(new { type = "schema", components = Schema, groups = new { Transform = new[] { "other", "Прочее" }, Light = new[] { "render", "Рисование" }, RigidBody = new[] { "physics", "Физика" }, Chaser = new[] { "scripts", "Скрипты" } } });
         editor.Say(new { type = "open", name = "inspector", view = View });
         editor.Say(new { type = "size", view = View, width = 420, height = 900 });
         return (editor, Window(editor));
@@ -289,5 +297,21 @@ public sealed class InspectorTests
         Assert.NotNull(root.Q<Inspector.GradientField>());
         Assert.NotNull(root.Q<Inspector.ListField>());
         Assert.DoesNotContain(editor.Heard, m => m.GetProperty("type").GetString() == "error");
+    }
+
+    [Fact]
+    public void ScriptComponentShowsItsFileAndCardCopiesAndPastes()
+    {
+        var (editor, window) = Open();
+        editor.Selected = "face";
+        editor.Say(new { type = "selection" });
+        editor.Say(new { type = "changed" });
+        var chaser = window.rootVisualElement.Query<Inspector.ComponentCard>().First(c => c.Query<Button>().Any(b => b.text == "Chaser.cs"));
+        Click(chaser.Query<Button>().First(b => b.text == "Chaser.cs"));          // как в Unity: строка Script открывает код
+        Click(chaser.Query<Button>().First(b => b.text == "Копировать"));
+        Click(chaser.Query<Button>().First(b => b.text == "Вставить"));
+        Assert.Equal(["open_code:Chaser", "copy_component:Chaser", "paste_component:Chaser"], editor.Edits);
+        var shapes = window.rootVisualElement.Query<Inspector.ComponentCard>().First(c => c.Query<Inspector.ShapesField>().Any());
+        Assert.DoesNotContain(shapes.Query<Button>(), b => b.text == "Открыть код");    // встроенный компонент — кода нет
     }
 }

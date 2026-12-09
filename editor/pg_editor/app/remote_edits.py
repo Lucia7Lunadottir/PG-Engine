@@ -1,4 +1,6 @@
 """Команды пульта, которые меняют сцену. Все идут через документ: отменяются Ctrl+Z."""
+from PyQt6.QtGui import QGuiApplication
+
 from ..core import component_ops, presets, rects, scene_ops, schema
 from ..core.document import replaced
 from .remote_base import RemoteError, command, edit
@@ -121,6 +123,28 @@ class EditCommands:
         if component not in self._entity(id)["components"]:
             raise RemoteError(f"entity has no {component}")
         component_ops.move(self.doc, [id], component, int(step))
+
+    @command
+    def copy_component(self, id, component):
+        """Copy a component's values to the clipboard (as the card menu does)."""
+        if component not in self._entity(id)["components"]:
+            raise RemoteError(f"entity has no {component}")
+        QGuiApplication.clipboard().setText(component_ops.to_text(self._entity(id), component))
+
+    @edit
+    def paste_component(self, id, component):
+        """Paste values copied from the same kind of component."""
+        if component not in self._entity(id)["components"]:
+            raise RemoteError(f"entity has no {component}")
+        if values := component_ops.from_text(QGuiApplication.clipboard().text(), component):
+            component_ops.write(self.doc, [id], component, values)
+
+    @command
+    def open_code(self, component):
+        """Open the script of a component from the project's code."""
+        if not schema.is_project_component(component):
+            raise RemoteError(f"{component} is not from the project's scripts")
+        self.window.inspector.code_wanted.emit(component)
 
     @edit
     def set_active(self, id, active):

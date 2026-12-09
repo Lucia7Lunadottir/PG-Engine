@@ -133,6 +133,11 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
 
     public void SetOn(string component, bool on) => Call("switch_component", ("component", component), ("on", on));
 
+    /// <summary>Значения компонента — в буфер обмена; вставить — в такой же компонент (меню карточки).</summary>
+    public void CopyComponent(string component) => Call("copy_component", ("component", component));
+
+    public void PasteComponent(string component) => Call("paste_component", ("component", component));
+
     /// <summary>Все поля компонента — как у нового.</summary>
     public void ResetComponent(string component) => Call("reset_component", ("component", component));
 

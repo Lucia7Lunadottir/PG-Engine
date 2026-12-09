@@ -47,6 +47,7 @@ public static class EditorStyle
         .pg-event { gap: 6px }
         .pg-strip-field { gap: 6px }
         .pg-rect { gap: 6px }
+        .pg-script { flex-grow: 1; justify-content: flex-start; text-align: left; background: var(--field); border: 1px solid var(--line) }
         .pg-anchor-button { width: 56px; height: 56px; padding: 6px; flex-grow: 0 }
         .pg-rect-grid { display: flex; flex-direction: row; flex-wrap: wrap; flex-grow: 1; gap: 4px }
         .pg-rect-number { width: 48% }
