@@ -32,9 +32,30 @@ public sealed class InspectorWindow : EditorWindow
 
     public override void OnDestroy() => Schema.changed -= Rebuild;
 
-    private string Shape()
+    /// <summary>Что показывают старые «Свойства»: тот же раздел, тот же файл. Редактор без этой команды (тесты) — выделенное в сцене.</summary>
+    private static JsonElement? Inspected()
     {
-        var all = Selection.Objects;
+        try
+        {
+            var what = ExtensionHost.Current.Bridge.Call("inspected");
+            return what.ValueKind == JsonValueKind.Object ? what.Clone() : null;
+        }
+        catch (EditorException)
+        {
+            return null;
+        }
+    }
+
+    private static IReadOnlyList<SceneObject> SceneTargets(JsonElement? what) => what is { } w && w.GetProperty("kind").GetString() == "scene"
+        ? [.. w.GetProperty("ids").EnumerateArray().Select(i => new SceneObject(i.GetString()!))]
+        : what is null ? Selection.Objects : [];
+
+    private string Shape() => Shape(Inspected());
+
+    private static string Shape(JsonElement? what)
+    {
+        if (what is { } w && w.GetProperty("kind").GetString() != "scene") return w.GetRawText();      // файл или запись другого раздела
+        var all = SceneTargets(what);
         if (all.Count == 0) return "";
         try
         {
@@ -51,13 +72,35 @@ public sealed class InspectorWindow : EditorWindow
         var root = rootVisualElement;
         root.Clear();
         rows.Clear();
-        shape = Shape();
-        targets = shape.Length > 0 ? Selection.Objects : [];
+        var what = Inspected();
+        shape = Shape(what);
+        switch (what?.GetProperty("kind").GetString())
+        {
+            case "script":
+                (targets, shown) = ([], null);
+                root.Add(new ScriptPage(what.Value.GetProperty("path").GetString()!));
+                return;
+            case "sound":
+                (targets, shown) = ([], null);
+                root.Add(new SoundPage(what.Value));
+                return;
+            case "section":
+                (targets, shown) = ([], null);
+                root.Add(new SectionPage(what.Value));
+                return;
+        }
+        targets = shape.Length > 0 ? SceneTargets(what) : [];
         shown = targets.Count > 0 ? targets[^1] : null;
         if (shown is null)
         {
             root.Add(new HelpBox(EditorWords.Of("inspector.empty"), HelpBoxMessageType.Info));
             return;
+        }
+        if (targets.Count > 1)
+        {
+            var many = new Label(EditorWords.Of("inspector.many", targets.Count));
+            many.AddToClassList("pg-group");
+            root.Add(many);
         }
         root.Add(Head(targets));
         root.Add(new LayerRow(targets));
@@ -71,7 +114,8 @@ public sealed class InspectorWindow : EditorWindow
     private static IReadOnlyList<string> Common(IReadOnlyList<SceneObject> all)
     {
         var shared = all.Select(t => t.Components.ToHashSet()).Aggregate((a, b) => { a.IntersectWith(b); return a; });
-        return [.. all[^1].Components.Where(shared.Contains)];
+        bool flat = shared.Contains("RectTransform");    // у элемента интерфейса место — в RectTransform, Transform не показываем
+        return [.. all[^1].Components.Where(c => shared.Contains(c) && !(flat && c == "Transform"))];
     }
 
     /// <summary>Галочка «включён» и имя, как вверху «Свойств» в Unity. Несколько выделенных — «—», где разное; правка — всем.</summary>

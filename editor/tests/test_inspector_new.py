@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QMimeData, QPointF, Qt
 from PyQt6.QtGui import QDropEvent, QGuiApplication, QVector3D
 
-from pg_editor.core import component_ops, presets, ui_presets
+from pg_editor.core import asset_meta, component_ops, presets, ui_presets
 from pg_editor.core.mime import ENTITY
 from pg_editor.panels.extensions.view import ExtensionView
 from test_assets import blender, painted_glb               # noqa: F401
@@ -558,4 +558,46 @@ def test_drop_object_and_file_into_fields(game):               # noqa: F811
     view.said.emit({"type": "drop", "x": fx + fw / 2, "y": fy + fh / 2, "entities": [], "files": ["/etc/hostname"]})   # чужой файл не берётся
     pause(500)
     assert win.doc.data["scene"][cube]["components"]["MeshRenderer"]["Material"] == "Red.pgmat"
+    assert not errors(win), errors(win)
+
+
+@built
+def test_files_from_the_project_are_shown_too(game):           # noqa: F811
+    """Как старые «Свойства»: материал из «Проекта» — его поля (правка — в сам материал), скрипт — код и «Открыть», звук — волна и ▶."""
+    from test_sound import make_wave
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 1300)
+    dock.show()
+    home = Path(win.workspace.project)
+    (home / "Red.pgmat").write_text('{"Color": "#ff0000", "Roughness": 0.5}')
+    win.assets.open_settings(home / "Red.pgmat")
+    wait(lambda: "Red.pgmat" in texts(win) and "Roughness" in texts(win), 20000)
+    pause(300)
+    type_into(win, "Roughness", "0.25")
+    wait(lambda: win.doc.data["materials"]["Red.pgmat"]["Roughness"] == .25, 20000)
+    wait(lambda: not win.extensions.busy)
+    (home / "Mover.cs").write_text("public class Mover\\n{\\n    public float Speed = 3;\\n}\\n")
+    opened = []
+    win.inspector.script_wanted.disconnect()
+    win.inspector.script_wanted.connect(opened.append)
+    win.inspector.show_script(str(home / "Mover.cs"))
+    wait(lambda: "Mover.cs" in texts(win) and any("public float Speed" in x for x in texts(win)), 20000)
+    pause(300)
+    press(win, where(win, "Открыть код компонента"))
+    wait(lambda: opened == [str(home / "Mover.cs")], 20000)
+    heard = []                                                   # без настоящего звука на столе
+    win.sound.link.look = lambda path: win.sound.link.looked.emit({"look": str(path), "length": 2.0, "rate": 24000, "channels": 1, "peaks": [.5] * 50})
+    win.sound.link.play = lambda path, start=0.0, loop=None: (heard.append((path, start, loop)), win.sound.link.at.emit(start))
+    tone = make_wave(home / "Tone.wav")
+    win.sound.show_file(str(tone))
+    wait(lambda: "Tone.wav" in texts(win) and any("24 kHz" in x for x in texts(win)), 20000)
+    pause(300)
+    press(win, where(win, "▶"))
+    wait(lambda: heard and heard[-1][1] == 0.0, 20000)
+    wait(lambda: "■" in texts(win), 20000)                       # играет — кнопка «стоп»
+    press(win, where(win, "Своя петля"))
+    wait(lambda: asset_meta.read(tone).get("loop_end") == 2.0, 20000)
     assert not errors(win), errors(win)

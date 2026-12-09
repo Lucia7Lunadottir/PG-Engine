@@ -2,13 +2,49 @@
 якоря, материалы на объекте, слой и теги. Правки — через документ, поэтому отменяются обычным Ctrl+Z."""
 from PyQt6.QtGui import QGuiApplication
 
-from ..core import component_ops, layers, rects, schema
+from ..core import component_ops, layers, rects, schema, several
 from ..core.document import replaced
+from ..panels.inspector.sources import SOURCES
 from .remote_base import RemoteError, command, edit
 
 
 class InspectorCommands:
     """Нужны _entity и _checked из EditCommands: оба — части одного пульта (RemoteCommands)."""
+
+    @command
+    def inspected(self):
+        """What the Inspector shows now: scene objects, records of another section (material, model, data…), a script or a sound file."""
+        panel = self.window.inspector
+        kind = panel.showing[0]
+        if kind == "script":
+            return {"kind": "script", "path": panel.showing[1]}
+        if kind == "sound":
+            return {"kind": "sound", "path": panel.showing[1], "loop": panel.showing[2]}
+        section = panel.section
+        records = self.doc.data[section]
+        ids = [i for i in (panel.locked[1] if panel.locked else self.doc.selection[section]) if i in records]
+        if section == "scene":
+            return {"kind": "scene", "ids": ids}
+        groups = SOURCES[section].groups([records[i] for i in ids]) if ids else ()
+        return {"kind": "section", "section": section, "ids": ids,
+                "groups": [{"title": g.title, "path": list(g.path), "fields": schema.plain({g.title: g.fields})[g.title]} for g in groups]}
+
+    @command
+    def section_get(self, section, id):
+        """One record of a document section (a material, a model's settings, a data file…)."""
+        record = self.doc.data.get(section, {}).get(id)
+        if record is None:
+            raise RemoteError(f"no {id} in {section}")
+        return record
+
+    @edit
+    def section_set(self, section, ids, path, value, merge=None):
+        """Change one value (path inside the record) in several records of a section at once: one undo."""
+        records = self.doc.data.get(section, {})
+        missing = [i for i in ids if i not in records]
+        if missing or not ids:
+            raise RemoteError(f"no {missing} in {section}")
+        self.doc.edit(f"change {path[-1]}", section, {i: replaced(records[i], tuple(path), value) for i in ids}, ("remote", str(merge)) if merge else None)
 
     @edit
     def set_many(self, ids, component, field, value, merge=None):
@@ -23,8 +59,8 @@ class InspectorCommands:
                 raise RemoteError(f"entity {i} has no {component}")
             own = item["components"][component].get(field)
             new = value
-            if _vector(own) and _vector(last) and _vector(value) and len(own) == len(last) == len(value):
-                new = [v if v != was else mine for v, was, mine in zip(value, last, own)]
+            if several.is_vector(own) and several.is_vector(last) and several.is_vector(value) and len(own) == len(last) == len(value):
+                new = several.only_changed(last, value, own)
             changes[i] = replaced(item, ("components", component, field), new)
         self.doc.edit("agent", "scene", changes, ("remote", str(merge)) if merge else None)
 
@@ -122,7 +158,3 @@ class InspectorCommands:
         """Open the project's list of layers and tags."""
         self.window.inspector.layers_wanted.emit()
 
-
-def _vector(value):
-    """Несколько чисел (место, поворот), а не список событий."""
-    return isinstance(value, list) and bool(value) and all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in value)

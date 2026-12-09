@@ -47,6 +47,13 @@ public static class EditorStyle
         .pg-event { gap: 6px }
         .pg-strip-field { gap: 6px }
         .pg-rect { gap: 6px }
+        .pg-sound, .pg-section-page, .pg-script-page { gap: 8px }
+        .pg-code { font-family: monospace; white-space: pre; background: var(--field); padding: 8px; border-radius: 4px; font-size: 12px }
+        .pg-wave { position: relative; height: 110px; background: var(--field); border: 1px solid var(--line); border-radius: 4px; overflow: hidden }
+        .pg-wave-bar, .pg-wave-loop, .pg-wave-cursor { position: absolute; pointer-events: none }
+        .pg-wave-bar { background: var(--accent); opacity: .8 }
+        .pg-wave-loop { top: 0; height: 100%; background: var(--text); opacity: .12; border-left: 2px solid var(--text); border-right: 2px solid var(--text) }
+        .pg-wave-cursor { top: 0; width: 2px; height: 100%; background: var(--text); display: none }
         .pg-layer-row { gap: 4px }
         .pg-layer-row .unity-base-field__label { min-width: 0 }
         .pg-tags-label { color: var(--dim) }

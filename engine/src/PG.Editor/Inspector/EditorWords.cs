@@ -30,6 +30,6 @@ public static class EditorWords
     {
         if (!known.ContainsKey(key)) Load([key]);
         var text = known.GetValueOrDefault(key, key);
-        return value is null ? text : text.Replace("{}", value.ToString());
+        return value is null ? text : text.Replace("{}", value.ToString()).Replace("{0}", value.ToString());
     }
 }

@@ -128,6 +128,12 @@ public sealed class ExtensionHost
             case "size" or "mouse" or "leave" or "wheel" or "text" or "key" or "tick" or "theme" or "drop":
                 if (views.TryGetValue(Text("view"), out var view)) Input(view, m);
                 break;
+            case "sound_look":                          // длина и картинка звука, который попросили посмотреть
+                Inspector.SoundPage.Looked(m.GetProperty("answer"));
+                break;
+            case "sound_at":                            // где сейчас играет звук; меньше нуля — доиграл
+                Inspector.SoundPage.At(m.GetProperty("at").GetSingle());
+                break;
             case "selection":
                 Selection.Changed();
                 foreach (var v in views.Values.ToArray()) Safely(() => (v.Owner as EditorWindow)?.OnSelectionChange());

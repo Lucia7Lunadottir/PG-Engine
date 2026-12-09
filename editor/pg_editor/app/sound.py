@@ -62,17 +62,17 @@ class SoundActions(QObject):
             return
         self.view = view
         view.destroyed.connect(lambda: self.view is view and setattr(self, "view", None))
-        view.play_wanted.connect(self._play)
+        view.play_wanted.connect(self.play)
         view.stop_wanted.connect(self.link.silence)
         view.look_wanted.connect(self.link.look)
-        view.loop_changed.connect(self._set_loop)
+        view.loop_changed.connect(self.set_loop)
         view.ask()
 
-    def _play(self, path, start, loop):
+    def play(self, path, start, loop):
         self.playing = path
         self.link.play(path, start, loop)
 
-    def _set_loop(self, path, start, end):
+    def set_loop(self, path, start, end):
         """Метки лежат в паспорте файла: действуют везде, где он играет по кругу."""
         try:
             asset_meta.write(path, loop_start=start, loop_end=end)

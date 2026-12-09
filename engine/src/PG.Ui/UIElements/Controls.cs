@@ -156,7 +156,17 @@ public class Toggle : BaseField<bool>
 {
     public Toggle() : this((string?)null) { }
 
-    public Toggle(string? label) : base(label, Checkbox()) => AddToClassList("unity-toggle");
+    public Toggle(string? label) : base(label, Checkbox())
+    {
+        AddToClassList("unity-toggle");
+        labelElement?.RegisterCallback<ClickEvent>(_ =>                // щелчок по подписи переключает, как в Unity
+        {
+            if (!enabledSelf) return;
+            bool mixed = showMixedValue;
+            showMixedValue = false;
+            value = mixed || !value;                    // «—» у галочки: щелчок ставит её всем
+        });
+    }
 
     internal Toggle(UiElement node) : base(node, true) { }
 

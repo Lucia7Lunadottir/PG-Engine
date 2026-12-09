@@ -37,8 +37,13 @@ class Extensions(QObject):
             timer.setSingleShot(True)
             timer.setInterval(time)
             timer.timeout.connect(slot)
-        self.doc.selected.connect(lambda section: section == "scene" and self._note("selection"))
-        self.doc.changed.connect(lambda section, _ids: section in ("scene", "materials") and self._note("changed"))      # материалы правят прямо на объекте
+        self.doc.selected.connect(lambda section: section in ("scene", window.inspector.section) and self._note("selection"))
+        # материалы правят прямо на объекте; остальные разделы — когда «Свойства» показывают их
+        self.doc.changed.connect(lambda section, _ids: section in ("scene", "materials", window.inspector.section) and self._note("changed"))
+        window.inspector.showing_changed.connect(lambda: self._note("selection"))
+        # звук для новых «Свойств»: его длина и картинка, где он сейчас играет
+        window.sound.link.looked.connect(lambda answer: self.process and self._say(type="sound_look", answer=answer))
+        window.sound.link.at.connect(lambda seconds: self.process and self._say(type="sound_at", at=seconds))
         self.workspace.project_opened.connect(self._opened)
         window.play.builder.built.connect(self.build)
 
@@ -172,7 +177,7 @@ class Extensions(QObject):
         if name in LATER:
             self.later.append((name, arguments))
             return None
-        continued = name in ("set", "set_many", "set_material") and arguments.get("merge")      # тянут ползунок: склеится с прошлой правкой, а пачка помешала бы
+        continued = name in ("set", "set_many", "set_material", "section_set") and arguments.get("merge")      # тянут ползунок: склеится с прошлой правкой, а пачка помешала бы
         if name in COMMANDS and not self.macro and not continued and getattr(COMMANDS[name], "edits", False):
             self.macro = True               # всё, что сделает это нажатие, отменится одним Ctrl+Z
             self.doc.undo.beginMacro("extension")

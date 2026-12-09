@@ -6,7 +6,7 @@ from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
-from ...core import component_ops as ops, schema
+from ...core import component_ops as ops, schema, several
 from ...core.document import replaced
 from ...kit import call, tr
 from ...widgets.component_icons import entity_icon
@@ -32,6 +32,7 @@ class InspectorPanel(QScrollArea):
     layers_wanted = pyqtSignal()        # настроить слои и теги
     file_wanted = pyqtSignal(str)       # открыть настройки файла проекта
     tool_wanted = pyqtSignal(str, dict)  # взять инструмент сцены с этими значениями
+    showing_changed = pyqtSignal()      # показывают другое: раздел, скрипт или звук (новые «Свойства» показывают то же)
 
     def __init__(self, doc):
         super().__init__()
@@ -41,6 +42,7 @@ class InspectorPanel(QScrollArea):
         self.extensions = None              # расширения на C#: рисуют своё под полями компонента
         self.folded_headers = set()         # свёрнутые разделы компонентов
         self.locked = None                  # (раздел, [объекты]), если закрепили
+        self.showing = ("section",)         # что показано: ("section",), ("script", путь), ("sound", путь, петля)
         self.signature, self.cards, self.folded, self.merge = None, [], set(), (None, 0.0, 0)
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -66,7 +68,9 @@ class InspectorPanel(QScrollArea):
         if self.locked:
             return
         self.section = section
+        self.showing = ("section",)
         self.refresh()
+        self.showing_changed.emit()
 
     # --- данные -> экран -----------------------------------------------------------
     def refresh(self):
@@ -188,6 +192,8 @@ class InspectorPanel(QScrollArea):
             return
         self.ids, self.cards, self.signature = [], [], None
         self.setWidget(script_page(path, self.script_wanted.emit))
+        self.showing = ("script", str(path))
+        self.showing_changed.emit()
 
     def show_sound(self, path, loop):
         """Щёлкнули по звуку в «Проекте»: показать волну. None — «Свойства» закреплены."""
@@ -196,6 +202,8 @@ class InspectorPanel(QScrollArea):
         view = SoundView(path, loop)
         self.ids, self.cards, self.signature = [], [], None
         self.setWidget(view)
+        self.showing = ("sound", str(path), list(loop))
+        self.showing_changed.emit()
         return view
 
     def lock(self, on):
@@ -233,16 +241,16 @@ class InspectorPanel(QScrollArea):
         ids = [i for i in ids if i in records]
         if not ids:
             return
-        old, changes = _at(records[ids[-1]], path), {}
+        old, changes = several.at(records[ids[-1]], path), {}
         for i in ids:
-            own = _at(records[i], path)
-            changes[i] = replaced(records[i], path, _only_changed(old, value, own) if _is_vector(own) and _is_vector(old) and len(own) == len(old) == len(value) else value)
+            own = several.at(records[i], path)
+            changes[i] = replaced(records[i], path, several.only_changed(old, value, own) if several.is_vector(own) and several.is_vector(old) and len(own) == len(old) == len(value) else value)
         single = isinstance(value, list) and all(isinstance(v, dict) for v in value)       # список событий: каждая правка — своя отмена
         self.doc.edit(f"change {path[-1]}", self.section, changes, None if single else self.merge_key((tuple(ids), path)))
 
     def _apply_set(self, ids, path, values):
         records = self.doc.data[self.section]
-        self.doc.edit("change", self.section, {i: replaced(records[i], path, {**_at(records[i], path), **values}) for i in ids if i in records}, self.merge_key((tuple(ids), path, tuple(values))))
+        self.doc.edit("change", self.section, {i: replaced(records[i], path, {**several.at(records[i], path), **values}) for i in ids if i in records}, self.merge_key((tuple(ids), path, tuple(values))))
 
     def _add_menu(self, button):
         scene = self.doc.data["scene"]
@@ -277,18 +285,3 @@ class InspectorPanel(QScrollArea):
         elif what in heightmap_files.ACTIONS and ids:
             heightmap_files.ACTIONS[what](self, self.doc, ids)
 
-
-def _at(record, path):
-    for key in path:
-        record = record.get(key) if isinstance(record, dict) else None
-    return record
-
-
-def _is_vector(value):
-    """Три числа, а не список событий."""
-    return isinstance(value, list) and bool(value) and all(isinstance(n, (int, float)) for n in value)
-
-
-def _only_changed(old, new, own):
-    """Изменили X у одного — у остальных тоже меняется только X, а Y и Z остаются своими."""
-    return [n if n != o else mine for o, n, mine in zip(old, new, own)]
