@@ -2,10 +2,11 @@
 В записи материала это два поля: Style — встроенный, Shader — файл шейдера (пусто — встроенный)."""
 from pathlib import Path
 
-from PyQt6.QtWidgets import QComboBox, QLabel
+from PyQt6.QtWidgets import QLabel
 
 from ...core import schema
 from ...kit import call, tr
+from ...widgets.search_combo import SearchCombo
 from .component_card import LABEL_WIDTH, ComponentCard
 
 BUILT_IN = "built-in:"          # строка списка: встроенный шейдер, а не файл
@@ -17,9 +18,8 @@ class MaterialShaderCard(ComponentCard):
             return                                      # он — строка того же списка
         if field.name != "Shader":
             return super()._field(field, context)
-        self.context, self.shader = context, QComboBox()
-        self.shader.setMaxVisibleItems(20)
-        self.shader.activated.connect(self._chosen)
+        self.context, self.shader = context, SearchCombo()          # шейдеров бывает много: печатаешь — список сужается
+        self.shader.picked.connect(self._chosen)
         label = QLabel(schema.label("Shader"))
         label.setFixedWidth(LABEL_WIDTH)
         call(label.setToolTip, tr("material.shader_tip"))

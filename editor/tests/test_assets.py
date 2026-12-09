@@ -426,11 +426,14 @@ def test_material_shader_is_one_list(project, tmp_path):          # noqa: F811
     names = [card.shader.itemText(i) for i in range(card.shader.count())]
     assert "Glow" in names and any(n.startswith("Toon") for n in names)
     count = win.doc.undo.count()
-    card.shader.activated.emit(card.shader.findText("Glow"))
+    card.shader.lineEdit().setText("gl")                         # поиск: напечатали часть имени
+    card.shader.completer().setCompletionPrefix("gl")
+    assert card.shader.completer().completionCount() == 1
+    card.shader.completer().activated[str].emit("Glow")
     assert win.doc.data["materials"]["Red.pgmat"]["Shader"] == "Shaders/Glow.pgshader"
     toon = next(i for i in range(card.shader.count()) if card.shader.itemText(i).startswith("Toon"))
     card = next(c for c in win.inspector.cards if c.group.title == "Material")
-    card.shader.activated.emit(toon)
+    card.shader.picked.emit(toon)
     record = win.doc.data["materials"]["Red.pgmat"]
     assert record["Shader"] == "" and record["Style"] == "Toon" and record["Roughness"] == .5
     assert win.doc.undo.count() == count + 2                         # каждый выбор — одна отмена
