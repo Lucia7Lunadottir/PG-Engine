@@ -59,7 +59,7 @@ GROUPS = {
     "game": {
         "empty": ("Entity", {}),
         "model": ("Model", {"MeshRenderer": {"Color": "#ffffff"}}),
-        "pony": ("Pony", {"MeshRenderer": {"Mesh": "Pony"}, "Rig": {}, "Collider": {"Shape": "Capsule"}}),
+        "pony": ("Pony", {"MeshRenderer": {"Mesh": "Pony"}, "Collider": {"Shape": "Capsule"}}),
         "hero3": _hero("ThirdPersonMovement"),
         "hero1": _hero("FirstPersonMovement"),
         "walker": ("Walker", {"MeshRenderer": {"Mesh": "Pony", "Color": "#c9822f"}, "NavAgent": {}}),

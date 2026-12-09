@@ -15,6 +15,9 @@ public sealed record ModelSettings
     /// <summary>Название материала внутри модели -> файл .pgmat.</summary>
     public IReadOnlyDictionary<string, string> Materials { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>Её правки карты скелета: цепочка («LeftArm») → кости через запятую. Чего нет — угадывается по именам.</summary>
+    public IReadOnlyDictionary<string, string> Chains { get; init; } = new Dictionary<string, string>();
+
     public static ModelSettings Read(JsonElement json)
     {
         var c = new ComponentReader(json);
@@ -30,10 +33,12 @@ public sealed record ModelSettings
             LodLevels = Math.Clamp((int)c.Float("LodLevels", 3), 0, 5),
             LodQuality = Math.Clamp(c.Float("LodQuality", .5f), .1f, .9f),
             Materials = links,
+            Chains = PG.Core.Animation.RigMap.Chains.Where(n => c.Text(n, "").Trim().Length > 0).ToDictionary(n => n, n => c.Text(n, "")),
         };
     }
 
     /// <summary>Изменилось то, из-за чего модель надо читать заново.</summary>
     public bool SameShape(ModelSettings other) =>
-        Scale == other.Scale && Rotation == other.Rotation && LodLevels == other.LodLevels && LodQuality == other.LodQuality;
+        Scale == other.Scale && Rotation == other.Rotation && LodLevels == other.LodLevels && LodQuality == other.LodQuality
+        && Chains.Count == other.Chains.Count && Chains.All(p => other.Chains.TryGetValue(p.Key, out var v) && v == p.Value);
 }

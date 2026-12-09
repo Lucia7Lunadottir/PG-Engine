@@ -8,11 +8,12 @@ namespace PG.Rendering.Assets;
 /// <summary>Анимации из файлов: .anim (Unity) и .glb/.gltf.</summary>
 public static class ClipFiles
 {
-    public static IReadOnlyList<Clip> Read(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    /// <summary>chains — правки карты скелета модели, из которой клипы (её настройки): с ними перенос на другие скелеты точнее.</summary>
+    public static IReadOnlyList<Clip> Read(string path, IReadOnlyDictionary<string, string>? chains = null) => Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".anim" => [UnityClip.Read(Path.GetFileNameWithoutExtension(path), GameFiles.ReadLines(path))],
         ".pganim" => [ReadOwn(path)],
-        _ => ReadGltf(path),
+        _ => ReadGltf(path, chains),
     };
 
     private static Clip ReadOwn(string path)
@@ -21,11 +22,14 @@ public static class ClipFiles
         return PgClip.Read(Path.GetFileNameWithoutExtension(path), json.RootElement);
     }
 
-    private static List<Clip> ReadGltf(string path)
+    private static List<Clip> ReadGltf(string path, IReadOnlyDictionary<string, string>? chains)
     {
         var file = ModelLoader.Open(path);
+        var scene = file.DefaultScene ?? file.LogicalScenes.FirstOrDefault();
+        var source = scene is null || file.LogicalSkins.Count == 0 ? null : RigReader.For(scene).Build(System.Numerics.Matrix4x4.Identity);       // для переноса на другие скелеты
+        if (source is not null && chains is { Count: > 0 }) source.Map = RigMap.Guess(source.Nodes, chains);
         return file.LogicalAnimations.Select((animation, i) => new Clip(animation.Name ?? $"Clip {i + 1}", animation.Duration, true,
-            file.LogicalNodes.Select(node => Track(node, animation)).OfType<ClipTrack>().ToList()) { Shapes = Shapes(file, animation) }).ToList();
+            file.LogicalNodes.Select(node => Track(node, animation)).OfType<ClipTrack>().ToList()) { Shapes = Shapes(file, animation), Source = source }).ToList();
     }
 
     private static Dictionary<string, float[]> Shapes(ModelRoot file, SharpGLTF.Schema2.Animation animation)

@@ -21,6 +21,28 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
 
     public int BoneCount => bones.Count;
 
+    public IReadOnlyList<RigNode> Nodes => nodes;
+
+    private RigMap? map;
+
+    /// <summary>Карта цепочек для переноса анимаций; без правок — угаданная по именам.</summary>
+    public RigMap Map
+    {
+        get => map ??= RigMap.Guess(nodes);
+        set
+        {
+            map = value;
+            bindings.Clear();
+        }
+    }
+
+    /// <summary>Исходная поза: место, поворот, масштаб каждого узла относительно родителя.</summary>
+    public (Vector3 Position, Quaternion Rotation, Vector3 Scale)[] RestPose() => [.. nodes.Select(n => (n.Position, n.Rotation, n.Scale))];
+
+    /// <summary>Поза кадра frame клипа этого же скелета — по именам костей.</summary>
+    public (Vector3 Position, Quaternion Rotation, Vector3 Scale)[] PoseOf(Clip clip, int frame) =>
+        [.. Locals(Known(clip), Math.Clamp(frame, 0, clip.Frames - 1)).Select(l => (l.Position, l.Rotation, l.Scale))];
+
     /// <summary>Исходная поза: матрица каждой кости.</summary>
     public Matrix4x4[] Rest()
     {
@@ -102,7 +124,9 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
     /// <summary>Названия костей, от корня к концам.</summary>
     public IEnumerable<string> Joints => nodes.Where(n => n.Joint).Select(n => n.Name);
 
-    private void Pose(List<Bound> bound, int frame, Span<Matrix4x4> result)
+    private void Pose(List<Bound> bound, int frame, Span<Matrix4x4> result) => Solve(Locals(bound, frame), result);
+
+    private Local[] Locals(List<Bound> bound, int frame)
     {
         var locals = RestLocals();
         foreach (var (node, track, rotations) in bound)
@@ -112,7 +136,7 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
             if (track.Positions is { } p) locals[node].Position = p[frame];
             if (track.Scales is { } s) locals[node].Scale = s[frame];
         }
-        Solve(locals, result);
+        return locals;
     }
 
     /// <summary>Сколько дорожек клипа нашли себе кость.</summary>
@@ -130,12 +154,15 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
                       * Matrix4x4.CreateTranslation(locals[i].Position);
             world[i] = local * (nodes[i].Parent < 0 ? adjust : world[nodes[i].Parent]);
         }
-        correct?.Invoke(new BonePose(nodes, Find, world));
+        correct?.Invoke(new BonePose(nodes, FindOrChain, world));
         for (int i = 0; i < bones.Count; i++) result[i] = bones[i].Bind * world[bones[i].Node];
     }
 
     private List<Bound> Bind(Clip clip)
     {
+        // клип другого скелета: по карте цепочек; тот же скелет из другого файла (имена совпадают) — по именам, как раньше
+        if (clip.Source is { } source && !ReferenceEquals(source, this) && !source.Joints.ToHashSet().SetEquals(Joints))
+            return [.. Retarget.Bind(source, this, clip).Select(b => new Bound(b.Node, new ClipTrack(nodes[b.Node].Name) { Positions = b.Positions }, b.Rotations))];
         var result = new List<Bound>();
         var byPath = clip.Tracks.Where(t => t.Rotations is not null).GroupBy(t => t.Path).ToDictionary(g => g.Key, g => g.First().Rotations!);
         foreach (var track in clip.Tracks)
@@ -165,6 +192,12 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
     }
 
     private static float Near(Quaternion a, Quaternion b) => MathF.Abs(Quaternion.Dot(a, b));
+
+    /// <summary>
+    /// Для IK и предметов в руках: имя кости или цепочки карты («RightArm» — конец правой руки или передней ноги).
+    /// Так один и тот же меч держит и пони, и человек, хотя кости у них зовутся по-разному.
+    /// </summary>
+    public int FindOrChain(string name) => Find(name) is var found and >= 0 ? found : Map.Of.TryGetValue(name, out var chain) ? chain[^1] : -1;
 
     /// <summary>Кость с этим именем; если так зовут и деталь модели, главнее кость.</summary>
     private int Find(string name)

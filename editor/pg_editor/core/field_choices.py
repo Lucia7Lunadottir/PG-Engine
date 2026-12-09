@@ -21,6 +21,14 @@ def bones_near(scene, item_id, project):
     return []
 
 
+def bones_of_model(project, key):
+    """Кости модели-файла (её настройки открыты в «Свойствах»)."""
+    try:
+        return glb.bones(Path(project) / key) if project and key else []
+    except (OSError, ValueError):
+        return []
+
+
 def shapes_of(scene, item_id, project):
     """Формы (blend shapes) модели самого объекта."""
     item = scene.get(item_id) or {"components": {}}

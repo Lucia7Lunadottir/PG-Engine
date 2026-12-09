@@ -41,6 +41,9 @@ public sealed record Clip(string Name, float Length, bool Loop, IReadOnlyList<Cl
 
     public IReadOnlyList<ClipEvent> Events { get; init; } = [];
 
+    /// <summary>Скелет, для которого клип сделан (модель, из файла которой он взят). Другой скелет играет его через перенос (<see cref="Retarget"/>).</summary>
+    public Rig? Source { get; init; }
+
     /// <summary>Клип из Unity: у него своё понятие о корневой кости.</summary>
     public bool FromUnity { get; init; }
 

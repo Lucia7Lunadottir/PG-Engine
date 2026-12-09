@@ -34,7 +34,7 @@ public sealed class AssetLibrary
         maps = new(files, (_, path) => TextureLoader.Load(device, GameFiles.ReadAllBytes(path), linear: true));
         graphs = new GraphFiles(files);
         Vfx = new VfxFiles(files, materials.Shaders);
-        clips = new(files, (_, path) => ClipFiles.Read(path));
+        clips = new(files, (name, path) => ClipFiles.Read(path, Settings(name).Chains));
         materialFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
         controllerFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
         modelFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));

@@ -67,6 +67,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         if (shapes.Count == 0) throw new InvalidDataException("no triangles in the model");
 
         var rig = rigReader.Build(adjust);
+        if (settings.Chains.Count > 0) rig.Map = PG.Core.Animation.RigMap.Guess(rig.Nodes, settings.Chains);       // её правки карты скелета
         var rest = rig.Rest();
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
         foreach (var (shape, _) in shapes) shape.Measure(rest, ref min, ref max);

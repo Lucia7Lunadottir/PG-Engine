@@ -97,9 +97,11 @@ class BoneEditor(QWidget):
             self.edited.emit(self.line.text())
 
     def bones(self):
-        """Кости модели объекта, а если её нет — ближайшего родителя."""
+        """Кости модели объекта, а если её нет — ближайшего родителя. В настройках самой модели — её кости."""
         if not self.context:
             return []
+        if getattr(self.context, "section", "") == "models":
+            return field_choices.bones_of_model(self.context.project, self.context.item_id)
         return field_choices.bones_near(self.context.doc.data["scene"], self.context.item_id, self.context.project)
 
     def pick(self):

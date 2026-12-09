@@ -61,6 +61,19 @@ public struct AimIK : IComponent
     public float Limit;
 }
 
+/// <summary>
+/// Предмет в руке, в зубах, на спине: каждый кадр встаёт к кости персонажа. Bone — имя кости или цепочки карты скелета
+/// (RightArm — кисть или копыто правой передней ноги). Вторую руку к рукояти тянет TwoBoneIK с целью — дочерним объектом предмета.
+/// </summary>
+public struct BoneAttach : IComponent
+{
+    /// <summary>Чей скелет; пусто — ближайший сверху с Animator.</summary>
+    public ObjectLink Owner;
+    public string Bone;
+    public Vector3 Offset;
+    public Quaternion Turn;
+}
+
 public static class RigComponents
 {
     /// <summary>Что правит позу персонажа.</summary>
@@ -72,7 +85,19 @@ public static class RigComponents
         code.AddComponent("SpringCollider", ReadCollider);
         code.AddComponent("TwoBoneIK", c => new TwoBoneIK { Bone = c.Text("Bone", ""), Target = new ObjectLink(c.Text("Target", "")), Hint = new ObjectLink(c.Text("Hint", "")), Weight = Part(c), Rotate = c.Bool("RotateLikeTarget", false) });
         code.AddComponent("ChainIK", c => new ChainIK { Root = c.Text("Root", ""), Tip = c.Text("Tip", ""), Target = new ObjectLink(c.Text("Target", "")), Weight = Part(c) });
+        code.AddComponent("BoneAttach", c => new BoneAttach
+        {
+            Owner = new ObjectLink(c.Text("Owner", "")), Bone = c.Text("Bone", ""), Offset = c.Vector("Offset", Vector3.Zero),
+            Turn = Degrees(c.Vector("Rotation", Vector3.Zero)),
+        });
         code.AddComponent("AimIK", c => new AimIK { Bones = c.Text("Bones", ""), Target = new ObjectLink(c.Text("Target", "")), Weight = Part(c), Limit = Math.Clamp(c.Float("Limit", 70), 0, 180) });
+    }
+
+    /// <summary>Углы в градусах, в том же порядке, что у Transform.</summary>
+    private static Quaternion Degrees(Vector3 angles)
+    {
+        var e = angles * (MathF.PI / 180f);
+        return Quaternion.CreateFromYawPitchRoll(e.Y, e.X, e.Z);
     }
 
     private static float Part(ComponentReader c) => Math.Clamp(c.Float("Weight", 1), 0, 1);

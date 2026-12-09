@@ -28,13 +28,15 @@ public sealed class Rigging(World world)
         Add<TwoBoneIK>();
         Add<ChainIK>();
         Add<AimIK>();
+        Add<BoneAttach>();
     }
 
     private void Add<T>() where T : struct, IComponent
     {
         foreach (var entity in world.Store.Query<T>().Entities)
         {
-            if (OwnerOf(entity) is not { IsNull: false } top) continue;
+            var named = typeof(T) == typeof(BoneAttach) ? entity.GetComponent<BoneAttach>().Owner.Entity : default;
+            if ((named.IsNull ? OwnerOf(entity) : named) is not { IsNull: false } top) continue;
             if (!owners.TryGetValue(top.Id, out var owner)) owners[top.Id] = owner = new Owner();
             if (!owner.Parts.Contains(entity)) owner.Parts.Add(entity);
         }
@@ -56,8 +58,10 @@ public sealed class Rigging(World world)
         if (!owners.TryGetValue(self.Id, out var owner)) return;
         var place = world.PlaceOf(self);
         if (!Matrix4x4.Invert(place, out var back)) return;
+        Hold(owner, pose, place);              // предметы — к костям: вторая рука потянется уже к их рукоятям
         foreach (var part in owner.Parts)
             if (!part.IsNull) Reach(part, pose, place, back);
+        Hold(owner, pose, place);              // и снова: рука, которая держит, могла дотянуться куда-то сама
         owner.Shapes.Clear();
         foreach (var part in owner.Parts)
             if (!part.IsNull && part.HasComponent<SpringCollider>()) owner.Shapes.Add(RigComponents.ShapeOf(part.GetComponent<SpringCollider>(), pose, place, world.PlaceOf(part)));
@@ -77,6 +81,24 @@ public sealed class Rigging(World world)
             pose.ReachChain(chain.Root, chain.Tip, Vector3.Transform(world.PlaceOf(far).Translation, back), chain.Weight);
         if (part.HasComponent<AimIK>() && part.GetComponent<AimIK>() is var aim && aim.Target.Entity is { IsNull: false } seen)
             Aim(aim, pose, Vector3.Transform(world.PlaceOf(seen).Translation, back));
+    }
+
+    /// <summary>Предметы с BoneAttach — туда, где сейчас их кость. Место пишется в Transform предмета относительно его родителя.</summary>
+    private void Hold(Owner owner, BonePose pose, in Matrix4x4 place)
+    {
+        foreach (var part in owner.Parts)
+        {
+            if (part.IsNull || !part.HasComponent<BoneAttach>() || !part.HasComponent<Transform>()) continue;
+            ref readonly var held = ref part.GetComponent<BoneAttach>();
+            int bone = pose.Find(held.Bone);
+            if (bone < 0) continue;
+            var there = Matrix4x4.CreateFromQuaternion(held.Turn) * Matrix4x4.CreateTranslation(held.Offset) * pose.PlaceOf(bone) * place;
+            var parent = world.ParentOf(part);
+            if (!parent.IsNull && Matrix4x4.Invert(world.PlaceOf(parent), out var up)) there *= up;
+            if (!Matrix4x4.Decompose(there, out _, out var turn, out var at)) continue;
+            ref var t = ref part.GetComponent<Transform>();
+            (t.Position, t.Rotation) = (at, turn);           // масштаб предмета — свой, кость его не меняет
+        }
     }
 
     /// <summary>От шеи к голове: каждая кость забирает свою долю поворота.</summary>

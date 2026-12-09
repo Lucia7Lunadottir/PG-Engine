@@ -17,7 +17,9 @@ Plasma сходится в редакторе (`LiveLight.cs`: полные об
 жизненный цикл и корутины (`PG.Game/Life.cs`, `Coroutines.cs`, генератор `SystemModel` — вид `Life`; тест `test_lifecycle.py`),
 профайлер видеокарты (`PG.Rendering/GpuParts.cs` — замеры Stride и метки наших проходов, `panels/profiler/panel.py` `verdict`;
 `--bench` у собранной игры),
-небо картинкой (`PG.Rendering/Views/SkyPicture.cs`, поле Sky.Type; тесты `test_sky_pictures.py`).
+небо картинкой (`PG.Rendering/Views/SkyPicture.cs`, поле Sky.Type; тесты `test_sky_pictures.py`),
+перенос анимаций и предмет в руке (`PG.Core/Animation/RigMap.cs`, `Retarget.cs`, `Rigging.Hold`, `BoneAttach`;
+тесты `RetargetTests.cs`, `test_retarget.py`).
 Дальше по порядку: «Управление» в три колонки; ссылки на файлы по id (без этого не переносить WWT); «Проект»: копировать / вырезать /
 вставить / удалить / перетаскивать, иконки пустых папок; компонент удалённого скрипта — имя скрипта и файла; Plasma зависит от камеры
 (свет меняется, если увести камеру и вернуть: доказано замером, нужна сетка точек, привязанная к миру); режимы вида сцены; заставка;
