@@ -200,6 +200,7 @@
  "node.Clamp": "ограничить",
  "node.Smoothstep": "мягкий порог",
  "node.InstanceData": "числа копии из MeshInstances, буфер",
+ "node.TerrainLayers": "доли четырёх слоёв краски земли: Layer1…Layer4 в сумме 1. Только у Terrain",
  "node.Parallax": "рельеф с глубиной: кирпич, камни, POM",
  "node.Dot": "скалярное произведение, угол",
  "node.Distance": "расстояние",

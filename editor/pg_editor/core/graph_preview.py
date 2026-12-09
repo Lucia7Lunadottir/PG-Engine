@@ -228,5 +228,5 @@ NODES = {
     "Checker": lambda g, n, o: (np.sum(np.floor(g.get(n, "UV", g.uv, 2) * g.get(n, "Scale", 4.0, 1)), 2, keepdims=True) * .5 % 1) * 2,
     "Fresnel": lambda g, n, o: np.clip(1 - g.ball.normal[..., 2:], 0, 1) ** np.maximum(g.get(n, "Power", 3.0, 1), .001),
     "Parallax": lambda g, n, o: g.get(n, "UV", g.uv, 2), "Refraction": lambda g, n, o: g.get(n, "UV", g.uv, 2),
-    "InstanceData": lambda g, n, o: g.fill(*BLANK) if o == "RGB" else g.fill(0), "SceneColor": lambda g, n, o: g.fill(.2, .2, .2), "SceneDepth": lambda g, n, o: g.fill(0),
+    "InstanceData": lambda g, n, o: g.fill(*BLANK) if o == "RGB" else g.fill(0), "TerrainLayers": lambda g, n, o: g.fill(1 if o == "Layer1" else 0), "SceneColor": lambda g, n, o: g.fill(.2, .2, .2), "SceneDepth": lambda g, n, o: g.fill(0),
 }

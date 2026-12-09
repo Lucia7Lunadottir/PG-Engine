@@ -122,6 +122,8 @@ internal sealed class GraphWriter(JsonElement json) : GraphCode(json)
                 "RGB" => (vertex ? "float3(0, 0, 0)" : "streams.PgData.xyz", 3),
                 _ => (vertex ? "0" : $"streams.PgData.{port.ToLowerInvariant()}", 1),
             },
+            // доли четырёх слоёв краски земли (с правилами и сплайнами); у обычных моделей — первый слой
+            "TerrainLayers" => (vertex ? "0" : $"PgLayers().{"xyzw"[Math.Clamp(port.Length > 5 ? port[5] - '1' : 0, 0, 3)]}", 1),
             "SceneColor" => (Screen ? $"PgBehind({In(n, "Shift", 2, "float2(0, 0)")})" : "float3(0, 0, 0)", 3),
             "SceneDepth" => (Screen ? "PgThickness()" : "0", 1),
             "Noise" => ($"PgFractal({Uv(n)} * {In(n, "Scale", 1, "10")}, {In(n, "Detail", 1, "1")}, {In(n, "Roughness", 1, "0.5f")}, {In(n, "Contrast", 1, "1")})", 1),

@@ -47,5 +47,6 @@
  "SceneColor": {"category": "Screen", "in": {"Shift": "vec2"}, "out": {"RGB": "vec3"}, "fields": {}},
  "SceneDepth": {"category": "Screen", "in": {}, "out": {"Meters": "float"}, "fields": {}},
  "InstanceData": {"category": "Input", "in": {}, "out": {"RGB": "vec3", "X": "float", "Y": "float", "Z": "float", "W": "float"}, "fields": {}},
+ "TerrainLayers": {"category": "Input", "in": {}, "out": {"Layer1": "float", "Layer2": "float", "Layer3": "float", "Layer4": "float"}, "fields": {}},
  "Parallax": {"category": "Texture", "in": {"Texture": "texture", "UV": "vec2", "Depth": "float", "Steps": "float"}, "out": {"UV": "vec2"}, "fields": {"Depth": {"kind": "float", "default": 0.1, "min": 0}, "Steps": {"kind": "float", "default": 24, "min": 4, "max": 64}}}
 }

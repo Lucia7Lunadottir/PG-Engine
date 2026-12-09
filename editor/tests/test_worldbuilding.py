@@ -265,3 +265,26 @@ def test_broken_heightmap_is_refused(win, tmp_path, monkeypatch):
     monkeypatch.setattr(QMessageBox, "warning", lambda *a: warned.append(a[2]))
     win.inspector._component_action([land], "heightmap_import", "Terrain")
     assert warned and win.doc.data["scene"][land]["components"]["Terrain"]["Heights"] == ""
+
+
+# --- материал земли из Shader Graph -----------------------------------------------------------------------
+@built
+def test_terrain_takes_a_shader_graph_with_its_layers(real, tmp_path):     # noqa: F811
+    """Граф красит слой 3 (склон по правилу) красным, слой 1 (ровное) — зелёным."""
+    import json
+    from test_shaders import node, wire
+    nodes = {"s": node("Surface"), "l": node("TerrainLayers"), "c": node("Combine"),
+             "1": wire("l", "Layer3", "c", "R"), "2": wire("l", "Layer1", "c", "G"), "3": wire("c", "RGB", "s", "Color")}
+    (tmp_path / "Land.pgshader").write_text(json.dumps({"nodes": nodes}))
+    (tmp_path / "Land.pgmat").write_text(json.dumps({"Shader": "Land.pgshader", "Values": {}}))
+    real.open_project(tmp_path)
+    land, sky, sun = (presets.make(real.doc, p) for p in ("terrain", "sky", "light"))
+    land["components"]["Terrain"].update(Heights=tr.encoded(hill()), Rules=[{"Layer": 3, "MinSlope": 30, "MaxSlope": 90, "Blend": 3, "Noise": 0, "Strength": 1}])
+    real.doc.reset({"scene": {"t": land, "s": sky, "l": sun}})
+    camera = OrbitCamera()
+    camera.target, camera.distance, camera.pitch, camera.yaw = QVector3D(0, 20, 0), 160.0, 89.0, 0.0
+    assert reddish(shoot(real, camera, 6)) == 0                 # свои слои: камень серый
+    real.doc.patch("x", "scene", "t", ["components", "Terrain", "Material"], "Land.pgmat")
+    image = shoot(real, camera, 6)
+    assert reddish(image) > 30, reddish(image)                  # склон — красный из графа
+    assert green(image) > .05                                   # ровное — зелёное из графа

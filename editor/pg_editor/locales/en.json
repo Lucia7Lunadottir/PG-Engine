@@ -200,6 +200,7 @@
  "node.Clamp": "limit",
  "node.Smoothstep": "soft threshold",
  "node.InstanceData": "numbers of a MeshInstances copy, buffer",
+ "node.TerrainLayers": "shares of the four terrain paint layers: Layer1…Layer4 add up to 1. Terrain only",
  "node.Parallax": "deep relief: bricks, stones, POM",
  "node.Dot": "angle between",
  "node.Distance": "distance",

@@ -50,9 +50,14 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
             if (changed[i]) land.Chunks[i].Upload(device, indices.Value);
             model.Meshes.Add(land.Chunks[i].Mesh!);
         }
-        land.Material ??= new TerrainMaterial(device);
-        land.Material.Show(c, assets.Picture, marks.Picture);
-        model.Materials.Add(land.Material.Material);
+        // свой материал из Shader Graph (доли слоёв — узел TerrainLayers) или обычные четыре слоя
+        if (c.Text("Material", "") is { Length: > 0 } own && assets.Look(own) is { } look) model.Materials.Add(assets.Materials.Create(look));
+        else
+        {
+            land.Material ??= new TerrainMaterial(device);
+            land.Material.Show(c, assets.Picture, marks.Picture);
+            model.Materials.Add(land.Material.Material);
+        }
         entity.Add(land.Model = new ModelComponent(model));
         if (!live.Exists(l => l.Land == land)) live.Add((entity, land));
     }

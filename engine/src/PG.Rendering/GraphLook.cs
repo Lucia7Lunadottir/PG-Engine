@@ -44,7 +44,7 @@ public sealed class GraphLook(ShaderGraph graph, Vector4[] values, Texture?[] pi
     {
         foreach (var (port, body) in graph.Sources)
             if (port == ShaderGraph.Offset) shaders.Add(Name(port), $"shader {Name(port)} : PgGraphVertex\n{{\n    override stage float3 PgOffset()\n    {{\n{body}    }}\n}};\n");
-            else shaders.Add(Name(port), $"shader {Name(port)} : {(UsesScreen(body) ? "PgScreen" : "PgGraph")}{(body.Contains("PgData", StringComparison.Ordinal) ? ", PgInstance" : "")}\n{{\n    override float4 Compute()\n    {{\n{body}    }}\n}};\n");
+            else shaders.Add(Name(port), $"shader {Name(port)} : {(UsesScreen(body) ? "PgScreen" : "PgGraph")}{(body.Contains("PgData", StringComparison.Ordinal) ? ", PgInstance" : "")}{(body.Contains("PgLayers(", StringComparison.Ordinal) ? ", PgTerrainLayers" : "")}\n{{\n    override float4 Compute()\n    {{\n{body}    }}\n}};\n");
     }
 
     private string Name(string port) => $"PgGraph{graph.Id}{port}";

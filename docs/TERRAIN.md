@@ -96,6 +96,18 @@
 Картинка любого размера растягивается на точность земли (`Resolution`). Импорт — одна отмена на все выбранные земли.
 Сплайны и правила при экспорте не попадают в файл: сохраняется только лепка.
 
+## Свой материал земли из Shader Graph
+
+Поле `Material` у Terrain: выбери `.pgmat`, у которого шейдер — граф. Тогда землю красит граф, а не четыре слоя из «Свойств».
+В графе есть узел **Terrain Layers** (группа Input): `Layer1`…`Layer4` — сколько какого слоя в этой точке, в сумме 1.
+Доли — уже со всем сразу: краска кистью, правила раскраски, дороги и области. Смешивай по ним свои картинки, шум, что угодно.
+
+Пример: `Sample Texture` травы × `Layer1` + `Sample Texture` камня × `Layer3` → `Surface.Color`. Для картинок на земле удобен
+`World Position` → `Split` → `Combine` (X, Z) → `Tiling`: координаты мира, а не UV.
+
+Со своим материалом не работают следы (`Softness`, `Tracks Fade`): их рисует встроенный шейдер земли.
+На обычных моделях `Terrain Layers` даёт первый слой целиком.
+
 ## Лес
 
 1. **Создать → Лес**, выбери модель в поле `Model`.
@@ -142,6 +154,7 @@ Terrain.Load(save);
 | Что | Файл |
 |---|---|
 | кисти в игре | `engine/src/PG.Core/Terrains/LandBrush.cs` |
+| материал земли из графа | узел — `engine/src/PG.Core/Graphs/ShaderGraph.cs` (`TerrainLayers`), шейдер — `PG.Rendering/Shaders/PgTerrainLayers.sdsl.txt` |
 | карта высот | `editor/pg_editor/core/heightmaps.py`, меню — `panels/inspector/heightmap_files.py` |
 | сплайны земли | `engine/src/PG.Core/Terrains/LandSplines.cs`; в редакторе `editor/pg_editor/core/land_splines.py`, линия — `scene/rails.py` |
 | рассыпка | `engine/src/PG.Core/Terrains/ScatterRule.cs`, `engine/src/PG.Rendering/Views/ScatterView.cs` |

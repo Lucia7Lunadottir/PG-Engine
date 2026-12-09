@@ -97,6 +97,8 @@ public partial struct Lamp : IComponent
 
 **Тесселяция.** У Surface `Tessellation` — до скольких точек экрана дробить треугольники (8 — мелко). Видна вместе с `VertexOffset`. Дорогая: для Steam Deck не меньше 16.
 
+**Земля.** `TerrainLayers` — доли четырёх слоёв краски: смешивай по ним свои картинки. Материал ставится в поле `Material` у Terrain (`TERRAIN.md`).
+
 **Волны и ветер.** Вход `VertexOffset` двигает вершины в мире: `Time` → `Sine` → `Combine.G` → `VertexOffset`.
 
 ## Где код
