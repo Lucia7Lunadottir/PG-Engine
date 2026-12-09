@@ -110,7 +110,7 @@ def test_fog_is_in_the_reflection(real, mesh):                   # noqa: F811
         real.doc.patch("x", "scene", "w", ["components", "Transform", "Scale"], [8, 8, 8])
     clean = shoot(real, camera, 20).pixelColor(200, 150)
     fog = presets.make(real.doc, "fog")
-    fog["components"]["VolumetricFog"].update(Color="#ff0000", Density=.02, Start=0.0)
+    fog["components"]["VolumetricFog"].update(Color="#ff0000", Density=.02, Start=0.0, LightRays=False)      # здесь только сам туман; лучи — test_fog_rays.py
     real.doc.edit("x", "scene", {"fog": fog})
     shown = shoot(real, camera, 20).pixelColor(200, 150)
     # сама стена в 8–11 метрах: одного тумана перед ней хватило бы на пятую часть красного

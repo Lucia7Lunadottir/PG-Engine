@@ -15,7 +15,8 @@ namespace PG.Rendering;
 public sealed class ProbeLight(GraphicsDevice device)
 {
     public const int RowsPerProbe = 4;
-    private const int SkyRow = 2, VolumeRow = 5, LayerRow = 6, RowsPerLayer = 3, Head = LayerRow + Cascades.Levels * RowsPerLayer;
+    // номера строк повторены в шейдерах PgLive, LightSimpleAmbient и MaterialSurfacePixelStageCompositor: меняешь — меняй и там
+    private const int SkyRow = 2, VolumeRow = 5, AlbedoRow = 6, LayerRow = 7, RowsPerLayer = 3, Head = LayerRow + Cascades.Levels * RowsPerLayer;
 
     private readonly Vector4[] sky = new Vector4[3];
     private Cascade[] layers = [];
@@ -23,7 +24,7 @@ public sealed class ProbeLight(GraphicsDevice device)
     private float power;
     private Vector4 fog;
     private float fogStart;
-    private Vector4 volume;
+    private Vector4 volume, albedo;
     private Buffer? buffer;
     private bool headChanged;
 
@@ -69,11 +70,13 @@ public sealed class ProbeLight(GraphicsDevice device)
 
     /// <summary>Туман: цвет линейный, уже с поправкой на темноту вокруг. density 0 — тумана нет.</summary>
     /// <summary>rays — свет в тумане: сила, вытянутость к свету (−1…1), до скольких метров, сколько шагов; нули — лучей нет.</summary>
-    public void ShowFog(System.Numerics.Vector3 color, float density, float start, Vector4 rays = default)
+    /// <summary>tint — цвет самого тумана: им окрашен свет источников в нём, как Albedo у тумана в Unity HDRP.</summary>
+    public void ShowFog(System.Numerics.Vector3 color, float density, float start, Vector4 rays = default, System.Numerics.Vector3 tint = default)
     {
         var next = new Vector4(color, density);
-        if (next == fog && start == fogStart && rays == volume) return;
-        (fog, fogStart, volume, headChanged) = (next, start, rays, true);
+        var paint = new Vector4(tint, 0);
+        if (next == fog && start == fogStart && rays == volume && paint == albedo) return;
+        (fog, fogStart, volume, albedo, headChanged) = (next, start, rays, paint, true);
     }
 
     /// <summary>Перед кадром: отправить видеокарте перемены. Сами точки при этом остаются.</summary>
@@ -94,6 +97,7 @@ public sealed class ProbeLight(GraphicsDevice device)
         rows[0] = new Vector4(layers.Length, power, fogStart, 0);
         rows[1] = fog;
         rows[VolumeRow] = volume;
+        rows[AlbedoRow] = albedo;
         sky.CopyTo(rows, SkyRow);
         for (int i = 0; i < layers.Length; i++)
         {

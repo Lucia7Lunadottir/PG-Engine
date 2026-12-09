@@ -81,7 +81,7 @@ namespace Stride.Rendering.Materials
             }
             streams.PositionWS = saved;
             streams.DepthVS = savedDepth;
-            return sum * density * step * volume.x * 3.14159f;
+            return sum * PgProbes[6].V.rgb * density * step * volume.x * 3.14159f;     // окрашено цветом тумана (ProbeLight.AlbedoRow)
         }
     };
 }

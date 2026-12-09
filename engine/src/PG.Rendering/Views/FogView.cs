@@ -58,7 +58,7 @@ public sealed class FogView(ProbeLight probes) : IWorldView
         var lit = color * light * (HasRays ? ambient : 1);      // с лучами туман светится и сам по себе слабее: его место занимает свет источников
         painted = Quality.Now.FogSteps;
         int steps = scattering > 0 ? painted : 0;
-        probes.ShowFog(lit, density, start, new Vector4(steps > 0 ? scattering : 0, anisotropy, reach, steps));
+        probes.ShowFog(lit, density, start, new Vector4(steps > 0 ? scattering : 0, anisotropy, reach, steps), color / Math.Max(.001f, Math.Max(color.X, Math.Max(color.Y, color.Z))));     // оттенок тумана, яркость — от RaysStrength
         var sky = cover ? new Color3(lit.X, lit.Y, lit.Z).ToSRgb() : (Color3?)null;
         var next = sky is { } s ? new Vector3(MathF.Round(s.R, 2), MathF.Round(s.G, 2), MathF.Round(s.B, 2)) : (Vector3?)null;
         if (next == Sky) return;

@@ -380,9 +380,9 @@ shader PgLive : ComputeShaderBase
         {
             return false;
         }
-        float4 grid = Probes[5 + c * 3].V;
-        float4 size = Probes[6 + c * 3].V;
-        int3 first = (int3)(Probes[7 + c * 3].V.xyz + 0.5f);
+        float4 grid = Probes[7 + c * 3].V;          // строки слоёв с седьмой: ProbeLight.LayerRow
+        float4 size = Probes[8 + c * 3].V;
+        int3 first = (int3)(Probes[9 + c * 3].V.xyz + 0.5f);
         int3 count = (int3)(size.xyz + 0.5f);
         int3 near = (int3)floor((at - grid.xyz) / grid.w + 0.5f);
         if (any(near < 0) || any(near >= count))
@@ -405,9 +405,9 @@ shader PgLive : ComputeShaderBase
     // Свет, который уже накопила ближайшая точка слоя: так он отскакивает сколько угодно раз.
     float3 Stored(int c, float3 at, float3 normal)
     {
-        float4 grid = Probes[5 + c * 3].V;
-        float4 size = Probes[6 + c * 3].V;
-        int3 first = (int3)(Probes[7 + c * 3].V.xyz + 0.5f);
+        float4 grid = Probes[7 + c * 3].V;          // строки слоёв с седьмой: ProbeLight.LayerRow
+        float4 size = Probes[8 + c * 3].V;
+        int3 first = (int3)(Probes[9 + c * 3].V.xyz + 0.5f);
         int3 count = (int3)(size.xyz + 0.5f);
         int3 near = clamp((int3)floor((at + normal * grid.w * 0.3f - grid.xyz) / grid.w + 0.5f), 0, count - 1);
         int3 turn = (first + near) % count;
