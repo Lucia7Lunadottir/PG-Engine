@@ -1359,5 +1359,6 @@
  "node.UnloadScene": "unload added scene",
  "node.RestartScene": "restart scene",
  "node.QuitGame": "quit game",
- "node.CurrentScene": "current scene"
+ "node.CurrentScene": "current scene",
+ "node.Return": "return value from method"
 }

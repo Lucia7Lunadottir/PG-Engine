@@ -86,8 +86,8 @@ def test_triggers_methods_events_and_components():
     code = LogicCompiler(graph, "Gate").code()
     assert "void OnTriggerEnter(Contact contact)" in code
     assert "contact.Other.Add<Burning>();" in code and "Debug.Log((contact.Other).ToString());" in code
-    assert "public void Open(ObjectLink self, float value)" in code
-    assert "{ var part = self.Get<Door3D>(); part.Angle = value; self.Set(part); }" in code
+    assert "public void Open(ObjectLink self, float arg_Value)" in code
+    assert "{ var part = self.Get<Door3D>(); part.Angle = arg_Value; self.Set(part); }" in code
     assert "public GameEvent Opened;" in code and "Opened.Invoke();" in code
     assert "if (self.Has<Burning>())" in code and "Open(self, 90f);" in code and "self.Remove<Burning>();" in code
 
@@ -131,3 +131,27 @@ def test_interface_methods_and_send():
     missing = LogicCompiler({"i": node("Implements", Interface="INope")}, "X", faces)
     missing.code()
     assert missing.problems
+
+
+def test_method_with_many_params_returns_object():
+    """Её 11.12: «метод должен уметь вернуть объект и передать больше чем 2 значения»."""
+    params = [{"Name": "From", "Type": "Object"}, {"Name": "Reach", "Type": "float"}, {"Name": "Tag", "Type": "Text"}]
+    graph = {"m": node("Method", Name="Nearest", Params=params, Returns="Object"), "found": node("ObjectsWithTag"),
+             "each": node("ForEach"), "d": node("Distance"), "cmp": node("Compare", Op="<"), "b": node("Branch"), "ret": node("Return"),
+             "end": node("Return"),
+             "1": wire("m", "Do", "each", "Do"), "2": wire("m", "Tag", "found", "Tag"), "3": wire("found", "Value", "each", "Array"),
+             "4": wire("each", "Body", "b", "Do"), "5": wire("each", "Item", "d", "A"), "6": wire("m", "From", "d", "B"),
+             "7": wire("d", "Result", "cmp", "A"), "8": wire("m", "Reach", "cmp", "B"), "9": wire("cmp", "Result", "b", "If"),
+             "10": wire("b", "True", "ret", "Do"), "11": wire("each", "Item", "ret", "Value"), "12": wire("each", "Completed", "end", "Do"),
+             "u": node("OnStart"), "call": node("Call", Name="Nearest"), "me": node("Self"), "k": node("Float", Value=5),
+             "say": node("Log"), "nm": node("ObjectName"),
+             "20": wire("u", "Do", "call", "Do"), "21": wire("me", "Value", "call", "From"), "22": wire("k", "Value", "call", "Reach"),
+             "23": wire("call", "Then", "say", "Do"), "24": wire("call", "Result", "nm", "Target"), "25": wire("nm", "Value", "say", "Text")}
+    c = LogicCompiler(graph, "Finder")
+    code = c.code()
+    assert not c.problems, c.problems
+    assert "public ObjectLink Nearest(ObjectLink self, ObjectLink arg_From, float arg_Reach, string arg_Tag)" in code
+    assert "PgArray.Tagged(arg_Tag)" in code and "return item_each;" in code and "return default;" in code
+    assert "finally" in code and "self.Set(transform);" in code                       # место объекта сохранится и после return
+    assert "var result_call = Nearest(self, self, 5f, default);" in code              # Tag без провода — пусто
+    assert "Debug.Log((result_call.Name).ToString());" in code

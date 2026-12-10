@@ -5,7 +5,7 @@
 from abc import ABC, abstractmethod
 from copy import deepcopy
 
-from . import migrations, schema
+from . import logic_ports, migrations, schema
 
 
 class Section(ABC):
@@ -96,8 +96,8 @@ class ShiftedSection(Section):
 
 
 class GraphSection(ShiftedSection):
-    def __init__(self, node_types):
-        self.types = node_types
+    def __init__(self, node_types, section=""):
+        self.types, self.section = node_types, section
 
     def saved(self, items):                     # графы из своих файлов живут в этих файлах
         return {i: v for i, v in items.items() if not v.get("file")}
@@ -124,8 +124,12 @@ class GraphSection(ShiftedSection):
 
     def _link_ok(self, items, link):
         (a, out), (b, inp) = link["from"], link["to"]
-        return (a in items and b in items and out in self.types[items[a]["type"]].outputs
-                and inp in self.types[items[b]["type"]].inputs)
+        if a not in items or b not in items:
+            return False
+        # кружки параметров метода зависят от других узлов и файлов интерфейсов, которые могли ещё не прочитать:
+        # такой провод не выбрасываем — иначе при сохранении он пропал бы навсегда
+        loose = (items[a]["type"] == "Method" and out != "Do") or (items[b]["type"] == "Call" and inp != "Do")
+        return loose or (out in logic_ports.ports(self.section, items[a], items)[1] and inp in logic_ports.ports(self.section, items[b], items)[0])
 
 
 class PrefabSection(Section):
@@ -189,4 +193,4 @@ class InputSection(Section):
         items.clear()
 
 
-SECTIONS = {"mixer": InputSection(), "texts": TextSection(), "data": DataSection(), "pages": PageSection(), "controllers": ControllerSection(), "clips": ClipSection(), "models": ModelSection(), "input": InputSection(), "materials": MaterialSection(), "scene": SceneSection(), "prefabs": PrefabSection(), **{name: GraphSection(types) for name, types in schema.GRAPHS.items()}}
+SECTIONS = {"mixer": InputSection(), "texts": TextSection(), "data": DataSection(), "pages": PageSection(), "controllers": ControllerSection(), "clips": ClipSection(), "models": ModelSection(), "input": InputSection(), "materials": MaterialSection(), "scene": SceneSection(), "prefabs": PrefabSection(), **{name: GraphSection(types, name) for name, types in schema.GRAPHS.items()}}

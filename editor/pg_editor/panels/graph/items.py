@@ -4,6 +4,7 @@ from PyQt6.QtGui import QColor, QPainterPath, QPainterPathStroker, QPen
 from PyQt6.QtWidgets import QGraphicsItem, QGraphicsPathItem
 
 from ...core import schema
+from ...core import logic_ports
 from ...kit import qt
 from .node_search import meaning
 
@@ -27,7 +28,8 @@ class NodeItem(QGraphicsItem):
         self.view, self.item_id, self.kind = view, item_id, data["type"]
         self.type = schema.GRAPHS[view.section][self.kind]
         self.setToolTip(meaning(self.kind))
-        self.plain = HEAD + ROW * max(1, len(self.type.inputs) + len(self.type.outputs)) + 10      # высота без превью
+        self.inputs, self.outputs = logic_ports.ports(view.section, data, view.doc.data[view.section])
+        self.plain = HEAD + ROW * max(1, len(self.inputs) + len(self.outputs)) + 10      # высота без превью
         self.height, self.picture, self.title = self.plain, None, self.kind
         self.glow = 0.0             # «сработал» во время игры: 1 — только что, гаснет (panels/graph/flash.py)
         flags = QGraphicsItem.GraphicsItemFlag
@@ -35,6 +37,13 @@ class NodeItem(QGraphicsItem):
 
     def load(self, data):
         self.setPos(data["x"], data["y"])
+        ports = logic_ports.ports(self.view.section, data, self.view.doc.data[self.view.section])
+        if ports != (self.inputs, self.outputs):         # у метода стало больше параметров — больше кружков
+            self.prepareGeometryChange()
+            self.inputs, self.outputs = ports
+            plain = HEAD + ROW * max(1, len(self.inputs) + len(self.outputs)) + 10
+            self.height += plain - self.plain
+            self.plain = plain
         name = data.get("values", {}).get("Name", "")
         # у узла с именем (переменная «Логики», поле Shader Graph) — его имя: так их отличить (её 10.12)
         self.title = f"{name}  ·  {self.kind}" if isinstance(name, str) and name else self.kind
@@ -55,10 +64,10 @@ class NodeItem(QGraphicsItem):
     def ports(self):
         """(имя, тип, это_вход, точка) для каждого порта."""
         y = HEAD + ROW / 2 + 4
-        for name, kind in self.type.outputs.items():
+        for name, kind in self.outputs.items():
             yield name, kind, False, QPointF(WIDTH, y)
             y += ROW
-        for name, kind in self.type.inputs.items():
+        for name, kind in self.inputs.items():
             yield name, kind, True, QPointF(0, y)
             y += ROW
 
@@ -132,8 +141,10 @@ class LinkItem(QGraphicsPathItem):
         self.ends = data
         nodes = self.view.items_by_id
         (a, out), (b, inp) = data["from"], data["to"]
-        if a in nodes and b in nodes:
-            self.color = QColor(COLORS[nodes[a].type.outputs[out]])
+        whole = a in nodes and b in nodes and out in nodes[a].outputs and inp in nodes[b].inputs
+        self.setVisible(whole)                          # у метода убрали параметр, а провод к нему был: не рисуем
+        if whole:
+            self.color = QColor(COLORS.get(nodes[a].outputs[out], COLORS["any"]))
             self.setPath(curve(nodes[a].port_point(out, False), nodes[b].port_point(inp, True)))
 
     def shape(self):

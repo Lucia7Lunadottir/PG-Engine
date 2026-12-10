@@ -2,7 +2,7 @@
 после Ctrl+B его вешают на объект — и в игре он работает."""
 import json
 
-from pg_editor.core import logic_files, schema
+from pg_editor.core import logic_files, presets, schema
 from test_engine import built, wait
 from test_play import errors, game, play                         # noqa: F401
 from test_prefabs import project  # noqa: F401
@@ -302,4 +302,45 @@ def test_fired_nodes_glow_while_playing(game, tmp_path):        # noqa: F811
     wait(lambda: by_type["Turn"].glow > 0 and by_type["OnUpdate"].glow > 0, 20000)
     assert by_type["Log"].glow == 0 and by_type["OnButton"].glow == 0
     assert not any("[Logic]" in x for _l, x in win.lines)          # отметки не сыплются в консоль
+    win.play.stop()
+
+
+@built
+def test_method_params_and_returned_object_in_game(game, tmp_path):        # noqa: F811
+    """Метод с тремя параметрами возвращает объект; в окне графа у Method и Call — свои кружки, провода к ним тянутся."""
+    win = game
+    page = win.links.logic.page
+    params = [{"Name": "A", "Type": "Object"}, {"Name": "B", "Type": "Object"}, {"Name": "First", "Type": "bool"}]
+    graph = {"m": node("Method", Name="Pick", Params=params, Returns="Object"), "b": node("Branch"), "ra": node("Return"), "rb": node("Return"),
+             "1": wire("m", "Do", "b", "Do"), "2": wire("m", "First", "b", "If"), "3": wire("b", "True", "ra", "Do"), "4": wire("m", "A", "ra", "Value"),
+             "5": wire("b", "False", "rb", "Do"), "6": wire("m", "B", "rb", "Value"),
+             "s": node("OnStart"), "call": node("Call", Name="Pick"), "me": node("Self"), "f": node("FindObject", Name="Floor"), "no": node("Bool", Value=False),
+             "say": node("Log"), "nm": node("ObjectName"),
+             "7": wire("s", "Do", "call", "Do"), "8": wire("me", "Value", "call", "A"), "9": wire("f", "Value", "call", "B"),
+             "11": wire("call", "Then", "say", "Do"), "12": wire("call", "Result", "nm", "Target"), "13": wire("nm", "Value", "say", "Text")}
+    (tmp_path / "Picker.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Picker.pglogic")
+    view = page.editor.view
+    by_type = {}
+    for item in view.items_by_id.values():
+        if hasattr(item, "inputs"):
+            by_type.setdefault(item.kind, []).append(item)
+    method, call = by_type["Method"][0], by_type["Call"][0]
+    assert list(method.outputs) == ["Do", "A", "B", "First"]                       # параметр — кружок-выход
+    assert list(call.inputs) == ["Do", "A", "B", "First"] and "Result" in call.outputs
+    bool_id = next(i for i, v in win.doc.data["logic"].items() if v.get("type") == "Bool")
+    assert view.connect_ports(bool_id, "Value", call.item_id, "First")             # провод к параметру тянется
+    page.button.click()
+    wait(lambda: "Picker" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    floor = presets.create(win.doc, "plane")
+    win.doc.patch("x", "scene", floor, ["name"], "Floor")
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    win.doc.select("scene", [pony])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Picker")
+    win.doc.select("scene", [])
+    play(win)
+    wait(lambda: any(x.strip() == "Floor" for _l, x in win.lines), 20000)        # First = false → вернул B (Floor)
+    assert not errors(win), errors(win)
     win.play.stop()

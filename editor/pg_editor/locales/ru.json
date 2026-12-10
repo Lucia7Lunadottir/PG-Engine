@@ -1359,5 +1359,6 @@
  "node.UnloadScene": "убрать добавленную сцену",
  "node.RestartScene": "начать сцену заново",
  "node.QuitGame": "выйти из игры",
- "node.CurrentScene": "какая сцена сейчас"
+ "node.CurrentScene": "какая сцена сейчас",
+ "node.Return": "вернуть значение из метода, return"
 }

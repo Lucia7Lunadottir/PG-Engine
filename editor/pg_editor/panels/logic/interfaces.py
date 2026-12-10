@@ -58,6 +58,7 @@ class InterfacesPanel(QWidget):
         self.list.blockSignals(True)
         self.list.clear()
         root = self.project()
+        faces.all_in(root)                              # обещанные методы узнают свои кружки (core/logic_ports.py)
         for path in sorted(Path(root).rglob(f"*{faces.SUFFIX}")) if root else ():
             row = QListWidgetItem(path.stem)
             row.setData(PATH, str(path))

@@ -5,6 +5,7 @@ import re
 
 from . import schema
 from .logic_code import later_name, literal, name_of
+from . import logic_ports
 from .logic_interfaces import head
 
 # тип переменной → (тип C#, вид значения, где в узле значение); у объекта и события значения нет — их задают в «Свойствах»
@@ -89,7 +90,8 @@ class ComponentWriter:
         return lines
 
     def methods(self):
-        """Свои методы: public — их видно в событиях других объектов. Место объекта берётся и кладётся обратно через self."""
+        """Свои методы: public — их видно в событиях других объектов (если значение одно). Параметров сколько угодно,
+        результат — по узлу Return. Место объекта берётся в начале и кладётся обратно в finally: и после return тоже."""
         lines, seen, promised = [], set(), self.promised()
         for node in self._events("method"):
             v = self.graph.nodes[node].get("values", {})
@@ -98,9 +100,7 @@ class ComponentWriter:
                 self.graph.problems.append(f"Method {name}: два метода с одним именем")
                 continue
             seen.add(name)
-            lines += ["", f"    public {head(name, promised.get(name, v.get('Takes', 'none')))}", "    {", "        var transform = self.Get<Transform>();",
-                      "        var time = World.Current?.Time ?? default;", *self._run(node, "Do", 2),
-                      "        self.Set(transform);", "    }"]
+            lines += self._method(node, name, promised)
         done = 0
         while done < len(self.graph.later):           # Delay внутри продолжения добавит ещё одно
             node = self.graph.later[done]
@@ -114,6 +114,22 @@ class ComponentWriter:
             if name not in seen:
                 lines += ["", f"    public {head(name, takes)} {{ }}"]
         return lines
+
+    def _method(self, node, name, promised):
+        v = self.graph.nodes[node].get("values", {})
+        args, result = logic_ports.params(v), logic_ports.returns(v)
+        if name in promised:                            # интерфейс решает, что метод принимает
+            takes = promised[name]
+            args, result = ([("Value", takes)] if takes != "none" else []), "none"
+        signature = ", ".join(["ObjectLink self", *(f"{logic_ports.CSHARP.get(t, 'float')} arg_{name_of(a)}" for a, t in args)])
+        kind = logic_ports.CSHARP.get(result, "void") if result != "none" else "void"
+        self.graph.returning = kind != "void"
+        body = self._run(node, "Do", 3)
+        self.graph.returning = False
+        return ["", f"    public {kind} {name}({signature})", "    {", "        var transform = self.Get<Transform>();",
+                "        var time = World.Current?.Time ?? default;", "        try", "        {", *body, "        }",
+                "        finally", "        {", "            self.Set(transform);", "        }",
+                *(["        return default;"] if kind != "void" else []), "    }"]
 
     # --- файл -------------------------------------------------------------------------------------
     def code(self, source=""):

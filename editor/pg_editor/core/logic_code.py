@@ -7,7 +7,7 @@
 Здесь — значения и порядок действий; из чего состоит весь компонент — logic_component.py."""
 import re
 
-from . import schema
+from . import logic_ports, schema
 
 FLOW = "flow"
 # циклы: заголовок; While с предохранителем — бесконечный цикл не повесит игру
@@ -21,6 +21,11 @@ def name_of(text):
     """Имя файла → имя компонента C#: буквы, цифры, _; не с цифры."""
     clean = re.sub(r"\W", "", text) or "Logic"
     return clean if not clean[0].isdigit() else f"Logic{clean}"
+
+
+def safe(node):
+    """Номер узла — в имя переменной C#."""
+    return re.sub(r"\W", "_", str(node))
 
 
 def later_name(node):
@@ -54,6 +59,7 @@ class LogicGraph:
         self.specs = schema.LOGIC_SPECS
         self.owner, self.later = "Logic", []          # имя компонента; узлы Delay — их продолжения станут методами
         self.traced = []                              # узлы с галочкой «сработал» (LogicTrace: подсветка в редакторе)
+        self.returning = False                        # сейчас собирается метод с результатом: Return отдаёт значение
 
     def hit(self, node, pad):
         """Строка «узел сработал»: одна запись в массив, в кадре почти ничего не стоит."""
@@ -67,6 +73,10 @@ class LogicGraph:
 
     def spec(self, node):
         return self.specs.get(self.kind(node), {})
+
+    def ports(self, node):
+        """(входы, выходы) — у метода и вызова зависят от параметров (core/logic_ports.py)."""
+        return logic_ports.ports("logic", self.nodes[node], self.nodes)
 
     # --- провода ----------------------------------------------------------------------------
     def into(self, node, port):
@@ -84,6 +94,10 @@ class LogicGraph:
             self.problems.append(f"{self.kind(node)}: значение зависит само от себя")
             return "default"
         spec = self.spec(node)
+        if self.kind(node) == "Method" and port != "Do":
+            return f"arg_{name_of(port)}"               # параметр своего метода
+        if self.kind(node) == "Call" and port == "Result":
+            return f"result_{safe(node)}"               # что вернул вызов (var перед вызовом, LogicGraph._call)
         template = spec.get("outs", {}).get(port) or spec.get("expr", "default")
         return self.fill(template, node, (*seen, node))
 
@@ -96,7 +110,7 @@ class LogicGraph:
     def input(self, node, port, seen=()):
         """Значение входа: по проводу или из поля узла; объект во вход-место — его место (.Position)."""
         source, spec = self.into(node, port), self.spec(node)
-        wanted = spec.get("in", {}).get(port)
+        wanted = self.ports(node)[0].get(port)
         if source:
             text = self.expr(*source, seen)
             given = self.output_type(*source)
@@ -111,7 +125,7 @@ class LogicGraph:
 
     def output_type(self, node, port):
         """Тип выхода; у переменной «any» — по её полю Type (переменная-объект — объект)."""
-        given = self.spec(node).get("out", {}).get(port)
+        given = self.ports(node)[1].get(port)
         if given == "any" and self.kind(node) == "Variable":
             kind = self.nodes[node].get("values", {}).get("Type", "")
             return "array" if kind.endswith("[]") else {"Object": "object", "Vector3": "vector3"}.get(kind, given)
@@ -161,14 +175,29 @@ class LogicGraph:
             value = f", {self.input(node, 'Value')}" if self.into(node, "Value") else ""
             return [f'{pad}{self.input(node, "Target")}.Send("{name_of(v.get("Interface", ""))}", "{name_of(v.get("Method", ""))}"{value});',
                     *self.chain(node, "Then", depth, seen)]
-        if kind == "Call":                              # свой метод: со значением — если к Value подведён провод
-            name = name_of(self.nodes[node].get("values", {}).get("Name", "Method"))
-            value = f", {self.input(node, 'Value')}" if self.into(node, "Value") else ""
-            return [f"{pad}{name}(self{value});", *self.chain(node, "Then", depth, seen)]
+        if kind == "Call":
+            return [*self._call(node, pad), *self.chain(node, "Then", depth, seen)]
+        if kind == "Return":                            # из метода с результатом — значение, иначе просто выйти
+            value = self.input(node, "Value") if self.into(node, "Value") else None
+            if value and not self.returning:
+                self.problems.append("Return: метод ничего не возвращает (Returns = none), значение не передать")
+            return [f"{pad}return {value};" if value and self.returning else f"{pad}return default;" if self.returning else f"{pad}return;"]
         code = self.spec(node).get("code")
         own = [f"{pad}{self.fill(code, node)}"] if code else []
         return own + self.chain(node, "Then", depth, seen)
 
+
+    def _call(self, node, pad):
+        """Свой метод: все параметры (без провода — пустое значение), результат — в result_<узел>."""
+        method = logic_ports.method_of(self.nodes[node], self.nodes)
+        name = name_of(self.nodes[node].get("values", {}).get("Name", "Method"))
+        if method is None:
+            self.problems.append(f"Call {name}: нет узла Method с таким именем")
+            return []
+        values = method.get("values", {})
+        args = ["self", *(self.input(node, p) if self.into(node, p) else "default" for p, _t in logic_ports.params(values))]
+        call = f"{name}({', '.join(args)});"
+        return [f"{pad}var result_{safe(node)} = {call}" if logic_ports.returns(values) != "none" else f"{pad}{call}"]
 
     def _count(self, node, depth):
         """У ForEach номер элемента: Index."""

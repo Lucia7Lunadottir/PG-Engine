@@ -764,19 +764,43 @@
  "Method": {
   "category": "Events",
   "out": {
-   "Do": "flow",
-   "Value": "any"
+   "Do": "flow"
   },
   "event": "method",
-  "outs": {
-   "Value": "value"
-  },
   "fields": {
    "Name": {
     "kind": "str",
     "default": "Open"
    },
-   "Takes": {
+   "Params": {
+    "kind": "list",
+    "default": [],
+    "item": {
+     "Name": {
+      "kind": "str",
+      "default": "Value"
+     },
+     "Type": {
+      "kind": "enum",
+      "default": "float",
+      "options": [
+       "float",
+       "bool",
+       "Text",
+       "Vector3",
+       "Color",
+       "Object",
+       "float[]",
+       "bool[]",
+       "Text[]",
+       "Vector3[]",
+       "Object[]"
+      ]
+     }
+    },
+    "tip": "что метод принимает: сколько угодно значений, у каждого имя и тип — станут выходами узла"
+   },
+   "Returns": {
     "kind": "enum",
     "default": "none",
     "options": [
@@ -784,16 +808,27 @@
      "float",
      "bool",
      "Text",
-     "Object"
-    ]
+     "Vector3",
+     "Color",
+     "Object",
+     "float[]",
+     "bool[]",
+     "Text[]",
+     "Vector3[]",
+     "Object[]"
+    ],
+    "tip": "что метод отдаёт обратно: узел Return с Value"
+   },
+   "Takes": {
+    "kind": "hidden",
+    "default": "none"
    }
   }
  },
  "Call": {
   "category": "Flow",
   "in": {
-   "Do": "flow",
-   "Value": "any"
+   "Do": "flow"
   },
   "out": {
    "Then": "flow"
@@ -1713,5 +1748,13 @@
    "Value": "string"
   },
   "expr": "(Scenes.Loaded.Count > 0 ? Scenes.Loaded[0] : \"\")"
+ },
+ "Return": {
+  "category": "Flow",
+  "in": {
+   "Do": "flow",
+   "Value": "any"
+  },
+  "out": {}
  }
 }

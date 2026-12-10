@@ -38,11 +38,17 @@ def save(path, methods):
     Path(path).write_text(json.dumps({"format": FORMAT, "methods": methods}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
+# Последние прочитанные интерфейсы проекта: по ним узел Method, обещанный интерфейсу, знает свои кружки
+# (core/logic_ports.py). Обновляется при каждом all_in — открыли проект, поправили интерфейс, собрали логику.
+known = {}
+
+
 def all_in(project):
     """Все интерфейсы проекта: имя → методы."""
-    if not project:
-        return {}
-    return {name_of(p.stem): load(p) for p in sorted(Path(project).rglob(f"*{SUFFIX}"))}
+    found = {name_of(p.stem): load(p) for p in sorted(Path(project).rglob(f"*{SUFFIX}"))} if project else {}
+    known.clear()
+    known.update(found)
+    return found
 
 
 def code(name, methods):

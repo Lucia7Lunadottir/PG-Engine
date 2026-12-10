@@ -5,7 +5,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QTimer
 from PyQt6.QtWidgets import QInputDialog
 
-from ..core import logic_files, schema
+from ..core import logic_files, logic_interfaces, schema
 from ..core.logic_code import LogicCompiler, name_of
 from ..kit import call, tr
 from ..panels.console.panel import log
@@ -18,6 +18,10 @@ from .graphs import GraphActions
 
 class LogicActions(GraphActions):
     files, words = logic_files, "logic"
+
+    def _opened(self, folder):
+        logic_interfaces.all_in(folder)         # сначала интерфейсы: обещанные методы по ним знают свои кружки
+        super()._opened(folder)
 
     def _save(self):
         super()._save()

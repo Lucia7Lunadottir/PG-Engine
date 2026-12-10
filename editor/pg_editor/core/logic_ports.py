@@ -1,0 +1,66 @@
+"""Порты узла, которые зависят от его настроек (её 11.12: «метод должен уметь вернуть объект и передать больше чем 2 значения»).
+
+Обычно порты узла — из его типа (data/logic_nodes.json). Но у своего метода столько выходов, сколько у него параметров,
+а у вызова — столько входов, сколько параметров у вызываемого метода, и выход Result, если метод что-то возвращает.
+Все, кто рисует порты, соединяет провода и собирает код, спрашивают здесь: ports(раздел, узел, все записи раздела)."""
+from . import schema
+
+# тип параметра или результата (как у переменных «Логики») → тип порта
+PORT = {"float": "float", "bool": "bool", "Text": "string", "Vector3": "vector3", "Color": "color", "Object": "object",
+        "float[]": "array", "bool[]": "array", "Text[]": "array", "Vector3[]": "array", "Object[]": "array"}
+# → тип C#
+CSHARP = {"float": "float", "bool": "bool", "Text": "string", "Vector3": "Vector3", "Color": "Color", "Object": "ObjectLink",
+          "float[]": "float[]", "bool[]": "bool[]", "Text[]": "string[]", "Vector3[]": "Vector3[]", "Object[]": "ObjectLink[]"}
+TYPES = tuple(PORT)
+
+
+def params(values):
+    """Параметры метода: [(имя, тип)]. Старый метод с одним Takes — один параметр Value."""
+    rows = values.get("Params")
+    if isinstance(rows, list) and rows:
+        return [(str(r.get("Name") or f"Arg{n + 1}"), r.get("Type", "float")) for n, r in enumerate(rows) if isinstance(r, dict)]
+    takes = values.get("Takes", "none")
+    return [("Value", takes)] if takes and takes != "none" else []
+
+
+def returns(values):
+    """Что метод возвращает: тип или «none»."""
+    return values.get("Returns", "none") or "none"
+
+
+def promised(method, items):
+    """Параметры метода, которые обещает интерфейс (узел Implements в том же графе); None — не обещан."""
+    from .logic_interfaces import known
+    name, file = method.get("values", {}).get("Name", ""), method.get("file", "")
+    for v in (items or {}).values():
+        if v.get("type") == "Implements" and v.get("file", "") == file:
+            face = known.get(v.get("values", {}).get("Interface", ""), [])
+            if found := next((m for m in face if m["Name"] == name), None):
+                return [("Value", found["Takes"])] if found["Takes"] != "none" else []
+    return None
+
+
+def method_of(call, items):
+    """Узел Method, который зовёт узел Call: с тем же именем, в том же файле графа."""
+    name, file = call.get("values", {}).get("Name", ""), call.get("file", "")
+    return next((v for v in (items or {}).values() if v.get("type") == "Method" and v.get("file", "") == file
+                 and v.get("values", {}).get("Name", "") == name), None)
+
+
+def ports(section, data, items=None):
+    """(входы, выходы) узла: {имя: тип порта}."""
+    kind = schema.GRAPHS[section][data["type"]]
+    inputs, outputs = dict(kind.inputs), dict(kind.outputs)
+    if section != "logic":
+        return inputs, outputs
+    values = data.get("values", {})
+    if data["type"] == "Method":
+        own = promised(data, items)
+        outputs = {"Do": "flow", **{name: PORT.get(t, "any") for name, t in (own if own is not None else params(values))}}
+    elif data["type"] == "Call":
+        method = method_of(data, items)
+        mine = method.get("values", {}) if method else {}
+        own = promised(method, items) if method else None
+        inputs = {"Do": "flow", **{name: PORT.get(t, "any") for name, t in (own if own is not None else params(mine))}}
+        outputs = {"Then": "flow", **({"Result": PORT.get(returns(mine), "any")} if returns(mine) != "none" else {})}
+    return inputs, outputs

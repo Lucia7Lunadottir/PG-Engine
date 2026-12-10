@@ -3,7 +3,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QCursor, QPen
 from PyQt6.QtWidgets import QGraphicsPathItem, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from ...core import schema
+from ...core import logic_ports, schema
 from ...core.document import new_id
 from ...kit import call, tr
 from ..shared.canvas import SectionView
@@ -64,8 +64,9 @@ class GraphView(SectionView):
         new = self.add(name, pos)
         if not port:
             return
-        (node, (own, kind, is_input, _at)), types = port, schema.GRAPHS[self.section][name]
-        for other, its in (types.outputs if is_input else types.inputs).items():
+        (node, (own, kind, is_input, _at)) = port
+        inputs, outputs = logic_ports.ports(self.section, self.doc.data[self.section][new], self.doc.data[self.section])
+        for other, its in (outputs if is_input else inputs).items():
             if schema.compatible(its, kind) if is_input else schema.compatible(kind, its):
                 self.connect_ports(*((new, other, node.item_id, own) if is_input else (node.item_id, own, new, other)))
                 return
@@ -84,7 +85,9 @@ class GraphView(SectionView):
     def connect_ports(self, source, output, target, inp):
         """Соединить выход с входом. False — так соединять нельзя."""
         items, types = self.doc.data[self.section], schema.GRAPHS[self.section]
-        kinds = (types[items[source]["type"]].outputs[output], types[items[target]["type"]].inputs[inp])
+        kinds = (logic_ports.ports(self.section, items[source], items)[1].get(output), logic_ports.ports(self.section, items[target], items)[0].get(inp))
+        if None in kinds:
+            return False
         if not schema.compatible(*kinds) or self._reaches(target, source):
             return False
         links = {i: v for i, v in items.items() if v["type"] == "link"}
