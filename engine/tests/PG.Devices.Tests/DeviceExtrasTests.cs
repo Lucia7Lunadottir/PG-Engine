@@ -70,6 +70,10 @@ public sealed unsafe class DeviceExtrasTests : IDisposable
         Assert.Equal(new Vector2(.5f, .5f), now.Vector("Pad/Touchpad"));       // правее и выше середины
         Assert.Equal(1f, now.Value("Pad/TouchpadTouch"));
         Assert.Equal(-3f, now.Vector("Pad/Gyro").X, 2);             // повернули — как мышью
+        var turn = now.Full("Pad/Gyro3");
+        Assert.Equal(new Vector3(.5f, 3f, 0), new Vector3(turn.X, turn.Y, turn.Z));     // Vector3: все три оси
+        var attitude = now.Full("Pad/Attitude");
+        Assert.True(new Vector3(attitude.X, attitude.Y, attitude.Z).Length() > 0, "ориентация не сдвинулась");     // Quaternion: геймпад повернулся
         Assert.Contains("Pad/LeftPaddle1", now.Active(.5f));        // «нажми, чтобы назначить» его услышит
     }
 

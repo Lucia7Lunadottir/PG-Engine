@@ -32,6 +32,15 @@ public sealed class InputActions
 
     public float Axis(string action) => Vector(action).X;
 
+    /// <summary>Три числа (Control Type Vector3): гироскоп, ускорение.</summary>
+    public Vector3 Vector3(string action) => actions.TryGetValue(action, out var a) ? new Vector3(a.Full.X, a.Full.Y, a.Full.Z) : default;
+
+    /// <summary>Поворот (Control Type Quaternion): ориентация геймпада. Ничего — без поворота.</summary>
+    public Quaternion Rotation(string action) => actions.TryGetValue(action, out var a) && a.Full != Vector4.Zero ? new Quaternion(a.Full.X, a.Full.Y, a.Full.Z, a.Full.W) : Quaternion.Identity;
+
+    /// <summary>Целое (Control Type Integer): фаза касания, номер.</summary>
+    public int Integer(string action) => (int)MathF.Round(Axis(action));
+
     public ButtonControl Button(string action) => actions.TryGetValue(action, out var a) ? a.Button : default;
 
     /// <summary>Чем вызвать действие на устройстве, которым играют: «Space», «A», «✕».</summary>

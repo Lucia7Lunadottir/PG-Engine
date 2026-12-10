@@ -15,10 +15,10 @@ public abstract class InputBinding
 
     public bool IsButton => !Paths.Any(IsMove);
 
-    protected abstract Vector2 Raw(InputSnapshot now);
+    protected abstract Vector4 Raw(InputSnapshot now);
 
-    /// <summary>Значение назначения: модификаторы зажаты? Потом его обработка (Processors) по порядку.</summary>
-    public Vector2 Get(InputSnapshot now) => Held(now, modifier) is false || Held(now, second) is false ? Vector2.Zero : processors.Apply(Raw(now));
+    /// <summary>Значение назначения (четыре числа: ось, Vector2, Vector3, кватернион): модификаторы зажаты? Потом обработка по порядку.</summary>
+    public Vector4 Get(InputSnapshot now) => Held(now, modifier) is false || Held(now, second) is false ? Vector4.Zero : processors.Apply(Raw(now));
 
     private static bool? Held(InputSnapshot now, string control) => control.Length == 0 ? null : now.Value(control) >= InputDefaults.Now.PressPoint;
 
@@ -30,7 +30,7 @@ public abstract class InputBinding
     [
         "Pad/LeftStick", "Pad/RightStick", "Pad/DPad", "Pad/LeftStickX", "Pad/LeftStickY", "Pad/RightStickX", "Pad/RightStickY",
         "Pad/Touchpad", "Pad/Touchpad2", "Pad/Gyro", "Pad/GyroRoll", "Pad/Tilt", "Mouse/Delta", "Mouse/Wheel", "Mouse/Position",
-        "Touch/Position", "Touch/Delta", "Joy/Hat",
+        "Touch/Position", "Touch/Delta", "Joy/Hat", "Pad/Gyro3", "Pad/Accel", "Pad/Attitude", "Touch/Phase",
     ];
 
     /// <summary>rename — какую кнопку игрок поставил вместо этой.</summary>
@@ -55,15 +55,23 @@ public abstract class InputBinding
 /// <summary>Одна кнопка, курок, стик или мышь.</summary>
 public sealed class ControlBinding(string path, float? deadzone = null) : InputBinding
 {
-    private readonly bool stick = path.StartsWith("Pad/", StringComparison.Ordinal) || path.StartsWith("Joy/", StringComparison.Ordinal);
+    // мёртвая зона — у стиков, курков и осей джойстика; у датчиков (гироскоп, наклон, ориентация) и тачпадов её нет
+    private readonly bool stick = (path.StartsWith("Pad/", StringComparison.Ordinal) || path.StartsWith("Joy/", StringComparison.Ordinal)) && !Sensors.Contains(path);
+
+    private static readonly HashSet<string> Sensors = ["Pad/Gyro", "Pad/GyroRoll", "Pad/Gyro3", "Pad/Tilt", "Pad/Accel", "Pad/Attitude", "Pad/Touchpad", "Pad/Touchpad2"];
 
     public override IReadOnlyList<string> Paths { get; } = path.Length > 0 ? [path] : [];
 
     // у мыши мёртвой зоны нет: маленькое движение — тоже движение. У стиков и курков — своя (старое поле deadzone)
     // или общая из «Настроек проекта» (от DeadzoneMin до DeadzoneMax, как StickDeadzone у геймпада)
-    protected override Vector2 Raw(InputSnapshot now)
+    protected override Vector4 Raw(InputSnapshot now)
     {
-        var v = now.Vector(path);
+        var full = now.Full(path);
+        return new Vector4(Zoned(new Vector2(full.X, full.Y)), full.Z, full.W);        // мёртвая зона — у X и Y (стик, курок)
+    }
+
+    private Vector2 Zoned(Vector2 v)
+    {
         if (deadzone is not { } own) return stick ? InputProcessors.Stick(v, 0, 0) : v;
         float zone = Math.Clamp(own, 0f, .95f), length = v.Length();
         if (length <= zone) return Vector2.Zero;
@@ -81,7 +89,9 @@ public sealed class KeysBinding(string up, string down, string left, string righ
 
     public override IReadOnlyList<string> Paths { get; } = new[] { up, left, down, right }.Where(p => p.Length > 0).ToList();
 
-    protected override Vector2 Raw(InputSnapshot now)
+    protected override Vector4 Raw(InputSnapshot now) => new(Flat(now), 0, 0);
+
+    private Vector2 Flat(InputSnapshot now)
     {
         float Side(string path) => Mode == "Analog" ? now.Value(path) : now.Value(path) >= InputDefaults.Now.PressPoint ? 1 : 0;
         var v = new Vector2(Side(right) - Side(left), Side(up) - Side(down));
@@ -94,7 +104,9 @@ public sealed class AxisBinding(string negative, string positive, float min, flo
 {
     public override IReadOnlyList<string> Paths { get; } = new[] { negative, positive }.Where(p => p.Length > 0).ToList();
 
-    protected override Vector2 Raw(InputSnapshot now)
+    protected override Vector4 Raw(InputSnapshot now) => new(Flat(now), 0, 0);
+
+    private Vector2 Flat(InputSnapshot now)
     {
         bool minus = now.Value(negative) >= InputDefaults.Now.PressPoint, plus = now.Value(positive) >= InputDefaults.Now.PressPoint;
         float middle = (min + max) / 2;

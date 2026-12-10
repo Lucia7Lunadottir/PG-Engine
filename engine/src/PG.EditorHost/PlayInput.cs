@@ -74,7 +74,7 @@ public sealed class PlayInput(Messages messages) : IDisposable
     }
 
     private Vector2 pointer, finger, swipe;
-    private bool touching;
+    private bool touching, wasTouching;
 
     /// <summary>Мышь над интерфейсом: игре её кнопки не нужны.</summary>
     public bool MouseTaken { get; set; }
@@ -122,6 +122,9 @@ public sealed class PlayInput(Messages messages) : IDisposable
         now.Set("Mouse/Wheel", MouseTaken ? 0 : wheel);
         now.Set("Mouse/Position", pointer);
         now.Set("Touch/Press", touching ? 1f : 0f);
+        // Integer, как TouchPhase: 0 — нет, 1 — началось, 2 — двигается, 3 — стоит, 4 — закончилось
+        now.Set("Touch/Phase", touching ? !wasTouching ? 1 : swipe != Vector2.Zero ? 2 : 3 : wasTouching ? 4 : 0);
+        wasTouching = touching;
         now.Set("Touch/Position", touching ? finger : Vector2.Zero);
         now.Set("Touch/Delta", swipe);
         gamepads.Update(now);

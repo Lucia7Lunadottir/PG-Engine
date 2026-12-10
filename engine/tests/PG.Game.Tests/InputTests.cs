@@ -255,6 +255,22 @@ public class InputTests
         Assert.False(b.Button("Fire").Held);
     }
 
+    /// <summary>Её 10.12: «у Unity типов значения куда больше» — Vector3, Quaternion, Integer и обработка Vector3.</summary>
+    [Fact]
+    public void Vector3QuaternionAndInteger()
+    {
+        var a = Actions("""[{"name":"Shake","type":"Vector3","bindings":[{"kind":"control","path":"Pad/Accel","processors":[{"name":"ScaleVector3","x":2,"y":2,"z":2},{"name":"InvertVector3","invertX":false,"invertY":false,"invertZ":true}]}]},{"name":"Aim","type":"Quaternion","bindings":[{"kind":"control","path":"Pad/Attitude"}]},{"name":"Phase","type":"Integer","bindings":[{"kind":"control","path":"Touch/Phase"}]}]""");
+        Assert.Equal(Quaternion.Identity, a.Rotation("Aim"));           // ничего не пришло — без поворота
+        var turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, .5f);
+        a.Now.Set("Pad/Accel", new Vector3(.1f, -1, .25f));
+        a.Now.Set("Pad/Attitude", turned);
+        a.Now.Set("Touch/Phase", 2);
+        a.Update(.016f);
+        Assert.Equal(new Vector3(.2f, -2, -.5f), a.Vector3("Shake"));
+        Assert.Equal(turned, a.Rotation("Aim"));
+        Assert.Equal(2, a.Integer("Phase"));
+    }
+
     private const string TwoMaps = """
         [{"name":"Use","map":"Game","bindings":[{"kind":"control","path":"Key/E"}]},
          {"name":"Look","map":"Game","bindings":[{"kind":"control","path":"Mouse/Delta"}]},

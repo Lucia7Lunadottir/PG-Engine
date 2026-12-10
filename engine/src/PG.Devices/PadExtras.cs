@@ -12,6 +12,8 @@ namespace PG.Devices;
 internal static unsafe class PadExtras
 {
     private const float Gravity = 9.81f;
+    private static Quaternion attitude = Quaternion.Identity;           // ориентация, накопленная по гироскопу (Pad/Attitude)
+    private static long lastTicks;
 
     public static readonly (SDL_GamepadButton Button, string Name)[] Buttons =
     [
@@ -58,12 +60,23 @@ internal static unsafe class PadExtras
     private static void Motion(SDL_Gamepad* pad, InputSnapshot now)
     {
         float* data = stackalloc float[3];
+        long ticks = System.Diagnostics.Stopwatch.GetTimestamp();
+        float dt = lastTicks == 0 ? 0 : Math.Min(.1f, (ticks - lastTicks) / (float)System.Diagnostics.Stopwatch.Frequency);
+        lastTicks = ticks;
         if (SDL_GamepadSensorEnabled(pad, SDL_SensorType.SDL_SENSOR_GYRO) && SDL_GetGamepadSensorData(pad, SDL_SensorType.SDL_SENSOR_GYRO, data, 3))
         {
+            var turn = new Vector3(data[0], data[1], data[2]);
             now.Set("Pad/Gyro", new Vector2(-data[1], data[0]));
             now.Set("Pad/GyroRoll", -data[2]);
+            now.Set("Pad/Gyro3", turn);                                         // Vector3: рад/с по осям геймпада
+            if (turn.LengthSquared() > 1e-8f && dt > 0)
+                attitude = Quaternion.Normalize(attitude * Quaternion.CreateFromAxisAngle(Vector3.Normalize(turn), turn.Length() * dt));
+            now.Set("Pad/Attitude", attitude);                                  // Quaternion: как повернули геймпад с начала
         }
         if (SDL_GamepadSensorEnabled(pad, SDL_SensorType.SDL_SENSOR_ACCEL) && SDL_GetGamepadSensorData(pad, SDL_SensorType.SDL_SENSOR_ACCEL, data, 3))
+        {
             now.Set("Pad/Tilt", Vector2.Clamp(new Vector2(data[0], -data[2]) / Gravity, -Vector2.One, Vector2.One));
+            now.Set("Pad/Accel", new Vector3(data[0], data[1], data[2]) / Gravity);     // Vector3: ускорение в g
+        }
     }
 }
