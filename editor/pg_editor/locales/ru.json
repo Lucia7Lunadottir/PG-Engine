@@ -1383,5 +1383,8 @@
  "node.PointerObject": "объект под курсором, мышь",
  "build.video_no_ffmpeg": "В проекте есть видео, а ffmpeg не найден: он нужен при сборке, чтобы перевести ролики в кадры (в игру он не попадает). Linux: установи пакет ffmpeg; Windows: winget install Gyan.FFmpeg",
  "build.video_unreadable": "Видео в проекте не читается: ffmpeg не понял файл",
- "logic.rename": "поправить ссылки на имя"
+ "logic.rename": "поправить ссылки на имя",
+ "logic.rename_interface": "Переименовать",
+ "logic.interface_taken": "Интерфейс {} уже есть — выбери другое имя",
+ "logic.interface_in_scripts": "Интерфейс {} назван и в твоих скриптах: {} — там имя поправь сама"
 }

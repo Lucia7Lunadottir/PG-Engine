@@ -8,13 +8,14 @@ from pathlib import Path
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QInputDialog, QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
-from ...core import logic_interfaces as faces
+from ...core import interface_rename, logic_interfaces as faces
 from ...core.logic_code import name_of
 from ...core.schema import Field
 from ...kit import call, tr
 from ...panels.project.file_ops import free_path
 from ...widgets.framed import framed
 from ...widgets.list_field import ListEditor
+from ..console.panel import log
 
 PATH = Qt.ItemDataRole.UserRole
 METHODS = Field("Methods", "list", [], item=(Field("Name", "str", "Interact"), Field("Takes", "enum", "none", options=faces.TAKES)))
@@ -29,11 +30,14 @@ class InterfacesPanel(QWidget):
         self.doc, self.editor, self.project = doc, editor, project
         column = QVBoxLayout(self)
         column.setContentsMargins(10, 10, 10, 10)
-        title, self.list, add = QLabel(), framed(QListWidget()), QPushButton()
+        title, self.list, add, rename = QLabel(), framed(QListWidget()), QPushButton(), QPushButton()
         title.setObjectName("cardTitle")
         call(title.setText, tr("logic.interfaces"))
         call(add.setText, tr("logic.add_interface"))
         add.clicked.connect(self.add)
+        call(rename.setText, tr("logic.rename_interface"))
+        rename.clicked.connect(self.rename)
+        self.list.itemDoubleClicked.connect(lambda _item: self.rename())
         self.list.setMaximumHeight(120)
         self.list.currentItemChanged.connect(lambda *_: self.show_methods())
         self.methods, self.uses = ListEditor(METHODS), QCheckBox()
@@ -44,7 +48,7 @@ class InterfacesPanel(QWidget):
         hint.setObjectName("hint")
         hint.setWordWrap(True)
         call(hint.setText, tr("logic.interfaces_hint"))
-        for widget in (title, self.list, add, self.uses, self.methods, hint):
+        for widget in (title, self.list, add, rename, self.uses, self.methods, hint):
             column.addWidget(widget)
         doc.changed.connect(lambda section, _ids: section == "logic" and self.show_methods())
         editor.opened.connect(lambda _key: self.refresh())
@@ -103,10 +107,42 @@ class InterfacesPanel(QWidget):
         path = self.chosen()
         if path is None:
             return
-        faces.save(path, [{"Name": m.get("Name", ""), "Takes": m.get("Takes", "none")} for m in methods])
+        old = faces.load(path)
+        new = [{"Name": m.get("Name", ""), "Takes": m.get("Takes", "none")} for m in methods]
+        faces.save(path, new)
         faces.compile_all(self.project())
+        if len(old) == len(new):            # та же строка, другое имя — метод переименовали: ссылки следом
+            for was, now in zip(old, new):
+                if was["Name"] and now["Name"] and was["Name"] != now["Name"]:
+                    self._follow(interface_rename.method_rule(path.stem, was["Name"], now["Name"]))
         self.methods.set_value(faces.load(path))
         self.changed.emit()
+
+    def rename(self):
+        """Переименовать интерфейс: файл, его C#, и все узлы, которые его называют (core/interface_rename.py)."""
+        path, root = self.chosen(), self.project()
+        if path is None or not root:
+            return
+        name, ok = QInputDialog.getText(self, str(tr("logic.rename_interface")), str(tr("logic.interface_ask")), text=path.stem)
+        if not ok or not name.strip() or name_of(name.strip()) == path.stem:
+            return
+        target = interface_rename.rename_file(root, path, name.strip())
+        if target is None:
+            return log.warning(str(tr("logic.interface_taken")).format(name_of(name.strip())))
+        self._follow(interface_rename.interface_rule(path.stem, target.stem))
+        self.refresh()
+        self.list.setCurrentRow(next((n for n in range(self.list.count()) if self.list.item(n).data(PATH) == str(target)), 0))
+        if scripts := interface_rename.find_in_scripts(root, path.stem):         # свои C# правит она сама
+            log.warning(str(tr("logic.interface_in_scripts")).format(path.stem, ", ".join(scripts)))
+        self.changed.emit()
+
+    def _follow(self, rule):
+        """Ссылки — в открытых графах правкой документа (Ctrl+Z), в остальных — в их файлах."""
+        items, root = self.doc.data["logic"], self.project()
+        faces.all_in(root)
+        if changes := interface_rename.changes_in(items, rule):
+            self.doc.edit("logic.rename", "logic", changes)
+        interface_rename.rewrite_files(root, {v.get("file") for v in items.values() if v.get("file")}, rule)
 
     def toggle(self, on):
         path = self.chosen()

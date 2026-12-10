@@ -459,3 +459,39 @@ def test_names_are_chosen_from_lists_and_follow_renames(project, tmp_path):     
     assert "Pace" in editor.known() and not editor.box.styleSheet()                                 # своё имя — без красного
     editor.set_value("Spede")
     assert "red" in editor.box.styleSheet() or "#" in editor.box.styleSheet()                       # опечатка — красная рамка
+
+
+def test_rename_interface_and_its_methods(project, tmp_path, monkeypatch, caplog):        # noqa: F811
+    """Её 11.12: переименование интерфейса и его методов — ссылки следом: в открытом графе (Ctrl+Z) и в графе на диске;
+    свой C#-скрипт с этим именем не трогаем, а называем в «Консоли»."""
+    from PyQt6.QtWidgets import QApplication, QInputDialog
+    from pg_editor.core import logic_files, logic_interfaces
+    win, page = project, project.links.logic.page
+    logic_interfaces.save(tmp_path / "Logic/IUse.pginterface", [{"Name": "Interact", "Takes": "none"}, {"Name": "Hit", "Takes": "float"}])
+    logic_interfaces.compile_all(tmp_path)
+    opened = {"i": node("Implements", Interface="IUse"), "m": node("Method", Name="Interact"), "c": node("Call", Name="Interact"),
+              "s": node("SendMessage", Interface="IUse", Method="Interact")}
+    (tmp_path / "Door.pglogic").write_text(json.dumps({"format": 1, "nodes": opened}))
+    (tmp_path / "Logic/Far.pglogic").write_text(json.dumps({"format": 1, "nodes": {"s": node("SendMessage", Interface="IUse", Method="Hit")}}))
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Chest.cs").write_text("public partial struct Chest : IComponent, IUse { }\n")
+    win.links.logic.actions.open(tmp_path / "Door.pglogic")
+    panel = page.interfaces
+    panel.refresh()
+    panel.list.setCurrentRow(0)
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("IPress", True))
+    panel.rename()
+    assert (tmp_path / "Logic/IPress.pginterface").exists() and not (tmp_path / "Logic/IUse.pginterface").exists()
+    assert (tmp_path / "Scripts/Logic/IPress.cs").exists() and not (tmp_path / "Scripts/Logic/IUse.cs").exists()
+    items = win.doc.data["logic"]
+    of = lambda kind: next(v for v in items.values() if v.get("type") == kind)      # noqa: E731
+    assert of("Implements")["values"]["Interface"] == "IPress" and of("SendMessage")["values"]["Interface"] == "IPress"
+    far = logic_files.load(tmp_path / "Logic/Far.pglogic")
+    assert next(iter(far.values()))["values"]["Interface"] == "IPress"                 # граф на диске — тоже
+    assert "Chest.cs" in caplog.text                                                     # свой скрипт назван, не тронут
+    assert "IUse" in (tmp_path / "Scripts/Chest.cs").read_text()
+    panel.write([{"Name": "Press", "Takes": "none"}, {"Name": "Hit", "Takes": "float"}])  # переименовала метод в списке
+    QApplication.processEvents()
+    assert of("Method")["values"]["Name"] == "Press" and of("SendMessage")["values"]["Method"] == "Press"
+    assert of("Call")["values"]["Name"] == "Press"                                       # и вызов своего метода следом
+    assert "void Press(ObjectLink self);" in (tmp_path / "Scripts/Logic/IPress.cs").read_text()

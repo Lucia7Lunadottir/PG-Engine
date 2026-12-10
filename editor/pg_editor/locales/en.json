@@ -1383,5 +1383,8 @@
  "node.PointerObject": "object under cursor, mouse",
  "build.video_no_ffmpeg": "The project has videos but ffmpeg was not found: the build needs it to turn clips into frames (it does not go into the game). Linux: install the ffmpeg package; Windows: winget install Gyan.FFmpeg",
  "build.video_unreadable": "A video in the project cannot be read: ffmpeg did not understand the file",
- "logic.rename": "update references to the name"
+ "logic.rename": "update references to the name",
+ "logic.rename_interface": "Rename",
+ "logic.interface_taken": "Interface {} already exists — pick another name",
+ "logic.interface_in_scripts": "Interface {} is also named in your scripts: {} — rename it there yourself"
 }
