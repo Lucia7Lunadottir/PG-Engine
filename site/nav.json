@@ -1,22 +1,144 @@
 {
  "manual": [
-  ["Начало", ["FIRST_GAME", "FIRST_CODE", "PROGRAMMING", "WITHOUT_CLAUDE", "GUIDE"]],
-  ["Редактор", ["SETTINGS", "FORMATS", "SCENES", "PANELS", "EXTENSIONS", "AGENTS"]],
-  ["Код игры", ["EVENTS", "PHYSICS", "INPUT", "DATA", "JOBS", "INSTANCES", "LOCALIZATION"]],
-  ["Логика (Blueprint)", ["LOGIC"]],
-  ["Графика", ["SHADERS", "LIGHTING", "GRAPHICS", "PARTICLES", "VFX", "TERRAIN"]],
-  ["Анимация и камеры", ["ANIMATION", "TIMELINE", "CAMERAS"]],
-  ["Интерфейс игры", ["UI"]],
-  ["Навигация", ["NAVIGATION"]],
-  ["Звук и видео", ["SOUND", "VIDEO"]],
-  ["Сборка", ["BUILD", "WINDOWS"]],
-  ["Справка", ["LICENSES"]]
+  [
+   "Начало",
+   [
+    "FIRST_GAME",
+    "FIRST_CODE",
+    "PROGRAMMING",
+    "WITHOUT_CLAUDE",
+    "GUIDE"
+   ]
+  ],
+  [
+   "Редактор",
+   [
+    "SETTINGS",
+    "FORMATS",
+    "SCENES",
+    "PANELS",
+    "EXTENSIONS",
+    "AGENTS"
+   ]
+  ],
+  [
+   "Код игры",
+   [
+    "EVENTS",
+    "PHYSICS",
+    "INPUT",
+    "DATA",
+    "JOBS",
+    "INSTANCES",
+    "LOCALIZATION"
+   ]
+  ],
+  [
+   "Логика (Blueprint)",
+   [
+    "LOGIC"
+   ]
+  ],
+  [
+   "Графика",
+   [
+    "SHADERS",
+    "LIGHTING",
+    "GRAPHICS",
+    "PARTICLES",
+    "VFX",
+    "TERRAIN"
+   ]
+  ],
+  [
+   "Анимация и камеры",
+   [
+    "ANIMATION",
+    "TIMELINE",
+    "CAMERAS"
+   ]
+  ],
+  [
+   "Интерфейс игры",
+   [
+    "UI"
+   ]
+  ],
+  [
+   "Навигация",
+   [
+    "NAVIGATION"
+   ]
+  ],
+  [
+   "Звук и видео",
+   [
+    "SOUND",
+    "VIDEO"
+   ]
+  ],
+  [
+   "Сборка",
+   [
+    "BUILD",
+    "WINDOWS"
+   ]
+  ],
+  [
+   "Справка",
+   [
+    "LICENSES"
+   ]
+  ]
  ],
  "dev": [
-  ["Обзор", ["ENGINE", "dev/PARTS", "ARCHITECTURE", "dev/WORKFLOW"]],
-  ["Движок", ["dev/GENERATOR", "dev/FRAME", "dev/RENDERING", "PROTOCOL"]],
-  ["Редактор", ["EDITOR", "dev/EDITOR_INSIDE", "dev/LOGIC_INSIDE"]],
-  ["Ловушки", ["dev/PITFALLS"]]
+  [
+   "Обзор",
+   [
+    "ENGINE",
+    "dev/PARTS",
+    "ARCHITECTURE",
+    "dev/WORKFLOW"
+   ]
+  ],
+  [
+   "Движок",
+   [
+    "dev/GENERATOR",
+    "dev/FRAME",
+    "dev/RENDERING",
+    "PROTOCOL"
+   ]
+  ],
+  [
+   "Редактор",
+   [
+    "EDITOR",
+    "dev/EDITOR_INSIDE",
+    "dev/LOGIC_INSIDE"
+   ]
+  ],
+  [
+   "Ловушки",
+   [
+    "dev/PITFALLS"
+   ]
+  ]
  ],
- "api": ["PG.Game", "PG.Ui/UIElements"]
+ "api": [
+  "PG.Game",
+  "PG.Ui/UIElements"
+ ],
+ "start": [
+  [
+   "С нуля",
+   [
+    "start/BEGIN",
+    "start/WORDS",
+    "start/WHAT_FOR",
+    "start/FIRST_PROPERTY",
+    "start/ERRORS"
+   ]
+  ]
+ ]
 }

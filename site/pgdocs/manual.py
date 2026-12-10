@@ -85,8 +85,10 @@ class Manual:
 
     def _target(self, name, here):
         """Имя файла из docs → адрес страницы относительно here; None — такой страницы на сайте нет."""
-        key = name.removeprefix("docs/").removesuffix(".md")
-        key = key if key in self.known else f"dev/{key}" if f"dev/{key}" in self.known else None
+        name = name.removeprefix("docs/").removesuffix(".md")
+        folder = here.rsplit("/", 1)[0] + "/" if "/" in here else ""
+        # сначала рядом с этой страницей (start/WORDS из start/BEGIN), потом от корня docs, потом в dev/
+        key = next((k for k in (folder + name, name, f"dev/{name}") if k in self.known), None)
         if key is None:
             return None
         depth = here.count("/")

@@ -21,6 +21,8 @@ from pgdocs.page import PageWriter, menu_html  # noqa: E402
 
 ROOT = HERE.parent
 SIGN = HtmlFormatter(nowrap=True)
+SECTIONS = ("start", "manual", "dev")           # разделы из docs (nav.json); API — отдельно
+HOMES = {"start": ("С нуля", "start/begin.html"), "manual": ("Руководство", "index.html"), "dev": ("Разработка движка", "dev.html")}
 
 
 def inline(text):
@@ -33,7 +35,7 @@ class Site:
     def __init__(self, out):
         self.out = Path(out)
         self.nav = json.loads((HERE / "nav.json").read_text(encoding="utf-8"))
-        keys = [k for section in ("manual", "dev") for _g, items in self.nav[section] for k in items]
+        keys = [k for section in SECTIONS for _g, items in self.nav[section] for k in items]
         self.manual = Manual(ROOT / "docs", keys)
         self.api = ApiReader(ROOT / "engine/src", self.nav["api"])
         self.writer, self.search = PageWriter(self.out), []
@@ -44,14 +46,14 @@ class Site:
         (self.out / "assets").mkdir(parents=True)
         for asset in (HERE / "assets").iterdir():
             shutil.copy(asset, self.out / "assets" / asset.name)
-        for section in ("manual", "dev"):
+        for section in SECTIONS:
             self._docs(section)
         self._home()
         self._dev_home()
         self._api()
         # скрипт, а не .json: открытый с диска сайт (file://) браузер не пускает читать файлы через fetch
         (self.out / "assets/search.js").write_text("window.PG_SEARCH = " + json.dumps(self.search, ensure_ascii=False) + ";\n", encoding="utf-8")
-        missing = [k for s in ("manual", "dev") for _g, items in self.nav[s] for k in items if k not in self.manual.pages]
+        missing = [k for s in SECTIONS for _g, items in self.nav[s] for k in items if k not in self.manual.pages]
         return missing
 
     # --- руководство и разработка ---------------------------------------------------------------
@@ -67,9 +69,9 @@ class Site:
                 if page is None:
                     continue
                 up = "../" * page.url.count("/")
-                home = ("Руководство", "index.html") if section == "manual" else ("Разработка движка", "dev.html")
-                self.writer.write(page.url, page.title, page.body, section, menu_html(groups, page.url, up), page.headings,
-                                  (home, (name, None)))
+                home = HOMES[section]
+                crumbs = (home,) if name == home[0] else (home, (name, None))      # «С нуля / С нуля» — лишнее
+                self.writer.write(page.url, page.title, page.body, section, menu_html(groups, page.url, up), page.headings, crumbs)
                 self.search.append({"t": page.title, "u": page.url, "k": name, "x": page.text[:4000]})
                 for _level, anchor, text in page.headings:
                     self.search.append({"t": text, "u": f"{page.url}#{anchor}", "k": page.title, "x": ""})
@@ -82,7 +84,9 @@ class Site:
         return f'<div class="Cards">{"".join(cards)}</div>'
 
     def _home(self):
-        intro = ("<p class=\"Lead\">PG Engine — движок для пони-игр: толпы, Steam Deck, C#. Здесь — как делать игры "
+        intro = ("<p class=\"Lead\">Впервые здесь и страшно? Начни с раздела <a href=\"start/begin.html\"><b>С нуля</b></a> — "
+                 "там все слова простым языком и первая правка за руку.</p>"
+                 "<p class=\"Lead\">PG Engine — движок для пони-игр: толпы, Steam Deck, C#. Здесь — как делать игры "
                  "в редакторе и коде (<b>Руководство</b>), что умеет каждый класс (<b>Scripting API</b>) и как устроен "
                  "и меняется сам движок (<b>Разработка движка</b>).</p>")
         self.writer.write("index.html", "Руководство", intro + self._cards("manual"), "manual", menu_html(self._groups("manual"), ""))
