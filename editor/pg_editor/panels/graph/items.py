@@ -32,6 +32,7 @@ class NodeItem(QGraphicsItem):
         self.plain = HEAD + ROW * max(1, len(self.inputs) + len(self.outputs)) + 10      # высота без превью
         self.height, self.picture, self.title = self.plain, None, self.kind
         self.glow = 0.0             # «сработал» во время игры: 1 — только что, гаснет (panels/graph/flash.py)
+        self.problem = ""           # ошибка сборки C# на этом узле (app/logic_problems.py)
         flags = QGraphicsItem.GraphicsItemFlag
         self.setFlags(flags.ItemIsMovable | flags.ItemIsSelectable | flags.ItemSendsGeometryChanges)
 
@@ -77,8 +78,18 @@ class NodeItem(QGraphicsItem):
     def port_point(self, name, is_input):
         return next(self.mapToScene(p[3]) for p in self.ports() if p[0] == name and p[2] == is_input)
 
+    def show_problem(self, text):
+        """Ошибка сборки на узле: красная рамка и текст в подсказке; пусто — убрать."""
+        self.problem = text
+        self.setToolTip(f"⚠ {text}\n\n{meaning(self.kind)}" if text else meaning(self.kind))
+        self.update()
+
     def paint(self, p, _option, _widget=None):
         body = QRectF(0, 0, WIDTH, self.height)
+        if self.problem:
+            p.setPen(QPen(qt.theme_color("red"), 4))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(body.adjusted(-4, -4, 4, 4), 13, 13)
         if self.glow > 0:
             p.setPen(QPen(qt.theme_color("yellow", int(255 * self.glow)), 6))
             p.setBrush(Qt.BrushStyle.NoBrush)

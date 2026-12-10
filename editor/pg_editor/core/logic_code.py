@@ -66,7 +66,7 @@ class LogicGraph:
         if node not in self.traced:
             self.traced.append(node)
         k = self.traced.index(node)                   # писать, только если ещё нет: много потоков, одна строка кэша
-        return f"{pad}if (!PgTrace[{k}]) PgTrace[{k}] = true;"
+        return f"{pad}if (!PgTrace[{k}]) PgTrace[{k}] = true; // @{node}"      # метка: ошибка C# в этом месте — к узлу (logic_errors)
 
     def kind(self, node):
         return self.nodes[node]["type"]

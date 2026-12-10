@@ -388,3 +388,38 @@ def test_turn_based_walk_and_end_turn_in_game(game, tmp_path):        # noqa: F8
     assert "public void PgLater_" in code and 'Debug.Log(("ДОШЁЛ").ToString());' in code     # продолжение после Walk собрано
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_build_error_points_to_the_node(game, tmp_path):        # noqa: F811
+    """Её 11.12 («Логика» до production, пункт 1): ошибка C# — красный узел с текстом, двойной щелчок по ошибке в «Консоли»
+    открывает граф на нём, а не сгенерированный .cs."""
+    from pg_editor.engine.scripts import PROBLEM  # noqa: F401
+    win = game
+    page = win.links.logic.page
+    graph = {"s": node("OnStart"), "ok": node("Log", Text="fine"), "bad": node("SetField", Component="Nope", Field="Value"),
+             "1": wire("s", "Do", "ok", "Do"), "2": wire("ok", "Then", "bad", "Do")}
+    (tmp_path / "Broken.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Broken.pglogic")
+    page.button.click()
+    items = page.editor.view.items_by_id
+    bad = next(i for i, v in win.doc.data["logic"].items() if v.get("type") == "SetField")
+    log_node = next(i for i, v in win.doc.data["logic"].items() if v.get("type") == "Log")
+    wait(lambda: items[bad].problem, 90000)
+    assert "Nope" in items[bad].problem and not items[log_node].problem
+    errors_now = [x for _l, x in win.lines if "Broken.cs:" in x]
+    assert errors_now, win.lines[-10:]
+    from pg_editor.core import logic_errors
+    file, line, _text = logic_errors.parse(errors_now[0])
+    win.tabs.setCurrentIndex(0)
+    win.doc.select("logic", [])
+    win.console.open_code.emit(file, line)                        # как двойной щелчок по строке в «Консоли»
+    assert win.tabs.currentWidget() is page and win.doc.selection["logic"] == [bad]
+    win.doc.patch("x", "logic", bad, ["values", "Component"], "Transform")      # починила: поле Position, вектор по проводу
+    win.doc.patch("x", "logic", bad, ["values", "Field"], "Position")
+    view = page.editor.view
+    vector = view.add("Vector3", view.mapToScene(0, 0))
+    assert view.connect_ports(vector, "Value", bad, "Value")
+    page.button.click()
+    wait(lambda: not win.play.building, 90000)
+    wait(lambda: not items[bad].problem, 5000)                    # новая сборка — старая красная метка снята

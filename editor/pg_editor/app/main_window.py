@@ -207,7 +207,7 @@ class MainWindow(QMainWindow):
     def _open_place(self, file, line):
         """Двойной щелчок по ошибке: открыть файл на этой строке."""
         path = layout.root(self.workspace.project or "") / file
-        if path.is_file():
+        if not self.links.logic.problems.reveal(file, line) and path.is_file():      # C# из «Логики» — граф на узле, а не .cs
             open_script(str(path), self.workspace.project, line)
 
     def _count(self):

@@ -14,6 +14,7 @@ from ..panels.graph.flash import GraphFlash
 from ..panels.logic.page import LogicPage
 from ..panels.project.file_ops import free_path
 from .graphs import GraphActions
+from .logic_problems import LogicProblems
 
 
 class LogicActions(GraphActions):
@@ -25,6 +26,10 @@ class LogicActions(GraphActions):
 
     def _save(self):
         super()._save()
+        self.compile_all()
+
+    def compile_all(self):
+        """Каждый открытый граф — в C# (и перед сборкой скриптов: метки узлов совпадут, logic_problems)."""
         if not self.workspace.project:
             return
         nodes = self.files.by_file(self.doc.data[self.files.SECTION])
@@ -56,6 +61,7 @@ class LogicLink(QObject):
         self.flash = GraphFlash(self.page.editor.view)
         console_lines.traced.append(self._traced)
         self.destroyed.connect(lambda: self._traced in console_lines.traced and console_lines.traced.remove(self._traced))
+        self.problems = LogicProblems(window, self.actions, self.page.editor)
         self.waiting = QTimer(self, interval=300)
         self.waiting.timeout.connect(self._built)
 

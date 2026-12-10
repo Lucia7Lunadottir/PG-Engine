@@ -59,9 +59,15 @@ class ComponentWriter:
             v = self.graph.nodes[node].get("values", {})
             csharp, kind, slot = TYPES.get(v.get("Type", "float"), TYPES["float"])
             name = name_of(v.get("Name", "Value"))
-            lines.append(f"    public {csharp} {name};" if kind is None else f"    public {csharp} {name} = [];" if kind == "array" else
-                         f"    public {csharp} {name} = {literal(kind, v.get(slot, spec[slot]['default']))};")
-        return sorted(set(lines))
+            line = (f"    public {csharp} {name};" if kind is None else f"    public {csharp} {name} = [];" if kind == "array" else
+                    f"    public {csharp} {name} = {literal(kind, v.get(slot, spec[slot]['default']))};")
+            lines.append((line, node))
+        seen, result = set(), []
+        for line, node in sorted(lines):                # одна переменная в двух узлах — одно поле
+            if line not in seen:
+                seen.add(line)
+                result.append(f"{line} // @{node}")
+        return result
 
     # --- методы -----------------------------------------------------------------------------------
     def update(self):
