@@ -1030,5 +1030,6 @@
  "input.group_touch": "Касание",
  "input.kind_button": "кнопка",
  "input.kind_axis": "ось",
- "input.kind_vector": "X и Y"
+ "input.kind_vector": "X и Y",
+ "play.keys_taken": "Клавиши игры перехватывал виджет %s — отдала их игре"
 }

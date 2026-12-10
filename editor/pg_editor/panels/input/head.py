@@ -1,9 +1,10 @@
 """Наборы действий и жесты — верх вкладки «Управление»."""
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QInputDialog, QLabel, QListWidget, QSpinBox, QToolButton, QVBoxLayout,
+from PyQt6.QtWidgets import (QDoubleSpinBox, QHBoxLayout, QInputDialog, QLabel, QListWidget, QSpinBox, QToolButton, QVBoxLayout,
                              QWidget)
 
 from ...core import input_model as model
+from ...widgets.safe_combo import SafeCombo
 from ...kit import call, tr
 
 
@@ -64,7 +65,7 @@ class GestureBar(QWidget):
 
     def __init__(self):
         super().__init__()
-        row, self.box, self.time, self.count = QHBoxLayout(self), QComboBox(), QDoubleSpinBox(), QSpinBox()
+        row, self.box, self.time, self.count = QHBoxLayout(self), SafeCombo(), QDoubleSpinBox(), QSpinBox()
         row.setContentsMargins(0, 0, 0, 0)
         for name in model.GESTURES:
             call(self.box.addItem, tr(f"input.gesture_{name}"), name)

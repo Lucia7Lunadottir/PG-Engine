@@ -1,8 +1,9 @@
 """Строки назначений во вкладке «Управление». Новый вид назначения = класс + строка в ROWS."""
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout
+from PyQt6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout
 
 from ...core import input_model as model
+from ...widgets.safe_combo import SafeCombo
 from ...kit import call, tr
 from ...widgets.key_button import KeyButton
 from .options import BindingOptions
@@ -96,7 +97,7 @@ class ListRow(BindingRow):
 
     def build(self):
         self.label(self.title)
-        self.box = QComboBox()
+        self.box = SafeCombo()
         for name in self.controls:
             call(self.box.addItem, tr(f"control.{name.replace('/', '')}"), name)
         self.box.setCurrentIndex(self.box.findData(self.binding.get("path")))

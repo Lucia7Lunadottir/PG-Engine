@@ -51,6 +51,32 @@ def test_first_click_takes_mouse_and_escape_frees_it(win):
     view.playing = False
 
 
+def _key_to_focus(down):
+    from PyQt6.QtGui import QKeyEvent
+    from PyQt6.QtCore import QEvent
+    from PyQt6.QtWidgets import QApplication
+    kind = QEvent.Type.KeyPress if down else QEvent.Type.KeyRelease
+    QApplication.sendEvent(QApplication.focusWidget(), QKeyEvent(kind, Qt.Key.Key_W, Qt.KeyboardModifier.NoModifier, 25, 119, 0, "w"))
+
+
+def test_keys_stay_with_the_game_when_focus_is_stolen(win):
+    """Её 10.12: «камера крутится, ноги нет» — фокус ушёл в другую панель, а клавиши должны остаться у игры."""
+    from PyQt6.QtWidgets import QLineEdit
+    view, thief = win.game_view, QLineEdit(win)
+    view.playing, view._send = True, lambda **e: None
+    thief.show()
+    QTest.mouseClick(view, Qt.MouseButton.LeftButton)
+    thief.setFocus()
+    _key_to_focus(True)
+    assert view.pressed == {"Key/W"} and thief.text() == ""
+    _key_to_focus(False)
+    assert not view.pressed
+    QTest.mouseClick(thief, Qt.MouseButton.LeftButton)             # щёлкнули в поле — клавиши снова редактору
+    _key_to_focus(True)
+    assert not view.pressed and thief.text() == "w"
+    view.playing = False
+
+
 OLD = {"WalkSpeed": 2.7, "RunSpeed": 5.9, "TurnTime": 0.1, "JumpHeight": 0.3, "Gravity": 9.81, "CoyoteTime": 0.15, "StepHeight": 0.35,
        "MaxSlope": 50, "DashTime": 0.0, "FieldOfView": 60, "RunFieldOfView": 68}
 

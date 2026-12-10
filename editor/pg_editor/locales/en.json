@@ -1030,5 +1030,6 @@
  "input.group_touch": "Touch",
  "input.kind_button": "button",
  "input.kind_axis": "axis",
- "input.kind_vector": "X and Y"
+ "input.kind_vector": "X and Y",
+ "play.keys_taken": "Game keys were taken by the %s widget; they now go to the game"
 }

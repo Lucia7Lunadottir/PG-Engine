@@ -1,11 +1,12 @@
 """Вкладка «Управление» в три колонки: наборы действий → действия с привязками → свойства выбранного."""
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont
-from PyQt6.QtWidgets import (QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QScrollArea, QToolButton, QTreeWidget,
+from PyQt6.QtWidgets import (QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QScrollArea, QToolButton, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from ...core import input_model as model
 from ...core.document import new_id
+from ...widgets.safe_combo import SafeCombo
 from ...kit import call, tr
 from .head import GestureBar, MapList
 from .rows import FOR_TYPE, NEW, make_row
@@ -33,7 +34,7 @@ class InputEditor(QWidget):
         super().__init__()
         self.doc, self.current, self.binding, self.rows, self.pressed = doc, None, None, [], set()
         self.tree, self.page, self.pads = QTreeWidget(), QScrollArea(), QLabel()
-        self.name, self.type = QLineEdit(), QComboBox()
+        self.name, self.type = QLineEdit(), SafeCombo()
         self.map, self.maps, self.gesture, self.open_rows = model.FIRST_MAP, MapList(), GestureBar(), set()
         self._layout()
         self.maps.chosen.connect(self._use_map)

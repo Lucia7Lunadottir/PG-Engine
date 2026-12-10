@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QComboBox, QWidget
 from ..kit import call, qt, tr
 from ..widgets.keys import button_name, key_name
 from . import camera_guides
+from .game_keys import GameKeys
 from .gizmo_buttons import GameGizmos
 from .input_monitor import InputMonitor
 from .mute_button import MuteButton
@@ -64,6 +65,7 @@ class GameView(QWidget):
         self.gizmos = GameGizmos(self)
         self.gizmos.move(self.screens.sizeHint().width() + 124, 10)
         self.screens.activated.connect(lambda i: self.use_screen(self.screens.itemData(i)))
+        self.keys = GameKeys(self)          # щёлкнули в игру — клавиши её, куда бы ни ушёл фокус
 
     def show_session(self, session, playing=True):
         """Показывать этот процесс; None — показывать нечего."""

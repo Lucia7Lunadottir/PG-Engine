@@ -1,8 +1,9 @@
 """Подробности назначения: вместе с чем нажимать, чувствительность, мёртвая зона, наоборот."""
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QToolButton, QWidget
+from PyQt6.QtWidgets import QCheckBox, QDoubleSpinBox, QHBoxLayout, QLabel, QToolButton, QWidget
 
 from ...core import input_model as model
+from ...widgets.safe_combo import SafeCombo
 from ...kit import call, tr
 from ...widgets.key_button import KeyButton
 
@@ -39,7 +40,7 @@ class BindingOptions(QWidget):
         self._label("with")
         value = self.binding.get("with", "")
         if self.binding.get("path", "").startswith("Pad/"):
-            self.modifier = QComboBox()
+            self.modifier = SafeCombo()
             self.modifier.addItem("—", "")
             for name in model.BUTTONS:
                 call(self.modifier.addItem, tr(f"control.{name.replace('/', '')}"), name)
