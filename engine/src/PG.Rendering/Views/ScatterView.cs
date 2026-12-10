@@ -12,7 +12,7 @@ public sealed class ScatterView(TreesView trees, TerrainView lands) : IComponent
     public void Show(Entity entity, ComponentReader c)
     {
         var rule = ScatterRule.Read(c);
-        var set = trees.SetFor(c.Text("Model", ""), c.Text("Material", ""), c.Bool("Shadows", true));
+        var set = trees.SetFor(c);
         var mark = new TreeMark(set, [], c.Float("Sink", 0))
         {
             Grow = () =>

@@ -58,13 +58,17 @@ public sealed class TreesView(AssetLibrary assets, Func<ModelBatches> batches, T
     /// <summary>Места рассыпки по нынешней земле: физике нужны раньше, чем кадр их нарисует.</summary>
     public void Ready(TreeMark mark) => mark.Refresh(lands.Version);
 
-    internal ResidentSet? SetFor(string name, string material, bool shadows) =>
-        assets.Model(name) is { Poses: not null } file ? batches().Instances(file, assets.MaterialsOf(name, file, material), shadows) : null;
+    /// <summary>Набор копий модели: Material — на всё дерево, Materials — по частям (хвоя, ствол), как у MeshRenderer.</summary>
+    internal ResidentSet? SetFor(ComponentReader c)
+    {
+        var name = c.Text("Model", "");
+        return assets.Model(name) is { Poses: not null } file
+            ? batches().Instances(file, assets.MaterialsOf(name, file, c.Text("Material", ""), new ComponentReader(c.Json("Materials"))), c.Bool("Shadows", true)) : null;
+    }
 
     public void Show(Entity entity, ComponentReader c)
     {
-        var (name, material) = (c.Text("Model", ""), c.Text("Material", ""));
-        var set = assets.Model(name) is { Poses: not null } file ? batches().Instances(file, assets.MaterialsOf(name, file, material), c.Bool("Shadows", true)) : null;
+        var set = SetFor(c);
         var mark = new TreeMark(set, TreeData.Read(c.Text("Places", "")), c.Float("Sink", 0));
         entity.Add(mark);
         live.Add(mark);
