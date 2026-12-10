@@ -4,7 +4,8 @@ import json
 import pytest
 
 from helpers import pony
-from pg_editor.core import data_files, schema
+from pg_editor.core.assets import data_files
+from pg_editor.core import schema
 from test_engine import built, wait
 from test_play import build, errors, game, pause, play          # noqa: F401
 

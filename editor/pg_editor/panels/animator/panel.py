@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPushButton, QSplitter, QToolButton, QVBoxLayout, QWidget
 
-from ...core import controller as ctl, controller_groups as groups
+from ...core.anim import controller as ctl, controller_groups as groups
 from ...kit import call, tr
 from .graph import AnimatorGraph
 from .lists import AnimatorLists

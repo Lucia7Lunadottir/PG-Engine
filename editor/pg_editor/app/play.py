@@ -3,7 +3,8 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
-from ..core import data_files, scene_ops
+from ..core.assets import data_files
+from ..core import scene_ops
 from ..core.sections import SECTIONS
 from ..engine import scripts
 from ..engine.console_lines import to_console

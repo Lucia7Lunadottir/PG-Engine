@@ -3,7 +3,7 @@
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QMenu, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
-from ...core import input_bindings as kinds
+from ...core.input import input_bindings as kinds
 from ...kit import call, tr
 from ...widgets.number_box import FloatBox, IntBox
 from ...widgets.safe_combo import SafeCombo

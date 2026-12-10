@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from pg_editor.core import glb
+from pg_editor.core.assets import glb
 from pg_editor.engine import pony_creator
 from test_engine import wait
 from test_play import game                                       # noqa: F401

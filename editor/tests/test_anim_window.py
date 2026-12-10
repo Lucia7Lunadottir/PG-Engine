@@ -7,7 +7,7 @@ from PyQt6.QtGui import QVector3D
 from PyQt6.QtTest import QTest
 
 from helpers import drag
-from pg_editor.core import anim_clip as ac
+from pg_editor.core.anim import anim_clip as ac
 from test_animation import blender, pole, red_width              # noqa: F401
 from test_assets import real, shoot                              # noqa: F401
 from test_resident import red_box

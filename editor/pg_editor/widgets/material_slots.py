@@ -2,7 +2,7 @@
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
-from ..core import mesh_materials
+from ..core.assets import mesh_materials
 from ..core.schema import Field
 from ..kit import tr
 from .reference_fields import FileEditor

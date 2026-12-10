@@ -7,7 +7,8 @@ from pathlib import Path
 import tempfile
 import uuid
 
-from ..core import field_choices, mesh_materials, presets, schema
+from ..core import field_choices, presets, schema
+from ..core.assets import mesh_materials
 from ..panels.inspector.sources import SOURCES
 from ..panels.console.panel import log
 from .remote_base import COMMANDS, RemoteError, command

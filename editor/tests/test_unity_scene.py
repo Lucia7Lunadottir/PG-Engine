@@ -1,7 +1,7 @@
 """Сцена Unity -> наша (core/unity_scene.py): вложенные префабы с правками, заглушки, перенесённые строки YAML."""
-from pg_editor.core import unity_scene
-from pg_editor.core.unity_files import UnityFiles
-from pg_editor.core.unity_yaml import parse
+from pg_editor.core.unity import unity_scene
+from pg_editor.core.unity.unity_files import UnityFiles
+from pg_editor.core.unity.unity_yaml import parse
 
 HEAD = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n"
 LAMP = HEAD + """--- !u!1 &100

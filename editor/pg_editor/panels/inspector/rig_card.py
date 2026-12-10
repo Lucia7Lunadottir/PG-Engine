@@ -1,8 +1,8 @@
 """Карточка Rig: поля и сводка — какой скелет у модели и какие цепочки костей движок нашёл сам (✓) или нет (✗)."""
 from PyQt6.QtWidgets import QLabel
 
-from ...core import rigs
-from ...core.rigs import NEEDS
+from ...core.anim import rigs
+from ...core.anim.rigs import NEEDS
 from ...kit import tr
 from .component_card import ComponentCard
 

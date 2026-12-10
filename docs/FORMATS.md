@@ -30,12 +30,12 @@ LOD0 рисуется, пока модель выше `Lod0` %, LOD1 — выш�
 не рисуется совсем (Culled), 0 — порога нет. Модели из Unity получают пороги сами: из `.meta` FBX
 (у деревьев WWT 25 / 12,5 / 1 %) или из LODGroup префаба (трава WWT — 2,9 %). Твои правки повторный перенос не трогает.
 Работает и у одиночных моделей, и в «Лесе» и «Рассыпке». Плавного перехода между уровнями (Cross Fade) пока нет.
-Код — `engine/src/PG.Rendering/Assets/LodScreens.cs`, перенос из Unity — `editor/pg_editor/core/unity_lods.py`.
+Код — `engine/src/PG.Rendering/Assets/LodScreens.cs`, перенос из Unity — `editor/pg_editor/core/unity/unity_lods.py`.
 
 **Материалы с Shader Graph из Unity.** Сам граф (ветер, цвет по высоте) пока не переносится. Но из него берутся
 настройки: вырезка дырок (Alpha Clip) и её порог, обе стороны (Render Face = Both), гладкость и металл, если граф их
 задаёт числом, и только те цвета, которые граф объявил. В `.mat` эти поля часто старые: без этого хвоя и трава WWT
-были белыми квадратами с бликом неба. Код — `editor/pg_editor/core/unity_shadergraph.py`.
+были белыми квадратами с бликом неба. Код — `editor/pg_editor/core/unity/unity_shadergraph.py`.
 
 **Материалы по частям.** У `MeshRenderer`, «Леса» и «Рассыпки» есть поле `Materials`: материал для каждой части
 модели (хвоя — `Leaf_Pine_A`, ствол — `Trunk`). Префаб Unity заполняет его сам.

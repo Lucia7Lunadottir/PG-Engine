@@ -3,7 +3,8 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject
 
-from ..core import asset_meta, audio_mixer, presets
+from ..core.assets import asset_meta
+from ..core import audio_mixer, presets
 from ..engine.sound import SoundLink
 
 SUFFIXES = (".wav", ".mp3", ".ogg", ".flac")

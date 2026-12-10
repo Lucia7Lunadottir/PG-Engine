@@ -3,7 +3,8 @@ import numpy as np
 import pytest
 from PyQt6.QtGui import QColor, QVector3D
 
-from pg_editor.core import ground, presets, terrain as tr
+from pg_editor.core.land import ground, terrain as tr
+from pg_editor.core import presets
 from pg_editor.scene.camera import OrbitCamera
 from test_engine import built, real, shoot                       # noqa: F401
 from test_play import errors, game, play                          # noqa: F401
@@ -123,7 +124,7 @@ def spline_scene(doc, preset, places, **values):
 
 
 def test_river_lowers_the_ground_objects_stand_on(win):
-    from pg_editor.core import ground
+    from pg_editor.core.land import ground
     land, line, kids = spline_scene(win.doc, "river", [[-40, 0, 0], [-10, 0, 0], [10, 0, 0], [40, 0, 0]], Depth=3.0, Width=8.0)
     scene = win.doc.data["scene"]
     assert ground.height_at(scene, 0, 0) == pytest.approx(-3, abs=.05)
@@ -161,7 +162,7 @@ def test_moving_a_point_resends_the_terrain(win):
 def test_editor_and_engine_shape_alike():
     """Та же река, что в LandSplineTests.RiverCutsBelowTheLineButNeverRaises."""
     import json
-    from pg_editor.core import land_splines
+    from pg_editor.core.land import land_splines
     h = land_splines.shaped(np.zeros((129, 129), "<f4"), 128, json.dumps([{"Mode": "River", "Width": 10, "Falloff": 4, "Depth": 3, "Points": [[0, 0, -50], [0, 0, 50]]}]))
     assert h[64, 64] == pytest.approx(-3, abs=.01)
     assert -3 <= h[64, 67] <= -.5

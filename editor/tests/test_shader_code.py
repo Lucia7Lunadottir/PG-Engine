@@ -73,7 +73,7 @@ def test_bad_code_does_not_crash(real, tmp_path, bad):           # noqa: F811
 
 # --- редактор ----------------------------------------------------------------------------------------
 def test_properties_become_material_fields():
-    from pg_editor.core import shader_code
+    from pg_editor.core.assets import shader_code
     text = shader_code.STARTER + "\n// Float Hidden = 3;\n"
     fields = {f.name: f for f in shader_code.properties(text)}
     assert list(fields) == ["Tint", "Speed", "Main"]

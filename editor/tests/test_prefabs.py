@@ -6,7 +6,7 @@ from PyQt6.QtGui import QDropEvent, QVector3D
 from PyQt6.QtWidgets import QApplication
 
 from pg_editor.core import prefabs, presets
-from pg_editor.core.prefab_files import parse
+from pg_editor.core.assets.prefab_files import parse
 from test_tools import at, place
 
 

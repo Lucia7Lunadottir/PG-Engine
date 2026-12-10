@@ -4,7 +4,8 @@ import random
 
 from PyQt6.QtGui import QPen
 
-from ...core import transforms as tf, trees
+from ...core import transforms as tf
+from ...core.land import trees
 from ...core.schema import Field
 from ...kit import qt
 from ..drawers import circle

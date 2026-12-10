@@ -3,7 +3,10 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, QTimer
 
-from ..core import component_ops, controller as ctl, glb, unity_controller
+from ..core import component_ops
+from ..core.anim import controller as ctl
+from ..core.assets import glb
+from ..core.unity import unity_controller
 from ..core.document import write_file
 from ..kit import tr
 from ..panels.animator.mask import MaskDialog

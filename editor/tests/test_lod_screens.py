@@ -6,12 +6,15 @@ from pathlib import Path
 from PyQt6.QtGui import QColor, QVector3D
 
 from pg_editor.app import unity
-from pg_editor.core import model_import, schema, unity_lods
+from pg_editor.core.assets import model_import
+from pg_editor.core import schema
+from pg_editor.core.unity import unity_lods
 from test_engine import built
 from test_input import live                                      # noqa: F401
 from test_play import pause
 from test_tools import place
 from test_unity_trees import GRASS, PINE, needs
+from test_water import _warm
 
 MODEL = "Plugins/CartoonStyleFantasyEnvironment/Models/Trees/Pine_Tree_2.glb"
 
@@ -73,6 +76,7 @@ def test_far_tree_is_culled_only_with_screen_thresholds(live):   # noqa: F811
     win.doc.select("scene", [])
     cam = win.viewport.camera
     cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(3, 5, 0), 0, 0, 150      # сосна — ~6 % высоты кадра
+    _warm(win)                                                     # первые секунды движок собирает шейдеры: кадр чёрный
     seen = _look(win, "Auto")
     hidden = _look(win, "Screen")                                  # ниже 10 % — не рисуется
     assert seen > 20 and hidden == 0, (seen, hidden)        # выборка через пиксель: одна сосна — ~10

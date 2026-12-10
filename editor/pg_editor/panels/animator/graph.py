@@ -2,7 +2,7 @@
 from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt6.QtWidgets import QMenu
 
-from ...core import controller as ctl, controller_groups as groups
+from ...core.anim import controller as ctl, controller_groups as groups
 from ...kit import tr
 from .items import FIXED, HEIGHT, WIDTH, ArrowItem, StateItem
 from ..shared.canvas import CanvasView

@@ -10,7 +10,7 @@ from PyQt6.QtCore import QEvent, QFile, QMimeData, QObject, QUrl, pyqtSignal
 from PyQt6.QtGui import QGuiApplication, QKeySequence
 from PyQt6.QtWidgets import QMessageBox
 
-from ...core import asset_meta
+from ...core.assets import asset_meta
 from ...kit import tr
 
 PASSPORT = asset_meta.SUFFIX

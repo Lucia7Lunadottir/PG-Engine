@@ -8,7 +8,7 @@ from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QMenu, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget
 
 from ...core import schema
-from ...core.timeline_model import KINDS, TimelineModel, get, item_fields, track_fields
+from ...core.anim.timeline_model import KINDS, TimelineModel, get, item_fields, track_fields
 from ...kit import call, tr
 from ...widgets.fields import EDITORS
 from ...widgets.icons import set_icon

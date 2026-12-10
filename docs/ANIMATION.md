@@ -304,7 +304,7 @@ void Update(ref Animator animator)
 |---|---|
 | чтение `.anim` | `engine/src/PG.Core/Animation/UnityClip.cs` |
 | `.anim` → `.pganim` («Править») | `engine/src/PG.Core/Animation/UnityClipToPg.cs`, команда `PG.EditorHost --pganim`, в редакторе `app/animation.py` (`convert`) |
-| чтение `.pganim` | `engine/src/PG.Core/Animation/PgClip.cs`; в редакторе `editor/pg_editor/core/anim_clip.py` |
+| чтение `.pganim` | `engine/src/PG.Core/Animation/PgClip.cs`; в редакторе `editor/pg_editor/core/anim/anim_clip.py` |
 | скелет | `engine/src/PG.Core/Animation/Rig.cs` |
 | перенос между скелетами | `engine/src/PG.Core/Animation/RigMap.cs` (цепочки), `Retarget.cs` |
 | предмет в руке | `engine/src/PG.Game/Animations/Rigging.cs` (`Hold`), компонент `BoneAttach` |

@@ -7,9 +7,9 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from pg_editor.app.main_window import MainWindow
-from pg_editor.core import input_model as model
+from pg_editor.core.input import input_model as model
 from pg_editor.engine.link import EngineLink
-from pg_editor.core import input_bindings as kinds
+from pg_editor.core.input import input_bindings as kinds
 from pg_editor.panels.input.tree import binding_title
 from pg_editor.widgets.keys import key_name
 from test_engine import built, wait

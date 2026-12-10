@@ -16,7 +16,7 @@ class ListRow(QFrame):
 
     def __init__(self, number, fields, values, context):
         super().__init__()
-        from .fields import EDITORS                     # fields знает о списке: иначе импорт по кругу
+        from .fields import EDITORS
         self.setObjectName("card")
         self.fields, self.values, self.editors = fields, values, {}
         column = QVBoxLayout(self)

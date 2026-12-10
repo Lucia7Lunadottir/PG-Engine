@@ -2,7 +2,7 @@
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QInputDialog, QLabel, QListWidget, QToolButton, QVBoxLayout, QWidget
 
-from ...core import input_model as model
+from ...core.input import input_model as model
 from ...kit import call, tr
 
 

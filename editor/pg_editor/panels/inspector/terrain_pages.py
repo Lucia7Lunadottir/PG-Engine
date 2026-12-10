@@ -6,7 +6,8 @@ from PyQt6.QtCore import QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
 from PyQt6.QtWidgets import QButtonGroup, QComboBox, QFormLayout, QGridLayout, QLabel, QPushButton, QToolButton, QVBoxLayout, QWidget
 
-from ...core import schema, terrain, terrain_layers
+from ...core import schema
+from ...core.land import terrain, terrain_layers
 from ...core.schema import Field
 from ...kit import call, tr
 from ...widgets.fields import EDITORS

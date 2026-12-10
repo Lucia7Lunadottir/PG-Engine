@@ -6,7 +6,7 @@ from PyQt6.QtGui import QDesktopServices
 
 from ..core import build_settings as settings
 from ..core.document import Document
-from ..core.prefab_files import PrefabFiles
+from ..core.assets.prefab_files import PrefabFiles
 from ..engine import scripts
 from ..engine.game_build import GameBuilder
 from ..engine.scene_sync import whole

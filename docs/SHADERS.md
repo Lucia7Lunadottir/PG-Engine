@@ -192,10 +192,10 @@ Vertex
 | Что | Файл |
 |---|---|
 | граф → код | `engine/src/PG.Core/Graphs/ShaderGraph.cs` |
-| шейдер кодом → то же | `engine/src/PG.Core/Graphs/ShaderCode.cs`, в редакторе `editor/pg_editor/core/shader_code.py` |
+| шейдер кодом → то же | `engine/src/PG.Core/Graphs/ShaderCode.cs`, в редакторе `editor/pg_editor/core/assets/shader_code.py` |
 | проверка и ошибки | `PG.Rendering/ShaderSources.cs` (`Check`), `GraphLook.Problems` |
 | готовые функции | `engine/src/PG.Rendering/Shaders/PgGraphBase.sdsl.txt` |
 | материал | `engine/src/PG.Rendering/Materials.cs` |
-| слоты материалов | `editor/pg_editor/core/mesh_materials.py`, в движке `AssetLibrary.PartLook` |
-| превью нод | `editor/pg_editor/core/graph_preview.py` |
+| слоты материалов | `editor/pg_editor/core/assets/mesh_materials.py`, в движке `AssetLibrary.PartLook` |
+| превью нод | `editor/pg_editor/core/assets/graph_preview.py` |
 | узлы в редакторе | `editor/pg_editor/data/shader_nodes.json` |

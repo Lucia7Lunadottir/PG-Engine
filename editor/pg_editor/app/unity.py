@@ -1,9 +1,10 @@
 """Префабы и сцены Unity в наш проект: бросили файл или целую папку — появились .pgprefab и .pgscene."""
 from pathlib import Path
 
-from ..core import prefab_files, unity_prefab, unity_scene
+from ..core.assets import prefab_files
+from ..core.unity import unity_prefab, unity_scene
 from ..core.document import Document, write_file
-from ..core.unity_files import UnityFiles
+from ..core.unity.unity_files import UnityFiles
 from ..engine.blender import convert_now
 from ..kit import tr
 from ..panels.console.panel import log

@@ -5,7 +5,8 @@ import pytest
 from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QColor, QImage, QVector3D
 
-from pg_editor.core import prefab_files, unity_particles as up, unity_prefab, unity_yaml
+from pg_editor.core.assets import prefab_files
+from pg_editor.core.unity import unity_particles as up, unity_prefab, unity_yaml
 from test_play import errors, game                               # noqa: F401
 
 NUMBER = "{name}:\n{pad}  serializedVersion: 2\n{pad}  minMaxState: {state}\n{pad}  scalar: {high}\n{pad}  minScalar: {low}\n"

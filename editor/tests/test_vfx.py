@@ -5,7 +5,8 @@ import pytest
 from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QVector3D
 
-from pg_editor.core import presets, schema, vfx_files as files
+from pg_editor.core import presets, schema
+from pg_editor.core.assets import vfx_files as files
 from pg_editor.scene.camera import OrbitCamera
 from test_engine import built, is_red, real, shoot, wait         # noqa: F401
 from test_play import errors, game, pause, play                  # noqa: F401
@@ -111,7 +112,7 @@ def test_gravity_pulls_and_plane_holds(real, tmp_path):          # noqa: F811
 @built
 def test_falls_on_the_hill_not_through_it(real, tmp_path):       # noqa: F811
     import numpy as np
-    from pg_editor.core import terrain as tr
+    from pg_editor.core.land import terrain as tr
     nodes = graph(steps=[("Update", {"Gravity": 10.0}), ("CollideTerrain", {"Bounce": 0.0})], start={"Lifetime": 20.0}, extra=BALL, wires=SPREAD)
     show(real, tmp_path, nodes)
     land = presets.make(real.doc, "terrain")

@@ -217,7 +217,7 @@ def test_model_from_file_manager_brings_materials_and_textures(project, tmp_path
 @blender
 @built
 def test_editing_model_material_changes_picture(real, tmp_path, painted_glb):            # noqa: F811
-    from pg_editor.core import model_import
+    from pg_editor.core.assets import model_import
     (tmp_path / "Models").mkdir()
     shutil.copy(painted_glb, tmp_path / "Models/Pony.glb")
     model_import.import_model(tmp_path, tmp_path / "Models/Pony.glb")
@@ -231,7 +231,7 @@ def test_editing_model_material_changes_picture(real, tmp_path, painted_glb):   
 @blender
 @built
 def test_model_settings_scale_and_lod(real, tmp_path, painted_glb):                      # noqa: F811
-    from pg_editor.core import model_import
+    from pg_editor.core.assets import model_import
     (tmp_path / "Models").mkdir()
     shutil.copy(painted_glb, tmp_path / "Models/Pony.glb")
     model_import.import_model(tmp_path, tmp_path / "Models/Pony.glb")
@@ -401,7 +401,7 @@ def test_material_is_edited_right_on_the_object(project, tmp_path):     # noqa: 
 @built
 def test_slot_repaints_only_its_part(real, tmp_path, painted_glb):      # noqa: F811
     import shutil as files
-    from pg_editor.core import model_import
+    from pg_editor.core.assets import model_import
     (tmp_path / "Models").mkdir()
     files.copy(painted_glb, tmp_path / "Models/Pony.glb")
     model_import.import_model(tmp_path, tmp_path / "Models/Pony.glb")

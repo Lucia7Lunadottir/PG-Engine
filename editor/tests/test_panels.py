@@ -4,7 +4,7 @@ import json
 import pytest
 from PyQt6.QtWidgets import QPushButton
 
-from pg_editor.core import asset_meta, model_import, panel_file as pf
+from pg_editor.core.assets import asset_meta, model_import, panel_file as pf
 from test_play import errors, game                               # noqa: F401
 from test_tools import place
 

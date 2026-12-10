@@ -4,8 +4,9 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, Qt, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QGuiApplication
 
-from ..core import asset_meta, schema, script_files
-from ..core.asset_index import AssetIndex
+from ..core.assets import asset_meta, script_files
+from ..core import schema
+from ..core.assets.asset_index import AssetIndex
 from ..kit import tr
 from ..panels.console.panel import log
 

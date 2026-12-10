@@ -187,7 +187,7 @@ def validate(raw):
         raise ValueError("unknown scene format")
     data = {}
     if isinstance(raw.get("ui"), dict) and isinstance(raw.get("scene"), dict):
-        from .ui_presets import from_old        # не сверху: он сам знает про документ
+        from .ui_presets import from_old
         raw = {**raw, "scene": {**raw["scene"], **from_old(raw["ui"], len(raw["scene"]))}}
     for name, section in SECTIONS.items():
         items = deepcopy(raw.get(name, {}))

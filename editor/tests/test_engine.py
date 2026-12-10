@@ -320,7 +320,7 @@ def test_world_effects_change_picture_and_turn_off(real, component, values):
 def _hills(real, side, size=100):
     """Красная волнистая земля: по ней видно дыры между кусками."""
     import numpy as np
-    from pg_editor.core import terrain as tr
+    from pg_editor.core.land import terrain as tr
     real.doc.reset(scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("terrain", [0] * 3, [0] * 3, [1] * 3)))
     at = np.linspace(-8, 8, side)
     heights = (np.sin(at)[None, :] + np.cos(at * 1.3)[:, None]) * size * .02

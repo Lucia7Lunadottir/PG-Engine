@@ -98,7 +98,7 @@ def test_inspector_shows_rect_like_unity(win):
 
 
 def test_rect_is_animated(win):
-    from pg_editor.core import anim_fields
+    from pg_editor.core.anim import anim_fields
     i = presets.create(win.doc, "ui_image")
     names = [n for n, _f in anim_fields.fields(win.doc, None, win.doc.data["scene"][i])]
     assert {"RectTransform.Position", "Image.FillAmount", "Image.Color"} <= set(names)

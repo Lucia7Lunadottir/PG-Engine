@@ -3,8 +3,8 @@
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
-from ...core import input_bindings as kinds
-from ...core import input_model as model
+from ...core.input import input_bindings as kinds
+from ...core.input import input_model as model
 from ...core.document import new_id
 from ...kit import call, tr
 from .head import MapList

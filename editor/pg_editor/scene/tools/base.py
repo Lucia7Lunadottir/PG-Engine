@@ -8,7 +8,8 @@ from typing import Callable
 
 from PyQt6.QtGui import QVector3D
 
-from ...core import ground, picking, shapes, transforms as tf
+from ...core.land import ground
+from ...core import picking, shapes, transforms as tf
 from ...core.document import Document
 from ..camera import OrbitCamera, Projector
 from ..gizmo_options import GizmoOptions

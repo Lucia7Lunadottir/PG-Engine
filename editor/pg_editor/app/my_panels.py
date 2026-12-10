@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QFileSystemWatcher, QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QDockWidget
 
-from ..core import panel_file as pf
+from ..core.assets import panel_file as pf
 from ..kit import tr
 from ..panels.console.panel import log
 from ..panels.project.panel import free_path

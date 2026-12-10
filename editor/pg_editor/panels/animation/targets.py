@@ -5,7 +5,7 @@
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QLabel, QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
-from ...core import anim_clip as ac, anim_fields
+from ...core.anim import anim_clip as ac, anim_fields
 from ...core import schema
 from ...core.schema import Field
 from ...kit import call, tr

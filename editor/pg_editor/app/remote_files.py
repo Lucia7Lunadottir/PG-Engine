@@ -2,7 +2,7 @@
 Звук играет тот же плеер редактора, что и у старых «Свойств»: послушать можно только одно сразу."""
 from pathlib import Path
 
-from ..core import glb
+from ..core.assets import glb
 from .remote_base import RemoteError, command
 
 

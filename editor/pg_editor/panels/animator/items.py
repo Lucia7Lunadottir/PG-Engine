@@ -5,7 +5,7 @@ from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer
 from PyQt6.QtGui import QColor, QPainterPath, QPainterPathStroker, QPen, QPolygonF
 from PyQt6.QtWidgets import QGraphicsItem
 
-from ...core import controller as ctl, controller_groups as groups
+from ...core.anim import controller as ctl, controller_groups as groups
 from ...kit import qt
 
 WIDTH, HEIGHT, SIDE = 180, 42, 7        # SIDE — на сколько расходятся встречные стрелки

@@ -5,7 +5,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import clips
+from .anim import clips
 
 SCENE, ASSET, COMMAND, ALL = "scene", "asset", "command", "all"      # ALL — искать сразу везде
 # тип файла -> расширения

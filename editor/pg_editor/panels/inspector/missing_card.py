@@ -2,7 +2,8 @@
 данные на объекте остаются — вернёшь скрипт и соберёшь, всё на месте. Не нужен — «Убрать компонент» в меню карточки."""
 from PyQt6.QtWidgets import QFormLayout, QLabel
 
-from ...core import schema, script_files
+from ...core import schema
+from ...core.assets import script_files
 from ...kit import call, tr
 from .component_card import ComponentCard
 

@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, Qt, pyqtSignal
 from PyQt6.QtGui import QGuiApplication
 
-from ..core import asset_meta, shader_code, shader_files, vfx_files
+from ..core.assets import asset_meta, shader_code, shader_files, vfx_files
 from ..kit import tr
 from ..panels.project.panel import free_path
 

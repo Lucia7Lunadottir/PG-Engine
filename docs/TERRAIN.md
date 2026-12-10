@@ -104,7 +104,7 @@
 Физика, навигация, рассыпка, `Terrain.Height` в игре и привязка объектов к земле в редакторе видят уже готовую форму.
 
 Как это устроено: в сцене земля хранит только своё. Когда сцена уходит в движок или в собранную игру, редактор кладёт в землю поле
-`Splines` с точками сплайнов (`editor/pg_editor/core/land_splines.py`), а форму считает движок (`engine/src/PG.Core/Terrains/LandSplines.cs`).
+`Splines` с точками сплайнов (`editor/pg_editor/core/land/land_splines.py`), а форму считает движок (`engine/src/PG.Core/Terrains/LandSplines.cs`).
 Двигать сплайны из кода игры пока нельзя.
 
 ## Карта высот из файла и в файл
@@ -192,9 +192,9 @@ Terrain.Load(save);
 |---|---|
 | кисти в игре | `engine/src/PG.Core/Terrains/LandBrush.cs` |
 | материал земли из графа | узел — `engine/src/PG.Core/Graphs/ShaderGraph.cs` (`TerrainLayers`), шейдер — `PG.Rendering/Shaders/PgTerrainLayers.sdsl.txt` |
-| карточка Terrain в «Свойствах» | `editor/pg_editor/panels/inspector/terrain_card.py`, `terrain_pages.py`; слои — `core/terrain_layers.py` |
-| карта высот | `editor/pg_editor/core/heightmaps.py`, меню — `panels/inspector/heightmap_files.py` |
-| сплайны земли | `engine/src/PG.Core/Terrains/LandSplines.cs`; в редакторе `editor/pg_editor/core/land_splines.py`, линия — `scene/rails.py` |
+| карточка Terrain в «Свойствах» | `editor/pg_editor/panels/inspector/terrain_card.py`, `terrain_pages.py`; слои — `core/land/terrain_layers.py` |
+| карта высот | `editor/pg_editor/core/land/heightmaps.py`, меню — `panels/inspector/heightmap_files.py` |
+| сплайны земли | `engine/src/PG.Core/Terrains/LandSplines.cs`; в редакторе `editor/pg_editor/core/land/land_splines.py`, линия — `scene/rails.py` |
 | рассыпка | `engine/src/PG.Core/Terrains/ScatterRule.cs`, `engine/src/PG.Rendering/Views/ScatterView.cs` |
 | правила раскраски | `engine/src/PG.Core/Terrains/PaintRules.cs`; поле-список в «Свойствах» — `editor/pg_editor/widgets/list_field.py` |
 | копать, сажать, рубить из кода | `engine/src/PG.Game/Terrains/Terrain.cs`, `engine/src/PG.EditorHost/Play/PlayLands.cs` |

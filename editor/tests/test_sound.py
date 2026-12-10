@@ -102,7 +102,7 @@ def test_file_is_shown_and_listened(game, tmp_path):             # noqa: F811
 
 @built
 def test_loop_marks_are_kept_in_passport(game, tmp_path):        # noqa: F811
-    from pg_editor.core import asset_meta
+    from pg_editor.core.assets import asset_meta
     from PyQt6.QtCore import QPointF
     from helpers import drag
     path = make_wave(tmp_path / "Audio/song.wav", seconds=4.0)

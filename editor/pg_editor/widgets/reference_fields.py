@@ -6,7 +6,8 @@ from PyQt6.QtCore import QEvent, QFileInfo, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QToolButton, QWidget
 
-from ..core import clips, schema, search
+from ..core.anim import clips
+from ..core import schema, search
 from ..core.mime import ENTITY, entity_ids
 from ..kit import call, tr
 from .component_icons import entity_icon

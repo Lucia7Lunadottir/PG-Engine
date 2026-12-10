@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from PyQt6.QtGui import QImage
 
-from ..core import terrain, terrain_layers
+from ..core.land import terrain, terrain_layers
 from ..kit import tr
 from ..panels.inspector import heightmap_files
 from ..panels.inspector.terrain_pages import shape_icon

@@ -20,7 +20,7 @@ def stamp(folder):
 
 def running(host):
     """Путь к PG.EditorHost.dll в копии этой сборки; не вышло скопировать — сама папка сборки, как раньше."""
-    from .process import HOST         # здесь, а не наверху: process.py сам берёт running отсюда
+    from .process import HOST
     host = Path(host)
     if host != HOST or not host.exists():
         return host

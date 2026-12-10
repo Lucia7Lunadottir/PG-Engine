@@ -1,5 +1,6 @@
 """Пункты «Создать…» в меню «Проекта» (правая кнопка): папка, материал, шейдер, VFX, Timeline, данные, скрипт."""
-from ...core import schema, shader_code
+from ...core import schema
+from ...core.assets import shader_code
 from ...kit import tr
 
 

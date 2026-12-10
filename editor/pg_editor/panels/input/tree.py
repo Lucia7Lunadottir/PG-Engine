@@ -4,7 +4,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QHeaderView, QMenu, QToolButton, QTreeWidget, QTreeWidgetItem
 
-from ...core import input_bindings as kinds
+from ...core.input import input_bindings as kinds
 from ...kit import tr
 from .picker import label
 

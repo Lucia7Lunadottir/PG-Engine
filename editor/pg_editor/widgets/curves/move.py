@@ -1,6 +1,6 @@
 """Перенос выделенных ключей мышью, всех разом (как G в Graph Editor Blender). Считается от того, как ключи стояли
 в начале, — поэтому дрожь мыши не копит ошибку. Невыделенных соседей ключи не перепрыгивают."""
-from ...core import anim_clip as ac
+from ...core.anim import anim_clip as ac
 from .space import parts
 
 

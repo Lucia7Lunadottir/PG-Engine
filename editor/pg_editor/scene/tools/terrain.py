@@ -3,7 +3,8 @@ import itertools
 
 from PyQt6.QtGui import QPen, QVector3D
 
-from ...core import ground, neighbors, presets, terrain
+from ...core.land import ground, neighbors, terrain
+from ...core import presets
 from ...core.schema import Field
 from ...kit import qt
 from ..drawers import circle

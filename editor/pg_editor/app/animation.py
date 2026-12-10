@@ -5,7 +5,9 @@ import subprocess
 
 from PyQt6.QtCore import QObject
 
-from ..core import anim_clip as ac, anim_fields, component_ops, glb
+from ..core.anim import anim_clip as ac, anim_fields
+from ..core import component_ops
+from ..core.assets import glb
 from ..core.document import write_file
 from ..kit import tr
 from ..engine.process import HOST

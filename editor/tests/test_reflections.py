@@ -68,7 +68,7 @@ def test_rough_floor_blurs_instead_of_splitting(real, tmp_path):         # noqa:
 @pytest.mark.parametrize("kind", ["graph", "model"])
 def test_floor_of_any_kind_reflects_the_cube(real, tmp_path, kind):      # noqa: F811
     """Пол с шейдером или из файла модели отражает так же, как обычная плоскость с теми же числами."""
-    from pg_editor.core import shader_files
+    from pg_editor.core.assets import shader_files
     from test_resident import red_box
     usual = mirror(real, tmp_path, .25, Reflections="Full")
     parts = {**real.doc.data["scene"]["f"]["components"]}

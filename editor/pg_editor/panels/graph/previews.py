@@ -4,7 +4,7 @@ from time import monotonic
 from PyQt6.QtCore import QObject, QSettings, QTimer
 from PyQt6.QtWidgets import QCheckBox
 
-from ...core import graph_preview
+from ...core.assets import graph_preview
 from ...kit import call, tr
 
 KEY = "graph/previews"

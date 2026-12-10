@@ -2,9 +2,10 @@
 (Scripts/Logic/Имя.cs, core/logic_code.py): после Ctrl+B его можно повесить на объект, как любой скрипт."""
 from pathlib import Path
 
-from . import graph_files, schema
+from .assets import graph_files
+from . import schema
 from .document import new_id
-from .graph_files import by_file, with_file                      # noqa: F401
+from .assets.graph_files import by_file, with_file
 from .logic_code import LogicCompiler
 
 SUFFIX, SECTION, FORMAT = ".pglogic", "logic", 1

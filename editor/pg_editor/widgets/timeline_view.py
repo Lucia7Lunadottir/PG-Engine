@@ -4,7 +4,7 @@ from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PyQt6.QtWidgets import QWidget
 
-from ..core.timeline_model import COLORS, SPOTS
+from ..core.anim.timeline_model import COLORS, SPOTS
 from ..kit import qt
 
 RULER, ROW, NAMES, GRIP, KEY, SNAP = 26, 30, 170, 6, 6, 8

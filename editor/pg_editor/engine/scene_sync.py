@@ -1,8 +1,10 @@
 """Процесс движка, который повторяет за документом: сцена, материалы, папка проекта."""
 from pathlib import Path
 
-from ..core import audio_mixer, graph_files, land_splines, layers, project_settings
-from ..core.input_model import ordered
+from ..core import audio_mixer, layers, project_settings
+from ..core.assets import graph_files
+from ..core.land import land_splines
+from ..core.input.input_model import ordered
 from .process import HOST, EngineProcess
 
 

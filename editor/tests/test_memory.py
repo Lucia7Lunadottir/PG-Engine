@@ -5,7 +5,8 @@ import subprocess
 
 import pytest
 
-from pg_editor.core import presets, vfx_files
+from pg_editor.core import presets
+from pg_editor.core.assets import vfx_files
 from pg_editor.scene.camera import OrbitCamera
 from test_engine import built, real, shoot, wait                 # noqa: F401
 from test_play import errors, game, pause, play                  # noqa: F401

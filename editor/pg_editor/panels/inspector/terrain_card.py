@@ -6,7 +6,8 @@ import numpy as np
 from PyQt6.QtCore import QSize, pyqtSignal
 from PyQt6.QtWidgets import QButtonGroup, QFormLayout, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout, QWidget
 
-from ...core import presets, terrain
+from ...core import presets
+from ...core.land import terrain
 from ...core.schema import Field
 from ...kit import call, tr
 from ...widgets.fields import EDITORS

@@ -7,7 +7,8 @@ from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtTest import QTest
 
-from pg_editor.core import presets, schema, shader_files
+from pg_editor.core import presets, schema
+from pg_editor.core.assets import shader_files
 from pg_editor.panels.graph.node_search import NAME
 from pg_editor.scene.camera import OrbitCamera
 from test_assets import CENTRE, png, show
@@ -388,13 +389,13 @@ def test_material_shows_everything_its_shader_has(project, tmp_path):    # noqa:
 
 # --- превью нод ------------------------------------------------------------------------------------
 def preview(nodes, item, **more):
-    from pg_editor.core.graph_preview import GraphPreview
+    from pg_editor.core.assets.graph_preview import GraphPreview
     return GraphPreview(nodes, **more).image(item)
 
 
 @pytest.mark.parametrize("kind", list(schema.GRAPHS["shader"]))
 def test_every_node_has_a_preview(kind):
-    from pg_editor.core import graph_preview
+    from pg_editor.core.assets import graph_preview
     spec = schema.GRAPHS["shader"][kind]
     image = preview({"a": node(kind, **schema.defaults(spec.fields)), "b": node(kind)}, "a")
     assert (image is None) == (kind in graph_preview.PLAIN) and preview({"b": node(kind)}, "b") is None or image.width() == graph_preview.SIZE

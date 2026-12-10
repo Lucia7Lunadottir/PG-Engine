@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, Qt
 from PyQt6.QtWidgets import QDockWidget
 
-from ..core.timeline_model import TimelineModel
+from ..core.anim.timeline_model import TimelineModel
 from ..kit import call, tr
 from ..panels.project.panel import free_path
 from ..panels.timeline.panel import TimelinePanel

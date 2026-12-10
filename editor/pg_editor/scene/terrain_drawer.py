@@ -3,7 +3,7 @@ import numpy as np
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QColor, QPainter, QPolygonF
 
-from ..core.terrain import LAYERS, Terrain
+from ..core.land.terrain import LAYERS, Terrain
 from ..core.transforms import ZERO
 from .camera import NEAR
 from .drawers import Drawer

@@ -27,7 +27,7 @@ _app.setStyle("Fusion")
 _errors = []
 sys.excepthook = lambda *e: _errors.append(e)
 
-from pg_editor import kit  # noqa: E402
+from pg_editor import kit
 _themes = kit.qt.ThemeManager(_app, (kit.ROOT / "style.qss").read_text())
 
 

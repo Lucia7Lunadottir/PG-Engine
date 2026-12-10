@@ -26,7 +26,7 @@ def test_pine_prefab_keeps_part_materials_and_trunk_collider(tmp_path):
 
 
 def test_particle_prefabs_still_go_the_particle_way(tmp_path):
-    from pg_editor.core import unity_prefab
+    from pg_editor.core.unity import unity_prefab
     plain = tmp_path / "a.prefab"
     plain.write_text("%YAML 1.1\n--- !u!1 &1\nGameObject:\n  m_Name: a\n")
     assert not unity_prefab.has_particles(plain)
@@ -47,7 +47,7 @@ def test_grass_graph_cuts_holes_and_shows_both_sides(tmp_path):
 
 
 def test_graph_settings_are_read(tmp_path):
-    from pg_editor.core.unity_shadergraph import UnityShaderGraph
+    from pg_editor.core.unity.unity_shadergraph import UnityShaderGraph
     graph = tmp_path / "G.shadergraph"
     parts = [{"m_ObjectId": "t", "m_AlphaClip": True, "m_RenderFace": 0, "m_SurfaceType": 0},
              {"m_ObjectId": "b1", "m_Name": "SurfaceDescription.AlphaClipThreshold", "m_Slots": [{"m_Id": "s1"}]}, {"m_ObjectId": "s1", "m_Value": 0.3},

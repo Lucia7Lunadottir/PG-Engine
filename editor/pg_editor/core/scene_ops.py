@@ -4,7 +4,7 @@ import json
 from PyQt6.QtGui import QVector3D
 
 from . import presets, rects, transforms as tf
-from .ground import height_at
+from .land.ground import height_at
 from .sections import SECTIONS
 
 AXES = {"x": QVector3D(1, 0, 0), "y": QVector3D(0, 1, 0), "z": QVector3D(0, 0, 1)}

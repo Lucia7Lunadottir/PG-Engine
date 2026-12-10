@@ -3,7 +3,8 @@ import shutil
 
 from PyQt6.QtWidgets import QLabel
 
-from pg_editor.core import presets, rigs
+from pg_editor.core import presets
+from pg_editor.core.anim import rigs
 from pg_editor.kit import tr
 from pg_editor.panels.inspector.rig_card import summary
 from test_assets import blender

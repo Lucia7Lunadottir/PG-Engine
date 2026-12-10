@@ -1,7 +1,7 @@
 """Команды пульта и кнопок компонентов: запечь свет, запечь навигацию (app/baking.py), настроить риг."""
 from pathlib import Path
 
-from ..core import rigs
+from ..core.anim import rigs
 from ..panels.inspector.rig_card import summary
 from ..kit import tr
 from .remote_base import RemoteError, command

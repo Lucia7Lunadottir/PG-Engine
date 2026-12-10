@@ -5,7 +5,7 @@
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLineEdit, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
-from ...core import input_bindings as kinds
+from ...core.input import input_bindings as kinds
 from ...kit import call, tr
 from ...widgets.safe_combo import SafeCombo
 from .picker import ControlPicker

@@ -3,7 +3,7 @@ import json
 import shutil
 
 from pg_editor.core import presets
-from pg_editor.core.asset_index import AssetIndex
+from pg_editor.core.assets.asset_index import AssetIndex
 from test_prefabs import project  # noqa: F401
 
 

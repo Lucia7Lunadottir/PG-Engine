@@ -4,7 +4,8 @@ import pytest
 from PyQt6.QtGui import QVector3D
 
 from helpers import drag
-from pg_editor.core import presets, terrain as tr
+from pg_editor.core import presets
+from pg_editor.core.land import terrain as tr
 from pg_editor.panels.inspector import terrain_pages
 from pg_editor.panels.inspector.terrain_card import TerrainCard
 from test_tools import screen
@@ -85,7 +86,7 @@ def paint_mode(card):
 
 
 def test_layers_are_added_painted_and_removed(card):
-    from pg_editor.core import terrain_layers
+    from pg_editor.core.land import terrain_layers
     win = card.win
     paint_mode(card)
     assert len(card.paint.swatches) == 4

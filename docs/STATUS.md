@@ -144,17 +144,17 @@ Shader Graph листвы WWT (ветер).
 Сделано 10.12 (где код):
 - иерархия: выключенный бледный и выделенным; шейдер материала одним списком с поиском (`SearchCombo`);
 - `PROGRAMMING.md` (13 разделов, примеры собирает `test_programming_guide.py`); «Управление» в три колонки;
-- файлы, переложенные снаружи (`core/asset_index.py`); «Проект»: копировать / вырезать / вставить / удалить / перетаскивать (`panels/project/file_ops.py`);
+- файлы, переложенные снаружи (`core/assets/asset_index.py`); «Проект»: копировать / вырезать / вставить / удалить / перетаскивать (`panels/project/file_ops.py`);
 - компонент удалённого скрипта (`missing_card.py`, `ScriptWatch` в `app/renames.py`);
 - Plasma сходится в редакторе (`LiveLight.cs`; тест `test_light_is_the_same_wherever_the_camera_was`);
 - режимы вида «Сцены» (`PG.Rendering/SceneLook.cs`, `GizmoLayer.ShowWires`, `CalmShadows.Off`; тест `test_scene_draw_modes`);
 - заставка (`SplashScreen.cs`, `PlaySplash.cs`, `MovingPictures.cs` — кадры GIF; `test_splash.py`);
-- шейдеры кодом `.pgsl` (`PG.Core/Graphs/ShaderCode.cs`, `ShaderSources.Check`, `core/shader_code.py`; `test_shader_code.py`);
+- шейдеры кодом `.pgsl` (`PG.Core/Graphs/ShaderCode.cs`, `ShaderSources.Check`, `core/assets/shader_code.py`; `test_shader_code.py`);
 - Awake / OnEnable / Start / OnDisable / OnDestroy и корутины (`PG.Game/Core/Life.cs`, `Coroutines.cs`, `SystemModel` вид `Life`; `test_lifecycle.py`);
 - профайлер видеокарты (`PG.Rendering/GpuParts.cs`, `panels/profiler/panel.py` `verdict`; `--bench` у собранной игры);
 - небо картинкой (`PG.Rendering/Views/SkyPicture.cs`, поле Sky.Type; `test_sky_pictures.py`);
 - перенос анимаций между скелетами и предмет в руке (`PG.Core/Animation/RigMap.cs`, `Retarget.cs`, `Rigging.Hold`, `BoneAttach`; `RetargetTests.cs`, `test_retarget.py`);
-- анимировать всё (`core/anim_fields.py`; `FieldAnimation` — Texts, Activated, ByChild; `test_anim_fields.py`);
+- анимировать всё (`core/anim/anim_fields.py`; `FieldAnimation` — Texts, Activated, ByChild; `test_anim_fields.py`);
 - видео (`VideoFiles.cs`, `PlayVideo.cs`, `PG.Game/Look/Video.cs`; `test_video.py`; ffmpeg — из системы или в папке Engine);
 - справка по графике внутри движка — `GRAPHICS.md`;
 - новые «Свойства» виджетами Qt (`PG.Ui/UiWidgets.cs`, `ExtensionHost` — widgets/set/press, `panels/extensions/widget_view.py`; `test_inspector_widgets.py`;

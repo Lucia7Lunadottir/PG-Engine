@@ -7,7 +7,8 @@
 родители (Turn каждого, движок — Rig.Reach), как Auto IK в Blender. Своего клипа нет — откроется .pganim из Idle или новый."""
 from PyQt6.QtCore import QObject, QTimer
 
-from ..core import anim_clip as ac, transforms as tf
+from ..core.anim import anim_clip as ac
+from ..core import transforms as tf
 from ..scene.skeleton import Skeleton
 
 

@@ -8,7 +8,7 @@
 from PyQt6.QtCore import QRectF, Qt, pyqtSignal
 from PyQt6.QtWidgets import QMenu
 
-from ...core import anim_clip as ac
+from ...core.anim import anim_clip as ac
 from ...kit import tr
 from .move import GroupMove
 from .painter import CurvePainter, channel_boxes

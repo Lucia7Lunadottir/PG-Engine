@@ -41,9 +41,9 @@
 
 | Что | Файл |
 |---|---|
-| файл Unity со вложенными префабами, правками и заглушками | `editor/pg_editor/core/unity_graph.py` |
-| YAML Unity (перенесённые строки, `\u0410`) | `core/unity_yaml.py` |
-| сцена → наша, порядок объектов | `core/unity_scene.py` |
-| компоненты по одному классу | `core/unity_parts.py` |
-| материалы | `core/unity_materials.py` |
-| файлы по guid, копирование в проект | `core/unity_files.py` |
+| файл Unity со вложенными префабами, правками и заглушками | `editor/pg_editor/core/unity/unity_graph.py` |
+| YAML Unity (перенесённые строки, `\u0410`) | `core/unity/unity_yaml.py` |
+| сцена → наша, порядок объектов | `core/unity/unity_scene.py` |
+| компоненты по одному классу | `core/unity/unity_parts.py` |
+| материалы | `core/unity/unity_materials.py` |
+| файлы по guid, копирование в проект | `core/unity/unity_files.py` |

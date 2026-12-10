@@ -5,7 +5,8 @@ import pytest
 from PyQt6.QtCore import QMimeData, QPointF, Qt
 from PyQt6.QtGui import QDropEvent, QGuiApplication, QVector3D
 
-from pg_editor.core import asset_meta, component_ops, presets, ui_presets
+from pg_editor.core.assets import asset_meta
+from pg_editor.core import component_ops, presets, ui_presets
 from pg_editor.core.mime import ENTITY
 from pg_editor.panels.extensions.view import ExtensionView
 from test_assets import blender, painted_glb               # noqa: F401

@@ -2,7 +2,7 @@
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
-from ...core import controller as ctl, controller_groups as groups
+from ...core.anim import controller as ctl, controller_groups as groups
 from ...core import schema
 from ...kit import call, tr
 from ...widgets.combos import choice, number

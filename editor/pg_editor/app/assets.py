@@ -5,8 +5,10 @@ import shutil
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..core import data_files, model_import, presets, rigs, schema
-from ..core.asset_files import SUFFIX, MaterialFiles
+from ..core.assets import data_files, model_import
+from ..core import presets, schema
+from ..core.anim import rigs
+from ..core.assets.asset_files import SUFFIX, MaterialFiles
 from ..core.document import write_file
 from ..core.shapes import learn_model
 from ..engine.blender import ModelConverter

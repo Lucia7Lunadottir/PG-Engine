@@ -5,7 +5,8 @@ from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QVector3D
 
 from helpers import drag
-from pg_editor.core import ground, neighbors, presets, terrain as tr, trees
+from pg_editor.core.land import ground, neighbors, terrain as tr, trees
+from pg_editor.core import presets
 from pg_editor.scene.camera import OrbitCamera
 from test_engine import built, is_red, real, shoot, wait         # noqa: F401
 from test_play import errors, game, pause, play                  # noqa: F401

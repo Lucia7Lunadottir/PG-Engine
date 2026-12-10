@@ -3,7 +3,8 @@ from pathlib import Path
 
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
-from ...core import mesh_materials, several
+from ...core.assets import mesh_materials
+from ...core import several
 from ...core.document import replaced
 from .material_card import MaterialCard
 from .sources import SOURCES

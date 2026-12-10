@@ -6,7 +6,8 @@ import pytest
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtTest import QTest
 
-from pg_editor.core import controller as ctl, controller_groups as groups, unity_controller
+from pg_editor.core.anim import controller as ctl, controller_groups as groups
+from pg_editor.core.unity import unity_controller
 from pg_editor.panels.animator.mask import MaskDialog
 from pg_editor.panels.animator.tree import MotionBox
 from test_animation import blender, pole, red_width              # noqa: F401

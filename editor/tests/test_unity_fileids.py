@@ -2,7 +2,7 @@
 import json
 import struct
 
-from pg_editor.core.unity_fileids import file_id, renderers, xxh64
+from pg_editor.core.unity.unity_fileids import file_id, renderers, xxh64
 
 
 def _glb(path, nodes, tops):

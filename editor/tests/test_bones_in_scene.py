@@ -6,7 +6,7 @@ from PyQt6.QtGui import QVector3D
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
-from pg_editor.core import anim_clip as ac
+from pg_editor.core.anim import anim_clip as ac
 from test_animation import blender, pole                         # noqa: F401
 from test_engine import built, wait
 from test_input import live                                      # noqa: F401

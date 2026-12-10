@@ -4,7 +4,9 @@
 """
 from pathlib import Path
 
-from . import audio_mixer, clips, glb, mesh_materials
+from . import audio_mixer
+from .anim import clips
+from .assets import glb, mesh_materials
 
 
 def bones_near(scene, item_id, project):

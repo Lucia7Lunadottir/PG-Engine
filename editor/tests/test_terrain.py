@@ -6,7 +6,8 @@ from PyQt6.QtCore import QPoint
 from PyQt6.QtGui import QPixmap, QVector3D
 
 from helpers import drag
-from pg_editor.core import ground, presets, scene_ops as so, terrain as tr
+from pg_editor.core.land import ground, terrain as tr
+from pg_editor.core import presets, scene_ops as so
 from test_tools import at, place, screen
 
 

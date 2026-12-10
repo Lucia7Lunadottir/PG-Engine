@@ -3,7 +3,7 @@
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QDialog, QHeaderView, QLineEdit, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout
 
-from ...core import input_controls as controls
+from ...core.input import input_controls as controls
 from ...kit import call, tr
 from ...widgets.keys import button_name, key_name
 

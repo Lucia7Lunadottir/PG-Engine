@@ -2,7 +2,7 @@
 from PyQt6.QtCore import QPointF
 from PyQt6.QtWidgets import QWidget
 
-from ...core import anim_clip as ac
+from ...core.anim import anim_clip as ac
 from .selection import KeySelection
 
 LEFT, EDGE, TOP, KEY, ARM = 54, 16, 22, 6, 46       # TOP — полоса времени сверху; ARM — длина ручки в точках

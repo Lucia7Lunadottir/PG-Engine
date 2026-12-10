@@ -13,7 +13,7 @@ from ...widgets.icons import on_theme, set_icon
 from ...widgets.thumbnails import Thumbnails
 from .drop_mark import DropMark, MarkingDelegate
 from .drops import ProjectDrops
-from .file_ops import FileOps, free_path  # noqa: F401  free_path берут и другие части редактора
+from .file_ops import FileOps, free_path
 from .new_menu import fill_new
 from .selection import FileSelection
 from .tree import FolderTree, ProjectModel

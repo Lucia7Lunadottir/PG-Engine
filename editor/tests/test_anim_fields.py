@@ -6,7 +6,7 @@ from PyQt6.QtCore import QEvent, QPointF, Qt
 from PyQt6.QtGui import QColor, QKeyEvent, QVector3D
 from PyQt6.QtWidgets import QLineEdit
 
-from pg_editor.core import anim_clip as ac, anim_fields
+from pg_editor.core.anim import anim_clip as ac, anim_fields
 from pg_editor.panels.inspector.field_keys import FieldKeys
 from pg_editor.scene.camera import OrbitCamera, Projector
 from test_engine import built, is_red, real, scene, shoot, wait    # noqa: F401

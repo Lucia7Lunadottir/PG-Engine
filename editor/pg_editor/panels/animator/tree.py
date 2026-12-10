@@ -3,7 +3,7 @@ from PyQt6.QtCore import QPointF, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPen
 from PyQt6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout, QWidget
 
-from ...core import controller as ctl
+from ...core.anim import controller as ctl
 from ...core.schema import Field
 from ...kit import call, qt, tr
 from ...widgets.combos import choice, number

@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox
 
 from ..core import layout, presets, prefabs
 from ..core.document import Document
-from ..core.prefab_files import SUFFIX, PrefabFiles
+from ..core.assets.prefab_files import SUFFIX, PrefabFiles
 from ..engine.scripts import script_text, write_project
 from ..kit import tr
 from ..panels.console.panel import log

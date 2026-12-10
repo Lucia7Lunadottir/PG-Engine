@@ -1,0 +1,18 @@
+"""Картинка материала из файла .pgmat: шарик с его цветом, текстурой, свечением и шейдером."""
+from .. import schema
+from .graph_preview import GraphPreview
+from .preview_ball import linear
+
+
+def picture(values, project, textures=None, size=96, nodes=None):
+    """Шарик материала из файла .pgmat. nodes — граф его шейдера."""
+    found = next((i for i in sorted(nodes or {}) if nodes[i]["type"] == "Surface"), None)
+    if found:
+        return GraphPreview(nodes, project, textures, size, own=values.get("Values")).surface(found, values.get("Surface"))
+    p = GraphPreview({}, project, textures, size)
+    look = {**schema.defaults(schema.MATERIAL), **values}
+    uv = p.uv * float(look["Tiling"])
+    bump = (p.read(look["NormalMap"], uv, True)[..., :3] * 2 - 1) * (float(look["NormalStrength"]), float(look["NormalStrength"]), 1) if look["NormalMap"] else p.fill(0, 0, 1)
+    paint = p.read(look["Texture"], uv)
+    return p.ball.shade(p.fill(*linear(look["Color"])) * paint[..., :3], p.fill(look["Metallic"]), p.fill(look["Roughness"]), p.fill(*linear(look["Emission"])) * float(look["EmissionPower"]),
+                   p.fill(look["Opacity"]) if look["Blend"] != "Opaque" else p.fill(1), bump, look["Style"])

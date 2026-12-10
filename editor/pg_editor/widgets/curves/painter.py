@@ -2,7 +2,7 @@
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen
 
-from ...core import anim_clip as ac
+from ...core.anim import anim_clip as ac
 from ...kit import qt, tr
 from .space import COLORS, KEY, LEFT, parts
 

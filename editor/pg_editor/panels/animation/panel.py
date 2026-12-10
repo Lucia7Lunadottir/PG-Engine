@@ -4,9 +4,9 @@ import time as clock
 from PyQt6.QtCore import QTimer, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QInputDialog, QLabel, QPushButton, QScrollArea, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
-from ...core import anim_clip as ac, anim_fields
+from ...core.anim import anim_clip as ac, anim_fields
 from ...core.schema import Field
-from ...core.anim_editing import ClipEditing
+from ...core.anim.anim_editing import ClipEditing
 from ...kit import call, tr
 from ...widgets.curves import CurveView
 from ...widgets.icons import set_icon

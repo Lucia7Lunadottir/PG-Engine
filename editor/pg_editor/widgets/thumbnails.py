@@ -5,7 +5,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, pyqtSignal
 from PyQt6.QtGui import QIcon, QImage, QImageReader, QPixmap
 
-from ..core import material_preview, shader_files
+from ..core.assets import material_preview, shader_files
 
 SIZE = 96
 PICTURES = {"png", "jpg", "jpeg", "bmp", "tga"}

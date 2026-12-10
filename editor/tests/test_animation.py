@@ -6,7 +6,9 @@ import pytest
 from PyQt6.QtCore import QMimeData, QPointF, Qt, QUrl
 from PyQt6.QtGui import QDropEvent
 
-from pg_editor.core import clips, glb, presets
+from pg_editor.core.anim import clips
+from pg_editor.core.assets import glb
+from pg_editor.core import presets
 from test_assets import blender
 from test_engine import built, real, shoot, wait                  # noqa: F401
 from test_play import errors, game, pause, play                  # noqa: F401

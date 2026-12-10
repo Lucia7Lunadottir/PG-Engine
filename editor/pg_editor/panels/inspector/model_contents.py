@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtWidgets import QTreeWidget, QTreeWidgetItem
 
-from ...core import glb
+from ...core.assets import glb
 from ...kit import tr
 from ...widgets.icons import picture
 

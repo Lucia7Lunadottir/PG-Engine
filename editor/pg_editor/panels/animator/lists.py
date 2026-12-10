@@ -2,7 +2,7 @@
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QMenu, QScrollArea, QTabWidget, QToolButton, QVBoxLayout, QWidget
 
-from ...core import controller as ctl
+from ...core.anim import controller as ctl
 from ...kit import call, tr
 from ...widgets.number_box import FloatBox
 

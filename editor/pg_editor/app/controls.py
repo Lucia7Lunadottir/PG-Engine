@@ -2,7 +2,7 @@
 from PyQt6.QtCore import QObject
 
 from ..core import project_settings
-from ..core.input_model import InputFiles
+from ..core.input.input_model import InputFiles
 from .settings import use_input_settings
 from ..engine.gamepads import GamepadWatch
 from ..kit import tr
