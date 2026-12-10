@@ -1,5 +1,7 @@
 # Генератор: как struct становится компонентом
 
+> Незнакомое слово — в [Словаре](../start/WORDS.md). Впервые меняешь движок — сначала [Новое свойство за руку](../start/FIRST_PROPERTY.md).
+
 Пишешь `public partial struct Door : IComponent { public float Angle; void Update(ref Transform t) {…} }` —
 и дверь появляется в «Добавить компонент», поле `Angle` видно в «Свойствах», а `Update` зовётся каждый кадр.
 Это делает `engine/src/PG.Generators`: при сборке он читает код игры и дописывает за тебя код подключения.

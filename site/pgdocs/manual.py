@@ -4,6 +4,7 @@ Markdown → HTML через markdown-it (таблицы включены), ко
 из них справа «На этой странице». Ссылки на другие .md и упоминания `docs/X.md` в тексте становятся ссылками
 на страницы сайта, если такая страница есть; ссылки на файлы движка — на GitHub не ведём, оставляем текстом."""
 import html
+import posixpath
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -88,7 +89,7 @@ class Manual:
         name = name.removeprefix("docs/").removesuffix(".md")
         folder = here.rsplit("/", 1)[0] + "/" if "/" in here else ""
         # сначала рядом с этой страницей (start/WORDS из start/BEGIN), потом от корня docs, потом в dev/
-        key = next((k for k in (folder + name, name, f"dev/{name}") if k in self.known), None)
+        key = next((k for k in (posixpath.normpath(folder + name), name, f"dev/{name}") if k in self.known), None)
         if key is None:
             return None
         depth = here.count("/")
