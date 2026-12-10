@@ -43,6 +43,7 @@ class ComponentCard(QFrame):
     ready_set = pyqtSignal(tuple, dict)         # путь, готовый набор значений
     code_wanted = pyqtSignal(str)
     folded = pyqtSignal(str, bool)
+    buttons = ()                                # кнопки полей вида button; у карточек со своими полями их нет
 
     def __init__(self, group, context, folded):
         super().__init__()
@@ -128,7 +129,7 @@ class ComponentCard(QFrame):
         return grid
 
     def _fields(self, context):
-        self.form, self.headers = QFormLayout(), []
+        self.form, self.headers, self.buttons = QFormLayout(), [], []
         self.form.setVerticalSpacing(4)
         self.form.setHorizontalSpacing(8)
         self.form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
@@ -143,6 +144,8 @@ class ComponentCard(QFrame):
                 header.key = f"{self.group.title}/{field.name}"
                 self.form.addRow(header)
                 self.headers.append(header)
+            elif field.kind == "button":        # «Запечь свет», «Запечь навигацию»: команда редактора для этого объекта
+                self._button(field)
             elif field.kind in EDITORS:         # остальное — скрытые данные, например высоты ландшафта
                 self._field(field, context)
         return self.form
@@ -161,6 +164,17 @@ class ComponentCard(QFrame):
         self.editors.append((path, editor))
         if self.headers:
             self.headers[-1].rows.append(editor)
+
+    def _button(self, field):
+        button = QPushButton()
+        call(button.setText, tr(f"button.{field.do}"))
+        button.setToolTip(field.tip)
+        button.clicked.connect(lambda _=False: self.action.emit(f"do:{field.do}", self.group.title))
+        button.field = field                # прятать по when, как поля
+        self.form.addRow(button)
+        self.buttons.append(button)
+        if self.headers:
+            self.headers[-1].rows.append(button)
 
     def _script_row(self):
         """Первая строка — сам скрипт, щелчок открывает код."""
@@ -189,7 +203,7 @@ class ComponentCard(QFrame):
     def _show_rows(self):
         """Какие строки видно: режим компонента и свёрнутые разделы."""
         hidden = {row for header in self.headers if header.folded for row in header.rows}
-        for _path, editor in self.editors:
+        for editor in [e for _path, e in self.editors] + list(self.buttons):
             self.form.setRowVisible(editor, editor not in hidden and schema.visible(editor.field, self.values))
         for header in self.headers:
             alive = any(schema.visible(row.field, self.values) for row in header.rows)

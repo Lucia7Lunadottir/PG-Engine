@@ -10,7 +10,7 @@ using Buffer = Stride.Graphics.Buffer;
 namespace PG.EditorHost;
 
 /// <summary>Показывает в сцене, где можно ходить: голубым по полу. Включается галочкой у компонента NavMesh.</summary>
-public sealed class NavPreview(GraphicsDevice device, Scene scene, SceneView view, Materials materials)
+public sealed class NavPreview(GraphicsDevice device, Scene scene, SceneView view, Materials materials, string? folder)
 {
     private const double Quiet = .5;
 
@@ -40,8 +40,14 @@ public sealed class NavPreview(GraphicsDevice device, Scene scene, SceneView vie
             changed = -1;
             stop?.Cancel();
             var mine = stop = new CancellationTokenSource();
-            var (geometry, settings) = (NavScene.Collect(view), NavScene.SettingsOf(view.Records));
-            building = Task.Run(() => NavMap.Build(geometry, settings, Jobs.Threads, mine.Token)?.Triangles() ?? [], mine.Token);
+            // «Обновлять сама» выключено — показываем запечённую карту, а правки сцены её не трогают, пока не нажмут «Запечь»
+            if (view.Records.First(NavScene.Settings) is { } nav && !nav.Bool("AutoUpdate", true))
+                building = Task.Run(() => NavBaking.Baked(view, folder)?.Triangles() ?? [], mine.Token);
+            else
+            {
+                var (geometry, settings) = (NavScene.Collect(view), NavScene.SettingsOf(view.Records));
+                building = Task.Run(() => NavMap.Build(geometry, settings, Jobs.Threads, mine.Token)?.Triangles() ?? [], mine.Token);
+            }
         }
         if (building is not { IsCompleted: true } done) return building is not null || changed >= 0;
         building = null;

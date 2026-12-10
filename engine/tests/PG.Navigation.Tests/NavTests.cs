@@ -252,4 +252,26 @@ public sealed class NavTests(ITestOutputHelper output)
         // никого не забыли: все побежали
         for (int i = 0; i < 250; i++) Assert.True(Vector3.Distance(At(world, $"{i}"), new(-90 + i % 25 * 1.5f, 1.5f, -90 + i / 25 * 1.5f)) > 3, $"{i}");
     }
+
+    [Fact]
+    public void A_baked_map_walks_the_same_paths_after_loading()
+    {
+        var built = NavMap.Build(Wall(), new NavSettings(), 2, CancellationToken.None)!;
+        var file = Path.Combine(Path.GetTempPath(), $"pg-nav-{Guid.NewGuid():N}.pgnav");
+        try
+        {
+            built.Save(file);
+            var loaded = NavMap.Load(file)!;
+            List<Vector3> before = [], after = [];
+            Assert.True(built.Path(new(-10, 0, -5), new(-10, 0, 5), before));
+            Assert.True(loaded.Path(new(-10, 0, -5), new(-10, 0, 5), after));
+            Assert.Equal(before, after);                    // обход стены справа — тот же
+            Assert.Equal(built.Triangles(), loaded.Triangles());
+            Assert.Null(NavMap.Load(file + ".нет"));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
 }

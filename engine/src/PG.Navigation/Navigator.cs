@@ -67,6 +67,13 @@ public sealed class Navigator : INavigation, IDisposable
         building = Task.Run(() => NavMap.Build(geometry, settings, Jobs.Threads, mine.Token), mine.Token);
     }
 
+    /// <summary>Взять готовую (запечённую) карту: строить не нужно.</summary>
+    public void Use(NavMap baked)
+    {
+        stop?.Cancel();
+        (building, map) = (null, baked);
+    }
+
     /// <summary>Дождаться карты: для проверок.</summary>
     public void Wait()
     {

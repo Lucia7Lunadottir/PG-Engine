@@ -105,7 +105,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         _ = new PlayVfx(world, SceneView, Drawing.Effects, inGame: !preview);
         if (!preview)
         {
-            nav = new PlayNav(world, SceneView);
+            nav = new PlayNav(world, SceneView, Assets.Folder);
             sound = new PlaySound(world, SceneView, Assets, Messages) { Muted = muted, Watched = metered };
             sound.UseMixer(mixer);
             physics = new ScenePhysics(world, SceneView);

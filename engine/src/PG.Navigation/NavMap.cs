@@ -13,17 +13,19 @@ public sealed record NavSettings(float Radius = .4f, float Height = 1.6f, float 
 }
 
 /// <summary>Карта проходимых мест. Считается один раз, дальше только читается, поэтому спрашивать можно из любого потока.</summary>
-public sealed class NavMap
+public sealed partial class NavMap
 {
     private const int Tile = 64, Corners = 6, Walkable = 1, MostPolygons = 512, MostTurns = 256;
 
     private readonly DtNavMesh mesh;
+    private readonly DtNavMeshParams plan;
+    private readonly List<DtNavMeshCreateParams> tiles;          // из чего собрана: это и пишется в запечённый файл
     private readonly ThreadLocal<DtNavMeshQuery> query;
     private readonly IDtQueryFilter filter = new DtQueryDefaultFilter();
 
-    private NavMap(DtNavMesh mesh)
+    private NavMap(DtNavMesh mesh, DtNavMeshParams plan, List<DtNavMeshCreateParams> tiles)
     {
-        this.mesh = mesh;
+        (this.mesh, this.plan, this.tiles) = (mesh, plan, tiles);
         query = new(() => new DtNavMeshQuery(mesh));
     }
 
@@ -40,15 +42,22 @@ public sealed class NavMap
         RcVec3f low = input.GetMeshBoundsMin(), top = input.GetMeshBoundsMax();
         int across = (int)MathF.Ceiling((top.X - low.X) / (Tile * cell)) + 1, down = (int)MathF.Ceiling((top.Z - low.Z) / (Tile * cell)) + 1;
         var plan = new DtNavMeshParams { orig = low, tileWidth = Tile * cell, tileHeight = Tile * cell, maxTiles = Math.Max(1, across * down), maxPolys = 1 << 14 };
+        var tiles = parts.Select(part => Piece(part, s, cell, high)).OfType<DtNavMeshCreateParams>().ToList();
+        return Assemble(plan, tiles);
+    }
+
+    /// <summary>Карта из готовых плиток: после постройки или из запечённого файла.</summary>
+    private static NavMap? Assemble(DtNavMeshParams plan, List<DtNavMeshCreateParams> tiles)
+    {
         var mesh = new DtNavMesh();
         mesh.Init(in plan, Corners);
         int added = 0;
-        foreach (var part in parts)
-            if (Data(part, s, cell, high) is { } data && mesh.AddTile(data, 0, 0, out _).Succeeded()) added++;
-        return added > 0 ? new NavMap(mesh) : null;
+        foreach (var tile in tiles)
+            if (DtNavMeshBuilder.CreateNavMeshData(tile) is { } data && mesh.AddTile(data, 0, 0, out _).Succeeded()) added++;
+        return added > 0 ? new NavMap(mesh, plan, tiles) : null;
     }
 
-    private static DtMeshData? Data(RcBuilderResult part, NavSettings s, float cell, float high)
+    private static DtNavMeshCreateParams? Piece(RcBuilderResult part, NavSettings s, float cell, float high)
     {
         var (m, d) = (part.Mesh, part.MeshDetail);
         if (m is null || m.npolys == 0) return null;
@@ -59,7 +68,7 @@ public sealed class NavMap
             bmin = m.bmin, bmax = m.bmax, cs = cell, ch = high, buildBvTree = true, tileX = part.TileX, tileZ = part.TileZ,
         };
         if (d is not null) (p.detailMeshes, p.detailVerts, p.detailVertsCount, p.detailTris, p.detailTriCount) = (d.meshes, d.verts, d.nverts, d.tris, d.ntris);
-        return DtNavMeshBuilder.CreateNavMeshData(p);
+        return p;
     }
 
     private static RcVec3f To(Vector3 v) => new(v.X, v.Y, v.Z);

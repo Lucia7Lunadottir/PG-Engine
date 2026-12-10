@@ -71,7 +71,7 @@ public sealed class EditorView(GraphicsDevice device, Scene scene, SceneView vie
         rigs.Update(selected, show && request.Bool("colliders", true));
         if (walkable is null)
         {
-            walkable = new NavPreview(device, scene, view, assets.Materials);
+            walkable = new NavPreview(device, scene, view, assets.Materials, assets.Folder);
             walkable.Changed(watch.Elapsed.TotalSeconds);
         }
         return walkable.Step(watch.Elapsed.TotalSeconds, show && request.Bool("navigation", true));

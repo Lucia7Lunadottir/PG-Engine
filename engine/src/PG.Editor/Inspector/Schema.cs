@@ -5,7 +5,7 @@ namespace PG.Editor.Inspector;
 
 /// <summary>Поле компонента, как его описывает редактор (editor/pg_editor/data/components.json и компоненты из скриптов).</summary>
 public sealed record SchemaField(string Name, string Kind, JsonElement Default, float Min, float Max, IReadOnlyList<string> Options, bool Slider,
-    IReadOnlyDictionary<string, JsonElement[]> When, IReadOnlyDictionary<string, JsonElement[]> Unless, string Tip, IReadOnlyList<SchemaField>? Item = null)
+    IReadOnlyDictionary<string, JsonElement[]> When, IReadOnlyDictionary<string, JsonElement[]> Unless, string Tip, IReadOnlyList<SchemaField>? Item = null, string Do = "")
 {
     /// <summary>Нужно ли сейчас поле: угол конуса есть только у прожектора (как schema.visible в редакторе).</summary>
     public bool Visible(Func<string, JsonElement?> value)
@@ -77,7 +77,8 @@ public static partial class Schema
         return new SchemaField(f.GetProperty("name").GetString() ?? "", f.GetProperty("kind").GetString() ?? "", f.TryGetProperty("default", out var d) ? d.Clone() : default,
             Number("min", -1e6f), Number("max", 1e6f), f.TryGetProperty("options", out var o) && o.ValueKind == JsonValueKind.Array ? [.. o.EnumerateArray().Select(x => x.ToString())] : [],
             f.TryGetProperty("slider", out var s) && s.ValueKind == JsonValueKind.True, Rules("when"), Rules("unless"), f.TryGetProperty("tip", out var tip) ? tip.GetString() ?? "" : "",
-            f.TryGetProperty("item", out var item) && item.ValueKind == JsonValueKind.Array ? [.. item.EnumerateArray().Select(Field)] : null);
+            f.TryGetProperty("item", out var item) && item.ValueKind == JsonValueKind.Array ? [.. item.EnumerateArray().Select(Field)] : null,
+            f.TryGetProperty("do", out var act) && act.ValueKind == JsonValueKind.String ? act.GetString() ?? "" : "");
     }
 
     /// <summary>WalkSpeed -> Walk Speed; anchor_x -> Anchor X (как schema.label в редакторе).</summary>

@@ -28,6 +28,7 @@ class Field:
     locked: bool = False      # видно, но менять нельзя
     keep: bool = False        # …но заполненное показывать всегда: иначе его было бы не убрать
     item: tuple = ()          # у списка (kind list): поля одной строки
+    do: str = ""              # у кнопки (kind button): какую команду редактора выполнить (app/remote_*.py), id объекта — ей
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,9 @@ class NodeType:
     inputs: dict              # имя порта -> тип
     outputs: dict
     fields: tuple
+
+
+STATELESS = ("header", "button")     # поля без значения: заголовок раздела и кнопка
 
 
 def _load(name):
@@ -86,7 +90,7 @@ def visible(field, values):
 
 
 def defaults(fields):
-    return {f.name: deepcopy(f.default) for f in fields if f.kind != "header"}
+    return {f.name: deepcopy(f.default) for f in fields if f.kind not in STATELESS}
 
 
 def compatible(source, target):
@@ -108,7 +112,7 @@ def fill(values, fields):
     """Недостающие и неправильные значения заменить на значения по умолчанию."""
     result = dict(values) if isinstance(values, dict) else {}
     for f in fields:
-        if f.kind != "header" and not valid(result.get(f.name), f):
+        if f.kind not in STATELESS and not valid(result.get(f.name), f):
             result[f.name] = deepcopy(f.default)
     return result
 
@@ -166,7 +170,7 @@ def is_missing(name):
 def plain(fields=None):
     """Описание компонентов для C# («Свойства» на новом интерфейсе, PG.Editor/Inspector/Schema.cs): только данные, без классов."""
     def one(f):
-        data = {"name": f.name, "kind": f.kind, "default": f.default, "min": f.min, "max": f.max, "options": list(f.options), "slider": f.slider, "tip": f.tip}
+        data = {"name": f.name, "kind": f.kind, "default": f.default, "min": f.min, "max": f.max, "options": list(f.options), "slider": f.slider, "tip": f.tip, "do": f.do}
         if f.item:
             data["item"] = [one(i) for i in f.item]        # список: поля одной строки
         for rule in ("when", "unless"):

@@ -30,6 +30,7 @@ class EngineProcess(QObject):
     quit = pyqtSignal(dict)     # игра попросила её закрыть
     levels = pyqtSignal(dict)   # громкость групп в игре
     bake = pyqtSignal(dict)     # запекание света: сколько готово
+    bake_nav = pyqtSignal(dict)     # запекание навигации: готово или ошибка
     clip = pyqtSignal(dict)     # что за клип: длина, дорожки
     model = pyqtSignal(dict)    # размеры прочитанной модели
     error = pyqtSignal(dict)    # ошибка в коде игры
@@ -107,7 +108,7 @@ class EngineProcess(QObject):
                 continue
             handler = {"ready": self._on_ready, "frame": self._on_frame, "error": self.error.emit,
                        "model": self.model.emit, "clip": self.clip.emit, "animator": self.animator.emit,
-                       "controls": self.controls.emit, "bake": self.bake.emit, "levels": self.levels.emit, "again": self.again.emit, "quit": self.quit.emit, "cursor": self.cursor.emit, "profile": self.profile.emit}.get(message.get("type"))
+                       "controls": self.controls.emit, "bake": self.bake.emit, "bake_nav": self.bake_nav.emit, "levels": self.levels.emit, "again": self.again.emit, "quit": self.quit.emit, "cursor": self.cursor.emit, "profile": self.profile.emit}.get(message.get("type"))
             if handler:
                 handler(message)
 

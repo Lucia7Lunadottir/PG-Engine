@@ -11,7 +11,7 @@ from ..kit import call, qt, tr
 from .animator import AnimatorActions
 from .animation import AnimationActions
 from .assets import AssetActions
-from .baking import BakeActions
+from .baking import BakeActions, NavBakeActions
 from .build import BuildActions
 from .code_editor import find_component, open_script
 from .controls import ControlsActions
@@ -73,7 +73,7 @@ class MainWindow(QMainWindow):
         self.effects = VfxActions(self.doc, self.workspace, self.vfx_page, lambda: self.tabs.setCurrentWidget(self.vfx_page))
         self.sound, self.languages = SoundActions(self), TextActions(self)
         self.pages = PageActions(self.doc, self.workspace, self.ui_page, lambda: self.tabs.setCurrentWidget(self.ui_page))
-        self.baking = BakeActions(self.doc, self.workspace, self.engine, self.statusBar().showMessage)
+        self.baking, self.nav_baking = (kind(self.doc, self.workspace, self.engine, self.statusBar().showMessage) for kind in (BakeActions, NavBakeActions))
         self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
         self.panels, self.renames, self.script_watch = MyPanels(self), Renames(self.doc, self.workspace, self.files), ScriptWatch(self)
         self.settings_window = SettingsActions(self)
@@ -129,7 +129,7 @@ class MainWindow(QMainWindow):
 
     def _connect(self):
         self._connect_files()
-        self.tabs.currentChanged.connect(lambda _i: self.inspector.show_section(self.section))
+        self.tabs.currentChanged.connect(lambda _i: (self.inspector.show_section(self.section), self._count()))
         for moment in (self.tabs.currentChanged, self.ui_page.stack.currentChanged):
             moment.connect(lambda _i: self.extensions.windows.show_properties(1 if self.tabs.currentWidget() is self.ui_page and self.ui_page.stack.currentIndex() else 0))
         self.workspace.project_opened.connect(self.files.set_root)
@@ -139,9 +139,9 @@ class MainWindow(QMainWindow):
         self.console.open_code.connect(self._open_place)
         self.inspector.script_wanted.connect(lambda path: open_script(path, self.workspace.project))
         self.inspector.code_wanted.connect(self._open_component)
+        self.inspector.command_wanted.connect(lambda name, item: self.extensions.commands.run(name, {"id": item}))      # кнопки компонентов: «Запечь…»
         self.inspector.tool_wanted.connect(lambda name, values: (self.tabs.setCurrentWidget(self.scene_page), self.scene_page.take_tool(name, values)))
         self.doc.selected.connect(lambda _section: self._count())
-        self.tabs.currentChanged.connect(lambda _i: self._count())
         self.hierarchy.command.connect(self.run_in_scene)
         self.hierarchy.prefab_requested.connect(self.workspace.create_prefab)
         self.viewport.file_dropped.connect(self.assets.drop)

@@ -11,6 +11,7 @@ from ..core import field_choices, mesh_materials, presets, schema
 from ..panels.inspector.sources import SOURCES
 from ..panels.console.panel import log
 from .remote_base import COMMANDS, RemoteError, command
+from .remote_bakes import BakeCommands
 from .remote_edits import EditCommands
 from .remote_files import FileCommands
 from .remote_inspector import InspectorCommands
@@ -23,7 +24,7 @@ def describe():
             for name, method in COMMANDS.items()]
 
 
-class RemoteCommands(EditCommands, InspectorCommands, TerrainCommands, FileCommands):
+class RemoteCommands(EditCommands, InspectorCommands, TerrainCommands, FileCommands, BakeCommands):
     def __init__(self, window):
         self.window, self.doc, self.history = window, window.doc, []
         window.console.written.connect(lambda level, text: self.history.append({"level": level, "text": text}))

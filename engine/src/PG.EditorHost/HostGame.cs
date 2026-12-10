@@ -122,6 +122,8 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         commands.On("change", Change);
         commands.On("settings", UseSettings);
         commands.On("bake", m => drawing.Light.Bake(new ComponentReader(m)));
+        var navBaking = new NavBaking(SceneView, Assets, messages);
+        commands.On("bake_nav", m => navBaking.Bake(new ComponentReader(m)));
         commands.On("refresh", _ => RefreshFiles());
         commands.On("profile", m =>
         {

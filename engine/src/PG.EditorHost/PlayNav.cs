@@ -13,9 +13,17 @@ public sealed class PlayNav : IDisposable
     private float wait;
     private bool wanted, built;
 
-    public PlayNav(World world, SceneView view)
+    public PlayNav(World world, SceneView view, string? folder = null)
     {
         this.view = view;
+        if (NavBaking.Baked(view, folder) is { } baked)
+        {
+            navigator = new Navigator(world);
+            world.Navigation = navigator;
+            navigator.Use(baked);           // запечённая: строить при запуске не нужно; перестроится, только если в игре что-то поменяется
+            built = true;
+            return;
+        }
         world.Navigation = navigator = new Navigator(world);
         wanted = true;
     }

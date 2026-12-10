@@ -33,6 +33,7 @@ class InspectorPanel(QScrollArea):
     layers_wanted = pyqtSignal()        # настроить слои и теги
     file_wanted = pyqtSignal(str)       # открыть настройки файла проекта
     tool_wanted = pyqtSignal(str, dict)  # взять инструмент сцены с этими значениями
+    command_wanted = pyqtSignal(str, str)   # кнопка компонента: команда редактора и id объекта
     showing_changed = pyqtSignal()      # показывают другое: раздел, скрипт или звук (новые «Свойства» показывают то же)
 
     def __init__(self, doc):
@@ -284,6 +285,8 @@ class InspectorPanel(QScrollArea):
             clipboard.setText(ops.to_text(self.doc.data["scene"][ids[-1]], name))
         elif what == "paste" and (values := ops.from_text(clipboard.text(), name)):
             ops.write(self.doc, ids, name, values)
+        elif what.startswith("do:") and ids:
+            self.command_wanted.emit(what[3:], ids[-1])
         elif what in heightmap_files.ACTIONS and ids:
             heightmap_files.ACTIONS[what](self, self.doc, ids)
 
