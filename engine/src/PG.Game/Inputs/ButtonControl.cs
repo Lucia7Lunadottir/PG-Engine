@@ -29,4 +29,4 @@ public struct ButtonControl
 }
 
 /// <summary>Чем сейчас играют: по этому выбирают подсказки «A» или «✕».</summary>
-public enum DeviceKind { Keyboard, Xbox, PlayStation, Nintendo, Gamepad }
+public enum DeviceKind { Keyboard, Xbox, PlayStation, Nintendo, Gamepad, SteamDeck }

@@ -30,6 +30,7 @@ public sealed unsafe class Gamepads : IDisposable
     private readonly HashSet<SDL_JoystickID> here = [];
     private readonly List<SDL_JoystickID> gone = [];
     private SDL_JoystickID active;
+    private readonly Joysticks joysticks = new();
 
     public Gamepads()
     {
@@ -51,6 +52,7 @@ public sealed unsafe class Gamepads : IDisposable
     {
         if (!Available) return;
         SDL_UpdateGamepads();
+        joysticks.Update(now);              // джойстики и рули — отдельно: у них нет раскладки геймпада
         OpenNew();
         foreach (var (id, pad) in open)
             if (id != active && IsUsed((SDL_Gamepad*)pad)) active = id;
@@ -90,7 +92,9 @@ public sealed unsafe class Gamepads : IDisposable
             here.Add(list[i]);
             if (open.ContainsKey(list[i])) continue;
             var pad = SDL_OpenGamepad(list[i]);
-            if (pad is not null) open[list[i]] = (nint)pad;
+            if (pad is null) continue;
+            open[list[i]] = (nint)pad;
+            PadExtras.Open(pad);
         }
         SDL_free(list);
         foreach (var id in open.Keys)
@@ -110,6 +114,7 @@ public sealed unsafe class Gamepads : IDisposable
         now.Set("Pad/LeftStick", Stick(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY));
         now.Set("Pad/RightStick", Stick(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTX, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY));
         now.Set("Pad/DPad", new Vector2(now.Value("Pad/DPadRight") - now.Value("Pad/DPadLeft"), now.Value("Pad/DPadUp") - now.Value("Pad/DPadDown")));
+        PadExtras.Read(pad, now, now.Vector("Pad/LeftStick"), now.Vector("Pad/RightStick"));
     }
 
     private static float Axis(SDL_Gamepad* pad, SDL_GamepadAxis axis) => Math.Clamp(SDL_GetGamepadAxis(pad, axis) / AxisMax, -1f, 1f);
@@ -119,14 +124,14 @@ public sealed unsafe class Gamepads : IDisposable
 
     private static bool IsUsed(SDL_Gamepad* pad)
     {
-        foreach (var (button, _) in Buttons)
+        foreach (var (button, _) in Buttons.Concat(PadExtras.Buttons))
             if (SDL_GetGamepadButton(pad, button)) return true;
         for (var axis = SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX; axis < SDL_GamepadAxis.SDL_GAMEPAD_AXIS_COUNT; axis++)
             if (MathF.Abs(Axis(pad, axis)) > WakePoint) return true;
         return false;
     }
 
-    private static DeviceKind Kind(SDL_Gamepad* pad) => SDL_GetRealGamepadType(pad) switch
+    private static DeviceKind Kind(SDL_Gamepad* pad) => (SDL_GetGamepadName(pad) ?? "").Contains("Steam Deck", StringComparison.OrdinalIgnoreCase) ? DeviceKind.SteamDeck : SDL_GetRealGamepadType(pad) switch
     {
         SDL_GamepadType.SDL_GAMEPAD_TYPE_XBOX360 or SDL_GamepadType.SDL_GAMEPAD_TYPE_XBOXONE => DeviceKind.Xbox,
         SDL_GamepadType.SDL_GAMEPAD_TYPE_PS3 or SDL_GamepadType.SDL_GAMEPAD_TYPE_PS4 or SDL_GamepadType.SDL_GAMEPAD_TYPE_PS5 => DeviceKind.PlayStation,
@@ -139,6 +144,7 @@ public sealed unsafe class Gamepads : IDisposable
     {
         foreach (var pad in open.Values) SDL_CloseGamepad((SDL_Gamepad*)pad);
         open.Clear();
+        joysticks.Dispose();
         if (Available) SDL_QuitSubSystem(SDL_InitFlags.SDL_INIT_GAMEPAD);
     }
 }

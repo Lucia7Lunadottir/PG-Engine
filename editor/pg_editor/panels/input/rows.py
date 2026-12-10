@@ -6,6 +6,7 @@ from ...core import input_model as model
 from ...kit import call, tr
 from ...widgets.key_button import KeyButton
 from .options import BindingOptions
+from .picker import ControlPicker, label
 
 
 class BindingRow(QFrame):
@@ -130,19 +131,52 @@ class PadRow(ListRow):
         return True
 
 
+class ControlRow(BindingRow):
+    """Что угодно с любого устройства: выбрать из дерева или нажать (окно ControlPicker)."""
+
+    def __init__(self, binding, action_type=None):
+        self.action_type, self.picker = action_type, None
+        super().__init__(binding)
+
+    def build(self):
+        self.label("input.any")
+        self.button = QPushButton()
+        self.button.setText(self._title())
+        self.button.clicked.connect(self.choose)
+        self.row.addWidget(self.button)
+
+    def _title(self):
+        path = self.binding.get("path", "")
+        return f"{label(path)}  ·  {path}" if path else str(tr("input.pick_none"))
+
+    def choose(self):
+        self.picker = ControlPicker(self.window(), self.action_type, self.binding.get("path", ""))
+        self.picker.chosen.connect(lambda path: (self.set(path=path), self.button.setText(self._title())))
+        self.picker.destroyed.connect(lambda: setattr(self, "picker", None))
+        self.picker.show()
+
+    def hear(self, control):
+        if self.picker is not None:
+            self.picker.hear(control)
+            return True
+        return False
+
+
 # что можно добавить: ключ меню -> начальное назначение
 NEW = {"input.key": model.control(""), "input.pad": model.control("Pad/South"), "input.keys": model.WASD,
        "input.stick": model.control("Pad/LeftStick"), "input.mouse": model.control("Mouse/Delta"),
-       "input.pair": {"kind": "keys", "left": "Key/A", "right": "Key/D"}}
-FOR_TYPE = {"Button": ("input.key", "input.pad"), "Axis": ("input.pair", "input.stick", "input.pad", "input.mouse"),
-            "Vector2": ("input.keys", "input.stick", "input.mouse")}
+       "input.pair": {"kind": "keys", "left": "Key/A", "right": "Key/D"}, "input.any": {**model.control(""), "any": True}}
+FOR_TYPE = {"Button": ("input.any", "input.key", "input.pad"), "Axis": ("input.any", "input.pair", "input.stick", "input.pad", "input.mouse"),
+            "Vector2": ("input.any", "input.keys", "input.stick", "input.mouse")}
 
 
-def make_row(binding):
+def make_row(binding, action_type=None):
     path = binding.get("path", "")
     if binding["kind"] == "keys":
         return KeysRow(binding) if "up" in binding or "down" in binding else PairRow(binding)
     for kind in (StickRow, MouseRow, PadRow):
         if path in kind.controls:
             return kind(binding)
+    if binding.get("any") or (path and not path.startswith("Key/") and path not in ("Mouse/Left", "Mouse/Right", "Mouse/Middle")):
+        return ControlRow(binding, action_type)         # задние кнопки, тачпад, гироскоп, джойстик, касания…
     return KeyRow(binding)

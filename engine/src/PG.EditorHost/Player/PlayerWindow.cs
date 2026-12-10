@@ -19,7 +19,8 @@ public sealed unsafe class PlayerWindow
     private readonly List<string> typed = [];
     private readonly StringBuilder text = new();
     private float dx, dy, wheel;
-    private (float X, float Y) mouse;
+    private (float X, float Y) mouse, finger, swipe;
+    private bool touch;
     private bool caught, released, changed;
 
     public PlayerWindow(Window window)
@@ -38,6 +39,10 @@ public sealed unsafe class PlayerWindow
             mouse = (e.X, e.Y);
         };
         window.MouseWheelActions += e => (wheel, changed) = (wheel + e.Y, true);
+        // касания экрана (Steam Deck, планшет): 0…1 по окну, как SDL
+        window.FingerPressActions += e => (touch, finger, changed) = (true, (e.X, e.Y), true);
+        window.FingerMoveActions += e => (finger, swipe, changed) = ((e.X, e.Y), (swipe.X + e.Dx, swipe.Y + e.Dy), true);
+        window.FingerReleaseActions += _ => (touch, changed) = (false, true);
         window.TextInputActions += e => (_, changed) = (text.Append(Read(e)), true);
         window.FocusLostActions += _ => Leave();
         window.FocusGainedActions += _ => released = false;
@@ -48,7 +53,7 @@ public sealed unsafe class PlayerWindow
 
     private static string Read(TextInputEvent e) => Encoding.UTF8.GetString(System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpanFromNullTerminated(e.Text));
 
-    private static string Button(int number) => number switch { 1 => "Mouse/Left", 2 => "Mouse/Middle", 3 => "Mouse/Right", _ => $"Mouse/Button{number}" };
+    private static string Button(int number) => number switch { 1 => "Mouse/Left", 2 => "Mouse/Middle", 3 => "Mouse/Right", 4 => "Mouse/Back", 5 => "Mouse/Forward", _ => $"Mouse/Button{number}" };
 
     private void Key(int code, bool down, bool repeat, bool alt)
     {
@@ -141,7 +146,8 @@ public sealed unsafe class PlayerWindow
         var all = new Dictionary<string, object> { ["type"] = "input", ["pressed"] = states.TryDequeue(out var state) ? state : held.ToArray(), ["dx"] = dx, ["dy"] = dy, ["wheel"] = wheel, ["text"] = text.ToString(), ["typed"] = typed.ToArray() };
         var size = window.ClientSize;
         if (!caught && size.Width > 0 && size.Height > 0) (all["x"], all["y"]) = (mouse.X / size.Width, mouse.Y / size.Height);
-        (dx, dy, wheel, changed) = (0, 0, 0, states.Count > 0);
+        (all["touch"], all["tx"], all["ty"], all["tdx"], all["tdy"]) = (touch ? 1 : 0, finger.X, finger.Y, swipe.X * 2, swipe.Y * 2);
+        (dx, dy, wheel, changed, swipe) = (0, 0, 0, states.Count > 0, (0, 0));
         text.Clear();
         typed.Clear();
         return JsonSerializer.SerializeToElement(all);
@@ -152,16 +158,19 @@ public sealed unsafe class PlayerWindow
     {
         var all = new Dictionary<int, string>();
         for (int i = 0; i < 26; i++) all[4 + i] = ((char)('A' + i)).ToString();
-        for (int i = 0; i < 10; i++) all[30 + i] = all[89 + i] = ((i + 1) % 10).ToString();
-        for (int i = 0; i < 12; i++) all[58 + i] = $"F{i + 1}";
+        for (int i = 0; i < 10; i++) (all[30 + i], all[89 + i]) = (((i + 1) % 10).ToString(), $"Numpad{(i + 1) % 10}");     // цифровой блок — свои клавиши
+        for (int i = 0; i < 12; i++) (all[58 + i], all[104 + i]) = ($"F{i + 1}", $"F{i + 13}");
+        (all[70], all[71], all[72], all[83], all[101]) = ("PrintScreen", "ScrollLock", "Pause", "NumLock", "Menu");
+        (all[84], all[85], all[86], all[87], all[99]) = ("NumpadDivide", "NumpadMultiply", "NumpadMinus", "NumpadPlus", "NumpadPeriod");
         string[] row = ["Enter", "Escape", "Backspace", "Tab", "Space", "Minus", "Equal", "BracketLeft", "BracketRight", "Backslash"];
         for (int i = 0; i < row.Length; i++) all[40 + i] = row[i];
         string[] signs = ["Semicolon", "Apostrophe", "QuoteLeft", "Comma", "Period", "Slash", "CapsLock"];
         for (int i = 0; i < signs.Length; i++) all[51 + i] = signs[i];
         string[] block = ["Insert", "Home", "PageUp", "Delete", "End", "PageDown", "Right", "Left", "Down", "Up"];
         for (int i = 0; i < block.Length; i++) all[73 + i] = block[i];
-        all[88] = "Enter";
+        all[88] = "NumpadEnter";
         (all[224], all[225], all[226], all[228], all[229], all[230]) = ("Control", "Shift", "Alt", "Control", "Shift", "Alt");
+        (all[227], all[231]) = ("Super", "Super");
         return all;
     }
 }

@@ -17,6 +17,9 @@ public sealed class InputSnapshot
 
     public Vector2 Vector(string control) => values.GetValueOrDefault(control);
 
+    /// <summary>Всё, что сейчас нажато или сдвинуто сильнее over: и кнопки, и оси. Для «нажми, чтобы назначить».</summary>
+    public IEnumerable<string> Active(float over) => values.Where(v => v.Value.Length() > over).Select(v => v.Key);
+
     public float Value(string control) => values.GetValueOrDefault(control).X;
 
     public void Set(string control, float value) => values[control] = new Vector2(value, 0);

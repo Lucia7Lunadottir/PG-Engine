@@ -9,11 +9,7 @@ public static class GamepadWatch
     private const int Period = 16;
     private const float Noticeable = .5f;
 
-    private static readonly string[] Controls =
-    [
-        "Pad/South", "Pad/East", "Pad/West", "Pad/North", "Pad/LeftShoulder", "Pad/RightShoulder", "Pad/LeftStickPress", "Pad/RightStickPress",
-        "Pad/Start", "Pad/Back", "Pad/DPadUp", "Pad/DPadDown", "Pad/DPadLeft", "Pad/DPadRight", "Pad/LeftTrigger", "Pad/RightTrigger", "Pad/LeftStick", "Pad/RightStick",
-    ];
+    private const float Turned = 2f;           // гироскоп дрожит в руках: «повернули» — только быстрый поворот, рад/с
 
     /// <summary>Работает, пока редактор не закроет stdin.</summary>
     public static void Run(TextReader input, TextWriter output)
@@ -30,7 +26,8 @@ public static class GamepadWatch
             {
                 type = "gamepads",
                 pads = pads.Connected.Select(p => new { name = p.Name, kind = p.Kind.ToString() }),
-                pressed = Controls.Where(c => now.Vector(c).Length() > Noticeable),
+                // всё, что нажато или сдвинуто: задние кнопки, тачпады, гироскоп, джойстики — для «нажми, чтобы назначить»
+                pressed = now.Active(Noticeable).Where(c => !c.StartsWith("Pad/Gyro", StringComparison.Ordinal) || now.Vector(c).Length() > Turned),
             });
             if (text != last)
             {

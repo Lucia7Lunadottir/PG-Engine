@@ -154,7 +154,7 @@ class InputEditor(QWidget):
             self.form.setRowVisible(self.gesture, action["type"] == "Button")
             numbers = range(len(action["bindings"])) if on_action else [self.binding]
             for number in numbers:
-                row = make_row(action["bindings"][number])
+                row = make_row(action["bindings"][number], action["type"])
                 row.edited.connect(lambda value, n=number: self._set_binding(n, value))
                 row.removed.connect(lambda n=number: self._set_binding(n, None))
                 row.more.setChecked((self.current, number) in self.open_rows or not on_action)

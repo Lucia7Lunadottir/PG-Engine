@@ -67,8 +67,14 @@ public sealed class PlayInput(Messages messages) : IDisposable
         var step = new Vector2(c.Float("dx", 0), -c.Float("dy", 0));
         move += step;                   // до кадра может прийти несколько движений
         wheel += c.Float("wheel", 0);
+        if (!float.IsNaN(c.Float("x", float.NaN))) pointer = new Vector2(c.Float("x", .5f) * 2 - 1, 1 - c.Float("y", .5f) * 2);       // −1…1 от середины, вверх — плюс
+        touching = c.Float("touch", touching ? 1 : 0) > .5f;
+        if (touching) (finger, swipe) = (new Vector2(c.Float("tx", .5f) * 2 - 1, 1 - c.Float("ty", .5f) * 2), swipe + new Vector2(c.Float("tdx", 0), -c.Float("tdy", 0)));
         if (used || step != default) actions.Now.Device = DeviceKind.Keyboard;
     }
+
+    private Vector2 pointer, finger, swipe;
+    private bool touching;
 
     /// <summary>Мышь над интерфейсом: игре её кнопки не нужны.</summary>
     public bool MouseTaken { get; set; }
@@ -114,6 +120,10 @@ public sealed class PlayInput(Messages messages) : IDisposable
             if (ForGame(name)) now.Set(name, 1f);
         now.Set("Mouse/Delta", move);
         now.Set("Mouse/Wheel", MouseTaken ? 0 : wheel);
+        now.Set("Mouse/Position", pointer);
+        now.Set("Touch/Press", touching ? 1f : 0f);
+        now.Set("Touch/Position", touching ? finger : Vector2.Zero);
+        now.Set("Touch/Delta", swipe);
         gamepads.Update(now);
     }
 
@@ -121,7 +131,7 @@ public sealed class PlayInput(Messages messages) : IDisposable
     public void End()
     {
         fresh.Clear();
-        (move, wheel) = (default, 0);
+        (move, wheel, swipe) = (default, 0, default);
         if (actions.Rumble is { } r) gamepads.Rumble(r.Low, r.High, r.Time);
         actions.Rumble = null;
         if (watched && ++quiet >= TellEvery) Tell();

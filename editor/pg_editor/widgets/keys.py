@@ -7,8 +7,16 @@ _BY_CODE = {start + n: letter for start, row in _ROWS.items() for n, letter in e
 _BY_CODE |= {9: "Escape", 22: "Backspace", 23: "Tab", 36: "Enter", 37: "Control", 50: "Shift", 62: "Shift", 64: "Alt", 65: "Space",
              105: "Control", 108: "Alt", 111: "Up", 113: "Left", 114: "Right", 116: "Down"}
 _BY_CODE |= {67 + n: f"F{n + 1}" for n in range(10)} | {95: "F11", 96: "F12"}
+_BY_CODE |= {20: "Minus", 21: "Equal", 34: "BracketLeft", 35: "BracketRight", 51: "Backslash", 47: "Semicolon", 48: "Apostrophe", 49: "QuoteLeft",
+             59: "Comma", 60: "Period", 61: "Slash", 66: "CapsLock", 118: "Insert", 110: "Home", 112: "PageUp", 119: "Delete", 115: "End",
+             117: "PageDown", 107: "PrintScreen", 78: "ScrollLock", 127: "Pause", 77: "NumLock", 135: "Menu", 133: "Super", 134: "Super",
+             90: "Numpad0", 87: "Numpad1", 88: "Numpad2", 89: "Numpad3", 83: "Numpad4", 84: "Numpad5", 85: "Numpad6", 79: "Numpad7",
+             80: "Numpad8", 81: "Numpad9", 91: "NumpadPeriod", 106: "NumpadDivide", 63: "NumpadMultiply", 82: "NumpadMinus",
+             86: "NumpadPlus", 104: "NumpadEnter"}
+_BY_CODE |= {191 + n: f"F{n + 13}" for n in range(12)}
 _BY_KEY = {Qt.Key.Key_Return: "Enter", Qt.Key.Key_Backtab: "Tab"}
-_BUTTONS = {Qt.MouseButton.LeftButton: "Mouse/Left", Qt.MouseButton.RightButton: "Mouse/Right", Qt.MouseButton.MiddleButton: "Mouse/Middle"}
+_BUTTONS = {Qt.MouseButton.LeftButton: "Mouse/Left", Qt.MouseButton.RightButton: "Mouse/Right", Qt.MouseButton.MiddleButton: "Mouse/Middle",
+            Qt.MouseButton.BackButton: "Mouse/Back", Qt.MouseButton.ForwardButton: "Mouse/Forward"}
 
 
 def key_name(event):

@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import QApplication
 from pg_editor.app.main_window import MainWindow
 from pg_editor.core import input_model as model
 from pg_editor.engine.link import EngineLink
-from pg_editor.panels.input.rows import NEW, KeyRow, KeysRow, MouseRow, PadRow, PairRow, StickRow, make_row
+from pg_editor.panels.input.rows import ControlRow, NEW, KeyRow, KeysRow, MouseRow, PadRow, PairRow, StickRow, make_row
 from pg_editor.widgets.keys import key_name
 from test_engine import built, wait
 from test_play import build, errors, game, give_mover, pause, play, pony_pixel  # noqa: F401
@@ -104,7 +104,7 @@ def test_editor_add_rename_bind_undo(project):                   # noqa: F811
 
 
 def test_every_binding_kind_has_row(win):
-    assert [type(make_row(b)) for b in NEW.values()] == [KeyRow, PadRow, KeysRow, StickRow, MouseRow, PairRow]
+    assert [type(make_row(b)) for b in NEW.values()] == [KeyRow, PadRow, KeysRow, StickRow, MouseRow, PairRow, ControlRow]
 
 
 def test_editor_delete_last_action(project):                     # noqa: F811
@@ -349,3 +349,35 @@ def test_three_columns_maps_actions_bindings(project):          # noqa: F811
     jump = choose(win, "Jump").tree.currentItem()
     assert jump.childCount() == 3
     assert editor.maps.names() == ["Game"]
+
+
+# --- любое устройство (её слова 10.12: «не поддерживает все типы устройств») -----------------------------------
+def test_any_device_from_the_tree_by_search_and_by_listening(project):        # noqa: F811
+    from PyQt6.QtWidgets import QApplication
+    from pg_editor.panels.input.picker import ControlPicker
+    win = project
+    win.tabs.setCurrentWidget(win.input_editor)
+    editor = choose(win, "Jump")
+    editor._set_binding(len(current(win)["bindings"]), NEW["input.any"])          # «＋ Чем вызывать» → «Любое устройство…»
+    row = editor.rows[-1]
+    assert isinstance(row, ControlRow)
+    row.choose()
+    picker = row.picker
+    picker.search.setText("L4")                                  # задняя кнопка Steam Deck
+    found = [it for it in picker.tree.findItems("Pad/LeftPaddle1", Qt.MatchFlag.MatchRecursive, 1) if not it.isHidden()]
+    assert found
+    picker.tree.itemActivated.emit(found[0], 0)
+    assert current(win)["bindings"][-1]["path"] == "Pad/LeftPaddle1"
+    row = editor.rows[-1]
+    assert isinstance(row, ControlRow) and "Pad/LeftPaddle1" in row.button.text()
+    row.choose()                                                 # «Слушать»: клавиша
+    row.picker.listen.setChecked(True)
+    key(row.picker, Qt.Key.Key_F13, True)
+    QApplication.processEvents()
+    assert current(win)["bindings"][-1]["path"] == "Key/F13"
+    editor = choose(win, "Move")                                 # «Слушать»: стик — для стика выбирается сам стик, а не его ось
+    editor._set_binding(len(current(win)["bindings"]), NEW["input.any"])
+    editor.rows[-1].choose()
+    editor.rows[-1].picker.listen.setChecked(True)
+    editor.show_gamepads([{"name": "Steam Deck", "kind": "SteamDeck"}], ["Pad/RightStickX", "Pad/RightStick"])
+    wait(lambda: current(win)["bindings"][-1]["path"] == "Pad/RightStick", 3000)
