@@ -207,3 +207,34 @@ def test_ui_nodes_build_and_run(game, tmp_path):        # noqa: F811
     wait(lambda: any("UI ГОТОВ" in x for _l, x in win.lines), 20000)
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_navigation_and_animation_nodes_in_game(game, tmp_path):        # noqa: F811
+    """Её 10.12: «А Navigation и Animation как?» — узлы собираются и работают: агент идёт, аниматор получает параметры."""
+    win = game
+    graph = {"s": node("OnStart"), "r": node("RandomPlace"), "me": node("Self"), "go": node("MoveTo"), "f": node("AnimSetFloat"),
+             "t": node("AnimSetTrigger"), "a": node("AnimPlayAction"), "look": node("AnimLookAt"), "stop": node("StopAgent", Stop=False),
+             "l": node("Log", Text="ХОДИТ"), "u": node("OnUpdate"), "b": node("Branch"), "arr": node("Arrived"), "st": node("AnimState"),
+             "dist": node("RemainingDistance"), "g": node("Log"),
+             "1": wire("s", "Do", "go", "Do"), "2": wire("me", "Value", "r", "Center"), "3": wire("r", "Value", "go", "Destination"),
+             "4": wire("go", "Then", "f", "Do"), "5": wire("f", "Then", "t", "Do"), "6": wire("t", "Then", "a", "Do"), "7": wire("a", "Then", "look", "Do"),
+             "8": wire("me", "Value", "look", "Point"), "9": wire("look", "Then", "stop", "Do"), "10": wire("stop", "Then", "l", "Do"),
+             "11": wire("u", "Do", "b", "Do"), "12": wire("arr", "Result", "b", "If"), "13": wire("b", "False", "g", "Do"), "14": wire("dist", "Value", "g", "Text")}
+    (tmp_path / "Walker.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    page = win.links.logic.page
+    win.links.logic.actions.open(tmp_path / "Walker.pglogic")
+    page.button.click()
+    wait(lambda: "Walker" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    win.doc.select("scene", [pony])
+    win.inspector.show_section("scene")
+    for name in ("Walker", "NavAgent"):
+        if name not in win.doc.data["scene"][pony]["components"]:
+            win.inspector.add_component(name)
+    win.doc.select("scene", [])
+    play(win)
+    wait(lambda: any("ХОДИТ" in x for _l, x in win.lines), 20000)
+    assert not errors(win), errors(win)
+    win.play.stop()

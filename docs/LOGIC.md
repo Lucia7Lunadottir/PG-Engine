@@ -83,6 +83,22 @@
 - Кнопка: у её `On Click` в «Свойствах» **＋ Что вызвать** → объект с логикой → твой `Method`. У HTML-кнопки
   `onclick="Имя"` зовёт метод логики на том же объекте.
 
+## Навигация и анимация
+
+- **Navigation** (объекту нужен `NavAgent`, сцене — запечённая карта, docs/NAVIGATION.md): `MoveTo` (как
+  SetDestination), `StopAgent`, `FollowObject`, `Arrived`, `RemainingDistance`, `RandomPlace` (случайное проходимое
+  место — для прогулок), `NearestPlace`.
+- **Animation** (объекту нужен `Animator`, docs/ANIMATION.md): `AnimSetFloat`, `AnimSetBool`, `AnimSetTrigger`,
+  `AnimGetFloat`, `AnimState`, `AnimPlayAction` (действия 1–3), `AnimLookAt` (кость смотрит на точку), `AnimReach` (IK).
+- Вход `Target` без провода — этот же объект. Пример патруля: `OnUpdate → Branch(Arrived) → MoveTo(RandomPlace(Self, 10))`.
+
+## Кнопки
+
+`OnButton` берёт действие из «Управления» (`Input.pginput`), а не клавишу: переназначила клавишу или подключила
+геймпад — логика не меняется. `When`: `Pressed` — один раз в кадр нажатия, `Released` — в кадр отпускания,
+`Held` — каждый кадр, пока держат. Как started/canceled у InputAction, только без подписки: движок сам проверяет
+каждый кадр, отписываться не нужно. Ось (стик, WASD) — `MoveInput`.
+
 ## Массивы и циклы
 
 - Переменная типа `float[]`, `bool[]`, `Text[]`, `Vector3[]`, `Object[]` — массив. В «Свойствах» объекта это

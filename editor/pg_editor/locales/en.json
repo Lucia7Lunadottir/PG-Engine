@@ -1337,5 +1337,20 @@
  "logic.implements": "This graph implements it",
  "logic.interface_title": "New interface",
  "logic.interface_ask": "Interface name (usually with I: IInteractable, IDamageable):",
- "logic.interfaces_hint": "An interface is a list of methods without bodies, like a C# interface. A Logic that implements it promises all of them: draw a Method node with the same name for what to do; otherwise the method stays empty. Call it on any object with SendMessage: implementers answer, others stay silent."
+ "logic.interfaces_hint": "An interface is a list of methods without bodies, like a C# interface. A Logic that implements it promises all of them: draw a Method node with the same name for what to do; otherwise the method stays empty. Call it on any object with SendMessage: implementers answer, others stay silent.",
+ "node.AnimSetFloat": "animator: set float",
+ "node.AnimSetBool": "animator: set bool",
+ "node.AnimSetTrigger": "animator: set trigger",
+ "node.AnimGetFloat": "animator: get float",
+ "node.AnimState": "animator: current state",
+ "node.AnimPlayAction": "animator: play action 1–3",
+ "node.AnimLookAt": "look at point (bone)",
+ "node.AnimReach": "reach point (IK)",
+ "node.MoveTo": "agent: move to, SetDestination",
+ "node.StopAgent": "agent: stop",
+ "node.FollowObject": "agent: follow object",
+ "node.Arrived": "agent: arrived",
+ "node.RemainingDistance": "agent: remaining distance",
+ "node.RandomPlace": "random walkable place",
+ "node.NearestPlace": "nearest walkable place"
 }

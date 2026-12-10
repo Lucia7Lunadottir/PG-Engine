@@ -1356,5 +1356,252 @@
     "default": true
    }
   }
+ },
+ "AnimSetFloat": {
+  "category": "Animation",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Value": "float"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "$Target.Get<Animator>().SetFloat(\"%Parameter\", $Value);",
+  "fields": {
+   "Parameter": {
+    "kind": "str",
+    "default": "Move"
+   },
+   "Value": {
+    "kind": "float",
+    "default": 1
+   }
+  }
+ },
+ "AnimSetBool": {
+  "category": "Animation",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Value": "bool"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "$Target.Get<Animator>().SetBool(\"%Parameter\", $Value);",
+  "fields": {
+   "Parameter": {
+    "kind": "str",
+    "default": "Grounded"
+   },
+   "Value": {
+    "kind": "bool",
+    "default": true
+   }
+  }
+ },
+ "AnimSetTrigger": {
+  "category": "Animation",
+  "in": {
+   "Do": "flow",
+   "Target": "object"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "$Target.Get<Animator>().SetTrigger(\"%Parameter\");",
+  "fields": {
+   "Parameter": {
+    "kind": "str",
+    "default": "Jump"
+   }
+  }
+ },
+ "AnimGetFloat": {
+  "category": "Animation",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Value": "float"
+  },
+  "expr": "$Target.Get<Animator>().GetFloat(\"%Parameter\")",
+  "fields": {
+   "Parameter": {
+    "kind": "str",
+    "default": "Move"
+   }
+  }
+ },
+ "AnimState": {
+  "category": "Animation",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Value": "string"
+  },
+  "expr": "$Target.Get<Animator>().State"
+ },
+ "AnimPlayAction": {
+  "category": "Animation",
+  "in": {
+   "Do": "flow",
+   "Target": "object"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "{ var animator = $Target.Get<Animator>(); animator.Play((int)%Action); $Target.Set(animator); }",
+  "fields": {
+   "Action": {
+    "kind": "int",
+    "default": 1,
+    "min": 1,
+    "max": 3
+   }
+  }
+ },
+ "AnimLookAt": {
+  "category": "Animation",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Point": "vector3",
+   "Weight": "float"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "$Target.Get<Animator>().LookAt(\"%Bone\", $Point, $Weight);",
+  "fields": {
+   "Bone": {
+    "kind": "str",
+    "default": "Head"
+   },
+   "Weight": {
+    "kind": "float",
+    "default": 1,
+    "min": 0,
+    "max": 1
+   }
+  }
+ },
+ "AnimReach": {
+  "category": "Animation",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Point": "vector3",
+   "Weight": "float"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "$Target.Get<Animator>().Reach(\"%Bone\", $Point, $Weight);",
+  "fields": {
+   "Bone": {
+    "kind": "str",
+    "default": "HandR"
+   },
+   "Weight": {
+    "kind": "float",
+    "default": 1,
+    "min": 0,
+    "max": 1
+   }
+  }
+ },
+ "MoveTo": {
+  "category": "Navigation",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Destination": "vector3"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "{ var agent = $Target.Get<NavAgent>(); agent.SetDestination($Destination); $Target.Set(agent); }"
+ },
+ "StopAgent": {
+  "category": "Navigation",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Stop": "bool"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "{ var agent = $Target.Get<NavAgent>(); agent.IsStopped = $Stop; $Target.Set(agent); }",
+  "fields": {
+   "Stop": {
+    "kind": "bool",
+    "default": true
+   }
+  }
+ },
+ "FollowObject": {
+  "category": "Navigation",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Leader": "object"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "{ var agent = $Target.Get<NavAgent>(); agent.Follow = $Leader; $Target.Set(agent); }"
+ },
+ "Arrived": {
+  "category": "Navigation",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Result": "bool"
+  },
+  "expr": "$Target.Get<NavAgent>().Arrived"
+ },
+ "RemainingDistance": {
+  "category": "Navigation",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Value": "float"
+  },
+  "expr": "$Target.Get<NavAgent>().RemainingDistance"
+ },
+ "RandomPlace": {
+  "category": "Navigation",
+  "in": {
+   "Center": "vector3",
+   "Radius": "float"
+  },
+  "out": {
+   "Value": "vector3"
+  },
+  "expr": "(Nav.Random($Center, $Radius) ?? $Center)",
+  "fields": {
+   "Radius": {
+    "kind": "float",
+    "default": 10,
+    "min": 0,
+    "max": 1000
+   }
+  }
+ },
+ "NearestPlace": {
+  "category": "Navigation",
+  "in": {
+   "Point": "vector3"
+  },
+  "out": {
+   "Value": "vector3"
+  },
+  "expr": "(Nav.Nearest($Point) ?? $Point)"
  }
 }
