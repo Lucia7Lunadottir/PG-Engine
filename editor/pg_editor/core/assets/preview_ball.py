@@ -38,6 +38,15 @@ class Ball:
         self.normal = np.stack([x, y, np.sqrt(np.clip(1 - x * x - y * y, 0, 1))], 2)
 
     def shade(self, color, metallic, roughness, glow, alpha, bump, style):
+        return to_image(*self.lit(color, metallic, roughness, glow, alpha, bump, style))
+
+    @property
+    def radius(self):
+        """Расстояние от середины шарика: 0 — центр, 1 — край."""
+        return np.sqrt(np.sum(self.normal[..., :2] ** 2, axis=2, keepdims=True))
+
+    def lit(self, color, metallic, roughness, glow, alpha, bump, style):
+        """Цвет и прозрачность шарика массивами — их ещё можно дорисовать (мех, контур), потом to_image."""
         n = self.normal.copy()
         n[..., :2] += bump[..., :2]
         n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-4)
@@ -48,4 +57,4 @@ class Ball:
         shine = np.clip((n @ ((sun + (0, 0, 1)) / np.linalg.norm(sun + (0, 0, 1))))[..., None], 0, 1) ** (2 / np.clip(roughness, .05, 1) ** 3) * (1 - roughness) * .4
         sky = .15 + .2 * (n[..., 1:2] * .5 + .5)
         lit = color if style == "Unlit" else color * (1 - metallic * .6) * (facing + sky) + shine * (1 - metallic + color * metallic)
-        return to_image(lit + glow, np.where(self.inside, alpha, 0))
+        return lit + glow, np.where(self.inside, alpha, 0) * np.ones_like(self.normal[..., :1])

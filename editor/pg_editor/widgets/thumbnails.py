@@ -26,8 +26,11 @@ def _ball(path):
     values = json.loads(path.read_text(encoding="utf-8"))
     nodes, shader = None, values.get("Shader", "")
     home = next((p for p in path.parents if any(values.get(k) and (p / values[k]).is_file() for k in ("Shader", "Texture", "NormalMap"))), path.parent)     # пути в материале — от папки проекта
-    if shader and (home / shader).is_file():
-        nodes = shader_files.load(home / shader)
+    if shader and (home / shader).is_file() and not shader.lower().endswith(".pgsl"):      # шейдер кодом не нарисовать: шарик его цвета
+        try:
+            nodes = shader_files.load(home / shader)
+        except ValueError:
+            nodes = None                    # испорченный граф: превью по цвету, а не пустой значок
     return material_preview.picture(values, home, size=SIZE, nodes=nodes)
 
 

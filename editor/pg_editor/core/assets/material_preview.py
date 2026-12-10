@@ -1,7 +1,8 @@
 """Картинка материала из файла .pgmat: шарик с его цветом, текстурой, свечением и шейдером."""
 from .. import schema
 from .graph_preview import GraphPreview
-from .preview_ball import linear
+from .preview_ball import linear, to_image
+from .preview_extras import LookExtras
 
 
 def picture(values, project, textures=None, size=96, nodes=None):
@@ -14,5 +15,7 @@ def picture(values, project, textures=None, size=96, nodes=None):
     uv = p.uv * float(look["Tiling"])
     bump = (p.read(look["NormalMap"], uv, True)[..., :3] * 2 - 1) * (float(look["NormalStrength"]), float(look["NormalStrength"]), 1) if look["NormalMap"] else p.fill(0, 0, 1)
     paint = p.read(look["Texture"], uv)
-    return p.ball.shade(p.fill(*linear(look["Color"])) * paint[..., :3], p.fill(look["Metallic"]), p.fill(look["Roughness"]), p.fill(*linear(look["Emission"])) * float(look["EmissionPower"]),
+    color, alpha = p.ball.lit(p.fill(*linear(look["Color"])) * paint[..., :3], p.fill(look["Metallic"]), p.fill(look["Roughness"]), p.fill(*linear(look["Emission"])) * float(look["EmissionPower"]),
                    p.fill(look["Opacity"]) if look["Blend"] != "Opaque" else p.fill(1), bump, look["Style"])
+    color, alpha = LookExtras(look, p.ball, lambda path: p.read(path, uv) if path else None).apply(color, alpha)
+    return to_image(color, alpha)
