@@ -445,6 +445,48 @@ shader PgLive : ComputeShaderBase
         return light;
     }
 
+    // Шумоподавитель (её слова 10.12: «самый главный инструмент в случае освещения»): новые лучи точки смешиваются со светом
+    // соседей по шести осям — только тех, до кого луч на шаг сетки не упирается в стену и кто не внутри стены. Сквозь стену
+    // не размывает. Смешивается новая оценка, а не накопленный свет: размытие не расползается кадр за кадром.
+    void Denoise(int3 cell, float3 from, int3 count, inout float4 r, inout float4 g, inout float4 b)
+    {
+        const float self = 3;
+        float4 sr = r * self;
+        float4 sg = g * self;
+        float4 sb = b * self;
+        float weight = self;
+        for (int k = 0; k < 6; k++)
+        {
+            int3 step = int3(k == 0 ? 1 : k == 1 ? -1 : 0, k == 2 ? 1 : k == 3 ? -1 : 0, k == 4 ? 1 : k == 5 ? -1 : 0);
+            int3 next = cell + step;
+            if (any(next < 0) || any(next >= count))
+            {
+                continue;
+            }
+            int other = Slot(next);
+            if (!Known(other, next) || Probes[other + 3].V.w < 0.5f)
+            {
+                continue;
+            }
+            float size;
+            float3 normal;
+            int cube;
+            int layer;
+            float far = Trace(from, float3(step), Grid.w, size, normal, cube, layer);
+            if (far >= 0 && far < Grid.w * 0.95f)
+            {
+                continue;           // стена между ними
+            }
+            sr += Probes[other].V;
+            sg += Probes[other + 1].V;
+            sb += Probes[other + 2].V;
+            weight += 1;
+        }
+        r = sr / weight;
+        g = sg / weight;
+        b = sb / weight;
+    }
+
     override void Compute()
     {
         int3 count = (int3)(Counts.xyz + 0.5f);
@@ -532,6 +574,7 @@ shader PgLive : ComputeShaderBase
                 age = 2;            // начинаем со света крупного слоя, а не с черноты
             }
         }
+        Denoise(cell, from, count, r, g, b);
         // новая точка копит лучи честно: первый раз целиком, потом половина, треть…
         float fresh = max(max(Turn.z, 1.0f / (age + 1)), Busy(from) * 0.12f);
         Probes[slot].V = lerp(oldR, r, fresh);
