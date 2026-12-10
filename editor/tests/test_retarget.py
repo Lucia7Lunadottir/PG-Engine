@@ -135,3 +135,67 @@ def test_item_holds_on_to_a_chain_of_another_skeleton(game, tmp_path, models):  
     found = [y for y in places if y is not None]
     assert found and max(found) - min(found) > 20, places          # ездит вместе с копытом
     assert not errors(win), errors(win)
+
+
+def rest_turn(glb_path, bone):
+    """Исходный поворот кости из .glb (x, y, z, w)."""
+    import json
+    import struct
+    data = glb_path.read_bytes()
+    size = struct.unpack_from("<I", data, 12)[0]
+    nodes = json.loads(data[20:20 + size])["nodes"]
+    return next(n.get("rotation", [0, 0, 0, 1]) for n in nodes if n.get("name") == bone)
+
+
+def kick_anim(rest):
+    """.anim, как его пишет Unity: настоящие повороты кости (зеркально по X), нога уходит вперёд на 90° и обратно."""
+    import math
+    x, y, z, w = rest
+    s = math.sin(math.pi / 4)
+    turned = (w * s + x * s, y * s + z * s, z * s - y * s, w * s - x * s)     # rest · поворот на 90° вокруг X
+    keys = "".join(f"""
+      - serializedVersion: 3
+        time: {time}
+        value: {{x: {q[0]}, y: {-q[1]}, z: {-q[2]}, w: {q[3]}}}
+        inSlope: {{x: 0, y: 0, z: 0, w: 0}}
+        outSlope: {{x: 0, y: 0, z: 0, w: 0}}""" for time, q in ((0, rest), (.3, turned), (.6, rest)))
+    return f"""%YAML 1.1
+--- !u!74 &7400000
+AnimationClip:
+  m_Name: Kick
+  m_RotationCurves:
+  - curve:
+      m_Curve:{keys}
+    path: Armature/Hips/LeftUpLeg
+  m_AnimationClipSettings:
+    m_StopTime: 0.6
+    m_LoopTime: 1
+"""
+
+
+@blender
+@built
+def test_pony_plays_a_unity_anim_made_for_another_model(game, tmp_path, models):        # noqa: F811
+    """Её ошибка 10.12: «Анимация для другого скелета, ни одна кость не совпала» — .anim не хранит скелет.
+    Движок сам находит модель проекта с этими костями («человек») и переносит клип на пони по цепочкам."""
+    win = game
+    (tmp_path / "Models").mkdir(exist_ok=True)
+    (tmp_path / "Animations").mkdir(exist_ok=True)
+    for name in ("Human", "Pony"):
+        shutil.copy(models / f"{name}.glb", tmp_path / f"Models/{name}.glb")
+    (tmp_path / "Animations/Kick.anim").write_text(kick_anim(rest_turn(models / "Human.glb", "LeftUpLeg")))
+    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+        win.doc.edit("x", "scene", {item: None})
+    win.assets.place_model(tmp_path / "Models/Pony.glb", win.viewport.camera.target)
+    item = win.doc.selection["scene"][0]
+    win.inspector.add_component("Animator")
+    win.doc.patch("x", "scene", item, ["components", "Animator", "Idle"], "Animations/Kick.anim")
+    win.doc.patch("x", "scene", item, ["components", "Transform", "Scale"], [6, 6, 6])
+    play(win)
+    wait(lambda: red_height(win.game_view.image) > 0)
+    heights = []
+    for _ in range(16):
+        pause(60)
+        heights.append(red_height(win.game_view.image))
+    assert not errors(win), errors(win)
+    assert max(heights) > min(heights) * 1.3, heights

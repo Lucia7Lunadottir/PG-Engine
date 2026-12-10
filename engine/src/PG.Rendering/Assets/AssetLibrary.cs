@@ -27,6 +27,7 @@ public sealed class AssetLibrary
     public string? Folder => files.Folder;
 
     private readonly GraphicsDevice device;
+    private readonly ClipSkeletons skeletons;
 
     public AssetLibrary(GraphicsDevice device, Materials materials)
     {
@@ -37,7 +38,8 @@ public sealed class AssetLibrary
         maps = new(files, (_, path) => TextureLoader.Load(device, GameFiles.ReadAllBytes(path), linear: true));
         graphs = new GraphFiles(files);
         Vfx = new VfxFiles(files, materials.Shaders);
-        clips = new(files, (name, path) => ClipFiles.Read(path, Settings(name).Chains));
+        skeletons = new ClipSkeletons(files, Settings);
+        clips = new(files, (name, path) => [.. ClipFiles.Read(path, Settings(name).Chains).Select(skeletons.Own)]);       // .anim — со скелетом своей модели
         materialFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
         controllerFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
         modelFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
@@ -68,6 +70,7 @@ public sealed class AssetLibrary
         Vfx.Clear();
         models.Clear();
         clips.Clear();
+        skeletons.Forget();
         materialFiles.Clear();
         modelFiles.Clear();
         edited.Clear();
@@ -156,7 +159,10 @@ public sealed class AssetLibrary
     private bool RefreshSettings()
     {
         bool changed = modelFiles.ForgetChanged();
-        if (changed) models.Clear();        // настройки влияют на то, как модель прочитана
+        if (!changed) return false;
+        models.Clear();                     // настройки влияют на то, как модель прочитана
+        skeletons.Forget();                 // и цепочки скелета, по которым .anim переносится
+        clips.Clear();
         return changed;
     }
 
