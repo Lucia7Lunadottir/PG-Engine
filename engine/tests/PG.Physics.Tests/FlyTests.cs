@@ -97,4 +97,21 @@ public sealed class FlyTests
         Run(world, 8);
         Assert.True(world.Find("hero")!.Value.GetComponent<CharacterController>().IsGrounded);
     }
+
+    /// <summary>Аниматор узнаёт о полёте: Fly, Jump Fly, Dash Down — имена её контроллера Пони из WWT.</summary>
+    [Fact]
+    public void AnimatorHearsAboutFlight()
+    {
+        using var world = Load();
+        Second(world, "Space W");
+        float Of(string name) => Fly(world).Animation.First(a => a.Names.Contains(name)).Value;
+        Assert.Equal(1, Of("Fly"));
+        Assert.True(Of("Move") > .5f);
+        Run(world, .3f, "Space R");
+        Assert.Equal(1, Of("Jump Fly"));
+        Run(world, .3f, "Space C");
+        Assert.Equal((0f, 1f), (Of("Jump Fly"), Of("Dash Down")));
+        Run(world, .3f);
+        Assert.Equal(0, Of("Fly"));
+    }
 }

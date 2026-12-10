@@ -1,4 +1,5 @@
 """Дерево объектов сцены с папками и поиском."""
+from PyQt6 import sip
 from PyQt6.QtCore import QItemSelectionModel, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QBrush, QColor, QDrag, QIcon, QMouseEvent, QPalette
 from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QHBoxLayout, QLineEdit, QMenu, QStyle, QStyledItemDelegate, QStyleOptionViewItem,
@@ -86,7 +87,8 @@ class EntityTree(QTreeWidget):
         item = self.itemAt(event.position().toPoint())
         super().mouseReleaseEvent(event)
         plain = event.button() == Qt.MouseButton.LeftButton and not event.modifiers()
-        if plain and item is not None and item is self.pressed_item and self.selectedItems() != [item]:
+        alive = item is not None and not sip.isdeleted(item)          # выделение могло перестроить дерево: строки той уже нет
+        if plain and alive and item is self.pressed_item and self.selectedItems() != [item]:
             self.setCurrentItem(item, 0, QItemSelectionModel.SelectionFlag.ClearAndSelect | QItemSelectionModel.SelectionFlag.Rows)
 
     def startDrag(self, _actions):

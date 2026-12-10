@@ -32,6 +32,21 @@ public struct FlyController : IHeroPart
     /// <summary>Наклон в повороте: −1 влево, 1 вправо.</summary>
     public float Tilt { get; private set; }
 
+    /// <summary>Насколько отклонён Move, пока парит (0…1): параметр Move аниматора в полёте, как AnimationFlyModule в WWT.</summary>
+    public float Steering { get; private set; }
+
+    /// <summary>
+    /// Что сказать аниматору — те же параметры, что ставил AnimationFlyModule в WWT (её 10.12: «FlyController не работает» —
+    /// летала, а аниматор об этом не знал): Fly, Fly Direction (наклон), Jump Fly (взлёт), Dash Down (пике), и Move в полёте —
+    /// насколько отклонён стик. У каждого значения несколько имён: какое есть в контроллере, то и сработает.
+    /// </summary>
+    public readonly (float Value, string[] Names)[] Animation =>
+    [
+        (IsGliding ? 1 : 0, ["Fly", "Glide", "IsGliding"]), (Tilt, ["Fly Direction", "FlyDirection"]),
+        (IsFlyingUp ? 1 : 0, ["Jump Fly", "FlyUp"]), (IsDiving ? 1 : 0, ["Dash Down", "Dive", "FlyDown"]),
+        .. IsGliding ? [(Steering, (string[])["Move"])] : Array.Empty<(float, string[])>(),
+    ];
+
     private float speed, held, ground;      // скорость вперёд, сколько держат взлёт, тяжесть на земле
     private bool dragOnGround;
 
@@ -65,7 +80,7 @@ public struct FlyController : IHeroPart
         else if (IsGliding && glide.Released) Exit(ref movement, ref gravity, ref controller, body, t, keep: true);
         if (!IsGliding) return;
         var move = input.Vector("Move");
-        Steer(move.X, cameraYaw, body, ref t, delta);
+        Steering += (Math.Min(1, move.Length()) - Steering) * Math.Min(1, delta / .2f);        Steer(move.X, cameraYaw, body, ref t, delta);
         FlyUp(input.Button("FlyUp"), ref gravity, delta);
         Dive(input.Button("FlyDown"), ref gravity, delta);
         if (move.Length() < .1f && !IsDiving && !IsFlyingUp) speed = Step(speed, 0, GlideSpeed * delta);
@@ -87,7 +102,7 @@ public struct FlyController : IHeroPart
     {
         (gravity.Gravity, gravity.UseDrag) = (ground, dragOnGround);
         if (keep) controller.Throw(body.Forward(t) * speed, GlideHorizontalDrag);
-        (IsGliding, IsFlyingUp, IsDiving, Tilt, speed, movement.Paused) = (false, false, false, 0, 0, false);
+        (IsGliding, IsFlyingUp, IsDiving, Tilt, Steering, speed, movement.Paused) = (false, false, false, 0, 0, 0, false);
     }
 
     /// <summary>Поворот: за камерой и стиком/A-D; наклон — по тому, насколько быстро поворачивает.</summary>

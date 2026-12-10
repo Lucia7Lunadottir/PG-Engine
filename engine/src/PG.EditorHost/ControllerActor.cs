@@ -62,6 +62,7 @@ public sealed class ControllerActor
         if (entity.HasComponent<Movement>() && entity.HasComponent<CharacterController>())
         {
             FeedHero(entity.GetComponent<Movement>(), entity.GetComponent<CharacterController>(), entity.HasComponent<DashController>() && entity.GetComponent<DashController>().IsDashing);
+            if (entity.HasComponent<FlyController>()) FeedFly(entity.GetComponent<FlyController>());
             foreach (var p in player.Controller.Parameters)
                 if (p.Kind == ParameterKind.Trigger && input.Button(p.Name).Performed) player.Set(p.Name, 1);
         }
@@ -86,6 +87,12 @@ public sealed class ControllerActor
         if (wasGrounded && !body.IsGrounded && body.Velocity.Y > 1) SetAll(1, "Jump");
         if (dashing && !wasDashing) SetAll(1, "Dash", "Dodge");
         (wasGrounded, wasDashing) = (body.IsGrounded, dashing);
+    }
+
+    /// <summary>Полёт: параметры, как у AnimationFlyModule в WWT (FlyController.Animation).</summary>
+    private void FeedFly(in FlyController fly)
+    {
+        foreach (var (value, names) in fly.Animation) SetAll(value, names);
     }
 
     private void SetAll(float value, params ReadOnlySpan<string> names)
