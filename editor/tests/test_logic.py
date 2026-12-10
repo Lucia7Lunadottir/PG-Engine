@@ -69,3 +69,41 @@ def test_build_without_file_asks_for_a_name(project, tmp_path, monkeypatch):    
     assert "public partial struct Door" in (tmp_path / "Scripts/Logic/Door.cs").read_text()
     page.new.emit()                                                # «＋ Новая логика»: имя сразу, файл с заготовкой
     assert (tmp_path / "Logic/Door2.pglogic").exists() or (tmp_path / "Logic/Door 2.pglogic").exists()
+
+
+@built
+def test_trigger_adds_component_in_game(game, tmp_path):        # noqa: F811
+    """Её 10.12: «триггеры не проверить», «AddComponent нужен»: пони в зоне — логика узнаёт, кто это (Other), и вешает
+    на зону другую логику (Flag), которая сама начинает работать."""
+    from pg_editor.core import presets
+    win = game
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    zone = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", zone, ["name"], "Zone")
+    zone_graph = {"t": node("OnTriggerEnter"), "say": node("Log"), "name": node("ObjectName"), "add": node("AddComponent", Component="Flag"),
+                  "1": wire("t", "Do", "say", "Do"), "2": wire("t", "Other", "name", "Target"), "3": wire("name", "Value", "say", "Text"),
+                  "4": wire("say", "Then", "add", "Do"), "5": wire("t", "Other", "add", "Target")}
+    flag_graph = {"s": node("OnStart"), "l": node("Log", Text="ФЛАГ ЕСТЬ"), "1": wire("s", "Do", "l", "Do")}
+    page = win.links.logic.page
+    for name, graph in (("Flag", flag_graph), ("Sensor", zone_graph)):
+        (tmp_path / f"{name}.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+        win.links.logic.actions.open(tmp_path / f"{name}.pglogic")
+        page.button.click()
+        wait(lambda n=name: n in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    win.doc.select("scene", [pony])
+    win.inspector.show_section("scene")
+    for name in ("Sensor", "RigidBody"):
+        win.inspector.add_component(name)
+    win.doc.patch("x", "scene", pony, ["components", "RigidBody", "Kinematic"], True)
+    place = win.doc.data["scene"][pony]["components"]["Transform"]["Position"]
+    win.doc.patch("x", "scene", zone, ["components", "Transform", "Position"], place)
+    win.doc.patch("x", "scene", zone, ["components", "Transform", "Scale"], [2, 2, 2])
+    win.doc.patch("x", "scene", zone, ["components", "Collider", "IsTrigger"], True)
+    win.doc.select("scene", [])
+    play(win)
+    wait(lambda: any("ФЛАГ ЕСТЬ" in x for _l, x in win.lines), 20000)
+    heard = [x for _l, x in win.lines]
+    assert any(x.strip().endswith("Zone") for x in heard), heard               # ObjectName(Other) — зона
+    assert not errors(win), errors(win)
+    win.play.stop()

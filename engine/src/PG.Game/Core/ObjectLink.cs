@@ -56,6 +56,27 @@ public readonly struct ObjectLink
         if (Has<T>()) Entity.GetComponent<T>() = value;
     }
 
+    /// <summary>Добавить компонент, как AddComponent в Unity: <c>door.Add&lt;Health&gt;()</c>. Поля — как у нового
+    /// (из объявления); value — уже готовый. Сработает в конце кадра. Уже есть — ничего не делает.</summary>
+    public void Add<T>(T? value = null) where T : struct, IComponent
+    {
+        var entity = Entity;
+        World.Current?.Later(() =>
+        {
+            if (!entity.IsNull && !entity.HasComponent<T>()) entity.AddComponent(value ?? new T());
+        });
+    }
+
+    /// <summary>Убрать компонент, как Destroy(GetComponent&lt;T&gt;()) в Unity. Сработает в конце кадра.</summary>
+    public void Remove<T>() where T : struct, IComponent
+    {
+        var entity = Entity;
+        World.Current?.Later(() =>
+        {
+            if (!entity.IsNull && entity.HasComponent<T>()) entity.RemoveComponent<T>();
+        });
+    }
+
     internal string Id => id is { Length: > 0 } ? id : World.Current?.IdOf(Entity) ?? "";
 
     /// <summary>Включить или выключить объект вместе с детьми: <c>panel.SetActive(true)</c>. Сработает в конце кадра.</summary>

@@ -1291,5 +1291,22 @@
  "logic.name_title": "Logic name",
  "logic.name_ask": "What is it called? The component gets the same name:",
  "logic.new_short": "＋ New Logic",
- "logic.no_file": "This graph has no file yet — Build will ask for a name (it becomes the component name)"
+ "logic.no_file": "This graph has no file yet — Build will ask for a name (it becomes the component name)",
+ "node.OnTriggerEnter": "enter trigger zone",
+ "node.OnTriggerStay": "inside trigger zone",
+ "node.OnTriggerExit": "leave trigger zone",
+ "node.OnCollisionEnter": "hit, collision",
+ "node.OnCollisionStay": "touching",
+ "node.OnCollisionExit": "stop touching",
+ "node.Method": "own method, function: pick it in an event",
+ "node.Call": "call own method",
+ "node.Invoke": "invoke event",
+ "node.HasComponent": "has component, GetComponent",
+ "node.AddComponent": "add component",
+ "node.RemoveComponent": "remove component",
+ "node.GetField": "component field, GetComponent",
+ "node.SetField": "set component field",
+ "node.FindObject": "find object by name",
+ "node.ObjectName": "object name",
+ "node.Exists": "object exists"
 }

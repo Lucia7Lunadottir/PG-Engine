@@ -33,7 +33,30 @@
 Узлы группы **Objects**: `Self` (этот объект), `ObjectPosition`, `SetObjectPosition`, `SetActive` (включить или
 выключить), `Destroy`, `SetObjectColor`, `Distance`. Вход `Target` без провода — этот же объект; подключи переменную
 типа `Object` — будет тот, что выбран в «Свойствах». Пример: дверь исчезает, когда пони ближе двух метров —
-`OnUpdate → Branch(Distance(Position, ObjectPosition(Door)) < 2) → SetActive(Door, false)`.
+`OnUpdate → Branch(Distance(Self, Door) < 2) → SetActive(Door, false)`. Объект можно подключить прямо туда, где
+нужно место (`Distance`, `Move`…): возьмётся его место. `FindObject` — найти по имени, `ObjectName`, `Exists`.
+
+## Касания (триггеры)
+
+`OnTriggerEnter`, `OnTriggerStay`, `OnTriggerExit` — зона: у Collider объекта включи `IsTrigger`.
+`OnCollisionEnter`/`Stay`/`Exit` — удар о твёрдое. Выходы: `Other` — кто коснулся (объект, его можно подключить
+куда угодно), `Point` — где. Чтобы касание случилось, у одного из двух должен быть RigidBody (docs/PHYSICS.md).
+
+## Компоненты
+
+`HasComponent` (есть ли, как `TryGetComponent`), `AddComponent`, `RemoveComponent` — в поле `Component` имя
+компонента: свой C#, другая логика или встроенный (`RigidBody`…). `GetField` / `SetField` — прочитать и записать поле
+компонента (`Component` + `Field`), как `GetComponent<Health>().Value`. Добавление и удаление случаются в конце кадра.
+
+## Свои методы и события
+
+- **Method** (группа Events) — начало своего метода, имя в поле `Name`. Метод public: в «Свойствах» другого объекта,
+  у его события, **＋ Что вызвать** → перетащи этот объект → выбери метод. `Takes` — какое одно значение он принимает
+  (выход `Value`).
+- **Call** — вызвать свой метод из этого же графа (провод в `Value` — передать значение).
+- Переменная типа **Event** — своё событие, как UnityEvent: в «Свойствах» объекта к нему добавляют, что вызвать.
+  Узел **Invoke** (поле `Name` — имя переменной) его запускает. Так кнопка открывает дверь: у кнопки
+  `OnTriggerEnter → Invoke(Pressed)`, у её события `Pressed` — дверь, метод `Open`.
 
 ## Провода
 
@@ -48,10 +71,11 @@
 
 | Группа | Узлы |
 |---|---|
-| События — начало цепочки | `OnStart` (один раз), `OnUpdate` (каждый кадр), `OnButton` (кнопка из «Управления»: Pressed, Released, Held) |
-| Порядок | `Branch` (если), `Sequence` (сначала одно, потом другое) |
+| События — начало цепочки | `OnStart` (один раз), `OnUpdate` (каждый кадр), `OnButton` (кнопка из «Управления»: Pressed, Released, Held), касания `OnTrigger…`/`OnCollision…`, `Method` |
+| Порядок | `Branch` (если), `Sequence` (сначала одно, потом другое), `Call`, `Invoke` |
+| Компоненты | `HasComponent`, `AddComponent`, `RemoveComponent`, `GetField`, `SetField` |
 | Действия | `Log`, `Move`, `SetPosition`, `Turn`, `SetColor`, `SetVariable`, `TimeScale` |
-| Объекты | `Self`, `ObjectPosition`, `SetObjectPosition`, `SetActive`, `Destroy`, `SetObjectColor`, `Distance` |
+| Объекты | `Self`, `ObjectPosition`, `SetObjectPosition`, `SetActive`, `Destroy`, `SetObjectColor`, `Distance`, `FindObject`, `ObjectName`, `Exists` |
 | Значения | `Variable` (поле компонента в «Свойствах»), `Float`, `Bool`, `Vector3`, `Text`, `DeltaTime`, `TotalTime`, `Position`, `Forward`, `MoveInput`, `ButtonHeld` |
 | Математика | `Add`, `Subtract`, `Multiply`, `Divide`, `Sin`, `Compare`, `And`, `Or`, `Not` |
 
@@ -60,14 +84,16 @@
 
 ## Пока нет
 
-Узлов ожидания (Delay), событий касаний (OnTrigger), вызова своих C#-методов, дерева поведения ИИ и Story Graph —
-они встанут на этот же редактор и этот же сборщик.
+Узла ожидания (Delay), циклов (For Each), списков, дерева поведения ИИ и Story Graph — они встанут на этот же
+редактор и этот же сборщик.
 
 ## Где код
 
 | Что | Файл |
 |---|---|
 | узлы | `editor/pg_editor/data/logic_nodes.json` |
+| граф → выражения | `editor/pg_editor/core/logic_code.py` |
+| из чего компонент: поля, Update, касания, методы | `editor/pg_editor/core/logic_component.py` |
 | граф → C# | `editor/pg_editor/core/logic_code.py` |
 | файлы `.pglogic`, куда пишется C# | `editor/pg_editor/core/logic_files.py` |
 | вкладка | `editor/pg_editor/app/logic.py`, `editor/pg_editor/panels/logic/` (тот же редактор графов, что у шейдеров) |

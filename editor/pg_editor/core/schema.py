@@ -99,6 +99,8 @@ def compatible(source, target):
     """Число можно подключить к вектору, «any» подстраивается; остальные типы должны совпадать."""
     if "flow" in (source, target):                      # порядок действий (белый провод «Логики») — только к такому же
         return source == target
+    if source == "object" and target == "vector3":         # объект туда, где нужно место: «Логика» возьмёт его место
+        return True
     return source == target or ("any" in (source, target) and not {source, target} & {"texture", "particles"}) or (source == "float" and target in ("vec2", "vec3", "vec4", "vector3"))
 
 

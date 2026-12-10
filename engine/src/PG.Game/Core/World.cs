@@ -200,6 +200,11 @@ public sealed class World : IDisposable
     /// <summary>Убрать объект в конце кадра.</summary>
     public void Destroy(Entity entity) => doomed.Enqueue(entity);
 
+    private readonly System.Collections.Concurrent.ConcurrentQueue<Action> later = new();
+
+    /// <summary>Сделать в конце кадра, когда системы отработали: добавить или убрать компонент (ObjectLink.Add, Remove).</summary>
+    public void Later(Action change) => later.Enqueue(change);
+
     /// <summary>Поставить копию префаба в конце кадра.</summary>
     public void Spawn(SpawnOrder order) => spawns.Enqueue(order);
 
@@ -413,6 +418,7 @@ public sealed class World : IDisposable
         while (switches.TryDequeue(out var order)) ActiveAsked?.Invoke(order.Id, order.On);
         start = Profiler.Start();
         SpawnAsked();
+        while (later.TryDequeue(out var change)) change();
         DestroyDoomed();
         Profiler.End("objects", start);
         while (scenes.TryDequeue(out var order)) SceneAsked?.Invoke(order);

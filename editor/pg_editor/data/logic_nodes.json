@@ -66,12 +66,12 @@
   "category": "Actions",
   "in": {
    "Do": "flow",
-   "Text": "string"
+   "Text": "any"
   },
   "out": {
    "Then": "flow"
   },
-  "code": "Debug.Log($Text);",
+  "code": "Debug.Log(($Text).ToString());",
   "fields": {
    "Text": {
     "kind": "str",
@@ -219,7 +219,8 @@
      "Vector3",
      "Color",
      "Text",
-     "Object"
+     "Object",
+     "Event"
     ]
    },
    "Float": {
@@ -675,5 +676,275 @@
    "Result": "float"
   },
   "expr": "Vector3.Distance($A, $B)"
+ },
+ "OnTriggerEnter": {
+  "category": "Events",
+  "out": {
+   "Do": "flow",
+   "Other": "object",
+   "Point": "vector3"
+  },
+  "event": "contact",
+  "outs": {
+   "Other": "contact.Other",
+   "Point": "contact.Point"
+  }
+ },
+ "OnTriggerStay": {
+  "category": "Events",
+  "out": {
+   "Do": "flow",
+   "Other": "object",
+   "Point": "vector3"
+  },
+  "event": "contact",
+  "outs": {
+   "Other": "contact.Other",
+   "Point": "contact.Point"
+  }
+ },
+ "OnTriggerExit": {
+  "category": "Events",
+  "out": {
+   "Do": "flow",
+   "Other": "object",
+   "Point": "vector3"
+  },
+  "event": "contact",
+  "outs": {
+   "Other": "contact.Other",
+   "Point": "contact.Point"
+  }
+ },
+ "OnCollisionEnter": {
+  "category": "Events",
+  "out": {
+   "Do": "flow",
+   "Other": "object",
+   "Point": "vector3"
+  },
+  "event": "contact",
+  "outs": {
+   "Other": "contact.Other",
+   "Point": "contact.Point"
+  }
+ },
+ "OnCollisionStay": {
+  "category": "Events",
+  "out": {
+   "Do": "flow",
+   "Other": "object",
+   "Point": "vector3"
+  },
+  "event": "contact",
+  "outs": {
+   "Other": "contact.Other",
+   "Point": "contact.Point"
+  }
+ },
+ "OnCollisionExit": {
+  "category": "Events",
+  "out": {
+   "Do": "flow",
+   "Other": "object",
+   "Point": "vector3"
+  },
+  "event": "contact",
+  "outs": {
+   "Other": "contact.Other",
+   "Point": "contact.Point"
+  }
+ },
+ "Method": {
+  "category": "Events",
+  "out": {
+   "Do": "flow",
+   "Value": "any"
+  },
+  "event": "method",
+  "outs": {
+   "Value": "value"
+  },
+  "fields": {
+   "Name": {
+    "kind": "str",
+    "default": "Open"
+   },
+   "Takes": {
+    "kind": "enum",
+    "default": "none",
+    "options": [
+     "none",
+     "float",
+     "bool",
+     "Text",
+     "Object"
+    ]
+   }
+  }
+ },
+ "Call": {
+  "category": "Flow",
+  "in": {
+   "Do": "flow",
+   "Value": "any"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "fields": {
+   "Name": {
+    "kind": "str",
+    "default": "Open"
+   }
+  }
+ },
+ "Invoke": {
+  "category": "Flow",
+  "in": {
+   "Do": "flow"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "%Name.Invoke();",
+  "fields": {
+   "Name": {
+    "kind": "str",
+    "default": "OnPressed"
+   }
+  }
+ },
+ "HasComponent": {
+  "category": "Components",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Result": "bool"
+  },
+  "expr": "$Target.Has<%Component>()",
+  "fields": {
+   "Component": {
+    "kind": "str",
+    "default": "Health"
+   }
+  }
+ },
+ "AddComponent": {
+  "category": "Components",
+  "in": {
+   "Do": "flow",
+   "Target": "object"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "$Target.Add<%Component>();",
+  "fields": {
+   "Component": {
+    "kind": "str",
+    "default": "Health"
+   }
+  }
+ },
+ "RemoveComponent": {
+  "category": "Components",
+  "in": {
+   "Do": "flow",
+   "Target": "object"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "$Target.Remove<%Component>();",
+  "fields": {
+   "Component": {
+    "kind": "str",
+    "default": "Health"
+   }
+  }
+ },
+ "GetField": {
+  "category": "Components",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Value": "any"
+  },
+  "expr": "$Target.Get<%Component>().%Field",
+  "fields": {
+   "Component": {
+    "kind": "str",
+    "default": "Health"
+   },
+   "Field": {
+    "kind": "str",
+    "default": "Value"
+   }
+  }
+ },
+ "SetField": {
+  "category": "Components",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Value": "any"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "{ var part = $Target.Get<%Component>(); part.%Field = $Value; $Target.Set(part); }",
+  "fields": {
+   "Component": {
+    "kind": "str",
+    "default": "Health"
+   },
+   "Field": {
+    "kind": "str",
+    "default": "Value"
+   },
+   "Value": {
+    "kind": "float",
+    "default": 0
+   }
+  }
+ },
+ "FindObject": {
+  "category": "Objects",
+  "in": {
+   "Name": "string"
+  },
+  "out": {
+   "Value": "object"
+  },
+  "expr": "ObjectLink.Find($Name)",
+  "fields": {
+   "Name": {
+    "kind": "str",
+    "default": "Door"
+   }
+  }
+ },
+ "ObjectName": {
+  "category": "Objects",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Value": "string"
+  },
+  "expr": "$Target.Name"
+ },
+ "Exists": {
+  "category": "Objects",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Result": "bool"
+  },
+  "expr": "$Target.Exists"
  }
 }

@@ -1291,5 +1291,22 @@
  "logic.name_title": "Имя логики",
  "logic.name_ask": "Как назвать? Это же имя будет у компонента:",
  "logic.new_short": "＋ Новая логика",
- "logic.no_file": "Граф ещё без файла — «Собрать» спросит имя (оно станет именем компонента)"
+ "logic.no_file": "Граф ещё без файла — «Собрать» спросит имя (оно станет именем компонента)",
+ "node.OnTriggerEnter": "вошёл в зону, триггер",
+ "node.OnTriggerStay": "в зоне, триггер",
+ "node.OnTriggerExit": "вышел из зоны, триггер",
+ "node.OnCollisionEnter": "удар, столкновение",
+ "node.OnCollisionStay": "касается",
+ "node.OnCollisionExit": "перестал касаться",
+ "node.Method": "свой метод, функция: можно выбрать в событии",
+ "node.Call": "вызвать свой метод",
+ "node.Invoke": "вызвать событие",
+ "node.HasComponent": "есть ли компонент, GetComponent",
+ "node.AddComponent": "добавить компонент",
+ "node.RemoveComponent": "убрать компонент",
+ "node.GetField": "поле компонента, GetComponent",
+ "node.SetField": "записать поле компонента",
+ "node.FindObject": "найти объект по имени",
+ "node.ObjectName": "имя объекта",
+ "node.Exists": "объект есть"
 }

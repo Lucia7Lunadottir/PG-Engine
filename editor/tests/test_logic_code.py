@@ -28,7 +28,7 @@ def test_update_branch_and_variable_become_code():
     assert "public partial struct Lift : IComponent" in code
     assert "public float Speed = 2.5f;" in code
     assert "if ((Speed < 3f))" in code
-    assert "transform.Position += new Vector3(0f, 1f, 0f) * time.Delta;" in code and 'Debug.Log("вниз");' in code
+    assert "transform.Position += new Vector3(0f, 1f, 0f) * time.Delta;" in code and 'Debug.Log(("вниз").ToString());' in code
     assert code.index("else") > code.index("transform.Position +=")
     assert "GameInput" not in code                         # без кнопок управление не нужно
 
@@ -61,3 +61,31 @@ def test_object_variable_and_object_nodes():
     assert "if ((Vector3.Distance(transform.Position, Door.Position) < 2f))" in code
     assert "Door.SetActive(false);" in code
     assert 'self.MeshRenderer.Material.Color = Color.Hex("#00ff00");' in code          # Target не подключён — этот же объект
+
+
+def test_objects_plug_into_places_directly():
+    """Её 10.12: «Distance мусор» — объект подключается прямо туда, где нужно место: Distance(Self, Door)."""
+    graph = {"u": node("OnUpdate"), "door": node("Variable", Name="Door", Type="Object"), "me": node("Self"), "d": node("Distance"),
+             "l": node("Log"), "1": wire("u", "Do", "l", "Do"), "2": wire("me", "Value", "d", "A"), "3": wire("door", "Value", "d", "B"),
+             "4": wire("d", "Result", "l", "Text")}
+    assert "Debug.Log((Vector3.Distance(self.Position, Door.Position)).ToString());" in LogicCompiler(graph, "Near").code()
+
+
+def test_triggers_methods_events_and_components():
+    """Её 10.12: «триггеры не проверить, методы не создать, события не подключить», «GetComponent, AddComponent, RemoveComponent»."""
+    graph = {"t": node("OnTriggerEnter"), "add": node("AddComponent", Component="Burning"), "say": node("Log"),
+             "m": node("Method", Name="Open", Takes="float"), "set": node("SetField", Component="Door3D", Field="Angle"),
+             "ev": node("Variable", Name="Opened", Type="Event"), "inv": node("Invoke", Name="Opened"),
+             "u": node("OnUpdate"), "has": node("HasComponent", Component="Burning"), "b": node("Branch"), "call": node("Call", Name="Open"),
+             "rm": node("RemoveComponent", Component="Burning"), "k": node("Float", Value=90),
+             "1": wire("t", "Do", "add", "Do"), "2": wire("t", "Other", "add", "Target"), "3": wire("add", "Then", "say", "Do"),
+             "4": wire("t", "Other", "say", "Text"), "5": wire("m", "Do", "set", "Do"), "6": wire("m", "Value", "set", "Value"),
+             "7": wire("set", "Then", "inv", "Do"), "8": wire("u", "Do", "b", "Do"), "9": wire("has", "Result", "b", "If"),
+             "10": wire("b", "True", "call", "Do"), "11": wire("k", "Value", "call", "Value"), "12": wire("call", "Then", "rm", "Do")}
+    code = LogicCompiler(graph, "Gate").code()
+    assert "void OnTriggerEnter(Contact contact, ObjectLink self, ref Transform transform, in Time time)" in code
+    assert "contact.Other.Add<Burning>();" in code and "Debug.Log((contact.Other).ToString());" in code
+    assert "public void Open(ObjectLink self, float value)" in code
+    assert "{ var part = self.Get<Door3D>(); part.Angle = value; self.Set(part); }" in code
+    assert "public GameEvent Opened;" in code and "Opened.Invoke();" in code
+    assert "if (self.Has<Burning>())" in code and "Open(self, 90f);" in code and "self.Remove<Burning>();" in code
