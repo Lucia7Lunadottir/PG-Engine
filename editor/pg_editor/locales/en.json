@@ -945,5 +945,7 @@
  "build.shaders_passed": "Done",
  "build.shaders_left": "Left",
  "build.shaders_rough": "≈ — first build: the total comes from the editor cache, which also holds the editor's own shaders. Exact from the next build on.",
- "engine.reloaded": "The engine was rebuilt — Scene and C# windows restarted on it. A running game finishes on the old one."
+ "engine.reloaded": "The engine was rebuilt — Scene and C# windows restarted on it. A running game finishes on the old one.",
+ "engine.check": "Check whether the engine was rebuilt",
+ "engine.same": "The engine has not changed since start."
 }

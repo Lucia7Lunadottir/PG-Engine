@@ -7,7 +7,7 @@ from pg_editor.app.engine_watch import EngineWatch
 from pg_editor.core import presets
 from pg_editor.scene.camera import OrbitCamera
 from test_engine import built, real, shoot, wait                 # noqa: F401
-from test_play import game                                        # noqa: F401
+from test_play import game, pause                                 # noqa: F401
 
 
 class Window(QObject):
@@ -17,22 +17,24 @@ class Window(QObject):
         process = None
 
 
-def test_a_rebuild_is_noticed_once_the_files_stop_changing(tmp_path):
+def test_a_rebuild_is_noticed_once_the_files_stop_changing_and_not_too_often(tmp_path):
+    """Её просьба 10.12: не каждые 2 секунды, а по требованию и когда окно снова активно, но не чаще раза в несколько секунд."""
     dll = tmp_path / "PG.Core.dll"
     dll.write_bytes(b"one")
-    watch, heard = EngineWatch(Window(), tmp_path, every=10_000), []
+    watch, heard = EngineWatch(Window(), tmp_path, calm=60_000, settle=50), []
     watch.rebuilt.disconnect()
     watch.rebuilt.connect(lambda: heard.append(1))
-    watch.look()
-    assert heard == []                                           # ничего не менялось
+    assert not watch.check()                                     # ничего не менялось
     dll.write_bytes(b"two!")
     os.utime(dll, ns=(1, 1))
-    watch.look()
-    assert heard == []                                           # сборка ещё пишет файлы
-    watch.look()
+    assert not watch.check()                                     # окно свернули и развернули сразу — рано, не смотрим
+    assert watch.check(now=True)                                 # по пункту меню — сразу
+    os.utime(dll, ns=(2, 2))                                     # сборка ещё пишет
+    pause(80)
+    assert heard == []
+    pause(150)
     assert heard == [1]                                          # затихло — пересобран
-    watch.look()
-    assert heard == [1]                                          # второй раз то же самое не считается
+    assert not watch.check(now=True) and heard == [1]            # второй раз то же самое не считается
 
 
 @built
