@@ -7,6 +7,7 @@ from PyQt6.QtGui import QColor, QFont, QGuiApplication, QIcon, QLinearGradient, 
 from PyQt6.QtWidgets import QApplication, QWidget
 
 from ..kit import ROOT, tr
+from .logo_colors import recoloured
 
 LOGO = ROOT.parents[1] / "Logo.png"
 WIDTH, HEIGHT, EDGE = 680, 400, 18
@@ -30,9 +31,12 @@ class Splash(QWidget):
         """theme — цвета темы редактора (EditorThemes.theme)."""
         super().__init__(None, Qt.WindowType.SplashScreen | Qt.WindowType.FramelessWindowHint)
         self.colors = {role: QColor((theme or {}).get(key, usual)) for role, (key, usual) in ROLES.items()}
+        self.theme = theme
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedSize(WIDTH, HEIGHT)
         self.part, self.shown, self.text, self.logo, self.window_, self.ready = 0.0, 0.0, "", QPixmap(str(LOGO)), None, False
+        if theme and "accent2" in theme:
+            self.logo = recoloured(self.logo, theme["accent2"])         # шестиугольник лого — цветом темы
         if screen := QGuiApplication.primaryScreen():
             self.move(screen.geometry().center() - self.rect().center())
         self.timer = QTimer(self)

@@ -29,3 +29,16 @@ def test_splash_takes_its_colours_from_the_theme():
     colours = Splash(theme).colors
     assert (colours["bar"].name(), colours["glow"].name(), colours["title"].name(), colours["dark"].name()) == ("#ffcf33", "#ff5a4a", "#fbeeea", "#111111")
     assert Splash().colors["bar"].name() == "#ffd000"
+
+
+def test_logo_hexagon_takes_the_theme_colour():
+    """Её 10.12: «фон картинки чисто перекрасить можно?» — фиолетовое лого цветом темы, кольцо и звезда как были."""
+    from PyQt6.QtGui import QPixmap
+    from pg_editor.app.logo_colors import recoloured
+    from pg_editor.app.splash import LOGO
+    logo = QPixmap(str(LOGO))
+    new = recoloured(logo, "#ff5a4a").toImage()
+    old = logo.toImage()
+    hexagon = next((x, 256) for x in range(40, 200) if old.pixelColor(x, 256).name() == "#8243c7")
+    star = next((256, y) for y in range(150, 360) if old.pixelColor(256, y).name() == "#ffd100")
+    assert new.pixelColor(*hexagon).name() == "#ff5a4a" and new.pixelColor(*star).name() == "#ffd100"

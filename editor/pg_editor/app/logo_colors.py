@@ -1,0 +1,25 @@
+"""Лого в цветах темы (её просьба 10.12: «фон картинки чисто перекрасить можно?»). Logo.png — три цвета: фиолетовый шестиугольник,
+белое кольцо, золотая звезда; края сглажены их смесью. Каждый пиксель раскладывается на доли этих трёх цветов, и фиолетовая
+доля берёт цвет темы — края остаются гладкими, кольцо и звезда не меняются."""
+import numpy as np
+from PyQt6.QtGui import QColor, QImage, QPixmap
+
+PURPLE, WHITE, GOLD = (130, 67, 199), (255, 255, 255), (255, 209, 0)
+_BASIS = np.array([PURPLE, WHITE, GOLD], dtype=np.float64).T / 255         # столбцы — три цвета лого
+_UNMIX = np.linalg.inv(_BASIS)
+
+
+def recoloured(pixmap, color):
+    """Тот же рисунок, только фиолетовое — цветом color (QColor или «#rrggbb»)."""
+    image = pixmap.toImage().convertToFormat(QImage.Format.Format_RGBA8888)
+    width, height = image.width(), image.height()
+    raw = np.frombuffer(image.constBits().asstring(image.sizeInBytes()), dtype=np.uint8).reshape(height, image.bytesPerLine())
+    pixels = raw[:, :width * 4].reshape(height, width, 4).astype(np.float64)
+    parts = np.clip(pixels[..., :3] / 255 @ _UNMIX.T, 0, None)                # доли фиолетового, белого, золотого
+    target = QColor(color)
+    basis = _BASIS.copy()
+    basis[:, 0] = (target.redF(), target.greenF(), target.blueF())
+    rgb = np.clip(parts @ basis.T * 255, 0, 255)
+    out = np.dstack([rgb, pixels[..., 3]]).astype(np.uint8).copy()
+    made = QImage(out.tobytes(), width, height, width * 4, QImage.Format.Format_RGBA8888).copy()
+    return QPixmap.fromImage(made)
