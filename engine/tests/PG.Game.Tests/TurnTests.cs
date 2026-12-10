@@ -103,4 +103,20 @@ public class TurnTests
         Assert.Equal(3, Grid.Distance(new Cell(4, 4), new Cell(7, 4)));
         Assert.Equal(new Cell(3, 5), Grid.CellOf(Grid.Center(new Cell(3, 5))));
     }
+
+    [Fact]
+    public void PointerRayFindsTheCellUnderTheCursor()
+    {
+        using var world = Make("""{}""", ("grid", """{"components":{"Transform":{},"GridMap":{"Width":20,"Height":20}}}"""));
+        var down = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2);          // камера над полем, смотрит вниз
+        world.View = new PG.Cameras.CameraPose(new Vector3(5.5f, 10, 5.5f), down, 90);
+        world.ViewAspect = 1;
+        world.Input.Now.Set("Mouse/Position", Vector2.Zero);
+        Assert.True(Pointer.Ray(out var from, out var direction));
+        Assert.True(Vector3.Distance(direction, -Vector3.UnitY) < 1e-4f);
+        Assert.True(Pointer.Ground(out var place));
+        Assert.True(Vector3.Distance(place, new Vector3(5.5f, 0, 5.5f)) < 1e-3f);
+        world.Input.Now.Set("Mouse/Position", new Vector2(.5f, 0));                         // правее на полкадра: при 90° — на полвысоты
+        Assert.Equal(new Vector3(10.5f, 0, 5.5f), Pointer.Cell);
+    }
 }
