@@ -44,6 +44,9 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
     private const int Remember = 16;                             // столько кадров грань верит отскокам, если лампы не менялись
     // сколько нового берём за раз: меньше — ровнее, больше — быстрее. Пока что-то меняется — Fresh, дальше всё меньше, до Calm: иначе свет дрожал бы
     private const float Fresh = .15f, Calm = .005f, Slowing = 3f, QuickFresh = .3f;
+    // дошлифовка: свет устоялся — ещё столько обходов, в каждом в PolishRays раз больше лучей и во столько же раз меньше точек за кадр.
+    // Кадр стоит столько же, а итог — как при 256 лучах: при 32 лучах стены шли пятнами и были темнее (замер на её комнате 10.12)
+    private const int PolishRounds = 4, PolishRays = 8;
     private const int QuickRounds = 12, CalmRounds = 40, QuickFrames = 2, QuickFramesFar = 16;         // редактор: сколько раз обойти все точки и за сколько кадров один обход
     private const int RoundFrames = 32;                          // игра: за сколько кадров обойти все слои
 
@@ -77,7 +80,12 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
     public bool Unsettled => On && (changedCells || stirred || Walking || HasSlabs);
 
     /// <summary>Обходим слои: после перемены света, кубиков или переезда слоя. Не обходим — свет посчитан и лежит готовый.</summary>
-    private bool Walking => walks.Length != light.Layers.Count || walks.Where((w, i) => w.Owed > 0 || w.Done < (long)light.Layers[i].Count * (Quick ? QuickRounds : CalmRounds)).Any();
+    private bool Walking => walks.Length != light.Layers.Count || walks.Where((w, i) => w.Owed > 0 || w.Done < (long)light.Layers[i].Count * (Rounds + PolishRounds)).Any();
+
+    /// <summary>Свет ещё догоняет перемену: обходы по обычному числу лучей.</summary>
+    private bool Catching => walks.Length != light.Layers.Count || walks.Where((w, i) => w.Owed > 0 || w.Done < (long)light.Layers[i].Count * Rounds).Any();
+
+    private int Rounds => Quick ? QuickRounds : CalmRounds;
 
     /// <summary>Сцена кубиками, по одному набору на слой.</summary>
     /// <remarks>lagFrames — на сколько кадров можно опоздать, пока лампы движутся: 0 — нисколько.</remarks>
@@ -177,7 +185,7 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         NewSlabs(context);
         if (Walking)
             for (int i = 0; i < light.Layers.Count; i++) Run(context, i, known);
-        else if (moving) Around(context);   // свет посчитан, двигаются только предметы: точки возле них, остальные не трогать
+        if (moving && !Catching) Around(context);   // свет посчитан, двигаются только предметы: точки возле них, остальные не трогать   // свет посчитан, двигаются только предметы: точки возле них, остальные не трогать
         commands.ResourceBarrierTransition(light.Buffer, BarrierLayout.ShaderResource);
         frame++;
     }
@@ -187,12 +195,15 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         var (layer, walk, set) = (light.Layers[index], walks[index], shader!.Parameters);
         set.Set(PgLiveKeys.Grid, new Vector4(layer.Start.ToStride(), layer.Step));
         // первый обход после разовой перемены заменяет свет целиком одной оценкой: лучей больше, чтобы стены не шли пятнами (её снимок 10.12)
-        set.Set(PgLiveKeys.Counts, new Vector4(layer.X, layer.Y, layer.Z, !walk.Round && calmBefore ? rays * ReplaceRays : rays));
+        long main = (long)layer.Count * Rounds;
+        bool polish = walk.Owed == 0 && walk.Done >= main;
+        set.Set(PgLiveKeys.Counts, new Vector4(layer.X, layer.Y, layer.Z, polish ? rays * PolishRays : !walk.Round && calmBefore ? rays * ReplaceRays : rays));
         set.Set(PgLiveKeys.First, new Vector4(layer.FirstX, layer.FirstY, layer.FirstZ, light.RowOf(index)));
         set.Set(PgLiveKeys.Scene, new Vector4(volumes.Length, Math.Min(index, volumes.Length - 1), MostLamps * LampRows, knownLamps));
-        float part = walk.Round ? Math.Clamp(Slowing * layer.Count / Math.Max(1, walk.Done), Calm, Quick ? QuickFresh : Fresh) : 1;
+        // дошлифовка: первый обход заменяет накопленное (одна оценка в 256 лучей лучше), дальше честное среднее: половина, треть, четверть
+        float part = polish ? 1f / ((walk.Done - main) / layer.Count + 1) : walk.Round ? Math.Clamp(Slowing * layer.Count / Math.Max(1, walk.Done), Calm, Quick ? QuickFresh : Fresh) : 1;
         set.Set(PgLiveKeys.Turn, new Vector4(frame % 4096, walk.First, part, index));
-        int groups = (Math.Min(Share(index), layer.Count) + GroupSize - 1) / GroupSize, count = groups * GroupSize;
+        int groups = (Math.Min(Share(index) / (polish ? PolishRays : 1) + 1, layer.Count) + GroupSize - 1) / GroupSize, count = groups * GroupSize;
         shader.ThreadGroupCounts = new Int3(groups, 1, 1);
         using (GpuParts.Measure(context, GpuParts.Plasma)) shader.Draw(context);
         walk.Done += count;

@@ -1,4 +1,5 @@
 """Запекание света: от кнопки до картинки."""
+import io
 import json
 
 import pytest
@@ -354,3 +355,33 @@ def test_a_turning_spot_does_not_leave_walls_dark_and_blotchy(real, tmp_path):  
             walls.append(sum(image.pixelColor(x, y).lightness() for x in (30, 50, 70, 330, 350, 370) for y in (80, 120, 160)) / 18)
     # стены сбоку освещает только отскок от пола: без отскоков они чёрные
     assert min(walls) > 12, walls
+
+
+def blotches(image):
+    """Пятна: насколько картинка, размытая чуть-чуть, отличается от размытой сильно (края и плавный свет дают мало), в долях яркости."""
+    import numpy
+    from PIL import Image, ImageFilter
+    from PyQt6.QtCore import QBuffer
+    buffer = QBuffer()
+    buffer.open(QBuffer.OpenModeFlag.WriteOnly)
+    image.save(buffer, "PNG")
+    picture = Image.open(io.BytesIO(bytes(buffer.data()))).convert("L")
+    near, far = (numpy.asarray(picture.filter(ImageFilter.GaussianBlur(r)), float) for r in (3, 15))
+    return float(numpy.abs(near - far).mean() / max(numpy.asarray(picture, float).mean(), 1e-6))
+
+
+@built
+def test_settled_light_from_a_small_bright_spot_is_smooth(real, tmp_path):       # noqa: F811
+    """Её снимки 10.12: весь свет в комнате — от яркого места, куда светит прожектор, и при 32 лучах пол и стены в пятнах.
+    Когда свет устоялся, Plasma дошлифовывает его обходами с ввосьмеро большим числом лучей (было 0,22, стало 0,11)."""
+    camera = glowing_room(real, tmp_path, [9, 6, 9])
+    scene = real.doc.data["scene"]
+    (tmp_path / "Glow.pgmat").write_text(json.dumps({"Color": "#000000"}))
+    spot = presets.make(real.doc, "spot")
+    spot["components"]["Transform"].update(Position=[2, .3, 0], Rotation=[90, 0, 0])
+    spot["components"]["Light"].update(Intensity=4.0, Angle=20)
+    scene["p"]["components"]["LightProbes"]["LiveRays"] = 32
+    real.doc.reset({"scene": {**scene, "l": spot}}, str(tmp_path / "Main.pgscene"))
+    camera.pitch = 25.0
+    *_, image = film(real, camera, 400)
+    assert blotches(image) < .15, blotches(image)
