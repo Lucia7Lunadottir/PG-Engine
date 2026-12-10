@@ -84,6 +84,18 @@
    "min": 0.2,
    "max": 60
   },
+  "Video": {
+   "kind": "file",
+   "default": "",
+   "options": [
+    "mp4",
+    "webm",
+    "mkv",
+    "mov",
+    "ogv"
+   ],
+   "tip": "ролик после картинок и страницы, со звуком; «Пропускать» действует и на него"
+  },
   "Sound": {
    "kind": "sound",
    "default": "",

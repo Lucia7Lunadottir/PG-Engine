@@ -64,3 +64,26 @@ def test_splash_page_in_settings(win):
     assert "Splash" in pages
     values = project_settings.load(None)["Splash"]
     assert values["Show"] is False and values["Skip"] is True and values["Logos"] == []
+
+
+@built
+def test_splash_video_after_pictures(game):
+    """Её список 09.12: «видео в заставке». После картинки — ролик (красный, потом синий) на весь экран, потом игра."""
+    import shutil
+    import pytest
+    if not shutil.which("ffmpeg"):
+        pytest.skip("нет ffmpeg")
+    from test_video import make, tone
+    project = Path(game.workspace.project)
+    Image.new("RGB", (64, 64), (0, 255, 0)).save(project / "logo.png")
+    make(project / "intro.mp4", .8)
+    splash(game, Logos=[{"Image": "logo.png", "Seconds": .6, "Motion": "None", "Size": .5}], Video="intro.mp4")
+    seen = []
+    game.play.toggle()
+    wait(lambda: game.play.playing or not game.play.building, 60000)
+    wait(lambda: game.game_view.image is not None, 20000)
+    game.play.session.frame.connect(lambda image: seen.append(tone(image.pixelColor(image.width() // 2, image.height() // 2))))
+    wait(lambda: "blue" in seen, 20000)                              # ролик дошёл до синей половины
+    wait(lambda: seen[-1] is None and magenta(game.game_view.image) == 0, 20000)       # потом — игра
+    assert "red" in seen or seen.index("blue") > 0
+    assert not errors(game), errors(game)

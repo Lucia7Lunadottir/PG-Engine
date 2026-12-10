@@ -36,6 +36,9 @@ public sealed partial class SplashScreen : IDisposable
     /// <summary>Показывать ли: включена, и это собранная игра (или разрешено и по «Играть» в редакторе).</summary>
     public static bool Wanted(ComponentReader splash, bool built) => splash.Bool("Show", false) && (built || splash.Bool("InEditor", false));
 
+    /// <summary>Есть ли что показать: картинки, страница или ролик.</summary>
+    public bool Any => Length > 0 || Video.Length > 0;
+
     public SplashScreen(ComponentReader splash, PlayUi ui, UiRenderer renderer, MovingPictures films, PreviewSounds sounds)
     {
         (this.ui, this.renderer, this.films, this.sounds) = (ui, renderer, films, sounds);
@@ -44,6 +47,7 @@ public sealed partial class SplashScreen : IDisposable
                 if (one.Text("Image", "") is { Length: > 0 } image)
                     logos.Add(new Logo(image, Math.Max(.1f, one.Float("Seconds", 2.5f)), one.Text("Motion", "Fade"), Math.Clamp(one.Float("Size", .5f), .02f, 1)));
         skippable = splash.Bool("Skip", true);
+        Video = splash.Text("Video", "");
         clip = splash.Text("Sound", "");
         var background = Hex().IsMatch(splash.Text("Background", "")) ? splash.Text("Background", "") : "#000000";
         logoPage = new UiDocument(HtmlReader.Read(Html.Replace("BACKGROUND", background), _ => null), renderer);
@@ -53,6 +57,12 @@ public sealed partial class SplashScreen : IDisposable
     }
 
     public bool Done { get; private set; }
+
+    /// <summary>Ролик после картинок и страницы (её список 09.12: «видео в заставке»); пусто — без ролика. Его играет PlayVideo.</summary>
+    public string Video { get; }
+
+    /// <summary>Пропускать ли кнопкой — и картинки, и ролик.</summary>
+    public bool Skippable => skippable;
 
     /// <summary>Сколько секунд вся заставка.</summary>
     public float Length => logos.Sum(l => l.Seconds) + (own is null ? 0 : ownSeconds);

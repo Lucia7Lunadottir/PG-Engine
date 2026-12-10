@@ -32,7 +32,7 @@ public sealed partial class PlayGame
         var settings = ProjectSettings("Splash");
         if (preview || ui is null || uiRenderer is null || !SplashScreen.Wanted(settings, Built)) return;
         var made = new SplashScreen(settings, ui, uiRenderer, Films, new PG.Sounds.PreviewSounds(FindFile, Environment.GetEnvironmentVariable("PG_SILENT") == "1"));
-        if (made.Length > 0) splash = made;
+        if (made.Any) splash = made;
         else made.Dispose();
     }
 
@@ -46,14 +46,30 @@ public sealed partial class PlayGame
         if (world is not null) world.Video = video;
     }
 
-    /// <summary>Заставка идёт — мир ждёт. wall — настоящее время кадра.</summary>
+    private bool splashVideo;
+
+    /// <summary>
+    /// Заставка идёт — мир ждёт. wall — настоящее время кадра. После картинок и страницы — ролик заставки (Splash → Video),
+    /// со звуком, пропускается той же кнопкой; пока он идёт, мир тоже ждёт.
+    /// </summary>
     private bool Splashing(float wall)
     {
+        if (splashVideo)
+        {
+            video?.Step(wall, input.NewPress());
+            if (video is { Playing: true }) return true;
+            splashVideo = false;
+            return false;
+        }
         if (splash is null) return false;
-        splash.Step(wall, input.AnyPressed());
-        if (!splash.Done) return true;
+        if (splash.Length > 0) splash.Step(wall, input.AnyPressed());
+        if (splash.Length > 0 && !splash.Done) return true;
+        var (film, skip) = (splash.Video, splash.Skippable);
         splash.Dispose();
         splash = null;
-        return false;
+        if (film.Length == 0 || video is null) return false;
+        video.Play(film, skip);
+        splashVideo = video.Playing;
+        return splashVideo;
     }
 }
