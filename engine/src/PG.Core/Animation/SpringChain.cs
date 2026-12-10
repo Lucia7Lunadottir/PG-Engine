@@ -24,10 +24,11 @@ public sealed class SpringChain(SpringSettings s)
 
     private readonly List<Link> links = [];
     private Vector3[] heads = [], tails = [], tips = [], speeds = [], prevTips = [];
+    private Vector3[] lastHeads = [], lastTails = [], goalHeads = [], goalTails = [];     // где тело было в прошлом кадре и где оно сейчас
     private Quaternion[] turns = [];
     private bool built, placed;
     private Vector3 before, velocity;
-    private float owed;
+    private float lastStep = Usual;
 
     /// <summary>Сколько костей нашлось.</summary>
     public int Count => links.Count;
@@ -55,12 +56,24 @@ public sealed class SpringChain(SpringSettings s)
         if (delta > 0)
         {
             velocity = Vector3.Lerp(velocity, (heads[0] - before) / delta, 1 - MathF.Exp(-delta / Breath));
-            owed += delta;                  // шаги всегда по Usual: время, не дотянувшее до шага, ждёт следующего кадра
-            for (int i = 0; i < MostSteps && owed >= Usual; i++, owed -= Usual)
-                if (tied) StepTied(Usual, shapes, hook);
-                else StepFree(Usual, shapes);
-            owed = Math.Min(owed, Usual);
+            // каждый кадр — хотя бы один шаг: кадр делится на равные шаги не длиннее Usual. Копить время до целого шага нельзя:
+            // в кадре без шага тело уходит, а волосы стоят, и следующий кадр их дёргает (её жалоба 10.12: «SpringBone трясётся»)
+            int steps = Math.Clamp((int)MathF.Ceiling(delta / Usual - 1e-4f), 1, MostSteps);
+            float step = delta / steps;
+            // и тело на шагах внутри кадра идёт плавно от прошлого кадра к этому, а не прыгает сразу в конец кадра
+            heads.CopyTo(goalHeads, 0);
+            tails.CopyTo(goalTails, 0);
+            for (int k = 0; k < steps; k++, lastStep = step)
+            {
+                float part = (k + 1f) / steps;
+                for (int i = 0; i < links.Count; i++)
+                    (heads[i], tails[i]) = (Vector3.Lerp(lastHeads[i], goalHeads[i], part), Vector3.Lerp(lastTails[i], goalTails[i], part));
+                if (tied) StepTied(step, shapes, hook);
+                else StepFree(step, shapes);
+            }
         }
+        heads.CopyTo(lastHeads, 0);
+        tails.CopyTo(lastTails, 0);
         before = heads[0];
         Show(pose, rotation);
     }
@@ -88,6 +101,7 @@ public sealed class SpringChain(SpringSettings s)
             foreach (var root in Names(s.Bones).Select(pose.Find).Where(n => n >= 0)) BuildTree(pose, root, skip);
         (heads, tails, tips, speeds, turns) = (new Vector3[links.Count], new Vector3[links.Count], new Vector3[links.Count], new Vector3[links.Count], new Quaternion[links.Count]);
         prevTips = new Vector3[links.Count];
+        (lastHeads, lastTails, goalHeads, goalTails) = (new Vector3[links.Count], new Vector3[links.Count], new Vector3[links.Count], new Vector3[links.Count]);
     }
 
     /// <summary>Вся ветка от корня: у гривы бывает много прядей.</summary>
@@ -132,6 +146,8 @@ public sealed class SpringChain(SpringSettings s)
         placed = true;
         tails.CopyTo(tips, 0);
         tails.CopyTo(prevTips, 0);
+        heads.CopyTo(lastHeads, 0);
+        tails.CopyTo(lastTails, 0);
         Array.Clear(speeds);
         (before, velocity) = (heads[0], Vector3.Zero);
     }
@@ -147,11 +163,13 @@ public sealed class SpringChain(SpringSettings s)
     private Vector3 Pushed(int i, Vector3 wanted, float step)
     {
         float part = links[i].Along, d = Math.Clamp(s.Damping * Along(s.DampingAlong, part), 0, .99f);
-        var vel = (tips[i] - prevTips[i]) * (1 - d);
-        var spring = (wanted - tips[i]) * (s.Stiffness * Along(s.StiffnessAlong, part));
-        var grav = -Vector3.UnitY * (s.Gravity * Along(s.GravityAlong, part) * step);
-        var wind = (s.Wind - velocity * (s.Inertia * Along(new(.4f, 1.2f), part))) * step;
-        return tips[i] + vel + spring * step + grav + wind;
+        // при шаге ровно Usual — её формула как есть; при другом шаге: скорость — с поправкой на прошлый шаг (Верле с переменным шагом),
+        // затухание и силы — на долю Usual, чтобы движение за секунду не зависело от того, сколько кадров в ней
+        float scale = step / Usual;
+        var vel = (tips[i] - prevTips[i]) * (step / lastStep) * Math.Max(0, 1 - d * scale);     // затухание пропорционально шагу: равновесие хвоста от длины шага не зависит
+        var force = (wanted - tips[i]) * (s.Stiffness * Along(s.StiffnessAlong, part)) - Vector3.UnitY * (s.Gravity * Along(s.GravityAlong, part))
+                  + s.Wind - velocity * (s.Inertia * Along(new(.4f, 1.2f), part));
+        return tips[i] + vel + force * (step * scale);
     }
 
     private void StepFree(float step, IReadOnlyList<SpringShape> shapes)
