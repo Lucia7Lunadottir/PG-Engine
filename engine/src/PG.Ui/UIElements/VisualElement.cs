@@ -44,6 +44,9 @@ public class VisualElement
     // --- классы USS -------------------------------------------------------------------------------
     public void AddToClassList(string className) => Node.SetClass(className, true);
 
+    /// <summary>Прокрутить окна вокруг так, чтобы элемент было видно, — когда он разложится (как ScrollView.ScrollTo).</summary>
+    public void ScrollIntoView() => UiScroll.RevealLater(Node);
+
     public void RemoveFromClassList(string className) => Node.SetClass(className, false);
 
     public bool ClassListContains(string className) => Node.HasClass(className);

@@ -78,6 +78,11 @@ public sealed class UiDocument
         var layout = new UiLayout(measure, inner);
         if (page.Scaler is null) layout.Arrange(Root);
         else new RectLayout(layout, measure).Arrange(Root, inner);
+        if (UiScroll.RevealPending(Root))           // только что открытое — в окно (UiScroll.RevealLater)
+        {
+            if (page.Scaler is null) layout.Arrange(Root);
+            else new RectLayout(layout, measure).Arrange(Root, inner);
+        }
         draws.Clear();
         new UiPainter(layout, inner, draws, measure).Paint(Root, zoom);
         if (popup.Field is { } list && (!Visible(list) || !Inside(list) || list.Disabled)) popup.Close();

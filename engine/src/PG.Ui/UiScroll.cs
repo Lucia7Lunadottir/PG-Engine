@@ -32,6 +32,51 @@ internal static class UiScroll
         return false;
     }
 
+    private static readonly List<UiElement> later = [];
+
+    /// <summary>
+    /// Показать элемент, как только он разложится: только что открытый список ещё не знает своего места (её 10.12:
+    /// «Добавить компонент» внизу «Свойств» открывался за краем окна).
+    /// </summary>
+    public static void RevealLater(UiElement e)
+    {
+        lock (later) later.Add(e);
+    }
+
+    /// <summary>После раскладки: прокрутить к тем, кого просили показать. true — что-то прокрутили, разложить заново.</summary>
+    internal static bool RevealPending(UiElement root)
+    {
+        UiElement[] now;
+        lock (later)
+        {
+            now = [.. later];
+            later.Clear();
+        }
+        bool moved = false;
+        foreach (var e in now)
+        {
+            if (!Within(e, root)) continue;
+            var scrolls = Scrolls(e);
+            Reveal(e);
+            moved |= scrolls != Scrolls(e);
+        }
+        return moved;
+    }
+
+    private static bool Within(UiElement e, UiElement root)
+    {
+        for (var up = e; up is not null; up = up.Parent)
+            if (up == root) return true;
+        return false;
+    }
+
+    private static float Scrolls(UiElement e)
+    {
+        float sum = 0;
+        for (var up = e.Parent; up is not null; up = up.Parent) sum += up.Scroll;
+        return sum;
+    }
+
     /// <summary>Прокрутить так, чтобы элемент было видно.</summary>
     public static void Reveal(UiElement e)
     {

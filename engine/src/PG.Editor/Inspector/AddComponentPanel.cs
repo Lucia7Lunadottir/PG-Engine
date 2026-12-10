@@ -34,7 +34,11 @@ public sealed class AddComponentPanel : VisualElement
     {
         bool show = drawer.style.display.value == DisplayStyle.None;
         drawer.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
-        if (show) Fill();
+        if (show)
+        {
+            Fill();
+            ScrollIntoView();           // внизу «Свойств» список открылся бы за краем окна
+        }
     }
 
     /// <summary>Подходящие по поиску, по группам; щелчок — добавить.</summary>
