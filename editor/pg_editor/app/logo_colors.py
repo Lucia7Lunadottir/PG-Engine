@@ -9,6 +9,15 @@ _BASIS = np.array([PURPLE, WHITE, GOLD], dtype=np.float64).T / 255         # с�
 _UNMIX = np.linalg.inv(_BASIS)
 
 
+def main_colour(theme):
+    """Цвет лого и свечения: главный цвет темы. Он почти как золотая звезда (Sunset Shimmer) — второй, иначе звезду не видно.
+    Второй цвет у тем случайный (у Canterlot розовый при зелёной теме), поэтому он — только запасной (её 10.12)."""
+    first, second = QColor(theme.get("accent", "#8243c7")), QColor(theme.get("accent2", "#8243c7"))
+    gold = QColor(*GOLD)
+    near = abs(first.hueF() - gold.hueF()) < .03 and first.saturationF() > .5
+    return second if near else first
+
+
 def recoloured(pixmap, color):
     """Тот же рисунок, только фиолетовое — цветом color (QColor или «#rrggbb»)."""
     image = pixmap.toImage().convertToFormat(QImage.Format.Format_RGBA8888)

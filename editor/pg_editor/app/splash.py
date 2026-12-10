@@ -7,7 +7,7 @@ from PyQt6.QtGui import QColor, QFont, QGuiApplication, QIcon, QLinearGradient, 
 from PyQt6.QtWidgets import QApplication, QWidget
 
 from ..kit import ROOT, tr
-from .logo_colors import recoloured
+from .logo_colors import main_colour, recoloured
 
 LOGO = ROOT.parents[1] / "Logo.png"
 WIDTH, HEIGHT, EDGE = 680, 400, 18
@@ -20,7 +20,7 @@ LONGEST = 15000                 # мс: дольше движок не ждём,
 def app_icon(theme=None):
     """Значок редактора: лого, шестиугольник — цветом темы (её просьба 10.12), без темы — как в файле."""
     logo = QPixmap(str(LOGO))
-    return QIcon(recoloured(logo, theme["accent2"]) if theme and "accent2" in theme else logo)
+    return QIcon(recoloured(logo, main_colour(theme)) if theme else logo)
 
 
 def hexagon(x, y, size):
@@ -37,8 +37,11 @@ class Splash(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedSize(WIDTH, HEIGHT)
         self.part, self.shown, self.text, self.logo, self.window_, self.ready = 0.0, 0.0, "", QPixmap(str(LOGO)), None, False
-        if theme and "accent2" in theme:
-            self.logo = recoloured(self.logo, theme["accent2"])         # шестиугольник лого — цветом темы
+        if theme:
+            main = main_colour(theme)
+            self.logo = recoloured(self.logo, main)                     # шестиугольник лого — главным цветом темы
+            other = theme.get("accent2") if main.name() == QColor(theme.get("accent", "")).name() else theme.get("accent")
+            self.colors.update(glow=main, bar=QColor(other or main))      # свечение — им же, полоса — к другому цвету темы
         if screen := QGuiApplication.primaryScreen():
             self.move(screen.geometry().center() - self.rect().center())
         self.timer = QTimer(self)

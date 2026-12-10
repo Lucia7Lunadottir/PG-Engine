@@ -29,6 +29,8 @@ def test_splash_takes_its_colours_from_the_theme():
     colours = Splash(theme).colors
     assert (colours["bar"].name(), colours["glow"].name(), colours["title"].name(), colours["dark"].name()) == ("#ffcf33", "#ff5a4a", "#fbeeea", "#111111")
     assert Splash().colors["bar"].name() == "#ffd000"
+    green = Splash({**theme, "accent": "#5cc98b", "accent2": "#f69696"}).colors          # Canterlot: главный цвет — зелёный, а не второй розовый
+    assert green["glow"].name() == "#5cc98b"
 
 
 def test_logo_hexagon_takes_the_theme_colour():
@@ -47,6 +49,6 @@ def test_logo_hexagon_takes_the_theme_colour():
 def test_app_icon_takes_the_theme_colour():
     """Её 10.12: «и значок тоже перекрась» — значок окна в цвете темы, без темы — как в файле."""
     from pg_editor.app.splash import app_icon
-    coloured = app_icon({"accent2": "#ff5a4a"}).pixmap(64, 64).toImage()
+    coloured = app_icon({"accent": "#ff5a4a", "accent2": "#5cc98b"}).pixmap(64, 64).toImage()
     plain = app_icon().pixmap(64, 64).toImage()
     assert coloured.pixelColor(8, 32).name() == "#ff5a4a" and plain.pixelColor(8, 32).name() == "#8243c7"
