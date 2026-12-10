@@ -1272,5 +1272,19 @@
  "node.Compare": "greater, less",
  "node.And": "both",
  "node.Or": "either",
- "node.Not": "opposite"
+ "node.Not": "opposite",
+ "node.Self": "this object",
+ "node.ObjectPosition": "other object position",
+ "node.SetObjectPosition": "move other object",
+ "node.SetActive": "enable, disable object",
+ "node.Destroy": "destroy object",
+ "node.SetObjectColor": "other object colour",
+ "logic.variables": "Variables",
+ "logic.add_variable": "＋ Variable",
+ "logic.variables_hint": "A variable becomes a field in the Inspector of the object with this logic. Click it to edit its name, type and value in the Inspector. Type Object is a link to another object, chosen in the object's Inspector.",
+ "logic.build": "▶ Build",
+ "logic.build_hint": "Save the graph, build it into C# and build scripts (same as Ctrl+S and Ctrl+B)",
+ "logic.how": "How: an event (OnStart, OnUpdate, OnButton) → actions in order along white wires; coloured wires carry values. Space finds a node. Build, then add the component named after this logic to an object.",
+ "logic.built": "Built: component “{}” — select an object → Add Component → {}",
+ "logic.not_built": "Build failed — see the Console"
 }

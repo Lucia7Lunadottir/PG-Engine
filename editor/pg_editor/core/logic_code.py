@@ -29,6 +29,8 @@ def literal(kind, value):
         return f"new Vector3({x:g}f, {y:g}f, {z:g}f)"
     if kind == "color":
         return f'Color.Hex("{value}")'
+    if kind == "object":
+        return "self"                               # объект не указан — этот же
     return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
@@ -56,6 +58,8 @@ class LogicCompiler:
             return self.expr(source[0])
         spec, values = self.specs[self.nodes[node]["type"]], self.nodes[node].get("values", {})
         field = spec.get("fields", {}).get(port)
+        if field is None and spec.get("in", {}).get(port) == "object":
+            return "self"
         if field is None:
             self.problems.append(f"{self.nodes[node]['type']}.{port}: не подключено")
             return "default"
@@ -104,15 +108,22 @@ class LogicCompiler:
     def _events(self, event):
         return [i for i, n in self.nodes.items() if self.specs.get(n["type"], {}).get("event") == event]
 
+    # тип переменной → (тип C#, вид поля, где в узле значение); у объекта значения нет — его выбирают в «Свойствах»
+    TYPES = {"float": ("float", "float", "Float"), "bool": ("bool", "bool", "Bool"), "Vector3": ("Vector3", "vec3", "Vector"),
+             "Color": ("Color", "color", "Color"), "Text": ("string", "str", "Text"), "Object": ("ObjectLink", None, None)}
+
     def _fields(self):
-        lines = []
+        """Переменные — поля компонента: видны в «Свойствах» объекта, туда же перетаскивают объект."""
+        lines, spec = [], schema.LOGIC_SPECS["Variable"]["fields"]
         for node in [i for i, n in self.nodes.items() if self.specs.get(n["type"], {}).get("variable")]:
             v = self.nodes[node].get("values", {})
-            kind = {"float": "float", "bool": "bool", "Vector3": "vec3", "Color": "color"}[v.get("Type", "float")]
-            value = v.get({"float": "Float", "bool": "Bool", "vec3": "Vector", "color": "Color"}[kind])
-            spec = schema.LOGIC_SPECS["Variable"]["fields"]
-            value = value if value is not None else spec[{"float": "Float", "bool": "Bool", "vec3": "Vector", "color": "Color"}[kind]]["default"]
-            lines.append(f"    public {v.get('Type', 'float')} {name_of(v.get('Name', 'Value'))} = {literal(kind, value)};")
+            csharp, kind, slot = self.TYPES.get(v.get("Type", "float"), self.TYPES["float"])
+            name = name_of(v.get("Name", "Value"))
+            if kind is None:
+                lines.append(f"    public {csharp} {name};")
+                continue
+            value = v.get(slot, spec[slot]["default"])
+            lines.append(f"    public {csharp} {name} = {literal(kind, value)};")
         return sorted(set(lines))
 
     def _uses_input(self):

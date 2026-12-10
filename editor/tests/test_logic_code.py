@@ -46,3 +46,18 @@ def test_loops_do_not_hang():
     graph = {"u": node("OnUpdate"), "q": node("Sequence"), "1": wire("u", "Do", "q", "Do"), "2": wire("q", "First", "q", "Do"),
              "a": node("Add"), "3": wire("a", "Result", "a", "A")}
     LogicCompiler(graph, "Loop").code()
+
+
+def test_object_variable_and_object_nodes():
+    """Её 10.12: «объекты вроде нельзя залинковать» — переменная-объект и узлы для другого объекта; пусто — этот же."""
+    graph = {"u": node("OnUpdate"), "door": node("Variable", Name="Door", Type="Object"), "hide": node("SetActive", On=False),
+             "near": node("Compare", Op="<", B=2), "d": node("Distance"), "me": node("Position"), "there": node("ObjectPosition"),
+             "b": node("Branch"), "paint": node("SetObjectColor", Color="#00ff00"),
+             "1": wire("u", "Do", "b", "Do"), "2": wire("near", "Result", "b", "If"), "3": wire("d", "Result", "near", "A"),
+             "4": wire("me", "Value", "d", "A"), "5": wire("there", "Value", "d", "B"), "6": wire("door", "Value", "there", "Target"),
+             "7": wire("b", "True", "hide", "Do"), "8": wire("door", "Value", "hide", "Target"), "9": wire("hide", "Then", "paint", "Do")}
+    code = LogicCompiler(graph, "Opener").code()
+    assert "public ObjectLink Door;" in code
+    assert "if ((Vector3.Distance(transform.Position, Door.Position) < 2f))" in code
+    assert "Door.SetActive(false);" in code
+    assert 'self.MeshRenderer.Material.Color = Color.Hex("#00ff00");' in code          # Target не подключён — этот же объект

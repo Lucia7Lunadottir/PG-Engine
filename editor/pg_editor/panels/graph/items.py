@@ -10,7 +10,7 @@ from .node_search import meaning
 COLORS = {"any": "#b7bdf8", "float": "#8bd5ca", "vec2": "#a6da95", "vec3": "#eed49f", "vec4": "#f5a97f",
           "texture": "#c6a0f6", "particles": "#ed8796",
           # «Логика»: белый провод — порядок действий, как в Unreal; остальные — значения
-          "flow": "#f4f4f4", "bool": "#ed8796", "vector3": "#eed49f", "color": "#f5bde6", "string": "#f0c6c6"}
+          "flow": "#f4f4f4", "bool": "#ed8796", "vector3": "#eed49f", "color": "#f5bde6", "string": "#f0c6c6", "object": "#7dc4e4"}
 WIDTH, HEAD, ROW, RADIUS, PICTURE = 190, 34, 26, 6, 120
 
 
@@ -28,12 +28,16 @@ class NodeItem(QGraphicsItem):
         self.type = schema.GRAPHS[view.section][self.kind]
         self.setToolTip(meaning(self.kind))
         self.plain = HEAD + ROW * max(1, len(self.type.inputs) + len(self.type.outputs)) + 10      # высота без превью
-        self.height, self.picture = self.plain, None
+        self.height, self.picture, self.title = self.plain, None, self.kind
         flags = QGraphicsItem.GraphicsItemFlag
         self.setFlags(flags.ItemIsMovable | flags.ItemIsSelectable | flags.ItemSendsGeometryChanges)
 
     def load(self, data):
         self.setPos(data["x"], data["y"])
+        name = data.get("values", {}).get("Name", "")
+        # у узла с именем (переменная «Логики», поле Shader Graph) — его имя: так их отличить (её 10.12)
+        self.title = f"{name}  ·  {self.kind}" if isinstance(name, str) and name else self.kind
+        self.update()
 
     def show_picture(self, image):
         """Превью под кружками; None — убрать."""
@@ -72,7 +76,7 @@ class NodeItem(QGraphicsItem):
         font.setBold(True)
         p.setFont(font)
         p.setPen(qt.text_color("accent"))
-        p.drawText(QRectF(12, 0, WIDTH - 24, HEAD), Qt.AlignmentFlag.AlignVCenter, self.kind)
+        p.drawText(QRectF(12, 0, WIDTH - 24, HEAD), Qt.AlignmentFlag.AlignVCenter, self.title)
         font.setBold(False)
         p.setFont(font)
         for name, kind, is_input, at in self.ports():

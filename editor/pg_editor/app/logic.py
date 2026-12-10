@@ -1,11 +1,14 @@
 """Вкладка «Логика» (Blueprint, её 10.12: «редактор графов не готов»): тот же редактор графов, что у шейдеров и VFX,
 файлы .pglogic, а при сохранении каждый открытый граф собирается в компонент C# (core/logic_files.py, logic_code.py)."""
-from PyQt6.QtCore import QObject
+from pathlib import Path
 
-from ..core import logic_files
+from PyQt6.QtCore import QObject, QTimer
+
+from ..core import logic_files, schema
+from ..core.logic_code import LogicCompiler
 from ..kit import call, tr
 from ..panels.console.panel import log
-from ..panels.graph.panel import GraphEditor
+from ..panels.logic.page import LogicPage
 from .graphs import GraphActions
 
 
@@ -25,14 +28,36 @@ class LogicActions(GraphActions):
 
 
 class LogicLink(QObject):
-    """Создаёт вкладку и связывает её с «Проектом»: двойной щелчок по .pglogic, «Создать → Логика»."""
+    """Создаёт вкладку и связывает её с «Проектом»: двойной щелчок по .pglogic, «Создать → Логика», кнопка «Собрать»."""
 
     def __init__(self, window):
         super().__init__(window)
-        self.page = GraphEditor(window.doc, "logic")
+        self.window = window
+        self.page = LogicPage(window.doc)
         call(window.tabs.addTab, self.page, tr("tab.logic"))
-        self.actions = LogicActions(window.doc, window.workspace, self.page, lambda: window.tabs.setCurrentWidget(self.page))
+        self.actions = LogicActions(window.doc, window.workspace, self.page.editor, lambda: window.tabs.setCurrentWidget(self.page))
         window.files.open_logic.connect(self.actions.open)
         window.files.logic_requested.connect(self.actions.new)
         self.actions.made.connect(window.files.rename)
         window.renames.moved_file.connect(self.actions.renamed)
+        self.page.build.connect(self.build)
+        self.page.editor.view.touched.connect(lambda: window.inspector.show_section("logic"))     # щёлкнула узел — он в «Свойствах»
+        self.page.variables.list.itemClicked.connect(lambda _item: window.inspector.show_section("logic"))
+        self.waiting = QTimer(self, interval=300)
+        self.waiting.timeout.connect(self._built)
+
+    def build(self):
+        """Сохранить (граф соберётся в C#) и собрать скрипты — как Ctrl+S, потом Ctrl+B."""
+        if not self.window.workspace.save():
+            return
+        self.window.play.build()
+        self.waiting.start()
+
+    def _built(self):
+        if self.window.play.building:
+            return
+        self.waiting.stop()
+        key = self.page.editor.file
+        name = LogicCompiler({}, Path(key).stem).name if key else ""
+        known = name in schema.COMPONENTS
+        self.page.tell(str(tr("logic.built")).format(name, name) if known else str(tr("logic.not_built")))

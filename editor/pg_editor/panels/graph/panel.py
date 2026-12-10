@@ -1,5 +1,5 @@
 """Редактор графов: один и тот же для Shader Graph и VFX Graph, узлы — из data/*.json."""
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QCursor, QPen
 from PyQt6.QtWidgets import QGraphicsPathItem, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -140,6 +140,8 @@ class GraphView(SectionView):
 
 
 class GraphEditor(QWidget):
+    opened = pyqtSignal(str)            # показали граф из файла (панель переменных «Логики» обновляется)
+
     def __init__(self, doc, section):
         super().__init__()
         self.section, self.file = section, ""
@@ -177,3 +179,4 @@ class GraphEditor(QWidget):
             self.previews.soon()
         if nodes := self.view.nodes():
             self.view.centerOn(next(iter(nodes.values())))
+        self.opened.emit(key)

@@ -1,0 +1,42 @@
+"""Вкладка «Логика» (Blueprint): граф, справа переменные, сверху «Собрать» (её 10.12: «как пользоваться непонятно,
+сохранять непонятно как»). «Собрать» = сохранить граф, собрать его в C# и собрать скрипты: после этого компонент
+с именем логики можно добавить объекту."""
+from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+
+from ...kit import call, tr
+from ..graph.panel import GraphEditor
+from .variables import VariablesPanel
+
+
+class LogicPage(QWidget):
+    build = pyqtSignal()
+    section = "logic"           # главное окно спрашивает у вкладки, чей раздел выделять и показывать в «Свойствах»
+
+    def __init__(self, doc):
+        super().__init__()
+        self.editor = GraphEditor(doc, "logic")
+        self.variables = VariablesPanel(doc, self.editor)
+        bar, body, column = QHBoxLayout(), QHBoxLayout(), QVBoxLayout(self)
+        bar.setContentsMargins(12, 8, 12, 0)
+        self.button, self.status, how = QPushButton(), QLabel(), QLabel()
+        self.button.setObjectName("accent")
+        call(self.button.setText, tr("logic.build"))
+        call(self.button.setToolTip, tr("logic.build_hint"))
+        self.button.clicked.connect(self.build)
+        how.setObjectName("hint")
+        how.setWordWrap(True)
+        call(how.setText, tr("logic.how"))
+        self.status.setObjectName("hint")
+        bar.addWidget(self.button)
+        bar.addWidget(self.status, 1)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.addLayout(bar)
+        column.addWidget(how)
+        body.addWidget(self.editor, 1)
+        body.addWidget(self.variables)
+        column.addLayout(body, 1)
+        how.setContentsMargins(12, 4, 12, 0)
+
+    def tell(self, text):
+        self.status.setText(text)

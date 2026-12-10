@@ -17,9 +17,12 @@ def test_new_logic_is_made_opened_and_compiled_on_save(project, tmp_path):     #
     win.links.logic.actions.open(made)
     assert win.tabs.currentWidget() is win.links.logic.page
     assert any(v["type"] == "Turn" for v in win.doc.data["logic"].values())          # заготовка: вращать каждый кадр
+    page = win.links.logic.page
+    page.variables.add()                                          # «＋ Переменная»: узел с именем, сразу выделен
+    assert page.variables.list.count() == 1 and win.doc.selection["logic"]
     win.workspace.save()
     code = logic_files.code_path(tmp_path, made.relative_to(tmp_path).as_posix()).read_text()
-    assert "transform.Rotate(new Vector3(0f, 90f, 0f) * time.Delta);" in code
+    assert "transform.Rotate(new Vector3(0f, 90f, 0f) * time.Delta);" in code and "public float Variable = 2f;" in code
 
 
 @built
@@ -32,10 +35,10 @@ def test_logic_runs_in_game(game, tmp_path):                     # noqa: F811
              "4": wire("c", "Result", "b", "If"), "5": wire("t", "Value", "c", "A"), "6": wire("w", "Value", "c", "B")}
     (tmp_path / "Timer.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Timer.pglogic")
-    win.workspace.save()
+    page = win.links.logic.page
+    page.button.click()                                           # «Собрать»: сохранить, в C#, собрать скрипты
     assert (tmp_path / "Scripts/Logic/Timer.cs").exists()
-    win.play.build()
-    wait(lambda: not win.play.building, 90000)
+    wait(lambda: "Timer" in page.status.text(), 90000)
     assert not errors(win), errors(win)
     cube = place(win, "cube", 0, .5, 0)
     win.doc.select("scene", [cube])
