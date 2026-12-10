@@ -1380,5 +1380,11 @@
  "node.HideCells": "убрать подсветку клеток",
  "node.Walk": "идти по пути",
  "node.PointerCell": "клетка под курсором, мышь",
- "node.PointerObject": "объект под курсором, мышь"
+ "node.PointerObject": "объект под курсором, мышь",
+ "build.ffmpeg": "ffmpeg для видео",
+ "build.ffmpeg_tip": "Переносной файл ffmpeg для этой платформы (Linux — без расширения, Windows — ffmpeg.exe), лучше LGPL-сборка. Его положат в папку Engine игры; без него видео в игре — только если ffmpeg стоит у игрока",
+ "build.ffmpeg_missing": "ffmpeg для видео: такого файла нет",
+ "build.ffmpeg_wrong_system": "ffmpeg для видео: файл не для этой платформы (Linux — ELF, Windows — .exe)",
+ "build.ffmpeg_nonfree": "ffmpeg для видео собран с --enable-nonfree: такой распространять нельзя. Возьми LGPL-сборку",
+ "build.ffmpeg_gpl": "ffmpeg в игре — GPL-сборка: можно, но игроку надо дать доступ к его исходникам (ссылка в Licenses.txt). Без этих обязанностей — LGPL-сборка"
 }

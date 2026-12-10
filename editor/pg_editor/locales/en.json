@@ -1380,5 +1380,11 @@
  "node.HideCells": "hide cell highlight",
  "node.Walk": "walk along path",
  "node.PointerCell": "cell under cursor, mouse",
- "node.PointerObject": "object under cursor, mouse"
+ "node.PointerObject": "object under cursor, mouse",
+ "build.ffmpeg": "ffmpeg for video",
+ "build.ffmpeg_tip": "A portable ffmpeg file for this platform (Linux — no extension, Windows — ffmpeg.exe), preferably an LGPL build. It goes into the game's Engine folder; without it video works only if the player has ffmpeg installed",
+ "build.ffmpeg_missing": "ffmpeg for video: no such file",
+ "build.ffmpeg_wrong_system": "ffmpeg for video: the file is not for this platform (Linux — ELF, Windows — .exe)",
+ "build.ffmpeg_nonfree": "ffmpeg for video is built with --enable-nonfree and cannot be distributed. Use an LGPL build",
+ "build.ffmpeg_gpl": "ffmpeg in the game is a GPL build: allowed, but players must get access to its source (link in Licenses.txt). For no such duties use an LGPL build"
 }

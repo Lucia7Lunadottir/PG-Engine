@@ -15,7 +15,7 @@ SIZES = ((1280, 720), (1280, 800), (1920, 1080), (2560, 1440), (3840, 2160))
 GAME = {"name": "", "company": "", "version": "1.0", "icon": ""}           # одно на все профили: окно «Настройки»
 # профиль сборки; defines — Scripting Defines через «;»
 PROFILE = {"title": "Linux", "target": LINUX, "folder": "", "scenes": [], "defines": "", "fullscreen": True, "width": 1920, "height": 1080, "vsync": True, "background": False, "protect": True,
-           "graphics": ["Vulkan"], "auto_graphics": True, "strip": True}
+           "graphics": ["Vulkan"], "auto_graphics": True, "strip": True, "ffmpeg": ""}
 # графический API движка игры (её просьба 10.12): у Linux — только Vulkan; Direct3D собирается и с Linux, а его шейдеры
 # соберутся у игрока при первом запуске (компилятор шейдеров Direct3D есть только в Windows). OpenGL в Stride 4.4 нет.
 GRAPHICS = {LINUX: ("Vulkan",), WINDOWS: ("Vulkan", "Direct3D11", "Direct3D12")}

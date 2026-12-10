@@ -6,7 +6,7 @@ import shutil
 import struct
 import subprocess
 
-from ..core import build_settings as settings
+from ..core import build_settings as settings, ffmpeg_bundle
 from . import windows_icon
 
 EXE, HOST = "PG.EditorHost", b"PG.EditorHost.dll"
@@ -62,6 +62,7 @@ class Packer:
     def run(self):
         (self.out / "Data").mkdir(parents=True, exist_ok=True)
         self._copy(((p, self.out / "Engine" / p.relative_to(self.player)) for p in self._engine()), 0.0, .6)
+        self.ffmpeg = self._ffmpeg()
         game = [(f"Assets/{p.relative_to(self.project).as_posix()}", p) for p in settings.files(self.project)]
         about = self.out / "Data/Game.json"
         about.write_text(json.dumps(self._about(), ensure_ascii=False), encoding="utf-8")
@@ -71,6 +72,16 @@ class Packer:
             self._open(game)
         self.tell(1.0)
         return self._launcher()
+
+    def _ffmpeg(self):
+        """ffmpeg для видео — из профиля сборки (core/ffmpeg_bundle.py). Нельзя распространять — ValueError, сборка встанет."""
+        if not self.values.get("ffmpeg"):
+            return None
+        verdict = ffmpeg_bundle.check(self.values["ffmpeg"], self.values["target"])
+        if not verdict.ok:
+            raise ValueError(verdict.problem)
+        ffmpeg_bundle.put(self.values["ffmpeg"], self.out / "Engine", self.values["target"])
+        return verdict
 
     def _engine(self):
         unwanted = EXTRA if self.windows else EXTRA + EXTRA_LINUX
@@ -117,9 +128,10 @@ class Packer:
         return exe
 
 
-def licenses(source, out):
-    """Чужие библиотеки: их авторы просят называть себя."""
-    lines = [f"{name}\n  {v.get('license', '')}. {v.get('copyright') or v.get('authors', '')}\n  {v.get('url', '')}\n" for name, v in json.loads(Path(source).read_text(encoding="utf-8")).items()]
+def licenses(source, out, ffmpeg=None):
+    """Чужие библиотеки: их авторы просят называть себя. ffmpeg — Verdict, если его положили в игру."""
+    extra = [ffmpeg_bundle.license_text(ffmpeg)] if ffmpeg else []
+    lines = extra + [f"{name}\n  {v.get('license', '')}. {v.get('copyright') or v.get('authors', '')}\n  {v.get('url', '')}\n" for name, v in json.loads(Path(source).read_text(encoding="utf-8")).items()]
     (Path(out) / "Licenses.txt").write_text("\n".join(lines), encoding="utf-8")
 
 
