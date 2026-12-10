@@ -113,8 +113,38 @@ class AreaDrawer(Drawer):
         draw_box(p, projector, matrix, QPen(highlight or QColor(self.color), 1.6), fill)
 
 
+class ProbesDrawer(Drawer):
+    """Light Probes: коробка, где считается свет, а у выделенного — точки сетки, как пробы (её слова 10.12: «Light Probes без гизмо»).
+    Точек бывает миллион (500×250×500 по метру): рисуем не больше MOST, шаг между ними тогда крупнее настоящего."""
+    MOST = 1200
+    COLOR = "#f0c94a"
+
+    def draw(self, p, projector, matrix, values, highlight):
+        size, color = vector(values["Size"]), QColor(highlight or self.COLOR)
+        fill = QColor(self.COLOR)
+        fill.setAlpha(12)
+        shape = QMatrix4x4(matrix)
+        shape.scale(size)
+        draw_box(p, projector, shape, QPen(color, 1.6, Qt.PenStyle.DashLine), fill)
+        if highlight:
+            self._points(p, projector, matrix, size, max(float(values.get("Step", 1) or 1), .1))
+
+    def _points(self, p, projector, matrix, size, step):
+        counts = [max(int(size[i] / step), 1) for i in range(3)]
+        while counts[0] * counts[1] * counts[2] > self.MOST:
+            counts = [max(c // 2, 1) for c in counts]
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(self.COLOR))
+        for i in range(counts[0] + 1):
+            for j in range(counts[1] + 1):
+                for k in range(counts[2] + 1):
+                    local = QVector3D(size[0] * (i / counts[0] - .5), size[1] * (j / counts[1] - .5), size[2] * (k / counts[2] - .5))
+                    if at := projector.point(matrix.map(local)):
+                        p.drawEllipse(at, 2.2, 2.2)
+
+
 # поверх картинки движка
-OVERLAY = {"LightZone": ZoneDrawer(), "Crowd": RingDrawer(),
+OVERLAY = {"LightZone": ZoneDrawer(), "LightProbes": ProbesDrawer(), "Crowd": RingDrawer(),
            "VolumetricFog": MarkDrawer("☁"), "AudioSource": SoundDrawer(), "MusicZone": AreaDrawer("#b08ae0"), "ReverbZone": AreaDrawer("#6fb0d8")}
 # когда движка нет
 SKETCH = {**OVERLAY, "MeshRenderer": MeshDrawer()}

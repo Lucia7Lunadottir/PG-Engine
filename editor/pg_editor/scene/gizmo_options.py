@@ -4,7 +4,7 @@ from PyQt6.QtCore import QObject, QSettings, pyqtSignal
 KEY = "scene/gizmos_"
 # галочка -> значки каких компонентов она прячет; пусто — это не значок, а часть окна
 KINDS = {"lights": {"Light"}, "cameras": {"Camera", "VirtualCamera", "CameraPath"}, "splines": {"TerrainSpline"}, "sounds": {"AudioSource", "MusicZone", "ReverbZone"},
-         "zones": {"LightZone", "VolumetricFog"}, "crowds": {"Crowd"},
+         "zones": {"LightZone", "VolumetricFog", "LightProbes"}, "crowds": {"Crowd"},
          "colliders": set(), "navigation": set(), "outline": set(), "handles": set(), "names": set(), "axes": set(), "hints": set()}
 
 

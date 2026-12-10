@@ -217,3 +217,21 @@ def test_gizmos_with_any_antialiasing(real, msaa):      # noqa: F811
 def test_grid_in_an_empty_scene(real):                  # noqa: F811
     real.doc.reset({"scene": {}})
     assert gizmo_frame(real, OrbitCamera(), grid=True) != gizmo_frame(real, OrbitCamera(), grid=False)
+
+
+def test_light_probes_show_their_box_and_points_when_selected(win, options):
+    """Её слова 10.12: «Light Probes без гизмо». Коробка видна всегда, точки сетки — у выделенного."""
+    def yellow(image):
+        return sum(1 for x in range(0, image.width(), 2) for y in range(0, image.height(), 2)
+                   if (c := image.pixelColor(x, y)).red() > 200 and c.green() > 160 and c.blue() < 120)
+    item = place(win, "cube", 0, 1, 0)
+    components = win.doc.data["scene"][item]["components"]
+    probes = {**schema.fill({}, schema.COMPONENTS["LightProbes"]), "Size": [6, 3, 6], "Step": 1}
+    win.doc.edit("x", "scene", {item: {**win.doc.data["scene"][item], "components": {"Transform": components["Transform"], "LightProbes": probes}}})
+    win.doc.select("scene", [])
+    alone = yellow(picture(win))
+    options.set("zones", False)
+    assert yellow(picture(win)) < alone                          # коробка — это гизмо зон
+    options.set("zones", True)
+    win.doc.select("scene", [item])
+    assert yellow(picture(win)) > alone * 1.3                    # у выделенного — ещё и точки
