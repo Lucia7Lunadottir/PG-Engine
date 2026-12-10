@@ -60,6 +60,7 @@ public sealed class ObjectMaterials : VisualElement
         card.AddToClassList("pg-card");
         card.AddToClassList("pg-material");
         card.tooltip = key;
+        card.Add(new MaterialBall(() => key, large: true));     // шарик материала со всеми правками, как в старых «Свойствах»
         foreach (var group in material.GetProperty("groups").EnumerateArray())
         {
             var path = group.GetProperty("path").EnumerateArray().Select(p => p.GetString()!).ToArray();

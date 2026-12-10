@@ -725,3 +725,32 @@ def test_key_over_field_and_ping_reference(game):               # noqa: F811
     wait(lambda: pointed == [("scene", cube)], 20000)
     assert win.doc.selection["scene"] == [aim]                   # выделение не сменилось
     assert not errors(win), errors(win)
+
+
+@built
+def test_material_balls_in_new_inspector(game):                 # noqa: F811
+    """Её 11.12: «новые свойства не показывают превью у материалов в MeshRenderer» — шарик у поля Material и в карточке
+    материала; поправила цвет — шарик перерисован."""
+    from PyQt6.QtGui import QColor, QImage
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 1600)
+    dock.show()
+    (Path(win.workspace.project) / "Red.pgmat").write_text('{"Color": "#ff0000"}')
+    cube = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Red.pgmat")
+    win.doc.select("scene", [cube])
+    view = win.extensions.windows.views[VIEW]
+
+    def balls():
+        return [d["image"] for d in view.picture.draws if "material-balls" in (d.get("image") or "")]
+
+    wait(lambda: len(balls()) >= 2, 20000)                       # у поля Material и большой в карточке «Материал «Red»»
+    middle = QImage(balls()[0])
+    red = QColor(middle.pixel(48, 60))
+    assert red.red() > 150 and red.green() < 80
+    win.doc.patch("x", "materials", "Red.pgmat", ["Color"], "#0000ff")      # как правка в карточке
+    wait(lambda: balls() and all(QColor(QImage(b).pixel(48, 60)).blue() > 150 for b in balls()), 20000)
+    assert not errors(win), errors(win)

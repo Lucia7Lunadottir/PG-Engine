@@ -94,7 +94,12 @@ internal sealed class LinkMaker : IFieldMaker
         }
         var file = new AssetField(Schema.Label(f.Name), [.. f.Options]);
         file.Bind(slot);
-        return file;
+        if (!f.Options.Contains("pgmat")) return file;
+        var row = new Row();                            // материал — с шариком справа
+        file.style.flexGrow = 1;
+        row.Add(file);
+        row.Add(new MaterialBall(() => slot.Read() is { ValueKind: System.Text.Json.JsonValueKind.String } v ? v.GetString()! : ""));
+        return row;
     }
 }
 

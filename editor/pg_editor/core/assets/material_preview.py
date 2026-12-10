@@ -1,5 +1,8 @@
 """Картинка материала из файла .pgmat: шарик с его цветом, текстурой, свечением и шейдером."""
+from pathlib import Path
+
 from .. import schema
+from . import shader_files
 from .graph_preview import GraphPreview
 from .preview_ball import linear, to_image
 from .preview_extras import LookExtras
@@ -19,3 +22,17 @@ def picture(values, project, textures=None, size=96, nodes=None):
                    p.fill(look["Opacity"]) if look["Blend"] != "Opaque" else p.fill(1), bump, look["Style"])
     color, alpha = LookExtras(look, p.ball, lambda path: p.read(path, uv) if path else None).apply(color, alpha)
     return to_image(color, alpha)
+
+
+def ball(values, path, size=96):
+    """Шарик материала по его значениям; path — файл .pgmat (от него ищется папка проекта: пути в материале — от неё).
+    Шейдер кодом (.pgsl) не нарисовать — шарик его цвета; испорченный граф — тоже по цвету, а не пусто."""
+    path = Path(path)
+    nodes, shader = None, values.get("Shader", "")
+    home = next((p for p in path.parents if any(values.get(k) and (p / values[k]).is_file() for k in ("Shader", "Texture", "NormalMap"))), path.parent)
+    if shader and (home / shader).is_file() and not shader.lower().endswith(".pgsl"):
+        try:
+            nodes = shader_files.load(home / shader)
+        except ValueError:
+            nodes = None
+    return picture(values, home, size=size, nodes=nodes)

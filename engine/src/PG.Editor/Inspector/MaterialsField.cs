@@ -47,7 +47,11 @@ public sealed class MaterialsField : VisualElement
             };
             field.RegisterValueChangedCallback(e => Write(name, e.newValue));
             slots[name] = (field, baseFile);
-            Add(field);
+            var row = new Row();
+            field.style.flexGrow = 1;
+            row.Add(field);
+            row.Add(new MaterialBall(() => Read().GetValueOrDefault(name, baseFile)));      // что сейчас в слоте: своё или модели
+            Add(row);
         }
         Load();
         Bindings.Watch(this, Load);

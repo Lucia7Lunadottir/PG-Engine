@@ -75,6 +75,8 @@ public static class EditorStyle
         .pg-palette { flex-wrap: wrap; gap: 4px }
         .pg-swatch { width: 70px; flex-direction: column; padding: 4px; gap: 2px; flex-grow: 0; background: var(--field); border: 2px solid transparent }
         .pg-swatch-on { border-color: var(--accent) }
+        .pg-material-ball { width: 34px; height: 34px; flex-shrink: 0; margin-left: 6px; pointer-events: none }
+        .pg-material-ball-large { width: 72px; height: 72px; flex-shrink: 0; align-self: center; margin: 4px 0 8px 0; pointer-events: none }
         .pg-swatch-picture { width: 52px; height: 52px; border-radius: 3px; pointer-events: none }
         .pg-swatch-picture .unity-image { width: 100%; height: 100%; opacity: .85 }
         .pg-swatch .unity-label { font-size: 11px; pointer-events: none }
