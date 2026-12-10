@@ -1119,5 +1119,15 @@
  "build.graphics_hint_Direct3D12": "Direct3D 12 is Windows only. Stride 4.4 compiles its shaders with the same FXC, at first launch on the player's computer; Stride 4.4 does not use DXC.",
  "build.graphics_hint_OpenGL": "Stride 4.4 removed OpenGL, so it cannot be built.",
  "build.strip": "Strip unused shaders",
- "build.strip_tip": "Only shader variants the scenes needed while the build was checked go into the game. Turn off to ship every variant the editor knows."
+ "build.strip_tip": "Only shader variants the scenes needed while the build was checked go into the game. Turn off to ship every variant the editor knows.",
+ "picker.type_data": "Data",
+ "picker.type_vfx": "Effects",
+ "picker.type_lighting": "Baked lighting",
+ "picker.type_navigation": "Navigation",
+ "picker.type_source": "Source models",
+ "picker.type_video": "Video",
+ "picker.type_page": "UI pages",
+ "picker.type_font": "Fonts",
+ "picker.type_timeline": "Timelines",
+ "picker.type_terrain": "Terrain"
 }

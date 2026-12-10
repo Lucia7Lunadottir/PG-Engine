@@ -44,3 +44,22 @@ def test_nothing_moved_nothing_changes(tmp_path):
     (tmp_path / "A.pgmat").write_text("{}")
     index = AssetIndex(tmp_path)
     assert index.moves() == [] and index.moves() == []
+
+
+def test_baked_light_and_navigation_have_passports_too(project, tmp_path):     # noqa: F811
+    """Её вопрос 10.12 «id всех ассетов?»: запечённый свет, навигация, страницы, видео, шрифты, исходные модели — тоже с номером."""
+    win = project
+    (tmp_path / "Lighting").mkdir(exist_ok=True)
+    (tmp_path / "Lighting/Main.pglight").write_bytes(b"light")
+    probes = presets.create(win.doc, "light_probes")
+    win.doc.patch("x", "scene", probes, ["components", "LightProbes", "Baked"], "Lighting/Main.pglight")
+    for name in ("Navigation.pgnav", "main.html", "Intro.mp4", "Font.ttf", "Pony.fbx", "Cut.pgtimeline"):
+        (tmp_path / name).write_bytes(b"x" + name.encode())
+    win.renames.check()
+    for name in ("Lighting/Main.pglight", "Navigation.pgnav", "main.html", "Intro.mp4", "Font.ttf", "Pony.fbx", "Cut.pgtimeline"):
+        assert (tmp_path / f"{name}.meta").exists(), name
+    (tmp_path / "Baked").mkdir()
+    shutil.move(tmp_path / "Lighting/Main.pglight", tmp_path / "Baked/Main.pglight")
+    shutil.move(tmp_path / "Lighting/Main.pglight.meta", tmp_path / "Baked/Main.pglight.meta")
+    win.renames.check()
+    assert win.doc.data["scene"][probes]["components"]["LightProbes"]["Baked"] == "Baked/Main.pglight"

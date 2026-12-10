@@ -1119,5 +1119,15 @@
  "build.graphics_hint_Direct3D12": "Direct3D 12 — только Windows. Шейдеры Stride 4.4 собирает тем же FXC, у игрока при первом запуске; DXC в Stride 4.4 не используется.",
  "build.graphics_hint_OpenGL": "OpenGL в Stride 4.4 убран, собрать его нельзя.",
  "build.strip": "Вырезать неиспользуемые шейдеры",
- "build.strip_tip": "В игру едут только варианты шейдеров, которые понадобились сценам при проверке сборки. Выключите — поедут все, что знает редактор."
+ "build.strip_tip": "В игру едут только варианты шейдеров, которые понадобились сценам при проверке сборки. Выключите — поедут все, что знает редактор.",
+ "picker.type_data": "Данные",
+ "picker.type_vfx": "Эффекты",
+ "picker.type_lighting": "Запечённый свет",
+ "picker.type_navigation": "Навигация",
+ "picker.type_source": "Исходные модели",
+ "picker.type_video": "Видео",
+ "picker.type_page": "Страницы интерфейса",
+ "picker.type_font": "Шрифты",
+ "picker.type_timeline": "Таймлайны",
+ "picker.type_terrain": "Земля"
 }
