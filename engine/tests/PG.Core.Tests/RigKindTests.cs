@@ -31,4 +31,25 @@ public class RigKindTests
         Assert.Equal(["LeftLeg", "RightLeg"], RigMap.Feet(RigMap.Humanoid));
         Assert.Contains("LeftWing", RigMap.Needs(RigMap.Bird));
     }
+
+    /// <summary>Пони из Garry's Mod (PPM/2, github.com/dbotthepony/ppm2, size_controller.moon): так их кости названы на самом деле.</summary>
+    [Fact]
+    public void Garrys_mod_pony()
+    {
+        string[] legs(string side, bool front) => front
+            ? [.. new[] { "Scapula", "Humerus", "Radius", "Metacarpus", "PhalangesManus", "FrontHoof" }.Select(b => $"Lrig_LEG_{side}_{b}")]
+            : [.. new[] { "Femur", "Tibia", "LargeCannon", "PhalanxPrima", "RearHoof" }.Select(b => $"Lrig_LEG_{side}_{b}")];
+        string[] names = ["LrigPelvis", "LrigSpine1", "LrigSpine2", "LrigRibcage", "LrigNeck1", "LrigNeck2", "LrigNeck3", "LrigScull", "Ear_L", "Ear_R",
+            .. legs("FL", true), .. legs("FR", true), .. legs("BL", false), .. legs("BR", false)];
+        var map = RigMap.Guess(Nodes(names));
+        Assert.Equal(6, map.Of["LeftArm"].Length);
+        Assert.Equal(6, map.Of["RightArm"].Length);
+        Assert.Equal(5, map.Of["LeftLeg"].Length);
+        Assert.Equal(5, map.Of["RightLeg"].Length);
+        Assert.Equal(4, map.Of["Spine"].Length);
+        Assert.Equal(3, map.Of["Neck"].Length);
+        Assert.Single(map.Of["Head"]);
+        Assert.True(map.Of.ContainsKey("LeftEar") && map.Of.ContainsKey("RightEar"));
+        Assert.Equal(RigMap.Pony, map.KindOf(Nodes(names)));
+    }
 }
