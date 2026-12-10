@@ -61,6 +61,7 @@ public sealed class SceneDrawing
             Effects,
             baked,
             new SkyView(device, probes, fog, assets.Find),
+            new WaterView(primitives, assets.Materials),
         ]);
         Particles.Find = id => View.Find(id);
         faces = new SceneFaces(View);

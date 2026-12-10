@@ -15,5 +15,6 @@
     <PackageReference Include="StbTrueTypeSharp" Version="1.26.13" />
     <EmbeddedResource Include="Fonts/*.ttf" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Shaders/*.sdsl.txt" LogicalName="%(Filename)" />
+    <EmbeddedResource Include="Shaders/*.pgsl" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

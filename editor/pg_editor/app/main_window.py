@@ -43,7 +43,6 @@ from ..scene.page import ScenePage
 from .pages import PageActions
 from .play import PlayController
 from .references import References
-from . import starter_files
 from .renames import Renames, ScriptWatch
 from .sound import SoundActions
 from .settings import SettingsActions
@@ -249,7 +248,6 @@ class MainWindow(QMainWindow):
 
     def create(self, preset):
         self.tabs.setCurrentWidget(self.ui_page if preset in ui_presets.ELEMENTS else self.scene_page)
-        starter_files.ensure(self.workspace.project, presets.FILES.get(preset))      # «Вода» — её шейдер и материал
         presets.create(self.doc, preset)
 
     def show_environment(self, preset):

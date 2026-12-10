@@ -1,4 +1,4 @@
-// Вода. Кладётся в проект пунктом «Создать → Вода»; правь как хочешь — это обычный шейдер кодом (docs/SHADERS.md).
+// Вода — компонент Water (Создать → Мир → Вода). Поля из Properties — поля компонента в «Свойствах». Шейдер кодом (docs/SHADERS.md).
 //
 // Как устроена:
 //   Vertex  — волны: три синусоиды в разные стороны двигают вершины вверх-вниз (сетка Water мелкая, 96 × 96).
@@ -19,6 +19,7 @@ Properties
     Float Refraction = 0.025;       // насколько рябь гнёт дно
     Color Foam = #f4fbff;
     Float FoamWidth = 0.5;          // ширина пены у берега, метры
+    Float Smoothness = 0.95;        // гладкость: насколько вода зеркалит небо и солнце (1 — зеркало, 0 — матовая)
 }
 
 Options
@@ -73,6 +74,6 @@ Surface
     float edge = Fresnel(5);
     Color = lerp(body * (1 - clear * 0.7), Foam, foam);
     Emission = bottom * lerp(Shallow, float3(1, 1, 1), clear) * clear * (1 - edge) * (1 - foam);
-    Roughness = lerp(0.04, 0.7, foam);
+    Roughness = lerp(1 - Smoothness, 0.7, foam);
     Metallic = 0;
 }

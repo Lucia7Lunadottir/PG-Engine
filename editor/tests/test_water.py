@@ -1,26 +1,25 @@
-"""«Создать → Вода» (её 10.12: «попыталась создать шейдер воды — не получилось»): шейдер и материал кладутся в проект,
-вода видна — бирюзовая, а не белая (путь к шейдеру в материале — от корня проекта, иначе материал белый)."""
+"""Вода, встроенная в движок (её 10.12: «попыталась создать шейдер воды — не получилось», «встроить Water Shader в движок»):
+компонент Water, «Создать → Вода» — и вода видна, бирюзовая, с волнами; файлов в проекте не нужно."""
 import json
 from pathlib import Path
 
 from PyQt6.QtGui import QColor, QVector3D
 
-from test_engine import built
+from test_engine import built, wait
 from test_input import live                                      # noqa: F401
 from test_play import pause
 from test_tools import place
 
-from pg_editor.app import starter_files
 
 
-def test_files_are_put_once_and_her_edits_stay(tmp_path):
-    made = starter_files.ensure(tmp_path, "water")
-    assert {p.name for p in made} == {"Water.pgsl", "Water.pgmat"}
-    material = json.loads((tmp_path / "Water/Water.pgmat").read_text())
-    assert (tmp_path / material["Shader"]).exists()                 # путь от корня проекта
-    (tmp_path / "Water/Water.pgsl").write_text("// её вода")
-    assert starter_files.ensure(tmp_path, "water") == []
-    assert (tmp_path / "Water/Water.pgsl").read_text() == "// её вода"
+def _warm(win):
+    """Первые секунды движок собирает шейдеры, кадр ещё не тот: ждём, пока картинка устоится."""
+    clock = win.scene_page.clock
+    clock.set_always(True)
+    wait(lambda: win.viewport.image is not None and QColor(win.viewport.image.pixel(5, 5)).lightness() > 20, 30000)
+    pause(3000)
+    clock.set_always(False)
+    pause(800)
 
 
 @built
@@ -31,14 +30,12 @@ def test_water_is_seen(live):                                    # noqa: F811
     bottom = place(win, "cube", 0, -3, 0)
     win.doc.patch("x", "scene", bottom, ["components", "Transform", "Scale"], [60, 1, 60])
     win.create("water")
-    assert win.doc.data["scene"][win.doc.selection["scene"][-1]]["components"]["MeshRenderer"]["Mesh"] == "Water"
-    assert (Path(win.workspace.project) / "Water/Water.pgsl").exists()
+    assert "Water" in win.doc.data["scene"][win.doc.selection["scene"][-1]]["components"]
+    assert not (Path(win.workspace.project) / "Water").exists()          # встроена в движок: файлов в проекте нет
     win.doc.select("scene", [])
     cam = win.viewport.camera
     cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(20, 0, 20), 30, 35, 12
-    for _ in range(6):
-        win.viewport.refresh()
-        pause(500)
+    _warm(win)
     image = win.viewport.image
     x0, y0 = image.width() // 2, image.height() // 2               # среднее по квадрату: линии сетки редактора тонкие
     pixels = [QColor(image.pixel(x0 + dx, y0 + dy)) for dx in range(-20, 21, 4) for dy in range(-20, 21, 4)]
@@ -64,8 +61,7 @@ def test_always_refresh_moves_water_and_pause_freezes_it(live):  # noqa: F811
     cam = win.viewport.camera
     cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(20, 0, 20), 30, 35, 12
     clock = win.scene_page.clock
-    win.viewport.refresh()
-    pause(1500)
+    _warm(win)
     first, second = _frames(win, 400)
     assert first == second                              # по умолчанию кадры только по правке: вода стоит
     clock.set_always(True)
