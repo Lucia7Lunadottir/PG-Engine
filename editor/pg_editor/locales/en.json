@@ -936,5 +936,7 @@
  "button.bake_nav": "Bake navigation",
  "bake_nav.done": "Navigation baked: {}",
  "bake_nav.failed": "Navigation bake failed:",
- "bake_nav.progress": "Baking navigation…"
+ "bake_nav.progress": "Baking navigation…",
+ "button.rig_setup": "Set up the rig (model bone chains)",
+ "rig.no_model": "Rig: this object and its children have no model (MeshRenderer → Model); bone chains are set up in the model settings"
 }

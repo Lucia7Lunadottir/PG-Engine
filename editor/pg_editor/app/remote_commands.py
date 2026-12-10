@@ -38,6 +38,14 @@ class RemoteCommands(EditCommands, InspectorCommands, TerrainCommands, FileComma
             raise RemoteError(str(error)) from error
         return COMMANDS[name](self, **arguments)
 
+    def pressed(self, name, id):
+        """Кнопка компонента в «Свойствах»: отказ — строкой в «Консоли», а не падением редактора."""
+        try:
+            return self.run(name, {"id": id})
+        except RemoteError as error:
+            log.warning("%s", error)
+            return None
+
     # --- смотреть ---------------------------------------------------------------
     @command
     def status(self):

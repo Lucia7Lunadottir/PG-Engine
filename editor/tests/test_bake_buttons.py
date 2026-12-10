@@ -54,3 +54,30 @@ def test_the_light_button_shows_only_for_baked_light(game):                 # no
     win.doc.patch("x", "scene", probes, ["components", "LightProbes", "Mode"], "Plasma")
     pause(300)
     assert not [b for b in win.inspector.findChildren(QPushButton) if b.text() == str(tr("button.bake_light")) and b.isVisibleTo(win.inspector)]
+
+
+def test_the_rig_card_opens_the_model_rig(game, monkeypatch):        # noqa: F811
+    """Её слова 10.12: «компонент Rig полностью пустой». Теперь в нём кнопка к цепочкам костей модели (своей или у детей)."""
+    win = game
+    win.extensions.windows.widgets = False
+    pony, body = presets.create(win.doc, "empty"), presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", body, ["parent"], pony)
+    win.doc.patch("x", "scene", body, ["components", "MeshRenderer", "Model"], "Models/Pony.glb")
+    win.doc.patch("x", "scene", pony, ["components", "Rig"], {})
+    opened = []
+    monkeypatch.setattr(win.assets, "open_settings", opened.append)
+    win.doc.select("scene", [pony])
+    pause(300)
+    button(win, "button.rig_setup").click()
+    assert [p.name for p in opened] == ["Pony.glb"]
+
+
+def test_a_rig_without_a_model_says_so_in_the_console(game):        # noqa: F811
+    win = game
+    win.extensions.windows.widgets = False
+    pony = presets.create(win.doc, "empty")
+    win.doc.patch("x", "scene", pony, ["components", "Rig"], {})
+    win.doc.select("scene", [pony])
+    pause(300)
+    button(win, "button.rig_setup").click()
+    assert any(str(tr("rig.no_model")) in text for _level, text in win.lines)
