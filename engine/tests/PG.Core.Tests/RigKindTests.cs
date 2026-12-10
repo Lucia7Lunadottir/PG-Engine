@@ -119,6 +119,7 @@ public class RigKindTests
         Assert.Equal("Lrig_LEG_FR_FrontHoof", Names("RightArm")[^1]);         // не «right_hand» на черепе
         Assert.Equal(["Tail01", "Tail02", "Tail03"], Names("Tail"));
         Assert.Equal(["wing_l"], Names("LeftWing"));                          // три крыла рядом — одно, не цепочка
+        Assert.Equal(["wing_r"], Names("RightWing"));                         // и то же самое справа, а не раскрытое
         Assert.Equal("Jaw", Names("Jaw").Single());
         Assert.Equal(RigMap.Pony, map.KindOf(nodes));
     }
