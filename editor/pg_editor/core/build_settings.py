@@ -14,7 +14,12 @@ TITLES = {LINUX: "Linux", WINDOWS: "Windows"}
 SIZES = ((1280, 720), (1280, 800), (1920, 1080), (2560, 1440), (3840, 2160))
 GAME = {"name": "", "company": "", "version": "1.0", "icon": ""}           # одно на все профили: окно «Настройки»
 # профиль сборки; defines — Scripting Defines через «;»
-PROFILE = {"title": "Linux", "target": LINUX, "folder": "", "scenes": [], "defines": "", "fullscreen": True, "width": 1920, "height": 1080, "vsync": True, "background": False, "protect": True}
+PROFILE = {"title": "Linux", "target": LINUX, "folder": "", "scenes": [], "defines": "", "fullscreen": True, "width": 1920, "height": 1080, "vsync": True, "background": False, "protect": True,
+           "graphics": "Vulkan", "strip": True}
+# графический API движка игры (её просьба 10.12): у Linux — только Vulkan; Direct3D собирается и с Linux, а его шейдеры
+# соберутся у игрока при первом запуске (компилятор шейдеров Direct3D есть только в Windows). OpenGL в Stride 4.4 нет.
+GRAPHICS = {LINUX: ("Vulkan",), WINDOWS: ("Vulkan", "Direct3D11", "Direct3D12")}
+ALL_GRAPHICS = ("Vulkan", "Direct3D11", "Direct3D12", "OpenGL")
 DEFAULTS = {**GAME, **PROFILE}
 EDITOR, SYSTEM = "PG_EDITOR", {LINUX: "PG_LINUX", WINDOWS: "PG_WINDOWS"}    # эти Defines движок ставит сам
 # это нужно, чтобы делать игру, а не чтобы играть
@@ -42,6 +47,7 @@ def load_profiles(project):
 def _profile(project, raw):
     values = {k: raw[k] if type(raw.get(k)) is type(v) else v for k, v in PROFILE.items()}
     values["target"] = values["target"] if values["target"] in TARGETS else LINUX
+    values["graphics"] = values["graphics"] if values["graphics"] in GRAPHICS[values["target"]] else "Vulkan"
     values["title"] = (values["title"].strip() if "title" in raw else "") or TITLES[values["target"]]
     values["folder"] = values["folder"] or str(layout.root(project) / "Build")
     values["defines"] = ";".join(defines(values["defines"]))

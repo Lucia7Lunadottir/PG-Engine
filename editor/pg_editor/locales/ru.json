@@ -1108,5 +1108,16 @@
  "field.PressPoint": "Порог нажатия",
  "field.HoldTime": "Держать, с",
  "field.TapTime": "Короткое нажатие, с",
- "field.MultiTapDelay": "Между нажатиями, с"
+ "field.MultiTapDelay": "Между нажатиями, с",
+ "build.graphics": "Графический API",
+ "build.graphics_Vulkan": "Vulkan",
+ "build.graphics_Direct3D11": "Direct3D 11 (FXC)",
+ "build.graphics_Direct3D12": "Direct3D 12 (FXC)",
+ "build.graphics_OpenGL": "OpenGL — нет в Stride 4.4",
+ "build.graphics_hint_Vulkan": "Vulkan: шейдеры собираются заранее, при проверке сборки (у Linux). Работает на Linux, Steam Deck и Windows.",
+ "build.graphics_hint_Direct3D11": "Direct3D 11 — только Windows. Компилятор его шейдеров (FXC) есть только в Windows, поэтому шейдеры соберутся у игрока при первом запуске и сохранятся. DXC в Stride 4.4 не используется.",
+ "build.graphics_hint_Direct3D12": "Direct3D 12 — только Windows. Шейдеры Stride 4.4 собирает тем же FXC, у игрока при первом запуске; DXC в Stride 4.4 не используется.",
+ "build.graphics_hint_OpenGL": "OpenGL в Stride 4.4 убран, собрать его нельзя.",
+ "build.strip": "Вырезать неиспользуемые шейдеры",
+ "build.strip_tip": "В игру едут только варианты шейдеров, которые понадобились сценам при проверке сборки. Выключите — поедут все, что знает редактор."
 }

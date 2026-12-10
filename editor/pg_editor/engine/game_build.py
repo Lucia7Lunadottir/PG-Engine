@@ -51,9 +51,15 @@ class GameBuilder(QObject):
         self.draft = self.place.with_name(f".{self.place.name}.building")        # точка впереди: такую папку заводим только мы
         if not settings.is_ours(self.place):
             return self._end(error="build.foreign")
-        self.player = self.cache / values["target"]
+        self.player = self.cache / self.flavour
         self._tell("engine", 0)
         self._pack_engine()
+
+    @property
+    def flavour(self):
+        """Своя копия движка на каждую пару «система + графический API»: linux-x64, win-x64-direct3d11."""
+        graphics = self.values.get("graphics", "Vulkan")
+        return self.values["target"] if graphics == "Vulkan" else f"{self.values['target']}-{graphics.lower()}"
 
     def stop(self):
         if self.process:
@@ -76,10 +82,10 @@ class GameBuilder(QObject):
 
     # --- движок -----------------------------------------------------------------------
     def _pack_engine(self):
-        self.print, mark = fingerprint(self.engine), self.cache / f"{self.values['target']}.print"
+        self.print, mark = fingerprint(self.engine), self.cache / f"{self.flavour}.print"
         if mark.exists() and mark.read_text() == self.print and self.player.is_dir():
             return self._copy()
-        script = [f'dotnet publish "{self.engine}/src/PG.EditorHost" -c Release -r {self.values["target"]} --self-contained true --artifacts-path "{self.cache}/work" -o "{self.player}" -p:DebugType=none -v quiet --nologo']
+        script = [f'dotnet publish "{self.engine}/src/PG.EditorHost" -c Release -r {self.values["target"]} --self-contained true --artifacts-path "{self.cache}/work" -o "{self.player}" -p:DebugType=none -p:StrideGraphicsApi={self.values.get("graphics", "Vulkan")} -v quiet --nologo']
         if self.values["target"] == settings.WINDOWS:
             script.insert(0, f'sh "{self.engine}/build-native-windows.sh"')
         shutil.rmtree(self.player, ignore_errors=True)
@@ -88,7 +94,7 @@ class GameBuilder(QObject):
     def _engine_done(self, code):
         if code != 0:
             return self._end(error="\n".join(line for line in self.said if "error" in line)[-1500:] or "build.engine_failed")
-        (self.cache / f"{self.values['target']}.print").write_text(self.print)
+        (self.cache / f"{self.flavour}.print").write_text(self.print)
         self._copy()
 
     # --- файлы --------------------------------------------------------------------------
@@ -121,8 +127,15 @@ class GameBuilder(QObject):
         if self.values["target"] != settings.LINUX:
             return self._finish()               # чужую программу здесь не запустить
         self._tell("check", .1)
+        if not self.values.get("strip", True):
+            self._all_shaders()
         known, exact = self._shader_reference()
         self._run(str(self.exe), ["--player", str(self.draft / "Data"), "--check"], self._checked, {"PG_SHADER_EXPECTED": known, "PG_SHADER_EXACT": "1" if exact else ""})
+
+    def _all_shaders(self):
+        """«Вырезать неиспользуемые шейдеры» выключено: в игру едут все, что знает редактор, а не только пройденные проверкой."""
+        for folder in (layout.library(self.project) / "Shaders").glob("linux-*-vulkan"):
+            shutil.copytree(folder, self.draft / "Data" / "Shaders" / folder.name, dirs_exist_ok=True)
 
     def _shader_reference(self):
         """Сколько шейдеров ждать: прошлая сборка этой игры знает точно, кэш редактора — примерно (в нём и шейдеры самого редактора)."""

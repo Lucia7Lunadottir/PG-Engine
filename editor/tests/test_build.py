@@ -104,6 +104,28 @@ def test_window_edits_profiles(game, tmp_path):                  # noqa: F811
     window.close()
 
 
+def test_graphics_api_and_shader_stripping(game, tmp_path):     # noqa: F811
+    """Её просьба 10.12: в профиле сборки — какой графический API и что делать с неиспользуемыми шейдерами."""
+    from pg_editor.engine.game_build import GameBuilder
+    window = game.builds.open()
+    api = lambda name: settings.ALL_GRAPHICS.index(name)          # noqa: E731
+    assert not window.graphics.model().item(api("Direct3D11")).isEnabled()      # у Linux — только Vulkan
+    assert not window.graphics.model().item(api("OpenGL")).isEnabled()          # в Stride 4.4 его нет
+    window.targets.button(settings.TARGETS.index(settings.WINDOWS)).click()
+    assert window.graphics.model().item(api("Direct3D11")).isEnabled()
+    window.graphics.setCurrentIndex(api("Direct3D11"))
+    window.graphics.activated.emit(api("Direct3D11"))
+    window.boxes["strip"].click()
+    saved = settings.load(tmp_path)
+    assert (saved["graphics"], saved["strip"]) == ("Direct3D11", False) and "FXC" in window.graphics_hint.text()
+    builder = GameBuilder()
+    builder.values = saved
+    assert builder.flavour == "win-x64-direct3d11"               # своя копия движка, Vulkan-сборку не трогает
+    window.targets.button(settings.TARGETS.index(settings.LINUX)).click()
+    assert settings.load(tmp_path)["graphics"] == "Vulkan"       # Direct3D на Linux не бывает
+    window.close()
+
+
 def test_game_is_named_in_settings(game, tmp_path):              # noqa: F811
     window = game.builds.open()
     window.settings_wanted.emit()

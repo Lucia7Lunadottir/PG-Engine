@@ -1108,5 +1108,16 @@
  "field.PressPoint": "Default Button Press Point",
  "field.HoldTime": "Default Hold Time",
  "field.TapTime": "Default Tap Time",
- "field.MultiTapDelay": "Multi Tap Delay Time"
+ "field.MultiTapDelay": "Multi Tap Delay Time",
+ "build.graphics": "Graphics API",
+ "build.graphics_Vulkan": "Vulkan",
+ "build.graphics_Direct3D11": "Direct3D 11 (FXC)",
+ "build.graphics_Direct3D12": "Direct3D 12 (FXC)",
+ "build.graphics_OpenGL": "OpenGL — not in Stride 4.4",
+ "build.graphics_hint_Vulkan": "Vulkan: shaders are compiled ahead, while the build is checked (on Linux). Runs on Linux, Steam Deck and Windows.",
+ "build.graphics_hint_Direct3D11": "Direct3D 11 is Windows only. Its shader compiler (FXC) exists only on Windows, so shaders are compiled on the player's computer at first launch and kept. Stride 4.4 does not use DXC.",
+ "build.graphics_hint_Direct3D12": "Direct3D 12 is Windows only. Stride 4.4 compiles its shaders with the same FXC, at first launch on the player's computer; Stride 4.4 does not use DXC.",
+ "build.graphics_hint_OpenGL": "Stride 4.4 removed OpenGL, so it cannot be built.",
+ "build.strip": "Strip unused shaders",
+ "build.strip_tip": "Only shader variants the scenes needed while the build was checked go into the game. Turn off to ship every variant the editor knows."
 }

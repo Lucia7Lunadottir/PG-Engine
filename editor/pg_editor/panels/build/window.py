@@ -4,6 +4,7 @@ from PyQt6.QtWidgets import QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDi
 
 from ...core import build_settings as settings
 from ...kit import call, tr
+from ...widgets.safe_combo import SafeCombo
 from .profile_list import ProfileList
 from .scene_list import SceneList
 from .shader_table import ShaderTable
@@ -24,7 +25,8 @@ class BuildWindow(QDialog):
         self.resize(900, 720)
         self.list, self.about = ProfileList(), QLabel()
         self.folder, self.defines, self.scenes, self.sizes = QLineEdit(), QLineEdit(), SceneList(), QComboBox()
-        self.boxes = {key: QCheckBox() for key in ("fullscreen", "background", "vsync", "protect")}
+        self.boxes = {key: QCheckBox() for key in ("fullscreen", "background", "vsync", "protect", "strip")}
+        self.graphics, self.graphics_hint = SafeCombo(), self._label("", "hint")
         self.bar, self.status, self.shaders = QProgressBar(), QLabel(), ShaderTable()
         outer, columns = QVBoxLayout(self), QHBoxLayout()
         outer.setContentsMargins(20, 18, 20, 18)
@@ -81,10 +83,13 @@ class BuildWindow(QDialog):
             self.sizes.addItem(f"{w} × {h}", (w, h))
         form.setVerticalSpacing(10)
         call(self.defines.setPlaceholderText, tr("build.defines_example"))
-        for key, widget in (("build.defines", self.defines), ("build.folder", place), ("build.size", self.sizes)):
+        for api in settings.ALL_GRAPHICS:
+            call(self.graphics.addItem, tr(f"build.graphics_{api}"), api)
+        for key, widget in (("build.defines", self.defines), ("build.folder", place), ("build.size", self.sizes), ("build.graphics", self.graphics)):
             form.addRow(self._label(key), widget)
         column.addWidget(self._label("build.defines_hint", "hint"))
         column.addLayout(form)
+        column.addWidget(self.graphics_hint)
         for key, box in self.boxes.items():
             call(box.setText, tr(f"build.{key}"))
             call(box.setToolTip, tr(f"build.{key}_tip"))
@@ -127,6 +132,7 @@ class BuildWindow(QDialog):
         self.scenes.edited.connect(self._edited)
         self.targets.idClicked.connect(lambda _n: self._edited())
         self.sizes.activated.connect(lambda _n: self._edited())
+        self.graphics.activated.connect(lambda _n: self._edited())
         for box in self.boxes.values():
             box.clicked.connect(lambda _on: self._edited())
         self.list.chosen.connect(self._choose)
@@ -152,8 +158,17 @@ class BuildWindow(QDialog):
         self.sizes.setCurrentIndex(settings.SIZES.index(size) if size in settings.SIZES else 2)
         for key, box in self.boxes.items():
             box.setChecked(values[key])
+        self._show_graphics(values)
         self.scenes.show_scenes(values["scenes"], self.known)
         self.show_state(False)
+
+    def _show_graphics(self, values):
+        """Какие API можно этой системе: недоступные видны, но серые — с объяснением в подсказке."""
+        allowed = settings.GRAPHICS[values["target"]]
+        for row, api in enumerate(settings.ALL_GRAPHICS):
+            self.graphics.model().item(row).setEnabled(api in allowed)
+        self.graphics.setCurrentIndex(settings.ALL_GRAPHICS.index(values["graphics"]))
+        call(self.graphics_hint.setText, tr(f"build.graphics_hint_{values['graphics']}"))
 
     # --- правки --------------------------------------------------------------------------------
     def _browse(self):
@@ -165,6 +180,10 @@ class BuildWindow(QDialog):
         (w, h), old = self.sizes.currentData(), self.profiles[self.active]
         self.profiles[self.active] = {**old, "folder": self.folder.text().strip() or old["folder"], "defines": ";".join(settings.defines(self.defines.text())), "scenes": self.scenes.chosen(),
                                       "target": settings.TARGETS[self.targets.checkedId()], "width": w, "height": h, **{key: box.isChecked() for key, box in self.boxes.items()}}
+        target = self.profiles[self.active]["target"]
+        api = self.graphics.currentData()
+        self.profiles[self.active]["graphics"] = api if api in settings.GRAPHICS[target] else "Vulkan"
+        self._show_graphics(self.profiles[self.active])
         self.defines.setText(self.profiles[self.active]["defines"])
         self.show_state(False)
         self.changed.emit(self.profiles, self.active)

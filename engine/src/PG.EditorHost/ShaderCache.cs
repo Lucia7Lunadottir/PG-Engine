@@ -9,7 +9,16 @@ namespace PG.EditorHost;
 /// </summary>
 public static class ShaderCache
 {
-    private const string Mount = "/cache", Graphics = "vulkan", Half = ".tmp";
+    private const string Mount = "/cache", Half = ".tmp";
+
+    /// <summary>Под какой API собран движок: у каждого свои готовые шейдеры (SPIR-V у Vulkan, DXBC у Direct3D).</summary>
+#if PG_GRAPHICS_DIRECT3D11
+    private const string Graphics = "direct3d11";
+#elif PG_GRAPHICS_DIRECT3D12
+    private const string Graphics = "direct3d12";
+#else
+    private const string Graphics = "vulkan";
+#endif
 
     public static string Platform => $"{(OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsAndroid() ? "android" : "linux")}-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}-{Graphics}";
 
