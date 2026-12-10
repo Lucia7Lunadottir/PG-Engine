@@ -36,7 +36,7 @@ class AnimationPanel(QWidget):
         column.addLayout(self._bar())
         column.addWidget(self._body(), 1)
         doc.selected.connect(lambda s: s == "scene" and self._selected())
-        doc.changed.connect(lambda s, ids: s == "clips" and self.clip in ids and self.refresh())
+        doc.changed.connect(lambda s, ids: s == "clips" and self.clip in ids and self._clip_changed())
         doc.loaded.connect(self._selected)
         self.refresh()
 
@@ -95,7 +95,7 @@ class AnimationPanel(QWidget):
         self.targets.edited.connect(self._edited)
         self.lane.scrubbed.connect(self.seek)
         self.lane.key_moved.connect(lambda row, old, new: (self.edit.move_key(row, old, new), self.seek(new)))
-        self.lane.key_removed.connect(lambda row, time: (self.edit.remove_key(row, time), self._show()))
+        self.lane.key_removed.connect(lambda row, time: self.edit.remove_key(row, time))
         self.lane.row_picked.connect(lambda row: self._pick(self.edit.target_of(row)))
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -111,6 +111,11 @@ class AnimationPanel(QWidget):
         split.setSizes([260, 700])
         split.setStretchFactor(1, 1)
         return split
+
+    def _clip_changed(self):
+        """Клип изменился — правкой или Ctrl+Z: окно и поза в «Сцене» — по нему (её 10.12: отмена «не работала», поза не менялась)."""
+        self.refresh()
+        self._show()
 
     # --- какой клип и чей --------------------------------------------------------------------
     @property
@@ -267,7 +272,6 @@ class AnimationPanel(QWidget):
                 self.edit.set_value(self.target, self.time, self._current())
             else:
                 self.edit.add_key(self.target, self.time, self.doc.data["scene"][self.item]["components"]["Transform"])
-            self._show()
 
     def _ask_event(self):
         name, ok = QInputDialog.getText(self, tr("anim.add_event"), tr("anim.event_name"))
@@ -275,5 +279,4 @@ class AnimationPanel(QWidget):
             self.edit.set_value(("Event", name.strip()), self.time, 0.0)       # в этот момент движок позовёт OnAnimationEvent
 
     def _edited(self, value):
-        self.edit.set_value(self.target, self.time, value)
-        self._show()
+        self.edit.set_value(self.target, self.time, value)          # позу покажет _clip_changed

@@ -5,7 +5,7 @@
 import re
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QValidator
+from PyQt6.QtGui import QKeySequence, QValidator
 from PyQt6.QtWidgets import QDoubleSpinBox, QLabel, QSpinBox
 
 PIXELS_PER_STEP = 4
@@ -51,6 +51,14 @@ class _Number:
     def focusInEvent(self, e):
         super().focusInEvent(e)
         self.selectAll()                        # щёлкнули — можно сразу печатать новое число
+
+    def event(self, e):
+        """Ctrl+Z и Ctrl+Shift+Z — отмена редактора, а не набранных в поле цифр (её 10.12: «Ctrl-Z не работает в анимации»:
+        число в поле окна «Анимация» после правки остаётся в фокусе и забирало Ctrl+Z себе)."""
+        if e.type() == e.Type.ShortcutOverride and (e.matches(QKeySequence.StandardKey.Undo) or e.matches(QKeySequence.StandardKey.Redo)):
+            e.ignore()
+            return True
+        return super().event(e)
 
 
 class FloatBox(_Number, QDoubleSpinBox):

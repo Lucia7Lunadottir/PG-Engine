@@ -68,3 +68,35 @@ def test_bones_wait_for_the_animation_window(live, tmp_path, pole):      # noqa:
     win.hierarchy.bone_chosen.emit(skeleton.joints()[0]["name"])      # выбрали в «Иерархии» — видны и так
     assert skeleton.shown_for(win.doc.selection["scene"])
     win.docks["animation"].show()                                # раскладку окон помнят настройки: вернуть как было
+
+
+@built
+@blender
+def test_auto_ik_turns_the_parents(live, tmp_path):                  # noqa: F811
+    """Её 10.12: «Auto IK как в Blender»: «Двигать» с галочкой тянет кость, а поворачиваются её родители — ключи Turn им."""
+    import subprocess
+    from test_animation import SCRIPT
+    two = SCRIPT.replace("bpy.ops.object.armature_add(); rig = bpy.context.object",
+                         "bpy.ops.object.armature_add(); rig = bpy.context.object\nbpy.ops.object.mode_set(mode='EDIT')\n"
+                         "tip = rig.data.edit_bones.new('Tip'); tip.head = (0, 0, 1); tip.tail = (0, 0, 2); tip.parent = rig.data.edit_bones[0]\n"
+                         "bpy.ops.object.mode_set(mode='OBJECT')")
+    path = tmp_path / "Two.glb"
+    subprocess.run(["blender", "--background", "--factory-startup", "--python-expr", two % str(path)], check=True, capture_output=True, timeout=60)
+    win = live
+    _model(win, tmp_path, path)
+    skeleton, vp = win.bones.skeleton, win.viewport
+    assert "Tip" in skeleton.names()
+    skeleton.choose("Tip")
+    vp.use("move")
+    vp.tool.values["AutoIK"] = True
+    tool = vp.tool
+    arrow = next(h for h in tool.all_handles() if h.name == "x")
+    a, b = arrow.lines[0][1], arrow.lines[0][1] + (arrow.lines[0][1] - arrow.lines[0][0]) * 2
+    tool.press(a, False)
+    for k in range(1, 6):
+        tool.move(a + (b - a) * (k / 5))
+    tool.release(b)
+    root = next(j["name"] for j in skeleton.joints() if j["name"] != "Tip")
+    wait(lambda: win.animation.own and ac.find(win.animation.own, "Turn", root), 10000)
+    assert not ac.find(win.animation.own, "Place", "Tip")            # сама кость не сдвинута — её довернул родитель
+    assert max(abs(v) for v in ac.find(win.animation.own, "Turn", root)["keys"][0][1]) > 5

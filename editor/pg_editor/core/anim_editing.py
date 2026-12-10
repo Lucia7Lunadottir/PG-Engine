@@ -18,10 +18,19 @@ class ClipEditing:
         if self.clip:
             self._write({**self.clip, **values}, ("anim", *values))
 
-    def set_value(self, target, time, value):
-        """Покрутили число — в этом месте времени появился или изменился ключ."""
+    def set_value(self, target, time, value, merge=None):
+        """Покрутили число — в этом месте времени появился или изменился ключ. merge — правки с тем же знаком склеиваются
+        в одну отмену; по умолчанию — все правки этого ключа подряд, у гизмо кости — одно перетаскивание."""
         if self.clip and target:
-            self._write(ac.set_key(self.clip, *target, time, value), ("key", target, round(time, 3)))
+            self._write(ac.set_key(self.clip, *target, time, value), merge or ("key", target, round(time, 3)))
+
+    def set_values(self, values, time, merge):
+        """Несколько ключей разом — одна правка (Auto IK поворачивает всю цепочку). values — [(цель, значение)]."""
+        clip = self.clip
+        if clip and values:
+            for target, value in values:
+                clip = ac.set_key(clip, *target, time, value)
+            self._write(clip, merge)
 
     def add_key(self, target, time, place):
         """Запомнить выбранную кость или то, как объект стоит сейчас в сцене (place — его Transform)."""

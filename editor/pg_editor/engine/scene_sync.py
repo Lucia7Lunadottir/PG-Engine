@@ -19,7 +19,7 @@ def whole(doc, project):
 class SceneSync(EngineProcess):
     def __init__(self, doc, project=None, host=HOST, program="dotnet", arguments=()):
         super().__init__(host, program, arguments)
-        self.doc, self.project, self.pending = doc, project, set()
+        self.doc, self.project, self.pending, self.clips = doc, project, set(), set()
         doc.changed.connect(self._changed)
         doc.loaded.connect(self._reset)
 
@@ -38,8 +38,21 @@ class SceneSync(EngineProcess):
         self.pending.clear()
         self.send(type="reset", **whole(self.doc, self.project), **({"project": self.project} if self.project else {}))
 
+    def send(self, **message):
+        """Правки клипа копятся (клип в 400 КБ на каждое движение мыши отправлять незачем), но уходят раньше любого
+        другого сообщения: просьба показать позу или кости всегда видит свежий клип."""
+        if self.clips and message.get("type") != "clips":
+            self._send_clips()
+        super().send(**message)
+
+    def _send_clips(self):
+        if self.clips and self.alive:
+            ids, self.clips = self.clips, set()
+            self.send(type="clips", clips={i: v for i in ids if (v := self.doc.data["clips"].get(i))})
+
     def flush(self):
-        """Отправить накопленные правки сцены."""
+        """Отправить накопленные правки сцены и клипов."""
+        self._send_clips()
         if self.pending and self.alive:
             ids, self.pending = self.pending, set()
             scene = self.doc.data["scene"]
@@ -70,7 +83,7 @@ class SceneSync(EngineProcess):
         elif section == "controllers":
             self.send(type="controllers", controllers={i: v for i, v in items.items() if v})
         elif section == "clips":
-            self.send(type="clips", clips={i: v for i, v in items.items() if v})
+            self.clips |= ids               # тоже перед кадром: клип в 400 КБ на каждое движение гизмо отправлять незачем
         elif section == "mixer":
             self.send(type="mixer", groups=audio_mixer.as_list(self.doc.data["mixer"]))
         elif section == "shader":

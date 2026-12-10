@@ -35,6 +35,7 @@ class EngineProcess(QObject):
     clip = pyqtSignal(dict)     # что за клип: длина, дорожки
     skeleton = pyqtSignal(dict) # кости выделенной модели в позе клипа: для «Сцены» и «Иерархии»
     bone_key = pyqtSignal(dict) # гизмо повернуло или сдвинуло кость: какой ключ записать
+    bone_keys = pyqtSignal(dict) # Auto IK: повороты всей цепочки
     model = pyqtSignal(dict)    # размеры прочитанной модели
     error = pyqtSignal(dict)    # ошибка в коде игры
 
@@ -125,7 +126,7 @@ class EngineProcess(QObject):
             except ValueError:
                 continue
             handler = {"ready": self._on_ready, "frame": self._on_frame, "error": self.error.emit,
-                       "model": self.model.emit, "clip": self.clip.emit, "skeleton": self.skeleton.emit, "bone_key": self.bone_key.emit, "animator": self.animator.emit,
+                       "model": self.model.emit, "clip": self.clip.emit, "skeleton": self.skeleton.emit, "bone_key": self.bone_key.emit, "bone_keys": self.bone_keys.emit, "animator": self.animator.emit,
                        "controls": self.controls.emit, "bake": self.bake.emit, "bake_nav": self.bake_nav.emit, "levels": self.levels.emit, "again": self.again.emit, "quit": self.quit.emit, "cursor": self.cursor.emit, "profile": self.profile.emit}.get(message.get("type"))
             if handler:
                 handler(message)

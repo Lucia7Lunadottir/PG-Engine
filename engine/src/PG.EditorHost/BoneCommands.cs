@@ -19,15 +19,30 @@ public sealed class BoneCommands(AssetLibrary assets, SceneView view, Messages m
         commands.On("skeleton", m => Skeleton(new ComponentReader(m)));
         commands.On("bone_turn", m => Key(new ComponentReader(m), "Turn"));
         commands.On("bone_move", m => Key(new ComponentReader(m), "Place"));
+        commands.On("bone_reach", m => Reach(new ComponentReader(m)));
     }
 
-    private BoneLook[]? Look(ComponentReader request)
+    private (Rig Rig, Clip? Clip, int Frame, Matrix4x4 Place)? Pose(ComponentReader request)
     {
         if (view.Find(request.Text("id", ""))?.Get<BatchedModel>() is not { } model) return null;
         var clip = assets.Clip(request.Text("clip", ""));
         int frame = clip is null ? 0 : (int)MathF.Round(Math.Clamp(request.Float("time", 0) / clip.Length, 0, 1) * (clip.Frames - 1));
         model.Entity.Transform.UpdateWorldMatrix();
-        return model.Pose.Bank.Rig.Look(clip, frame, model.Entity.Transform.WorldMatrix.ToNumerics());
+        return (model.Pose.Bank.Rig, clip, frame, model.Entity.Transform.WorldMatrix.ToNumerics());
+    }
+
+    private BoneLook[]? Look(ComponentReader request) => Pose(request) is { } p ? p.Rig.Look(p.Clip, p.Frame, p.Place) : null;
+
+    /// <summary>Auto IK: кость тянут к точке, поворачиваются её родители (<see cref="Rig.Reach"/>) — ключ Turn каждому.</summary>
+    private void Reach(ComponentReader request)
+    {
+        if (Pose(request) is not { } p) return;
+        var turns = p.Rig.Reach(p.Clip, p.Frame, p.Place, request.Text("bone", ""), request.Vector("target", Vector3.Zero), (int)request.Float("chain", 2));
+        messages.Send(new
+        {
+            type = "bone_keys", id = request.Text("id", ""), gesture = request.Text("gesture", ""),
+            keys = turns.Select(t => new { bone = t.Name, value = new[] { t.Turn.X, t.Turn.Y, t.Turn.Z } }),
+        });
     }
 
     private void Skeleton(ComponentReader request)

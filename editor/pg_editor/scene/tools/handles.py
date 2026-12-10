@@ -8,6 +8,7 @@ from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QColor, QPen, QQuaternion, QVector3D
 
 from ...core import picking, scene_ops, shapes, transforms as tf
+from ...core.schema import Field
 from ..drawers import circle
 from .base import Tool
 from .placers import PLACERS, UP
@@ -69,6 +70,9 @@ class HandleTool(Tool):
 
     BONE_KIND = None                # что гизмо делает с костью: "Turn" — вращать, "Place" — двигать; None — с костями не работает
 
+    def bone_kind(self):
+        return self.BONE_KIND
+
     def bone_change(self, start, now):
         """Что сделали с костью: {"axis", "angle"} или {"shift"}; None — ничего."""
         return None
@@ -90,7 +94,7 @@ class HandleTool(Tool):
         return self.ctx.space.axes(self.ctx.scene, self.ids()[-1])
 
     def _bone(self):
-        return self.ctx.bone() if self.BONE_KIND else None
+        return self.ctx.bone() if self.bone_kind() else None
 
     def length(self):
         return max(.3, (self.pivot() - self.ctx.camera.position()).length() * .14)
@@ -111,7 +115,7 @@ class HandleTool(Tool):
         self.start, self.merge = pos, (self.name, next(_gesture))
         if (bone := self._bone()) is not None:          # кость: ключ запишет окно «Анимация», объект стоит
             self.before, self.center, self.reach, self.axes = {}, self.pivot(), self.length(), self.directions()
-            return bone.begin(self.BONE_KIND)
+            return bone.begin(self.bone_kind())
         self.before = {i: self.ctx.scene[i] for i in self.ids()}
         self.center, self.reach = self.pivot(), self.length()
         self.axes = self.directions()           # запоминаем: при вращении свои оси поедут вместе с объектом
@@ -122,7 +126,7 @@ class HandleTool(Tool):
             return self.selector.move(pos)
         if (bone := self._bone()) is not None:
             if (change := self.bone_change(self.start, pos)) is not None:
-                bone.drag(self.BONE_KIND, change)
+                bone.drag(self.bone_kind(), change)
             return
         changes = {i: self.changed(item, self.start, pos) for i, item in self.before.items() if i in self.ctx.scene}
         self.ctx.doc.edit("edit.move", "scene", {i: v for i, v in changes.items() if v}, self.merge)
@@ -165,6 +169,11 @@ class MoveTool(HandleTool):
     name, shortcut = "move", "W"
     GAP = .25
     BONE_KIND = "Place"
+    # Auto IK, как в Blender (её 10.12): тянешь кость — поворачиваются Chain её родителей, а не сдвигается она сама
+    options = (Field("AutoIK", "bool", False), Field("Chain", "int", 2, min=1, max=12))
+
+    def bone_kind(self):
+        return "Reach" if self.values.get("AutoIK") else "Place"
 
     def bone_change(self, start, now):
         """Сдвиг кости в мире: вдоль стрелки или по плоскости (белый крестик у кости не работает — непонятно, куда)."""

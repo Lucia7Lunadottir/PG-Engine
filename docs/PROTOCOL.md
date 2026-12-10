@@ -24,6 +24,8 @@
 | редактор | `{"type":"bone_turn","id","clip","time","bone","start","axis","angle","gesture"}` | гизмо повернуло кость вокруг оси мира axis на angle° от начала жеста; start — Turn тогда |
 | редактор | `{"type":"bone_move","id","clip","time","bone","start","shift","gesture"}` | гизмо сдвинуло кость на shift в мире; start — Place тогда |
 | движок | `{"type":"bone_key","id","kind","bone","value","gesture"}` | какой ключ записать: kind — Turn (градусы) или Place |
+| редактор | `{"type":"bone_reach","id","clip","time","bone","target","chain","gesture"}` | Auto IK: дотянуть кость до точки target, поворачивая chain её родителей |
+| движок | `{"type":"bone_keys","id","keys":[{"bone","value"}],"gesture"}` | Turn (градусы) каждой кости цепочки |
 
 Запуск: `PG.EditorHost <кадр>` — сцена редактора; `PG.EditorHost <кадр> --play Game.dll` — игра
 (отдельный процесс, камера из сцены, в `frame` нужны только размеры); `--describe Game.dll` —

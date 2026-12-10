@@ -3,7 +3,8 @@
 Выделили модель — движок присылает её скелет в позе клипа окна «Анимация» (scene/skeleton.py рисует его, «Иерархия» —
 ветку «Скелет»). Выбрали кость щелчком в «Сцене» или в «Иерархии» — окно «Анимация» показывает её поворот. Тянут гизмо
 «Вращать» или «Двигать» — движок считает, какой поворот (Turn) или сдвиг (Place) кости записать, и ключ встаёт в открытый
-клип в текущий момент, как запись в Unity. Своего клипа нет — откроется .pganim из Idle или новый."""
+клип в текущий момент, как запись в Unity. С галочкой Auto IK у «Двигать» кость тянется к мыши, а поворачиваются её
+родители (Turn каждого, движок — Rig.Reach), как Auto IK в Blender. Своего клипа нет — откроется .pganim из Idle или новый."""
 from PyQt6.QtCore import QObject, QTimer
 
 from ..core import anim_clip as ac
@@ -15,6 +16,7 @@ class BoneActions(QObject):
         super().__init__(window)
         self.window, self.doc, self.panel, self.engine = window, window.doc, window.animation, window.engine
         self.skeleton, self.start, self.ready, self.tries = Skeleton(), {}, False, 0
+        self.waiting, self.asking = None, False             # перетаскивание кости: следующая просьба и ждём ли ответа
         self.retry = QTimer(self)               # свой таймер: закрыли окно — он уходит вместе с ним
         self.retry.setSingleShot(True)
         self.retry.setInterval(400)
@@ -33,6 +35,7 @@ class BoneActions(QObject):
             self.engine.skeleton.connect(self._shown)
             self.engine.ready.connect(self._posed)
             self.engine.bone_key.connect(self._keyed)
+            self.engine.bone_keys.connect(self._chain_keyed)
 
     def _chosen(self, name):
         self.skeleton.choose(name or None)
@@ -67,6 +70,7 @@ class BoneActions(QObject):
 
     def ask(self):
         if self.engine and self.skeleton.entity:
+            self.engine.flush()                     # сначала правки клипа: кости — в его новой позе
             self.engine.send(type="skeleton", id=self.skeleton.entity, clip=self._clip(), time=self.panel.time)
             self._again()
 
@@ -94,20 +98,42 @@ class BoneActions(QObject):
         item = self.doc.data["scene"].get(self.skeleton.entity)
         clip = self.window.clips.own_clip(item, bones=True) if item else None
         self.ready = bool(clip) and self.panel.item == self.skeleton.entity
-        if self.ready:
+        if self.ready and kind == "Reach":                  # Auto IK: тянем саму кость — от того места, где она была
+            at = self.skeleton.at(self.skeleton.bone)
+            self.start = {kind: [at.x(), at.y(), at.z()]}
+        elif self.ready:
             self.start = {kind: ac.sample(clip, kind, self.skeleton.bone, self.panel.time) if ac.find(clip, kind, self.skeleton.bone) else ac.rest(kind)}
 
     def _dragged(self, kind, change, gesture):
+        """Мышь двигается чаще, чем движок отвечает: в пути одна просьба, а пока ждём — только самая свежая (без лагов)."""
         if self.ready and self.engine and kind in self.start:
-            self.engine.flush()
-            self.engine.send(type="bone_turn" if kind == "Turn" else "bone_move", id=self.skeleton.entity, clip=self.panel.clip,
-                             time=self.panel.time, bone=self.skeleton.bone, start=self.start[kind], gesture=gesture, **change)
+            self.waiting = (kind, change, gesture)
+            if not self.asking:
+                self._send()
+
+    def _send(self):
+        if self.waiting is None:
+            self.asking = False
+            return
+        (kind, change, gesture), self.waiting, self.asking = self.waiting, None, True
+        self.engine.flush()
+        common = {"id": self.skeleton.entity, "clip": self.panel.clip, "time": self.panel.time, "bone": self.skeleton.bone, "gesture": gesture}
+        if kind == "Reach":
+            target = [a + b for a, b in zip(self.start[kind], change["shift"])]
+            return self.engine.send(type="bone_reach", target=target, chain=self.window.viewport.tools["move"].values.get("Chain", 2), **common)
+        self.engine.send(type="bone_turn" if kind == "Turn" else "bone_move", start=self.start[kind], **change, **common)
 
     def _keyed(self, message):
-        """Ответ движка: какой ключ записать. Жест тот же — одна отмена на всё перетаскивание."""
+        """Ответ движка: какой ключ записать (позу покажет окно «Анимация» само). Жест тот же — одна отмена на перетаскивание."""
         if self.ready and message.get("id") == self.skeleton.entity and self.panel.own:
             target = (message["kind"], message["bone"])
-            self.panel.edit.set_value(target, self.panel.time, [round(v, 4) for v in message["value"]])
             self.panel.target = target
-            self.panel.refresh()
-            self.panel.seek(self.panel.time)            # показать новую позу
+            self.panel.edit.set_value(target, self.panel.time, [round(v, 4) for v in message["value"]], ("bone", message.get("gesture", "")))
+        self._send()                                    # ответ пришёл — можно следующую
+
+    def _chain_keyed(self, message):
+        """Auto IK: повороты всей цепочки — одной правкой."""
+        if self.ready and message.get("id") == self.skeleton.entity and self.panel.own:
+            values = [(("Turn", k["bone"]), [round(v, 4) for v in k["value"]]) for k in message.get("keys", [])]
+            self.panel.edit.set_values(values, self.panel.time, ("bone", message.get("gesture", "")))
+        self._send()

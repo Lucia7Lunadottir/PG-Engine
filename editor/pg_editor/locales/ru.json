@@ -1232,5 +1232,7 @@
  "launcher.template_3d": "3D",
  "launcher.template_3d_about": "Земля, небо, свет, камера и пони — можно сразу ходить.",
  "launcher.template_empty": "Пустой",
- "launcher.template_empty_about": "Только небо, свет и камера."
+ "launcher.template_empty_about": "Только небо, свет и камера.",
+ "option.AutoIK": "Auto IK (кости)",
+ "option.Chain": "Цепочка"
 }

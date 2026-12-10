@@ -95,8 +95,9 @@ public sealed class EditorView(GraphicsDevice device, Scene scene, SceneView vie
         int frame = (int)MathF.Round(Math.Clamp(request.Float("time", 0) / clip.Length, 0, 1) * (clip.Frames - 1));
         if (model is not null)
         {
-            model.Pose.Bank.Preview(clip, frame);
-            model.Pose.Show(PoseBank.PreviewFrame);
+            // поза — тем же маленьким буфером, что и поза, посчитанная процессором: раньше каждый показ заново отправлял
+            // видеокарте все запечённые клипы модели (мегабайты на каждый тик проигрывания и движение гизмо — её «лаги» 10.12)
+            model.Pose.ShowMixed(model.Pose.Bank.Rig.Bake(clip, frame));
             model.ShowShapes(clip.Shapes.Select(s => (Shape: IndexOf(model.File.Shapes, s.Key), s.Value)).Where(s => s.Shape >= 0).ToList(), (float)frame / (clip.Frames - 1));
         }
         fields.Apply(id, clip, (float)frame / (clip.Frames - 1));

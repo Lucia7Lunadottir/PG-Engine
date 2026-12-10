@@ -319,3 +319,20 @@ def test_bone_tracks_have_their_own_rows():
     assert row_title({"kind": "BonePosition", "target": "Armature/Hips"}) == "Hips · Место"
     stepped = [[0, [0, 0, 0], {"in": [0, 0, 0], "out": [5, 5, 5], "step": True}], [1, [1, 1, 1]]]
     assert ac.curve(stepped, 0, .5) == [0, 0, 0]                 # ступенька из .anim: наклон не мешает
+
+
+def test_ctrl_z_in_a_number_field_undoes_the_key_and_shows_the_pose(door):
+    """Её 10.12: «Ctrl-Z не работает в анимации»: число в поле оставалось в фокусе и забирало Ctrl+Z себе,
+    а отмена не показывала позу заново."""
+    from PyQt6.QtWidgets import QAbstractSpinBox, QApplication
+    panel = door.animation
+    door.show()
+    panel._pick(("Turn", "Head"))
+    panel.targets.vector.edited.emit([0, 30, 0])
+    previews = []
+    panel.preview.connect(lambda *a: previews.append(a))
+    box = panel.targets.vector.findChildren(QAbstractSpinBox)[0]
+    box.setFocus()
+    QApplication.processEvents()
+    QTest.keyClick(box, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    assert not ac.find(panel.own, "Turn", "Head") and previews

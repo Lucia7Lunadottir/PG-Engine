@@ -14,7 +14,22 @@ public sealed partial class Rig
     /// <summary>Все узлы в кадре frame клипа (null — обычная поза). place — где стоит модель.</summary>
     public BoneLook[] Look(Clip? clip, int frame, Matrix4x4 place)
     {
-        var bound = clip is null ? [] : Known(clip);
+        var (plain, posed) = Posed(clip, frame);
+        var world = Worlds(posed);
+        return [.. nodes.Select((n, i) => new BoneLook(n.Name, n.Parent, n.Joint, world[i] * place, (n.Parent < 0 ? adjust : world[n.Parent]) * place,
+            plain[i].Rotation, plain[i].Position))];
+    }
+}
+
+public sealed partial class Rig
+{
+    /// <summary>
+    /// Поза клипа в кадре: без своих Turn и Place (plain) и с ними (posed). Без кэша привязок: клип в окне «Анимация» —
+    /// новый на каждую правку, кэш копил бы их все.
+    /// </summary>
+    private (Local[] Plain, Local[] Posed) Posed(Clip? clip, int frame)
+    {
+        var bound = clip is null ? [] : Bind(clip);
         frame = clip is null ? 0 : Math.Clamp(frame, 0, clip.Frames - 1);
         var plain = RestLocals();
         foreach (var (node, track, rotations) in bound)
@@ -23,10 +38,41 @@ public sealed partial class Rig
             if (track.Positions is { } p) plain[node].Position = p[frame];
             if (track.Scales is { } s) plain[node].Scale = s[frame];
         }
-        var world = Worlds(clip is null ? plain : Locals(bound, frame));
-        return [.. nodes.Select((n, i) => new BoneLook(n.Name, n.Parent, n.Joint, world[i] * place, (n.Parent < 0 ? adjust : world[n.Parent]) * place,
-            plain[i].Rotation, plain[i].Position))];
+        return (plain, clip is null ? (Local[])plain.Clone() : Locals(bound, frame));
     }
+
+    /// <summary>
+    /// Auto IK, как в Blender (её 10.12): кость тянут к точке target (мир сцены), а поворачиваются её родители — chain костей
+    /// вверх по скелету, сама кость остаётся повёрнутой как была. Решается CCD: по очереди от ближнего родителя к дальнему
+    /// каждый поворачивается так, чтобы кость смотрела на цель, несколько кругов. Ответ — новые Turn (градусы) каждого.
+    /// </summary>
+    public (string Name, Vector3 Turn)[] Reach(Clip? clip, int frame, Matrix4x4 place, string bone, Vector3 target, int chain)
+    {
+        int end = Find(bone);
+        if (end < 0) return [];
+        var (plain, posed) = Posed(clip, frame);
+        var before = posed.Select(l => l.Rotation).ToArray();
+        var joints = new List<int>();
+        for (int n = nodes[end].Parent; n >= 0 && joints.Count < Math.Max(1, chain); n = nodes[n].Parent)
+            if (nodes[n].Joint) joints.Add(n);
+        for (int round = 0; round < 16; round++)
+        {
+            foreach (var j in joints)
+            {
+                var world = Worlds(posed);
+                Vector3 effector = Vector3.Transform(Vector3.Zero, world[end] * place), pivot = Vector3.Transform(Vector3.Zero, world[j] * place);
+                var spin = Rotations.Between(effector - pivot, target - pivot);
+                var parent = RotationOf((nodes[j].Parent < 0 ? adjust : world[nodes[j].Parent]) * place);
+                posed[j].Rotation = Quaternion.Normalize(Quaternion.Inverse(parent) * spin * parent * posed[j].Rotation);
+            }
+            if (Vector3.Distance(Vector3.Transform(Vector3.Zero, Worlds(posed)[end] * place), target) < 1e-4f) break;
+        }
+        return [.. joints.Select(j => (nodes[j].Name, Angles.Near(Angles.Of(Quaternion.Inverse(plain[j].Rotation) * posed[j].Rotation),
+            Angles.Of(Quaternion.Inverse(plain[j].Rotation) * before[j]))))];
+    }
+
+    private static Quaternion RotationOf(Matrix4x4 m) =>
+        Matrix4x4.Decompose(m, out _, out var rotation, out _) ? Quaternion.Normalize(rotation) : Quaternion.Identity;
 }
 
 /// <summary>

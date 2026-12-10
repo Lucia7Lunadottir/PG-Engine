@@ -1232,5 +1232,7 @@
  "launcher.template_3d": "3D",
  "launcher.template_3d_about": "Ground, sky, light, camera and a pony — ready to walk.",
  "launcher.template_empty": "Empty",
- "launcher.template_empty_about": "Only sky, light and camera."
+ "launcher.template_empty_about": "Only sky, light and camera.",
+ "option.AutoIK": "Auto IK (bones)",
+ "option.Chain": "Chain"
 }

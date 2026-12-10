@@ -341,6 +341,25 @@ public sealed class AnimationTests
         Assert.True(Vector3.Distance(moved.World.Translation, tip.World.Translation + shift) < 1e-3f);
     }
 
+    /// <summary>Auto IK: кончик тянут в точку — корень поворачивается так, что кончик там; без клипа и поверх клипа.</summary>
+    [Fact]
+    public void ReachTurnsParentsSoTheBoneGetsThere()
+    {
+        var rig = MakeRig();
+        var place = Matrix4x4.CreateTranslation(1, 0, 2);
+        var tip = rig.Look(null, 0, place)[2];
+        var root = rig.Look(null, 0, place)[1];
+        var length = Vector3.Distance(tip.World.Translation, root.World.Translation);
+        var target = root.World.Translation + Vector3.Normalize(new Vector3(1, 1, 0)) * length;      // достижимо
+        var turns = rig.Reach(null, 0, place, "Tip", target, 1);
+        Assert.Equal("Root", Assert.Single(turns).Name);
+        var t = turns[0].Turn;
+        using var json = System.Text.Json.JsonDocument.Parse(System.FormattableString.Invariant(
+            $$"""{"length": 1, "tracks": [{"kind": "Turn", "target": "Root", "keys": [[0, [{{t.X}}, {{t.Y}}, {{t.Z}}]]]}]}"""));
+        var after = rig.Look(PgClip.Read("x", json.RootElement), 0, place)[2];
+        Assert.True(Vector3.Distance(after.World.Translation, target) < 1e-2f, after.World.Translation.ToString());
+    }
+
     [Fact]
     public void ClipOfOtherSkeletonDoesNotMatch() =>
         Assert.Equal(0, MakeRig().Matches(new Clip("x", 1, true, [new("Dragon/Wing") { Rotations = [Quaternion.Identity] }])));

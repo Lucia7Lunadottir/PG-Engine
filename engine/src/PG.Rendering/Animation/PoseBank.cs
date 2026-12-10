@@ -20,22 +20,10 @@ public sealed class PoseBank : IDisposable
         this.device = device;
         this.rig = rig;
         Append(rig.Rest());
-        Append(rig.Rest());     // кадр 1 — для просмотра в окне «Анимация»
+        Append(rig.Rest());     // и кадр 1: видеокарта смешивает кадр с соседним, у исходной позы сосед — она же
     }
-
-    public const int PreviewFrame = 1;
 
     public IEnumerable<string> Joints => rig.Joints;
-
-    /// <summary>Записать в кадр просмотра позу клипа.</summary>
-    public void Preview(Clip clip, int frame)
-    {
-        int start = rows.Count;
-        Append(rig.Bake(clip, frame));
-        for (int i = 0; i < Bones * 3; i++) rows[PreviewFrame * Bones * 3 + i] = rows[start + i];
-        rows.RemoveRange(start, rows.Count - start);
-        Freed.Swap(ref buffer, null);
-    }
 
     public void Dispose()
     {
