@@ -58,6 +58,10 @@ public sealed class World : IDisposable
     /// <summary>Куда смотрит виртуальная камера, в радианах вокруг вертикали: герой идёт относительно неё. null — снимает своя камера героя.</summary>
     public float? ViewYaw { get; set; }
 
+    /// <summary>Откуда и как смотрит камера кадра и какой ширины кадр к высоте: для луча из курсора (Pointer.Ray). Ставит движок.</summary>
+    public PG.Cameras.CameraPose? View { get; set; }
+    public float ViewAspect { get; set; } = 16 / 9f;
+
     public IPhysics? Physics { get; set; }
 
     public IAudio? Sound { get; set; }
@@ -115,6 +119,13 @@ public sealed class World : IDisposable
     private const int MostCalls = 10_000;       // события зовут друг друга по кругу — лучше сказать об ошибке, чем зависнуть
 
     public void Call(EventCall call) => happened.Enqueue((call, null));
+
+    /// <summary>Позвать у объекта метод method всех его компонентов, у кого он есть (OnTurnStart у логики и скриптов). В конце кадра.</summary>
+    internal void CallAll(Entity entity, string method)
+    {
+        foreach (var call in calls.Values)
+            if (call.Method == method) Call(new EventCall(new ObjectLink(entity), $"{call.Component}.{method}", default));
+    }
 
     /// <summary>Кто какой интерфейс реализует (GameCode.Interfaces).</summary>
     internal IReadOnlyDictionary<string, List<(string Component, Func<Entity, bool> Has)>> Interfaces { get; } =

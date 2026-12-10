@@ -167,6 +167,13 @@ class LogicGraph:
                     + self.chain(node, "Completed", depth, seen))
         if kind == "Sequence":
             return self.chain(node, "First", depth, seen) + self.chain(node, "Then", depth, seen)
+        if branch := self.spec(node).get("branch"):     # действие с ответом «получилось?» (SpendAction): ветвится, как Branch
+            else_ = self.chain(node, "False", depth + 1, seen)
+            return ([f"{pad}if ({self.fill(branch, node)})", f"{pad}{{", *self.chain(node, "True", depth + 1, seen), f"{pad}}}"]
+                    + ([f"{pad}else", f"{pad}{{", *else_, f"{pad}}}"] if else_ else []))
+        if kind == "Walk":                              # дошёл — продолжение, как после Delay (свой метод, его зовёт Grid.Walk)
+            self.later.append(node)
+            return [f'{pad}Grid.Walk(self, {self.input(node, "Path")}, {self.input(node, "Speed")}, "{self.owner}.{later_name(node)}");']
         if kind == "Delay":                             # дальше — через время: продолжение собирается в свой метод
             self.later.append(node)
             return [f'{pad}self.CallLater("{self.owner}.{later_name(node)}", {self.input(node, "Duration")});']

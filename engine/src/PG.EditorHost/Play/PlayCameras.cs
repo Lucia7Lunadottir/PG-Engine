@@ -71,6 +71,7 @@ public sealed class PlayCameras
     {
         eyes.Look = moving ? LookInput(delta) : default;
         eyes.Aspect = aspect;
+        world.ViewAspect = aspect;
     }
 
     /// <summary>Мышь сообщает, на сколько сдвинулась, а стик — как сильно отклонён.</summary>
@@ -108,6 +109,7 @@ public sealed class PlayCameras
         entity.Transform.UpdateWorldMatrix();
         entity.Transform.WorldMatrix.Decompose(out _, out Quaternion rotation, out var position);
         lens.ViewMatrix = Matrix.Invert(Matrix.RotationQuaternion(rotation) * Matrix.Translation(position));
+        world.View = new CameraPose(new(position.X, position.Y, position.Z), new(rotation.X, rotation.Y, rotation.Z, rotation.W), lens.VerticalFieldOfView);
     }
 
     private void Show(in CameraPose pose)
@@ -115,6 +117,7 @@ public sealed class PlayCameras
         lens.VerticalFieldOfView = pose.FieldOfView;
         var rotation = new Quaternion(pose.Rotation.X, pose.Rotation.Y, pose.Rotation.Z, pose.Rotation.W);
         lens.ViewMatrix = Matrix.Invert(Matrix.RotationQuaternion(rotation) * Matrix.Translation(pose.Position.X, pose.Position.Y, pose.Position.Z));
+        world.View = pose;
     }
 
     /// <summary>Сказать коду игры, какая камера снимает, а герою — куда она смотрит.</summary>

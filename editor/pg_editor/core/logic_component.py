@@ -101,6 +101,12 @@ class ComponentWriter:
                 continue
             seen.add(name)
             lines += self._method(node, name, promised)
+        # до продолжений: Delay и Walk внутри них тоже должны попасть в список later
+        for node in self._events("callback"):            # методы, которые зовёт движок: OnTurnStart, OnTurnEnd
+            name = self.graph.spec(node)["method"]
+            if name not in seen:
+                seen.add(name)
+                lines += self._method(node, name, {})
         done = 0
         while done < len(self.graph.later):           # Delay внутри продолжения добавит ещё одно
             node = self.graph.later[done]

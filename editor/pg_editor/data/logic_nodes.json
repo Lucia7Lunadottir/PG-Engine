@@ -1756,5 +1756,230 @@
    "Value": "any"
   },
   "out": {}
+ },
+ "OnTurnStart": {
+  "category": "Events",
+  "out": {
+   "Do": "flow"
+  },
+  "event": "callback",
+  "method": "OnTurnStart"
+ },
+ "OnTurnEnd": {
+  "category": "Events",
+  "out": {
+   "Do": "flow"
+  },
+  "event": "callback",
+  "method": "OnTurnEnd"
+ },
+ "EndTurn": {
+  "category": "Turns",
+  "in": {
+   "Do": "flow"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "Turns.End();"
+ },
+ "SpendAction": {
+  "category": "Turns",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Count": "float"
+  },
+  "out": {
+   "True": "flow",
+   "False": "flow"
+  },
+  "branch": "Turns.Spend($Target, (int)$Count)",
+  "fields": {
+   "Count": {
+    "kind": "int",
+    "default": 1,
+    "min": 0,
+    "max": 100
+   }
+  }
+ },
+ "SpendMoves": {
+  "category": "Turns",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Count": "float"
+  },
+  "out": {
+   "True": "flow",
+   "False": "flow"
+  },
+  "branch": "Turns.SpendMoves($Target, (int)$Count)",
+  "fields": {
+   "Count": {
+    "kind": "int",
+    "default": 1,
+    "min": 0,
+    "max": 100
+   }
+  }
+ },
+ "IsMyTurn": {
+  "category": "Turns",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Result": "bool"
+  },
+  "expr": "Turns.IsTurnOf($Target)"
+ },
+ "CurrentTeam": {
+  "category": "Turns",
+  "in": {},
+  "out": {
+   "Value": "string"
+  },
+  "expr": "Turns.Team"
+ },
+ "Round": {
+  "category": "Turns",
+  "in": {},
+  "out": {
+   "Value": "float"
+  },
+  "expr": "(float)Turns.Round"
+ },
+ "ActionsLeft": {
+  "category": "Turns",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Value": "float"
+  },
+  "expr": "(float)Turns.ActionsLeft($Target)"
+ },
+ "MovesLeft": {
+  "category": "Turns",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Value": "float"
+  },
+  "expr": "(float)Turns.MovesLeft($Target)"
+ },
+ "SnapToCell": {
+  "category": "Grid",
+  "in": {
+   "Place": "vector3"
+  },
+  "out": {
+   "Value": "vector3"
+  },
+  "expr": "Grid.Snap($Place)"
+ },
+ "GridPath": {
+  "category": "Grid",
+  "in": {
+   "From": "vector3",
+   "To": "vector3",
+   "Who": "object"
+  },
+  "out": {
+   "Value": "array"
+  },
+  "expr": "Grid.PathTo($From, $To, $Who)",
+  "items": "vector3"
+ },
+ "GridSteps": {
+  "category": "Grid",
+  "in": {
+   "A": "vector3",
+   "B": "vector3"
+  },
+  "out": {
+   "Value": "float"
+  },
+  "expr": "Grid.StepsBetween($A, $B)"
+ },
+ "ReachableCells": {
+  "category": "Grid",
+  "in": {
+   "From": "vector3",
+   "Steps": "float",
+   "Who": "object"
+  },
+  "out": {
+   "Value": "array"
+  },
+  "expr": "Grid.ReachablePlaces($From, $Steps, $Who)",
+  "items": "vector3",
+  "fields": {
+   "Steps": {
+    "kind": "float",
+    "default": 4,
+    "min": 0,
+    "max": 1000
+   }
+  }
+ },
+ "ShowCells": {
+  "category": "Grid",
+  "in": {
+   "Do": "flow",
+   "Places": "array"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "Grid.Show($Places);"
+ },
+ "HideCells": {
+  "category": "Grid",
+  "in": {
+   "Do": "flow"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "Grid.Hide();"
+ },
+ "Walk": {
+  "category": "Grid",
+  "in": {
+   "Do": "flow",
+   "Path": "array",
+   "Speed": "float"
+  },
+  "out": {
+   "Completed": "flow"
+  },
+  "fields": {
+   "Speed": {
+    "kind": "float",
+    "default": 3,
+    "min": 0.01,
+    "max": 100
+   }
+  }
+ },
+ "PointerCell": {
+  "category": "Grid",
+  "in": {},
+  "out": {
+   "Value": "vector3"
+  },
+  "expr": "Pointer.Cell"
+ },
+ "PointerObject": {
+  "category": "Objects",
+  "in": {},
+  "out": {
+   "Value": "object"
+  },
+  "expr": "Pointer.Object"
  }
 }

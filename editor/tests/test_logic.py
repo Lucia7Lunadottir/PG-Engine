@@ -344,3 +344,47 @@ def test_method_params_and_returned_object_in_game(game, tmp_path):        # noq
     wait(lambda: any(x.strip() == "Floor" for _l, x in win.lines), 20000)        # First = false → вернул B (Floor)
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_turn_based_walk_and_end_turn_in_game(game, tmp_path):        # noqa: F811
+    """Её 11.12: «помощь для пошаговки». Ход игрока: путь по клеткам в обход камня, потратить шаги, дойти, закончить ход —
+    и ходит враг; в начале его хода зовётся его OnTurnStart."""
+    win = game
+    page = win.links.logic.page
+    mover = {"s": node("OnTurnStart"), "me": node("Self"), "to": node("Vector3", X=2.5, Z=0.5), "path": node("GridPath"),
+             "steps": node("GridSteps"), "spend": node("SpendMoves"), "walk": node("Walk", Speed=20), "log": node("Log", Text="ДОШЁЛ"), "end": node("EndTurn"),
+             "1": wire("s", "Do", "spend", "Do"), "2": wire("me", "Value", "path", "From"), "3": wire("to", "Value", "path", "To"), "4": wire("me", "Value", "path", "Who"),
+             "5": wire("me", "Value", "steps", "A"), "6": wire("to", "Value", "steps", "B"), "7": wire("steps", "Value", "spend", "Count"),
+             "8": wire("me", "Value", "spend", "Target"), "9": wire("spend", "True", "walk", "Do"), "10": wire("path", "Value", "walk", "Path"),
+             "11": wire("walk", "Completed", "log", "Do"), "12": wire("log", "Then", "end", "Do")}
+    enemy = {"s": node("OnTurnStart"), "t": node("CurrentTeam"), "log": node("Log"), "1": wire("s", "Do", "log", "Do"), "2": wire("t", "Value", "log", "Text")}
+    for name, graph in (("Mover", mover), ("Foe", enemy)):
+        (tmp_path / f"{name}.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+        win.links.logic.actions.open(tmp_path / f"{name}.pglogic")
+        page.button.click()
+        wait(lambda n=name: n in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+
+    def put(name, place, parts):
+        item = presets.create(win.doc, "cube")
+        win.doc.patch("x", "scene", item, ["name"], name)
+        win.doc.patch("x", "scene", item, ["components", "Transform", "Position"], place)
+        for part, values in parts.items():
+            win.doc.patch("x", "scene", item, ["components", part], values)
+        return item
+
+    put("Board", [0, -5, 0], {"GridMap": {"Width": 6, "Height": 6}, "TurnManager": {"Teams": [{"Value": "Ponies"}, {"Value": "Wolves"}]}})
+    put("Rock", [1.5, 0.5, 0.5], {"GridBlocker": {}})
+    hero = put("Hero", [0.5, 0.5, 0.5], {"TurnUnit": {"Team": "Ponies", "Moves": 6}, "Mover": {}})
+    put("Wolf", [5.5, 0.5, 5.5], {"TurnUnit": {"Team": "Wolves"}, "Foe": {}})
+    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] in ("Board", "Rock", "Hero", "Wolf")]:
+        win.doc.patch("x", "scene", item, ["components", "Collider", "IsTrigger"], True)       # кубы не толкают друг друга
+    play(win)
+    wait(lambda: any(x.strip() == "Wolves" for _l, x in win.lines), 20000)          # ход перешёл к волкам: их OnTurnStart
+    heard = [x.strip() for _l, x in win.lines]
+    assert heard.index("ДОШЁЛ") < heard.index("Wolves"), heard
+    code = (tmp_path / "Scripts/Logic/Mover.cs").read_text()
+    assert "public void PgLater_" in code and 'Debug.Log(("ДОШЁЛ").ToString());' in code     # продолжение после Walk собрано
+    assert not errors(win), errors(win)
+    win.play.stop()

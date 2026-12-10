@@ -14,6 +14,7 @@ GROUPS = {
     "crowd": ("Crowd", "VatAnimation"),
     "audio": ("AudioSource", "MusicZone", "ReverbZone"),
     "timeline": ("Director",),
+    "turns": ("TurnManager", "TurnUnit", "GridMap", "GridBlocker"),
     "interface": ("UiDocument", "Canvas", "CanvasGroup", "Image", "Text", "Button", "Slider", "Toggle", "InputField", "Dropdown", "ScrollRect", "Mask", "HorizontalLayoutGroup", "VerticalLayoutGroup", "GridLayoutGroup", "ContentSizeFitter", "LayoutElement", "Shadow", "Outline", "RectTransform", "LocalizeText", "LocalizeImage", "LanguageList", "LanguageOnly"),
 }
 

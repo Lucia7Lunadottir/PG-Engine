@@ -42,6 +42,7 @@ static GameCode Engine()
     Particles.AddTo(code);
     Vfx.AddTo(code);
     Application.AddTo(code);
+    TurnComponents.AddTo(code);
     PG.Cameras.CameraComponents.AddTo(code);
     return code;
 }
