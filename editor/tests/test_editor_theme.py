@@ -42,3 +42,11 @@ def test_logo_hexagon_takes_the_theme_colour():
     hexagon = next((x, 256) for x in range(40, 200) if old.pixelColor(x, 256).name() == "#8243c7")
     star = next((256, y) for y in range(150, 360) if old.pixelColor(256, y).name() == "#ffd100")
     assert new.pixelColor(*hexagon).name() == "#ff5a4a" and new.pixelColor(*star).name() == "#ffd100"
+
+
+def test_app_icon_takes_the_theme_colour():
+    """Её 10.12: «и значок тоже перекрась» — значок окна в цвете темы, без темы — как в файле."""
+    from pg_editor.app.splash import app_icon
+    coloured = app_icon({"accent2": "#ff5a4a"}).pixmap(64, 64).toImage()
+    plain = app_icon().pixmap(64, 64).toImage()
+    assert coloured.pixelColor(8, 32).name() == "#ff5a4a" and plain.pixelColor(8, 32).name() == "#8243c7"

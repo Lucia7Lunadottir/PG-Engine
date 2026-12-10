@@ -48,9 +48,10 @@ def run(argv):
     from .. import kit
     kit.catalog.set_language(kit.catalog.lang, persist=False)
     from .splash import Splash, app_icon
-    app.setWindowIcon(app_icon())
     from .editor_theme import EditorThemes
     manager = EditorThemes(app, (kit.ROOT / "style.qss").read_text(encoding="utf-8"))      # тема персонажа, но фон не темнее Catppuccin Mocha
+    app.setWindowIcon(app_icon(manager.theme))
+    manager.on_change(lambda theme: app.setWindowIcon(app_icon(theme)))      # сменили тему персонажа — значок следом
     project, fresh = _choose(argv)
     if project is None:
         return 0                        # лаунчер закрыли: редактор не нужен

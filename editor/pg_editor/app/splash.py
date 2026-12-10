@@ -17,8 +17,10 @@ ROLES = {"dark": ("crust", "#1b0f33"), "deep": ("surface0", "#2f1a5c"), "glow": 
 LONGEST = 15000                 # мс: дольше движок не ждём, редактор нужнее
 
 
-def app_icon():
-    return QIcon(str(LOGO))
+def app_icon(theme=None):
+    """Значок редактора: лого, шестиугольник — цветом темы (её просьба 10.12), без темы — как в файле."""
+    logo = QPixmap(str(LOGO))
+    return QIcon(recoloured(logo, theme["accent2"]) if theme and "accent2" in theme else logo)
 
 
 def hexagon(x, y, size):
