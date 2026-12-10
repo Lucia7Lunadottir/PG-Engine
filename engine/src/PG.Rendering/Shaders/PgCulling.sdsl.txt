@@ -18,7 +18,7 @@ shader PgCulling : PgSight
     stage float4 Near;      // треугольников на уровнях 0-3
     stage float4 Far;       // и 4-7
     stage float4 Screens;   // пороги LOD модели (как LOD Group): уровень k, пока part >= Screens[k]
-    stage float4 ScreenRule;    // x — сколько порогов; 0 — уровни по треугольникам
+    stage float4 ScreenRule;    // x — сколько порогов (0 — уровни по треугольникам); y — меньше этого impostor (0 — нет); z — его уровень
 
     stage StructuredBuffer<Row> All;
     stage RWStructuredBuffer<uint> Visible;
@@ -94,6 +94,10 @@ shader PgCulling : PgSight
             }
         }
         level = min(level + (int)(Mode.x + 0.5f), last);
+        if (ScreenRule.y > 0 && part < ScreenRule.y)
+        {
+            level = (int)(ScreenRule.z + 0.5f);     // совсем мелкое — квадрат impostor, его уровень последний
+        }
 
         uint parts = (uint)(Rules.w + 0.5f);
         uint place = 0;

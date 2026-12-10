@@ -14,7 +14,7 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
     cbuffer PerDraw
     {
         stage float4x4 BlendMatrixArray[SkinningMaxBones];      // для Stride; сами не читаем
-        stage float4 PgResident;    // 1 — осевшие копии, и с какого места их номера в PgVisible; 2 — трава; 3 — частицы
+        stage float4 PgResident;    // 1 — осевшие копии, и с какого места их номера в PgVisible; 2 — трава; 3 — частицы; z — impostor, w — его радиус
         stage float4 PgMesh;        // костей в модели, вершин в детали, есть ли мимика, подробно ли считать
     }
 
@@ -178,8 +178,35 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         }
     }
 
+    // Impostor (PgResident.z): квадрат из четырёх вершин в середине модели, угол — в нормали. Ставим его лицом к камере
+    // размером PgResident.w с масштабом копии, а в PgData — куда смотрит камера в осях модели: по нему шейдер выберет кадры.
+    void Impostor()
+    {
+        float4 x = Own(0);
+        float4 y = Own(1);
+        float4 z = Own(2);
+        float4 c = float4(streams.Position.xyz, 1);
+        float3 center = float3(dot(x, c), dot(y, c), dot(z, c));
+        float scale = sqrt(max(dot(x.xyz, x.xyz), max(dot(y.xyz, y.xyz), dot(z.xyz, z.xyz))));
+        float3 toEye = normalize(Eye.xyz - center);
+        float3 side = cross(float3(0, 1, 0), toEye);
+        float3 right = dot(side, side) > 1e-8f ? normalize(side) : float3(1, 0, 0);
+        float3 up = cross(toEye, right);
+        float2 corner = streams.meshNormal.xy;
+        float3 local = normalize(x.xyz * toEye.x + y.xyz * toEye.y + z.xyz * toEye.z);
+        streams.PgData = float4(local, 0);
+        streams.meshNormal = local;
+        streams.skinningBlendMatrix = transpose(float4x4(x, y, z, float4(0, 0, 0, 1)));
+        streams.PositionWS = float4(center + (right * corner.x + up * corner.y) * PgResident.w * scale, 1);
+    }
+
     void Skinned()
     {
+        if (PgResident.z > 0.5f)
+        {
+            Impostor();
+            return;
+        }
         float4 frames = Own(3);
         float4 mixing = Own(4);
         streams.PgData = PgResident.x > 0.5f ? Own(5) : float4(0, 0, 0, 0);

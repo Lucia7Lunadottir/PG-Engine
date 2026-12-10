@@ -8,6 +8,11 @@ public static class TextureLoader
 {
     private const int MaxSize = 8192;
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Texture, object> Averages = [];
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Texture, PG.Core.Impostors.BakePicture> Smalls = [];
+    private const int SmallSize = 256;          // копии для запекания impostor: дальнему дереву мелочь листа не видна
+
+    /// <summary>Картинка на процессоре, не больше 256 точек: из неё запекается impostor. null — картинка не наша (видео).</summary>
+    public static PG.Core.Impostors.BakePicture? Small(Texture texture) => Smalls.TryGetValue(texture, out var found) ? found : null;
 
     /// <summary>Средний цвет картинки.</summary>
     public static Stride.Core.Mathematics.Color3 Average(Texture texture) => Averages.TryGetValue(texture, out var found) ? (Stride.Core.Mathematics.Color3)found : new(1f, 1f, 1f);
@@ -16,7 +21,14 @@ public static class TextureLoader
     {
         var image = ImageResult.FromMemory(file.ToArray(), ColorComponents.RedGreenBlueAlpha);
         if (image.Width > MaxSize || image.Height > MaxSize) throw new InvalidDataException($"image is larger than {MaxSize} pixels");
-        var levels = Mips(image.Data, image.Width, image.Height);
+        return FromPixels(device, image.Data, image.Width, image.Height, linear);
+    }
+
+    /// <summary>Готовые точки RGBA → картинка со всеми уменьшенными копиями (mip). Атласы impostor делаются так же.</summary>
+    public static Texture FromPixels(GraphicsDevice device, byte[] rgba, int width, int height, bool linear = false)
+    {
+        var image = (Width: width, Height: height);
+        var levels = Mips(rgba, width, height);
         var pins = levels.Select(l => System.Runtime.InteropServices.GCHandle.Alloc(l.Pixels, System.Runtime.InteropServices.GCHandleType.Pinned)).ToArray();
         try
         {
@@ -24,6 +36,8 @@ public static class TextureLoader
             var made = Texture.New(device, TextureDescription.New2D(image.Width, image.Height, levels.Count, linear ? PixelFormat.R8G8B8A8_UNorm : PixelFormat.R8G8B8A8_UNorm_SRgb, TextureFlags.ShaderResource), boxes);
             var last = levels[^1].Pixels;
             Averages.Add(made, new Stride.Core.Mathematics.Color3(last[0] / 255f, last[1] / 255f, last[2] / 255f));
+            var small = levels.First(l => Math.Max(l.Width, l.Height) <= SmallSize);
+            Smalls.Add(made, new PG.Core.Impostors.BakePicture(small.Width, small.Height, small.Pixels));
             return made;
         }
         finally

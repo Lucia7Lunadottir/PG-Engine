@@ -62,8 +62,11 @@ public sealed class TreesView(AssetLibrary assets, Func<ModelBatches> batches, T
     internal ResidentSet? SetFor(ComponentReader c)
     {
         var name = c.Text("Model", "");
-        return assets.Model(name) is { Poses: not null } file
-            ? batches().Instances(file, assets.MaterialsOf(name, file, c.Text("Material", ""), new ComponentReader(c.Json("Materials"))), c.Bool("Shadows", true)) : null;
+        if (assets.Model(name) is not { Poses: not null } file) return null;
+        var (own, slots) = (c.Text("Material", ""), new ComponentReader(c.Json("Materials")));
+        // самый дальний уровень — impostor, по умолчанию у всех (её 08.12); выключить — Impostor = false
+        var impostor = c.Bool("Impostor", true) ? assets.Impostors.For(file, assets.LooksOf(name, file, own, slots)) : null;
+        return batches().Instances(file, assets.MaterialsOf(name, file, own, slots), c.Bool("Shadows", true), impostor);
     }
 
     public void Show(Entity entity, ComponentReader c)

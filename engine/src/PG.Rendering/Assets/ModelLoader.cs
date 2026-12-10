@@ -16,6 +16,9 @@ public sealed record ModelPart(Mesh[] Levels, Material Material, string Material
 {
     /// <summary>Узел модели, откуда часть (у своих уровней — имя без _LOD0): материал объекта можно дать и по нему.</summary>
     public string Node { get; init; } = "";
+
+    /// <summary>Каким был материал из файла: по нему запекается impostor, если у объекта своего материала нет.</summary>
+    public MaterialLook Look { get; init; } = new();
 }
 
 /// <summary>Модель из файла: её части, габариты и позы, если у неё есть кости.</summary>
@@ -51,6 +54,9 @@ public sealed record LoadedModel(IReadOnlyList<ModelPart> Parts, Vector3 Min, Ve
     /// <summary>У модели есть кости или анимации. Нет — Animator двигает сам объект.</summary>
     public bool Moves { get; init; }
 
+    /// <summary>Детали в позе покоя, с развёрткой: из них запекается impostor. Читаются из файла, только когда понадобятся.</summary>
+    public Lazy<IReadOnlyList<(System.Numerics.Vector3[] Points, System.Numerics.Vector2[] Uvs, int[] Indices)>> Surfaces { get; init; } = new(() => []);
+
     /// <summary>Треугольники для физики и отражённого света; Ends — где в Indices кончается каждая деталь из Parts. Читаются из файла, только когда кому-то понадобятся.</summary>
     public Lazy<(Vector3[] Points, int[] Indices, int[] Ends)?> Solid { get; init; } = new(() => null);
 }
@@ -79,20 +85,23 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
         foreach (var piece in shapes) piece.Shape.Measure(rest, ref min, ref max);
         var textures = new Dictionary<int, Texture?>();
-        var made = new Dictionary<int, Material>();
+        var made = new Dictionary<int, (Material Material, MaterialLook Look)>();
         var names = shapes.SelectMany(s => s.Shape.Shapes.Keys).Distinct().ToArray();
-        Material MaterialOf(AuthoredLods.Piece s)
+        Material MaterialOf(AuthoredLods.Piece s) => Made(s).Material;
+        MaterialLook LookOf(AuthoredLods.Piece s) => Made(s).Look;
+        (Material Material, MaterialLook Look) Made(AuthoredLods.Piece s)
         {
             int key = s.Material?.LogicalIndex ?? -1;
-            if (!made.TryGetValue(key, out var material)) made[key] = material = Convert(s.Material, textures);
-            return material;
+            if (!made.TryGetValue(key, out var found)) made[key] = found = Convert(s.Material, textures);
+            return found;
         }
         // свои уровни в файле (узлы Ветки_LOD0, _LOD1… — как у моделей Unity): рисуются по очереди, а не все сразу, и движок их не упрощает
         var parts = AuthoredLods.Has(shapes)
             ? AuthoredLods.Groups(shapes).Select(g => new ModelPart([.. g.Levels.Select(l => Build(l.Shape, settings, min, max, simplify: false)[0])],
-                  MaterialOf(g.Levels[0]), NameOf(g.Levels[0]), Upload(g.Levels[0].Shape, names)) { Node = g.Node }).ToList()
-            : [.. shapes.Select(s => new ModelPart(Build(s.Shape, settings, min, max), MaterialOf(s), NameOf(s), Upload(s.Shape, names)) { Node = s.Node })];
-        return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Lod = settings.Lod, Shapes = names, Textures = [.. textures.Values.OfType<Texture>()], Moves = RigReader.Moves(scene), Solid = new(() => ReadSolid(path, settings)) };
+                  MaterialOf(g.Levels[0]), NameOf(g.Levels[0]), Upload(g.Levels[0].Shape, names)) { Node = g.Node, Look = LookOf(g.Levels[0]) }).ToList()
+            : [.. shapes.Select(s => new ModelPart(Build(s.Shape, settings, min, max), MaterialOf(s), NameOf(s), Upload(s.Shape, names)) { Node = s.Node, Look = LookOf(s) })];
+        return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Lod = settings.Lod, Shapes = names, Textures = [.. textures.Values.OfType<Texture>()], Moves = RigReader.Moves(scene), Solid = new(() => ReadSolid(path, settings)),
+                 Surfaces = new(() => ReadSurfaces(path, settings)) };
     }
 
     /// <summary>Куб, капсула и другие готовые формы — так же, как модель из файла: одинаковые рисуются одной пачкой.</summary>
@@ -117,19 +126,24 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         return reader.ReadSchema2(Path.GetFileName(path));
     }
 
+    /// <summary>Детали модели из файла, как у картинки: те же части и в том же порядке; у своих уровней — только самый подробный. И поза покоя.</summary>
+    private static (List<MeshShape> Shapes, Matrix4x4[] Pose) ReadPieces(string path, ModelSettings settings)
+    {
+        var file = Open(path);
+        var scene = file.DefaultScene ?? file.LogicalScenes[0];
+        var adjust = Matrix4x4.CreateScale(settings.Scale) * Matrix4x4.CreateFromQuaternion(settings.Rotation);
+        var reader = RigReader.For(scene);
+        var pieces = SharpGLTF.Schema2.Node.Flatten(scene).SelectMany(n => (n.Mesh?.Primitives ?? []).Select((p, i) => (Shape: MeshShape.Read(p, n, reader, adjust), Node: n.Name ?? "", Index: i)))
+            .Where(p => p.Shape is not null).Select(p => new AuthoredLods.Piece(p.Shape!, null, p.Node, p.Index)).ToList();
+        var shapes = AuthoredLods.Has(pieces) ? AuthoredLods.Groups(pieces).Select(g => g.Levels[0].Shape).ToList() : pieces.Select(p => p.Shape).ToList();
+        return (shapes, reader.Build(adjust).Rest());
+    }
+
     private static (Vector3[], int[], int[])? ReadSolid(string path, ModelSettings settings)
     {
         try
         {
-            var file = Open(path);
-            var scene = file.DefaultScene ?? file.LogicalScenes[0];
-            var adjust = Matrix4x4.CreateScale(settings.Scale) * Matrix4x4.CreateFromQuaternion(settings.Rotation);
-            var reader = RigReader.For(scene);
-            var pieces = SharpGLTF.Schema2.Node.Flatten(scene).SelectMany(n => (n.Mesh?.Primitives ?? []).Select((p, i) => (Shape: MeshShape.Read(p, n, reader, adjust), Node: n.Name ?? "", Index: i)))
-                .Where(p => p.Shape is not null).Select(p => new AuthoredLods.Piece(p.Shape!, null, p.Node, p.Index)).ToList();
-            // те же части и в том же порядке, что у картинки; у своих уровней — только самый подробный
-            var shapes = AuthoredLods.Has(pieces) ? AuthoredLods.Groups(pieces).Select(g => g.Levels[0].Shape).ToList() : pieces.Select(p => p.Shape).ToList();
-            var rest = reader.Build(adjust).Rest();
+            var (shapes, rest) = ReadPieces(path, settings);
             var (points, indices, ends) = (new List<Vector3>(), new List<int>(), new List<int>());
             foreach (var shape in shapes)
             {
@@ -143,6 +157,20 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         {
             Console.Error.WriteLine($"collider {path}: {e.Message}");
             return null;
+        }
+    }
+
+    private static IReadOnlyList<(Vector3[], Vector2[], int[])> ReadSurfaces(string path, ModelSettings settings)
+    {
+        try
+        {
+            var (shapes, rest) = ReadPieces(path, settings);
+            return [.. shapes.Select(shape => (shape.Placed(rest).ToArray(), shape.Vertices.Select(v => new Vector2(v.TextureCoordinate.X, v.TextureCoordinate.Y)).ToArray(), shape.Indices))];
+        }
+        catch (Exception e)         // файл успели убрать: impostor не запечётся, дерево вдали просто проще
+        {
+            Console.Error.WriteLine($"impostor {path}: {e.Message}");
+            return [];
         }
     }
 
@@ -200,7 +228,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         mesh.Parameters.Set(Stride.Rendering.Materials.MaterialKeys.HasSkinningNormal, true);
     }
 
-    private Material Convert(SharpGLTF.Schema2.Material? source, Dictionary<int, Texture?> textures)
+    private (Material, MaterialLook) Convert(SharpGLTF.Schema2.Material? source, Dictionary<int, Texture?> textures)
     {
         var look = new MaterialLook();
         if (source?.FindChannel("BaseColor") is { } color)
@@ -212,7 +240,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
             look = look with { Metallic = metal.GetFactor("MetallicFactor"), Roughness = metal.GetFactor("RoughnessFactor") };
         if (source?.FindChannel("Emissive") is { } glow)
             look = look with { Emission = new(glow.Color.X, glow.Color.Y, glow.Color.Z), EmissionPower = 1f };
-        return materials.Create(look);
+        return (materials.Create(look), look);
     }
 
     private Texture? Read(SharpGLTF.Schema2.Image image, Dictionary<int, Texture?> textures)

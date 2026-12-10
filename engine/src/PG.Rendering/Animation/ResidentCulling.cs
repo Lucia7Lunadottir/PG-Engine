@@ -119,7 +119,7 @@ public sealed class ResidentCulling
         var edges = set.Screens;                    // пороги LOD модели, как у LOD Group (LodScreens); нет — по треугольникам
         float Edge(int k) => k < edges.Length ? edges[k] : 0;
         to.Set(PgCullingKeys.Screens, new Vector4(Edge(0), Edge(1), Edge(2), Edge(3)));
-        to.Set(PgCullingKeys.ScreenRule, new Vector4(edges.Length, 0, 0, 0));
+        to.Set(PgCullingKeys.ScreenRule, new Vector4(edges.Length, set.Impostor?.Part ?? 0, set.Impostor?.Level ?? 0, 0));
     }
 }
 

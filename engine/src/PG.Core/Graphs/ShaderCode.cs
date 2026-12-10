@@ -182,6 +182,7 @@ public static partial class ShaderCode
         code = Word(code, "WorldPosition", "streams.PositionWS.xyz");
         code = Word(code, "WorldNormal", vertex ? "PgVertexNormal()" : "normalize(streams.normalWS)");
         code = Word(code, "ViewDirection", "normalize(Eye.xyz - streams.PositionWS.xyz)");
+        code = Word(code, "InstanceData", "streams.PgData");      // числа копии, как узел InstanceData графа (у impostor — куда смотрит камера)
         return code;
     }
 

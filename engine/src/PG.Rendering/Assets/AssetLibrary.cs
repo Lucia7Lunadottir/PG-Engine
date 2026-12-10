@@ -215,6 +215,16 @@ public sealed class AssetLibrary
 
     /// <summary>Материалы деталей модели. own — материал объекта: он главнее материалов модели.</summary>
     /// <summary>slots — поле Materials у MeshRenderer: материалы отдельных деталей.</summary>
+    /// <summary>То же, что MaterialsOf, но описанием, а не готовым материалом: из него запекается impostor. null — материал из файла.</summary>
+    public MaterialLook?[] LooksOf(string model, LoadedModel file, string own, ComponentReader slots = default)
+    {
+        var (look, settings) = (Look(own), Settings(model));
+        return [.. file.Parts.Select(part => PartLook(part, settings, look, slots))];
+    }
+
+    /// <summary>Запекания impostor: у каждой модели леса и рассыпки (Impostors.cs).</summary>
+    public Impostors.Impostors Impostors => field ??= new Impostors.Impostors(device, Materials);
+
     public Stride.Rendering.Material[] MaterialsOf(string model, LoadedModel file, string own, ComponentReader slots = default)
     {
         var (look, settings) = (Look(own), Settings(model));
@@ -233,7 +243,6 @@ public sealed class AssetLibrary
     public LoadedModel? Model(string name) => models.Get(name);
 
     private readonly Dictionary<string, LoadedModel> primitives = [];
-
     /// <summary>Готовая форма: куб, капсула. Живёт, пока живёт движок: их всего девять.</summary>
     public LoadedModel Primitive(string name) => primitives.TryGetValue(name, out var known) ? known : primitives[name] = loader.Primitive(name);
 

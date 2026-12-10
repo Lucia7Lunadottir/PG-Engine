@@ -1,4 +1,5 @@
 using PG.Rendering.Assets;
+using PG.Rendering.Impostors;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Graphics;
@@ -26,10 +27,13 @@ public sealed class ResidentSet : IDisposable
     private int? given;                         // сколько копий дал код игры; null — копии ведёт движок
     private BoundingBox givenBox;
     private int verified;
+    private readonly Scene scene;
+    private readonly bool shadows;
 
-    public ResidentSet(GraphicsDevice device, Scene scene, LoadedModel file, Func<int, bool, Model> assemble, bool shadows, int[] outlined)
+    public ResidentSet(GraphicsDevice device, Scene scene, LoadedModel file, Func<int, bool, Model> assemble, bool shadows, int[] outlined, ImpostorJob? impostor = null)
     {
-        (this.device, File, Outlined) = (device, file, outlined);
+        (this.device, this.scene, this.shadows, File, Outlined) = (device, scene, shadows, file, outlined);
+        Impostor = impostor is null ? null : new ResidentImpostor(impostor, file.LevelCount);
         for (int level = 0; level < file.LevelCount; level++)
         {
             Show(scene, assemble(level, false), level, shadow: false);
@@ -37,7 +41,8 @@ public sealed class ResidentSet : IDisposable
         }
         Center = ((file.Min + file.Max) / 2).ToStride();
         Radius = (file.Max - file.Min).Length() / 2 * 1.3f;
-        Draws = [.. Enumerable.Range(0, file.LevelCount).SelectMany(level => file.Parts.Select(p => p.Levels[Math.Min(level, p.Levels.Length - 1)].Draw))];
+        Draws = [.. Enumerable.Range(0, file.LevelCount).SelectMany(level => file.Parts.Select(p => p.Levels[Math.Min(level, p.Levels.Length - 1)].Draw)),
+                 .. impostor is null ? [] : file.Parts.Select(_ => impostor.Quad.Draw)];       // у impostor одна сетка на все детали
     }
 
     public void Dispose()
@@ -55,6 +60,12 @@ public sealed class ResidentSet : IDisposable
 
     /// <summary>Которой детали принадлежит сетка с этим номером.</summary>
     internal int PartOf(int mesh) => mesh < File.Parts.Count ? mesh : Outlined[mesh - File.Parts.Count];
+
+    /// <summary>Самый дальний уровень — снимки модели; null — у этих копий его нет.</summary>
+    public ResidentImpostor? Impostor { get; }
+
+    /// <summary>Сколько уровней в списках видеокарты: уровни модели и, если есть, impostor.</summary>
+    public int Levels => File.LevelCount + (Impostor is null ? 0 : 1);
 
     public Vector3 Center { get; }
     public float Radius { get; }
@@ -148,6 +159,7 @@ public sealed class ResidentSet : IDisposable
     /// <summary>Перед кадром.</summary>
     public void Refresh()
     {
+        Impostor?.Attach((model, level, shadow) => Show(scene, model, level, shadow), shadows);
         bool any = Count > 0;
         foreach (var component in components)
             if (component.Enabled != any) component.Enabled = any;
@@ -217,7 +229,8 @@ public sealed class ResidentPart(ResidentSet set, Model model, int level) : Indi
     {
         var seen = culling.Run(context, set, view);
         var poses = set.File.Poses!;
-        return new(poses.Buffer, set.All(context.CommandList), seen.Visible, new Vector4(poses.Bones, 0, 0, 0), new Vector4(1, level * seen.Capacity, 0, 0));
+        bool flat = set.Impostor?.Level == level;           // квадрат impostor: шейдер повернёт его к камере
+        return new(poses.Buffer, set.All(context.CommandList), seen.Visible, new Vector4(poses.Bones, 0, 0, 0), new Vector4(1, level * seen.Capacity, flat ? 1 : 0, flat ? set.Impostor!.Radius : 0));
     }
 
     public override (Buffer, int) Order(RenderView view, Mesh mesh)
@@ -260,7 +273,7 @@ public sealed class ResidentView(GraphicsDevice device, ResidentSet set) : IDisp
         {
             Visible?.Dispose();
             Capacity = set.Capacity;
-            Visible = Buffer.New<uint>(device, Capacity * set.File.LevelCount, BufferFlags.UnorderedAccess | BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Default);
+            Visible = Buffer.New<uint>(device, Capacity * set.Levels, BufferFlags.UnorderedAccess | BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Default);
         }
         Orders.SetData(commands, (ReadOnlySpan<uint>)empty);
     }
