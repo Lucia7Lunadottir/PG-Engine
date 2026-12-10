@@ -34,7 +34,9 @@ class ActionProps(QWidget):
         self.name.editingFinished.connect(lambda: self.renamed.emit(self.name.text()))
         self.kind, self.control = _combo(kinds.ACTION_TYPES, "input.action_", "Value"), _combo(kinds.CONTROL_TYPES, "input.control_", "Vector2")
         for row, name in enumerate(kinds.CONTROL_TYPES):
-            self.control.model().item(row).setEnabled(kinds.CONTROL_TYPES[name] is not None)       # Vector3, Quaternion — пока нет
+            if kinds.CONTROL_TYPES[name] is None:               # Bone, Eyes, Pose — устройства VR, их пока нет
+                self.control.model().item(row).setEnabled(False)
+                self.control.model().item(row).setToolTip(str(tr("input.control_vr")))
         self.initial = QCheckBox()
         self.kind.activated.connect(lambda _i: self._types())
         self.control.activated.connect(lambda _i: self._types())

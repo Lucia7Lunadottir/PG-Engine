@@ -16,17 +16,20 @@ NEW = {PLAIN: {"kind": "control", "path": ""}, AXIS: {"kind": "keys", "left": ""
        MOD2: {"kind": "control", "path": "", "with": "", "with2": "", "composite": MOD2}}
 
 # какие составные подходят к типу действия (её снимки 10.12: у Vector2 — Up/Down/Left/Right, у кнопки — модификаторы)
-FOR_TYPE = {"Button": (PLAIN, MOD1, MOD2), "Axis": (PLAIN, AXIS, MOD1, MOD2), "Vector2": (PLAIN, VECTOR, MOD1, MOD2)}
+FOR_TYPE = {"Button": (PLAIN, MOD1, MOD2), "Axis": (PLAIN, AXIS, MOD1, MOD2), "Vector2": (PLAIN, VECTOR, MOD1, MOD2),
+            "Vector3": (PLAIN, MOD1, MOD2), "Quaternion": (PLAIN, MOD1, MOD2), "Integer": (PLAIN, AXIS, MOD1, MOD2)}
 
 DEVICES = {"Key": "keyboard", "Mouse": "mouse", "Pad": "gamepad", "Joy": "joystick", "Touch": "touch"}
 
 # Processors, как в документации Input System: имя -> параметры с обычными значениями (0 у мёртвых зон — из «Настроек проекта»)
 PROCESSORS = {"Clamp": {"min": 0.0, "max": 1.0}, "Invert": {}, "InvertVector2": {"invertX": True, "invertY": True},
               "Normalize": {"min": 0.0, "max": 1.0, "zero": 0.0}, "NormalizeVector2": {}, "Scale": {"factor": 1.0},
-              "ScaleVector2": {"x": 1.0, "y": 1.0}, "AxisDeadzone": {"min": 0.0, "max": 0.0}, "StickDeadzone": {"min": 0.0, "max": 0.0}}
+              "ScaleVector2": {"x": 1.0, "y": 1.0}, "AxisDeadzone": {"min": 0.0, "max": 0.0}, "StickDeadzone": {"min": 0.0, "max": 0.0},
+              "InvertVector3": {"invertX": True, "invertY": True, "invertZ": True}, "NormalizeVector3": {}, "ScaleVector3": {"x": 1.0, "y": 1.0, "z": 1.0}}
 # какие подходят значению: у оси и кнопки — числу, у Vector2 — паре
 FOR_VALUE = {"Axis": ("Clamp", "Invert", "Normalize", "Scale", "AxisDeadzone"), "Button": ("Clamp", "Invert", "Normalize", "Scale", "AxisDeadzone"),
-             "Vector2": ("InvertVector2", "NormalizeVector2", "ScaleVector2", "StickDeadzone")}
+             "Vector2": ("InvertVector2", "NormalizeVector2", "ScaleVector2", "StickDeadzone"),
+             "Vector3": ("InvertVector3", "NormalizeVector3", "ScaleVector3"), "Quaternion": (), "Integer": ()}
 
 # Interactions с параметрами; 0 — из «Настроек проекта»
 INTERACTIONS = {"Hold": {"duration": 0.0, "pressPoint": 0.0}, "MultiTap": {"tapTime": 0.0, "tapDelay": 0.0, "tapCount": 2, "pressPoint": 0.0},
@@ -154,8 +157,10 @@ VECTOR_PATHS = ("Pad/LeftStick", "Pad/RightStick", "Pad/DPad", "Mouse/Delta", "M
 # --- тип действия: как Action Type и Control Type --------------------------------------------------
 ACTION_TYPES = ("Value", "Button", "PassThrough")
 # Control Type, как в Input System: во что превращается значение у нас (ось или пара чисел); Vector3 и Quaternion движок пока не умеет
-CONTROL_TYPES = {"Any": "Vector2", "Axis": "Axis", "Analog": "Axis", "Integer": "Axis", "Digital": "Axis", "Double": "Axis",
-                 "Vector2": "Vector2", "Vector3": None, "Delta": "Vector2", "Quaternion": None, "Stick": "Vector2", "Dpad": "Vector2", "Touch": "Vector2"}
+# все Control Type Input System; Bone, Eyes и Pose — у устройств VR, которых у движка пока нет
+CONTROL_TYPES = {"Any": "Vector2", "Analog": "Axis", "Axis": "Axis", "Bone": None, "Button": "Axis", "Delta": "Vector2", "Digital": "Axis",
+                 "Double": "Axis", "Dpad": "Vector2", "Eyes": None, "Integer": "Integer", "Key": "Axis", "Pose": None, "Quaternion": "Quaternion",
+                 "Stick": "Vector2", "Touch": "Vector2", "TouchPhase": "Integer", "TouchPress": "Axis", "Vector2": "Vector2", "Vector3": "Vector3"}
 
 
 def action_type(action):

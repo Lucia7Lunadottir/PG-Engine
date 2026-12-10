@@ -321,7 +321,15 @@ def test_interactions(project):                                  # noqa: F811
     props.kind.activated.emit(0)
     assert (current(project)["type"], current(project)["control"]) == ("Vector2", "Stick")
     assert props.rows.isRowVisible(props.control) and not props.rows.isRowVisible(props.initial)
-    assert not props.control.model().item(props.control.findData("Quaternion")).isEnabled()        # движок пока не умеет
+    assert not props.control.model().item(props.control.findData("Pose")).isEnabled()               # VR — устройств пока нет
+    assert len(kinds.CONTROL_TYPES) == 20                                                          # все Control Type Input System
+    props.control.setCurrentIndex(props.control.findData("Quaternion"))
+    props.control.activated.emit(0)
+    assert current(project)["type"] == "Quaternion" and "public Quaternion Interact;" in model.csharp(project.doc.data["input"])
+    assert set(props.processors.choices) == set()                                                  # у поворота обработки нет
+    props.control.setCurrentIndex(props.control.findData("Vector3"))
+    props.control.activated.emit(0)
+    assert current(project)["type"] == "Vector3" and "ScaleVector3" in props.processors.choices
 
 
 def test_processors_and_modifiers(project):                       # noqa: F811

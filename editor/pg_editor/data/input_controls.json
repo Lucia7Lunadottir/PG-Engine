@@ -319,6 +319,21 @@
      "controls": [
       "Pad/GyroRoll"
      ]
+    },
+    {
+     "name": "motion_vector3",
+     "kind": "vector3",
+     "controls": [
+      "Pad/Gyro3",
+      "Pad/Accel"
+     ]
+    },
+    {
+     "name": "motion_rotation",
+     "kind": "quaternion",
+     "controls": [
+      "Pad/Attitude"
+     ]
     }
    ]
   },
@@ -402,6 +417,13 @@
      "controls": [
       "Touch/Position",
       "Touch/Delta"
+     ]
+    },
+    {
+     "name": "phase",
+     "kind": "integer",
+     "controls": [
+      "Touch/Phase"
      ]
     }
    ]

@@ -7,7 +7,8 @@ DATA = json.loads((Path(__file__).resolve().parents[1] / "data" / "input_control
 KINDS = {control: group["kind"] for device in DATA["devices"] for group in device["groups"] for control in group["controls"]}
 
 # тип действия -> какие виды ему подходят, лучшие первыми
-FITS = {"Button": ("button", "axis"), "Axis": ("axis", "button", "vector"), "Vector2": ("vector", "axis")}
+FITS = {"Button": ("button", "axis"), "Axis": ("axis", "button", "vector"), "Vector2": ("vector", "axis"),
+        "Vector3": ("vector3", "vector"), "Quaternion": ("quaternion",), "Integer": ("integer", "axis", "button")}
 
 
 def devices():
