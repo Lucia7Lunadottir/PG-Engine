@@ -44,6 +44,10 @@ def defaults():
         ("Interact", "Button", control("Key/E"), control("Pad/North")),
         ("Sprint", "Button", control("Key/Shift"), control("Pad/LeftStickPress")),
         ("Dash", "Button", control("Key/Q"), control("Pad/East")),
+        # полёт пегаса (FlyController), как в World without Time: парить — та же кнопка, что прыжок, в воздухе
+        ("Glide", "Button", control("Key/Space"), control("Pad/South")),
+        ("FlyUp", "Button", control("Key/R"), control("Pad/LeftShoulder")),
+        ("FlyDown", "Button", control("Key/C"), control("Pad/LeftTrigger")),
         ("Pause", "Button", control("Key/Escape"), control("Pad/Start")),
     )
     return {str(n): input_bindings.upgraded_action(_action(n, name, kind, *bindings)) for n, (name, kind, *bindings) in enumerate(actions)}

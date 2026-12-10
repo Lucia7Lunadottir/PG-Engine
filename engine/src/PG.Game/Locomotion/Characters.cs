@@ -31,6 +31,7 @@ public static class Characters
         Add<GravityCharacter>(code);
         Add<JumpController>(code);
         Add<DashController>(code);
+        Add<FlyController>(code);
         Add<MovementCameraFOV>(code);
         code.AddComponent(nameof(GroundSurface), GroundSurface.Read);
         code.AddComponent(nameof(RunLimitZone), RunLimitZone.Read);

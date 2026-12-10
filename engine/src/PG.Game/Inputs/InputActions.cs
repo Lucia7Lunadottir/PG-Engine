@@ -41,6 +41,9 @@ public sealed class InputActions
     /// <summary>Целое (Control Type Integer): фаза касания, номер.</summary>
     public int Integer(string action) => (int)MathF.Round(Axis(action));
 
+    /// <summary>Есть ли такое действие в управлении проекта.</summary>
+    public bool Has(string action) => actions.ContainsKey(action);
+
     public ButtonControl Button(string action) => actions.TryGetValue(action, out var a) ? a.Button : default;
 
     /// <summary>Чем вызвать действие на устройстве, которым играют: «Space», «A», «✕».</summary>

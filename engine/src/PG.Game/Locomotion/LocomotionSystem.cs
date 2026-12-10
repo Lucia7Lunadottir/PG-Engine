@@ -4,7 +4,7 @@ namespace PG;
 
 /// <summary>
 /// Каждый кадр по очереди зовёт части героя: прыжок, рывок, ходьба, тяжесть — а потом один раз сдвигает его.
-/// Действия управления: Move, Look, Jump, Sprint, Dash. Каких-то нет — просто не работают.
+/// Действия управления: Move, Look, Jump, Sprint, Dash; у пегаса ещё Glide, FlyUp, FlyDown (FlyController). Каких-то нет — просто не работают.
 /// </summary>
 public sealed class LocomotionSystem : ISystem
 {
@@ -43,6 +43,8 @@ public sealed class LocomotionSystem : ISystem
             hero.GetComponent<JumpController>().Update(input.Button("Jump"), body, t, ref movement, ref hero.GetComponent<GravityCharacter>(), ref controller, delta);
         else movement.Paused = false;
         if (hero.HasComponent<DashController>()) hero.GetComponent<DashController>().Update(input.Button("Dash"), body, t, ref controller, delta);
+        if (heavy && hero.HasComponent<FlyController>())
+            hero.GetComponent<FlyController>().Update(input, view.Yaw, body, ref t, ref movement, ref hero.GetComponent<GravityCharacter>(), ref controller, delta);
         movement.RunLimit = RunLimit(hero, physics, movement.MoveSpeed);
         movement.Update(input, view.Yaw, Under(controller.Ground), body, ref t, ref controller, delta);
         if (heavy) hero.GetComponent<GravityCharacter>().Update(ref controller, delta);

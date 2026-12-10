@@ -10,7 +10,7 @@ NAME = Qt.ItemDataRole.UserRole
 GROUPS = {
     "render": ("MeshRenderer", "Camera", "VirtualCamera", "CameraManager", "CameraPath", "TargetGroup", "ImpulseSource", "Light", "LightProbes", "Sky", "VolumetricFog", "PostProcessing", "LightZone", "ShadowProxy", "Terrain", "Grass", "Trees", "Scatter", "TerrainSpline", "Water", "GroundTracks", "ParticleSystem", "VisualEffect"),
     "physics": ("RigidBody", "Collider", "Door", "Joint", "GroundSurface", "RunLimitZone"),
-    "hero": ("ThirdPersonMovement", "FirstPersonMovement", "CharacterController", "GravityCharacter", "JumpController", "DashController", "MovementCameraFOV", "Animator", "FootIK", "TwoBoneIK", "ChainIK", "AimIK", "SpringBone", "SpringCollider", "BlendShapes", "BoneAttach", "NavAgent", "NavObstacle", "NavMesh"),
+    "hero": ("ThirdPersonMovement", "FirstPersonMovement", "CharacterController", "GravityCharacter", "JumpController", "DashController", "FlyController", "MovementCameraFOV", "Animator", "FootIK", "TwoBoneIK", "ChainIK", "AimIK", "SpringBone", "SpringCollider", "BlendShapes", "BoneAttach", "NavAgent", "NavObstacle", "NavMesh"),
     "crowd": ("Crowd", "VatAnimation"),
     "audio": ("AudioSource", "MusicZone", "ReverbZone"),
     "timeline": ("Director",),

@@ -115,3 +115,12 @@ public partial struct Door : IComponent
 
 Значки кнопок картинками (нужен интерфейс игры), касания, гироскоп, VR, несколько игроков за одним
 компьютером, события-подписки, проверка на Steam Deck.
+
+
+## Полёт пегаса (FlyController)
+
+Компонент `FlyController` рядом с `ThirdPersonMovement` — перенесён из её World without Time. В воздухе держи **Glide**
+(Space / Pad South) — парит; **FlyUp** (R / LB) — взлёт, чем дольше держишь, тем сильнее; **FlyDown** (C / LT) — пике,
+скорость падения уходит вперёд. Отпустила парение — летит по инерции и падает. Нет действия `Glide` в проекте —
+парит та же кнопка, что Jump. В коде игры: `IsGliding`, `IsFlyingUp`, `IsDiving`, `Tilt` (наклон в повороте для анимации).
+Пока нет: стамины и зон, где летать нельзя. Код: `engine/src/PG.Game/Locomotion/FlyController.cs`.
