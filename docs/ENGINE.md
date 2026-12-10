@@ -15,13 +15,17 @@
 
 ## Из каких частей движок
 
+Главные — пять, остальные подключаются к ним (полная таблица из 12 частей, кто от кого зависит и где тесты — `dev/PARTS.md`):
+
 | Папка в `engine/src` | Что внутри | В Unity это |
 |---|---|---|
 | `PG.Core` | чтение сцены, данные | сериализация |
-| `PG.Game` | мир, системы, герой | `MonoBehaviour`, `Update` |
-| `PG.Physics` | физика | PhysX |
+| `PG.Game` | мир, системы, ObjectLink, всё для кода игры | `MonoBehaviour`, `Update` |
+| `PG.Generators` | из твоих `struct` делает компоненты и системы при сборке | — |
 | `PG.Rendering` | картинка, свет, материалы | URP |
 | `PG.EditorHost` | сама программа движка | Player |
+
+Ещё: `PG.Physics`, `PG.Navigation`, `PG.Audio`, `PG.Devices`, `PG.Particles`, `PG.Ui` (свой движок интерфейса), `PG.Editor` (расширения).
 
 ## Как движок слушает редактор
 
