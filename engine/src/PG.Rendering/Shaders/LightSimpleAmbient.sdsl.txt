@@ -23,6 +23,24 @@ namespace Stride.Rendering.Lights
             return lerp(high >= 0 ? up : down, usual, rough * rough * 0.6f);
         }
 
+        // Видит ли точка сетки поверхность: та на расстоянии away от неё. Если по какой-то оси поверхность дальше первой стены
+        // от точки — точка за стеной (за тонким потолком, по ту сторону стены у пола), и её свет — чужой (её комната 10.12).
+        // Расстояния знает свет по кластерам; где не знают (w = 0) — верим, как прежде.
+        float PgSees(int slot, float3 away)
+        {
+            int first = (int)(PgProbes[8].V.w + 0.5f);      // с какой строки начинаются точки (первый слой)
+            int n = (slot - first) / 4 * 2;
+            float4 plus = PgSight[n].V;
+            float4 minus = PgSight[n + 1].V;
+            if (plus.w < 0.5f)
+            {
+                return 1;
+            }
+            float3 room = lerp(minus.xyz, plus.xyz, step(0, away));
+            float3 over = abs(away) - room - 0.1f;           // запас: сама стена, на которой лежит поверхность, — ещё «видна»
+            return max(over.x, max(over.y, over.z)) > 0 ? 0.0001f : 1;
+        }
+
         // Свет одного слоя в этом месте. Возвращает, насколько ему верить: у края слоя и там, где ещё не посчитано, — меньше.
         // open — сколько неба видно отсюда; у запечённого света этого не знают: -1.
         float PgLayer(int c, float3 at, float3 normal, out float4 r, out float4 g, out float4 b, out float open)
@@ -74,6 +92,7 @@ namespace Stride.Rendering.Lights
                 float3 toKnot = grid.xyz + float3(low + corner) * grid.w - at;
                 float facing = dot(toKnot, normal) / max(length(toKnot), 0.001f) * 0.5f + 0.5f;
                 float weight = part.x * part.y * part.z * (facing * facing + 0.05f) * (key.w < 0.5f ? 0.0005f : 1);      // точке внутри стены верим, только если других нет
+                weight *= PgSees(slot, -toKnot + normal * 0.05f);
 
                 sum += weight;
                 if (key.w < 0.5f)

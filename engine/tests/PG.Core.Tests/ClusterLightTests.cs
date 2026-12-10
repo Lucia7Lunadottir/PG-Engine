@@ -73,4 +73,52 @@ public sealed class ClusterLightTests(ITestOutputHelper output)
         solver.Solve(Spot(10).Lamps, Vector3.Zero, Vector3.Zero, Vector3.Zero);
         Assert.Equal(before / 4, solver.Point(points, 4).Light(-Vector3.UnitZ).X, 3);      // вчетверо слабее — вчетверо темнее, с первого раза
     }
+
+    /// <summary>Куб center±size/2, грани наружу: так сцену собирают из кубов.</summary>
+    private static IEnumerable<Vector3> Cube(Vector3 center, Vector3 size)
+    {
+        var h = size / 2;
+        for (int axis = 0; axis < 3; axis++)
+            foreach (float sign in (float[])[-1, 1])
+            {
+                var n = axis == 0 ? Vector3.UnitX : axis == 1 ? Vector3.UnitY : Vector3.UnitZ;
+                var (u, v) = axis == 0 ? (Vector3.UnitY, Vector3.UnitZ) : axis == 1 ? (Vector3.UnitZ, Vector3.UnitX) : (Vector3.UnitX, Vector3.UnitY);
+                var c = center + n * sign * Vector3.Dot(n, h);
+                var (du, dv) = (u * Vector3.Dot(u, h), v * Vector3.Dot(v, h));
+                Vector3[] q = [c - du - dv, c + du - dv, c + du + dv, c - du + dv];
+                if (Vector3.Dot(Vector3.Cross(q[1] - q[0], q[2] - q[0]), n * sign) < 0) (q[1], q[3]) = (q[3], q[1]);
+                foreach (var p in (Vector3[])[q[0], q[1], q[2], q[0], q[2], q[3]]) yield return p;
+            }
+    }
+
+    /// <summary>
+    /// Её комната 10.12 из кубов: пол (верх 1,1 м) на земле (верх 0,67 м), стены в метр, потолок 0,27 м; ламп нет, снаружи яркое небо.
+    /// Внутри должно быть темно. Было: пол комнаты и земля за стеной («вверх», одна клетка 1,5 м) — один кластер, и он светил
+    /// в комнату небом с улицы. Без потолка внутри светло — тест умеет видеть свет.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_closed_room_of_cubes_lets_no_sky_in(bool roofed)
+    {
+        var parts = new List<Vector3>();
+        parts.AddRange(Cube(new(0, .165f, 0), new(14.3f, 1, 14.3f)));         // земля
+        parts.AddRange(Cube(new(0, .6f, 0), new(10.8f, 1, 10.8f)));           // пол комнаты
+        parts.AddRange(Cube(new(0, 3.06f, -4.17f), new(7.65f, 4.27f, 1)));
+        parts.AddRange(Cube(new(0, 3.06f, 4.17f), new(7.65f, 4.27f, 1)));
+        parts.AddRange(Cube(new(-3.74f, 3.06f, 0), new(1, 4.27f, 10.2f)));
+        parts.AddRange(Cube(new(3.74f, 3.06f, 0), new(1, 4.27f, 10.2f)));
+        if (roofed) parts.AddRange(Cube(new(0, 4.93f, 0), new(10.06f, .27f, 10.06f)));
+        var points = parts.ToArray();
+        var scene = new BakeScene(points, Enumerable.Repeat(new Vector3(.7f), points.Length / 3).ToArray(), [], _ => Vector3.One);
+        var s = ClusterScene.Make(scene, new Vector3(-12, -3, -12), new Vector3(12, 9, 12), 1.5f);
+        var solver = new ClusterSolver(s, ClusterLinks.Between(s, 128));
+        Vector3[] inside = [new(0, 2, 0), new(-2.5f, 1.4f, -2.5f), new(2.5f, 4.4f, 2.5f), new(0, 1.3f, 3.2f)];
+        var links = ClusterLinks.ForPoints(s, inside, 256);
+        solver.Solve([], new Vector3(3), new Vector3(2), new Vector3(1));
+        float light = Enumerable.Range(0, inside.Length).Max(i => solver.Point(links, i).Light(Vector3.UnitY).X + solver.Point(links, i).Light(-Vector3.UnitY).X);
+        output.WriteLine($"roofed {roofed}: brightest {light:0.0000}");
+        if (roofed) Assert.True(light < .01f, $"в закрытую комнату протекает {light}");
+        else Assert.True(light > .3f, $"без потолка внутри темно: {light}");
+    }
 }

@@ -11,7 +11,7 @@ namespace PG.Core.Baking;
 public sealed class ClusterScene
 {
     public const int Samples = 4;                   // сколько точек кластера освещают лампы: прожектор задевает его краем
-    private const int Coarser = 4;
+    private const int Coarser = 4, Reach = 2;     // Reach — на сколько слоёв (Builder.Slab) поперёк поверхности искать её кусок
     private const float Skin = 2e-3f;
 
     public RayTree Tree { get; }
@@ -30,12 +30,14 @@ public sealed class ClusterScene
     public int[] Parent { get; }
     public Vector3[] Points { get; }               // по Samples точек на мелкий кластер, чуть над поверхностью
 
-    private readonly Dictionary<(int, int, int, int), int> keys;
+    private readonly Dictionary<(int, int, int, int), int[]> keys;
+    private readonly Vector3[] seeds;              // первый кусок каждого мелкого кластера: из него проверяем, тот ли это кластер
     private readonly float size;
 
     private ClusterScene(BakeScene scene, RayTree tree, Builder made)
     {
-        (Scene, Tree, Fine, Coarse, keys, size) = (scene, tree, made.Fine.Count, made.Coarse.Count, made.FineKeys, made.Size);
+        (Scene, Tree, Fine, Coarse, keys, size) = (scene, tree, made.Fine.Count, made.Coarse.Count, made.Groups, made.Size);
+        seeds = [.. made.Fine.Select(p => p.Pieces[0])];
         Normals = made.Normals();
         (Albedo, Glow, Area, Parent, Points) = (made.Albedo(), made.Glow(), made.Areas(), made.Parents(), made.Points(Normals, Skin));
     }
@@ -46,12 +48,31 @@ public sealed class ClusterScene
         var p = Scene.Points;
         var normal = Vector3.Cross(p[triangle * 3 + 1] - p[triangle * 3], p[triangle * 3 + 2] - p[triangle * 3]);
         var (x, y, z, side) = Builder.Key(point, Side(normal), size);
-        if (keys.TryGetValue((x, y, z, side), out int id)) return id;
-        // кусок записан в клетку своей середины, а край его заходит в соседнюю: ищем рядом
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dy = -1; dy <= 1; dy++)
-                for (int dz = -1; dz <= 1; dz++)
-                    if (keys.TryGetValue((x + dx, y + dy, z + dz, side), out id)) return id;
+        var unit = Vector3.Normalize(normal);
+        if (keys.TryGetValue((x, y, z, side), out var ids) && Pick(ids, point, unit) is var id and >= 0) return id;
+        // кусок записан в клетку своей середины, а край его заходит в соседнюю: ищем рядом. Поперёк поверхности — ближние слои
+        // первыми и не дальше Reach: наклонный кусок уходит на несколько слоёв, а параллельный пол за стеной — нет
+        int axis = side / 2;
+        for (int d = 0; d <= Reach; d++)
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                if (d == 0 && sign > 0) continue;
+                for (int u = -1; u <= 1; u++)
+                    for (int v = -1; v <= 1; v++)
+                    {
+                        var shift = axis switch { 0 => (d * sign, u, v), 1 => (u, d * sign, v), _ => (u, v, d * sign) };
+                        if (keys.TryGetValue((x + shift.Item1, y + shift.Item2, z + shift.Item3, side), out ids) && Pick(ids, point, unit) is var near and >= 0) return near;
+                    }
+            }
+        return -1;
+    }
+
+    /// <summary>Кластер клетки, который видно из точки: в клетке их несколько, только если между ними стена.</summary>
+    private int Pick(int[] ids, Vector3 point, Vector3 normal)
+    {
+        if (ids.Length == 1) return ids[0];
+        foreach (int id in ids)
+            if (Builder.Sees(Tree, seeds[id], point, normal)) return id;
         return -1;
     }
 
@@ -60,7 +81,9 @@ public sealed class ClusterScene
     {
         var made = new Builder(scene, size, size * Coarser);
         for (int t = 0; t < scene.Points.Length / 3; t++) made.Add(t, low, high);
-        return new ClusterScene(scene, new RayTree(scene.Points), made);
+        var tree = new RayTree(scene.Points);
+        made.Separate(tree);                        // клетка шире стены: куски по разные стороны — разные кластеры
+        return new ClusterScene(scene, tree, made);
     }
 
     /// <summary>Куда смотрит треугольник: одна из шести сторон. Стена и пол рядом — разные кластеры.</summary>

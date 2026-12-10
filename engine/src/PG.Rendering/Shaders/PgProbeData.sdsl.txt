@@ -9,5 +9,6 @@ shader PgProbeData
     rgroup PerView.PgBaked
     {
         stage StructuredBuffer<PgProbeRow> PgProbes;
+        stage StructuredBuffer<PgProbeRow> PgSight;      // по две строки на точку: свободно до стены по +XYZ и −XYZ, w = 1 — известно (ProbeLight.Sight)
     }
 };

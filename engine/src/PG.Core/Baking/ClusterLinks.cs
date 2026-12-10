@@ -23,6 +23,12 @@ public sealed class ClusterLinks
     /// <summary>Точка внутри стены (больше четверти лучей упёрлось в изнанку): верить ей нельзя.</summary>
     public bool[] Inside { get; }
 
+    /// <summary>
+    /// У точки сетки — сколько метров свободно до первой стены по +X, +Y, +Z (Plus) и −X, −Y, −Z (Minus). Шейдер по ним
+    /// не берёт свет точки для поверхности за стеной: иначе он протекает сквозь тонкие стены и потолки (её комната 10.12).
+    /// </summary>
+    public (Vector3 Plus, Vector3 Minus)[] Free { get; private init; } = [];
+
     private ClusterLinks(List<(int, Vector4)>[] rows, float[] open, bool[] inside)
     {
         Start = new int[rows.Length + 1];
@@ -54,15 +60,25 @@ public sealed class ClusterLinks
     public static ClusterLinks ForPoints(ClusterScene s, IReadOnlyList<Vector3> points, int rays, CancellationToken stop = default)
     {
         var rows = new List<(int, Vector4)>[points.Count];
-        var (open, inside) = (new float[points.Count], new bool[points.Count]);
+        var (open, inside, free) = (new float[points.Count], new bool[points.Count], new (Vector3, Vector3)[points.Count]);
         Parallel.For(0, points.Count, new ParallelOptions { CancellationToken = stop }, i =>
         {
             var found = new Dictionary<int, Vector4>();
             Cast(s, points[i], null, rays, i, found, ref open[i], out int backs);
             inside[i] = backs > rays / 4;
             rows[i] = Squeeze(s, found, 1);
+            free[i] = (Room(s, points[i], 1), Room(s, points[i], -1));
         });
-        return new ClusterLinks(rows, open, inside);
+        return new ClusterLinks(rows, open, inside) { Free = free };
+    }
+
+    private const float FarRoom = 1000;
+
+    /// <summary>Свободно ли по осям в сторону sign: X, Y, Z — до первого треугольника (с любой стороны).</summary>
+    private static Vector3 Room(ClusterScene s, Vector3 from, float sign)
+    {
+        float Along(Vector3 way) => s.Tree.Cast(from, way * sign, FarRoom) is { Triangle: >= 0 } hit ? hit.Distance : FarRoom;
+        return new Vector3(Along(Vector3.UnitX), Along(Vector3.UnitY), Along(Vector3.UnitZ));
     }
 
     /// <summary>rays лучей равномерной спиралью, повёрнутой на seed. normal — только полусфера над ним, вес — косинус.</summary>

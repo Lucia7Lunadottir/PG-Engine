@@ -15,6 +15,9 @@ namespace PG.Rendering;
 public sealed class ProbeLight(GraphicsDevice device)
 {
     public const int RowsPerProbe = 4;
+
+    /// <summary>Вторая таблица, по две строки на точку: свободно до стены по +X+Y+Z и −X−Y−Z (w = 1 — известно). Её пишет свет по кластерам.</summary>
+    public const int SightPerProbe = 2;
     // номера строк повторены в шейдерах PgLive, LightSimpleAmbient и MaterialSurfacePixelStageCompositor: меняешь — меняй и там
     private const int SkyRow = 2, VolumeRow = 5, AlbedoRow = 6, LayerRow = 7, RowsPerLayer = 3, Head = LayerRow + Cascades.Levels * RowsPerLayer;
 
@@ -25,12 +28,21 @@ public sealed class ProbeLight(GraphicsDevice device)
     private Vector4 fog;
     private float fogStart;
     private Vector4 volume, albedo;
-    private Buffer? buffer;
+    private Buffer? buffer, sight;
     private bool headChanged;
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(Cascade[] Plan, int Layer, Vector4[] Rows)> written = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(Cascade[] Plan, int Layer, Vector4[] Rows, Vector4[]? Sight)> written = new();
 
     /// <summary>Без отражённого света шейдер берёт обычный свет неба.</summary>
     public Buffer Buffer => buffer ??= Make();
+
+    /// <summary>Свободно ли до стены у каждой точки; нули — неизвестно, и шейдер верит точке как прежде.</summary>
+    public Buffer Sight => sight ??= Buffer.Structured.New(device, new Vector4[Math.Max(1, layers.Sum(c => c.Count)) * SightPerProbe], true);
+
+    private void Drop()
+    {
+        Freed.Swap(ref buffer, null);
+        Freed.Swap(ref sight, null);
+    }
 
     public IReadOnlyList<Vector4> Sky => sky;
 
@@ -44,14 +56,14 @@ public sealed class ProbeLight(GraphicsDevice device)
     public void Show(ProbeGrid grid, Probe[] probes, float strength)
     {
         (layers, baked, power) = ([Cascade.Still(grid)], probes, strength);
-        Freed.Swap(ref buffer, null);
+        Drop();
     }
 
     /// <summary>Живой свет. Слои только переехали — он не мигает, а продолжается.</summary>
     public void ShowLive(Cascade[] plan, float strength)
     {
         bool same = baked is null && plan.Length == layers.Length && plan.Zip(layers).All(p => p.First.SameLattice(p.Second));
-        if (!same) Freed.Swap(ref buffer, null);
+        if (!same) Drop();
         else if (!plan.SequenceEqual(layers) || power != strength) headChanged = true;
         (layers, baked, power) = (plan, null, strength);
     }
@@ -59,7 +71,7 @@ public sealed class ProbeLight(GraphicsDevice device)
     public void Clear()
     {
         (layers, baked) = ([], null);
-        Freed.Swap(ref buffer, null);
+        Drop();
     }
 
     /// <summary>Какое небо отражать. Цвета линейные.</summary>
@@ -84,7 +96,7 @@ public sealed class ProbeLight(GraphicsDevice device)
     /// Точки слоя layer, посчитанные процессором (свет по кластерам): по RowsPerProbe строк на точку, в порядке памяти слоя.
     /// plan — для каких слоёв считали: слои с тех пор переехали — строки уже не к месту, их не пишем.
     /// </summary>
-    public void Write(Cascade[] plan, int layer, Vector4[] rows) => written.Enqueue((plan, layer, rows));
+    public void Write(Cascade[] plan, int layer, Vector4[] rows, Vector4[]? sightRows = null) => written.Enqueue((plan, layer, rows, sightRows));
 
     /// <summary>Перед кадром: отправить видеокарте перемены. Сами точки при этом остаются.</summary>
     public void Upload(CommandList commands)
@@ -95,6 +107,12 @@ public sealed class ProbeLight(GraphicsDevice device)
             var into = Buffer;          // ещё нет — заводим сейчас: иначе первый свет пропал бы
             into.SetData(commands, (ReadOnlySpan<Vector4>)job.Rows, RowOf(job.Layer) * System.Runtime.CompilerServices.Unsafe.SizeOf<Vector4>());
             commands.ResourceBarrierTransition(into, BarrierLayout.ShaderResource);
+            if (job.Sight is { } seen)
+            {
+                int first = layers.Take(job.Layer).Sum(c => c.Count) * SightPerProbe;
+                Sight.SetData(commands, (ReadOnlySpan<Vector4>)seen, first * System.Runtime.CompilerServices.Unsafe.SizeOf<Vector4>());
+                commands.ResourceBarrierTransition(Sight, BarrierLayout.ShaderResource);
+            }
         }
         if (headChanged && buffer is not null)
         {
@@ -152,6 +170,7 @@ public sealed class ProbeLightFeature(ProbeLight light, LiveLight live) : SubRen
                 var place = layout.GetLogicalGroup(group);
                 if (place.Hash == ObjectId.Empty) continue;
                 layout.Entries[view.Index].Resources.DescriptorSet.SetShaderResourceView(place.DescriptorSlotStart, light.Buffer);
+                layout.Entries[view.Index].Resources.DescriptorSet.SetShaderResourceView(place.DescriptorSlotStart + 1, light.Sight);      // PgSight — второй в PgProbeData
             }
     }
 }

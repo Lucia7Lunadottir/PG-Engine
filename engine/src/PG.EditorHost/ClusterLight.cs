@@ -128,6 +128,10 @@ public sealed class ClusterLight(ProbeLight probes)
     {
         static Vector3 Color(Vector4 v) => new Vector3(v.X, v.Y, v.Z) * PG.Rendering.Views.SkyView.LightPower;     // как у Plasma (LiveLight.Dim)
         s.Solve(lamps, Color(sky[0]), Color(sky[1]), Color(sky[2]));
-        for (int layer = 0; layer < plan.Length; layer++) probes.Write(plan, layer, rows.Rows(s, plan[layer], layer));
+        for (int layer = 0; layer < plan.Length; layer++)
+        {
+            var light = rows.Rows(s, plan[layer], layer, out var sight);
+            probes.Write(plan, layer, light, sight);
+        }
     }
 }

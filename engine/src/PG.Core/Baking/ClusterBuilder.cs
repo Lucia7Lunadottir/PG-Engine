@@ -16,11 +16,16 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
         public float Area;
         public int Parent;
         public readonly List<Vector3> Pieces = [];       // середины кусков: из них выбираются точки для ламп
+        public readonly List<(int Triangle, float Area, Vector3 Normal)> Bits = [];     // откуда кусок: его треугольник, площадь, нормаль
     }
+
+    private const float Lift = .05f;               // луч «вижу ли тот кусок» идёт чуть над поверхностью
+
+    /// <summary>После <see cref="Separate"/>: клетка -> кластеры в ней (обычно один; два — если между ними стена).</summary>
+    public Dictionary<(int, int, int, int), int[]> Groups { get; private set; } = [];
 
     public readonly List<Part> Fine = [], Coarse = [];
     public readonly Dictionary<(int, int, int, int), int> FineKeys = [];
-    private readonly Dictionary<(int, int, int, int), int> coarseKeys = [];
 
     public float Size => fine;
 
@@ -51,18 +56,22 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
         if (Vector3.Clamp(middle, low, high) != middle) return;
         float area = Vector3.Cross(b - a, c - a).Length() / 2;
         var part = Fine[Find(FineKeys, Fine, Key(middle, side, fine))];
-        if (part.Pieces.Count == 0) part.Parent = Find(coarseKeys, Coarse, Key(middle, side, coarse));
-        part.Normal += normal * area;
-        part.Color += scene.Colors[t] * area;
-        if (scene.Glows is { } glows) part.Glow += glows[t] * area;
-        part.Area += area;
         part.Pieces.Add(middle);
-        Coarse[part.Parent].Area += area;
+        part.Bits.Add((t, area, normal));
     }
 
+    /// <summary>
+    /// Толщина слоя поперёк поверхности. Клетка 1,5 м, а стены и перекрытия тоньше: без слоёв пол комнаты (1,1 м) и земля
+    /// за стеной (0,67 м) — оба «вверх» — попадали в один кластер, и он светил в закрытую комнату небом с улицы (её комната 10.12).
+    /// </summary>
+    public const float Slab = .25f;
+
+    /// <summary>Клетка: вдоль поверхности — size, поперёк неё (по оси стороны) — Slab.</summary>
     public static (int, int, int, int) Key(Vector3 at, int side, float size)
     {
-        return ((int)MathF.Floor(at.X / size), (int)MathF.Floor(at.Y / size), (int)MathF.Floor(at.Z / size), side);
+        int axis = side / 2;
+        int Cell(float v, int a) => (int)MathF.Floor(v / (a == axis ? Slab : size));
+        return (Cell(at.X, 0), Cell(at.Y, 1), Cell(at.Z, 2), side);
     }
 
     private static int Find(Dictionary<(int, int, int, int), int> keys, List<Part> parts, (int, int, int, int) key)
@@ -71,6 +80,69 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
         keys[key] = parts.Count;
         parts.Add(new Part());
         return parts.Count - 1;
+    }
+
+    /// <summary>
+    /// Клетка 1,5 м бывает шире стены: пол комнаты и тот же пол снаружи (её комната 10.12, куб пола шире стен) — одна клетка, одна
+    /// сторона, одна высота. Делим куски клетки на группы, которые видят друг друга; стена между ними — разные кластеры, и свет
+    /// улицы в комнату не попадает. Крупные «родители» делятся так же — по первым кускам своих кластеров.
+    /// </summary>
+    public void Separate(RayTree tree)
+    {
+        var (fineParts, groups) = (new List<Part>(), new Dictionary<(int, int, int, int), int[]>());
+        foreach (var (key, id) in FineKeys)
+        {
+            var old = Fine[id];
+            var made = new List<Part>();
+            for (int i = 0; i < old.Pieces.Count; i++)
+            {
+                var (t, area, normal) = old.Bits[i];
+                var home = made.Find(p => Sees(tree, p.Pieces[0], old.Pieces[i], normal));
+                if (home is null) made.Add(home = new Part());
+                home.Normal += normal * area;
+                home.Color += scene.Colors[t] * area;
+                if (scene.Glows is { } glows) home.Glow += glows[t] * area;
+                home.Area += area;
+                home.Pieces.Add(old.Pieces[i]);
+                home.Bits.Add(old.Bits[i]);
+            }
+            groups[key] = [.. Enumerable.Range(fineParts.Count, made.Count)];
+            fineParts.AddRange(made);
+        }
+        Groups = groups;
+        Fine.Clear();
+        Fine.AddRange(fineParts);
+        Coarse.Clear();
+        Parents(tree);
+    }
+
+    private void Parents(RayTree tree)
+    {
+        var lists = new Dictionary<(int, int, int, int), List<int>>();
+        foreach (var part in Fine)
+        {
+            var (seed, normal) = (part.Pieces[0], part.Bits[0].Normal);
+            var key = Key(seed, ClusterScene.Side(normal), coarse);
+            if (!lists.TryGetValue(key, out var list)) lists[key] = list = [];
+            int home = list.FindIndex(c => Sees(tree, Coarse[c].Pieces[0], seed, normal)) is var at and >= 0 ? list[at] : -1;
+            if (home < 0)
+            {
+                home = Coarse.Count;
+                Coarse.Add(new Part());
+                Coarse[home].Pieces.Add(seed);
+                list.Add(home);
+            }
+            part.Parent = home;
+            Coarse[home].Area += part.Area;
+        }
+    }
+
+    /// <summary>Виден ли кусок b из куска a: прямая чуть над поверхностью ничем не перекрыта.</summary>
+    public static bool Sees(RayTree tree, Vector3 a, Vector3 b, Vector3 normal)
+    {
+        var (from, to) = (a + normal * Lift, b + normal * Lift);
+        float distance = Vector3.Distance(from, to);
+        return distance < 1e-4f || !tree.Blocked(from, (to - from) / distance, distance);
     }
 
     public Vector3[] Normals() => [.. Fine.Select(p => p.Normal.LengthSquared() > 1e-12f ? Vector3.Normalize(p.Normal) : Vector3.UnitY)];

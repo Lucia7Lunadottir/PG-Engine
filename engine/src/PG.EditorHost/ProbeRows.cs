@@ -46,9 +46,13 @@ public sealed class ProbeRows
     /// Строки слоя для видеокарты, в порядке его памяти (по кругу, как у Plasma): свет, а в четвёртой строке — клетка и «готовность»:
     /// 999 и доля неба в дробной части; внутри стены — 0.25; ещё не посчитана — 0, и шейдер её не берёт.
     /// </summary>
-    public Vector4[] Rows(ClusterSolver solver, Cascade c, int layer)
+    public Vector4[] Rows(ClusterSolver solver, Cascade c, int layer) => Rows(solver, c, layer, out _);
+
+    /// <summary>sight — по две строки на точку: свободно до стены по +X+Y+Z и по −X−Y−Z, в четвёртом числе 1 — «известно».</summary>
+    public Vector4[] Rows(ClusterSolver solver, Cascade c, int layer, out Vector4[] sight)
     {
         var rows = new Vector4[c.Count * ProbeLight.RowsPerProbe];
+        var seen = sight = new Vector4[c.Count * ProbeLight.SightPerProbe];
         Parallel.For(0, c.Count, slot =>
         {
             int tx = slot % c.X, ty = slot / c.X % c.Y, tz = slot / c.X / c.Y;
@@ -57,6 +61,8 @@ public sealed class ProbeRows
             var p = solver.Point(at.Batch, at.Row);
             float key = at.Batch.Inside[at.Row] ? .25f : 999 + Math.Min(at.Batch.Open[at.Row], .998f) * .5f;
             (rows[slot * 4], rows[slot * 4 + 1], rows[slot * 4 + 2], rows[slot * 4 + 3]) = (p.R, p.G, p.B, new Vector4(cx, cy, cz, key));
+            if (at.Batch.Free.Length > at.Row)
+                (seen[slot * 2], seen[slot * 2 + 1]) = (new Vector4(at.Batch.Free[at.Row].Plus, 1), new Vector4(at.Batch.Free[at.Row].Minus, 1));
         });
         return rows;
     }
