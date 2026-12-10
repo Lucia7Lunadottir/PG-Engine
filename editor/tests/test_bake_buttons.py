@@ -51,7 +51,7 @@ def test_the_light_button_shows_only_for_baked_light(game):                 # no
     win.baking.bake = asked.append
     button(win, "button.bake_light").click()
     assert asked == [probes]
-    win.doc.patch("x", "scene", probes, ["components", "LightProbes", "Mode"], "Plasma")
+    win.doc.patch("x", "scene", probes, ["components", "LightProbes", "Mode"], "Realtime")
     pause(300)
     assert not [b for b in win.inspector.findChildren(QPushButton) if b.text() == str(tr("button.bake_light")) and b.isVisibleTo(win.inspector)]
 

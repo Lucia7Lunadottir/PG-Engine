@@ -80,20 +80,7 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         probes.ShowLive(plan, Math.Max(0, box.Settings.Float("Power", 1)));
         bool edited = changed is not null && now - changed >= Calm;
         (clusters.Denoise, live.Denoise) = (Denoising(box.Settings), Math.Clamp(box.Settings.Float("DenoiseStrength", .5f), 0, 1));
-        if (box.Settings.Text("Mode", "") == "Clusters")
-        {
-            FollowClusters(alive, edited, plan, eye);
-            return;
-        }
-        clusters.Stop();
-        bool moved = scene is not null && !Covers(cubes, plan);
-        if ((edited || moved) && Interlocked.Exchange(ref building, 1) == 0)
-        {
-            if (edited || scene is null) scene = baker.Collect();
-            if (edited) changed = null;
-            Build(scene, plan, box.Settings);
-        }
-        if (!alive && (changed is not null || building == 1 || !finished.IsEmpty || live.Unsettled)) messages.Send(new { type = "again", soon = true });
+        FollowRealtime(alive, edited, plan, eye, box.Settings);      // живой свет один (Realtime): Plasma и Clusters — его старые имена
     }
 
     /// <summary>Шумоподавитель из настроек Light Probes: проходов (сила 0 — ни одного) и вес самой точки.</summary>
@@ -103,17 +90,40 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         return (strength <= 0 ? 0 : (int)Math.Clamp(c.Float("DenoisePasses", 2), 0, 4), ProbeDenoise.SelfWeight(strength));
     }
 
-    /// <summary>Режим «Clusters»: свет по кластерам (ClusterLight), лучи Plasma спят.</summary>
-    private void FollowClusters(bool alive, bool edited, Cascade[] plan, System.Numerics.Vector3 eye)
+    /// <summary>
+    /// Живой свет Realtime (её решение 10.12: «зачем разделение на Clusters и Plasma?»): неподвижный мир — по кластерам
+    /// (ClusterLight: без шума, сразу, почти без видеокарты), а лучи видеокарты (LiveLight) — только возле движущихся предметов.
+    /// Предметы остановились — через секунду кластеры снова пишут свой ровный свет туда, где проходили лучи.
+    /// </summary>
+    private void FollowRealtime(bool alive, bool edited, Cascade[] plan, System.Numerics.Vector3 eye, ComponentReader settings)
     {
-        live.Stop();
+        // таблица кластеров строится заново (правка стен, 5–8 с на её сцене) — лучи считают весь свет, как раньше Plasma:
+        // перемена видна за секунду-две; таблица готова — снова только возле движущихся предметов
+        live.MoversOnly = !clusters.Remaking;
         if (edited || scene is null)
         {
             scene = baker.Collect();
             changed = null;
         }
         clusters.Follow(scene, edited, plan, lamps, eye);
-        if (!alive && (changed is not null || clusters.Busy)) messages.Send(new { type = "again", soon = true });
+        bool moved = !Covers(cubes, plan);
+        if ((edited || moved) && Interlocked.Exchange(ref building, 1) == 0) Build(scene, plan, settings);      // кубики — для лучей возле предметов
+        Settle(movers.Count > 0 && live.Unsettled);
+        if (!alive && (changed is not null || clusters.Busy || building == 1 || !finished.IsEmpty || live.Unsettled)) messages.Send(new { type = "again", soon = true });
+    }
+
+    private double? lastMove;                               // когда предметы двигались в последний раз
+
+    /// <summary>Предметы постояли секунду — кластеры пишут свой свет заново: следы лучей рядом с ними уходят.</summary>
+    private void Settle(bool moving)
+    {
+        double now = clock.Elapsed.TotalSeconds;
+        if (moving) lastMove = now;
+        else if (lastMove is { } then && now - then > 1)
+        {
+            clusters.Rewrite();
+            lastMove = null;
+        }
     }
 
     private readonly ClusterLight clusters = new(probes);

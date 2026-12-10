@@ -44,6 +44,12 @@ public sealed class ClusterLight(ProbeLight probes)
         }
     }
 
+    /// <summary>Таблица строится заново после правки сцены: пока она не готова, свет догоняют лучи (LiveLight целиком).</summary>
+    public bool Remaking { get; private set; }
+
+    /// <summary>Записать свет в точки заново (их меняли лучи возле движущихся предметов).</summary>
+    public void Rewrite() => fresh |= solver is not null;
+
     /// <summary>Ещё считает: редактору нужен следующий кадр.</summary>
     public bool Busy => building is not null || solving is not null || fresh;
 
@@ -83,6 +89,7 @@ public sealed class ClusterLight(ProbeLight probes)
     {
         stop?.Cancel();
         var token = (stop = new CancellationTokenSource()).Token;
+        Remaking |= whole;
         building = Task.Run(() =>
         {
             try
@@ -99,6 +106,10 @@ public sealed class ClusterLight(ProbeLight probes)
             catch (Exception e)
             {
                 Console.Error.WriteLine($"cluster light: {e.Message}");
+            }
+            finally
+            {
+                if (!token.IsCancellationRequested) Remaking = false;
             }
         }, token);
     }

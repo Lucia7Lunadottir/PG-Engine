@@ -15,8 +15,8 @@ def _camera(old):
 
 
 def _light(old):
-    """До 09.12.2026 Plasma называлась Realtime."""
-    return {**old, "Mode": "Plasma"} if old.get("Mode") == "Realtime" else old
+    """10.12.2026 Plasma и Clusters стали одним живым светом Realtime (её решение: «зачем вообще разделение?»)."""
+    return {**old, "Mode": "Realtime"} if old.get("Mode") in ("Plasma", "Clusters") else old
 
 
 def _sound(old):

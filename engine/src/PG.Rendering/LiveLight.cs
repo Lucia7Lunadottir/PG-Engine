@@ -81,7 +81,16 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
     public bool Quick { get; set; }
 
     /// <summary>Свет ещё меняется: нужны новые кадры.</summary>
-    public bool Unsettled => On && (changedCells || stirred || Walking || HasSlabs);
+    public bool Unsettled => On && (MoversOnly ? stirred || settling > 0 : changedCells || stirred || Walking || HasSlabs);
+
+    private const int SettleFrames = 60;                // столько кадров после движения точки возле предметов ещё досчитываются
+    private int settling;
+
+    /// <summary>
+    /// Общий живой свет (Realtime, её решение 10.12): неподвижный мир светят кластеры, а лучи считают только точки возле
+    /// движущихся предметов. Обходов всего слоя нет: свет в точках уже есть, и отскоки берутся из него.
+    /// </summary>
+    public bool MoversOnly { get; set; }
 
     /// <summary>Обходим слои: после перемены света, кубиков или переезда слоя. Не обходим — свет посчитан и лежит готовый.</summary>
     private bool Walking => walks.Length != light.Layers.Count || walks.Where((w, i) => w.Owed > 0 || w.Done < (long)light.Layers[i].Count * (Rounds + PolishRounds)).Any();
@@ -166,7 +175,8 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
             commands.ResourceBarrierTransition(to, BarrierLayout.ShaderResource);
         }
         pending.Clear();
-        bool moving = stirred;              // запомнить до Watch: он это сбрасывает
+        if (stirred || changedCells) settling = SettleFrames;
+        bool moving = stirred || MoversOnly && settling-- > 0;      // запомнить до Watch: он это сбрасывает; у общего света — и после остановки, пока свет не накопится
         Watch();
         if (!Unsettled && !moving) return;  // ничего не движется: свет уже посчитан
         int known = SendLamps(commands);
@@ -183,14 +193,17 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         // грань считаем заново, если её свет старше: кубики новые, лампы сменились или давно не проверяли отскоки
         // четвёртое: можно ли брать отскоки из точек. В первом обходе после перемены света в точках ещё старый свет,
         // и белые стены гоняли бы его друг другу по кругу: он не успевал погаснуть
-        set.Set(PgLiveKeys.Memory, new Vector4(frame, Math.Max(born, Math.Max(frame - Math.Max(Remember, lag), Math.Min(lit, frame - lag))), born, walks.All(w => w.Round) ? 1 : 0));
+        set.Set(PgLiveKeys.Memory, new Vector4(frame, Math.Max(born, Math.Max(frame - Math.Max(Remember, lag), Math.Min(lit, frame - lag))), born, MoversOnly || walks.All(w => w.Round) ? 1 : 0));
         set.Set(PgLiveKeys.Lamps, lampBuffer!);
         set.Set(PgLiveKeys.Probes, light.Buffer);
         set.Set(PgLiveKeys.Denoise, new Vector4(Denoise, PG.Core.Baking.ProbeDenoise.SelfWeight(Denoise), 0, 0));
-        NewSlabs(context);
-        if (Walking)
-            for (int i = 0; i < light.Layers.Count; i++) Run(context, i, known);
-        if (moving && !Catching) Around(context);   // свет посчитан, двигаются только предметы: точки возле них, остальные не трогать   // свет посчитан, двигаются только предметы: точки возле них, остальные не трогать
+        if (!MoversOnly)
+        {
+            NewSlabs(context);
+            if (Walking)
+                for (int i = 0; i < light.Layers.Count; i++) Run(context, i, known);
+        }
+        if (moving && (MoversOnly || !Catching)) Around(context);   // свет посчитан, двигаются только предметы: точки возле них, остальные не трогать   // свет посчитан, двигаются только предметы: точки возле них, остальные не трогать
         commands.ResourceBarrierTransition(light.Buffer, BarrierLayout.ShaderResource);
         frame++;
     }

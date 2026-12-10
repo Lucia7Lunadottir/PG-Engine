@@ -98,7 +98,7 @@ def settle(engine):
 def test_live_light_follows_the_scene(real, tmp_path, model):    # noqa: F811
     room(real, tmp_path, "#ff0000", model)
     plain = below(real)
-    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Plasma")
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Realtime")
     settle(real)
     red = below(real)
     assert red[0] / red[1] > plain[0] / plain[1] * 1.15, (plain, red)
@@ -128,7 +128,7 @@ def test_glowing_material_lights_the_room_without_baking(real, tmp_path, model):
     real.doc.patch("x", "scene", "s", ["components", "Sky", "Intensity"], 0.0)
     shoot(real, OrbitCamera())
     dark = below(real)
-    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Plasma")
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Realtime")
     settle(real)
     lit = below(real)
     assert lit[0] > dark[0] + 40 and lit[0] > 2 * lit[1], (dark, lit)
@@ -145,7 +145,7 @@ def test_glowing_material_lights_the_room_without_baking(real, tmp_path, model):
 @built
 def test_live_light_does_not_tremble(real, tmp_path):           # noqa: F811
     room(real, tmp_path, "#ff8030")
-    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Plasma")
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Realtime")
     for _ in range(14):
         settle(real)
     seen = [below(real)[0] for _ in range(20)]
@@ -171,7 +171,7 @@ def test_glow_is_refreshed_in_the_editor(real, tmp_path, change):       # noqa: 
         floor = real.doc.copy("scene", "f")
         floor["components"]["MeshRenderer"]["Material"] = ""
         real.doc.edit("x", "scene", {"f": floor, "ball": ball})
-    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Plasma")
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Realtime")
     settle(real)
     dark, asked = below(real), []
     real.again.connect(asked.append)
@@ -219,7 +219,7 @@ def glowing_room(engine, folder, size):
     ball, sky, probes = (presets.make(engine.doc, p) for p in ("sphere", "sky", "light_probes"))
     ball["components"]["Transform"]["Position"] = [0, 1, 0]
     ball["components"]["MeshRenderer"]["Material"] = "Glow.pgmat"
-    probes["components"]["LightProbes"].update(Mode="Plasma", Size=size, Step=1)
+    probes["components"]["LightProbes"].update(Mode="Realtime", Size=size, Step=1)
     probes["components"]["Transform"]["Position"] = [0, 2, 0]
     engine.project = str(folder)
     engine.doc.reset({"scene": {**items, "o": ball, "s": sky, "p": probes}}, str(folder / "Main.pgscene"))
@@ -290,7 +290,7 @@ def test_fog_is_dark_in_a_dark_room(real, tmp_path):            # noqa: F811
     floor = presets.make(real.doc, "cube")
     floor["components"]["Transform"].update(Position=[0, -1, 0], Scale=[30, .5, 30])
     probes = real.doc.copy("scene", "p")
-    probes["components"]["LightProbes"].update(Mode="Plasma", Size=[40, 10, 40])
+    probes["components"]["LightProbes"].update(Mode="Realtime", Size=[40, 10, 40])
     real.doc.edit("x", "scene", {"fog": fog, "p": probes, "c": None})
     camera = OrbitCamera()
     camera.target, camera.distance, camera.pitch = QVector3D(0, 1.5, 0), 4.0, 5.0
@@ -315,7 +315,7 @@ def test_moving_thing_colors_what_is_near(real, tmp_path):       # noqa: F811
     parts["crate"]["components"]["RigidBody"] = {}
     parts["sun"]["components"]["Transform"]["Rotation"] = [-35, 0, 0]
     parts["sky"]["components"]["Sky"]["Intensity"] = .3
-    parts["p"]["components"]["LightProbes"].update(Mode="Plasma", Step=.5, Size=[14, 8, 14])
+    parts["p"]["components"]["LightProbes"].update(Mode="Realtime", Step=.5, Size=[14, 8, 14])
     real.project = str(tmp_path)
     real.doc.reset({"scene": parts})
     camera = OrbitCamera()
@@ -391,9 +391,18 @@ def test_settled_light_from_a_small_bright_spot_is_smooth(real, tmp_path):      
 def test_baking_in_plasma_mode_shows_the_bake(real, tmp_path):     # noqa: F811
     """Её слова 10.12: «запекать оно запекает, но на деле ничего не меняется» — в её сцене включена Plasma, и запечённое не показывалось."""
     room(real, tmp_path, "#ff0000")
-    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Plasma")
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Realtime")
     BakeActions(real.doc, Space(tmp_path), real, lambda _text: None).bake()
     wait(lambda: real.doc.data["scene"]["p"]["components"]["LightProbes"]["Baked"], 60000)
     assert real.doc.data["scene"]["p"]["components"]["LightProbes"]["Mode"] == "Baked"
     real.doc.undo.undo()
-    assert real.doc.data["scene"]["p"]["components"]["LightProbes"]["Mode"] == "Plasma"        # одной правкой с запеканием
+    assert real.doc.data["scene"]["p"]["components"]["LightProbes"]["Mode"] == "Realtime"        # одной правкой с запеканием
+
+
+def test_plasma_and_clusters_scenes_become_realtime():
+    """10.12: Plasma и Clusters — один живой свет Realtime; старые сцены переводятся сами."""
+    from pg_editor.core import migrations
+    for old in ("Plasma", "Clusters"):
+        fixed = migrations.BY_COMPONENT["LightProbes"]({"Mode": old})
+        assert fixed["Mode"] == "Realtime"
+    assert migrations.BY_COMPONENT["LightProbes"]({"Mode": "Baked"})["Mode"] == "Baked"

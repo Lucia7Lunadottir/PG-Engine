@@ -61,7 +61,7 @@ def test_editing_a_component(real, used, tmp_path, preset, component, field, val
     real.open_project(tmp_path)
     items = {"i": presets.make(real.doc, preset), "c": presets.make(real.doc, "cube"), "s": presets.make(real.doc, "sky")}
     if preset == "light_probes":
-        items["i"]["components"][component].update(Mode="Plasma")
+        items["i"]["components"][component].update(Mode="Realtime")
     real.doc.reset({"scene": items})
     change = patcher(real, "i", component, field)
     assert grows(real, used, lambda n: change(values[n % 2])) < 8        # утечка давала сотни мегабайт; несколько — запас Stride под нагрузкой
@@ -131,7 +131,7 @@ def test_digging_in_game(game, tmp_path):                        # noqa: F811
     wood, effect, probes = (presets.create(doc, p) for p in ("trees", "vfx", "light_probes"))
     doc.patch("x", "scene", wood, ["components", "Trees", "Model"], "Models/Box.gltf")
     doc.patch("x", "scene", effect, ["components", "VisualEffect", "Graph"], "E.pgvfx")
-    doc.patch("x", "scene", probes, ["components", "LightProbes", "Mode"], "Plasma")
+    doc.patch("x", "scene", probes, ["components", "LightProbes", "Mode"], "Realtime")
     (tmp_path / "Scripts").mkdir(exist_ok=True)
     (tmp_path / "Scripts/Digging.cs").write_text(CODE)
     win.play.build()
