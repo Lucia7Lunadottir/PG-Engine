@@ -1031,5 +1031,19 @@
  "input.kind_button": "кнопка",
  "input.kind_axis": "ось",
  "input.kind_vector": "X и Y",
- "play.keys_taken": "Клавиши игры перехватывал виджет %s — отдала их игре"
+ "play.keys_taken": "Клавиши игры перехватывал виджет %s — отдала их игре",
+ "launcher.title": "PG Engine — проекты",
+ "launcher.projects": "Проекты",
+ "launcher.add": "Добавить с диска…",
+ "launcher.new": "Новый проект",
+ "launcher.new_where": "Где создать проект",
+ "launcher.new_name": "Название проекта:",
+ "launcher.search": "Поиск проекта",
+ "launcher.open": "Открыть",
+ "launcher.name": "Название",
+ "launcher.folder": "Папка",
+ "launcher.opened": "Открывали",
+ "launcher.missing": "папки нет",
+ "launcher.show": "Показать в папке",
+ "launcher.forget": "Убрать из списка"
 }

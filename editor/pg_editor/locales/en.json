@@ -1031,5 +1031,19 @@
  "input.kind_button": "button",
  "input.kind_axis": "axis",
  "input.kind_vector": "X and Y",
- "play.keys_taken": "Game keys were taken by the %s widget; they now go to the game"
+ "play.keys_taken": "Game keys were taken by the %s widget; they now go to the game",
+ "launcher.title": "PG Engine — projects",
+ "launcher.projects": "Projects",
+ "launcher.add": "Add from disk…",
+ "launcher.new": "New project",
+ "launcher.new_where": "Where to create the project",
+ "launcher.new_name": "Project name:",
+ "launcher.search": "Search projects",
+ "launcher.open": "Open",
+ "launcher.name": "Name",
+ "launcher.folder": "Folder",
+ "launcher.opened": "Opened",
+ "launcher.missing": "folder is gone",
+ "launcher.show": "Show in folder",
+ "launcher.forget": "Remove from list"
 }
