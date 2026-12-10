@@ -4,7 +4,7 @@ import re
 
 from PyQt6.QtGui import QColor
 
-from . import schema, unity_fileids, unity_particles as particles
+from . import schema, unity_fileids, unity_lods, unity_particles as particles
 from .unity_yaml import link, number, vector
 
 BUILT_IN = {"10202": "Cube", "10207": "Sphere", "10208": "Capsule", "10206": "Cylinder", "10209": "Plane", "10210": "Plane"}
@@ -169,4 +169,12 @@ class ColliderPart(Part):
                              "Size": size, "IsTrigger": number(data.get("m_IsTrigger")) > .5}
 
 
-PARTS = [CameraPart(), LightPart(), AudioPart(), ModelPart(), MeshPart(), ParticlesPart(), VolumePart(), FogPart(), VirtualCameraPart(), ColliderPart()]
+class LodGroupPart(Part):
+    """LODGroup: пороги уровней. Чья модель — станет ясно, когда будет всё дерево объектов (unity_scene.Converter._lods)."""
+    kinds = ("205",)
+
+    def put(self, ctx, parts, data):
+        ctx.lod_groups.append((parts, unity_lods.from_lod_group(data)))
+
+
+PARTS = [CameraPart(), LightPart(), AudioPart(), ModelPart(), MeshPart(), ParticlesPart(), VolumePart(), FogPart(), VirtualCameraPart(), ColliderPart(), LodGroupPart()]

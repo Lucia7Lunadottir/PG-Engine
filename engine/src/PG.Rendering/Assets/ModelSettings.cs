@@ -12,6 +12,9 @@ public sealed record ModelSettings
     public int LodLevels { get; init; } = 3;
     public float LodQuality { get; init; } = .5f;
 
+    /// <summary>Пороги LOD долей высоты экрана, как LOD Group в Unity; Auto — по треугольникам (LodScreens.cs).</summary>
+    public LodScreens Lod { get; init; } = LodScreens.Auto;
+
     /// <summary>Название материала внутри модели -> файл .pgmat.</summary>
     public IReadOnlyDictionary<string, string> Materials { get; init; } = new Dictionary<string, string>();
 
@@ -32,13 +35,28 @@ public sealed record ModelSettings
             Rotation = Quaternion.CreateFromYawPitchRoll(turn.Y, turn.X, turn.Z),
             LodLevels = Math.Clamp((int)c.Float("LodLevels", 3), 0, 5),
             LodQuality = Math.Clamp(c.Float("LodQuality", .5f), .1f, .9f),
+            Lod = c.Text("LodMode", "Auto") == "Screen" ? new LodScreens(Screens(c)) : LodScreens.Auto,
             Materials = links,
             Chains = PG.Core.Animation.RigMap.Chains.Where(n => c.Text(n, "").Trim().Length > 0).ToDictionary(n => n, n => c.Text(n, "")),
         };
     }
 
+    /// <summary>Lod0…Lod3 в процентах; идут, пока больше нуля и каждый меньше прежнего.</summary>
+    private static float[] Screens(ComponentReader c)
+    {
+        var edges = new List<float>();
+        for (int k = 0; k < 4; k++)
+        {
+            float edge = c.Float($"Lod{k}", 0) / 100;
+            if (edge <= 0 || (edges.Count > 0 && edge >= edges[^1])) break;
+            edges.Add(edge);
+        }
+        return [.. edges];
+    }
+
     /// <summary>Изменилось то, из-за чего модель надо читать заново.</summary>
     public bool SameShape(ModelSettings other) =>
         Scale == other.Scale && Rotation == other.Rotation && LodLevels == other.LodLevels && LodQuality == other.LodQuality
+        && Lod.Edges.SequenceEqual(other.Lod.Edges)
         && Chains.Count == other.Chains.Count && Chains.All(p => other.Chains.TryGetValue(p.Key, out var v) && v == p.Value);
 }

@@ -58,6 +58,10 @@ public sealed class ResidentSet : IDisposable
 
     public Vector3 Center { get; }
     public float Radius { get; }
+
+    /// <summary>Пороги LOD модели в долях Radius (LodScreens): их сравнивает шейдер отбора. Пусто — по треугольникам.</summary>
+    public float[] Screens => screens ??= File.Lod.InParts(Radius, File.Max - File.Min);
+    private float[]? screens;
     public int Count => given ?? models.Count;
     public int Capacity => data.Length;
 

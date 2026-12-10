@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 import shutil
 
+from . import unity_lods
+
 GUID = re.compile(r"^guid: (\w+)", re.M)
 SKIP = (".asmdef", ".dll", ".so", ".md", ".txt", ".json")      # их номера переводчику не нужны: так список быстрее
 
@@ -99,5 +101,7 @@ class Bringer:
             if source.suffix.lower() in (".fbx", ".obj", ".blend") and self.convert:
                 model = self.convert(target)
                 result = model.relative_to(self.project).as_posix() if model else ""
+                if model:
+                    unity_lods.apply(model, unity_lods.from_fbx_meta(source))      # пороги LOD, как в её Unity
         self.done[guid] = result
         return result

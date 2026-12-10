@@ -129,6 +129,7 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
     private readonly Vector3 center = ((file.Min + file.Max) / 2).ToStride();
     private readonly float reach = ((file.Min + file.Max) / 2).Length() + (file.Max - file.Min).Length() / 2 * 1.3f;
     private readonly float radius = (file.Max - file.Min).Length() / 2 * 1.3f;
+    private float[]? screens;           // пороги LOD модели в долях этого радиуса (LodScreens); пусто — по треугольникам
 
     internal Func<ResidentSet>? MakeResident;
 
@@ -286,7 +287,10 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
             float size = radius * Math.Max(world.Row1.Length(), Math.Max(world.Row2.Length(), world.Row3.Length()));
             Vector3.TransformCoordinate(in center, in world, out var middle);
             if (!cone.Sees(middle, size, out float share)) continue;
-            v.Look = model.Level = LevelFor(share, model.Level);
+            int level = LevelFor(share, model.Level);
+            if (level < 0)
+                continue;                   // ниже последнего порога LOD — не рисуется, как Culled у LOD Group
+            v.Look = model.Level = level;
             if (shadows.Length > 0 && share >= ShadowFrom) v.Shadow = levels.Length + Math.Min(v.Look + ShadowSkip, shadows.Length - 1);
             Put(ref mine[v.Look], middle, size);
             if (v.Shadow >= 0) Put(ref mine[v.Shadow], middle, size);
@@ -325,6 +329,8 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
 
     private int LevelFor(float part, int now)
     {
+        screens ??= file.Lod.InParts(radius, file.Max - file.Min);
+        if (screens.Length > 0) return LodScreens.Level(screens, part, levels.Length, now);
         float wanted = Detail * (part * 1080) * (part * 1080);
         int level = levels.Length - 1;
         while (level > 0 && file.Triangles[level] < wanted * (level < now ? 1 / Calm : 1)) level--;

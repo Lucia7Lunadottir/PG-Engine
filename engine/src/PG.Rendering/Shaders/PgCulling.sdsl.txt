@@ -17,6 +17,8 @@ shader PgCulling : PgSight
     stage float4 Mode;      // у тени: на сколько уровней проще, от какого размера; множитель подробности; искать ли спрятанных
     stage float4 Near;      // треугольников на уровнях 0-3
     stage float4 Far;       // и 4-7
+    stage float4 Screens;   // пороги LOD модели (как LOD Group): уровень k, пока part >= Screens[k]
+    stage float4 ScreenRule;    // x — сколько порогов; 0 — уровни по треугольникам
 
     stage StructuredBuffer<Row> All;
     stage RWStructuredBuffer<uint> Visible;
@@ -65,12 +67,31 @@ shader PgCulling : PgSight
         {
             return;
         }
-        float wanted = Mode.z * part * part;
         int last = (int)(Rules.y + 0.5f) - 1;
         int level = last;
-        while (level > 0 && Triangles(level) < wanted)
+        int edges = (int)(ScreenRule.x + 0.5f);
+        if (edges > 0)
         {
-            level = level - 1;
+            level = -1;
+            for (int k = 0; k < edges; k++)
+            {
+                if (level < 0 && part >= Screens[k])
+                {
+                    level = min(k, last);
+                }
+            }
+            if (level < 0)
+            {
+                return;             // ниже последнего порога — не рисуется (Culled)
+            }
+        }
+        else
+        {
+            float wanted = Mode.z * part * part;
+            while (level > 0 && Triangles(level) < wanted)
+            {
+                level = level - 1;
+            }
         }
         level = min(level + (int)(Mode.x + 0.5f), last);
 

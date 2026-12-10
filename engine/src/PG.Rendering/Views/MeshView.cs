@@ -63,7 +63,7 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
         }).ToArray();
         var component = new ModelComponent(levels[0]) { IsShadowCaster = shadows };
         entity.Add(component);
-        if (levels.Length > 1) lods.Add(component, levels, (file.Max - file.Min).Length() / 2);
+        if (levels.Length > 1 || file.Lod.On) lods.Add(component, levels, (file.Max - file.Min).Length() / 2, file.Lod, file.Max - file.Min);
     }
 
     private static MaterialLook Plain(ComponentReader c) => new()

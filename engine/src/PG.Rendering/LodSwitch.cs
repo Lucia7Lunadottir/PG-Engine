@@ -1,21 +1,25 @@
 using Stride.Core.Mathematics;
+using PG.Rendering.Assets;
 using Stride.Engine;
 using Stride.Rendering;
 
 namespace PG.Rendering;
 
-/// <summary>Чем меньше объект на экране, тем проще его модель.</summary>
+/// <summary>Чем меньше объект на экране, тем проще его модель. С порогами модели (LodScreens) — как LOD Group в Unity, ниже последнего — не видно.</summary>
 public sealed class LodSwitch
 {
     private const float FirstSwitch = .35f;     // доля высоты экрана, ниже которой пора упрощать
     private const float NextSwitch = .45f;      // каждый следующий уровень — во столько раз мельче
     private const float Calm = 1.15f;           // обратно — чуть позже: на границе модель не мигает
 
-    private sealed record Entry(ModelComponent Component, Model[] Levels, float Radius) { public int Level; }
+    private sealed record Entry(ModelComponent Component, Model[] Levels, float Radius, float[] Screens) { public int Level; }
+
+    private static readonly Model Nothing = new();          // ниже последнего порога: у объекта ничего не рисуется
 
     private readonly List<Entry> entries = [];
 
-    public void Add(ModelComponent component, Model[] levels, float radius) => entries.Add(new Entry(component, levels, radius));
+    public void Add(ModelComponent component, Model[] levels, float radius, LodScreens? screens = null, System.Numerics.Vector3 extent = default) =>
+        entries.Add(new Entry(component, levels, radius, screens is { On: true } ? screens.InParts(radius, extent) : []));
 
     public void Update(Vector3 eye, float fieldOfView)
     {
@@ -31,10 +35,10 @@ public sealed class LodSwitch
             var world = entity.Transform.WorldMatrix;
             float size = entry.Radius * world.ScaleVector.Length() / MathF.Sqrt(3);
             float part = size / Math.Max(.01f, (world.TranslationVector - eye).Length() * lens);
-            int level = Wanted(part, entry);
+            int level = entry.Screens.Length > 0 ? LodScreens.Level(entry.Screens, part, entry.Levels.Length, entry.Level) : Wanted(part, entry);
             if (level == entry.Level) continue;
             entry.Level = level;
-            entry.Component.Model = entry.Levels[level];
+            entry.Component.Model = level < 0 ? Nothing : entry.Levels[level];
         }
     }
 

@@ -30,6 +30,8 @@ public static class PgCullingKeys
     public static readonly ValueParameterKey<Vector4> Mode = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Near = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Far = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Screens = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> ScreenRule = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Wide0 = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Wide1 = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Wide2 = ParameterKeys.NewValue<Vector4>();
@@ -114,6 +116,10 @@ public sealed class ResidentCulling
         float Triangles(int level) => level < set.File.LevelCount ? set.File.Triangles[level] : 0;
         to.Set(PgCullingKeys.Near, new Vector4(Triangles(0), Triangles(1), Triangles(2), Triangles(3)));
         to.Set(PgCullingKeys.Far, new Vector4(Triangles(4), Triangles(5), Triangles(6), Triangles(7)));
+        var edges = set.Screens;                    // пороги LOD модели, как у LOD Group (LodScreens); нет — по треугольникам
+        float Edge(int k) => k < edges.Length ? edges[k] : 0;
+        to.Set(PgCullingKeys.Screens, new Vector4(Edge(0), Edge(1), Edge(2), Edge(3)));
+        to.Set(PgCullingKeys.ScreenRule, new Vector4(edges.Length, 0, 0, 0));
     }
 }
 

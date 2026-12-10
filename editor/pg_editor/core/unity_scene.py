@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PyQt6.QtGui import QQuaternion
 
-from . import schema, transforms as tf
+from . import schema, transforms as tf, unity_lods
 from .document import new_id
 from .unity_files import Bringer
 from .unity_graph import OBJECT, PLACE, RECT, Loader, ref
@@ -28,6 +28,7 @@ class Context:
         self.materials = Materials(converter.files, converter.bringer, converter.project)
         self.look = Look(converter.files, converter.project, set())
         self.lost_names = self.look.lost
+        self.lod_groups = []            # (компоненты объекта с LODGroup, пороги): модели находит Converter._lods
 
     def bring(self, guid):
         return self.converter.bringer.bring(guid) if guid else ""
@@ -99,9 +100,22 @@ class Converter:
         for item in items.values():
             if item["parent"] not in items:
                 item["parent"] = None
+        self._lods(items)
         if any("LocalizeText" in item["components"] for item in items.values()):
             self.bringer.bring_tables()
         return items, self.ctx.lost + Counter(self.ctx.lost_names)
+
+    def _lods(self, items):
+        """Пороги LODGroup — моделям этого объекта и его детей (у префаба WWT модель часто у ребёнка)."""
+        for components, edges in self.ctx.lod_groups:
+            root = next((i for i, item in items.items() if item["components"] is components), None)
+            family, grew = {root}, True
+            while grew:
+                more = {i for i, item in items.items() if item["parent"] in family} - family
+                family, grew = family | more, bool(more)
+            for i in family - {None}:
+                if model := items[i]["components"].get("MeshRenderer", {}).get("Model"):
+                    unity_lods.apply(self.project / model, edges)
 
     def _ordered(self, places):
         """Родители раньше детей, дети — в порядке Unity."""

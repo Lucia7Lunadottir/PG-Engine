@@ -21,6 +21,9 @@ public sealed record ModelPart(Mesh[] Levels, Material Material, string Material
 /// <summary>Модель из файла: её части, габариты и позы, если у неё есть кости.</summary>
 public sealed record LoadedModel(IReadOnlyList<ModelPart> Parts, Vector3 Min, Vector3 Max, PoseBank? Poses) : IDisposable
 {
+    /// <summary>Пороги LOD из настроек модели (LodScreens.cs).</summary>
+    public LodScreens Lod { get; init; } = LodScreens.Auto;
+
     /// <summary>Картинки, которые лежали внутри файла модели.</summary>
     public IReadOnlyList<Texture> Textures { get; init; } = [];
 
@@ -89,7 +92,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
             ? AuthoredLods.Groups(shapes).Select(g => new ModelPart([.. g.Levels.Select(l => Build(l.Shape, settings, min, max, simplify: false)[0])],
                   MaterialOf(g.Levels[0]), NameOf(g.Levels[0]), Upload(g.Levels[0].Shape, names)) { Node = g.Node }).ToList()
             : [.. shapes.Select(s => new ModelPart(Build(s.Shape, settings, min, max), MaterialOf(s), NameOf(s), Upload(s.Shape, names)) { Node = s.Node })];
-        return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Shapes = names, Textures = [.. textures.Values.OfType<Texture>()], Moves = RigReader.Moves(scene), Solid = new(() => ReadSolid(path, settings)) };
+        return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Lod = settings.Lod, Shapes = names, Textures = [.. textures.Values.OfType<Texture>()], Moves = RigReader.Moves(scene), Solid = new(() => ReadSolid(path, settings)) };
     }
 
     /// <summary>Куб, капсула и другие готовые формы — так же, как модель из файла: одинаковые рисуются одной пачкой.</summary>
