@@ -9,8 +9,11 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from ...kit import qt
-from .widget_kinds import KINDS
+from .widget_kinds import KINDS as PLAIN_KINDS
+from .widget_refs import REF_KINDS
 from .widget_look import NAMES, kind, reshape, style_sheet
+
+KINDS = {**PLAIN_KINDS, **REF_KINDS}
 
 
 class WidgetView(QScrollArea):
@@ -21,6 +24,7 @@ class WidgetView(QScrollArea):
         super().__init__()
         self.setWidgetResizable(True)
         self.made, self.top, self.shown = {}, None, []
+        self.context = None                 # старые «Свойства»: документ и папка проекта для ссылок (ставит ExtensionWindows)
         self.setStyleSheet(style_sheet())
         view = self
 

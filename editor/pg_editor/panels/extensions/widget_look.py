@@ -44,7 +44,8 @@ def style_sheet():
 
 
 # поле движка -> редактор поля из старых «Свойств» (widgets/fields.py): тот же вид и поведение — тянуть мышью, выбрать цвет
-OWN_EDITORS = {"unity-float-field": "float", "unity-integer-field": "int", "unity-color-field": "color"}
+OWN_EDITORS = {"unity-float-field": "float", "unity-integer-field": "int", "unity-color-field": "color",
+               "unity-asset-field": "file", "unity-object-field": "entity"}      # файл и объект — со своим окном выбора с поиском и превью
 
 
 def reshape(tree):
@@ -61,14 +62,26 @@ def _reshape(node):
         children = _slider(children, classes)
     elif own := next((OWN_EDITORS[c] for c in classes if c in OWN_EDITORS), None):
         # поле числа и цвета — редактором старых «Свойств»; образец цвета движка не нужен: он есть у редактора
-        children = [{**c, "c": [*c.get("c", ()), f"pg-{own}"]} if c["t"] == "input" else c for c in children
-                    if "unity-color-field__swatch" not in c.get("c", ())]
+        children = [{**c, "c": [*c.get("c", ()), f"pg-{own}"]} if c["t"] in ("input", "select") else c for c in children
+                    if not {"unity-color-field__swatch", "pg-ping"} & set(c.get("c", ()))]       # ◎ у старых редакторов свой
     elif "pg-section" in classes and children:
         children = [{**children[0], "c": [*children[0].get("c", ()), "pg-section-title"]},
                     *({**c, "c": [*c.get("c", ()), "pg-section-content"]} for c in children[1:])]
+    if "pg-material" in classes:
+        children = _material(node, children)
     if "pg-card" in classes and len(children) == 2 and "pg-card-head" in children[1].get("c", ()):
         children = _card(*children)
     return {**node, "n": children} if children else node
+
+
+def _material(node, children):
+    """Карточка материала: в заголовке шарик-превью, как у старых «Свойств». Файл материала — в подсказке карточки."""
+    toggle = next((c for c in children if "unity-foldout__toggle" in c.get("c", ())), None)
+    if toggle is None:
+        return children
+    ball = {"k": node["k"] + "/ball", "t": "p", "c": ["pg-ball"], "a": {"title": node.get("a", {}).get("title", "")}}
+    head = {"k": node["k"] + "/head", "t": "div", "r": True, "c": ["pg-material-head"], "n": [ball, toggle]}
+    return [head if c is toggle else c for c in children]
 
 
 def _inputs(node):
@@ -138,6 +151,8 @@ def kind(node):
     tag, a = node["t"], node.get("a", {})
     if _classes(node) & DRAWN:
         return "drawn"
+    if "pg-ball" in _classes(node):
+        return "ball"
     for mine in ("vec3", "vec2", "slider-float", *OWN_EDITORS.values()):
         if f"pg-{mine}" in _classes(node):
             return mine

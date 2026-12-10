@@ -13,7 +13,7 @@ public static class UiWidgets
     private static long next;
 
     // атрибуты, которые нужны виджету: остальное — для раскладки страницы, редактору не нужно
-    private static readonly string[] Wanted = ["type", "value", "checked", "mixed", "options", "labels", "min", "max", "step", "placeholder", "disabled", "dropdown", "src", "title"];
+    private static readonly string[] Wanted = ["type", "value", "checked", "mixed", "options", "labels", "min", "max", "step", "placeholder", "disabled", "dropdown", "src", "title", "accept"];
 
     public static string KeyOf(UiElement e) => Keys.GetValue(e, static _ => Interlocked.Increment(ref next).ToString(CultureInfo.InvariantCulture));
 

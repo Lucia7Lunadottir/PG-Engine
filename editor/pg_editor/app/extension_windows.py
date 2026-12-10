@@ -99,6 +99,7 @@ class ExtensionWindows(QObject):
 
     def _new_widget_view(self, name):
         view = WidgetView()
+        view.context = self.window.inspector        # ссылки и превью — как в старых «Свойствах»
         view.said.connect(lambda message: self.said.emit({**message, "view": name}))
         view.drawn_wanted.connect(lambda: self.window.docks["inspector"].raise_())        # кривые, градиенты — в старых «Свойствах»
         self.views[name] = view

@@ -118,6 +118,7 @@ public sealed class AssetField : BaseField<string>, IDropTarget
     {
         this.extensions = extensions;
         AddToClassList("unity-asset-field");
+        Field.Set("accept", string.Join(",", extensions.Select(e => e.TrimStart('.'))));        // редактору: какие файлы подходят (его окно выбора с поиском)
         Field.Set("dropdown", "");                      // раскрывается списком с поиском
         Add(ObjectField.PingButton(() => value is { Length: > 0 } file ? ("asset", file) : null));
         var folder = ExtensionHost.Current?.Folder ?? "";

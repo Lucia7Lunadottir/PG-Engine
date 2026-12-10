@@ -12,6 +12,7 @@ public sealed class ObjectMaterials : VisualElement
     private readonly SceneObject target;
     private readonly Dictionary<string, JsonElement> records = [];
     private string shape = "";
+    private readonly List<(VisualElement Element, SchemaField Field, string Key, string[] Path, IReadOnlyList<SchemaField> Group)> rows = [];
 
     public ObjectMaterials(SceneObject target)
     {
@@ -20,6 +21,8 @@ public sealed class ObjectMaterials : VisualElement
         AddToClassList("pg-materials");
         Bindings.Watch(this, Load);                     // первым: поля ниже читают уже свежие записи
         Load();
+        Bindings.Watch(this, Reveal);
+        Reveal();
     }
 
     private static JsonElement Call(string name, Dictionary<string, object?> with) => ExtensionHost.Current.Bridge.Call(name, with);
@@ -46,6 +49,7 @@ public sealed class ObjectMaterials : VisualElement
         if (now == shape) return;
         shape = now;
         Clear();
+        rows.Clear();
         foreach (var m in found.EnumerateArray()) Add(Card(m.Clone(), found.GetArrayLength() > 1));
     }
 
@@ -67,13 +71,38 @@ public sealed class ObjectMaterials : VisualElement
                 card.Add(section);
                 into = section;
             }
-            foreach (var f in group.GetProperty("fields").EnumerateArray().Select(Schema.Parse))
+            var fields = group.GetProperty("fields").EnumerateArray().Select(Schema.Parse).ToList();
+            foreach (var f in fields)
             {
                 if (f.Kind is "hidden" or "header") continue;
-                into.Add(FieldMakers.For(f.Kind).Make(f, Slot(key, [.. path, f.Name], f)));
+                var element = FieldMakers.For(f.Kind).Make(f, Slot(key, [.. path, f.Name], f));
+                rows.Add((element, f, key, path, fields));
+                into.Add(element);
             }
         }
         return card;
+    }
+
+    /// <summary>
+    /// Спрятать поля, которые сейчас не нужны (when / unless), как у компонентов: у стиля Lit нет «Look». В файле материала значения
+    /// может не быть — тогда берётся обычное значение поля (её снимок 10.12: в новых «Свойствах» Look был виден).
+    /// </summary>
+    private void Reveal()
+    {
+        foreach (var (element, field, key, path, group) in rows)
+        {
+            JsonElement? Value(string name)
+            {
+                if (records.TryGetValue(key, out var at))
+                {
+                    foreach (var step in path.Append(name))
+                        if (at.ValueKind != JsonValueKind.Object || !at.TryGetProperty(step, out at)) { at = default; break; }
+                    if (at.ValueKind != JsonValueKind.Undefined) return at;
+                }
+                return group.FirstOrDefault(f => f.Name == name)?.Default;
+            }
+            element.style.display = field.Visible(Value) ? DisplayStyle.Flex : DisplayStyle.None;
+        }
     }
 
     /// <summary>Ячейка «поле материала»: читается из записи материала, пишется в неё же; тянут ползунок — одна отмена.</summary>

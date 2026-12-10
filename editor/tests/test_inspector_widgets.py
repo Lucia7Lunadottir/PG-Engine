@@ -92,3 +92,19 @@ def test_looks_like_the_old_properties(game):                   # noqa: F811
     position.boxes[1].setValue(2.5)                              # одна ось — правится только она
     wait(lambda: place()[1] == 2.5, 20000)
     assert place()[0] == before[0] and place()[2] == before[2]
+
+
+def test_links_and_material_balls_use_the_old_editors():
+    """Её 10.12: в новых «Свойствах» нет превью материалов и панели поиска — ссылки теперь редакторами старых (шарик, ⊙ с поиском)."""
+    from pg_editor.panels.extensions.widget_kinds import _component
+    from pg_editor.panels.extensions.widget_look import reshape
+    field = {"k": "f", "t": "div", "c": ["unity-asset-field"], "n": [{"k": "l", "t": "p", "x": "Material"},
+             {"k": "s", "t": "select", "a": {"value": "Red.pgmat", "accept": "pgmat"}}, {"k": "p", "t": "button", "c": ["pg-ping"], "x": "◎"}]}
+    card = {"k": "m", "t": "div", "c": ["pg-card", "pg-material"], "a": {"title": "Red.pgmat"},
+            "n": [{"k": "t", "t": "button", "c": ["unity-foldout__toggle"], "x": "Материал"}]}
+    shaped = reshape({"k": "root", "t": "div", "n": [field, card]})
+    inside = shaped["n"][0]["n"]
+    assert [kind(c) for c in inside] == ["label", "file"]                     # ◎ движка убран: у старого редактора свой
+    head = shaped["n"][1]["n"][0]
+    assert kind(head["n"][0]) == "ball" and head["n"][0]["a"]["title"] == "Red.pgmat"
+    assert _component("Mesh Renderer") == "MeshRenderer" and _component("Что-то") is None

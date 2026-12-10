@@ -35,6 +35,14 @@ class Box(Kind):
         return Made(name, box, layout)
 
 
+def _component(text):
+    """Имя компонента по надписи: «Mesh Renderer» — MeshRenderer (её снимок 10.12: у него был значок Transform). None — не компонент."""
+    for name in (text, text.replace(" ", "")):
+        if name in COMPONENTS:
+            return name
+    return None
+
+
 class Label(Kind):
     def make(self, name, tell, view):
         label = QLabel()
@@ -47,7 +55,7 @@ class Label(Kind):
         if size:                                            # значок объекта у имени и компонента в шапке, как в старых «Свойствах»
             if made.widget.property("icon") != text:
                 made.widget.setProperty("icon", text)
-                made.widget.setPixmap(component_icon(text if text in COMPONENTS else "Transform").pixmap(QSize(size, size)))
+                made.widget.setPixmap(component_icon(_component(text) or "Transform").pixmap(QSize(size, size)))
             return
         if made.widget.text() != text:
             made.widget.setText(text)
@@ -68,8 +76,8 @@ class Button(Kind):
         if w.text() == text:
             return
         w.setText(text)
-        component = text.lstrip("▾▸ ").strip()
-        if "unity-foldout__toggle" in node.get("c", ()) and "pg-card-name" not in node.get("c", ()) and component in COMPONENTS:
+        component = _component(text.lstrip("▾▸ ").strip())
+        if "unity-foldout__toggle" in node.get("c", ()) and "pg-card-name" not in node.get("c", ()) and component:
             w.setIcon(component_icon(component))
             w.setIconSize(QSize(18, 18))
 
