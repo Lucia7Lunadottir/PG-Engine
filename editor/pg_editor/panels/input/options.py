@@ -47,7 +47,7 @@ class BindingOptions(QWidget):
             self.modifier.setCurrentIndex(max(0, self.modifier.findData(value)))
             self.modifier.activated.connect(lambda i: self.set("with", self.modifier.itemData(i)))
             return self.row.addWidget(self.modifier)
-        self.modifier, clear = KeyButton(value), QToolButton()
+        self.modifier, clear = KeyButton(value, escape_cancels=True), QToolButton()
         self.modifier.picked.connect(lambda name: self.set("with", name))
         clear.setText("✕")
         clear.clicked.connect(lambda: self.set("with", ""))

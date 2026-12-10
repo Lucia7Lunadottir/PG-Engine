@@ -9,9 +9,10 @@ from .keys import button_name, key_name
 class KeyButton(QPushButton):
     picked = pyqtSignal(str)
 
-    def __init__(self, value=""):
+    def __init__(self, value="", escape_cancels=False):
+        """escape_cancels — Escape отменяет выбор, а не назначается (для «вместе с»: держать Escape как модификатор незачем)."""
         super().__init__()
-        self.value, self.listening = value, False
+        self.value, self.listening, self.escape_cancels = value, False, escape_cancels
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._show()
 
@@ -35,7 +36,10 @@ class KeyButton(QPushButton):
             e.accept()
             return True
         if self.listening and e.type() == e.Type.KeyPress:      # раньше, чем Qt заберёт Tab на смену фокуса
-            self._pick(key_name(e))
+            if e.key() == Qt.Key.Key_Escape and self.escape_cancels:
+                self._listen(False)     # передумали (10.12 так у её WASD модификатором стал Escape, и Move перестал работать)
+            else:
+                self._pick(key_name(e))
             return True
         return super().event(e)
 

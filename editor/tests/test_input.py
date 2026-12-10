@@ -381,3 +381,25 @@ def test_any_device_from_the_tree_by_search_and_by_listening(project):        # 
     editor.rows[-1].picker.listen.setChecked(True)
     editor.show_gamepads([{"name": "Steam Deck", "kind": "SteamDeck"}], ["Pad/RightStickX", "Pad/RightStick"])
     wait(lambda: current(win)["bindings"][-1]["path"] == "Pad/RightStick", 3000)
+
+
+def test_escape_cancels_choosing_a_modifier_but_is_a_key_for_pause(win):
+    """Её 10.12: WASD перестали двигать — в «вместе с» случайно записался Escape (им отменяли выбор)."""
+    from pg_editor.panels.input.options import BindingOptions
+    from pg_editor.widgets.key_button import KeyButton
+    edits = []
+    options = BindingOptions({"kind": "keys", "up": "Key/W", "down": "Key/S", "left": "Key/A", "right": "Key/D"})
+    options.edited.connect(edits.append)
+    options.show()
+    QTest.mouseClick(options.modifier, Qt.MouseButton.LeftButton)
+    QTest.keyClick(options.modifier, Qt.Key.Key_Escape)
+    assert edits == [] and not options.modifier.listening
+    QTest.mouseClick(options.modifier, Qt.MouseButton.LeftButton)
+    QTest.keyClick(options.modifier, Qt.Key.Key_Shift)
+    assert edits[-1]["with"] == "Key/Shift"
+    pause_key, picked = KeyButton(), []
+    pause_key.picked.connect(picked.append)
+    pause_key.show()
+    QTest.mouseClick(pause_key, Qt.MouseButton.LeftButton)
+    QTest.keyClick(pause_key, Qt.Key.Key_Escape)
+    assert picked == ["Key/Escape"]
