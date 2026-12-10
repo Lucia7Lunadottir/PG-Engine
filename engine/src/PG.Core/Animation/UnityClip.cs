@@ -10,9 +10,19 @@ public static class UnityClip
 {
     private const string ShapePrefix = "blendShape.";
 
-    private struct Key { public float Time; public float[] Value, In, Out; }
+    internal const string Rotations = "m_RotationCurves", Eulers = "m_EulerCurves", Positions = "m_PositionCurves", Scales = "m_ScaleCurves", Floats = "m_FloatCurves";
 
-    private sealed class Curve { public string Section = "", Path = "", Attribute = ""; public int Order = 4; public List<Key> Keys = []; }
+    internal struct Key { public float Time; public float[] Value, In, Out; }
+
+    internal sealed class Curve { public string Section = "", Path = "", Attribute = ""; public int Order = 4; public List<Key> Keys = []; }
+
+    internal static bool IsShape(Curve c) => c.Attribute.StartsWith(ShapePrefix, StringComparison.Ordinal);
+
+    internal static string ShapeName(Curve c) => c.Attribute[ShapePrefix.Length..];
+
+    /// <summary>Длина клипа: m_StopTime, а без него — по последнему ключу.</summary>
+    internal static float LengthOf(List<Curve> curves, float stop) =>
+        stop > 0 ? stop : Math.Max(1f / Clip.Rate, curves.Count == 0 ? 0 : curves.Max(c => c.Keys.Count == 0 ? 0 : c.Keys[^1].Time));
 
     public static Clip Read(string name, IEnumerable<string> lines)
     {
@@ -20,7 +30,7 @@ public static class UnityClip
         var (curves, length, loop, others) = Parse(lines, events);
         if (curves.Count == 0 && others) return new Clip(name, Math.Max(length, 1f / Clip.Rate), loop, []) { FromUnity = true, Events = Parts(events, length) };       // двигает только материалы
         if (curves.Count == 0) throw new InvalidDataException("no bone curves (a Humanoid clip or not a Unity text .anim)");
-        if (length <= 0) length = Math.Max(1f / Clip.Rate, curves.Max(c => c.Keys.Count == 0 ? 0 : c.Keys[^1].Time));
+        length = LengthOf(curves, length);
         var shapes = curves.Where(c => c.Attribute.StartsWith(ShapePrefix, StringComparison.Ordinal) && c.Keys.Count > 0)
             .GroupBy(c => c.Attribute[ShapePrefix.Length..]).ToDictionary(g => g.Key, g => Sample(g, length, "m_FloatCurves", (_, v) => v[0] / 100f)!);
         var tracks = curves.Where(c => c.Keys.Count > 0 && c.Section != "m_FloatCurves").GroupBy(c => c.Path).Select(group => new ClipTrack(group.Key)
@@ -28,18 +38,19 @@ public static class UnityClip
             Rotations = Sample(group, length, "m_RotationCurves", (_, v) => Turn(new Quaternion(v[0], v[1], v[2], v[3])))
                      ?? Sample(group, length, "m_EulerCurves", (c, v) => Turn(Euler(v, c.Order))),
             Positions = Sample(group, length, "m_PositionCurves", (_, v) => new Vector3(-v[0], v[1], v[2])),
+            Scales = Sample(group, length, UnityClip.Scales, (_, v) => new Vector3(v[0], v[1], v[2])),
         }).ToList();
         return new Clip(name, length, loop, tracks) { FromUnity = true, Shapes = shapes, Events = Parts(events, length) };
     }
 
-    private static List<ClipEvent> Parts(List<(float Time, string Name)> events, float length) =>
+    internal static List<ClipEvent> Parts(List<(float Time, string Name)> events, float length) =>
         events.Where(e => e.Name.Length > 0).Select(e => new ClipEvent(length > 0 ? Math.Clamp(e.Time / length, 0, 1) : 0, e.Name)).ToList();
 
 
     /// <summary>Unity зеркальна по X.</summary>
-    private static Quaternion Turn(Quaternion q) => Quaternion.Normalize(new Quaternion(q.X, -q.Y, -q.Z, q.W));
+    internal static Quaternion Turn(Quaternion q) => Quaternion.Normalize(new Quaternion(q.X, -q.Y, -q.Z, q.W));
 
-    private static Quaternion Euler(float[] degrees, int order)
+    internal static Quaternion Euler(float[] degrees, int order)
     {
         const float Radians = MathF.PI / 180f;
         var x = Quaternion.CreateFromAxisAngle(Vector3.UnitX, degrees[0] * Radians);
@@ -49,7 +60,7 @@ public static class UnityClip
         return order switch { 0 => z * y * x, 1 => y * z * x, 2 => x * z * y, 3 => z * x * y, 5 => x * y * z, _ => y * x * z };
     }
 
-    private static T[]? Sample<T>(IEnumerable<Curve> curves, float length, string section, Func<Curve, float[], T> make)
+    internal static T[]? Sample<T>(IEnumerable<Curve> curves, float length, string section, Func<Curve, float[], T> make)
     {
         if (curves.FirstOrDefault(c => c.Section == section) is not { } curve) return null;
         return Enumerable.Range(0, Clip.FramesIn(length)).Select(i => make(curve, At(curve.Keys, Clip.TimeOf(i, length)))).ToArray();
@@ -77,7 +88,7 @@ public static class UnityClip
         return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * outSlope + (3 * t2 - 2 * t3) * b + (t3 - t2) * inSlope;
     }
 
-    private static (List<Curve> Curves, float Length, bool Loop, bool Others) Parse(IEnumerable<string> lines, List<(float Time, string Name)> events)
+    internal static (List<Curve> Curves, float Length, bool Loop, bool Others) Parse(IEnumerable<string> lines, List<(float Time, string Name)> events)
     {
         var curves = new List<Curve>();
         string section = "";
@@ -99,7 +110,7 @@ public static class UnityClip
             else if (text.StartsWith("m_LoopTime:", StringComparison.Ordinal)) loop = Number(text) > 0;
             if (section == "m_Events" && text.StartsWith("- time:", StringComparison.Ordinal)) events.Add((Number(text), ""));
             else if (section == "m_Events" && events.Count > 0 && text.StartsWith("functionName:", StringComparison.Ordinal)) events[^1] = (events[^1].Time, text[13..].Trim());
-            if (section is not ("m_RotationCurves" or "m_EulerCurves" or "m_PositionCurves" or "m_FloatCurves")) continue;
+            if (section is not (Rotations or Eulers or Positions or Scales or Floats)) continue;
             if (text is "- curve:" or "curve:") curves.Add(curve = new Curve { Section = section });
             else if (curve is not null) path = ReadLine(curve, text);
         }

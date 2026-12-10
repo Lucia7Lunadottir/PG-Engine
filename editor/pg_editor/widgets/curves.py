@@ -273,7 +273,7 @@ class CurveView(CurveSpace):
         path.lineTo(self.point(0, part))
         for n in range(len(keys) - 1):
             steps = max(8, int((self.x_of(keys[n + 1][0]) - self.x_of(keys[n][0])) / 5))
-            if len(keys[n]) > 2 and keys[n][2] == "step":
+            if len(keys[n]) > 2 and (keys[n][2] == "step" or isinstance(keys[n][2], dict) and keys[n][2].get("step")):
                 path.lineTo(QPointF(self.x_of(keys[n + 1][0]), self.y_of(parts(keys[n][1])[part])))
                 path.lineTo(self.point(n + 1, part))
                 continue

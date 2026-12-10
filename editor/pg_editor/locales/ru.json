@@ -1207,5 +1207,15 @@
  "input.value_z": "По Z",
  "build.graphics_auto": "Автоматически: все API системы, лучший первым",
  "build.graphics_order": "Игра пробует по порядку:",
- "layers.builtin": "Встроенный слой: он есть всегда"
+ "layers.builtin": "Встроенный слой: он есть всегда",
+ "anim.edit_unity": "Править",
+ "anim.edit_unity_tip": "Клип из Unity только смотрится. «Править» сделает из него свой клип (.pganim) рядом: он играет так же, ссылки сцен и контроллеров перейдут на него. Сам .anim останется.",
+ "anim.convert_failed": "Не получилось перевести .anim в свой клип",
+ "anim.converted": "Клип переведён, ссылки теперь на новый:",
+ "anim.unity_bones": "Кости из .anim",
+ "anim.kind_Place": "Сдвиг",
+ "anim.kind_BoneRotation": "Поворот",
+ "anim.kind_BonePosition": "Место",
+ "anim.kind_BoneScale": "Размер",
+ "anim.read_only_unity": "Клип из Unity: его можно смотреть. Чтобы править, нажми «Править» наверху — рядом появится свой клип .pganim."
 }

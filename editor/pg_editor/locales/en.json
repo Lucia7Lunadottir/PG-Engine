@@ -1207,5 +1207,15 @@
  "input.value_z": "Z",
  "build.graphics_auto": "Automatic: every API of the system, the best first",
  "build.graphics_order": "The game tries in order:",
- "layers.builtin": "Built-in layer: it is always there"
+ "layers.builtin": "Built-in layer: it is always there",
+ "anim.edit_unity": "Edit",
+ "anim.edit_unity_tip": "A Unity clip can only be watched. Edit makes your own clip (.pganim) next to it: it plays the same, and scenes and controllers switch to it. The .anim itself stays.",
+ "anim.convert_failed": "Could not turn the .anim into your own clip",
+ "anim.converted": "Clip converted, links now point to the new one:",
+ "anim.unity_bones": "Bones from .anim",
+ "anim.kind_Place": "Offset",
+ "anim.kind_BoneRotation": "Rotation",
+ "anim.kind_BonePosition": "Position",
+ "anim.kind_BoneScale": "Scale",
+ "anim.read_only_unity": "A Unity clip: you can watch it. To change it, press Edit at the top — your own .pganim clip appears next to it."
 }

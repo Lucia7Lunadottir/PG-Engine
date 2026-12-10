@@ -45,18 +45,26 @@ class Renames(QObject):
             if paper.exists() and not Path(f"{new}{suffix}").exists():
                 paper.rename(f"{new}{suffix}")
         a, b = old.relative_to(project).as_posix(), new.relative_to(project).as_posix()
-        for section in SECTIONS:
-            data = self.doc.data[section]
-            self.doc.data[section] = {asset_meta.relinked(k, a, b): asset_meta.relinked(v, a, b) for k, v in data.items()}
-        self.moved_file.emit(a, b)
-        scene = self.doc.data["scene"]
-        changes = {i: r for i, e in scene.items() if (r := asset_meta.relinked(e, a, b)) != e}
-        if changes:
-            self.doc.edit("assets.relinked", "scene", changes)
-        # открытую сцену правит документ: её файл запишется при сохранении
-        files = asset_meta.relink_files(project, a, b, skip={Path(self.doc.path)} if self.doc.path else ())
-        if changes or files:
-            log.info("%s %s → %s", tr("assets.relinked"), a, b)
+        relink(self.doc, project, a, b, after=lambda: self.moved_file.emit(a, b))
+
+
+def relink(doc, project, a, b, after=None):
+    """Все ссылки на файл a (ключ от папки проекта) — на b: в открытом документе (с отменой) и в файлах проекта.
+    Так же, когда .anim переводят в свой клип («Править» в окне «Анимация»): дальше играет и правится он."""
+    for section in SECTIONS:
+        data = doc.data[section]
+        doc.data[section] = {asset_meta.relinked(k, a, b): asset_meta.relinked(v, a, b) for k, v in data.items()}
+    if after:
+        after()
+    scene = doc.data["scene"]
+    changes = {i: r for i, e in scene.items() if (r := asset_meta.relinked(e, a, b)) != e}
+    if changes:
+        doc.edit("assets.relinked", "scene", changes)
+    # открытую сцену правит документ: её файл запишется при сохранении
+    files = asset_meta.relink_files(project, a, b, skip={Path(doc.path)} if doc.path else ())
+    if changes or files:
+        log.info("%s %s → %s", tr("assets.relinked"), a, b)
+    return bool(changes or files)
 
 
 class ScriptWatch(QObject):

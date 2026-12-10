@@ -12,6 +12,7 @@ using Stride.Games;
 // PG.EditorHost --player <папка Data> [--check] — собранная игра; без слов тоже, если Data рядом
 // PG.EditorHost --pack                          — зашифровать файлы игры для сборки
 // PG.EditorHost --gamepads                      — следить за геймпадами
+// PG.EditorHost --pganim <файл .anim> <.pganim>  — перевести клип Unity в свой, чтобы его править
 // Разговор — через stdin и stdout, журнал — в stderr. См. docs/PROTOCOL.md.
 var answers = Console.Out;
 Console.SetOut(Console.Error);      // Console.WriteLine игры и библиотек не должен попасть в разговор
@@ -56,6 +57,18 @@ switch (args)
         new PG.Editor.ExtensionHost(File.Exists(path) ? PG.Editor.ExtensionHost.Load(path) : null, new PG.Editor.Bridge(Console.In, answers), Path.GetFullPath(folder),
             new PG.EditorHost.PageServer.ExtensionPainter(Path.GetFullPath(folder))).Run();
         return 0;
+    case ["--pganim", var from, var to]:
+        try
+        {
+            var clip = PG.Core.Animation.UnityClipToPg.Convert(File.ReadLines(from));
+            File.WriteAllText(to, clip.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            return 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException or InvalidDataException)
+        {
+            Console.Error.WriteLine($"error: {e.Message}");
+            return 1;
+        }
     case ["--pages"]:
         PageServer.Run(Console.In, answers);
         return 0;

@@ -10,6 +10,8 @@ public sealed record ClipTrack(string Path)
     public Quaternion[]? Turns { get; init; }
     public Vector3[]? Positions { get; init; }
     public Vector3[]? Scales { get; init; }
+    /// <summary>Сдвиг от обычного места кости (дорожка Place окна «Анимация»), а не новое место.</summary>
+    public Vector3[]? Moves { get; init; }
 }
 
 /// <summary>Событие клипа: в какой его доле (0–1) и как называется. «Шаг», «Удар».</summary>

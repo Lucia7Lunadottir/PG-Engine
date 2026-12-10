@@ -265,3 +265,57 @@ def test_preview_bends_the_model_in_scene(real, tmp_path, pole):                
     assert red_width(shoot(real, camera, 2)) > rest * 1.8
     real.send(type="preview", id=item, clip="", time=0)
     assert abs(red_width(shoot(real, camera, 2)) - rest) <= 8
+
+
+UNITY_ANIM = """%YAML 1.1
+--- !u!74 &7400000
+AnimationClip:
+  m_EulerCurves:
+  - curve:
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: {x: 0, y: 0, z: 0}
+        inSlope: {x: 0, y: 0, z: 0}
+        outSlope: {x: 0, y: 0, z: 0}
+      - serializedVersion: 3
+        time: 1
+        value: {x: 0, y: 90, z: 0}
+        inSlope: {x: 0, y: 0, z: 0}
+        outSlope: {x: 0, y: 0, z: 0}
+      m_RotationOrder: 4
+    path: Armature/Bone
+  m_AnimationClipSettings:
+    m_StopTime: 1
+    m_LoopTime: 1
+"""
+
+
+@built
+def test_unity_clip_is_converted_to_own_and_links_follow(door, tmp_path):
+    """Её 10.12: .anim «читать умеем, а редактировать нет». «Править» — свой клип рядом, ссылки — на него, .anim цел."""
+    panel = door.animation
+    (tmp_path / "Animations/Walk.anim").write_text(UNITY_ANIM)
+    (tmp_path / "Animations/Pony.pgcontroller").write_text(json.dumps({"layers": [{"states": [{"name": "Walk", "clip": "Animations/Walk.anim"}]}]}))
+    door.doc.patch("x", "scene", door.door, ["components", "Animator", "Idle"], "Animations/Walk.anim")
+    panel.open("Animations/Walk.anim")
+    assert not panel.own and not panel.change.isHidden() and "Править" in panel.targets.note.text()
+    new = door.clips.convert("Animations/Walk.anim")
+    assert new == "Animations/Walk.pganim" and panel.clip == new and panel.own and panel.change.isHidden()
+    clip = ac.load(tmp_path / new)
+    assert clip["from"] == "unity" and [(t["kind"], t["target"]) for t in clip["tracks"]] == [("BoneRotation", "Armature/Bone")]
+    assert ac.sample(clip, "BoneRotation", "Armature/Bone", 1) == [0, -90, 0]            # Unity зеркальна по X
+    assert door.doc.data["scene"][door.door]["components"]["Animator"]["Idle"] == new
+    assert "Animations/Walk.pganim" in (tmp_path / "Animations/Pony.pgcontroller").read_text() and (tmp_path / "Animations/Walk.anim").exists()
+    door.doc.undo.undo()                                         # ссылка в сцене — с отменой, как любая правка
+    assert door.doc.data["scene"][door.door]["components"]["Animator"]["Idle"] == "Animations/Walk.anim"
+
+
+def test_bone_tracks_have_their_own_rows():
+    """Сдвиг кости и поза из .anim — свои строки с подписью, а не ещё одна «Head»."""
+    from pg_editor.panels.animation.targets import row_title
+    assert row_title({"kind": "Turn", "target": "Head"}) == "Head"
+    assert row_title({"kind": "Place", "target": "Head"}) == "Head · Сдвиг"
+    assert row_title({"kind": "BonePosition", "target": "Armature/Hips"}) == "Hips · Место"
+    stepped = [[0, [0, 0, 0], {"in": [0, 0, 0], "out": [5, 5, 5], "step": True}], [1, [1, 1, 1]]]
+    assert ac.curve(stepped, 0, .5) == [0, 0, 0]                 # ступенька из .anim: наклон не мешает

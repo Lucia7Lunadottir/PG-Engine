@@ -13,7 +13,7 @@ from ...widgets.icons import set_icon
 from ...widgets.number_box import FloatBox
 from ...widgets.reference_fields import ClipEditor
 from ...widgets.timeline import Timeline
-from .targets import AnimTargets
+from .targets import AnimTargets, row_title
 
 
 class AnimationPanel(QWidget):
@@ -21,6 +21,7 @@ class AnimationPanel(QWidget):
     info_wanted = pyqtSignal(str, str)          # клип, модель: спросить движок
     new_wanted = pyqtSignal()
     open_wanted = pyqtSignal(str)               # свой клип: прочитать файл в документ
+    convert_wanted = pyqtSignal(str)            # .anim: перевести в свой клип, чтобы править
 
     def __init__(self, doc):
         super().__init__()
@@ -59,6 +60,11 @@ class AnimationPanel(QWidget):
         self.chooser.edited.connect(self.open)
         row.addWidget(self.chooser)
         self._button(row, "plus", "anim.new", self.new_wanted.emit)
+        self.change = QPushButton()                     # у .anim: «Править» — перевести в свой клип
+        call(self.change.setText, tr("anim.edit_unity"))
+        call(self.change.setToolTip, tr("anim.edit_unity_tip"))
+        self.change.clicked.connect(lambda _=False: self.convert_wanted.emit(self.clip))
+        row.addWidget(self.change)
         self._button(row, "to_start", "anim.to_start", lambda: self.seek(0.0))
         self.play = self._button(row, "play", "anim.play", self.toggle)
         self.add = self._button(row, "key", "anim.key", self.add_key)
@@ -167,7 +173,8 @@ class AnimationPanel(QWidget):
         own = self.own
         if own:
             self.length = own["length"]
-        rows = [(("⚑ " if t["kind"] == "Event" else "") + (t["target"] or t["kind"]), [k[0] for k in t["keys"]]) for t in own["tracks"]] if own else [(name, []) for name in self.imported]
+        rows = [(row_title(t), [k[0] for k in t["keys"]]) for t in own["tracks"]] if own else [(name, []) for name in self.imported]
+        self.change.setVisible(self.clip.lower().endswith(".anim"))
         self.lane.show_clip(rows, self.length)
         self.lane.show_time(self.time)
         for box, value in ((self.now, self.time), (self.long, self.length)):
@@ -178,7 +185,8 @@ class AnimationPanel(QWidget):
             widget.setEnabled(bool(own))
         self.loop.setChecked(own["loop"] if own else False)
         able = bool(self.own and self.item)
-        self.targets.fill(self.joints if able else None, self.shapes, [name for name, _f in anim_fields.of(self.doc, self.project, self.item)] if able else ())
+        unity = sorted({t["target"] for t in own["tracks"] if t["kind"] in ac.UNITY_BONES}) if able else ()
+        self.targets.fill(self.joints if able else None, self.shapes, [name for name, _f in anim_fields.of(self.doc, self.project, self.item)] if able else (), unity)
         self._show_value()
         self.curves.show_track(self.target, self.length)
 
@@ -189,7 +197,7 @@ class AnimationPanel(QWidget):
 
     def _show_value(self):
         if not (self.own and self.target):
-            key = "anim.no_object" if not self.item else "anim.no_clip" if not self.clip else "anim.read_only" if not self.own else "anim.choose"
+            key = "anim.no_object" if not self.item else "anim.no_clip" if not self.clip else ("anim.read_only_unity" if self.clip.lower().endswith(".anim") else "anim.read_only") if not self.own else "anim.choose"
             return self.targets.explain(key)
         if self.target[0] == "Event":
             return self.targets.explain("anim.event_hint")

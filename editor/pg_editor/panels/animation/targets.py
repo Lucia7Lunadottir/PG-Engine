@@ -1,4 +1,7 @@
-"""Слева в окне «Анимация»: что можно двигать. Кости, мимика, сам объект — и число для выбранного."""
+"""Слева в окне «Анимация»: что можно двигать. Кости, мимика, сам объект — и число для выбранного.
+
+У кости: щелчок по ней — поворот (Turn), внутри — «Сдвиг» (Place). У клипа, переведённого из .anim, ещё группа
+«Кости из .anim»: поза каждой кости по её пути — поворот, место, размер (BoneRotation, BonePosition, BoneScale)."""
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QLabel, QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
@@ -9,6 +12,15 @@ from ...kit import call, tr
 from ...widgets.fields import EDITORS
 
 TARGET = Qt.ItemDataRole.UserRole
+SIMPLE = ("Turn", "Field", "Shape", "Event", *ac.OBJECT)      # у этих в названии строки — только цель
+
+
+def row_title(track):
+    """Подпись строки ключей: «Head», а у сдвига и поз из .anim — «Head · Сдвиг»."""
+    target = track["target"] or track["kind"]
+    if track["kind"] == "Event":
+        return f"⚑ {target}"
+    return target if track["kind"] in SIMPLE else f"{target.rsplit('/', 1)[-1]} · {tr('anim.kind_' + track['kind'])}"
 
 
 class AnimTargets(QWidget):
@@ -35,10 +47,10 @@ class AnimTargets(QWidget):
         column.addWidget(self.tree, 1)
         column.addWidget(self.value)
 
-    def fill(self, joints, shapes, fields=()):
-        """None — двигать нечего."""
+    def fill(self, joints, shapes, fields=(), unity=()):
+        """None — двигать нечего. unity — пути костей клипа из .anim."""
         groups = () if joints is None else (("anim.object", [(k, "") for k in ac.OBJECT]), ("anim.fields", [("Field", f) for f in fields]), ("anim.bones", [("Turn", j) for j in joints]),
-                                            ("anim.face", [("Shape", s) for s in shapes]))
+                                            ("anim.unity_bones", [("BoneRotation", p) for p in unity]), ("anim.face", [("Shape", s) for s in shapes]))
         shape = [(key, tuple(targets)) for key, targets in groups]
         if shape == self.shape:
             return
@@ -48,8 +60,18 @@ class AnimTargets(QWidget):
             if targets:
                 top = QTreeWidgetItem(self.tree, [str(tr(key))])
                 for kind, target in targets:
-                    QTreeWidgetItem(top, [self._title(target) if kind == "Field" else target or kind]).setData(0, TARGET, (kind, target))
-                top.setExpanded(key in ("anim.object", "anim.fields"))
+                    item = QTreeWidgetItem(top, [self._title(target) if kind == "Field" else target.rsplit("/", 1)[-1] if kind == "BoneRotation" else target or kind])
+                    item.setData(0, TARGET, (kind, target))
+                    if kind == "BoneRotation":
+                        item.setToolTip(0, target)
+                    self._parts(item, kind, target)
+                top.setExpanded(key in ("anim.object", "anim.fields", "anim.unity_bones"))
+
+    @staticmethod
+    def _parts(item, kind, target):
+        """Внутри кости — другие её дорожки: у своей — «Сдвиг», у кости из .anim — «Место» и «Размер»."""
+        for part in {"Turn": ("Place",), "BoneRotation": ("BonePosition", "BoneScale")}.get(kind, ()):
+            QTreeWidgetItem(item, [str(tr(f"anim.kind_{part}"))]).setData(0, TARGET, (part, target))
 
     @staticmethod
     def _title(target):

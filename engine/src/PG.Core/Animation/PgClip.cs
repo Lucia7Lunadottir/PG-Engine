@@ -6,7 +6,9 @@ namespace PG.Core.Animation;
 /// <summary>
 /// Анимации, сделанные в окне «Анимация»: файлы .pganim.
 /// {"length": 1, "loop": true, "smooth": true, "tracks": [{"kind": "Turn", "target": "Head", "keys": [[0, [0,0,0]], …]}]}
-/// Turn — на сколько градусов повернуть кость от её обычной позы; Position, Rotation и Scale — сам объект; Shape — мимика; Event — событие с именем target; Field — поле компонента.
+/// Turn — на сколько градусов повернуть кость от её обычной позы, Place — на сколько сдвинуть её от обычного места;
+/// Position, Rotation и Scale — сам объект; Shape — мимика; Event — событие с именем target; Field — поле компонента.
+/// Из .anim (<see cref="UnityClipToPg"/>, "from": "unity"): BoneRotation, BonePosition, BoneScale — сама поза кости по её пути, как в Unity.
 /// </summary>
 public static class PgClip
 {
@@ -17,7 +19,7 @@ public static class PgClip
         var c = new ComponentReader(json);
         float length = Math.Clamp(c.Float("length", 1), 1f / Clip.Rate, LongestClip);
         bool smooth = c.Bool("smooth", true);
-        var tracks = new List<ClipTrack>();
+        var bones = new Dictionary<string, ClipTrack>();         // у кости одна дорожка: поворот, сдвиг и размер вместе
         var shapes = new Dictionary<string, float[]>();
         var fields = new Dictionary<string, Vector3[]>();
         var texts = new Dictionary<string, string[]>();
@@ -37,7 +39,11 @@ public static class PgClip
                 T[] All<T>(Func<Vector3, T> make) => Enumerable.Range(0, Clip.FramesIn(length)).Select(i => make(At(keys, Clip.TimeOf(i, length), smooth))).ToArray();
                 switch (t.Text("kind", ""))
                 {
-                    case "Turn": tracks.Add(new ClipTrack(target) { Turns = All(Euler) }); break;
+                    case "Turn": Bone(target, b => b with { Turns = All(Euler) }); break;
+                    case "Place": Bone(target, b => b with { Moves = All(v => v) }); break;
+                    case "BoneRotation": Bone(target, b => b with { Rotations = All(Euler) }); break;
+                    case "BonePosition": Bone(target, b => b with { Positions = All(v => v) }); break;
+                    case "BoneScale": Bone(target, b => b with { Scales = All(v => v) }); break;
                     case "Shape": shapes[target] = All(v => v.X); break;
                     case "Field": fields[target] = All(v => v); break;
                     case "Event": events.AddRange(keys.Where(k => k.Time <= length).Select(k => new ClipEvent(Math.Max(0, k.Time / length), target))); break;
@@ -46,7 +52,9 @@ public static class PgClip
                     case "Scale": own = own with { Scales = All(v => v) }; break;
                 }
             }
-        return new Clip(name, length, c.Bool("loop", true), tracks) { Shapes = shapes, Own = own, Events = events, Fields = fields, Texts = texts };
+        return new Clip(name, length, c.Bool("loop", true), [.. bones.Values]) { Shapes = shapes, Own = own, Events = events, Fields = fields, Texts = texts, FromUnity = c.Text("from", "") == "unity" };
+
+        void Bone(string path, Func<ClipTrack, ClipTrack> change) => bones[path] = change(bones.GetValueOrDefault(path) ?? new ClipTrack(path));
     }
 
     /// <summary>Дорожка со строками: в каждом кадре — значение последнего ключа до него. null — строк в ней нет.</summary>
@@ -88,7 +96,8 @@ public static class PgClip
             if (key.GetArrayLength() == 3 && key[2].ValueKind == JsonValueKind.String) mode = key[2].GetString()!;
             else if (key.GetArrayLength() == 3 && key[2].ValueKind == JsonValueKind.Object)
             {
-                mode = "free";
+                // "step": true — ступенька, но наклон входа в ключ остаётся (он нужен куску перед ключом)
+                mode = key[2].TryGetProperty("step", out var step) && step.ValueKind == JsonValueKind.True ? "step" : "free";
                 if (key[2].TryGetProperty("in", out var i)) back = Number(i) ?? default;
                 if (key[2].TryGetProperty("out", out var o)) way = Number(o) ?? default;
             }

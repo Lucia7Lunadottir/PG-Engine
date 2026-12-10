@@ -106,9 +106,11 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
                         turns[node] += q * weight;
                         turned[node] += weight;
                     }
-                    if (track.Positions is { } p)
+                    if (track.Positions is not null || track.Moves is not null)
                     {
-                        moves[node] += Vector3.Lerp(p[low], p[high], at - low) * weight;
+                        var place = track.Positions is { } p ? Vector3.Lerp(p[low], p[high], at - low) : nodes[node].Position;
+                        if (track.Moves is { } m) place += Vector3.Lerp(m[low], m[high], at - low);
+                        moves[node] += place * weight;
                         moved[node] += weight;
                     }
                 }
@@ -135,6 +137,7 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
             if (track.Turns is { } turns) locals[node].Rotation *= turns[frame];
             if (track.Positions is { } p) locals[node].Position = p[frame];
             if (track.Scales is { } s) locals[node].Scale = s[frame];
+            if (track.Moves is { } m) locals[node].Position += m[frame];
         }
         return locals;
     }

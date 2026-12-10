@@ -148,6 +148,53 @@ public sealed class AnimationTests
         Assert.Equal(new Vector3(-2, .1f, 3), clip.Tracks[2].Positions![7]);
     }
 
+    /// <summary>Её 10.12: .anim — «Править» в окне «Анимация». Переведённый клип играет так же, как исходный, кадр в кадр.</summary>
+    [Fact]
+    public void UnityClipConvertedToPgPlaysTheSame()
+    {
+        var unity = UnityClip.Read("Walk", Anim.Split('\n'));
+        var json = UnityClipToPg.Convert(Anim.Split('\n'));
+        using var parsed = System.Text.Json.JsonDocument.Parse(json.ToJsonString());
+        var pg = PgClip.Read("Walk", parsed.RootElement);
+        Assert.True(pg is { Length: 1, Loop: true, FromUnity: true });
+        Assert.Equal(unity.Tracks.Select(t => t.Path).Order(), pg.Tracks.Select(t => t.Path).Order());
+        foreach (var track in unity.Tracks)
+        {
+            var mine = pg.Tracks.Single(t => t.Path == track.Path);
+            for (int i = 0; i < unity.Frames; i++)
+            {
+                if (track.Rotations is { } r) Assert.True(MathF.Abs(Quaternion.Dot(r[i], mine.Rotations![i])) > .99999f, $"{track.Path} {i}");
+                if (track.Positions is { } p) Assert.True(Vector3.Distance(p[i], mine.Positions![i]) < 1e-4f, $"{track.Path} {i}");
+            }
+        }
+        Assert.Equal(unity.Shapes["Close Left Eye"], pg.Shapes["Close Left Eye"], (a, b) => MathF.Abs(a - b) < 1e-4f);
+    }
+
+    [Fact]
+    public void QuaternionTurnsBackToAngles()
+    {
+        foreach (var degrees in new[] { new Vector3(10, 20, 30), new Vector3(-80, 170, -5), new Vector3(0, -179, 90) })
+        {
+            var r = degrees * (MathF.PI / 180);
+            var q = Quaternion.CreateFromYawPitchRoll(r.Y, r.X, r.Z);
+            var back = Angles.Of(q) * (MathF.PI / 180);
+            Assert.True(MathF.Abs(Quaternion.Dot(q, Quaternion.CreateFromYawPitchRoll(back.Y, back.X, back.Z))) > .99999f, degrees.ToString());
+        }
+        Assert.Equal(new Vector3(181, 0, 0), Angles.Near(new Vector3(-179, 0, 0), new Vector3(175, 0, 0)));
+    }
+
+    /// <summary>Place — сдвиг кости от её места (как Turn — поворот от её позы); у кости одна дорожка на всё.</summary>
+    [Fact]
+    public void PlaceMovesBoneFromItsRestAndSharesTrackWithTurn()
+    {
+        using var json = System.Text.Json.JsonDocument.Parse("""{"length": 1, "tracks": [{"kind": "Turn", "target": "Head", "keys": [[0, [0, 90, 0]]]}, {"kind": "Place", "target": "Head", "keys": [[0, [0, 0, 0]], [1, [0, 2, 0]]]}]}""");
+        var clip = PgClip.Read("x", json.RootElement);
+        var head = Assert.Single(clip.Tracks);
+        Assert.NotNull(head.Turns);
+        Assert.Equal(new Vector3(0, 2, 0), head.Moves![^1]);
+        Assert.False(clip.FromUnity);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("что угодно")]
@@ -177,6 +224,19 @@ public sealed class AnimationTests
         var rest = rig.Rest();
         for (int i = 0; i < baked.Length; i++)
             Assert.True((Vector3.Transform(new(1, 2, 3), baked[i]) - Vector3.Transform(new(1, 2, 3), rest[i % 2])).Length() < 1e-4f);
+    }
+
+    /// <summary>Place двигает кость от её места: корень стоит, кончик уехал на столько же (в масштабе модели ×2).</summary>
+    [Fact]
+    public void PlaceOffsetsTheBone()
+    {
+        using var json = System.Text.Json.JsonDocument.Parse("""{"length": 1, "tracks": [{"kind": "Place", "target": "Tip", "keys": [[0, [0, 0, 1]]]}]}""");
+        var rig = MakeRig();
+        var baked = rig.Bake(PgClip.Read("x", json.RootElement));
+        var rest = rig.Rest();
+        var point = new Vector3(1, 2, 3);
+        Assert.True((Vector3.Transform(point, baked[0]) - Vector3.Transform(point, rest[0])).Length() < 1e-4f);      // корень
+        Assert.True(MathF.Abs((Vector3.Transform(point, baked[1]) - Vector3.Transform(point, rest[1])).Length() - 2) < 1e-3f);
     }
 
     [Fact]

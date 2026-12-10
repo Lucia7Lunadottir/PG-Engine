@@ -1,15 +1,23 @@
 """Анимация, сделанная в редакторе (.pganim). Записи неизменяемые: каждая функция возвращает новый клип.
 
 {"length": 1.0, "loop": true, "smooth": true, "tracks": [{"kind", "target", "keys": [[время, значение], …]}]}
-Третьим в ключе может стоять вид кривой: "auto", "linear", "step" или {"in": наклон, "out": наклон} — единиц в секунду.
+Третьим в ключе может стоять вид кривой: "auto", "linear", "step" или {"in": наклон, "out": наклон} — единиц в секунду;
+{"in", "out", "step": true} — ступенька, у которой наклон входа сохранён (так приходят ключи из .anim).
 Без него кривая в ключе останавливается (или, если smooth выключен, идёт прямо).
+
+Кости: Turn — поворот от обычной позы (градусы), Place — сдвиг от обычного места. Клип, переведённый из .anim
+(«Править», движок: UnityClipToPg.cs), помечен "from": "unity" и хранит позу кости как в Unity: BoneRotation (градусы),
+BonePosition, BoneScale — у каждой кости по её пути в модели.
 """
 import json
 from pathlib import Path
 
 SUFFIX = ".pganim"
 OBJECT = ("Position", "Rotation", "Scale")      # движение самого объекта
-KINDS = (*OBJECT, "Turn", "Shape", "Event", "Field")     # Field — любое поле, target — «Light.Intensity»: число или три; Turn — поворот кости, Shape — мимика, Event — событие для кода (target — его имя)
+BONES = ("Turn", "Place")                       # своё: поворот и сдвиг кости от её обычной позы
+UNITY_BONES = ("BoneRotation", "BonePosition", "BoneScale")      # из .anim: поза кости как в Unity
+# Field — любое поле, target — «Light.Intensity»: число или три; Shape — мимика, Event — событие для кода (target — его имя)
+KINDS = (*OBJECT, *BONES, *UNITY_BONES, "Shape", "Event", "Field")
 NUMBERS = ("Shape", "Event")
 MODES = ("auto", "linear", "step")
 SAME = 1 / 60                                   # ключи ближе этого — один и тот же
@@ -21,7 +29,7 @@ def empty():
 
 def rest(kind):
     """Значение, когда ничего не делаем."""
-    return 0.0 if kind in (*NUMBERS, "Field") else [1.0, 1.0, 1.0] if kind == "Scale" else [0.0, 0.0, 0.0]
+    return 0.0 if kind in (*NUMBERS, "Field") else [1.0, 1.0, 1.0] if kind in ("Scale", "BoneScale") else [0.0, 0.0, 0.0]
 
 
 def _number(value):
@@ -55,6 +63,8 @@ def load(path):
     for name in ("loop", "smooth"):
         if isinstance(raw.get(name), bool):
             clip[name] = raw[name]
+    if raw.get("from") == "unity":
+        clip["from"] = "unity"
     for track in raw["tracks"] if isinstance(raw.get("tracks"), list) else ():
         if isinstance(track, dict) and track.get("kind") in KINDS and isinstance(track.get("target"), str):
             keys = sorted((k for k in track.get("keys") or () if _good(track["kind"], k)), key=lambda k: k[0])
@@ -142,7 +152,7 @@ def curve(keys, n, time, smooth=True):
     """Значение между ключами n и n + 1."""
     (a, va, *more), (b, vb, *_) = keys[n], keys[n + 1]
     t, mode = (time - a) / (b - a) if b > a else 1.0, more[0] if more else ""
-    if mode == "step" or isinstance(va, str) or isinstance(vb, str):         # выбор из списка, файл: плавно не бывает
+    if mode == "step" or isinstance(mode, dict) and mode.get("step") or isinstance(va, str) or isinstance(vb, str):         # выбор из списка, файл: плавно не бывает
         return vb if t >= 1 else va
     if mode == "linear" or mode == "" and not smooth:
         mixed = [x + (y - x) * t for x, y in zip(_parts(va), _parts(vb))]

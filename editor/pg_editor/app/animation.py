@@ -1,13 +1,16 @@
 """Связывает окно «Анимация» с файлами проекта и движком."""
 import logging
 from pathlib import Path
+import subprocess
 
 from PyQt6.QtCore import QObject
 
 from ..core import anim_clip as ac, anim_fields, component_ops, glb
 from ..core.document import write_file
 from ..kit import tr
+from ..engine.process import HOST
 from ..panels.project.panel import free_path
+from .renames import relink
 
 log = logging.getLogger("pg")
 
@@ -20,6 +23,7 @@ class AnimationActions(QObject):
         workspace.saving.connect(self._save)
         panel.new_wanted.connect(self.new)
         panel.open_wanted.connect(self.open)
+        panel.convert_wanted.connect(self.convert)
         panel.preview.connect(self._preview)
         panel.info_wanted.connect(self._ask)
         if engine:
@@ -60,6 +64,26 @@ class AnimationActions(QObject):
             if not self.doc.data["scene"][item]["components"]["Animator"]["Idle"]:
                 component_ops.write(self.doc, [item], "Animator", {"Idle": key})
         self.panel.open(key)
+
+    def convert(self, key):
+        """«Править» у .anim: движок переводит его в .pganim рядом (играет так же, кадр в кадр), ссылки сцен, префабов и
+        контроллеров переходят на новый клип, и он открывается. Сам .anim остаётся как был — его можно удалить."""
+        project = Path(self.workspace.project or "")
+        source = project / key.split("#")[0]
+        if not self.workspace.project or source.suffix.lower() != ".anim" or not source.is_file():
+            return
+        target = free_path(source.parent, source.stem, ac.SUFFIX)
+        try:
+            done = subprocess.run(["dotnet", str(HOST), "--pganim", str(source), str(target)], capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return self.workspace.error("anim.convert_failed", error)
+        if done.returncode != 0 or not target.is_file():
+            return self.workspace.error("anim.convert_failed", done.stderr.strip()[-500:] or done.returncode)
+        new = target.relative_to(project).as_posix()
+        relink(self.doc, project, key, new)
+        log.info("%s %s → %s", tr("anim.converted"), key, new)
+        self.panel.open(new)
+        return new
 
     def key_field(self, section, path, value):
         """В «Свойствах» над полем нажали I: запомнить его значение в этот момент времени."""
