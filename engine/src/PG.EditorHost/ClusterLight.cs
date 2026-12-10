@@ -18,6 +18,9 @@ public sealed class ClusterLight(ProbeLight probes)
     private const float Smallest = .75f, PerStep = 1.5f, Room = .5f;    // запас области кластеров — половина дальнего слоя с каждой стороны
 
     private ProbeRows rows = new();
+
+    /// <summary>PG_LIGHT_TIMES=1 — печатать, сколько длится каждый шаг пересборки (для замеров).</summary>
+    private static readonly bool Times = Environment.GetEnvironmentVariable("PG_LIGHT_TIMES") == "1";
     private BakeScene? built;
     private ClusterScene? scene;
     private ClusterSolver? solver;
@@ -124,12 +127,16 @@ public sealed class ClusterLight(ProbeLight probes)
         var spare = far.Size * Room + new Vector3(far.Step * 2);
         var low = plan.Select(c => c.Start).Aggregate(Vector3.Min) - spare;
         var high = plan.Select(c => c.Start + c.Size).Aggregate(Vector3.Max) + spare;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         var made = ClusterScene.Make(from, low, high, Math.Max(Smallest, plan[0].Step * PerStep));
+        var makeTime = clock.Elapsed.TotalMilliseconds;
         var next = new ClusterSolver(made, ClusterLinks.Between(made, LinkRays, token));
+        var linkTime = clock.Elapsed.TotalMilliseconds - makeTime;
         var ready = new ProbeRows();
         bool first = solver is null;
         if (first) (scene, solver, area, rows, built, shown) = (made, next, (low, high), ready, from, plan);
         Fill(ready, made, plan, eye, first, token);
+        if (Times) Console.Error.WriteLine($"cluster times: make {makeTime:F0} ms, links {linkTime:F0} ms, points {clock.Elapsed.TotalMilliseconds - makeTime - linkTime:F0} ms, clusters {made.Count}, triangles {from.Points.Length / 3}");
         if (!first) (scene, solver, area, rows, built, shown, fresh) = (made, next, (low, high), ready, from, plan, true);
     }
 

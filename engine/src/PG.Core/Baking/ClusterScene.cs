@@ -37,26 +37,34 @@ public sealed class ClusterScene
 
     private readonly Dictionary<(int, int, int, int), int[]> keys;
     private readonly Vector3[] seeds;              // первый кусок каждого мелкого кластера: из него проверяем, тот ли это кластер
+    private readonly HashSet<long> owns;           // (кластер, треугольник): из каких треугольников сложен кластер
     private readonly float size;
 
     private ClusterScene(BakeScene scene, RayTree tree, Builder made)
     {
         (Scene, Tree, Fine, Coarse, keys, size) = (scene, tree, made.Fine.Count, made.Coarse.Count, made.Groups, made.Size);
         seeds = [.. made.Fine.Select(p => p.Pieces[0])];
+        owns = [.. made.Fine.SelectMany((p, id) => p.Bits.Select(b => Own(id, b.Triangle)))];
         Normals = made.Normals();
         (Albedo, Glow, Area, Parent, Points) = (made.Albedo(), made.Glow(), made.Areas(), made.Parents(), made.Points(Normals, Skin));
         LightPoints = made.Spread(Normals, Skin, LightSamples);
         Neighbours = FindNeighbours(made);
     }
 
-    /// <summary>Кластер, куда попал луч: по месту попадания и стороне треугольника; −1 — вне области.</summary>
+    private static long Own(int cluster, int triangle) => (long)cluster << 32 | (uint)triangle;
+
+    /// <summary>
+    /// Кластер, куда попал луч: по месту попадания и стороне треугольника; −1 — вне области. Сначала — кластеры клетки, сложенные
+    /// из этого же треугольника (один — он и есть, без лучей); луч «вижу ли» — только если треугольник поделён стеной между
+    /// двумя кластерами клетки (пол её комнаты). Раньше лучи шли на каждое попадание: 44 с процессора из пересборки (её 10.12).
+    /// </summary>
     public int At(Vector3 point, int triangle)
     {
         var p = Scene.Points;
         var normal = Vector3.Cross(p[triangle * 3 + 1] - p[triangle * 3], p[triangle * 3 + 2] - p[triangle * 3]);
         var (x, y, z, side) = Builder.Key(point, Side(normal), size);
         var unit = Vector3.Normalize(normal);
-        if (keys.TryGetValue((x, y, z, side), out var ids) && Pick(ids, point, unit) is var id and >= 0) return id;
+        if (keys.TryGetValue((x, y, z, side), out var ids) && Choose(ids, point, unit, triangle) is var id and >= 0) return id;
         // кусок записан в клетку своей середины, а край его заходит в соседнюю: ищем рядом. Поперёк поверхности — ближние слои
         // первыми и не дальше Reach: наклонный кусок уходит на несколько слоёв, а параллельный пол за стеной — нет
         int axis = side / 2;
@@ -68,11 +76,13 @@ public sealed class ClusterScene
                     for (int v = -1; v <= 1; v++)
                     {
                         var shift = axis switch { 0 => (d * sign, u, v), 1 => (u, d * sign, v), _ => (u, v, d * sign) };
-                        if (keys.TryGetValue((x + shift.Item1, y + shift.Item2, z + shift.Item3, side), out ids) && Pick(ids, point, unit) is var near and >= 0) return near;
+                        if (keys.TryGetValue((x + shift.Item1, y + shift.Item2, z + shift.Item3, side), out ids) && Choose(ids, point, unit, triangle) is var near and >= 0) return near;
                     }
             }
         return -1;
     }
+
+    private static readonly (int, int, int)[] Around = [.. from a in new[] { -1, 0, 1 } from b in new[] { -1, 0, 1 } from d in new[] { -1, 0, 1 } select (a, b, d)];
 
     private int[][] FindNeighbours(Builder made)
     {
@@ -85,26 +95,28 @@ public sealed class ClusterScene
             var (x, y, z, side) = where[c];
             int axis = side / 2;
             var found = new List<int>();
-            for (int a = -1; a <= 1; a++)
-                for (int b = -1; b <= 1; b++)
-                    for (int d = -1; d <= 1; d++)
-                    {
-                        var (dx, dy, dz) = axis switch { 0 => (d, a, b), 1 => (a, d, b), _ => (a, b, d) };
-                        if (!keys.TryGetValue((x + dx, y + dy, z + dz, side), out var ids)) continue;
-                        foreach (int other in ids)
-                            if (other != c && Builder.Sees(Tree, seeds[c], seeds[other], Normals[c])) found.Add(other);
-                    }
+            foreach (var (a, b, d) in Around)
+            {
+                var (dx, dy, dz) = axis switch { 0 => (d, a, b), 1 => (a, d, b), _ => (a, b, d) };
+                if (!keys.TryGetValue((x + dx, y + dy, z + dz, side), out var ids)) continue;
+                foreach (int other in ids)
+                    if (other != c && Builder.Sees(Tree, seeds[c], seeds[other], Normals[c])) found.Add(other);
+            }
             result[c] = [.. found];
         });
         return result;
     }
 
-    /// <summary>Кластер клетки, который видно из точки: в клетке их несколько, только если между ними стена.</summary>
-    private int Pick(int[] ids, Vector3 point, Vector3 normal)
+    /// <summary>Из кластеров клетки — сложенный из этого треугольника; таких несколько — видимый из точки; ни одного — −1.</summary>
+    private int Choose(int[] ids, Vector3 point, Vector3 normal, int triangle)
     {
-        if (ids.Length == 1) return ids[0];
+        int found = -1, count = 0;
         foreach (int id in ids)
-            if (Builder.Sees(Tree, seeds[id], point, normal)) return id;
+            if (owns.Contains(Own(id, triangle))) (found, count) = (id, count + 1);
+        if (count == 1) return found;
+        if (count == 0) return -1;
+        foreach (int id in ids)
+            if (owns.Contains(Own(id, triangle)) && Builder.Sees(Tree, seeds[id], point, normal)) return id;
         return -1;
     }
 

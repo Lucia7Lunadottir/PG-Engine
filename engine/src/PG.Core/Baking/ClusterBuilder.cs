@@ -89,25 +89,16 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
     /// </summary>
     public void Separate(RayTree tree)
     {
+        // клетки друг от друга не зависят: каждая делится на своём ядре (её 10.12: 3,8 с из 9 пересборки на одном ядре);
+        // порядок клеток тот же, что был, — номера кластеров не зависят от того, какое ядро закончило первым
+        var cells = FineKeys.ToArray();
+        var split = new List<Part>[cells.Length];
+        Parallel.For(0, cells.Length, n => split[n] = Split(tree, Fine[cells[n].Value]));
         var (fineParts, groups) = (new List<Part>(), new Dictionary<(int, int, int, int), int[]>());
-        foreach (var (key, id) in FineKeys)
+        for (int n = 0; n < cells.Length; n++)
         {
-            var old = Fine[id];
-            var made = new List<Part>();
-            for (int i = 0; i < old.Pieces.Count; i++)
-            {
-                var (t, area, normal) = old.Bits[i];
-                var home = made.Find(p => Sees(tree, p.Pieces[0], old.Pieces[i], normal));
-                if (home is null) made.Add(home = new Part());
-                home.Normal += normal * area;
-                home.Color += scene.Colors[t] * area;
-                if (scene.Glows is { } glows) home.Glow += glows[t] * area;
-                home.Area += area;
-                home.Pieces.Add(old.Pieces[i]);
-                home.Bits.Add(old.Bits[i]);
-            }
-            groups[key] = [.. Enumerable.Range(fineParts.Count, made.Count)];
-            fineParts.AddRange(made);
+            groups[cells[n].Key] = [.. Enumerable.Range(fineParts.Count, split[n].Count)];
+            fineParts.AddRange(split[n]);
         }
         Groups = groups;
         Fine.Clear();
@@ -116,25 +107,72 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
         Parents(tree);
     }
 
+    /// <summary>
+    /// Куски одной клетки — по группам, которые видят друг друга: кусок идёт в первую группу, которую видит. Именно первую:
+    /// кусок пола у стены бывает виден из обеих групп (внутри и снаружи), и другой порядок проверки (пробовали 10.12 ради
+    /// скорости) склеивал их — свет улицы протекал в её комнату.
+    /// </summary>
+    private List<Part> Split(RayTree tree, Part old)
+    {
+        var made = new List<Part>();
+        for (int i = 0; i < old.Pieces.Count; i++)
+        {
+            var (t, area, normal) = old.Bits[i];
+            var home = made.Find(p => Sees(tree, p.Pieces[0], old.Pieces[i], normal));
+            if (home is null) made.Add(home = new Part());
+            home.Normal += normal * area;
+            home.Color += scene.Colors[t] * area;
+            if (scene.Glows is { } glows) home.Glow += glows[t] * area;
+            home.Area += area;
+            home.Pieces.Add(old.Pieces[i]);
+            home.Bits.Add(old.Bits[i]);
+        }
+        return made;
+    }
+
+    /// <summary>Крупные кластеры: клетки крупнее, каждая — на своём ядре; номера — по порядку клеток, как без ядер.</summary>
     private void Parents(RayTree tree)
     {
-        var lists = new Dictionary<(int, int, int, int), List<int>>();
-        foreach (var part in Fine)
+        var cells = new Dictionary<(int, int, int, int), List<int>>();
+        var order = new List<List<int>>();
+        for (int i = 0; i < Fine.Count; i++)
         {
-            var (seed, normal) = (part.Pieces[0], part.Bits[0].Normal);
-            var key = Key(seed, ClusterScene.Side(normal), coarse);
-            if (!lists.TryGetValue(key, out var list)) lists[key] = list = [];
-            int home = list.FindIndex(c => Sees(tree, Coarse[c].Pieces[0], seed, normal)) is var at and >= 0 ? list[at] : -1;
-            if (home < 0)
+            var key = Key(Fine[i].Pieces[0], ClusterScene.Side(Fine[i].Bits[0].Normal), coarse);
+            if (!cells.TryGetValue(key, out var list))
             {
-                home = Coarse.Count;
-                Coarse.Add(new Part());
-                Coarse[home].Pieces.Add(seed);
-                list.Add(home);
+                cells[key] = list = [];
+                order.Add(list);
             }
-            part.Parent = home;
-            Coarse[home].Area += part.Area;
+            list.Add(i);
         }
+        var made = new List<Part>[order.Count];
+        Parallel.For(0, order.Count, n => made[n] = Gather(tree, order[n]));
+        for (int n = 0; n < order.Count; n++)
+        {
+            foreach (var part in made[n])
+                foreach (int child in part.Bits.Select(b => b.Triangle))       // в Bits крупного — номера его мелких
+                    Fine[child].Parent = Coarse.Count + made[n].IndexOf(part);
+            Coarse.AddRange(made[n]);
+        }
+    }
+
+    /// <summary>Мелкие кластеры одной крупной клетки — по крупным, которые видят друг друга.</summary>
+    private List<Part> Gather(RayTree tree, List<int> children)
+    {
+        var result = new List<Part>();
+        foreach (int i in children)
+        {
+            var (seed, normal) = (Fine[i].Pieces[0], Fine[i].Bits[0].Normal);
+            var home = result.Find(c => Sees(tree, c.Pieces[0], seed, normal));        // первый видимый, как в Split
+            if (home is null)
+            {
+                result.Add(home = new Part());
+                home.Pieces.Add(seed);
+            }
+            home.Area += Fine[i].Area;
+            home.Bits.Add((i, 0, normal));
+        }
+        return result;
     }
 
     /// <summary>Виден ли кусок b из куска a: прямая чуть над поверхностью ничем не перекрыта.</summary>

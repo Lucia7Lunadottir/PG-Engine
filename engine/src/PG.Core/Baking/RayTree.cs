@@ -5,17 +5,24 @@ namespace PG.Core.Baking;
 /// <summary>Куда попал луч: расстояние и номер треугольника; меньше нуля — никуда.</summary>
 public readonly record struct TreeHit(float Distance, int Triangle);
 
-/// <summary>Треугольники сцены, разложенные по коробкам (BVH): луч проверяет десятки треугольников, а не миллион.</summary>
+/// <summary>
+/// Треугольники сцены, разложенные по коробкам (BVH): луч проверяет десятки треугольников, а не миллион.
+/// Быстрее (её 10.12: «оптимизации», пересборка Clusters — это миллионы лучей): коробки — массив, а не список (тот копировал
+/// коробку на каждое обращение); первой обходится половина, в сторону которой летит луч, — ближнее попадание находится раньше
+/// и отсекает дальние коробки; треугольники листа лежат подряд с готовыми рёбрами.
+/// </summary>
 public sealed class RayTree
 {
     private const int Leaf = 4, Deepest = 64;
 
-    private struct Box { public Vector3 Low, High; public int First, Count, Right; }
+    private struct Box { public Vector3 Low, High; public int First, Count, Right, Axis; }
 
     private readonly Vector3[] points;
     private readonly int[] order;
     private float[] keys;           // только пока строится: по чему сортировать (сортировка по массиву чисел — в разы быстрее сравнителя)
-    private readonly List<Box> boxes = [];
+    private List<Box>? growing = [];
+    private readonly Box[] boxes;
+    private readonly Vector3[] corner, edge1, edge2;   // по порядку листьев: вершина a и рёбра b−a, c−a
 
     /// <summary>По три точки на треугольник.</summary>
     public RayTree(Vector3[] points)
@@ -27,12 +34,20 @@ public sealed class RayTree
         keys = new float[order.Length];
         if (order.Length > 0) Build(0, order.Length, centers, 0);
         keys = [];
+        (boxes, growing) = ([.. growing!], null);
+        (corner, edge1, edge2) = (new Vector3[order.Length], new Vector3[order.Length], new Vector3[order.Length]);
+        for (int i = 0; i < order.Length; i++)
+        {
+            var a = points[order[i] * 3];
+            (corner[i], edge1[i], edge2[i]) = (a, points[order[i] * 3 + 1] - a, points[order[i] * 3 + 2] - a);
+        }
     }
 
     public int Count => order.Length;
 
     private int Build(int first, int count, Vector3[] centers, int depth)
     {
+        var boxes = growing!;
         int me = boxes.Count;
         Vector3 low = new(float.MaxValue), high = new(float.MinValue), near = low, far = high;
         for (int i = first; i < first + count; i++)
@@ -54,7 +69,7 @@ public sealed class RayTree
         int half = count / 2;
         Build(first, half, centers, depth + 1);
         int right = Build(first + half, count - half, centers, depth + 1);
-        boxes[me] = boxes[me] with { Count = 0, Right = right };
+        boxes[me] = boxes[me] with { Count = 0, Right = right, Axis = axis };
         return me;
     }
 
@@ -67,7 +82,7 @@ public sealed class RayTree
     private TreeHit Walk(Vector3 from, Vector3 way, float reach, bool any)
     {
         var best = new TreeHit(reach, -1);
-        if (boxes.Count == 0) return best;
+        if (boxes.Length == 0) return best;
         Span<int> stack = stackalloc int[Deepest * 2];
         int top = 0;
         stack[top++] = 0;
@@ -76,18 +91,20 @@ public sealed class RayTree
         while (top > 0)
         {
             int me = stack[--top];
-            var box = boxes[me];
+            ref readonly var box = ref boxes[me];
             Vector3 a = (box.Low - from) * inverse, b = (box.High - from) * inverse, small = Vector3.Min(a, b), big = Vector3.Max(a, b);
             float enter = Math.Max(Math.Max(small.X, small.Y), small.Z), leave = Math.Min(Math.Min(big.X, big.Y), big.Z);
             if (leave < 0 || enter > leave || enter > best.Distance) continue;
             if (box.Count == 0)
             {
-                stack[top++] = box.Right;
-                stack[top++] = me + 1;      // левая половина лежит сразу за родителем
+                // левая половина лежит сразу за родителем; первой (последней в стек) — та, куда летит луч
+                bool backwards = (box.Axis == 0 ? way.X : box.Axis == 1 ? way.Y : way.Z) < 0;
+                (stack[top], stack[top + 1]) = backwards ? (me + 1, box.Right) : (box.Right, me + 1);
+                top += 2;
                 continue;
             }
             for (int i = box.First; i < box.First + box.Count; i++)
-                if (Hit(order[i], from, way) is var far && far > 1e-5f && far < best.Distance)
+                if (Hit(i, from, way) is var far && far > 1e-5f && far < best.Distance)
                 {
                     best = new TreeHit(far, order[i]);
                     if (any) return best;
@@ -96,9 +113,10 @@ public sealed class RayTree
         return best;
     }
 
-    private float Hit(int triangle, Vector3 from, Vector3 way)
+    /// <summary>Попадание в треугольник номер slot по порядку листьев (Мёллер — Трумбор).</summary>
+    private float Hit(int slot, Vector3 from, Vector3 way)
     {
-        Vector3 a = points[triangle * 3], e = points[triangle * 3 + 1] - a, f = points[triangle * 3 + 2] - a;
+        Vector3 a = corner[slot], e = edge1[slot], f = edge2[slot];
         var p = Vector3.Cross(way, f);
         float det = Vector3.Dot(e, p);
         if (MathF.Abs(det) < 1e-12f) return -1;
