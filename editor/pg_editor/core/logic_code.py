@@ -53,6 +53,14 @@ class LogicGraph:
         self.links = [n for n in nodes.values() if n.get("type") == "link"]
         self.specs = schema.LOGIC_SPECS
         self.owner, self.later = "Logic", []          # имя компонента; узлы Delay — их продолжения станут методами
+        self.traced = []                              # узлы с галочкой «сработал» (LogicTrace: подсветка в редакторе)
+
+    def hit(self, node, pad):
+        """Строка «узел сработал»: одна запись в массив, в кадре почти ничего не стоит."""
+        if node not in self.traced:
+            self.traced.append(node)
+        k = self.traced.index(node)                   # писать, только если ещё нет: много потоков, одна строка кэша
+        return f"{pad}if (!PgTrace[{k}]) PgTrace[{k}] = true;"
 
     def kind(self, node):
         return self.nodes[node]["type"]
@@ -131,6 +139,9 @@ class LogicGraph:
         return lines
 
     def step(self, node, depth, seen):
+        return [self.hit(node, INDENT * depth), *self._step(node, depth, seen)]
+
+    def _step(self, node, depth, seen):
         kind, pad = self.kind(node), INDENT * depth
         if kind == "Branch":
             else_ = self.chain(node, "False", depth + 1, seen)

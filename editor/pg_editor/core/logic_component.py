@@ -34,6 +34,11 @@ class ComponentWriter:
         """Методы всех обещанных интерфейсов: имя → Takes. Что принимает метод, решает интерфейс."""
         return {name_of(m["Name"]): m["Takes"] for face in self.implemented() for m in self.faces[face]}
 
+    def _run(self, node, port, depth):
+        """Цепочка от события: сначала отметка, что событие сработало."""
+        body = self.graph.chain(node, port, depth)
+        return [self.graph.hit(node, "    " * depth), *body] if body else []
+
     def _events(self, event):
         return [i for i in self.graph.nodes if self.graph.spec(i).get("event") == event]
 
@@ -61,16 +66,16 @@ class ComponentWriter:
     def update(self):
         body, g = [], self.graph
         for node in self._events("update"):
-            body += g.chain(node, "Do", 2)
+            body += self._run(node, "Do", 2)
         for node in self._events("button"):
             v = g.nodes[node].get("values", {})
-            body += [f"        if (input.{name_of(v.get('Action', 'Jump'))}.{v.get('When', 'Pressed')})", "        {", *g.chain(node, "Do", 3), "        }"]
+            body += [f"        if (input.{name_of(v.get('Action', 'Jump'))}.{v.get('When', 'Pressed')})", "        {", *self._run(node, "Do", 3), "        }"]
         return ["", f"    void Update({self._params(body)})", "    {", *body, "    }"] if body else []
 
     def start(self):
         """OnStart — настоящий Start движка: один раз, когда объект появился. Не проверка в каждом Update
         (её 10.12: «частые работы с Update ударят по fps» — логика только из OnStart в кадре не работает вовсе)."""
-        body = [line for node in self._events("start") for line in self.graph.chain(node, "Do", 2)]
+        body = [line for node in self._events("start") for line in self._run(node, "Do", 2)]
         return ["", f"    void Start({self._params(body)})", "    {", *body, "    }"] if body else []
 
     def contacts(self):
@@ -79,7 +84,7 @@ class ComponentWriter:
         for method in CONTACTS:
             nodes = [i for i in self._events("contact") if self.graph.kind(i) == method]
             if nodes:
-                body = [line for node in nodes for line in self.graph.chain(node, "Do", 2)]
+                body = [line for node in nodes for line in self._run(node, "Do", 2)]
                 lines += ["", f"    void {method}({', '.join(['Contact contact', *filter(None, [self._params(body)])])})", "    {", *body, "    }"]
         return lines
 
@@ -94,7 +99,7 @@ class ComponentWriter:
                 continue
             seen.add(name)
             lines += ["", f"    public {head(name, promised.get(name, v.get('Takes', 'none')))}", "    {", "        var transform = self.Get<Transform>();",
-                      "        var time = World.Current?.Time ?? default;", *self.graph.chain(node, "Do", 2),
+                      "        var time = World.Current?.Time ?? default;", *self._run(node, "Do", 2),
                       "        self.Set(transform);", "    }"]
         done = 0
         while done < len(self.graph.later):           # Delay внутри продолжения добавит ещё одно
@@ -112,7 +117,10 @@ class ComponentWriter:
 
     # --- файл -------------------------------------------------------------------------------------
     def code(self, source=""):
-        """Текст файла .cs."""
+        """Текст файла .cs. Тело — сначала: какие узлы отмечать, становится известно, когда оно собрано."""
+        body = [*self.start(), *self.update(), *self.contacts(), *self.methods()]
+        nodes = ", ".join(f'"{n}"' for n in self.graph.traced)
+        trace = [f'    private static readonly bool[] PgTrace = LogicTrace.Register("{source or self.name}", [{nodes}]);'] if nodes else []
         return "\n".join([
             f"// Собрано из графа «Логика» {source} — правь граф, а не этот файл: он пишется заново при сохранении.",
             "using System;",
@@ -122,10 +130,8 @@ class ComponentWriter:
             f"public partial struct {self.name} : {', '.join(['IComponent', *self.implemented()])}",
             "{",
             *self.fields(),
-            *self.start(),
-            *self.update(),
-            *self.contacts(),
-            *self.methods(),
+            *trace,
+            *body,
             "}",
             "",
         ])

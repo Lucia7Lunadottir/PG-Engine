@@ -29,6 +29,7 @@ class NodeItem(QGraphicsItem):
         self.setToolTip(meaning(self.kind))
         self.plain = HEAD + ROW * max(1, len(self.type.inputs) + len(self.type.outputs)) + 10      # высота без превью
         self.height, self.picture, self.title = self.plain, None, self.kind
+        self.glow = 0.0             # «сработал» во время игры: 1 — только что, гаснет (panels/graph/flash.py)
         flags = QGraphicsItem.GraphicsItemFlag
         self.setFlags(flags.ItemIsMovable | flags.ItemIsSelectable | flags.ItemSendsGeometryChanges)
 
@@ -69,6 +70,10 @@ class NodeItem(QGraphicsItem):
 
     def paint(self, p, _option, _widget=None):
         body = QRectF(0, 0, WIDTH, self.height)
+        if self.glow > 0:
+            p.setPen(QPen(qt.theme_color("yellow", int(255 * self.glow)), 6))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(body.adjusted(-3, -3, 3, 3), 12, 12)
         p.setPen(QPen(qt.theme_color("accent" if self.isSelected() else "surface2"), 2))
         p.setBrush(qt.theme_color("surface0"))
         p.drawRoundedRect(body, 10, 10)

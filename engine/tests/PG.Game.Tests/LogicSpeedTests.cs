@@ -9,8 +9,12 @@ namespace PG.Game.Tests;
 // Что собирает «Логика» для OnUpdate → Turn (editor/pg_editor/core/logic_component.py) — слово в слово.
 public partial struct BenchLogicTurn : IComponent
 {
+    private static readonly bool[] PgTrace = LogicTrace.Register("Bench", ["a", "b"]);
+
     void Update(ref Transform transform, in Time time)
     {
+        if (!PgTrace[1]) PgTrace[1] = true;
+        if (!PgTrace[0]) PgTrace[0] = true;
         transform.Rotate(new Vector3(0f, 90f, 0f) * time.Delta);
     }
 }

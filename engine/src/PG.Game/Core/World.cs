@@ -423,6 +423,7 @@ public sealed class World : IDisposable
         }
         start = Profiler.Start();
         Coroutines.Step(Time.Delta, Time.UnscaledDelta);
+        LogicTrace.Flush(Time.UnscaledDelta);
         Profiler.End("coroutines", start);
         said.Clear();
         RunCalls();

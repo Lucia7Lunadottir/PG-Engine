@@ -9,6 +9,8 @@ from ..core import logic_files, schema
 from ..core.logic_code import LogicCompiler, name_of
 from ..kit import call, tr
 from ..panels.console.panel import log
+from ..engine import console_lines
+from ..panels.graph.flash import GraphFlash
 from ..panels.logic.page import LogicPage
 from ..panels.project.file_ops import free_path
 from .graphs import GraphActions
@@ -47,6 +49,9 @@ class LogicLink(QObject):
         self.page.new.connect(self.new)
         self.page.editor.view.touched.connect(lambda: window.inspector.show_section("logic"))     # щёлкнула узел — он в «Свойствах»
         self.page.variables.list.itemClicked.connect(lambda _item: window.inspector.show_section("logic"))
+        self.flash = GraphFlash(self.page.editor.view)
+        console_lines.traced.append(self._traced)
+        self.destroyed.connect(lambda: self._traced in console_lines.traced and console_lines.traced.remove(self._traced))
         self.waiting = QTimer(self, interval=300)
         self.waiting.timeout.connect(self._built)
 
@@ -59,6 +64,11 @@ class LogicLink(QObject):
             return
         self.window.play.build()
         self.waiting.start()
+
+    def _traced(self, graph, nodes):
+        """Игра сказала, что сработало: подсветить, если этот граф сейчас открыт."""
+        if graph == self.page.editor.file:
+            self.flash.flash(nodes)
 
     def new(self, keep=False):
         """Спросить имя и положить логику в Logic/Имя.pglogic. keep — взять то, что уже нарисовано без файла."""

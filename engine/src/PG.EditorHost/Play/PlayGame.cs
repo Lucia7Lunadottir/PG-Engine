@@ -75,6 +75,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     {
         world?.Dispose();
         world = World.Current = new World(code);
+        LogicTrace.Enabled = true;                   // редактор подсвечивает сработавшие узлы «Логики»
         world.Failed += (system, e) => Messages.Send(new { type = "error", text = $"{system}: {e.Message}\n{UserLines(e)}" });
         world.Destroyed += Gone;
         world.Spawning += Appear;

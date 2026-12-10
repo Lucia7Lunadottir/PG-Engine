@@ -278,3 +278,28 @@ def test_delay_spawn_and_scene_change_in_game(game, tmp_path):        # noqa: F8
     assert 1 <= ticks <= 4, heard                                    # за 0,6 с — около двух, не по тику на кадр
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_fired_nodes_glow_while_playing(game, tmp_path):        # noqa: F811
+    """Её 10.12: видно, какие узлы сработали, как отладка Blueprint. Работающий каждый кадр — горит, не тронутый — нет."""
+    win = game
+    graph = {"u": node("OnUpdate"), "turn": node("Turn"), "b": node("OnButton", Action="Jump"), "never": node("Log", Text="нет"),
+             "1": wire("u", "Do", "turn", "Do"), "2": wire("b", "Do", "never", "Do")}
+    (tmp_path / "Glow.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    page = win.links.logic.page
+    win.links.logic.actions.open(tmp_path / "Glow.pglogic")
+    page.button.click()
+    wait(lambda: "Glow" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    win.doc.select("scene", [pony])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Glow")
+    win.doc.select("scene", [])
+    play(win)
+    by_type = {item.kind: item for item in page.editor.view.items_by_id.values() if hasattr(item, "glow")}     # в документе номера свои
+    wait(lambda: by_type["Turn"].glow > 0 and by_type["OnUpdate"].glow > 0, 20000)
+    assert by_type["Log"].glow == 0 and by_type["OnButton"].glow == 0
+    assert not any("[Logic]" in x for _l, x in win.lines)          # отметки не сыплются в консоль
+    win.play.stop()

@@ -4,10 +4,17 @@ import logging
 
 log = logging.getLogger("pg")
 WARNING, ERROR = "[Warning] ", "[Error] "       # так помечает строки engine/src/PG.Game/Core/Debug.cs
+TRACE = "[Logic] "                              # что сработало в «Логике» (LogicTrace.cs): не в консоль, а подсветке
+traced = []                                     # кто слушает: функция(граф, [узлы])
 
 
 def to_console(line):
-    """Строка игры: всё в консоль; предупреждения и ошибки — своим цветом."""
+    """Строка игры: всё в консоль; предупреждения и ошибки — своим цветом; отметки «Логики» — подсветке узлов."""
+    if line.startswith(TRACE):
+        graph, _, nodes = line[len(TRACE):].rpartition("|")
+        for listener in traced:
+            listener(graph, nodes.split(","))
+        return
     if not problem(line):
         log.info(line)
 
