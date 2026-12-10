@@ -238,7 +238,7 @@
  "node.Parallax": "deep relief: bricks, stones, POM",
  "node.Dot": "angle between",
  "node.Distance": "distance",
- "node.Length": "length",
+ "node.Length": "array length",
  "node.Split": "separate channels",
  "node.Combine": "join channels",
  "node.Voronoi": "cells, cracks",
@@ -1308,5 +1308,17 @@
  "node.SetField": "set component field",
  "node.FindObject": "find object by name",
  "node.ObjectName": "object name",
- "node.Exists": "object exists"
+ "node.Exists": "object exists",
+ "node.ForEach": "for each in array, loop",
+ "node.ForLoop": "for loop from to",
+ "node.While": "while loop",
+ "node.Break": "break loop",
+ "node.GetItem": "array item by index",
+ "node.Contains": "array contains",
+ "node.ArrayAdd": "add to array",
+ "node.ArrayRemove": "remove from array",
+ "node.ArrayRemoveAt": "remove from array at index",
+ "node.ArrayClear": "clear array",
+ "node.ObjectsWithTag": "objects with tag, array",
+ "node.ObjectsNamed": "objects named, array"
 }

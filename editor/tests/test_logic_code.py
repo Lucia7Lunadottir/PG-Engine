@@ -89,3 +89,23 @@ def test_triggers_methods_events_and_components():
     assert "{ var part = self.Get<Door3D>(); part.Angle = value; self.Set(part); }" in code
     assert "public GameEvent Opened;" in code and "Opened.Invoke();" in code
     assert "if (self.Has<Burning>())" in code and "Open(self, 90f);" in code and "self.Remove<Burning>();" in code
+
+
+def test_loops_and_arrays():
+    """Её 10.12: «А массивы? Циклы?» — ForEach по массиву объектов, for, while с предохранителем, добавить в массив."""
+    graph = {"u": node("OnStart"), "list": node("Variable", Name="Targets", Type="Object[]"), "each": node("ForEach"),
+             "d": node("Distance"), "log": node("Log"), "for": node("ForLoop", First=1, Last=3), "add": node("ArrayAdd", Name="Seen"),
+             "seen": node("Variable", Name="Seen", Type="float[]"), "w": node("While"), "stop": node("Break"),
+             "1": wire("u", "Do", "each", "Do"), "2": wire("list", "Value", "each", "Array"), "3": wire("each", "Body", "log", "Do"),
+             "4": wire("each", "Item", "d", "A"), "5": wire("d", "Result", "log", "Text"), "6": wire("each", "Completed", "for", "Do"),
+             "7": wire("for", "Body", "add", "Do"), "8": wire("for", "Index", "add", "Value"), "9": wire("for", "Completed", "w", "Do"),
+             "10": wire("w", "Body", "stop", "Do"), "me": node("Self"), "11": wire("me", "Value", "d", "B")}
+    c = LogicCompiler(graph, "Loops")
+    code = c.code()
+    assert not c.problems, c.problems
+    assert "public ObjectLink[] Targets = [];" in code and "public float[] Seen = [];" in code
+    assert "int index_each = 0; foreach (var item_each in Targets)" in code
+    assert "Vector3.Distance(item_each.Position, self.Position)" in code
+    assert "index_each++;" in code
+    assert "for (int i_for = (int)1f; i_for <= (int)3f; i_for++)" in code and "Seen = PgArray.With(Seen, i_for);" in code
+    assert "for (int guard_w = 0; guard_w < 100000 && (true); guard_w++)" in code and "break;" in code

@@ -41,6 +41,8 @@ public static class Describer
         if (field.FieldType == typeof(string))
             return field.GetCustomAttribute<AssetAttribute>() is { } asset
                 ? new Dictionary<string, object>(About("file", value ?? "")) { ["options"] = asset.Extensions } : About("str", value ?? "");
+        if (field.FieldType.IsArray && Element(field.FieldType.GetElementType()!) is { } item)      // массив — список строк с полем Value
+            return new Dictionary<string, object>(About("list", Array.Empty<object>())) { ["item"] = new Dictionary<string, object> { ["Value"] = item } };
         if (field.FieldType.IsEnum) return new Dictionary<string, object>(About("enum", value!.ToString()!)) { ["options"] = Enum.GetNames(field.FieldType) };
         if (ScriptFields.IsDataLink(field.FieldType)) return new Dictionary<string, object>(About("file", "")) { ["options"] = new[] { "pgdata" } };
         var about = value switch
@@ -58,4 +60,14 @@ public static class Describer
         if (about is not null && field.GetCustomAttribute<RangeAttribute>() is { } range) (about["min"], about["max"], about["slider"]) = (range.Min, range.Max, true);
         return about;
     }
+
+    /// <summary>Поле одной строки списка для элемента массива.</summary>
+    private static Dictionary<string, object>? Element(Type type) =>
+        type == typeof(float) ? new() { ["kind"] = "float", ["default"] = 0f }
+        : type == typeof(int) ? new() { ["kind"] = "int", ["default"] = 0 }
+        : type == typeof(bool) ? new() { ["kind"] = "bool", ["default"] = false }
+        : type == typeof(string) ? new() { ["kind"] = "str", ["default"] = "" }
+        : type == typeof(Vector3) ? new() { ["kind"] = "vec3", ["default"] = new[] { 0f, 0f, 0f } }
+        : type == typeof(ObjectLink) ? new() { ["kind"] = "entity", ["default"] = "" }
+        : null;
 }

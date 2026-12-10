@@ -238,7 +238,7 @@
  "node.Parallax": "рельеф с глубиной: кирпич, камни, POM",
  "node.Dot": "скалярное произведение, угол",
  "node.Distance": "расстояние",
- "node.Length": "длина",
+ "node.Length": "длина массива",
  "node.Split": "разобрать на R, G, B",
  "node.Combine": "собрать из R, G, B",
  "node.Voronoi": "ячейки, камни, трещины",
@@ -1308,5 +1308,17 @@
  "node.SetField": "записать поле компонента",
  "node.FindObject": "найти объект по имени",
  "node.ObjectName": "имя объекта",
- "node.Exists": "объект есть"
+ "node.Exists": "объект есть",
+ "node.ForEach": "для каждого в массиве, цикл",
+ "node.ForLoop": "цикл от и до, for",
+ "node.While": "пока, цикл while",
+ "node.Break": "прервать цикл",
+ "node.GetItem": "элемент массива по номеру",
+ "node.Contains": "есть ли в массиве",
+ "node.ArrayAdd": "добавить в массив",
+ "node.ArrayRemove": "убрать из массива",
+ "node.ArrayRemoveAt": "убрать из массива по номеру",
+ "node.ArrayClear": "очистить массив",
+ "node.ObjectsWithTag": "объекты с меткой, массив",
+ "node.ObjectsNamed": "объекты с именем, массив"
 }

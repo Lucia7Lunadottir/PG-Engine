@@ -10,6 +10,10 @@ import re
 from . import schema
 
 FLOW = "flow"
+# циклы: заголовок; While с предохранителем — бесконечный цикл не повесит игру
+LOOPS = {"ForEach": "int index_@ = 0; foreach (var item_@ in $Array)",
+         "ForLoop": "for (int i_@ = (int)$First; i_@ <= (int)$Last; i_@++)",
+         "While": "for (int guard_@ = 0; guard_@ < 100000 && ($If); guard_@++)"}
 INDENT = "    "
 
 
@@ -71,6 +75,7 @@ class LogicGraph:
 
     def fill(self, template, node, seen=()):
         values = self.nodes[node].get("values", {})
+        template = template.replace("@", re.sub(r"\W", "_", str(node)))        # @ — свой у каждого узла (переменная цикла)
         text = re.sub(r"%(\w+)", lambda m: str(values.get(m.group(1), "")), template)
         return re.sub(r"\$(\w+)", lambda m: self.input(node, m.group(1), seen), text)
 
@@ -94,8 +99,21 @@ class LogicGraph:
         """Тип выхода; у переменной «any» — по её полю Type (переменная-объект — объект)."""
         given = self.spec(node).get("out", {}).get(port)
         if given == "any" and self.kind(node) == "Variable":
-            return {"Object": "object", "Vector3": "vector3"}.get(self.nodes[node].get("values", {}).get("Type"), given)
+            kind = self.nodes[node].get("values", {}).get("Type", "")
+            return "array" if kind.endswith("[]") else {"Object": "object", "Vector3": "vector3"}.get(kind, given)
+        if self.kind(node) in ("ForEach", "GetItem") and port in ("Item", "Value"):
+            return self.items_of(node)
         return given
+
+    def items_of(self, node):
+        """Что лежит в массиве на входе Array: объект — чтобы элемент подключался туда, где нужно место."""
+        source = self.into(node, "Array")
+        if not source:
+            return "any"
+        if self.kind(source[0]) == "Variable":
+            kind = self.nodes[source[0]].get("values", {}).get("Type", "")
+            return {"Object[]": "object", "Vector3[]": "vector3"}.get(kind, "any")
+        return self.spec(source[0]).get("items", "any")
 
     # --- порядок действий --------------------------------------------------------------------
     def chain(self, node, port, depth, seen=()):
@@ -112,6 +130,10 @@ class LogicGraph:
             else_ = self.chain(node, "False", depth + 1, seen)
             return ([f"{pad}if ({self.input(node, 'If')})", f"{pad}{{", *self.chain(node, "True", depth + 1, seen), f"{pad}}}"]
                     + ([f"{pad}else", f"{pad}{{", *else_, f"{pad}}}"] if else_ else []))
+        if kind in LOOPS:
+            head = self.fill(LOOPS[kind], node)
+            return ([f"{pad}{head}", f"{pad}{{", *self.chain(node, "Body", depth + 1, seen), *self._count(node, depth + 1), f"{pad}}}"]
+                    + self.chain(node, "Completed", depth, seen))
         if kind == "Sequence":
             return self.chain(node, "First", depth, seen) + self.chain(node, "Then", depth, seen)
         if kind == "Call":                              # свой метод: со значением — если к Value подведён провод
@@ -121,6 +143,11 @@ class LogicGraph:
         code = self.spec(node).get("code")
         own = [f"{pad}{self.fill(code, node)}"] if code else []
         return own + self.chain(node, "Then", depth, seen)
+
+
+    def _count(self, node, depth):
+        """У ForEach номер элемента: Index."""
+        return [f"{INDENT * depth}index_{re.sub(r'\\W', '_', str(node))}++;"] if self.kind(node) == "ForEach" else []
 
 
 class LogicCompiler:

@@ -12,6 +12,14 @@ namespace PG.Generators
             ["float"] = "Float", ["bool"] = "Bool", ["System.Numerics.Vector3"] = "Vector",
         };
 
+        /// <summary>Массив в поле: тип элемента -> как прочитать Value одной строки списка.</summary>
+        private static readonly Dictionary<string, string> Elements = new Dictionary<string, string>
+        {
+            ["float"] = "v.Float(\"Value\", 0)", ["int"] = "(int)v.Float(\"Value\", 0)", ["bool"] = "v.Bool(\"Value\", false)",
+            ["string"] = "v.Text(\"Value\", \"\")", ["System.Numerics.Vector3"] = "v.Vector(\"Value\", default)",
+            ["PG.ObjectLink"] = "new global::PG.ObjectLink(v.Text(\"Value\", \"\"))",
+        };
+
         /// <summary>Что метод ждёт от события -> вид поля в редакторе и как его прочитать.</summary>
         private static readonly Dictionary<string, (string Kind, string Read)> Arguments = new Dictionary<string, (string, string)>
         {
@@ -68,6 +76,8 @@ namespace PG.Generators
                 else if (kind == "PG.ObjectLink") body += $"        c.{field.Name} = new global::PG.ObjectLink(r.Text(\"{field.Name}\", \"\"));\n";
                 else if (kind.StartsWith("PG.DataLink<", System.StringComparison.Ordinal))
                     body += $"        c.{field.Name} = new {field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}(r.Text(\"{field.Name}\", \"\"));\n";
+                else if (field.Type is IArrayTypeSymbol array && Elements.TryGetValue(array.ElementType.ToDisplayString(), out var element))
+                    body += $"        c.{field.Name} = r.List(\"{field.Name}\", static v => {element});\n";
                 else if (kind == "PG.GameEvent") body += $"        c.{field.Name} = global::PG.GameEvent.Read(r.Json(\"{field.Name}\"));\n";
                 else if (kind == "PG.PrefabLink") body += $"        c.{field.Name} = new global::PG.PrefabLink(r.Text(\"{field.Name}\", \"\"));\n";
                 else if (field.Type.TypeKind == TypeKind.Enum)

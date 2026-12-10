@@ -7,7 +7,8 @@ from .logic_code import literal, name_of
 # тип переменной → (тип C#, вид значения, где в узле значение); у объекта и события значения нет — их задают в «Свойствах»
 TYPES = {"float": ("float", "float", "Float"), "bool": ("bool", "bool", "Bool"), "Vector3": ("Vector3", "vec3", "Vector"),
          "Color": ("Color", "color", "Color"), "Text": ("string", "str", "Text"), "Object": ("ObjectLink", None, None),
-         "Event": ("GameEvent", None, None)}
+         "Event": ("GameEvent", None, None), "float[]": ("float[]", "array", None), "bool[]": ("bool[]", "array", None),
+         "Text[]": ("string[]", "array", None), "Vector3[]": ("Vector3[]", "array", None), "Object[]": ("ObjectLink[]", "array", None)}
 # что метод может принять от события: одно значение (EVENTS.md)
 TAKES = {"none": "", "float": "float", "bool": "bool", "Text": "string", "Object": "ObjectLink"}
 CONTACTS = ("OnTriggerEnter", "OnTriggerStay", "OnTriggerExit", "OnCollisionEnter", "OnCollisionStay", "OnCollisionExit")
@@ -32,7 +33,7 @@ class ComponentWriter:
             v = self.graph.nodes[node].get("values", {})
             csharp, kind, slot = TYPES.get(v.get("Type", "float"), TYPES["float"])
             name = name_of(v.get("Name", "Value"))
-            lines.append(f"    public {csharp} {name};" if kind is None else
+            lines.append(f"    public {csharp} {name};" if kind is None else f"    public {csharp} {name} = [];" if kind == "array" else
                          f"    public {csharp} {name} = {literal(kind, v.get(slot, spec[slot]['default']))};")
         return sorted(set(lines))
 

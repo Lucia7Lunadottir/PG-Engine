@@ -58,6 +58,20 @@
   Узел **Invoke** (поле `Name` — имя переменной) его запускает. Так кнопка открывает дверь: у кнопки
   `OnTriggerEnter → Invoke(Pressed)`, у её события `Pressed` — дверь, метод `Open`.
 
+## Массивы и циклы
+
+- Переменная типа `float[]`, `bool[]`, `Text[]`, `Vector3[]`, `Object[]` — массив. В «Свойствах» объекта это
+  список: **＋ Добавить**, у объектов — перетащить из «Иерархии».
+- **ForEach** — для каждого элемента: `Body` выполняется на каждом, `Item` — элемент (объект можно подключать туда,
+  где нужно место), `Index` — его номер, `Completed` — после всего.
+- **ForLoop** — от `First` до `Last` включительно, `Index` — текущее число. **While** — пока `If` правда
+  (не больше 100 000 кругов, чтобы ошибка не повесила игру). **Break** — выйти из цикла.
+- Узлы группы **Arrays**: `Length`, `GetItem` (номер за краем — пустое значение, не ошибка), `Contains`,
+  `ArrayAdd`, `ArrayRemove`, `ArrayRemoveAt`, `ArrayClear` (поле `Name` — имя переменной-массива).
+- `ObjectsWithTag`, `ObjectsNamed` — массив объектов сцены, как `FindGameObjectsWithTag`.
+
+В своём C# то же: поле `public ObjectLink[] Targets;` — список в «Свойствах»; `PgArray.With`, `PgArray.At`.
+
 ## Провода
 
 | Провод | Что значит |
@@ -72,7 +86,8 @@
 | Группа | Узлы |
 |---|---|
 | События — начало цепочки | `OnStart` (один раз), `OnUpdate` (каждый кадр), `OnButton` (кнопка из «Управления»: Pressed, Released, Held), касания `OnTrigger…`/`OnCollision…`, `Method` |
-| Порядок | `Branch` (если), `Sequence` (сначала одно, потом другое), `Call`, `Invoke` |
+| Порядок | `Branch` (если), `Sequence` (сначала одно, потом другое), `ForEach`, `ForLoop`, `While`, `Break`, `Call`, `Invoke` |
+| Массивы | `Length`, `GetItem`, `Contains`, `ArrayAdd`, `ArrayRemove`, `ArrayRemoveAt`, `ArrayClear`, `ObjectsWithTag`, `ObjectsNamed` |
 | Компоненты | `HasComponent`, `AddComponent`, `RemoveComponent`, `GetField`, `SetField` |
 | Действия | `Log`, `Move`, `SetPosition`, `Turn`, `SetColor`, `SetVariable`, `TimeScale` |
 | Объекты | `Self`, `ObjectPosition`, `SetObjectPosition`, `SetActive`, `Destroy`, `SetObjectColor`, `Distance`, `FindObject`, `ObjectName`, `Exists` |
@@ -84,7 +99,7 @@
 
 ## Пока нет
 
-Узла ожидания (Delay), циклов (For Each), списков, дерева поведения ИИ и Story Graph — они встанут на этот же
+Узла ожидания (Delay), дерева поведения ИИ и Story Graph — они встанут на этот же
 редактор и этот же сборщик.
 
 ## Где код

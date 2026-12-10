@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
@@ -40,6 +41,19 @@ public readonly struct ComponentReader(JsonElement json)
     {
         if (!Find(name, JsonValueKind.Array, out var v) || v.GetArrayLength() != 2 || v[0].ValueKind != JsonValueKind.Number || v[1].ValueKind != JsonValueKind.Number) return fallback;
         return new Vector2(v[0].GetSingle(), v[1].GetSingle());
+    }
+
+    /// <summary>
+    /// Массив: в «Свойствах» это список, у строки одно поле Value — [{"Value": 1}, {"Value": 2}]. read читает Value
+    /// одной строки. Нет списка — пустой массив.
+    /// </summary>
+    public T[] List<T>(string name, Func<ComponentReader, T> read)
+    {
+        if (!Find(name, JsonValueKind.Array, out var rows)) return [];
+        var result = new T[rows.GetArrayLength()];
+        int n = 0;
+        foreach (var row in rows.EnumerateArray()) result[n++] = read(new ComponentReader(row));
+        return result;
     }
 
     public T Enum<T>(string name, T fallback) where T : struct, System.Enum => System.Enum.TryParse<T>(Text(name, ""), out var v) ? v : fallback;

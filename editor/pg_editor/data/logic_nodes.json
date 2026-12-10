@@ -220,7 +220,12 @@
      "Color",
      "Text",
      "Object",
-     "Event"
+     "Event",
+     "float[]",
+     "bool[]",
+     "Text[]",
+     "Vector3[]",
+     "Object[]"
     ]
    },
    "Float": {
@@ -946,5 +951,216 @@
    "Result": "bool"
   },
   "expr": "$Target.Exists"
+ },
+ "ForEach": {
+  "category": "Flow",
+  "in": {
+   "Do": "flow",
+   "Array": "array"
+  },
+  "out": {
+   "Body": "flow",
+   "Item": "any",
+   "Index": "float",
+   "Completed": "flow"
+  },
+  "outs": {
+   "Item": "item_@",
+   "Index": "index_@"
+  }
+ },
+ "ForLoop": {
+  "category": "Flow",
+  "in": {
+   "Do": "flow",
+   "First": "float",
+   "Last": "float"
+  },
+  "out": {
+   "Body": "flow",
+   "Index": "float",
+   "Completed": "flow"
+  },
+  "outs": {
+   "Index": "i_@"
+  },
+  "fields": {
+   "First": {
+    "kind": "int",
+    "default": 0
+   },
+   "Last": {
+    "kind": "int",
+    "default": 9
+   }
+  }
+ },
+ "While": {
+  "category": "Flow",
+  "in": {
+   "Do": "flow",
+   "If": "bool"
+  },
+  "out": {
+   "Body": "flow",
+   "Completed": "flow"
+  },
+  "fields": {
+   "If": {
+    "kind": "bool",
+    "default": true
+   }
+  }
+ },
+ "Break": {
+  "category": "Flow",
+  "in": {
+   "Do": "flow"
+  },
+  "out": {},
+  "code": "break;"
+ },
+ "Length": {
+  "category": "Arrays",
+  "in": {
+   "Array": "array"
+  },
+  "out": {
+   "Result": "float"
+  },
+  "expr": "$Array.Length"
+ },
+ "GetItem": {
+  "category": "Arrays",
+  "in": {
+   "Array": "array",
+   "Index": "float"
+  },
+  "out": {
+   "Value": "any"
+  },
+  "expr": "PgArray.At($Array, $Index)",
+  "fields": {
+   "Index": {
+    "kind": "int",
+    "default": 0
+   }
+  }
+ },
+ "Contains": {
+  "category": "Arrays",
+  "in": {
+   "Array": "array",
+   "Value": "any"
+  },
+  "out": {
+   "Result": "bool"
+  },
+  "expr": "(Array.IndexOf($Array, $Value) >= 0)"
+ },
+ "ArrayAdd": {
+  "category": "Arrays",
+  "in": {
+   "Do": "flow",
+   "Value": "any"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "%Name = PgArray.With(%Name, $Value);",
+  "fields": {
+   "Name": {
+    "kind": "str",
+    "default": "Targets"
+   }
+  }
+ },
+ "ArrayRemove": {
+  "category": "Arrays",
+  "in": {
+   "Do": "flow",
+   "Value": "any"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "%Name = PgArray.Without(%Name, $Value);",
+  "fields": {
+   "Name": {
+    "kind": "str",
+    "default": "Targets"
+   }
+  }
+ },
+ "ArrayRemoveAt": {
+  "category": "Arrays",
+  "in": {
+   "Do": "flow",
+   "Index": "float"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "%Name = PgArray.WithoutAt(%Name, $Index);",
+  "fields": {
+   "Name": {
+    "kind": "str",
+    "default": "Targets"
+   },
+   "Index": {
+    "kind": "int",
+    "default": 0
+   }
+  }
+ },
+ "ArrayClear": {
+  "category": "Arrays",
+  "in": {
+   "Do": "flow"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "%Name = [];",
+  "fields": {
+   "Name": {
+    "kind": "str",
+    "default": "Targets"
+   }
+  }
+ },
+ "ObjectsWithTag": {
+  "category": "Objects",
+  "in": {
+   "Tag": "string"
+  },
+  "out": {
+   "Value": "array"
+  },
+  "expr": "PgArray.Tagged($Tag)",
+  "fields": {
+   "Tag": {
+    "kind": "str",
+    "default": "Enemy"
+   }
+  },
+  "items": "object"
+ },
+ "ObjectsNamed": {
+  "category": "Objects",
+  "in": {
+   "Name": "string"
+  },
+  "out": {
+   "Value": "array"
+  },
+  "expr": "PgArray.Named($Name)",
+  "fields": {
+   "Name": {
+    "kind": "str",
+    "default": "Door"
+   }
+  },
+  "items": "object"
  }
 }
