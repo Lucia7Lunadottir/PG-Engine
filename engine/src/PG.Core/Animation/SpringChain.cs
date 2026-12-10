@@ -15,7 +15,7 @@ public sealed record SpringSettings(string Bones, string Exclude, string End, fl
 /// </summary>
 public sealed class SpringChain(SpringSettings s)
 {
-    private const float Usual = 1f / 120;           // в её прежней игре считалось два раза за кадр при 60 кадрах: в таких шагах заданы все силы
+    private const float Usual = 1f / 100;           // в её игре — два шага за кадр при 40–60 кадрах (она, 10.12): в таких шагах заданы все силы
     private const float Longest = .05f, Teleport = 3, Breath = .04f;
     private const int MostSteps = 6, Tightening = 8;
 
@@ -23,10 +23,11 @@ public sealed class SpringChain(SpringSettings s)
     private readonly record struct Link(int Node, int Child, int Above, float Along);
 
     private readonly List<Link> links = [];
-    private Vector3[] heads = [], tails = [], tips = [], speeds = [];
+    private Vector3[] heads = [], tails = [], tips = [], speeds = [], prevTips = [];
     private Quaternion[] turns = [];
     private bool built, placed;
     private Vector3 before, velocity;
+    private float owed;
 
     /// <summary>Сколько костей нашлось.</summary>
     public int Count => links.Count;
@@ -54,10 +55,11 @@ public sealed class SpringChain(SpringSettings s)
         if (delta > 0)
         {
             velocity = Vector3.Lerp(velocity, (heads[0] - before) / delta, 1 - MathF.Exp(-delta / Breath));
-            int steps = Math.Clamp((int)MathF.Ceiling(delta / Usual), 1, MostSteps);
-            for (int i = 0; i < steps; i++)
-                if (tied) StepTied(delta / steps, shapes, hook);
-                else StepFree(delta / steps, shapes);
+            owed += delta;                  // шаги всегда по Usual: время, не дотянувшее до шага, ждёт следующего кадра
+            for (int i = 0; i < MostSteps && owed >= Usual; i++, owed -= Usual)
+                if (tied) StepTied(Usual, shapes, hook);
+                else StepFree(Usual, shapes);
+            owed = Math.Min(owed, Usual);
         }
         before = heads[0];
         Show(pose, rotation);
@@ -85,6 +87,7 @@ public sealed class SpringChain(SpringSettings s)
         else
             foreach (var root in Names(s.Bones).Select(pose.Find).Where(n => n >= 0)) BuildTree(pose, root, skip);
         (heads, tails, tips, speeds, turns) = (new Vector3[links.Count], new Vector3[links.Count], new Vector3[links.Count], new Vector3[links.Count], new Quaternion[links.Count]);
+        prevTips = new Vector3[links.Count];
     }
 
     /// <summary>Вся ветка от корня: у гривы бывает много прядей.</summary>
@@ -128,6 +131,7 @@ public sealed class SpringChain(SpringSettings s)
     {
         placed = true;
         tails.CopyTo(tips, 0);
+        tails.CopyTo(prevTips, 0);
         Array.Clear(speeds);
         (before, velocity) = (heads[0], Vector3.Zero);
     }
@@ -136,12 +140,18 @@ public sealed class SpringChain(SpringSettings s)
     private static float Along(Vector2 ends, float part) => ends.X + (ends.Y - ends.X) * part;
 
     /// <summary>Как её толкает: упругость, тяжесть, ветер и собственный бег.</summary>
+    /// <summary>
+    /// Её формула из World without Time дословно (SpringBoneManager.IntegrateAndApplyJob): скорость — разница прошлых положений кончика,
+    /// упругость, тяжесть и ветер с собственным бегом — смещением за шаг. Шаг всегда один (Usual), поэтому от кадров не зависит.
+    /// </summary>
     private Vector3 Pushed(int i, Vector3 wanted, float step)
     {
-        float part = links[i].Along, keep = MathF.Pow(1 - Math.Clamp(s.Damping * Along(s.DampingAlong, part), 0, .99f), step / Usual);
-        var force = (wanted - tips[i]) * (s.Stiffness * Along(s.StiffnessAlong, part)) - Vector3.UnitY * (s.Gravity * Along(s.GravityAlong, part)) + s.Wind - velocity * (s.Inertia * Along(new(.4f, 1.2f), part));
-        speeds[i] = speeds[i] * keep + force * (step / Usual);
-        return tips[i] + speeds[i] * step;
+        float part = links[i].Along, d = Math.Clamp(s.Damping * Along(s.DampingAlong, part), 0, .99f);
+        var vel = (tips[i] - prevTips[i]) * (1 - d);
+        var spring = (wanted - tips[i]) * (s.Stiffness * Along(s.StiffnessAlong, part));
+        var grav = -Vector3.UnitY * (s.Gravity * Along(s.GravityAlong, part) * step);
+        var wind = (s.Wind - velocity * (s.Inertia * Along(new(.4f, 1.2f), part))) * step;
+        return tips[i] + vel + spring * step + grav + wind;
     }
 
     private void StepFree(float step, IReadOnlyList<SpringShape> shapes)
@@ -163,7 +173,7 @@ public sealed class SpringChain(SpringSettings s)
             var tip = head + way * length;
             if (shapes.Count > 0) tip = head + Unit(Outside(tip, i, shapes) - head, way) * length;
             speeds[i] = (tip - tips[i]) / step;
-            tips[i] = tip;
+            (prevTips[i], tips[i]) = (tips[i], tip);
             turns[i] = Rotations.Between(rest, tip - head) * turned;
         }
     }
@@ -199,7 +209,7 @@ public sealed class SpringChain(SpringSettings s)
                 tips[i] = from + Unit(tips[i] - from, Vector3.UnitY) * Length(i);
             }
         }
-        for (int i = 0; i <= last; i++) speeds[i] = (tips[i] - old[i]) / step;
+        for (int i = 0; i <= last; i++) (speeds[i], prevTips[i]) = ((tips[i] - old[i]) / step, old[i]);
     }
 
     private float Length(int i) => (tails[i] - heads[i]).Length();
