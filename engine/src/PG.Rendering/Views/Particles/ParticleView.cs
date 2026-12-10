@@ -58,6 +58,9 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
     /// <summary>Запустить сначала: частицы на видеокарте умеют только это.</summary>
     public static void Restart(Entity entity) => entity.Get<ParticleMark>()?.Field.Restart();
 
+    /// <summary>Все частицы сцены — сначала: кнопка «Заново» над «Сценой».</summary>
+    public void RestartAll() => live.ForEach(mark => mark.Field.Restart());
+
     /// <summary>Перед кадром. delta — сколько прошло в игре: на паузе ноль.</summary>
     public void Update(float delta)
     {

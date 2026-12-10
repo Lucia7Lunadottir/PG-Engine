@@ -1238,5 +1238,8 @@
  "model.no_pony_creator": "Для файла .pony нужен Pony Creator: положи его рядом с PG Engine (папка «Pony Creator») или укажи папку в переменной PG_PONY_CREATOR.",
  "model.pony_failed": "Pony Creator не смог запечь пони в модель.",
  "model.convert_pony": "Сделать .glb через Pony Creator",
- "preset.water": "Вода"
+ "preset.water": "Вода",
+ "scene_clock.always": "<b>Обновлять постоянно</b><br>Вода, ветер и частицы двигаются прямо в «Сцене». Видеокарта занята всё время",
+ "scene_clock.pause": "<b>Пауза</b><br>Частицы и время шейдеров стоят; камеру двигать можно",
+ "scene_clock.restart": "<b>Заново</b><br>Все частицы и VFX — с начала"
 }

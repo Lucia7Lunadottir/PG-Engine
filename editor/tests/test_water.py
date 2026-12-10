@@ -44,3 +44,36 @@ def test_water_is_seen(live):                                    # noqa: F811
     pixels = [QColor(image.pixel(x0 + dx, y0 + dy)) for dx in range(-20, 21, 4) for dy in range(-20, 21, 4)]
     r, g, b = (sum(getattr(c, k)() for c in pixels) / len(pixels) for k in ("red", "green", "blue"))
     assert b > r + 40 and g > r + 40, (r, g, b)
+
+
+def _frames(win, gap_ms):
+    """Два кадра «Сцены» с промежутком, сами по себе: правок в сцене нет."""
+    pause(gap_ms)
+    first = win.viewport.image.copy()
+    pause(gap_ms)
+    return first, win.viewport.image.copy()
+
+
+@built
+def test_always_refresh_moves_water_and_pause_freezes_it(live):  # noqa: F811
+    win = live
+    win.resize(900, 600)
+    win.tabs.setCurrentWidget(win.scene_page)
+    win.create("water")
+    win.doc.select("scene", [])
+    cam = win.viewport.camera
+    cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(20, 0, 20), 30, 35, 12
+    clock = win.scene_page.clock
+    win.viewport.refresh()
+    pause(1500)
+    first, second = _frames(win, 400)
+    assert first == second                              # по умолчанию кадры только по правке: вода стоит
+    clock.set_always(True)
+    first, second = _frames(win, 400)
+    assert first != second                              # волны бегут
+    clock.set_paused(True)
+    pause(600)
+    first, second = _frames(win, 400)
+    assert first == second                              # пауза: кадры идут, а время сцены стоит
+    clock.set_always(False)
+    clock.set_paused(False)

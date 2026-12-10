@@ -1238,5 +1238,8 @@
  "model.no_pony_creator": "A .pony file needs Pony Creator: put it next to PG Engine (a 'Pony Creator' folder) or set its folder in PG_PONY_CREATOR.",
  "model.pony_failed": "Pony Creator could not bake the pony into a model.",
  "model.convert_pony": "Make .glb with Pony Creator",
- "preset.water": "Water"
+ "preset.water": "Water",
+ "scene_clock.always": "<b>Always refresh</b><br>Water, wind and particles move right in the Scene view. Keeps the GPU busy",
+ "scene_clock.pause": "<b>Pause</b><br>Particles and shader time stand still; the camera still moves",
+ "scene_clock.restart": "<b>Restart</b><br>All particles and VFX start over"
 }

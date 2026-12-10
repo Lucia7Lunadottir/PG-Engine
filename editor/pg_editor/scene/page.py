@@ -11,6 +11,7 @@ from .camera import VIEWS
 from .gizmo_buttons import scene_buttons
 from .tools.placers import PLACERS
 from .tools.spaces import SPACES
+from .scene_clock import SceneClock
 from .viewport import Viewport
 
 DRAW_MODES = ("Shaded", "Wireframe", "ShadedWireframe", "NoShadows")     # имена — как в движке (SceneDraw)
@@ -24,6 +25,7 @@ class ScenePage(QWidget):
     def __init__(self, doc, engine=None):
         super().__init__()
         self.viewport = Viewport(doc, engine)
+        self.clock = SceneClock(self.viewport, engine)
         self.snap = self.viewport.context.snap
         self.buttons, self.group = {}, QActionGroup(self)
         options = self._option_row()
@@ -94,7 +96,7 @@ class ScenePage(QWidget):
         self.addAction(cycle)
         self.snap_box = self._toggle("magnet", "snap.enabled", "enabled")
         self.align_box = self._toggle("align", "snap.align", "align")
-        self.targets, views = QComboBox(), QComboBox()
+        self.targets = QComboBox()
         for name in PLACERS:
             call(self.targets.addItem, tr(f"snap.{name}"), name)
         call(self.targets.setToolTip, tr("snap.target"))
@@ -104,6 +106,14 @@ class ScenePage(QWidget):
         step.edited.connect(lambda value: setattr(self.snap, "step", value))
         step.setFixedWidth(64)
         call(step.setToolTip, tr("snap.step"))
+        for widget in (self.spaces, self._icon_button(self.snap_box), self.targets, step, self._icon_button(self.align_box), *self._view_boxes(),
+                       *self._clock_buttons(), *scene_buttons(self, self.viewport.gizmos)):
+            row.addWidget(widget)
+        return row
+
+    def _view_boxes(self):
+        """Откуда смотреть (спереди, сверху…) и как рисовать (каркас, без теней)."""
+        views = QComboBox()
         for name in VIEWS:
             call(views.addItem, tr(f"view.{name}"), name)
         views.activated.connect(lambda i: self.viewport.look_from(views.itemData(i)))
@@ -112,9 +122,24 @@ class ScenePage(QWidget):
             call(self.draws.addItem, tr(f"draw.{name}"), name)
         call(self.draws.setToolTip, tr("draw.hint"))
         self.draws.activated.connect(lambda i: self.draw_as(self.draws.itemData(i)))
-        for widget in (self.spaces, self._icon_button(self.snap_box), self.targets, step, self._icon_button(self.align_box), views, self.draws, *scene_buttons(self, self.viewport.gizmos)):
-            row.addWidget(widget)
-        return row
+        return views, self.draws
+
+    def _clock_buttons(self):
+        """Обновлять постоянно, пауза, заново — время сцены (scene_clock.py)."""
+        always = self._clock_action("live", "scene_clock.always", checkable=True)
+        always.toggled.connect(self.clock.set_always)
+        pause = self._clock_action("pause", "scene_clock.pause", checkable=True)
+        pause.toggled.connect(self.clock.set_paused)
+        restart = self._clock_action("to_start", "scene_clock.restart", checkable=False)
+        restart.triggered.connect(lambda _checked=False: self.clock.restart())
+        self.clock_actions = {"always": always, "pause": pause, "restart": restart}
+        return [self._icon_button(action) for action in (always, pause, restart)]
+
+    def _clock_action(self, icon_name, key, checkable):
+        action = QAction(self, checkable=checkable)
+        set_icon(action, icon_name)
+        call(action.setToolTip, tr(key))
+        return action
 
     def draw_as(self, mode):
         """Обычно, каркасом или без теней — меняется только картинка «Сцены», не игра."""

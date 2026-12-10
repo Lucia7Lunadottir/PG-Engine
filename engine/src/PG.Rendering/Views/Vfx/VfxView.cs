@@ -47,6 +47,9 @@ public sealed class VfxView(GraphicsDevice device, Scene scene, AssetLibrary ass
 
     public static VfxEffect? EffectOf(Entity? entity) => entity?.Get<VfxMark>()?.Effect;
 
+    /// <summary>Все VFX сцены — сначала: кнопка «Заново» над «Сценой».</summary>
+    public void RestartAll() => live.ForEach(mark => mark.Effect.Restart());
+
     /// <summary>Перед кадром. delta — сколько прошло в игре: на паузе ноль.</summary>
     public void Update(float delta)
     {

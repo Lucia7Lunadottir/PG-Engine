@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using PG.Core;
 using PG.Rendering;
@@ -24,11 +23,9 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     private static readonly string[] Parts = ["shaders", "vfx", "materials", "models", "clips", "controllers", "actions", "prefabs", "mixer"];
 
     private readonly Commands commands = new();
-    private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly FrameSender? sender = memory is null ? null : new FrameSender(memory, messages);
     private SceneDrawing drawing = null!;         // появится в BeginRun: первый кадр Stride готовит раньше
     private long drawStarted;
-    private double last;
     private bool asked;                 // редактор попросил кадр
 
     protected Messages Messages => messages;
@@ -82,13 +79,10 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     protected virtual IEnumerable<(string Model, string Material)> ModelsInCode => [];
 
     /// <summary>Сколько времени прошло для частиц с прошлого кадра.</summary>
-    protected virtual float Passed()
-    {
-        double now = clock.Elapsed.TotalSeconds;
-        float delta = (float)Math.Min(.1, now - last);
-        last = now;
-        return delta;
-    }
+    protected virtual float Passed() => Clock.Delta;
+
+    /// <summary>Время сцены: частицы и Time шейдеров. Пауза — кнопкой над «Сценой».</summary>
+    protected SceneTime Clock { get; } = new();
 
     // --- начало -------------------------------------------------------------------------------------
     protected override void BeginRun()
@@ -140,6 +134,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
             gpuParts.Turn(Profiler.On);                 // и видеокарту: на Steam Deck упор бывает в неё
         });
         commands.On("frame", m => BeginFrame(new ComponentReader(m)));
+        Clock.AddTo(commands, () => { drawing.Particles.RestartAll(); drawing.Effects.RestartAll(); });
         new AssetCommands(Assets, SceneView, drawing, messages).AddTo(commands);
         new BoneCommands(Assets, SceneView, messages).AddTo(commands);
     }
@@ -238,7 +233,8 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         Resize(request);
         Prepare(request);
         long start = Profiler.Start();
-        drawing.Update(Camera, GraphicsDevice.Presenter.BackBuffer, Alive, Passed(), clock.Elapsed.TotalSeconds);
+        Clock.Step();
+        drawing.Update(Camera, GraphicsDevice.Presenter.BackBuffer, Alive, Passed(), Clock.Now);
         Profiler.End("culling", start);
         drawStarted = Profiler.Start();
         asked = true;
