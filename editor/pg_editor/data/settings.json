@@ -193,11 +193,18 @@
   }
  },
  "Input": {
-  "DefaultDeadzone": {
+  "DeadzoneMin": {
    "kind": "float",
-   "default": 0.15,
+   "default": 0.125,
    "min": 0,
    "max": 0.95,
+   "slider": true
+  },
+  "DeadzoneMax": {
+   "kind": "float",
+   "default": 0.925,
+   "min": 0.05,
+   "max": 1,
    "slider": true
   },
   "PressPoint": {
@@ -207,11 +214,12 @@
    "max": 1,
    "slider": true
   },
-  "HoldTime": {
+  "ReleaseThreshold": {
    "kind": "float",
-   "default": 0.4,
-   "min": 0.01,
-   "max": 5
+   "default": 0.75,
+   "min": 0.05,
+   "max": 1,
+   "slider": true
   },
   "TapTime": {
    "kind": "float",
@@ -219,11 +227,31 @@
    "min": 0.01,
    "max": 5
   },
-  "MultiTapDelay": {
+  "SlowTapTime": {
    "kind": "float",
-   "default": 0.3,
+   "default": 0.5,
    "min": 0.01,
    "max": 5
+  },
+  "HoldTime": {
+   "kind": "float",
+   "default": 0.4,
+   "min": 0.01,
+   "max": 5
+  },
+  "MultiTapDelay": {
+   "kind": "float",
+   "default": 0.75,
+   "min": 0.01,
+   "max": 5
+  },
+  "PlayModeInputBehavior": {
+   "kind": "enum",
+   "default": "PointersAndKeyboardsRespectGameViewFocus",
+   "options": [
+    "PointersAndKeyboardsRespectGameViewFocus",
+    "AllDeviceInputAlwaysGoesToGameView"
+   ]
   }
  }
 }

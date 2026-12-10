@@ -4,7 +4,13 @@ from PyQt6.QtCore import QObject, Qt
 from ..core import project_settings
 from ..panels.input.panel import InputEditor
 from ..panels.settings import SettingsWindow
+from ..scene.game_keys import GameKeys
 from .layers_window import LayersWindow
+
+
+def use_input_settings(values):
+    """Что из «Управление: настройки» нужно самому редактору: куда идут клавиши в Play."""
+    GameKeys.always = values.get("Input", {}).get("PlayModeInputBehavior") == "AllDeviceInputAlwaysGoesToGameView"
 
 
 class SettingsActions(QObject):
@@ -52,6 +58,7 @@ class SettingsActions(QObject):
         except OSError as error:
             return self.window.workspace.error("file.save_failed", error)
         self.window.builds.game_changed()
+        use_input_settings(values)
         for engine in (self.window.engine, self.window.play.session):
             if engine:
                 engine.send(type="settings", settings=values)

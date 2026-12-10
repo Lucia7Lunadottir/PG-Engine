@@ -77,6 +77,26 @@ def test_keys_stay_with_the_game_when_focus_is_stolen(win):
     view.playing = False
 
 
+
+def test_all_input_always_goes_to_the_game_when_asked(win):
+    """«Управление: настройки» → клавиши в Play: AllDeviceInputAlwaysGoesToGameView — щелчок в другую панель клавиши не забирает."""
+    from PyQt6.QtWidgets import QLineEdit
+    from pg_editor.app.settings import use_input_settings
+    from pg_editor.scene.game_keys import GameKeys
+    view, field = win.game_view, QLineEdit(win)
+    view.playing, view._send = True, lambda **e: None
+    field.show()
+    try:
+        use_input_settings({"Input": {"PlayModeInputBehavior": "AllDeviceInputAlwaysGoesToGameView"}})
+        QTest.mouseClick(field, Qt.MouseButton.LeftButton)
+        _key_to_focus(True)
+        assert view.pressed == {"Key/W"} and field.text() == ""
+        _key_to_focus(False)
+    finally:
+        use_input_settings({})
+        view.playing = False
+    assert GameKeys.always is False
+
 OLD = {"WalkSpeed": 2.7, "RunSpeed": 5.9, "TurnTime": 0.1, "JumpHeight": 0.3, "Gravity": 9.81, "CoyoteTime": 0.15, "StepHeight": 0.35,
        "MaxSlope": 50, "DashTime": 0.0, "FieldOfView": 60, "RunFieldOfView": 68}
 

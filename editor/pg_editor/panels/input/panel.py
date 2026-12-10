@@ -1,6 +1,6 @@
 """Вкладка «Управление» в три колонки, как на её снимках 10.12: наборы действий → действия деревом с назначениями и их
 частями, у каждого действия «＋» → свойства выбранного (действия или назначения). Правки — через Document.edit (Ctrl+Z)."""
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
 from ...core import input_bindings as kinds
@@ -79,6 +79,7 @@ class InputEditor(QWidget):
             inner.addStretch()
             self.props.addWidget(holder)
         scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)      # свойства — по ширине колонки
         scroll.setWidget(self.props)
         column.addWidget(self.props_title)
         column.addWidget(scroll, 1)

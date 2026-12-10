@@ -120,18 +120,26 @@ def test_editor_add_rename_bind_undo(project):                   # noqa: F811
 def test_binding_kinds_parts_and_conversion():
     for kind, empty in kinds.NEW.items():
         assert kinds.kind_of(empty) == kind
-    wasd = {"kind": "keys", "up": "Key/W", "down": "Key/S", "left": "Key/A", "right": "Key/D", "scale": 2}
+    wasd = {"kind": "keys", "up": "Key/W", "down": "Key/S", "left": "Key/A", "right": "Key/D", "processors": [{"name": "ScaleVector2", "x": 2.0, "y": 2.0}]}
     assert binding_title(wasd) == "WASD" and [k for k, _ in kinds.parts(wasd)] == ["up", "down", "left", "right"]
     shift_w = kinds.convert(wasd, kinds.MOD1)                     # сменили вид — пути и обработка остались
-    assert kinds.kind_of(shift_w) == kinds.MOD1 and shift_w["path"] == "Key/W" and shift_w["scale"] == 2
+    assert kinds.kind_of(shift_w) == kinds.MOD1 and shift_w["path"] == "Key/W" and shift_w["processors"] == wasd["processors"]
     assert kinds.kind_of({"kind": "control", "path": "Key/W", "with": "Key/Shift"}) == kinds.MOD1    # старые файлы
     axis = kinds.convert(wasd, kinds.AXIS)
     assert (axis["left"], axis["right"]) == ("Key/A", "Key/D") and "up" not in axis
-    assert kinds.processors(kinds.add_processor({"kind": "control", "path": "Pad/LeftStick"}, "AxisDeadzone")) == ["AxisDeadzone"]
     move = {"name": "Move", "type": "Vector2", "order": 0, "bindings": []}
     assert (kinds.action_type(move), kinds.control_type(move)) == ("Value", "Vector2")
     assert kinds.with_types(move, "Button", "Vector2")["type"] == "Button"
-    assert kinds.with_types(move, "PassThrough", "Axis") == {**move, "type": "Axis", "pass": True}
+    assert kinds.with_types(move, "PassThrough", "Axis") == {**move, "type": "Axis", "pass": True, "control": "Axis"}
+    steps = kinds.added([], "StickDeadzone", kinds.PROCESSORS)
+    steps = kinds.moved(kinds.added(steps, "ScaleVector2", kinds.PROCESSORS), 1, -1)
+    assert [p["name"] for p in steps] == ["ScaleVector2", "StickDeadzone"] and kinds.changed(steps, 0, "x", 2.0)[0]["x"] == 2.0
+    old = kinds.upgraded_action({"name": "Look", "type": "Vector2", "interaction": "MultiTap", "time": .3, "count": 3,
+                                 "bindings": [{"kind": "control", "path": "Mouse/Delta", "scale": .1, "invertY": True}]})
+    assert old["interactions"] == [{"name": "MultiTap", "tapTime": 0.0, "tapDelay": .3, "tapCount": 3, "pressPoint": 0.0}] and "interaction" not in old
+    assert old["bindings"][0]["processors"] == [{"name": "ScaleVector2", "x": .1, "y": .1}, {"name": "InvertVector2", "invertX": False, "invertY": True}]
+    assert kinds.with_types(move, "Value", "Stick") == {**move, "type": "Vector2", "control": "Stick"}
+    assert kinds.with_types(move, "Value", "Analog")["type"] == "Axis"
 
 
 def test_editor_delete_last_action(project):                     # noqa: F811
@@ -295,29 +303,40 @@ def test_interactions(project):                                  # noqa: F811
     editor = choose(project, "Interact")
     stack = editor.action_props.interactions
     stack.added.emit("Hold")
-    assert current(project)["interaction"] == "Hold" and current(project)["time"] == .4
-    stack.changed.emit("time", 1.5)
-    assert current(project)["time"] == 1.5
-    stack.removed.emit("Hold")
-    stack.added.emit("MultiTap")
-    stack.changed.emit("count", 3.0)
-    assert (current(project)["count"], current(project)["interaction"]) == (3, "MultiTap")
-    stack.removed.emit("MultiTap")
-    assert not {"interaction", "time", "count"} & current(project).keys()
-    editor.action_props.kind.setCurrentIndex(editor.action_props.kind.findData("Value"))
-    editor.action_props.kind.activated.emit(0)
-    assert current(project)["type"] == "Vector2" and editor.action_props.form.isRowVisible(editor.action_props.control)     # Value: виден Control Type
+    assert current(project)["interactions"] == [{"name": "Hold", "duration": 0.0, "pressPoint": 0.0}]
+    stack.changed.emit(0, "duration", 1.5)
+    stack.added.emit("Press")
+    stack.changed.emit(1, "behavior", "ReleaseOnly")
+    stack.moved.emit(1, -1)
+    assert [(i["name"], i.get("behavior"), i.get("duration")) for i in current(project)["interactions"]] == [("Press", "ReleaseOnly", None), ("Hold", None, 1.5)]
+    stack.removed.emit(0)
+    stack.removed.emit(0)
+    assert "interactions" not in current(project)
+    props = editor.action_props
+    assert props.rows.isRowVisible(props.initial) and not props.rows.isRowVisible(props.control)       # у кнопки — проверка при включении
+    props.initial.setChecked(True)
+    assert current(project)["initial"] is True
+    props.kind.setCurrentIndex(props.kind.findData("Value"))
+    props.control.setCurrentIndex(props.control.findData("Stick"))
+    props.kind.activated.emit(0)
+    assert (current(project)["type"], current(project)["control"]) == ("Vector2", "Stick")
+    assert props.rows.isRowVisible(props.control) and not props.rows.isRowVisible(props.initial)
+    assert not props.control.model().item(props.control.findData("Quaternion")).isEnabled()        # движок пока не умеет
 
 
 def test_processors_and_modifiers(project):                       # noqa: F811
     editor = choose(project, "Look")
     props = binding_row(editor, "Look", 1)
-    props.processors.added.emit("AxisDeadzone")
-    assert current(project)["bindings"][1]["deadzone"] == .15
-    props.processors.changed.emit("deadzone", .3)
-    assert current(project)["bindings"][1]["deadzone"] == .3
-    props.processors.removed.emit("AxisDeadzone")
-    assert "deadzone" not in current(project)["bindings"][1]
+    props.processors.added.emit("StickDeadzone")
+    assert current(project)["bindings"][1]["processors"][-1] == {"name": "StickDeadzone", "min": 0.0, "max": 0.0}
+    props.processors.changed.emit(0, "min", .3)
+    assert current(project)["bindings"][1]["processors"][0]["min"] == .3
+    props.processors.removed.emit(0)
+    assert "processors" not in current(project)["bindings"][1]
+    assert set(props.processors.choices) == {"InvertVector2", "NormalizeVector2", "ScaleVector2", "StickDeadzone"}       # только для Vector2
+    editor = choose(project, "Move")
+    editor.choose(editor.current, 0)                              # WASD: составное — вид и Mode
+    assert editor.binding_props.rows.rowCount() == 2
     editor = choose(project, "Jump")
     editor.add_binding(editor.current, kinds.MOD1)                # «＋» → «С модификатором»: сразу выделен модификатор
     assert editor.where[2] == "with" and editor.props.currentIndex() == 1
@@ -372,7 +391,7 @@ def test_three_columns_maps_actions_bindings(project):          # noqa: F811
     editor.tree.setCurrentItem(wasd.child(0))
     assert editor.binding_props.path_button is not None and editor.binding_props.processors.isHidden()
     editor.tree.setCurrentItem(wasd)
-    assert editor.props.currentIndex() == 1 and editor.binding_props.form.rowCount() == 1        # вид составного
+    assert editor.props.currentIndex() == 1 and editor.binding_props.rows.rowCount() == 2        # вид составного
     editor.add_binding(editor.current, kinds.VECTOR)
     assert len(current(win)["bindings"]) == 5 and editor.maps.names() == ["Game"]
 
@@ -393,7 +412,12 @@ def test_any_device_from_the_tree_by_search_and_by_listening(project):        # 
     picker.tree.itemActivated.emit(found[0], 0)
     assert current(win)["bindings"][-1]["path"] == "Pad/LeftPaddle1"
     button = editor.binding_props.path_button
-    assert "L4" in button.text() or "Paddle" in button.text() or "LeftPaddle1" in button.text()
+    assert "L4" in button.button.text() and button.text.text() == "Pad/LeftPaddle1"        # и списком, и текстом по «T»
+    button.typing.setChecked(True)
+    button.text.setText("Key/F14")
+    button.text.editingFinished.emit()
+    assert current(win)["bindings"][-1]["path"] == "Key/F14"
+    button = editor.binding_props.path_button
     button.choose()                                              # «Слушать»: клавиша
     button.picker.listen.setChecked(True)
     key(button.picker, Qt.Key.Key_F13, True)

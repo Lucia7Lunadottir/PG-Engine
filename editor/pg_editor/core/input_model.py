@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import re
 
-from . import layout
+from . import input_bindings, layout
 from .document import write_file
 
 FILE, FORMAT = "Input.pginput", 1
@@ -45,7 +45,7 @@ def defaults():
         ("Dash", "Button", control("Key/Q"), control("Pad/East")),
         ("Pause", "Button", control("Key/Escape"), control("Pad/Start")),
     )
-    return {str(n): _action(n, name, kind, *bindings) for n, (name, kind, *bindings) in enumerate(actions)}
+    return {str(n): input_bindings.upgraded_action(_action(n, name, kind, *bindings)) for n, (name, kind, *bindings) in enumerate(actions)}
 
 
 def map_of(action):
@@ -115,7 +115,7 @@ class InputFiles:
             repair(items)
         except (KeyError, TypeError) as error:
             raise ValueError(f"bad input file: {error!r}") from error
-        return items
+        return {key: input_bindings.upgraded_action(action) for key, action in items.items()}     # старые ключи — в списки Processors и Interactions
 
     def save(self, items):
         if self.project and items:

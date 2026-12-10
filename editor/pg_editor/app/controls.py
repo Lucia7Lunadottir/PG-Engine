@@ -1,7 +1,9 @@
 """Управление проекта: файл Input.pginput, вкладка «Управление» и геймпады."""
 from PyQt6.QtCore import QObject
 
+from ..core import project_settings
 from ..core.input_model import InputFiles
+from .settings import use_input_settings
 from ..engine.gamepads import GamepadWatch
 from ..kit import tr
 from ..panels.console.panel import log
@@ -12,6 +14,7 @@ class ControlsActions(QObject):
         super().__init__(workspace)
         self.doc, self.files, self.watch = doc, InputFiles(), GamepadWatch()
         workspace.project_opened.connect(self.files.open_project)
+        workspace.project_opened.connect(lambda folder: use_input_settings(project_settings.load(folder)))
         workspace.saving.connect(lambda: self.files.save(doc.data["input"]))
         doc.loaded.connect(self._load)          # новая сцена очищает документ, а управление у проекта одно
         self.watch.changed.connect(editor.show_gamepads)

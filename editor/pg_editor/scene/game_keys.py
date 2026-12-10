@@ -17,6 +17,10 @@ KEYS = (QEvent.Type.KeyPress, QEvent.Type.KeyRelease, QEvent.Type.ShortcutOverri
 
 
 class GameKeys(QObject):
+    # «Настройки проекта» → «Управление: настройки» → Play Mode Input Behavior: всё всегда игре — щелчок в другую панель
+    # клавиши не забирает (как AllDeviceInputAlwaysGoesToGameView)
+    always = False
+
     def __init__(self, view):
         super().__init__(view)
         self.view, self.engaged, self.told = view, False, set()
@@ -30,7 +34,7 @@ class GameKeys(QObject):
         if kind == QEvent.Type.MouseButtonPress and isinstance(watched, QWidget):
             self.engaged = self.view.playing and self._inside(watched)
             return False
-        if kind not in KEYS or not self.engaged or not self.view.playing:
+        if kind not in KEYS or not (self.engaged or GameKeys.always) or not self.view.playing:
             return False
         focus = QApplication.focusWidget()
         if self._inside(focus) or (watched is not focus and focus is not None) or (focus is None and not watched.isWindowType()):

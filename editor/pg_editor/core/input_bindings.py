@@ -20,9 +20,23 @@ FOR_TYPE = {"Button": (PLAIN, MOD1, MOD2), "Axis": (PLAIN, AXIS, MOD1, MOD2), "V
 
 DEVICES = {"Key": "keyboard", "Mouse": "mouse", "Pad": "gamepad", "Joy": "joystick", "Touch": "touch"}
 
-# обработчики: имя -> {ключ в записи: обычное значение}
-PROCESSORS = {"AxisDeadzone": {"deadzone": .15}, "Clamp": {"clampMin": -1.0, "clampMax": 1.0}, "Invert": {"invertX": True, "invertY": False},
-              "Normalize": {"normalize": True}, "Scale": {"scale": 1.0}}
+# Processors, как в документации Input System: имя -> параметры с обычными значениями (0 у мёртвых зон — из «Настроек проекта»)
+PROCESSORS = {"Clamp": {"min": 0.0, "max": 1.0}, "Invert": {}, "InvertVector2": {"invertX": True, "invertY": True},
+              "Normalize": {"min": 0.0, "max": 1.0, "zero": 0.0}, "NormalizeVector2": {}, "Scale": {"factor": 1.0},
+              "ScaleVector2": {"x": 1.0, "y": 1.0}, "AxisDeadzone": {"min": 0.0, "max": 0.0}, "StickDeadzone": {"min": 0.0, "max": 0.0}}
+# какие подходят значению: у оси и кнопки — числу, у Vector2 — паре
+FOR_VALUE = {"Axis": ("Clamp", "Invert", "Normalize", "Scale", "AxisDeadzone"), "Button": ("Clamp", "Invert", "Normalize", "Scale", "AxisDeadzone"),
+             "Vector2": ("InvertVector2", "NormalizeVector2", "ScaleVector2", "StickDeadzone")}
+
+# Interactions с параметрами; 0 — из «Настроек проекта»
+INTERACTIONS = {"Hold": {"duration": 0.0, "pressPoint": 0.0}, "MultiTap": {"tapTime": 0.0, "tapDelay": 0.0, "tapCount": 2, "pressPoint": 0.0},
+                "Press": {"behavior": "PressOnly", "pressPoint": 0.0}, "SlowTap": {"duration": 0.0, "pressPoint": 0.0},
+                "Tap": {"duration": 0.0, "pressPoint": 0.0}}
+CHOICES = {"behavior": ("PressOnly", "ReleaseOnly", "PressAndRelease"), "mode": ("DigitalNormalized", "Digital", "Analog"),
+           "whichSideWins": ("Neither", "Positive", "Negative")}
+
+# параметры составных
+COMPOSITE_PARAMS = {VECTOR: {"mode": "DigitalNormalized"}, AXIS: {"minValue": -1.0, "maxValue": 1.0, "whichSideWins": "Neither"}}
 
 
 def kind_of(binding):
@@ -58,7 +72,7 @@ def device(path):
 
 def convert(binding, kind):
     """Сменить вид составного назначения, сохранив, что можно: пути, обработчики."""
-    extra = {k: v for k, v in binding.items() if any(k in p for p in PROCESSORS.values())}
+    extra = {k: v for k, v in binding.items() if k == "processors"}
     old = dict(parts(binding))
     new = dict(NEW[kind])
     for key in new:
@@ -73,22 +87,75 @@ def set_part(binding, key, path):
     return {**binding, key: path}
 
 
-def processors(binding):
-    """Какие обработчики стоят у назначения, по порядку списка."""
-    return [name for name, keys in PROCESSORS.items() if any(k in binding for k in keys)]
+# --- списки Processors и Interactions: [{"name": …, параметры}] по порядку ---------------------------
+def added(items, name, table):
+    return [*items, {"name": name, **table[name]}]
 
 
-def add_processor(binding, name):
-    return {**binding, **PROCESSORS[name]}
+def moved(items, index, step):
+    """Сдвинуть пункт вверх (−1) или вниз (+1)."""
+    other = index + step
+    if not 0 <= other < len(items):
+        return list(items)
+    result = list(items)
+    result[index], result[other] = result[other], result[index]
+    return result
 
 
-def remove_processor(binding, name):
-    return {k: v for k, v in binding.items() if k not in PROCESSORS[name]}
+def changed(items, index, key, value):
+    return [{**item, key: value} if n == index else item for n, item in enumerate(items)]
+
+
+def removed(items, index):
+    return [item for n, item in enumerate(items) if n != index]
+
+
+def upgraded_binding(binding):
+    """Старые ключи обработки (scale, invertX, clampMin, normalize, deadzone) — в список processors, как их читает движок."""
+    old = {k: binding[k] for k in ("scale", "invertX", "invertY", "clampMin", "clampMax", "normalize", "deadzone") if k in binding}
+    if not old:
+        return binding
+    vector = binding.get("kind") == "keys" and ("up" in binding or "down" in binding) or binding.get("path", "") in VECTOR_PATHS
+    steps = []
+    if "deadzone" in old:
+        steps.append({"name": "StickDeadzone" if vector else "AxisDeadzone", "min": float(old["deadzone"]), "max": 1.0})
+    scale = float(old.get("scale", 1))
+    if scale != 1:
+        steps.append({"name": "ScaleVector2", "x": scale, "y": scale} if vector else {"name": "Scale", "factor": scale})
+    if old.get("invertX") or old.get("invertY"):
+        steps.append({"name": "InvertVector2", "invertX": bool(old.get("invertX")), "invertY": bool(old.get("invertY"))} if vector else {"name": "Invert"})
+    if "clampMin" in old or "clampMax" in old:
+        steps.append({"name": "Clamp", "min": float(old.get("clampMin", -1)), "max": float(old.get("clampMax", 1))})
+    if old.get("normalize"):
+        steps.append({"name": "NormalizeVector2" if vector else "Normalize", **({} if vector else PROCESSORS["Normalize"])})
+    rest = {k: v for k, v in binding.items() if k not in old}
+    return {**rest, "processors": [*rest.get("processors", []), *steps]}
+
+
+def upgraded_action(action):
+    """Старый жест (interaction, time, count) — в список interactions; назначения — с новым списком обработки."""
+    action = {**action, "bindings": [upgraded_binding(b) for b in action.get("bindings", [])]}
+    name = action.pop("interaction", None)
+    time, count = action.pop("time", None), action.pop("count", None)
+    if name and name in INTERACTIONS:
+        item = {"name": name, **INTERACTIONS[name]}
+        if time is not None:
+            item["tapDelay" if name == "MultiTap" else "duration"] = float(time)
+        if count is not None and name == "MultiTap":
+            item["tapCount"] = int(count)
+        action["interactions"] = [item, *action.get("interactions", [])]
+    return action
+
+
+VECTOR_PATHS = ("Pad/LeftStick", "Pad/RightStick", "Pad/DPad", "Mouse/Delta", "Mouse/Position", "Pad/Touchpad", "Pad/Touchpad2", "Pad/Gyro", "Pad/Tilt",
+                "Touch/Position", "Touch/Delta", "Joy/Hat")
 
 
 # --- тип действия: как Action Type и Control Type --------------------------------------------------
 ACTION_TYPES = ("Value", "Button", "PassThrough")
-CONTROL_TYPES = ("Axis", "Vector2")
+# Control Type, как в Input System: во что превращается значение у нас (ось или пара чисел); Vector3 и Quaternion движок пока не умеет
+CONTROL_TYPES = {"Any": "Vector2", "Axis": "Axis", "Analog": "Axis", "Integer": "Axis", "Digital": "Axis", "Double": "Axis",
+                 "Vector2": "Vector2", "Vector3": None, "Delta": "Vector2", "Quaternion": None, "Stick": "Vector2", "Dpad": "Vector2", "Touch": "Vector2"}
 
 
 def action_type(action):
@@ -98,13 +165,19 @@ def action_type(action):
 
 
 def control_type(action):
+    """Что выбрано в Control Type; у старых действий — по типу значения."""
+    chosen = action.get("control")
+    if chosen in CONTROL_TYPES and CONTROL_TYPES[chosen] == action["type"]:
+        return chosen
     return action["type"] if action["type"] in CONTROL_TYPES else "Vector2"
 
 
 def with_types(action, kind, control):
     """Действие с новыми Action Type и Control Type. Кнопка — тип Button; Value и Pass Through — тип значения."""
-    new = {k: v for k, v in action.items() if k != "pass"}
-    new["type"] = "Button" if kind == "Button" else control
+    new = {k: v for k, v in action.items() if k not in ("pass", "control")}
+    new["type"] = "Button" if kind == "Button" else CONTROL_TYPES.get(control) or "Vector2"
+    if kind != "Button":
+        new["control"] = control
     if kind == "PassThrough":
         new["pass"] = True
     return new
