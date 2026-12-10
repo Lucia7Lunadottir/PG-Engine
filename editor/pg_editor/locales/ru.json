@@ -1204,5 +1204,7 @@
  "input.processor_NormalizeVector3": "Нормализовать (Vector3)",
  "input.processor_ScaleVector3": "Умножить (Vector3)",
  "input.value_invertZ": "Наоборот по Z",
- "input.value_z": "По Z"
+ "input.value_z": "По Z",
+ "build.graphics_auto": "Автоматически: все API системы, лучший первым",
+ "build.graphics_order": "Игра пробует по порядку:"
 }

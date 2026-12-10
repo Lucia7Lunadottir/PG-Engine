@@ -85,6 +85,13 @@ GIF движутся сами. Background — цвет фона.
 - Движок и физика собираются на Linux под Windows: `dotnet publish -r win-x64` и mingw; под Wine программа стартует.
   Картинка под Windows не проверена. `libgcc_s_seh-1.dll` надо вшить (`-static-libgcc`).
 - У Stride есть Vulkan, Direct3D 11 и Direct3D 12. Для Windows хватит Vulkan; DX11 — для старых видеокарт.
+- **Несколько API в одной игре** (с 10.12): в профиле — «Графические API». «Автоматически» для Windows —
+  Direct3D 11 → Direct3D 12 → Vulkan; без галочки — свой список и порядок стрелками. Движок собирается под каждый API,
+  общее лежит в `Engine/`, разное (Stride.Graphics и ещё семь сборок) — в `Engine/graphics/<API>/`, порядок — в
+  `Engine/graphics/order.txt`. Игра берёт первый API; не создалось устройство — записывает это
+  (`~/.local/share/pg-engine/graphics-failed/`) и перезапускается со следующим. Свой API на пробу: `PG_GRAPHICS=Vulkan`.
+  Код: `editor/pg_editor/engine/graphics_bundle.py` (раскладка), `engine/src/PG.EditorHost/GraphicsChoice.cs` (выбор).
+  Проверено на Linux (Direct3D 11 не завёлся → Vulkan); на настоящей Windows не проверено.
 - Шейдеры Stride: SDSL → SPIR-V → HLSL → DXBC. Последний шаг делает `d3dcompiler_47.dll`, он только для Windows:
   с Linux — через Wine или на самом Windows.
 

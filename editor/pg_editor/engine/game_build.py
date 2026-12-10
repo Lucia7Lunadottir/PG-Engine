@@ -9,7 +9,7 @@ from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, QStandardPaths,
 
 from ..core import build_settings as settings, layout
 from ..kit import ROOT
-from . import game_files, scripts
+from . import game_files, graphics_bundle, scripts
 from .process import HOST
 
 ENGINE = ROOT.parents[1] / "engine"
@@ -51,15 +51,19 @@ class GameBuilder(QObject):
         self.draft = self.place.with_name(f".{self.place.name}.building")        # точка впереди: такую папку заводим только мы
         if not settings.is_ours(self.place):
             return self._end(error="build.foreign")
-        self.player = self.cache / self.flavour
+        self.apis = settings.graphics_order(self.values)
+        self.waiting = list(self.apis)          # под какие API движок ещё упаковать
+        self.player = self.cache / self.flavour if len(self.apis) == 1 else self.cache / f"{self.values['target']}-{'-'.join(a.lower() for a in self.apis)}.bundle"
         self._tell("engine", 0)
         self._pack_engine()
 
+    def flavour_of(self, api):
+        """Своя копия движка на каждую пару «система + графический API»: linux-x64, win-x64-direct3d11."""
+        return self.values["target"] if api == "Vulkan" else f"{self.values['target']}-{api.lower()}"
+
     @property
     def flavour(self):
-        """Своя копия движка на каждую пару «система + графический API»: linux-x64, win-x64-direct3d11."""
-        graphics = self.values.get("graphics", "Vulkan")
-        return self.values["target"] if graphics == "Vulkan" else f"{self.values['target']}-{graphics.lower()}"
+        return self.flavour_of(settings.graphics_order(self.values)[0])
 
     def stop(self):
         if self.process:
@@ -82,19 +86,33 @@ class GameBuilder(QObject):
 
     # --- движок -----------------------------------------------------------------------
     def _pack_engine(self):
-        self.print, mark = fingerprint(self.engine), self.cache / f"{self.flavour}.print"
-        if mark.exists() and mark.read_text() == self.print and self.player.is_dir():
-            return self._copy()
-        script = [f'dotnet publish "{self.engine}/src/PG.EditorHost" -c Release -r {self.values["target"]} --self-contained true --artifacts-path "{self.cache}/work" -o "{self.player}" -p:DebugType=none -p:StrideGraphicsApi={self.values.get("graphics", "Vulkan")} -v quiet --nologo']
-        if self.values["target"] == settings.WINDOWS:
+        """Упаковать движок под следующий API из списка; все готовы — сложить их в одну копию (graphics_bundle)."""
+        if not self.waiting:
+            return self._bundle()
+        self.api = self.waiting.pop(0)
+        self._tell("engine", (len(self.apis) - len(self.waiting) - 1) / len(self.apis))
+        self.print, folder = fingerprint(self.engine), self.cache / self.flavour_of(self.api)
+        mark = self.cache / f"{self.flavour_of(self.api)}.print"
+        if mark.exists() and mark.read_text() == self.print and folder.is_dir():
+            return self._pack_engine()
+        script = [f'dotnet publish "{self.engine}/src/PG.EditorHost" -c Release -r {self.values["target"]} --self-contained true --artifacts-path "{self.cache}/work-{self.api.lower()}" -o "{folder}" -p:DebugType=none -p:StrideGraphicsApi={self.api} -v quiet --nologo']
+        if self.values["target"] == settings.WINDOWS and self.api == self.apis[0]:
             script.insert(0, f'sh "{self.engine}/build-native-windows.sh"')
-        shutil.rmtree(self.player, ignore_errors=True)
+        shutil.rmtree(folder, ignore_errors=True)
         self._run("sh", ["-ec", "\n".join(script)], self._engine_done)
 
     def _engine_done(self, code):
         if code != 0:
             return self._end(error="\n".join(line for line in self.said if "error" in line)[-1500:] or "build.engine_failed")
-        (self.cache / f"{self.flavour}.print").write_text(self.print)
+        (self.cache / f"{self.flavour_of(self.api)}.print").write_text(self.print)
+        self._pack_engine()
+
+    def _bundle(self):
+        if len(self.apis) > 1:
+            try:
+                graphics_bundle.compose({api: self.cache / self.flavour_of(api) for api in self.apis}, self.player, HOST.name)
+            except (OSError, ValueError) as error:
+                return self._end(error=str(error))
         self._copy()
 
     # --- файлы --------------------------------------------------------------------------

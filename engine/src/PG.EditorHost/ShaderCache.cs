@@ -11,14 +11,11 @@ public static class ShaderCache
 {
     private const string Mount = "/cache", Half = ".tmp";
 
-    /// <summary>Под какой API собран движок: у каждого свои готовые шейдеры (SPIR-V у Vulkan, DXBC у Direct3D).</summary>
-#if PG_GRAPHICS_DIRECT3D11
-    private const string Graphics = "direct3d11";
-#elif PG_GRAPHICS_DIRECT3D12
-    private const string Graphics = "direct3d12";
-#else
-    private const string Graphics = "vulkan";
-#endif
+    /// <summary>
+    /// Каким API идёт движок: у каждого свои готовые шейдеры (SPIR-V у Vulkan, DXBC у Direct3D). Спрашивается у загруженного
+    /// Stride.Graphics, а не задаётся при сборке: в игре с несколькими API (GraphicsChoice) код движка у всех API один и тот же.
+    /// </summary>
+    private static string Graphics => Stride.Graphics.GraphicsDevice.Platform.ToString().ToLowerInvariant();
 
     public static string Platform => $"{(OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsAndroid() ? "android" : "linux")}-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}-{Graphics}";
 

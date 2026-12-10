@@ -5,6 +5,7 @@ import struct
 import subprocess
 
 import pytest
+from PyQt6.QtCore import Qt
 
 from pg_editor.core import build_settings as settings, presets
 from pg_editor.engine import game_files
@@ -105,25 +106,58 @@ def test_window_edits_profiles(game, tmp_path):                  # noqa: F811
 
 
 def test_graphics_api_and_shader_stripping(game, tmp_path):     # noqa: F811
-    """Её просьба 10.12: в профиле сборки — какой графический API и что делать с неиспользуемыми шейдерами."""
+    """Её просьбы 10.12: в профиле сборки — графические API (несколько, по порядку, «под лучший результат») и что делать
+    с неиспользуемыми шейдерами."""
     from pg_editor.engine.game_build import GameBuilder
     window = game.builds.open()
-    api = lambda name: settings.ALL_GRAPHICS.index(name)          # noqa: E731
-    assert not window.graphics.model().item(api("Direct3D11")).isEnabled()      # у Linux — только Vulkan
-    assert not window.graphics.model().item(api("OpenGL")).isEnabled()          # в Stride 4.4 его нет
+    apis = window.graphics.apis
+    row = lambda name: next(i for i in range(apis.count()) if apis.item(i).data(Qt.ItemDataRole.UserRole) == name)       # noqa: E731
+    assert window.graphics.order() == ["Vulkan"] and window.graphics.auto.isChecked()
+    assert not apis.item(row("Direct3D11")).flags() & Qt.ItemFlag.ItemIsEnabled                # у Linux — только Vulkan
     window.targets.button(settings.TARGETS.index(settings.WINDOWS)).click()
-    assert window.graphics.model().item(api("Direct3D11")).isEnabled()
-    window.graphics.setCurrentIndex(api("Direct3D11"))
-    window.graphics.activated.emit(api("Direct3D11"))
+    assert settings.load(tmp_path)["graphics"] == ["Direct3D11", "Direct3D12", "Vulkan"]        # автоматически — все, лучший первым
+    window.graphics.auto.click()
+    apis.item(row("Direct3D12")).setCheckState(Qt.CheckState.Unchecked)
+    apis.setCurrentRow(row("Vulkan"))
+    window.graphics.arrows[0].click()                                                           # Vulkan выше Direct3D 11
     window.boxes["strip"].click()
     saved = settings.load(tmp_path)
-    assert (saved["graphics"], saved["strip"]) == ("Direct3D11", False) and "FXC" in window.graphics_hint.text()
+    assert (saved["graphics"], saved["auto_graphics"], saved["strip"]) == (["Vulkan", "Direct3D11"], False, False)
+    assert "Vulkan → Direct3D11" in window.graphics.hint.text()
     builder = GameBuilder()
     builder.values = saved
-    assert builder.flavour == "win-x64-direct3d11"               # своя копия движка, Vulkan-сборку не трогает
+    assert builder.flavour == "win-x64" and builder.flavour_of("Direct3D11") == "win-x64-direct3d11"     # своя копия движка на API
     window.targets.button(settings.TARGETS.index(settings.LINUX)).click()
-    assert settings.load(tmp_path)["graphics"] == "Vulkan"       # Direct3D на Linux не бывает
+    assert settings.load(tmp_path)["graphics"] == ["Vulkan"]     # Direct3D на Linux не бывает
     window.close()
+
+
+def test_old_single_graphics_api_becomes_a_list(tmp_path):
+    """Профиль прошлой версии хранил один API строкой: он становится списком из одного, выбранным руками."""
+    (tmp_path / settings.FILE).write_text(json.dumps({"target": settings.WINDOWS, "graphics": "Direct3D12"}))
+    (profile,), _active = settings.load_profiles(tmp_path)
+    assert (profile["graphics"], profile["auto_graphics"]) == (["Direct3D12"], False)
+
+
+def test_graphics_bundle_puts_what_differs_into_folders(tmp_path):
+    """Две копии движка под разные API: общее — в корне, разное — в graphics/<API>/, из описания программы оно убрано."""
+    from pg_editor.engine import graphics_bundle
+    for api, graphics in (("Direct3D11", b"d3d"), ("Vulkan", b"vk")):
+        folder = tmp_path / api
+        (folder / "data/db").mkdir(parents=True)
+        (folder / "Stride.Graphics.dll").write_bytes(graphics)
+        (folder / "PG.EditorHost.dll").write_bytes(graphics)              # главная — только своими номерами, берётся первая
+        (folder / "data/db/default.bundle").write_bytes(graphics)          # ресурсы — одинаковые по сути, берутся первые
+        (folder / "Same.dll").write_bytes(b"same")
+        (folder / "PG.EditorHost.deps.json").write_text(json.dumps({"targets": {"x": {"Stride.Graphics/4.4": {"runtime": {"lib/Stride.Graphics.dll": {}}}}}}))
+    (tmp_path / "Vulkan/Vortice.Vulkan.dll").write_bytes(b"vk")
+    out = tmp_path / "out"
+    moved = graphics_bundle.compose({"Direct3D11": tmp_path / "Direct3D11", "Vulkan": tmp_path / "Vulkan"}, out, "PG.EditorHost.dll")
+    assert moved == {"Stride.Graphics.dll", "Vortice.Vulkan.dll"}
+    assert (out / "graphics/order.txt").read_text().split() == ["Direct3D11", "Vulkan"]
+    assert (out / "graphics/Vulkan/Stride.Graphics.dll").read_bytes() == b"vk" and (out / "graphics/Vulkan/Vortice.Vulkan.dll").exists()
+    assert not (out / "Stride.Graphics.dll").exists() and (out / "Same.dll").exists() and (out / "PG.EditorHost.dll").read_bytes() == b"d3d"
+    assert "Stride.Graphics.dll" not in (out / "PG.EditorHost.deps.json").read_text()
 
 
 def test_game_is_named_in_settings(game, tmp_path):              # noqa: F811

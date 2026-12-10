@@ -1204,5 +1204,7 @@
  "input.processor_NormalizeVector3": "Normalize Vector 3",
  "input.processor_ScaleVector3": "Scale Vector 3",
  "input.value_invertZ": "Invert Z",
- "input.value_z": "Z"
+ "input.value_z": "Z",
+ "build.graphics_auto": "Automatic: every API of the system, the best first",
+ "build.graphics_order": "The game tries in order:"
 }

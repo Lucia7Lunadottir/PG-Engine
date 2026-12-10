@@ -38,7 +38,16 @@ public static class PlayerRun
         };
         controls.FullscreenAsked += () => game.Window.IsFullscreen = !game.Window.IsFullscreen;
         Application.Quitting += game.Exit;
-        game.Run(new GameContextSDL(window, setup.Width, setup.Height));
+        try
+        {
+            game.Run(new GameContextSDL(window, setup.Width, setup.Height));
+        }
+        catch (Exception e) when (game.GraphicsDevice is null && GraphicsChoice.Api is not null)
+        {
+            window.Dispose();               // устройство этого API не создалось: окно закрыть, игру запустить со следующим API
+            if (GraphicsChoice.TryNext(e) is { } next) return next;
+            throw;
+        }
         ShaderCache.Share();
         return 0;
     }
@@ -64,7 +73,14 @@ public static class PlayerRun
                 Scenes.Load(setup.Scenes[scene]);
                 return true;
             };
-            game.Run(new GameContextHeadless(1280, 720));
+            try
+            {
+                game.Run(new GameContextHeadless(1280, 720));
+            }
+            catch (Exception e) when (game.GraphicsDevice is null && GraphicsChoice.TryNext(e) is { } next)
+            {
+                return next;                // этот API здесь не завёлся: проверила копия со следующим
+            }
             if (World.Current is null || Scenes.Loaded.Count == 0)
             {
                 Console.Error.WriteLine("error: the scene did not load");

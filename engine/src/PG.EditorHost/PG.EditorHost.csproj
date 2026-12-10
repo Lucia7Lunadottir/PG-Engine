@@ -6,7 +6,6 @@
     <SelfContained>false</SelfContained>
     <!-- графический API: сборка игры может выбрать другой (профиль сборки → «Графика»), -p:StrideGraphicsApi=Direct3D11 -->
     <StrideGraphicsApi Condition="'$(StrideGraphicsApi)' == ''">Vulkan</StrideGraphicsApi>
-    <DefineConstants>$(DefineConstants);PG_GRAPHICS_$(StrideGraphicsApi.ToUpperInvariant())</DefineConstants>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
