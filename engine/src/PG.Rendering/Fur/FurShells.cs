@@ -23,6 +23,7 @@ public static class FurShells
         Properties
         {
             Texture Main;
+            Texture Mask;
             Color Tint = #ffffff;
             Float Shell = 0.5;
             Float Density = 400;
@@ -46,7 +47,8 @@ public static class FurShells
             float2 spot = float2(frac(tall * 17.13), frac(tall * 31.71)) * 0.5 - 0.25;         // и своё место в клетке: не сеткой
             float2 f = frac(cell) - 0.5 - spot;
             float wide = Thickness * (1 - Shell / tall);                                       // к кончику тоньше
-            Alpha = step(Shell, tall) * step(length(f) * 2, wide);
+            float grow = Mask.Sample(UV).r;                                                    // маска: где и насколько длинный мех
+            Alpha = step(Shell, tall * grow) * step(length(f) * 2, wide);
             Color = Main.Sample(UV * Tiling).rgb * Tint * lerp(1 - Shade, 1, Shell);           // у корня темнее
             Roughness = 0.8;
         }
@@ -84,6 +86,6 @@ public static class FurShells
             "Tiling" => new Vector4(look.Tiling),
             _ => new Vector4(v.Value.X),
         }).ToArray();
-        return new MaterialLook { Graph = new GraphLook(graph, values, [look.Texture]), Style = look.Style is "Unlit" ? "Unlit" : "Lit", Blend = "Cutout", Cutoff = .5f, Roughness = .8f, FurShell = height };
+        return new MaterialLook { Graph = new GraphLook(graph, values, [look.Texture, look.Fur.Mask]), Style = look.Style is "Unlit" ? "Unlit" : "Lit", Blend = "Cutout", Cutoff = .5f, Roughness = .8f, FurShell = height };
     }
 }

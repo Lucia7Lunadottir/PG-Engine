@@ -284,7 +284,7 @@ public sealed class AssetLibrary
         Scatter = c.Color("ScatterColor", new(1, .3f, .2f)).ToColor(),
         ScatterPower = c.Float("ScatterPower", .5f),
         Outline = Math.Max(0, c.Float("Outline", 0)),
-        Fur = Fur.FurLook.Read(c),
+        Fur = Fur.FurLook.Read(c, maps.Get),         // маска — данные, а не цвет: читается как карта нормалей
         OutlineColor = c.Color("OutlineColor", default).ToColor(),
         Stencil = c.Text("Stencil", "None"),
         StencilBit = (int)c.Float("StencilNumber", 0),

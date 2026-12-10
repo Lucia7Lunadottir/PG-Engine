@@ -1,9 +1,10 @@
-"""Мех материала (её 10.12: «мех не готов»): Fur Shell — оболочки вдоль нормалей, волоски вырезаны; растёт и на моделях с
-костями, и на готовых формах. Проверка: шар в меху занимает в кадре больше места, чем голый."""
+"""Мех — свой вид материала, Style = Fur, с маской (её 10.12: «мех не готов», «мех должен быть отдельным шейдером,
+с возможностью маски»): Fur Shell — оболочки вдоль нормалей, волоски вырезаны; растёт и на моделях с костями, и на
+готовых формах. Проверка: шар в меху занимает в кадре больше места, чем голый; с чёрной маской — столько же."""
 import json
 from pathlib import Path
 
-from PyQt6.QtGui import QVector3D
+from PyQt6.QtGui import QImage, QVector3D
 
 from pg_editor.core import schema
 from test_engine import built
@@ -28,12 +29,16 @@ def test_fur_makes_the_ball_fluffier(live):                      # noqa: F811
     win.doc.select("scene", [])
     cam = win.viewport.camera
     cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(0, 1, 0), 0, 0, 1.6
+    black = QImage(4, 4, QImage.Format.Format_RGB32)
+    black.fill(0)
+    black.save(str(root / "Bald.png"))
     widths = []
-    for length in (0.0, .25):
+    for style, mask in (("Lit", ""), ("Fur", ""), ("Fur", "Bald.png")):
         name = f"Fur{len(widths)}.pgmat"
-        (root / name).write_text(json.dumps({**schema.defaults(schema.MATERIAL), "Color": "#c08850", "FurLength": length}))
+        (root / name).write_text(json.dumps({**schema.defaults(schema.MATERIAL), "Color": "#c08850", "Style": style, "FurLength": .25, "FurMask": mask}))
         win.doc.patch("x", "scene", ball, ["components", "MeshRenderer", "Material"], name)
         _warm(win)
         widths.append(_area(win.viewport.image))
-    bare, furry = widths
+    bare, furry, masked = widths                  # у Lit меха нет даже с длиной: мех — только у стиля Fur
     assert bare > 2000 and furry > bare * 1.08, widths             # в меху шар больше голого (у неё — на 15 %)
+    assert abs(masked - bare) < bare * .03, widths                 # чёрная маска — меха нет

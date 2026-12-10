@@ -65,7 +65,7 @@ public sealed record MaterialLook
     /// <summary>Shader Graph; null — обычный материал.</summary>
     public GraphLook? Graph { get; init; }
 
-    internal IEnumerable<Texture?> Pictures => [Texture, Normal, .. Graph?.Pictures ?? []];
+    internal IEnumerable<Texture?> Pictures => [Texture, Normal, Fur.Mask, .. Graph?.Pictures ?? []];
 }
 
 /// <summary>Материалы. Одинаковый вид — один и тот же материал: видеокарта рисует их пачкой.</summary>
