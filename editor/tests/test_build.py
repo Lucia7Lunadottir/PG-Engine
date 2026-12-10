@@ -160,6 +160,19 @@ def test_graphics_bundle_puts_what_differs_into_folders(tmp_path):
     assert "Stride.Graphics.dll" not in (out / "PG.EditorHost.deps.json").read_text()
 
 
+def test_graphics_bundle_keeps_files_only_one_api_has_in_their_folder(tmp_path):
+    """Её сборка 10.12: у Direct3D 12 есть D3D12/D3D12Core.dll, у других API этой папки нет — сборка не должна падать."""
+    from pg_editor.engine import graphics_bundle
+    for api in ("Direct3D11", "Direct3D12"):
+        (tmp_path / api).mkdir()
+        (tmp_path / api / "Stride.Graphics.dll").write_bytes(api.encode())
+    (tmp_path / "Direct3D12/D3D12").mkdir()
+    (tmp_path / "Direct3D12/D3D12/D3D12Core.dll").write_bytes(b"core")
+    out = tmp_path / "out"
+    graphics_bundle.compose({"Direct3D11": tmp_path / "Direct3D11", "Direct3D12": tmp_path / "Direct3D12"}, out, "PG.EditorHost.dll")
+    assert (out / "D3D12/D3D12Core.dll").read_bytes() == b"core" and (out / "graphics/Direct3D12/Stride.Graphics.dll").exists()
+
+
 def test_game_is_named_in_settings(game, tmp_path):              # noqa: F811
     window = game.builds.open()
     window.settings_wanted.emit()

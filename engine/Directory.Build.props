@@ -10,5 +10,8 @@
     <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
     <StrideVersion>4.4.3</StrideVersion>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Direct3D 12: отладочный слой (D3D12SDKLayers) игроку не нужен, а в пакете он назван d3d12SDKLayers.dll — на Linux
+         (регистр букв важен) сборка игры под Direct3D 12 падала: «файл не найден» (её сборка 10.12) -->
+    <Microsoft_Direct3D_D3D12_SkipDebugLayerCopy>true</Microsoft_Direct3D_D3D12_SkipDebugLayerCopy>
   </PropertyGroup>
 </Project>

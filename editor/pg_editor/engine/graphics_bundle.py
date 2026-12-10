@@ -41,10 +41,17 @@ def compose(players, out, entry):
     """Сложить копии в out. entry — имя главной сборки (PG.EditorHost.dll). Возвращает, что разложено по папкам API."""
     order, out = list(players), Path(out)
     moved = {name for name in differing(players) if name != entry and not name.startswith(SHARED)}
+    # файл во вложенной папке, который есть только у одного API (D3D12/D3D12Core.dll), остаётся на месте: другим он не мешает
+    alone = {name for name in moved if "/" in name and sum((Path(f) / name).is_file() for f in players.values()) == 1}
+    moved -= alone
     if any("/" in name for name in moved):
         raise ValueError(f"graphics: {sorted(moved)}")          # движок ищет файлы API только в самой папке, без вложенных
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(players[order[0]], out, symlinks=True)
+    for name in alone:                                          # свой файл не главного API — тоже в корень, на его место
+        owner = next(Path(f) for f in players.values() if (Path(f) / name).is_file())
+        (out / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(owner / name, out / name)
     for api, folder in players.items():
         place = out / FOLDER / api
         place.mkdir(parents=True, exist_ok=True)
