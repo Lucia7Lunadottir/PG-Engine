@@ -132,7 +132,7 @@ public sealed class Attack : StateMachineBehaviour
 возьми «Выбор» (Q) или щёлкни её в «Иерархии». Щелчок ловит кость в 14 пикселях от точки.
 
 Код: `editor/pg_editor/scene/skeleton.py` (кости на экране), `app/bone_actions.py` (ключи), `panels/hierarchy/bones.py`;
-в движке `engine/src/PG.EditorHost/BoneCommands.cs` и `PG.Core/Animation/RigLook.cs` (`Rig.Look`, `BoneHandles` — какой
+в движке `engine/src/PG.EditorHost/Link/BoneCommands.cs` и `PG.Core/Animation/RigLook.cs` (`Rig.Look`, `BoneHandles` — какой
 Turn или Place даёт поворот гизмо).
 
 **Кость в окне «Анимация»:** щелчок по кости слева — её поворот (`Turn`, градусы от обычной позы). Раскрой кость — внутри **«Сдвиг»**

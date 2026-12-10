@@ -1,4 +1,4 @@
-"""Материалы из кода игры: Renderer.Set и Renderer.SetMaterial (engine/src/PG.Game/Renderer.cs)."""
+"""Материалы из кода игры: Renderer.Set и Renderer.SetMaterial (engine/src/PG.Game/Look/Renderer.cs)."""
 import json
 
 from PyQt6.QtGui import QColor

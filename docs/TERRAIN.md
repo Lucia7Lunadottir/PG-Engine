@@ -197,7 +197,7 @@ Terrain.Load(save);
 | сплайны земли | `engine/src/PG.Core/Terrains/LandSplines.cs`; в редакторе `editor/pg_editor/core/land_splines.py`, линия — `scene/rails.py` |
 | рассыпка | `engine/src/PG.Core/Terrains/ScatterRule.cs`, `engine/src/PG.Rendering/Views/ScatterView.cs` |
 | правила раскраски | `engine/src/PG.Core/Terrains/PaintRules.cs`; поле-список в «Свойствах» — `editor/pg_editor/widgets/list_field.py` |
-| копать, сажать, рубить из кода | `engine/src/PG.Game/Terrains/Terrain.cs`, `engine/src/PG.EditorHost/PlayLands.cs` |
+| копать, сажать, рубить из кода | `engine/src/PG.Game/Terrains/Terrain.cs`, `engine/src/PG.EditorHost/Play/PlayLands.cs` |
 | картинка земли | `engine/src/PG.Rendering/Views/TerrainView.cs`, `TerrainChunk.cs` |
 | лес | `engine/src/PG.Rendering/Views/TreesView.cs` |
 | следы | `engine/src/PG.Core/Terrains/TrackMap.cs`, шейдер `PgTerrainColor` |

@@ -78,7 +78,7 @@
 | ⏸ **Пауза** | частицы и `Time` шейдеров стоят, камеру двигать можно |
 | ⏮ **Заново** | все частицы и VFX — с начала |
 
-Код: `editor/pg_editor/scene/scene_clock.py`, в движке `engine/src/PG.EditorHost/SceneTime.cs`.
+Код: `editor/pg_editor/scene/scene_clock.py`, в движке `engine/src/PG.EditorHost/Scene/SceneTime.cs`.
 
 ## Поля в «Свойствах»
 

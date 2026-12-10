@@ -45,19 +45,19 @@
 5. Навигация, интерфейс, анимация, камера, звук.
 6. Рисуется картинка.
 
-Шаги 1–4 лежат в `PG.Game/World.cs`, метод `Step`. Весь порядок — `PG.EditorHost/PlayGame.cs`, метод `Prepare`. Эти два метода стоит прочитать первыми.
+Шаги 1–4 лежат в `PG.Game/Core/World.cs`, метод `Step`. Весь порядок — `PG.EditorHost/Play/PlayGame.cs`, метод `Prepare`. Эти два метода стоит прочитать первыми.
 
 ## Урок 1. Поменять цвет
 
 Цель: контуры Collider станут синими.
 
-1. Открой `engine/src/PG.EditorHost/ColliderPreview.cs`.
+1. Открой `engine/src/PG.EditorHost/Scene/ColliderPreview.cs`.
 2. Найди `new Color4(.2f, .9f, .2f, 1)`. Это красный, зелёный, синий, непрозрачность.
 3. Впиши `.2f, .4f, 1f, 1`.
 4. Закрой редактор и запусти `./start.sh`. Движок соберётся сам.
 5. Выдели куб.
 
-Вернуть как было: `git checkout engine/src/PG.EditorHost/ColliderPreview.cs`
+Вернуть как было: `git checkout engine/src/PG.EditorHost/Scene/ColliderPreview.cs`
 
 ## Урок 2. Свой компонент в движке
 
@@ -93,7 +93,7 @@ public sealed class BeaconView : IComponentView
 }
 ```
 
-**Шаг 3.** В `engine/src/PG.EditorHost/SceneDrawing.cs` найди `new MeshView(` и допиши строкой ниже:
+**Шаг 3.** В `engine/src/PG.EditorHost/Scene/SceneDrawing.cs` найди `new MeshView(` и допиши строкой ниже:
 
 ```csharp
 new BeaconView(),
@@ -109,8 +109,8 @@ new BeaconView(),
 
 | Шаг | Что делает | Файл |
 |---|---|---|
-| 0 | решает, когда пересчитать | `PG.EditorHost/SceneLight.cs` |
-| 1 | собирает неподвижные предметы, их свечение и лампы | `PG.EditorHost/SceneBaker.cs` |
+| 0 | решает, когда пересчитать | `PG.EditorHost/Scene/SceneLight.cs` |
+| 1 | собирает неподвижные предметы, их свечение и лампы | `PG.EditorHost/Scene/SceneBaker.cs` |
 | 2 | превращает их в цветные кубики | `PG.Core/Baking/ColorCells.cs` |
 | 2б | складывает поверх боксы побольше (твоя идея): пустой луч перешагивает целиком | `PG.Core/Baking/BoxScene.cs` |
 | 3 | видеокарта пускает лучи по кубикам | `PG.Rendering/Shaders/PgLive.sdsl.txt` |
@@ -118,7 +118,7 @@ new BeaconView(),
 | 5 | их цвет лежит в видеопамяти | `PG.Rendering/ProbeLight.cs` |
 | 6 | предметы берут цвет у ближних точек | `PG.Rendering/Shaders/LightSimpleAmbient.sdsl.txt` |
 
-Прямой свет от светящихся предметов считают обычные лампы: `PG.EditorHost/GlowLamps.cs`.
+Прямой свет от светящихся предметов считают обычные лампы: `PG.EditorHost/Scene/GlowLamps.cs`.
 
 Попробуй: в `PG.Rendering/LiveLight.cs` число `Fresh`. Больше — свет быстрее догоняет перемены, но пока он меняется, рябит сильнее.
 

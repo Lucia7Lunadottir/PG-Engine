@@ -23,4 +23,4 @@ Video.Stop();
 Картинка больше 1280 точек в ширину уменьшается до 1280: так кадр дёшево доходит до видеокарты (и на Steam Deck).
 В защищённой сборке ролик на время игры распаковывается во временную папку: ffmpeg читает только обычные файлы.
 
-Код: `engine/src/PG.Rendering/Assets/VideoFiles.cs` (кадры), `PG.EditorHost/PlayVideo.cs` (весь экран и звук), `PG.Game/Video.cs`.
+Код: `engine/src/PG.Rendering/Assets/VideoFiles.cs` (кадры), `PG.EditorHost/Play/PlayVideo.cs` (весь экран и звук), `PG.Game/Look/Video.cs`.

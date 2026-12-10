@@ -87,7 +87,7 @@ Shader Graph листвы WWT (ветер).
 ## Ночь на 11.12 (было) — текущая задача тогда — её список «вечер 10.12», ROADMAP)
 
 Сделано за ночь (всё закоммичено, push нет; подробности — ROADMAP, «Её список 10.12 (вечер)»):
-- **Свет по кластерам** — Light Probes → Mode «Clusters» (её идея, как Enlighten): `PG.Core/Baking/Cluster*.cs`, `PG.EditorHost/ClusterLight.cs`,
+- **Свет по кластерам** — Light Probes → Mode «Clusters» (её идея, как Enlighten): `PG.Core/Baking/Cluster*.cs`, `PG.EditorHost/Scene/ClusterLight.cs`,
   `ProbeRows.cs`, запись строк — `ProbeLight.Write`. Её сцена в игре: видеокарта 1,8 мс против 5–7,5 у Plasma, новый свет на 2-м кадре,
   без пятен; первая таблица ~5 с. Открыто: пони в кластерный свет не входят, Steam Deck не мерян.
 - `RayTree` строится в 6 раз быстрее (сортировка по ключам) — ускоряет и запекание.
@@ -140,12 +140,12 @@ Shader Graph листвы WWT (ветер).
 - режимы вида «Сцены» (`PG.Rendering/SceneLook.cs`, `GizmoLayer.ShowWires`, `CalmShadows.Off`; тест `test_scene_draw_modes`);
 - заставка (`SplashScreen.cs`, `PlaySplash.cs`, `MovingPictures.cs` — кадры GIF; `test_splash.py`);
 - шейдеры кодом `.pgsl` (`PG.Core/Graphs/ShaderCode.cs`, `ShaderSources.Check`, `core/shader_code.py`; `test_shader_code.py`);
-- Awake / OnEnable / Start / OnDisable / OnDestroy и корутины (`PG.Game/Life.cs`, `Coroutines.cs`, `SystemModel` вид `Life`; `test_lifecycle.py`);
+- Awake / OnEnable / Start / OnDisable / OnDestroy и корутины (`PG.Game/Core/Life.cs`, `Coroutines.cs`, `SystemModel` вид `Life`; `test_lifecycle.py`);
 - профайлер видеокарты (`PG.Rendering/GpuParts.cs`, `panels/profiler/panel.py` `verdict`; `--bench` у собранной игры);
 - небо картинкой (`PG.Rendering/Views/SkyPicture.cs`, поле Sky.Type; `test_sky_pictures.py`);
 - перенос анимаций между скелетами и предмет в руке (`PG.Core/Animation/RigMap.cs`, `Retarget.cs`, `Rigging.Hold`, `BoneAttach`; `RetargetTests.cs`, `test_retarget.py`);
 - анимировать всё (`core/anim_fields.py`; `FieldAnimation` — Texts, Activated, ByChild; `test_anim_fields.py`);
-- видео (`VideoFiles.cs`, `PlayVideo.cs`, `PG.Game/Video.cs`; `test_video.py`; ffmpeg — из системы или в папке Engine);
+- видео (`VideoFiles.cs`, `PlayVideo.cs`, `PG.Game/Look/Video.cs`; `test_video.py`; ffmpeg — из системы или в папке Engine);
 - справка по графике внутри движка — `GRAPHICS.md`;
 - новые «Свойства» виджетами Qt (`PG.Ui/UiWidgets.cs`, `ExtensionHost` — widgets/set/press, `panels/extensions/widget_view.py`; `test_inspector_widgets.py`;
   старые тесты нового инспектора — в режиме картинки, флаг `windows.widgets`).

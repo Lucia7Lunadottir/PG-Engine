@@ -27,12 +27,20 @@ editor/            редактор (Python)
 engine/            движок (C#)
   src/PG.Core/         данные сцены, без графики
   src/PG.Rendering/    рисование через Stride, Views/ — виды компонентов
-  src/PG.Game/         то, чем пользуется код игры: World, [System], Transform
+  src/PG.Game/         то, чем пользуется код игры:
+    Core/              World, GameCode, [System], компоненты, сцены, время, отладка
+    Math/              Mathf, векторы, цвет, Random, Transform
+    Look/              Renderer, Light, частицы, VFX, видео, интерфейс, физика из кода
+    Locomotion/ Animations/ Cameras/ Inputs/ Sounds/ Terrains/ Navigation/ Languages/ Canvases/
   native/              Box3D на C и прослойка pg_physics.c
   src/PG.Physics/      физика для игры
   src/PG.Devices/      геймпады через SDL3
   src/PG.Generators/   понимает [System] и пишет связующий код; понятные ошибки PG001–PG006
-  src/PG.EditorHost/   программа, которая рисует для редактора
+  src/PG.EditorHost/   программа, которая рисует для редактора и запускает игру
+    Link/              разговор с редактором: сообщения, команды, кадры
+    Scene/             окно «Сцена»: рисование, свет, физика, гизмо, предпросмотр
+    Play/              игра: в окне Game и собранная
+    Player/ Canvases/ Timeline/
   tests/
 docs/
 ```

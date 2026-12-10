@@ -3,7 +3,7 @@
 import logging
 
 log = logging.getLogger("pg")
-WARNING, ERROR = "[Warning] ", "[Error] "       # так помечает строки engine/src/PG.Game/Debug.cs
+WARNING, ERROR = "[Warning] ", "[Error] "       # так помечает строки engine/src/PG.Game/Core/Debug.cs
 
 
 def to_console(line):

@@ -29,7 +29,7 @@ GIF движутся сами. Background — цвет фона.
 - **InEditor** — показывать и по «Играть» в редакторе: так её удобно смотреть, пока делаешь.
 
 Пока идёт заставка, сцена уже загружена, но мир стоит: код игры начинается после неё.
-Где код: `engine/src/PG.EditorHost/SplashScreen.cs`, `PlaySplash.cs`; GIF — `PG.Rendering/Assets/MovingPictures.cs`.
+Где код: `engine/src/PG.EditorHost/Play/SplashScreen.cs`, `PlaySplash.cs`; GIF — `PG.Rendering/Assets/MovingPictures.cs`.
 
 ## Замер скорости (Steam Deck)
 
