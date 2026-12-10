@@ -59,9 +59,10 @@ public sealed partial class RigMap
     private static List<int> Connected(IReadOnlyList<RigNode> nodes, List<int> bones)
     {
         bones.Sort();
-        // начало цепочки — кость без предка среди своих; таких несколько (wing_r, wing_open_r) — та, что с самым простым именем
+        // начало цепочки — кость без предка среди своих. Таких несколько — у которой больше своих потомков (лопатка ноги, а не right_hand на черепе);
+        // поровну (wing_r, wing_open_r — по одной кости) — с самым простым именем
         var roots = bones.Where(b => !Above(nodes, b).Any(bones.Contains)).ToList();
-        int root = roots.OrderBy(b => Words(nodes[b].Name).Count).ThenBy(b => b).First();
+        int root = roots.OrderByDescending(r => bones.Count(b => Above(nodes, b).Contains(r))).ThenBy(b => Words(nodes[b].Name).Count).ThenBy(b => b).First();
         var kept = new List<int> { root };
         foreach (int bone in bones.Where(b => b > root))
             for (int up = nodes[bone].Parent; up >= 0; up = nodes[up].Parent)
