@@ -49,6 +49,22 @@ public class VfxGraphTests
         Assert.Equal(7, graph.Systems[1].Spawn.Burst);
     }
 
+    [Fact]
+    public void ReroutesAndCommentsAreOnlyForTheEye()
+    {
+        // перегибы и рамки (её 11.12): система та же, что без них — и по проводу частиц, и по проводу числа (цепочка из двух)
+        var direct = Read(Simple + ""","w":{"type":"link","from":["f","Value"],"to":["i","Size"]}}""");
+        var bent = Read(Simple.Replace("""["u","Particles"],"to":["o","Particles"]""", """["u","Particles"],"to":["r1","In"]""") + """
+            ,"r1":{"type":"Reroute"},"r2":{"type":"Reroute"},"r3":{"type":"Reroute"},"note":{"type":"Comment","values":{"Text":"дым"}},
+             "x":{"type":"link","from":["r1","Out"],"to":["o","Particles"]},
+             "y":{"type":"link","from":["f","Value"],"to":["r2","In"]},"z":{"type":"link","from":["r2","Out"],"to":["r3","In"]},"q":{"type":"link","from":["r3","Out"],"to":["i","Size"]}}
+            """);
+        var (a, b) = (Assert.Single(direct.Systems), Assert.Single(bent.Systems));
+        Assert.Equal(a.Id, b.Id);
+        Assert.Equal(a.Body, b.Body);
+        Assert.Single(b.Outputs);
+    }
+
     [Theory]
     [InlineData("{}")]
     [InlineData("[]")]

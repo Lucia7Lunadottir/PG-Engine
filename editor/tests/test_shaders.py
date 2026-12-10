@@ -47,6 +47,19 @@ def test_graph_colours_the_object(real, tmp_path):               # noqa: F811
 
 
 @built
+def test_reroutes_and_comment_change_nothing(real, tmp_path):     # noqa: F811
+    """Её 11.12: рамка и перегибы провода в Shader Graph — только для глаз: цвет через два перегиба тот же; C в окне
+    графа делает рамку вокруг выделенного, перегиб берёт тип пришедшего провода."""
+    bent = {"s": node("Surface"), "c": node("Color", Color="#ff0000"), "r1": node("Reroute"), "r2": node("Reroute"),
+            "note": node("Comment", Text="цвет"), "1": wire("c", "RGB", "r1", "In"), "2": wire("r1", "Out", "r2", "In"), "3": wire("r2", "Out", "s", "Color")}
+    graph(tmp_path, bent)
+    assert is_red(show(real, tmp_path, Material="G.pgmat"), CENTRE)
+    from pg_editor.core import logic_ports
+    assert logic_ports.ports("shader", bent["r2"], bent) == ({"In": "vec3"}, {"Out": "vec3"}) or \
+        logic_ports.ports("shader", bent["r2"], bent)[1]["Out"] == schema.GRAPHS["shader"]["Color"].outputs["RGB"]
+
+
+@built
 @pytest.mark.parametrize("bad", [{}, {"s": node("Surface"), "w": wire("x", "a", "s", "Color")}, {"s": node("Surface"), "a": node("Nope"), "w": wire("a", "x", "s", "Color")},
                                  {"s": node("Surface"), "a": node("Add"), "b": node("Add"), "1": wire("a", "Result", "b", "A"), "2": wire("b", "Result", "a", "A"), "3": wire("a", "Result", "s", "Color")}])
 def test_bad_graph_does_not_crash(real, tmp_path, bad):          # noqa: F811
@@ -54,7 +67,7 @@ def test_bad_graph_does_not_crash(real, tmp_path, bad):          # noqa: F811
     assert middle(show(real, tmp_path, Material="G.pgmat")).isValid()
 
 
-EVERY = [k for k, n in schema.GRAPHS["shader"].items() if k not in ("Surface", "Texture", "SampleVAT")]
+EVERY = [k for k, n in schema.GRAPHS["shader"].items() if k not in ("Surface", "Texture", "SampleVAT", "Comment", "Reroute")]
 
 
 @built
@@ -334,7 +347,7 @@ def test_wire_dropped_in_the_void_offers_fitting_nodes(project, tmp_path):      
     texture = view.items_by_id[view.add("Texture", QPointF(0, 0))]
     popup = view.node_menu(QPoint(0, 0), QPointF(300, 0), (texture, next(texture.ports())))
     names = {i.data(0, NAME) for i in popup.leaves()}
-    assert names == {"SampleTexture", "SampleNormal", "SampleVAT", "Parallax"}
+    assert names == {"SampleTexture", "SampleNormal", "SampleVAT", "Parallax", "Reroute"}     # перегиб берёт любой провод
     popup.chosen.emit("SampleTexture")
     link = next(v for v in project.doc.data["shader"].values() if v["type"] == "link")
     assert link["from"] == [texture.item_id, "Texture"] and link["to"][1] == "Texture"

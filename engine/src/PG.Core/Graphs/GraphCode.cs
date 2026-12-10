@@ -24,6 +24,26 @@ internal abstract class GraphCode
             if (Kind(item.Value) != "link") Nodes[item.Name] = item.Value;
             else if (End(item.Value, "from") is { } from && End(item.Value, "to") is { } to) Wires[to] = from;
         }
+        Unbend();
+    }
+
+    /// <summary>
+    /// Рамки (Comment) и перегибы проводов (Reroute) — только для глаз (её 11.12, «порядок в большом графе»): провод из
+    /// перегиба становится проводом из того, что пришло в перегиб (и через цепочку перегибов), сами они — долой.
+    /// </summary>
+    private void Unbend()
+    {
+        var bends = Nodes.Where(n => Kind(n.Value) == "Reroute").Select(n => n.Key).ToHashSet();
+        var all = Wires.ToDictionary();                 // по снимку: провод в перегиб убирается раньше, чем по нему ищут
+        foreach (var (to, from) in all)
+        {
+            var source = from;
+            for (int hops = 0; bends.Contains(source.Node) && hops < Deepest; hops++)
+                source = all.TryGetValue((source.Node, "In"), out var before) ? before : ("", "");
+            if (bends.Contains(to.Node) || source.Node.Length == 0) Wires.Remove(to);
+            else Wires[to] = source;
+        }
+        foreach (var n in Nodes.Where(n => Kind(n.Value) is "Reroute" or "Comment").Select(n => n.Key).ToList()) Nodes.Remove(n);
     }
 
     protected Dictionary<string, JsonElement> Nodes { get; } = [];

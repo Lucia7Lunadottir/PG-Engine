@@ -12,7 +12,7 @@ from .. import schema
 from .preview_ball import Ball, grown, linear, to_image
 
 SIZE, DEEPEST = 64, 64
-PLAIN = {"Float", "Vector2", "Time", "InstanceData", "SceneDepth", "SampleVAT"}     # смотреть не на что
+PLAIN = {"Float", "Vector2", "Time", "InstanceData", "SceneDepth", "SampleVAT", "Comment", "Reroute"}     # смотреть не на что
 BLANK = (0.0, 0.0, 0.0)
 
 
@@ -211,6 +211,8 @@ def _combine(g, n, out):
 
 
 NODES = {
+    "Reroute": lambda g, n, _out: g.get(n, "In"),               # перегиб: то, что пришло (картинки у него нет, у тех, кто после, — есть)
+    "Comment": lambda g, _n, _out: g.fill(0),
     "Float": lambda g, n, o: g.number(n, "Value", 1.0), "Time": lambda g, n, o: g.fill(g.time), "Vector2": lambda g, n, o: g.fill(float(g.field(n, "X", 0)), float(g.field(n, "Y", 0))),
     "Color": lambda g, n, o: g.fill(*linear(g.field(n, "Color", "#ffffff"))), "UV": lambda g, n, o: g.uv,
     "WorldPosition": lambda g, n, o: g.ball.normal, "WorldNormal": lambda g, n, o: g.ball.normal, "ViewDirection": lambda g, n, o: g.fill(0, 0, 1),

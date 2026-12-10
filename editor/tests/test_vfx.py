@@ -150,7 +150,7 @@ def test_named_number_is_set_by_object_and_editing_changes_picture(real, tmp_pat
 @built
 def test_every_node_compiles(real, tmp_path):                    # noqa: F811
     """Каждый узел и каждый его выход подключён к рождению, к кадру и к рисованию; у самого узла заняты все входы."""
-    flow = {"Spawn", "Burst", "Initialize", "OutputBillboard", "OutputMesh"}
+    flow = {"Spawn", "Burst", "Initialize", "OutputBillboard", "OutputMesh", "Comment", "Reroute"}     # рамка и перегиб — для глаз
     ports = {"vec3": "Force", "any": "Force", "vec2": "Force", "float": "Drag"}
     for number, (kind, node) in enumerate((k, n) for k, n in TYPES.items() if k not in flow):
         if "Particles" in node.inputs:

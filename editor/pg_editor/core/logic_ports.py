@@ -80,18 +80,19 @@ def ports(section, data, items=None):
     """(входы, выходы) узла: {имя: тип порта}."""
     kind = schema.GRAPHS[section][data["type"]]
     inputs, outputs = dict(kind.inputs), dict(kind.outputs)
+    if data["type"] == "Reroute":                       # перегиб — тип того, что пришло во вход (в любом графе)
+        came = next((v["from"] for v in (items or {}).values() if v.get("type") == "link" and v.get("to", [None])[0] in _ids(items, data)
+                     and v["to"][1] == "In"), None)
+        if came and came[0] in (items or {}):
+            kind = ports(section, items[came[0]], items)[1].get(came[1], "wire")
+            inputs, outputs = {"In": kind}, {"Out": kind}
+        return inputs, outputs
     if section != "logic":
         return inputs, outputs
     values = data.get("values", {})
     if data["type"] == "Method":
         own = promised(data, items)
         outputs = {"Do": "flow", **{name: PORT.get(t, "any") for name, t in (own if own is not None else params(values))}}
-    elif data["type"] == "Reroute":                     # перегиб — тип того, что пришло во вход (белый провод или значение)
-        came = next((v["from"] for v in (items or {}).values() if v.get("type") == "link" and v.get("to", [None])[0] in _ids(items, data)
-                     and v["to"][1] == "In"), None)
-        if came and came[0] in (items or {}):
-            kind = ports(section, items[came[0]], items)[1].get(came[1], "wire")
-            inputs, outputs = {"In": kind}, {"Out": kind}
     elif data["type"] == "CallOn":                     # метод чужого объекта: кружки — по его логике (foreign)
         args, result = foreign.get(values.get("Logic", ""), {}).get(values.get("Method", ""), ([], "none"))
         inputs = {"Do": "flow", "Target": "object", **{name: PORT.get(t, "any") for name, t in args}}
