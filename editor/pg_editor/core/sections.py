@@ -128,7 +128,9 @@ class GraphSection(ShiftedSection):
             return False
         # кружки параметров метода зависят от других узлов и файлов интерфейсов, которые могли ещё не прочитать:
         # такой провод не выбрасываем — иначе при сохранении он пропал бы навсегда
-        loose = (items[a]["type"] == "Method" and out != "Do") or (items[b]["type"] == "Call" and inp != "Do")
+        # то же у вызова чужой логики (её граф прочитают позже — или это тот же граф) и у структур (файлы типов)
+        loose = (items[a]["type"] in ("Method", "Split") and out != "Do") or (items[a]["type"] in ("Call", "CallOn") and out == "Result") \
+            or (items[b]["type"] in ("Call", "CallOn") and inp not in ("Do", "Target")) or items[b]["type"] == "Make"
         return loose or (out in logic_ports.ports(self.section, items[a], items)[1] and inp in logic_ports.ports(self.section, items[b], items)[0])
 
 

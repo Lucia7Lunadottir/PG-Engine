@@ -1,7 +1,7 @@
 """Связывает вкладки графов с их файлами: «Шейдеры» — .pgshader, «VFX» — .pgvfx."""
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
+from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QGuiApplication
 
 from ..core.assets import asset_meta, shader_code, shader_files, vfx_files
@@ -41,8 +41,11 @@ class GraphActions(QObject):
                 continue                    # скажем, когда его откроют
 
     def _learn(self):
-        for key, nodes in self.files.by_file(self.doc.data[self.files.SECTION]).items():
-            self.files.learn(key, nodes)
+        """Что графы дают другим (поля, методы). Поменялось то, от чего зависят кружки узлов (методы для CallOn) —
+        холст перечитывает узлы после этой правки: сам он уже обновился раньше, чем мы узнали новое."""
+        changed = [self.files.learn(key, nodes) for key, nodes in self.files.by_file(self.doc.data[self.files.SECTION]).items()]
+        if any(changed):
+            QTimer.singleShot(0, self.editor.view.sync)
 
     def _reopen(self):
         """Открыли другую сцену: граф на вкладке остаётся."""
@@ -66,6 +69,7 @@ class GraphActions(QObject):
             except (OSError, ValueError) as error:
                 return self.workspace.error(f"{self.words}.bad", error)
             self.opened.add(key)
+            self._learn()
         self.editor.open_file(key)
 
     def open(self, path):

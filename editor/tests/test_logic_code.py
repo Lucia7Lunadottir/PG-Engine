@@ -196,3 +196,18 @@ def test_one_field_per_variable_value_from_changed_node():
         nodes = {first: node("Variable", Name="Coins", Type="float", Float=0), second: node("Variable", Name="Coins", Type="float")}
         code = LogicCompiler(nodes, "T").code()
         assert code.count("public float Coins") == 1 and "public float Coins = 0f;" in code, code
+
+
+def test_wires_to_not_yet_known_ports_survive_reading():
+    """Провода к кружкам, которые станут известны позже (метод чужой логики у CallOn, поля структуры у Make и Split),
+    при чтении графа не выбрасываются: иначе бой из test_logic_battle бил с силой 0 и печатал «осталось 0»."""
+    from pg_editor.core import logic_ports
+    from pg_editor.core.sections import SECTIONS
+    logic_ports.foreign.pop("Nobody", None)
+    items = {"p": node("Float"), "c": node("CallOn", Logic="Nobody", Method="Hit"), "m": node("Make", Type="Unknown"),
+             "s": node("Split", Type="Unknown"), "l": node("Log"),
+             "1": wire("p", "Value", "c", "Amount"), "2": wire("c", "Result", "l", "Text"), "3": wire("p", "Value", "m", "Health"),
+             "4": wire("s", "Health", "l", "Text"), "5": wire("p", "Value", "l", "Nope")}
+    SECTIONS["logic"].repair(items)
+    assert {"1", "2", "3", "4"} <= set(items)
+    assert "5" not in items                                         # а провод к несуществующему входу Log — выброшен

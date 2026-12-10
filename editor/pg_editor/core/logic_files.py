@@ -56,7 +56,7 @@ def compile_to(project, key, nodes):
 
 def learn(key, nodes):
     """«Логика» полей объекту не отдаёт (её поля — у собранного компонента), но её методы нужны узлу CallOn других графов."""
-    logic_ports.remember(LogicCompiler({}, Path(key).stem).name, nodes)
+    return logic_ports.remember(LogicCompiler({}, Path(key).stem).name, nodes)
 
 
 def forget():

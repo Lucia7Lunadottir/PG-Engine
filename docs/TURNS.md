@@ -48,6 +48,29 @@ OnButton(Click) → Branch( IsMyTurn(Self) )
 4. **Логика волка** — пока просто: `OnTurnStart → Delay(1) → EndTurn`. Потом — подойти к ближайшему пони: `ObjectsWithTag`
    + свой метод «ближайший» (метод может вернуть объект) + `GridPath`.
 
+## Бой целиком на «Логике» (проверено 11.12)
+
+Один граф `Fighter` на всех — пони и волков; кто враг, задаёт переменная `Foes` (метка врагов) в «Свойствах»
+объекта. Ход — по инициативе (`TurnManager` → `Order: Initiative`), чтобы каждый ходил сам по себе.
+
+```text
+Method Nearest → Object:   BestSteps = 1000 → ForEach( ObjectsWithTag(Foes) )
+                               Body: GridSteps(Self, Item) < BestSteps → BestSteps = …, Best = Item
+                               Completed → Return(Best)
+Method Approach(Who):      то же по ReachableCells(Self, MovesLeft(Self), Self): клетка ближе всех к Who → Spot
+Method Hit(Amount) → float: HP = HP − Amount → HP ≤ 0 → Log(«… пала») → Destroy(Self) → Return(HP)
+
+OnTurnStart → Call Nearest → Target = Result → Exists(Target)?
+    нет → Log(ПОБЕДА)
+    да  → GridSteps(Self, Target) ≤ 1 ?
+          да  → SpendAction → CallOn(Target, Fighter.Hit, Amount: Power) → Log(«осталось » + Result) → EndTurn
+          нет → Call Approach(Target) → SpendMoves(Length(GridPath(Self, Spot, Self)))
+                → Walk(путь) → Completed → рядом? → удар, как выше : EndTurn
+```
+
+Целиком, узел за узлом, — `editor/tests/test_logic_battle.py`: тест собирает такой уровень (доска, камень, две пони,
+волк) и смотрит бой до победы. Пони игрока вместо `OnTurnStart` ходит по щелчку — как в «Первом ходе» выше.
+
 ## Узлы
 
 | Группа | Узлы |

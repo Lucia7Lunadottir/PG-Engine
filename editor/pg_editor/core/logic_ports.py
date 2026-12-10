@@ -34,9 +34,12 @@ foreign = {}
 
 
 def remember(component, nodes):
-    """Запомнить методы графа component (узлы Method)."""
-    foreign[component] = {v.get("values", {}).get("Name", ""): (params(v.get("values", {})), returns(v.get("values", {})))
-                          for v in nodes.values() if v.get("type") == "Method"}
+    """Запомнить методы графа component (узлы Method). True — они поменялись (кружки CallOn пора перерисовать)."""
+    methods = {v.get("values", {}).get("Name", ""): (params(v.get("values", {})), returns(v.get("values", {})))
+               for v in nodes.values() if v.get("type") == "Method"}
+    changed = foreign.get(component) != methods
+    foreign[component] = methods
+    return changed
 
 
 def promised(method, items):
