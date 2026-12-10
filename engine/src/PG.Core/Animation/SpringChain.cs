@@ -15,26 +15,26 @@ public sealed record SpringSettings(string Bones, string Exclude, string End, fl
 /// </summary>
 public sealed class SpringChain(SpringSettings s)
 {
-    private const float Usual = 1f / 100;           // в её игре — два шага за кадр при 40–60 кадрах (она, 10.12): в таких шагах заданы все силы
-    private const float Longest = .05f, Teleport = 3, Breath = .04f;
+    private const float Usual = 1f / 60;            // шаг её SpringBone в World without Time (referenceFps 60, subSteps 1): под него подобраны все силы. 1/100 делал хвост вязким и «без веса» (она, 10.12)
+    private const float Longest = .1f, Teleport = 3, Breath = .0387f;      // сглаживание скорости тела: при 60 кадрах — её Lerp(…, 0.35) из World without Time
     private const int MostSteps = 6, Tightening = 8;
 
     /// <summary>Node — сама кость, Child — к какой тянется (меньше нуля — последняя), Above — номер кости над ней в этом списке.</summary>
     private readonly record struct Link(int Node, int Child, int Above, float Along);
 
     private readonly List<Link> links = [];
-    private Vector3[] heads = [], tails = [], tips = [], speeds = [], prevTips = [];
+    private Vector3[] heads = [], tails = [], tips = [], speeds = [], prevTips = [], dirs = [], lastDirs = [], shown = [];
     private Vector3[] lastHeads = [], lastTails = [], goalHeads = [], goalTails = [];     // где тело было в прошлом кадре и где оно сейчас
     private Quaternion[] turns = [];
     private bool built, placed;
     private Vector3 before, velocity;
-    private float lastStep = Usual;
+    private float lastStep = Usual, pending;       // pending — время, которое ещё не досчитано целым шагом
 
     /// <summary>Сколько костей нашлось.</summary>
     public int Count => links.Count;
 
-    /// <summary>Где кончики костей: так их рисуют и проверяют.</summary>
-    public IReadOnlyList<Vector3> Tips => tips;
+    /// <summary>Где кончики костей на экране: так их рисуют и проверяют.</summary>
+    public IReadOnlyList<Vector3> Tips => shown;
 
     /// <summary>Начать заново с позы анимации: персонажа перенесли.</summary>
     public void Reset() => placed = false;
@@ -53,29 +53,39 @@ public sealed class SpringChain(SpringSettings s)
         var hook = end ?? tails[^1];
         if (!placed || (heads[0] - before).Length() > Teleport) Start();
         delta = Math.Min(delta, Longest);
-        if (delta > 0)
-        {
-            velocity = Vector3.Lerp(velocity, (heads[0] - before) / delta, 1 - MathF.Exp(-delta / Breath));
-            // каждый кадр — хотя бы один шаг: кадр делится на равные шаги не длиннее Usual. Копить время до целого шага нельзя:
-            // в кадре без шага тело уходит, а волосы стоят, и следующий кадр их дёргает (её жалоба 10.12: «SpringBone трясётся»)
-            int steps = Math.Clamp((int)MathF.Ceiling(delta / Usual - 1e-4f), 1, MostSteps);
-            float step = delta / steps;
-            // и тело на шагах внутри кадра идёт плавно от прошлого кадра к этому, а не прыгает сразу в конец кадра
-            heads.CopyTo(goalHeads, 0);
-            tails.CopyTo(goalTails, 0);
-            for (int k = 0; k < steps; k++, lastStep = step)
-            {
-                float part = (k + 1f) / steps;
-                for (int i = 0; i < links.Count; i++)
-                    (heads[i], tails[i]) = (Vector3.Lerp(lastHeads[i], goalHeads[i], part), Vector3.Lerp(lastTails[i], goalTails[i], part));
-                if (tied) StepTied(step, shapes, hook);
-                else StepFree(step, shapes);
-            }
-        }
+        if (delta > 0) Simulate(delta, shapes, tied, hook);
         heads.CopyTo(lastHeads, 0);
         tails.CopyTo(lastTails, 0);
-        before = heads[0];
         Show(pose, rotation);
+    }
+
+    /// <summary>
+    /// Шаги ровно по Usual, как в её игре: тогда хвост одинаков при любом числе кадров (шаги другой длины делали его то вялым,
+    /// то хлёстким — она, 10.12). Тело на шаге — там, где оно было в этот миг внутри кадра. Между шагами хвост на экране
+    /// продолжает последний шаг (Show), поэтому не дёргается, даже когда в кадре шага нет.
+    /// </summary>
+    private void Simulate(float delta, IReadOnlyList<SpringShape> shapes, bool tied, Vector3 hook)
+    {
+        heads.CopyTo(goalHeads, 0);
+        tails.CopyTo(goalTails, 0);
+        pending += delta;
+        for (int k = 0; pending >= Usual - 1e-5f && k < MostSteps; k++)
+        {
+            pending -= Usual;
+            float part = Math.Clamp(1 - pending / delta, 0, 1);
+            for (int i = 0; i < links.Count; i++)
+                (heads[i], tails[i]) = (Vector3.Lerp(lastHeads[i], goalHeads[i], part), Vector3.Lerp(lastTails[i], goalTails[i], part));
+            velocity = Vector3.Lerp(velocity, (heads[0] - before) / Usual, 1 - MathF.Exp(-Usual / Breath));
+            before = heads[0];
+            if (tied) StepTied(Usual, shapes, hook);
+            else StepFree(Usual, shapes);
+            lastStep = Usual;
+            for (int i = 0; i < links.Count; i++)
+                (lastDirs[i], dirs[i]) = (dirs[i], tips[i] - (tied && links[i].Above >= 0 ? tips[links[i].Above] : HeadOf(i)));
+        }
+        pending = Math.Clamp(pending, 0, Usual);            // просадка дольше MostSteps шагов: догонять не будем
+        goalHeads.CopyTo(heads, 0);
+        goalTails.CopyTo(tails, 0);
     }
 
     /// <summary>Какие кости качаются, отрезками в координатах модели: так их показывает редактор.</summary>
@@ -100,6 +110,7 @@ public sealed class SpringChain(SpringSettings s)
         else
             foreach (var root in Names(s.Bones).Select(pose.Find).Where(n => n >= 0)) BuildTree(pose, root, skip);
         (heads, tails, tips, speeds, turns) = (new Vector3[links.Count], new Vector3[links.Count], new Vector3[links.Count], new Vector3[links.Count], new Quaternion[links.Count]);
+        (dirs, lastDirs, shown) = (new Vector3[links.Count], new Vector3[links.Count], new Vector3[links.Count]);
         prevTips = new Vector3[links.Count];
         (lastHeads, lastTails, goalHeads, goalTails) = (new Vector3[links.Count], new Vector3[links.Count], new Vector3[links.Count], new Vector3[links.Count]);
     }
@@ -149,7 +160,8 @@ public sealed class SpringChain(SpringSettings s)
         heads.CopyTo(lastHeads, 0);
         tails.CopyTo(lastTails, 0);
         Array.Clear(speeds);
-        (before, velocity) = (heads[0], Vector3.Zero);
+        (before, velocity, pending) = (heads[0], Vector3.Zero, 0);
+        for (int i = 0; i < links.Count; i++) dirs[i] = lastDirs[i] = tails[i] - heads[i];
     }
 
     // --- движение -----------------------------------------------------------------------------------
@@ -257,8 +269,11 @@ public sealed class SpringChain(SpringSettings s)
         {
             int above = links[i].Above;
             var turned = above < 0 ? Quaternion.Identity : turns[above];
-            var head = !tied ? HeadOf(i) : above < 0 ? heads[i] : tips[above];
-            var now = Rotations.Between(Vector3.Transform(tails[i] - heads[i], turned), tips[i] - head);
+            var head = !tied ? HeadOf(i) : above < 0 ? heads[i] : shown[above];
+            // между шагами — дальше тем же ходом, что был за последний шаг: без задержки и без рывков
+            var way = dirs[i] + (dirs[i] - lastDirs[i]) * (pending / Usual);
+            shown[i] = head + Unit(way, dirs[i]) * dirs[i].Length();
+            var now = Rotations.Between(Vector3.Transform(tails[i] - heads[i], turned), shown[i] - head);
             turns[i] = now * turned;
             pose.Turn(links[i].Node, back * now * rotation);
         }
