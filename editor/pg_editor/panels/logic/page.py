@@ -13,6 +13,7 @@ from .variables import VariablesPanel
 class LogicPage(QWidget):
     build = pyqtSignal()
     new = pyqtSignal()
+    collapse = pyqtSignal()
     section = "logic"           # главное окно спрашивает у вкладки, чей раздел выделять и показывать в «Свойствах»
 
     def __init__(self, doc, project=lambda: None):
@@ -21,29 +22,43 @@ class LogicPage(QWidget):
         self.editor = GraphEditor(doc, "logic")
         self.variables = VariablesPanel(doc, self.editor)
         self.interfaces = InterfacesPanel(doc, self.editor, project)
-        bar, body, column = QHBoxLayout(), QHBoxLayout(), QVBoxLayout(self)
-        bar.setContentsMargins(12, 8, 12, 0)
-        self.button, self.status, how = QPushButton(), QLabel(), QLabel()
-        self.button.setObjectName("accent")
-        call(self.button.setText, tr("logic.build"))
-        call(self.button.setToolTip, tr("logic.build_hint"))
-        self.button.clicked.connect(self.build)
-        fresh = QPushButton()
-        call(fresh.setText, tr("logic.new_short"))
-        fresh.clicked.connect(self.new)
+        self.status, how = QLabel(), QLabel()
+        self.status.setObjectName("hint")
         self.editor.opened.connect(lambda key: self.tell("" if key else str(tr("logic.no_file"))))
         how.setObjectName("hint")
         how.setWordWrap(True)
+        how.setContentsMargins(12, 4, 12, 0)
         call(how.setText, tr("logic.how"))
-        self.status.setObjectName("hint")
-        bar.addWidget(fresh)
-        bar.addWidget(self.button)
-        bar.addWidget(self.status, 1)
+        body, column = QHBoxLayout(), QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
-        column.addLayout(bar)
+        column.addLayout(self._bar())
         column.addWidget(how)
         body.addWidget(self.editor, 1)
-        side, holder = QScrollArea(), QWidget()           # справа: переменные, под ними интерфейсы
+        body.addWidget(self._side())
+        column.addLayout(body, 1)
+
+    def _button(self, key, signal, tip=None):
+        button = QPushButton()
+        call(button.setText, tr(key))
+        if tip:
+            call(button.setToolTip, tr(tip))
+        button.clicked.connect(signal)
+        return button
+
+    def _bar(self):
+        """Сверху: новая логика, свернуть в метод, «Собрать» и что сейчас происходит."""
+        bar = QHBoxLayout()
+        bar.setContentsMargins(12, 8, 12, 0)
+        self.button = self._button("logic.build", self.build, "logic.build_hint")
+        self.button.setObjectName("accent")
+        for widget in (self._button("logic.new_short", self.new), self._button("logic.collapse", self.collapse, "logic.collapse_tip"), self.button):
+            bar.addWidget(widget)
+        bar.addWidget(self.status, 1)
+        return bar
+
+    def _side(self):
+        """Справа: переменные, под ними интерфейсы — с прокруткой."""
+        side, holder = QScrollArea(), QWidget()
         stack = QVBoxLayout(holder)
         stack.setContentsMargins(0, 0, 0, 0)
         stack.addWidget(self.variables)
@@ -52,9 +67,7 @@ class LogicPage(QWidget):
         side.setWidget(holder)
         side.setWidgetResizable(True)
         side.setFixedWidth(272)
-        body.addWidget(side)
-        column.addLayout(body, 1)
-        how.setContentsMargins(12, 4, 12, 0)
+        return side
 
     def tell(self, text):
         self.status.setText(text)

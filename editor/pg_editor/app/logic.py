@@ -5,7 +5,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QTimer
 from PyQt6.QtWidgets import QInputDialog
 
-from ..core import logic_files, logic_interfaces, logic_rename, schema
+from ..core import logic_collapse, logic_files, logic_interfaces, logic_rename, schema
 from ..core.logic_code import LogicCompiler, name_of
 from ..kit import call, tr
 from ..panels.console.panel import log
@@ -56,6 +56,7 @@ class LogicLink(QObject):
         self.page.build.connect(self.build)
         window.workspace.project_opened.connect(lambda _folder: self.page.interfaces.refresh())
         self.page.new.connect(self.new)
+        self.page.collapse.connect(self.collapse)
         self.page.editor.view.touched.connect(lambda: window.inspector.show_section("logic"))     # щёлкнула узел — он в «Свойствах»
         self.page.variables.list.itemClicked.connect(lambda _item: window.inspector.show_section("logic"))
         self.flash = GraphFlash(self.page.editor.view)
@@ -77,6 +78,18 @@ class LogicLink(QObject):
             return
         self.window.play.build()
         self.waiting.start()
+
+    def collapse(self):
+        """Выделенное — в свой метод (core/logic_collapse.py): спросить имя, сделать одной правкой или сказать, почему нельзя."""
+        doc = self.window.doc
+        name, ok = QInputDialog.getText(self.page, str(tr("logic.collapse")), str(tr("logic.collapse_ask")), text="Method")
+        if not ok or not name.strip():
+            return
+        changes, problem = logic_collapse.collapse(doc.data["logic"], doc.selection["logic"], name.strip())
+        if problem:
+            return self.page.tell(str(tr(problem)))
+        doc.edit("logic.collapse", "logic", changes)
+        self.page.tell(str(tr("logic.collapsed")).format(name.strip()))
 
     def _renamed(self, section, _ids):
         """Переменную или метод переименовали — узлы со старым именем следом (core/logic_rename.py)."""

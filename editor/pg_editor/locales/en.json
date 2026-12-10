@@ -1388,5 +1388,14 @@
  "logic.interface_taken": "Interface {} already exists — pick another name",
  "logic.interface_in_scripts": "Interface {} is also named in your scripts: {} — rename it there yourself",
  "node.Comment": "comment frame, group, C around selection",
- "node.Reroute": "reroute wire, dot"
+ "node.Reroute": "reroute wire, dot",
+ "logic.collapse": "Collapse to Method",
+ "logic.collapse_ask": "Name of the new method:",
+ "logic.collapse_tip": "The selected nodes become their own method, a Call takes their place. C frames the selection",
+ "logic.collapsed": "Collapsed into method {}",
+ "logic.collapse_nothing": "Select the nodes to collapse first",
+ "logic.collapse_events": "An event (OnStart, OnUpdate…) cannot go into a method — select what follows it",
+ "logic.collapse_entries": "Several white wires enter the selection at different places — a method starts at one",
+ "logic.collapse_exits": "Several white wires leave the selection — a call has one Then",
+ "logic.collapse_values_out": "A value from the selection is used outside — cannot collapse (return it with Return yourself)"
 }

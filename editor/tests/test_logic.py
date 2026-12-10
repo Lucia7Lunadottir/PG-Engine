@@ -532,3 +532,38 @@ def test_frames_and_reroutes_in_the_graph(project, tmp_path):        # noqa: F81
     assert isinstance(view.items_by_id[dot], RerouteItem)
     assert view.connect_ports(start, "Do", dot, "In") and view.connect_ports(dot, "Out", log, "Do")        # порядок через перегиб
     page.button.click()                                                                       # и собирается
+
+
+def test_collapse_selection_into_a_method(project, tmp_path, monkeypatch):        # noqa: F811
+    """Её 11.12 (пункт 3): выделенное — в свой метод: Call на его месте, значение снаружи — параметр, одна отмена."""
+    from PyQt6.QtWidgets import QInputDialog
+    from pg_editor.core.logic_code import LogicCompiler
+    win, page = project, project.links.logic.page
+    graph = {"s": node("OnStart"), "a": node("Log"), "b": node("Turn"), "c": node("Log", Text="after"),
+             "me": node("Self"), "door": node("Variable", Name="Door", Type="Object"), "d": node("Distance"),
+             "1": wire("s", "Do", "a", "Do"), "2": wire("a", "Then", "b", "Do"), "3": wire("b", "Then", "c", "Do"),
+             "4": wire("me", "Value", "d", "A"), "5": wire("door", "Value", "d", "B"), "6": wire("d", "Result", "a", "Text")}
+    (tmp_path / "Fold.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Fold.pglogic")
+    items = win.doc.data["logic"]
+    first_log = next(i for i, v in items.items() if v["type"] == "Log" and v["values"]["Text"] != "after")
+    turn = next(i for i, v in items.items() if v["type"] == "Turn")
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Greet", True))
+    win.doc.select("logic", [first_log, turn])
+    count = win.doc.undo.count()
+    page.collapse.emit()
+    assert win.doc.undo.count() == count + 1                                 # одна правка
+    nodes = {i: {k: x for k, x in v.items() if k != "file"} for i, v in items.items() if v.get("file") == "Fold.pglogic"}
+    code = LogicCompiler(nodes, "Fold").code()
+    assert "public void Greet(ObjectLink self, float arg_Text)" in code
+    start = code[code.index("void Start("):code.index("public void Greet")]
+    assert "Greet(self, Vector3.Distance(self.Position, Door.Position));" in start and 'Debug.Log(("after").ToString());' in start
+    body = code[code.index("public void Greet"):]
+    assert "Debug.Log((arg_Text).ToString());" in body and "transform.Rotate" in body
+    assert any(v["type"] == "Comment" and v["values"]["Text"] == "Greet" for v in items.values())       # метод — в рамке
+    win.doc.undo.undo()
+    assert not any(v["type"] in ("Method", "Call") for v in items.values())                             # Ctrl+Z — как было
+    start_id = next(i for i, v in items.items() if v["type"] == "OnStart")
+    win.doc.select("logic", [start_id, first_log])
+    page.collapse.emit()
+    assert "OnStart" in page.status.text() or "событие" in page.status.text().lower()                   # событие не свернуть
