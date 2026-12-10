@@ -4,6 +4,7 @@ import json
 from PyQt6.QtCore import QObject, QProcess, pyqtSignal
 
 from .process import HOST, STOP_TIMEOUT
+from .run_copy import running
 
 
 class GamepadWatch(QObject):
@@ -17,7 +18,7 @@ class GamepadWatch(QObject):
         if self.process is None and self.host.exists():
             self.process = QProcess(self)
             self.process.readyReadStandardOutput.connect(self._read)
-            self.process.start(self.program, [str(self.host), "--gamepads"])
+            self.process.start(self.program, [str(running(self.host)), "--gamepads"])
 
     def stop(self):
         if self.process:

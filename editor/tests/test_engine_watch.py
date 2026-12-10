@@ -68,3 +68,23 @@ def test_csharp_windows_come_back_after_a_rebuild(game):                  # noqa
     win.extensions.engine_watch.rebuilt.emit()
     assert win.extensions.process is not before
     wait(lambda: view_of(win).widget_of("Intensity") is not None, 30000)       # окно на месте и снова показывает выделенное
+
+
+def test_newer_sources_are_built_in_the_background_and_then_reloaded(tmp_path):
+    """Её слова 10.12: «я думала, сделали, чтобы он сам пересобирался». Исходники новее сборки — редактор собирает сам."""
+    build, engine = tmp_path / "bin", tmp_path / "engine"
+    build.mkdir()
+    engine.mkdir()
+    (build / "PG.EditorHost.dll").write_bytes(b"old")
+    os.utime(build / "PG.EditorHost.dll", ns=(1, 1))
+    (engine / "Lamp.cs").write_text("// правка")
+    script = engine / "build.sh"
+    script.write_text(f"#!/bin/sh\necho new > '{build}/PG.Core.dll'\n")
+    script.chmod(0o755)
+    watch, heard = EngineWatch(Window(), build, calm=0, settle=50, sources=engine), []
+    watch.rebuilt.disconnect()
+    watch.rebuilt.connect(lambda: heard.append(1))
+    assert watch.check(now=True) and watch.busy()
+    wait(lambda: heard == [1], 10000)
+    assert (build / "PG.Core.dll").exists() and not watch.busy()
+    assert not watch.check(now=True)                             # собрано — второй раз не собирает

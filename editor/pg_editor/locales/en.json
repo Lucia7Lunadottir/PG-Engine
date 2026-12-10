@@ -956,5 +956,6 @@
  "rig.Humanoid": "humanoid",
  "rig.Quadruped": "quadruped",
  "rig.Bird": "bird",
- "rig.Generic": "generic"
+ "rig.Generic": "generic",
+ "engine.building": "Engine sources changed — building it in the background; keep working, Scene updates by itself."
 }

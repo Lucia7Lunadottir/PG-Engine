@@ -9,6 +9,7 @@ from PyQt6.QtCore import QObject, QProcess, pyqtSignal
 
 from ..kit import ROOT
 from .frames import FrameReader
+from .run_copy import running
 
 PLATFORM = "win-x64" if sys.platform == "win32" else "linux-x64"
 HOST = ROOT.parents[1] / f"engine/src/PG.EditorHost/bin/Release/net10.0/{PLATFORM}/PG.EditorHost.dll"
@@ -54,7 +55,7 @@ class EngineProcess(QObject):
         self.process.readyReadStandardError.connect(self._read_log)
         self.process.finished.connect(self._finished)
         self.process.errorOccurred.connect(self._failed)
-        self.process.start(self.program, [str(self.host), str(self.memory), *self.arguments])
+        self.process.start(self.program, [str(running(self.host)), str(self.memory), *self.arguments])
 
     def stop(self):
         """Попросить движок закончить; если завис — остановить свой же процесс."""

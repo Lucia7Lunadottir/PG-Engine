@@ -11,6 +11,7 @@ from PyQt6.QtCore import QObject, QProcess, pyqtSignal
 
 from ..core import layout
 from .process import HOST
+from .run_copy import running
 from .scripts import ScriptBuilder
 
 PROJECT = """<Project>
@@ -153,7 +154,7 @@ class ExtensionProcess(QObject):
         self.process.readyReadStandardOutput.connect(self._read)
         self.process.finished.connect(lambda *_: self.closing or self.ended.emit())
         self.process.errorOccurred.connect(lambda error: error == QProcess.ProcessError.FailedToStart and not self.closing and self.ended.emit())
-        self.process.start("dotnet", [str(host), "--editor", str(dll(project)) if mine else "-", str(project)])
+        self.process.start("dotnet", [str(running(host)), "--editor", str(dll(project)) if mine else "-", str(project)])
 
     def send(self, **message):
         if not self.closing:
