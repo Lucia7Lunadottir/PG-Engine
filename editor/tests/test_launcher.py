@@ -27,11 +27,57 @@ def test_double_click_opens_and_missing_folder_is_not_offered(tmp_path):
     projects.touch(gone)
     projects.touch(here)
     launcher = Launcher(projects)
-    items = [launcher.table.topLevelItem(i) for i in range(launcher.table.topLevelItemCount())]
-    assert [i.text(0) for i in items] == ["Here", "Gone"] and items[1].isDisabled()
+    rows = launcher.table.rows.projects
+    assert [p.name for p in rows] == ["Here", "Gone"] and not rows[1].exists
     launcher.search.setText("gone")
-    assert launcher.table.topLevelItemCount() == 1 and launcher.current() is None
+    assert len(launcher.table.rows.projects) == 1 and launcher.current() is None
+    launcher.table.opened.emit(launcher.table.rows.projects[0])          # папки нет — не открывается
+    assert launcher.result() != Launcher.DialogCode.Accepted
     launcher.search.setText("")
-    item = launcher.table.topLevelItem(0)
-    launcher.table.itemDoubleClicked.emit(item, 0)
+    launcher.table.opened.emit(launcher.table.rows.projects[0])
     assert launcher.result() == Launcher.DialogCode.Accepted and launcher.chosen == str(here) and not launcher.fresh
+
+
+def test_starred_projects_stay_on_top(tmp_path):
+    """Её 10.12 «лаунчер как Equestria Unity»: звёздочка — проект в избранных, они сверху, и это помнится."""
+    store = tmp_path / "projects.json"
+    projects = ProjectList(store)
+    for name in ("Old", "New"):
+        (tmp_path / name).mkdir()
+        projects.touch(tmp_path / name)
+    launcher = Launcher(projects)
+    old = next(p for p in launcher.table.rows.projects if p.name == "Old")
+    launcher.table.starred.emit(old)
+    assert [p.name for p in launcher.table.rows.projects] == ["Old", "New"] and ProjectList(store).sorted()[0].starred
+    projects.touch(tmp_path / "Old")
+    assert ProjectList(store).sorted()[0].starred                # открыли снова — звёздочка осталась
+
+
+def test_new_project_page_makes_folder_with_template(tmp_path):
+    """«Новый проект»: шаблон карточкой, название и место; занятую папку не предлагает."""
+    launcher = Launcher(ProjectList(tmp_path / "projects.json"))
+    launcher.list.new_wanted.emit()
+    page = launcher.maker
+    assert launcher.pages.currentWidget() is page and launcher.nav["new"].isChecked()
+    page.place.setText(str(tmp_path))
+    (tmp_path / "Busy").mkdir()
+    (tmp_path / "Busy/file.txt").write_text("x")
+    page.name.setText("Busy")
+    assert not page.create.isEnabled()
+    page.name.setText("Pony Game")
+    page.cards["empty"].click()
+    page.create.click()
+    assert launcher.chosen == str(tmp_path / "Pony Game") and launcher.fresh == "empty" and (tmp_path / "Pony Game").is_dir()
+
+
+def test_templates_give_different_first_scenes():
+    from pg_editor.core import presets
+    from pg_editor.core.document import Document
+    doc = Document()
+    full, empty = (presets.starter(doc, t)["scene"] for t in ("3d", "empty"))
+    assert len(full) == 5 and len(empty) == 3
+
+
+def test_rows_say_when_project_was_opened():
+    from pg_editor.launcher.rows import ago
+    assert ago(1000, now=1030) == "только что" and ago(1000, now=1000 + 300) == "5 мин назад" and ago(0) == ""

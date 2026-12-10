@@ -107,8 +107,8 @@ class Workspace(QObject):
         if folder and self.can_discard():
             self.show_project(folder)
 
-    def make_project(self, folder, like_unity=False):
-        """Создать папки и первую сцену; существующие файлы не трогаем."""
+    def make_project(self, folder, like_unity=False, template="3d"):
+        """Создать папки и первую сцену (template — шаблон лаунчера: «3d» или «empty»); существующие файлы не трогаем."""
         try:
             folder = layout.prepare(folder) if like_unity else layout.content(folder)
             scene = Path(folder) / "Scenes" / "Main.pgscene"
@@ -116,7 +116,7 @@ class Workspace(QObject):
                 (Path(folder) / name).mkdir(exist_ok=True)
             if not scene.exists():
                 fresh = Document()
-                fresh.reset(presets.starter(fresh))
+                fresh.reset(presets.starter(fresh, template))
                 fresh.save(scene)
         except OSError as error:
             return self.error("file.save_failed", error)

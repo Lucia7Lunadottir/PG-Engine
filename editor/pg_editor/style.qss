@@ -90,3 +90,15 @@ QPushButton#reference:hover, QPushButton#reference:focus { border-color: @accent
 QToolButton#referenceFind { background: @mantle@; border: 1px solid @surface1@; border-left: none; border-radius: 0; border-top-right-radius: 3px; border-bottom-right-radius: 3px; padding: 3px 4px; min-height: 19px; }
 QToolButton#referenceFind:hover { background: @surface1@; }
 #card QDoubleSpinBox[axis="X"], #card QDoubleSpinBox[axis="Y"], #card QDoubleSpinBox[axis="Z"] { padding: 3px 2px 3px 4px; }
+/* лаунчер (launcher/): панель разделов слева, как в Equestria Unity */
+#launcherSide { background: @mantle@; border-right: 1px solid @crust@; }
+#launcherSide QPushButton#nav { background: transparent; border: none; border-radius: 8px; text-align: left; padding: 9px 14px; color: @subtext@; font-weight: 600; }
+#launcherSide QPushButton#nav:hover { background: @surface0@; color: @text@; }
+#launcherSide QPushButton#nav:checked { background: @accent%25@; color: @text@; }
+QPushButton#primary { background: @accent@; color: @on_accent@; border: none; border-radius: 8px; padding: 8px 18px; font-weight: 600; }
+QPushButton#primary:hover { background: @accent_hover@; }
+QPushButton#primary:disabled { background: @surface1@; color: @surface2@; }
+QPushButton#template { background: @surface0@; border: 2px solid transparent; border-radius: 12px; padding: 14px; text-align: left; }
+QPushButton#template:hover { background: @surface1@; }
+QPushButton#template:checked { border-color: @accent@; background: @accent%18@; }
+QLabel#launcherTitle { font-size: 20px; font-weight: 700; }

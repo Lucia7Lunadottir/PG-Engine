@@ -134,14 +134,15 @@ def find_or_create(doc, preset):
 ENVIRONMENT = ("sky", "fog", "post")
 
 
-def starter(doc):
+STARTER = (("camera", [0, 3, 8], [-15, 0, 0]), ("light", [3, 6, 2], [-50, 30, 0]), ("sky", [0, 0, 0], [0, 0, 0]),
+           ("plane", [0, 0, 0], [0, 0, 0]), ("pony", [0, 0.5, 0], [0, 0, 0]))
+TEMPLATES = {"3d": STARTER, "empty": STARTER[:3]}        # шаблоны нового проекта в лаунчере: 3D и пустой
+
+
+def starter(doc, template="3d"):
     """Сцена, с которой начинается новый проект."""
     data = {"scene": {}}
-    for order, (preset, pos, rot) in enumerate((("camera", [0, 3, 8], [-15, 0, 0]),
-                                                ("light", [3, 6, 2], [-50, 30, 0]),
-                                                ("sky", [0, 0, 0], [0, 0, 0]),
-                                                ("plane", [0, 0, 0], [0, 0, 0]),
-                                                ("pony", [0, 0.5, 0], [0, 0, 0]))):
+    for order, (preset, pos, rot) in enumerate(TEMPLATES.get(template, STARTER)):
         item = make(doc, preset)
         item["order"] = order
         item["components"]["Transform"].update(Position=pos, Rotation=rot)

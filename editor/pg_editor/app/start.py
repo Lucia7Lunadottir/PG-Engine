@@ -12,12 +12,12 @@ def _report(kind, error, trace):
     log.error(text)
 
 
-def _choose(argv):
+def _choose(argv, theme=None):
     """Проект из командной строки, а без него — из лаунчера. (папка, создать ли) или (None, False), если закрыли."""
     if len(argv) > 1:
         return argv[1], False
     from ..launcher.window import Launcher
-    launcher = Launcher()
+    launcher = Launcher(theme=theme)                # логотип в цвете темы, как заставка
     if launcher.exec() != Launcher.DialogCode.Accepted:
         return None, False
     return launcher.chosen, launcher.fresh
@@ -52,7 +52,7 @@ def run(argv):
     manager = EditorThemes(app, (kit.ROOT / "style.qss").read_text(encoding="utf-8"))      # тема персонажа, но фон не темнее Catppuccin Mocha
     app.setWindowIcon(app_icon(manager.theme))
     manager.on_change(lambda theme: app.setWindowIcon(app_icon(theme)))      # сменили тему персонажа — значок следом
-    project, fresh = _choose(argv)
+    project, fresh = _choose(argv, manager.theme)
     if project is None:
         return 0                        # лаунчер закрыли: редактор не нужен
     splash = Splash(manager.theme)        # цвета заставки — из темы редактора
@@ -63,7 +63,7 @@ def run(argv):
         splash.step(.05, "splash.build")
         trouble = engine_build.build(splash, .05, .6)
     window = _window(app, manager, splash)
-    (window.workspace.make_project(project, like_unity=True) if fresh else window.workspace.show_project(project))
+    (window.workspace.make_project(project, like_unity=True, template=fresh) if fresh else window.workspace.show_project(project))
     from ..panels.console.panel import log
     from .remote import Remote
     remote = Remote(window)

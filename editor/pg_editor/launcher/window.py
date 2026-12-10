@@ -1,122 +1,109 @@
-"""Лаунчер: окно со списком проектов перед редактором (её просьба 10.12: «устала перезапускать, потом открывать проект,
-искать его папку»). Двойной щелчок — открыть; «Новый проект» — создать; «Добавить» — проект с диска."""
-from datetime import datetime
+"""Лаунчер: окно перед редактором (её просьбы 10.12: «устала перезапускать, потом открывать проект, искать его папку»,
+«лаунчер как Equestria Unity», «жаль, что не очень красиво»). Слева — логотип в цвете темы и разделы, справа — страница:
+«Проекты» (launcher/pages.py, строки — launcher/rows.py) или «Новый проект» с шаблонами."""
 from pathlib import Path
 
-from PyQt6.QtCore import QUrl, Qt
+from PyQt6.QtCore import QSize, Qt, QUrl
 from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtWidgets import (QDialog, QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QMenu, QPushButton,
-                             QTreeWidget, QTreeWidgetItem, QVBoxLayout)
+from PyQt6.QtWidgets import QButtonGroup, QDialog, QHBoxLayout, QLabel, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 
-from ..kit import call, tr
+from ..kit import ROOT, call, tr
+from .pages import NewProjectPage, ProjectsPage
 from .projects import ProjectList
 
-PATH = Qt.ItemDataRole.UserRole
+PAGES = ("projects", "new")
 
 
 class Launcher(QDialog):
-    def __init__(self, projects=None):
+    def __init__(self, projects=None, theme=None):
         super().__init__()
         self.projects = projects or ProjectList()
-        self.chosen, self.fresh = None, False          # папка проекта; fresh — создать его
+        self.chosen, self.fresh = None, False          # папка проекта; fresh — шаблон нового проекта или False
         call(self.setWindowTitle, tr("launcher.title"))
-        self.resize(900, 560)
-        self.search, self.table = QLineEdit(), QTreeWidget()
-        self._layout()
-        self.fill()
+        self.resize(1040, 640)
+        self.list, self.maker, self.pages = ProjectsPage(self.projects), NewProjectPage(), QStackedWidget()
+        for page in (self.list, self.maker):
+            self.pages.addWidget(page)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(0)
+        row.addWidget(self._side(theme))
+        row.addWidget(self.pages, 1)
+        self.list.open_wanted.connect(self.open_project)
+        self.list.new_wanted.connect(lambda: self.show_page("new"))
+        self.maker.create_wanted.connect(lambda folder, template: self.open_project(folder, fresh=template))
+        self.show_page("projects")
 
-    def _layout(self):
-        page = QVBoxLayout(self)
-        page.setContentsMargins(24, 20, 24, 20)
-        page.setSpacing(14)
-        head = QHBoxLayout()
-        title = QLabel()
-        call(title.setText, tr("launcher.projects"))
-        title.setStyleSheet("font-size: 20px; font-weight: 600;")
-        head.addWidget(title)
-        head.addStretch()
-        for key, slot in (("launcher.add", self.add), ("launcher.new", self.new)):
+    @property
+    def table(self):
+        return self.list.view
+
+    @property
+    def search(self):
+        return self.list.search
+
+    def _side(self, theme):
+        side = QWidget()
+        side.setObjectName("launcherSide")
+        side.setFixedWidth(230)
+        column = QVBoxLayout(side)
+        column.setContentsMargins(14, 20, 14, 16)
+        column.setSpacing(4)
+        column.addLayout(self._logo(theme))
+        column.addSpacing(18)
+        self.nav, group = {}, QButtonGroup(self)
+        for name in PAGES:
             button = QPushButton()
-            call(button.setText, tr(key))
-            button.clicked.connect(slot)
-            head.addWidget(button)
-        page.addLayout(head)
-        call(self.search.setPlaceholderText, tr("launcher.search"))
-        self.search.textChanged.connect(lambda _text: self.fill())
-        page.addWidget(self.search)
-        self._table()
-        page.addWidget(self.table, 1)
-        bottom = QHBoxLayout()
-        bottom.addStretch()
-        self.open_button = QPushButton()
-        call(self.open_button.setText, tr("launcher.open"))
-        self.open_button.setDefault(True)
-        self.open_button.clicked.connect(lambda: self.open_project(self.current()))
-        bottom.addWidget(self.open_button)
-        page.addLayout(bottom)
+            button.setObjectName("nav")
+            button.setCheckable(True)
+            call(button.setText, tr(f"launcher.nav_{name}"))
+            button.clicked.connect(lambda _=False, n=name: self.show_page(n))
+            group.addButton(button)
+            column.addWidget(button)
+            self.nav[name] = button
+        column.addStretch()
+        docs = QPushButton()
+        docs.setObjectName("nav")
+        call(docs.setText, tr("launcher.docs"))
+        docs.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(ROOT.parents[1] / "docs" / "GUIDE.md"))))
+        column.addWidget(docs)
+        return side
 
-    def _table(self):
-        table = self.table
-        table.setRootIsDecorated(False)
-        table.setColumnCount(3)
-        table.setHeaderLabels([str(tr(k)) for k in ("launcher.name", "launcher.folder", "launcher.opened")])
-        table.header().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        table.customContextMenuRequested.connect(self._menu)
-        table.itemDoubleClicked.connect(lambda item, _column: self.open_project(item.data(0, PATH)))
-        table.currentItemChanged.connect(lambda *_: self.open_button.setEnabled(self.current() is not None))
+    @staticmethod
+    def _logo(theme):
+        """Значок редактора в цвете темы (как заставка и значок окна) и название."""
+        row, picture, name = QHBoxLayout(), QLabel(), QLabel("PG Engine")
+        row.setSpacing(10)
+        if theme is not None:
+            from ..app.splash import app_icon
+            picture.setPixmap(app_icon(theme).pixmap(QSize(40, 40)))
+        name.setStyleSheet("font-size: 17px; font-weight: 700;")
+        row.addWidget(picture)
+        row.addWidget(name, 1)
+        return row
+
+    def show_page(self, name):
+        self.pages.setCurrentIndex(PAGES.index(name))
+        self.nav[name].setChecked(True)
 
     def fill(self):
-        self.table.clear()
-        words = self.search.text().strip().lower()
-        for project in self.projects.sorted():
-            if words and words not in str(project.path).lower():
-                continue
-            when = datetime.fromtimestamp(project.opened).strftime("%d.%m.%Y %H:%M") if project.opened else ""
-            item = QTreeWidgetItem([project.name, str(project.path), when if project.exists else str(tr("launcher.missing"))])
-            item.setData(0, PATH, str(project.path))
-            item.setDisabled(not project.exists)
-            self.table.addTopLevelItem(item)
-        for column in (0, 2):
-            self.table.resizeColumnToContents(column)
-        first = self.table.topLevelItem(0)
-        if first is not None:
-            self.table.setCurrentItem(first)
-        self.open_button.setEnabled(self.current() is not None)
+        self.list.fill()
 
     def current(self):
-        item = self.table.currentItem()
-        return item.data(0, PATH) if item is not None and not item.isDisabled() else None
+        project = self.list.view.current()
+        return str(project.path) if project is not None and project.exists else None
 
     def open_project(self, folder, fresh=False):
         if not folder or not Path(folder).is_dir() and not fresh:
             return
+        if fresh:
+            Path(folder).mkdir(parents=True, exist_ok=True)
         self.chosen, self.fresh = str(folder), fresh
         self.projects.touch(folder)
         self.accept()
 
-    def add(self):
-        folder = QFileDialog.getExistingDirectory(self, str(tr("launcher.add")))
-        if folder:
-            self.open_project(folder)
-
-    def new(self):
-        parent = QFileDialog.getExistingDirectory(self, str(tr("launcher.new_where")))
-        if not parent:
-            return
-        name, ok = QInputDialog.getText(self, str(tr("launcher.new")), str(tr("launcher.new_name")), text="My Game")
-        if ok and name.strip():
-            folder = Path(parent) / name.strip()
-            folder.mkdir(parents=True, exist_ok=True)
-            self.open_project(folder, fresh=True)
-
-    def _menu(self, at):
-        item = self.table.itemAt(at)
-        if item is None:
-            return
-        path, menu = item.data(0, PATH), QMenu(self)
-        for key, action in (("launcher.open", lambda: self.open_project(path)),
-                            ("launcher.show", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(path))),
-                            ("launcher.forget", lambda: (self.projects.remove(path), self.fill()))):
-            menu.addAction(str(tr(key))).triggered.connect(lambda _=False, a=action: a())
-        menu.exec(self.table.viewport().mapToGlobal(at))
+    def keyPressEvent(self, event):
+        """Enter — открыть выбранный проект, как двойной щелчок."""
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.pages.currentWidget() is self.list and self.current():
+            return self.open_project(self.current())
+        super().keyPressEvent(event)
