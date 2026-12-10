@@ -1,7 +1,7 @@
 """Вкладка «Сцена»: полоса инструментов, их настройки и само окно сцены."""
 from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QAction, QActionGroup, QKeySequence
-from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
 from ..core.schema import Field
 from ..kit import call, live_i18n, tr
@@ -17,6 +17,21 @@ from .viewport import Viewport
 DRAW_MODES = ("Shaded", "Wireframe", "ShadedWireframe", "NoShadows")     # имена — как в движке (SceneDraw)
 SNAP_STEP = Field("step", "float", .5, min=.01, max=100)
 ICON = QSize(20, 20)
+
+
+def _scrolling(row):
+    """Строка инструментов в полосе с прокруткой вбок: иначе «Сцену» нельзя было сделать уже всей строки (её 10.12:
+    «ширина не меняется у SceneView» — после кнопок времени строка требовала 1491 точку)."""
+    inside, area = QWidget(), QScrollArea()
+    inside.setLayout(row)
+    area.setWidget(inside)
+    area.setWidgetResizable(True)
+    area.setFrameShape(QScrollArea.Shape.NoFrame)
+    area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+    area.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+    area.setFixedHeight(inside.sizeHint().height() + area.horizontalScrollBar().sizeHint().height())
+    return area
 
 
 class ScenePage(QWidget):
@@ -39,7 +54,7 @@ class ScenePage(QWidget):
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
-        column.addLayout(options)
+        column.addWidget(_scrolling(options))
         column.addLayout(body, 1)
         self.use("move")
 

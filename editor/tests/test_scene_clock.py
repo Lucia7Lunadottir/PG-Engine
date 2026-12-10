@@ -50,3 +50,11 @@ def test_pause_and_restart_go_to_engine_and_pause_survives_restart_of_engine():
     clock.restart()
     engine.ready.emit("vulkan")
     assert engine.sent == [{"type": "scene_time", "paused": True}, {"type": "scene_time", "restart": True}, {"type": "scene_time", "paused": True}]
+
+
+def test_scene_page_can_be_narrow(win):
+    """Её 10.12: «ширина не меняется у SceneView» — строка инструментов не держит ширину «Сцены»: прокручивается вбок."""
+    page = win.scene_page
+    assert page.minimumSizeHint().width() < 500, page.minimumSizeHint().width()
+    page.resize(420, 400)
+    assert page.width() <= 430
