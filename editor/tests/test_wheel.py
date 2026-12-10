@@ -30,3 +30,18 @@ def test_wheel_changes_a_number_only_after_a_click_in_it():
     if editor.box.hasFocus():                                      # без окна на экране фокус может не дойти
         wheel(editor.box, -1)
         assert edits and abs(edits[-1] - .1) < 1e-6
+
+
+def test_light_temperature_shows_its_colours():
+    """Её просьба 10.12: у температуры света — полоса цветов под ползунком и образец цвета, как он светит сейчас."""
+    from pg_editor.core import kelvin, schema
+    field = next(f for f in schema.COMPONENTS["Light"] if f.name == "Temperature")
+    editor = EDITORS["float"](field)
+    assert field.ramp == "kelvin" and "qlineargradient" in editor.slider.styleSheet()
+    editor.set_value(2700)
+    warm = editor.swatch.styleSheet()
+    editor.set_value(12000)
+    assert kelvin.hex_color(2700) in warm and kelvin.hex_color(12000) in editor.swatch.styleSheet()
+    assert kelvin.hex_color(1000)[1:3] == "ff" and kelvin.hex_color(20000)[-2:] == "ff"     # красный — тёплый край, синий — холодный
+    plain = EDITORS["float"](Field("Damping", "float", .2, min=0, max=1))
+    assert plain.swatch is None and not plain.slider.styleSheet()

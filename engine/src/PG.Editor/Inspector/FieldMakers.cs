@@ -27,6 +27,7 @@ internal sealed class NumberMaker : IFieldMaker
             return whole;
         }
         var number = range ? (BaseField<float>)new Slider(label, f.Min, f.Max) { showInputField = true } : new FloatField(label);
+        if (f.Ramp.Length > 0) number.AddToClassList($"pg-ramp-{f.Ramp}");        // под ползунком — полоса цветов (температура света)
         number.Bind(slot);
         return number;
     }

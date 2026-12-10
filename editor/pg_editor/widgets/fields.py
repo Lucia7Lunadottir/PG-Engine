@@ -5,7 +5,7 @@
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QWidget
 
-from ..core import schema
+from ..core import kelvin, schema
 from .bone_fields import BoneEditor, BonesEditor
 from .color import ColorButton
 from .event_field import EventEditor
@@ -61,13 +61,32 @@ class FloatEditor(FieldEditor):
             self.slider.setRange(0, SLIDER_STEPS)
             self.slider.valueChanged.connect(lambda v: self.box.setValue(self.box.kind(self.field.min + (self.field.max - self.field.min) * v / SLIDER_STEPS)))
             self.row.addWidget(self.slider, 2)
+        self.swatch = self._ramp()
         self.row.addWidget(self.box, 1)
+
+    def _ramp(self):
+        """Температура света: под ползунком — какого цвета свет при каждом значении, рядом — цвет сейчас (её просьба 10.12)."""
+        if self.field.ramp != "kelvin" or not self.slider:
+            return None
+        self.slider.setStyleSheet(
+            f"QSlider::groove:horizontal {{ height: 10px; border-radius: 5px; background: {kelvin.gradient(self.field.min, self.field.max)}; }}"
+            "QSlider::handle:horizontal { width: 12px; margin: -4px 0; border-radius: 6px; background: #f4f4f4; border: 1px solid #333; }")
+        swatch = QLabel()
+        swatch.setFixedSize(22, 18)
+        self.row.addWidget(swatch)
+        return swatch
+
+    def _show_swatch(self, value):
+        if self.swatch is not None:
+            self.swatch.setStyleSheet(f"background: {kelvin.hex_color(value)}; border: 1px solid #333; border-radius: 4px;")
+            self.swatch.setToolTip(f"{round(value)} K")
 
     def _changed(self, value):
         self._place_slider(value)
         self.edited.emit(value)
 
     def _place_slider(self, value):
+        self._show_swatch(value)
         if self.slider:
             self.slider.blockSignals(True)
             self.slider.setValue(round((value - self.field.min) / ((self.field.max - self.field.min) or 1) * SLIDER_STEPS))

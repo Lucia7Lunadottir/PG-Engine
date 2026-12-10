@@ -229,7 +229,8 @@ class FloatSlider(Kind):
         if made.editor is None or (made.editor.field.min, made.editor.field.max) != (low, high):
             if made.editor is not None:
                 made.editor.deleteLater()
-            made.editor = EDITORS["float"](Field("value", "float", low, min=low, max=high, slider=True))
+            ramp = next((c[len("pg-ramp-"):] for c in node.get("c", ()) if c.startswith("pg-ramp-")), "")
+            made.editor = EDITORS["float"](Field("value", "float", low, min=low, max=high, slider=True, ramp=ramp))
             made.editor.edited.connect(lambda value: made.tell("set", value=f"{value:g}"))
             made.widget.layout().addWidget(made.editor)
         if not any(c.hasFocus() or getattr(c, "isSliderDown", lambda: False)() for c in made.editor.findChildren(QWidget)):

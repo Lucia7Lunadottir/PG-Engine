@@ -58,7 +58,7 @@ def _reshape(node):
     if classes & {"unity-vector3-field", "unity-vector2-field"}:
         children = _vector(node, children)
     elif "unity-slider" in classes:
-        children = _slider(children)
+        children = _slider(children, classes)
     elif own := next((OWN_EDITORS[c] for c in classes if c in OWN_EDITORS), None):
         # поле числа и цвета — редактором старых «Свойств»; образец цвета движка не нужен: он есть у редактора
         children = [{**c, "c": [*c.get("c", ()), f"pg-{own}"]} if c["t"] == "input" else c for c in children
@@ -86,12 +86,13 @@ def _vector(node, children):
     return label + [field]
 
 
-def _slider(children):
-    """Число с ползунком: один редактор старых «Свойств» вместо ползунка движка и поля рядом."""
+def _slider(children, classes=()):
+    """Число с ползунком: один редактор старых «Свойств» вместо ползунка движка и поля рядом. pg-ramp-… — полоса цветов под ним."""
     line = next((c for c in children if "pg-range" in c.get("c", ())), None)
     if line is None:
         return children
-    return [c for c in children if c["t"] == "p"][:1] + [{**line, "c": [*line.get("c", ()), "pg-slider-float"]}]
+    ramps = [c for c in classes if c.startswith("pg-ramp-")]
+    return [c for c in children if c["t"] == "p"][:1] + [{**line, "c": [*line.get("c", ()), "pg-slider-float", *ramps]}]
 
 
 def _card(fold, head):
