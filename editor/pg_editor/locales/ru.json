@@ -1217,5 +1217,6 @@
  "anim.kind_BoneRotation": "Поворот",
  "anim.kind_BonePosition": "Место",
  "anim.kind_BoneScale": "Размер",
- "anim.read_only_unity": "Клип из Unity: его можно смотреть. Чтобы править, нажми «Править» наверху — рядом появится свой клип .pganim."
+ "anim.read_only_unity": "Клип из Unity: его можно смотреть. Чтобы править, нажми «Править» наверху — рядом появится свой клип .pganim.",
+ "hierarchy.skeleton": "Скелет"
 }

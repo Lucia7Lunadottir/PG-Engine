@@ -312,6 +312,35 @@ public sealed class AnimationTests
         Assert.True((Vector3.Transform(Vector3.UnitY, mixed[1]) - Vector3.Transform(Vector3.UnitY, b[1])).Length() < 1e-3f);
     }
 
+    /// <summary>
+    /// Гизмо в «Сцене» повернуло кость на 30° вокруг оси мира — записанный Turn даёт ровно такой поворот кости в мире, и это же
+    /// с моделью, которая стоит повёрнутой и в другом месте сцены. Сдвиг — так же, в осях родителя.
+    /// </summary>
+    [Fact]
+    public void GizmoTurnAndMoveBecomeKeysThatMatchTheScene()
+    {
+        var rig = MakeRig();
+        var place = Matrix4x4.CreateFromYawPitchRoll(.7f, .2f, 0) * Matrix4x4.CreateTranslation(5, 0, -3);
+        Clip With(Vector3 turn, Vector3 move)
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(System.FormattableString.Invariant(
+                $$"""{"length": 1, "tracks": [{"kind": "Turn", "target": "Tip", "keys": [[0, [{{turn.X}}, {{turn.Y}}, {{turn.Z}}]]]}, {"kind": "Place", "target": "Tip", "keys": [[0, [{{move.X}}, {{move.Y}}, {{move.Z}}]]]}]}"""));
+            return PgClip.Read("x", json.RootElement);
+        }
+        var start = new Vector3(10, -20, 5);
+        var tip = rig.Look(With(start, Vector3.Zero), 0, place)[2];
+        var axis = Vector3.Normalize(new Vector3(.3f, 1, -.2f));
+        var turn = BoneHandles.Rotated(tip, start, axis, 30);
+        var after = rig.Look(With(turn, Vector3.Zero), 0, place)[2];
+        Matrix4x4.Decompose(tip.World, out _, out var q0, out _);
+        Matrix4x4.Decompose(after.World, out _, out var q1, out _);
+        Assert.True(MathF.Abs(Quaternion.Dot(Quaternion.CreateFromAxisAngle(axis, 30 * MathF.PI / 180) * q0, q1)) > .9999f);
+        var shift = new Vector3(.5f, -.25f, 1);
+        var move = BoneHandles.Moved(tip, Vector3.Zero, shift);
+        var moved = rig.Look(With(start, move), 0, place)[2];
+        Assert.True(Vector3.Distance(moved.World.Translation, tip.World.Translation + shift) < 1e-3f);
+    }
+
     [Fact]
     public void ClipOfOtherSkeletonDoesNotMatch() =>
         Assert.Equal(0, MakeRig().Matches(new Clip("x", 1, true, [new("Dragon/Wing") { Rotations = [Quaternion.Identity] }])));

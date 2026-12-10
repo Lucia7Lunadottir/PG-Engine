@@ -1217,5 +1217,6 @@
  "anim.kind_BoneRotation": "Rotation",
  "anim.kind_BonePosition": "Position",
  "anim.kind_BoneScale": "Scale",
- "anim.read_only_unity": "A Unity clip: you can watch it. To change it, press Edit at the top — your own .pganim clip appears next to it."
+ "anim.read_only_unity": "A Unity clip: you can watch it. To change it, press Edit at the top — your own .pganim clip appears next to it.",
+ "hierarchy.skeleton": "Skeleton"
 }

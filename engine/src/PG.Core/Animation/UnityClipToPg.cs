@@ -127,6 +127,13 @@ public static class Angles
         return new Vector3(Wrap(best.X), Wrap(best.Y), Wrap(best.Z));
     }
 
+    /// <summary>Поворот по углам .pganim (как Turn у <see cref="PgClip"/>).</summary>
+    public static Quaternion ToQuaternion(Vector3 degrees)
+    {
+        var r = degrees * (MathF.PI / 180f);
+        return Quaternion.CreateFromYawPitchRoll(r.Y, r.X, r.Z);
+    }
+
     /// <summary>В пределы −180…180.</summary>
     private static float Wrap(float a) => a - 360f * MathF.Round(a / 360f);
 

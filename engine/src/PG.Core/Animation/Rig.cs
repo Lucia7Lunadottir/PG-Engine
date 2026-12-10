@@ -10,7 +10,7 @@ public sealed record RigNode(string Name, int Parent, Vector3 Position, Quaterni
 public readonly record struct RigBone(int Node, Matrix4x4 Bind);
 
 /// <summary>Скелет. Узлы идут так, что родитель всегда раньше ребёнка.</summary>
-public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bones, Matrix4x4 adjust)
+public sealed partial class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bones, Matrix4x4 adjust)
 {
     // так Blender поворачивает скелет, сохраняя FBX
     private static readonly Quaternion BlenderUp = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2);
@@ -148,7 +148,8 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
     private Local[] RestLocals() =>
         nodes.Select(n => new Local { Position = n.Position, Rotation = n.Rotation, Scale = n.Scale }).ToArray();
 
-    private void Solve(Local[] locals, Span<Matrix4x4> result, Action<BonePose>? correct = null)
+    /// <summary>Где каждый узел в пространстве модели (с поправкой модели adjust).</summary>
+    private Matrix4x4[] Worlds(Local[] locals)
     {
         var world = new Matrix4x4[nodes.Count];
         for (int i = 0; i < world.Length; i++)
@@ -157,6 +158,12 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
                       * Matrix4x4.CreateTranslation(locals[i].Position);
             world[i] = local * (nodes[i].Parent < 0 ? adjust : world[nodes[i].Parent]);
         }
+        return world;
+    }
+
+    private void Solve(Local[] locals, Span<Matrix4x4> result, Action<BonePose>? correct = null)
+    {
+        var world = Worlds(locals);
         correct?.Invoke(new BonePose(nodes, FindOrChain, world) { Kind = Kind });
         for (int i = 0; i < bones.Count; i++) result[i] = bones[i].Bind * world[bones[i].Node];
     }

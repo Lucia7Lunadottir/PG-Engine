@@ -38,6 +38,11 @@ class SelectTool(Tool):
         self.ctx.doc.select("scene", self.kept + [i for i in inside if i not in self.kept])
 
     def _click(self, pos):
+        if (skeleton := self.ctx.skeleton) is not None and skeleton.shown_for(self.ctx.doc.selection["scene"]):
+            bone = skeleton.pick(self.ctx.projector(), pos)          # кости выделенной модели — раньше объектов, как в Unity
+            skeleton.choose(bone)
+            if bone:
+                return
         hit = self.ctx.pick(pos)
         chosen = list(self.kept)
         if hit in chosen:

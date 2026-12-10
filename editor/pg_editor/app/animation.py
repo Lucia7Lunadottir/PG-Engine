@@ -94,16 +94,24 @@ class AnimationActions(QObject):
         key = anim_fields.to_key(value, field)
         if not (target and item and key is not None):
             return self.window_says("anim.no_field")
-        if not self.panel.own:
-            idle = item["components"].get("Animator", {}).get("Idle", "")
-            if idle.endswith(ac.SUFFIX):
-                self.panel.open(idle)
-            else:
-                self.new()
-        if self.panel.own:
+        if self.own_clip(item):
             self.panel.edit.set_value(target, self.panel.time, key)
             self.panel.target = target
             self.panel.refresh()
+
+    def own_clip(self, item, bones=False):
+        """Свой клип, куда пишется ключ: открытый в окне; нет — .pganim из Idle объекта или новый.
+        bones — ключ кости из «Сцены»: открыт .anim — не подменять его молча, а подсказать «Править»."""
+        if self.panel.own:
+            return self.panel.own
+        if bones and self.panel.clip.lower().endswith(".anim"):
+            return self.window_says("anim.read_only_unity")
+        idle = item["components"].get("Animator", {}).get("Idle", "")
+        if idle.endswith(ac.SUFFIX):
+            self.panel.open(idle)
+        else:
+            self.new()
+        return self.panel.own
 
     @staticmethod
     def window_says(key):

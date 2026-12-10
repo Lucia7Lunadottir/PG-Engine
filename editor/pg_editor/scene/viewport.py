@@ -193,6 +193,8 @@ class Viewport(QWidget):
         rails.paint(p, projector, self.doc, hidden)
         if self.gizmos.shows("names"):
             self._name(p, projector)
+        if (skeleton := self.context.skeleton) is not None and skeleton.shown_for(self.doc.selection["scene"]):
+            skeleton.paint(p, projector)            # кости выделенной модели: щелчок выбирает, гизмо крутит
         self.tool.paint(p)
         if self.gizmos.shows("axes"):
             self.cube.paint(p, self.width())

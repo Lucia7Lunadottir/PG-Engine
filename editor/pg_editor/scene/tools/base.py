@@ -45,6 +45,7 @@ class ToolContext:
     gizmos: GizmoOptions                    # что показано поверх сцены
     snap: Snap = field(default_factory=Snap)
     space_name: str = "global"
+    skeleton: object = None                 # кости выделенной модели (scene/skeleton.py): их тоже выбирают и крутят
 
     @property
     def space(self):
@@ -53,6 +54,11 @@ class ToolContext:
     @property
     def scene(self):
         return self.doc.data["scene"]
+
+    def bone(self):
+        """Выбранная кость выделенной модели — тогда гизмо крутит её, а не объект. None — нет."""
+        s = self.skeleton
+        return s if s is not None and s.bone and s.entity in self.doc.selection["scene"] and s.at(s.bone) is not None else None
 
     def projector(self):
         return Projector(self.camera, *self.size())

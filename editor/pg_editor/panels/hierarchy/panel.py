@@ -12,6 +12,7 @@ from ...kit import call, qt, tr
 from ...widgets.create_menu import fill_create_menu
 from ...widgets.component_icons import entity_icon
 from ...widgets.icons import on_theme, set_icon
+from .bones import BONE, BoneBranch
 
 ID = Qt.ItemDataRole.UserRole
 OFF = Qt.ItemDataRole.UserRole + 1          # объект не работает (выключен сам или его родитель)
@@ -112,10 +113,11 @@ class HierarchyPanel(QWidget):
     command = pyqtSignal(object)
     focus_requested = pyqtSignal()
     prefab_requested = pyqtSignal()
+    bone_chosen = pyqtSignal(str)               # кость в ветке «Скелет»; "" — выбрали объект
 
     def __init__(self, doc):
         super().__init__()
-        self.doc, self.busy, self.items, self.closed = doc, False, {}, set()
+        self.doc, self.busy, self.items, self.closed, self.bones = doc, False, {}, set(), BoneBranch()
         self.tree, self.search = EntityTree(), QLineEdit()
         self._layout()
         self.search.textChanged.connect(self._filter)
@@ -162,6 +164,7 @@ class HierarchyPanel(QWidget):
         self.busy, self.shape = True, self._shape()
         self.closed = {i for i, item in self.items.items() if item.childCount() and not item.isExpanded()}
         scroll = self.tree.verticalScrollBar().value()
+        self.bones.remember()
         self.tree.clear()
         ordered = self.doc.ordered("scene")
         scene = self.doc.data["scene"]
@@ -170,6 +173,7 @@ class HierarchyPanel(QWidget):
             self.items.get(entity["parent"], self.tree.invisibleRootItem()).addChild(self.items[item_id])
         for item_id, item in self.items.items():
             item.setExpanded(item_id not in self.closed)
+        self.bones.attach(self.items)
         self._filter(self.search.text())
         self.tree.verticalScrollBar().setValue(scroll)
         self.busy = False
@@ -214,8 +218,16 @@ class HierarchyPanel(QWidget):
         for item_id in self.doc.selection["scene"]:
             if item_id in self.items:
                 self.items[item_id].setSelected(True)
+        self.bones.select()
         self.busy = False
         self._reveal()
+
+    def show_bones(self, entity, bones, chosen):
+        """Скелет выделенной модели (от движка). Дерево перестраивается, только если сменились кости, а не их поза."""
+        names = [(b["name"], b.get("parent")) for b in bones]
+        same = (entity, names) == (self.bones.entity, [(b["name"], b.get("parent")) for b in self.bones.bones])
+        self.bones.show(entity, bones, chosen)
+        self.rebuild() if not same else self._show_selection()
 
     def _reveal(self):
         """Выделили в сцене — в дереве раскрыть папки и прокрутить к объекту."""
@@ -250,8 +262,12 @@ class HierarchyPanel(QWidget):
     def _picked(self):
         if not self.busy:
             self.busy = True
-            self.doc.select("scene", [i.data(0, ID) for i in self.tree.selectedItems()])
+            chosen = self.tree.selectedItems()
+            bone = next((i.data(0, BONE) for i in chosen if i.data(0, BONE)), "")
+            ids = [self.bones.entity] if bone else [i.data(0, ID) for i in chosen if i.data(0, ID)]
+            self.doc.select("scene", ids)
             self.busy = False
+            self.bone_chosen.emit(bone)
 
     def _renamed(self, item):
         if not self.busy:

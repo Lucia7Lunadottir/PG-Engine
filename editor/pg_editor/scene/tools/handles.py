@@ -67,8 +67,16 @@ class HandleTool(Tool):
     def began(self):
         """Перетаскивание началось: запомнить, что нужно."""
 
+    BONE_KIND = None                # что гизмо делает с костью: "Turn" — вращать, "Place" — двигать; None — с костями не работает
+
+    def bone_change(self, start, now):
+        """Что сделали с костью: {"axis", "angle"} или {"shift"}; None — ничего."""
+        return None
+
     # --- общее ---
     def pivot(self):
+        if (bone := self._bone()) is not None:
+            return bone.at(bone.bone)
         ids = self.ids()
         return tf.origin(self.ctx.scene, ids[-1]) if ids else None
 
@@ -76,8 +84,13 @@ class HandleTool(Tool):
         return scene_ops.movable(self.ctx.doc, [i for i in self.ctx.doc.selection["scene"] if i in self.ctx.scene])
 
     def directions(self):
-        """Куда смотрят оси x, y, z у ручек."""
+        """Куда смотрят оси x, y, z у ручек. У кости — её оси (Local) или оси мира."""
+        if (bone := self._bone()) is not None:
+            return bone.axes(bone.bone) if self.ctx.space_name == "local" else {"x": QVector3D(1, 0, 0), "y": QVector3D(0, 1, 0), "z": QVector3D(0, 0, 1)}
         return self.ctx.space.axes(self.ctx.scene, self.ids()[-1])
+
+    def _bone(self):
+        return self.ctx.bone() if self.BONE_KIND else None
 
     def length(self):
         return max(.3, (self.pivot() - self.ctx.camera.position()).length() * .14)
@@ -96,6 +109,9 @@ class HandleTool(Tool):
             return self.selector.press(pos, additive)
         self.drag = handle
         self.start, self.merge = pos, (self.name, next(_gesture))
+        if (bone := self._bone()) is not None:          # кость: ключ запишет окно «Анимация», объект стоит
+            self.before, self.center, self.reach, self.axes = {}, self.pivot(), self.length(), self.directions()
+            return bone.begin(self.BONE_KIND)
         self.before = {i: self.ctx.scene[i] for i in self.ids()}
         self.center, self.reach = self.pivot(), self.length()
         self.axes = self.directions()           # запоминаем: при вращении свои оси поедут вместе с объектом
@@ -104,6 +120,10 @@ class HandleTool(Tool):
     def move(self, pos):
         if self.drag is None:
             return self.selector.move(pos)
+        if (bone := self._bone()) is not None:
+            if (change := self.bone_change(self.start, pos)) is not None:
+                bone.drag(self.BONE_KIND, change)
+            return
         changes = {i: self.changed(item, self.start, pos) for i, item in self.before.items() if i in self.ctx.scene}
         self.ctx.doc.edit("edit.move", "scene", {i: v for i, v in changes.items() if v}, self.merge)
 
@@ -144,6 +164,17 @@ class HandleTool(Tool):
 class MoveTool(HandleTool):
     name, shortcut = "move", "W"
     GAP = .25
+    BONE_KIND = "Place"
+
+    def bone_change(self, start, now):
+        """Сдвиг кости в мире: вдоль стрелки или по плоскости (белый крестик у кости не работает — непонятно, куда)."""
+        if self.drag.name in PLANES:
+            shift = slide(self.ctx.projector(), self.center, self.axes[PLANES[self.drag.name]], start, now)
+            return {"shift": [shift.x(), shift.y(), shift.z()]} if shift is not None else None
+        if self.drag.name not in self.axes:
+            return None
+        shift = self.axes[self.drag.name] * (self.along(start, now) * self.reach * (1 - self.GAP))
+        return {"shift": [shift.x(), shift.y(), shift.z()]}
 
     def handles(self):
         result = [*self.axis_handles(self.directions(), self.GAP), *self.squares()]
@@ -183,6 +214,23 @@ class MoveTool(HandleTool):
 
 class RotateTool(HandleTool):
     name, shortcut = "rotate", "E"
+    BONE_KIND = "Turn"
+
+    def bone_change(self, start, now):
+        if (angle := self._angle(start, now)) is None:
+            return None
+        axis = self.axes[self.drag.name]
+        return {"axis": [axis.x(), axis.y(), axis.z()], "angle": angle}
+
+    def _angle(self, start, now):
+        """На сколько градусов повернули вокруг оси ручки (с магнитом), None — центр за камерой."""
+        hub = self.ctx.projector().point(self.center)
+        if hub is None:
+            return None
+        angle = math.degrees(_angle(hub, now) - _angle(hub, start))
+        if QVector3D.dotProduct(self.axes[self.drag.name], self.ctx.camera.position() - self.center) < 0:
+            angle = -angle                      # на ось смотрим сзади
+        return self.ctx.space.angle(self.ctx.snap, (angle + 180) % 360 - 180)
 
     def handles(self):
         x, y, z = self.directions().values()
@@ -191,15 +239,9 @@ class RotateTool(HandleTool):
                 for n, plane in (("x", (y, z)), ("y", (z, x)), ("z", (x, y)))]
 
     def changed(self, item, start, now):
-        hub = self.ctx.projector().point(self.center)
-        if hub is None:
+        if (turn := self._angle(start, now)) is None:
             return None
-        angle = math.degrees(_angle(hub, now) - _angle(hub, start))
-        axis = self.axes[self.drag.name]
-        if QVector3D.dotProduct(axis, self.ctx.camera.position() - self.center) < 0:
-            angle = -angle                      # на ось смотрим сзади
-        turn = self.ctx.space.angle(self.ctx.snap, (angle + 180) % 360 - 180)
-        return tf.rotated(self.ctx.scene, item, QQuaternion.fromAxisAndAngle(axis, turn))
+        return tf.rotated(self.ctx.scene, item, QQuaternion.fromAxisAndAngle(self.axes[self.drag.name], turn))
 
 
 def _angle(center, p):

@@ -12,6 +12,7 @@ from .animator import AnimatorActions
 from .animation import AnimationActions
 from .assets import AssetActions
 from .baking import BakeActions, NavBakeActions
+from .bone_actions import BoneActions
 from .build import BuildActions
 from .code_editor import find_component, open_script
 from .controls import ControlsActions
@@ -68,7 +69,7 @@ class MainWindow(QMainWindow):
         self.play = PlayController(self.doc, self.workspace, self.game_view, preview=self.engine)
         self.clips = AnimationActions(self.doc, self.workspace, self.animation, self.viewport, self.engine)
         FieldKeys(self.inspector).wanted.connect(self.clips.key_field)
-        self.animators = AnimatorActions(self)
+        self.animators, self.bones = AnimatorActions(self), BoneActions(self)
         self.shaders = ShaderActions(self.doc, self.workspace, self.shader_page, lambda: self.tabs.setCurrentWidget(self.shader_page))
         self.effects = VfxActions(self.doc, self.workspace, self.vfx_page, lambda: self.tabs.setCurrentWidget(self.vfx_page))
         self.sound, self.languages = SoundActions(self), TextActions(self)
@@ -102,10 +103,9 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(self.tabs)
 
     def _build_docks(self):
-        self.hierarchy, self.inspector = HierarchyPanel(self.doc), InspectorPanel(self.doc)
-        self.properties = QStackedWidget()          # «Свойства» объекта или элемента страницы
-        self.properties.addWidget(self.inspector)
-        self.properties.addWidget(self.ui_page.pages.styles)
+        self.hierarchy, self.inspector, self.properties = HierarchyPanel(self.doc), InspectorPanel(self.doc), QStackedWidget()     # «Свойства» объекта или страницы
+        for page in (self.inspector, self.ui_page.pages.styles):
+            self.properties.addWidget(page)
         self.files, self.console, self.animation, self.profiler, self.docks = ProjectPanel(), ConsolePanel(), AnimationPanel(self.doc), ProfilerPanel(), {}
         self.mixer, self.texts = MixerPanel(self.doc), TextsPanel(self.doc)
         for name, widget, area in (("hierarchy", self.hierarchy, LEFT), ("inspector", self.properties, RIGHT),

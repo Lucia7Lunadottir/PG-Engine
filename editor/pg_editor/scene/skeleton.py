@@ -1,0 +1,112 @@
+"""Кости выделенной модели в «Сцене», как в Unity (её 10.12: «как в Unity: кость в сцене»).
+
+Где каждая кость и куда смотрят её оси — от движка (сообщение skeleton), в позе клипа окна «Анимация». Здесь только то, что
+видно и что выбрано: рисует кости точками и линиями, находит кость под мышью, помнит выбранную. Гизмо (tools/handles.py)
+крутит и двигает выбранную кость через began и dragged; ключи из этого делает app/bone_actions.py."""
+import itertools
+
+from PyQt6.QtCore import QObject, QPointF, pyqtSignal
+from PyQt6.QtGui import QPen, QVector3D
+
+from ..kit import qt
+
+PICK = 9                                # пикселей до кости, чтобы щелчок её выбрал
+_gesture = itertools.count(1)
+
+
+class Skeleton(QObject):
+    changed = pyqtSignal()              # пришли кости или выбрали другую
+    began = pyqtSignal(str)             # гизмо начали тянуть: "Turn" или "Place"
+    dragged = pyqtSignal(str, dict, str)    # вид, что сделали (axis и angle или shift), номер жеста
+
+    def __init__(self):
+        super().__init__()
+        self.entity, self.bones, self.bone, self.gesture = None, [], None, ""
+        self.wanted = lambda: True          # показывать ли сейчас (app/bone_actions.py: пока открыто окно «Анимация»)
+
+    def shown_for(self, selection):
+        """Рисовать и ловить щелчки: кости выделенной модели, когда они нужны."""
+        return self.entity in selection and bool(self.bones) and self.wanted()
+
+    # --- данные -------------------------------------------------------------------------
+    def show(self, message):
+        """Ответ движка. Кости другой модели (выделение уже сменилось) — мимо."""
+        if message.get("id") != self.entity:
+            return
+        self.bones = [b for b in message.get("bones", []) if isinstance(b, dict) and "name" in b]
+        if self.bone not in self.names():
+            self.bone = None
+        self.changed.emit()
+
+    def follow(self, entity):
+        """Выделили другой объект: его кости придут от движка, выбранной кости пока нет."""
+        if entity != self.entity:
+            self.entity, self.bones, self.bone = entity, [], None
+            self.changed.emit()
+
+    def choose(self, name):
+        if name != self.bone:
+            self.bone = name if name in self.names() else None
+            self.changed.emit()
+
+    def names(self):
+        return [b["name"] for b in self.bones]
+
+    def joints(self):
+        return [b for b in self.bones if b.get("joint")]
+
+    def find(self, name):
+        return next((b for b in self.bones if b["name"] == name), None)
+
+    def at(self, name):
+        bone = self.find(name)
+        return QVector3D(*bone["at"]) if bone else None
+
+    def axes(self, name):
+        """Оси кости в мире сцены: x, y, z."""
+        bone = self.find(name)
+        return {key: QVector3D(*axis) for key, axis in zip("xyz", bone["axes"])} if bone else {}
+
+    # --- гизмо -------------------------------------------------------------------------------
+    def begin(self, kind):
+        self.gesture = f"{kind}{next(_gesture)}"
+        self.began.emit(kind)
+
+    def drag(self, kind, change):
+        if self.bone:
+            self.dragged.emit(kind, change, self.gesture)
+
+    # --- экран ---------------------------------------------------------------------------------
+    def _parent_joint(self, bone):
+        """Ближайший родитель-кость: «папки» вроде Armature не рисуются."""
+        seen = 0
+        while 0 <= bone.get("parent", -1) < len(self.bones) and seen < len(self.bones):
+            bone, seen = self.bones[bone["parent"]], seen + 1
+            if bone.get("joint"):
+                return bone
+        return None
+
+    def pick(self, projector, pos):
+        """Кость под мышью или None."""
+        best, distance = None, PICK
+        for bone in self.joints():
+            at = projector.point(QVector3D(*bone["at"]))
+            if at is not None and (d := (at - pos).manhattanLength()) < distance:
+                best, distance = bone["name"], d
+        return best
+
+    def paint(self, p, projector):
+        joints = self.joints()
+        if not joints:
+            return
+        p.setPen(QPen(qt.theme_color("subtext", 170), 1.5))
+        for bone in joints:
+            if (parent := self._parent_joint(bone)) and (line := projector.segment(QVector3D(*parent["at"]), QVector3D(*bone["at"]))):
+                p.drawLine(*line)
+        for bone in joints:
+            if (at := projector.point(QVector3D(*bone["at"]))) is not None:
+                chosen = bone["name"] == self.bone
+                p.setPen(QPen(qt.theme_color("crust", 255 if chosen else 120), 1))
+                p.setBrush(qt.theme_color("accent" if chosen else "text", 255 if chosen else 130))
+                radius = 6 if chosen else 2.5           # точки мелкие и полупрозрачные: модель под ними видна
+                p.drawEllipse(QPointF(at), radius, radius)

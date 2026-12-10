@@ -141,6 +141,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         });
         commands.On("frame", m => BeginFrame(new ComponentReader(m)));
         new AssetCommands(Assets, SceneView, drawing, messages).AddTo(commands);
+        new BoneCommands(Assets, SceneView, messages).AddTo(commands);
     }
 
     // --- просьбы редактора ----------------------------------------------------------------------------
