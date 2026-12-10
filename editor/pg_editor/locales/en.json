@@ -451,7 +451,7 @@
  "material.name": "Material",
  "material.bad": "Could not read the material.",
  "model.convert": "Convert to .glb with Blender",
- "model.converting": "Blender is converting:",
+ "model.converting": "Making the model:",
  "model.ready": "Model ready:",
  "model.busy": "Blender is still busy with the previous model.",
  "model.no_blender": "This file needs Blender, which was not found.",
@@ -1234,5 +1234,8 @@
  "launcher.template_empty": "Empty",
  "launcher.template_empty_about": "Only sky, light and camera.",
  "option.AutoIK": "Auto IK (bones)",
- "option.Chain": "Chain"
+ "option.Chain": "Chain",
+ "model.no_pony_creator": "A .pony file needs Pony Creator: put it next to PG Engine (a 'Pony Creator' folder) or set its folder in PG_PONY_CREATOR.",
+ "model.pony_failed": "Pony Creator could not bake the pony into a model.",
+ "model.convert_pony": "Make .glb with Pony Creator"
 }

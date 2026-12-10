@@ -10,6 +10,7 @@ from ..core.asset_files import SUFFIX, MaterialFiles
 from ..core.document import write_file
 from ..core.shapes import learn_model
 from ..engine.blender import ModelConverter
+from .pony_watch import PonyWatch
 from ..kit import tr
 from ..panels.console.panel import log
 from ..panels.project.panel import CONVERTIBLE, free_path
@@ -34,6 +35,7 @@ class AssetActions(QObject):
         workspace.saving.connect(lambda: self.files.save(doc))
         self.converter.done.connect(self._converted)
         self.converter.failed.connect(lambda key: log.error(str(tr(key))))
+        self.ponies = PonyWatch(workspace, self)          # .pony пересохранили — .glb заново
 
     def _project_opened(self, folder):
         self.files.open_project(folder)
@@ -186,7 +188,7 @@ class AssetActions(QObject):
         self.viewport.update()
 
     def convert(self, path, point=None):
-        """OBJ, FBX, BLEND: рядом появится .glb; если файл бросили на сцену, модель встанет туда."""
+        """OBJ, FBX, BLEND, PONY: рядом появится .glb; если файл бросили на сцену, модель встанет туда."""
         if not self.converter.busy:
             self.place_at = point
         log.info("%s %s", tr("model.converting"), Path(path).name)

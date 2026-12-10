@@ -1,10 +1,13 @@
-"""Превратить .blend, .fbx или .obj в .glb с помощью установленного Blender."""
+"""Превратить .blend, .fbx или .obj в .glb с помощью установленного Blender, а .pony — с помощью Pony Creator
+(engine/pony_creator.py). ModelConverter сам выбирает, кого позвать, по окончанию файла."""
 from pathlib import Path
 import shutil
 
 import subprocess
 
-from PyQt6.QtCore import QObject, QProcess, pyqtSignal
+from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, pyqtSignal
+
+from . import pony_creator
 
 SCRIPT = """
 import bpy, sys
@@ -54,20 +57,34 @@ class ModelConverter(QObject):
         return self.process is not None
 
     def convert(self, source):
-        program, source = shutil.which("blender"), Path(source)
+        source = Path(source)
         if self.process:
             return self.failed.emit("model.busy")
-        if not program:
-            return self.failed.emit("model.no_blender")
         target = source.with_suffix(".glb")
         # свой пишем рядом под другим именем: сбой не испортит прежнюю модель
         draft = source.with_name(f".{source.stem}.new.glb")
+        run = self._command(source, draft)
+        if isinstance(run, str):
+            return self.failed.emit(run)
         self.process = QProcess(self)
+        environment = QProcessEnvironment.systemEnvironment()
+        environment.insert("QT_QPA_PLATFORM", "offscreen")      # Pony Creator — без окна
+        self.process.setProcessEnvironment(environment)
         self.process.finished.connect(lambda code, _s: self._finished(code, draft, target))
+        self.process.start(*run)
+
+    @staticmethod
+    def _command(source, draft):
+        """(программа, аргументы) или ключ перевода ошибки: кого звать — по окончанию файла."""
+        if source.suffix.lower() == pony_creator.SUFFIX:
+            return pony_creator.command(source, draft) or "model.no_pony_creator"
+        program = shutil.which("blender")
+        if not program:
+            return "model.no_blender"
         # --disable-autoexec: чужой .blend не запустит свои скрипты
         opened = [str(source)] if source.suffix.lower() == ".blend" else []
-        self.process.start(program, ["--background", "--disable-autoexec", *opened, "--python-exit-code", "1",
-                                     "--python-expr", SCRIPT, "--", str(source), str(draft)])
+        return program, ["--background", "--disable-autoexec", *opened, "--python-exit-code", "1",
+                         "--python-expr", SCRIPT, "--", str(source), str(draft)]
 
     def _finished(self, code, draft, target):
         self.process.deleteLater()
@@ -77,7 +94,7 @@ class ModelConverter(QObject):
             self.done.emit(str(target))
         else:
             draft.unlink(missing_ok=True)
-            self.failed.emit("model.failed")
+            self.failed.emit("model.pony_failed" if target.with_suffix(pony_creator.SUFFIX).exists() else "model.failed")
 
     def stop(self):
         if self.process:

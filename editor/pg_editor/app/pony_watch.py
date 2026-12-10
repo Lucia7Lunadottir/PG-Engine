@@ -1,0 +1,36 @@
+"""Пони пересохранили в Pony Creator — модель в проекте обновляется сама (её 10.12: «пони из Pony Creator»).
+Как вернулась в редактор (или открыла проект): каждый .pony, который новее своего .glb, запекается заново, по одному."""
+from pathlib import Path
+
+from PyQt6.QtCore import QObject, Qt, pyqtSlot
+from PyQt6.QtGui import QGuiApplication
+
+from ..engine import pony_creator
+
+
+class PonyWatch(QObject):
+    def __init__(self, workspace, assets):
+        super().__init__(workspace)
+        self.workspace, self.assets, self.waiting = workspace, assets, []
+        workspace.project_opened.connect(lambda _folder: self.check())
+        assets.converter.done.connect(lambda _path: self._next())
+        assets.converter.failed.connect(lambda _key: self._next())
+        # методом, не лямбдой: приложение живёт дольше окна
+        QGuiApplication.instance().applicationStateChanged.connect(self._woke)
+
+    @pyqtSlot(Qt.ApplicationState)
+    def _woke(self, state):
+        if state == Qt.ApplicationState.ApplicationActive:
+            self.check()
+
+    def check(self):
+        if not self.workspace.project or pony_creator.folder() is None:
+            return
+        found = [p for p in sorted(Path(self.workspace.project).rglob(f"*{pony_creator.SUFFIX}"))
+                 if not any(part.startswith(".") for part in p.parts) and pony_creator.stale(p)]
+        self.waiting = [p for p in found if p not in self.waiting] + self.waiting
+        self._next()
+
+    def _next(self):
+        if self.waiting and not self.assets.converter.busy:
+            self.assets.convert(self.waiting.pop(0))

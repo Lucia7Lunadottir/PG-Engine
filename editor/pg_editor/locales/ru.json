@@ -451,7 +451,7 @@
  "material.name": "Материал",
  "material.bad": "Не удалось прочитать материал.",
  "model.convert": "Сделать .glb через Blender",
- "model.converting": "Blender готовит модель:",
+ "model.converting": "Готовлю модель:",
  "model.ready": "Модель готова:",
  "model.busy": "Blender ещё готовит прошлую модель.",
  "model.no_blender": "Для этого файла нужен Blender, а он не найден.",
@@ -1234,5 +1234,8 @@
  "launcher.template_empty": "Пустой",
  "launcher.template_empty_about": "Только небо, свет и камера.",
  "option.AutoIK": "Auto IK (кости)",
- "option.Chain": "Цепочка"
+ "option.Chain": "Цепочка",
+ "model.no_pony_creator": "Для файла .pony нужен Pony Creator: положи его рядом с PG Engine (папка «Pony Creator») или укажи папку в переменной PG_PONY_CREATOR.",
+ "model.pony_failed": "Pony Creator не смог запечь пони в модель.",
+ "model.convert_pony": "Сделать .glb через Pony Creator"
 }

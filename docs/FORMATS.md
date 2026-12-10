@@ -4,6 +4,7 @@
 |---|---|---|
 | Модели | **.glb**, .gltf | бросить в сцену или двойной щелчок |
 | Модели | **.fbx, .obj, .blend** | так же: Blender сам сделает рядом .glb |
+| Пони | **.pony** (Pony Creator) | так же: Pony Creator сам запечёт рядом .glb (кости — как у Пони, анимации WWT играют); пересохранила пони — модель обновится, как вернёшься в редактор |
 | Картинки | .png, .jpg, .bmp, .tga | в поле Texture материала |
 | Материалы | .pgmat | правая кнопка в «Проекте» → Новый материал; бросить на объект |
 | Шейдеры | .pgshader | правая кнопка в «Проекте» → Новый шейдер (`SHADERS.md`) |
@@ -21,6 +22,8 @@
 ## Чего пока нет
 
 - Для .fbx, .obj и .blend нужен установленный Blender. Игрокам он не нужен.
+- Для .pony нужен Pony Creator рядом с PG Engine (папка «Git Projects/Pony Creator») или его папка в переменной
+  `PG_PONY_CREATOR`. Код: `editor/pg_editor/engine/pony_creator.py`, в Pony Creator — `pony_creator/export_cli.py`.
 
 ## Звук
 

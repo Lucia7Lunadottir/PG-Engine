@@ -22,7 +22,7 @@ SORTS = {"name": (0, Qt.SortOrder.AscendingOrder), "type": (2, Qt.SortOrder.Asce
 
 
 SERVICE = (".meta", ".pgmodel")
-CONVERTIBLE = (".blend", ".fbx", ".obj")       # превращает в .glb Blender
+CONVERTIBLE = (".blend", ".fbx", ".obj", ".pony")       # превращает в .glb Blender, а .pony — Pony Creator
 # двойной щелчок по файлу: какой сигнал ProjectPanel сработает
 OPENS = {".pgscene": "open_scene", ".pgtimeline": "open_timeline", ".pgprefab": "place_prefab", ".pgshader": "open_shader", ".pgvfx": "open_vfx", ".prefab": "open_unity", ".cs": "open_script", ".pgsl": "open_script", **dict.fromkeys((".pgmat", ".pgdata"), "picked"),
          **dict.fromkeys((".glb", ".gltf"), "place_model"), **dict.fromkeys(CONVERTIBLE, "convert_requested"), **dict.fromkeys((".pgcontroller", ".controller"), "open_controller"),
@@ -282,7 +282,7 @@ class ProjectPanel(QWidget):
         menu = QMenu(self)
         fill_new(menu, self, folder)
         if path.suffix.lower() in CONVERTIBLE:
-            menu.addAction(str(tr("model.convert")), lambda: self.convert_requested.emit(str(path)))
+            menu.addAction(str(tr("model.convert_pony" if path.suffix.lower() == ".pony" else "model.convert")), lambda: self.convert_requested.emit(str(path)))
         if index.isValid():
             menu.addAction(str(tr("edit.rename")), lambda: view.edit(index))
         self.ops.fill_menu(menu, view, folder)
