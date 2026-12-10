@@ -100,7 +100,7 @@ public sealed class StyleMaker(IReadOnlyList<CssRule> rules)
         var style = Layout(e, Get, font, Number);
         var background = Get("background", Get("background-color"));
         var (border, colors) = Border(Get, font);
-        var (move, scale) = Transform(Get("transform"), font);
+        var (move, scale, turn) = Transform(Get("transform"), font);
         var line = UiLength.Parse(Get("line-height", "1.3"), font, new(1.3f, UnitKind.Pixels));
         var radius = UiLength.Parse(Get("border-radius"), font, new(0, UnitKind.Pixels));
         return style with
@@ -109,7 +109,7 @@ public sealed class StyleMaker(IReadOnlyList<CssRule> rules)
             Image = e.Tag == "img" ? e.Get("src") : Url(Get("background-image", background)), Border = border, BorderColor = colors,
             Radius = radius.Kind == UnitKind.Percent ? 9999 : Math.Max(0, radius.Value), Shadow = Shadow(Get("box-shadow"), font),
             Opacity = float.TryParse(Get("opacity", "1"), NumberStyles.Float, CultureInfo.InvariantCulture, out float o) ? Math.Clamp(o, 0, 1) : 1,
-            Move = move, Scale = scale, Ghost = Get("pointer-events") == "none", Transition = Transition(Get), Animation = Animation(Get("animation")),
+            Move = move, Scale = scale, Turn = turn, Ghost = Get("pointer-events") == "none", Transition = Transition(Get), Animation = Animation(Get("animation")),
             Color = CssColor.Parse(Get("color")) ?? Vector4.One, FontSize = Math.Clamp(font, 1, 400), Bold = Get("font-weight") is "bold" or "bolder" or "600" or "700" or "800" or "900", Italic = Get("font-style") == "italic",
             Font = Get("font-family").Split(',')[0].Trim('"', '\'', ' '), Spacing = Number("letter-spacing", 0), Upper = Get("text-transform") == "uppercase", NoWrap = Get("white-space") is "nowrap" or "pre",
             TextShadow = Shadow(Get("text-shadow"), font), TextAlign = Get("text-align", "left"),
@@ -193,14 +193,19 @@ public sealed class StyleMaker(IReadOnlyList<CssRule> rules)
         return n.Count < 2 ? null : new UiShadow(new(n[0], n[1]), n.Count > 2 ? Math.Max(0, n[2]) : 0, n.Count > 3 ? n[3] : 0, color);
     }
 
-    /// <summary>translate(10px, 0) scale(1.1).</summary>
-    private static (Vector2 Move, float Scale) Transform(string text, float font)
+    /// <summary>translate(10px, 0) scale(1.1) rotate(15deg): сдвиг, размер и поворот по часовой (градусы).</summary>
+    private static (Vector2 Move, float Scale, float Turn) Transform(string text, float font)
     {
-        var (move, scale) = (Vector2.Zero, 1f);
+        var (move, scale, turn) = (Vector2.Zero, 1f, 0f);
         foreach (var one in CssWords.Split(text, ' '))
         {
             int open = one.IndexOf('(');
             if (open < 0) continue;
+            if (one[..open] == "rotate")
+            {
+                turn += Angle(CssWords.Inside(one, open + 1).FirstOrDefault() ?? "");
+                continue;
+            }
             var n = CssWords.Inside(one, open + 1).Select(t => UiLength.Parse(t, font, Zero).Value).ToArray();
             if (n.Length == 0) continue;
             switch (one[..open])
@@ -211,7 +216,15 @@ public sealed class StyleMaker(IReadOnlyList<CssRule> rules)
                 case "scale": scale *= n[0]; break;
             }
         }
-        return (move, Math.Max(0, scale));
+        return (move, Math.Max(0, scale), turn);
+    }
+
+    /// <summary>45deg, .25turn, 1.57rad, 50grad → градусы.</summary>
+    private static float Angle(string word)
+    {
+        foreach (var (unit, k) in new[] { ("deg", 1f), ("grad", .9f), ("rad", 180 / MathF.PI), ("turn", 360f) })
+            if (word.EndsWith(unit, StringComparison.Ordinal) && float.TryParse(word[..^unit.Length], NumberStyles.Float, CultureInfo.InvariantCulture, out float n)) return n * k;
+        return float.TryParse(word, NumberStyles.Float, CultureInfo.InvariantCulture, out float plain) ? plain : 0;
     }
 
     private static float Seconds(string word) => word.EndsWith("ms", StringComparison.Ordinal) && float.TryParse(word[..^2], NumberStyles.Float, CultureInfo.InvariantCulture, out float ms) ? ms / 1000

@@ -9,6 +9,20 @@ public sealed partial class UiDocument
     /// <summary>Нажали «Назад», и на странице нашёлся onback: элемент, чей onback вызвать.</summary>
     public event Action<UiElement>? BackPressed;
 
+    /// <summary>Кнопку подсветили: навели мышью или выбрали геймпадом и стрелками (звук наведения у Button).</summary>
+    public event Action<UiElement>? Highlighted;
+
+    private UiElement? lit;
+
+    /// <summary>Подсветили кнопку, внутри которой e. Та же кнопка (мышь перешла на её надпись) — второй раз не звучит.</summary>
+    private void Highlight(UiElement? e)
+    {
+        for (; e is not null && !UiControls.CanFocus(e); e = e.Parent) { }
+        if (e == lit) return;
+        lit = e;
+        if (e is not null) Highlighted?.Invoke(e);
+    }
+
     /// <summary>
     /// «Назад» (B на Xbox, ○ на PlayStation, Esc). Открыт выпадающий список — закрыть его. Иначе — onback у выбранного
     /// элемента или его родителей, а если их нет — у последнего видимого окна с onback (открытое меню, диалог).
@@ -41,6 +55,7 @@ public sealed partial class UiDocument
         if (tabs.Count == 0) return false;
         int now = tabs.FindIndex(t => t.HasClass("selected") || (focus.Now is { } f && Holds(t, f)));
         var next = tabs[((now < 0 ? 0 : now + dir) % tabs.Count + tabs.Count) % tabs.Count];
+        foreach (var tab in tabs) tab.SetClass("selected", tab == next);   // какая теперь текущая — для следующего нажатия и для стилей
         Click(next);
         return true;
     }

@@ -90,7 +90,7 @@ internal sealed class UiMotion(IReadOnlyDictionary<string, List<CssFrame>> anima
         float Number(float x, float y) => x + (y - x) * t;
         return b with
         {
-            Background = Mix(a.Background, b.Background, t), Color = Vector4.Lerp(a.Color, b.Color, t), Opacity = Number(a.Opacity, b.Opacity), Move = Vector2.Lerp(a.Move, b.Move, t), Scale = Number(a.Scale, b.Scale),
+            Background = Mix(a.Background, b.Background, t), Color = Vector4.Lerp(a.Color, b.Color, t), Opacity = Number(a.Opacity, b.Opacity), Move = Vector2.Lerp(a.Move, b.Move, t), Scale = Number(a.Scale, b.Scale), Turn = Number(a.Turn, b.Turn),
             BorderColor = new(Mix(a.BorderColor.Left, b.BorderColor.Left, t), Mix(a.BorderColor.Top, b.BorderColor.Top, t), Mix(a.BorderColor.Right, b.BorderColor.Right, t), Mix(a.BorderColor.Bottom, b.BorderColor.Bottom, t)),
             Radius = Number(Math.Min(a.Radius, 1000), Math.Min(b.Radius, 1000)), FontSize = Number(a.FontSize, b.FontSize), Spacing = Number(a.Spacing, b.Spacing),
             Width = Mix(a.Width, b.Width, t), Height = Mix(a.Height, b.Height, t), Place = Mix(a.Place, b.Place, t), Padding = Mix(a.Padding, b.Padding, t), Margin = Mix(a.Margin, b.Margin, t),

@@ -18,6 +18,22 @@
 - Рамка, у которой углы не тянутся: у Image `Type` = **Sliced**. Полоса здоровья: **Filled** и `Fill Amount`.
 - `CanvasGroup`: прозрачность и блокировка сразу для всех детей.
 
+### Кнопка (Button), как Selectable в Unity
+
+| Состояние | Когда | Что задать |
+|---|---|---|
+| Hover | навели мышью | `HoverColor`, `HoverSprite`, `HoverScale`, `HoverSound` |
+| Selected | выбрана геймпадом или стрелками | `SelectedColor`, `SelectedSprite`, `SelectedScale` |
+| Pressed | нажата | `PressedColor`, `PressedSprite`, `ClickSound` |
+| Disabled | `Interactable` выключен | `DisabledColor`, `DisabledSprite` |
+
+- `Transition`: **ColorTint** — цвет картинки умножается на цвет состояния; **SpriteSwap** — своя картинка на состояние
+  (нет своей — обычная); **None** — вид свой (анимацией или кодом). `FadeTime` — сколько секунд меняется вид.
+- `NavUp`, `NavDown`, `NavLeft`, `NavRight` — перетащи соседнюю кнопку: куда идти с геймпада; пусто — ближайшая в ту сторону.
+- **«Назад»** на холсте — событие `OnBack` у `Canvas`. **Вкладки** — компонент `TabBar` на ряду кнопок: бамперы
+  (Q/E на клавиатуре) нажимают соседнюю.
+- Размеры и поворот — `RectTransform`, цвет, картинка и скругление — `Image` на той же кнопке.
+
 ```csharp
 using PG.UI;                                        // компоненты холста, как UnityEngine.UI
 
@@ -167,7 +183,8 @@ Ui.Find("#title")?.SetClass("red", true);
 | «Назад» | `onback="Close"` на окне или кнопке: B / ○ / Esc вызывает метод, как `onclick`. Открыт выпадающий список — просто закрывается. Нет `onback` — событие для кода `Ui.BackPressed` |
 | Окно, из которого фокус не выходит | атрибут `modal`: пока окно видно, выбор только в нём; закрылось — выбор вернулся туда, где был |
 | Свой порядок | `nav-up`, `nav-down`, `nav-left`, `nav-right` = id соседа, как Navigation у Selectable: `<button nav-down="quit">` |
-| Вкладки бамперами | атрибут `tabs` на ряду кнопок: LB/RB (L1/R1, на клавиатуре Q/E) нажимают соседнюю вкладку; текущая — с классом `selected` |
+| Вкладки бамперами | атрибут `tabs` на ряду кнопок: LB/RB (L1/R1, на клавиатуре Q/E) нажимают соседнюю вкладку; текущая получает класс `selected` |
+| Повернуть | `transform: rotate(15deg)` (ещё `turn`, `rad`), плавно — с `transition` и в `@keyframes` |
 | Подсказка кнопки | `<span data-prompt="submit"></span>` — «A», «✕», «B» или «Enter» под то, чем играют; ещё `back`, `tab-left`, `tab-right` или путь управления (`Pad/North`) |
 | Свои картинки кнопок | на корне страницы класс `device-xbox`, `device-playstation`, `device-nintendo`, `device-steamdeck`, `device-keyboard`: `.device-playstation .xbox-only { display: none }` |
 

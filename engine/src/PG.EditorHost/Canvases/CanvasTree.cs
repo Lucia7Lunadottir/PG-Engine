@@ -58,6 +58,7 @@ public sealed class CanvasTree
                     element.Restyle = _ => Style(node);
                 }
                 node.Element.Id = name(child);
+                node.Element.Set("data-entity", child);        // по нему геймпад находит соседа из NavUp…: имена у кнопок бывают одинаковые
                 own.Add(node.Element);
                 Visit(child);
             }
@@ -134,6 +135,15 @@ public sealed class CanvasTree
         (r.FitWidth, r.FitHeight) = p.Fitter is { } f ? (f.Width, f.Height) : (false, false);
         (r.Preferred, r.Flexible, r.Ignore) = p.Element is { } x ? (new Vector2(x.PreferredWidth, x.PreferredHeight), new Vector2(x.FlexibleWidth, x.FlexibleHeight), x.Ignore) : (new Vector2(-1), new Vector2(-1), false);
         e.Text = p.Control is "input" or "list" ? "" : p.Text?.Value ?? "";
+        foreach (var (name, target) in new[] { ("nav-up", p.NavUp), ("nav-down", p.NavDown), ("nav-left", p.NavLeft), ("nav-right", p.NavRight) })
+        {
+            if (target.Length > 0) e.Set(name, "@" + target);       // UiFocus: @id — элемент с data-entity="id"
+            else e.Unset(name);
+        }
+        if (p.Tabs) e.Set("tabs", "");
+        else e.Unset("tabs");
+        if (p.Back) e.Set("onback", "canvas");                  // «Назад» — Canvas.OnBack (PlayCanvases)
+        else e.Unset("onback");
         switch (p.Control)
         {
             case "slider":
@@ -170,14 +180,24 @@ public sealed class CanvasTree
     {
         var (e, p) = (node.Element, node.Parts);
         bool control = p.Control is { Length: > 0 }, off = e.Disabled;
-        var tint = !p.HasButton ? Vector3.One : off ? p.Disabled : e.Pressed ? p.Pressed : e.Hovered || e.Focused ? p.Hover : Vector3.One;
+        // как у Selectable в Unity: выключена → нажата → наведена мышью → выбрана геймпадом → обычная
+        var state = !p.HasButton ? "" : off ? "disabled" : e.Pressed ? "pressed" : e.Hovered ? "hover" : e.Focused ? "selected" : "";
+        var tint = p.Transition != ButtonTransition.ColorTint ? Vector3.One
+            : state switch { "disabled" => p.Disabled, "pressed" => p.Pressed, "hover" => p.Hover, "selected" => p.Selected, _ => Vector3.One };
+        var swap = p.Transition != ButtonTransition.SpriteSwap ? ""
+            : state switch { "disabled" => p.DisabledSprite, "pressed" => p.PressedSprite, "hover" => p.HoverSprite, "selected" => p.SelectedSprite, _ => "" };
+        float grow = state switch { "hover" or "pressed" => p.HoverScale, "selected" => p.SelectedScale, _ => 1 };
         var s = UiStyle.Usual with
         {
             Hidden = !p.Active || node.Unmarked, Opacity = Math.Clamp(p.Group?.Alpha ?? 1, 0, 1), Ghost = node.Ghost || !control && p.Image is not { BlocksClicks: true }, Solid = !node.Ghost && (control || p.Image is { BlocksClicks: true }),
-            Clips = p.Mask || p.Scroll, Scrolls = p.Scroll, Scale = p.Rect.Scale.X * (p.HasButton && (e.Hovered || e.Focused) && !off ? p.HoverScale : 1), Turn = -p.Rect.Rotation, Transition = p.HasButton ? p.Fade : 0,
+            Clips = p.Mask || p.Scroll, Scrolls = p.Scroll, Scale = p.Rect.Scale.X * grow, Turn = -p.Rect.Rotation, Transition = p.HasButton ? p.Fade : 0,
             OwnLook = control && (p.Fill is { Length: > 0 } || p.Handle is { Length: > 0 } || p.Mark is { Length: > 0 }),
         };
-        if (p.Image is { } image) s = Picture(s, float.TryParse(e.Get("value"), CultureInfo.InvariantCulture, out float part) && e.Tag == "div" ? image with { Type = ImageType.Filled, FillAmount = part } : image, tint);      // Ui.SetProgress
+        if (p.Image is { } image)
+        {
+            if (swap.Length > 0) image = image with { Sprite = swap };          // своя картинка на это состояние
+            s = Picture(s, float.TryParse(e.Get("value"), CultureInfo.InvariantCulture, out float part) && e.Tag == "div" ? image with { Type = ImageType.Filled, FillAmount = part } : image, tint);      // Ui.SetProgress
+        }
         if (p.Outline is { } o)
         {
             var edge = Paint(o.Color, o.Alpha);

@@ -519,7 +519,30 @@ public sealed class UiTests
         Assert.Equal(["Close"], back);
         Assert.True(doc.SwitchTab(1));
         Assert.Contains("t3", clicked);                            // от выбранной вкладки (selected) — вправо
-        Assert.True(doc.SwitchTab(-1) && clicked.Contains("t1"));
+        Assert.True(doc.SwitchTab(-1) && clicked.Contains("t2"));                 // текущая теперь t3 — влево к t2
         Assert.False(Open("<button id=z></button>").Back());       // «Назад» некому принять — пусть услышит игра
+    }
+
+    [Fact]
+    public void RotateNeighboursByEntityHighlightOnceAndTabMark()
+    {
+        var doc = Open("<button id=a data-entity=e1 nav-down='@e3'>a<span id=inner>x</span></button><button id=b data-entity=e2></button><button id=c data-entity=e3></button>"
+                       + "<div tabs style='display:flex'><button id=t1 class=selected></button><button id=t2></button></div>"
+                       + "<div id=spin style='width:20px;height:20px;background:#ff0000;transform: rotate(.25turn)'></div>", Column);
+        Assert.Contains(See(doc), d => d.Turn is not null);                         // rotate(.25turn) — повёрнут
+        var lit = new List<string>();
+        doc.Highlighted += e => lit.Add(e.Id);
+        doc.FocusFirst();
+        doc.Navigate(new(0, 1));
+        Assert.Equal("c", doc.Focused!.Id);                                         // nav-down='@e3' — по data-entity
+        var a = Box(doc, "#a");
+        doc.Mouse(new(a.X + 2, a.Y + 2), false);
+        See(doc);
+        var inner = Box(doc, "#inner");
+        doc.Mouse(new(inner.X + 1, inner.Y + 1), false);                          // на надпись внутри той же кнопки
+        See(doc);
+        Assert.Equal(["c", "a"], lit);                                               // подсветка a — один раз
+        doc.SwitchTab(1);
+        Assert.True(doc.Root.Find("#t2")!.HasClass("selected") && !doc.Root.Find("#t1")!.HasClass("selected"));
     }
 }

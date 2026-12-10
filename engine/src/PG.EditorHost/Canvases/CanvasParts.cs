@@ -16,8 +16,18 @@ public record struct CanvasParts
     public LayoutGroup? Layout;
     public ContentSizeFitter? Fitter;
     public LayoutElement? Element;
-    public System.Numerics.Vector3 Hover, Pressed, Disabled;
-    public float HoverScale, Fade, Value, Min, Max;
+    public System.Numerics.Vector3 Hover, Selected, Pressed, Disabled;
+    public float HoverScale, SelectedScale, Fade, Value, Min, Max;
+
+    /// <summary>Как кнопка показывает состояние (ButtonTransition) и её картинки на состояния.</summary>
+    public ButtonTransition Transition;
+    public string HoverSprite, SelectedSprite, PressedSprite, DisabledSprite;
+
+    /// <summary>Соседи для геймпада — id объектов; пусто — ближайшая кнопка в ту сторону.</summary>
+    public string NavUp, NavDown, NavLeft, NavRight;
+
+    /// <summary>Ряд вкладок (TabBar) и холст, который слушает «Назад» (Canvas.OnBack).</summary>
+    public bool Tabs, Back;
 
     /// <summary>"", button, slider, toggle, input, list.</summary>
     public string Control;
@@ -30,7 +40,21 @@ public record struct CanvasParts
     /// <summary>Чьи части двигает ползунок и прячет галочка.</summary>
     public string Fill, Handle, Mark;
 
-    private static CanvasParts Empty => new() { Control = "", Words = "", Hint = "", Options = "", Fill = "", Handle = "", Mark = "", Interactable = true, HoverScale = 1 };
+    private static CanvasParts Empty => new()
+    {
+        Control = "", Words = "", Hint = "", Options = "", Fill = "", Handle = "", Mark = "", Interactable = true, HoverScale = 1, SelectedScale = 1,
+        HoverSprite = "", SelectedSprite = "", PressedSprite = "", DisabledSprite = "", NavUp = "", NavDown = "", NavLeft = "", NavRight = "",
+    };
+
+    /// <summary>Соседи кнопки и вкладки, «Назад» холста — из записи сцены: там ссылки на объекты лежат как id.</summary>
+    private void Links(EntityRecord record)
+    {
+        string Text(string component, string field) => record.Components.TryGetValue(component, out var json) ? new ComponentReader(json).Text(field, "") : "";
+        (NavUp, NavDown, NavLeft, NavRight) = (Text(CanvasComponents.Button, "NavUp"), Text(CanvasComponents.Button, "NavDown"), Text(CanvasComponents.Button, "NavLeft"), Text(CanvasComponents.Button, "NavRight"));
+        Tabs = record.Components.ContainsKey(nameof(TabBar));
+        Back = record.Components.TryGetValue(nameof(Canvas), out var canvas) && canvas.ValueKind == System.Text.Json.JsonValueKind.Object
+               && canvas.TryGetProperty("OnBack", out var calls) && calls.ValueKind == System.Text.Json.JsonValueKind.Array && calls.GetArrayLength() > 0;
+    }
 
     /// <summary>Из файла сцены: для дизайнера.</summary>
     public static CanvasParts Read(EntityRecord record)
@@ -50,6 +74,7 @@ public record struct CanvasParts
         if (Part(nameof(Toggle), Toggle.Read) is { } toggle) p.Use(toggle, Find(nameof(Toggle))!.Value.Text("Mark", ""));
         if (Part(nameof(InputField), InputField.Read) is { } input) p.Use(input);
         if (Part(nameof(Dropdown), Dropdown.Read) is { } list) p.Use(list);
+        p.Links(record);
         return p;
     }
 
@@ -71,6 +96,7 @@ public record struct CanvasParts
         if (e.HasComponent<InputField>()) p.Use(e.GetComponent<InputField>());
         if (e.HasComponent<Dropdown>()) p.Use(e.GetComponent<Dropdown>());
         if (e.HasComponent<LanguageList>() && Localization.Languages.Count > 0) (p.Options, p.Words) = (string.Join('\n', Localization.Languages.Select(Localization.NameOf)), Localization.NameOf(Localization.Language));
+        p.Links(record);
         return p;
     }
 
@@ -79,7 +105,12 @@ public record struct CanvasParts
         if (Text is { } text && words.Key is { Length: > 0 }) Text = text with { Value = Localization.Get(words.Key, text.Value) };
     }
 
-    private void Use(in UiButton b) => (HasButton, Control, Interactable, Hover, Pressed, Disabled, HoverScale, Fade) = (true, "button", b.Interactable, b.HoverColor, b.PressedColor, b.DisabledColor, b.HoverScale, b.FadeTime);
+    private void Use(in UiButton b)
+    {
+        (HasButton, Control, Interactable, Hover, Selected, Pressed, Disabled, HoverScale, SelectedScale, Fade, Transition) =
+            (true, "button", b.Interactable, b.HoverColor, b.SelectedColor, b.PressedColor, b.DisabledColor, b.HoverScale, b.SelectedScale, b.FadeTime, b.Transition);
+        (HoverSprite, SelectedSprite, PressedSprite, DisabledSprite) = (b.HoverSprite ?? "", b.SelectedSprite ?? "", b.PressedSprite ?? "", b.DisabledSprite ?? "");
+    }
 
     private void Use(in Slider s, string fill, string handle) => (Control, Interactable, Value, Min, Max, Whole, Fill, Handle) = ("slider", s.Interactable, s.Value, s.Min, s.Max, s.Whole, fill, handle);
 

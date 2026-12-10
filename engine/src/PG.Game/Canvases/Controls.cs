@@ -3,25 +3,64 @@ using PG.Core;
 
 namespace PG.UI;
 
-/// <summary>Кнопка. Цвета умножаются на цвет картинки. В «Свойствах» называется Button.</summary>
+/// <summary>Как кнопка показывает состояние, как Transition у Selectable в Unity.</summary>
+public enum ButtonTransition
+{
+    /// <summary>Цвет картинки умножается на цвет состояния (HoverColor, SelectedColor…).</summary>
+    ColorTint,
+    /// <summary>Своя картинка на каждое состояние (HoverSprite, SelectedSprite…); нет своей — обычная.</summary>
+    SpriteSwap,
+    /// <summary>Вид не меняется (свой — анимацией или кодом).</summary>
+    None,
+}
+
+/// <summary>
+/// Кнопка. В «Свойствах» называется Button. Состояния, как у Unity: наведена мышью (Hover), выбрана геймпадом или
+/// стрелками (Selected), нажата (Pressed), выключена (Disabled). Соседи для геймпада — NavUp/Down/Left/Right;
+/// не заданы — ближайшая кнопка в ту сторону.
+/// </summary>
 public struct UiButton : IComponent
 {
     public bool Interactable;
-    public Vector3 HoverColor, PressedColor, DisabledColor;
+    public ButtonTransition Transition;
+    public Vector3 HoverColor, SelectedColor, PressedColor, DisabledColor;
 
-    /// <summary>Во сколько раз больше под мышью.</summary>
-    public float HoverScale;
+    /// <summary>Во сколько раз больше под мышью и выбранная с геймпада.</summary>
+    public float HoverScale, SelectedScale;
 
-    /// <summary>Сколько секунд меняется цвет.</summary>
+    /// <summary>Сколько секунд меняется вид.</summary>
     public float FadeTime;
+
+    public string HoverSprite, SelectedSprite, PressedSprite, DisabledSprite;
+
+    /// <summary>Звук, когда кнопку подсветили (мышью или геймпадом), и когда нажали. Играет в группе UI.</summary>
+    public string HoverSound, ClickSound;
+
+    public ObjectLink NavUp, NavDown, NavLeft, NavRight;
 
     public GameEvent OnClick;
 
-    internal static UiButton Read(ComponentReader c) => new()
+    internal static UiButton Read(ComponentReader c)
     {
-        Interactable = c.Bool("Interactable", true), HoverColor = c.Color("HoverColor", new(.85f)), PressedColor = c.Color("PressedColor", new(.65f)), DisabledColor = c.Color("DisabledColor", new(.5f)),
-        HoverScale = c.Float("HoverScale", 1), FadeTime = c.Float("FadeTime", .1f), OnClick = GameEvent.Read(c.Json("OnClick")),
-    };
+        var hover = c.Color("HoverColor", new(.85f));
+        float scale = c.Float("HoverScale", 1);
+        return new()
+        {
+            Interactable = c.Bool("Interactable", true), Transition = c.Enum("Transition", ButtonTransition.ColorTint),
+            HoverColor = hover, SelectedColor = c.Color("SelectedColor", hover), PressedColor = c.Color("PressedColor", new(.65f)), DisabledColor = c.Color("DisabledColor", new(.5f)),
+            HoverScale = scale, SelectedScale = c.Float("SelectedScale", scale), FadeTime = c.Float("FadeTime", .1f),
+            HoverSprite = c.Text("HoverSprite", ""), SelectedSprite = c.Text("SelectedSprite", ""), PressedSprite = c.Text("PressedSprite", ""), DisabledSprite = c.Text("DisabledSprite", ""),
+            HoverSound = c.Text("HoverSound", ""), ClickSound = c.Text("ClickSound", ""),
+            NavUp = new(c.Text("NavUp", "")), NavDown = new(c.Text("NavDown", "")), NavLeft = new(c.Text("NavLeft", "")), NavRight = new(c.Text("NavRight", "")),
+            OnClick = GameEvent.Read(c.Json("OnClick")),
+        };
+    }
+}
+
+/// <summary>Ряд вкладок: его кнопки переключаются бамперами (LB/RB, L1/R1, на клавиатуре Q/E). Текущая — последняя нажатая.</summary>
+public struct TabBar : IComponent
+{
+    internal static TabBar Read(ComponentReader _) => new();
 }
 
 /// <summary>Ползунок. Fill — что растягивается, Handle — что ездит.</summary>

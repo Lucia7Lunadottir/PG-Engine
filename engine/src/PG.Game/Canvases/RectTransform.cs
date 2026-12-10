@@ -41,7 +41,13 @@ public record struct Canvas : IComponent
     /// <summary>Кто выше, тот поверх.</summary>
     public int Order;
 
-    internal static Canvas Read(ComponentReader c) => new() { Reference = c.Vector2("Reference", new(1920, 1080)), Match = c.Float("Match", .5f), Order = (int)c.Float("Order", 0) };
+    /// <summary>«Назад» (B, ○, Esc) на этом холсте: закрыть меню, вернуться на прошлый экран.</summary>
+    public GameEvent OnBack;
+
+    internal static Canvas Read(ComponentReader c) => new()
+    {
+        Reference = c.Vector2("Reference", new(1920, 1080)), Match = c.Float("Match", .5f), Order = (int)c.Float("Order", 0), OnBack = GameEvent.Read(c.Json("OnBack")),
+    };
 
     /// <summary>Во сколько раз точка холста больше точки экрана.</summary>
     public readonly float ScaleFor(Vector2 screen)

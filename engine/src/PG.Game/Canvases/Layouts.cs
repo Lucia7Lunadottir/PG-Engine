@@ -77,6 +77,7 @@ public static class CanvasComponents
         code.AddComponent(nameof(Outline), Outline.Read);
         code.AddComponent(nameof(Mask), Mask.Read);
         code.AddComponent(Button, UiButton.Read);
+        code.AddComponent(nameof(TabBar), TabBar.Read);
         code.AddComponent(nameof(Slider), Slider.Read);
         code.AddComponent(nameof(Toggle), Toggle.Read);
         code.AddComponent(nameof(InputField), InputField.Read);

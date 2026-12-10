@@ -136,6 +136,7 @@ public sealed partial class UiDocument
         if (now != over)
         {
             if (focus.Now is not null && !Typing) focus.Hide();        // мышь двинули — подсветка выбора прячется, выбор запомнен
+            Highlight(now);
             Mark(over, e => e.Hovered = false);
             Mark(now, e => e.Hovered = true);
             over = now;
@@ -317,7 +318,9 @@ public sealed partial class UiDocument
             return;
         }
         if (focus.Now is { } e && way.X != 0 && Turn(e, Math.Sign(way.X))) return;
+        var was = focus.Now;
         focus.Move(way);
+        if (focus.Now != was) Highlight(focus.Now);
     }
 
     public void FocusFirst() => focus.First();

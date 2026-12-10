@@ -50,6 +50,8 @@ public sealed class PlayCanvases(World world, SceneView view, IUiMeasure measure
             {
                 trees[id] = tree = new CanvasTree(id, screen => world.Find(id) is { IsNull: false } e && e.HasComponent<Canvas>() ? e.GetComponent<Canvas>().ScaleFor(screen) : 1, measure);
                 tree.Document.Clicked += e => Clicked(tree, e);
+                tree.Document.Highlighted += e => Sound(tree, e, hover: true);
+                tree.Document.BackPressed += e => Back(tree, e);
                 tree.Document.Changed += (e, value) => Changed(tree, e, value);
             }
             tree.Build(id => children.GetValueOrDefault(id, []), Read, id => view.Records.All[id].Name);
@@ -61,7 +63,25 @@ public sealed class PlayCanvases(World world, SceneView view, IUiMeasure measure
     private void Clicked(CanvasTree tree, UiElement e)
     {
         var owner = Owner(tree, e);
-        if (!owner.IsNull && owner.HasComponent<UiButton>()) owner.GetComponent<UiButton>().OnClick.Invoke();
+        if (owner.IsNull || !owner.HasComponent<UiButton>()) return;
+        Sound(tree, e, hover: false);
+        owner.GetComponent<UiButton>().OnClick.Invoke();
+    }
+
+    /// <summary>Звук кнопки: HoverSound, когда подсветили, ClickSound, когда нажали. Группа UI микшера.</summary>
+    private void Sound(CanvasTree tree, UiElement e, bool hover)
+    {
+        var owner = Owner(tree, e);
+        if (owner.IsNull || !owner.HasComponent<UiButton>()) return;
+        var button = owner.GetComponent<UiButton>();
+        if ((hover ? button.HoverSound : button.ClickSound) is { Length: > 0 } clip) Audio.Play(clip);
+    }
+
+    /// <summary>«Назад» на холсте: Canvas.OnBack у объекта холста.</summary>
+    private void Back(CanvasTree tree, UiElement e)
+    {
+        var owner = Owner(tree, e);
+        if (!owner.IsNull && owner.HasComponent<Canvas>()) owner.GetComponent<Canvas>().OnBack.Invoke();
     }
 
     /// <summary>Игрок сдвинул ползунок: записать в компонент и позвать событие.</summary>

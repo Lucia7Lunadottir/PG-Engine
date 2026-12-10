@@ -132,7 +132,8 @@ internal sealed class UiFocus(UiElement root)
         var name = way.Y < 0 ? "nav-up" : way.Y > 0 ? "nav-down" : way.X < 0 ? "nav-left" : "nav-right";
         var id = from.Get(name).TrimStart('#');
         if (id.Length == 0) return null;
-        var found = root.Everyone().FirstOrDefault(e => e.Id == id);
+        // @id — сосед с холста (Button.NavUp…): у элементов холста data-entity — id объекта, имена бывают одинаковые
+        var found = id[0] == '@' ? root.Everyone().FirstOrDefault(e => e.Get("data-entity") == id[1..]) : root.Everyone().FirstOrDefault(e => e.Id == id);
         return found is not null && Choices(Scope).Contains(found) ? found : null;
     }
 }
