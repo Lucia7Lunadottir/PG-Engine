@@ -52,6 +52,7 @@ public static class PlayerRun
         {
             var messages = new PlayerMessages(setup, null);
             using var game = new PlayGame(messages, null, code, preview: false);
+            using var shaders = new ShaderProgress(Environment.GetEnvironmentVariable("PG_SHADER_EXPECTED") is { Length: > 0 } known ? known : null);
             messages.Game = game;
             int frame = 0, scene = 0;
             messages.Going = () =>

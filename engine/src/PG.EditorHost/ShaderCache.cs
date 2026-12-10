@@ -21,6 +21,9 @@ public static class ShaderCache
 
     private static string? current;
 
+    /// <summary>Куда сейчас складываются готовые шейдеры.</summary>
+    public static string? Folder => current;
+
     /// <summary>project — папка файлов игры; null — проекта ещё нет.</summary>
     public static void Use(string? project)
     {

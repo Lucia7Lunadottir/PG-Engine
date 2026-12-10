@@ -6,6 +6,7 @@ from ...core import build_settings as settings
 from ...kit import call, tr
 from .profile_list import ProfileList
 from .scene_list import SceneList
+from .shader_table import ShaderTable
 
 
 class BuildWindow(QDialog):
@@ -24,7 +25,7 @@ class BuildWindow(QDialog):
         self.list, self.about = ProfileList(), QLabel()
         self.folder, self.defines, self.scenes, self.sizes = QLineEdit(), QLineEdit(), SceneList(), QComboBox()
         self.boxes = {key: QCheckBox() for key in ("fullscreen", "background", "vsync", "protect")}
-        self.bar, self.status = QProgressBar(), QLabel()
+        self.bar, self.status, self.shaders = QProgressBar(), QLabel(), ShaderTable()
         outer, columns = QVBoxLayout(self), QHBoxLayout()
         outer.setContentsMargins(20, 18, 20, 18)
         outer.setSpacing(14)
@@ -37,9 +38,9 @@ class BuildWindow(QDialog):
         self.status.setWordWrap(True)
         self.status.setTextInteractionFlags(self.status.textInteractionFlags() | self.status.textInteractionFlags().TextSelectableByMouse)
         self.bar.setRange(0, 1000)
-        self.bar.setTextVisible(False)
+        self.bar.setFormat("%p%")              # её просьба 10.12: проценты на полосе
         self.bar.hide()
-        for widget in (self.status, self.bar):
+        for widget in (self.status, self.bar, self.shaders):
             outer.addWidget(widget)
         outer.addLayout(self._buttons())
         self._connect()
@@ -209,8 +210,13 @@ class BuildWindow(QDialog):
 
     def show_step(self, key, part):
         self.show_state(True)
+        if key in ("scripts", "engine"):        # новая сборка; после конца итог остаётся виден
+            self.shaders.hide()
         self.status.setText(str(tr(f"build.step_{key}")))
         self.bar.setValue(round(part * 1000))
+
+    def show_shaders(self, counts):
+        self.shaders.show_counts(counts)
 
     def show_end(self, text):
         self.show_state(False)

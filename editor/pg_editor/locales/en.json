@@ -938,5 +938,11 @@
  "bake_nav.failed": "Navigation bake failed:",
  "bake_nav.progress": "Baking navigation…",
  "button.rig_setup": "Set up the rig (model bone chains)",
- "rig.no_model": "Rig: this object and its children have no model (MeshRenderer → Model); bone chains are set up in the model settings"
+ "rig.no_model": "Rig: this object and its children have no model (MeshRenderer → Model); bone chains are set up in the model settings",
+ "build.shaders_shaders": "Shaders",
+ "build.shaders_variants": "Variants",
+ "build.shaders_total": "Total",
+ "build.shaders_passed": "Done",
+ "build.shaders_left": "Left",
+ "build.shaders_rough": "≈ — first build: the total comes from the editor cache, which also holds the editor's own shaders. Exact from the next build on."
 }

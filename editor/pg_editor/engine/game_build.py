@@ -7,7 +7,7 @@ import threading
 
 from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, QStandardPaths, pyqtSignal
 
-from ..core import build_settings as settings
+from ..core import build_settings as settings, layout
 from ..kit import ROOT
 from . import game_files, scripts
 from .process import HOST
@@ -30,6 +30,7 @@ def fingerprint(engine):
 
 class GameBuilder(QObject):
     step = pyqtSignal(str, float)           # что делается, сколько готово всего
+    shaders = pyqtSignal(dict)              # при проверке: шейдеры и варианты — прошло, всего; exact — «всего» точно (по прошлой сборке)
     finished = pyqtSignal(str, str)         # папка игры, ошибка; одно из двух пусто
     _copied = pyqtSignal(str, str)          # программа, ошибка: из другого потока
     _part = pyqtSignal(float)
@@ -120,7 +121,16 @@ class GameBuilder(QObject):
         if self.values["target"] != settings.LINUX:
             return self._finish()               # чужую программу здесь не запустить
         self._tell("check", .1)
-        self._run(str(self.exe), ["--player", str(self.draft / "Data"), "--check"], self._checked)
+        known, exact = self._shader_reference()
+        self._run(str(self.exe), ["--player", str(self.draft / "Data"), "--check"], self._checked, {"PG_SHADER_EXPECTED": known, "PG_SHADER_EXACT": "1" if exact else ""})
+
+    def _shader_reference(self):
+        """Сколько шейдеров ждать: прошлая сборка этой игры знает точно, кэш редактора — примерно (в нём и шейдеры самого редактора)."""
+        for folder, exact in ((self.place / "Data/Shaders", True), (layout.library(self.project) / "Shaders", False)):
+            found = sorted(p.parent for p in folder.glob("*/effects"))
+            if found:
+                return str(found[0]), exact
+        return "", False
 
     # --- проверка -----------------------------------------------------------------------------
     def _checked(self, code):
@@ -144,11 +154,11 @@ class GameBuilder(QObject):
         return [line.removeprefix("error: ") for line in self.said if line.startswith("error: ")]
 
     # --- процесс ---------------------------------------------------------------------------------
-    def _run(self, program, arguments, done):
+    def _run(self, program, arguments, done, more=None):
         self.process, self.said = QProcess(self), []
         environment = QProcessEnvironment.systemEnvironment()
-        for name in ("DOTNET_CLI_TELEMETRY_OPTOUT", "DOTNET_NOLOGO", "PG_SILENT"):
-            environment.insert(name, "1")
+        for name, value in {"DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1", "PG_SILENT": "1", **(more or {})}.items():
+            environment.insert(name, value)
         self.process.setProcessEnvironment(environment)
         self.process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         self.process.readyReadStandardOutput.connect(self._read)
@@ -157,7 +167,12 @@ class GameBuilder(QObject):
         self.process.start(program, arguments)
 
     def _read(self):
-        self.said += bytes(self.process.readAllStandardOutput()).decode(errors="replace").splitlines()
+        lines = bytes(self.process.readAllStandardOutput()).decode(errors="replace").splitlines()
+        self.said += [line for line in lines if not line.startswith("shaders: ")]
+        if counts := [line.split()[1:] for line in lines if line.startswith("shaders: ") and len(line.split()) == 6]:
+            passed, total, done, variants, exact = map(int, counts[-1])
+            self.shaders.emit({"passed": passed, "total": total, "done": done, "variants": variants, "exact": bool(exact)})
+            self._tell("check", .1 + .9 * min(done / max(variants, 1), 1))
 
     def _ended(self, code, done):
         if process := self.process:

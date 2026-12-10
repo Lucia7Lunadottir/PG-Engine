@@ -170,15 +170,23 @@ def test_whole_game_is_built_checked_and_rebuilt(game, tmp_path, monkeypatch):  
     (tmp_path / "Scenes/Two.pgscene").write_text(json.dumps({"format": 1, "scene": {}}))
     game.settings_window.open("Game").editors["Name"].edited.emit("Моя игра")
     game.settings_window.shown.close()
-    window, ended = game.builds.open(), []
+    window, ended, counts = game.builds.open(), [], []
     game.builds.builder.finished.connect(lambda *a: ended.append(a))
+    game.builds.builder.shaders.connect(counts.append)
     window.folder.setText(str(tmp_path / "out"))
     window.scenes.item(1).setCheckState(window.scenes.item(0).checkState())
     window._edited()
     for times in (1, 2):                                         # второй раз — поверх первой сборки
+        counts.clear()
         game.builds.start(run=True)
         wait(lambda: len(ended) == times, 240000)
         assert ended[-1][1] == "" and not errors(game), (ended, errors(game))
+        # её просьба 10.12: сколько шейдеров и вариантов прошло и осталось. «Всего» в первый раз — по кэшу редактора, потом — по прошлой сборке, точно
+        last = counts[-1]
+        assert last["exact"] == (times == 2) and last["done"] > 0 and last["passed"] > 0, counts
+        if times == 2:
+            assert (last["passed"], last["done"]) == (last["total"], last["variants"]), last
+        assert window.shaders.cells["variants", "passed"].text() == str(last["done"]) and window.bar.isTextVisible()
     place = tmp_path / "out/Моя игра Linux"
     assert {p.name for p in place.iterdir()} == {"Data", "Engine", "Licenses.txt", "Моя игра"} and [p.name for p in (tmp_path / "out").iterdir()] == [place.name]
     assert not list(place.rglob("*.cs")) and any((place / "Data/Shaders").rglob("*.spv")) and len(started) == 2

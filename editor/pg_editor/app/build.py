@@ -27,6 +27,7 @@ class BuildActions(QObject):
         self.window, self.shown, self.run_after = window, None, False
         self.builder, self.scripts = GameBuilder(), scripts.ScriptBuilder()
         self.builder.step.connect(lambda key, part: self.shown and self.shown.show_step(key, part))
+        self.builder.shaders.connect(lambda counts: self.shown and self.shown.show_shaders(counts))
         self.builder.finished.connect(self._finished)
         self.scripts.problem.connect(lambda bad, text: (log.error if bad else log.warning)(text))
         self.scripts.built.connect(self._pack)
