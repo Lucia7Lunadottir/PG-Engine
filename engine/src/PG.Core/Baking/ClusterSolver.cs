@@ -11,6 +11,9 @@ public sealed class ClusterSolver(ClusterScene scene, ClusterLinks links)
 {
     public const int Bounces = 3;
 
+    /// <summary>Вес самого кластера против каждого соседа в шумоподавителе; 0 и меньше — выключен.</summary>
+    public float Denoise { get; set; } = 2;
+
     private readonly Vector3[] light = new Vector3[scene.Count], direct = new Vector3[scene.Fine];
 
     /// <summary>Свет, который отдаёт каждый кластер (мелкие, крупные, три неба).</summary>
@@ -34,16 +37,17 @@ public sealed class ClusterSolver(ClusterScene scene, ClusterLinks links)
             next.CopyTo(light, 0);
             Parents();
         }
-        Denoise(next);
+        Smooth(next);
     }
 
     /// <summary>
     /// Шумоподавитель кластеров (её 10.12: пятна у прожектора): свет кластера — вместе с соседями на той же поверхности, которых
     /// он видит. Сквозь стену не смешивает: соседи найдены с проверкой лучом (ClusterScene.Neighbours).
     /// </summary>
-    private void Denoise(Vector3[] spare)
+    private void Smooth(Vector3[] spare)
     {
-        const float Self = 2;
+        if (Denoise <= 0) return;
+        float Self = Denoise;
         Parallel.For(0, scene.Fine, c =>
         {
             var sum = light[c] * Self;

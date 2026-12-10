@@ -48,6 +48,9 @@ public sealed class ProbeRows
     /// </summary>
     public Vector4[] Rows(ClusterSolver solver, Cascade c, int layer) => Rows(solver, c, layer, out _);
 
+    /// <summary>Шумоподавитель: проходов и вес самой точки (ProbeDenoise.SelfWeight). Ставит ClusterLight из настроек Light Probes.</summary>
+    public (int Passes, float Self) Denoise { get; set; } = (2, 2);
+
     /// <summary>sight — по две строки на точку: свободно до стены по +X+Y+Z и по −X−Y−Z, в четвёртом числе 1 — «известно».</summary>
     public Vector4[] Rows(ClusterSolver solver, Cascade c, int layer, out Vector4[] sight)
     {
@@ -64,11 +67,11 @@ public sealed class ProbeRows
             rows[slot * 4 + 3] = new Vector4(cx, cy, cz, key);
             if (at.Batch.Free.Length > at.Row) (seen[slot * 2], seen[slot * 2 + 1]) = (new Vector4(free.Item1, 1), new Vector4(free.Item2, 1));
         });
-        for (int pass = 0; pass < Passes; pass++)          // шумоподавитель: два прохода — пятна у прожектора уходят (её 10.12)
+        for (int pass = 0; pass < Denoise.Passes; pass++)          // шумоподавитель: два прохода — пятна у прожектора уходят (её 10.12)
         {
             var now = found;
             var next = new (Probe Light, bool Inside, Vector3 Plus, Vector3 Minus)?[c.Count];
-            Parallel.For(0, c.Count, slot => next[slot] = now[slot] is { } me ? me with { Light = me.Inside ? me.Light : Smooth(c, now, slot, me.Light, me.Plus, me.Minus) } : null);
+            Parallel.For(0, c.Count, slot => next[slot] = now[slot] is { } me ? me with { Light = me.Inside ? me.Light : Smooth(c, now, slot, me.Light, me.Plus, me.Minus, Denoise.Self) } : null);
             found = next;
         }
         for (int slot = 0; slot < c.Count; slot++)
@@ -77,10 +80,10 @@ public sealed class ProbeRows
     }
 
     /// <summary>Шумоподавитель (её вопрос 10.12: «почему у ряби нет размытия?») — общий с запеканием: <see cref="ProbeDenoise"/>.</summary>
-    private static Probe Smooth(Cascade c, (Probe Light, bool Inside, Vector3 Plus, Vector3 Minus)?[] found, int slot, Probe mine, Vector3 plus, Vector3 minus)
+    private static Probe Smooth(Cascade c, (Probe Light, bool Inside, Vector3 Plus, Vector3 Minus)?[] found, int slot, Probe mine, Vector3 plus, Vector3 minus, float self)
     {
         var (cx, cy, cz) = CellOf(c, slot);
-        return ProbeDenoise.Mix(mine, (plus, minus), c.Step, (axis, sign) =>
+        return ProbeDenoise.Mix(mine, (plus, minus), c.Step, self, (axis, sign) =>
         {
             var (nx, ny, nz) = (cx + (axis == 0 ? sign : 0), cy + (axis == 1 ? sign : 0), cz + (axis == 2 ? sign : 0));
             if (nx < c.FirstX || ny < c.FirstY || nz < c.FirstZ || nx >= c.FirstX + c.X || ny >= c.FirstY + c.Y || nz >= c.FirstZ + c.Z) return null;
@@ -93,8 +96,6 @@ public sealed class ProbeRows
         int tx = slot % c.X, ty = slot / c.X % c.Y, tz = slot / c.X / c.Y;
         return (c.FirstX + Mod(tx - c.FirstX, c.X), c.FirstY + Mod(ty - c.FirstY, c.Y), c.FirstZ + Mod(tz - c.FirstZ, c.Z));
     }
-
-    private const int Passes = 2;
 
     private static int Mod(int a, int n) => (a % n + n) % n;
 }

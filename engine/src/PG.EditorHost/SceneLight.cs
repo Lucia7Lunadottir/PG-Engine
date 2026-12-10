@@ -79,6 +79,7 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         var plan = Cascades.Plan(low, size, Math.Max(.1f, box.Settings.Float("Step", 1)) * Quality.Now.PlasmaCoarse, eye);
         probes.ShowLive(plan, Math.Max(0, box.Settings.Float("Power", 1)));
         bool edited = changed is not null && now - changed >= Calm;
+        (clusters.Denoise, live.Denoise) = (Denoising(box.Settings), Math.Clamp(box.Settings.Float("DenoiseStrength", .5f), 0, 1));
         if (box.Settings.Text("Mode", "") == "Clusters")
         {
             FollowClusters(alive, edited, plan, eye);
@@ -93,6 +94,13 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
             Build(scene, plan, box.Settings);
         }
         if (!alive && (changed is not null || building == 1 || !finished.IsEmpty || live.Unsettled)) messages.Send(new { type = "again", soon = true });
+    }
+
+    /// <summary>Шумоподавитель из настроек Light Probes: проходов (сила 0 — ни одного) и вес самой точки.</summary>
+    private static (int Passes, float Self) Denoising(ComponentReader c)
+    {
+        float strength = Math.Clamp(c.Float("DenoiseStrength", .5f), 0, 1);
+        return (strength <= 0 ? 0 : (int)Math.Clamp(c.Float("DenoisePasses", 2), 0, 4), ProbeDenoise.SelfWeight(strength));
     }
 
     /// <summary>Режим «Clusters»: свет по кластерам (ClusterLight), лучи Plasma спят.</summary>
@@ -167,7 +175,7 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         {
             try
             {
-                var found = new LightBaker(all).Bake(grid, rays, bounces, part => messages.Send(new { type = "bake", id, part }), stop);
+                var found = new LightBaker(all) { Denoise = Denoising(c) }.Bake(grid, rays, bounces, part => messages.Send(new { type = "bake", id, part }), stop);
                 ProbeFile.Write(Path.Combine(folder, file), grid, found);
                 messages.Send(new { type = "bake", id, file, part = 1 });
             }

@@ -31,7 +31,10 @@ public record struct Probe(Vector4 R, Vector4 G, Vector4 B)
 public sealed class LightBaker(BakeScene scene)
 {
     private const float Infinity = 1e5f, Skin = 1e-3f;
-    private const int MostBounces = 8, Denoise = 2;
+    private const int MostBounces = 8;
+
+    /// <summary>Шумоподавитель: сколько проходов (0 — выключен) и вес самой точки (<see cref="ProbeDenoise.SelfWeight"/>).</summary>
+    public (int Passes, float Self) Denoise { get; init; } = (2, 2);
 
     private readonly RayTree tree = new(scene.Points);
 
@@ -50,7 +53,7 @@ public sealed class LightBaker(BakeScene scene)
         Mend(grid, result, inside);
         var room = new (Vector3, Vector3)[grid.Count];
         Parallel.For(0, grid.Count, i => room[i] = ProbeDenoise.Room(tree, grid.Place(i)));
-        return ProbeDenoise.Smooth(grid, result, inside, room, Denoise);        // шумоподавитель: соседи, которых видно, — без протекания сквозь стены
+        return ProbeDenoise.Smooth(grid, result, inside, room, Denoise.Passes, Denoise.Self);        // шумоподавитель: соседи, которых видно, — без протекания сквозь стены
     }
 
     private (Probe, bool Inside) Gather(Vector3 from, int rays, int bounces, Random random)

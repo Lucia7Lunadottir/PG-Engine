@@ -29,6 +29,7 @@ public static class PgLiveKeys
     public static readonly ObjectParameterKey<Buffer> Probes = ParameterKeys.NewObject<Buffer>();
     public static readonly ValueParameterKey<Vector4> Area = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> AreaBoxes = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Denoise = ParameterKeys.NewValue<Vector4>();
 }
 
 /// <summary>
@@ -72,6 +73,9 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
     private int frame = 1, rays = 32, perFrame = 512, lag;
 
     public bool On => volumes.Length > 0;
+
+    /// <summary>Сила шумоподавителя из настроек Light Probes: 0 — выключен, 1 — сильнее всего.</summary>
+    public float Denoise { get; set; } = .5f;
 
     /// <summary>Догонять перемены быстро, за несколько кадров: в редакторе они рисуются не подряд.</summary>
     public bool Quick { get; set; }
@@ -182,6 +186,7 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         set.Set(PgLiveKeys.Memory, new Vector4(frame, Math.Max(born, Math.Max(frame - Math.Max(Remember, lag), Math.Min(lit, frame - lag))), born, walks.All(w => w.Round) ? 1 : 0));
         set.Set(PgLiveKeys.Lamps, lampBuffer!);
         set.Set(PgLiveKeys.Probes, light.Buffer);
+        set.Set(PgLiveKeys.Denoise, new Vector4(Denoise, PG.Core.Baking.ProbeDenoise.SelfWeight(Denoise), 0, 0));
         NewSlabs(context);
         if (Walking)
             for (int i = 0; i < light.Layers.Count; i++) Run(context, i, known);

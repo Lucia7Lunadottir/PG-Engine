@@ -1176,5 +1176,10 @@
  "input.control_Quaternion": "Quaternion (not yet)",
  "input.control_Stick": "Stick",
  "input.control_Dpad": "Dpad",
- "input.control_Touch": "Touch"
+ "input.control_Touch": "Touch",
+ "field.DeadzoneMin": "Default Deadzone Min",
+ "field.DeadzoneMax": "Default Deadzone Max",
+ "field.SlowTapTime": "Default Slow Tap Time",
+ "field.PlayModeInputBehavior": "Play Mode Input Behavior",
+ "field.ReleaseThreshold": "Button Release Threshold"
 }

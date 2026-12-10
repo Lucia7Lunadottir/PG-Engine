@@ -30,6 +30,20 @@ public sealed class ClusterLight(ProbeLight probes)
     private Vector4[] solvedSky = [];
     private volatile bool fresh;
 
+    private (int Passes, float Self) denoise = (2, 2);
+
+    /// <summary>Шумоподавитель из настроек Light Probes; поменяли — свет пересчитывается.</summary>
+    public (int Passes, float Self) Denoise
+    {
+        get => denoise;
+        set
+        {
+            if (value == denoise) return;
+            denoise = value;
+            fresh |= solver is not null;
+        }
+    }
+
     /// <summary>Ещё считает: редактору нужен следующий кадр.</summary>
     public bool Busy => building is not null || solving is not null || fresh;
 
@@ -131,6 +145,7 @@ public sealed class ClusterLight(ProbeLight probes)
     private void Solve(ClusterSolver s, Cascade[] plan, BakeLamp[] lamps, Vector4[] sky)
     {
         static Vector3 Color(Vector4 v) => new Vector3(v.X, v.Y, v.Z) * PG.Rendering.Views.SkyView.LightPower;     // как у Plasma (LiveLight.Dim)
+        (rows.Denoise, s.Denoise) = (denoise, denoise.Passes > 0 ? denoise.Self : 0);
         s.Solve(lamps, Color(sky[0]), Color(sky[1]), Color(sky[2]));
         for (int layer = 0; layer < plan.Length; layer++)
         {

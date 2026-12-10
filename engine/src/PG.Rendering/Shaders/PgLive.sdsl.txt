@@ -19,6 +19,7 @@ shader PgLive : ComputeShaderBase
     stage float4 Area;      // w > 0 — пересчитать только коробки точек возле движущихся предметов: x — сколько коробок, y — сколько всего точек
     stage float4 AreaBoxes[32];     // по две строки на коробку: первый узел (w — с какого потока она) и размер в узлах
     stage float4 Crowd;     // где в Lamps движущиеся предметы и сколько их
+    stage float4 Denoise;   // шумоподавитель: сила (0 — выключен) и вес самой точки (ProbeDenoise.SelfWeight)
 
     stage StructuredBuffer<uint> Cells;         // номер кубика с единицы; 0 — пусто. См. BoxScene.cs
     stage StructuredBuffer<uint> Blocks;        // боксы 4×4×4 кубика: 0 — пустой
@@ -448,9 +449,13 @@ shader PgLive : ComputeShaderBase
     // Шумоподавитель (её слова 10.12: «самый главный инструмент в случае освещения»): новые лучи точки смешиваются со светом
     // соседей по шести осям — только тех, до кого луч на шаг сетки не упирается в стену и кто не внутри стены. Сквозь стену
     // не размывает. Смешивается новая оценка, а не накопленный свет: размытие не расползается кадр за кадром.
-    void Denoise(int3 cell, float3 from, int3 count, inout float4 r, inout float4 g, inout float4 b)
+    void Smooth(int3 cell, float3 from, int3 count, inout float4 r, inout float4 g, inout float4 b)
     {
-        const float self = 3;
+        if (Denoise.x <= 0)
+        {
+            return;
+        }
+        float self = Denoise.y;
         float4 sr = r * self;
         float4 sg = g * self;
         float4 sb = b * self;
@@ -574,7 +579,7 @@ shader PgLive : ComputeShaderBase
                 age = 2;            // начинаем со света крупного слоя, а не с черноты
             }
         }
-        Denoise(cell, from, count, r, g, b);
+        Smooth(cell, from, count, r, g, b);
         // новая точка копит лучи честно: первый раз целиком, потом половина, треть…
         float fresh = max(max(Turn.z, 1.0f / (age + 1)), Busy(from) * 0.12f);
         Probes[slot].V = lerp(oldR, r, fresh);
