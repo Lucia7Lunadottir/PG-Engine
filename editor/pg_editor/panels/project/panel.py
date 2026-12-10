@@ -26,7 +26,7 @@ SORTS = {"name": (0, Qt.SortOrder.AscendingOrder), "type": (2, Qt.SortOrder.Asce
 SERVICE = (".meta", ".pgmodel")
 CONVERTIBLE = (".blend", ".fbx", ".obj", ".pony")       # превращает в .glb Blender, а .pony — Pony Creator
 # двойной щелчок по файлу: какой сигнал ProjectPanel сработает
-OPENS = {".pgscene": "open_scene", ".pgtimeline": "open_timeline", ".pgprefab": "place_prefab", ".pgshader": "open_shader", ".pgvfx": "open_vfx", ".prefab": "open_unity", ".cs": "open_script", ".pgsl": "open_script", **dict.fromkeys((".pgmat", ".pgdata"), "picked"),
+OPENS = {".pgscene": "open_scene", ".pgtimeline": "open_timeline", ".pgprefab": "place_prefab", ".pgshader": "open_shader", ".pgvfx": "open_vfx", ".pglogic": "open_logic", ".prefab": "open_unity", ".cs": "open_script", ".pgsl": "open_script", **dict.fromkeys((".pgmat", ".pgdata"), "picked"),
          **dict.fromkeys((".glb", ".gltf"), "place_model"), **dict.fromkeys(CONVERTIBLE, "convert_requested"), **dict.fromkeys((".pgcontroller", ".controller"), "open_controller"),
          **dict.fromkeys((".html", ".htm"), "open_page")}
 
@@ -45,6 +45,7 @@ class ProjectPanel(QWidget):
     open_page = pyqtSignal(str)
     shader_requested = pyqtSignal(str)
     vfx_requested = pyqtSignal(str)
+    logic_requested, open_logic = pyqtSignal(str), pyqtSignal(str)        # «Логика» (Blueprint): app/logic.py
     picked = pyqtSignal(str)                    # щёлкнули по файлу
     picked_many = pyqtSignal(list)              # выделили несколько файлов (Ctrl, Shift): править вместе
     files_dropped = pyqtSignal(list, str)       # файлы снаружи, в какую папку

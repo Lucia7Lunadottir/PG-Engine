@@ -4,13 +4,14 @@ from pathlib import Path
 from PyQt6.QtCore import QObject
 
 from . import unity
+from .logic import LogicLink
 from .timeline import TimelineLink
 
 
 class FileLinks(QObject):
     def __init__(self, window):
         super().__init__(window)
-        self.timelines = TimelineLink(window)
+        self.timelines, self.logic = TimelineLink(window), LogicLink(window)
         window.files.material_requested.connect(window.assets.new_material)
         window.files.data_requested.connect(window.assets.new_data)
         window.files.open_unity.connect(lambda path: unity.bring(window.workspace.project, path, Path(path).parent))

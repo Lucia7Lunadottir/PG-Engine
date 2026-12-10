@@ -11,7 +11,7 @@ SCENE, ASSET, COMMAND, ALL = "scene", "asset", "command", "all"      # ALL — �
 # тип файла -> расширения
 FILE_TYPES = {"model": ("glb", "gltf"), "material": ("pgmat",), "texture": ("png", "jpg", "jpeg", "bmp", "tga"), "clip": ("anim", "pganim"),
               "controller": ("pgcontroller", "controller"), "prefab": ("pgprefab",), "scene": ("pgscene",), "script": ("cs",),
-              "audio": ("wav", "ogg", "mp3", "flac"), "data": ("pgdata",), "panel": ("pgpanel",), "shader": ("pgshader", "pgsl"), "vfx": ("pgvfx",),
+              "audio": ("wav", "ogg", "mp3", "flac"), "data": ("pgdata",), "panel": ("pgpanel",), "shader": ("pgshader", "pgsl"), "vfx": ("pgvfx",), "logic": ("pglogic",),
               # у этих тоже паспорт с постоянным номером: переложили вне редактора — ссылки не теряются (её вопрос 10.12)
               "lighting": ("pglight",), "navigation": ("pgnav",), "source": ("fbx", "obj", "blend", "dae", "3ds"),
               "video": ("mp4", "webm", "mkv", "mov", "ogv"), "page": ("html", "css", "uxml", "uss"), "font": ("ttf", "otf"),

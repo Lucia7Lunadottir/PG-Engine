@@ -7,7 +7,7 @@ from PyQt6.QtGui import QGuiApplication
 from .core import prefabs, scene_ops as so
 from .kit import tr
 
-ANY = ("scene", "shader", "vfx")          # вкладки, где выделяют и удаляют
+ANY = ("scene", "shader", "vfx", "logic")          # вкладки, где выделяют и удаляют
 SCENE = ("scene",)
 
 

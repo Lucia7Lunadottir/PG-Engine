@@ -12,6 +12,7 @@ def fill_new(menu, panel, folder):
     shaders.addAction(str(tr("shader.new_graph")), lambda: panel.shader_requested.emit(where))
     shaders.addAction(str(tr("shader.new_code")), lambda: _new_code(panel, folder))
     menu.addAction(str(tr("vfx.new")), lambda: panel.vfx_requested.emit(where))
+    menu.addAction(str(tr("logic.new")), lambda: panel.logic_requested.emit(where))
     menu.addAction(str(tr("timeline.new")), lambda: panel.timeline_requested.emit(where))
     data = menu.addMenu(str(tr("data.new")))
     for kind in sorted(schema.DATA):
