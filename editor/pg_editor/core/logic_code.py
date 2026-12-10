@@ -180,7 +180,7 @@ class LogicGraph(Calls, WaitingLoops):
             else_ = self.chain(node, "False", depth + 1, seen)
             return ([f"{pad}if ({test})", f"{pad}{{", *self.chain(node, "True", depth + 1, seen), f"{pad}}}"]
                     + ([f"{pad}else", f"{pad}{{", *else_, f"{pad}}}"] if else_ else []))
-        if kind in ("ForEach", "ForLoop") and self.waits(node, "Body"):    # в теле ждут — цикл по шагам (logic_waits)
+        if kind in ("ForEach", "ForLoop", "While") and self.waits(node, "Body"):    # в теле ждут — цикл по шагам (logic_waits)
             self.stepped.add(node)
             return self.stepwise(node, pad)
         if kind in LOOPS:
@@ -193,6 +193,8 @@ class LogicGraph(Calls, WaitingLoops):
             return self.quiet(lambda: self.chain(node, "First", depth, seen)) + self.chain(node, "Then", depth, seen)
         if kind in ("Walk", "Delay"):                   # продолжение — свой метод, его потом зовёт движок (logic_calls)
             return self.wait(node, pad)
+        if kind == "Break" and (stop := self.stop_loop(pad)):
+            return stop
         if kind == "Return":
             return self.give_back(node, pad)
         own = CALLS[kind](self, node, pad) if kind in CALLS else ([f"{pad}{self.fill(code, node)}"] if (code := self.spec(node).get("code")) else [])

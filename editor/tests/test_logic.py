@@ -748,3 +748,60 @@ def test_own_types_enum_struct_map(game, tmp_path):        # noqa: F811
     assert not errors(win), errors(win)
     win.play.stop()
     assert root
+
+
+@built
+def test_while_and_break_with_delay_and_long_loop(game, tmp_path):        # noqa: F811
+    """While с Delay — по шагам; Break в цикле с Delay — сразу в Completed; ForLoop на 500 кругов, где Delay только на
+    одном: место объекта не теряется (каждый круг сдвигает на 1), стек не переполняется (кругов подряд — не больше 50)."""
+    win = game
+    page = win.links.logic.page
+    counter = {"s": node("OnStart"), "n": node("Variable", Name="N", Type="float", Float=0), "loop": node("While"), "less": node("Compare", Op="<", B=3),
+               "add": node("Add", B=1), "set": node("SetVariable", Name="N"), "say": node("Log"), "wait": node("Delay", Duration=0.05),
+               "end": node("Log", Text="WHILE END"),
+               "1": wire("s", "Do", "loop", "Do"), "2": wire("n", "Value", "less", "A"), "3": wire("less", "Result", "loop", "If"),
+               "4": wire("loop", "Body", "set", "Do"), "5": wire("n", "Value", "add", "A"), "6": wire("add", "Result", "set", "Value"),
+               "7": wire("set", "Then", "say", "Do"), "8": wire("n", "Value", "say", "Text"), "9": wire("say", "Then", "wait", "Do"),
+               "10": wire("loop", "Completed", "end", "Do")}
+    breaker = {"s": node("OnStart"), "list": node("Variable", Name="Steps", Type="float[]"), "each": node("ForEach"), "big": node("Compare", Op=">=", B=3),
+               "br": node("Branch"), "stop": node("Break"), "say": node("Log"), "b": node("Text", Value="b"), "cat": node("Add"),
+               "wait": node("Delay", Duration=0.05), "end": node("Log", Text="BREAK END"),
+               "1": wire("s", "Do", "each", "Do"), "2": wire("list", "Value", "each", "Array"), "3": wire("each", "Body", "br", "Do"),
+               "4": wire("each", "Item", "big", "A"), "5": wire("big", "Result", "br", "If"), "6": wire("br", "True", "stop", "Do"),
+               "7": wire("br", "False", "say", "Do"), "8": wire("b", "Value", "cat", "A"), "9": wire("each", "Item", "cat", "B"),
+               "10": wire("cat", "Result", "say", "Text"), "11": wire("say", "Then", "wait", "Do"), "12": wire("each", "Completed", "end", "Do")}
+    runner = {"s": node("OnStart"), "home": node("SetPosition"), "zero": node("Vector3"), "loop": node("ForLoop", First=1, Last=500),
+              "last": node("Compare", Op="==", B=250), "br": node("Branch"), "wait": node("Delay", Duration=0.05),
+              "step": node("SetPosition"), "here": node("Position"), "one": node("Vector3", X=1), "plus": node("Add"),
+              "far": node("Distance"), "here2": node("Position"), "say": node("Log"),
+              "1": wire("s", "Do", "home", "Do"), "2": wire("zero", "Value", "home", "Position"), "3": wire("home", "Then", "loop", "Do"),
+              "4": wire("loop", "Body", "br", "Do"), "5": wire("loop", "Index", "last", "A"), "6": wire("last", "Result", "br", "If"),
+              "7": wire("br", "True", "wait", "Do"), "8": wire("br", "False", "step", "Do"), "9": wire("here", "Value", "plus", "A"),
+              "10": wire("one", "Value", "plus", "B"), "11": wire("plus", "Result", "step", "Position"), "12": wire("loop", "Completed", "say", "Do"),
+              "13": wire("here2", "Value", "far", "A"), "14": wire("zero", "Value", "far", "B"), "15": wire("far", "Result", "say", "Text")}
+    for name, graph in (("Counter", counter), ("Breaker", breaker), ("Runner", runner)):
+        (tmp_path / f"{name}.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+        win.links.logic.actions.open(tmp_path / f"{name}.pglogic")
+        page.button.click()
+        wait(lambda n=name: n in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    box = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", box, ["components", "Collider", "IsTrigger"], True)
+    for target, comps in ((pony, ("Counter", "Breaker")), (box, ("Runner",))):
+        win.doc.select("scene", [target])
+        win.inspector.show_section("scene")
+        for comp in comps:
+            win.inspector.add_component(comp)
+    win.doc.patch("x", "scene", pony, ["components", "Breaker", "Steps"], [{"Value": v} for v in (1, 2, 3, 4, 5)])
+    win.doc.select("scene", [])
+    play(win)
+    wait(lambda: {"WHILE END", "BREAK END"} <= {x.strip() for _l, x in win.lines} and
+         any(x.strip().replace(",", ".").replace(".", "", 1).isdigit() and float(x.strip().replace(",", ".")) > 100 for _l, x in win.lines), 20000)
+    said = [x.strip() for _l, x in win.lines]
+    assert [s for s in said if s in ("1", "2", "3", "WHILE END")] == ["1", "2", "3", "WHILE END"], said[-20:]
+    assert [s for s in said if s.startswith("b") or s == "BREAK END"] == ["b1", "b2", "BREAK END"], said[-20:]
+    far = next(float(s.replace(",", ".")) for s in said if s.replace(",", ".").replace(".", "", 1).isdigit() and float(s.replace(",", ".")) > 100)
+    assert abs(far - 499) < .01, far                                    # 500 кругов, на одном ждали: сдвигов — 499
+    assert not errors(win), errors(win)
+    win.play.stop()

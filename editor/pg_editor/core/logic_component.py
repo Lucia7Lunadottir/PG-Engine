@@ -152,6 +152,8 @@ class ComponentWriter:
                 self.graph.tails.append(tail)
                 body = self.graph.chain(node, "Completed", 2)
                 self.graph.tails.pop()
+                if tail and "PgLoop_" in tail:          # дождались — стек чистый, счёт кругов подряд заново
+                    body = [f"        pgDepth_{tail.split('PgLoop_')[1].split('(')[0]} = 0;", *body]
                 lines += self._after_wait(later_name(node), body)
             for node, tail in self.graph.loops[loops:]:
                 lines += self._after_wait(loop_name(node), self.graph.loop_body(node, tail))
