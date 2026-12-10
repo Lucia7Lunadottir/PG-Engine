@@ -1237,5 +1237,6 @@
  "option.Chain": "Цепочка",
  "model.no_pony_creator": "Для файла .pony нужен Pony Creator: положи его рядом с PG Engine (папка «Pony Creator») или укажи папку в переменной PG_PONY_CREATOR.",
  "model.pony_failed": "Pony Creator не смог запечь пони в модель.",
- "model.convert_pony": "Сделать .glb через Pony Creator"
+ "model.convert_pony": "Сделать .glb через Pony Creator",
+ "preset.water": "Вода"
 }

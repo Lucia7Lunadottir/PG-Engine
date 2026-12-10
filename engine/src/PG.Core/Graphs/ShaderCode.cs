@@ -17,7 +17,7 @@ namespace PG.Core;
 /// Vertex     { Offset = float3(0, sin(Time + WorldPosition.x) * 0.1, 0); }
 /// </code>
 /// Внутри Surface и Vertex — обычный HLSL. Свойства — переменные с их именами; Time, UV, WorldPosition, WorldNormal, ViewDirection;
-/// Noise, Voronoi, Checker, Fresnel. Выходы Surface: Color, Normal, Metallic, Roughness, Emission, Alpha. Vertex: Offset.
+/// Noise, Voronoi, Checker, Fresnel; при Blend = Transparent — SceneColor(сдвиг) и SceneDepth, как узлы графа. Выходы Surface: Color, Normal, Metallic, Roughness, Emission, Alpha. Vertex: Offset.
 /// </summary>
 public static partial class ShaderCode
 {
@@ -41,11 +41,12 @@ public static partial class ShaderCode
         var (values, pictures, properties) = (new List<GraphValue>(), new List<GraphPicture>(), new List<Property>());
         if (blocks.TryGetValue("Properties", out var list)) ReadProperties(list, values, pictures, properties, problems);
         var options = blocks.TryGetValue("Options", out var o) ? Options(o.Body) : JsonSerializer.SerializeToElement(new Dictionary<string, object>());
+        bool transparent = new ComponentReader(options).Text("Blend", "") == "Transparent";
         var sources = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var lines = new Dictionary<string, int>();
         if (blocks.TryGetValue("Surface", out var surface))
         {
-            var code = Rewrite(surface.Body, properties, vertex: false);
+            var code = Screen(Rewrite(surface.Body, properties, vertex: false), transparent, surface.Line, problems);
             var made = Outputs.Where(p => Assigns(surface.Body, p.Name)).Select(p => p.Name).ToHashSet();
             if (made.Contains("Alpha")) made.Add("Color");                 // прозрачность едет вместе с цветом, как в графе
             var start = string.Concat(Outputs.Select(p => $"        {p.Type} {p.Name} = {p.Usual};\n"));
@@ -182,6 +183,18 @@ public static partial class ShaderCode
         code = Word(code, "WorldNormal", vertex ? "PgVertexNormal()" : "normalize(streams.normalWS)");
         code = Word(code, "ViewDirection", "normalize(Eye.xyz - streams.PositionWS.xyz)");
         return code;
+    }
+
+    /// <summary>
+    /// Что за поверхностью: SceneColor(сдвиг) — картинка позади (преломление), SceneDepth — метров до дна (её вода 10.12).
+    /// Видны только прозрачному: непрозрачное рисуется раньше, чем есть «позади», — тогда ноль и строка в «Консоли».
+    /// </summary>
+    private static string Screen(string code, bool transparent, int line, List<string> problems)
+    {
+        bool used = Regex.IsMatch(code, @"(?<![\w.])Scene(Color|Depth)\b");
+        if (used && !transparent) problems.Add($"{line}: SceneColor, SceneDepth — Blend = Transparent");
+        code = Regex.Replace(code, @"(?<![\w.])SceneColor\s*\(", transparent ? "PgBehind(" : "0 * float3(1, 1, 1) * length(");
+        return Word(code, "SceneDepth", transparent ? "PgThickness()" : "0.0f");
     }
 
     /// <summary>Целое слово, не поле чего-то другого (x.UV не трогать).</summary>

@@ -104,3 +104,14 @@ def test_material_lists_and_shows_code_shader(win, tmp_path):
     (tmp_path / "Lava.pgsl").write_text("Properties { Color Hot = #ff4400; }\nSurface { Color = Hot; }\n")
     next(a for a in win.findChildren(graphs.ShaderActions)).learn_code()
     assert [f.name for f in schema.SHADERS["Lava.pgsl"]] == ["Hot"]
+
+
+@built
+def test_code_sees_depth_behind_like_the_graph(real, tmp_path):  # noqa: F811
+    """SceneDepth и SceneColor в коде — как узлы графа (её вода 10.12): глубже дно — светлее."""
+    from test_shaders import scene
+    (tmp_path / "Back.pgmat").write_text(json.dumps({"Style": "Unlit", "Color": "#ff0000"}))
+    code(tmp_path, "Options { Style = Unlit; Blend = Transparent; }\nSurface { Color = float3(SceneDepth * 0.125, SceneColor(float2(0, 0)).r * 0, 0); }\n")
+    far = middle(scene(real, tmp_path, (-2, 3, "Back.pgmat"), (2, 2, "S.pgmat"))).lightness()
+    near = middle(scene(real, tmp_path, (1, 3, "Back.pgmat"), (2, 2, "S.pgmat"))).lightness()
+    assert 10 < near < far - 30 < 225, (near, far)

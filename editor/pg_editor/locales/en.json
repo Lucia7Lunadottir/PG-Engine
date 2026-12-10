@@ -1237,5 +1237,6 @@
  "option.Chain": "Chain",
  "model.no_pony_creator": "A .pony file needs Pony Creator: put it next to PG Engine (a 'Pony Creator' folder) or set its folder in PG_PONY_CREATOR.",
  "model.pony_failed": "Pony Creator could not bake the pony into a model.",
- "model.convert_pony": "Make .glb with Pony Creator"
+ "model.convert_pony": "Make .glb with Pony Creator",
+ "preset.water": "Water"
 }

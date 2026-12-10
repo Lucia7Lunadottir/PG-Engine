@@ -43,6 +43,7 @@ from ..scene.page import ScenePage
 from .pages import PageActions
 from .play import PlayController
 from .references import References
+from . import starter_files
 from .renames import Renames, ScriptWatch
 from .sound import SoundActions
 from .settings import SettingsActions
@@ -247,6 +248,7 @@ class MainWindow(QMainWindow):
 
     def create(self, preset):
         self.tabs.setCurrentWidget(self.ui_page if preset in ui_presets.ELEMENTS else self.scene_page)
+        starter_files.ensure(self.workspace.project, presets.FILES.get(preset))      # «Вода» — её шейдер и материал
         presets.create(self.doc, preset)
 
     def show_environment(self, preset):
@@ -262,10 +264,7 @@ class MainWindow(QMainWindow):
         self.menus.show_play(self.play)
         self.profiler.use(self.play.session)
         self.mixer.use(self.play.session)
-        if self.play.playing:
-            self.game_place.bring()
-        else:
-            self.game_place.leave()
+        (self.game_place.bring if self.play.playing else self.game_place.leave)()
         if self.play.building:
             self.docks["console"].raise_()
 

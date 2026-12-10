@@ -34,6 +34,7 @@ GROUPS = {
         "scatter": ("Scatter", {"Scatter": {}}),
         "road": ("Road", {"TerrainSpline": {"Mode": "Road", "Layer": 3}}),
         "river": ("River", {"TerrainSpline": {"Mode": "River", "Width": 8, "Layer": 2}}),
+        "water": ("Water", {"Transform": {"Scale": [10, 1, 10]}, "MeshRenderer": {"Mesh": "Water", "Material": "Water/Water.pgmat", "CastShadows": False}}),
         "area": ("Area", {"TerrainSpline": {"Mode": "Mask", "Closed": True, "Falloff": 2, "Layer": 2}}),
         "door": ("Door", {"Transform": {"Position": [0, 1, 0], "Scale": [1, 2, 0.1]}, "MeshRenderer": {"Mesh": "Cube", "Color": "#a8794f"}, "Collider": {}, "Door": {}}),
         "nav_mesh": ("Navigation", {"NavMesh": {}}),
@@ -102,6 +103,10 @@ CHILDREN = {"vcam_rail": [("empty", f"Point {n + 1}", [n * 4 - 6, 3, 8 - abs(n *
             "road": [("empty", f"Point {n + 1}", [n * 10 - 15, 0, (n % 2) * 6 - 3]) for n in range(4)],
             "river": [("empty", f"Point {n + 1}", [n * 12 - 18, 0, (n % 2) * 8 - 4]) for n in range(4)],
             "area": [("empty", f"Point {n + 1}", place) for n, place in enumerate([[-8, 0, -8], [8, 0, -8], [8, 0, 8], [-8, 0, 8]])]}
+
+
+# заготовки, которым нужны файлы в проекте: имя -> папка data/<папка>, копируется в проект под тем же именем с большой буквы
+FILES = {"water": "water"}
 
 
 def create(doc, preset, parent=None):

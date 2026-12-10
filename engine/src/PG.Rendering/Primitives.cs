@@ -21,6 +21,8 @@ public sealed class Primitives(GraphicsDevice device)
         ["Cone"] = () => GeometricPrimitive.Cone.New(device, .5f, 1f, 32),
         ["Torus"] = () => GeometricPrimitive.Torus.New(device, .375f, .125f, 32),
         ["Plane"] = () => GeometricPrimitive.Plane.New(device, 10f, 10f, 1, 1, 1f, 1f, false, false, NormalDirection.UpY),
+        // вода: та же плоскость, но мелкой сеткой — волнам шейдера (Vertex → Offset) нужны вершины
+        ["Water"] = () => GeometricPrimitive.Plane.New(device, 10f, 10f, WaterCells, WaterCells, 1f, 1f, false, false, NormalDirection.UpY),
         // пока нет моделей из Blender
         ["Pony"] = () => GeometricPrimitive.Capsule.New(device, .5f, .25f, 24),
         ["Tree"] = () => GeometricPrimitive.Cone.New(device, .5f, 1f, 12),
@@ -37,6 +39,7 @@ public sealed class Primitives(GraphicsDevice device)
             "Cone" => GeometricPrimitive.Cone.New(.5f, 1f, 32),
             "Torus" => GeometricPrimitive.Torus.New(.375f, .125f, 32),
             "Plane" => GeometricPrimitive.Plane.New(10f, 10f, 1, 1, 1f, 1f, false, false, NormalDirection.UpY),
+            "Water" => GeometricPrimitive.Plane.New(10f, 10f, WaterCells, WaterCells, 1f, 1f, false, false, NormalDirection.UpY),
             "Pony" => GeometricPrimitive.Capsule.New(.5f, .25f, 24),
             "Tree" => GeometricPrimitive.Cone.New(.5f, 1f, 12),
             _ => GeometricPrimitive.Cube.New(1f),
@@ -54,7 +57,7 @@ public sealed class Primitives(GraphicsDevice device)
             "Cylinder" => GeometricPrimitive.Cylinder.New(2f, .5f, 32),
             "Cone" => GeometricPrimitive.Cone.New(.5f, 1f, 32),
             "Torus" => GeometricPrimitive.Torus.New(.375f, .125f, 24),
-            "Plane" => GeometricPrimitive.Plane.New(10f, 10f, 1, 1, 1f, 1f, false, false, NormalDirection.UpY),
+            "Plane" or "Water" => GeometricPrimitive.Plane.New(10f, 10f, 1, 1, 1f, 1f, false, false, NormalDirection.UpY),
             "Pony" => GeometricPrimitive.Capsule.New(.5f, .25f, 12),
             "Tree" => GeometricPrimitive.Cone.New(.5f, 1f, 12),
             _ => GeometricPrimitive.Cube.New(1f),
@@ -62,10 +65,13 @@ public sealed class Primitives(GraphicsDevice device)
         return ([.. mesh.Vertices.Select(v => new System.Numerics.Vector3(v.Position.X, v.Position.Y, v.Position.Z))], mesh.Indices);
     }
 
+    /// <summary>Клеток сетки воды на сторону: 96 × 96 — 18 тысяч треугольников, волна длиной от метра видна на плоскости до 30 м.</summary>
+    public const int WaterCells = 96;
+
     private static readonly Dictionary<string, Vector3> sizes = new()
     {
         ["Capsule"] = new(1, 2, 1), ["Cylinder"] = new(1, 2, 1), ["Torus"] = new(1, .25f, 1),
-        ["Plane"] = new(10, .01f, 10), ["Pony"] = new(.5f, 1, .5f),
+        ["Plane"] = new(10, .01f, 10), ["Water"] = new(10, .01f, 10), ["Pony"] = new(.5f, 1, .5f),
     };
 
     public Mesh Get(string name)
