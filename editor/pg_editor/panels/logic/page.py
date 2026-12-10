@@ -23,7 +23,7 @@ class LogicPage(QWidget):
         self.editor = GraphEditor(doc, "logic")
         self.variables = VariablesPanel(doc, self.editor)
         self.interfaces = InterfacesPanel(doc, self.editor, project)
-        self.types = TypesPanel(project)
+        self.types = TypesPanel(doc, project)
         self.editor.opened.connect(lambda _key: self.types.refresh())
         self.status, how = QLabel(), QLabel()
         self.status.setObjectName("hint")

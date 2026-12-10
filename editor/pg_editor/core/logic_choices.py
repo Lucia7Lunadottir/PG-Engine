@@ -6,7 +6,7 @@
 в списке после сборки, а пока его имя набирают рукой."""
 from pathlib import Path
 
-from . import logic_types, schema
+from . import logic_ports, logic_types, schema
 from .logic_interfaces import known as interfaces
 
 ARRAYS = ("float[]", "bool[]", "Text[]", "Vector3[]", "Object[]")
@@ -53,6 +53,9 @@ SOURCES = {
     "foreign_methods": lambda _d, _i, v, _k, _p: sorted(_foreign().get(v.get("Logic", ""), {})),
     # тип переменной: обычные, словари, свои
     "types": lambda *_: [*schema.LOGIC_SPECS["Variable"]["fields"]["Type"].get("options", ()), *logic_types.MAPS, *logic_types.enums(), *logic_types.structs()],
+    # тип параметра и результата метода: те же, кроме события и префаба; «:none» — с «ничего» первым
+    "value_types": lambda _d, _i, _v, kind, _p: [*(["none"] if kind == "none" else []), *logic_ports.TYPES, *logic_types.MAPS,
+                                                *logic_types.enums(), *logic_types.structs()],
     "enums": lambda *_: logic_types.enums(),
     "enum_values": lambda _d, _i, v, _k, _p: logic_types.known.get(v.get("Type", ""), {}).get("values", []),
     "structs": lambda *_: logic_types.structs(),

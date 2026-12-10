@@ -8,12 +8,13 @@ from pathlib import Path
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
-from ...core import logic_types as types
+from ...core import interface_rename, logic_types as types, type_rename
 from ...core.schema import Field
 from ...kit import call, tr
 from ...panels.project.file_ops import free_path
 from ...widgets.framed import framed
 from ...widgets.list_field import ListEditor
+from ..console.panel import log
 
 PATH = Qt.ItemDataRole.UserRole
 
@@ -29,10 +30,10 @@ def _editor(kind):
 class TypesPanel(QWidget):
     changed = pyqtSignal()          # тип поменялся — его C# собран заново
 
-    def __init__(self, project):
-        """project — функция: папка открытого проекта или None."""
+    def __init__(self, doc, project):
+        """doc — документ (открытые графы правятся в нём, Ctrl+Z); project — функция: папка открытого проекта или None."""
         super().__init__()
-        self.project, self.editor = project, None
+        self.doc, self.project, self.editor = doc, project, None
         self.column = QVBoxLayout(self)
         self.column.setContentsMargins(10, 10, 10, 10)
         title, self.list, buttons = QLabel(), framed(QListWidget()), QHBoxLayout()
@@ -43,6 +44,10 @@ class TypesPanel(QWidget):
             call(button.setText, tr(key))
             button.clicked.connect(lambda _c=False, k=kind: self.add(k))
             buttons.addWidget(button)
+        rename = QPushButton()
+        call(rename.setText, tr("logic.rename_type"))
+        rename.clicked.connect(self.rename)
+        self.list.itemDoubleClicked.connect(lambda _item: self.rename())
         self.list.setMaximumHeight(120)
         self.list.currentItemChanged.connect(lambda *_: self.show_type())
         self.hint = QLabel()
@@ -52,6 +57,7 @@ class TypesPanel(QWidget):
         self.column.addWidget(title)
         self.column.addWidget(self.list)
         self.column.addLayout(buttons)
+        self.column.addWidget(rename)
         self.column.addWidget(self.hint)
 
     def chosen(self):
@@ -113,6 +119,37 @@ class TypesPanel(QWidget):
             return
         data = {"kind": kind, "values": [r.get("Name", "") for r in rows]} if kind == "enum" else \
             {"kind": kind, "fields": [{"Name": r.get("Name", ""), "Type": r.get("Type", "float")} for r in rows]}
+        old = types.load(path)
         types.save(path, types.load_from(data))
         types.compile_all(self.project())
+        new = types.load(path)
+        if kind == "enum" and len(old["values"]) == len(new["values"]):     # та же строка, другое имя — ссылки следом
+            for was, now in zip(old["values"], new["values"]):
+                if was != now:
+                    self._follow(type_rename.value_rule(path.stem, was, now))
         self.changed.emit()
+
+    def rename(self):
+        """Переименовать тип: файл, его C#, поля других структур и все узлы, которые его называют (core/type_rename.py)."""
+        path, root = self.chosen(), self.project()
+        if path is None or not root:
+            return
+        name, ok = QInputDialog.getText(self, str(tr("logic.rename_type")), str(tr("logic.type_ask")), text=path.stem)
+        if not ok or not name.strip() or types.clean(name.strip()) == path.stem:
+            return
+        target = type_rename.rename_file(root, path, name.strip())
+        if target is None:
+            return log.warning(str(tr("logic.type_taken")).format(types.clean(name.strip())))
+        self._follow(type_rename.type_rule(path.stem, target.stem))
+        self.refresh()
+        self.list.setCurrentRow(next((n for n in range(self.list.count()) if self.list.item(n).data(PATH) == str(target)), 0))
+        if scripts := interface_rename.find_in_scripts(root, path.stem):         # свои C# правит она сама
+            log.warning(str(tr("logic.interface_in_scripts")).format(path.stem, ", ".join(scripts)))
+        self.changed.emit()
+
+    def _follow(self, rule):
+        """Ссылки — в открытых графах правкой документа (Ctrl+Z), в остальных — в их файлах."""
+        items = self.doc.data["logic"]
+        if changes := interface_rename.changes_in(items, rule):
+            self.doc.edit("logic.rename", "logic", changes)
+        interface_rename.rewrite_files(self.project(), {v.get("file") for v in items.values() if v.get("file")}, rule)

@@ -52,7 +52,7 @@ class Calls:
         values = ", ".join([target, *(self.input(node, p) if self.into(node, p) else "default" for p, _t in args)])
         call = f"part.{method}({values})"
         keep = f"result_{safe(node)} = {call};" if result != "none" else f"{call};"
-        head = [f"{pad}{logic_ports.CSHARP.get(result, 'float')} result_{safe(node)} = default;"] if result != "none" else []
+        head = [f"{pad}{logic_ports.csharp(result)} result_{safe(node)} = default;"] if result != "none" else []
         return [*head, f"{pad}if ({target}.Has<{comp}>()) {{ var part = {target}.Get<{comp}>(); {keep} {target}.Set(part); }}"]
 
 

@@ -1417,5 +1417,7 @@
  "logic.kind_enum": "enum",
  "logic.kind_struct": "struct",
  "logic.type_title": "New type",
- "logic.type_ask": "Name (Latin letters, as in C#):"
+ "logic.type_ask": "Name (Latin letters, as in C#):",
+ "logic.rename_type": "Rename type",
+ "logic.type_taken": "Type {} already exists"
 }

@@ -175,8 +175,8 @@ class ComponentWriter:
         if name in promised:                            # интерфейс решает, что метод принимает
             takes = promised[name]
             args, result = ([("Value", takes)] if takes != "none" else []), "none"
-        signature = ", ".join(["ObjectLink self", *(f"{logic_ports.CSHARP.get(t, 'float')} arg_{name_of(a)}" for a, t in args)])
-        kind = logic_ports.CSHARP.get(result, "void") if result != "none" else "void"
+        signature = ", ".join(["ObjectLink self", *(f"{logic_ports.csharp(t)} arg_{name_of(a)}" for a, t in args)])
+        kind = logic_ports.csharp(result) if result != "none" else "void"
         self.graph.returning = kind != "void"
         body = self._run(node, "Do", 3)
         self.graph.returning = False

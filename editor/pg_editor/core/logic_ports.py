@@ -14,6 +14,16 @@ CSHARP = {"float": "float", "bool": "bool", "Text": "string", "Vector3": "Vector
 TYPES = tuple(PORT)
 
 
+def csharp(kind):
+    """Тип C# параметра или результата: обычный, словарь «Text→…», свой тип проекта (logic_types); незнакомый — float."""
+    if kind in CSHARP:
+        return CSHARP[kind]
+    from . import logic_types
+    if kind in logic_types.MAPS:
+        return f"System.Collections.Generic.Dictionary<string, {logic_types.csharp(logic_types.MAPS[kind])}>"
+    return logic_types.clean(kind) if kind in logic_types.known else "float"
+
+
 def params(values):
     """Параметры метода: [(имя, тип)]. Старый метод с одним Takes — один параметр Value."""
     rows = values.get("Params")

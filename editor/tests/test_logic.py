@@ -805,3 +805,40 @@ def test_while_and_break_with_delay_and_long_loop(game, tmp_path):        # noqa
     assert abs(far - 499) < .01, far                                    # 500 кругов, на одном ждали: сдвигов — 499
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+def test_rename_own_type_and_enum_value_follows_everywhere(project, tmp_path, monkeypatch):     # noqa: F811
+    """Переименовала тип на панели «Свои типы»: переменные, Make, параметры методов в открытом графе (Ctrl+Z), закрытый граф
+    на диске и поле другой структуры — следом; значение перечисления — в EnumValue. Метод со своим типом собирается."""
+    from pg_editor.core import logic_files, logic_types
+    win = project
+    page = win.links.logic.page
+    logic_types.save(tmp_path / "Logic/Mood.pgtype", {"kind": "enum", "values": ["Calm", "Angry"]})
+    logic_types.save(tmp_path / "Logic/Stats.pgtype", {"kind": "struct", "fields": [{"Name": "Feel", "Type": "Mood"}]})
+    open_graph = {"v": node("Variable", Name="Now", Type="Mood"), "e": node("EnumValue", Type="Mood", Value="Angry"),
+                  "m": node("Method", Name="Cheer", Params=[{"Name": "Was", "Type": "Mood"}], Returns="Mood"),
+                  "r": node("Return"), "1": wire("m", "Do", "r", "Do"), "2": wire("e", "Value", "r", "Value")}
+    closed = {"v": node("Variable", Name="Later", Type="Mood")}
+    (tmp_path / "Open.pglogic").write_text(json.dumps({"format": 1, "nodes": open_graph}))
+    (tmp_path / "Closed.pglogic").write_text(json.dumps({"format": 1, "nodes": closed}))
+    win.links.logic.actions.open(tmp_path / "Open.pglogic")
+    page.types.refresh()
+    page.types.list.setCurrentRow(0)                                  # Mood
+    monkeypatch.setattr("pg_editor.panels.logic.types.QInputDialog.getText", lambda *a, **k: ("Feeling", True))
+    page.types.rename()
+    of = {v["type"]: v["values"] for v in win.doc.data["logic"].values() if v.get("file") == "Open.pglogic" and v["type"] != "link"}
+    assert of["Variable"]["Type"] == "Feeling" and of["EnumValue"]["Type"] == "Feeling"
+    assert of["Method"]["Params"][0]["Type"] == "Feeling" and of["Method"]["Returns"] == "Feeling"
+    on_disk = logic_files.load(tmp_path / "Closed.pglogic")
+    assert next(iter(on_disk.values()))["values"]["Type"] == "Feeling"
+    assert logic_types.load(tmp_path / "Logic/Stats.pgtype")["fields"][0]["Type"] == "Feeling"
+    assert (tmp_path / "Scripts/Logic/Feeling.cs").exists() and not (tmp_path / "Scripts/Logic/Mood.cs").exists()
+    page.types.list.setCurrentRow(0)                                  # Feeling: Angry → Furious
+    page.types.write("enum", [{"Name": "Calm"}, {"Name": "Furious"}])
+    of = {v["type"]: v["values"] for v in win.doc.data["logic"].values() if v.get("file") == "Open.pglogic" and v["type"] != "link"}
+    assert of["EnumValue"]["Value"] == "Furious"
+    win.doc.undo.undo()                                               # отмена — значение назад
+    assert next(v for v in win.doc.data["logic"].values() if v.get("type") == "EnumValue")["values"]["Value"] == "Angry"
+    from pg_editor.core.logic_code import LogicCompiler
+    code = LogicCompiler({k: v for k, v in win.doc.data["logic"].items() if v.get("file") == "Open.pglogic"}, "Open").code()
+    assert "public Feeling Cheer(ObjectLink self, Feeling arg_Was)" in code

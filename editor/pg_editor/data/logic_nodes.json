@@ -787,7 +787,7 @@
       "default": "Value"
      },
      "Type": {
-      "kind": "enum",
+      "kind": "choice",
       "default": "float",
       "options": [
        "float",
@@ -801,13 +801,14 @@
        "Text[]",
        "Vector3[]",
        "Object[]"
-      ]
+      ],
+      "source": "value_types"
      }
     },
     "tip": "что метод принимает: сколько угодно значений, у каждого имя и тип — станут выходами узла"
    },
    "Returns": {
-    "kind": "enum",
+    "kind": "choice",
     "default": "none",
     "options": [
      "none",
@@ -823,6 +824,7 @@
      "Vector3[]",
      "Object[]"
     ],
+    "source": "value_types:none",
     "tip": "что метод отдаёт обратно: узел Return с Value"
    },
    "Takes": {
