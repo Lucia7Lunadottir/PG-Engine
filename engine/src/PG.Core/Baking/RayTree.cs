@@ -14,6 +14,7 @@ public sealed class RayTree
 
     private readonly Vector3[] points;
     private readonly int[] order;
+    private float[] keys;           // только пока строится: по чему сортировать (сортировка по массиву чисел — в разы быстрее сравнителя)
     private readonly List<Box> boxes = [];
 
     /// <summary>По три точки на треугольник.</summary>
@@ -23,7 +24,9 @@ public sealed class RayTree
         order = Enumerable.Range(0, points.Length / 3).ToArray();
         var centers = new Vector3[order.Length];
         for (int i = 0; i < centers.Length; i++) centers[i] = (points[i * 3] + points[i * 3 + 1] + points[i * 3 + 2]) / 3;
+        keys = new float[order.Length];
         if (order.Length > 0) Build(0, order.Length, centers, 0);
+        keys = [];
     }
 
     public int Count => order.Length;
@@ -46,7 +49,8 @@ public sealed class RayTree
         var size = far - near;
         int axis = size.X > size.Y && size.X > size.Z ? 0 : size.Y > size.Z ? 1 : 2;
         if (count <= Leaf || size[axis] <= 0 || depth >= Deepest - 2) return me;
-        Array.Sort(order, first, count, Comparer<int>.Create((a, b) => centers[a][axis].CompareTo(centers[b][axis])));
+        for (int i = first; i < first + count; i++) keys[i] = centers[order[i]][axis];
+        Array.Sort(keys, order, first, count);
         int half = count / 2;
         Build(first, half, centers, depth + 1);
         int right = Build(first + half, count - half, centers, depth + 1);
