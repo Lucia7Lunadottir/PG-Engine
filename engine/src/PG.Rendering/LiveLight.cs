@@ -338,8 +338,11 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         {
             calmBefore = frame - lit > SteadyFrames;     // разовая перемена, а не лампа, которая движется всё время
             lit = frame;
-            // свет стал другим: первый обход заменяет старый целиком, дальше — снова копим. Иначе прежний свет вымывался бы долями и оставался тенью
-            foreach (var walk in walks) (walk.Done, walk.Round) = (0, false);
+            // свет стал другим: первый обход заменяет старый целиком, дальше — снова копим. Иначе прежний свет вымывался бы долями и оставался тенью.
+            // Но лампу крутят или двигают каждый кадр — тогда замена каждый кадр одной шумной оценкой и есть пятна (её снимок 10.12, вращение прожектора):
+            // новое подмешивается самой большой долей, как гистерезис в DDGI, и шум усредняется за несколько кадров
+            for (int i = 0; i < walks.Length; i++)
+                (walks[i].Done, walks[i].Round) = calmBefore ? (0, false) : (Math.Min(walks[i].Done, (long)(Slowing * now[i].Count / (Quick ? QuickFresh : Fresh))), true);
         }
         else
             for (int i = 0; i < walks.Length; i++)

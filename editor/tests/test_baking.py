@@ -332,3 +332,25 @@ def test_moving_thing_colors_what_is_near(real, tmp_path):       # noqa: F811
     assert red > plain * 1.08, (red, plain)
     real.doc.patch("x", "scene", "p", ["components", "LightProbes", "MovingObjects"], True)
     assert shade() > plain * 1.08
+
+
+@built
+def test_a_turning_spot_does_not_leave_walls_dark_and_blotchy(real, tmp_path):       # noqa: F811
+    """Её снимок 10.12: прожектор крутят — стены в чёрных пятнах. Каждая новая перемена начинала обход заново, он не доходил до конца:
+    точки заменялись одной шумной оценкой, а отскоки были выключены. Теперь пока лампу двигают, новое подмешивается долей."""
+    camera = glowing_room(real, tmp_path, [9, 6, 9])
+    scene = real.doc.data["scene"]
+    (tmp_path / "Glow.pgmat").write_text(json.dumps({"Color": "#000000"}))
+    spot = presets.make(real.doc, "spot")
+    spot["components"]["Transform"]["Position"] = [0, 3.5, 0]
+    spot["components"]["Light"]["Intensity"] = 3.0
+    real.doc.reset({"scene": {**scene, "l": spot}}, str(tmp_path / "Main.pgscene"))
+    list(film(real, camera, 200))
+    walls = []
+    for f in range(48):
+        real.doc.patch("x", "scene", "l", ["components", "Transform", "Rotation"], [90 + 40 * f / 48, 0, 0])
+        image = next(film(real, camera, 1))
+        if f >= 24:
+            walls.append(sum(image.pixelColor(x, y).lightness() for x in (30, 50, 70, 330, 350, 370) for y in (80, 120, 160)) / 18)
+    # стены сбоку освещает только отскок от пола: без отскоков они чёрные
+    assert min(walls) > 12, walls
