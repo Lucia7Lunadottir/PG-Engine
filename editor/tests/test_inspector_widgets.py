@@ -24,7 +24,7 @@ def test_fields_are_real_widgets_and_edit_with_undo(game):      # noqa: F811
     lamp = presets.create(win.doc, "lamp")
     win.doc.select("scene", [lamp])
     wait(lambda: view.widget_of("Intensity") is not None, 20000)
-    assert "▾ Light" in view.texts() and "▾ Transform" in view.texts()
+    assert "Light" in view.texts() and "Transform" in view.texts() and "▾" in view.texts()      # шапка как у старых: стрелка отдельно от имени
     light = lambda: win.doc.data["scene"][lamp]["components"]["Light"]     # noqa: E731
     # число — тем же полем, что в старых «Свойствах» (его тянут мышью и печатают)
     field = view.widget_of("Intensity", "float")
@@ -59,10 +59,10 @@ def test_foldout_closes_and_the_same_widgets_stay(game):         # noqa: F811
     win.doc.select("scene", [lamp])
     wait(lambda: view.widget_of("Intensity") is not None, 20000)
     field = view.widget_of("Intensity", "float")
-    view.widget_of("▾ Light").click()
+    view.widget_of("Light").click()
     wait(lambda: not field.isVisibleTo(view), 20000)
-    wait(lambda: view.widget_of("▸ Light") is not None, 20000)
-    view.widget_of("▸ Light").click()
+    wait(lambda: "▸" in view.texts(), 20000)
+    view.widget_of("Light").click()
     wait(lambda: field.isVisibleTo(view), 20000)
     assert view.widget_of("Intensity", "float") is field
 
@@ -72,3 +72,23 @@ def test_kinds_of_elements():
     assert kind({"t": "select"}) == "select" and kind({"t": "p", "x": "a"}) == "label"
     assert kind({"t": "div", "c": ["unity-base-field"], "n": [{"t": "p"}]}) == "row"
     assert kind({"t": "div", "c": ["pg-strip"], "n": [{"t": "div"}]}) == "drawn"           # кривая: пока в старых «Свойствах»
+
+
+@built
+def test_looks_like_the_old_properties(game):                   # noqa: F811
+    """Её слова 10.12: «Новые Свойства… красоты больше нет». Те же редакторы и имена из style.qss, что у старых «Свойств»."""
+    from PyQt6.QtWidgets import QSlider, QWidget
+    win = game
+    view = view_of(win)
+    lamp = presets.create(win.doc, "spot")
+    win.doc.select("scene", [lamp])
+    wait(lambda: view.widget_of("Intensity") is not None, 20000)
+    position = view.widget_of("Position", "vec3")
+    assert isinstance(position, EDITORS["vec3"]) and [b.property("axis") for b in position.boxes] == ["X", "Y", "Z"]
+    assert {w.objectName() for w in view.findChildren(QWidget)} >= {"card", "cardHead", "cardTitle", "addComponent"}
+    assert view.widget_of("Softness", "slider-float").findChildren(QSlider)
+    place = lambda: win.doc.data["scene"][lamp]["components"]["Transform"]["Position"]     # noqa: E731
+    before = list(place())
+    position.boxes[1].setValue(2.5)                              # одна ось — правится только она
+    wait(lambda: place()[1] == 2.5, 20000)
+    assert place()[0] == before[0] and place()[2] == before[2]

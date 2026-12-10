@@ -390,7 +390,7 @@ def test_material_is_edited_right_on_the_object(game):          # noqa: F811
     pause(300)
     view = win.extensions.windows.views[VIEW]
     x, y, w, h = where(win, "Roughness")
-    fx, fy, fw, fh = min((d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 27) < 2
+    fx, fy, fw, fh = max((d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 27) < 2
                           and abs(d["box"][1] + 13 - y - h) < 8 and d["box"][0] > x), key=lambda b: b[0])
     click(view, fx + fw / 2, fy + fh / 2)
     for key in ("End",) + ("Backspace",) * 6:
@@ -479,11 +479,11 @@ def test_terrain_card_like_unity(game):                          # noqa: F811
     assert not errors(win), errors(win)
 
 
-def type_into(win, label, text):
-    """Щёлкнуть в поле справа от подписи и вписать text (старое стирается)."""
+def type_into(win, label, text, last=False):
+    """Щёлкнуть в поле справа от подписи и вписать text (старое стирается). last — самое правое: у поля с ползунком число справа."""
     view = win.extensions.windows.views[VIEW]
     x, y, w, h = where(win, label)
-    fx, fy, fw, fh = min((d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 27) < 2
+    fx, fy, fw, fh = (max if last else min)((d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 27) < 2
                           and abs(d["box"][1] + 13 - y - h) < 8 and d["box"][0] > x), key=lambda b: b[0])
     click(view, fx + fw / 2, fy + fh / 2)
     for key in ("End",) + ("Backspace",) * 12:
@@ -583,7 +583,7 @@ def test_files_from_the_project_are_shown_too(game):           # noqa: F811
     win.assets.open_settings(home / "Red.pgmat")
     wait(lambda: "Red.pgmat" in texts(win) and "Roughness" in texts(win), 20000)
     pause(300)
-    type_into(win, "Roughness", "0.25")
+    type_into(win, "Roughness", "0.25", last=True)
     wait(lambda: win.doc.data["materials"]["Red.pgmat"]["Roughness"] == .25, 20000)
     wait(lambda: not win.extensions.busy)
     (home / "Mover.cs").write_text("public class Mover\\n{\\n    public float Speed = 3;\\n}\\n")

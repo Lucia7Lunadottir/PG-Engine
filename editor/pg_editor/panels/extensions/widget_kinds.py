@@ -1,6 +1,6 @@
 """Виды виджетов для окна на C# (WidgetView): как виджет создать и как показать в нём значение элемента.
 Новый вид элемента — новый класс здесь и строка в KINDS; WidgetView про виды ничего не знает."""
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QProgressBar, QPushButton, QSlider, QVBoxLayout, QWidget
 
 from ...core.schema import Field
@@ -42,6 +42,12 @@ class Label(Kind):
 
     def show(self, made, node, a):
         text = _text(node)
+        size = 22 if "pg-object-icon" in node.get("c", ()) else 18 if "pg-card-icon" in node.get("c", ()) else 0
+        if size:                                            # значок объекта у имени и компонента в шапке, как в старых «Свойствах»
+            if made.widget.property("icon") != text:
+                made.widget.setProperty("icon", text)
+                made.widget.setPixmap(component_icon(text if text in COMPONENTS else "Transform").pixmap(QSize(size, size)))
+            return
         if made.widget.text() != text:
             made.widget.setText(text)
         if len(text) <= 2 and "unity-base-field__label" in node.get("c", ()):       # X, Y, Z у вектора — узкие
@@ -51,8 +57,10 @@ class Label(Kind):
 class Button(Kind):
     def make(self, name, tell, view):
         button = QPushButton()
-        button.clicked.connect(lambda _=False: tell("press"))
-        return Made(name, button)
+        made = Made(name, button)
+        # стрелка шапки карточки — отдельная кнопка, но нажимает свёртку карточки (её ключ в «for»)
+        button.clicked.connect(lambda _=False: tell("press", **({"key": made.node["a"]["for"]} if "for" in made.node.get("a", {}) else {})))
+        return made
 
     def show(self, made, node, a):
         text, w = _text(node), made.widget
@@ -60,8 +68,9 @@ class Button(Kind):
             return
         w.setText(text)
         component = text.lstrip("▾▸ ").strip()
-        if "unity-foldout__toggle" in node.get("c", ()) and component in COMPONENTS:      # значок компонента, как в старых «Свойствах»
+        if "unity-foldout__toggle" in node.get("c", ()) and "pg-card-name" not in node.get("c", ()) and component in COMPONENTS:
             w.setIcon(component_icon(component))
+            w.setIconSize(QSize(18, 18))
 
 
 class Drawn(Kind):
@@ -177,6 +186,55 @@ class Own(Kind):
         w.blockSignals(False)
 
 
+class Vector(Kind):
+    """Вектор редактором старых «Свойств»: оси с цветной полосой, тянуть мышью. Каждая ось — своё поле движка (keys)."""
+    def make(self, name, tell, view):
+        editor = EDITORS[name](Field("value", name, [0] * int(name[-1])))
+        made = Made(name, editor)
+
+        def edited(values):
+            keys, before = made.node["a"]["keys"].split(","), _numbers(made.node["a"]["value"])
+            for key, value, old in zip(keys, values, before):
+                if abs(value - old) > 1e-9:
+                    tell("set", key=key, value=f"{value:g}")
+        editor.edited.connect(edited)
+        return made
+
+    def show(self, made, node, a):
+        w = made.widget
+        if not any(c.hasFocus() for c in w.findChildren(QWidget)):
+            w.set_value(_numbers(a.get("value", "")))
+
+
+def _numbers(text):
+    try:
+        return [float(v) for v in text.split(",") if v]
+    except ValueError:
+        return []
+
+
+class FloatSlider(Kind):
+    """Число с ползунком — редактор старых «Свойств»; пределы приходят с элементом, поэтому он строится при первом показе."""
+    def make(self, name, tell, view):
+        holder = QWidget()
+        layout = QHBoxLayout(holder)
+        layout.setContentsMargins(0, 0, 0, 0)
+        made = Made(name, holder)
+        made.tell, made.editor = tell, None
+        return made
+
+    def show(self, made, node, a):
+        low, high = _range(a)
+        if made.editor is None or (made.editor.field.min, made.editor.field.max) != (low, high):
+            if made.editor is not None:
+                made.editor.deleteLater()
+            made.editor = EDITORS["float"](Field("value", "float", low, min=low, max=high, slider=True))
+            made.editor.edited.connect(lambda value: made.tell("set", value=f"{value:g}"))
+            made.widget.layout().addWidget(made.editor)
+        if not any(c.hasFocus() or getattr(c, "isSliderDown", lambda: False)() for c in made.editor.findChildren(QWidget)):
+            made.editor.set_value(float(a.get("value", low) or low))
+
+
 class Progress(Kind):
     def make(self, name, tell, view):
         return Made(name, QProgressBar())
@@ -187,4 +245,5 @@ class Progress(Kind):
 
 
 KINDS = {"row": Box(), "column": Box(), "label": Label(), "button": Button(), "drawn": Drawn(), "check": Check(), "line": Line(),
-         "slider": Slider(), "select": Select(), "float": Own(), "int": Own(), "color": Own(), "progress": Progress()}
+         "slider": Slider(), "select": Select(), "float": Own(), "int": Own(), "color": Own(), "progress": Progress(),
+         "vec3": Vector(), "vec2": Vector(), "slider-float": FloatSlider()}

@@ -5,12 +5,12 @@
 Правка в виджете уходит обратно: {"type": "set", "key", "value"} или {"type": "press", "key"}.
 """
 from PyQt6 import sip
-from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QScrollArea, QVBoxLayout, QWidget
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtWidgets import QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from ...kit import qt
 from .widget_kinds import KINDS
-from .widget_look import kind, reshape, style_sheet
+from .widget_look import NAMES, kind, reshape, style_sheet
 
 
 class WidgetView(QScrollArea):
@@ -30,8 +30,11 @@ class WidgetView(QScrollArea):
         qt.on_theme_change(recolor)
         holder = QWidget()
         self.column = QVBoxLayout(holder)
-        self.column.setContentsMargins(8, 8, 8, 8)
+        self.column.setContentsMargins(0, 8, 0, 8)         # шапки карточек — во всю ширину, как у старых «Свойств»
         self.column.addStretch()
+        # ширина — всегда по окну, как у старых «Свойств»: длинная строка сжимает поля, а не уводит «⋮» за край прокруткой вбок
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        holder.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.setWidget(holder)
 
     def start(self):
@@ -70,20 +73,33 @@ class WidgetView(QScrollArea):
                 for child in children:
                     made.layout.addWidget(child)
                 made.children = children
-                classes = node.get("c", ())
-                if "pg-card-title" in classes and children:
-                    made.layout.setStretch(0, 1)            # заголовок раздела тянется, галочка и «⋮» — справа
-                if "unity-foldout__content" in classes:
-                    made.layout.setContentsMargins(14, 0, 0, 0)
+                self._arrange(made, node, children)
         self.shown.append((made.widget, not node.get("h")))
         classes = " ".join(node.get("c", ()))
         if made.widget.property("pg") != classes:          # стиль по классам элемента (STYLE)
             made.widget.setProperty("pg", classes)
+            names = [NAMES[c] for c in node.get("c", ()) if c in NAMES]
+            made.widget.setObjectName(names[0] if names else "")         # имена из style.qss: выглядит как старые «Свойства»
             made.widget.style().unpolish(made.widget)
             made.widget.style().polish(made.widget)
         made.widget.setEnabled("disabled" not in node.get("a", {}))
         made.node = node
         return made.widget
+
+    def _arrange(self, made, node, children):
+        classes, layout = set(node.get("c", ())), made.layout
+        if "pg-card-title" in classes:              # шапка карточки: имя тянется, «⋮» справа; поля — с отступом, как у старых
+            names = [i for i, c in enumerate(node.get("n", ())) if "pg-card-name" in c.get("c", ())]
+            layout.setStretch(names[0] if names else 0, 1)
+            layout.setContentsMargins(6, 3, 6, 3)
+        if "unity-foldout__content" in classes:     # у раздела (Shadows) — без своего отступа: он уже внутри карточки
+            layout.setContentsMargins(*((0, 4, 0, 0) if "pg-section-content" in classes else (14, 6, 10, 10)))
+            layout.setSpacing(4)
+        if classes & {"pg-head", "pg-layer-row", "pg-prefab"}:
+            layout.setContentsMargins(10, 0, 10, 0)
+        for child in children:
+            if child.property("pg") and "pg-add-button" in child.property("pg"):
+                layout.setAlignment(child, Qt.AlignmentFlag.AlignHCenter)
 
     def _make(self, want, key):
         def tell(kind_, **values):

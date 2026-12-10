@@ -19,7 +19,7 @@ internal sealed class NumberMaker : IFieldMaker
     public VisualElement Make(SchemaField f, FieldSlot slot)
     {
         string label = Schema.Label(f.Name);
-        bool range = f.Slider && f.Min > -1e5f && f.Max < 1e5f;
+        bool range = f.Slider && f.Min > -1e5f && f.Max < 1e5f || (f.Min, f.Max) == (0, 1);       // от 0 до 1 — с ползунком, как в старых «Свойствах»
         if (f.Kind == "int")
         {
             var whole = range ? (BaseField<int>)new SliderInt(label, (int)f.Min, (int)f.Max) { showInputField = true } : new IntegerField(label);
