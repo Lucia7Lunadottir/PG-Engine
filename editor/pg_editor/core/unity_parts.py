@@ -1,9 +1,10 @@
 """Компоненты Unity -> наши, по одному классу на вид. Новый вид = новый класс в PARTS; чего тут нет, переводчик называет потерянным."""
 from abc import ABC, abstractmethod
+import re
 
 from PyQt6.QtGui import QColor
 
-from . import schema, unity_particles as particles
+from . import schema, unity_fileids, unity_particles as particles
 from .unity_yaml import link, number, vector
 
 BUILT_IN = {"10202": "Cube", "10207": "Sphere", "10208": "Capsule", "10206": "Cylinder", "10209": "Plane", "10210": "Plane"}
@@ -64,9 +65,26 @@ class ModelPart(Part):
     def put(self, ctx, parts, data):
         model = ctx.bring(data.get("guid", ""))
         if model:
-            parts["MeshRenderer"] = {"Model": model, "Color": "#ffffff", "Materials": ctx.materials.of_model(data.get("guid", ""))}
+            materials = {**ctx.materials.of_model(data.get("guid", "")), **self._parts(ctx, model, data.get("part_materials") or {})}
+            parts["MeshRenderer"] = {"Model": model, "Color": "#ffffff", "Materials": materials}
         else:
             ctx.lose("FBX → .glb (нет Blender?)")
+
+
+    @staticmethod
+    def _parts(ctx, model, chosen):
+        """Материалы частей по узлам модели: номер рисовальщика Unity → узел (unity_fileids). У своих уровней (_LOD0, _LOD1…)
+        ключ — имя без уровня: движок так называет часть со всеми её уровнями. Пока — первый слот части."""
+        try:
+            nodes = unity_fileids.renderers(ctx.converter.project / model)
+        except (OSError, ValueError, KeyError, IndexError):
+            return {}
+        result = {}
+        for number, slots in chosen.items():
+            node = nodes.get(int(number))
+            if node and 0 in slots and (made := ctx.materials.make(link(slots[0])[1])):
+                result[re.sub(r"[_ ]?LOD\d+$", "", node, flags=re.I)] = made
+        return result
 
 
 class MeshPart(Part):

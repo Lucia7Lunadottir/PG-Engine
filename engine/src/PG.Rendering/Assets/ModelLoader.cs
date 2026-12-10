@@ -12,7 +12,11 @@ using Texture = Stride.Graphics.Texture;
 namespace PG.Rendering.Assets;
 
 /// <summary>Часть модели с одним материалом. Levels[0] — полная, дальше всё проще.</summary>
-public sealed record ModelPart(Mesh[] Levels, Material Material, string MaterialName, ShapeBuffer? Shapes);
+public sealed record ModelPart(Mesh[] Levels, Material Material, string MaterialName, ShapeBuffer? Shapes)
+{
+    /// <summary>Узел модели, откуда часть (у своих уровней — имя без _LOD0): материал объекта можно дать и по нему.</summary>
+    public string Node { get; init; } = "";
+}
 
 /// <summary>Модель из файла: её части, габариты и позы, если у неё есть кости.</summary>
 public sealed record LoadedModel(IReadOnlyList<ModelPart> Parts, Vector3 Min, Vector3 Max, PoseBank? Poses) : IDisposable
@@ -59,27 +63,32 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         var file = Open(path);
         var scene = file.DefaultScene ?? file.LogicalScenes.FirstOrDefault() ?? throw new InvalidDataException("no scene in the model");
         var adjust = Matrix4x4.CreateScale(settings.Scale) * Matrix4x4.CreateFromQuaternion(settings.Rotation);
-        var shapes = new List<(MeshShape Shape, SharpGLTF.Schema2.Material? Material)>();
+        var shapes = new List<AuthoredLods.Piece>();
         var rigReader = RigReader.For(scene);
         foreach (var node in SharpGLTF.Schema2.Node.Flatten(scene))
-            foreach (var primitive in node.Mesh?.Primitives ?? [])
-                if (MeshShape.Read(primitive, node, rigReader, adjust) is { } shape) shapes.Add((shape, primitive.Material));
+            for (int p = 0; p < (node.Mesh?.Primitives.Count ?? 0); p++)
+                if (MeshShape.Read(node.Mesh!.Primitives[p], node, rigReader, adjust) is { } shape) shapes.Add(new(shape, node.Mesh.Primitives[p].Material, node.Name ?? "", p));
         if (shapes.Count == 0) throw new InvalidDataException("no triangles in the model");
 
         var rig = rigReader.Build(adjust);
         if (settings.Chains.Count > 0) rig.Map = PG.Core.Animation.RigMap.Guess(rig.Nodes, settings.Chains);       // её правки карты скелета
         var rest = rig.Rest();
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
-        foreach (var (shape, _) in shapes) shape.Measure(rest, ref min, ref max);
+        foreach (var piece in shapes) piece.Shape.Measure(rest, ref min, ref max);
         var textures = new Dictionary<int, Texture?>();
         var made = new Dictionary<int, Material>();
         var names = shapes.SelectMany(s => s.Shape.Shapes.Keys).Distinct().ToArray();
-        var parts = shapes.Select(s =>
+        Material MaterialOf(AuthoredLods.Piece s)
         {
             int key = s.Material?.LogicalIndex ?? -1;
             if (!made.TryGetValue(key, out var material)) made[key] = material = Convert(s.Material, textures);
-            return new ModelPart(Build(s.Shape, settings, min, max), material, s.Material?.Name ?? $"Material {key + 1}", Upload(s.Shape, names));
-        }).ToList();
+            return material;
+        }
+        // свои уровни в файле (узлы Ветки_LOD0, _LOD1… — как у моделей Unity): рисуются по очереди, а не все сразу, и движок их не упрощает
+        var parts = AuthoredLods.Has(shapes)
+            ? AuthoredLods.Groups(shapes).Select(g => new ModelPart([.. g.Levels.Select(l => Build(l.Shape, settings, min, max, simplify: false)[0])],
+                  MaterialOf(g.Levels[0]), NameOf(g.Levels[0]), Upload(g.Levels[0].Shape, names)) { Node = g.Node }).ToList()
+            : [.. shapes.Select(s => new ModelPart(Build(s.Shape, settings, min, max), MaterialOf(s), NameOf(s), Upload(s.Shape, names)) { Node = s.Node })];
         return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Shapes = names, Textures = [.. textures.Values.OfType<Texture>()], Moves = RigReader.Moves(scene), Solid = new(() => ReadSolid(path, settings)) };
     }
 
@@ -113,7 +122,10 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
             var scene = file.DefaultScene ?? file.LogicalScenes[0];
             var adjust = Matrix4x4.CreateScale(settings.Scale) * Matrix4x4.CreateFromQuaternion(settings.Rotation);
             var reader = RigReader.For(scene);
-            var shapes = SharpGLTF.Schema2.Node.Flatten(scene).SelectMany(n => (n.Mesh?.Primitives ?? []).Select(p => MeshShape.Read(p, n, reader, adjust))).OfType<MeshShape>().ToList();
+            var pieces = SharpGLTF.Schema2.Node.Flatten(scene).SelectMany(n => (n.Mesh?.Primitives ?? []).Select((p, i) => (Shape: MeshShape.Read(p, n, reader, adjust), Node: n.Name ?? "", Index: i)))
+                .Where(p => p.Shape is not null).Select(p => new AuthoredLods.Piece(p.Shape!, null, p.Node, p.Index)).ToList();
+            // те же части и в том же порядке, что у картинки; у своих уровней — только самый подробный
+            var shapes = AuthoredLods.Has(pieces) ? AuthoredLods.Groups(pieces).Select(g => g.Levels[0].Shape).ToList() : pieces.Select(p => p.Shape).ToList();
             var rest = reader.Build(adjust).Rest();
             var (points, indices, ends) = (new List<Vector3>(), new List<int>(), new List<int>());
             foreach (var shape in shapes)
@@ -144,7 +156,9 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         return new ShapeBuffer(Buffer.Structured.New(device, rows), count, names);
     }
 
-    private Mesh[] Build(MeshShape shape, ModelSettings settings, Vector3 min, Vector3 max)
+    private static string NameOf(AuthoredLods.Piece s) => s.Material?.Name ?? $"Material {(s.Material?.LogicalIndex ?? -1) + 1}";
+
+    private Mesh[] Build(MeshShape shape, ModelSettings settings, Vector3 min, Vector3 max, bool simplify = true)
     {
         Vector3 low = new(float.MaxValue), high = new(float.MinValue);
         if (shape.Skin is null) shape.Measure(null, ref low, ref high);
@@ -152,7 +166,8 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         var box = new Stride.Core.Mathematics.BoundingBox(new(low.X, low.Y, low.Z), new(high.X, high.Y, high.Z));
         var streams = new List<VertexBufferBinding> { new(Buffer.Vertex.New(device, shape.Vertices), VertexPositionNormalTexture.Layout, shape.Vertices.Length) };
         if (shape.Skin is { } skin) streams.Add(new(Buffer.Vertex.New(device, skin), SkinVertex.Layout, skin.Length));
-        return MeshSimplifier.Levels(shape.Vertices, shape.Indices, settings.LodLevels, settings.LodQuality, crowd: true).Prepend(shape.Indices).Select(level =>
+        var simpler = simplify ? MeshSimplifier.Levels(shape.Vertices, shape.Indices, settings.LodLevels, settings.LodQuality, crowd: true) : [];
+        return simpler.Prepend(shape.Indices).Select(level =>
         {
             var mesh = new Mesh
             {

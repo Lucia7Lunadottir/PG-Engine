@@ -221,10 +221,12 @@ public sealed class AssetLibrary
         return file.Parts.Select(part => PartLook(part, settings, look, slots) is { } l ? Materials.Create(l) : part.Material).ToArray();
     }
 
-    /// <summary>Чем покрыта деталь модели: слот объекта, потом общий материал объекта, потом материал из настроек модели. null — тот, что внутри файла.</summary>
+    /// <summary>Чем покрыта деталь модели: слот объекта (по имени материала или узла), потом общий материал объекта, потом материал из настроек модели. null — тот, что внутри файла.</summary>
     public MaterialLook? PartLook(ModelPart part, ModelSettings settings, MaterialLook? common, ComponentReader slots)
     {
         if (slots.Text(part.MaterialName, "") is { Length: > 0 } own && Look(own) is { } look) return look;
+        // слот по узлу модели: так приходят материалы из префабов Unity — по частям, а у ствола своего материала в файле может и не быть
+        if (part.Node.Length > 0 && slots.Text(part.Node, "") is { Length: > 0 } byNode && Look(byNode) is { } nodeLook) return nodeLook;
         return common ?? (settings.Materials.TryGetValue(part.MaterialName, out var link) ? Look(link) : null);
     }
 

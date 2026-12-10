@@ -72,6 +72,13 @@ def _model(path, guid):
             marker: Node(MODEL, {"m_GameObject": {"fileID": str(MODEL_OBJECT)}, "guid": guid, "path": str(path)}, {(guid, marker)})}
 
 
+def _part_material(model, target, mod):
+    """Префаб поменял материал части вставленной модели (листва, ствол): {номер рисовальщика: {слот: ссылка}}."""
+    found = re.fullmatch(r"m_Materials\.Array\.data\[(\d+)\]", str(mod.get("propertyPath", "")))
+    if found and ref(mod.get("objectReference")):
+        model.setdefault("part_materials", {}).setdefault(str(_int(target.get("fileID"))), {})[int(found.group(1))] = mod["objectReference"]
+
+
 def ref(value):
     """Номер записи из ссылки {fileID: …}; 0 — ссылки нет."""
     return _int(value.get("fileID")) if isinstance(value, dict) else 0
@@ -167,9 +174,12 @@ class Loader:
             for s in nodes[new].sources:
                 index[s] = new
         change = data.get("m_Modification") or {}
+        marker = nodes.get((instance ^ MODEL_OBJECT ^ 1) & MASK)
         for mod in change.get("m_Modifications") or []:
             target = mod.get("target") or {}
             at = index.get((target.get("guid", ""), _int(target.get("fileID"))))
+            if at is None and marker is not None and marker.kind == MODEL:
+                _part_material(marker.data, target, mod)          # материал части модели — по её номеру, разберёт unity_parts
             if at is not None and mod.get("propertyPath"):
                 reference = mod.get("objectReference") or {}
                 value = reference if ref(reference) else mod.get("value", "")

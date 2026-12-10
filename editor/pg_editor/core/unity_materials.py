@@ -1,6 +1,7 @@
 """Материал Unity (.mat) -> наш .pgmat рядом с тем местом, где он лежал у Unity. Картинки копируются в проект."""
 import json
 from pathlib import Path
+import re
 
 from PyQt6.QtGui import QColor
 
@@ -16,6 +17,17 @@ def _hex(value):
     r, g, b, _a = vector(value, "rgba", 1.0)
     top = max(r, g, b, 1.0)                     # свечение бывает ярче единицы: цвет отдельно, сила отдельно
     return QColor.fromRgbF(*(max(0.0, c / top) for c in (r, g, b))).name(), top
+
+
+def _graph_properties(shader):
+    """Имена свойств, объявленных в Shader Graph (_MainColor…); None — шейдер не граф или не читается."""
+    if shader is None or Path(shader).suffix.lower() != ".shadergraph":
+        return None
+    try:
+        text = Path(shader).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    return set(re.findall(r'"m_(?:DefaultReferenceName|OverrideReferenceName)": "(_\w+)"', text))
 
 
 class Materials:
@@ -70,14 +82,20 @@ class Materials:
             return "", 1.0
         texture, tiling = picture("_BaseMap", "_MainTex", "_BaseColorMap", "_Albedo", "_MainTexture")
         normal, _ = picture("_BumpMap", "_NormalMap", "_Normal")
-        tint = next((colors[n] for n in ("_BaseColor", "_Color", "_MainColor") if n in colors), {})
+        shader = self.files.find(link(raw.get("m_Shader"))[1])
+        used = _graph_properties(shader)            # у Shader Graph — только свойства, которые граф объявил: старые остаются в .mat зря
+        tint = next((colors[n] for n in ("_BaseColor", "_Color", "_MainColor") if n in colors and (used is None or n in used)), {})
         color, _top = _hex(tint) if tint else ("#ffffff", 1)
         emission, power = _hex(colors.get("_EmissionColor")) if "_EmissionColor" in colors else ("#000000", 0)
-        shader = self.files.find(link(raw.get("m_Shader"))[1])
         name = shader.stem.lower() if shader else ""
         style = "Toon" if "toon" in name or "cel" in name else "Unlit" if "unlit" in name else "Lit"
-        blend = "Transparent" if number(floats.get("_Surface")) == 1 else "Cutout" if number(floats.get("_AlphaClip")) == 1 else "Opaque"
+        # у Shader Graph листвы (её деревья WWT) вырезка — своим свойством _AlphaCutoff, а _AlphaClip выключен:
+        # без него хвоя рисовалась квадратами. Сам граф (ветер, цвет по высоте) пока не переносится
+        graph = shader is not None and shader.suffix.lower() == ".shadergraph" and "_AlphaCutoff" in floats
+        clip = number(floats.get("_AlphaClip")) == 1 or graph
+        blend = "Transparent" if number(floats.get("_Surface")) == 1 else "Cutout" if clip else "Opaque"
+        cutoff = number(floats.get("_AlphaCutoff"), .5) if graph else number(floats.get("_Cutoff"), .5)
         return {"Style": style, "Color": color, "Texture": texture, "Tiling": tiling or 1.0, "NormalMap": normal, "Metallic": number(floats.get("_Metallic")),
                 "Roughness": 1 - number(floats.get("_Smoothness", floats.get("_Glossiness")), .4), "Emission": emission,
                 "EmissionPower": power if power > 0 and emission != "#000000" else 0, "Blend": blend, "Opacity": vector(tint, "rgba", 1.0)[3] if tint else 1.0,
-                "Cutoff": number(floats.get("_Cutoff"), .5), "TwoSided": number(floats.get("_Cull"), 2) == 0}
+                "Cutoff": cutoff, "TwoSided": number(floats.get("_Cull"), 2) == 0}
