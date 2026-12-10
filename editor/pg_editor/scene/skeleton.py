@@ -10,7 +10,7 @@ from PyQt6.QtGui import QPen, QVector3D
 
 from ..kit import qt
 
-PICK = 9                                # пикселей до кости, чтобы щелчок её выбрал
+PICK = 14                               # пикселей до кости, чтобы щелчок её выбрал (её 10.12: «выделять не очень удобно»)
 _gesture = itertools.count(1)
 
 
@@ -99,7 +99,7 @@ class Skeleton(QObject):
         joints = self.joints()
         if not joints:
             return
-        p.setPen(QPen(qt.theme_color("subtext", 170), 1.5))
+        p.setPen(QPen(qt.theme_color("subtext", 170), 2))
         for bone in joints:
             if (parent := self._parent_joint(bone)) and (line := projector.segment(QVector3D(*parent["at"]), QVector3D(*bone["at"]))):
                 p.drawLine(*line)
@@ -108,5 +108,5 @@ class Skeleton(QObject):
                 chosen = bone["name"] == self.bone
                 p.setPen(QPen(qt.theme_color("crust", 255 if chosen else 120), 1))
                 p.setBrush(qt.theme_color("accent" if chosen else "text", 255 if chosen else 130))
-                radius = 6 if chosen else 2.5           # точки мелкие и полупрозрачные: модель под ними видна
+                radius = 7.5 if chosen else 4.5         # полупрозрачные: модель под ними видна; крупнее — её 10.12
                 p.drawEllipse(QPointF(at), radius, radius)

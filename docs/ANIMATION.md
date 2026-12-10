@@ -124,7 +124,7 @@ public sealed class Attack : StateMachineBehaviour
 
 Кости видны, только пока открыто окно «Анимация» или выбрана кость: в обычной работе со сценой они не мешают.
 Щелчок мимо кости — снова выбор объектов. Кольца гизмо ловят мышь раньше костей: чтобы выбрать кость под кольцом,
-возьми «Выбор» (Q) или щёлкни её в «Иерархии».
+возьми «Выбор» (Q) или щёлкни её в «Иерархии». Щелчок ловит кость в 14 пикселях от точки.
 
 Код: `editor/pg_editor/scene/skeleton.py` (кости на экране), `app/bone_actions.py` (ключи), `panels/hierarchy/bones.py`;
 в движке `engine/src/PG.EditorHost/BoneCommands.cs` и `PG.Core/Animation/RigLook.cs` (`Rig.Look`, `BoneHandles` — какой
