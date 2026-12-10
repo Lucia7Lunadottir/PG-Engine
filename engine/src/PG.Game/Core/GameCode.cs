@@ -35,6 +35,17 @@ public sealed class GameCode
     public void AddCall(string component, string method, string kind, Action<Entity, EventArgument> run) =>
         calls[$"{component}.{method}"] = new GameCall(component, method, kind, run);
 
+    private readonly Dictionary<string, List<(string Component, Func<Entity, bool> Has)>> interfaces = [];
+
+    /// <summary>Кто реализует интерфейс: имя интерфейса -> компоненты (IInteractable -> Door, Chest).</summary>
+    public IReadOnlyDictionary<string, List<(string Component, Func<Entity, bool> Has)>> Interfaces => interfaces;
+
+    public void AddInterface(string name, string component, Func<Entity, bool> has)
+    {
+        if (!interfaces.TryGetValue(name, out var list)) interfaces[name] = list = [];
+        list.Add((component, has));
+    }
+
     public void AddComponent<T>(string name, Func<ComponentReader, T> read) where T : struct, IComponent =>
         components.Add(new GameComponent(name, typeof(T), 
             (entity, values) => entity.AddComponent(read(values)),

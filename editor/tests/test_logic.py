@@ -138,3 +138,72 @@ def test_array_field_and_loop_in_game(game, tmp_path):        # noqa: F811
     assert sum(x.endswith("Pony") for x in heard) >= 2, heard
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_interface_message_and_ui_text_in_game(game, tmp_path):        # noqa: F811
+    """Интерфейс в игре: зона шлёт Interact тому, кто вошёл; ответит только реализующий. Текст холста меняется из логики."""
+    from pg_editor.core import logic_interfaces, presets
+    win = game
+    page = win.links.logic.page
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    zone = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", zone, ["name"], "Zone")
+    logic_interfaces.save(tmp_path / "Logic/IInteractable.pginterface", [{"Name": "Interact", "Takes": "Object"}])
+    page.interfaces.refresh()
+    assert page.interfaces.list.count() == 1
+    pony_graph = {"m": node("Method", Name="Interact"), "n": node("ObjectName"), "l": node("Log"),
+                  "1": wire("m", "Do", "l", "Do"), "2": wire("m", "Value", "n", "Target"), "3": wire("n", "Value", "l", "Text")}
+    zone_graph = {"t": node("OnTriggerEnter"), "s": node("SendMessage", Interface="IInteractable", Method="Interact"), "me": node("Self"),
+                  "1": wire("t", "Do", "s", "Do"), "2": wire("t", "Other", "s", "Target"), "3": wire("me", "Value", "s", "Value")}
+    for name, graph in (("Talker", pony_graph), ("Asker", zone_graph)):
+        (tmp_path / f"{name}.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+        win.links.logic.actions.open(tmp_path / f"{name}.pglogic")
+        if name == "Talker":
+            page.interfaces.uses.click()                              # галочка «Этот граф реализует»
+            assert page.interfaces.marks("IInteractable")
+        page.button.click()
+        wait(lambda n=name: n in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    assert "IInteractable" in (tmp_path / "Scripts/Logic/Talker.cs").read_text()
+    win.doc.select("scene", [pony])
+    win.inspector.show_section("scene")
+    for name in ("Talker", "RigidBody"):
+        win.inspector.add_component(name)
+    win.doc.patch("x", "scene", pony, ["components", "RigidBody", "Kinematic"], True)
+    win.doc.select("scene", [zone])
+    win.inspector.add_component("Asker")
+    place = win.doc.data["scene"][pony]["components"]["Transform"]["Position"]
+    win.doc.patch("x", "scene", zone, ["components", "Transform", "Position"], place)
+    win.doc.patch("x", "scene", zone, ["components", "Transform", "Scale"], [2, 2, 2])
+    win.doc.patch("x", "scene", zone, ["components", "Collider", "IsTrigger"], True)
+    win.doc.select("scene", [])
+    play(win)
+    wait(lambda: any(x.strip().endswith("Zone") for _l, x in win.lines), 20000)        # пони ответил: позвала зона
+    assert not errors(win), errors(win)
+    win.play.stop()
+
+
+@built
+def test_ui_nodes_build_and_run(game, tmp_path):        # noqa: F811
+    """Узлы интерфейса игры собираются C#-компилятором и работают без ошибок: надпись, полоса, страница, курсор."""
+    win = game
+    graph = {"s": node("OnStart"), "t": node("SetUiText", Text="HP"), "f": node("SetFill", Amount=0.5), "sl": node("SetSlider", Value=3),
+             "p": node("PageText"), "g": node("PageProgress"), "h": node("PageShow"), "c": node("CursorFree"), "l": node("Log", Text="UI ГОТОВ"),
+             "1": wire("s", "Do", "t", "Do"), "2": wire("t", "Then", "f", "Do"), "3": wire("f", "Then", "sl", "Do"), "4": wire("sl", "Then", "p", "Do"),
+             "5": wire("p", "Then", "g", "Do"), "6": wire("g", "Then", "h", "Do"), "7": wire("h", "Then", "c", "Do"), "8": wire("c", "Then", "l", "Do")}
+    (tmp_path / "Hud.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    page = win.links.logic.page
+    win.links.logic.actions.open(tmp_path / "Hud.pglogic")
+    page.button.click()
+    wait(lambda: "Hud" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    win.doc.select("scene", [pony])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Hud")
+    win.doc.select("scene", [])
+    play(win)
+    wait(lambda: any("UI ГОТОВ" in x for _l, x in win.lines), 20000)
+    assert not errors(win), errors(win)
+    win.play.stop()

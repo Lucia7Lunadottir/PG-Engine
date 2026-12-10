@@ -27,6 +27,20 @@ namespace PG.Generators
         };
 
         /// <summary>Открытые методы компонента, которые можно выбрать в событии. Параметр ObjectLink self — сам объект.</summary>
+        /// <summary>Свои интерфейсы компонента (как IInteractable): ObjectLink.Implements и Send находят его по имени.</summary>
+        private static string Interfaces(INamedTypeSymbol type, string fullName)
+        {
+            var result = "";
+            foreach (var face in type.AllInterfaces)
+            {
+                var space = face.ContainingNamespace?.ToDisplayString() ?? "";
+                if (space == "PG" || space.StartsWith("PG.", System.StringComparison.Ordinal) || space.StartsWith("System", System.StringComparison.Ordinal)
+                    || space.StartsWith("Friflo", System.StringComparison.Ordinal)) continue;
+                result += $"        code.AddInterface(\"{face.Name}\", \"{type.Name}\", static e => e.HasComponent<{fullName}>());\n";
+            }
+            return result;
+        }
+
         private static string Calls(INamedTypeSymbol type, string fullName)
         {
             var result = "";
@@ -91,7 +105,7 @@ namespace PG.Generators
                 else problems.Add(Diagnostic.Create(Problems.BadField, field.Locations[0], field.Name));
             }
             var full = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            return new ComponentModel(type.Name, full, body, Calls(type, full));
+            return new ComponentModel(type.Name, full, body, Calls(type, full) + Interfaces(type, full));
         }
 
         public static bool IsComponent(ITypeSymbol type) =>

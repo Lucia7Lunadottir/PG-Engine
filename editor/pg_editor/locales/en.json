@@ -1320,5 +1320,22 @@
  "node.ArrayRemoveAt": "remove from array at index",
  "node.ArrayClear": "clear array",
  "node.ObjectsWithTag": "objects with tag, array",
- "node.ObjectsNamed": "objects named, array"
+ "node.ObjectsNamed": "objects named, array",
+ "node.Implements": "implements interface",
+ "node.SendMessage": "call interface method on object",
+ "node.DoesImplement": "does object implement interface",
+ "node.SetUiText": "canvas text: set",
+ "node.SetFill": "canvas image: fill amount (health bar)",
+ "node.SetSlider": "slider: set value",
+ "node.SliderValue": "slider: value",
+ "node.PageText": "HTML page: element text",
+ "node.PageProgress": "HTML page: progress bar",
+ "node.PageShow": "HTML page: show or hide",
+ "node.CursorFree": "free cursor (menus)",
+ "logic.interfaces": "Interfaces",
+ "logic.add_interface": "＋ Interface",
+ "logic.implements": "This graph implements it",
+ "logic.interface_title": "New interface",
+ "logic.interface_ask": "Interface name (usually with I: IInteractable, IDamageable):",
+ "logic.interfaces_hint": "An interface is a list of methods without bodies, like a C# interface. A Logic that implements it promises all of them: draw a Method node with the same name for what to do; otherwise the method stays empty. Call it on any object with SendMessage: implementers answer, others stay silent."
 }

@@ -2,10 +2,11 @@
 сохранять непонятно как»). «Собрать» = сохранить граф, собрать его в C# и собрать скрипты: после этого компонент
 с именем логики можно добавить объекту."""
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from ...kit import call, tr
 from ..graph.panel import GraphEditor
+from .interfaces import InterfacesPanel
 from .variables import VariablesPanel
 
 
@@ -14,10 +15,12 @@ class LogicPage(QWidget):
     new = pyqtSignal()
     section = "logic"           # главное окно спрашивает у вкладки, чей раздел выделять и показывать в «Свойствах»
 
-    def __init__(self, doc):
+    def __init__(self, doc, project=lambda: None):
+        """project — функция: папка открытого проекта (интерфейсы лежат в нём)."""
         super().__init__()
         self.editor = GraphEditor(doc, "logic")
         self.variables = VariablesPanel(doc, self.editor)
+        self.interfaces = InterfacesPanel(doc, self.editor, project)
         bar, body, column = QHBoxLayout(), QHBoxLayout(), QVBoxLayout(self)
         bar.setContentsMargins(12, 8, 12, 0)
         self.button, self.status, how = QPushButton(), QLabel(), QLabel()
@@ -40,7 +43,16 @@ class LogicPage(QWidget):
         column.addLayout(bar)
         column.addWidget(how)
         body.addWidget(self.editor, 1)
-        body.addWidget(self.variables)
+        side, holder = QScrollArea(), QWidget()           # справа: переменные, под ними интерфейсы
+        stack = QVBoxLayout(holder)
+        stack.setContentsMargins(0, 0, 0, 0)
+        stack.addWidget(self.variables)
+        stack.addWidget(self.interfaces)
+        stack.addStretch(1)
+        side.setWidget(holder)
+        side.setWidgetResizable(True)
+        side.setFixedWidth(272)
+        body.addWidget(side)
         column.addLayout(body, 1)
         how.setContentsMargins(12, 4, 12, 0)
 

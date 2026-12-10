@@ -3,20 +3,34 @@
 public, поэтому их можно выбрать в событии другого объекта — «＋ Что вызвать» (docs/EVENTS.md)."""
 from . import schema
 from .logic_code import literal, name_of
+from .logic_interfaces import head
 
 # тип переменной → (тип C#, вид значения, где в узле значение); у объекта и события значения нет — их задают в «Свойствах»
 TYPES = {"float": ("float", "float", "Float"), "bool": ("bool", "bool", "Bool"), "Vector3": ("Vector3", "vec3", "Vector"),
          "Color": ("Color", "color", "Color"), "Text": ("string", "str", "Text"), "Object": ("ObjectLink", None, None),
          "Event": ("GameEvent", None, None), "float[]": ("float[]", "array", None), "bool[]": ("bool[]", "array", None),
          "Text[]": ("string[]", "array", None), "Vector3[]": ("Vector3[]", "array", None), "Object[]": ("ObjectLink[]", "array", None)}
-# что метод может принять от события: одно значение (EVENTS.md)
-TAKES = {"none": "", "float": "float", "bool": "bool", "Text": "string", "Object": "ObjectLink"}
 CONTACTS = ("OnTriggerEnter", "OnTriggerStay", "OnTriggerExit", "OnCollisionEnter", "OnCollisionStay", "OnCollisionExit")
 
 
 class ComponentWriter:
-    def __init__(self, graph, name):
-        self.graph, self.name = graph, name
+    def __init__(self, graph, name, faces):
+        self.graph, self.name, self.faces = graph, name, faces
+
+    def implemented(self):
+        """Интерфейсы, которые обещает логика (узлы Implements); незнакомый — ошибка, а не сломанная сборка."""
+        names = []
+        for node in [i for i in self.graph.nodes if self.graph.kind(i) == "Implements"]:
+            name = name_of(self.graph.nodes[node].get("values", {}).get("Interface", ""))
+            if name not in self.faces:
+                self.graph.problems.append(f"Implements {name}: нет такого интерфейса в проекте")
+            elif name not in names:
+                names.append(name)
+        return names
+
+    def promised(self):
+        """Методы всех обещанных интерфейсов: имя → Takes. Что принимает метод, решает интерфейс."""
+        return {name_of(m["Name"]): m["Takes"] for face in self.implemented() for m in self.faces[face]}
 
     def _events(self, event):
         return [i for i in self.graph.nodes if self.graph.spec(i).get("event") == event]
@@ -62,18 +76,20 @@ class ComponentWriter:
 
     def methods(self):
         """Свои методы: public — их видно в событиях других объектов. Место объекта берётся и кладётся обратно через self."""
-        lines, seen = [], set()
+        lines, seen, promised = [], set(), self.promised()
         for node in self._events("method"):
             v = self.graph.nodes[node].get("values", {})
-            name, takes = name_of(v.get("Name", "Method")), TAKES.get(v.get("Takes", "none"), "")
+            name = name_of(v.get("Name", "Method"))
             if name in seen:
                 self.graph.problems.append(f"Method {name}: два метода с одним именем")
                 continue
             seen.add(name)
-            head = f"ObjectLink self{f', {takes} value' if takes else ''}"
-            lines += ["", f"    public void {name}({head})", "    {", "        var transform = self.Get<Transform>();",
+            lines += ["", f"    public {head(name, promised.get(name, v.get('Takes', 'none')))}", "    {", "        var transform = self.Get<Transform>();",
                       "        var time = World.Current?.Time ?? default;", *self.graph.chain(node, "Do", 2),
                       "        self.Set(transform);", "    }"]
+        for name, takes in promised.items():            # обещанное, но не нарисованное — пустым: интерфейс выполнен
+            if name not in seen:
+                lines += ["", f"    public {head(name, takes)} {{ }}"]
         return lines
 
     # --- файл -------------------------------------------------------------------------------------
@@ -85,7 +101,7 @@ class ComponentWriter:
             "using System.Numerics;",
             "using PG;",
             "",
-            f"public partial struct {self.name} : IComponent",
+            f"public partial struct {self.name} : {', '.join(['IComponent', *self.implemented()])}",
             "{",
             *self.fields(),
             "    private bool started;",

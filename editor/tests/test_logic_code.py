@@ -109,3 +109,24 @@ def test_loops_and_arrays():
     assert "index_each++;" in code
     assert "for (int i_for = (int)1f; i_for <= (int)3f; i_for++)" in code and "Seen = PgArray.With(Seen, i_for);" in code
     assert "for (int guard_w = 0; guard_w < 100000 && (true); guard_w++)" in code and "break;" in code
+
+
+def test_interface_methods_and_send():
+    """Её 10.12: интерфейсы «как C#»: логика обещает IInteractable, вызывающий шлёт Interact любому объекту."""
+    from pg_editor.core import logic_interfaces
+    faces = {"IInteractable": [{"Name": "Interact", "Takes": "none"}, {"Name": "Hit", "Takes": "float"}]}
+    door = {"i": node("Implements", Interface="IInteractable"), "m": node("Method", Name="Interact", Takes="bool"), "l": node("Log"),
+            "1": wire("m", "Do", "l", "Do")}
+    c = LogicCompiler(door, "Door", faces)
+    code = c.code()
+    assert not c.problems, c.problems
+    assert "public partial struct Door : IComponent, IInteractable" in code
+    assert "public void Interact(ObjectLink self)" in code                 # что принимает — решает интерфейс
+    assert "public void Hit(ObjectLink self, float value) { }" in code     # не нарисован — пустой
+    assert "void Hit(ObjectLink self, float value);" in logic_interfaces.code("IInteractable", faces["IInteractable"])
+    caller = {"t": node("OnTriggerEnter"), "s": node("SendMessage", Interface="IInteractable", Method="Hit"), "k": node("Float", Value=5),
+              "1": wire("t", "Do", "s", "Do"), "2": wire("t", "Other", "s", "Target"), "3": wire("k", "Value", "s", "Value")}
+    assert 'contact.Other.Send("IInteractable", "Hit", 5f);' in LogicCompiler(caller, "Caller", faces).code()
+    missing = LogicCompiler({"i": node("Implements", Interface="INope")}, "X", faces)
+    missing.code()
+    assert missing.problems

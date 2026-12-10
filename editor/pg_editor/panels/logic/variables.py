@@ -31,7 +31,6 @@ class VariablesPanel(QWidget):
         call(hint.setText, tr("logic.variables_hint"))
         for widget in (title, self.list, add, hint):
             column.addWidget(widget)
-        self.setFixedWidth(250)
         doc.changed.connect(lambda section, _ids: section == "logic" and self.refresh())
         doc.loaded.connect(self.refresh)
         editor.opened.connect(lambda _key: self.refresh())

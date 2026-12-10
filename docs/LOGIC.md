@@ -58,6 +58,31 @@
   Узел **Invoke** (поле `Name` — имя переменной) его запускает. Так кнопка открывает дверь: у кнопки
   `OnTriggerEnter → Invoke(Pressed)`, у её события `Pressed` — дверь, метод `Open`.
 
+## Интерфейсы (как в C#)
+
+Интерфейс — обещание «я умею»: список методов без тела. Пример: `IInteractable` с методом `Interact`. Дверь
+открывается, сундук отдаёт вещь, NPC говорит — у каждого свой `Interact`. Тот, кто зовёт, не знает, кто перед ним:
+он шлёт объекту «Interact», ответят те, кто умеет, остальные промолчат. (В Unreal это называется Blueprint Interface.)
+
+1. Справа на вкладке «Логика», под переменными: **＋ Интерфейс**, имя (`IInteractable`). Ниже — его методы:
+   имя и какое одно значение принимает (`Takes`). Лежит в `Logic/IInteractable.pginterface`.
+2. Открой логику двери и поставь галочку **«Этот граф реализует»** — в графе появится узел `Implements`.
+   Нарисуй узел `Method` с именем `Interact` — что делать. Не нарисуешь — метод будет пустым.
+3. У того, кто зовёт: `SendMessage` (поля `Interface`, `Method`, вход `Target` — кому, `Value` — что передать).
+   `DoesImplement` — умеет ли объект. Вызов случается в конце кадра, как события.
+
+Интерфейс собирается в обычный C#: `Scripts/Logic/IInteractable.cs`. Свой скрипт может его реализовать —
+`public partial struct Chest : IComponent, IInteractable` — и SendMessage найдёт его так же.
+Из кода: `target.Send("IInteractable", "Interact")`, `target.Implements("IInteractable")`.
+
+## Интерфейс игры (UI)
+
+- Холст (Canvas): `SetUiText` (надпись), `SetFill` (картинка с `Type` = Filled: полоса здоровья), `SetSlider`,
+  `SliderValue`. Вход `Target` — объект-элемент (переменная `Object`). Показать или спрятать панель — `SetActive`.
+- Страница HTML: `PageText`, `PageProgress`, `PageShow` (поле `Selector`: `#id` или `.class`), `CursorFree`.
+- Кнопка: у её `On Click` в «Свойствах» **＋ Что вызвать** → объект с логикой → твой `Method`. У HTML-кнопки
+  `onclick="Имя"` зовёт метод логики на том же объекте.
+
 ## Массивы и циклы
 
 - Переменная типа `float[]`, `bool[]`, `Text[]`, `Vector3[]`, `Object[]` — массив. В «Свойствах» объекта это
@@ -87,6 +112,8 @@
 |---|---|
 | События — начало цепочки | `OnStart` (один раз), `OnUpdate` (каждый кадр), `OnButton` (кнопка из «Управления»: Pressed, Released, Held), касания `OnTrigger…`/`OnCollision…`, `Method` |
 | Порядок | `Branch` (если), `Sequence` (сначала одно, потом другое), `ForEach`, `ForLoop`, `While`, `Break`, `Call`, `Invoke` |
+| Интерфейсы | `Implements`, `SendMessage`, `DoesImplement` |
+| UI | `SetUiText`, `SetFill`, `SetSlider`, `SliderValue`, `PageText`, `PageProgress`, `PageShow`, `CursorFree` |
 | Массивы | `Length`, `GetItem`, `Contains`, `ArrayAdd`, `ArrayRemove`, `ArrayRemoveAt`, `ArrayClear`, `ObjectsWithTag`, `ObjectsNamed` |
 | Компоненты | `HasComponent`, `AddComponent`, `RemoveComponent`, `GetField`, `SetField` |
 | Действия | `Log`, `Move`, `SetPosition`, `Turn`, `SetColor`, `SetVariable`, `TimeScale` |
@@ -109,6 +136,8 @@
 | узлы | `editor/pg_editor/data/logic_nodes.json` |
 | граф → выражения | `editor/pg_editor/core/logic_code.py` |
 | из чего компонент: поля, Update, касания, методы | `editor/pg_editor/core/logic_component.py` |
+| интерфейсы: файл и C# | `editor/pg_editor/core/logic_interfaces.py`, панель — `panels/logic/interfaces.py` |
+| в движке | `ObjectLink.Send`/`Implements`, `GameCode.AddInterface` (генератор) |
 | граф → C# | `editor/pg_editor/core/logic_code.py` |
 | файлы `.pglogic`, куда пишется C# | `editor/pg_editor/core/logic_files.py` |
 | вкладка | `editor/pg_editor/app/logic.py`, `editor/pg_editor/panels/logic/` (тот же редактор графов, что у шейдеров) |

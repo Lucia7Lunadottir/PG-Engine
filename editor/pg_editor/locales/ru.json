@@ -1320,5 +1320,22 @@
  "node.ArrayRemoveAt": "убрать из массива по номеру",
  "node.ArrayClear": "очистить массив",
  "node.ObjectsWithTag": "объекты с меткой, массив",
- "node.ObjectsNamed": "объекты с именем, массив"
+ "node.ObjectsNamed": "объекты с именем, массив",
+ "node.Implements": "реализует интерфейс (как : IInteractable)",
+ "node.SendMessage": "вызвать метод интерфейса у объекта",
+ "node.DoesImplement": "реализует ли объект интерфейс",
+ "node.SetUiText": "надпись холста: текст",
+ "node.SetFill": "картинка холста: заполнение (полоса здоровья)",
+ "node.SetSlider": "ползунок: значение",
+ "node.SliderValue": "ползунок: прочитать значение",
+ "node.PageText": "страница HTML: текст элемента",
+ "node.PageProgress": "страница HTML: полоса прогресса",
+ "node.PageShow": "страница HTML: показать или спрятать",
+ "node.CursorFree": "показать курсор (меню)",
+ "logic.interfaces": "Интерфейсы",
+ "logic.add_interface": "＋ Интерфейс",
+ "logic.implements": "Этот граф реализует",
+ "logic.interface_title": "Новый интерфейс",
+ "logic.interface_ask": "Имя интерфейса (обычно с I: IInteractable, IDamageable):",
+ "logic.interfaces_hint": "Интерфейс — список методов без тела, как интерфейс в C#. Логика с галочкой «реализует» обещает их все: нарисуй узел Method с тем же именем — что делать; не нарисуешь — метод будет пустым. Вызвать у любого объекта — узел SendMessage: ответят те, кто реализует, остальные промолчат."
 }

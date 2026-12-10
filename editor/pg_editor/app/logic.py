@@ -35,7 +35,7 @@ class LogicLink(QObject):
     def __init__(self, window):
         super().__init__(window)
         self.window = window
-        self.page = LogicPage(window.doc)
+        self.page = LogicPage(window.doc, lambda: window.workspace.project)
         call(window.tabs.addTab, self.page, tr("tab.logic"))
         self.actions = LogicActions(window.doc, window.workspace, self.page.editor, lambda: window.tabs.setCurrentWidget(self.page))
         window.files.open_logic.connect(self.actions.open)
@@ -43,6 +43,7 @@ class LogicLink(QObject):
         self.actions.made.connect(window.files.rename)
         window.renames.moved_file.connect(self.actions.renamed)
         self.page.build.connect(self.build)
+        window.workspace.project_opened.connect(lambda _folder: self.page.interfaces.refresh())
         self.page.new.connect(self.new)
         self.page.editor.view.touched.connect(lambda: window.inspector.show_section("logic"))     # щёлкнула узел — он в «Свойствах»
         self.page.variables.list.itemClicked.connect(lambda _item: window.inspector.show_section("logic"))

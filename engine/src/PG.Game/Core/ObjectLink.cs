@@ -77,6 +77,28 @@ public readonly struct ObjectLink
         });
     }
 
+    /// <summary>Есть ли у объекта компонент с этим интерфейсом: <c>door.Implements("IInteractable")</c>.</summary>
+    public bool Implements(string face) =>
+        Entity is { IsNull: false } e && World.Current?.Interfaces.GetValueOrDefault(face) is { } list && list.Exists(c => c.Has(e));
+
+    /// <summary>
+    /// Позвать метод интерфейса у всех компонентов объекта, которые его реализуют: <c>target.Send("IInteractable", "Interact")</c>.
+    /// Кто не реализует — ничего не случится (как интерфейс-сообщение в Blueprint). Сработает в конце кадра, как события.
+    /// value — одно значение для метода: число, галочка, строка или объект.
+    /// </summary>
+    public void Send(string face, string method, object? value = null)
+    {
+        if (Entity is not { IsNull: false } e || World.Current is not { } world || world.Interfaces.GetValueOrDefault(face) is not { } list) return;
+        var argument = new EventArgument(value switch
+        {
+            null => default,
+            ObjectLink link => System.Text.Json.JsonSerializer.SerializeToElement(link.Id),
+            _ => System.Text.Json.JsonSerializer.SerializeToElement(value),
+        });
+        foreach (var (component, has) in list)
+            if (has(e)) world.Call(new EventCall(this, $"{component}.{method}", argument));
+    }
+
     internal string Id => id is { Length: > 0 } ? id : World.Current?.IdOf(Entity) ?? "";
 
     /// <summary>Включить или выключить объект вместе с детьми: <c>panel.SetActive(true)</c>. Сработает в конце кадра.</summary>

@@ -1162,5 +1162,199 @@
    }
   },
   "items": "object"
+ },
+ "Implements": {
+  "category": "Interfaces",
+  "in": {},
+  "out": {},
+  "fields": {
+   "Interface": {
+    "kind": "str",
+    "default": "IInteractable"
+   }
+  }
+ },
+ "SendMessage": {
+  "category": "Interfaces",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Value": "any"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "fields": {
+   "Interface": {
+    "kind": "str",
+    "default": "IInteractable"
+   },
+   "Method": {
+    "kind": "str",
+    "default": "Interact"
+   }
+  }
+ },
+ "DoesImplement": {
+  "category": "Interfaces",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Result": "bool"
+  },
+  "expr": "$Target.Implements(\"%Interface\")",
+  "fields": {
+   "Interface": {
+    "kind": "str",
+    "default": "IInteractable"
+   }
+  }
+ },
+ "SetUiText": {
+  "category": "UI",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Text": "any"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "{ var text = $Target.Get<PG.UI.Text>(); text.Value = ($Text).ToString(); $Target.Set(text); }",
+  "fields": {
+   "Text": {
+    "kind": "str",
+    "default": "Привет"
+   }
+  }
+ },
+ "SetFill": {
+  "category": "UI",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Amount": "float"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "{ var image = $Target.Get<PG.UI.Image>(); image.FillAmount = Math.Clamp($Amount, 0f, 1f); $Target.Set(image); }",
+  "fields": {
+   "Amount": {
+    "kind": "float",
+    "default": 1,
+    "min": 0,
+    "max": 1
+   }
+  }
+ },
+ "SetSlider": {
+  "category": "UI",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Value": "float"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "{ var slider = $Target.Get<PG.UI.Slider>(); slider.Value = $Value; $Target.Set(slider); }",
+  "fields": {
+   "Value": {
+    "kind": "float",
+    "default": 0
+   }
+  }
+ },
+ "SliderValue": {
+  "category": "UI",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Value": "float"
+  },
+  "expr": "$Target.Get<PG.UI.Slider>().Value"
+ },
+ "PageText": {
+  "category": "UI",
+  "in": {
+   "Do": "flow",
+   "Text": "any"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "Ui.SetText(\"%Selector\", ($Text).ToString());",
+  "fields": {
+   "Selector": {
+    "kind": "str",
+    "default": "#title"
+   },
+   "Text": {
+    "kind": "str",
+    "default": "Привет"
+   }
+  }
+ },
+ "PageProgress": {
+  "category": "UI",
+  "in": {
+   "Do": "flow",
+   "Value": "float"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "Ui.SetProgress(\"%Selector\", $Value);",
+  "fields": {
+   "Selector": {
+    "kind": "str",
+    "default": "#hp"
+   },
+   "Value": {
+    "kind": "float",
+    "default": 1
+   }
+  }
+ },
+ "PageShow": {
+  "category": "UI",
+  "in": {
+   "Do": "flow",
+   "Show": "bool"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "Ui.Show(\"%Selector\", $Show);",
+  "fields": {
+   "Selector": {
+    "kind": "str",
+    "default": ".menu"
+   },
+   "Show": {
+    "kind": "bool",
+    "default": true
+   }
+  }
+ },
+ "CursorFree": {
+  "category": "UI",
+  "in": {
+   "Do": "flow",
+   "Free": "bool"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "Ui.CursorFree = $Free;",
+  "fields": {
+   "Free": {
+    "kind": "bool",
+    "default": true
+   }
+  }
  }
 }

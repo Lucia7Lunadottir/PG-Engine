@@ -136,6 +136,11 @@ class LogicGraph:
                     + self.chain(node, "Completed", depth, seen))
         if kind == "Sequence":
             return self.chain(node, "First", depth, seen) + self.chain(node, "Then", depth, seen)
+        if kind == "SendMessage":                       # интерфейс: значение — если к Value подведён провод
+            v = self.nodes[node].get("values", {})
+            value = f", {self.input(node, 'Value')}" if self.into(node, "Value") else ""
+            return [f'{pad}{self.input(node, "Target")}.Send("{name_of(v.get("Interface", ""))}", "{name_of(v.get("Method", ""))}"{value});',
+                    *self.chain(node, "Then", depth, seen)]
         if kind == "Call":                              # свой метод: со значением — если к Value подведён провод
             name = name_of(self.nodes[node].get("values", {}).get("Name", "Method"))
             value = f", {self.input(node, 'Value')}" if self.into(node, "Value") else ""
@@ -153,10 +158,11 @@ class LogicGraph:
 class LogicCompiler:
     """Совместимое имя: граф + сборка компонента (logic_component.ComponentWriter)."""
 
-    def __init__(self, nodes, name):
+    def __init__(self, nodes, name, faces=None):
+        """faces — интерфейсы проекта (logic_interfaces.all_in): имя → методы."""
         from .logic_component import ComponentWriter
         self.graph, self.name = LogicGraph(nodes), name_of(name)
-        self.writer = ComponentWriter(self.graph, self.name)
+        self.writer = ComponentWriter(self.graph, self.name, faces or {})
 
     @property
     def problems(self):

@@ -110,6 +110,10 @@ public sealed class World : IDisposable
 
     public void Call(EventCall call) => happened.Enqueue((call, null));
 
+    /// <summary>Кто какой интерфейс реализует (GameCode.Interfaces).</summary>
+    internal IReadOnlyDictionary<string, List<(string Component, Func<Entity, bool> Has)>> Interfaces { get; } =
+        new Dictionary<string, List<(string Component, Func<Entity, bool> Has)>>();
+
     internal void Call(Action listener) => happened.Enqueue((null, listener));
 
     /// <summary>Выполнить всё, что вызвали события за кадр. Вызов может вызвать новое событие.</summary>
@@ -175,6 +179,7 @@ public sealed class World : IDisposable
     {
         readInput = code.ReadInput;
         calls = code.Calls;
+        Interfaces = code.Interfaces;
         Data = new DataStore(code.DataTypes);
         known = [];
         foreach (var component in code.Components) known.TryAdd(component.Name, component);      // движок главнее, как и в «Свойствах»
