@@ -43,7 +43,7 @@ public sealed class BoneGoals
     public void Apply(BonePose pose, Entity self, in Matrix4x4 place, IPhysics? physics, float delta)
     {
         if (!Matrix4x4.Invert(place, out var back)) return;
-        if (physics is not null && self.HasComponent<FootIK>()) Stand(pose, self, physics, place, back, delta);
+        if (physics is not null && Grounding(self, pose) is { } foot) Stand(pose, foot, self, physics, place, back, delta);
         foreach (var (bone, goal) in goals)
         {
             var point = Vector3.Transform(goal.Point, back);
@@ -52,9 +52,17 @@ public sealed class BoneGoals
         }
     }
 
-    private void Stand(BonePose pose, Entity self, IPhysics physics, in Matrix4x4 place, in Matrix4x4 back, float delta)
+    /// <summary>Ставит ли кто ноги персонажа на землю: свой FootIK главнее; иначе Rig с галочкой — ноги по типу скелета.</summary>
+    public static FootIK? Grounding(Entity self, BonePose? pose = null)
     {
-        var foot = self.GetComponent<FootIK>();
+        if (self.HasComponent<FootIK>()) return self.GetComponent<FootIK>();
+        if (!self.HasComponent<CharacterRig>() || self.GetComponent<CharacterRig>() is not { FootIK: true } rig) return null;
+        var kind = rig.Type is null or "" or PG.Core.Animation.RigMap.Auto ? pose?.Kind ?? PG.Core.Animation.RigMap.Generic : rig.Type;
+        return new FootIK { Feet = string.Join(',', PG.Core.Animation.RigMap.Feet(kind)), Hips = "Hips", Weight = 1, Reach = rig.Reach };
+    }
+
+    private void Stand(BonePose pose, FootIK foot, Entity self, IPhysics physics, in Matrix4x4 place, in Matrix4x4 back, float delta)
+    {
         if (string.IsNullOrEmpty(foot.Feet)) return;
         if (feet.Text != foot.Feet) feet = (foot.Feet, foot.Feet.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
         if (offsets.Length != feet.Names.Length) offsets = new float[feet.Names.Length];

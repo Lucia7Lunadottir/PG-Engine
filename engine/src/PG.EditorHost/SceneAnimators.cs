@@ -190,7 +190,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     private Action<BonePose>? Correction(Actor actor, float delta)
     {
         var goals = actor.Entity.GetComponent<Animator>().Parameters.Goals;
-        if (code is null || !goals.Any && !actor.Entity.HasComponent<FootIK>() && !rigging.Moves(actor.Entity)) return null;
+        if (code is null || !goals.Any && !(actor.Entity.HasComponent<FootIK>() || actor.Entity.HasComponent<CharacterRig>()) && !rigging.Moves(actor.Entity)) return null;
         frame = delta;
         return actor.Correct ??= pose =>
         {

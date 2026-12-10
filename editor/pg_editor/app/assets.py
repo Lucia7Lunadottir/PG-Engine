@@ -5,7 +5,7 @@ import shutil
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..core import data_files, model_import, presets, schema
+from ..core import data_files, model_import, presets, rigs, schema
 from ..core.asset_files import SUFFIX, MaterialFiles
 from ..core.document import write_file
 from ..core.shapes import learn_model
@@ -175,8 +175,14 @@ class AssetActions(QObject):
         if point is not None:
             self.place_model(path, point)
 
+    def listen(self, engine):
+        """Движок рассказывает о моделях: размер и скелет (core/rigs.py); о скелете можно и спросить."""
+        engine.model.connect(self.model_loaded)
+        rigs.ask = lambda name: engine.send(type="rig", name=name)
+
     def model_loaded(self, message):
         learn_model(message["name"], message["min"], message["max"])
+        rigs.learn(message["name"], message.get("rig"))
         self.viewport.update()
 
     def convert(self, path, point=None):

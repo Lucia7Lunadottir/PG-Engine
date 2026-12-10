@@ -157,7 +157,7 @@ class MainWindow(QMainWindow):
         if self.engine:
             self.engine.ready.connect(lambda device: log.info("%s %s", tr("engine.ready"), device))
             self.engine.lost.connect(lambda key: log.warning(str(tr(key))))
-            self.engine.model.connect(self.assets.model_loaded)
+            self.assets.listen(self.engine)
             self.workspace.project_opened.connect(self.engine.open_project)
             self.engine.start()
         self.doc.path_changed.connect(self._title)

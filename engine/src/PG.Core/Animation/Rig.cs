@@ -31,7 +31,7 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
         get => map ??= RigMap.Guess(nodes);
         set
         {
-            map = value;
+            (map, kind) = (value, null);
             bindings.Clear();
         }
     }
@@ -154,7 +154,7 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
                       * Matrix4x4.CreateTranslation(locals[i].Position);
             world[i] = local * (nodes[i].Parent < 0 ? adjust : world[nodes[i].Parent]);
         }
-        correct?.Invoke(new BonePose(nodes, FindOrChain, world));
+        correct?.Invoke(new BonePose(nodes, FindOrChain, world) { Kind = Kind });
         for (int i = 0; i < bones.Count; i++) result[i] = bones[i].Bind * world[bones[i].Node];
     }
 
@@ -197,7 +197,14 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
     /// Для IK и предметов в руках: имя кости или цепочки карты («RightArm» — конец правой руки или передней ноги).
     /// Так один и тот же меч держит и пони, и человек, хотя кости у них зовутся по-разному.
     /// </summary>
-    public int FindOrChain(string name) => Find(name) is var found and >= 0 ? found : Map.Of.TryGetValue(name, out var chain) ? chain[^1] : -1;
+    public int FindOrChain(string name) => Find(name) is var found and >= 0 ? found
+        : name == "Hips" && Map.Of.TryGetValue("Spine", out var spine) ? spine[0]          // «Hips» — начало спины, если такой кости нет
+        : Map.Of.TryGetValue(name, out var chain) ? chain[^1] : -1;
+
+    private string? kind;
+
+    /// <summary>Какой это скелет (RigMap.KindOf): угадан по карте цепочек.</summary>
+    public string Kind => kind ??= Map.KindOf(nodes);
 
     /// <summary>Кость с этим именем; если так зовут и деталь модели, главнее кость.</summary>
     private int Find(string name)

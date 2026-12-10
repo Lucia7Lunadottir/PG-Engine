@@ -1,6 +1,8 @@
 """Команды пульта и кнопок компонентов: запечь свет, запечь навигацию (app/baking.py), настроить риг."""
 from pathlib import Path
 
+from ..core import rigs
+from ..panels.inspector.rig_card import summary
 from ..kit import tr
 from .remote_base import RemoteError, command
 
@@ -24,19 +26,20 @@ class BakeCommands:
     @command
     def rig_setup(self, id):
         """Open the settings of the model used by entity id (or its children): the rig bone chains are edited there. Returns the model path."""
-        scene = self.doc.data["scene"]
-        if id not in scene:
-            raise RemoteError(f"no entity {id!r}")
-        family = [id] + [k for k in scene if self._inside(k, id)]
-        model = next((m for k in family if (m := scene[k]["components"].get("MeshRenderer", {}).get("Model"))), None)
-        if not model:
-            raise RemoteError(str(tr("rig.no_model")))
+        model = self._model(id)
         self.window.assets.open_settings(Path(self.window.workspace.project) / model)
         return model
 
-    def _inside(self, key, root):
+    @command
+    def rig_summary(self, id):
+        """What the engine found in the skeleton of entity id's model: its kind and each bone chain (✓ found / ✗ missing)."""
+        rig = self.doc.data["scene"][id]["components"].get("Rig", {})
+        return "\n".join(summary(rigs.of(self._model(id)), rig.get("Type", "Auto")))
+
+    def _model(self, id):
         scene = self.doc.data["scene"]
-        while (key := scene.get(key, {}).get("parent")) is not None:
-            if key == root:
-                return True
-        return False
+        if id not in scene:
+            raise RemoteError(f"no entity {id!r}")
+        if not (model := rigs.model_of(scene, id)):
+            raise RemoteError(str(tr("rig.no_model")))
+        return model

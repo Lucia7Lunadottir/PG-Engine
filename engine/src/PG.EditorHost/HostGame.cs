@@ -102,12 +102,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         SceneSystem.SceneInstance = new SceneInstance(Services, Scene);
         Scene.Entities.Add(new Entity("Camera") { Camera });
         Assets = new AssetLibrary(GraphicsDevice, new Materials(GraphicsDevice, shaders));
-        Assets.ModelLoaded += (name, model) => messages.Send(new
-        {
-            type = "model", name,
-            min = new[] { model.Min.X, model.Min.Y, model.Min.Z },
-            max = new[] { model.Max.X, model.Max.Y, model.Max.Z },
-        });
+        Assets.ModelLoaded += TellModel;
         drawing = new SceneDrawing(GraphicsDevice, Scene, Assets, messages, HidesBehindWalls);
         SceneSystem.GraphicsCompositor = drawing.Compositor;
         Camera.Slot = drawing.Compositor.Cameras[0].ToSlotId();
@@ -116,8 +111,22 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         messages.Send(new { type = "ready", device = GraphicsDevice.Adapter.Description });
     }
 
+    /// <summary>Размер модели и её скелет: какого он типа и какие цепочки нашлись сами (карточка Rig и настройки модели).</summary>
+    private void TellModel(string name, LoadedModel model)
+    {
+        var rig = model.Poses?.Rig;
+        messages.Send(new
+        {
+            type = "model", name,
+            min = new[] { model.Min.X, model.Min.Y, model.Min.Z },
+            max = new[] { model.Max.X, model.Max.Y, model.Max.Z },
+            rig = rig is null ? null : new { kind = rig.Kind, chains = rig.Map.Of.ToDictionary(p => p.Key, p => p.Value.Select(i => rig.Nodes[i].Name).ToArray()) },
+        });
+    }
+
     private void ListenAlways()
     {
+        commands.On("rig", m => { if (Assets.Model(new ComponentReader(m).Text("name", "")) is { } model) TellModel(new ComponentReader(m).Text("name", ""), model); });
         commands.On("reset", Reset);
         commands.On("change", Change);
         commands.On("settings", UseSettings);

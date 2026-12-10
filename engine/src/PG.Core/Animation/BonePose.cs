@@ -9,6 +9,9 @@ public sealed class BonePose(IReadOnlyList<RigNode> nodes, Func<string, int> fin
 
     private readonly bool[] moved = new bool[nodes.Count];
 
+    /// <summary>Какой это скелет (RigMap): пони, человек…</summary>
+    public string Kind { get; init; } = RigMap.Generic;
+
     public Vector3? Place(string bone) => find(bone) is var n && n >= 0 ? world[n].Translation : null;
 
     /// <summary>Номер кости; меньше нуля — такой нет.</summary>

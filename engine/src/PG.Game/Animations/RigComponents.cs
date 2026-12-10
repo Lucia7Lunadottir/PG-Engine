@@ -74,6 +74,17 @@ public struct BoneAttach : IComponent
     public Quaternion Turn;
 }
 
+/// <summary>
+/// Скелет персонажа: какого он типа (Auto — угадать по костям) и ставить ли ноги на землю самому, без выбора костей.
+/// Цепочки костей — в настройках модели; угадываются сами, править нужно, только если угадано не так.
+/// </summary>
+public struct CharacterRig : IComponent
+{
+    public string Type;
+    public bool FootIK;
+    public float Reach;
+}
+
 public static class RigComponents
 {
     /// <summary>Что правит позу персонажа.</summary>
@@ -83,6 +94,7 @@ public static class RigComponents
     {
         code.AddComponent("SpringBone", c => new SpringBone { Settings = Read(c), EndObject = new ObjectLink(c.Text("EndObject", "")) });
         code.AddComponent("SpringCollider", ReadCollider);
+        code.AddComponent("Rig", c => new CharacterRig { Type = c.Text("Type", PG.Core.Animation.RigMap.Auto), FootIK = c.Bool("FootIK", true), Reach = Math.Max(.01f, c.Float("Reach", .4f)) });
         code.AddComponent("TwoBoneIK", c => new TwoBoneIK { Bone = c.Text("Bone", ""), Target = new ObjectLink(c.Text("Target", "")), Hint = new ObjectLink(c.Text("Hint", "")), Weight = Part(c), Rotate = c.Bool("RotateLikeTarget", false) });
         code.AddComponent("ChainIK", c => new ChainIK { Root = c.Text("Root", ""), Tip = c.Text("Tip", ""), Target = new ObjectLink(c.Text("Target", "")), Weight = Part(c) });
         code.AddComponent("BoneAttach", c => new BoneAttach

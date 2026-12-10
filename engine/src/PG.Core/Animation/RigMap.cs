@@ -81,6 +81,8 @@ public sealed partial class RigMap
     {
         if (words.Any(w => w is "lf" or "rf" or "fl" or "fr")) return true;
         if (words.Any(w => w is "lb" or "rb" or "bl" or "br" or "lh" or "rh")) return false;
+        if (words.Any(w => w is "front" or "fore")) return true;            // «Front Leg.L» у собаки — передняя, хоть и «leg»
+        if (words.Any(w => w is "back" or "hind" or "rear")) return false;
         return words.Any(w => Front.Contains(w)) && !words.Any(w => w is "leg" or "thigh" or "upleg" or "foot" or "hind" or "back");
     }
 

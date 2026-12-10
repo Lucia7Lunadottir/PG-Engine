@@ -22,6 +22,7 @@ from .layer_row import LayerRow
 from .material_cards import MaterialCards
 from .model_contents import ModelContents
 from .prefab_bar import PrefabBar
+from .rig_card import RigSummary
 from .sound_view import SoundView
 
 MERGE_TIME = .8                 # секунд: правки одного поля подряд (колесо, перетаскивание) — одна отмена
@@ -129,6 +130,7 @@ class InspectorPanel(QScrollArea):
             column.addWidget(self._add_button(), 0, Qt.AlignmentFlag.AlignHCenter)
         if self.section == "models" and self.ids and self.project:
             column.addWidget(ModelContents(Path(self.project) / self.item_id, self.doc.data["models"][self.item_id]["Materials"], self.file_wanted.emit))
+            column.addWidget(RigSummary(self.item_id))      # что движок нашёл в скелете сам — как сопоставление костей у Avatar
         column.addStretch()
         old = self.takeWidget()
         self.setWidget(page)
