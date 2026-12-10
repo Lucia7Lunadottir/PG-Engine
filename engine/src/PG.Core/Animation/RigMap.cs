@@ -41,6 +41,7 @@ public sealed partial class RigMap
                 if (!found.TryGetValue(chain, out var list)) found[chain] = list = [];
                 list.Add(i);
             }
+        foreach (var chain in found.Keys.ToList()) found[chain] = Connected(nodes, found[chain]);
         foreach (var (chain, text) in own ?? new Dictionary<string, string>())
         {
             var names = text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -49,6 +50,24 @@ public sealed partial class RigMap
         }
         // узлы идут так, что родитель раньше ребёнка: порядок номеров — уже от корня к концу
         return new RigMap(found.Where(p => p.Value.Count > 0).ToDictionary(p => p.Key, p => p.Value.Order().ToArray()));
+    }
+
+    /// <summary>
+    /// Только кости, что продолжают друг друга от корня цепочки. У пони Garry's Mod кость «right_hand» висит на черепе (держать ртом),
+    /// а три кости крыла — рядом на рёбрах: по имени они в цепочке, по месту — нет. Иначе конец ноги оказался бы у головы.
+    /// </summary>
+    private static List<int> Connected(IReadOnlyList<RigNode> nodes, List<int> bones)
+    {
+        bones.Sort();
+        var kept = new List<int> { bones[0] };
+        foreach (int bone in bones.Skip(1))
+            for (int up = nodes[bone].Parent; up >= 0; up = nodes[up].Parent)
+                if (kept.Contains(up))
+                {
+                    kept.Add(bone);
+                    break;
+                }
+        return kept;
     }
 
     private static int IndexOf(IReadOnlyList<RigNode> nodes, string name)

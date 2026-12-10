@@ -52,4 +52,74 @@ public class RigKindTests
         Assert.True(map.Of.ContainsKey("LeftEar") && map.Of.ContainsKey("RightEar"));
         Assert.Equal(RigMap.Pony, map.KindOf(Nodes(names)));
     }
+
+    /// <summary>Весь скелет пони PPM/2, сконвертированный из Garry's Mod (52 кости, с родителями): лишние кости с «правильными» именами — не в цепочках.</summary>
+    private static readonly (string Name, string Parent)[] Gmod =
+    [
+        ("LrigPelvis", ""),
+        ("Lrig_LEG_BL_Femur", "LrigPelvis"),
+        ("Lrig_LEG_BL_Tibia", "Lrig_LEG_BL_Femur"),
+        ("Lrig_LEG_BL_LargeCannon", "Lrig_LEG_BL_Tibia"),
+        ("Lrig_LEG_BL_PhalanxPrima", "Lrig_LEG_BL_LargeCannon"),
+        ("Lrig_LEG_BL_RearHoof", "Lrig_LEG_BL_PhalanxPrima"),
+        ("Lrig_LEG_BR_Femur", "LrigPelvis"),
+        ("Lrig_LEG_BR_Tibia", "Lrig_LEG_BR_Femur"),
+        ("Lrig_LEG_BR_LargeCannon", "Lrig_LEG_BR_Tibia"),
+        ("Lrig_LEG_BR_PhalanxPrima", "Lrig_LEG_BR_LargeCannon"),
+        ("Lrig_LEG_BR_RearHoof", "Lrig_LEG_BR_PhalanxPrima"),
+        ("LrigSpine1", "LrigPelvis"),
+        ("LrigSpine2", "LrigSpine1"),
+        ("LrigRibcage", "LrigSpine2"),
+        ("Lrig_LEG_FL_Scapula", "LrigRibcage"),
+        ("Lrig_LEG_FL_Humerus", "Lrig_LEG_FL_Scapula"),
+        ("Lrig_LEG_FL_Radius", "Lrig_LEG_FL_Humerus"),
+        ("Lrig_LEG_FL_Metacarpus", "Lrig_LEG_FL_Radius"),
+        ("Lrig_LEG_FL_PhalangesManus", "Lrig_LEG_FL_Metacarpus"),
+        ("Lrig_LEG_FL_FrontHoof", "Lrig_LEG_FL_PhalangesManus"),
+        ("Lrig_LEG_FR_Scapula", "LrigRibcage"),
+        ("Lrig_LEG_FR_Humerus", "Lrig_LEG_FR_Scapula"),
+        ("Lrig_LEG_FR_Radius", "Lrig_LEG_FR_Humerus"),
+        ("Lrig_LEG_FR_Metacarpus", "Lrig_LEG_FR_Radius"),
+        ("Lrig_LEG_FR_PhalangesManus", "Lrig_LEG_FR_Metacarpus"),
+        ("Lrig_LEG_FR_FrontHoof", "Lrig_LEG_FR_PhalangesManus"),
+        ("LrigNeck1", "LrigRibcage"),
+        ("LrigNeck2", "LrigNeck1"),
+        ("LrigNeck3", "LrigNeck2"),
+        ("LrigScull", "LrigNeck3"),
+        ("Ear_L", "LrigScull"),
+        ("Ear_R", "LrigScull"),
+        ("Jaw", "LrigScull"),
+        ("Lrigweaponbone", "LrigScull"),
+        ("Mane01", "LrigScull"),
+        ("Mane02", "LrigScull"),
+        ("Mane03", "Mane02"),
+        ("Mane03_tip", "Mane03"),
+        ("Mane04", "LrigScull"),
+        ("Mane05", "Mane04"),
+        ("Mane06", "LrigScull"),
+        ("Mane07", "Mane06"),
+        ("right_hand", "LrigScull"),
+        ("wing_l", "LrigRibcage"),
+        ("wing_l_bat", "LrigRibcage"),
+        ("wing_open_l", "LrigRibcage"),
+        ("wing_open_r", "LrigRibcage"),
+        ("wing_r", "LrigRibcage"),
+        ("wing_r_bat", "LrigRibcage"),
+        ("Tail01", "LrigPelvis"),
+        ("Tail02", "Tail01"),
+        ("Tail03", "Tail02"),
+    ];
+
+    [Fact]
+    public void Garrys_mod_pony_whole_skeleton()
+    {
+        var nodes = Gmod.Select(b => new RigNode(b.Name, Array.FindIndex(Gmod, p => p.Name == b.Parent), Vector3.Zero, Quaternion.Identity, Vector3.One, true)).ToList();
+        var map = RigMap.Guess(nodes);
+        string[] Names(string chain) => [.. map.Of[chain].Select(i => nodes[i].Name)];
+        Assert.Equal("Lrig_LEG_FR_FrontHoof", Names("RightArm")[^1]);         // не «right_hand» на черепе
+        Assert.Equal(["Tail01", "Tail02", "Tail03"], Names("Tail"));
+        Assert.Equal(["wing_l"], Names("LeftWing"));                          // три крыла рядом — одно, не цепочка
+        Assert.Equal("Jaw", Names("Jaw").Single());
+        Assert.Equal(RigMap.Pony, map.KindOf(nodes));
+    }
 }
