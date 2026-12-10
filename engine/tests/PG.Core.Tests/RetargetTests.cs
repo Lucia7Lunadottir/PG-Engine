@@ -29,6 +29,15 @@ public class RetargetTests
     [InlineData("mixamorig:Hips", "Spine")]
     [InlineData("Thigh.R", "RightLeg")]
     [InlineData("upperarm_l", "LeftArm")]
+    [InlineData("Lrig_LEG_FL_Humerus", "LeftArm")]
+    [InlineData("Lrig_LEG_BR_Femur", "RightLeg")]
+    [InlineData("Lrig_LEG_BL_LargeCannon", "LeftLeg")]
+    [InlineData("LrigScull", "Head")]
+    [InlineData("LrigNeck2", "Neck")]
+    [InlineData("LrigRibcage", "Spine")]
+    [InlineData("Metacarpus.R", "RightArm")]
+    [InlineData("Hock_L", "LeftLeg")]
+    [InlineData("Pastern.FL", "LeftArm")]
     public void GuessesChains(string bone, string? chain) => Assert.Equal(chain, RigMap.ChainOf(bone));
 
     [Fact]

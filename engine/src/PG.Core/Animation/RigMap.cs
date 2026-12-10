@@ -15,9 +15,12 @@ public sealed partial class RigMap
         "LeftArm", "RightArm", "LeftLeg", "RightLeg", "LeftWing", "RightWing",
     ];
 
-    private static readonly string[] Front = ["f", "front", "fore", "arm", "shoulder", "clavicle", "hand", "forearm", "upperarm", "lowerarm", "elbow", "wrist"];
-    private static readonly string[] Back = ["b", "back", "hind", "h", "leg", "thigh", "shin", "calf", "foot", "toe", "toebase", "knee", "upleg", "upperleg", "lowerleg", "ankle"];
-    private static readonly string[] Limb = [.. Front, .. Back, "hoof", "hip"];
+    // и анатомия лошади (её просьба 10.12: чтобы подходили и чужие скелеты пони): передние — плечевая, лучевая, пясть; задние — бедро, голень, плюсна
+    private static readonly string[] Front = ["f", "front", "fore", "arm", "shoulder", "clavicle", "hand", "forearm", "upperarm", "lowerarm", "elbow", "wrist",
+        "forelimb", "scapula", "humerus", "radius", "ulna", "carpus", "metacarpus", "knee_f"];
+    private static readonly string[] Back = ["b", "back", "hind", "h", "rear", "leg", "thigh", "shin", "calf", "foot", "toe", "toebase", "knee", "upleg", "upperleg", "lowerleg", "ankle",
+        "hindlimb", "femur", "tibia", "fibula", "tarsus", "metatarsus", "hock", "stifle"];
+    private static readonly string[] Limb = [.. Front, .. Back, "hoof", "hip", "limb", "cannon", "pastern", "fetlock", "coffin", "phalanx", "prima", "secunda"];
 
     private readonly Dictionary<string, int[]> chains;
 
@@ -70,10 +73,10 @@ public sealed partial class RigMap
         if (words.Contains("jaw")) return "Jaw";
         if (words.Contains("horn")) return "Horn";
         if (words.Contains("neck")) return "Neck";
-        if (words.Contains("head")) return "Head";
+        if (words.Any(w => w is "head" or "skull" or "scull" or "cranium")) return "Head";
         if (side is not null && words.Any(w => Limb.Contains(w)))
             return side + (IsFront(words) ? "Arm" : "Leg");
-        if (words.Any(w => w is "spine" or "chest" or "hips" or "hip" or "pelvis" or "torso" or "body")) return "Spine";
+        if (words.Any(w => w is "spine" or "chest" or "hips" or "hip" or "pelvis" or "torso" or "body" or "ribcage" or "ribs" or "withers" or "loin")) return "Spine";
         return null;
     }
 
@@ -81,8 +84,8 @@ public sealed partial class RigMap
     {
         if (words.Any(w => w is "lf" or "rf" or "fl" or "fr")) return true;
         if (words.Any(w => w is "lb" or "rb" or "bl" or "br" or "lh" or "rh")) return false;
-        if (words.Any(w => w is "front" or "fore")) return true;            // «Front Leg.L» у собаки — передняя, хоть и «leg»
-        if (words.Any(w => w is "back" or "hind" or "rear")) return false;
+        if (words.Any(w => w is "front" or "fore" or "forelimb" or "humerus" or "radius" or "ulna" or "scapula" or "metacarpus" or "carpus")) return true;     // «Front Leg.L» у собаки — передняя, хоть и «leg»
+        if (words.Any(w => w is "back" or "hind" or "rear" or "hindlimb" or "femur" or "tibia" or "metatarsus" or "tarsus" or "hock" or "stifle")) return false;
         return words.Any(w => Front.Contains(w)) && !words.Any(w => w is "leg" or "thigh" or "upleg" or "foot" or "hind" or "back");
     }
 
