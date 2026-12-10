@@ -45,4 +45,18 @@ public class ScatterRuleTests
 
     [Fact]
     public void NoLandNothingGrows() => Assert.Empty(Rule().Generate(Vector2.Zero, (_, _) => null));
+
+    /// <summary>
+    /// Её лес в 5 км² (10.12): больше предела — не полосой у края (раньше 100 000 кончались на первых рядах, в середине
+    /// было поле), а реже по всей площади.
+    /// </summary>
+    [Fact]
+    public void HugeForestIsThinnedEverywhereNotCutInAStrip()
+    {
+        var rule = new ScatterRule(new Vector2(4000, 4000), 10, 1, 7, 0, .5f, -1000, 1000, 0, 90, .8f, 1.2f, true);      // хотелось бы 1,6 млн
+        var all = rule.Generate(Vector2.Zero, (_, _) => new LandSample(0, 0, [1, 0, 0, 0, 0, 0, 0, 0]));
+        Assert.InRange(all.Count, ScatterRule.Most * 9 / 10, ScatterRule.Most);
+        Assert.True(all.Max(p => p.Z) > 1900 && all.Min(p => p.Z) < -1900, "лес до обоих краёв");
+        Assert.InRange(all.Count(p => p.Z > 0) / (float)all.Count, .45f, .55f);
+    }
 }

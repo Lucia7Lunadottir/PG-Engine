@@ -181,7 +181,7 @@ public sealed class PlayLands : ILands
     {
         lock (gate)
             foreach (var grove in Groves)
-                if (grove.Id == id && grove.Mark.Places.Count < TreeData.Most)
+                if (grove.Id == id && grove.Mark.Places.Count < (grove.Mark.Grow is null ? TreeData.Most : ScatterRule.Most))      // рассыпка — свой предел
                 {
                     var at = Local(place, Center(grove.Entity));
                     grove.Mark.Places.Add(new TreePlace(at.X, at.Y, (at.X * 12.9898f + at.Y * 78.233f) % MathF.Tau, scale));

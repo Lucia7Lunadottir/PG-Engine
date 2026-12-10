@@ -20,6 +20,12 @@ public sealed record ScatterRule(Vector2 Area, float Density, float Spacing, int
         Math.Max(.01f, c.Float("MinScale", .8f)), Math.Max(.01f, c.Float("MaxScale", 1.2f)), c.Bool("Turn", true));
 
     /// <summary>
+    /// Больше деревьев в одной рассыпке не бывает. Она не сохраняется в сцену (места считаются из правил заново), поэтому
+    /// и предел выше, чем у леса кистью (<see cref="TreeData.Most"/>): лес в 5 км² — 250–500 тысяч деревьев.
+    /// </summary>
+    public const int Most = 1_000_000;
+
+    /// <summary>
     /// Места вокруг center (в мире) — относительно него, как у леса. sample — что земля знает о точке мира; null — земли там нет.
     /// </summary>
     public List<TreePlace> Generate(Vector2 center, Func<float, float, LandSample?> sample)
@@ -28,8 +34,11 @@ public sealed record ScatterRule(Vector2 Area, float Density, float Spacing, int
         if (Density <= 0) return result;
         float cell = MathF.Max(Spacing, MathF.Sqrt(100f / Density)), chance = Density * cell * cell / 100f;      // клетка на одного кандидата
         int across = (int)MathF.Ceiling(Area.X / cell), down = (int)MathF.Ceiling(Area.Y / cell);
-        for (int iz = 0; iz < down && result.Count < TreeData.Most; iz++)
-            for (int ix = 0; ix < across && result.Count < TreeData.Most; ix++)
+        // больше Most не сажаем, но реже по всей площади, а не полосой: раньше 100 000 кончались на первых рядах, и лес
+        // в 5 км² рос полосой у края, а в середине было поле (её проверка 10.12)
+        chance *= MathF.Min(1, Most / MathF.Max(1, (float)across * down * chance));
+        for (int iz = 0; iz < down && result.Count < Most; iz++)
+            for (int ix = 0; ix < across && result.Count < Most; ix++)
             {
                 if (Random(ix, iz, 0) > chance) continue;
                 // дрожание внутри клетки, но не ближе Spacing к соседям: от края клетки отступ в половину

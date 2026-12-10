@@ -117,6 +117,7 @@ public static class PlayerRun
             return frame < Warm + Count;
         };
         var size = (Environment.GetEnvironmentVariable("PG_BENCH") ?? "1920x1080").Split('x');
+        messages.Wanted = (int.Parse(size[0]), int.Parse(size[1]));
         (game.GraphicsDeviceManager.PreferredBackBufferWidth, game.GraphicsDeviceManager.PreferredBackBufferHeight) = (int.Parse(size[0]), int.Parse(size[1]));
         game.Run(new GameContextHeadless(int.Parse(size[0]), int.Parse(size[1])));
         busy = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - busy;

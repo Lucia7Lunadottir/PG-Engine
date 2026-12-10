@@ -52,10 +52,17 @@ public sealed class PlayerMessages(PlayerSetup setup, PlayerWindow? window) : Me
     /// <summary>Повернуть камеру, будто мышью.</summary>
     public void Turn(float by) => waiting.Enqueue(JsonSerializer.SerializeToElement(new { type = "input", pressed = Array.Empty<string>(), dx = by, dy = 0f }));
 
+    /// <summary>
+    /// Размер кадра, который нужен (замер --bench). Без окна буфер кадра остаётся 1280×720, как его ни заказывай заранее:
+    /// просьба кадра с этим размером перестраивает его (её замер леса 10.12 шёл в 720p вместо Full HD).
+    /// </summary>
+    public (int Width, int Height)? Wanted { get; set; }
+
     private JsonElement Frame()
     {
         var back = Game!.GraphicsDevice.Presenter.BackBuffer;
-        if (size != (back.Width, back.Height)) (size, frame) = ((back.Width, back.Height), JsonSerializer.SerializeToElement(new { type = "frame", width = back.Width, height = back.Height }));
+        var want = Wanted ?? (back.Width, back.Height);
+        if (size != want) (size, frame) = (want, JsonSerializer.SerializeToElement(new { type = "frame", width = want.Item1, height = want.Item2 }));
         return frame;
     }
 
