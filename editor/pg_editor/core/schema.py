@@ -29,6 +29,7 @@ class Field:
     locked: bool = False      # видно, но менять нельзя
     keep: bool = False        # …но заполненное показывать всегда: иначе его было бы не убрать
     item: tuple = ()          # у списка (kind list): поля одной строки
+    source: str = ""          # у выбора (kind choice): откуда список — core/logic_choices.py
     do: str = ""              # у кнопки (kind button): какую команду редактора выполнить (app/remote_*.py), id объекта — ей
 
 

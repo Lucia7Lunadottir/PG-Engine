@@ -1,0 +1,68 @@
+"""Поле-выбор с подсказками: список из графа, проекта или компонентов, но писать своё можно (core/logic_choices.py).
+Значения, которого нет в списке, поле подчёркивает красным: опечатка видна сразу, а не ошибкой C# после сборки."""
+from PyQt6.QtWidgets import QComboBox
+
+from ..core import logic_choices
+from ..kit import qt
+from .fields import FieldEditor
+
+
+class _Box(QComboBox):
+    """Список строится заново, когда его открывают: переменную только что добавили — она уже там."""
+
+    def __init__(self, fill):
+        super().__init__()
+        self.fill = fill
+        self.setEditable(True)
+        self.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+
+    def showPopup(self):
+        self.fill()
+        super().showPopup()
+
+
+class ChoiceEditor(FieldEditor):
+    def build(self):
+        self.context, self.value = None, ""
+        self.box = _Box(self._fill)
+        self.box.textActivated.connect(self._chosen)
+        self.box.lineEdit().editingFinished.connect(lambda: self._chosen(self.box.currentText()))
+        self.row.addWidget(self.box)
+
+    def attach(self, context):
+        self.context = context
+
+    def known(self):
+        c = self.context
+        if c is None or c.item_id is None or c.section != "logic":
+            return []
+        return logic_choices.options(self.field.source, c.doc, c.item_id, c.project)
+
+    def _fill(self):
+        text = self.box.currentText()
+        self.box.blockSignals(True)
+        self.box.clear()
+        self.box.addItems(self.known())
+        self.box.setEditText(text)
+        self.box.blockSignals(False)
+
+    def _chosen(self, text):
+        text = text.strip()
+        if text != self.value:
+            self.value = text
+            self.edited.emit(text)
+        self._mark()
+
+    def set_value(self, value):
+        self.value = str(value or "")
+        self.box.blockSignals(True)
+        self.box.setEditText(self.value)
+        self.box.blockSignals(False)
+        self._mark()
+
+    def _mark(self):
+        """Красная рамка — такого нет в списке (переменной, метода, компонента)."""
+        known = self.known()
+        unknown = bool(self.value) and bool(self.context) and self.value not in known
+        self.box.setStyleSheet(f"QComboBox {{ border: 2px solid {qt.theme_color('red').name()}; }}" if unknown else "")
+        self.box.setToolTip(str(self.field.tip) if not unknown else f"«{self.value}» — нет такого. {self.field.tip}")

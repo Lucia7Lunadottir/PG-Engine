@@ -21,8 +21,10 @@
   "event": "button",
   "fields": {
    "Action": {
-    "kind": "str",
-    "default": "Jump"
+    "kind": "choice",
+    "default": "Jump",
+    "source": "actions",
+    "tip": "действие из «Управления»"
    },
    "When": {
     "kind": "enum",
@@ -171,8 +173,10 @@
   "code": "%Name = $Value;",
   "fields": {
    "Name": {
-    "kind": "str",
-    "default": "Speed"
+    "kind": "choice",
+    "default": "Speed",
+    "source": "variables",
+    "tip": "переменная этого графа"
    },
    "Value": {
     "kind": "float",
@@ -835,8 +839,10 @@
   },
   "fields": {
    "Name": {
-    "kind": "str",
-    "default": "Open"
+    "kind": "choice",
+    "default": "Open",
+    "source": "methods",
+    "tip": "свой метод этого графа (узел Method)"
    }
   }
  },
@@ -851,8 +857,10 @@
   "code": "%Name.Invoke();",
   "fields": {
    "Name": {
-    "kind": "str",
-    "default": "OnPressed"
+    "kind": "choice",
+    "default": "OnPressed",
+    "source": "variables:Event",
+    "tip": "переменная типа Event этого графа"
    }
   }
  },
@@ -867,8 +875,10 @@
   "expr": "$Target.Has<%Component>()",
   "fields": {
    "Component": {
-    "kind": "str",
-    "default": "Health"
+    "kind": "choice",
+    "default": "Health",
+    "source": "components",
+    "tip": "компонент: встроенный, свой скрипт или другая логика"
    }
   }
  },
@@ -884,8 +894,10 @@
   "code": "$Target.Add<%Component>();",
   "fields": {
    "Component": {
-    "kind": "str",
-    "default": "Health"
+    "kind": "choice",
+    "default": "Health",
+    "source": "components",
+    "tip": "компонент: встроенный, свой скрипт или другая логика"
    }
   }
  },
@@ -901,8 +913,10 @@
   "code": "$Target.Remove<%Component>();",
   "fields": {
    "Component": {
-    "kind": "str",
-    "default": "Health"
+    "kind": "choice",
+    "default": "Health",
+    "source": "components",
+    "tip": "компонент: встроенный, свой скрипт или другая логика"
    }
   }
  },
@@ -917,12 +931,16 @@
   "expr": "$Target.Get<%Component>().%Field",
   "fields": {
    "Component": {
-    "kind": "str",
-    "default": "Health"
+    "kind": "choice",
+    "default": "Health",
+    "source": "components",
+    "tip": "компонент: встроенный, свой скрипт или другая логика"
    },
    "Field": {
-    "kind": "str",
-    "default": "Value"
+    "kind": "choice",
+    "default": "Value",
+    "source": "fields",
+    "tip": "поле выбранного компонента"
    }
   }
  },
@@ -939,12 +957,16 @@
   "code": "{ var part = $Target.Get<%Component>(); part.%Field = $Value; $Target.Set(part); }",
   "fields": {
    "Component": {
-    "kind": "str",
-    "default": "Health"
+    "kind": "choice",
+    "default": "Health",
+    "source": "components",
+    "tip": "компонент: встроенный, свой скрипт или другая логика"
    },
    "Field": {
-    "kind": "str",
-    "default": "Value"
+    "kind": "choice",
+    "default": "Value",
+    "source": "fields",
+    "tip": "поле выбранного компонента"
    },
    "Value": {
     "kind": "float",
@@ -1106,8 +1128,10 @@
   "code": "%Name = PgArray.With(%Name, $Value);",
   "fields": {
    "Name": {
-    "kind": "str",
-    "default": "Targets"
+    "kind": "choice",
+    "default": "Targets",
+    "source": "variables:[]",
+    "tip": "переменная-массив этого графа"
    }
   }
  },
@@ -1123,8 +1147,10 @@
   "code": "%Name = PgArray.Without(%Name, $Value);",
   "fields": {
    "Name": {
-    "kind": "str",
-    "default": "Targets"
+    "kind": "choice",
+    "default": "Targets",
+    "source": "variables:[]",
+    "tip": "переменная-массив этого графа"
    }
   }
  },
@@ -1140,8 +1166,10 @@
   "code": "%Name = PgArray.WithoutAt(%Name, $Index);",
   "fields": {
    "Name": {
-    "kind": "str",
-    "default": "Targets"
+    "kind": "choice",
+    "default": "Targets",
+    "source": "variables:[]",
+    "tip": "переменная-массив этого графа"
    },
    "Index": {
     "kind": "int",
@@ -1160,8 +1188,10 @@
   "code": "%Name = [];",
   "fields": {
    "Name": {
-    "kind": "str",
-    "default": "Targets"
+    "kind": "choice",
+    "default": "Targets",
+    "source": "variables:[]",
+    "tip": "переменная-массив этого графа"
    }
   }
  },
@@ -1205,8 +1235,10 @@
   "out": {},
   "fields": {
    "Interface": {
-    "kind": "str",
-    "default": "IInteractable"
+    "kind": "choice",
+    "default": "IInteractable",
+    "source": "interfaces",
+    "tip": "интерфейс проекта (.pginterface)"
    }
   }
  },
@@ -1222,12 +1254,16 @@
   },
   "fields": {
    "Interface": {
-    "kind": "str",
-    "default": "IInteractable"
+    "kind": "choice",
+    "default": "IInteractable",
+    "source": "interfaces",
+    "tip": "интерфейс проекта (.pginterface)"
    },
    "Method": {
-    "kind": "str",
-    "default": "Interact"
+    "kind": "choice",
+    "default": "Interact",
+    "source": "interface_methods",
+    "tip": "метод выбранного интерфейса"
    }
   }
  },
@@ -1242,8 +1278,10 @@
   "expr": "$Target.Implements(\"%Interface\")",
   "fields": {
    "Interface": {
-    "kind": "str",
-    "default": "IInteractable"
+    "kind": "choice",
+    "default": "IInteractable",
+    "source": "interfaces",
+    "tip": "интерфейс проекта (.pginterface)"
    }
   }
  },
@@ -1674,8 +1712,10 @@
   },
   "fields": {
    "Prefab": {
-    "kind": "str",
-    "default": "Enemy"
+    "kind": "choice",
+    "default": "Enemy",
+    "source": "variables:Prefab",
+    "tip": "переменная типа Prefab этого графа"
    }
   }
  },
@@ -1688,8 +1728,10 @@
   "code": "Scenes.Load(\"%Scene\");",
   "fields": {
    "Scene": {
-    "kind": "str",
-    "default": "Level1"
+    "kind": "choice",
+    "default": "Level1",
+    "source": "scenes",
+    "tip": "сцена проекта"
    }
   }
  },
@@ -1704,8 +1746,10 @@
   "code": "Scenes.Load(\"%Scene\", LoadSceneMode.Additive);",
   "fields": {
    "Scene": {
-    "kind": "str",
-    "default": "Level1"
+    "kind": "choice",
+    "default": "Level1",
+    "source": "scenes",
+    "tip": "сцена проекта"
    }
   }
  },
@@ -1720,8 +1764,10 @@
   "code": "Scenes.Unload(\"%Scene\");",
   "fields": {
    "Scene": {
-    "kind": "str",
-    "default": "Level1"
+    "kind": "choice",
+    "default": "Level1",
+    "source": "scenes",
+    "tip": "сцена проекта"
    }
   }
  },

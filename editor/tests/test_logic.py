@@ -423,3 +423,39 @@ def test_build_error_points_to_the_node(game, tmp_path):        # noqa: F811
     page.button.click()
     wait(lambda: not win.play.building, 90000)
     wait(lambda: not items[bad].problem, 5000)                    # новая сборка — старая красная метка снята
+
+
+def test_names_are_chosen_from_lists_and_follow_renames(project, tmp_path):        # noqa: F811
+    """Её 11.12 («Логика» до production, пункт 2): переменные, методы, компоненты — из списка; переименовала — ссылки следом,
+    опечатка видна красной рамкой сразу, а не ошибкой C#."""
+    from pg_editor.core import logic_choices
+    from pg_editor.widgets.choice_field import ChoiceEditor
+    win, page = project, project.links.logic.page
+    graph = {"v": node("Variable", Name="Speed"), "a": node("Variable", Name="Doors", Type="Object[]"), "m": node("Method", Name="Open"),
+             "set": node("SetVariable", Name="Speed"), "add": node("ArrayAdd", Name="Doors"), "call": node("Call", Name="Open"),
+             "get": node("GetField", Component="Transform", Field="Position")}
+    (tmp_path / "Refs.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    (tmp_path / "Other.pglogic").write_text(json.dumps({"format": 1, "nodes": {"s2": node("SetVariable", Name="Speed")}}))
+    win.links.logic.actions.open(tmp_path / "Other.pglogic")
+    win.links.logic.actions.open(tmp_path / "Refs.pglogic")
+    items = win.doc.data["logic"]
+    of = lambda kind, file="Refs.pglogic": next(i for i, v in items.items() if v.get("type") == kind and v.get("file") == file)      # noqa: E731
+    assert logic_choices.options("variables", win.doc, of("SetVariable")) == ["Speed", "Doors"]
+    assert logic_choices.options("variables:[]", win.doc, of("ArrayAdd")) == ["Doors"]               # только массивы
+    assert logic_choices.options("methods", win.doc, of("Call")) == ["Open"]
+    assert "Rotation" in logic_choices.options("fields", win.doc, of("GetField"))                    # поля выбранного компонента
+    assert "Transform" in logic_choices.options("components", win.doc, of("GetField"))
+    win.doc.patch("x", "logic", of("Variable"), ["values", "Name"], "Pace")                        # переименовала переменную
+    win.doc.patch("x", "logic", of("Method"), ["values", "Name"], "Unlock")
+    from PyQt6.QtWidgets import QApplication
+    QApplication.processEvents()
+    assert items[of("SetVariable")]["values"]["Name"] == "Pace" and items[of("Call")]["values"]["Name"] == "Unlock"
+    assert items[of("ArrayAdd")]["values"]["Name"] == "Doors"                                       # чужое имя не тронуто
+    assert items[of("SetVariable", "Other.pglogic")]["values"]["Name"] == "Speed"                    # другой граф — свои переменные
+    win.tabs.setCurrentWidget(page)
+    win.doc.select("logic", [of("SetVariable")])
+    win.inspector.show_section("logic")
+    editor = next(e for _p, e in win.inspector.editors if isinstance(e, ChoiceEditor))
+    assert "Pace" in editor.known() and not editor.box.styleSheet()                                 # своё имя — без красного
+    editor.set_value("Spede")
+    assert "red" in editor.box.styleSheet() or "#" in editor.box.styleSheet()                       # опечатка — красная рамка

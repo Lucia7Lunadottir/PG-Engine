@@ -5,7 +5,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QTimer
 from PyQt6.QtWidgets import QInputDialog
 
-from ..core import logic_files, logic_interfaces, schema
+from ..core import logic_files, logic_interfaces, logic_rename, schema
 from ..core.logic_code import LogicCompiler, name_of
 from ..kit import call, tr
 from ..panels.console.panel import log
@@ -62,6 +62,9 @@ class LogicLink(QObject):
         console_lines.traced.append(self._traced)
         self.destroyed.connect(lambda: self._traced in console_lines.traced and console_lines.traced.remove(self._traced))
         self.problems = LogicProblems(window, self.actions, self.page.editor)
+        self.names = logic_rename.names(window.doc.data["logic"])
+        window.doc.changed.connect(self._renamed)
+        self.page.editor.opened.connect(lambda _key: setattr(self, "names", logic_rename.names(window.doc.data["logic"])))   # граф кладётся в документ без сигнала правки
         self.waiting = QTimer(self, interval=300)
         self.waiting.timeout.connect(self._built)
 
@@ -74,6 +77,16 @@ class LogicLink(QObject):
             return
         self.window.play.build()
         self.waiting.start()
+
+    def _renamed(self, section, _ids):
+        """Переменную или метод переименовали — узлы со старым именем следом (core/logic_rename.py)."""
+        if section != "logic":
+            return
+        items = self.window.doc.data["logic"]
+        before, self.names = self.names, logic_rename.names(items)
+        if changes := logic_rename.follow(before, items):
+            # следующей правкой, а не внутри этой: отмена Qt не принимает новую команду, пока выполняет текущую
+            QTimer.singleShot(0, lambda: self.window.doc.edit("logic.rename", "logic", {i: v for i, v in changes.items() if i in self.window.doc.data["logic"]}))
 
     def _traced(self, graph, nodes):
         """Игра сказала, что сработало: подсветить, если этот граф сейчас открыт."""
