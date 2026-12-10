@@ -6,7 +6,7 @@
 в списке после сборки, а пока его имя набирают рукой."""
 from pathlib import Path
 
-from . import schema
+from . import logic_types, schema
 from .logic_interfaces import known as interfaces
 
 ARRAYS = ("float[]", "bool[]", "Text[]", "Vector3[]", "Object[]")
@@ -25,37 +25,48 @@ def _variables(doc, item_id, kind):
         if v.get("type") != "Variable":
             continue
         t = v.get("values", {}).get("Type", "float")
-        if not kind or t == kind or (kind == "[]" and t in ARRAYS):
+        if not kind or t == kind or (kind == "[]" and t in ARRAYS) or (kind == "map" and t in logic_types.MAPS) \
+                or (kind == "struct" and t in logic_types.structs()):
             found.append(v.get("values", {}).get("Name", ""))
     return found
+
+
+def _members(doc, item_id, values):
+    """Поля структуры у переменной из поля Name."""
+    kind = next((v.get("values", {}).get("Type", "") for v in _graph(doc, item_id) if v.get("type") == "Variable"
+                 and v.get("values", {}).get("Name") == values.get("Name")), "")
+    return [n for n, _t in logic_types.members(kind)]
+
+
+def _foreign():
+    from .logic_ports import foreign
+    return foreign
+
+
+# источник → функция(doc, узел, его значения, вид после двоеточия, папка проекта) → имена
+SOURCES = {
+    "variables": lambda doc, item, _v, kind, _p: _variables(doc, item, kind),
+    "methods": lambda doc, item, _v, _k, _p: [v.get("values", {}).get("Name", "") for v in _graph(doc, item) if v.get("type") == "Method"],
+    "components": lambda *_: sorted(schema.COMPONENTS),
+    "fields": lambda _d, _i, v, _k, _p: [f.name for f in schema.COMPONENTS.get(v.get("Component", ""), ()) if f.kind not in schema.STATELESS],
+    "logics": lambda *_: sorted(_foreign()),
+    "foreign_methods": lambda _d, _i, v, _k, _p: sorted(_foreign().get(v.get("Logic", ""), {})),
+    # тип переменной: обычные, словари, свои
+    "types": lambda *_: [*schema.LOGIC_SPECS["Variable"]["fields"]["Type"].get("options", ()), *logic_types.MAPS, *logic_types.enums(), *logic_types.structs()],
+    "enums": lambda *_: logic_types.enums(),
+    "enum_values": lambda _d, _i, v, _k, _p: logic_types.known.get(v.get("Type", ""), {}).get("values", []),
+    "structs": lambda *_: logic_types.structs(),
+    "members": lambda doc, item, v, _k, _p: _members(doc, item, v),
+    "interfaces": lambda *_: sorted(interfaces),
+    "interface_methods": lambda _d, _i, v, _k, _p: [m["Name"] for m in interfaces.get(v.get("Interface", ""), [])],
+    "actions": lambda doc, *_: [a["name"] for a in sorted(doc.data.get("input", {}).values(), key=lambda a: a.get("order", 0))],
+    "scenes": lambda _d, _i, _v, _k, project: sorted(p.stem for p in Path(project).rglob("*.pgscene")) if project else [],
+}
 
 
 def options(source, doc, item_id, project=None):
     """Список для поля; порядок — как удобнее искать глазами."""
     values = doc.data["logic"].get(item_id, {}).get("values", {})
     what, _, kind = source.partition(":")
-    if what == "variables":
-        found = _variables(doc, item_id, kind)
-    elif what == "methods":
-        found = [v.get("values", {}).get("Name", "") for v in _graph(doc, item_id) if v.get("type") == "Method"]
-    elif what == "components":
-        found = sorted(schema.COMPONENTS)
-    elif what == "fields":
-        found = [f.name for f in schema.COMPONENTS.get(values.get("Component", ""), ()) if f.kind not in schema.STATELESS]
-    elif what == "logics":
-        from .logic_ports import foreign
-        found = sorted(foreign)
-    elif what == "foreign_methods":
-        from .logic_ports import foreign
-        found = sorted(foreign.get(values.get("Logic", ""), {}))
-    elif what == "interfaces":
-        found = sorted(interfaces)
-    elif what == "interface_methods":
-        found = [m["Name"] for m in interfaces.get(values.get("Interface", ""), [])]
-    elif what == "actions":
-        found = [a["name"] for a in sorted(doc.data.get("input", {}).values(), key=lambda a: a.get("order", 0))]
-    elif what == "scenes":
-        found = sorted(p.stem for p in Path(project).rglob("*.pgscene")) if project else []
-    else:
-        found = []
+    found = SOURCES[what](doc, item_id, values, kind, project) if what in SOURCES else []
     return list(dict.fromkeys(n for n in found if n))

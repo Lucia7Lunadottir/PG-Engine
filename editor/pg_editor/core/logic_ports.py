@@ -83,6 +83,10 @@ def ports(section, data, items=None):
         args, result = foreign.get(values.get("Logic", ""), {}).get(values.get("Method", ""), ([], "none"))
         inputs = {"Do": "flow", "Target": "object", **{name: PORT.get(t, "any") for name, t in args}}
         outputs = {"Then": "flow", **({"Result": PORT.get(result, "any")} if result != "none" else {})}
+    elif data["type"] in ("Make", "Split"):            # своя структура: кружок на каждое её поле (logic_types)
+        from .logic_types import members
+        own = {name: PORT.get(t, "any") for name, t in members(values.get("Type", ""))}
+        inputs, outputs = (own, {"Value": "any"}) if data["type"] == "Make" else ({"Value": "any"}, own)
     elif data["type"] == "Call":
         method = method_of(data, items)
         mine = method.get("values", {}) if method else {}

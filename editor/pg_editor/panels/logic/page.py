@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBox
 from ...kit import call, tr
 from ..graph.panel import GraphEditor
 from .interfaces import InterfacesPanel
+from .types import TypesPanel
 from .variables import VariablesPanel
 
 
@@ -22,6 +23,8 @@ class LogicPage(QWidget):
         self.editor = GraphEditor(doc, "logic")
         self.variables = VariablesPanel(doc, self.editor)
         self.interfaces = InterfacesPanel(doc, self.editor, project)
+        self.types = TypesPanel(project)
+        self.editor.opened.connect(lambda _key: self.types.refresh())
         self.status, how = QLabel(), QLabel()
         self.status.setObjectName("hint")
         self.editor.opened.connect(lambda key: self.tell("" if key else str(tr("logic.no_file"))))
@@ -63,6 +66,7 @@ class LogicPage(QWidget):
         stack.setContentsMargins(0, 0, 0, 0)
         stack.addWidget(self.variables)
         stack.addWidget(self.interfaces)
+        stack.addWidget(self.types)
         stack.addStretch(1)
         side.setWidget(holder)
         side.setWidgetResizable(True)

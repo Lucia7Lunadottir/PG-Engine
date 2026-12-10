@@ -168,3 +168,31 @@ def test_comment_is_invisible_and_reroute_passes_through():
     assert not c.problems, c.problems
     assert "Debug.Log((Vector3.Distance(Door.Position, self.Position)).ToString());" in code
     assert "Двери" not in code
+
+
+def test_variable_type_list_has_maps_and_own_types(tmp_path):
+    """Поле Type переменной: обычные типы, словари «Text→…» и свои типы проекта; enum — кодом C#, словарь — new()."""
+    from pg_editor.core import logic_choices, logic_types
+
+    class Doc:
+        data = {"logic": {"v": {"type": "Variable", "file": "A.pglogic", "values": {"Name": "Mode", "Type": "State"}}}}
+
+    logic_types.save(tmp_path / "Logic/State.pgtype", {"kind": "enum", "values": ["Idle", "Run run", "Idle"]})
+    logic_types.compile_all(tmp_path)
+    listed = logic_choices.options("types", Doc(), "v")
+    assert {"float", "Object[]", "Text→float", "State"} <= set(listed)
+    assert logic_types.known["State"]["values"] == ["Idle", "Runrun"]           # имена — чистые, без повторов
+    assert "public enum State" in (tmp_path / "Scripts/Logic/State.cs").read_text()
+    from pg_editor.core.logic_code import LogicCompiler
+    code = LogicCompiler({"m": node("Variable", Name="Scores", Type="Text→Object"), "e": node("Variable", Name="Mode", Type="State")}, "T").code()
+    assert "public System.Collections.Generic.Dictionary<string, ObjectLink> Scores = new();" in code
+    assert "public State Mode;" in code
+
+
+def test_one_field_per_variable_value_from_changed_node():
+    """Переменная в двух узлах — одно поле; значение — у узла, где его поменяли, в каком бы порядке ни шли узлы."""
+    from pg_editor.core.logic_code import LogicCompiler
+    for first, second in (("a", "b"), ("b", "a")):
+        nodes = {first: node("Variable", Name="Coins", Type="float", Float=0), second: node("Variable", Name="Coins", Type="float")}
+        code = LogicCompiler(nodes, "T").code()
+        assert code.count("public float Coins") == 1 and "public float Coins = 0f;" in code, code

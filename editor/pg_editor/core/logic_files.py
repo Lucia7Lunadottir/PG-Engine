@@ -6,7 +6,7 @@ from .assets import graph_files
 from . import schema
 from .document import new_id
 from .assets.graph_files import by_file, with_file
-from . import logic_interfaces, logic_ports
+from . import logic_interfaces, logic_ports, logic_types
 from .logic_code import LogicCompiler
 
 SUFFIX, SECTION, FORMAT = ".pglogic", "logic", 1
@@ -43,6 +43,7 @@ def code_path(project, key):
 def compile_to(project, key, nodes):
     """Собрать граф в C# рядом со скриптами. Возвращает (путь, что не так)."""
     logic_interfaces.compile_all(project)
+    logic_types.compile_all(project)
     compiler = LogicCompiler(nodes, Path(key).stem, logic_interfaces.all_in(project))
     logic_ports.remember(compiler.name, nodes)
     path = code_path(project, key)

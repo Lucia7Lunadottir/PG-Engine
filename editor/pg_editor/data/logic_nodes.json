@@ -215,7 +215,7 @@
     "default": "Speed"
    },
    "Type": {
-    "kind": "enum",
+    "kind": "choice",
     "default": "float",
     "options": [
      "float",
@@ -231,7 +231,9 @@
      "Text[]",
      "Vector3[]",
      "Object[]"
-    ]
+    ],
+    "source": "types",
+    "tip": "что хранит: число, текст, объект, массив, словарь Text→… или свой тип (перечисление, структура)"
    },
    "Float": {
     "kind": "float",
@@ -2088,6 +2090,210 @@
     "default": "",
     "source": "foreign_methods",
     "tip": "её метод: сколько угодно значений и результат"
+   }
+  }
+ },
+ "EnumValue": {
+  "category": "Types",
+  "out": {
+   "Value": "any"
+  },
+  "expr": "%Type.%Value",
+  "fields": {
+   "Type": {
+    "kind": "choice",
+    "default": "",
+    "source": "enums",
+    "tip": "своё перечисление"
+   },
+   "Value": {
+    "kind": "choice",
+    "default": "",
+    "source": "enum_values",
+    "tip": "его значение"
+   }
+  }
+ },
+ "Equals": {
+  "category": "Types",
+  "in": {
+   "A": "any",
+   "B": "any"
+  },
+  "out": {
+   "Result": "bool"
+  },
+  "expr": "PgValue.Same($A, $B)"
+ },
+ "Make": {
+  "category": "Types",
+  "out": {
+   "Value": "any"
+  },
+  "fields": {
+   "Type": {
+    "kind": "choice",
+    "default": "",
+    "source": "structs",
+    "tip": "своя структура: вход на каждое её поле"
+   }
+  }
+ },
+ "SetMember": {
+  "category": "Types",
+  "in": {
+   "Do": "flow",
+   "Value": "any"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "%Name.%Member = $Value;",
+  "fields": {
+   "Name": {
+    "kind": "choice",
+    "default": "",
+    "source": "variables:struct",
+    "tip": "переменная-структура этого графа"
+   },
+   "Member": {
+    "kind": "choice",
+    "default": "",
+    "source": "members",
+    "tip": "её поле"
+   }
+  }
+ },
+ "MapSet": {
+  "category": "Maps",
+  "in": {
+   "Do": "flow",
+   "Key": "string",
+   "Value": "any"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "%Name[$Key] = $Value;",
+  "fields": {
+   "Name": {
+    "kind": "choice",
+    "default": "",
+    "source": "variables:map",
+    "tip": "переменная-словарь этого графа"
+   },
+   "Key": {
+    "kind": "str",
+    "default": ""
+   }
+  }
+ },
+ "MapGet": {
+  "category": "Maps",
+  "in": {
+   "Key": "string"
+  },
+  "out": {
+   "Value": "any"
+  },
+  "expr": "PgValue.Get(%Name, $Key)",
+  "fields": {
+   "Name": {
+    "kind": "choice",
+    "default": "",
+    "source": "variables:map",
+    "tip": "переменная-словарь; нет ключа — пустое значение"
+   },
+   "Key": {
+    "kind": "str",
+    "default": ""
+   }
+  }
+ },
+ "MapHas": {
+  "category": "Maps",
+  "in": {
+   "Key": "string"
+  },
+  "out": {
+   "Result": "bool"
+  },
+  "expr": "%Name.ContainsKey($Key)",
+  "fields": {
+   "Name": {
+    "kind": "choice",
+    "default": "",
+    "source": "variables:map"
+   },
+   "Key": {
+    "kind": "str",
+    "default": ""
+   }
+  }
+ },
+ "MapRemove": {
+  "category": "Maps",
+  "in": {
+   "Do": "flow",
+   "Key": "string"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "%Name.Remove($Key);",
+  "fields": {
+   "Name": {
+    "kind": "choice",
+    "default": "",
+    "source": "variables:map"
+   },
+   "Key": {
+    "kind": "str",
+    "default": ""
+   }
+  }
+ },
+ "MapCount": {
+  "category": "Maps",
+  "out": {
+   "Result": "float"
+  },
+  "expr": "(float)%Name.Count",
+  "fields": {
+   "Name": {
+    "kind": "choice",
+    "default": "",
+    "source": "variables:map"
+   }
+  }
+ },
+ "MapKeys": {
+  "category": "Maps",
+  "out": {
+   "Value": "array"
+  },
+  "items": "any",
+  "expr": "PgValue.Keys(%Name)",
+  "fields": {
+   "Name": {
+    "kind": "choice",
+    "default": "",
+    "source": "variables:map",
+    "tip": "все ключи массивом (новый массив — не каждый кадр)"
+   }
+  }
+ },
+ "Split": {
+  "category": "Types",
+  "in": {
+   "Value": "any"
+  },
+  "fields": {
+   "Type": {
+    "kind": "choice",
+    "default": "",
+    "source": "structs",
+    "tip": "своя структура: выход на каждое её поле"
    }
   }
  }

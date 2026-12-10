@@ -95,6 +95,12 @@ class LogicGraph(Calls, WaitingLoops):
             return self.stepwise_expr(node, port)       # цикл по шагам: элемент и номер — из полей
         if self.kind(node) == "Method" and port != "Do":
             return f"arg_{name_of(port)}"               # параметр своего метода
+        if self.kind(node) == "Make":                   # своя структура из полей (logic_types)
+            from .logic_types import clean
+            parts = ", ".join(f"{p} = {self.input(node, p, (*seen, node))}" for p in self.ports(node)[0] if self.into(node, p))
+            return f"new {clean(self.nodes[node].get('values', {}).get('Type', ''))} {{ {parts} }}"
+        if self.kind(node) == "Split":
+            return f"({self.input(node, 'Value', (*seen, node))}).{port}"
         if self.kind(node) in ("Call", "CallOn") and port == "Result":
             return f"result_{safe(node)}"               # что вернул вызов (var перед вызовом, LogicGraph._call)
         template = spec.get("outs", {}).get(port) or spec.get("expr", "default")

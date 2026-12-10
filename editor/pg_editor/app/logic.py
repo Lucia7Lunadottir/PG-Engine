@@ -5,7 +5,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QTimer
 from PyQt6.QtWidgets import QInputDialog
 
-from ..core import logic_collapse, logic_files, logic_interfaces, logic_rename, schema
+from ..core import logic_collapse, logic_files, logic_interfaces, logic_rename, logic_types, schema
 from ..core.logic_code import LogicCompiler, name_of
 from ..kit import call, tr
 from ..panels.console.panel import log
@@ -23,6 +23,7 @@ class LogicActions(GraphActions):
 
     def _opened(self, folder):
         logic_interfaces.all_in(folder)         # сначала интерфейсы: обещанные методы по ним знают свои кружки
+        logic_types.all_in(folder)              # и свои типы: по ним кружки Make/Break и список типов переменной
         super()._opened(folder)
 
     def _save(self):

@@ -695,3 +695,56 @@ def test_call_method_of_other_objects_logic(game, tmp_path):        # noqa: F811
     wait(lambda: any(x.strip() == "14" for _l, x in win.lines), 20000)          # 0+3+4 = 7, потом 7+3+4 = 14
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_own_types_enum_struct_map(game, tmp_path):        # noqa: F811
+    """Её 11.12 (пункт 6): своё перечисление, структура и словарь в одном графе — собирается и работает в игре;
+    перечисление в «Свойствах» объекта — список. Типы делаются на панели «Свои типы» справа от графа."""
+    from pg_editor.core import logic_types
+    win = game
+    page = win.links.logic.page
+    root = win.workspace.project
+    for name, data in (("State", {"kind": "enum", "values": ["Idle", "Walk"]}), ("Stats", {"kind": "struct", "fields": [{"Name": "Health", "Type": "float"}]})):
+        logic_types.save(tmp_path / "Logic" / f"{name}.pgtype", data)
+    page.types.refresh()
+    assert page.types.list.count() == 2
+    page.types.list.setCurrentRow(1)                                   # Stats: добавила поле Name — файл и C# следом
+    page.types.write("struct", [{"Name": "Health", "Type": "float"}, {"Name": "Name", "Type": "Text"}])
+    assert logic_types.members("Stats") == [("Health", "float"), ("Name", "Text")]
+    graph = {"s": node("OnStart"), "mode": node("Variable", Name="Mode", Type="State"), "me": node("Variable", Name="Me", Type="Stats"),
+             "map": node("Variable", Name="Scores", Type="Text→float"), "walk": node("EnumValue", Type="State", Value="Walk"),
+             "setmode": node("SetVariable", Name="Mode"), "eq": node("Equals"), "br": node("Branch"),
+             "make": node("Make", Type="Stats"), "five": node("Float", Value=5), "rose": node("Text", Value="Rose"),
+             "setme": node("SetVariable", Name="Me"), "seven": node("Float", Value=7), "member": node("SetMember", Name="Me", Member="Health"),
+             "put": node("MapSet", Name="Scores", Key="a"), "three": node("Float", Value=3), "get": node("MapGet", Name="Scores", Key="a"),
+             "split": node("Split", Type="Stats"), "add": node("Add"), "say": node("Log"), "say2": node("Log"), "split2": node("Split", Type="Stats"),
+             "1": wire("s", "Do", "setmode", "Do"), "2": wire("walk", "Value", "setmode", "Value"), "3": wire("setmode", "Then", "br", "Do"),
+             "4": wire("mode", "Value", "eq", "A"), "5": wire("walk", "Value", "eq", "B"), "6": wire("eq", "Result", "br", "If"),
+             "7": wire("br", "True", "setme", "Do"), "8": wire("five", "Value", "make", "Health"), "9": wire("rose", "Value", "make", "Name"),
+             "10": wire("make", "Value", "setme", "Value"), "11": wire("setme", "Then", "member", "Do"), "12": wire("seven", "Value", "member", "Value"),
+             "13": wire("member", "Then", "put", "Do"), "14": wire("three", "Value", "put", "Value"), "15": wire("put", "Then", "say", "Do"),
+             "16": wire("me", "Value", "split", "Value"), "17": wire("split", "Health", "add", "A"), "18": wire("get", "Value", "add", "B"),
+             "19": wire("add", "Result", "say", "Text"), "20": wire("say", "Then", "say2", "Do"), "21": wire("me", "Value", "split2", "Value"),
+             "22": wire("split2", "Name", "say2", "Text")}
+    (tmp_path / "Typed.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Typed.pglogic")
+    make = next(i for i in page.editor.view.items_by_id.values() if getattr(i, "kind", "") == "Make")
+    assert list(make.inputs) == ["Health", "Name"]                     # кружок на каждое поле структуры
+    page.button.click()
+    wait(lambda: "Typed" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    mode = next(f for f in schema.COMPONENTS["Typed"] if f.name == "Mode")
+    assert mode.kind == "enum" and list(mode.options) == ["Idle", "Walk"]          # в «Свойствах» — список
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    win.doc.select("scene", [pony])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Typed")
+    win.doc.select("scene", [])
+    play(win)
+    wait(lambda: any(x.strip() == "Rose" for _l, x in win.lines), 20000)
+    said = [x.strip() for _l, x in win.lines]
+    assert "10" in said, said[-10:]                                    # Health 5 → 7 (SetMember) + 3 из словаря
+    assert not errors(win), errors(win)
+    win.play.stop()
+    assert root

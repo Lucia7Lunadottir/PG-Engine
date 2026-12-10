@@ -6,7 +6,7 @@ import re
 from . import schema
 from .logic_code import later_name, literal, name_of
 from .logic_waits import loop_name
-from . import logic_ports
+from . import logic_ports, logic_types
 from .logic_interfaces import head
 
 # тип переменной → (тип C#, вид значения, где в узле значение); у объекта и события значения нет — их задают в «Свойствах»
@@ -14,6 +14,19 @@ TYPES = {"float": ("float", "float", "Float"), "bool": ("bool", "bool", "Bool"),
          "Color": ("Color", "color", "Color"), "Text": ("string", "str", "Text"), "Object": ("ObjectLink", None, None),
          "Event": ("GameEvent", None, None), "Prefab": ("PrefabLink", None, None), "float[]": ("float[]", "array", None), "bool[]": ("bool[]", "array", None),
          "Text[]": ("string[]", "array", None), "Vector3[]": ("Vector3[]", "array", None), "Object[]": ("ObjectLink[]", "array", None)}
+
+
+def variable_type(kind):
+    """Тип переменной → (тип C#, вид значения, где в узле значение). Свои типы и словари — из logic_types."""
+    if kind in TYPES:
+        return TYPES[kind]
+    if kind in logic_types.MAPS:
+        return (f"System.Collections.Generic.Dictionary<string, {logic_types.csharp(logic_types.MAPS[kind])}>", "map", None)
+    if kind in logic_types.known:                       # перечисление — в «Свойствах» объекта списком; структура — пустая
+        return (logic_types.clean(kind), None, None)
+    return TYPES["float"]
+
+
 CONTACTS = ("OnTriggerEnter", "OnTriggerStay", "OnTriggerExit", "OnCollisionEnter", "OnCollisionStay", "OnCollisionExit")
 
 
@@ -55,20 +68,23 @@ class ComponentWriter:
     # --- поля -------------------------------------------------------------------------------------
     def fields(self):
         """Переменные — поля компонента: видны в «Свойствах» объекта; объект туда перетаскивают, событию — «＋ Что вызвать».
-        Одна переменная в нескольких узлах — одно поле; начальное значение — у того узла, где его задали."""
+        Одна переменная в нескольких узлах — одно поле; начальное значение — у того узла, где его поменяли (не по
+        умолчанию): узлы-«геттеры» той же переменной несут значение по умолчанию и не должны его перебивать."""
         spec, chosen = schema.LOGIC_SPECS["Variable"]["fields"], {}
         for node in sorted(i for i in self.graph.nodes if self.graph.spec(i).get("variable")):
             v = self.graph.nodes[node].get("values", {})
             name, kind = name_of(v.get("Name", "Value")), v.get("Type", "float")
             if name in chosen and chosen[name][1].get("Type", "float") != kind:
                 self.graph.problems.append(f"Variable {name}: в двух узлах разные типы")
-            slot = TYPES.get(kind, TYPES["float"])[2]
-            if name not in chosen or (slot and slot in v and slot not in chosen[name][1]):
-                chosen[name] = (node, v)
+            slot = variable_type(kind)[2]
+            changed = bool(slot) and v.get(slot, spec[slot]["default"]) != spec[slot]["default"]
+            if name not in chosen or (changed and not chosen[name][2]):
+                chosen[name] = (node, v, changed)
         result = []
-        for name, (node, v) in sorted(chosen.items()):
-            csharp, kind, slot = TYPES.get(v.get("Type", "float"), TYPES["float"])
+        for name, (node, v, _changed) in sorted(chosen.items()):
+            csharp, kind, slot = variable_type(v.get("Type", "float"))
             line = (f"    public {csharp} {name};" if kind is None else f"    public {csharp} {name} = [];" if kind == "array" else
+                    f"    public {csharp} {name} = new();" if kind == "map" else
                     f"    public {csharp} {name} = {literal(kind, v.get(slot, spec[slot]['default']))};")
             result.append(f"{line} // @{node}")
         return result
@@ -178,6 +194,7 @@ class ComponentWriter:
                  f"    private static readonly bool[] PgBreak = LogicTrace.Breaks(PgGraph, [{nodes}]);"] if nodes else []
         return "\n".join([
             f"// Собрано из графа «Логика» {source} — правь граф, а не этот файл: он пишется заново при сохранении.",
+            "#pragma warning disable CS0162 // после return в методе с результатом — запасной return default",
             "using System;",
             "using System.Numerics;",
             "using PG;",
