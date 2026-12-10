@@ -97,9 +97,12 @@ def test_wheel_changes_number_and_is_one_undo(win):
     place(win, "cube", 0, 0, 0)
     count = win.doc.undo.count()
     box = editor(win, "Position").boxes[0]
+    i = win.doc.selection["scene"][0]
+    wheel(box, 1)                                   # её 10.12: без щелчка колесо листает «Свойства», а не меняет число
+    assert transform(win, i)["Position"][0] == 0 and win.doc.undo.count() == count
+    box.setFocus()
     for _ in range(3):
         wheel(box, 1)
-    i = win.doc.selection["scene"][0]
     assert abs(transform(win, i)["Position"][0] - .3) < 1e-6 and win.doc.undo.count() == count + 1
     wheel(box, 1, Qt.KeyboardModifier.ShiftModifier)
     assert abs(transform(win, i)["Position"][0] - 1.3) < 1e-6
