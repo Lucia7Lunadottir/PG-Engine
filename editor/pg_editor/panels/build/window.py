@@ -25,7 +25,6 @@ class BuildWindow(QDialog):
         self.resize(900, 720)
         self.list, self.about = ProfileList(), QLabel()
         self.folder, self.defines, self.scenes, self.sizes = QLineEdit(), QLineEdit(), SceneList(), QComboBox()
-        self.ffmpeg = QLineEdit()
         self.boxes = {key: QCheckBox() for key in ("fullscreen", "background", "vsync", "protect", "strip")}
         self.graphics = GraphicsList()
         self.bar, self.status, self.shaders = QProgressBar(), QLabel(), ShaderTable()
@@ -84,12 +83,7 @@ class BuildWindow(QDialog):
             self.sizes.addItem(f"{w} × {h}", (w, h))
         form.setVerticalSpacing(10)
         call(self.defines.setPlaceholderText, tr("build.defines_example"))
-        video, pick = QHBoxLayout(), QPushButton("…")
-        pick.clicked.connect(self._browse_ffmpeg)
-        video.addWidget(self.ffmpeg, 1)
-        video.addWidget(pick)
-        call(self.ffmpeg.setToolTip, tr("build.ffmpeg_tip"))
-        for key, widget in (("build.defines", self.defines), ("build.folder", place), ("build.size", self.sizes), ("build.graphics", self.graphics), ("build.ffmpeg", video)):
+        for key, widget in (("build.defines", self.defines), ("build.folder", place), ("build.size", self.sizes), ("build.graphics", self.graphics)):
             form.addRow(self._label(key), widget)
         column.addWidget(self._label("build.defines_hint", "hint"))
         column.addLayout(form)
@@ -130,7 +124,7 @@ class BuildWindow(QDialog):
         return row
 
     def _connect(self):
-        for line in (self.folder, self.defines, self.ffmpeg):
+        for line in (self.folder, self.defines):
             line.editingFinished.connect(self._edited)
         self.scenes.edited.connect(self._edited)
         self.targets.idClicked.connect(lambda _n: self._edited())
@@ -157,7 +151,6 @@ class BuildWindow(QDialog):
         values, size = self.values, (self.values["width"], self.values["height"])
         self.folder.setText(values["folder"])
         self.defines.setText(values["defines"])
-        self.ffmpeg.setText(values.get("ffmpeg", ""))
         self.targets.button(settings.TARGETS.index(values["target"])).setChecked(True)
         self.sizes.setCurrentIndex(settings.SIZES.index(size) if size in settings.SIZES else 2)
         for key, box in self.boxes.items():
@@ -172,17 +165,10 @@ class BuildWindow(QDialog):
             self.folder.setText(folder)
             self._edited()
 
-    def _browse_ffmpeg(self):
-        """Переносной ffmpeg для видео в игре (core/ffmpeg_bundle.py)."""
-        path, _kind = QFileDialog.getOpenFileName(self, str(tr("build.ffmpeg")), self.ffmpeg.text())
-        if path:
-            self.ffmpeg.setText(path)
-            self._edited()
-
     def _edited(self):
         (w, h), old = self.sizes.currentData(), self.profiles[self.active]
         self.profiles[self.active] = {**old, "folder": self.folder.text().strip() or old["folder"], "defines": ";".join(settings.defines(self.defines.text())), "scenes": self.scenes.chosen(),
-                                      "target": settings.TARGETS[self.targets.checkedId()], "width": w, "height": h, "ffmpeg": self.ffmpeg.text().strip(), **{key: box.isChecked() for key, box in self.boxes.items()}}
+                                      "target": settings.TARGETS[self.targets.checkedId()], "width": w, "height": h, **{key: box.isChecked() for key, box in self.boxes.items()}}
         target = self.profiles[self.active]["target"]
         chosen = {"target": target, "graphics": self.graphics.order(), "auto_graphics": self.graphics.auto.isChecked()}
         self.profiles[self.active].update(chosen, graphics=settings.graphics_order(chosen))

@@ -1,6 +1,5 @@
 """Сборка игры по шагам: упаковать движок, сложить файлы, проверить."""
 import hashlib
-import logging
 import os
 from pathlib import Path
 import shutil
@@ -9,7 +8,7 @@ import threading
 from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, QStandardPaths, pyqtSignal
 
 from ..core import build_settings as settings, layout
-from ..kit import ROOT, tr
+from ..kit import ROOT
 from . import game_files, graphics_bundle, scripts
 from .process import HOST
 
@@ -131,11 +130,8 @@ class GameBuilder(QObject):
                 last[0] = part
                 self._part.emit(part)
         try:
-            packer = game_files.Packer(self.player, HOST, self.project, self.values, self.start, code, self.draft, tell)
-            exe = packer.run()
-            game_files.licenses(self.engine / "licenses.json", self.draft, packer.ffmpeg)
-            if packer.ffmpeg and packer.ffmpeg.problem:      # GPL: можно, но с обязанностями — сказать в «Консоли»
-                logging.getLogger("pg").warning(str(tr(packer.ffmpeg.problem)))
+            exe = game_files.Packer(self.player, HOST, self.project, self.values, self.start, code, self.draft, tell).run()
+            game_files.licenses(self.engine / "licenses.json", self.draft)
             self._copied.emit(str(exe), "")
         except (OSError, ValueError) as error:
             self._copied.emit("", str(error))

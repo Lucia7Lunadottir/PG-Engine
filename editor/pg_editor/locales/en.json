@@ -1381,10 +1381,6 @@
  "node.Walk": "walk along path",
  "node.PointerCell": "cell under cursor, mouse",
  "node.PointerObject": "object under cursor, mouse",
- "build.ffmpeg": "ffmpeg for video",
- "build.ffmpeg_tip": "A portable ffmpeg file for this platform (Linux — no extension, Windows — ffmpeg.exe), preferably an LGPL build. It goes into the game's Engine folder; without it video works only if the player has ffmpeg installed",
- "build.ffmpeg_missing": "ffmpeg for video: no such file",
- "build.ffmpeg_wrong_system": "ffmpeg for video: the file is not for this platform (Linux — ELF, Windows — .exe)",
- "build.ffmpeg_nonfree": "ffmpeg for video is built with --enable-nonfree and cannot be distributed. Use an LGPL build",
- "build.ffmpeg_gpl": "ffmpeg in the game is a GPL build: allowed, but players must get access to its source (link in Licenses.txt). For no such duties use an LGPL build"
+ "build.video_no_ffmpeg": "The project has videos but ffmpeg was not found: the build needs it to turn clips into frames (it does not go into the game). Linux: install the ffmpeg package; Windows: winget install Gyan.FFmpeg",
+ "build.video_unreadable": "A video in the project cannot be read: ffmpeg did not understand the file"
 }

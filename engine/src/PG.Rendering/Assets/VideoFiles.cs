@@ -28,6 +28,8 @@ public sealed class VideoFiles(GraphicsDevice device, Func<string, string?> find
         if (streams.TryGetValue(name, out var known) && known is not { Broken: true }) return known;
         known?.Dispose();
         VideoStream? made = null;
+        if (find(name + PackedVideo.Suffix) is { } packed && PackedVideo.Read(PG.Core.GameFiles.ReadAllBytes(packed)) is { } video)
+            return streams[name] = VideoStream.Open(device, video);       // собранная игра: кадры готовы, ffmpeg не нужен
         if (find(name) is { } found && Real(found) is { } path)
         {
             if (Program is { } ffmpeg) made = VideoStream.Open(device, ffmpeg, path);
@@ -48,6 +50,11 @@ public sealed class VideoFiles(GraphicsDevice device, Func<string, string?> find
     /// Звук ролика — во временный .wav (один раз на файл), чтобы его играл обычный звук движка: ролик в Clip у AudioSource —
     /// телевизор звучит в 3D от себя (её список 09.12). null — в ролике нет звука или нет ffmpeg.
     /// </summary>
+    /// <summary>
+    /// Звук ролика по имени: в собранной игре — «ролик.mp4.ogg», который положила сборка; в редакторе — через ffmpeg.
+    /// </summary>
+    public string? SoundOf(string name) => find(name + ".ogg") is { } ogg ? Real(ogg) : find(name) is { } path ? AudioOf(path) : null;
+
     public static string? AudioOf(string path) => sounds.GetOrAdd(path, static p => Real(p) is { } real ? Extract(real) : null);
 
     private static string? Extract(string path)
@@ -118,20 +125,19 @@ public sealed class VideoFiles(GraphicsDevice device, Func<string, string?> find
     }
 }
 
-/// <summary>Одно идущее видео. Кадры читает свой поток; главный берёт тот, что подходит по времени.</summary>
+/// <summary>Одно идущее видео. Кадры даёт источник (VideoFrames) в своём потоке; главный берёт тот, что подходит по времени.</summary>
 public sealed class VideoStream : IDisposable
 {
     private const int Widest = 1280, Ahead = 4;
 
-    private readonly string ffmpeg, path;
-    private Channel<byte[]> frames = Channel.CreateBounded<byte[]>(Ahead);       // у каждого запуска ffmpeg своя очередь
-    private Process? process;
+    private readonly VideoFrames source;
+    private Channel<byte[]> frames = Channel.CreateBounded<byte[]>(Ahead);       // у каждого круга своя очередь
     private float time;
     private int shown = -1;
 
-    private VideoStream(string ffmpeg, string path, int width, int height, float rate, float length, Texture texture)
+    private VideoStream(VideoFrames source, int width, int height, float rate, float length, Texture texture)
     {
-        (this.ffmpeg, this.path, Width, Height, Rate, Length, Texture) = (ffmpeg, path, width, height, rate, length, texture);
+        (this.source, Width, Height, Rate, Length, Texture) = (source, width, height, rate, length, texture);
         Start();
     }
 
@@ -150,18 +156,26 @@ public sealed class VideoStream : IDisposable
     /// <summary>Дошло до конца (у видео без круга).</summary>
     public bool Ended { get; private set; }
 
-    /// <summary>ffmpeg упал на этом файле.</summary>
+    /// <summary>Источник кадров не запустился.</summary>
     public bool Broken { get; private set; }
 
     public float Time => time;
 
+    /// <summary>Видео через ffmpeg (редактор): размер, частота и длина — у ffprobe.</summary>
     public static VideoStream? Open(GraphicsDevice device, string ffmpeg, string path)
     {
         if (Probe(ffmpeg, path) is not { } about) return null;
         int width = about.Width, height = about.Height;
         if (width > Widest) (width, height) = (Widest, Math.Max(2, (int)MathF.Round(height * (float)Widest / width / 2) * 2));
         var texture = Texture.New2D(device, width, height, PixelFormat.R8G8B8A8_UNorm_SRgb, TextureFlags.ShaderResource);
-        return new VideoStream(ffmpeg, path, width, height, about.Rate, about.Length, texture);
+        return new VideoStream(new FfmpegFrames(ffmpeg, path), width, height, about.Rate, about.Length, texture);
+    }
+
+    /// <summary>Видео из .pgvideo (собранная игра): кадры уже нужного размера, ffmpeg не нужен.</summary>
+    public static VideoStream Open(GraphicsDevice device, PackedVideo video)
+    {
+        var texture = Texture.New2D(device, video.Width, video.Height, PixelFormat.R8G8B8A8_UNorm_SRgb, TextureFlags.ShaderResource);
+        return new VideoStream(new PackedFrames(video), video.Width, video.Height, video.Rate, video.Length, texture);
     }
 
     /// <summary>Размер, кадров в секунду и длина — у ffprobe рядом с ffmpeg.</summary>
@@ -190,36 +204,12 @@ public sealed class VideoStream : IDisposable
 
     private void Start()
     {
-        process = Process.Start(new ProcessStartInfo(ffmpeg, ["-v", "error", "-nostdin", "-i", path, "-an", "-vf", $"scale={Width}:{Height}", "-pix_fmt", "rgba", "-f", "rawvideo", "-"])
-            { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false });
-        if (process is null)
+        var (queue, from) = (frames, source);
+        new Thread(() =>
         {
-            Broken = true;
-            return;
-        }
-        var (stream, queue) = (process.StandardOutput.BaseStream, frames);
-        process.ErrorDataReceived += (_, _) => { };
-        process.BeginErrorReadLine();
-        new Thread(() => Read(stream, queue)) { IsBackground = true, Name = "video" }.Start();       // кадры читает свой поток, пока главный рисует
-    }
-
-    private void Read(Stream stream, Channel<byte[]> queue)
-    {
-        int size = Width * Height * 4;
-        try
-        {
-            while (true)
-            {
-                var frame = new byte[size];
-                int got = 0;
-                while (got < size && stream.Read(frame, got, size - got) is var n and > 0) got += n;
-                if (got < size) break;
-                if (!queue.Writer.WaitToWriteAsync().AsTask().GetAwaiter().GetResult()) return;
-                queue.Writer.TryWrite(frame);
-            }
-        }
-        catch (Exception e) when (e is IOException or ObjectDisposedException or ChannelClosedException) { }
-        queue.Writer.TryComplete();
+            from.Run(queue, Width, Height);
+            queue.Writer.TryComplete();
+        }) { IsBackground = true, Name = "video" }.Start();       // кадры готовит свой поток, пока главный рисует
     }
 
     /// <summary>Кадр, которому пора: берём из очереди всё до него, показываем последний.</summary>
@@ -245,28 +235,17 @@ public sealed class VideoStream : IDisposable
             Ended = true;
             return;
         }
-        Stop();
+        source.Stop();
         (time, shown) = (0, -1);
         frames.Writer.TryComplete();
         frames = Channel.CreateBounded<byte[]>(Ahead);
-        Start();                        // по кругу: ffmpeg заново, с начала файла
-    }
-
-    private void Stop()
-    {
-        try
-        {
-            if (process is { HasExited: false }) process.Kill();
-        }
-        catch (InvalidOperationException) { }
-        process?.Dispose();
-        process = null;
+        Start();                        // по кругу: с начала
     }
 
     public void Dispose()
     {
         frames.Writer.TryComplete();
-        Stop();
+        source.Stop();
         Texture.Dispose();
     }
 }

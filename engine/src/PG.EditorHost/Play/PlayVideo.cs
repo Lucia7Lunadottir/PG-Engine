@@ -39,7 +39,7 @@ public sealed class PlayVideo(PlayUi ui, UiRenderer renderer, AssetLibrary asset
             image.SetStyle("height", Px(found.Height * scale));
         }
         ui.Cover = page;
-        if (assets.Find(name) is { } path) extracting = Task.Run(() => Extract(PG.Core.GameFiles.IsPacked(path) ? Unpacked(path) : path));
+        extracting = Task.Run(() => assets.Videos.SoundOf(name));      // в игре — готовый .ogg рядом, в редакторе — через ffmpeg
     }
 
     private static string Px(float v) => v.ToString("0.#", CultureInfo.InvariantCulture) + "px";
@@ -69,16 +69,6 @@ public sealed class PlayVideo(PlayUi ui, UiRenderer renderer, AssetLibrary asset
         sound = null;
         extracting = null;
     }
-
-    private static string Unpacked(string path)
-    {
-        var copy = Path.Combine(Path.GetTempPath(), $"pg-video-{Environment.ProcessId}", Path.GetFileName(path));
-        Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
-        if (!File.Exists(copy)) File.WriteAllBytes(copy, PG.Core.GameFiles.ReadAllBytes(path));
-        return copy;
-    }
-
-    private static string? Extract(string path) => VideoFiles.AudioOf(path);
 
     public void Dispose() => Stop();
 
