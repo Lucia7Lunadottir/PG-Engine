@@ -34,6 +34,24 @@ public sealed class ClusterSolver(ClusterScene scene, ClusterLinks links)
             next.CopyTo(light, 0);
             Parents();
         }
+        Denoise(next);
+    }
+
+    /// <summary>
+    /// Шумоподавитель кластеров (её 10.12: пятна у прожектора): свет кластера — вместе с соседями на той же поверхности, которых
+    /// он видит. Сквозь стену не смешивает: соседи найдены с проверкой лучом (ClusterScene.Neighbours).
+    /// </summary>
+    private void Denoise(Vector3[] spare)
+    {
+        const float Self = 2;
+        Parallel.For(0, scene.Fine, c =>
+        {
+            var sum = light[c] * Self;
+            foreach (int n in scene.Neighbours[c]) sum += light[n];
+            spare[c] = sum / (Self + scene.Neighbours[c].Length);
+        });
+        spare.AsSpan(0, scene.Fine).CopyTo(light);
+        Parents();
     }
 
     /// <summary>Свет крупного кластера — средний по его мелким, с весом площади.</summary>

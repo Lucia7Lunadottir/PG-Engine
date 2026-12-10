@@ -26,6 +26,7 @@ public sealed class ClusterLight(ProbeLight probes)
     private Task? building, solving;
     private CancellationTokenSource? stop;
     private BakeLamp[] solvedLamps = [];
+    private int written = -1;                       // для какого буфера точек свет записан (ProbeLight.Generation)
     private Vector4[] solvedSky = [];
     private volatile bool fresh;
 
@@ -44,9 +45,12 @@ public sealed class ClusterLight(ProbeLight probes)
             if (edited || building is null) Build(from, plan, eye, whole: true);
         }
         else if (building is null && !plan.SequenceEqual(shown)) Build(from, plan, eye, whole: false);
+        // буфер точек завели заново (слои сдвинулись, сменили режим) — записанный свет пропал: записать снова (её 10.12: свет
+        // появлялся, только когда щёлкнешь по объекту)
+        if (solver is not null && written != probes.Generation) fresh = true;
         if (solver is { } s && solving is null && (fresh || !lamps.SequenceEqual(solvedLamps) || !probes.Sky.SequenceEqual(solvedSky)))
         {
-            fresh = false;
+            (fresh, written) = (false, probes.Generation);
             (solvedLamps, solvedSky) = ([.. lamps], [.. probes.Sky]);
             var (all, sky, now) = (solvedLamps, solvedSky, shown);
             solving = Task.Run(() => Solve(s, now, all, sky));
@@ -56,7 +60,7 @@ public sealed class ClusterLight(ProbeLight probes)
     public void Stop()
     {
         stop?.Cancel();
-        (scene, solver, building, solving, fresh, shown, built) = (null, null, null, null, false, [], null);
+        (scene, solver, building, solving, fresh, shown, built, written) = (null, null, null, null, false, [], null, -1);
         rows = new ProbeRows();
     }
 

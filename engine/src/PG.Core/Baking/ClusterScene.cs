@@ -32,6 +32,9 @@ public sealed class ClusterScene
     public Vector3[] Points { get; }               // по Samples точек на мелкий кластер, чуть над поверхностью
     public Vector3[] LightPoints { get; }          // по LightSamples точек, разнесённых по кластеру: их освещают лампы
 
+    /// <summary>Соседи мелкого кластера на той же поверхности (клетка рядом, та же сторона), которых он видит: для шумоподавителя.</summary>
+    public int[][] Neighbours { get; }
+
     private readonly Dictionary<(int, int, int, int), int[]> keys;
     private readonly Vector3[] seeds;              // первый кусок каждого мелкого кластера: из него проверяем, тот ли это кластер
     private readonly float size;
@@ -43,6 +46,7 @@ public sealed class ClusterScene
         Normals = made.Normals();
         (Albedo, Glow, Area, Parent, Points) = (made.Albedo(), made.Glow(), made.Areas(), made.Parents(), made.Points(Normals, Skin));
         LightPoints = made.Spread(Normals, Skin, LightSamples);
+        Neighbours = FindNeighbours(made);
     }
 
     /// <summary>Кластер, куда попал луч: по месту попадания и стороне треугольника; −1 — вне области.</summary>
@@ -68,6 +72,31 @@ public sealed class ClusterScene
                     }
             }
         return -1;
+    }
+
+    private int[][] FindNeighbours(Builder made)
+    {
+        var where = new (int, int, int, int)[Fine];
+        foreach (var (key, ids) in keys)
+            foreach (int id in ids) where[id] = key;
+        var result = new int[Fine][];
+        Parallel.For(0, Fine, c =>
+        {
+            var (x, y, z, side) = where[c];
+            int axis = side / 2;
+            var found = new List<int>();
+            for (int a = -1; a <= 1; a++)
+                for (int b = -1; b <= 1; b++)
+                    for (int d = -1; d <= 1; d++)
+                    {
+                        var (dx, dy, dz) = axis switch { 0 => (d, a, b), 1 => (a, d, b), _ => (a, b, d) };
+                        if (!keys.TryGetValue((x + dx, y + dy, z + dz, side), out var ids)) continue;
+                        foreach (int other in ids)
+                            if (other != c && Builder.Sees(Tree, seeds[c], seeds[other], Normals[c])) found.Add(other);
+                    }
+            result[c] = [.. found];
+        });
+        return result;
     }
 
     /// <summary>Кластер клетки, который видно из точки: в клетке их несколько, только если между ними стена.</summary>

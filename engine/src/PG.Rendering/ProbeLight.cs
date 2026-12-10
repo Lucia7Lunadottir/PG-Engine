@@ -38,8 +38,12 @@ public sealed class ProbeLight(GraphicsDevice device)
     /// <summary>Свободно ли до стены у каждой точки; нули — неизвестно, и шейдер верит точке как прежде.</summary>
     public Buffer Sight => sight ??= Buffer.Structured.New(device, new Vector4[Math.Max(1, layers.Sum(c => c.Count)) * SightPerProbe], true);
 
+    /// <summary>Сколько раз буфер заводили заново. Свет, записанный раньше, пропал: кто пишет его сам (кластеры) — пишет снова.</summary>
+    public int Generation { get; private set; }
+
     private void Drop()
     {
+        Generation++;
         Freed.Swap(ref buffer, null);
         Freed.Swap(ref sight, null);
     }
