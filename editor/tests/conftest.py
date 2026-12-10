@@ -31,6 +31,16 @@ from pg_editor import kit
 _themes = kit.qt.ThemeManager(_app, (kit.ROOT / "style.qss").read_text())
 
 
+@pytest.fixture(autouse=True)
+def fresh_layout():
+    """Каждый тест — с настройками окна по умолчанию. Закрытое окно записывает свои (раскладку, «Игра рядом со Сценой»),
+    и следующий тест открывался с ними: после test_timeline_edit «Игра» стояла сбоку 276×270 — и субтитры в
+    test_timeline «пропадали». Настройки тестов — в своей временной папке, её настройки редактора не трогаются."""
+    settings = QSettings("PG Engine", "Editor")
+    settings.clear()
+    settings.sync()
+
+
 @pytest.fixture
 def win():
     from pg_editor.app.main_window import MainWindow
