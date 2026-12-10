@@ -148,7 +148,7 @@ def test_moving_a_point_resends_the_terrain(win):
     land, line, kids = spline_scene(win.doc, "road", [[-30, 0, 0], [0, 0, 0], [30, 0, 0], [40, 0, 0]])
     sync = SceneSync.__new__(SceneSync)
     sent = []
-    sync.doc, sync.pending, sync.send = win.doc, {kids[1]}, lambda **m: sent.append(m)
+    sync.doc, sync.pending, sync.clips, sync.send = win.doc, {kids[1]}, set(), lambda **m: sent.append(m)
     type(sync).alive = property(lambda self: True)
     try:
         sync.flush()
