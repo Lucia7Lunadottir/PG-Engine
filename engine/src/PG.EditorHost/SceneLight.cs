@@ -154,6 +154,8 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         if (!request.Bool("on", true) || assets.Folder is not { } folder || !view.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue("LightProbes", out var json)) return;
         var c = new ComponentReader(json);
         var grid = SceneBaker.GridOf(view.Find(id)!, c, MostBaked);
+        float wanted = Math.Max(.1f, c.Float("Step", 1));
+        if (grid.Step > wanted * 1.01f) messages.Send(new { type = "bake", id, part = 0f, coarse = grid.Step, wanted });      // коробка велика: шаг огрублён
         var collector = new SceneBaker(view, assets, lands);
         var all = collector.Collect();
         var lit = new List<BakeLamp>();

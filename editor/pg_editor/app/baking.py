@@ -39,6 +39,8 @@ class Baking(QObject):
         return str(tr(f"{self.words}.progress", round(part * 100)))
 
     def _told(self, message):
+        if "coarse" in message:
+            return log.warning(str(tr(f"{self.words}.coarse", f"{message['wanted']:g}", f"{message['coarse']:.1f}")))
         if message.get("error"):
             self.status("")
             return log.error("%s %s", tr(f"{self.words}.failed"), message["error"])
@@ -50,7 +52,15 @@ class Baking(QObject):
         log.info(str(tr(f"{self.words}.done", message["file"])))
         own = item["components"][self.component]
         # BakedAt меняется каждый раз: иначе движок не заметит, что файл новый
-        self.doc.edit(f"{self.words}.done", "scene", {message["id"]: replaced(item, ["components", self.component], {**own, "Baked": message["file"], "BakedAt": own.get("BakedAt", 0) + 1})})
+        values = {**own, "Baked": message["file"], "BakedAt": own.get("BakedAt", 0) + 1, **self.shown(own)}
+        self.doc.edit(f"{self.words}.done", "scene", {message["id"]: replaced(item, ["components", self.component], values)})
+
+    def shown(self, own):
+        """Что поменять, чтобы запечённое стало видно. Свет: запекли в режиме Plasma — переключить на Baked (она 10.12: «запекает, но ничего не меняется»)."""
+        if own.get("Mode", "Baked") == "Baked":
+            return {}
+        log.info(str(tr("bake.switched", own.get("Mode"))))
+        return {"Mode": "Baked"}
 
 
 class BakeActions(Baking):
@@ -59,6 +69,9 @@ class BakeActions(Baking):
 
 class NavBakeActions(Baking):
     component, preset, message, folder, suffix, words = "NavMesh", "nav_mesh", "bake_nav", "Navigation", "pgnav", "bake_nav"
+
+    def shown(self, own):
+        return {}
 
     def progress(self, part):
         return str(tr("bake_nav.progress"))

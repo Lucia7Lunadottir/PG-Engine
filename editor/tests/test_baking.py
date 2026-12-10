@@ -385,3 +385,15 @@ def test_settled_light_from_a_small_bright_spot_is_smooth(real, tmp_path):      
     camera.pitch = 25.0
     *_, image = film(real, camera, 400)
     assert blotches(image) < .15, blotches(image)
+
+
+@built
+def test_baking_in_plasma_mode_shows_the_bake(real, tmp_path):     # noqa: F811
+    """Её слова 10.12: «запекать оно запекает, но на деле ничего не меняется» — в её сцене включена Plasma, и запечённое не показывалось."""
+    room(real, tmp_path, "#ff0000")
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Mode"], "Plasma")
+    BakeActions(real.doc, Space(tmp_path), real, lambda _text: None).bake()
+    wait(lambda: real.doc.data["scene"]["p"]["components"]["LightProbes"]["Baked"], 60000)
+    assert real.doc.data["scene"]["p"]["components"]["LightProbes"]["Mode"] == "Baked"
+    real.doc.undo.undo()
+    assert real.doc.data["scene"]["p"]["components"]["LightProbes"]["Mode"] == "Plasma"        # одной правкой с запеканием

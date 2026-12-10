@@ -957,5 +957,7 @@
  "rig.Quadruped": "quadruped",
  "rig.Bird": "bird",
  "rig.Generic": "generic",
- "engine.building": "Engine sources changed — building it in the background; keep working, Scene updates by itself."
+ "engine.building": "Engine sources changed — building it in the background; keep working, Scene updates by itself.",
+ "bake.switched": "Light baked while {} was shown: switched Light Probes to Baked so the bake is visible (Ctrl+Z undoes).",
+ "bake.coarse": "The Light Probes box is too big: instead of a {} m step it was baked at {} m — light will be coarse and may leak into rooms. Shrink the box to the area you need or use Clusters mode."
 }
