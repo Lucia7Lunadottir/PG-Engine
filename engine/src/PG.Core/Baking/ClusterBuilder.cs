@@ -1,0 +1,96 @@
+using System.Numerics;
+
+namespace PG.Core.Baking;
+
+/// <summary>
+/// Собирает кластеры: ключ — сторона и клетка, куда попал кусок поверхности. Большие треугольники (стена из растянутого куба —
+/// два треугольника на десять метров) сначала делятся на куски не больше клетки: иначе вся стена была бы одним кластером.
+/// </summary>
+internal sealed class Builder(BakeScene scene, float fine, float coarse)
+{
+    private const int Deepest = 14;
+
+    internal sealed class Part
+    {
+        public Vector3 Normal, Color, Glow;
+        public float Area;
+        public int Parent;
+        public readonly List<Vector3> Pieces = [];       // середины кусков: из них выбираются точки для ламп
+    }
+
+    public readonly List<Part> Fine = [], Coarse = [];
+    public readonly Dictionary<(int, int, int, int), int> FineKeys = [];
+    private readonly Dictionary<(int, int, int, int), int> coarseKeys = [];
+
+    public float Size => fine;
+
+    public void Add(int t, Vector3 low, Vector3 high)
+    {
+        var (a, b, c) = (scene.Points[t * 3], scene.Points[t * 3 + 1], scene.Points[t * 3 + 2]);
+        var cross = Vector3.Cross(b - a, c - a);
+        if (cross.LengthSquared() < 1e-16f) return;
+        var normal = Vector3.Normalize(cross);
+        Piece(t, a, b, c, normal, ClusterScene.Side(normal), low, high, 0);
+    }
+
+    private void Piece(int t, Vector3 a, Vector3 b, Vector3 c, Vector3 normal, int side, Vector3 low, Vector3 high, int depth)
+    {
+        float longest = MathF.Max((b - a).LengthSquared(), MathF.Max((c - b).LengthSquared(), (a - c).LengthSquared()));
+        if (longest > fine * fine && depth < Deepest)
+        {
+            var (ab, bc, ca) = ((a + b) / 2, (b + c) / 2, (c + a) / 2);
+            Piece(t, a, ab, ca, normal, side, low, high, depth + 1);
+            Piece(t, ab, b, bc, normal, side, low, high, depth + 1);
+            Piece(t, ca, bc, c, normal, side, low, high, depth + 1);
+            Piece(t, ab, bc, ca, normal, side, low, high, depth + 1);
+            return;
+        }
+        var middle = (a + b + c) / 3;
+        if (Vector3.Clamp(middle, low, high) != middle) return;
+        float area = Vector3.Cross(b - a, c - a).Length() / 2;
+        var part = Fine[Find(FineKeys, Fine, Key(middle, side, fine))];
+        if (part.Pieces.Count == 0) part.Parent = Find(coarseKeys, Coarse, Key(middle, side, coarse));
+        part.Normal += normal * area;
+        part.Color += scene.Colors[t] * area;
+        if (scene.Glows is { } glows) part.Glow += glows[t] * area;
+        part.Area += area;
+        part.Pieces.Add(middle);
+        Coarse[part.Parent].Area += area;
+    }
+
+    public static (int, int, int, int) Key(Vector3 at, int side, float size)
+    {
+        return ((int)MathF.Floor(at.X / size), (int)MathF.Floor(at.Y / size), (int)MathF.Floor(at.Z / size), side);
+    }
+
+    private static int Find(Dictionary<(int, int, int, int), int> keys, List<Part> parts, (int, int, int, int) key)
+    {
+        if (keys.TryGetValue(key, out int id)) return id;
+        keys[key] = parts.Count;
+        parts.Add(new Part());
+        return parts.Count - 1;
+    }
+
+    public Vector3[] Normals() => [.. Fine.Select(p => p.Normal.LengthSquared() > 1e-12f ? Vector3.Normalize(p.Normal) : Vector3.UnitY)];
+
+    public Vector3[] Albedo() => [.. Fine.Select(p => p.Color / p.Area)];
+
+    public Vector3[] Glow() => [.. Fine.Select(p => p.Glow / p.Area)];
+
+    public float[] Areas() => [.. Fine.Select(p => p.Area), .. Coarse.Select(p => p.Area)];
+
+    public int[] Parents() => [.. Fine.Select(p => Fine.Count + p.Parent)];
+
+    /// <summary>По ClusterScene.Samples точек на кластер, разнесённых по нему: прожектор задевает кластер краем — свет посчитан честнее.</summary>
+    public Vector3[] Points(Vector3[] normals, float skin)
+    {
+        var result = new Vector3[Fine.Count * ClusterScene.Samples];
+        for (int c = 0; c < Fine.Count; c++)
+        {
+            var pieces = Fine[c].Pieces;
+            for (int s = 0; s < ClusterScene.Samples; s++)
+                result[c * ClusterScene.Samples + s] = pieces[s * pieces.Count / ClusterScene.Samples] + normals[c] * skin;
+        }
+        return result;
+    }
+}

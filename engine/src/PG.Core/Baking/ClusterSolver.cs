@@ -1,0 +1,65 @@
+using System.Numerics;
+
+namespace PG.Core.Baking;
+
+/// <summary>
+/// Свет по кластерам. Прямой свет ламп — в точках каждого кластера, с тенями; отскоки — суммой по таблице <see cref="ClusterLinks"/>,
+/// без случайных лучей: ни шума, ни пятен, и новый свет готов сразу, а не за много кадров. Считает процессор: видеокарта свободна
+/// (на Steam Deck упор в неё).
+/// </summary>
+public sealed class ClusterSolver(ClusterScene scene, ClusterLinks links)
+{
+    public const int Bounces = 3;
+
+    private readonly Vector3[] light = new Vector3[scene.Count], direct = new Vector3[scene.Fine];
+
+    /// <summary>Свет, который отдаёт каждый кластер (мелкие, крупные, три неба).</summary>
+    public IReadOnlyList<Vector3> Light => light;
+
+    /// <summary>Пересчитать: лампы и три цвета неба (верх, горизонт, низ — как ProbeLight.Sky).</summary>
+    public void Solve(IReadOnlyList<BakeLamp> lamps, Vector3 top, Vector3 horizon, Vector3 ground, CancellationToken stop = default)
+    {
+        Parallel.For(0, scene.Fine, new ParallelOptions { CancellationToken = stop }, c =>
+        {
+            var sum = Vector3.Zero;
+            for (int p = 0; p < ClusterScene.Samples; p++) sum += LampShine.Direct(scene.Tree, lamps, scene.Points[c * ClusterScene.Samples + p], scene.Normals[c]);
+            direct[c] = sum / ClusterScene.Samples;
+        });
+        Array.Clear(light, 0, scene.SkyTop);           // каждый раз с нуля: свет зависит только от нынешних ламп, без хвоста прежних
+        (light[scene.SkyTop], light[scene.SkyTop + 1], light[scene.SkyTop + 2]) = (top, horizon, ground);
+        var next = new Vector3[scene.Fine];
+        for (int bounce = 0; bounce <= Bounces; bounce++)
+        {
+            Parallel.For(0, scene.Fine, c => next[c] = scene.Glow[c] + scene.Albedo[c] * (direct[c] + Gather(links, c, light)));
+            next.CopyTo(light, 0);
+            Parents();
+        }
+    }
+
+    /// <summary>Свет крупного кластера — средний по его мелким, с весом площади.</summary>
+    private void Parents()
+    {
+        for (int k = scene.Fine; k < scene.SkyTop; k++) light[k] = Vector3.Zero;
+        for (int c = 0; c < scene.Fine; c++) light[scene.Parent[c]] += light[c] * scene.Area[c];
+        for (int k = scene.Fine; k < scene.SkyTop; k++) light[k] /= MathF.Max(scene.Area[k], 1e-6f);
+    }
+
+    private static Vector3 Gather(ClusterLinks links, int row, Vector3[] light)
+    {
+        var sum = Vector3.Zero;
+        for (int k = links.Start[row]; k < links.Start[row + 1]; k++) sum += light[links.Target[k]] * links.Weight[k].W;
+        return sum;
+    }
+
+    /// <summary>Свет точки сетки links-строки row: L1 по трём цветам, как <see cref="Probe"/>.</summary>
+    public Probe Point(ClusterLinks points, int row)
+    {
+        Vector4 r = default, g = default, b = default;
+        for (int k = points.Start[row]; k < points.Start[row + 1]; k++)
+        {
+            var (w, l) = (points.Weight[k], light[points.Target[k]]);
+            (r, g, b) = (r + w * l.X, g + w * l.Y, b + w * l.Z);
+        }
+        return new Probe(r, g, b);
+    }
+}

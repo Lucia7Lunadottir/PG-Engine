@@ -1,0 +1,76 @@
+using System.Numerics;
+using PG.Core.Baking;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace PG.Core.Tests;
+
+/// <summary>
+/// Свет по кластерам (её идея 10.12, как Enlighten): совпадает с честным запеканием сотнями лучей, но без шума —
+/// и после перемены лампы готов сразу.
+/// </summary>
+public sealed class ClusterLightTests(ITestOutputHelper output)
+{
+    /// <summary>Закрытая комната size, все грани смотрят внутрь.</summary>
+    private static Vector3[] Room(Vector3 size)
+    {
+        var h = size / 2;
+        var points = new List<Vector3>();
+        Vector3[] corner(int axis, float sign)
+        {
+            var (u, v) = axis == 0 ? (Vector3.UnitY, Vector3.UnitZ) : axis == 1 ? (Vector3.UnitX, Vector3.UnitZ) : (Vector3.UnitX, Vector3.UnitY);
+            var center = axis == 0 ? new Vector3(sign * h.X, 0, 0) : axis == 1 ? new Vector3(0, sign * h.Y, 0) : new Vector3(0, 0, sign * h.Z);
+            float su = Vector3.Dot(u, h), sv = Vector3.Dot(v, h);
+            return [center - u * su - v * sv, center + u * su - v * sv, center + u * su + v * sv, center - u * su + v * sv];
+        }
+        for (int axis = 0; axis < 3; axis++)
+            foreach (float sign in (float[])[-1, 1])
+            {
+                var q = corner(axis, sign);
+                var normal = Vector3.Cross(q[1] - q[0], q[2] - q[0]);
+                if (Vector3.Dot(normal, -(q[0] + q[2]) / 2) < 0) (q[1], q[3]) = (q[3], q[1]);         // внутрь
+                points.AddRange([q[0], q[1], q[2], q[0], q[2], q[3]]);
+            }
+        return [.. points];
+    }
+
+    /// <summary>Её комната: 10×4×10, прожектор с пола светит в потолок маленьким кругом — весь свет от него.</summary>
+    private static BakeScene Spot(float power) => new(Room(new(10, 4, 10)), Enumerable.Repeat(new Vector3(.7f), 12).ToArray(),
+        [new BakeLamp(new(0, -1.8f, 0), Vector3.UnitY, new Vector3(power), 20, MathF.Cos(.35f), MathF.Cos(.2f))], _ => Vector3.Zero);
+
+    private static readonly Vector3[] Line = [.. Enumerable.Range(0, 9).Select(i => new Vector3(-4 + i, -1, 3))];
+
+    private static (ClusterSolver, ClusterLinks) Clusters(BakeScene scene)
+    {
+        var s = ClusterScene.Make(scene, new Vector3(-6), new Vector3(6), .75f);
+        var solver = new ClusterSolver(s, ClusterLinks.Between(s, 256));
+        return (solver, ClusterLinks.ForPoints(s, Line, 512));
+    }
+
+    [Fact]
+    public void Matches_a_true_bake_and_has_no_blotches()
+    {
+        var scene = Spot(40);
+        var (solver, points) = Clusters(scene);
+        solver.Solve(scene.Lamps, Vector3.Zero, Vector3.Zero, Vector3.Zero);
+        var truth = new LightBaker(scene).Bake(new ProbeGrid(Line[0], 9, 1, 1, 1), 8192, 4);
+        var mine = Enumerable.Range(0, Line.Length).Select(i => solver.Point(points, i).Light(-Vector3.UnitZ).X).ToArray();
+        var real = truth.Select(p => p.Light(-Vector3.UnitZ).X).ToArray();
+        output.WriteLine("clusters " + string.Join(" ", mine.Select(v => v.ToString("0.000"))));
+        output.WriteLine("bake     " + string.Join(" ", real.Select(v => v.ToString("0.000"))));
+        Assert.InRange(mine.Average() / real.Average(), .8f, 1.2f);                  // столько же света, как у честного запекания
+        for (int i = 1; i + 1 < mine.Length; i++)                                   // вдоль стены свет меняется плавно: пятен нет
+            Assert.True(MathF.Abs(mine[i] - (mine[i - 1] + mine[i + 1]) / 2) < .15f * mine.Average(), $"пятно у точки {i}: {mine[i]}");
+    }
+
+    [Fact]
+    public void A_new_lamp_power_is_there_at_once()
+    {
+        var scene = Spot(40);
+        var (solver, points) = Clusters(scene);
+        solver.Solve(scene.Lamps, Vector3.Zero, Vector3.Zero, Vector3.Zero);
+        float before = solver.Point(points, 4).Light(-Vector3.UnitZ).X;
+        solver.Solve(Spot(10).Lamps, Vector3.Zero, Vector3.Zero, Vector3.Zero);
+        Assert.Equal(before / 4, solver.Point(points, 4).Light(-Vector3.UnitZ).X, 3);      // вчетверо слабее — вчетверо темнее, с первого раза
+    }
+}

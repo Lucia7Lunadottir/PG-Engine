@@ -100,32 +100,7 @@ public sealed class LightBaker(BakeScene scene)
         return sum;
     }
 
-    private Vector3 Direct(Vector3 at, Vector3 normal)
-    {
-        var sum = Vector3.Zero;
-        foreach (var lamp in scene.Lamps)
-        {
-            Vector3 way = -lamp.Way;
-            float far = Infinity, power = 1;
-            if (lamp.Range > 0)
-            {
-                way = lamp.Place - at;
-                far = way.Length();
-                if (far >= lamp.Range || far < 1e-4f) continue;
-                way /= far;
-                power = Fading(far, lamp.Range);
-                if (lamp.CosOuter > -1)
-                {
-                    float edge = Math.Clamp((Vector3.Dot(-way, lamp.Way) - lamp.CosOuter) / Math.Max(1e-4f, lamp.CosInner - lamp.CosOuter), 0, 1);
-                    power *= edge * edge;
-                }
-            }
-            float facing = Vector3.Dot(way, normal);
-            if (facing <= 0 || power <= 0 || tree.Blocked(at, way, far - Skin)) continue;
-            sum += lamp.Color * (power * facing);
-        }
-        return sum;
-    }
+    private Vector3 Direct(Vector3 at, Vector3 normal) => LampShine.Direct(tree, scene.Lamps, at, normal);
 
     /// <summary>Как слабеет лампа: то же самое, что в шейдере PgLive. Вплотную свет не растёт без конца, но предел — не дальше полуметра.</summary>
     public static float Fading(float far, float range)
