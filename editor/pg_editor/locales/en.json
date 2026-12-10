@@ -1286,5 +1286,10 @@
  "logic.build_hint": "Save the graph, build it into C# and build scripts (same as Ctrl+S and Ctrl+B)",
  "logic.how": "How: an event (OnStart, OnUpdate, OnButton) → actions in order along white wires; coloured wires carry values. Space finds a node. Build, then add the component named after this logic to an object.",
  "logic.built": "Built: component “{}” — select an object → Add Component → {}",
- "logic.not_built": "Build failed — see the Console"
+ "logic.not_built": "Build failed — see the Console",
+ "logic.no_project": "Open a project first",
+ "logic.name_title": "Logic name",
+ "logic.name_ask": "What is it called? The component gets the same name:",
+ "logic.new_short": "＋ New Logic",
+ "logic.no_file": "This graph has no file yet — Build will ask for a name (it becomes the component name)"
 }

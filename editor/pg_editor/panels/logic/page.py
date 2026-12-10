@@ -11,6 +11,7 @@ from .variables import VariablesPanel
 
 class LogicPage(QWidget):
     build = pyqtSignal()
+    new = pyqtSignal()
     section = "logic"           # главное окно спрашивает у вкладки, чей раздел выделять и показывать в «Свойствах»
 
     def __init__(self, doc):
@@ -24,10 +25,15 @@ class LogicPage(QWidget):
         call(self.button.setText, tr("logic.build"))
         call(self.button.setToolTip, tr("logic.build_hint"))
         self.button.clicked.connect(self.build)
+        fresh = QPushButton()
+        call(fresh.setText, tr("logic.new_short"))
+        fresh.clicked.connect(self.new)
+        self.editor.opened.connect(lambda key: self.tell("" if key else str(tr("logic.no_file"))))
         how.setObjectName("hint")
         how.setWordWrap(True)
         call(how.setText, tr("logic.how"))
         self.status.setObjectName("hint")
+        bar.addWidget(fresh)
         bar.addWidget(self.button)
         bar.addWidget(self.status, 1)
         column.setContentsMargins(0, 0, 0, 0)

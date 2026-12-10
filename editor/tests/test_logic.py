@@ -51,3 +51,21 @@ def test_logic_runs_in_game(game, tmp_path):                     # noqa: F811
     assert sum("ЛОГИКА СТАРТ" in x for x in heard) == 1, heard               # при старте — один раз
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+def test_build_without_file_asks_for_a_name(project, tmp_path, monkeypatch):     # noqa: F811
+    """Её 10.12: «не даёт назвать, не говорит, что нужен файл» — граф без файла: «Собрать» спрашивает имя."""
+    from PyQt6.QtWidgets import QInputDialog
+    win, page = project, project.links.logic.page
+    win.tabs.setCurrentWidget(page)
+    page.editor.open_file("")
+    assert "без файла" in page.status.text()
+    view = page.editor.view
+    view.add("OnStart", view.mapToScene(0, 0))                     # нарисовала, не создав файла
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Door", True))
+    page.button.click()
+    assert (tmp_path / "Logic/Door.pglogic").exists() and page.editor.file == "Logic/Door.pglogic"
+    assert not [v for v in win.doc.data["logic"].values() if not v.get("file")]          # граф переехал в файл
+    assert "public partial struct Door" in (tmp_path / "Scripts/Logic/Door.cs").read_text()
+    page.new.emit()                                                # «＋ Новая логика»: имя сразу, файл с заготовкой
+    assert (tmp_path / "Logic/Door2.pglogic").exists() or (tmp_path / "Logic/Door 2.pglogic").exists()

@@ -3,12 +3,14 @@
 from pathlib import Path
 
 from PyQt6.QtCore import QObject, QTimer
+from PyQt6.QtWidgets import QInputDialog
 
 from ..core import logic_files, schema
-from ..core.logic_code import LogicCompiler
+from ..core.logic_code import LogicCompiler, name_of
 from ..kit import call, tr
 from ..panels.console.panel import log
 from ..panels.logic.page import LogicPage
+from ..panels.project.file_ops import free_path
 from .graphs import GraphActions
 
 
@@ -41,17 +43,39 @@ class LogicLink(QObject):
         self.actions.made.connect(window.files.rename)
         window.renames.moved_file.connect(self.actions.renamed)
         self.page.build.connect(self.build)
+        self.page.new.connect(self.new)
         self.page.editor.view.touched.connect(lambda: window.inspector.show_section("logic"))     # щёлкнула узел — он в «Свойствах»
         self.page.variables.list.itemClicked.connect(lambda _item: window.inspector.show_section("logic"))
         self.waiting = QTimer(self, interval=300)
         self.waiting.timeout.connect(self._built)
 
     def build(self):
-        """Сохранить (граф соберётся в C#) и собрать скрипты — как Ctrl+S, потом Ctrl+B."""
+        """Сохранить (граф соберётся в C#) и собрать скрипты — как Ctrl+S, потом Ctrl+B. Графа без файла не соберёшь:
+        у компонента не было бы имени — тогда сначала спросим его (её 10.12: «не даёт назвать, не говорит, что нужен файл»)."""
+        if not self.page.editor.file and not self.new(keep=True):
+            return
         if not self.window.workspace.save():
             return
         self.window.play.build()
         self.waiting.start()
+
+    def new(self, keep=False):
+        """Спросить имя и положить логику в Logic/Имя.pglogic. keep — взять то, что уже нарисовано без файла."""
+        if not self.window.workspace.project:
+            self.page.tell(str(tr("logic.no_project")))
+            return False
+        name, ok = QInputDialog.getText(self.page, str(tr("logic.name_title")), str(tr("logic.name_ask")), text="Logic")
+        if not ok or not name.strip():
+            return False
+        items = self.window.doc.data["logic"]
+        loose = {i: {k: v for k, v in item.items() if k != "file"} for i, item in items.items() if not item.get("file")} if keep else {}
+        path = free_path(Path(self.window.workspace.project) / "Logic", name_of(name.strip()), logic_files.SUFFIX)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        logic_files.save(path, loose or logic_files.starter())
+        for i in loose:
+            items.pop(i)
+        self.actions.open(path)
+        return True
 
     def _built(self):
         if self.window.play.building:
