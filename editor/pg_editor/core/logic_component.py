@@ -5,6 +5,7 @@ import re
 
 from . import schema
 from .logic_code import later_name, literal, name_of
+from .logic_waits import loop_name
 from . import logic_ports
 from .logic_interfaces import head
 
@@ -53,20 +54,23 @@ class ComponentWriter:
 
     # --- поля -------------------------------------------------------------------------------------
     def fields(self):
-        """Переменные — поля компонента: видны в «Свойствах» объекта; объект туда перетаскивают, событию — «＋ Что вызвать»."""
-        lines, spec = [], schema.LOGIC_SPECS["Variable"]["fields"]
-        for node in [i for i in self.graph.nodes if self.graph.spec(i).get("variable")]:
+        """Переменные — поля компонента: видны в «Свойствах» объекта; объект туда перетаскивают, событию — «＋ Что вызвать».
+        Одна переменная в нескольких узлах — одно поле; начальное значение — у того узла, где его задали."""
+        spec, chosen = schema.LOGIC_SPECS["Variable"]["fields"], {}
+        for node in sorted(i for i in self.graph.nodes if self.graph.spec(i).get("variable")):
             v = self.graph.nodes[node].get("values", {})
+            name, kind = name_of(v.get("Name", "Value")), v.get("Type", "float")
+            if name in chosen and chosen[name][1].get("Type", "float") != kind:
+                self.graph.problems.append(f"Variable {name}: в двух узлах разные типы")
+            slot = TYPES.get(kind, TYPES["float"])[2]
+            if name not in chosen or (slot and slot in v and slot not in chosen[name][1]):
+                chosen[name] = (node, v)
+        result = []
+        for name, (node, v) in sorted(chosen.items()):
             csharp, kind, slot = TYPES.get(v.get("Type", "float"), TYPES["float"])
-            name = name_of(v.get("Name", "Value"))
             line = (f"    public {csharp} {name};" if kind is None else f"    public {csharp} {name} = [];" if kind == "array" else
                     f"    public {csharp} {name} = {literal(kind, v.get(slot, spec[slot]['default']))};")
-            lines.append((line, node))
-        seen, result = set(), []
-        for line, node in sorted(lines):                # одна переменная в двух узлах — одно поле
-            if line not in seen:
-                seen.add(line)
-                result.append(f"{line} // @{node}")
+            result.append(f"{line} // @{node}")
         return result
 
     # --- методы -----------------------------------------------------------------------------------
@@ -92,7 +96,10 @@ class ComponentWriter:
             nodes = [i for i in self._events("contact") if self.graph.kind(i) == method]
             if nodes:
                 body = [line for node in nodes for line in self._run(node, "Do", 2)]
-                lines += ["", f"    void {method}({', '.join(['Contact contact', *filter(None, [self._params(body)])])})", "    {", *body, "    }"]
+                keep = ["        pgContact = contact;"] if any("CallLater" in b or "Grid.Walk" in b or "PgLoop_" in b for b in body) else []
+                if keep:                                    # после ожидания касание берётся из поля (logic_waits)
+                    self.graph.fields_extra["pgContact"] = "Contact"
+                lines += ["", f"    void {method}({', '.join(['Contact contact', *filter(None, [self._params(body)])])})", "    {", *keep, *body, "    }"]
         return lines
 
     def methods(self):
@@ -113,19 +120,36 @@ class ComponentWriter:
             if name not in seen:
                 seen.add(name)
                 lines += self._method(node, name, {})
-        done = 0
-        while done < len(self.graph.later):           # Delay внутри продолжения добавит ещё одно
-            node = self.graph.later[done]
-            done += 1
-            body = self.graph.chain(node, "Completed", 2)
-            if any(re.search(r"\b(contact|input)\b", line) for line in body):
-                self.graph.problems.append("Delay: после ожидания касания и кнопки уже нет — возьми их до Delay в переменную")
-            lines += ["", f"    public void {later_name(node)}(ObjectLink self)", "    {", "        var transform = self.Get<Transform>();",
-                      "        var time = World.Current?.Time ?? default;", *body, "        self.Set(transform);", "    }"]
+        lines += self._waiting()
         for name, takes in promised.items():            # обещанное, но не нарисованное — пустым: интерфейс выполнен
             if name not in seen:
                 lines += ["", f"    public {head(name, takes)} {{ }}"]
         return lines
+
+    def _waiting(self):
+        """Продолжения после Delay и Walk и круги циклов по шагам (logic_waits). Каждое может добавить новые — до конца."""
+        lines, done = [], (0, 0)
+        while done != (len(self.graph.later), len(self.graph.loops)):
+            later, loops = done
+            done = (len(self.graph.later), len(self.graph.loops))
+            for node, tail in self.graph.later[later:]:
+                self.graph.tails.append(tail)
+                body = self.graph.chain(node, "Completed", 2)
+                self.graph.tails.pop()
+                lines += self._after_wait(later_name(node), body)
+            for node, tail in self.graph.loops[loops:]:
+                lines += self._after_wait(loop_name(node), self.graph.loop_body(node, tail))
+        return lines
+
+    def _after_wait(self, name, body):
+        """Метод, который зовёт движок позже: место объекта, время; касание и кнопки — те, что были (поле pgContact, ввод сейчас)."""
+        text = "\n".join(body)
+        saved = ["        var contact = pgContact;"] if re.search(r"\bcontact\b", text) else []
+        saved += ["        var input = InputValue<GameInput>.Current;"] if re.search(r"\binput\b", text) else []
+        if saved[:1] and "contact" in saved[0]:
+            self.graph.fields_extra["pgContact"] = "Contact"
+        return ["", f"    public void {name}(ObjectLink self)", "    {", "        var transform = self.Get<Transform>();",
+                "        var time = World.Current?.Time ?? default;", *saved, *body, "        self.Set(transform);", "    }"]
 
     def _method(self, node, name, promised):
         v = self.graph.nodes[node].get("values", {})
@@ -147,6 +171,7 @@ class ComponentWriter:
     def code(self, source=""):
         """Текст файла .cs. Тело — сначала: какие узлы отмечать, становится известно, когда оно собрано."""
         body = [*self.start(), *self.update(), *self.contacts(), *self.methods()]
+        extra = [f"    private {kind} {name}{' = []' if kind.endswith('[]') else ''};" for name, kind in sorted(self.graph.fields_extra.items())]     # состояние циклов по шагам, касание
         nodes = ", ".join(f'"{n}"' for n in self.graph.traced)
         trace = [f'    private const string PgGraph = "{source or self.name}";',
                  f"    private static readonly bool[] PgTrace = LogicTrace.Register(PgGraph, [{nodes}]);",
@@ -161,6 +186,7 @@ class ComponentWriter:
             "{",
             *self.fields(),
             *trace,
+            *extra,
             *body,
             "}",
             "",

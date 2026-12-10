@@ -2066,5 +2066,29 @@
    "Out": "wire"
   },
   "expr": "$In"
+ },
+ "CallOn": {
+  "category": "Flow",
+  "in": {
+   "Do": "flow",
+   "Target": "object"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "fields": {
+   "Logic": {
+    "kind": "choice",
+    "default": "",
+    "source": "logics",
+    "tip": "логика (компонент) того объекта"
+   },
+   "Method": {
+    "kind": "choice",
+    "default": "",
+    "source": "foreign_methods",
+    "tip": "её метод: сколько угодно значений и результат"
+   }
+  }
  }
 }

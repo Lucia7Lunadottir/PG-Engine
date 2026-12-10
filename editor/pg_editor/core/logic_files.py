@@ -6,7 +6,7 @@ from .assets import graph_files
 from . import schema
 from .document import new_id
 from .assets.graph_files import by_file, with_file
-from . import logic_interfaces
+from . import logic_interfaces, logic_ports
 from .logic_code import LogicCompiler
 
 SUFFIX, SECTION, FORMAT = ".pglogic", "logic", 1
@@ -44,6 +44,7 @@ def compile_to(project, key, nodes):
     """Собрать граф в C# рядом со скриптами. Возвращает (путь, что не так)."""
     logic_interfaces.compile_all(project)
     compiler = LogicCompiler(nodes, Path(key).stem, logic_interfaces.all_in(project))
+    logic_ports.remember(compiler.name, nodes)
     path = code_path(project, key)
     path.parent.mkdir(parents=True, exist_ok=True)
     text = compiler.code(key)
@@ -53,7 +54,8 @@ def compile_to(project, key, nodes):
 
 
 def learn(key, nodes):
-    """«Логика» полей объекту не отдаёт: её поля — у собранного компонента."""
+    """«Логика» полей объекту не отдаёт (её поля — у собранного компонента), но её методы нужны узлу CallOn других графов."""
+    logic_ports.remember(LogicCompiler({}, Path(key).stem).name, nodes)
 
 
 def forget():

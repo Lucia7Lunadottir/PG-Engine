@@ -606,3 +606,92 @@ def test_breakpoint_pauses_and_shows_values(game, tmp_path):        # noqa: F811
     assert not win.play.paused                                                 # без точки — не встаёт
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_delay_inside_loop_and_after_contact(game, tmp_path):        # noqa: F811
+    """Её 11.12 (пункт 5): Delay в цикле — по одному, с паузой, Completed после последнего; после Delay касание (Other) помнится."""
+    import time
+    win = game
+    page = win.links.logic.page
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    zone = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", zone, ["name"], "Gate")
+    walker = {"s": node("OnStart"), "list": node("Variable", Name="Targets", Type="Object[]"), "each": node("ForEach"), "name": node("ObjectName"),
+              "say": node("Log"), "wait": node("Delay", Duration=0.4), "end": node("Log", Text="ВСЁ"), "clock": node("TotalTime"), "when": node("Log"),
+              "1": wire("s", "Do", "each", "Do"), "2": wire("list", "Value", "each", "Array"), "3": wire("each", "Body", "say", "Do"),
+              "4": wire("each", "Item", "name", "Target"), "5": wire("name", "Value", "say", "Text"), "6": wire("say", "Then", "wait", "Do"),
+              "7": wire("each", "Completed", "end", "Do"), "8": wire("wait", "Completed", "when", "Do"), "9": wire("clock", "Value", "when", "Text")}
+    sensor = {"t": node("OnTriggerEnter"), "wait": node("Delay", Duration=0.2), "name": node("ObjectName"), "say": node("Log"),
+              "1": wire("t", "Do", "wait", "Do"), "2": wire("wait", "Completed", "say", "Do"), "3": wire("t", "Other", "name", "Target"),
+              "4": wire("name", "Value", "say", "Text")}
+    for name, graph in (("Walker", walker), ("Sensor2", sensor)):
+        (tmp_path / f"{name}.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+        win.links.logic.actions.open(tmp_path / f"{name}.pglogic")
+        page.button.click()
+        wait(lambda n=name: n in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    win.doc.select("scene", [pony])
+    win.inspector.show_section("scene")
+    for name in ("Walker", "Sensor2", "RigidBody"):
+        win.inspector.add_component(name)
+    win.doc.patch("x", "scene", pony, ["components", "RigidBody", "Kinematic"], True)
+    win.doc.patch("x", "scene", pony, ["components", "Walker", "Targets"], [{"Value": pony}, {"Value": zone}])
+    win.doc.patch("x", "scene", zone, ["components", "Transform", "Position"], win.doc.data["scene"][pony]["components"]["Transform"]["Position"])
+    win.doc.patch("x", "scene", zone, ["components", "Transform", "Scale"], [2, 2, 2])
+    win.doc.patch("x", "scene", zone, ["components", "Collider", "IsTrigger"], True)
+    win.doc.select("scene", [])
+    heard = []
+    play(win)
+    start = time.time()
+    while time.time() - start < 6 and "ВСЁ" not in [h for h, _t in heard]:
+        for _l, x in win.lines[len(heard):]:
+            heard.append((x.strip(), time.time()))
+        pause(30)
+    said = [h for h, _t in heard]
+    assert "ВСЁ" in said, said
+    clocks = [float(h.replace(",", ".")) for h in said if h.replace(",", ".").replace(".", "", 1).isdigit()]
+    assert len(clocks) == 2 and clocks[0] >= .35 and clocks[1] - clocks[0] >= .35, said     # игровое время после каждого Delay: по 0,4 с
+    assert said.index("ВСЁ") > max(i for i, h in enumerate(said) if h.replace(",", ".").replace(".", "", 1).isdigit()), said   # «ВСЁ» — после последнего
+    assert said.count("Gate") == 2, said                               # второй элемент цикла и датчик касания после Delay (Other помнится)
+    assert not errors(win), errors(win)
+    win.play.stop()
+
+
+@built
+def test_call_method_of_other_objects_logic(game, tmp_path):        # noqa: F811
+    """Её 11.12 (пункт 5): CallOn — метод логики ДРУГОГО объекта, два значения туда, результат обратно; поля той логики
+    меняются по-настоящему (второй вызов видит первый). Кружки CallOn — по методу той логики, даже когда её граф закрыт."""
+    win = game
+    page = win.links.logic.page
+    bank = {"v": node("Variable", Name="Coins", Type="float", Float=0), "m": node("Method", Name="Pay", Returns="float",
+            Params=[{"Name": "Amount", "Type": "float"}, {"Name": "Bonus", "Type": "float"}]),
+            "a": node("Add"), "b": node("Add"), "set": node("SetVariable", Name="Coins"), "r": node("Return"), "v2": node("Variable", Name="Coins", Type="float"),
+            "1": wire("m", "Do", "set", "Do"), "2": wire("v", "Value", "a", "A"), "3": wire("m", "Amount", "a", "B"), "4": wire("a", "Result", "b", "A"),
+            "5": wire("m", "Bonus", "b", "B"), "6": wire("b", "Result", "set", "Value"), "7": wire("set", "Then", "r", "Do"), "8": wire("v2", "Value", "r", "Value")}
+    buyer = {"s": node("OnStart"), "f": node("FindObject", Name="Gate"), "c1": node("CallOn", Logic="Bank", Method="Pay"),
+             "c2": node("CallOn", Logic="Bank", Method="Pay"), "three": node("Float", Value=3), "four": node("Float", Value=4), "say": node("Log"),
+             "1": wire("s", "Do", "c1", "Do"), "2": wire("f", "Value", "c1", "Target"), "3": wire("three", "Value", "c1", "Amount"),
+             "4": wire("four", "Value", "c1", "Bonus"), "5": wire("c1", "Then", "c2", "Do"), "6": wire("f", "Value", "c2", "Target"),
+             "7": wire("three", "Value", "c2", "Amount"), "8": wire("four", "Value", "c2", "Bonus"), "9": wire("c2", "Then", "say", "Do"),
+             "10": wire("c2", "Result", "say", "Text")}
+    for name, graph in (("Bank", bank), ("Buyer", buyer)):
+        (tmp_path / f"{name}.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+        win.links.logic.actions.open(tmp_path / f"{name}.pglogic")
+        page.button.click()
+        wait(lambda n=name: n in page.status.text(), 90000)
+    call = next(i for i in page.editor.view.items_by_id.values() if getattr(i, "kind", "") == "CallOn")
+    assert list(call.inputs) == ["Do", "Target", "Amount", "Bonus"] and "Result" in call.outputs
+    assert not errors(win), errors(win)
+    gate = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", gate, ["name"], "Gate")
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    for target, comp in ((gate, "Bank"), (pony, "Buyer")):
+        win.doc.select("scene", [target])
+        win.inspector.show_section("scene")
+        win.inspector.add_component(comp)
+    win.doc.select("scene", [])
+    play(win)
+    wait(lambda: any(x.strip() == "14" for _l, x in win.lines), 20000)          # 0+3+4 = 7, потом 7+3+4 = 14
+    assert not errors(win), errors(win)
+    win.play.stop()

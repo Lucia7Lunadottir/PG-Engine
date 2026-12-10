@@ -28,6 +28,17 @@ def returns(values):
     return values.get("Returns", "none") or "none"
 
 
+# методы других логик проекта: имя компонента → {метод: (параметры, результат)}. Пишет logic_files.learn при открытии
+# проекта и при каждой сборке графа — узел CallOn по нему знает свои кружки, даже если тот граф не открыт.
+foreign = {}
+
+
+def remember(component, nodes):
+    """Запомнить методы графа component (узлы Method)."""
+    foreign[component] = {v.get("values", {}).get("Name", ""): (params(v.get("values", {})), returns(v.get("values", {})))
+                          for v in nodes.values() if v.get("type") == "Method"}
+
+
 def promised(method, items):
     """Параметры метода, которые обещает интерфейс (узел Implements в том же графе); None — не обещан."""
     from .logic_interfaces import known
@@ -68,6 +79,10 @@ def ports(section, data, items=None):
         if came and came[0] in (items or {}):
             kind = ports(section, items[came[0]], items)[1].get(came[1], "wire")
             inputs, outputs = {"In": kind}, {"Out": kind}
+    elif data["type"] == "CallOn":                     # метод чужого объекта: кружки — по его логике (foreign)
+        args, result = foreign.get(values.get("Logic", ""), {}).get(values.get("Method", ""), ([], "none"))
+        inputs = {"Do": "flow", "Target": "object", **{name: PORT.get(t, "any") for name, t in args}}
+        outputs = {"Then": "flow", **({"Result": PORT.get(result, "any")} if result != "none" else {})}
     elif data["type"] == "Call":
         method = method_of(data, items)
         mine = method.get("values", {}) if method else {}

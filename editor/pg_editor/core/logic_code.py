@@ -8,6 +8,9 @@
 import re
 
 from . import logic_ports, schema
+from .logic_calls import CALLS, Calls
+from .logic_names import later_name, name_of, safe  # noqa: F401  (их берут отсюда и другие модули)
+from .logic_waits import WaitingLoops
 
 FLOW = "flow"
 # циклы: заголовок; While с предохранителем — бесконечный цикл не повесит игру
@@ -15,22 +18,6 @@ LOOPS = {"ForEach": "int index_@ = 0; foreach (var item_@ in $Array)",
          "ForLoop": "for (int i_@ = (int)$First; i_@ <= (int)$Last; i_@++)",
          "While": "for (int guard_@ = 0; guard_@ < 100000 && ($If); guard_@++)"}
 INDENT = "    "
-
-
-def name_of(text):
-    """Имя файла → имя компонента C#: буквы, цифры, _; не с цифры."""
-    clean = re.sub(r"\W", "", text) or "Logic"
-    return clean if not clean[0].isdigit() else f"Logic{clean}"
-
-
-def safe(node):
-    """Номер узла — в имя переменной C#."""
-    return re.sub(r"\W", "_", str(node))
-
-
-def later_name(node):
-    """Метод, в который собирается то, что после Delay (движок зовёт его через CallLater)."""
-    return "PgLater_" + re.sub(r"\W", "_", str(node))
 
 
 def literal(kind, value):
@@ -49,7 +36,7 @@ def literal(kind, value):
     return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-class LogicGraph:
+class LogicGraph(Calls, WaitingLoops):
     """Граф и то, как из его узлов получаются выражения и строки кода."""
 
     def __init__(self, nodes):
@@ -60,6 +47,7 @@ class LogicGraph:
         self.owner, self.later = "Logic", []          # имя компонента; узлы Delay — их продолжения станут методами
         self.traced = []                              # узлы с галочкой «сработал» (LogicTrace: подсветка в редакторе)
         self.returning = False                        # сейчас собирается метод с результатом: Return отдаёт значение
+        self.tails, self.loops, self.stepped, self.fields_extra = [], [], set(), {}     # циклы по шагам (logic_waits)
 
     def hit(self, node, pad):
         """Строка «узел сработал»: одна запись в массив, в кадре почти ничего не стоит."""
@@ -103,9 +91,11 @@ class LogicGraph:
             self.problems.append(f"{self.kind(node)}: значение зависит само от себя")
             return "default"
         spec = self.spec(node)
+        if node in self.stepped and port in ("Item", "Index"):
+            return self.stepwise_expr(node, port)       # цикл по шагам: элемент и номер — из полей
         if self.kind(node) == "Method" and port != "Do":
             return f"arg_{name_of(port)}"               # параметр своего метода
-        if self.kind(node) == "Call" and port == "Result":
+        if self.kind(node) in ("Call", "CallOn") and port == "Result":
             return f"result_{safe(node)}"               # что вернул вызов (var перед вызовом, LogicGraph._call)
         template = spec.get("outs", {}).get(port) or spec.get("expr", "default")
         return self.fill(template, node, (*seen, node))
@@ -158,67 +148,49 @@ class LogicGraph:
     # --- порядок действий --------------------------------------------------------------------
     def chain(self, node, port, depth, seen=()):
         """Строки кода всего, что идёт после выхода port узла node."""
-        lines = []
-        for target in self.out(node, port):
+        lines, targets = [], self.out(node, port)
+        for target in targets:
             if target not in seen:
                 lines += self.step(target, depth, (*seen, target))
+        if not targets and self.tails and self.tails[-1]:            # конец пути в теле цикла по шагам — следующий круг
+            lines.append(f"{INDENT * depth}{self.tails[-1]}")
         return lines
+
+    def quiet(self, make):
+        """Собрать кусок без хвоста: его путь не последний (Sequence.First, тело обычного цикла C#)."""
+        self.tails.append(None)
+        try:
+            return make()
+        finally:
+            self.tails.pop()
 
     def step(self, node, depth, seen):
         return [self.hit(node, INDENT * depth), *self._step(node, depth, seen)]
 
     def _step(self, node, depth, seen):
         kind, pad = self.kind(node), INDENT * depth
-        if kind == "Branch":
+        if kind in ("Branch",) or self.spec(node).get("branch"):        # «получилось?» (SpendAction) ветвится, как Branch
+            test = self.input(node, "If") if kind == "Branch" else self.fill(self.spec(node)["branch"], node)
             else_ = self.chain(node, "False", depth + 1, seen)
-            return ([f"{pad}if ({self.input(node, 'If')})", f"{pad}{{", *self.chain(node, "True", depth + 1, seen), f"{pad}}}"]
+            return ([f"{pad}if ({test})", f"{pad}{{", *self.chain(node, "True", depth + 1, seen), f"{pad}}}"]
                     + ([f"{pad}else", f"{pad}{{", *else_, f"{pad}}}"] if else_ else []))
+        if kind in ("ForEach", "ForLoop") and self.waits(node, "Body"):    # в теле ждут — цикл по шагам (logic_waits)
+            self.stepped.add(node)
+            return self.stepwise(node, pad)
         if kind in LOOPS:
             head = self.fill(LOOPS[kind], node)
-            return ([f"{pad}{head}", f"{pad}{{", *self.chain(node, "Body", depth + 1, seen), *self._count(node, depth + 1), f"{pad}}}"]
-                    + self.chain(node, "Completed", depth, seen))
+            body = self.quiet(lambda: self.chain(node, "Body", depth + 1, seen))
+            return [f"{pad}{head}", f"{pad}{{", *body, *self._count(node, depth + 1), f"{pad}}}"] + self.chain(node, "Completed", depth, seen)
         if kind == "Reroute":                           # перегиб провода порядка: просто дальше
             return self.chain(node, "Out", depth, seen)
         if kind == "Sequence":
-            return self.chain(node, "First", depth, seen) + self.chain(node, "Then", depth, seen)
-        if branch := self.spec(node).get("branch"):     # действие с ответом «получилось?» (SpendAction): ветвится, как Branch
-            else_ = self.chain(node, "False", depth + 1, seen)
-            return ([f"{pad}if ({self.fill(branch, node)})", f"{pad}{{", *self.chain(node, "True", depth + 1, seen), f"{pad}}}"]
-                    + ([f"{pad}else", f"{pad}{{", *else_, f"{pad}}}"] if else_ else []))
-        if kind == "Walk":                              # дошёл — продолжение, как после Delay (свой метод, его зовёт Grid.Walk)
-            self.later.append(node)
-            return [f'{pad}Grid.Walk(self, {self.input(node, "Path")}, {self.input(node, "Speed")}, "{self.owner}.{later_name(node)}");']
-        if kind == "Delay":                             # дальше — через время: продолжение собирается в свой метод
-            self.later.append(node)
-            return [f'{pad}self.CallLater("{self.owner}.{later_name(node)}", {self.input(node, "Duration")});']
-        if kind == "SendMessage":                       # интерфейс: значение — если к Value подведён провод
-            v = self.nodes[node].get("values", {})
-            value = f", {self.input(node, 'Value')}" if self.into(node, "Value") else ""
-            return [f'{pad}{self.input(node, "Target")}.Send("{name_of(v.get("Interface", ""))}", "{name_of(v.get("Method", ""))}"{value});',
-                    *self.chain(node, "Then", depth, seen)]
-        if kind == "Call":
-            return [*self._call(node, pad), *self.chain(node, "Then", depth, seen)]
-        if kind == "Return":                            # из метода с результатом — значение, иначе просто выйти
-            value = self.input(node, "Value") if self.into(node, "Value") else None
-            if value and not self.returning:
-                self.problems.append("Return: метод ничего не возвращает (Returns = none), значение не передать")
-            return [f"{pad}return {value};" if value and self.returning else f"{pad}return default;" if self.returning else f"{pad}return;"]
-        code = self.spec(node).get("code")
-        own = [f"{pad}{self.fill(code, node)}"] if code else []
+            return self.quiet(lambda: self.chain(node, "First", depth, seen)) + self.chain(node, "Then", depth, seen)
+        if kind in ("Walk", "Delay"):                   # продолжение — свой метод, его потом зовёт движок (logic_calls)
+            return self.wait(node, pad)
+        if kind == "Return":
+            return self.give_back(node, pad)
+        own = CALLS[kind](self, node, pad) if kind in CALLS else ([f"{pad}{self.fill(code, node)}"] if (code := self.spec(node).get("code")) else [])
         return own + self.chain(node, "Then", depth, seen)
-
-
-    def _call(self, node, pad):
-        """Свой метод: все параметры (без провода — пустое значение), результат — в result_<узел>."""
-        method = logic_ports.method_of(self.nodes[node], self.nodes)
-        name = name_of(self.nodes[node].get("values", {}).get("Name", "Method"))
-        if method is None:
-            self.problems.append(f"Call {name}: нет узла Method с таким именем")
-            return []
-        values = method.get("values", {})
-        args = ["self", *(self.input(node, p) if self.into(node, p) else "default" for p, _t in logic_ports.params(values))]
-        call = f"{name}({', '.join(args)});"
-        return [f"{pad}var result_{safe(node)} = {call}" if logic_ports.returns(values) != "none" else f"{pad}{call}"]
 
     def _count(self, node, depth):
         """У ForEach номер элемента: Index."""

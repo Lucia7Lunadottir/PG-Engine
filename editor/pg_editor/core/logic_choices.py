@@ -42,6 +42,12 @@ def options(source, doc, item_id, project=None):
         found = sorted(schema.COMPONENTS)
     elif what == "fields":
         found = [f.name for f in schema.COMPONENTS.get(values.get("Component", ""), ()) if f.kind not in schema.STATELESS]
+    elif what == "logics":
+        from .logic_ports import foreign
+        found = sorted(foreign)
+    elif what == "foreign_methods":
+        from .logic_ports import foreign
+        found = sorted(foreign.get(values.get("Logic", ""), {}))
     elif what == "interfaces":
         found = sorted(interfaces)
     elif what == "interface_methods":
