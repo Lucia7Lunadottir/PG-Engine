@@ -1386,5 +1386,7 @@
  "logic.rename": "update references to the name",
  "logic.rename_interface": "Rename",
  "logic.interface_taken": "Interface {} already exists — pick another name",
- "logic.interface_in_scripts": "Interface {} is also named in your scripts: {} — rename it there yourself"
+ "logic.interface_in_scripts": "Interface {} is also named in your scripts: {} — rename it there yourself",
+ "node.Comment": "comment frame, group, C around selection",
+ "node.Reroute": "reroute wire, dot"
 }

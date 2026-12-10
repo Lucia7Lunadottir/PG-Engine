@@ -1,5 +1,5 @@
 """Редактор графов: один и тот же для Shader Graph и VFX Graph, узлы — из data/*.json."""
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import QPointF, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QCursor, QPen
 from PyQt6.QtWidgets import QGraphicsPathItem, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -25,7 +25,11 @@ class GraphView(SectionView):
         return {"file": self.file} if self.file else {}
 
     def make_item(self, item_id, data):
-        return (LinkItem if data["type"] == "link" else NodeItem)(self, item_id, data)
+        from .frames import FrameItem, RerouteItem
+        if data["type"] == "link":
+            return LinkItem(self, item_id, data)
+        kind = {"frame": FrameItem, "reroute": RerouteItem}.get(schema.GRAPHS[self.section][data["type"]].look, NodeItem)
+        return kind(self, item_id, data)
 
     def nodes(self):
         return {i: n for i, n in self.items_by_id.items() if isinstance(n, NodeItem)}
@@ -75,11 +79,27 @@ class GraphView(SectionView):
         self.node_menu(e.globalPos(), self.mapToScene(e.pos()))
 
     def keyPressEvent(self, e):
+        if e.key() == Qt.Key.Key_C and "Comment" in schema.GRAPHS[self.section] and self.scene().selectedItems():
+            self.frame_selection()
+            return
         if e.key() == Qt.Key.Key_Space:
             at = QCursor.pos()
             self.node_menu(at, self.mapToScene(self.viewport().mapFromGlobal(at)))
         else:
             super().keyPressEvent(e)
+
+    def frame_selection(self):
+        """C: рамка вокруг выделенных узлов, с запасом, сразу выделена — пиши заголовок в «Свойствах»."""
+        chosen = [i for i in self.scene().selectedItems() if isinstance(i, NodeItem)]
+        if not chosen:
+            return None
+        area = chosen[0].sceneBoundingRect()
+        for item in chosen[1:]:
+            area = area.united(item.sceneBoundingRect())
+        frame = self.add("Comment", area.topLeft() - QPointF(30, 50))
+        data = self.doc.data[self.section][frame]
+        self.doc.edit("edit.change", self.section, {frame: {**data, "values": {**data["values"], "Width": area.width() + 60, "Height": area.height() + 80}}})
+        return frame
 
     # --- провода --------------------------------------------------------------
     def connect_ports(self, source, output, target, inp):

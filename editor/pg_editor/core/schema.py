@@ -40,6 +40,7 @@ class NodeType:
     inputs: dict              # имя порта -> тип
     outputs: dict
     fields: tuple
+    look: str = ""            # как рисовать: "frame" — рамка-комментарий, "reroute" — точка на проводе (panels/graph/frames.py)
 
 
 STATELESS = ("header", "button")     # поля без значения: заголовок раздела и кнопка
@@ -61,7 +62,7 @@ def _fields(raw):
 
 def _nodes(filename):
     return {name: NodeType(name, spec["category"], spec.get("in", {}), spec.get("out", {}),
-                           _fields(spec.get("fields", {})))
+                           _fields(spec.get("fields", {})), spec.get("look", ""))
             for name, spec in _load(filename).items()}
 
 
@@ -98,6 +99,8 @@ def defaults(fields):
 
 def compatible(source, target):
     """Число можно подключить к вектору, «any» подстраивается; остальные типы должны совпадать."""
+    if "wire" in (source, target):                      # перегиб провода, ещё ни к чему не подключённый: принимает любой
+        return True
     if "flow" in (source, target):                      # порядок действий (белый провод «Логики») — только к такому же
         return source == target
     if source == "object" and target == "vector3":         # объект туда, где нужно место: «Логика» возьмёт его место

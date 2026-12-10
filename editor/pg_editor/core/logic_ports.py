@@ -47,6 +47,11 @@ def method_of(call, items):
                  and v.get("values", {}).get("Name", "") == name), None)
 
 
+def _ids(items, data):
+    """Номер записи data в items (записи не знают своего номера)."""
+    return [i for i, v in (items or {}).items() if v is data]
+
+
 def ports(section, data, items=None):
     """(входы, выходы) узла: {имя: тип порта}."""
     kind = schema.GRAPHS[section][data["type"]]
@@ -57,6 +62,12 @@ def ports(section, data, items=None):
     if data["type"] == "Method":
         own = promised(data, items)
         outputs = {"Do": "flow", **{name: PORT.get(t, "any") for name, t in (own if own is not None else params(values))}}
+    elif data["type"] == "Reroute":                     # перегиб — тип того, что пришло во вход (белый провод или значение)
+        came = next((v["from"] for v in (items or {}).values() if v.get("type") == "link" and v.get("to", [None])[0] in _ids(items, data)
+                     and v["to"][1] == "In"), None)
+        if came and came[0] in (items or {}):
+            kind = ports(section, items[came[0]], items)[1].get(came[1], "wire")
+            inputs, outputs = {"In": kind}, {"Out": kind}
     elif data["type"] == "Call":
         method = method_of(data, items)
         mine = method.get("values", {}) if method else {}

@@ -2027,5 +2027,44 @@
    "Value": "object"
   },
   "expr": "Pointer.Object"
+ },
+ "Comment": {
+  "category": "Flow",
+  "look": "frame",
+  "in": {},
+  "out": {},
+  "fields": {
+   "Text": {
+    "kind": "str",
+    "default": "Комментарий"
+   },
+   "Color": {
+    "kind": "color",
+    "default": "#8aadf4"
+   },
+   "Width": {
+    "kind": "float",
+    "default": 400,
+    "min": 120,
+    "max": 20000
+   },
+   "Height": {
+    "kind": "float",
+    "default": 240,
+    "min": 80,
+    "max": 20000
+   }
+  }
+ },
+ "Reroute": {
+  "category": "Flow",
+  "look": "reroute",
+  "in": {
+   "In": "wire"
+  },
+  "out": {
+   "Out": "wire"
+  },
+  "expr": "$In"
  }
 }

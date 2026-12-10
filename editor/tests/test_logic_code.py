@@ -155,3 +155,16 @@ def test_method_with_many_params_returns_object():
     assert "finally" in code and "self.Set(transform);" in code                       # место объекта сохранится и после return
     assert "var result_call = Nearest(self, self, 5f, default);" in code              # Tag без провода — пусто
     assert "Debug.Log((result_call.Name).ToString());" in code
+
+
+def test_comment_is_invisible_and_reroute_passes_through():
+    """Её 11.12 (пункт 3): рамка сборщику не видна, перегиб — продолжение провода, и порядка, и значения (объект → место)."""
+    graph = {"c": node("Comment", Text="Двери"), "u": node("OnUpdate"), "r1": node("Reroute"), "l": node("Log"),
+             "me": node("Self"), "r2": node("Reroute"), "door": node("Variable", Name="Door", Type="Object"), "d": node("Distance"),
+             "1": wire("u", "Do", "r1", "In"), "2": wire("r1", "Out", "l", "Do"), "3": wire("door", "Value", "r2", "In"),
+             "4": wire("r2", "Out", "d", "A"), "5": wire("me", "Value", "d", "B"), "6": wire("d", "Result", "l", "Text")}
+    c = LogicCompiler(graph, "Tidy")
+    code = c.code()
+    assert not c.problems, c.problems
+    assert "Debug.Log((Vector3.Distance(Door.Position, self.Position)).ToString());" in code
+    assert "Двери" not in code

@@ -129,6 +129,9 @@ class LogicGraph:
         if given == "any" and self.kind(node) == "Variable":
             kind = self.nodes[node].get("values", {}).get("Type", "")
             return "array" if kind.endswith("[]") else {"Object": "object", "Vector3": "vector3"}.get(kind, given)
+        if self.kind(node) == "Reroute":                # перегиб — тот же тип, что пришёл в него
+            source = self.into(node, "In")
+            return self.output_type(*source) if source else given
         if self.kind(node) in ("ForEach", "GetItem") and port in ("Item", "Value"):
             return self.items_of(node)
         return given
@@ -165,6 +168,8 @@ class LogicGraph:
             head = self.fill(LOOPS[kind], node)
             return ([f"{pad}{head}", f"{pad}{{", *self.chain(node, "Body", depth + 1, seen), *self._count(node, depth + 1), f"{pad}}}"]
                     + self.chain(node, "Completed", depth, seen))
+        if kind == "Reroute":                           # перегиб провода порядка: просто дальше
+            return self.chain(node, "Out", depth, seen)
         if kind == "Sequence":
             return self.chain(node, "First", depth, seen) + self.chain(node, "Then", depth, seen)
         if branch := self.spec(node).get("branch"):     # действие с ответом «получилось?» (SpendAction): ветвится, как Branch

@@ -495,3 +495,40 @@ def test_rename_interface_and_its_methods(project, tmp_path, monkeypatch, caplog
     assert of("Method")["values"]["Name"] == "Press" and of("SendMessage")["values"]["Method"] == "Press"
     assert of("Call")["values"]["Name"] == "Press"                                       # и вызов своего метода следом
     assert "void Press(ObjectLink self);" in (tmp_path / "Scripts/Logic/IPress.cs").read_text()
+
+
+def test_frames_and_reroutes_in_the_graph(project, tmp_path):        # noqa: F811
+    """Её 11.12 (пункт 3): C — рамка вокруг выделенного; тянешь рамку — узлы внутри едут; угол — размер; провод через перегиб."""
+    from PyQt6.QtCore import QPointF, Qt
+    from PyQt6.QtTest import QTest
+    from pg_editor.panels.graph.frames import FrameItem, RerouteItem
+    win, page = project, project.links.logic.page
+    graph = {"s": node("OnStart"), "l": node("Log"), "far": node("Log", Text="вне")}
+    graph["l"]["x"], graph["far"]["x"], graph["far"]["y"] = 260, 900, 600
+    (tmp_path / "Tidy.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Tidy.pglogic")
+    win.tabs.setCurrentWidget(page)
+    view, items = page.editor.view, win.doc.data["logic"]
+    start, log = (next(i for i, v in items.items() if v["type"] == t and v["values"].get("Text") != "вне") for t in ("OnStart", "Log"))
+    far = next(i for i, v in items.items() if v["values"].get("Text") == "вне")
+    win.doc.select("logic", [start, log])
+    QTest.keyClick(view.viewport(), Qt.Key.Key_C)
+    frame_id = next(i for i, v in items.items() if v["type"] == "Comment")
+    frame = view.items_by_id[frame_id]
+    assert isinstance(frame, FrameItem) and frame.sceneBoundingRect().contains(view.items_by_id[log].sceneBoundingRect())
+    before = {i: (items[i]["x"], items[i]["y"]) for i in (start, log, far)}
+    frame.carried = [(n, n.pos() - frame.pos()) for n in frame._inside()]                  # как нажатие на рамку
+    frame.setPos(frame.pos() + QPointF(100, 50))
+    for node_item, offset in frame.carried:
+        node_item.setPos(frame.pos() + offset)
+    view.commit_positions()
+    assert (items[log]["x"], items[log]["y"]) == (before[log][0] + 100, before[log][1] + 50)
+    assert (items[far]["x"], items[far]["y"]) == before[far]                                 # вне рамки — на месте
+    frame.size = (777.0, 333.0)
+    frame.resizing = True
+    frame.mouseReleaseEvent(None)
+    assert items[frame_id]["values"]["Width"] == 777
+    dot = view.add("Reroute", QPointF(150, 200))
+    assert isinstance(view.items_by_id[dot], RerouteItem)
+    assert view.connect_ports(start, "Do", dot, "In") and view.connect_ports(dot, "Out", log, "Do")        # порядок через перегиб
+    page.button.click()                                                                       # и собирается

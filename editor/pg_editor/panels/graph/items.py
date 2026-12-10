@@ -8,7 +8,7 @@ from ...core import logic_ports
 from ...kit import qt
 from .node_search import meaning
 
-COLORS = {"any": "#b7bdf8", "float": "#8bd5ca", "vec2": "#a6da95", "vec3": "#eed49f", "vec4": "#f5a97f",
+COLORS = {"any": "#b7bdf8", "wire": "#b7bdf8", "float": "#8bd5ca", "vec2": "#a6da95", "vec3": "#eed49f", "vec4": "#f5a97f",
           "texture": "#c6a0f6", "particles": "#ed8796",
           # «Логика»: белый провод — порядок действий, как в Unreal; остальные — значения
           "flow": "#f4f4f4", "bool": "#ed8796", "vector3": "#eed49f", "color": "#f5bde6", "string": "#f0c6c6", "object": "#7dc4e4", "array": "#8aadf4"}
