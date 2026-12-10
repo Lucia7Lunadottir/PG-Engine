@@ -178,6 +178,7 @@ class MainWindow(QMainWindow):
         self.files.picked.connect(self.sound.show_file)
         self.assets.sound_dropped.connect(self.sound.place)
         self.files.picked.connect(self.assets.open_settings)
+        self.files.picked_many.connect(self.assets.open_many)
         self.files.files_dropped.connect(self.assets.bring_all)
         self.files.open_page.connect(self.pages.open)
         self.files.convert_requested.connect(lambda path: self.assets.convert(path, self.viewport.camera.target))

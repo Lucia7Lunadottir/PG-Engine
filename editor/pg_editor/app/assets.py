@@ -97,20 +97,35 @@ class AssetActions(QObject):
 
     def open_settings(self, path):
         """Щёлкнули по файлу: показать в «Свойствах» его настройки."""
-        suffix = Path(path).suffix.lower()
+        self.open_many([path])
+
+    def open_many(self, paths):
+        """Выделили несколько файлов в «Проекте»: «Свойства» покажут общие поля, правка поменяет все (её 10.12).
+        Файлы разного вида (материал и модель) вместе не правятся — тогда ничего не показываем."""
+        opened = []
         try:
-            if suffix == SUFFIX:
-                section, key = "materials", self.files.open(self.doc, path)
-            elif suffix == data_files.SUFFIX:
-                section, key = "data", self.files.open_data(self.doc, path)
-            elif suffix in MODELS:
-                section, key = "models", self.files.open_model(self.doc, path)
-            else:
-                return
+            for path in paths:
+                if (found := self._open_one(path)) is not None:
+                    opened.append(found)
         except (OSError, ValueError) as error:
             return self.workspace.error("material.bad", error)
-        self.doc.select(section, [key])
+        sections = {section for section, _key in opened}
+        if len(sections) != 1:
+            return
+        section = sections.pop()
+        self.doc.select(section, [key for _section, key in opened])
         self.settings_opened.emit(section)
+
+    def _open_one(self, path):
+        """(раздел документа, ключ) для файла с настройками; None — у файла их нет."""
+        suffix = Path(path).suffix.lower()
+        if suffix == SUFFIX:
+            return "materials", self.files.open(self.doc, path)
+        if suffix == data_files.SUFFIX:
+            return "data", self.files.open_data(self.doc, path)
+        if suffix in MODELS:
+            return "models", self.files.open_model(self.doc, path)
+        return None
 
     def material_for(self, texture):
         """Материал с этой картинкой; второй раз тот же самый."""

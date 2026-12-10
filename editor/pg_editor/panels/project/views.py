@@ -3,7 +3,9 @@ from pathlib import Path
 
 from PyQt6 import sip
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import QListView, QStyledItemDelegate, QStyleOptionViewItem
+from PyQt6.QtWidgets import QListView, QStyleOptionViewItem
+
+from .drop_mark import MarkingDelegate
 
 
 class TileView(QListView):
@@ -28,12 +30,12 @@ class TileView(QListView):
         option.displayAlignment = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop
 
 
-class RenameDelegate(QStyledItemDelegate):
-    """Переименование: выделено только имя, расширение само не потеряется."""
+class RenameDelegate(MarkingDelegate):
+    """Переименование: выделено только имя, расширение само не потеряется. И рамка папки под перетаскиванием."""
     finished = pyqtSignal()
 
-    def __init__(self, parent):
-        super().__init__(parent)
+    def __init__(self, parent, mark):
+        super().__init__(parent, mark)
         self.closeEditor.connect(lambda *_: self.finished.emit())
 
     def setEditorData(self, editor, index):

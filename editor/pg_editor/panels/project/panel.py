@@ -11,9 +11,11 @@ from ...kit import call, tr
 from ...widgets.file_icons import FileIcons
 from ...widgets.icons import on_theme, set_icon
 from ...widgets.thumbnails import Thumbnails
+from .drop_mark import DropMark, MarkingDelegate
 from .drops import ProjectDrops
 from .file_ops import FileOps, free_path  # noqa: F401  free_path берут и другие части редактора
 from .new_menu import fill_new
+from .selection import FileSelection
 from .tree import FolderTree, ProjectModel
 from .views import RenameDelegate, TileView
 
@@ -44,6 +46,7 @@ class ProjectPanel(QWidget):
     shader_requested = pyqtSignal(str)
     vfx_requested = pyqtSignal(str)
     picked = pyqtSignal(str)                    # щёлкнули по файлу
+    picked_many = pyqtSignal(list)              # выделили несколько файлов (Ctrl, Shift): править вместе
     files_dropped = pyqtSignal(list, str)       # файлы снаружи, в какую папку
     place_model = pyqtSignal(str)
     convert_requested = pyqtSignal(str)
@@ -98,7 +101,7 @@ class ProjectPanel(QWidget):
 
     def _folder_at(self, view, pos):
         index = view.indexAt(pos)
-        path = Path(self.model.filePath(index)) if index.isValid() else (self.folder if view is self.tiles else self.root)
+        path = Path(view.model().filePath(index)) if index.isValid() else (self.folder if view is self.tiles else self.root)
         return path if path.is_dir() else path.parent
 
     def _hide_service(self, parent, first, last):
@@ -125,7 +128,10 @@ class ProjectPanel(QWidget):
             self.tree.hideColumn(column)
         self.tiles.setModel(self.model)
         self.resize_tiles(56)
-        self.drops = ProjectDrops(self)
+        mark = DropMark(self)
+        self.drops, self.selection = ProjectDrops(self, mark), FileSelection(self)
+        self.drops.watch(self.folders)          # и на папку слева можно бросить
+        self.folders.setItemDelegate(MarkingDelegate(self.folders, mark))
         self.drops.files.connect(lambda paths, place: self.files_dropped.emit(paths, str(self._folder_at(*place))))
         self.drops.entities.connect(self.entity_dropped)
         self.ops = FileOps(self)                # копировать, вырезать, вставить, удалить, переложить мышью
@@ -138,11 +144,11 @@ class ProjectPanel(QWidget):
             view.setDefaultDropAction(Qt.DropAction.CopyAction)
             self.drops.watch(view)              # а объект из дерева сцены — сюда: станет префабом
             self.ops.attach(view)
-            view.setItemDelegate(RenameDelegate(view))
+            view.setItemDelegate(RenameDelegate(view, mark))
+            self.selection.attach(view)
             view.itemDelegate().finished.connect(self._named)
             view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             view.customContextMenuRequested.connect(lambda pos, v=view: self._menu(v, pos))
-            view.clicked.connect(lambda index: self.picked.emit(self.model.filePath(index)))
             view.doubleClicked.connect(lambda index, v=view: self._open(v, index))
             self.views.addWidget(view)
 

@@ -13,22 +13,30 @@ class ProjectDrops(QObject):
 
     KINDS = (QEvent.Type.DragEnter, QEvent.Type.DragMove, QEvent.Type.Drop)
 
-    def __init__(self, panel):
+    def __init__(self, panel, mark):
         super().__init__(panel)
-        self.panel = panel
+        self.panel, self.mark = panel, mark         # mark — рамка папки под мышью (drop_mark.py)
 
     def watch(self, view):
         view.viewport().setAcceptDrops(True)
         view.viewport().installEventFilter(self)
 
     def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.DragLeave:
+            self.mark.clear()
+            return False
         if event.type() not in self.KINDS:
             return False
         dropped = event.type() == QEvent.Type.Drop
+        view = watched.parent()
+        if dropped or not (self._is_foreign(event) or self._is_own(event)):
+            self.mark.clear()
+        else:
+            self.mark.show(view, view.indexAt(event.position().toPoint()))
         if self._is_foreign(event):
             self._accept(event)
             if dropped:
-                self.files.emit([u.toLocalFile() for u in event.mimeData().urls()], (watched.parent(), event.position().toPoint()))
+                self.files.emit([u.toLocalFile() for u in event.mimeData().urls()], (view, event.position().toPoint()))
         elif event.mimeData().hasFormat(ENTITY):
             self._accept(event)
             if dropped:
@@ -39,7 +47,7 @@ class ProjectDrops(QObject):
             event.accept()
             if dropped:
                 paths = [u.toLocalFile() for u in event.mimeData().urls()]
-                place = (watched.parent(), event.position().toPoint())
+                place = (view, event.position().toPoint())
                 QTimer.singleShot(0, lambda: self.inside.emit(paths, place))     # когда перетаскивание совсем закончится
         else:
             event.ignore()
