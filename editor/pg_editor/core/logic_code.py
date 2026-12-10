@@ -66,7 +66,16 @@ class LogicGraph:
         if node not in self.traced:
             self.traced.append(node)
         k = self.traced.index(node)                   # писать, только если ещё нет: много потоков, одна строка кэша
-        return f"{pad}if (!PgTrace[{k}]) PgTrace[{k}] = true; // @{node}"      # метка: ошибка C# в этом месте — к узлу (logic_errors)
+        stop = f"if (PgBreak[{k}]) LogicTrace.Stop(PgGraph, \"{node}\"{''.join(', ' + p for p in self._watch(node))});"     # точка остановки (пункт 4)
+        return f"{pad}if (!PgTrace[{k}]) PgTrace[{k}] = true; {stop} // @{node}"      # метка: ошибка C# в этом месте — к узлу (logic_errors)
+
+    def _watch(self, node):
+        """Что показать при остановке на узле: имя входа и его значение — у подключённых и у входов с полем."""
+        pairs = []
+        for port, kind in self.ports(node)[0].items():
+            if kind != "flow" and (self.into(node, port) or port in self.spec(node).get("fields", {})):
+                pairs += [f'"{port}"', f"(object)({self.input(node, port)})"]
+        return pairs
 
     def kind(self, node):
         return self.nodes[node]["type"]

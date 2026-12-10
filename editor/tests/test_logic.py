@@ -4,7 +4,7 @@ import json
 
 from pg_editor.core import logic_files, presets, schema
 from test_engine import built, wait
-from test_play import errors, game, play                         # noqa: F401
+from test_play import errors, game, pause, play                  # noqa: F401
 from test_prefabs import project  # noqa: F401
 from test_tools import place
 from test_logic_code import node, wire
@@ -567,3 +567,42 @@ def test_collapse_selection_into_a_method(project, tmp_path, monkeypatch):      
     win.doc.select("logic", [start_id, first_log])
     page.collapse.emit()
     assert "OnStart" in page.status.text() or "событие" in page.status.text().lower()                   # событие не свернуть
+
+
+@built
+def test_breakpoint_pauses_and_shows_values(game, tmp_path):        # noqa: F811
+    """Её 11.12 (пункт 4): F9 — точка остановки; игра встаёт на узле, у входа — значение; «дальше» — снова на следующем кадре;
+    сняла точку — идёт без остановок. Пересобирать для точек не нужно."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+    win = game
+    page = win.links.logic.page
+    graph = {"u": node("OnUpdate"), "t": node("TotalTime"), "l": node("Log"), "1": wire("u", "Do", "l", "Do"), "2": wire("t", "Value", "l", "Text")}
+    (tmp_path / "Clock.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Clock.pglogic")
+    page.button.click()
+    wait(lambda: "Clock" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    win.doc.select("scene", [pony])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Clock")
+    win.tabs.setCurrentWidget(page)
+    log_id = next(i for i, v in win.doc.data["logic"].items() if v.get("type") == "Log" and v.get("file") == "Clock.pglogic")
+    win.doc.select("logic", [log_id])
+    QTest.keyClick(page.editor.view.viewport(), Qt.Key.Key_F9)
+    item = page.editor.view.items_by_id[log_id]
+    assert item.breakpoint
+    win.play.toggle()                                                          # не play(): та ждёт кадров, а игра встанет сразу
+    wait(lambda: win.play.paused and item.values, 60000)                     # встала на узле
+    first = float(item.values["Text"])
+    assert "Text" in page.status.text()
+    win.play.toggle_pause()                                                    # дальше
+    wait(lambda: win.play.paused and item.values and float(item.values["Text"]) > first, 20000)     # и снова, уже позже
+    QTest.keyClick(page.editor.view.viewport(), Qt.Key.Key_F9)                 # сняла точку
+    assert not item.breakpoint
+    win.play.toggle_pause()
+    pause(1500)
+    assert not win.play.paused                                                 # без точки — не встаёт
+    assert not errors(win), errors(win)
+    win.play.stop()

@@ -1397,5 +1397,6 @@
  "logic.collapse_events": "An event (OnStart, OnUpdate…) cannot go into a method — select what follows it",
  "logic.collapse_entries": "Several white wires enter the selection at different places — a method starts at one",
  "logic.collapse_exits": "Several white wires leave the selection — a call has one Then",
- "logic.collapse_values_out": "A value from the selection is used outside — cannot collapse (return it with Return yourself)"
+ "logic.collapse_values_out": "A value from the selection is used outside — cannot collapse (return it with Return yourself)",
+ "logic.stopped": "Stopped at {} — {}. Continue with the pause button, one frame with Step; F9 toggles the breakpoint"
 }

@@ -33,6 +33,7 @@ class NodeItem(QGraphicsItem):
         self.height, self.picture, self.title = self.plain, None, self.kind
         self.glow = 0.0             # «сработал» во время игры: 1 — только что, гаснет (panels/graph/flash.py)
         self.problem = ""           # ошибка сборки C# на этом узле (app/logic_problems.py)
+        self.breakpoint, self.values = False, {}        # точка остановки и значения входов при остановке (app/logic_debugger.py)
         flags = QGraphicsItem.GraphicsItemFlag
         self.setFlags(flags.ItemIsMovable | flags.ItemIsSelectable | flags.ItemSendsGeometryChanges)
 
@@ -78,6 +79,15 @@ class NodeItem(QGraphicsItem):
     def port_point(self, name, is_input):
         return next(self.mapToScene(p[3]) for p in self.ports() if p[0] == name and p[2] == is_input)
 
+    def show_break(self, on):
+        self.breakpoint = on
+        self.update()
+
+    def show_values(self, values):
+        """Остановились на узле: что пришло во входы — подписью у кружков."""
+        self.values = dict(values)
+        self.update()
+
     def show_problem(self, text):
         """Ошибка сборки на узле: красная рамка и текст в подсказке; пусто — убрать."""
         self.problem = text
@@ -116,7 +126,19 @@ class NodeItem(QGraphicsItem):
             p.setRenderHint(p.RenderHint.SmoothPixmapTransform)
             p.fillRect(place, qt.theme_color("crust"))
             p.drawImage(place, self.picture)
+        self._debug(p)
 
+    def _debug(self, p):
+        """Красная точка остановки слева сверху и значения входов справа от их имён."""
+        if self.breakpoint:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(qt.theme_color("red"))
+            p.drawEllipse(QPointF(-2, -2), 7, 7)
+        if self.values:
+            p.setPen(qt.theme_color("yellow"))
+            for name, _kind, is_input, at in self.ports():
+                if is_input and name in self.values:
+                    p.drawText(QRectF(at.x() + 70, at.y() - 10, WIDTH - 76, 20), Qt.AlignmentFlag.AlignVCenter, f"= {self.values[name]}")
     def itemChange(self, change, value):
         if change == QGraphicsItem.GraphicsItemChange.ItemPositionHasChanged:
             self.view.refresh_links(self.item_id)

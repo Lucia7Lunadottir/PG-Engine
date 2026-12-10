@@ -12,6 +12,8 @@ from .node_search import NodeSearch, fitting
 from .previews import PreviewButton, Previews
 
 class GraphView(SectionView):
+    break_wanted = pyqtSignal(list)     # F9 на выделенных узлах: точка остановки (app/logic_debugger.py)
+
     def __init__(self, doc, section):
         super().__init__(doc, section)
         self.wire, self.wire_from, self.file = None, None, ""      # file — какой файл показан; пусто — граф внутри сцены
@@ -79,6 +81,9 @@ class GraphView(SectionView):
         self.node_menu(e.globalPos(), self.mapToScene(e.pos()))
 
     def keyPressEvent(self, e):
+        if e.key() == Qt.Key.Key_F9 and self.section == "logic":
+            self.break_wanted.emit([i.item_id for i in self.scene().selectedItems() if isinstance(i, NodeItem)])
+            return
         if e.key() == Qt.Key.Key_C and "Comment" in schema.GRAPHS[self.section] and self.scene().selectedItems():
             self.frame_selection()
             return

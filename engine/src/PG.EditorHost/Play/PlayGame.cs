@@ -206,6 +206,11 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         clock.Restart();
         sceneView = preview && EditorView.Wants(request);
         float camera = delta;           // в предпросмотре мир стоит, а камера плавно доезжает
+        if (LogicTrace.StopAsked)                       // «Логика» дошла до точки остановки — пауза, как по кнопке
+        {
+            LogicTrace.StopAsked = false;
+            paused = true;
+        }
         if (paused || preview) delta = oneStep ? PausedStep : 0f;
         if (paused && !preview) camera = delta;
         bool splashing = Splashing(wall);

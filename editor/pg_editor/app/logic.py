@@ -14,6 +14,7 @@ from ..panels.graph.flash import GraphFlash
 from ..panels.logic.page import LogicPage
 from ..panels.project.file_ops import free_path
 from .graphs import GraphActions
+from .logic_debugger import LogicDebugger
 from .logic_problems import LogicProblems
 
 
@@ -63,6 +64,7 @@ class LogicLink(QObject):
         console_lines.traced.append(self._traced)
         self.destroyed.connect(lambda: self._traced in console_lines.traced and console_lines.traced.remove(self._traced))
         self.problems = LogicProblems(window, self.actions, self.page.editor)
+        self.debugger = LogicDebugger(window, self.actions, self.page)
         self.names = logic_rename.names(window.doc.data["logic"])
         window.doc.changed.connect(self._renamed)
         self.page.editor.opened.connect(lambda _key: setattr(self, "names", logic_rename.names(window.doc.data["logic"])))   # граф кладётся в документ без сигнала правки

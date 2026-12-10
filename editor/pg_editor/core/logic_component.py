@@ -148,7 +148,9 @@ class ComponentWriter:
         """Текст файла .cs. Тело — сначала: какие узлы отмечать, становится известно, когда оно собрано."""
         body = [*self.start(), *self.update(), *self.contacts(), *self.methods()]
         nodes = ", ".join(f'"{n}"' for n in self.graph.traced)
-        trace = [f'    private static readonly bool[] PgTrace = LogicTrace.Register("{source or self.name}", [{nodes}]);'] if nodes else []
+        trace = [f'    private const string PgGraph = "{source or self.name}";',
+                 f"    private static readonly bool[] PgTrace = LogicTrace.Register(PgGraph, [{nodes}]);",
+                 f"    private static readonly bool[] PgBreak = LogicTrace.Breaks(PgGraph, [{nodes}]);"] if nodes else []
         return "\n".join([
             f"// Собрано из графа «Логика» {source} — правь граф, а не этот файл: он пишется заново при сохранении.",
             "using System;",

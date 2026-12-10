@@ -23,8 +23,22 @@ public sealed partial class PlayGame
         to.On("sound", m => UseSound(new ComponentReader(m)));
         to.On("input", Hear);
         to.On("watch_input", m => input.Watch(new ComponentReader(m).Bool("on", true)));
-        to.On("pause", m => paused = new ComponentReader(m).Bool("on", true));
-        to.On("step", _ => oneStep = true);
+        to.On("pause", m =>
+        {
+            paused = new ComponentReader(m).Bool("on", true);
+            if (!paused) LogicTrace.Resume();               // пошли дальше — точки остановки снова ловят
+        });
+        to.On("step", _ =>
+        {
+            oneStep = true;
+            LogicTrace.Resume();
+        });
+        to.On("logic_breaks", m =>                          // точки остановки «Логики»: граф → узлы
+        {
+            var r = new ComponentReader(m);
+            if (r.Json("nodes") is { ValueKind: System.Text.Json.JsonValueKind.Array } list)
+                LogicTrace.SetBreaks(r.Text("graph", ""), list.EnumerateArray().Select(n => n.GetString() ?? ""));
+        });
         to.On("solo", m => Solo(new ComponentReader(m).Text("id", "")));
         to.On("watch", m => watched = new ComponentReader(m).Text("id", ""));
         to.On("controllers", _ => UpdateAnimators());

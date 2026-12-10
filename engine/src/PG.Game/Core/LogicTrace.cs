@@ -40,4 +40,71 @@ public static class LogicTrace
             }
         }
     }
+
+    // --- точки остановки (её 11.12, «Логика» до production, пункт 4) ----------------------------------------------------
+    public const string StopMark = "[LogicStop] ";
+    private static readonly Dictionary<string, HashSet<string>> wanted = [];
+    private static readonly List<(string Graph, string[] Nodes, bool[] Breaks)> breaks = [];
+    private static int stopping;
+
+    /// <summary>Игра просит паузу: дошли до точки остановки. Движок ставит паузу в начале следующего кадра.</summary>
+    public static volatile bool StopAsked;
+
+    /// <summary>Галочки «здесь остановиться» по узлу графа: generated code проверяет <c>PgBreak[k]</c>. Ставит редактор (SetBreaks).</summary>
+    public static bool[] Breaks(string graph, string[] nodes)
+    {
+        var on = new bool[nodes.Length];
+        lock (breaks)
+        {
+            if (wanted.TryGetValue(graph, out var set))
+                for (int i = 0; i < nodes.Length; i++) on[i] = set.Contains(nodes[i]);
+            breaks.Add((graph, nodes, on));
+        }
+        return on;
+    }
+
+    /// <summary>Редактор: в графе graph останавливаться на этих узлах (остальные — нет). Пересобирать не нужно.</summary>
+    public static void SetBreaks(string graph, IEnumerable<string> nodes)
+    {
+        lock (breaks)
+        {
+            var set = wanted[graph] = [.. nodes];
+            foreach (var (g, names, on) in breaks)
+                if (g == graph)
+                    for (int i = 0; i < names.Length; i++) on[i] = set.Contains(names[i]);
+        }
+    }
+
+    /// <summary>
+    /// Дошли до узла с точкой остановки: сказать редактору, где и какие значения пришли во входы, и попросить паузу.
+    /// pairs — имя входа, значение, имя, значение… За кадр — одна остановка (у тысячи объектов — первая), до Resume.
+    /// </summary>
+    public static void Stop(string graph, string node, params object?[] pairs)
+    {
+        if (Interlocked.Exchange(ref stopping, 1) == 1) return;
+        var values = new List<string>();
+        for (int i = 0; i + 1 < pairs.Length; i += 2) values.Add($"{pairs[i]}={Show(pairs[i + 1])}".Replace(";", ",").Replace("|", "/"));
+        Console.WriteLine(StopMark + graph + "|" + node + "|" + string.Join(";", values));
+        StopAsked = true;
+    }
+
+    /// <summary>
+    /// Игра пошла дальше (сняли паузу, шаг кадра): можно останавливаться снова. Просьба о паузе, которую движок ещё
+    /// не исполнил, тоже снимается: иначе «дальше», нажатое раньше следующего кадра, тут же снова ставило бы паузу.
+    /// </summary>
+    public static void Resume()
+    {
+        StopAsked = false;
+        stopping = 0;
+    }
+
+    private static string Show(object? value) => value switch
+    {
+        null => "—",
+        ObjectLink link => link.Exists ? link.Name : "—",
+        float f => f.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
+        System.Numerics.Vector3 v => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"({v.X:0.##}, {v.Y:0.##}, {v.Z:0.##})"),
+        IFormattable f => f.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+        _ => value.ToString() ?? "",
+    };
 }
