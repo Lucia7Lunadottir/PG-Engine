@@ -71,7 +71,8 @@ SETTINGS = {page: _fields(raw) for page, raw in _load("settings.json").items()} 
 COMPONENT_PRESETS = _load("component_presets.json")      # готовые наборы значений: кнопки в «Свойствах»
 COMPONENT_NEEDS = _load("component_needs.json")          # что добавляется вместе с компонентом
 COMPONENTS = {name: _fields(raw) for name, raw in _load("components.json").items()}
-GRAPHS = {"shader": _nodes("shader_nodes.json"), "vfx": _nodes("vfx_nodes.json")}
+LOGIC_SPECS = _load("logic_nodes.json")                 # «Логика» (Blueprint): ещё и шаблоны кода узлов (core/logic_code.py)
+GRAPHS = {"shader": _nodes("shader_nodes.json"), "vfx": _nodes("vfx_nodes.json"), "logic": _nodes("logic_nodes.json")}
 
 
 def label(name):
@@ -96,7 +97,9 @@ def defaults(fields):
 
 def compatible(source, target):
     """Число можно подключить к вектору, «any» подстраивается; остальные типы должны совпадать."""
-    return source == target or ("any" in (source, target) and not {source, target} & {"texture", "particles"}) or (source == "float" and target in ("vec2", "vec3", "vec4"))
+    if "flow" in (source, target):                      # порядок действий (белый провод «Логики») — только к такому же
+        return source == target
+    return source == target or ("any" in (source, target) and not {source, target} & {"texture", "particles"}) or (source == "float" and target in ("vec2", "vec3", "vec4", "vector3"))
 
 
 def valid(value, field):
