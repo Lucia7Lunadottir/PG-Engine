@@ -155,6 +155,30 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
 
     public int[] Parents() => [.. Fine.Select(p => Fine.Count + p.Parent)];
 
+    /// <summary>
+    /// count точек на кластер для ламп, разнесённых по нему как можно дальше друг от друга (самая дальняя от уже выбранных).
+    /// Раньше брались куски по порядку их нарезки — точки стояли кучкой, и край круга прожектора делал кластер то светлым,
+    /// то тёмным целиком: отражённый свет ложился пятнами (её 10.12: «шум в SpotLight остался»).
+    /// </summary>
+    public Vector3[] Spread(Vector3[] normals, float skin, int count)
+    {
+        var result = new Vector3[Fine.Count * count];
+        for (int c = 0; c < Fine.Count; c++)
+        {
+            var pieces = Fine[c].Pieces;
+            var near = new float[pieces.Count];
+            Array.Fill(near, float.MaxValue);
+            int pick = 0;
+            for (int s = 0; s < count; s++)
+            {
+                result[c * count + s] = pieces[pick] + normals[c] * skin;
+                for (int i = 0; i < pieces.Count; i++) near[i] = MathF.Min(near[i], Vector3.DistanceSquared(pieces[i], pieces[pick]));
+                pick = Array.IndexOf(near, near.Max());
+            }
+        }
+        return result;
+    }
+
     /// <summary>По ClusterScene.Samples точек на кластер, разнесённых по нему: прожектор задевает кластер краем — свет посчитан честнее.</summary>
     public Vector3[] Points(Vector3[] normals, float skin)
     {

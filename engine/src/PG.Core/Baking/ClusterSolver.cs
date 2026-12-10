@@ -22,8 +22,8 @@ public sealed class ClusterSolver(ClusterScene scene, ClusterLinks links)
         Parallel.For(0, scene.Fine, new ParallelOptions { CancellationToken = stop }, c =>
         {
             var sum = Vector3.Zero;
-            for (int p = 0; p < ClusterScene.Samples; p++) sum += LampShine.Direct(scene.Tree, lamps, scene.Points[c * ClusterScene.Samples + p], scene.Normals[c]);
-            direct[c] = sum / ClusterScene.Samples;
+            for (int p = 0; p < ClusterScene.LightSamples; p++) sum += LampShine.Direct(scene.Tree, lamps, scene.LightPoints[c * ClusterScene.LightSamples + p], scene.Normals[c]);
+            direct[c] = sum / ClusterScene.LightSamples;
         });
         Array.Clear(light, 0, scene.SkyTop);           // каждый раз с нуля: свет зависит только от нынешних ламп, без хвоста прежних
         (light[scene.SkyTop], light[scene.SkyTop + 1], light[scene.SkyTop + 2]) = (top, horizon, ground);

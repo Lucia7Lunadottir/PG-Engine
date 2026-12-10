@@ -10,7 +10,8 @@ namespace PG.Core.Baking;
 /// </summary>
 public sealed class ClusterScene
 {
-    public const int Samples = 4;                   // сколько точек кластера освещают лампы: прожектор задевает его краем
+    public const int Samples = 4;                   // из скольких точек кластера смотрят лучи таблицы
+    public const int LightSamples = 12;             // сколько точек кластера освещают лампы: прожектор задевает его краем
     private const int Coarser = 4, Reach = 2;     // Reach — на сколько слоёв (Builder.Slab) поперёк поверхности искать её кусок
     private const float Skin = 2e-3f;
 
@@ -29,6 +30,7 @@ public sealed class ClusterScene
     public float[] Area { get; }
     public int[] Parent { get; }
     public Vector3[] Points { get; }               // по Samples точек на мелкий кластер, чуть над поверхностью
+    public Vector3[] LightPoints { get; }          // по LightSamples точек, разнесённых по кластеру: их освещают лампы
 
     private readonly Dictionary<(int, int, int, int), int[]> keys;
     private readonly Vector3[] seeds;              // первый кусок каждого мелкого кластера: из него проверяем, тот ли это кластер
@@ -40,6 +42,7 @@ public sealed class ClusterScene
         seeds = [.. made.Fine.Select(p => p.Pieces[0])];
         Normals = made.Normals();
         (Albedo, Glow, Area, Parent, Points) = (made.Albedo(), made.Glow(), made.Areas(), made.Parents(), made.Points(Normals, Skin));
+        LightPoints = made.Spread(Normals, Skin, LightSamples);
     }
 
     /// <summary>Кластер, куда попал луч: по месту попадания и стороне треугольника; −1 — вне области.</summary>
