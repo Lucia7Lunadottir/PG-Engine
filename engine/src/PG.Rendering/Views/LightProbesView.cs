@@ -25,7 +25,7 @@ public sealed class LightProbesView(ProbeLight light, LiveLight live, AssetLibra
     {
         var mark = new LightProbesMark();
         entity.Add(mark);
-        if (c.Text("Mode", "Baked") is "Plasma" or "Realtime")          // Realtime — так Plasma звалась раньше
+        if (c.Text("Mode", "Baked") is "Plasma" or "Realtime" or "Clusters")          // Realtime — так Plasma звалась раньше
         {
             (shown, Realtime, Changed) = (mark, (entity, c), true);
             return;

@@ -27,6 +27,7 @@ public sealed class ProbeLight(GraphicsDevice device)
     private Vector4 volume, albedo;
     private Buffer? buffer;
     private bool headChanged;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(Cascade[] Plan, int Layer, Vector4[] Rows)> written = new();
 
     /// <summary>Без отражённого света шейдер берёт обычный свет неба.</summary>
     public Buffer Buffer => buffer ??= Make();
@@ -79,9 +80,22 @@ public sealed class ProbeLight(GraphicsDevice device)
         (fog, fogStart, volume, albedo, headChanged) = (next, start, rays, paint, true);
     }
 
+    /// <summary>
+    /// Точки слоя layer, посчитанные процессором (свет по кластерам): по RowsPerProbe строк на точку, в порядке памяти слоя.
+    /// plan — для каких слоёв считали: слои с тех пор переехали — строки уже не к месту, их не пишем.
+    /// </summary>
+    public void Write(Cascade[] plan, int layer, Vector4[] rows) => written.Enqueue((plan, layer, rows));
+
     /// <summary>Перед кадром: отправить видеокарте перемены. Сами точки при этом остаются.</summary>
     public void Upload(CommandList commands)
     {
+        while (written.TryDequeue(out var job))
+        {
+            if (!job.Plan.SequenceEqual(layers) || job.Layer >= layers.Length) continue;
+            var into = Buffer;          // ещё нет — заводим сейчас: иначе первый свет пропал бы
+            into.SetData(commands, (ReadOnlySpan<Vector4>)job.Rows, RowOf(job.Layer) * System.Runtime.CompilerServices.Unsafe.SizeOf<Vector4>());
+            commands.ResourceBarrierTransition(into, BarrierLayout.ShaderResource);
+        }
         if (headChanged && buffer is not null)
         {
             var head = new Vector4[Head];

@@ -35,6 +35,8 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
 
     private void Piece(int t, Vector3 a, Vector3 b, Vector3 c, Vector3 normal, int side, Vector3 low, Vector3 high, int depth)
     {
+        var (min, max) = (Vector3.Min(a, Vector3.Min(b, c)), Vector3.Max(a, Vector3.Max(b, c)));
+        if (max.X < low.X || max.Y < low.Y || max.Z < low.Z || min.X > high.X || min.Y > high.Y || min.Z > high.Z) return;     // кусок вне области — дальше не дробим
         float longest = MathF.Max((b - a).LengthSquared(), MathF.Max((c - b).LengthSquared(), (a - c).LengthSquared()));
         if (longest > fine * fine && depth < Deepest)
         {

@@ -79,6 +79,12 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         var plan = Cascades.Plan(low, size, Math.Max(.1f, box.Settings.Float("Step", 1)) * Quality.Now.PlasmaCoarse, eye);
         probes.ShowLive(plan, Math.Max(0, box.Settings.Float("Power", 1)));
         bool edited = changed is not null && now - changed >= Calm;
+        if (box.Settings.Text("Mode", "") == "Clusters")
+        {
+            FollowClusters(alive, edited, plan, eye);
+            return;
+        }
+        clusters.Stop();
         bool moved = scene is not null && !Covers(cubes, plan);
         if ((edited || moved) && Interlocked.Exchange(ref building, 1) == 0)
         {
@@ -89,6 +95,20 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         if (!alive && (changed is not null || building == 1 || !finished.IsEmpty || live.Unsettled)) messages.Send(new { type = "again", soon = true });
     }
 
+    /// <summary>Режим «Clusters»: свет по кластерам (ClusterLight), лучи Plasma спят.</summary>
+    private void FollowClusters(bool alive, bool edited, Cascade[] plan, System.Numerics.Vector3 eye)
+    {
+        live.Stop();
+        if (edited || scene is null)
+        {
+            scene = baker.Collect();
+            changed = null;
+        }
+        clusters.Follow(scene, edited, plan, lamps, eye);
+        if (!alive && (changed is not null || clusters.Busy)) messages.Send(new { type = "again", soon = true });
+    }
+
+    private readonly ClusterLight clusters = new(probes);
     private BakeScene? scene;                               // сцена на момент последней правки: камера едет, а она та же
     private Cascade[] cubes = [];                           // для каких слоёв разложены кубики
     private ColorCells[] cells = [];
