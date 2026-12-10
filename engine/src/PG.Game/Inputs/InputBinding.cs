@@ -7,7 +7,6 @@ namespace PG;
 /// <summary>Откуда берётся действие. Новый способ = новый класс + строка в <see cref="Read(JsonElement, Func{string, string})"/>.</summary>
 public abstract class InputBinding
 {
-    private const float PressPoint = .5f;
 
     private string modifier = "", second = "";
     private Vector2 scale = Vector2.One;
@@ -30,7 +29,7 @@ public abstract class InputBinding
         return normalize && v.LengthSquared() > 1e-8f ? Vector2.Normalize(v) : v;
     }
 
-    private static bool? Held(InputSnapshot now, string control) => control.Length == 0 ? null : now.Value(control) >= PressPoint;
+    private static bool? Held(InputSnapshot now, string control) => control.Length == 0 ? null : now.Value(control) >= InputDefaults.Now.PressPoint;
 
     /// <summary>Не кнопка, а движение: стик или мышь.</summary>
     internal static bool IsMove(string path) => Moves.Contains(path) || path.StartsWith("Joy/Axis", StringComparison.Ordinal);
@@ -50,7 +49,7 @@ public abstract class InputBinding
         string Path(string key) => rename(c.Text(key, ""));
         InputBinding? binding = c.Text("kind", "") switch
         {
-            "control" => new ControlBinding(Path("path"), c.Float("deadzone", .15f), json.TryGetProperty("deadzone", out _)),
+            "control" => new ControlBinding(Path("path"), json.TryGetProperty("deadzone", out _) ? c.Float("deadzone", .15f) : null),
             "keys" => new KeysBinding(Path("up"), Path("down"), Path("left"), Path("right")),
             _ => null,
         };
@@ -64,10 +63,13 @@ public abstract class InputBinding
 }
 
 /// <summary>Одна кнопка, курок, стик или мышь.</summary>
-public sealed class ControlBinding(string path, float deadzone, bool own = false) : InputBinding
+public sealed class ControlBinding(string path, float? deadzone = null) : InputBinding
 {
-    // у мыши мёртвой зоны нет: маленькое движение — тоже движение; own — зону поставили сами (обработка «Мёртвая зона»)
-    private readonly float zone = own || path.StartsWith("Pad/", StringComparison.Ordinal) || path.StartsWith("Joy/", StringComparison.Ordinal) ? Math.Clamp(deadzone, 0f, .95f) : 0f;
+    private readonly bool device = path.StartsWith("Pad/", StringComparison.Ordinal) || path.StartsWith("Joy/", StringComparison.Ordinal);
+
+    // у мыши мёртвой зоны нет: маленькое движение — тоже движение. Своя зона (обработка «Мёртвая зона») — у любого,
+    // иначе у стиков и джойстиков общая из «Настроек проекта»
+    private float zone => Math.Clamp(deadzone ?? (device ? InputDefaults.Now.Deadzone : 0f), 0f, .95f);
 
     public override IReadOnlyList<string> Paths { get; } = path.Length > 0 ? [path] : [];
 

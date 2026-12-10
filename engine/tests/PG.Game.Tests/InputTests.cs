@@ -190,6 +190,29 @@ public class InputTests
         Assert.Equal(new Vector2(2, -1), b.Vector("Look"));          // ×3 и в пределах от −1 до 2
     }
 
+    /// <summary>«Настройки проекта» → «Управление: настройки»: общая мёртвая зона стиков и порог нажатия.</summary>
+    [Fact]
+    public void ProjectDefaultsApply()
+    {
+        try
+        {
+            InputDefaults.Now = InputDefaults.Read(new PG.Core.ComponentReader(JsonDocument.Parse("""{"DefaultDeadzone":0.5,"PressPoint":0.9}""").RootElement));
+            var a = Actions("""[{"name":"Move","bindings":[{"kind":"control","path":"Pad/LeftStick"}]},{"name":"Fire","bindings":[{"kind":"control","path":"Pad/RightTrigger"}]}]""");
+            a.Now.Set("Pad/LeftStick", new Vector2(.4f, 0));
+            a.Now.Set("Pad/RightTrigger", .8f);
+            a.Update(.016f);
+            Assert.Equal(Vector2.Zero, a.Vector("Move"));             // 0.4 — внутри зоны 0.5
+            Assert.False(a.Button("Fire").Held);                       // 0.8 — ещё не нажато при пороге 0.9
+            InputDefaults.Now = new();
+            a.Update(.016f);
+            Assert.True(a.Vector("Move").X > 0 && a.Button("Fire").Held);
+        }
+        finally
+        {
+            InputDefaults.Now = new();
+        }
+    }
+
     private const string TwoMaps = """
         [{"name":"Use","map":"Game","bindings":[{"kind":"control","path":"Key/E"}]},
          {"name":"Look","map":"Game","bindings":[{"kind":"control","path":"Mouse/Delta"}]},

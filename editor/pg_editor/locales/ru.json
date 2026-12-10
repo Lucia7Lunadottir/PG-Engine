@@ -1100,5 +1100,13 @@
  "input.composite_part": "Часть",
  "input.path": "Путь",
  "input.action_properties": "Свойства действия",
- "input.binding_properties": "Свойства назначения"
+ "input.binding_properties": "Свойства назначения",
+ "settings.Input": "Управление: настройки",
+ "settings.Input_hint": "Общие числа для всех действий. У назначения и действия можно поставить своё — тогда берётся оно.",
+ "settings.Input_words": "input deadzone press point tap hold мёртвая зона курок жест",
+ "field.DefaultDeadzone": "Мёртвая зона стиков",
+ "field.PressPoint": "Порог нажатия",
+ "field.HoldTime": "Держать, с",
+ "field.TapTime": "Короткое нажатие, с",
+ "field.MultiTapDelay": "Между нажатиями, с"
 }

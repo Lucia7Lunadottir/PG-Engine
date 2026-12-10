@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from ...core import schema
 
-PROJECT, SCENE, LINK = "project", "scene", "link"
+PROJECT, SCENE, LINK, EMBED = "project", "scene", "link", "embed"      # embed — окно целиком прямо на странице
 
 
 @dataclass(frozen=True)
@@ -18,12 +18,13 @@ class Page:
 
     @property
     def fields(self):
-        return {PROJECT: schema.SETTINGS, SCENE: schema.COMPONENTS, LINK: {}}[self.kind].get(self.name, ())
+        return {PROJECT: schema.SETTINGS, SCENE: schema.COMPONENTS, LINK: {}, EMBED: {}}[self.kind].get(self.name, ())
 
 
 # заголовок -> страницы под ним
 GROUPS = {
-    "settings.group_project": (Page(PROJECT, "Game"), Page(PROJECT, "Splash"), Page(PROJECT, "Quality"), Page(LINK, "build"), Page(LINK, "input"), Page(LINK, "layers")),
+    "settings.group_project": (Page(PROJECT, "Game"), Page(PROJECT, "Splash"), Page(PROJECT, "Quality"), Page(LINK, "build"),
+                               Page(EMBED, "input"), Page(PROJECT, "Input"), Page(EMBED, "layers")),
     "settings.group_scene": (Page(SCENE, "PostProcessing", "post"), Page(SCENE, "Sky", "sky"), Page(SCENE, "LightProbes", "light_probes"),
                              Page(SCENE, "VolumetricFog", "fog")),
     "settings.group_tools": (Page(LINK, "ui"), Page(LINK, "shader"), Page(LINK, "animator"), Page(LINK, "profiler"), Page(LINK, "mixer")),

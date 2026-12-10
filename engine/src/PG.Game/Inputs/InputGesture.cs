@@ -10,9 +10,9 @@ internal abstract class InputGesture
         float Time(float usual) => Math.Max(.01f, c.Float("time", usual));
         return c.Text("interaction", "") switch
         {
-            "Hold" => new HoldGesture(Time(.4f)),
-            "Tap" => new TapGesture(Time(.2f)),
-            "MultiTap" => new MultiTapGesture(Time(.3f), (int)Math.Clamp(c.Float("count", 2), 2, 10)),
+            "Hold" => new HoldGesture(Time(InputDefaults.Now.HoldTime)),
+            "Tap" => new TapGesture(Time(InputDefaults.Now.TapTime)),
+            "MultiTap" => new MultiTapGesture(Time(InputDefaults.Now.MultiTapDelay), (int)Math.Clamp(c.Float("count", 2), 2, 10)),
             _ => new PressGesture(),
         };
     }

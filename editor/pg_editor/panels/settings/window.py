@@ -6,7 +6,7 @@ from ...core import component_ops, presets, project_settings, schema
 from ...kit import call, tr
 from ...widgets.field_menu import FieldMenu
 from ...widgets.fields import EDITORS
-from .pages import GROUPS, LINK, PROJECT, matching_fields, words
+from .pages import EMBED, GROUPS, LINK, PROJECT, matching_fields, words
 
 PAGE = Qt.ItemDataRole.UserRole
 
@@ -19,6 +19,7 @@ class SettingsWindow(QDialog):
         super().__init__(parent)
         self.doc, self.project, self.values = doc, project, project_settings.load(project)
         self.page, self.editors = None, {}
+        self.makers = {}                # имя страницы EMBED -> что на ней показать (окно целиком); дают снаружи
         call(self.setWindowTitle, tr("settings.title"))
         self.resize(860, 560)
         self.search, self.list, self.body = QLineEdit(), QTreeWidget(), QScrollArea()
@@ -97,7 +98,9 @@ class SettingsWindow(QDialog):
         column.setSpacing(12)
         self._text(column, self.page.title, "cardTitle")
         self._text(column, f"{self.page.title}_hint", "hint")
-        if self.page.kind == LINK:
+        if self.page.kind == EMBED and self.page.name in self.makers:
+            column.addWidget(self.makers[self.page.name](), 1)      # само окно, а не кнопка «Открыть» (её просьба 10.12)
+        elif self.page.kind in (LINK, EMBED):
             self._button(column, "settings.open", lambda: self.link.emit(self.page.name))
         elif self.page.kind != PROJECT and self._item() is None:
             self._text(column, "settings.absent", "hint")
@@ -105,7 +108,8 @@ class SettingsWindow(QDialog):
         else:
             column.addLayout(self._fields())
             self._show()
-        column.addStretch()
+        if self.page.kind != EMBED:
+            column.addStretch()
         old = self.body.takeWidget()
         self.body.setWidget(inside)
         if old:
@@ -170,7 +174,7 @@ class SettingsWindow(QDialog):
         presets.create(self.doc, self.page.preset)
 
     def _doc_changed(self, section, _ids):
-        if section != "scene" or not self.page or self.page.kind in (PROJECT, LINK):
+        if section != "scene" or not self.page or self.page.kind in (PROJECT, LINK, EMBED):
             return
         # объект появился или исчез — страница другая; иначе только обновить числа
         if bool(self.editors) == (self._item() is not None):

@@ -1100,5 +1100,13 @@
  "input.composite_part": "Composite Part",
  "input.path": "Path",
  "input.action_properties": "Action Properties",
- "input.binding_properties": "Binding Properties"
+ "input.binding_properties": "Binding Properties",
+ "settings.Input": "Input settings",
+ "settings.Input_hint": "Shared numbers for every action. A binding or an action can set its own, and then that one is used.",
+ "settings.Input_words": "input deadzone press point tap hold",
+ "field.DefaultDeadzone": "Default Deadzone",
+ "field.PressPoint": "Default Button Press Point",
+ "field.HoldTime": "Default Hold Time",
+ "field.TapTime": "Default Tap Time",
+ "field.MultiTapDelay": "Multi Tap Delay Time"
 }

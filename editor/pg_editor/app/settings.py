@@ -2,7 +2,9 @@
 from PyQt6.QtCore import QObject, Qt
 
 from ..core import project_settings
+from ..panels.input.panel import InputEditor
 from ..panels.settings import SettingsWindow
+from .layers_window import LayersWindow
 
 
 class SettingsActions(QObject):
@@ -22,12 +24,27 @@ class SettingsActions(QObject):
             self.shown.point_at = self.window.references.point_at
             self.shown.changed.connect(self._changed)
             self.shown.link.connect(self._go)
+            self.shown.makers = {"input": self._input, "layers": self._layers}
             self.shown.destroyed.connect(lambda: setattr(self, "shown", None))
         self.shown.show()
         self.shown.raise_()
         if page:
             self.shown.choose(page)
         return self.shown
+
+    # --- окна прямо на страницах «Настроек» (её просьба 10.12: показывать, а не кнопку «Открыть») ---------------
+    def _input(self):
+        """Та же «Управление», что во вкладке: обе правят один документ. Геймпад слышен и здесь — для «Слушать»."""
+        editor, watch = InputEditor(self.window.doc), self.window.controls.watch
+        watch.changed.connect(editor.show_gamepads)
+        editor.shown.connect(lambda on: watch.start() if on else watch.stop())
+        return editor
+
+    def _layers(self):
+        layers = LayersWindow(self.window.workspace.project)
+        layers.setWindowFlags(Qt.WindowType.Widget)          # не отдельное окно, а часть страницы
+        layers.changed.connect(self.window.inspector.refresh)
+        return layers
 
     def _changed(self, values):
         try:

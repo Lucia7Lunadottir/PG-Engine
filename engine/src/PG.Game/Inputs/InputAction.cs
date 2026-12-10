@@ -5,7 +5,6 @@ namespace PG;
 /// <summary>Одно действие: чем вызывается и что с ним сейчас.</summary>
 internal sealed class InputAction(string map, InputGesture gesture, List<InputBinding> bindings)
 {
-    private const float PressPoint = .5f;       // с какой силы нажатый курок считается кнопкой
 
     private readonly bool hasButton = bindings.Any(b => b.IsButton);
     private bool waitRelease;                   // набор включили, пока кнопку держат: сначала отпусти
@@ -27,10 +26,10 @@ internal sealed class InputAction(string map, InputGesture gesture, List<InputBi
             if (v.LengthSquared() > best.LengthSquared()) best = v;     // сильнее всего нажатое устройство главнее
         }
         // движение мыши и лёгкий наклон стика отпускать не надо
-        waitRelease = best.Length() >= PressPoint && hasButton && (waitRelease || !on);
+        waitRelease = best.Length() >= InputDefaults.Now.PressPoint && hasButton && (waitRelease || !on);
         Value = on && !waitRelease ? best : Vector2.Zero;
 
-        bool held = Value.Length() >= PressPoint, before = Button.Held;
+        bool held = Value.Length() >= InputDefaults.Now.PressPoint, before = Button.Held;
         float time = before ? Button.Time + delta : 0f;
         var b = new ButtonControl { Held = held, Pressed = held && !before, Released = !held && before, Time = held ? time : 0f };
         gesture.Step(ref b, time, delta);

@@ -70,6 +70,25 @@ def test_links_lead_somewhere(opened, name, monkeypatch):
     assert seen or win.tabs.currentWidget() is not before or name == "profiler"
 
 
+def test_input_and_layers_are_shown_on_their_pages(opened):
+    """Её 10.12: страницы в «Настройках» не должны прятать окно за кнопкой «Открыть»."""
+    from PyQt6.QtWidgets import QPushButton
+    from pg_editor.app.layers_window import LayersWindow
+    from pg_editor.panels.input.panel import InputEditor
+    win, window = opened
+    for name, kind in (("input", InputEditor), ("layers", LayersWindow)):
+        window.choose(name)
+        inside = window.body.widget()
+        assert inside.findChildren(kind) and not [b for b in inside.findChildren(QPushButton) if b.text() == "Открыть"]
+    window.choose("input")
+    editor = window.body.widget().findChildren(InputEditor)[0]
+    editor.add()                                                 # правка на странице — та же, что во вкладке
+    assert editor.current in win.doc.data["input"] and win.input_editor.tree.topLevelItemCount() == editor.tree.topLevelItemCount()
+    window.choose("Input")
+    window.editors["PressPoint"].edited.emit(.7)
+    assert project_settings.load(win.workspace.project)["Input"]["PressPoint"] == .7
+
+
 def test_project_settings_are_saved(opened):
     win, window = opened
     window.choose("Quality")
