@@ -67,7 +67,9 @@ Surface
     float3 bottom = SceneColor(Normal.xy * Refraction * saturate(depth));
     float3 body = lerp(Deep, Shallow, clear);
     float foam = saturate(1 - depth / max(FoamWidth, 0.01));
-    foam *= step(0.45, Noise(p * 2.5 + float2(t * 0.3, 0)) + foam * 0.5);
+    // пятна пены: два слоя шума и мягкий край — резкий порог (step) на шуме даёт квадраты
+    float spots = Noise(p * 1.3 + float2(t * 0.2, 0)) * 0.6 + Noise(p * 3.1 - float2(0, t * 0.25)) * 0.4;
+    foam *= smoothstep(0.3, 0.6, spots + foam * 0.4) * 0.85;
     float edge = Fresnel(5);
     Color = lerp(body * (1 - clear * 0.7), Foam, foam);
     Emission = bottom * lerp(Shallow, float3(1, 1, 1), clear) * clear * (1 - edge) * (1 - foam);
