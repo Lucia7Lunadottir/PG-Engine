@@ -461,4 +461,65 @@ public sealed class UiTests
         Assert.Equal("<p id=q>два", Whole("#q"));
         Assert.Equal("<div id=a>Текст</div><p id=p>раз<p id=q>два", Html[root.Source.Open..root.Source.Close]);
     }
+
+    private const string Column = "button { display: block; width: 100px; height: 40px; margin: 4px }";
+
+    [Fact]
+    public void GamepadSelectionIsRememberedWhenTheMouseIsUsed()
+    {
+        // её 11.12: «запоминал Selectable для геймпада, если перейти на курсор» — как lastSelected у EventSystem
+        var doc = Open("<button id=a></button><button id=b></button><button id=c></button>", Column);
+        doc.FocusFirst();
+        doc.Navigate(new(0, 1));
+        Assert.Equal("b", doc.Focused!.Id);
+        var c = Box(doc, "#c");
+        doc.Mouse(new(c.X + 5, c.Y + 5), false);                   // взяли мышь
+        See(doc);
+        Assert.Null(doc.Focused);                                  // подсветки выбора нет
+        doc.Navigate(new(0, 1));                                   // вернулись к геймпаду — выбор там же, где был
+        Assert.Equal("b", doc.Focused!.Id);
+        Click(doc, c.X + 5, c.Y + 5);                              // щёлкнули мышью по c
+        Assert.Null(doc.Focused);
+        doc.FocusFirst();
+        Assert.Equal("c", doc.Focused!.Id);                        // геймпад продолжает с того, по чему щёлкнули
+    }
+
+    [Fact]
+    public void ModalKeepsFocusInsideAndGivesItBack()
+    {
+        var doc = Open("<button id=x></button><button id=y></button><div id=dialog modal style='display:none'><button id=m1></button><button id=m2></button></div>", Column);
+        doc.FocusFirst();
+        doc.Navigate(new(0, 1));
+        Assert.Equal("y", doc.Focused!.Id);
+        doc.Root.Find("#dialog")!.SetStyle("display", "block");
+        See(doc);
+        Assert.Equal("m1", doc.Focused!.Id);                       // открылось окно — выбор в нём
+        doc.Navigate(new(0, -1));
+        Assert.Equal("m1", doc.Focused!.Id);                       // вверх, к x и y, из окна не выйти
+        doc.Navigate(new(0, 1));
+        Assert.Equal("m2", doc.Focused!.Id);
+        doc.Root.Find("#dialog")!.SetStyle("display", "none");
+        See(doc);
+        Assert.Equal("y", doc.Focused!.Id);                        // закрылось — выбор вернулся
+    }
+
+    [Fact]
+    public void ExplicitNeighboursBackAndTabs()
+    {
+        var doc = Open("<div onback='Close'><button id=a nav-down='c'></button><button id=b></button><button id=c></button></div>"
+                       + "<div tabs style='display:flex'><button id=t1></button><button id=t2 class=selected></button><button id=t3></button></div>", Column);
+        var back = new List<string>();
+        var clicked = new List<string>();
+        doc.BackPressed += e => back.Add(e.Get("onback"));
+        doc.Clicked += e => clicked.Add(e.Id);
+        doc.FocusFirst();
+        doc.Navigate(new(0, 1));
+        Assert.Equal("c", doc.Focused!.Id);                        // nav-down="c": мимо b
+        Assert.True(doc.Back());
+        Assert.Equal(["Close"], back);
+        Assert.True(doc.SwitchTab(1));
+        Assert.Contains("t3", clicked);                            // от выбранной вкладки (selected) — вправо
+        Assert.True(doc.SwitchTab(-1) && clicked.Contains("t1"));
+        Assert.False(Open("<button id=z></button>").Back());       // «Назад» некому принять — пусть услышит игра
+    }
 }

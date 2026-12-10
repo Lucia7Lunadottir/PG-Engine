@@ -34,6 +34,15 @@ public static class Ui
     /// <summary>Показать курсор: меню, инвентарь. Пока true, герой мышью не крутит.</summary>
     public static bool CursorFree { get; set; }
 
+    /// <summary>
+    /// В меню нажали «Назад» (B, ○, Esc), а на странице нет onback: закрыть меню паузы, вернуться в игру.
+    /// <c>Ui.BackPressed += () => Ui.Show(".pause", false);</c>
+    /// </summary>
+    public static event Action? BackPressed;
+
+    /// <summary>Движок: «Назад» никто на странице не принял.</summary>
+    public static void PressBack() => BackPressed?.Invoke();
+
     public static void SetText(string selector, string text)
     {
         if (Find(selector) is { } e) e.Text = text;

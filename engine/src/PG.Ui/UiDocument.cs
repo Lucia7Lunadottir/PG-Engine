@@ -3,7 +3,7 @@ using System.Numerics;
 namespace PG.Pages;
 
 /// <summary>Открытая страница: раскладка, мышь, геймпад, что рисовать. Пересчитывается, только если что-то изменилось.</summary>
-public sealed class UiDocument
+public sealed partial class UiDocument
 {
     private readonly UiPage page;
     private readonly IUiMeasure measure;
@@ -135,6 +135,7 @@ public sealed class UiDocument
         var now = at is { } p ? At(p) : null;
         if (now != over)
         {
+            if (focus.Now is not null && !Typing) focus.Hide();        // мышь двинули — подсветка выбора прячется, выбор запомнен
             Mark(over, e => e.Hovered = false);
             Mark(now, e => e.Hovered = true);
             over = now;
@@ -197,7 +198,8 @@ public sealed class UiDocument
             field.Unset("mixed");                       // «—» стирается: печатают новое значение для всех
             field.Set("value", "");
         }
-        focus.Set(field is { Disabled: false } && UiControls.IsText(field) ? field : null);
+        if (field is { Disabled: false } && UiControls.IsText(field)) focus.Set(field);
+        else focus.Hide(Choosable(now));                    // щёлкнули по кнопке — геймпад потом продолжит с неё
         range = field is not null && UiControls.IsRange(field) ? field : null;
         if (range is not null && at is { } x) Pull(range, x);
     }
@@ -351,5 +353,13 @@ public sealed class UiDocument
         if (!Typing) return;
         if (key is "Enter" or "Escape") focus.Set(null);
         else if (UiControls.Press(focus.Now!, key)) Tell(focus.Now!);
+    }
+
+    /// <summary>Кнопка (или её родитель), которую можно выбрать с геймпада.</summary>
+    private static UiElement? Choosable(UiElement? e)
+    {
+        for (; e is not null; e = e.Parent)
+            if (UiControls.CanFocus(e)) return e;
+        return null;
     }
 }

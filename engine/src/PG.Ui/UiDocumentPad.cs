@@ -1,0 +1,54 @@
+namespace PG.Pages;
+
+/// <summary>
+/// Консольное управление страницей (её 11.12: «улучшенная интеграция с геймпадом UI и клавиатурой, чтобы проще делать консольный
+/// интерфейс»): «Назад» и вкладки. Выбор стрелками и модальные окна — UiFocus, кнопки геймпада — PG.EditorHost/Play/UiPad.
+/// </summary>
+public sealed partial class UiDocument
+{
+    /// <summary>Нажали «Назад», и на странице нашёлся onback: элемент, чей onback вызвать.</summary>
+    public event Action<UiElement>? BackPressed;
+
+    /// <summary>
+    /// «Назад» (B на Xbox, ○ на PlayStation, Esc). Открыт выпадающий список — закрыть его. Иначе — onback у выбранного
+    /// элемента или его родителей, а если их нет — у последнего видимого окна с onback (открытое меню, диалог).
+    /// false — «Назад» тут нечего делать: пусть услышит игра (например, открыть меню паузы).
+    /// </summary>
+    public bool Back()
+    {
+        if (popup.Field is not null)
+        {
+            popup.Close();
+            return true;
+        }
+        UiElement? target = null;
+        for (var e = focus.Now; e is not null && target is null; e = e.Parent)
+            if (e.Attributes.ContainsKey("onback")) target = e;
+        target ??= Root.Everyone().LastOrDefault(e => e.Attributes.ContainsKey("onback") && Visible(e));
+        if (target is null) return false;
+        BackPressed?.Invoke(target);
+        return true;
+    }
+
+    /// <summary>
+    /// Соседняя вкладка (бамперы LB/RB, L1/R1; на клавиатуре Q/E): в первом видимом элементе с атрибутом tabs щёлкнуть
+    /// следующую или прошлую кнопку. Какая сейчас — с классом selected (или та, в которой выбор). dir: +1 — вправо, −1 — влево.
+    /// </summary>
+    public bool SwitchTab(int dir)
+    {
+        if (Root.Everyone().FirstOrDefault(e => e.Attributes.ContainsKey("tabs") && Visible(e)) is not { } bar) return false;
+        var tabs = bar.Everyone().Where(e => e != bar && UiControls.CanFocus(e) && Visible(e)).ToList();
+        if (tabs.Count == 0) return false;
+        int now = tabs.FindIndex(t => t.HasClass("selected") || (focus.Now is { } f && Holds(t, f)));
+        var next = tabs[((now < 0 ? 0 : now + dir) % tabs.Count + tabs.Count) % tabs.Count];
+        Click(next);
+        return true;
+    }
+
+    private static bool Holds(UiElement outer, UiElement inner)
+    {
+        for (UiElement? e = inner; e is not null; e = e.Parent)
+            if (e == outer) return true;
+        return false;
+    }
+}

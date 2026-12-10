@@ -21,7 +21,14 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
     private readonly Dictionary<string, Page> pages = [];
     private readonly HashSet<string> told = [];
     private readonly UiFonts fonts = new(() => assets.Folder);
-    private readonly UiPad pad = new();
+    private readonly UiPad pad = NewPad();
+
+    private static UiPad NewPad()
+    {
+        var pad = new UiPad();
+        pad.Unhandled += Ui.PressBack;
+        return pad;
+    }
     private readonly PlayCanvases canvases = new(world, view, renderer);
     // всё, что мышь успела между кадрами: быстрый щелчок не должен пропасть
     private readonly Queue<(Vector2? At, bool Held)> mouse = new();
@@ -84,6 +91,7 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         Translate(page);
         var document = new UiDocument(page, renderer);
         document.Clicked += e => Call(id, e.Get("onclick"));
+        document.BackPressed += e => Call(id, e.Get("onback"));
         document.Changed += (e, value) =>
         {
             if (e.Get("onchange") is { Length: > 0 } call) Call(id, $"{call.Split('(')[0]}({value})");
@@ -153,6 +161,37 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         pad.Step(menu, world.Input.Now, delta);
     }
 
+    private DeviceKind? promptsFor;
+    private int promptPages = -1;
+
+    /// <summary>
+    /// Подсказки кнопок под устройство: &lt;span data-prompt="submit"&gt; — «A», «✕», «B» или «Enter»; back, tab-left, tab-right
+    /// или путь управления (Pad/North). На корне страницы — класс device-xbox / device-playstation / device-keyboard…:
+    /// свои картинки кнопок можно включать стилями.
+    /// </summary>
+    private void Prompts()
+    {
+        var device = world.Input.Now.Device;
+        var all = Documents.ToList();
+        if (device == promptsFor && all.Count == promptPages) return;
+        (promptsFor, promptPages) = (device, all.Count);
+        foreach (var document in all)
+        {
+            foreach (var kind in Enum.GetValues<DeviceKind>()) document.Root.SetClass("device-" + kind.ToString().ToLowerInvariant(), kind == device);
+            foreach (var e in document.Root.Everyone().Where(e => e.Get("data-prompt").Length > 0)) e.Text = Prompt(e.Get("data-prompt"), device);
+        }
+    }
+
+    internal static string Prompt(string what, DeviceKind device)
+    {
+        var (pad, key) = what switch
+        {
+            "submit" => ("Pad/South", "Enter"), "back" => ("Pad/East", "Esc"), "tab-left" => ("Pad/LeftShoulder", "Q"), "tab-right" => ("Pad/RightShoulder", "E"),
+            _ => (what, what.Contains('/') ? what[(what.IndexOf('/') + 1)..] : what),
+        };
+        return device == DeviceKind.Keyboard ? (what.StartsWith("Pad/", StringComparison.Ordinal) ? ControlNames.Of(what, device) : key) : ControlNames.Of(pad, device);
+    }
+
     private float passed;
     private int words;
 
@@ -165,6 +204,7 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
             foreach (var (document, _) in pages.Values) Translate(document.Page);
         }
         canvases.Step();
+        Prompts();
         if (!fontsReady) renderer.UseFonts(fonts.Read);
         fontsReady = true;
         passed += delta;

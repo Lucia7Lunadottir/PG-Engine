@@ -10,7 +10,10 @@ public sealed class UiPad
 
     private Vector2 before;
     private float wait;
-    private bool submit, touched;
+    private bool submit, touched, back, tab;
+
+    /// <summary>«Назад» нажали, а на странице его некому принять (нет onback): пусть услышит код игры (Ui.BackPressed).</summary>
+    public event Action? Unhandled;
 
     public void Step(UiDocument page, InputSnapshot now, float delta)
     {
@@ -30,6 +33,12 @@ public sealed class UiPad
         else if (held && !submit) page.FocusFirst();
         touched |= held && !submit;
         submit = held;
+        bool backNow = now.Value("Pad/East") > Push || now.Value("Key/Escape") > Push;
+        if (backNow && !back && !page.Back()) Unhandled?.Invoke();
+        back = backNow;
+        int way2 = now.Value("Pad/RightShoulder") > Push || now.Value("Key/E") > Push ? 1 : now.Value("Pad/LeftShoulder") > Push || now.Value("Key/Q") > Push ? -1 : 0;
+        if (way2 != 0 && !tab) page.SwitchTab(way2);
+        tab = way2 != 0;
     }
 
     private static Vector2 Way(InputSnapshot now)

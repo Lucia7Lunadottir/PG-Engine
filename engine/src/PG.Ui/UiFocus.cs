@@ -7,6 +7,20 @@ internal sealed class UiFocus(UiElement root)
 {
     public UiElement? Now { get; private set; }
 
+    /// <summary>
+    /// Что было выбрано, когда взяли мышь, — как lastSelected у EventSystem в Unity (её 11.12: «запоминал Selectable для геймпада,
+    /// если перейти на курсор»). Вернулись к геймпаду или стрелкам — выбор снова здесь, а не на первой кнопке.
+    /// </summary>
+    public UiElement? Remembered { get; private set; }
+
+    /// <summary>Взяли мышь: подсветку выбора убрать, а сам выбор запомнить. clicked — по чему щёлкнули: теперь помним его.</summary>
+    public void Hide(UiElement? clicked = null)
+    {
+        if (clicked is not null && UiControls.CanFocus(clicked)) Remembered = clicked;
+        else if (Now is not null) Remembered = Now;
+        Set(null);
+    }
+
     public void Set(UiElement? e)
     {
         if (Now == e) return;
@@ -31,19 +45,55 @@ internal sealed class UiFocus(UiElement root)
             foreach (var one in Choices(child)) yield return one;
     }
 
-    public bool Any => Choices(root).Any();
+    private readonly Stack<(UiElement Scope, UiElement? Was)> opened = new();
 
-    /// <summary>Выбранного уже не видно — выбора нет.</summary>
+    /// <summary>
+    /// Где сейчас можно выбирать: в последнем видимом окне с атрибутом modal (диалог, пауза), иначе на всей странице.
+    /// Геймпад и стрелки из такого окна не выходят — как модальное окно у консолей.
+    /// </summary>
+    private UiElement Scope => root.Everyone().LastOrDefault(e => e.Attributes.ContainsKey("modal") && Shown(e)) ?? root;
+
+    private static bool Shown(UiElement e)
+    {
+        for (UiElement? up = e; up is not null; up = up.Parent)
+            if (up.Style.Hidden) return false;
+        return e.Box is { Width: > 0, Height: > 0 };
+    }
+
+    public bool Any => Choices(Scope).Any();
+
+    /// <summary>
+    /// Выбранного уже не видно — выбора нет. Открылось модальное окно — выбор в нём, а прежний запоминается;
+    /// окно закрылось — выбор возвращается туда, где был (её 11.12: «удобнее для консольного интерфейса»).
+    /// </summary>
     public void Check()
     {
-        if (Now is { } e && !Choices(root).Contains(e)) Set(null);
+        var scope = Scope;
+        while (opened.Count > 0 && opened.Peek().Scope != scope && !Shown(opened.Peek().Scope))
+        {
+            var (_, was) = opened.Pop();
+            Set(was is not null && Choices(Scope).Contains(was) ? was : null);
+        }
+        if (scope != root && (opened.Count == 0 || opened.Peek().Scope != scope))
+        {
+            opened.Push((scope, Now));
+            Set(null);
+            First();
+            return;
+        }
+        if (Now is { } e && !Choices(scope).Contains(e)) Set(null);
     }
 
     private static Vector2 Middle(UiElement e) => new(e.Box.X + e.Box.Width / 2, e.Box.Y + e.Box.Height / 2);
 
     public void First()
     {
-        var all = Choices(root).ToList();
+        var all = Choices(Scope).ToList();
+        if (Remembered is { } last && all.Contains(last))
+        {
+            Set(last);
+            return;
+        }
         if (all.Count > 0) Set(all.Find(e => e.Attributes.ContainsKey("autofocus")) ?? all[0]);
     }
 
@@ -54,10 +104,15 @@ internal sealed class UiFocus(UiElement root)
             First();
             return;
         }
+        if (Explicit(Now, way) is { } chosen)
+        {
+            Set(chosen);
+            return;
+        }
         var from = Middle(Now);
         UiElement? best = null;
         float least = float.MaxValue;
-        foreach (var e in Choices(root))
+        foreach (var e in Choices(Scope))
         {
             var to = Middle(e) - from;
             float along = Vector2.Dot(to, way), side = (to - way * along).Length();
@@ -66,5 +121,18 @@ internal sealed class UiFocus(UiElement root)
             if (cost < least) (best, least) = (e, cost);
         }
         if (best is not null) Set(best);
+    }
+
+    /// <summary>
+    /// Сосед, заданный явно, как Navigation у Selectable в Unity: nav-down="play" — вниз к элементу с id="play".
+    /// Не задан или его не видно — null, тогда ищем ближайшего по направлению.
+    /// </summary>
+    private UiElement? Explicit(UiElement from, Vector2 way)
+    {
+        var name = way.Y < 0 ? "nav-up" : way.Y > 0 ? "nav-down" : way.X < 0 ? "nav-left" : "nav-right";
+        var id = from.Get(name).TrimStart('#');
+        if (id.Length == 0) return null;
+        var found = root.Everyone().FirstOrDefault(e => e.Id == id);
+        return found is not null && Choices(Scope).Contains(found) ? found : null;
     }
 }

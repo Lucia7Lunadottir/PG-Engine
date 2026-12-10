@@ -158,7 +158,27 @@ Ui.Find("#title")?.SetClass("red", true);
 ## Геймпад и стрелки
 
 Меню слушается геймпада, если `Ui.CursorFree = true` или у кнопки стоит `autofocus`. Крестовина и стик — выбрать,
-нижняя кнопка или Enter — нажать. Выбранное красится через `:focus`.
+нижняя кнопка или Enter — нажать, влево-вправо на ползунке и списке — поменять. Выбранное красится через `:focus`.
+Всё ниже работает и на страницах HTML/UXML, и на холсте (Canvas).
+
+| Хочу | Как |
+|---|---|
+| Мышь и геймпад вместе | взяла мышь — подсветка выбора прячется, выбор запоминается; вернулась к геймпаду — выбор там же (или на кнопке, по которой щёлкнула мышью), как `lastSelected` у EventSystem |
+| «Назад» | `onback="Close"` на окне или кнопке: B / ○ / Esc вызывает метод, как `onclick`. Открыт выпадающий список — просто закрывается. Нет `onback` — событие для кода `Ui.BackPressed` |
+| Окно, из которого фокус не выходит | атрибут `modal`: пока окно видно, выбор только в нём; закрылось — выбор вернулся туда, где был |
+| Свой порядок | `nav-up`, `nav-down`, `nav-left`, `nav-right` = id соседа, как Navigation у Selectable: `<button nav-down="quit">` |
+| Вкладки бамперами | атрибут `tabs` на ряду кнопок: LB/RB (L1/R1, на клавиатуре Q/E) нажимают соседнюю вкладку; текущая — с классом `selected` |
+| Подсказка кнопки | `<span data-prompt="submit"></span>` — «A», «✕», «B» или «Enter» под то, чем играют; ещё `back`, `tab-left`, `tab-right` или путь управления (`Pad/North`) |
+| Свои картинки кнопок | на корне страницы класс `device-xbox`, `device-playstation`, `device-nintendo`, `device-steamdeck`, `device-keyboard`: `.device-playstation .xbox-only { display: none }` |
+
+```html
+<div class="pause" modal onback="Resume">
+  <div tabs><button class="selected" onclick="Tab(0)">Игра</button><button onclick="Tab(1)">Звук</button></div>
+  <button autofocus onclick="Resume">Продолжить</button>
+  <button nav-up="continue" onclick="Quit">Выйти</button>
+  <p><span data-prompt="back"></span> — назад</p>
+</div>
+```
 
 ## Плавность
 
