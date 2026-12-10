@@ -54,7 +54,7 @@ def run(argv):
     project, fresh = _choose(argv)
     if project is None:
         return 0                        # лаунчер закрыли: редактор не нужен
-    splash = Splash()
+    splash = Splash(manager.theme)        # цвета заставки — из темы редактора
     splash.show()
     from . import engine_build
     trouble = ""

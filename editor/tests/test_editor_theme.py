@@ -20,3 +20,12 @@ def test_mocha_and_light_themes_stay_as_they_are():
     assert lifted(mocha) == mocha
     light = {**mocha, "base": "#f4efe8", "mantle": "#ece6de", "crust": "#e2dbd2", "text": "#2a2420"}
     assert lifted(light) == light
+
+
+def test_splash_takes_its_colours_from_the_theme():
+    """Её просьба 10.12: заставка — в цветах темы; без темы — прежние фиолетовый с золотом."""
+    from pg_editor.app.splash import Splash
+    theme = {"crust": "#111111", "surface0": "#222222", "accent": "#ffcf33", "accent2": "#ff5a4a", "text": "#fbeeea", "subtext": "#d0aeab"}
+    colours = Splash(theme).colors
+    assert (colours["bar"].name(), colours["glow"].name(), colours["title"].name(), colours["dark"].name()) == ("#ffcf33", "#ff5a4a", "#fbeeea", "#111111")
+    assert Splash().colors["bar"].name() == "#ffd000"

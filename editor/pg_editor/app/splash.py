@@ -1,4 +1,5 @@
-"""Заставка при запуске: лого, что сейчас грузится, золотая полоса."""
+"""Заставка при запуске: лого, что сейчас грузится, полоса. Рисуется кодом, цвета — из темы редактора (её просьба 10.12);
+без темы — прежние фиолетовый с золотом."""
 import math
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer
@@ -9,7 +10,9 @@ from ..kit import ROOT, tr
 
 LOGO = ROOT.parents[1] / "Logo.png"
 WIDTH, HEIGHT, EDGE = 680, 400, 18
-DARK, DEEP, PURPLE, GOLD = QColor("#1b0f33"), QColor("#2f1a5c"), QColor("#8244c5"), QColor("#ffd000")
+# роль цвета на заставке -> (цвет темы, запасной без темы)
+ROLES = {"dark": ("crust", "#1b0f33"), "deep": ("surface0", "#2f1a5c"), "glow": ("accent2", "#8244c5"), "bar": ("accent", "#ffd000"),
+         "title": ("text", "#ffffff"), "words": ("subtext", "#dcc8ff")}
 LONGEST = 15000                 # мс: дольше движок не ждём, редактор нужнее
 
 
@@ -23,8 +26,10 @@ def hexagon(x, y, size):
 
 
 class Splash(QWidget):
-    def __init__(self):
+    def __init__(self, theme=None):
+        """theme — цвета темы редактора (EditorThemes.theme)."""
         super().__init__(None, Qt.WindowType.SplashScreen | Qt.WindowType.FramelessWindowHint)
+        self.colors = {role: QColor((theme or {}).get(key, usual)) for role, (key, usual) in ROLES.items()}
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedSize(WIDTH, HEIGHT)
         self.part, self.shown, self.text, self.logo, self.window_, self.ready = 0.0, 0.0, "", QPixmap(str(LOGO)), None, False
@@ -82,33 +87,39 @@ class Splash(QWidget):
 
     def _background(self, p):
         fill = QLinearGradient(0, 0, WIDTH, HEIGHT)
-        fill.setColorAt(0, DEEP)
-        fill.setColorAt(1, DARK)
+        fill.setColorAt(0, self.colors["deep"])
+        fill.setColorAt(1, self.colors["dark"])
         p.fillRect(self.rect(), fill)
         glow = QRadialGradient(148, 180, 300)
-        glow.setColorAt(0, QColor(130, 68, 197, 110))
-        glow.setColorAt(1, QColor(130, 68, 197, 0))
+        glow.setColorAt(0, self._alpha("glow", 110))
+        glow.setColorAt(1, self._alpha("glow", 0))
         p.fillRect(self.rect(), glow)
         size = 46
         for row in range(-1, 8):                # соты справа, к краю заметнее
             for column in range(6, 11):
                 x, y = (column + (row % 2) / 2) * size * math.sqrt(3), row * size * 1.5
                 fade = max(0.0, (x - WIDTH * .55) / (WIDTH * .45))
-                p.setPen(QPen(QColor(190, 140, 255, int(60 * fade)), 1.5))
-                p.setBrush(QColor(130, 68, 197, int(34 * fade)) if (row * 5 + column * 3) % 4 == 0 else Qt.BrushStyle.NoBrush)
+                p.setPen(QPen(self._alpha("bar", int(60 * fade)), 1.5))
+                p.setBrush(self._alpha("glow", int(34 * fade)) if (row * 5 + column * 3) % 4 == 0 else Qt.BrushStyle.NoBrush)
                 p.drawPolygon(hexagon(x, y, size - 3))
+
+    def _alpha(self, role, alpha):
+        """Цвет темы с прозрачностью."""
+        color = QColor(self.colors[role])
+        color.setAlpha(alpha)
+        return color
 
     def _words(self, p):
         font = QFont(p.font())
         font.setPixelSize(58)
         font.setWeight(QFont.Weight.Bold)
         p.setFont(font)
-        p.setPen(QColor("white"))
+        p.setPen(self.colors["title"])
         p.drawText(QRectF(268, 118, WIDTH - 280, 80), Qt.AlignmentFlag.AlignVCenter, "PG Engine")
         font.setPixelSize(17)
         font.setWeight(QFont.Weight.Normal)
         p.setFont(font)
-        p.setPen(QColor(220, 200, 255))
+        p.setPen(self.colors["words"])
         p.drawText(QRectF(272, 194, WIDTH - 290, 30), Qt.AlignmentFlag.AlignVCenter, str(tr("splash.about")))
         font.setPixelSize(14)
         p.setFont(font)
@@ -117,11 +128,11 @@ class Splash(QWidget):
     def _bar(self, p):
         line = QRectF(64, HEIGHT - 52, WIDTH - 128, 8)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(255, 255, 255, 28))
+        p.setBrush(self._alpha("title", 28))
         p.drawRoundedRect(line, 4, 4)
         full = QRectF(line.left(), line.top(), max(8.0, line.width() * min(1.0, self.shown)), line.height())
         gold = QLinearGradient(full.left(), 0, full.right() + 1, 0)
-        gold.setColorAt(0, PURPLE)
-        gold.setColorAt(1, GOLD)
+        gold.setColorAt(0, self.colors["glow"])
+        gold.setColorAt(1, self.colors["bar"])
         p.setBrush(gold)
         p.drawRoundedRect(full, 4, 4)
