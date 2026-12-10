@@ -406,3 +406,22 @@ def test_plasma_and_clusters_scenes_become_realtime():
         fixed = migrations.BY_COMPONENT["LightProbes"]({"Mode": old})
         assert fixed["Mode"] == "Realtime"
     assert migrations.BY_COMPONENT["LightProbes"]({"Mode": "Baked"})["Mode"] == "Baked"
+
+
+@built
+def test_code_shader_glow_lights_the_room(real, tmp_path):        # noqa: F811
+    """Её 11.12 (ROADMAP): свечение шейдера кодом живой свет не видел — шар светился, стены чёрные. Теперь светит, а без
+    свечения — темно (CodeGlow оценивает Emission кода, как граф — по узлам)."""
+    def wall(image):
+        found = [image.pixelColor(x, y) for x in range(40, 90, 5) for y in range(100, 150, 5)]
+        return sum(c.red() for c in found) / len(found)
+    seen = {}
+    for red in (1, 0):
+        (tmp_path / "Code.pgsl").write_text("Options { Style = Lit; }\nSurface\n{\n    Color = float3(0, 0, 0);\n"
+                                            f"    Emission = float3({red}, 0, 0);\n}}\n")
+        (tmp_path / "Code.pgmat").write_text(json.dumps({"Shader": "Code.pgsl", "Surface": {"EmissionPower": 8.0}}))
+        camera = glowing_room(real, tmp_path, [500, 250, 500])
+        real.refresh_files()
+        real.doc.patch("x", "scene", "o", ["components", "MeshRenderer", "Material"], "Code.pgmat")
+        seen[red] = sum(wall(i) for i in list(film(real, camera, 200))[-10:]) / 10
+    assert seen[1] > 100 and seen[0] < 10, seen

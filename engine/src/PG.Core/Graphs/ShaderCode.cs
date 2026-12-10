@@ -66,7 +66,10 @@ public static partial class ShaderCode
         if (sources.Count == 0) return null;
         var all = string.Concat(sources.Select(s => s.Key + s.Value));
         var id = "C" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(all)))[..15];
-        return new ShaderGraph(id, sources, values, pictures, new ComponentReader(options)) { CodeLines = lines };
+        var glow = sources.ContainsKey("Emission") && blocks.TryGetValue("Surface", out var lit)      // живой свет и запекание видят свечение кода (CodeGlow)
+            ? CodeGlow.For(lit.Body, [.. properties.Where(p => p.Kind is not ("Texture" or "Normal")).Select(p => (p.Name, p.Kind == "Color", p.Slot))])
+            : _ => Vector3.Zero;
+        return new ShaderGraph(id, sources, values, pictures, new ComponentReader(options)) { CodeLines = lines, Glow = glow };
     }
 
     private static string Result(string port) => port switch
