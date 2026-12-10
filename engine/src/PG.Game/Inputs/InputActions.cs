@@ -56,7 +56,7 @@ public sealed class InputActions
                 var name = c.Text("name", "");
                 if (name.Length == 0 || !json.TryGetProperty("bindings", out var bindings) || bindings.ValueKind != JsonValueKind.Array) continue;
                 var read = bindings.EnumerateArray().Select(b => InputBinding.Read(b, path => Rebinds.Find(name, path))).OfType<InputBinding>().ToList();
-                var action = loaded[name] = new InputAction(c.Text("map", "Game"), InputGesture.Read(c), read);
+                var action = loaded[name] = new InputAction(c.Text("map", "Game"), InputGesture.Read(c, json), read, InputProcessors.Read(json), c.Bool("initial", false));
                 if (actions.TryGetValue(name, out var old)) action.Continue(old);
                 known.Add(action.Map);
             }

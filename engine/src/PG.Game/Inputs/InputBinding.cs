@@ -7,11 +7,8 @@ namespace PG;
 /// <summary>Откуда берётся действие. Новый способ = новый класс + строка в <see cref="Read(JsonElement, Func{string, string})"/>.</summary>
 public abstract class InputBinding
 {
-
     private string modifier = "", second = "";
-    private Vector2 scale = Vector2.One;
-    private float low = float.NegativeInfinity, high = float.PositiveInfinity;     // Clamp
-    private bool normalize;
+    private InputProcessors processors = InputProcessors.None;
 
     /// <summary>Кнопки, из которых составлено назначение.</summary>
     public abstract IReadOnlyList<string> Paths { get; }
@@ -20,14 +17,8 @@ public abstract class InputBinding
 
     protected abstract Vector2 Raw(InputSnapshot now);
 
-    /// <summary>Значение назначения: модификаторы зажаты? Потом обработка по порядку: множитель и «наоборот», ограничение, длина 1.</summary>
-    public Vector2 Get(InputSnapshot now)
-    {
-        if (Held(now, modifier) is false || Held(now, second) is false) return Vector2.Zero;
-        var v = Raw(now) * scale;
-        if (low > float.NegativeInfinity || high < float.PositiveInfinity) v = Vector2.Clamp(v, new Vector2(low), new Vector2(high));
-        return normalize && v.LengthSquared() > 1e-8f ? Vector2.Normalize(v) : v;
-    }
+    /// <summary>Значение назначения: модификаторы зажаты? Потом его обработка (Processors) по порядку.</summary>
+    public Vector2 Get(InputSnapshot now) => Held(now, modifier) is false || Held(now, second) is false ? Vector2.Zero : processors.Apply(Raw(now));
 
     private static bool? Held(InputSnapshot now, string control) => control.Length == 0 ? null : now.Value(control) >= InputDefaults.Now.PressPoint;
 
@@ -50,14 +41,13 @@ public abstract class InputBinding
         InputBinding? binding = c.Text("kind", "") switch
         {
             "control" => new ControlBinding(Path("path"), json.TryGetProperty("deadzone", out _) ? c.Float("deadzone", .15f) : null),
-            "keys" => new KeysBinding(Path("up"), Path("down"), Path("left"), Path("right")),
+            "keys" when json.TryGetProperty("up", out _) || json.TryGetProperty("down", out _) =>
+                new KeysBinding(Path("up"), Path("down"), Path("left"), Path("right")) { Mode = c.Text("mode", "DigitalNormalized") },
+            "keys" => new AxisBinding(Path("left"), Path("right"), c.Float("minValue", -1), c.Float("maxValue", 1), c.Text("whichSideWins", "Neither")),
             _ => null,
         };
         if (binding is null) return null;
-        float scale = c.Float("scale", 1f);
-        (binding.modifier, binding.second) = (c.Text("with", ""), c.Text("with2", ""));
-        (binding.low, binding.high, binding.normalize) = (c.Float("clampMin", float.NegativeInfinity), c.Float("clampMax", float.PositiveInfinity), c.Bool("normalize", false));
-        binding.scale = new Vector2(c.Bool("invertX", false) ? -scale : scale, c.Bool("invertY", false) ? -scale : scale);
+        (binding.modifier, binding.second, binding.processors) = (c.Text("with", ""), c.Text("with2", ""), InputProcessors.Read(json));
         return binding;
     }
 }
@@ -65,32 +55,56 @@ public abstract class InputBinding
 /// <summary>Одна кнопка, курок, стик или мышь.</summary>
 public sealed class ControlBinding(string path, float? deadzone = null) : InputBinding
 {
-    private readonly bool device = path.StartsWith("Pad/", StringComparison.Ordinal) || path.StartsWith("Joy/", StringComparison.Ordinal);
-
-    // у мыши мёртвой зоны нет: маленькое движение — тоже движение. Своя зона (обработка «Мёртвая зона») — у любого,
-    // иначе у стиков и джойстиков общая из «Настроек проекта»
-    private float zone => Math.Clamp(deadzone ?? (device ? InputDefaults.Now.Deadzone : 0f), 0f, .95f);
+    private readonly bool stick = path.StartsWith("Pad/", StringComparison.Ordinal) || path.StartsWith("Joy/", StringComparison.Ordinal);
 
     public override IReadOnlyList<string> Paths { get; } = path.Length > 0 ? [path] : [];
 
+    // у мыши мёртвой зоны нет: маленькое движение — тоже движение. У стиков и курков — своя (старое поле deadzone)
+    // или общая из «Настроек проекта» (от DeadzoneMin до DeadzoneMax, как StickDeadzone у геймпада)
     protected override Vector2 Raw(InputSnapshot now)
     {
         var v = now.Vector(path);
-        float length = v.Length();
+        if (deadzone is not { } own) return stick ? InputProcessors.Stick(v, 0, 0) : v;
+        float zone = Math.Clamp(own, 0f, .95f), length = v.Length();
         if (length <= zone) return Vector2.Zero;
-        if (zone > 0f) v *= Math.Min(1f, (length - zone) / (1f - zone)) / length;      // сразу за зоной начинаем с нуля, без рывка
-        return v;
+        return zone > 0f ? v * (Math.Min(1f, (length - zone) / (1f - zone)) / length) : v;      // сразу за зоной начинаем с нуля, без рывка
     }
 }
 
-/// <summary>Четыре клавиши как стик: WASD. Для оси хватает двух: left и right.</summary>
+/// <summary>
+/// Четыре кнопки как стик (2D Vector): WASD. Mode: DigitalNormalized — по диагонали длина 1; Digital — без этого;
+/// Analog — сила нажатия как есть (курки, кнопки с давлением).
+/// </summary>
 public sealed class KeysBinding(string up, string down, string left, string right) : InputBinding
 {
+    public string Mode { get; init; } = "DigitalNormalized";
+
     public override IReadOnlyList<string> Paths { get; } = new[] { up, left, down, right }.Where(p => p.Length > 0).ToList();
 
     protected override Vector2 Raw(InputSnapshot now)
     {
-        var v = new Vector2(now.Value(right) - now.Value(left), now.Value(up) - now.Value(down));
-        return v.LengthSquared() > 1f ? Vector2.Normalize(v) : v;       // по диагонали не быстрее
+        float Side(string path) => Mode == "Analog" ? now.Value(path) : now.Value(path) >= InputDefaults.Now.PressPoint ? 1 : 0;
+        var v = new Vector2(Side(right) - Side(left), Side(up) - Side(down));
+        return Mode == "DigitalNormalized" && v.LengthSquared() > 1e-8f ? Vector2.Normalize(v) : v;
+    }
+}
+
+/// <summary>Ось из двух кнопок (1D Axis): отрицательная — minValue, положительная — maxValue; обе сразу — по whichSideWins.</summary>
+public sealed class AxisBinding(string negative, string positive, float min, float max, string wins) : InputBinding
+{
+    public override IReadOnlyList<string> Paths { get; } = new[] { negative, positive }.Where(p => p.Length > 0).ToList();
+
+    protected override Vector2 Raw(InputSnapshot now)
+    {
+        bool minus = now.Value(negative) >= InputDefaults.Now.PressPoint, plus = now.Value(positive) >= InputDefaults.Now.PressPoint;
+        float middle = (min + max) / 2;
+        float x = (minus, plus) switch
+        {
+            (true, true) => wins switch { "Positive" => max, "Negative" => min, _ => middle },
+            (true, false) => min,
+            (false, true) => max,
+            _ => middle,
+        };
+        return new Vector2(x, 0);
     }
 }

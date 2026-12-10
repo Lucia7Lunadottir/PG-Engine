@@ -2,8 +2,9 @@ using System.Numerics;
 
 namespace PG;
 
-/// <summary>Одно действие: чем вызывается и что с ним сейчас.</summary>
-internal sealed class InputAction(string map, InputGesture gesture, List<InputBinding> bindings)
+/// <summary>Одно действие: чем вызывается и что с ним сейчас. processors — обработка действия, после обработки назначения; initial — Initial State Check: набор включили, пока кнопку
+/// держат, — действие сразу видит её нажатой (без этого сначала надо отпустить).</summary>
+internal sealed class InputAction(string map, InputGesture gesture, List<InputBinding> bindings, InputProcessors? processors = null, bool initial = false)
 {
 
     private readonly bool hasButton = bindings.Any(b => b.IsButton);
@@ -26,10 +27,13 @@ internal sealed class InputAction(string map, InputGesture gesture, List<InputBi
             if (v.LengthSquared() > best.LengthSquared()) best = v;     // сильнее всего нажатое устройство главнее
         }
         // движение мыши и лёгкий наклон стика отпускать не надо
-        waitRelease = best.Length() >= InputDefaults.Now.PressPoint && hasButton && (waitRelease || !on);
+        best = (processors ?? InputProcessors.None).Apply(best);
+        float press = gesture.PressPoint ?? InputDefaults.Now.PressPoint;
+        waitRelease = !initial && best.Length() >= press && hasButton && (waitRelease || !on);
         Value = on && !waitRelease ? best : Vector2.Zero;
 
-        bool held = Value.Length() >= InputDefaults.Now.PressPoint, before = Button.Held;
+        // отпускается ниже порога нажатия (Button Release Threshold): курок у порога не дрожит «нажат — отпущен»
+        bool before = Button.Held, held = Value.Length() >= (before ? press * InputDefaults.Now.ReleaseThreshold : press);
         float time = before ? Button.Time + delta : 0f;
         var b = new ButtonControl { Held = held, Pressed = held && !before, Released = !held && before, Time = held ? time : 0f };
         gesture.Step(ref b, time, delta);

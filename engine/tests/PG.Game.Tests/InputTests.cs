@@ -213,6 +213,48 @@ public class InputTests
         }
     }
 
+    /// <summary>Как в документации Input System: обработка списком по порядку, параметры составных, все жесты (её просьба 10.12).</summary>
+    [Fact]
+    public void ProcessorsCompositesAndInteractionsLikeTheDocs()
+    {
+        var a = Actions("""[{"name":"Look","processors":[{"name":"ScaleVector2","x":2,"y":3},{"name":"InvertVector2","invertX":false,"invertY":true}],"bindings":[{"kind":"control","path":"Mouse/Delta","processors":[{"name":"Scale","factor":10},{"name":"Clamp","min":-1,"max":4}]}]},{"name":"Turn","bindings":[{"kind":"keys","left":"Key/A","right":"Key/D","minValue":-2,"maxValue":3,"whichSideWins":"Positive"}]},{"name":"Move","bindings":[{"kind":"keys","up":"Key/W","down":"Key/S","left":"Key/A","right":"Key/D","mode":"Digital"}]}]""");
+        a.Now.Set("Mouse/Delta", new Vector2(1, 1));
+        a.Now.Set("Key/A", 1f);
+        a.Now.Set("Key/D", 1f);
+        a.Now.Set("Key/W", 1f);
+        a.Update(.016f);
+        Assert.Equal(new Vector2(8, -3), a.Vector("Look"));          // ×10 → X до 4, Y остался 1 (Clamp только X) → ×(2, 3) → Y наоборот
+        Assert.Equal(3f, a.Vector("Turn").X);                         // обе стороны — побеждает положительная
+        Assert.Equal(new Vector2(0, 1), a.Vector("Move"));            // Digital: A и D гасят друг друга
+        Assert.Equal(".S..P", Frames(Actions("""[{"name":"Slow","interactions":[{"name":"SlowTap","duration":0.25}],"bindings":[{"kind":"control","path":"Key/E"}]}]"""), "Slow", "01110"));
+        Assert.Equal("...P", Frames(Actions("""[{"name":"Up","interactions":[{"name":"Press","behavior":"ReleaseOnly"}],"bindings":[{"kind":"control","path":"Key/E"}]}]"""), "Up", "0110").Replace("S", ".").Replace("C", "."));
+    }
+
+    [Fact]
+    public void InitialStateCheckAndReleaseThreshold()
+    {
+        const string Fire = """[{"name":"Fire","initial":INITIAL,"map":"Game","bindings":[{"kind":"control","path":"Pad/RightTrigger"}]}]""";
+        foreach (bool initial in (bool[])[false, true])
+        {
+            var a = Actions(Fire.Replace("INITIAL", initial ? "true" : "false"));
+            a.Enable("Game", false);
+            a.Now.Set("Pad/RightTrigger", 1f);
+            a.Update(.016f);
+            a.Enable("Game", true);
+            a.Update(.016f);
+            Assert.Equal(initial, a.Button("Fire").Held);             // кнопку держали, когда набор включили
+        }
+        var b = Actions(Fire.Replace("INITIAL", "true"));
+        b.Now.Set("Pad/RightTrigger", .6f);
+        b.Update(.016f);
+        b.Now.Set("Pad/RightTrigger", .45f);                          // ниже нажатия (0.5), но выше отпускания (0.5 × 0.75)
+        b.Update(.016f);
+        Assert.True(b.Button("Fire").Held);
+        b.Now.Set("Pad/RightTrigger", .3f);
+        b.Update(.016f);
+        Assert.False(b.Button("Fire").Held);
+    }
+
     private const string TwoMaps = """
         [{"name":"Use","map":"Game","bindings":[{"kind":"control","path":"Key/E"}]},
          {"name":"Look","map":"Game","bindings":[{"kind":"control","path":"Mouse/Delta"}]},
