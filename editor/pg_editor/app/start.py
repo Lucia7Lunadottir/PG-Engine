@@ -36,7 +36,8 @@ def run(argv):
     from ..panels.console.panel import log
     from .remote import Remote
     splash.step(.7, "splash.windows")
-    manager = kit.qt.ThemeManager(app, (kit.ROOT / "style.qss").read_text(encoding="utf-8"))
+    from .editor_theme import EditorThemes
+    manager = EditorThemes(app, (kit.ROOT / "style.qss").read_text(encoding="utf-8"))      # тема персонажа, но фон не темнее Catppuccin Mocha
     layout_keys = LayoutKeys(app)
     app.installEventFilter(layout_keys)
     window = MainWindow(manager, EngineLink)
