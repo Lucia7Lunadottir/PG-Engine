@@ -6,8 +6,8 @@
 from pathlib import Path
 import shutil
 
-from PyQt6.QtCore import QFile, QMimeData, QObject, Qt, QUrl, pyqtSignal
-from PyQt6.QtGui import QGuiApplication, QKeySequence, QShortcut
+from PyQt6.QtCore import QEvent, QFile, QMimeData, QObject, QUrl, pyqtSignal
+from PyQt6.QtGui import QGuiApplication, QKeySequence
 from PyQt6.QtWidgets import QMessageBox
 
 from ...core import asset_meta
@@ -24,6 +24,25 @@ def free_path(folder, name, suffix=""):
     return path
 
 
+class _Keys(QObject):
+    """Клавиши вида файлов: свои — забрать у меню главного окна и выполнить."""
+
+    def __init__(self, view, keys, parent):
+        super().__init__(parent)
+        self.view, self.keys = view, keys
+
+    def eventFilter(self, watched, event):
+        if event.type() not in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) or watched is not self.view or self.view.state() == self.view.State.EditingState:
+            return False                     # переименование (F2): Delete и Ctrl+C — тексту имени
+        act = next((act for keys, act in self.keys if event.matches(keys)), None)
+        if act is None:
+            return False
+        event.accept()
+        if event.type() == QEvent.Type.KeyPress:
+            act()
+        return True
+
+
 class FileOps(QObject):
     moved = pyqtSignal(str, str)            # прежний путь, новый (полные)
     failed = pyqtSignal(str)
@@ -38,14 +57,14 @@ class FileOps(QObject):
         return [Path(model.filePath(i)) for i in view.selectionModel().selectedIndexes() if i.column() == 0]
 
     def attach(self, view):
-        """Ctrl+C, Ctrl+X, Ctrl+V и Delete в этом виде файлов."""
-        for keys, act in ((QKeySequence.StandardKey.Copy, lambda: self.copy(self.selected(view))),
-                          (QKeySequence.StandardKey.Cut, lambda: self.cut(self.selected(view))),
-                          (QKeySequence.StandardKey.Paste, lambda: self.paste(self.panel.folder_of(view))),
-                          (QKeySequence.StandardKey.Delete, lambda: self.delete(self.selected(view)))):
-            shortcut = QShortcut(keys, view)
-            shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-            shortcut.activated.connect(act)
+        """Ctrl+C, Ctrl+X, Ctrl+V и Delete в этом виде файлов. Не QShortcut: у главного окна те же клавиши (Delete — удалить
+        объект сцены), и Qt, увидев две одинаковые, не делал ничего (её 10.12: «Delete не работает в "Проекте"»).
+        Пока фокус здесь, клавиши забирает панель: ShortcutOverride, как у числовых полей с Ctrl+Z."""
+        view.installEventFilter(_Keys(view, (
+            (QKeySequence.StandardKey.Copy, lambda: self.copy(self.selected(view))),
+            (QKeySequence.StandardKey.Cut, lambda: self.cut(self.selected(view))),
+            (QKeySequence.StandardKey.Paste, lambda: self.paste(self.panel.folder_of(view))),
+            (QKeySequence.StandardKey.Delete, lambda: self.delete(self.selected(view)))), self))
 
     def fill_menu(self, menu, view, folder):
         chosen = self.selected(view)

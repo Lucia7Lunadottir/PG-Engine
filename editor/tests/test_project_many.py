@@ -71,3 +71,22 @@ def test_drop_on_folder_in_tree(project, tmp_path):               # noqa: F811
     _drag(panel, tree, where, tmp_path / "Red.pgmat", QEvent.Type.Drop)
     wait(lambda: (tmp_path / "Box/Red.pgmat").exists(), 5000)
     assert not panel.drops.mark.marks(tree, tree.files.index(str(tmp_path / "Box")))
+
+
+def test_delete_key_works_although_the_main_menu_has_it_too(project, tmp_path, monkeypatch):    # noqa: F811
+    """Её 10.12: «Delete не работает в "Проекте"» — у главного окна тоже Delete (удалить объект), и Qt не делал ничего."""
+    from PyQt6.QtCore import QFile
+    from PyQt6.QtWidgets import QMessageBox
+    from test_play import pause
+    trash = []
+    monkeypatch.setattr(QFile, "moveToTrash", lambda path: (trash.append(path), __import__("os").remove(path), (True, ""))[-1])
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    panel = project.files
+    (tmp_path / "Red.pgmat").write_text("{}")
+    panel.enter(tmp_path)
+    red = _tile(panel, "Red.pgmat")
+    QTest.mouseClick(panel.tiles.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, panel.tiles.visualRect(red).center())
+    panel.tiles.setFocus()
+    QTest.keyClick(panel.tiles, Qt.Key.Key_Delete)
+    pause(200)
+    assert not (tmp_path / "Red.pgmat").exists() and any(p.endswith("Red.pgmat") for p in trash)
