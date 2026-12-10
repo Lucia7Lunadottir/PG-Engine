@@ -67,19 +67,12 @@ public sealed class ClusterLinks
             Cast(s, points[i], null, rays, i, found, ref open[i], out int backs);
             inside[i] = backs > rays / 4;
             rows[i] = Squeeze(s, found, 1);
-            free[i] = (Room(s, points[i], 1), Room(s, points[i], -1));
+            free[i] = ProbeDenoise.Room(s.Tree, points[i]);
         });
         return new ClusterLinks(rows, open, inside) { Free = free };
     }
 
-    private const float FarRoom = 1000;
 
-    /// <summary>Свободно ли по осям в сторону sign: X, Y, Z — до первого треугольника (с любой стороны).</summary>
-    private static Vector3 Room(ClusterScene s, Vector3 from, float sign)
-    {
-        float Along(Vector3 way) => s.Tree.Cast(from, way * sign, FarRoom) is { Triangle: >= 0 } hit ? hit.Distance : FarRoom;
-        return new Vector3(Along(Vector3.UnitX), Along(Vector3.UnitY), Along(Vector3.UnitZ));
-    }
 
     /// <summary>rays лучей равномерной спиралью, повёрнутой на seed. normal — только полусфера над ним, вес — косинус.</summary>
     private static void Cast(ClusterScene s, Vector3 from, Vector3? normal, int rays, int seed, Dictionary<int, Vector4> found, ref float open, out int backs)

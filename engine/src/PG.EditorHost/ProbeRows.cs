@@ -73,26 +73,16 @@ public sealed class ProbeRows
         return rows;
     }
 
-    /// <summary>
-    /// Шумоподавление (её вопрос 10.12: «почему у ряби нет размытия, Denoiser?»): свет точки — вместе с шестью соседями,
-    /// но только теми, кого точка видит (до стены по этой оси дальше шага) и кто не внутри стены. Сквозь стену не размывает.
-    /// </summary>
+    /// <summary>Шумоподавитель (её вопрос 10.12: «почему у ряби нет размытия?») — общий с запеканием: <see cref="ProbeDenoise"/>.</summary>
     private static Probe Smooth(Cascade c, (Probe Light, bool Inside, Vector3 Plus, Vector3 Minus)?[] found, int slot, Probe mine, Vector3 plus, Vector3 minus)
     {
-        const float Self = 2;
-        var (r, g, b, weight) = (mine.R * Self, mine.G * Self, mine.B * Self, Self);
         var (cx, cy, cz) = CellOf(c, slot);
-        for (int axis = 0; axis < 3; axis++)
-            foreach (int sign in (int[])[-1, 1])
-            {
-                float room = sign > 0 ? plus[axis] : minus[axis];
-                if (room < c.Step * .95f) continue;                  // стена ближе соседа
-                var (nx, ny, nz) = (cx + (axis == 0 ? sign : 0), cy + (axis == 1 ? sign : 0), cz + (axis == 2 ? sign : 0));
-                if (nx < c.FirstX || ny < c.FirstY || nz < c.FirstZ || nx >= c.FirstX + c.X || ny >= c.FirstY + c.Y || nz >= c.FirstZ + c.Z) continue;
-                if (found[Mod(nx, c.X) + c.X * (Mod(ny, c.Y) + c.Y * Mod(nz, c.Z))] is not { Inside: false } other) continue;
-                (r, g, b, weight) = (r + other.Light.R, g + other.Light.G, b + other.Light.B, weight + 1);
-            }
-        return new Probe(r / weight, g / weight, b / weight);
+        return ProbeDenoise.Mix(mine, (plus, minus), c.Step, (axis, sign) =>
+        {
+            var (nx, ny, nz) = (cx + (axis == 0 ? sign : 0), cy + (axis == 1 ? sign : 0), cz + (axis == 2 ? sign : 0));
+            if (nx < c.FirstX || ny < c.FirstY || nz < c.FirstZ || nx >= c.FirstX + c.X || ny >= c.FirstY + c.Y || nz >= c.FirstZ + c.Z) return null;
+            return found[Mod(nx, c.X) + c.X * (Mod(ny, c.Y) + c.Y * Mod(nz, c.Z))] is { Inside: false } other ? other.Light : null;
+        });
     }
 
     private static (int X, int Y, int Z) CellOf(Cascade c, int slot)
