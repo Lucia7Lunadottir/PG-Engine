@@ -15,6 +15,7 @@ from .remote_bakes import BakeCommands
 from .remote_edits import EditCommands
 from .remote_files import FileCommands
 from .remote_inspector import InspectorCommands
+from .remote_play import PlayCommands
 from .remote_terrain import TerrainCommands
 
 def describe():
@@ -24,7 +25,7 @@ def describe():
             for name, method in COMMANDS.items()]
 
 
-class RemoteCommands(EditCommands, InspectorCommands, TerrainCommands, FileCommands, BakeCommands):
+class RemoteCommands(EditCommands, InspectorCommands, TerrainCommands, FileCommands, BakeCommands, PlayCommands):
     def __init__(self, window):
         self.window, self.doc, self.history = window, window.doc, []
         window.console.written.connect(lambda level, text: self.history.append({"level": level, "text": text}))

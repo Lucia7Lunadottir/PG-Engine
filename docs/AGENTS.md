@@ -10,6 +10,8 @@
 ./pgctl play
 ./pgctl console
 ./pgctl screenshot what=game
+./pgctl press keys=Key/W seconds=2      # подержать клавиши в идущей игре
+./pgctl input_state                     # что игра получила: кнопки и значения действий
 ```
 
 Для агентов с MCP (Claude Code и другие): `claude mcp add pg-engine -- "<папка проекта>/pgctl" mcp`

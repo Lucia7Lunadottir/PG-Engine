@@ -112,3 +112,13 @@ def test_mcp(win, agent):
 
 def test_second_editor_does_not_steal(win, agent):
     assert not Remote(win, win.agent_path).start()
+
+
+def test_press_holds_keys_in_the_running_game(win, agent):
+    assert not agent("press", keys="Key/W")["ok"]                  # игра не идёт — понятный отказ
+    view, sent = win.game_view, []
+    view.playing, view.session, view._send = True, object(), lambda **e: sent.append(set(view.pressed))
+    assert good(agent("press", keys=["Key/W", "Key/Space"], seconds=0.2)) == ["Key/W", "Key/Space"]
+    assert sent[-1] == {"Key/W", "Key/Space"}
+    wait(lambda: sent[-1] == set(), 2000)                        # отпущены сами
+    view.playing, view.session = False, None

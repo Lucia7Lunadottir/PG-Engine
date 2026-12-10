@@ -42,7 +42,7 @@ public sealed class AssetLibrary
         clips = new(files, (name, path) => [.. ClipFiles.Read(path, Settings(name).Chains).Select(skeletons.Own)]);       // .anim — со скелетом своей модели
         materialFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
         controllerFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
-        modelFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
+        modelFiles = new(files, (_, path) => OurJson(GameFiles.ReadAllBytes(path)));
         models = new(files, (name, path) =>
         {
             var model = loader.Load(path, Settings(name));
@@ -87,6 +87,10 @@ public sealed class AssetLibrary
         if (!settings.SameShape(Settings(name))) models.Forget(name);
         editedModels[name] = settings;
     }
+
+    /// <summary>.meta из Unity (YAML) рядом с клипами — не наш: молча пропускаем, а не пишем ошибку на каждый клип.</summary>
+    private static JsonDocument? OurJson(byte[] bytes) =>
+        bytes.AsSpan().TrimStart(" \t\r\n\uFEFF"u8) is { Length: > 0 } rest && rest[0] == (byte)'{' ? JsonDocument.Parse(bytes) : null;
 
     public ModelSettings Settings(string name)
     {
