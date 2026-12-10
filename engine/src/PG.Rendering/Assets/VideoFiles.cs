@@ -40,6 +40,35 @@ public sealed class VideoFiles(GraphicsDevice device, Func<string, string?> find
         return streams[name] = made;
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string?> sounds = new();
+
+    public static bool IsVideo(string name) => Suffixes.Any(s => name.EndsWith(s, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Звук ролика — во временный .wav (один раз на файл), чтобы его играл обычный звук движка: ролик в Clip у AudioSource —
+    /// телевизор звучит в 3D от себя (её список 09.12). null — в ролике нет звука или нет ffmpeg.
+    /// </summary>
+    public static string? AudioOf(string path) => sounds.GetOrAdd(path, static p => Real(p) is { } real ? Extract(real) : null);
+
+    private static string? Extract(string path)
+    {
+        if (Program is not { } ffmpeg) return null;
+        var wav = Path.Combine(Path.GetTempPath(), $"pg-video-{Environment.ProcessId}-{Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(path)))[..12]}.wav");
+        try
+        {
+            using var run = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ffmpeg, ["-v", "error", "-nostdin", "-y", "-i", path, "-vn", "-ac", "2", "-ar", "48000", wav])
+                { UseShellExecute = false, RedirectStandardError = true });
+            if (run is null) return null;
+            run.StandardError.ReadToEnd();
+            run.WaitForExit();
+            return run.ExitCode == 0 && File.Exists(wav) && new FileInfo(wav).Length > 64 ? wav : null;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Путь, который откроет ffmpeg. В защищённой сборке файл зашифрован внутри Game.pgpack: кладём его копию во временную папку.
     /// </summary>

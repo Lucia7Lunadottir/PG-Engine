@@ -25,7 +25,8 @@ public sealed class PlaySound : IDisposable
         {
             var files = new ProjectFiles();
             if (assets.Folder is { } home) files.Open(home);
-            return files.Find(name);
+            var found = files.Find(name);
+            return found is not null && VideoFiles.IsVideo(name) ? VideoFiles.AudioOf(found) : found;      // ролик в Clip — его звук
         }
         System.Numerics.Matrix4x4? Where(string id)
         {

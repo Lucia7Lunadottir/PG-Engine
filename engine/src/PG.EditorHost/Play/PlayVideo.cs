@@ -78,25 +78,7 @@ public sealed class PlayVideo(PlayUi ui, UiRenderer renderer, AssetLibrary asset
         return copy;
     }
 
-    /// <summary>Звук ролика — во временный .wav; null — в ролике нет звука или нет ffmpeg.</summary>
-    private static string? Extract(string path)
-    {
-        if (VideoFiles.Program is not { } ffmpeg) return null;
-        var wav = Path.Combine(Path.GetTempPath(), $"pg-video-{Environment.ProcessId}-{Math.Abs(path.GetHashCode())}.wav");
-        try
-        {
-            using var run = Process.Start(new ProcessStartInfo(ffmpeg, ["-v", "error", "-nostdin", "-y", "-i", path, "-vn", "-ac", "2", "-ar", "48000", wav])
-                { UseShellExecute = false, RedirectStandardError = true });
-            if (run is null) return null;
-            run.StandardError.ReadToEnd();
-            run.WaitForExit();
-            return run.ExitCode == 0 && File.Exists(wav) && new FileInfo(wav).Length > 64 ? wav : null;
-        }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException)
-        {
-            return null;
-        }
-    }
+    private static string? Extract(string path) => VideoFiles.AudioOf(path);
 
     public void Dispose() => Stop();
 

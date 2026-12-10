@@ -69,3 +69,24 @@ public partial struct Intro : IComponent
     wait(lambda: seen[-1] is None, 15000)                         # ролик кончился — снова игра
     assert "red" in seen or seen.index("blue") > 0
     assert not errors(win), errors(win)
+
+
+@ffmpeg
+@built
+def test_tv_sounds_from_its_place(game, tmp_path):     # noqa: F811
+    """Её список 09.12: звук телевизора в сцене (3D). Ролик в Clip у AudioSource — движок достаёт его звук и играет от объекта."""
+    import glob
+    import os
+    import tempfile
+    win = game
+    make(Path(win.workspace.project) / "tv.mp4", .8)
+    (Path(win.workspace.project) / "Tv.pgmat").write_text(json.dumps({"Texture": "tv.mp4", "Style": "Unlit"}))
+    tv = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", tv, ["components", "MeshRenderer", "Material"], "Tv.pgmat")
+    from pg_editor.core import schema
+    win.doc.patch("x", "scene", tv, ["components", "AudioSource"], {**schema.defaults(schema.COMPONENTS["AudioSource"]), "Clip": "tv.mp4", "Loop": True})
+    before = set(glob.glob(os.path.join(tempfile.gettempdir(), "pg-video-*.wav")))
+    play(win)
+    wait(lambda: set(glob.glob(os.path.join(tempfile.gettempdir(), "pg-video-*.wav"))) - before, 15000)     # звук ролика достали
+    pause(1000)
+    assert not errors(win), errors(win)                          # «нет звука tv.mp4» не было
