@@ -3,10 +3,11 @@ import math
 
 from PyQt6.QtCore import QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QLinearGradient, QPainter
-from PyQt6.QtWidgets import QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMenu, QSlider, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMenu, QToolButton, QVBoxLayout, QWidget
 
 from ...core import audio_mixer as mix
 from ...kit import call, qt, tr
+from ...widgets.safe_slider import SafeSlider
 
 STEPS = 1000
 
@@ -38,7 +39,7 @@ class Meter(QWidget):
         p.fillRect(QRectF(0, h * (1 - part), self.width(), h * part), fill)
 
 
-class Knob(QSlider):
+class Knob(SafeSlider):
     """Горизонтальный ползунок дробного числа. Двойной щелчок — как было."""
     turned = pyqtSignal(float)
 
@@ -77,7 +78,7 @@ class Strip(QFrame):
         self.setFixedWidth(190)
         title, self.number = QLabel(name), QLabel()
         title.setObjectName("cardTitle")
-        self.fader, self.meter = QSlider(Qt.Orientation.Vertical), Meter()
+        self.fader, self.meter = SafeSlider(Qt.Orientation.Vertical), Meter()
         self.fader.setRange(0, 1500)
         self.fader.setMinimumHeight(90)
         self.fader.valueChanged.connect(lambda v: self._change({"volume": v / 1000}, "volume"))

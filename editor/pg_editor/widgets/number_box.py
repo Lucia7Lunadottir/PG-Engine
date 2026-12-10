@@ -43,6 +43,8 @@ class _Number:
         self.setValue(self.value() + self.kind(steps * self.singleStep() * speed(modifiers)))
 
     def wheelEvent(self, e):
+        if not self.hasFocus():
+            return e.ignore()   # колесо прокручивает панель, а не меняет число под курсором (её 10.12: значения менялись сами)
         self.nudge(e.angleDelta().y() / 120 or e.angleDelta().x() / 120, e.modifiers())     # с Shift Qt крутит вбок
         e.accept()
 
@@ -101,4 +103,4 @@ class DragLabel(QLabel):
         self.last = None
 
     def wheelEvent(self, e):
-        self.box.wheelEvent(e)
+        self.box.wheelEvent(e)  # поле само решит: без щелчка в него колесо прокручивает панель

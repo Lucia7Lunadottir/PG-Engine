@@ -3,7 +3,7 @@
 У каждого редактора одинаковый интерфейс: set_value(value) и сигнал edited(value).
 """
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QSlider, QWidget
+from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QWidget
 
 from ..core import schema
 from .bone_fields import BoneEditor, BonesEditor
@@ -17,6 +17,7 @@ from .text_key_field import TextKeyEditor
 from .reference_fields import ClipEditor, EntityEditor, FileEditor
 from .number_box import DragLabel, FloatBox, IntBox
 from .safe_combo import SafeCombo
+from .safe_slider import SafeSlider
 
 SLIDER_STEPS = 1000
 
@@ -55,7 +56,7 @@ class FloatEditor(FieldEditor):
     def build(self):
         self.box = self.box_type(self.field.min, self.field.max)
         self.box.valueChanged.connect(self._changed)
-        self.slider = QSlider(Qt.Orientation.Horizontal) if self.field.slider or (self.field.min, self.field.max) == (0, 1) else None
+        self.slider = SafeSlider(Qt.Orientation.Horizontal) if self.field.slider or (self.field.min, self.field.max) == (0, 1) else None
         if self.slider:
             self.slider.setRange(0, SLIDER_STEPS)
             self.slider.valueChanged.connect(lambda v: self.box.setValue(self.box.kind(self.field.min + (self.field.max - self.field.min) * v / SLIDER_STEPS)))

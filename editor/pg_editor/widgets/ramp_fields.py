@@ -1,11 +1,12 @@
 """Поля «кривая» и «градиент»: точки тянутся мышью, двойной щелчок добавляет, правая кнопка убирает."""
 from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ..core import ramps, schema
 from ..kit import call, qt, tr
 from .color import ColorButton
+from .safe_slider import SafeSlider
 
 EDGE, GRAB = 9, 11              # поле по краям; как близко надо попасть мышью
 
@@ -197,7 +198,7 @@ class GradientEditor(RampEditor):
 
     def __init__(self, field):
         super().__init__(field)
-        self.color, self.opacity, row = ColorButton(), QSlider(Qt.Orientation.Horizontal), QHBoxLayout()
+        self.color, self.opacity, row = ColorButton(), SafeSlider(Qt.Orientation.Horizontal), QHBoxLayout()
         self.opacity.setRange(0, 100)
         call(self.opacity.setToolTip, tr("ramp.opacity"))
         self.color.edited.connect(lambda value: self._change(1, value))

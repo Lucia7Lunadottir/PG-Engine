@@ -1,9 +1,10 @@
 """Мимика: ползунок на каждую фигуру модели."""
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QGridLayout, QLabel, QSlider, QWidget
+from PyQt6.QtWidgets import QGridLayout, QLabel, QWidget
 
 from ..core import field_choices
 from ..kit import tr
+from .safe_slider import SafeSlider
 
 
 class ShapesEditor(QWidget):
@@ -50,7 +51,7 @@ class ShapesEditor(QWidget):
         if not names:
             self.grid.addWidget(QLabel(str(tr("shapes.none"))), 0, 0)
         for row, name in enumerate(names):
-            slider = self.sliders[name] = QSlider(Qt.Orientation.Horizontal)
+            slider = self.sliders[name] = SafeSlider(Qt.Orientation.Horizontal)
             slider.setRange(0, 100)
             slider.valueChanged.connect(lambda v, n=name: self._edit(n, v / 100))
             self.grid.addWidget(QLabel(name), row, 0)

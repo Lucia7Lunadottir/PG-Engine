@@ -1,13 +1,14 @@
 """Виды виджетов для окна на C# (WidgetView): как виджет создать и как показать в нём значение элемента.
 Новый вид элемента — новый класс здесь и строка в KINDS; WidgetView про виды ничего не знает."""
 from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QProgressBar, QPushButton, QSlider, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QProgressBar, QPushButton, QVBoxLayout, QWidget
 
 from ...core.schema import Field
 from ...kit import call, tr
 from ...widgets.component_icons import COMPONENTS, component_icon
 from ...widgets.fields import EDITORS
 from .widget_look import SLIDER_STEPS, _text
+from ...widgets.safe_slider import SafeSlider
 
 
 class Made:
@@ -121,7 +122,7 @@ def _range(a):
 
 class Slider(Kind):
     def make(self, name, tell, view):
-        slider = QSlider(Qt.Orientation.Horizontal)
+        slider = SafeSlider(Qt.Orientation.Horizontal)
         slider.setRange(0, SLIDER_STEPS)
         made = Made(name, slider)
 
