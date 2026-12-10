@@ -35,6 +35,16 @@
 - Найдено, не моё: `tests/test_editing.py::test_wheel_changes_number_and_is_one_undo` падает и на чистом дереве
   (вероятно, после «колесо только после щелчка», 72fbe49) — тест устарел или поведение; разобрать.
 
+Её «анимация, мех, редактор графов не готовы; в проекте движка всё в куче» (10.12, поздно), сделано:
+- Папки движка: PG.EditorHost → Link/Scene/Play, PG.Game → Core/Math/Look (`6b4355e`). Python `core` (77 модулей) →
+  подпакеты unity/anim/assets/land/input — скрипт `~/.claude/jobs/4f44b41e/tmp/regroup.py` (AST-переписчик импортов),
+  проверяется в копии `~/.cache/pg-engine-check/regroup`; в репозиторий ещё НЕ применён. Внимание: параллельные
+  прогоны pytest удаляют чужие /tmp/pytest-of-* — долгий прогон только с `--basetemp`.
+- Дети в клипе родителя: место/поворот/размер по пути (`c8e33a3`). Graph Editor: рамка, много ключей, X/Y/Z,
+  Ctrl+колесо (`8de7f46`). Мех Fur Shell в материале (`68e102f`; параметр в TransformationSkinning — класс ключей
+  обязан называться TransformationSkinningKeys). «Логика» (Blueprint) → C# (`342fc9a`, `20ee6aa`, docs/LOGIC.md).
+- Её «ширина SceneView не меняется» — строка инструментов прокручивается (`a488c8a`).
+Дальше: применить раскладку core; потом дерево поведения ИИ и Story Graph на редакторе «Логики»; Fur Geometry;
 Дальше: её идеи 10.12 из ROADMAP — объёмные облака, небо PBR; потом тяжёлый мир на 240 fps (4060) с замерами;
 Shader Graph листвы WWT (ветер).
 
