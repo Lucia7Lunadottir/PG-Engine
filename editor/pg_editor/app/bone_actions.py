@@ -7,7 +7,7 @@
 родители (Turn каждого, движок — Rig.Reach), как Auto IK в Blender. Своего клипа нет — откроется .pganim из Idle или новый."""
 from PyQt6.QtCore import QObject, QTimer
 
-from ..core import anim_clip as ac
+from ..core import anim_clip as ac, transforms as tf
 from ..scene.skeleton import Skeleton
 
 
@@ -120,8 +120,17 @@ class BoneActions(QObject):
         common = {"id": self.skeleton.entity, "clip": self.panel.clip, "time": self.panel.time, "bone": self.skeleton.bone, "gesture": gesture}
         if kind == "Reach":
             target = [a + b for a, b in zip(self.start[kind], change["shift"])]
-            return self.engine.send(type="bone_reach", target=target, chain=self.window.viewport.tools["move"].values.get("Chain", 2), **common)
+            move = self.window.viewport.tools["move"].values
+            return self.engine.send(type="bone_reach", target=target, chain=move.get("Chain", 2), **self._hint(move.get("Hint")), **common)
         self.engine.send(type="bone_turn" if kind == "Turn" else "bone_move", start=self.start[kind], **change, **common)
+
+    def _hint(self, hint):
+        """Где объект Hint в мире; нет его — без hint."""
+        scene = self.window.doc.data["scene"]
+        if not hint or hint not in scene:
+            return {}
+        at = tf.origin(scene, hint)
+        return {"hint": [at.x(), at.y(), at.z()]}
 
     def _keyed(self, message):
         """Ответ движка: какой ключ записать (позу покажет окно «Анимация» само). Жест тот же — одна отмена на перетаскивание."""

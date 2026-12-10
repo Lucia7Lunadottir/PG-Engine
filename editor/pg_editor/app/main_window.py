@@ -104,6 +104,7 @@ class MainWindow(QMainWindow):
 
     def _build_docks(self):
         self.hierarchy, self.inspector, self.properties = HierarchyPanel(self.doc), InspectorPanel(self.doc), QStackedWidget()     # «Свойства» объекта или страницы
+        self.scene_page.references = self.inspector         # полю Hint у «Двигать» нужен выбор объекта, как в «Свойствах»
         for page in (self.inspector, self.ui_page.pages.styles):
             self.properties.addWidget(page)
         self.files, self.console, self.animation, self.profiler, self.docks = ProjectPanel(), ConsolePanel(), AnimationPanel(self.doc), ProfilerPanel(), {}

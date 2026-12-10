@@ -1241,5 +1241,6 @@
  "preset.water": "Water",
  "scene_clock.always": "<b>Always refresh</b><br>Water, wind and particles move right in the Scene view. Keeps the GPU busy",
  "scene_clock.pause": "<b>Pause</b><br>Particles and shader time stand still; the camera still moves",
- "scene_clock.restart": "<b>Restart</b><br>All particles and VFX start over"
+ "scene_clock.restart": "<b>Restart</b><br>All particles and VFX start over",
+ "option.Hint": "Hint"
 }

@@ -170,7 +170,8 @@ class MoveTool(HandleTool):
     GAP = .25
     BONE_KIND = "Place"
     # Auto IK, как в Blender (её 10.12): тянешь кость — поворачиваются Chain её родителей, а не сдвигается она сама
-    options = (Field("AutoIK", "bool", False), Field("Chain", "int", 2, min=1, max=12))
+    # Hint — объект, в сторону которого сгибается колено или локоть, как pole target в Blender и Hint в Unity
+    options = (Field("AutoIK", "bool", False), Field("Chain", "int", 2, min=1, max=12), Field("Hint", "entity", ""))
 
     def bone_kind(self):
         return "Reach" if self.values.get("AutoIK") else "Place"

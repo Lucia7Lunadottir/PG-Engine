@@ -360,6 +360,30 @@ public sealed class AnimationTests
         Assert.True(Vector3.Distance(after.World.Translation, target) < 1e-2f, after.World.Translation.ToString());
     }
 
+    /// <summary>Hint у Auto IK (её 10.12), как pole target в Blender: колено смотрит в сторону hint, стопа остаётся в цели.</summary>
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(-1f)]
+    public void HintChoosesWhereTheKneeBends(float side)
+    {
+        var rig = new Rig(
+        [
+            new("Armature", -1, Vector3.Zero, Quaternion.Identity, Vector3.One, false),
+            new("Hip", 0, new Vector3(0, 2, 0), Quaternion.Identity, Vector3.One, true),
+            new("Knee", 1, new Vector3(0, -1, 0), Quaternion.Identity, Vector3.One, true),
+            new("Foot", 2, new Vector3(0, -1, 0), Quaternion.Identity, Vector3.One, true),
+        ], [new(1, Matrix4x4.Identity), new(2, Matrix4x4.Identity), new(3, Matrix4x4.Identity)], Matrix4x4.Identity);
+        var target = new Vector3(0, .6f, .3f);                         // ближе длины ноги: колено обязано согнуться
+        var hint = new Vector3(side * 3, 1, 0);
+        var turns = rig.Reach(null, 0, Matrix4x4.Identity, "Foot", target, 2, hint);
+        var tracks = string.Join(", ", turns.Select(t => System.FormattableString.Invariant(
+            $$"""{"kind": "Turn", "target": "{{t.Name}}", "keys": [[0, [{{t.Turn.X}}, {{t.Turn.Y}}, {{t.Turn.Z}}]]]}""")));
+        using var json = System.Text.Json.JsonDocument.Parse($$"""{"length": 1, "tracks": [{{tracks}}]}""");
+        var look = rig.Look(PgClip.Read("x", json.RootElement), 0, Matrix4x4.Identity);
+        Assert.True(Vector3.Distance(look[3].World.Translation, target) < .02f, look[3].World.Translation.ToString());
+        Assert.True(look[2].World.Translation.X * side > .2f, look[2].World.Translation.ToString());       // колено — к hint
+    }
+
     [Fact]
     public void ClipOfOtherSkeletonDoesNotMatch() =>
         Assert.Equal(0, MakeRig().Matches(new Clip("x", 1, true, [new("Dragon/Wing") { Rotations = [Quaternion.Identity] }])));

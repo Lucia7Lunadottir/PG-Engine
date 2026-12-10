@@ -100,3 +100,14 @@ def test_auto_ik_turns_the_parents(live, tmp_path):                  # noqa: F81
     wait(lambda: win.animation.own and ac.find(win.animation.own, "Turn", root), 10000)
     assert not ac.find(win.animation.own, "Place", "Tip")            # сама кость не сдвинута — её довернул родитель
     assert max(abs(v) for v in ac.find(win.animation.own, "Turn", root)["keys"][0][1]) > 5
+
+
+def test_hint_field_picks_an_object_and_sends_its_place(win):
+    """Hint у Auto IK (её 10.12): поле объекта у «Двигать», как pole target в Blender; движку уходит, где он в мире."""
+    from pg_editor.widgets.reference_fields import EntityEditor
+    from test_tools import place
+    knee_target = place(win, "cube", 2, 1, -3)
+    editors = [w for w in win.scene_page.options.findChildren(EntityEditor) if w.isVisibleTo(win.scene_page.options)]
+    assert len(editors) == 1 and editors[0].context is win.inspector           # выбор объекта — как в «Свойствах»
+    assert win.bones._hint(knee_target) == {"hint": [2.0, 1.0, -3.0]}
+    assert win.bones._hint("") == {} and win.bones._hint("нет такого") == {}

@@ -37,7 +37,8 @@ public sealed class BoneCommands(AssetLibrary assets, SceneView view, Messages m
     private void Reach(ComponentReader request)
     {
         if (Pose(request) is not { } p) return;
-        var turns = p.Rig.Reach(p.Clip, p.Frame, p.Place, request.Text("bone", ""), request.Vector("target", Vector3.Zero), (int)request.Float("chain", 2));
+        Vector3? hint = request.Json("hint").ValueKind == System.Text.Json.JsonValueKind.Array ? request.Vector("hint", Vector3.Zero) : null;      // куда сгибать колено (Hint)
+        var turns = p.Rig.Reach(p.Clip, p.Frame, p.Place, request.Text("bone", ""), request.Vector("target", Vector3.Zero), (int)request.Float("chain", 2), hint);
         messages.Send(new
         {
             type = "bone_keys", id = request.Text("id", ""), gesture = request.Text("gesture", ""),

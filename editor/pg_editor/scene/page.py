@@ -25,6 +25,7 @@ class ScenePage(QWidget):
     def __init__(self, doc, engine=None):
         super().__init__()
         self.viewport = Viewport(doc, engine)
+        self._references = None             # у кого ссылочные поля параметров инструмента спрашивают проект и сцену (Hint)
         self.clock = SceneClock(self.viewport, engine)
         self.snap = self.viewport.context.snap
         self.buttons, self.group = {}, QActionGroup(self)
@@ -141,6 +142,16 @@ class ScenePage(QWidget):
         call(action.setToolTip, tr(key))
         return action
 
+    @property
+    def references(self):
+        return self._references
+
+    @references.setter
+    def references(self, context):
+        """«Свойства» появляются позже «Сцены»: параметры уже показанного инструмента (Hint у «Двигать») — заново, уже с ними."""
+        self._references = context
+        self._show_options(self.viewport.tool)
+
     def draw_as(self, mode):
         """Обычно, каркасом или без теней — меняется только картинка «Сцены», не игра."""
         self.viewport.draw = mode
@@ -177,6 +188,8 @@ class ScenePage(QWidget):
             call(label.setText, tr(f"option.{field.name}"))
             editor = EDITORS[field.kind](field)
             editor.setMinimumWidth(80)
+            if hasattr(editor, "attach") and self._references is not None:
+                editor.attach(self._references)
             editor.set_value(tool.values[field.name])
             editor.edited.connect(lambda value, n=field.name: tool.values.__setitem__(n, value))
             row.addWidget(label)

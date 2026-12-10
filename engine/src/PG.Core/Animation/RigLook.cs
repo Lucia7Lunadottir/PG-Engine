@@ -46,7 +46,7 @@ public sealed partial class Rig
     /// вверх по скелету, сама кость остаётся повёрнутой как была. Решается CCD: по очереди от ближнего родителя к дальнему
     /// каждый поворачивается так, чтобы кость смотрела на цель, несколько кругов. Ответ — новые Turn (градусы) каждого.
     /// </summary>
-    public (string Name, Vector3 Turn)[] Reach(Clip? clip, int frame, Matrix4x4 place, string bone, Vector3 target, int chain)
+    public (string Name, Vector3 Turn)[] Reach(Clip? clip, int frame, Matrix4x4 place, string bone, Vector3 target, int chain, Vector3? hint = null)
     {
         int end = Find(bone);
         if (end < 0) return [];
@@ -67,8 +67,31 @@ public sealed partial class Rig
             }
             if (Vector3.Distance(Vector3.Transform(Vector3.Zero, Worlds(posed)[end] * place), target) < 1e-4f) break;
         }
+        if (hint is { } pole && joints.Count >= 2) Bend(posed, place, end, joints, pole);
         return [.. joints.Select(j => (nodes[j].Name, Angles.Near(Angles.Of(Quaternion.Inverse(plain[j].Rotation) * posed[j].Rotation),
             Angles.Of(Quaternion.Inverse(plain[j].Rotation) * before[j]))))];
+    }
+
+    /// <summary>
+    /// Hint, как pole target в Blender и Hint у Two Bone IK в Unity (её 10.12): вся цепочка поворачивается вокруг оси
+    /// «верхний сустав → конец», пока ближний к концу сустав (колено, локоть) не посмотрит в сторону hint. Конец лежит на оси —
+    /// он остаётся, где был.
+    /// </summary>
+    private void Bend(Local[] posed, Matrix4x4 place, int end, List<int> joints, Vector3 hint)
+    {
+        var world = Worlds(posed);
+        int top = joints[^1], knee = joints[0];
+        Vector3 At(int n) => Vector3.Transform(Vector3.Zero, world[n] * place);
+        var (root, tip, middle) = (At(top), At(end), At(knee));
+        var axis = tip - root;
+        if (axis.LengthSquared() < 1e-10f) return;
+        axis = Vector3.Normalize(axis);
+        Vector3 Flat(Vector3 p) => (p - root) - axis * Vector3.Dot(p - root, axis);
+        var (now, wanted) = (Flat(middle), Flat(hint));
+        if (now.LengthSquared() < 1e-10f || wanted.LengthSquared() < 1e-10f) return;     // прямая цепочка или hint на оси
+        var spin = Rotations.Between(now, wanted);
+        var parent = RotationOf((nodes[top].Parent < 0 ? adjust : world[nodes[top].Parent]) * place);
+        posed[top].Rotation = Quaternion.Normalize(Quaternion.Inverse(parent) * spin * parent * posed[top].Rotation);
     }
 
     private static Quaternion RotationOf(Matrix4x4 m) =>
