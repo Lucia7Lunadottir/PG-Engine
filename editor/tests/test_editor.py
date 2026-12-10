@@ -32,7 +32,9 @@ def test_every_component_has_working_inspector(win):
     QApplication.processEvents()
     in_palette = {(name, f.name) for name in ("Terrain",) for f in schema.COMPONENTS[name] if LAYER_FIELD.match(f.name)}     # слои — в палитре TerrainCard
     assert len(win.inspector.editors) == sum(
-        f.kind not in ("hidden", "header") and (name, f.name) not in in_palette for name, fields in schema.COMPONENTS.items() if name != "RectTransform" for f in fields)
+        f.kind not in ("hidden", "header", "button") and (name, f.name) not in in_palette for name, fields in schema.COMPONENTS.items() if name != "RectTransform" for f in fields)
+    buttons = {b.field.name for card in win.inspector.cards for b in getattr(card, "buttons", ())}     # «Запечь», «Настроить» — кнопки, не поля
+    assert {f.name for fields in schema.COMPONENTS.values() for f in fields if f.kind == "button"} <= buttons
     path, editor = next(e for e in win.inspector.editors if list(e[0][-2:]) == ["RigidBody", "Mass"])
     editor.box.setValue(7.5)
     assert win.doc.data["scene"][pony(win)]["components"]["RigidBody"]["Mass"] == 7.5
