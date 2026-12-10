@@ -194,6 +194,14 @@ class Converter:
         return top
 
 
+def has_particles(path):
+    """Есть ли в префабе система частиц (её переводит Converter); нет — это модель, её переводит сцена (app/unity.py)."""
+    try:
+        return bool(documents(Path(path).read_text(encoding="utf-8", errors="replace"), kinds=(SYSTEM,)))
+    except OSError:
+        return False
+
+
 def convert(path, project):
     """(содержимое .pgprefab, что потеряно)."""
     return Converter(path, project).run()

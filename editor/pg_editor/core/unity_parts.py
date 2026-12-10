@@ -146,4 +146,27 @@ QUIET_SCRIPTS = {"UniversalAdditionalLightData", "UniversalAdditionalCameraData"
                  "ProbeVolume", "EventSystem", "InputSystemUIInputModule", "StandaloneInputModule", "CinemachineBrain", "GraphicRaycaster",
                  "CanvasScaler"}             # CanvasScaler читает перевод Canvas
 
-PARTS = [CameraPart(), LightPart(), AudioPart(), ModelPart(), MeshPart(), ParticlesPart(), VolumePart(), FogPart(), VirtualCameraPart()]
+class ColliderPart(Part):
+    """BoxCollider, SphereCollider, CapsuleCollider (её деревья WWT 10.12: капсула ствола) — наш Collider с Fit = Custom:
+    центр и размер в метрах, как у Unity. Ось Z — наоборот, как у места объекта. Капсула у нас стоит вдоль Y: лежащая
+    (вдоль X или Z) становится коробкой той же длины."""
+    kinds = ("65", "135", "136")
+
+    def put(self, ctx, parts, data):
+        if number(data.get("m_Enabled"), 1) < .5 or "Collider" in parts:
+            return
+        cx, cy, cz = vector(data.get("m_Center"))
+        radius, height, axis = number(data.get("m_Radius"), .5), number(data.get("m_Height"), 1), int(number(data.get("m_Direction"), 1))
+        if "m_Size" in data:
+            shape, size = "Box", list(vector(data.get("m_Size"), default=1.0))
+        elif "m_Height" in data:
+            size = [2 * radius, 2 * radius, 2 * radius]
+            size[axis] = max(height, 2 * radius)
+            shape = "Capsule" if axis == 1 else "Box"
+        else:
+            shape, size = "Sphere", [2 * radius] * 3
+        parts["Collider"] = {**schema.defaults(schema.COMPONENTS["Collider"]), "Shape": shape, "Fit": "Custom", "Center": [cx, cy, -cz],
+                             "Size": size, "IsTrigger": number(data.get("m_IsTrigger")) > .5}
+
+
+PARTS = [CameraPart(), LightPart(), AudioPart(), ModelPart(), MeshPart(), ParticlesPart(), VolumePart(), FogPart(), VirtualCameraPart(), ColliderPart()]

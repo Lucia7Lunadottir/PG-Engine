@@ -31,7 +31,7 @@ def bring(project, path, folder=None):
     if target.exists():
         return target
     try:
-        content, lost = unity_prefab.convert(path, project)
+        content, lost = unity_prefab.convert(path, project) if unity_prefab.has_particles(path) else model_prefab(project, path)
         target.parent.mkdir(parents=True, exist_ok=True)
         write_file(target, {"format": prefab_files.FORMAT, **content})
     except (OSError, ValueError) as error:
@@ -41,6 +41,19 @@ def bring(project, path, folder=None):
     if lost:
         log.warning("%s %s", tr("unity.lost"), ", ".join(sorted(lost)))
     return target
+
+
+def model_prefab(project, path):
+    """Префаб без частиц (дерево, трава, дом): как маленькая сцена — модели через Blender, материалы частей, LOD из модели.
+    Её деревья WWT 10.12: раньше переносились только префабы частиц. ValueError — не из папки Assets или корней несколько."""
+    assets = next((p for p in Path(path).resolve().parents if p.name == "Assets"), None)
+    if assets is None:
+        raise ValueError("not inside a Unity Assets folder")
+    items, lost = unity_scene.convert(Path(path), UnityFiles.of(assets), Path(project), convert_now)
+    roots = [i for i, e in items.items() if not e.get("parent")]
+    if len(roots) != 1:
+        raise ValueError(f"{len(roots)} roots")
+    return {"root": roots[0], "items": items}, lost
 
 
 def bring_scene(project, path, folder=None):

@@ -31,7 +31,9 @@ public static class BodyReader
         if (!record.Components.TryGetValue("Collider", out var json) && !record.Components.ContainsKey("Door")) return null;
 
         var collider = new ComponentReader(json);
-        var box = boxOf(id) ?? new ModelBox(Vector3.Zero, Vector3.One);
+        // Fit = Custom — как Collider в Unity: Center и Size в метрах, а не доли габаритов модели (ствол дерева тоньше кроны)
+        var box = collider.Text("Fit", "Model") == "Custom" ? new ModelBox(collider.Vector("Center", Vector3.Zero), Vector3.One)
+                : boxOf(id) ?? new ModelBox(Vector3.Zero, Vector3.One);
         var setup = new BodySetup
         {
             Shape = collider.Text("Shape", "Box") switch { "Sphere" => Shape.Sphere, "Capsule" => Shape.Capsule, "Cylinder" => Shape.Cylinder, "Mesh" => Shape.Mesh, _ => Shape.Box },
