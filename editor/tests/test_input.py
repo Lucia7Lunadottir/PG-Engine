@@ -9,7 +9,8 @@ from PyQt6.QtWidgets import QApplication
 from pg_editor.app.main_window import MainWindow
 from pg_editor.core import input_model as model
 from pg_editor.engine.link import EngineLink
-from pg_editor.panels.input.rows import ControlRow, NEW, KeyRow, KeysRow, MouseRow, PadRow, PairRow, StickRow, make_row
+from pg_editor.core import input_bindings as kinds
+from pg_editor.panels.input.tree import binding_title
 from pg_editor.widgets.keys import key_name
 from test_engine import built, wait
 from test_play import build, errors, game, give_mover, pause, play, pony_pixel  # noqa: F401
@@ -78,40 +79,66 @@ def current(win):
     return win.doc.data["input"][win.input_editor.current]
 
 
+def binding_row(editor, action, number, part=None):
+    """Выделить назначение (или его часть) в дереве, как щелчком."""
+    top = next(editor.tree.topLevelItem(i) for i in range(editor.tree.topLevelItemCount()) if editor.tree.topLevelItem(i).text(0) == action)
+    row = top.child(number)
+    if part is not None:
+        row = next(row.child(i) for i in range(row.childCount()) if row.child(i).data(0, Qt.ItemDataRole.UserRole)[2] == part)
+    editor.tree.setCurrentItem(row)
+    return editor.binding_props
+
+
 def test_editor_add_rename_bind_undo(project):                   # noqa: F811
     win = project
     win.tabs.setCurrentWidget(win.input_editor)
     editor = choose(win, "Jump")
-    assert [type(r) for r in editor.rows] == [KeyRow, PadRow]
-    editor.rows[0].button.mousePressEvent(None)                  # «нажмите клавишу»
-    assert editor.rows[0].button.listening
-    key(editor.rows[0].button, Qt.Key.Key_J, True)
+    assert editor.props.currentIndex() == 0 and editor.action_props.name.text() == "Jump"
+    props = binding_row(editor, "Jump", 0)
+    assert editor.props.currentIndex() == 1
+    props.path_button.choose()                                   # путь: окно со всеми устройствами
+    props.path_button.picker._pick("Key/J")
     assert current(win)["bindings"][0]["path"] == "Key/J"
-    editor.rows[1].listen.setChecked(True)                       # «нажать на геймпаде»
+    props = binding_row(editor, "Jump", 1)
+    props.path_button.choose()
+    props.path_button.picker.listen.setChecked(True)             # «Слушать»: кнопка на геймпаде
     editor.show_gamepads([{"name": "DualSense", "kind": "PlayStation"}], ["Pad/North"])
-    assert current(win)["bindings"][1]["path"] == "Pad/North" and "DualSense" in editor.pads.text()
-    editor.rows[0].removed.emit()
+    wait(lambda: current(win)["bindings"][1]["path"] == "Pad/North", 3000)
+    assert "DualSense" in editor.pads.text()
+    editor.tree.remove_wanted.emit((editor.current, 0, None))
     assert len(current(win)["bindings"]) == 1
-    editor.name.setText("Hop")
-    editor.name.editingFinished.emit()
+    editor = choose(win, "Jump")
+    editor.action_props.renamed.emit("Hop")
     assert current(win)["name"] == "Hop"
-    editor.name.setText("Move")                                  # такое уже есть
-    editor.name.editingFinished.emit()
-    assert current(win)["name"] == "Hop" and editor.name.text() == "Hop"
+    editor.action_props.renamed.emit("Move")                     # такое уже есть
+    assert current(win)["name"] == "Hop" and editor.action_props.name.text() == "Hop"
     for _ in range(4):
         win.doc.undo.undo()
     assert current(win)["name"] == "Jump" and current(win)["bindings"][0]["path"] == "Key/Space"
 
 
-def test_every_binding_kind_has_row(win):
-    assert [type(make_row(b)) for b in NEW.values()] == [KeyRow, PadRow, KeysRow, StickRow, MouseRow, PairRow, ControlRow]
+def test_binding_kinds_parts_and_conversion():
+    for kind, empty in kinds.NEW.items():
+        assert kinds.kind_of(empty) == kind
+    wasd = {"kind": "keys", "up": "Key/W", "down": "Key/S", "left": "Key/A", "right": "Key/D", "scale": 2}
+    assert binding_title(wasd) == "WASD" and [k for k, _ in kinds.parts(wasd)] == ["up", "down", "left", "right"]
+    shift_w = kinds.convert(wasd, kinds.MOD1)                     # сменили вид — пути и обработка остались
+    assert kinds.kind_of(shift_w) == kinds.MOD1 and shift_w["path"] == "Key/W" and shift_w["scale"] == 2
+    assert kinds.kind_of({"kind": "control", "path": "Key/W", "with": "Key/Shift"}) == kinds.MOD1    # старые файлы
+    axis = kinds.convert(wasd, kinds.AXIS)
+    assert (axis["left"], axis["right"]) == ("Key/A", "Key/D") and "up" not in axis
+    assert kinds.processors(kinds.add_processor({"kind": "control", "path": "Pad/LeftStick"}, "AxisDeadzone")) == ["AxisDeadzone"]
+    move = {"name": "Move", "type": "Vector2", "order": 0, "bindings": []}
+    assert (kinds.action_type(move), kinds.control_type(move)) == ("Value", "Vector2")
+    assert kinds.with_types(move, "Button", "Vector2")["type"] == "Button"
+    assert kinds.with_types(move, "PassThrough", "Axis") == {**move, "type": "Axis", "pass": True}
 
 
 def test_editor_delete_last_action(project):                     # noqa: F811
     win = project
     for _ in range(len(win.doc.data["input"])):
         win.input_editor.remove()
-    assert win.doc.data["input"] == {} and not win.input_editor.name.isEnabled()
+    assert win.doc.data["input"] == {} and win.input_editor.props.currentIndex() == 2      # свойств нет — нечего показать
     win.input_editor.remove()
     win.input_editor.add()
     assert current(win)["name"] == "Action1"
@@ -264,37 +291,38 @@ def test_maps(project, tmp_path, monkeypatch):                   # noqa: F811
     assert editor.map == "Game" and editor.tree.topLevelItemCount() == count      # пустой набор пропал
 
 
-def test_gesture(project):                                       # noqa: F811
+def test_interactions(project):                                  # noqa: F811
     editor = choose(project, "Interact")
-    bar = editor.gesture
-    bar._choose("Hold")
+    stack = editor.action_props.interactions
+    stack.added.emit("Hold")
     assert current(project)["interaction"] == "Hold" and current(project)["time"] == .4
-    bar.time.setValue(1.5)
-    assert current(project)["time"] == 1.5 and bar.box.currentData() == "Hold" and bar.count.isHidden()
-    bar._choose("MultiTap")
-    bar.count.setValue(3)
+    stack.changed.emit("time", 1.5)
+    assert current(project)["time"] == 1.5
+    stack.removed.emit("Hold")
+    stack.added.emit("MultiTap")
+    stack.changed.emit("count", 3.0)
     assert (current(project)["count"], current(project)["interaction"]) == (3, "MultiTap")
-    bar._choose("Press")
+    stack.removed.emit("MultiTap")
     assert not {"interaction", "time", "count"} & current(project).keys()
-    choose(project, "Move")
-    assert bar.isHidden()                                        # у стика жестов нет
+    editor.action_props.kind.setCurrentIndex(editor.action_props.kind.findData("Value"))
+    editor.action_props.kind.activated.emit(0)
+    assert current(project)["type"] == "Vector2" and editor.action_props.form.isRowVisible(editor.action_props.control)     # Value: виден Control Type
 
 
-def test_binding_options(project):                               # noqa: F811
+def test_processors_and_modifiers(project):                       # noqa: F811
     editor = choose(project, "Look")
-    editor.rows[1].more.setChecked(True)
-    editor.rows[1].options.deadzone.setValue(.3)
-    assert current(project)["bindings"][1]["deadzone"] == .3 and editor.rows[1].more.isChecked()     # не захлопнулось
-    editor.rows[1].options.inverts[1].setChecked(True)
-    assert current(project)["bindings"][1]["invertY"] is True
-    editor.rows[1].options.inverts[1].setChecked(False)
-    assert "invertY" not in current(project)["bindings"][1]
+    props = binding_row(editor, "Look", 1)
+    props.processors.added.emit("AxisDeadzone")
+    assert current(project)["bindings"][1]["deadzone"] == .15
+    props.processors.changed.emit("deadzone", .3)
+    assert current(project)["bindings"][1]["deadzone"] == .3
+    props.processors.removed.emit("AxisDeadzone")
+    assert "deadzone" not in current(project)["bindings"][1]
     editor = choose(project, "Jump")
-    editor.rows[0].options.modifier._pick("Key/Shift")
-    assert current(project)["bindings"][0]["with"] == "Key/Shift"
-    assert editor.rows[1].options.modifier.findData("Pad/LeftShoulder") > 0
-    editor.rows[0].options.set("with", "")
-    assert "with" not in current(project)["bindings"][0]
+    editor.add_binding(editor.current, kinds.MOD1)                # «＋» → «С модификатором»: сразу выделен модификатор
+    assert editor.where[2] == "with" and editor.props.currentIndex() == 1
+    editor.binding_props.path_button.picked.emit("Key/Shift")
+    assert current(project)["bindings"][-1]["with"] == "Key/Shift"
 
 
 @built
@@ -332,74 +360,63 @@ def test_quick_tap_rebind_and_monitor(game):                     # noqa: F811
 
 
 def test_three_columns_maps_actions_bindings(project):          # noqa: F811
-    """Наборы — действия с привязками веточками — свойства выбранного: у привязки видна только она, с подробностями."""
+    """Наборы — действия с назначениями и их частями веточками — свойства выбранного (её снимки 10.12)."""
     win = project
     editor = choose(win, "Jump")
     jump = editor.tree.currentItem()
-    titles = [jump.child(i).text(0) for i in range(jump.childCount())]
-    assert titles == ["Space", "Нижняя (A / ✕)"]                 # привязки — веточками под действием
+    assert jump.child(0).text(0) == "Space [Клавиатура]" and editor.tree.itemWidget(jump, 1) is not None      # «＋» у действия
     move = next(editor.tree.topLevelItem(i) for i in range(editor.tree.topLevelItemCount()) if editor.tree.topLevelItem(i).text(0) == "Move")
-    assert move.child(0).text(0) == "W / S / A / D"
-    assert len(editor.rows) == 2 and editor.name.isVisibleTo(editor)     # действие: имя, тип и все привязки
-    editor.tree.setCurrentItem(jump.child(1))
-    assert len(editor.rows) == 1 and editor.rows[0].more.isChecked()     # привязка: только она, подробности открыты
-    assert not editor.form_box.isVisibleTo(editor)
-    editor.tree.setCurrentItem(jump)
-    editor.add_binding("input.key")
-    jump = choose(win, "Jump").tree.currentItem()
-    assert jump.childCount() == 3
-    assert editor.maps.names() == ["Game"]
+    wasd = move.child(0)
+    assert wasd.text(0) == "WASD" and [wasd.child(i).text(0) for i in range(4)] == ["Вверх: W [Клавиатура]", "Вниз: S [Клавиатура]",
+                                                                                   "Влево: A [Клавиатура]", "Вправо: D [Клавиатура]"]
+    editor.tree.setCurrentItem(wasd.child(0))
+    assert editor.binding_props.path_button is not None and editor.binding_props.processors.isHidden()
+    editor.tree.setCurrentItem(wasd)
+    assert editor.props.currentIndex() == 1 and editor.binding_props.form.rowCount() == 1        # вид составного
+    editor.add_binding(editor.current, kinds.VECTOR)
+    assert len(current(win)["bindings"]) == 5 and editor.maps.names() == ["Game"]
 
 
 # --- любое устройство (её слова 10.12: «не поддерживает все типы устройств») -----------------------------------
 def test_any_device_from_the_tree_by_search_and_by_listening(project):        # noqa: F811
     from PyQt6.QtWidgets import QApplication
-    from pg_editor.panels.input.picker import ControlPicker
     win = project
     win.tabs.setCurrentWidget(win.input_editor)
     editor = choose(win, "Jump")
-    editor._set_binding(len(current(win)["bindings"]), NEW["input.any"])          # «＋ Чем вызывать» → «Любое устройство…»
-    row = editor.rows[-1]
-    assert isinstance(row, ControlRow)
-    row.choose()
-    picker = row.picker
+    editor.add_binding(editor.current, kinds.PLAIN)
+    button = editor.binding_props.path_button
+    button.choose()
+    picker = button.picker
     picker.search.setText("L4")                                  # задняя кнопка Steam Deck
     found = [it for it in picker.tree.findItems("Pad/LeftPaddle1", Qt.MatchFlag.MatchRecursive, 1) if not it.isHidden()]
     assert found
     picker.tree.itemActivated.emit(found[0], 0)
     assert current(win)["bindings"][-1]["path"] == "Pad/LeftPaddle1"
-    row = editor.rows[-1]
-    assert isinstance(row, ControlRow) and "Pad/LeftPaddle1" in row.button.text()
-    row.choose()                                                 # «Слушать»: клавиша
-    row.picker.listen.setChecked(True)
-    key(row.picker, Qt.Key.Key_F13, True)
+    button = editor.binding_props.path_button
+    assert "L4" in button.text() or "Paddle" in button.text() or "LeftPaddle1" in button.text()
+    button.choose()                                              # «Слушать»: клавиша
+    button.picker.listen.setChecked(True)
+    key(button.picker, Qt.Key.Key_F13, True)
     QApplication.processEvents()
     assert current(win)["bindings"][-1]["path"] == "Key/F13"
     editor = choose(win, "Move")                                 # «Слушать»: стик — для стика выбирается сам стик, а не его ось
-    editor._set_binding(len(current(win)["bindings"]), NEW["input.any"])
-    editor.rows[-1].choose()
-    editor.rows[-1].picker.listen.setChecked(True)
+    editor.add_binding(editor.current, kinds.PLAIN)
+    editor.binding_props.path_button.choose()
+    editor.binding_props.path_button.picker.listen.setChecked(True)
     editor.show_gamepads([{"name": "Steam Deck", "kind": "SteamDeck"}], ["Pad/RightStickX", "Pad/RightStick"])
     wait(lambda: current(win)["bindings"][-1]["path"] == "Pad/RightStick", 3000)
 
 
-def test_escape_cancels_choosing_a_modifier_but_is_a_key_for_pause(win):
-    """Её 10.12: WASD перестали двигать — в «вместе с» случайно записался Escape (им отменяли выбор)."""
-    from pg_editor.panels.input.options import BindingOptions
-    from pg_editor.widgets.key_button import KeyButton
-    edits = []
-    options = BindingOptions({"kind": "keys", "up": "Key/W", "down": "Key/S", "left": "Key/A", "right": "Key/D"})
-    options.edited.connect(edits.append)
-    options.show()
-    QTest.mouseClick(options.modifier, Qt.MouseButton.LeftButton)
-    QTest.keyClick(options.modifier, Qt.Key.Key_Escape)
-    assert edits == [] and not options.modifier.listening
-    QTest.mouseClick(options.modifier, Qt.MouseButton.LeftButton)
-    QTest.keyClick(options.modifier, Qt.Key.Key_Shift)
-    assert edits[-1]["with"] == "Key/Shift"
-    pause_key, picked = KeyButton(), []
-    pause_key.picked.connect(picked.append)
-    pause_key.show()
-    QTest.mouseClick(pause_key, Qt.MouseButton.LeftButton)
-    QTest.keyClick(pause_key, Qt.Key.Key_Escape)
+def test_escape_stops_listening_but_can_be_chosen_for_pause(win):
+    """Её 10.12: WASD перестали двигать — Escape, которым отменяли выбор, записался модификатором. Теперь Escape при
+    «Слушать» только отменяет его, а для Pause Escape выбирают в списке."""
+    from pg_editor.panels.input.picker import ControlPicker
+    picked = []
+    picker = ControlPicker(win, "Button", "")
+    picker.chosen.connect(picked.append)
+    picker.listen.setChecked(True)
+    QTest.keyClick(picker, Qt.Key.Key_Escape)
+    assert picked == [] and not picker.listen.isChecked()
+    found = picker.tree.findItems("Key/Escape", Qt.MatchFlag.MatchRecursive, 1)
+    picker.tree.itemActivated.emit(found[0], 0)
     assert picked == ["Key/Escape"]

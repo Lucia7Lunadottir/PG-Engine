@@ -170,6 +170,26 @@ public class InputTests
         Assert.Equal("P", Frames(a, "Save", "1"));
     }
 
+    /// <summary>Её снимки 10.12: «с двумя модификаторами» и обработка Clamp, Normalize, мёртвая зона у мыши.</summary>
+    [Fact]
+    public void TwoModifiersAndProcessors()
+    {
+        var a = Actions("""[{"name":"Save","bindings":[{"kind":"control","path":"Key/E","with":"Key/Control","with2":"Key/Shift","composite":"mod2"}]}]""");
+        a.Now.Set("Key/Control", 1f);
+        Assert.Equal("..", Frames(a, "Save", "01"));                // одного мало
+        a.Now.Set("Key/Shift", 1f);
+        Assert.Equal("P", Frames(a, "Save", "1"));
+        var b = Actions("""[{"name":"Look","bindings":[{"kind":"control","path":"Mouse/Delta","scale":3,"clampMin":-1,"clampMax":2,"deadzone":0.5}]},{"name":"Move","bindings":[{"kind":"control","path":"Pad/LeftStick","deadzone":0,"normalize":true}]}]""");
+        b.Now.Set("Mouse/Delta", new Vector2(.2f, 0));               // в мёртвой зоне, которую поставили сами
+        b.Now.Set("Pad/LeftStick", new Vector2(.3f, .4f));
+        b.Update(.016f);
+        Assert.Equal(Vector2.Zero, b.Vector("Look"));
+        Assert.Equal(1f, b.Vector("Move").Length(), 3);
+        b.Now.Set("Mouse/Delta", new Vector2(1, -1));
+        b.Update(.016f);
+        Assert.Equal(new Vector2(2, -1), b.Vector("Look"));          // ×3 и в пределах от −1 до 2
+    }
+
     private const string TwoMaps = """
         [{"name":"Use","map":"Game","bindings":[{"kind":"control","path":"Key/E"}]},
          {"name":"Look","map":"Game","bindings":[{"kind":"control","path":"Mouse/Delta"}]},

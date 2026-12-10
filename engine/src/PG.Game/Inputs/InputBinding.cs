@@ -9,8 +9,10 @@ public abstract class InputBinding
 {
     private const float PressPoint = .5f;
 
-    private string modifier = "";
+    private string modifier = "", second = "";
     private Vector2 scale = Vector2.One;
+    private float low = float.NegativeInfinity, high = float.PositiveInfinity;     // Clamp
+    private bool normalize;
 
     /// <summary>Кнопки, из которых составлено назначение.</summary>
     public abstract IReadOnlyList<string> Paths { get; }
@@ -19,7 +21,16 @@ public abstract class InputBinding
 
     protected abstract Vector2 Raw(InputSnapshot now);
 
-    public Vector2 Get(InputSnapshot now) => modifier.Length > 0 && now.Value(modifier) < PressPoint ? Vector2.Zero : Raw(now) * scale;
+    /// <summary>Значение назначения: модификаторы зажаты? Потом обработка по порядку: множитель и «наоборот», ограничение, длина 1.</summary>
+    public Vector2 Get(InputSnapshot now)
+    {
+        if (Held(now, modifier) is false || Held(now, second) is false) return Vector2.Zero;
+        var v = Raw(now) * scale;
+        if (low > float.NegativeInfinity || high < float.PositiveInfinity) v = Vector2.Clamp(v, new Vector2(low), new Vector2(high));
+        return normalize && v.LengthSquared() > 1e-8f ? Vector2.Normalize(v) : v;
+    }
+
+    private static bool? Held(InputSnapshot now, string control) => control.Length == 0 ? null : now.Value(control) >= PressPoint;
 
     /// <summary>Не кнопка, а движение: стик или мышь.</summary>
     internal static bool IsMove(string path) => Moves.Contains(path) || path.StartsWith("Joy/Axis", StringComparison.Ordinal);
@@ -39,23 +50,24 @@ public abstract class InputBinding
         string Path(string key) => rename(c.Text(key, ""));
         InputBinding? binding = c.Text("kind", "") switch
         {
-            "control" => new ControlBinding(Path("path"), c.Float("deadzone", .15f)),
+            "control" => new ControlBinding(Path("path"), c.Float("deadzone", .15f), json.TryGetProperty("deadzone", out _)),
             "keys" => new KeysBinding(Path("up"), Path("down"), Path("left"), Path("right")),
             _ => null,
         };
         if (binding is null) return null;
         float scale = c.Float("scale", 1f);
-        binding.modifier = c.Text("with", "");
+        (binding.modifier, binding.second) = (c.Text("with", ""), c.Text("with2", ""));
+        (binding.low, binding.high, binding.normalize) = (c.Float("clampMin", float.NegativeInfinity), c.Float("clampMax", float.PositiveInfinity), c.Bool("normalize", false));
         binding.scale = new Vector2(c.Bool("invertX", false) ? -scale : scale, c.Bool("invertY", false) ? -scale : scale);
         return binding;
     }
 }
 
 /// <summary>Одна кнопка, курок, стик или мышь.</summary>
-public sealed class ControlBinding(string path, float deadzone) : InputBinding
+public sealed class ControlBinding(string path, float deadzone, bool own = false) : InputBinding
 {
-    // у мыши мёртвой зоны нет: маленькое движение — тоже движение
-    private readonly float zone = path.StartsWith("Pad/", StringComparison.Ordinal) || path.StartsWith("Joy/", StringComparison.Ordinal) ? Math.Clamp(deadzone, 0f, .95f) : 0f;
+    // у мыши мёртвой зоны нет: маленькое движение — тоже движение; own — зону поставили сами (обработка «Мёртвая зона»)
+    private readonly float zone = own || path.StartsWith("Pad/", StringComparison.Ordinal) || path.StartsWith("Joy/", StringComparison.Ordinal) ? Math.Clamp(deadzone, 0f, .95f) : 0f;
 
     public override IReadOnlyList<string> Paths { get; } = path.Length > 0 ? [path] : [];
 

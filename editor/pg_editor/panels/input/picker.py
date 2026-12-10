@@ -94,6 +94,8 @@ class ControlPicker(QDialog):
             self.wait.start()
 
     def keyPressEvent(self, e):
+        if self.listen.isChecked() and e.key() == Qt.Key.Key_Escape:
+            return self.listen.setChecked(False)        # передумали; сам Escape выбирают в списке (так у неё 10.12 WASD стали ждать Escape)
         if self.listen.isChecked() and (name := key_name(e)):
             return self._pick(name)
         super().keyPressEvent(e)
