@@ -63,7 +63,9 @@ public readonly struct ObjectLink
         var entity = Entity;
         World.Current?.Later(() =>
         {
-            if (!entity.IsNull && !entity.HasComponent<T>()) entity.AddComponent(value ?? new T());
+            if (entity.IsNull || entity.HasComponent<T>()) return;
+            entity.AddComponent(value ?? new T());
+            World.Current?.ComponentAdded(entity, typeof(T));
         });
     }
 
@@ -97,6 +99,32 @@ public readonly struct ObjectLink
         });
         foreach (var (component, has) in list)
             if (has(e)) world.Call(new EventCall(this, $"{component}.{method}", argument));
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int, string), byte> waiting = new();
+
+    /// <summary>
+    /// Позвать открытый метод объекта через seconds секунд игрового времени: <c>self.CallLater("Door.Close", 2)</c>
+    /// ("Компонент.Метод", как в событиях). Пока ждёт, повторный такой же вызов не ставит второй — как Delay в
+    /// Blueprint: из Update его можно звать каждый кадр. Так устроен узел Delay «Логики».
+    /// </summary>
+    public void CallLater(string method, float seconds)
+    {
+        if (!Exists || !waiting.TryAdd((Entity.Id, method), 0)) return;
+        if (StartCoroutine(Later(this, method, seconds)) is null) waiting.TryRemove((Entity.Id, method), out _);
+    }
+
+    private static System.Collections.IEnumerator Later(ObjectLink self, string method, float seconds)
+    {
+        try
+        {
+            yield return new WaitForSeconds(seconds);
+            World.Current?.Call(new EventCall(self, method, default));
+        }
+        finally
+        {
+            waiting.TryRemove((self.Entity.Id, method), out _);
+        }
     }
 
     internal string Id => id is { Length: > 0 } ? id : World.Current?.IdOf(Entity) ?? "";

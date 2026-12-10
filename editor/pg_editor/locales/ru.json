@@ -246,7 +246,7 @@
  "node.Refraction": "преломление, глаз, лёд, стекло, IOR",
  "node.SceneColor": "что позади, стекло, вода",
  "node.SceneDepth": "глубина воды, пена у берега",
- "node.Spawn": "источник: поток частиц",
+ "node.Spawn": "создать копию префаба, Instantiate",
  "node.Burst": "источник: залп, взрыв",
  "node.Initialize": "рождение: место, скорость, жизнь",
  "node.Update": "каждый кадр: силы, тяжесть, торможение",
@@ -1352,5 +1352,12 @@
  "node.Arrived": "агент: дошёл",
  "node.RemainingDistance": "агент: сколько осталось",
  "node.RandomPlace": "случайное проходимое место",
- "node.NearestPlace": "ближайшее проходимое место"
+ "node.NearestPlace": "ближайшее проходимое место",
+ "node.Delay": "подождать секунды, задержка",
+ "node.LoadScene": "перейти на сцену",
+ "node.AddScene": "добавить сцену (Additive)",
+ "node.UnloadScene": "убрать добавленную сцену",
+ "node.RestartScene": "начать сцену заново",
+ "node.QuitGame": "выйти из игры",
+ "node.CurrentScene": "какая сцена сейчас"
 }

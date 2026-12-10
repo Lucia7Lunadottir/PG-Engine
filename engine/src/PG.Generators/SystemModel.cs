@@ -123,7 +123,8 @@ namespace PG.Generators
                 kind = $"    public global::PG.LifeKind Kind => global::PG.LifeKind.{method.Name};\n";
                 body = "    private global::PG.World world = null!;\n    public void Start(global::PG.World w) => world = w;\n"
                      + "    public void Run()\n    {\n        var lives = world.Lives;\n        for (int n = 0; n < lives.Count; n++)\n        {\n"
-                     + $"            var self = lives[n];\n            if (self.IsNull{missing}) continue;\n            {call}\n        }}\n    }}\n";
+                     + $"            var self = lives[n];\n            if (self.IsNull{missing}) continue;\n"
+                     + $"            if (world.LivesFor is {{ }} only && only != typeof({components[0]})) continue;\n            {call}\n        }}\n    }}\n";
             }
             else if (contact.Length > 0)
             {

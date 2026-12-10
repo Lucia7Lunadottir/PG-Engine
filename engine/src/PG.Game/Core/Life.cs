@@ -23,6 +23,16 @@ internal sealed class WorldLife(Action<string, Exception> failed)
     private readonly Dictionary<LifeKind, List<ILifeSystem>> systems = [];
     private readonly List<Entity> born = [], batch = [];
     private IReadOnlyList<Entity> now = [];
+    private readonly List<(Entity Entity, Type Part)> added = [];
+
+    /// <summary>Только у этого компонента: его добавили объекту посреди игры (ObjectLink.Add). null — у всех.</summary>
+    public Type? For { get; private set; }
+
+    /// <summary>Компонент добавили живому объекту: его Awake, OnEnable и Start — как в Unity у AddComponent; чужие не повторяются.</summary>
+    public void Added(Entity entity, Type part)
+    {
+        if (systems.Count > 0) added.Add((entity, part));
+    }
 
     /// <summary>Чьи методы зовутся сейчас.</summary>
     public IReadOnlyList<Entity> Now => now;
@@ -42,6 +52,16 @@ internal sealed class WorldLife(Action<string, Exception> failed)
     /// <summary>Начало кадра: всем новым — Awake, OnEnable, Start.</summary>
     public void Welcome()
     {
+        foreach (var (entity, part) in added.ToArray())
+        {
+            if (entity.IsNull || born.Contains(entity)) continue;       // новый объект и так получит всё
+            For = part;
+            Run(LifeKind.Awake, [entity]);
+            if (entity.Enabled) Run(LifeKind.OnEnable, [entity]);
+            Run(LifeKind.Start, [entity]);
+            For = null;
+        }
+        added.Clear();
         if (born.Count == 0) return;
         batch.Clear();
         foreach (var entity in born)

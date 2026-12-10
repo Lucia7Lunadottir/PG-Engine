@@ -17,7 +17,8 @@ public static class Describer
             result[component.Name] = Fields(component.Type, component.Type.GetFields(BindingFlags.Public | BindingFlags.Instance));
         foreach (var (name, type) in code.Behaviours) result[StatePrefix + name] = Fields(type, ScriptFields.Of(type));
         foreach (var (name, type) in code.DataTypes) result[DataPrefix + name] = Fields(type, ScriptFields.Of(type));
-        foreach (var group in code.Calls.Values.GroupBy(c => c.Component)) result[CallPrefix + group.Key] = group.ToDictionary(c => c.Method, object (c) => c.Kind);
+        // PgLater_… — продолжения после Delay «Логики»: служебные, в «Что вызвать» их не показываем
+        foreach (var group in code.Calls.Values.Where(c => !c.Method.StartsWith("PgLater_", StringComparison.Ordinal)).GroupBy(c => c.Component)) result[CallPrefix + group.Key] = group.ToDictionary(c => c.Method, object (c) => c.Kind);
         return JsonSerializer.Serialize(result);
     }
 

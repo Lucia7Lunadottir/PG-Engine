@@ -37,7 +37,8 @@ def test_start_and_button_events():
     graph = {"s": node("OnStart"), "k": node("OnButton", Action="Jump", When="Pressed"), "a": node("Log", Text="старт"),
              "b": node("SetColor", Color="#00ff00"), "1": wire("s", "Do", "a", "Do"), "2": wire("k", "Do", "b", "Do")}
     code = LogicCompiler(graph, "Lamp").code()
-    assert "if (!started)" in code and "started = true;" in code
+    assert "void Start()" in code and "started" not in code              # OnStart — настоящий Start, не проверка в Update
+    assert "void Update(ObjectLink self, in GameInput input)" in code      # только то, что граф трогает
     assert "if (input.Jump.Pressed)" in code and "in GameInput input" in code
     assert 'self.MeshRenderer.Material.Color = Color.Hex("#00ff00");' in code
 
@@ -83,7 +84,7 @@ def test_triggers_methods_events_and_components():
              "7": wire("set", "Then", "inv", "Do"), "8": wire("u", "Do", "b", "Do"), "9": wire("has", "Result", "b", "If"),
              "10": wire("b", "True", "call", "Do"), "11": wire("k", "Value", "call", "Value"), "12": wire("call", "Then", "rm", "Do")}
     code = LogicCompiler(graph, "Gate").code()
-    assert "void OnTriggerEnter(Contact contact, ObjectLink self, ref Transform transform, in Time time)" in code
+    assert "void OnTriggerEnter(Contact contact)" in code
     assert "contact.Other.Add<Burning>();" in code and "Debug.Log((contact.Other).ToString());" in code
     assert "public void Open(ObjectLink self, float value)" in code
     assert "{ var part = self.Get<Door3D>(); part.Angle = value; self.Set(part); }" in code

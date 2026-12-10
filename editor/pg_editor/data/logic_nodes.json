@@ -221,6 +221,7 @@
      "Text",
      "Object",
      "Event",
+     "Prefab",
      "float[]",
      "bool[]",
      "Text[]",
@@ -1603,5 +1604,114 @@
    "Value": "vector3"
   },
   "expr": "(Nav.Nearest($Point) ?? $Point)"
+ },
+ "Delay": {
+  "category": "Flow",
+  "in": {
+   "Do": "flow",
+   "Duration": "float"
+  },
+  "out": {
+   "Completed": "flow"
+  },
+  "fields": {
+   "Duration": {
+    "kind": "float",
+    "default": 1,
+    "min": 0,
+    "max": 3600
+   }
+  }
+ },
+ "Spawn": {
+  "category": "Objects",
+  "in": {
+   "Do": "flow",
+   "Position": "vector3"
+  },
+  "out": {
+   "Then": "flow",
+   "Spawned": "object"
+  },
+  "code": "var spawned_@ = %Prefab.Instantiate($Position);",
+  "outs": {
+   "Spawned": "spawned_@"
+  },
+  "fields": {
+   "Prefab": {
+    "kind": "str",
+    "default": "Enemy"
+   }
+  }
+ },
+ "LoadScene": {
+  "category": "Scenes",
+  "in": {
+   "Do": "flow"
+  },
+  "out": {},
+  "code": "Scenes.Load(\"%Scene\");",
+  "fields": {
+   "Scene": {
+    "kind": "str",
+    "default": "Level1"
+   }
+  }
+ },
+ "AddScene": {
+  "category": "Scenes",
+  "in": {
+   "Do": "flow"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "Scenes.Load(\"%Scene\", LoadSceneMode.Additive);",
+  "fields": {
+   "Scene": {
+    "kind": "str",
+    "default": "Level1"
+   }
+  }
+ },
+ "UnloadScene": {
+  "category": "Scenes",
+  "in": {
+   "Do": "flow"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "Scenes.Unload(\"%Scene\");",
+  "fields": {
+   "Scene": {
+    "kind": "str",
+    "default": "Level1"
+   }
+  }
+ },
+ "RestartScene": {
+  "category": "Scenes",
+  "in": {
+   "Do": "flow"
+  },
+  "out": {},
+  "code": "Scenes.Restart();"
+ },
+ "QuitGame": {
+  "category": "Scenes",
+  "in": {
+   "Do": "flow"
+  },
+  "out": {},
+  "code": "Application.Quit();"
+ },
+ "CurrentScene": {
+  "category": "Scenes",
+  "in": {},
+  "out": {
+   "Value": "string"
+  },
+  "expr": "(Scenes.Loaded.Count > 0 ? Scenes.Loaded[0] : \"\")"
  }
 }

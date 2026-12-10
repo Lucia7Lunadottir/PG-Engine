@@ -246,7 +246,7 @@
  "node.Refraction": "eye, ice, glass",
  "node.SceneColor": "what is behind, glass, water",
  "node.SceneDepth": "water depth, shore foam",
- "node.Spawn": "source: a stream of particles",
+ "node.Spawn": "spawn prefab copy, Instantiate",
  "node.Burst": "source: a burst, explosion",
  "node.Initialize": "birth: place, velocity, lifetime",
  "node.Update": "every frame: forces, gravity, drag",
@@ -1352,5 +1352,12 @@
  "node.Arrived": "agent: arrived",
  "node.RemainingDistance": "agent: remaining distance",
  "node.RandomPlace": "random walkable place",
- "node.NearestPlace": "nearest walkable place"
+ "node.NearestPlace": "nearest walkable place",
+ "node.Delay": "wait seconds, delay",
+ "node.LoadScene": "go to scene",
+ "node.AddScene": "add scene (additive)",
+ "node.UnloadScene": "unload added scene",
+ "node.RestartScene": "restart scene",
+ "node.QuitGame": "quit game",
+ "node.CurrentScene": "current scene"
 }

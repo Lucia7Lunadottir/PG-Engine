@@ -238,3 +238,43 @@ def test_navigation_and_animation_nodes_in_game(game, tmp_path):        # noqa: 
     wait(lambda: any("ХОДИТ" in x for _l, x in win.lines), 20000)
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_delay_spawn_and_scene_change_in_game(game, tmp_path):        # noqa: F811
+    """Её 10.12: Delay, Spawn и переход на другую сцену. Delay из OnUpdate не копится: раз в 0,25 с, а не каждый кадр."""
+    from pg_editor.core.document import Document
+    from test_scenes import cube
+    win = game
+    page = win.links.logic.page
+    hopper = {"s": node("OnStart"), "d": node("Delay", Duration=0.6), "l": node("Log", Text="ПОСЛЕ"), "go": node("LoadScene", Scene="Level2"),
+              "e": node("Variable", Name="Enemy", Type="Prefab"), "sp": node("Spawn", Prefab="Enemy"), "me": node("Self"),
+              "u": node("OnUpdate"), "d2": node("Delay", Duration=0.25), "t": node("Log", Text="ТИК"),
+              "1": wire("s", "Do", "sp", "Do"), "2": wire("me", "Value", "sp", "Position"), "3": wire("sp", "Then", "d", "Do"),
+              "4": wire("d", "Completed", "l", "Do"), "5": wire("l", "Then", "go", "Do"), "6": wire("u", "Do", "d2", "Do"), "7": wire("d2", "Completed", "t", "Do")}
+    arrive = {"s": node("OnStart"), "c": node("CurrentScene"), "l": node("Log"), "1": wire("s", "Do", "l", "Do"), "2": wire("c", "Value", "l", "Text")}
+    for name, graph in (("Arrive", arrive), ("Hopper", hopper)):
+        (tmp_path / f"{name}.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+        win.links.logic.actions.open(tmp_path / f"{name}.pglogic")
+        page.button.click()
+        wait(lambda n=name: n in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    assert "PgLater_" not in json.dumps(win.play.calls if hasattr(win.play, "calls") else {})
+    doc = Document()
+    there = cube(doc, 0)
+    there["components"]["Arrive"] = {}
+    doc.reset({"scene": {"there": there}})
+    doc.save(tmp_path / "Scenes/Level2.pgscene")
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    win.doc.select("scene", [pony])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Hopper")
+    win.doc.select("scene", [])
+    play(win)
+    wait(lambda: any(x.strip().endswith("Level2") for _l, x in win.lines), 20000)        # Arrive в новой сцене
+    heard = [x.strip() for _l, x in win.lines]
+    assert "ПОСЛЕ" in heard
+    ticks = heard[:heard.index("ПОСЛЕ")].count("ТИК")
+    assert 1 <= ticks <= 4, heard                                    # за 0,6 с — около двух, не по тику на кадр
+    assert not errors(win), errors(win)
+    win.play.stop()

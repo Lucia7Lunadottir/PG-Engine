@@ -1,14 +1,16 @@
 """Из чего состоит компонент, собранный из графа «Логика»: поля-переменные, Update (OnStart, OnUpdate, OnButton),
 касания (OnTriggerEnter… — методы, которые движок зовёт сам, docs/PHYSICS.md) и свои методы (узел Method): они
 public, поэтому их можно выбрать в событии другого объекта — «＋ Что вызвать» (docs/EVENTS.md)."""
+import re
+
 from . import schema
-from .logic_code import literal, name_of
+from .logic_code import later_name, literal, name_of
 from .logic_interfaces import head
 
 # тип переменной → (тип C#, вид значения, где в узле значение); у объекта и события значения нет — их задают в «Свойствах»
 TYPES = {"float": ("float", "float", "Float"), "bool": ("bool", "bool", "Bool"), "Vector3": ("Vector3", "vec3", "Vector"),
          "Color": ("Color", "color", "Color"), "Text": ("string", "str", "Text"), "Object": ("ObjectLink", None, None),
-         "Event": ("GameEvent", None, None), "float[]": ("float[]", "array", None), "bool[]": ("bool[]", "array", None),
+         "Event": ("GameEvent", None, None), "Prefab": ("PrefabLink", None, None), "float[]": ("float[]", "array", None), "bool[]": ("bool[]", "array", None),
          "Text[]": ("string[]", "array", None), "Vector3[]": ("Vector3[]", "array", None), "Object[]": ("ObjectLink[]", "array", None)}
 CONTACTS = ("OnTriggerEnter", "OnTriggerStay", "OnTriggerExit", "OnCollisionEnter", "OnCollisionStay", "OnCollisionExit")
 
@@ -35,9 +37,13 @@ class ComponentWriter:
     def _events(self, event):
         return [i for i in self.graph.nodes if self.graph.spec(i).get("event") == event]
 
-    def _params(self):
-        uses = any(s.get("input") or s.get("event") == "button" for s in map(self.graph.spec, self.graph.nodes))
-        return "ref Transform transform, in Time time" + (", in GameInput input" if uses else "")
+    def _params(self, body=()):
+        """Что метод берёт у движка — только нужное: self стоит движку поиска объекта на каждый объект в кадре
+        (замер 10.12, 10 000 объектов: 0,99 мс с ним против 0,76 мс без, LogicSpeedTests)."""
+        text = "\n".join(body)
+        found = [p for p, name in (("ObjectLink self", "self"), ("ref Transform transform", "transform"), ("in Time time", "time"), ("in GameInput input", "input"))
+                 if re.search(rf"\b{name}\b", text)]
+        return ", ".join(found)
 
     # --- поля -------------------------------------------------------------------------------------
     def fields(self):
@@ -54,15 +60,18 @@ class ComponentWriter:
     # --- методы -----------------------------------------------------------------------------------
     def update(self):
         body, g = [], self.graph
-        start = [line for node in self._events("start") for line in g.chain(node, "Do", 3)]
-        if start:
-            body += ["        if (!started)", "        {", "            started = true;", *start, "        }"]
         for node in self._events("update"):
             body += g.chain(node, "Do", 2)
         for node in self._events("button"):
             v = g.nodes[node].get("values", {})
             body += [f"        if (input.{name_of(v.get('Action', 'Jump'))}.{v.get('When', 'Pressed')})", "        {", *g.chain(node, "Do", 3), "        }"]
-        return ["", f"    void Update(ObjectLink self, {self._params()})", "    {", *body, "    }"] if body else []
+        return ["", f"    void Update({self._params(body)})", "    {", *body, "    }"] if body else []
+
+    def start(self):
+        """OnStart — настоящий Start движка: один раз, когда объект появился. Не проверка в каждом Update
+        (её 10.12: «частые работы с Update ударят по fps» — логика только из OnStart в кадре не работает вовсе)."""
+        body = [line for node in self._events("start") for line in self.graph.chain(node, "Do", 2)]
+        return ["", f"    void Start({self._params(body)})", "    {", *body, "    }"] if body else []
 
     def contacts(self):
         """Касания: зона (Collider с IsTrigger) или удар. Выходы Other — кто, Point — где."""
@@ -71,7 +80,7 @@ class ComponentWriter:
             nodes = [i for i in self._events("contact") if self.graph.kind(i) == method]
             if nodes:
                 body = [line for node in nodes for line in self.graph.chain(node, "Do", 2)]
-                lines += ["", f"    void {method}(Contact contact, ObjectLink self, {self._params()})", "    {", *body, "    }"]
+                lines += ["", f"    void {method}({', '.join(['Contact contact', *filter(None, [self._params(body)])])})", "    {", *body, "    }"]
         return lines
 
     def methods(self):
@@ -87,6 +96,15 @@ class ComponentWriter:
             lines += ["", f"    public {head(name, promised.get(name, v.get('Takes', 'none')))}", "    {", "        var transform = self.Get<Transform>();",
                       "        var time = World.Current?.Time ?? default;", *self.graph.chain(node, "Do", 2),
                       "        self.Set(transform);", "    }"]
+        done = 0
+        while done < len(self.graph.later):           # Delay внутри продолжения добавит ещё одно
+            node = self.graph.later[done]
+            done += 1
+            body = self.graph.chain(node, "Completed", 2)
+            if any(re.search(r"\b(contact|input)\b", line) for line in body):
+                self.graph.problems.append("Delay: после ожидания касания и кнопки уже нет — возьми их до Delay в переменную")
+            lines += ["", f"    public void {later_name(node)}(ObjectLink self)", "    {", "        var transform = self.Get<Transform>();",
+                      "        var time = World.Current?.Time ?? default;", *body, "        self.Set(transform);", "    }"]
         for name, takes in promised.items():            # обещанное, но не нарисованное — пустым: интерфейс выполнен
             if name not in seen:
                 lines += ["", f"    public {head(name, takes)} {{ }}"]
@@ -104,7 +122,7 @@ class ComponentWriter:
             f"public partial struct {self.name} : {', '.join(['IComponent', *self.implemented()])}",
             "{",
             *self.fields(),
-            "    private bool started;",
+            *self.start(),
             *self.update(),
             *self.contacts(),
             *self.methods(),

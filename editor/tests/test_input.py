@@ -103,8 +103,8 @@ def test_editor_add_rename_bind_undo(project):                   # noqa: F811
     props.path_button.choose()
     props.path_button.picker.listen.setChecked(True)             # «Слушать»: кнопка на геймпаде
     editor.show_gamepads([{"name": "DualSense", "kind": "PlayStation"}], ["Pad/North"])
+    assert "DualSense" in editor.pads.text()      # сразу: пока ждём, настоящий наблюдатель геймпадов может сказать «нет»
     wait(lambda: current(win)["bindings"][1]["path"] == "Pad/North", 3000)
-    assert "DualSense" in editor.pads.text()
     editor.tree.remove_wanted.emit((editor.current, 0, None))
     assert len(current(win)["bindings"]) == 1
     editor = choose(win, "Jump")

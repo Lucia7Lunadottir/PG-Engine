@@ -23,6 +23,11 @@ def name_of(text):
     return clean if not clean[0].isdigit() else f"Logic{clean}"
 
 
+def later_name(node):
+    """Метод, в который собирается то, что после Delay (движок зовёт его через CallLater)."""
+    return "PgLater_" + re.sub(r"\W", "_", str(node))
+
+
 def literal(kind, value):
     """Значение поля узла → текст C#."""
     if kind in ("float", "int"):
@@ -47,6 +52,7 @@ class LogicGraph:
         self.nodes = {i: n for i, n in nodes.items() if n.get("type") != "link"}
         self.links = [n for n in nodes.values() if n.get("type") == "link"]
         self.specs = schema.LOGIC_SPECS
+        self.owner, self.later = "Logic", []          # имя компонента; узлы Delay — их продолжения станут методами
 
     def kind(self, node):
         return self.nodes[node]["type"]
@@ -136,6 +142,9 @@ class LogicGraph:
                     + self.chain(node, "Completed", depth, seen))
         if kind == "Sequence":
             return self.chain(node, "First", depth, seen) + self.chain(node, "Then", depth, seen)
+        if kind == "Delay":                             # дальше — через время: продолжение собирается в свой метод
+            self.later.append(node)
+            return [f'{pad}self.CallLater("{self.owner}.{later_name(node)}", {self.input(node, "Duration")});']
         if kind == "SendMessage":                       # интерфейс: значение — если к Value подведён провод
             v = self.nodes[node].get("values", {})
             value = f", {self.input(node, 'Value')}" if self.into(node, "Value") else ""
@@ -162,6 +171,7 @@ class LogicCompiler:
         """faces — интерфейсы проекта (logic_interfaces.all_in): имя → методы."""
         from .logic_component import ComponentWriter
         self.graph, self.name = LogicGraph(nodes), name_of(name)
+        self.graph.owner = self.name
         self.writer = ComponentWriter(self.graph, self.name, faces or {})
 
     @property

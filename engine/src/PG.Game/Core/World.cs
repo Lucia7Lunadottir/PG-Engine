@@ -30,6 +30,12 @@ public sealed class World : IDisposable
     /// <summary>Чьи Awake, Start, OnEnable, OnDisable или OnDestroy зовутся сейчас: для систем, которые пишет генератор.</summary>
     public IReadOnlyList<Entity> Lives => life.Now;
 
+    /// <summary>Чей Start звать: компонент, добавленный посреди игры; null — всех (WorldLife.For).</summary>
+    public Type? LivesFor => life.For;
+
+    /// <summary>Компонент добавили живому объекту: в начале кадра — его Awake, OnEnable, Start.</summary>
+    internal void ComponentAdded(Entity entity, Type part) => life.Added(entity, part);
+
     /// <summary>Корутины объектов (ObjectLink.StartCoroutine).</summary>
     internal Coroutines Coroutines { get; }
 
