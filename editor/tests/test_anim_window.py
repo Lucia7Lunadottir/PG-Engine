@@ -379,3 +379,38 @@ def test_child_moves_in_parent_clip(live, tmp_path):            # noqa: F811
         rows.append(_red_rows(win.viewport.image))
     assert rows[0] and rows[1] and rows[1][0] < rows[0][0] - 30, rows           # на кадре 1 крыло выше
     assert win.doc.data["scene"][wing]["components"]["Transform"]["Position"] == [1.5, 0, 0]       # сцену клип не меняет
+
+
+def test_graph_editor_selects_many_keys_and_moves_them_together(door, tmp_path):
+    """Её 10.12 («анимация не готова»): кривые как Graph Editor в Blender — рамка выделения, перенос всех выделенных
+    одной правкой, Delete — все, A — все ключи, подписи X Y Z прячут составляющую, Ctrl+колесо — масштаб времени."""
+    from PyQt6.QtCore import QPoint
+    from PyQt6.QtGui import QWheelEvent
+    from PyQt6.QtWidgets import QApplication
+    panel = door.animation
+    curves = keyed(panel, ((0, 0.0), (.4, 4.0), (.6, 4.0), (1.0, 0.0)))
+    curves.view_fixed = True
+    a, b = curves.point(1, 0), curves.point(2, 0)                       # два ключа наверху, x = 4
+    drag(curves, QPointF(a.x() - 15, a.y() - 15), QPointF(b.x() + 15, b.y() + 15))     # рамкой
+    assert curves.selection.times() == [.4, .6]
+    count = door.doc.undo.count()
+    drag(curves, a, a + QPointF(0, curves.y_of(2.0) - curves.y_of(4.0)))    # потянула один — едут оба
+    keys = ac.find(panel.own, "Position", "")["keys"]
+    assert [round(k[1][0], 1) for k in keys] == [0, 2, 2, 0] and door.doc.undo.count() == count + 1
+    door.doc.undo.undo()
+    assert [round(k[1][0], 1) for k in ac.find(panel.own, "Position", "")["keys"]] == [0, 4, 4, 0]
+    QTest.keyClick(curves, Qt.Key.Key_A)
+    assert len(curves.selection.times()) == 4
+    rect = dict(__import__("pg_editor.widgets.curves.painter", fromlist=["x"]).channel_boxes(curves))[1]
+    QTest.mouseClick(curves, Qt.MouseButton.LeftButton, pos=rect.center().toPoint())
+    assert 1 not in curves.visible()                                   # Y спрятана
+    span = curves.span
+    wheel = QWheelEvent(QPointF(curves.x_of(.5), 100), QPointF(), QPoint(), QPoint(0, 120), Qt.MouseButton.NoButton,
+                        Qt.KeyboardModifier.ControlModifier, Qt.ScrollPhase.NoScrollPhase, False)
+    QApplication.sendEvent(curves, wheel)
+    assert curves.span < span                                          # время крупнее
+    curves.selection.clear()
+    curves.selection.only(.4, 0)
+    curves.selection.add(.6, 0)
+    QTest.keyClick(curves, Qt.Key.Key_Delete)
+    assert [k[0] for k in ac.find(panel.own, "Position", "")["keys"]] == [0, 1.0]
