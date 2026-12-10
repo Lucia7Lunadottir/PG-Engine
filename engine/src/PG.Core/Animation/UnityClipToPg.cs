@@ -20,10 +20,12 @@ public static class UnityClipToPg
         var (curves, stop, loop, _) = UnityClip.Parse(lines, events);
         float length = UnityClip.LengthOf(curves, stop);
         var tracks = new JsonArray();
+        var authored = UnityEulerKeys.Find(curves);         // углы, как их ставили в Unity: правятся куда лучше кадров
         foreach (var curve in curves.Where(c => c.Keys.Count > 0))
         {
             var track = curve.Section switch
             {
+                UnityClip.Rotations when Authored(authored, curve, length) is { } keys => Merged(curve.Path, keys),
                 UnityClip.Eulers when curve.Order == 4 && !Covered(curves, curve) => Keyed("BoneRotation", curve.Path, curve, v => [v[0], -v[1], -v[2]]),
                 UnityClip.Eulers when !Covered(curves, curve) => Baked(curve.Path, curve, length, v => UnityClip.Turn(UnityClip.Euler(v, curve.Order))),
                 UnityClip.Rotations => Baked(curve.Path, curve, length, v => UnityClip.Turn(new Quaternion(v[0], v[1], v[2], v[3]))),
@@ -37,6 +39,29 @@ public static class UnityClipToPg
         foreach (var (time, name) in events.Where(e => e.Name.Length > 0))
             tracks.Add(new JsonObject { ["kind"] = "Event", ["target"] = name, ["keys"] = new JsonArray(new JsonArray(time, 0)) });
         return new JsonObject { ["length"] = length, ["loop"] = loop, ["smooth"] = true, ["from"] = "unity", ["tracks"] = tracks };
+    }
+
+    /// <summary>Её ключи углов для этой кости, если они дают ту же позу, что играет Unity; иначе null — тогда кадры.</summary>
+    private static List<UnityEulerKeys.Key>? Authored(Dictionary<string, UnityClip.Curve[]> authored, UnityClip.Curve curve, float length)
+    {
+        if (!authored.TryGetValue(curve.Path, out var axes)) return null;
+        var keys = UnityEulerKeys.Merge(axes);
+        var played = UnityClip.Sample([curve], length, curve.Section, (_, v) => UnityClip.Turn(new Quaternion(v[0], v[1], v[2], v[3])))!;
+        return UnityEulerKeys.Agree(keys, played, length) ? keys : null;
+    }
+
+    /// <summary>Дорожка из трёх кривых редактора Unity: значения и наклоны тем же зеркалом (y и z — с минусом).</summary>
+    private static JsonObject Merged(string target, List<UnityEulerKeys.Key> merged)
+    {
+        static float[] Flip(Vector3 v) => [v.X, -v.Y, -v.Z];
+        var keys = new JsonArray();
+        foreach (var k in merged)
+        {
+            var shape = new JsonObject { ["in"] = Numbers(Flip(k.In)), ["out"] = Numbers(Flip(k.Out)) };
+            if (k.Step) shape["step"] = true;
+            keys.Add(new JsonArray(k.Time, Numbers(Flip(k.Value)), shape));
+        }
+        return new JsonObject { ["kind"] = "BoneRotation", ["target"] = target, ["keys"] = keys };
     }
 
     /// <summary>У кости есть и кватернионы: .anim играет их (<see cref="UnityClip"/>), углы — лишь запись для редактора Unity.</summary>
@@ -66,7 +91,7 @@ public static class UnityClipToPg
     {
         var turns = UnityClip.Sample([curve], length, curve.Section, (_, v) => make(v))!;
         var keys = new JsonArray();
-        var last = Vector3.Zero;
+        var last = Angles.Of(turns[0]);
         for (int i = 0; i < turns.Length; i++)
         {
             var angles = Angles.Near(Angles.Of(turns[i]), last);
@@ -92,7 +117,29 @@ public static class Angles
 {
     private const float Degrees = 180f / MathF.PI;
 
+    /// <summary>Углы поворота; из двух записей одного и того же поворота — та, где углы меньше ([43, −180, 180] — это [137, 0, 0]).</summary>
     public static Vector3 Of(Quaternion q)
+    {
+        var a = Raw(q);
+        var b = new Vector3(180 - a.X, a.Y + 180, a.Z + 180);         // тот же поворот, записанный иначе
+        static float Size(Vector3 v) => MathF.Abs(Wrap(v.X)) + MathF.Abs(Wrap(v.Y)) + MathF.Abs(Wrap(v.Z));
+        var best = Size(b) < Size(a) - 1e-3f ? b : a;
+        return new Vector3(Wrap(best.X), Wrap(best.Y), Wrap(best.Z));
+    }
+
+    /// <summary>В пределы −180…180.</summary>
+    private static float Wrap(float a) => a - 360f * MathF.Round(a / 360f);
+
+    /// <summary>Те же углы, но ближе всего к прошлым: из двух записей поворота и с поправкой на целые круги.</summary>
+    public static Vector3 Near(Vector3 v, Vector3 last)
+    {
+        static float One(float a, float b) => a + 360f * MathF.Round((b - a) / 360f);
+        Vector3 Closest(Vector3 x) => new(One(x.X, last.X), One(x.Y, last.Y), One(x.Z, last.Z));
+        var (a, b) = (Closest(v), Closest(new Vector3(180 - v.X, v.Y + 180, v.Z + 180)));
+        return Vector3.DistanceSquared(b, last) < Vector3.DistanceSquared(a, last) - 1e-3f ? b : a;
+    }
+
+    private static Vector3 Raw(Quaternion q)
     {
         q = Quaternion.Normalize(q);
         float pitch = MathF.Asin(Math.Clamp(2 * (q.W * q.X - q.Y * q.Z), -1, 1));
@@ -101,10 +148,4 @@ public static class Angles
         return new Vector3(pitch, yaw, roll) * Degrees;
     }
 
-    /// <summary>Те же углы, но ближе всего к прошлым: 179° → −179° не крутит кость на целый круг.</summary>
-    public static Vector3 Near(Vector3 v, Vector3 last)
-    {
-        static float One(float a, float b) => a + 360f * MathF.Round((b - a) / 360f);
-        return new Vector3(One(v.X, last.X), One(v.Y, last.Y), One(v.Z, last.Z));
-    }
 }

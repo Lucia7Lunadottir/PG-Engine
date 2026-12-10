@@ -11,6 +11,8 @@ public static class UnityClip
     private const string ShapePrefix = "blendShape.";
 
     internal const string Rotations = "m_RotationCurves", Eulers = "m_EulerCurves", Positions = "m_PositionCurves", Scales = "m_ScaleCurves", Floats = "m_FloatCurves";
+    /// <summary>Углы, как их ставили в Unity (по одной оси на кривую): играет Unity кватернионы, а это — для правки (<see cref="UnityClipToPg"/>).</summary>
+    internal const string EditorEulers = "m_EulerEditorCurves";
 
     internal struct Key { public float Time; public float[] Value, In, Out; }
 
@@ -28,12 +30,13 @@ public static class UnityClip
     {
         var events = new List<(float Time, string Name)>();
         var (curves, length, loop, others) = Parse(lines, events);
+        curves.RemoveAll(c => c.Section == EditorEulers);          // их играет не Unity, а только её редактор
         if (curves.Count == 0 && others) return new Clip(name, Math.Max(length, 1f / Clip.Rate), loop, []) { FromUnity = true, Events = Parts(events, length) };       // двигает только материалы
         if (curves.Count == 0) throw new InvalidDataException("no bone curves (a Humanoid clip or not a Unity text .anim)");
         length = LengthOf(curves, length);
         var shapes = curves.Where(c => c.Attribute.StartsWith(ShapePrefix, StringComparison.Ordinal) && c.Keys.Count > 0)
             .GroupBy(c => c.Attribute[ShapePrefix.Length..]).ToDictionary(g => g.Key, g => Sample(g, length, "m_FloatCurves", (_, v) => v[0] / 100f)!);
-        var tracks = curves.Where(c => c.Keys.Count > 0 && c.Section != "m_FloatCurves").GroupBy(c => c.Path).Select(group => new ClipTrack(group.Key)
+        var tracks = curves.Where(c => c.Keys.Count > 0 && c.Section is not (Floats or EditorEulers)).GroupBy(c => c.Path).Select(group => new ClipTrack(group.Key)
         {
             Rotations = Sample(group, length, "m_RotationCurves", (_, v) => Turn(new Quaternion(v[0], v[1], v[2], v[3])))
                      ?? Sample(group, length, "m_EulerCurves", (c, v) => Turn(Euler(v, c.Order))),
@@ -110,7 +113,7 @@ public static class UnityClip
             else if (text.StartsWith("m_LoopTime:", StringComparison.Ordinal)) loop = Number(text) > 0;
             if (section == "m_Events" && text.StartsWith("- time:", StringComparison.Ordinal)) events.Add((Number(text), ""));
             else if (section == "m_Events" && events.Count > 0 && text.StartsWith("functionName:", StringComparison.Ordinal)) events[^1] = (events[^1].Time, text[13..].Trim());
-            if (section is not (Rotations or Eulers or Positions or Scales or Floats)) continue;
+            if (section is not (Rotations or Eulers or Positions or Scales or Floats or EditorEulers)) continue;
             if (text is "- curve:" or "curve:") curves.Add(curve = new Curve { Section = section });
             else if (curve is not null) path = ReadLine(curve, text);
         }

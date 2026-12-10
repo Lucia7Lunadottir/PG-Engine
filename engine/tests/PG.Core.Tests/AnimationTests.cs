@@ -181,6 +181,62 @@ public sealed class AnimationTests
             Assert.True(MathF.Abs(Quaternion.Dot(q, Quaternion.CreateFromYawPitchRoll(back.Y, back.X, back.Z))) > .99999f, degrees.ToString());
         }
         Assert.Equal(new Vector3(181, 0, 0), Angles.Near(new Vector3(-179, 0, 0), new Vector3(175, 0, 0)));
+        // тот же поворот бывает записан двумя способами: берётся тот, где углы меньше (её «кривая» конвертация 10.12)
+        var flipped = new Vector3(43.7f, -180, 180) * (MathF.PI / 180);
+        Assert.Equal(new Vector3(136.3f, 0, 0), Angles.Of(Quaternion.CreateFromYawPitchRoll(flipped.Y, flipped.X, flipped.Z)), new Near3());
+    }
+
+    private sealed class Near3 : IEqualityComparer<Vector3>
+    {
+        public bool Equals(Vector3 a, Vector3 b) => Vector3.Distance(a, b) < 1e-2f;
+        public int GetHashCode(Vector3 v) => 0;
+    }
+
+    /// <summary>
+    /// Её ключи из редактора Unity: три кривые углов (по оси на кривую, ключи в разное время) — одна дорожка с её ключами и той же
+    /// кривой, если углы дают ту же позу, что играет Unity. Не дают (устаревшие, перескок через 180°) — покадрово, как играет.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AuthoredAnglesBecomeOneTrackWhenTheyMatchPlayback(bool matching)
+    {
+        // x = 90t, y — 10 → 30 → 10 плавно, z = 0; кватернионы Unity — из этих же углов, ключ на каждую 1/60 секунды
+        static Vector3 Angle(float t) { float u = t < .5f ? t * 2 : (1 - t) * 2; return new(90 * t, 10 + 20 * u * u * (3 - 2 * u), 0); }
+        static Quaternion Q(float t) { var a = Angle(t) * (MathF.PI / 180); return Quaternion.CreateFromYawPitchRoll(a.Y, a.X, a.Z); }
+        var text = new System.Text.StringBuilder("AnimationClip:\n  m_RotationCurves:\n  - curve:\n      m_Curve:\n");
+        for (int i = 0; i <= 60; i++)
+        {
+            float t = i / 60f;
+            var q = matching ? Q(t) : Quaternion.Identity;
+            var d = matching ? (Q(Math.Min(1, t + .001f)) - Q(Math.Max(0, t - .001f))) * (1 / (Math.Min(1, t + .001f) - Math.Max(0, t - .001f))) : default;
+            string V(Quaternion v) => FormattableString.Invariant($"{{x: {v.X}, y: {v.Y}, z: {v.Z}, w: {v.W}}}");
+            text.Append(FormattableString.Invariant($"      - time: {t}\n        value: {V(q)}\n        inSlope: {V(d)}\n        outSlope: {V(d)}\n"));
+        }
+        text.Append("    path: Arm\n  m_EulerEditorCurves:\n");
+        void Axis(string axis, params (float Time, float Value, float Slope)[] keys)
+        {
+            text.Append("  - curve:\n      m_Curve:\n");
+            foreach (var (time, value, slope) in keys)
+                text.Append(FormattableString.Invariant($"      - time: {time}\n        value: {value}\n        inSlope: {slope}\n        outSlope: {slope}\n"));
+            text.Append($"    attribute: localEulerAnglesRaw.{axis}\n    path: Arm\n");
+        }
+        Axis("x", (0, 0, 90), (1, 90, 90));
+        Axis("y", (0, 10, 0), (.5f, 30, 0), (1, 10, 0));
+        Axis("z", (0, 0, 0));
+        text.Append("  m_AnimationClipSettings:\n    m_StopTime: 1\n");
+        var json = UnityClipToPg.Convert(text.ToString().Split('\n'));
+        var keys = json["tracks"]![0]!["keys"]!.AsArray();
+        Assert.Equal("BoneRotation", (string)json["tracks"]![0]!["kind"]!);
+        if (!matching)
+        {
+            Assert.Equal(Clip.FramesIn(1), keys.Count);                            // углы врут — покадрово, как играет Unity
+            return;
+        }
+        Assert.Equal([0f, .5f, 1f], keys.Select(k => (float)k![0]!));               // ключи — её, не кадры
+        Assert.Equal(45f, (float)keys[1]![1]![0]!, 3);                              // x в середине своей кривой
+        Assert.Equal(90f, (float)keys[1]![2]!["out"]![0]!, 3);                      // и её наклон там
+        Assert.Equal(-30f, (float)keys[1]![1]![1]!, 3);                             // y — свой ключ, с зеркалом
     }
 
     /// <summary>Place — сдвиг кости от её места (как Turn — поворот от её позы); у кости одна дорожка на всё.</summary>
@@ -237,6 +293,23 @@ public sealed class AnimationTests
         var point = new Vector3(1, 2, 3);
         Assert.True((Vector3.Transform(point, baked[0]) - Vector3.Transform(point, rest[0])).Length() < 1e-4f);      // корень
         Assert.True(MathF.Abs((Vector3.Transform(point, baked[1]) - Vector3.Transform(point, rest[1])).Length() - 2) < 1e-3f);
+    }
+
+    /// <summary>Свой поворот кости поверх клипа из .anim (кость по пути «Armature/Root», поворот — по имени «Root») работает.</summary>
+    [Fact]
+    public void OwnTurnWorksOnUnityClip()
+    {
+        Quaternion[] Still(Quaternion q) => Enumerable.Repeat(q, Clip.FramesIn(1)).ToArray();
+        var rig = MakeRig();
+        var plain = new Clip("x", 1, true, [new("Armature/Root") { Rotations = Still(Quaternion.Identity) }]) { FromUnity = true };
+        var turned = plain with { Tracks = [.. plain.Tracks, new ClipTrack("Root") { Turns = Still(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 1.4f)) }] };
+        var (a, b) = (rig.Bake(plain), rig.Bake(turned));
+        Assert.True((Vector3.Transform(Vector3.UnitY, a[1]) - Vector3.Transform(Vector3.UnitY, b[1])).Length() > .5f);
+        var layer = new MixLayer();
+        layer.Clips.Add((turned, 0, 1));
+        var mixed = new Matrix4x4[2];
+        rig.Mix([layer], mixed);
+        Assert.True((Vector3.Transform(Vector3.UnitY, mixed[1]) - Vector3.Transform(Vector3.UnitY, b[1])).Length() < 1e-3f);
     }
 
     [Fact]

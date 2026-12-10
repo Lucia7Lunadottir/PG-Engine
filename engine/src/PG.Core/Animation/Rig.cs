@@ -161,7 +161,27 @@ public sealed class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigBone> bon
         for (int i = 0; i < bones.Count; i++) result[i] = bones[i].Bind * world[bones[i].Node];
     }
 
+    /// <summary>
+    /// У кости — одна запись: поворот из клипа и свои поворот и сдвиг (Turn, Place окна «Анимация») вместе. Были бы две — смесь
+    /// слоёв усреднила бы их, и вместо «повернуть ещё на 80°» вышла бы полупоза (её 10.12: «анимировать кости нельзя никак»).
+    /// </summary>
     private List<Bound> Bind(Clip clip)
+    {
+        var raw = BindByName(clip);
+        if (clip.Source is { } source && !ReferenceEquals(source, this) && !source.Joints.ToHashSet().SetEquals(Joints))
+            foreach (var track in clip.Tracks.Where(t => t.Turns is not null || t.Moves is not null))       // свои правки — по именам этого скелета
+                if (Find(Split(track.Path).Name) is var node and >= 0)
+                    raw.Add(new Bound(node, new ClipTrack(track.Path) { Turns = track.Turns, Moves = track.Moves }, null));
+        return [.. raw.GroupBy(b => b.Node).Select(g => g.Count() == 1 ? g.First() : new Bound(g.Key, g.First().Track with
+        {
+            Turns = g.Select(b => b.Track.Turns).FirstOrDefault(t => t is not null),
+            Moves = g.Select(b => b.Track.Moves).FirstOrDefault(t => t is not null),
+            Positions = g.Select(b => b.Track.Positions).FirstOrDefault(t => t is not null),
+            Scales = g.Select(b => b.Track.Scales).FirstOrDefault(t => t is not null),
+        }, g.Select(b => b.Rotations).FirstOrDefault(r => r is not null)))];
+    }
+
+    private List<Bound> BindByName(Clip clip)
     {
         // клип другого скелета: по карте цепочек; тот же скелет из другого файла (имена совпадают) — по именам, как раньше
         if (clip.Source is { } source && !ReferenceEquals(source, this) && !source.Joints.ToHashSet().SetEquals(Joints))

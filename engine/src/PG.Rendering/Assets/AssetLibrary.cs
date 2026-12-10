@@ -187,7 +187,8 @@ public sealed class AssetLibrary
     public void EditController(string name, JsonElement values) => editedControllers[name] = PG.Core.Animation.Controller.Read(values);
 
     /// <summary>Клип правят в окне «Анимация».</summary>
-    public void EditClip(string name, JsonElement values) => editedClips[name] = PgClip.Read(name, values);
+    /// <summary>Тоже со скелетом своей модели, как файл: иначе переведённый из .anim клип в окне играл бы не так, как в игре.</summary>
+    public void EditClip(string name, JsonElement values) => editedClips[name] = skeletons.Own(PgClip.Read(name, values));
 
     /// <summary>«Animations/Walk.anim» или «Models/Pony.glb#Walk»; без названия — первый клип файла.</summary>
     public Clip? Clip(string name)

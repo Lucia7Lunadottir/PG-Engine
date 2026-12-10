@@ -223,6 +223,26 @@ public sealed class ControllerTests
 
     private static readonly Vector3 bonesRight = new(5, 0, 0);
 
+    /// <summary>
+    /// Её 10.12: «анимировать кости нельзя никак». Свой поворот кости (Turn) поверх поворота из клипа — отдельной дорожкой с тем
+    /// же именем — добавляется к нему, а не усредняется в полупозу. И в смеси слоёв, и в готовых кадрах.
+    /// </summary>
+    [Fact]
+    public void OwnTurnAddsToClipRotation()
+    {
+        var rig = new Rig([new("Arm", -1, Vector3.Zero, Quaternion.Identity, Vector3.One, true)], [new(0, Matrix4x4.Identity)], Matrix4x4.Identity);
+        T[] All<T>(T v) => Enumerable.Repeat(v, Clip.FramesIn(1)).ToArray();
+        var clip = new Clip("c", 1, true, [new("Armature/Arm") { Rotations = All(Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2)) },
+                                          new("Arm") { Turns = All(Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2)) }]);
+        var layer = new MixLayer();
+        layer.Clips.Add((clip, .5f, 1));
+        var bones = new Matrix4x4[1];
+        rig.Mix([layer], bones);
+        var whole = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI);
+        Assert.True(MathF.Abs(Quaternion.Dot(Quaternion.CreateFromRotationMatrix(bones[0]), whole)) > .999f);      // 90° + 90°, а не 45°
+        Assert.True(MathF.Abs(Quaternion.Dot(Quaternion.CreateFromRotationMatrix(rig.Bake(clip)[0]), whole)) > .999f);
+    }
+
     [Fact]
     public void LayerMovesOnlyItsBones()
     {
