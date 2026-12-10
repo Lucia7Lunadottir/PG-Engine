@@ -1,7 +1,7 @@
 """Файл переименовали в «Проекте» или переложили файловым менеджером: паспорт едет следом, ссылки исправляются."""
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
+from PyQt6.QtCore import QObject, Qt, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QGuiApplication
 
 from ..core import asset_meta, schema, script_files
@@ -66,8 +66,14 @@ class ScriptWatch(QObject):
         super().__init__(window)
         self.window = window
         window.workspace.project_opened.connect(lambda _folder: self.check())
-        QGuiApplication.instance().applicationStateChanged.connect(lambda state: state == Qt.ApplicationState.ApplicationActive and self.check())
+        # методом, не лямбдой: приложение живёт дольше окна, а подписку метода Qt снимет вместе с этим объектом
+        QGuiApplication.instance().applicationStateChanged.connect(self._woke)
         window.files.ops.moved.connect(lambda *_: self.check())
+
+    @pyqtSlot(Qt.ApplicationState)
+    def _woke(self, state):
+        if state == Qt.ApplicationState.ApplicationActive:
+            self.check()
 
     def check(self):
         project = self.window.workspace.project
