@@ -35,6 +35,9 @@ public sealed record Clip(string Name, float Length, bool Loop, IReadOnlyList<Cl
     /// <summary>Движение самого объекта: дверь, лифт. Пустое — объект стоит.</summary>
     public ClipTrack Own { get; init; } = new("");
 
+    /// <summary>Движение детей объекта в клипе родителя: путь по именам («Wing/Feather») → место, поворот, размер (свои, как у Transform ребёнка).</summary>
+    public IReadOnlyDictionary<string, ClipTrack> Children { get; init; } = new Dictionary<string, ClipTrack>();
+
     /// <summary>Мимика: название фигуры -> её сила (0–1) через равные промежутки.</summary>
     public IReadOnlyDictionary<string, float[]> Shapes { get; init; } = new Dictionary<string, float[]>();
 

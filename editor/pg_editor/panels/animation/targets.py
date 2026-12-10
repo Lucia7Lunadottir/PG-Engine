@@ -47,9 +47,10 @@ class AnimTargets(QWidget):
         column.addWidget(self.tree, 1)
         column.addWidget(self.value)
 
-    def fill(self, joints, shapes, fields=(), unity=()):
-        """None — двигать нечего. unity — пути костей клипа из .anim."""
-        groups = () if joints is None else (("anim.object", [(k, "") for k in ac.OBJECT]), ("anim.fields", [("Field", f) for f in fields]), ("anim.bones", [("Turn", j) for j in joints]),
+    def fill(self, joints, shapes, fields=(), unity=(), children=()):
+        """None — двигать нечего. unity — пути костей клипа из .anim. children — пути детей: их место, поворот, размер."""
+        moving = [(k, "") for k in ac.OBJECT] + [(k, path) for path in children for k in ac.OBJECT]
+        groups = () if joints is None else (("anim.object", moving), ("anim.fields", [("Field", f) for f in fields]), ("anim.bones", [("Turn", j) for j in joints]),
                                             ("anim.unity_bones", [("BoneRotation", p) for p in unity]), ("anim.face", [("Shape", s) for s in shapes]))
         shape = [(key, tuple(targets)) for key, targets in groups]
         if shape == self.shape:
@@ -60,7 +61,8 @@ class AnimTargets(QWidget):
             if targets:
                 top = QTreeWidgetItem(self.tree, [str(tr(key))])
                 for kind, target in targets:
-                    item = QTreeWidgetItem(top, [self._title(target) if kind == "Field" else target.rsplit("/", 1)[-1] if kind == "BoneRotation" else target or kind])
+                    item = QTreeWidgetItem(top, [self._title(target) if kind == "Field" else target.rsplit("/", 1)[-1] if kind == "BoneRotation"
+                                                 else f"{target} · {kind}" if kind in ac.OBJECT and target else target or kind])
                     item.setData(0, TARGET, (kind, target))
                     if kind == "BoneRotation":
                         item.setToolTip(0, target)

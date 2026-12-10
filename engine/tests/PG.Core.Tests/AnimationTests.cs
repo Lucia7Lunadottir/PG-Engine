@@ -384,6 +384,23 @@ public sealed class AnimationTests
         Assert.True(look[2].World.Translation.X * side > .2f, look[2].World.Translation.ToString());       // колено — к hint
     }
 
+    /// <summary>Дети в клипе родителя (её 10.12): Position с путём — ребёнку, без пути — самому объекту.</summary>
+    [Fact]
+    public void ChildMotionGoesToItsPath()
+    {
+        using var json = System.Text.Json.JsonDocument.Parse("""
+            {"length": 1, "tracks": [{"kind": "Position", "target": "", "keys": [[0, [1, 0, 0]]]},
+                                     {"kind": "Position", "target": "Wing/Feather", "keys": [[0, [0, 0, 0]], [1, [0, 2, 0]]]},
+                                     {"kind": "Rotation", "target": "Wing", "keys": [[0, [0, 90, 0]]]}]}
+            """);
+        var clip = PgClip.Read("x", json.RootElement);
+        Assert.Equal(new Vector3(1, 0, 0), clip.Own.Positions![0]);
+        Assert.Equal(2, clip.Children.Count);
+        Assert.Equal(2, clip.Children["Wing/Feather"].Positions![^1].Y, 3);
+        Assert.Null(clip.Children["Wing/Feather"].Rotations);
+        Assert.NotNull(clip.Children["Wing"].Rotations);
+    }
+
     [Fact]
     public void ClipOfOtherSkeletonDoesNotMatch() =>
         Assert.Equal(0, MakeRig().Matches(new Clip("x", 1, true, [new("Dragon/Wing") { Rotations = [Quaternion.Identity] }])));

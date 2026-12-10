@@ -191,7 +191,8 @@ class AnimationPanel(QWidget):
         self.loop.setChecked(own["loop"] if own else False)
         able = bool(self.own and self.item)
         unity = sorted({t["target"] for t in own["tracks"] if t["kind"] in ac.UNITY_BONES}) if able else ()
-        self.targets.fill(self.joints if able else None, self.shapes, [name for name, _f in anim_fields.of(self.doc, self.project, self.item)] if able else (), unity)
+        self.targets.fill(self.joints if able else None, self.shapes, [name for name, _f in anim_fields.of(self.doc, self.project, self.item)] if able else (), unity,
+                          anim_fields.children(self.doc, self.item) if able else ())
         self._show_value()
         self.curves.show_track(self.target, self.length)
 
@@ -220,8 +221,8 @@ class AnimationPanel(QWidget):
         if kind == "Field" and self.item in self.doc.data["scene"]:
             item = self.doc.data["scene"][self.item]
             return anim_fields.to_key(anim_fields.value(self.doc, self.project, item, target), anim_fields.find(self.doc, self.project, item, target))
-        if kind in ac.OBJECT and self.item in self.doc.data["scene"]:
-            return list(self.doc.data["scene"][self.item]["components"]["Transform"][kind])
+        if kind in ac.OBJECT and (own := anim_fields.child_id(self.doc, self.item, target)) in self.doc.data["scene"]:
+            return list(self.doc.data["scene"][own]["components"]["Transform"][kind])        # у ребёнка — его место в сцене
         return ac.rest(kind)
 
     # --- время ------------------------------------------------------------------------------------------
@@ -271,7 +272,9 @@ class AnimationPanel(QWidget):
             if self.target and self.target[0] == "Field" and not ac.find(self.own, *self.target):
                 self.edit.set_value(self.target, self.time, self._current())
             else:
-                self.edit.add_key(self.target, self.time, self.doc.data["scene"][self.item]["components"]["Transform"])
+                path = self.target[1] if self.target and self.target[0] in ac.OBJECT else ""          # ребёнок — его место, не родителя
+                owner = anim_fields.child_id(self.doc, self.item, path) or self.item
+                self.edit.add_key(self.target, self.time, self.doc.data["scene"][owner]["components"]["Transform"])
 
     def _ask_event(self):
         name, ok = QInputDialog.getText(self, tr("anim.add_event"), tr("anim.event_name"))

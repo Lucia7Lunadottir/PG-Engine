@@ -58,6 +58,21 @@ def of(doc, project, item_id):
                                          for name, f in fields(doc, project, child)]
 
 
+def children(doc, item_id):
+    """Пути детей объекта («Wing», «Wing/Feather»): их место, поворот и размер тоже в клипе родителя."""
+    return [path for path, _child in _children(doc.data["scene"], item_id, "", DEPTH)]
+
+
+def child_id(doc, item_id, path):
+    """Ребёнок по пути имён; None — такого нет."""
+    now, scene = item_id, doc.data["scene"]
+    for name in path.split("/") if path else ():
+        now = next((i for i, v in scene.items() if v.get("parent") == now and v["name"] == name), None)
+        if now is None:
+            return None
+    return now
+
+
 def _children(scene, item_id, above, depth):
     if depth == 0:
         return

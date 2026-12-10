@@ -7,7 +7,7 @@ namespace PG.Core.Animation;
 /// Анимации, сделанные в окне «Анимация»: файлы .pganim.
 /// {"length": 1, "loop": true, "smooth": true, "tracks": [{"kind": "Turn", "target": "Head", "keys": [[0, [0,0,0]], …]}]}
 /// Turn — на сколько градусов повернуть кость от её обычной позы, Place — на сколько сдвинуть её от обычного места;
-/// Position, Rotation и Scale — сам объект; Shape — мимика; Event — событие с именем target; Field — поле компонента.
+/// Position, Rotation и Scale — сам объект (target пуст) или его ребёнок (target — путь «Wing/Feather»); Shape — мимика; Event — событие с именем target; Field — поле компонента.
 /// Из .anim (<see cref="UnityClipToPg"/>, "from": "unity"): BoneRotation, BonePosition, BoneScale — сама поза кости по её пути, как в Unity.
 /// </summary>
 public static class PgClip
@@ -25,6 +25,12 @@ public static class PgClip
         var texts = new Dictionary<string, string[]>();
         var events = new List<ClipEvent>();
         ClipTrack own = new("");
+        var children = new Dictionary<string, ClipTrack>();      // Position, Rotation, Scale с target — ребёнок по пути
+        void Move(string path, Func<ClipTrack, ClipTrack> change)
+        {
+            if (path.Length == 0) own = change(own);
+            else children[path] = change(children.GetValueOrDefault(path) ?? new ClipTrack(path));
+        }
         if (json.ValueKind == JsonValueKind.Object && json.TryGetProperty("tracks", out var list) && list.ValueKind == JsonValueKind.Array)
             foreach (var track in list.EnumerateArray())
             {
@@ -47,12 +53,12 @@ public static class PgClip
                     case "Shape": shapes[target] = All(v => v.X); break;
                     case "Field": fields[target] = All(v => v); break;
                     case "Event": events.AddRange(keys.Where(k => k.Time <= length).Select(k => new ClipEvent(Math.Max(0, k.Time / length), target))); break;
-                    case "Position": own = own with { Positions = All(v => v) }; break;
-                    case "Rotation": own = own with { Rotations = All(Euler) }; break;
-                    case "Scale": own = own with { Scales = All(v => v) }; break;
+                    case "Position": Move(target, m => m with { Positions = All(v => v) }); break;
+                    case "Rotation": Move(target, m => m with { Rotations = All(Euler) }); break;
+                    case "Scale": Move(target, m => m with { Scales = All(v => v) }); break;
                 }
             }
-        return new Clip(name, length, c.Bool("loop", true), [.. bones.Values]) { Shapes = shapes, Own = own, Events = events, Fields = fields, Texts = texts, FromUnity = c.Text("from", "") == "unity" };
+        return new Clip(name, length, c.Bool("loop", true), [.. bones.Values]) { Shapes = shapes, Own = own, Children = children, Events = events, Fields = fields, Texts = texts, FromUnity = c.Text("from", "") == "unity" };
 
         void Bone(string path, Func<ClipTrack, ClipTrack> change) => bones[path] = change(bones.GetValueOrDefault(path) ?? new ClipTrack(path));
     }

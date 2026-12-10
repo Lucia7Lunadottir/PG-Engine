@@ -100,8 +100,8 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
     private readonly Dictionary<(string Id, string Path), string> children = [];
     private readonly Dictionary<string, HashSet<string>> borrowed = [];
 
-    /// <summary>Ребёнок по пути имён «Arm/Lamp»; null — такого нет.</summary>
-    private string? Child(string id, string path)
+    /// <summary>Ребёнок по пути имён «Arm/Lamp»; null — такого нет. Им же клип двигает детей (ClipMotion).</summary>
+    public string? Child(string id, string path)
     {
         if (children.TryGetValue((id, path), out var known) && view.Records.All.ContainsKey(known)) return known;
         string? now = id;

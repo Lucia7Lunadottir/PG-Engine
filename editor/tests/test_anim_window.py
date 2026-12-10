@@ -14,6 +14,8 @@ from test_resident import red_box
 from test_engine import built, wait
 from test_play import errors, game, pause, play                  # noqa: F401
 from test_tools import place
+from test_input import live                                      # noqa: F401
+from test_water import _warm
 
 
 def test_keys_are_set_moved_and_sampled():
@@ -336,3 +338,44 @@ def test_ctrl_z_in_a_number_field_undoes_the_key_and_shows_the_pose(door):
     QApplication.processEvents()
     QTest.keyClick(box, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
     assert not ac.find(panel.own, "Turn", "Head") and previews
+
+
+def _red_rows(image):
+    rows = [y for y in range(0, image.height(), 2) for x in range(0, image.width(), 6)
+            if (c := image.pixelColor(x, y)).red() > 150 and c.green() < 90 and c.blue() < 90]
+    return (min(rows), max(rows)) if rows else None
+
+
+@built
+def test_child_moves_in_parent_clip(live, tmp_path):            # noqa: F811
+    """Её 10.12: «анимация не готова» — ребёнок двигается в клипе родителя (место, поворот, размер по пути, как в Unity)."""
+    win, panel = live, live.animation
+    win.door = place(win, "cube", 0, .5, 0)
+    win.doc.select("scene", [win.door])
+    win.docks["animation"].raise_()
+    win.clips.new()
+    wing = place(win, "cube", 1.5, 0, 0, parent=win.door)
+    win.doc.patch("x", "scene", wing, ["components", "MeshRenderer", "Color"], "#ff0000")
+    win.doc.patch("x", "scene", wing, ["name"], "Wing")
+    win.doc.select("scene", [win.door])
+    panel.refresh()
+    assert ("Position", "Wing") in [t for _key, targets in panel.targets.shape for t in targets]
+    panel._pick(("Position", "Wing"))
+    panel.add_key()                                              # ключ — место самого ребёнка, а не родителя
+    assert ac.find(panel.own, "Position", "Wing")["keys"][0][1] == [1.5, 0, 0]
+    panel.seek(1.0)
+    panel.edit.set_value(("Position", "Wing"), 1.0, [1.5, 3.0, 0.0])
+    win.resize(1000, 700)
+    win.tabs.setCurrentWidget(win.scene_page)
+    win.viewport.camera.target, win.viewport.camera.distance = QVector3D(1, 1.5, 0), 9
+    _warm(win)
+    rows = []
+    for time in (0.0, 1.0):
+        panel.seek(time)
+        panel._show()
+        for _ in range(4):
+            win.viewport.refresh()
+            pause(400)
+        rows.append(_red_rows(win.viewport.image))
+    assert rows[0] and rows[1] and rows[1][0] < rows[0][0] - 30, rows           # на кадре 1 крыло выше
+    assert win.doc.data["scene"][wing]["components"]["Transform"]["Position"] == [1.5, 0, 0]       # сцену клип не меняет

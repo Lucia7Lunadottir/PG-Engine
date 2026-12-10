@@ -37,8 +37,9 @@ class ClipEditing:
         clip = self.clip
         if target and target[0] not in ac.OBJECT:
             return self._write(ac.set_key(clip, *target, time, ac.sample(clip, *target, time)))
+        path = target[1] if target else ""                   # ребёнок в клипе родителя: его путь
         for kind in ac.OBJECT:
-            clip = ac.set_key(clip, kind, "", time, list(place[kind]))
+            clip = ac.set_key(clip, kind, path, time, list(place[kind]))
         self._write(clip)
 
     # --- кривые ---------------------------------------------------------------------------

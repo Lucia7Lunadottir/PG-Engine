@@ -22,6 +22,7 @@ public sealed class EditorView(GraphicsDevice device, Scene scene, SceneView vie
     private RigPreview? rigs;
     private string[] selected = [];
     private (string Id, BatchedModel? Model)? previewed;
+    private readonly HashSet<string> movedChildren = [];
 
     /// <summary>Кадр «Сцены», а не Game: request без view или с view = scene.</summary>
     public static bool Wants(ComponentReader request) => request.Text("view", request.Json("eye").ValueKind == System.Text.Json.JsonValueKind.Array ? "scene" : "game") == "scene";
@@ -103,11 +104,9 @@ public sealed class EditorView(GraphicsDevice device, Scene scene, SceneView vie
         fields.Apply(id, clip, (float)frame / (clip.Frames - 1));
         if (inWorld(id) is { IsNull: false } own && own.HasComponent<Transform>())      // картинку каждый кадр ставит мир: двигать надо его объект
         {
-            ref var t = ref own.GetComponent<Transform>();
-            if (clip.Own.Positions is { } p) t.Position = p[frame];
-            if (clip.Own.Rotations is { } r) t.Rotation = r[frame];
-            if (clip.Own.Scales is { } s) t.Scale = s[frame];
+            ClipMotion.Place(clip.Own, ref own.GetComponent<Transform>(), frame);
         }
+        ClipMotion.Children(clip, id, frame, fields.Child, inWorld, movedChildren);
     }
 
     /// <summary>Вернуть объект таким, какой он в сцене.</summary>
@@ -120,6 +119,8 @@ public sealed class EditorView(GraphicsDevice device, Scene scene, SceneView vie
         }
         fields.Restore(id);
         putBack(id);
+        foreach (var child in movedChildren) putBack(child);        // дети — такими, как в сцене
+        movedChildren.Clear();
         holdPose("");
     }
 

@@ -122,6 +122,8 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         }
         var range = actor.Ranges[(int)actor.Activity];
         if (actor.Clips[(int)actor.Activity] is { Fields.Count: > 0 } clip) fields.Apply(actor.Id, clip, (actor.Player.Frame - range.First) / Math.Max(1, range.Frames - 1));
+        if (actor.Clips[(int)actor.Activity] is { Children.Count: > 0 } carried)         // меч в руке, крыло, фонарь: дети в клипе
+            ClipMotion.Children(carried, actor.Id, actor.Player.Frame - range.First, fields.Child, world.Find);
     }
 
     /// <summary>Дверь, лифт, монетка: костей нет, движется сам объект.</summary>
@@ -138,10 +140,8 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         foreach (var said in actor.Said) world.Say(actor.Entity, said);
         ref var t = ref actor.Entity.GetComponent<Transform>();
         float at = actor.Player.Frame;
-        int low = (int)at, high = Math.Min(low + 1, clip.Frames - 1);
-        if (clip.Own.Positions is { } p) t.Position = Vector3.Lerp(p[low], p[high], at - low);
-        if (clip.Own.Rotations is { } r) t.Rotation = Quaternion.Slerp(r[low], r[high], at - low);
-        if (clip.Own.Scales is { } s) t.Scale = Vector3.Lerp(s[low], s[high], at - low);
+        ClipMotion.Place(clip.Own, ref t, at);
+        ClipMotion.Children(clip, actor.Id, at, fields.Child, world.Find);
         fields.Apply(actor.Id, clip, at / Math.Max(1, clip.Frames - 1));
         actor.Place = t.Position;       // своё движение — не повод считать, что объект «идёт»
     }
