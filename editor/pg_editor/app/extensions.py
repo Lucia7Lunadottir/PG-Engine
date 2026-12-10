@@ -10,6 +10,7 @@ from ..kit import tr
 from ..panels.console.panel import log
 from ..panels.project.panel import free_path
 from ..panels.inspector.add_component import group_of
+from .engine_watch import EngineWatch
 from .extension_windows import ExtensionWindows
 from .remote_base import COMMANDS, RemoteError
 from .remote_commands import RemoteCommands
@@ -25,6 +26,7 @@ class Extensions(QObject):
         self.window, self.doc, self.workspace = window, window.doc, window.workspace
         self.process, self.macro, self.busy, self.later, self.mine = None, False, 0, [], False
         self.windows = ExtensionWindows(window)
+        self.engine_watch = EngineWatch(window)         # движок пересобрали — перезапустить и окна на C#, и «Сцену»
         self.windows.said.connect(lambda message: self._say(**message))
         self.windows.menu_chosen.connect(self.run_menu)
         self.commands, self.builder, self.settings = RemoteCommands(window), ext.ExtensionBuilder(), QSettings("PG Engine", "Editor")

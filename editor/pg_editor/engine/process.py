@@ -38,7 +38,7 @@ class EngineProcess(QObject):
     def __init__(self, host=HOST, program="dotnet", arguments=()):
         super().__init__()
         self.host, self.program, self.arguments = Path(host), program, list(arguments)
-        self.process, self.alive, self.waiting, self.closing = None, False, False, False
+        self.process, self.alive, self.waiting, self.closing, self.reloading = None, False, False, False, False
         self.wanted, self.asked = {}, "scene"           # кадры, которых ждут: канал (scene, game) -> вид; чей кадр сейчас рисуется
         # XDG_RUNTIME_DIR — в памяти и закрыта от других пользователей
         self.folder = tempfile.TemporaryDirectory(prefix="pg-engine-", dir=os.environ.get("XDG_RUNTIME_DIR"))
@@ -68,13 +68,28 @@ class EngineProcess(QObject):
                 self.process.waitForFinished(1000)
         self.folder.cleanup()
 
+    def reload(self):
+        """Движок пересобрали: тот же процесс заново, с новыми файлами; папка кадров и всё, что о нём знает редактор, остаются."""
+        if self.closing:
+            return
+        self.reloading, self.alive, self.waiting = True, False, False
+        if self.process and self.process.state() != QProcess.ProcessState.NotRunning:
+            self.process.closeWriteChannel()
+            if not self.process.waitForFinished(STOP_TIMEOUT):
+                self.process.kill()
+                self.process.waitForFinished(1000)
+        if self.process:
+            self.process.deleteLater()
+        self.reloading = False
+        self.start()
+
     def _failed(self, error):
         if error == QProcess.ProcessError.FailedToStart and not self.closing:
             self.missing.emit()
 
     def _finished(self, *_):
         self.alive = self.waiting = False
-        if not self.closing:
+        if not self.closing and not self.reloading:         # перезапуск после пересборки — не падение
             self.process.deleteLater()
             self.ended.emit()
 

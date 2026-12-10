@@ -1,0 +1,68 @@
+"""Движок пересобрали при открытом редакторе: перезапускаются только его процессы, сцена остаётся (её просьба 09.12)."""
+import os
+
+from PyQt6.QtCore import QObject
+
+from pg_editor.app.engine_watch import EngineWatch
+from pg_editor.core import presets
+from pg_editor.scene.camera import OrbitCamera
+from test_engine import built, real, shoot, wait                 # noqa: F401
+from test_play import game                                        # noqa: F401
+
+
+class Window(QObject):
+    engine = None
+
+    class extensions:                                            # noqa: N801
+        process = None
+
+
+def test_a_rebuild_is_noticed_once_the_files_stop_changing(tmp_path):
+    dll = tmp_path / "PG.Core.dll"
+    dll.write_bytes(b"one")
+    watch, heard = EngineWatch(Window(), tmp_path, every=10_000), []
+    watch.rebuilt.disconnect()
+    watch.rebuilt.connect(lambda: heard.append(1))
+    watch.look()
+    assert heard == []                                           # ничего не менялось
+    dll.write_bytes(b"two!")
+    os.utime(dll, ns=(1, 1))
+    watch.look()
+    assert heard == []                                           # сборка ещё пишет файлы
+    watch.look()
+    assert heard == [1]                                          # затихло — пересобран
+    watch.look()
+    assert heard == [1]                                          # второй раз то же самое не считается
+
+
+@built
+def test_the_scene_engine_restarts_and_shows_the_same_scene(real):        # noqa: F811
+    cube, sun = presets.make(real.doc, "cube"), presets.make(real.doc, "light")
+    cube["components"]["MeshRenderer"]["Color"] = "#ff0000"
+    sun["components"]["Transform"]["Rotation"] = [-60, 30, 0]
+    real.doc.reset({"scene": {"c": cube, "l": sun}})
+    camera = OrbitCamera()
+    camera.look_from("front")
+    before = shoot(real, camera, 3)
+    pid = real.process.processId()
+    real.reload()
+    wait(lambda: real.alive, 30000)
+    assert real.process.processId() != pid                       # новый процесс — с новыми файлами движка
+    after = shoot(real, camera, 3)
+    red = lambda image: sum(1 for x in range(0, image.width(), 4) for y in range(0, image.height(), 4)       # noqa: E731
+                            if (c := image.pixelColor(x, y)).red() > 120 and c.green() < 80)
+    assert red(before) > 15 and abs(red(after) - red(before)) < red(before) * .05, (red(before), red(after))
+
+
+@built
+def test_csharp_windows_come_back_after_a_rebuild(game):                  # noqa: F811
+    from test_inspector_widgets import view_of
+    win = game
+    view_of(win)
+    lamp = presets.create(win.doc, "lamp")
+    win.doc.select("scene", [lamp])
+    wait(lambda: view_of(win).widget_of("Intensity") is not None, 20000)
+    before = win.extensions.process
+    win.extensions.engine_watch.rebuilt.emit()
+    assert win.extensions.process is not before
+    wait(lambda: view_of(win).widget_of("Intensity") is not None, 30000)       # окно на месте и снова показывает выделенное
