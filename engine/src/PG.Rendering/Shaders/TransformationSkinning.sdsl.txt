@@ -18,6 +18,11 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         stage float4 PgMesh;        // костей в модели, вершин в детали, есть ли мимика, подробно ли считать
     }
 
+    cbuffer PerMaterial
+    {
+        stage float4 PgFurShell;    // мех (Fur/FurShells.cs): x — высота оболочки 0…1, y — длина меха, z — провисание; y 0 — не мех
+    }
+
     rgroup PerDraw.PgAnimation
     {
         stage StructuredBuffer<Row> PgPoses;        // кадр за кадром, в кадре по три строки матрицы на кость
@@ -233,5 +238,12 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         streams.meshNormal /= max(world[0].xyz * world[0].xyz + world[1].xyz * world[1].xyz + world[2].xyz * world[2].xyz, 1e-8f);
         streams.skinningBlendMatrix = transpose(world);
         streams.PositionWS = mul(float4(streams.Position.xyz, 1.0f), streams.skinningBlendMatrix);
+        if (PgFurShell.y > 0)
+        {
+            // оболочка меха: вдоль нормали уже после костей и места копии — мех растёт правильно у бегущей пони; кончики провисают
+            float3 n = normalize(mul(streams.meshNormal, (float3x3)streams.skinningBlendMatrix));
+            float h = PgFurShell.x;
+            streams.PositionWS.xyz += n * PgFurShell.y * h - float3(0, PgFurShell.z * PgFurShell.y * h * h, 0);
+        }
     }
 };

@@ -28,6 +28,14 @@ public sealed class MeshShape
     private MeshShape(VertexPositionNormalTexture[] vertices, int[] indices, SkinVertex[]? skin) => (Vertices, Indices, Skin) = (vertices, indices, skin);
 
     public VertexPositionNormalTexture[] Vertices { get; }
+
+    /// <summary>Та же форма на одной кости (весь вес — ей): так готовые формы (куб, шар) идут тем же путём, что модели, — и мех на них растёт.</summary>
+    public MeshShape OnOneBone()
+    {
+        var bones = new SkinVertex[Vertices.Length];
+        Array.Fill(bones, new SkinVertex { Weights = new System.Numerics.Vector4(1, 0, 0, 0) });
+        return new MeshShape(Vertices, Indices, bones);
+    }
     public int[] Indices { get; }
     public SkinVertex[]? Skin { get; }
 

@@ -380,7 +380,7 @@ public readonly struct CameraCone(Matrix view, float fieldOfView, float aspect, 
 }
 
 /// <summary>Все пачки сцены.</summary>
-public sealed class ModelBatches(GraphicsDevice device, Scene scene, Func<Material, Material?> outline)
+public sealed class ModelBatches(GraphicsDevice device, Scene scene, Func<Material, IReadOnlyList<Material>> extras)
 {
     private readonly record struct Key(LoadedModel File, int Looks, bool Shadows);
 
@@ -406,7 +406,9 @@ public sealed class ModelBatches(GraphicsDevice device, Scene scene, Func<Materi
     {
         var shapes = file.Parts.Where(p => p.Shapes is not null).SelectMany(p => p.Levels.Select(l => (l.Draw, p.Shapes!))).ToDictionary(p => p.Draw, p => p.Item2);
         // сначала все детали, потом обводка тех, у кого она есть; тени обводка не нужна
-        int[] outlined = [.. Enumerable.Range(0, looks.Length).Where(i => outline(looks[i]) is not null)];
+        // обводка и оболочки меха — та же сетка детали ещё раз (Materials.ExtrasOf)
+        var more = Enumerable.Range(0, looks.Length).SelectMany(i => extras(looks[i]).Select(m => (Part: i, Look: m))).ToArray();
+        int[] outlined = [.. more.Select(m => m.Part)];
         Model Assemble(int level, bool indirect, bool shadowOnly)
         {
             var model = new Model();
@@ -419,7 +421,7 @@ public sealed class ModelBatches(GraphicsDevice device, Scene scene, Func<Materi
             }
             for (int i = 0; i < file.Parts.Count; i++) Add(i, looks[i]);
             if (!shadowOnly)
-                foreach (int i in outlined) Add(i, outline(looks[i])!);
+                foreach (var (i, look) in more) Add(i, look);
             return model;
         }
         ResidentSet Resident() => new(device, scene, file, (level, shadow) => Assemble(level, true, shadow), shadows, outlined, impostor);

@@ -108,6 +108,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
     public LoadedModel Primitive(string name)
     {
         var (shape, half) = Primitives.Batched(name);
+        shape = shape.OnOneBone();
         Vector3 max = new(half.X, half.Y, half.Z), min = -max;
         var rig = new PG.Core.Animation.Rig([new PG.Core.Animation.RigNode(name, -1, Vector3.Zero, Quaternion.Identity, Vector3.One, false)], [new PG.Core.Animation.RigBone(0, Matrix4x4.Identity)], Matrix4x4.Identity);
         // у куба упрощать нечего, а круглым вдали столько граней ни к чему

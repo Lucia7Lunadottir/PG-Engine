@@ -36,7 +36,7 @@ public sealed class SceneDrawing
     public SceneDrawing(GraphicsDevice device, Scene scene, AssetLibrary assets, Messages messages, bool inGame)
     {
         (this.assets, this.messages, this.inGame) = (assets, messages, inGame);
-        Batches = new ModelBatches(device, scene, assets.Materials.OutlineOf);
+        Batches = new ModelBatches(device, scene, assets.Materials.ExtrasOf);
         var probes = new ProbeLight(device);
         var live = new LiveLight(device, probes);
         var baked = new LightProbesView(probes, live, assets);

@@ -39,6 +39,12 @@ public sealed record MaterialLook
     public Color3 Scatter { get; init; } = new(1f, .3f, .2f);
     public float ScatterPower { get; init; } = .5f;
 
+    /// <summary>Мех: оболочки вокруг модели (Fur/FurLook.cs); Length 0 — без меха.</summary>
+    public Fur.FurLook Fur { get; init; } = new();
+
+    /// <summary>Это сама оболочка меха такой высоты (0…1): вершины сдвигает TransformationSkinning. 0 — обычный материал.</summary>
+    public float FurShell { get; init; }
+
     /// <summary>Толщина обводки в точках экрана; 0 — без неё.</summary>
     public float Outline { get; init; }
     public Color3 OutlineColor { get; init; }
@@ -164,6 +170,13 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
 
     /// <summary>Чем нарисовать обводку; null — её нет.</summary>
     public Material? OutlineOf(Material material) => outlines.TryGetValue(material, out var found) ? found : null;
+
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Material, Material[]> extras = [];
+
+    /// <summary>Что рисовать той же сеткой ещё раз, той же позой: обводка и оболочки меха. Теней не бросают.</summary>
+    public IReadOnlyList<Material> ExtrasOf(Material material) => extras.GetValue(material, m =>
+        [.. OutlineOf(m) is { } outline ? [outline] : Array.Empty<Material>(),
+         .. looks.TryGetValue(m, out var look) ? global::PG.Rendering.Fur.FurShells.Of(look, this) : []]);
 
     private Material Contour(MaterialLook look)
     {
