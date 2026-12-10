@@ -3,6 +3,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QAbstractItemView, QListWidget, QListWidgetItem
 
 from ...kit import tr
+from ...widgets.framed import framed
 
 SCENE = Qt.ItemDataRole.UserRole
 
@@ -12,6 +13,7 @@ class SceneList(QListWidget):
 
     def __init__(self):
         super().__init__()
+        framed(self)
         self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.setMinimumHeight(120)
         self.itemChanged.connect(lambda _item: self._changed())

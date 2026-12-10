@@ -1,9 +1,11 @@
 """Окно «Слои и теги»: списки и таблица, кто с кем сталкивается. Записывается сразу."""
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QCheckBox, QDialog, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QDialog, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
 from ..core import layers
 from ..kit import call, tr
+from ..widgets.framed import framed
+from .collision_table import CollisionTable
 
 
 class NameList(QWidget):
@@ -12,7 +14,7 @@ class NameList(QWidget):
 
     def __init__(self, title, hint):
         super().__init__()
-        column, buttons, self.list = QVBoxLayout(self), QHBoxLayout(), QListWidget()
+        column, buttons, self.list = QVBoxLayout(self), QHBoxLayout(), framed(QListWidget())
         head, about = QLabel(), QLabel()
         head.setObjectName("cardTitle")
         about.setObjectName("hint")
@@ -28,10 +30,17 @@ class NameList(QWidget):
         column.addLayout(buttons)
 
     def names(self):
-        return [self.list.item(i).text() for i in range(self.list.count())]
+        return [self.list.item(i).text() for i in range(self.list.count()) if self.list.item(i).flags() & Qt.ItemFlag.ItemIsSelectable]
 
-    def show_names(self, names):
+    def show_names(self, names, fixed=()):
+        """fixed — встроенные (Default): видны серыми, их не убрать и не переименовать."""
         self.list.clear()
+        for name in fixed:
+            item = QListWidgetItem(name)
+            item.setFlags(Qt.ItemFlag.NoItemFlags)
+            item.setForeground(self.palette().placeholderText())          # серый: встроенный
+            call(item.setToolTip, tr("layers.builtin"))
+            self.list.addItem(item)
         self.list.addItems(names)
 
     def ask(self):
@@ -49,13 +58,21 @@ class LayersWindow(QDialog):
 
     def __init__(self, project, parent=None):
         super().__init__(parent)
-        self.project, self.data, self.boxes = project, layers.load(project), {}
+        self.project, self.data = project, layers.load(project)
         call(self.setWindowTitle, tr("layers.title"))
         self.resize(980, 560)
-        self.layer_list, self.tag_list, self.page = NameList("layers.layers", "layers.layers_hint"), NameList("layers.tags", "layers.tags_hint"), QScrollArea()
-        self.page.setWidgetResizable(True)
+        self.layer_list, self.tag_list = NameList("layers.layers", "layers.layers_hint"), NameList("layers.tags", "layers.tags_hint")
+        self.table, self.page = CollisionTable(), QWidget()
+        self.table.toggled.connect(lambda a, b, on: self.use(layers.set_collides(self.data, a, b, on)))
+        column, title = QVBoxLayout(self.page), QLabel()
+        title.setObjectName("cardTitle")
+        call(title.setText, tr("layers.matrix"))
+        column.addWidget(title)
+        column.addWidget(self.table, 0, Qt.AlignmentFlag.AlignLeft)
+        column.addStretch()
         row = QHBoxLayout(self)
-        for widget, stretch in ((self.layer_list, 1), (self.tag_list, 1), (self.page, 3)):
+        row.setSpacing(18)
+        for widget, stretch in ((self.layer_list, 1), (self.tag_list, 1), (self.page, 2)):
             row.addWidget(widget, stretch)
         self.layer_list.added.connect(lambda n: self.use({**self.data, "layers": [*self.data["layers"], n]}))
         self.layer_list.removed.connect(lambda n: self.use(layers.remove_layer(self.data, n)))
@@ -70,32 +87,10 @@ class LayersWindow(QDialog):
         self.changed.emit()
 
     def _show(self):
-        self.layer_list.show_names(self.data["layers"])
+        self.layer_list.show_names(self.data["layers"], fixed=[layers.USUAL])
         self.tag_list.show_names(self.data["tags"])
-        names, page = layers.all_layers(self.data), QWidget()
-        page.setObjectName("inspectorPage")
-        column, grid = QVBoxLayout(page), QGridLayout()
-        title = QLabel()
-        title.setObjectName("cardTitle")
-        call(title.setText, tr("layers.matrix"))
-        column.addWidget(title)
-        column.addLayout(grid)
-        column.addStretch()
-        self.boxes = {}
-        for y, a in enumerate(names):
-            grid.addWidget(QLabel(a), y + 1, 0)
-            for x, b in enumerate(reversed(names[y:])):
-                if y == 0:
-                    grid.addWidget(QLabel(b), 0, x + 1, Qt.AlignmentFlag.AlignHCenter)
-                box = QCheckBox()
-                box.setChecked(layers.collides(self.data, a, b))
-                box.setToolTip(f"{a} + {b}")
-                box.clicked.connect(lambda on, p=(a, b): self.use(layers.set_collides(self.data, *p, on)))
-                grid.addWidget(box, y + 1, x + 1, Qt.AlignmentFlag.AlignHCenter)
-                self.boxes[a, b] = box
-        grid.setColumnStretch(len(names) + 1, 1)
-        old = self.page.takeWidget()
-        self.page.setWidget(page)
-        if old:
-            old.hide()
-            old.deleteLater()           # не сразу: сигнал мог прийти от галочки внутри
+        self.table.show_data(self.data)
+
+    @property
+    def boxes(self):
+        return self.table.boxes

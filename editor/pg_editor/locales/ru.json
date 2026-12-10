@@ -1206,5 +1206,6 @@
  "input.value_invertZ": "Наоборот по Z",
  "input.value_z": "По Z",
  "build.graphics_auto": "Автоматически: все API системы, лучший первым",
- "build.graphics_order": "Игра пробует по порядку:"
+ "build.graphics_order": "Игра пробует по порядку:",
+ "layers.builtin": "Встроенный слой: он есть всегда"
 }

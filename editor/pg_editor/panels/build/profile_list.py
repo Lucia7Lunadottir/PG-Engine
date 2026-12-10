@@ -2,6 +2,8 @@
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QAbstractItemView, QHBoxLayout, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
+from ...widgets.framed import framed
+
 from ...kit import call, tr
 
 
@@ -13,7 +15,7 @@ class ProfileList(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.list, self.add, self.remove = QListWidget(), QPushButton(), QPushButton()
+        self.list, self.add, self.remove = framed(QListWidget()), QPushButton(), QPushButton()
         self.list.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
         self.list.currentRowChanged.connect(lambda row: row >= 0 and self.chosen.emit(row))
         self.list.itemChanged.connect(lambda item: self.renamed.emit(self.list.row(item), item.text().strip()))

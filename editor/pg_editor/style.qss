@@ -58,6 +58,9 @@ QPlainTextEdit#words { background: @mantle@; border: 1px solid @surface1@; borde
 QPlainTextEdit#words:focus { border-color: @accent@; }
 QTableView { background: @base@; color: @text@; border: none; outline: none; gridline-color: @surface0@; selection-background-color: @accent%35@; selection-color: @text@; }
 QTableView::item { padding: 2px 8px; }
+QListView[framed="true"], QTreeView[framed="true"], QTableView[framed="true"] { background: @mantle@; border: 1px solid @surface1@; border-radius: 4px; }
+QTableView[framed="true"] { gridline-color: @surface1@; }
+QTableView[framed="true"] QHeaderView::section { background: @mantle@; color: @subtext@; border: none; border-right: 1px solid @surface1@; border-bottom: 1px solid @surface1@; padding: 4px 6px; }
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus { border-color: @accent@; }
 QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QComboBox:disabled { color: @surface2@; }
 #card QDoubleSpinBox[axis="X"] { border-left: 3px solid #f0616d; }

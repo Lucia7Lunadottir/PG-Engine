@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QListWidget, QListWi
 
 from ...core import build_settings as settings
 from ...kit import call, tr
+from ...widgets.framed import framed
 
 
 class GraphicsList(QWidget):
@@ -18,7 +19,7 @@ class GraphicsList(QWidget):
         column, row = QVBoxLayout(self), QHBoxLayout()
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(6)
-        self.auto, self.apis, self.hint = QCheckBox(), QListWidget(), QLabel()
+        self.auto, self.apis, self.hint = QCheckBox(), framed(QListWidget()), QLabel()
         call(self.auto.setText, tr("build.graphics_auto"))
         self.auto.toggled.connect(lambda _on: self._tell())
         self.apis.setMaximumHeight(96)

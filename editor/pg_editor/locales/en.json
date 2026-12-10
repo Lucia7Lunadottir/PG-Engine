@@ -1206,5 +1206,6 @@
  "input.value_invertZ": "Invert Z",
  "input.value_z": "Z",
  "build.graphics_auto": "Automatic: every API of the system, the best first",
- "build.graphics_order": "The game tries in order:"
+ "build.graphics_order": "The game tries in order:",
+ "layers.builtin": "Built-in layer: it is always there"
 }

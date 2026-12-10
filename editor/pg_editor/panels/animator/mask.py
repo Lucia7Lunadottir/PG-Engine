@@ -3,6 +3,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QLabel, QTreeWidget, QTreeWidgetItem, QVBoxLayout
 
 from ...kit import call, tr
+from ...widgets.framed import framed
 
 ON, OFF = Qt.CheckState.Checked, Qt.CheckState.Unchecked
 
@@ -14,7 +15,7 @@ class MaskDialog(QDialog):
         super().__init__(parent)
         call(self.setWindowTitle, tr("animator.mask"))
         self.resize(420, 600)
-        self.every, self.tree, self.items = QCheckBox(), QTreeWidget(), {}
+        self.every, self.tree, self.items = QCheckBox(), framed(QTreeWidget()), {}
         call(self.every.setText, tr("animator.mask_all"))
         self.every.setChecked(mask is None)
         self.tree.setHeaderHidden(True)
