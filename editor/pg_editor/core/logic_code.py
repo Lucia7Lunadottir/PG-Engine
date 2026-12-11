@@ -105,6 +105,10 @@ class LogicGraph(Calls, WaitingLoops):
         """Кто подключён ко входу: (узел, выход) или None."""
         return next(((link["from"][0], link["from"][1]) for link in self.links if link["to"] == [node, port] and link["from"][0] in self.nodes), None)
 
+    def out_to(self, node, port):
+        """Кому идёт выход flow и в какой вход: [(узел, вход)]."""
+        return [(link["to"][0], link["to"][1]) for link in self.links if link["from"] == [node, port] and link["to"][0] in self.nodes]
+
     def out(self, node, port):
         """Кому идёт выход flow."""
         return [link["to"][0] for link in self.links if link["from"] == [node, port] and link["to"][0] in self.nodes]
@@ -202,9 +206,9 @@ class LogicGraph(Calls, WaitingLoops):
     def chain(self, node, port, depth, seen=()):
         """Строки кода всего, что идёт после выхода port узла node."""
         lines, targets = [], self.out(node, port)
-        for target in targets:
+        for target, came in self.out_to(node, port):
             if target not in seen:
-                lines += self.step(target, depth, (*seen, target))
+                lines += self.step(target, depth, (*seen, target), came)
         if not targets and self.tails and self.tails[-1]:            # конец пути в теле цикла по шагам — следующий круг
             lines.append(f"{INDENT * depth}{self.tails[-1]}")
         return lines
@@ -217,7 +221,10 @@ class LogicGraph(Calls, WaitingLoops):
         finally:
             self.tails.pop()
 
-    def step(self, node, depth, seen):
+    def step(self, node, depth, seen, came="Do"):
+        """came — в какой вход пришёл белый провод (у Merge их несколько)."""
+        if self.kind(node) == "Merge":
+            return [self.hit(node, INDENT * depth), *self.merge(node, came, INDENT * depth)]
         return [self.hit(node, INDENT * depth), *self._step(node, depth, seen)]
 
     def _step(self, node, depth, seen):

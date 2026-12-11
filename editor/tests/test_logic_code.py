@@ -270,3 +270,15 @@ def test_her_interface_try(tmp_path):
     c = LogicCompiler(test, "InterfaceTest")
     code = c.code()
     assert not c.problems and 'if (contact.Other.Implements("IInteractable"))' in code and "Debug.Log" in code
+
+
+def test_merge_code():
+    """Merge: биты пришедших входов, Reset — забыть, продолжение — один метод на все входы."""
+    graph = {"s": node("OnStart"), "u": node("OnUpdate"), "m": node("Merge"), "l": node("Log", Text="оба"), "r": node("OnButton", Action="Jump"),
+             "1": wire("s", "Do", "m", "A"), "2": wire("u", "Do", "m", "C"), "3": wire("m", "Completed", "l", "Do"), "4": wire("r", "Do", "m", "Reset")}
+    c = LogicCompiler(graph, "Both")
+    code = c.code()
+    assert not c.problems, c.problems
+    assert "private int pgMerge_m;" in code and "pgMerge_m |= 1;" in code and "pgMerge_m |= 4;" in code     # A и C
+    assert "if ((pgMerge_m & 5) == 5)" in code and "pgMerge_m = 0;" in code
+    assert code.count("public void PgLater_m(ObjectLink self)") == 1 and code.count('Debug.Log(("оба")') == 1

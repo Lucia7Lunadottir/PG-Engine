@@ -1070,3 +1070,35 @@ def test_implements_node_shows_interface_and_its_methods(project, tmp_path):    
     method = next(i for i, v in items.items() if v.get("type") == "Method")
     win.doc.patch("x", "logic", method, ["values", "Name"], "Heal")                  # нарисовала другой метод
     assert implements().notes == [("TakeDamage", False), ("Heal", True)] and implements().height == low
+
+
+@built
+def test_merge_waits_for_every_input_in_game(game, tmp_path):        # noqa: F811
+    """Её 12.12: «Merge и правда нужен» (как AndMerge в её Story Graph): дальше — только когда пришли оба входа."""
+    from PyQt6.QtWidgets import QApplication
+    win = game
+    graph = {"s": node("OnStart"), "q": node("Sequence"), "d": node("Delay", Duration=.4), "m": node("Merge"),
+             "early": node("Log", Text="MERGE A"), "l": node("Log", Text="MERGE BOTH"), "x": node("Move", By=[0, 1, 0]),
+             "1": wire("s", "Do", "q", "Do"), "2": wire("q", "First", "early", "Do"), "3": wire("early", "Then", "m", "A"),
+             "4": wire("q", "Then", "d", "Do"), "5": wire("d", "Completed", "m", "B"), "6": wire("m", "Completed", "l", "Do"),
+             "7": wire("l", "Then", "x", "Do")}
+    (tmp_path / "Both.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Both.pglogic")
+    page = win.links.logic.page
+    page.button.click()
+    wait(lambda: "Both" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    code = (tmp_path / "Scripts/Logic/Both.cs").read_text()
+    assert code.count("public void PgLater_") == 2 and "pgMerge_" in code         # продолжение Merge — один метод
+    cube = place(win, "cube", 0, .5, 0)
+    win.doc.select("scene", [cube])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Both")
+    play(win)
+    wait(lambda: any("MERGE A" in x for _l, x in win.lines), 20000)
+    assert not any("MERGE BOTH" in x for _l, x in win.lines)                     # B ещё не пришёл — ждёт
+    wait(lambda: any("MERGE BOTH" in x for _l, x in win.lines), 20000)
+    QApplication.processEvents()
+    assert sum("MERGE BOTH" in x for _l, x in win.lines) == 1
+    assert not errors(win), errors(win)
+    win.play.stop()

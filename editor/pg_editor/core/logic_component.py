@@ -114,7 +114,7 @@ class ComponentWriter:
             nodes = [i for i in self._events("contact") if self.graph.kind(i) == method]
             if nodes:
                 body = [line for node in nodes for line in self._run(node, "Do", 2)]
-                keep = ["        pgContact = contact;"] if any("CallLater" in b or "Grid.Walk" in b or "PgLoop_" in b for b in body) else []
+                keep = ["        pgContact = contact;"] if any("CallLater" in b or "Grid.Walk" in b or "PgLoop_" in b or "PgLater_" in b for b in body) else []
                 if keep:                                    # после ожидания касание берётся из поля (logic_waits)
                     self.graph.fields_extra["pgContact"] = "Contact"
                 lines += ["", f"    void {method}({', '.join(['Contact contact', *filter(None, [self._params(body)])])})", "    {", *keep, *body, "    }"]

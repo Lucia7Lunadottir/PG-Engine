@@ -64,6 +64,19 @@
    "Then": "flow"
   }
  },
+ "Merge": {
+  "category": "Flow",
+  "in": {
+   "A": "flow",
+   "B": "flow",
+   "C": "flow",
+   "D": "flow",
+   "Reset": "flow"
+  },
+  "out": {
+   "Completed": "flow"
+  }
+ },
  "Log": {
   "category": "Actions",
   "in": {

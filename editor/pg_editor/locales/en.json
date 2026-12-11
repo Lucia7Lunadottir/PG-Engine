@@ -1441,5 +1441,6 @@
  "node.ToText": "anything as text (numbers with chosen digits)",
  "node.ToNumber": "text as a number",
  "logic.promise_drawn": "✓ {}",
- "logic.promise_missing": "＋ {} (no Method)"
+ "logic.promise_missing": "＋ {} (no Method)",
+ "node.Merge": "wait until every wired input A–D has arrived, then Completed; Reset starts over"
 }

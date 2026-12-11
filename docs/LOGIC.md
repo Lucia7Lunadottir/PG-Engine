@@ -83,6 +83,11 @@
 
 ## Ждать, создавать, сцены
 
+**Merge — дождаться нескольких событий.** Входы `A`–`D`: когда пришли **все подключённые**, срабатывает `Completed`, и
+счёт начинается заново. `Reset` — забыть пришедшие. Пример: дверь открывается, когда нажаты оба рычага —
+`OnTriggerEnter` первого рычага → `A`, второго → `B`, `Completed` → `SetActive(Door, false)`.
+«Любое из» отдельного узла не требует: подведи несколько белых проводов к одному `Do`.
+
 - **Delay** — подождать `Duration` секунд игрового времени, потом `Completed`. Из `OnUpdate` можно звать каждый кадр:
   пока ждёт, второй не встаёт (как Delay в Blueprint) — так делается «раз в полсекунды». После Delay касание
   (`Other`, `Point`) — то же, что пришло, кнопки — какие нажаты сейчас.
@@ -275,7 +280,7 @@
 | Группа | Узлы |
 |---|---|
 | События — начало цепочки | `OnStart` (один раз), `OnUpdate` (каждый кадр), `OnButton` (кнопка из «Управления»: Pressed, Released, Held), касания `OnTrigger…`/`OnCollision…`, `Method` |
-| Порядок | `Branch` (если), `Sequence` (сначала одно, потом другое), `ForEach`, `ForLoop`, `While`, `Break`, `Call`, `Invoke` |
+| Порядок | `Branch` (если), `Sequence` (сначала одно, потом другое), `Merge` (дождаться всех), `ForEach`, `ForLoop`, `While`, `Break`, `Call`, `Invoke` |
 | Интерфейсы | `Implements`, `SendMessage`, `DoesImplementInterface` |
 | UI | `SetUiText`, `SetFill`, `SetSlider`, `SliderValue`, `PageText`, `PageProgress`, `PageShow`, `CursorFree` |
 | Массивы | `Length`, `GetItem`, `Contains`, `ArrayAdd`, `ArrayRemove`, `ArrayRemoveAt`, `ArrayClear`, `ObjectsWithTag`, `ObjectsNamed` |

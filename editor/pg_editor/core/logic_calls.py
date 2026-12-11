@@ -4,6 +4,9 @@ from . import logic_ports
 from .logic_names import later_name, name_of, safe
 
 
+MERGE_INPUTS = ("A", "B", "C", "D")
+
+
 class Calls:
     def wait(self, node, pad):
         """Delay и Walk: продолжение — свой метод later_name, его зовёт движок (CallLater, Grid.Walk). Хвост — если узел в
@@ -12,6 +15,21 @@ class Calls:
         if self.kind(node) == "Walk":
             return [f'{pad}Grid.Walk(self, {self.input(node, "Path")}, {self.input(node, "Speed")}, "{self.owner}.{later_name(node)}");']
         return [f'{pad}self.CallLater("{self.owner}.{later_name(node)}", {self.input(node, "Duration")});']
+
+    def merge(self, node, came, pad):
+        """Merge (её 12.12, как AndMerge в её Story Graph): идти дальше, когда пришли все подключённые входы A–D.
+        Что пришло — биты в поле pgMerge_<узел>; Reset — забыть. Продолжение — свой метод, как после Delay: собирается
+        один раз, а не копией на каждый вход. Место объекта перед вызовом отдаём, после — берём заново."""
+        flag = f"pgMerge_{safe(node)}"
+        self.fields_extra[flag] = "int"
+        if came == "Reset":
+            return [f"{pad}{flag} = 0;"]
+        wired = sum(1 << i for i, port in enumerate(MERGE_INPUTS) if self.into(node, port))
+        if all(n != node for n, _tail in self.later):
+            self.later.append((node, None))
+        return [f"{pad}{flag} |= {1 << MERGE_INPUTS.index(came)};", f"{pad}if (({flag} & {wired}) == {wired})", f"{pad}{{",
+                f"{pad}    {flag} = 0;", f"{pad}    self.Set(transform);", f"{pad}    {later_name(node)}(self);",
+                f"{pad}    transform = self.Get<Transform>();", f"{pad}}}"]
 
     def give_back(self, node, pad):
         """Return: из метода с результатом — значение, иначе просто выйти."""
