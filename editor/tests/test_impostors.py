@@ -1,10 +1,11 @@
 """Impostor по умолчанию (её 08.12): дальний лес рисуется снимками модели — того же цвета и не реже настоящего."""
 import json
 
+import pytest
 from PyQt6.QtGui import QColor, QVector3D
 
 from pg_editor.app import unity
-from pg_editor.core import schema
+from pg_editor.core import scene_ops, schema
 from test_engine import built
 from test_input import live                                      # noqa: F401
 from test_play import pause
@@ -51,9 +52,11 @@ def test_far_forest_looks_the_same_with_impostors(live):         # noqa: F811
 
 @needs
 @built
-def test_single_tree_far_away_is_drawn_by_its_snapshot(live):         # noqa: F811
+@pytest.mark.parametrize("in_folder", [False, True])
+def test_single_tree_far_away_is_drawn_by_its_snapshot(live, in_folder):         # noqa: F811
     """12.12: галочка Impostor у MeshRenderer — одиночные деревья вдали рисует снимок, как в лесу. Дальний уровень модели теряет
-    тонкую хвою (от сосны — палочки), снимок держит форму: он не реже модели и того же цвета, что полная модель вблизи."""
+    тонкую хвою (от сосны — палочки), снимок держит форму: он не реже модели и того же цвета, что полная модель вблизи.
+    В папке — так же (её сцена вся в папках: раньше объекты в папке не «оседали» в память видеокарты вовсе)."""
     win = live
     prefab = json.loads(unity.bring(win.workspace.project, PINE).read_text())
     parts = prefab["items"][prefab["root"]]["components"]["MeshRenderer"]["Materials"]
@@ -66,6 +69,8 @@ def test_single_tree_far_away_is_drawn_by_its_snapshot(live):         # noqa: F8
         pine = place(win, "cube", -115 + n * 10, 0, 0)
         win.doc.patch("x", "scene", pine, ["components", "MeshRenderer"], {**schema.defaults(schema.COMPONENTS["MeshRenderer"]), "Model": MODEL, "Materials": parts})
         pines.append(pine)
+    if in_folder:
+        scene_ops.create_folder(win.doc, "Enviroment", pines)
     win.doc.select("scene", [])
     cam = win.viewport.camera
     cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(0, 6, 0), 180, 2, 200     # дерево ~4 % кадра: ниже порога снимка

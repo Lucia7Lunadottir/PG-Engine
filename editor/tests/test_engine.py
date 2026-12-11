@@ -446,3 +446,19 @@ def test_scene_draw_modes(real):
     with_shadow, without = dark(frame("Shaded", 6)), dark(frame("NoShadows", 6))
     assert with_shadow > 20 and without < with_shadow / 4, (with_shadow, without)
     assert dark(frame("Shaded", 6)) > 20                         # тени вернулись
+
+
+@built
+def test_switched_off_folder_hides_its_children(real):           # noqa: F811
+    """12.12: папка больше не родитель в мире отрисовки (у неё нет места) — но выключенная папка по-прежнему прячет детей."""
+    data = scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("cube", [0, 0, 0], [0] * 3, [2] * 3))
+    data["scene"]["f"] = presets.make_folder(Document(), "Enviroment", None)
+    data["scene"]["1"]["parent"] = "f"
+    real.doc.reset(data)
+    camera = OrbitCamera()
+    centre = QPointF(200, 150)
+    assert is_red(shoot(real, camera, w=400, h=300), centre)
+    real.doc.patch("x", "scene", "f", ["active"], False)
+    assert not is_red(shoot(real, camera, w=400, h=300), centre)
+    real.doc.patch("x", "scene", "f", ["active"], True)
+    assert is_red(shoot(real, camera, w=400, h=300), centre)

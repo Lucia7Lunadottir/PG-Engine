@@ -229,7 +229,11 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     private void Attach(string id, Entity entity)
     {
         var parentId = Records.All[id].Parent;
-        var parent = parentId is null ? null : entities.GetValueOrDefault(parentId);
+        // папка (нет Transform) — только порядок в иерархии, места в мире у неё нет: её дети — как без родителя. Иначе ни один
+        // объект в папке не «оседал» в память видеокарты (её 12.12: вся сцена в папках) — ни снимков вдали, ни экономии.
+        // Выключенная папка гасит детей по записям (Records.IsActive), родитель для этого не нужен
+        bool place = parentId is not null && Records.All.TryGetValue(parentId, out var above) && above.Components.ContainsKey("Transform");
+        var parent = place ? entities.GetValueOrDefault(parentId!) : null;
         bool active = Records.IsActive(id), loose = active && parent is null && IsLoose(entity);
         var home = parent is null && !loose ? scene : null;
         if (entity.Get<Animation.BatchedModel>() is { } model && model.Loose != loose)
