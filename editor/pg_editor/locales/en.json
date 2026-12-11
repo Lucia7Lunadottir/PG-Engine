@@ -1327,7 +1327,7 @@
  "node.ArrayClear": "clear array",
  "node.ObjectsWithTag": "objects with tag, array",
  "node.ObjectsNamed": "objects named, array",
- "node.Implements": "implements interface",
+ "node.Implements": "this graph implements the interface: each of its methods is a Method node with the same name (yellow ones are not drawn yet)",
  "node.SendMessage": "call interface method on object",
  "node.DoesImplementInterface": "does object implement interface",
  "node.SetUiText": "canvas text: set",
@@ -1439,5 +1439,7 @@
  "component.renamed_in_scripts": "{} is still mentioned in your scripts — fix it there: {}",
  "node.SplitVector": "split a vector into X, Y, Z",
  "node.ToText": "anything as text (numbers with chosen digits)",
- "node.ToNumber": "text as a number"
+ "node.ToNumber": "text as a number",
+ "logic.promise_drawn": "✓ {}",
+ "logic.promise_missing": "＋ {} (no Method)"
 }

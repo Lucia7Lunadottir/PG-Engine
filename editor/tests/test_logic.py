@@ -1050,3 +1050,23 @@ def test_old_does_implement_node_opens_under_new_name(tmp_path):
     (tmp_path / "Old.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     nodes = logic_files.load(tmp_path / "Old.pglogic")
     assert nodes["d"]["type"] == "DoesImplementInterface" and nodes["d"]["values"]["Interface"] == "IUse" and "1" in nodes
+
+
+def test_implements_node_shows_interface_and_its_methods(project, tmp_path):        # noqa: F811
+    """Её 12.12: «как реализовать интерфейс, если Implements не имеет ни одного порта и названия»: на узле — имя интерфейса
+    и его методы; нарисованный узлом Method — галочкой, ненарисованный — подсказкой."""
+    from pg_editor.core import logic_interfaces
+    from pg_editor.panels.graph.items import NodeItem
+    win, page = project, project.links.logic.page
+    logic_interfaces.save(tmp_path / "Logic/IDamageable.pginterface", [{"Name": "TakeDamage", "Takes": "float"}, {"Name": "Heal", "Takes": "float"}])
+    logic_interfaces.all_in(tmp_path)
+    graph = {"i": node("Implements", Interface="IDamageable"), "m": node("Method", Name="TakeDamage")}
+    (tmp_path / "Enemy.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Enemy.pglogic")
+    items = win.doc.data["logic"]
+    implements = lambda: next(n for n in page.editor.view.nodes().values() if isinstance(n, NodeItem) and n.kind == "Implements")      # noqa: E731
+    assert implements().title.startswith("IDamageable") and implements().notes == [("TakeDamage", True), ("Heal", False)]
+    low = implements().height
+    method = next(i for i, v in items.items() if v.get("type") == "Method")
+    win.doc.patch("x", "logic", method, ["values", "Name"], "Heal")                  # нарисовала другой метод
+    assert implements().notes == [("TakeDamage", False), ("Heal", True)] and implements().height == low

@@ -51,6 +51,15 @@ def all_in(project):
     return found
 
 
+def promised(items, node):
+    """Что обещает узел Implements: [(метод, нарисован ли узлом Method в том же графе)] (её 12.12: «Implements не имеет
+    ни одного порта и названия» — по узлу не было видно, что делать дальше)."""
+    face = node.get("values", {}).get("Interface", "")
+    drawn = {v.get("values", {}).get("Name", "") for v in items.values()
+             if v.get("type") == "Method" and v.get("file", "") == node.get("file", "")}
+    return [(m["Name"], m["Name"] in drawn) for m in known.get(name_of(face), [])]
+
+
 def code(name, methods):
     lines = [f"// Собрано из интерфейса «Логики» {name}{SUFFIX} — правь его на вкладке «Логика», а не этот файл.",
              "using PG;", "", f"public interface {name_of(name)}", "{"]

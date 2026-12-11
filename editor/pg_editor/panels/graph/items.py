@@ -4,8 +4,8 @@ from PyQt6.QtGui import QColor, QPainterPath, QPainterPathStroker, QPen
 from PyQt6.QtWidgets import QGraphicsItem, QGraphicsPathItem
 
 from ...core import schema
-from ...core import logic_ports
-from ...kit import qt
+from ...core import logic_interfaces, logic_ports
+from ...kit import qt, tr
 from .node_search import meaning
 
 COLORS = {"any": "#b7bdf8", "wire": "#b7bdf8", "float": "#8bd5ca", "vec2": "#a6da95", "vec3": "#eed49f", "vec4": "#f5a97f",
@@ -31,6 +31,7 @@ class NodeItem(QGraphicsItem):
         self.inputs, self.outputs = logic_ports.ports(view.section, data, view.doc.data[view.section])
         self.plain = HEAD + ROW * max(1, len(self.inputs) + len(self.outputs)) + 10      # высота без превью
         self.height, self.picture, self.title = self.plain, None, self.kind
+        self.notes = []             # строки внутри узла без кружков: методы, которые обещает Implements
         self.glow = 0.0             # «сработал» во время игры: 1 — только что, гаснет (panels/graph/flash.py)
         self.problem = ""           # ошибка сборки C# на этом узле (app/logic_problems.py)
         self.breakpoint, self.values = False, {}        # точка остановки и значения входов при остановке (app/logic_debugger.py)
@@ -39,15 +40,18 @@ class NodeItem(QGraphicsItem):
 
     def load(self, data):
         self.setPos(data["x"], data["y"])
-        ports = logic_ports.ports(self.view.section, data, self.view.doc.data[self.view.section])
-        if ports != (self.inputs, self.outputs):         # у метода стало больше параметров — больше кружков
+        items = self.view.doc.data[self.view.section]
+        ports = logic_ports.ports(self.view.section, data, items)
+        notes = logic_interfaces.promised(items, data) if self.kind == "Implements" else []
+        if (ports, notes) != ((self.inputs, self.outputs), self.notes):     # больше параметров или методов — выше узел
             self.prepareGeometryChange()
-            self.inputs, self.outputs = ports
-            plain = HEAD + ROW * max(1, len(self.inputs) + len(self.outputs)) + 10
+            (self.inputs, self.outputs), self.notes = ports, notes
+            plain = HEAD + ROW * max(1, len(self.inputs) + len(self.outputs) + len(self.notes)) + 10
             self.height += plain - self.plain
             self.plain = plain
-        name = data.get("values", {}).get("Name", "")
-        # у узла с именем (переменная «Логики», поле Shader Graph) — его имя: так их отличить (её 10.12)
+        values = data.get("values", {})
+        name = values.get("Name", "") or (values.get("Interface", "") if self.kind == "Implements" else "")
+        # у узла с именем (переменная «Логики», поле Shader Graph, интерфейс у Implements) — его имя: так их отличить (её 10.12)
         self.title = f"{name}  ·  {self.kind}" if isinstance(name, str) and name else self.kind
         self.update()
 
@@ -111,7 +115,8 @@ class NodeItem(QGraphicsItem):
         font.setBold(True)
         p.setFont(font)
         p.setPen(qt.text_color("accent"))
-        p.drawText(QRectF(12, 0, WIDTH - 24, HEAD), Qt.AlignmentFlag.AlignVCenter, self.title)
+        title = p.fontMetrics().elidedText(self.title, Qt.TextElideMode.ElideRight, WIDTH - 24)    # длинное имя — с «…», а не обрезано
+        p.drawText(QRectF(12, 0, WIDTH - 24, HEAD), Qt.AlignmentFlag.AlignVCenter, title)
         font.setBold(False)
         p.setFont(font)
         for name, kind, is_input, at in self.ports():
@@ -121,12 +126,23 @@ class NodeItem(QGraphicsItem):
             p.setPen(QPen(qt.theme_color("crust"), 1.5))
             p.setBrush(QColor(COLORS[kind]))
             p.drawEllipse(at, RADIUS, RADIUS)
+        self._notes(p)
         if self.picture:
             place = QRectF((WIDTH - PICTURE) / 2, self.plain, PICTURE, PICTURE)
             p.setRenderHint(p.RenderHint.SmoothPixmapTransform)
             p.fillRect(place, qt.theme_color("crust"))
             p.drawImage(place, self.picture)
         self._debug(p)
+
+    def _notes(self, p):
+        """Методы интерфейса: нарисованный — галочкой, ненарисованный — подсказкой, что поставить."""
+        y = HEAD + 4 + ROW * (len(self.inputs) + len(self.outputs))
+        for method, drawn in self.notes:
+            p.setPen(qt.theme_color("green" if drawn else "yellow"))
+            text = p.fontMetrics().elidedText(tr("logic.promise_drawn" if drawn else "logic.promise_missing").format(method),
+                                              Qt.TextElideMode.ElideRight, WIDTH - 28)
+            p.drawText(QRectF(14, y, WIDTH - 28, ROW), Qt.AlignmentFlag.AlignVCenter, text)
+            y += ROW
 
     def _debug(self, p):
         """Красная точка остановки слева сверху и значения входов справа от их имён."""

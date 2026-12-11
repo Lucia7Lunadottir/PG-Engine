@@ -1327,7 +1327,7 @@
  "node.ArrayClear": "очистить массив",
  "node.ObjectsWithTag": "объекты с меткой, массив",
  "node.ObjectsNamed": "объекты с именем, массив",
- "node.Implements": "реализует интерфейс (как : IInteractable)",
+ "node.Implements": "граф реализует интерфейс: каждый его метод — узел Method с тем же именем (жёлтые ещё не нарисованы)",
  "node.SendMessage": "вызвать метод интерфейса у объекта",
  "node.DoesImplementInterface": "реализует ли объект интерфейс",
  "node.SetUiText": "надпись холста: текст",
@@ -1439,5 +1439,7 @@
  "component.renamed_in_scripts": "{} ещё упоминается в твоих скриптах — поправь там сама: {}",
  "node.SplitVector": "разобрать вектор на X, Y, Z",
  "node.ToText": "что угодно — текстом (число — с нужными знаками)",
- "node.ToNumber": "текст — числом («1,5» и «1.5»)"
+ "node.ToNumber": "текст — числом («1,5» и «1.5»)",
+ "logic.promise_drawn": "✓ {}",
+ "logic.promise_missing": "＋ {} (нет Method)"
 }
