@@ -108,3 +108,47 @@ def test_activation_property_and_control_from_code(game, tmp_path):        # noq
     play(win)
     wait(lambda: any(t.startswith("SOUGHT") for _l, t in win.lines[len(said):]), 30000)
     assert brightness(win) > dark * 1.1 and not errors(win), (dark, brightness(win), errors(win))      # с Timeline солнце погашено
+
+
+SPY = """
+public partial struct Spy : IComponent
+{
+    int n;
+
+    void Update(ObjectLink self, in Transform transform)
+    {
+        n++;
+        if (n % 20 == 0) Console.WriteLine($"CHILD {transform.Position.X:0.00}".Replace(',', '.'));
+    }
+}
+"""
+
+
+@built
+def test_timeline_clip_moves_children_of_its_object(game, tmp_path):     # noqa: F811
+    """ROADMAP: Timeline — движение детей в клипе родителя. Клип куба везёт его ребёнка Lamp по X от 0 до 4, как у Animator."""
+    win, doc = game, game.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Spy.cs").write_text(SPY)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    box = presets.create(doc, "cube")
+    lamp = presets.create(doc, "cube")
+    doc.edit("x", "scene", {lamp: {**doc.copy("scene", lamp), "parent": box, "name": "Lamp"}})
+    doc.select("scene", [lamp])
+    win.inspector.add_component("Spy")
+    (tmp_path / "Animations").mkdir(exist_ok=True)
+    (tmp_path / "Animations/carry.pganim").write_text(json.dumps({"length": 2.0, "loop": False, "tracks": [
+        {"kind": "Position", "target": "Lamp", "keys": [[0, [0, 0, 0]], [2, [4, 0, 0]]]}]}))
+    (tmp_path / "Cut.pgtimeline").write_text(json.dumps({"format": 1, "length": 10, "tracks": [
+        {"id": "a", "type": "Animation", "target": box, "clips": [{"start": 0, "length": 2, "clip": "Animations/carry.pganim", "loop": False}]}]}))
+    doc.select("scene", [box])
+    win.inspector.add_component("Director")
+    doc.patch("x", "scene", box, ["components", "Director", "Timeline"], "Cut.pgtimeline")
+    doc.select("scene", [])
+    play(win)
+    wait(lambda: any(t.startswith("CHILD ") and float(t.split()[1]) > 3 for _l, t in win.lines), 20000)
+    xs = [float(t.split()[1]) for _l, t in win.lines if t.startswith("CHILD ")]
+    assert any(.5 < x < 3.5 for x in xs), xs                              # ехал, а не прыгнул
+    assert not errors(win), errors(win)
+    win.play.stop()

@@ -136,7 +136,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         ITimedSounds? Sounds() => preview ? PreviewSounds : world.Sound;
         Timeline.ITrackPlayer[] players =
         [
-            new Timeline.AnimationTrackPlayer(world, animators, Assets, fields), new Timeline.PropertyTrackPlayer(fields), new Timeline.AudioTrackPlayer(Sounds, SceneView),
+            new Timeline.AnimationTrackPlayer(world, animators, Assets, fields, preview ? PutBack : null), new Timeline.PropertyTrackPlayer(fields), new Timeline.AudioTrackPlayer(Sounds, SceneView),
             new Timeline.TextTrackPlayer(ui), new Timeline.EffectTrackPlayer(world), new Timeline.TweenTrackPlayer(world), new Timeline.ActivationTrackPlayer(),
             new Timeline.SignalTrackPlayer(world),
         ];

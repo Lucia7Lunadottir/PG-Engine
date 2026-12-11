@@ -7,11 +7,14 @@ namespace PG.EditorHost.Timeline;
 
 /// <summary>
 /// Клипы анимации. У персонажа с костями позу смешивает аниматор (клипы на перекрытии — с весами); у объекта без костей
-/// (дверь, платформа) клип двигает его самого. Поля клипа (свет, материал) — от самого тяжёлого клипа.
+/// (дверь, платформа) клип двигает его самого. Поля клипа (свет, материал) и дети в клипе родителя (меч в руке,
+/// крыло) — от самого тяжёлого клипа. putBack — вернуть объект таким, как в сцене (в редакторе, когда Timeline встал).
 /// </summary>
-public sealed class AnimationTrackPlayer(World world, SceneAnimators animators, AssetLibrary assets, FieldAnimation fields) : TrackPlayer<AnimationTrack>
+public sealed class AnimationTrackPlayer(World world, SceneAnimators animators, AssetLibrary assets, FieldAnimation fields,
+    Action<string>? putBack = null) : TrackPlayer<AnimationTrack>
 {
     private readonly Dictionary<string, MixLayer> layers = [];
+    private readonly Dictionary<string, HashSet<string>> carried = [];      // дорожка → дети, которых двигал её клип
     private readonly List<(AnimationItem Item, float Weight)> now = [];
 
     protected override void Play(AnimationTrack track, in TrackFrame frame)
@@ -34,6 +37,11 @@ public sealed class AnimationTrackPlayer(World world, SceneAnimators animators, 
         if (heaviest.Clip is null) return;
         if (heaviest.Clip.Fields.Count > 0) fields.Apply(id, heaviest.Clip, heaviest.Part);
         if (heaviest.Clip.Own is { Positions: not null } or { Rotations: not null } or { Scales: not null }) Move(id, layer);
+        if (heaviest.Clip.Children.Count > 0)
+        {
+            if (!carried.TryGetValue(key, out var moved)) carried[key] = moved = [];
+            ClipMotion.Children(heaviest.Clip, id, heaviest.Part * (heaviest.Clip.Frames - 1), fields.Child, world.Find, moved);
+        }
     }
 
     /// <summary>Объект без костей: его клипы двигают его самого, со смешиванием.</summary>
@@ -66,6 +74,8 @@ public sealed class AnimationTrackPlayer(World world, SceneAnimators animators, 
     protected override void Stop(AnimationTrack track, string director, string target)
     {
         layers.Remove(KeyOf(director, track));
+        if (carried.Remove(KeyOf(director, track), out var moved) && putBack is not null)
+            foreach (var child in moved) putBack(child);
         if (target.Length > 0) animators.Override(target, null);
     }
 }
