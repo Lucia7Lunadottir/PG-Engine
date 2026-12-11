@@ -2361,5 +2361,52 @@
     "max": 1000
    }
   }
+ },
+ "SaveGame": {
+  "category": "Scenes",
+  "in": {
+   "Do": "flow"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "SaveGame.Save($Slot);",
+  "fields": {
+   "Slot": {
+    "kind": "str",
+    "default": "save",
+    "tip": "имя сохранения: несколько слотов — разные имена"
+   }
+  }
+ },
+ "LoadGame": {
+  "category": "Scenes",
+  "in": {
+   "Do": "flow"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "SaveGame.Load($Slot); transform = self.Get<Transform>();",
+  "fields": {
+   "Slot": {
+    "kind": "str",
+    "default": "save"
+   }
+  }
+ },
+ "HasSave": {
+  "category": "Scenes",
+  "out": {
+   "Result": "bool"
+  },
+  "expr": "SaveGame.Has($Slot)",
+  "fields": {
+   "Slot": {
+    "kind": "str",
+    "default": "save",
+    "tip": "есть ли сохранение — для кнопки «Продолжить»"
+   }
+  }
  }
 }

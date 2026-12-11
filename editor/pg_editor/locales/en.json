@@ -1423,5 +1423,8 @@
  "node.PathCost": "how many steps the path costs (swamps cost more)",
  "node.CanSee": "is the cell visible: walls block sight",
  "node.InRange": "is it in reach: within Range cells and visible",
- "node.VisibleCells": "cells that can be seen (fog of war)"
+ "node.VisibleCells": "cells that can be seen (fog of war)",
+ "node.SaveGame": "save the game: places, fields, turns",
+ "node.LoadGame": "load a saved game",
+ "node.HasSave": "is there a save"
 }

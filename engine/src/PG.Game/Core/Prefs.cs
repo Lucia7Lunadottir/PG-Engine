@@ -44,6 +44,15 @@ public static class Prefs
             if (values.Remove(name)) Save();
     }
 
+    /// <summary>Папка, где лежат настройки (там же сохранения игры, SaveGame); null — нигде не хранить.</summary>
+    internal static string? Folder
+    {
+        get
+        {
+            lock (Gate) return file is null ? null : Path.GetDirectoryName(file);
+        }
+    }
+
     /// <summary>Где лежат. null — нигде не хранить.</summary>
     internal static void Open(string? path)
     {

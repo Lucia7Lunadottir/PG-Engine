@@ -842,3 +842,40 @@ def test_rename_own_type_and_enum_value_follows_everywhere(project, tmp_path, mo
     from pg_editor.core.logic_code import LogicCompiler
     code = LogicCompiler({k: v for k, v in win.doc.data["logic"].items() if v.get("file") == "Open.pglogic"}, "Open").code()
     assert "public Feeling Cheer(ObjectLink self, Feeling arg_Was)" in code
+
+
+@built
+def test_save_and_load_game_from_logic(game, tmp_path):        # noqa: F811
+    """Её 11.12 (сохранение партии): первая игра — сохранения нет: сдвинула пони, Count = 7, SaveGame. Вторая — сохранение
+    есть: LoadGame — Count снова 7 (в сцене 0) и пони там, где была при сохранении."""
+    win = game
+    page = win.links.logic.page
+    graph = {"s": node("OnStart"), "has": node("HasSave"), "br": node("Branch"), "load": node("LoadGame"), "count": node("Variable", Name="Count", Type="float", Float=0),
+             "say": node("Log"), "set": node("SetVariable", Name="Count", Value=7), "away": node("SetPosition"), "spot": node("Vector3", X=3, Y=.5, Z=2),
+             "save": node("SaveGame"), "done": node("Log", Text="SAVED"), "where": node("Position"), "say2": node("Log"),
+             "1": wire("s", "Do", "br", "Do"), "2": wire("has", "Result", "br", "If"), "3": wire("br", "True", "load", "Do"), "4": wire("load", "Then", "say", "Do"),
+             "5": wire("count", "Value", "say", "Text"), "6": wire("br", "False", "set", "Do"), "7": wire("set", "Then", "away", "Do"),
+             "8": wire("spot", "Value", "away", "Position"), "9": wire("away", "Then", "save", "Do"), "10": wire("save", "Then", "done", "Do"),
+             "11": wire("say", "Then", "say2", "Do"), "12": wire("where", "Value", "say2", "Text")}
+    (tmp_path / "Saver.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Saver.pglogic")
+    page.button.click()
+    wait(lambda: "Saver" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    box = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", box, ["components", "Collider", "IsTrigger"], True)
+    win.doc.select("scene", [box])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Saver")
+    win.doc.select("scene", [])
+    play(win)
+    wait(lambda: any(x.strip() == "SAVED" for _l, x in win.lines), 20000)
+    win.play.stop()
+    wait(lambda: not win.play.playing, 20000)
+    play(win)
+    wait(lambda: any(x.strip() == "7" for _l, x in win.lines), 20000)                   # Count из сохранения
+    said = [x.strip() for _l, x in win.lines]
+    place = said[said.index("7") + 1]
+    assert place.startswith("<3") and "2>" in place, place                               # место — тоже из сохранения
+    assert not errors(win), errors(win)
+    win.play.stop()
