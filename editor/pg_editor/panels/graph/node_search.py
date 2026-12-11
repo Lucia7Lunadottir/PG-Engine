@@ -1,10 +1,13 @@
 """Поиск нод: набираешь «шум» или noise, Enter — нода на месте."""
+import json
+from functools import cache
+
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QTreeWidgetItem
 
 from ...core import schema
-from ...kit import tr
-from ..inspector.add_component import NAME, AddComponentPopup
+from ...kit import ROOT, tr
+from ..inspector.add_component import NAME, WORDS, AddComponentPopup
 
 
 def meaning(name):
@@ -12,6 +15,23 @@ def meaning(name):
     key = f"node.{name}"
     text = str(tr(key))
     return "" if text == key else text
+
+
+@cache
+def _all_meanings():
+    """Подписи нод на всех языках: в русском редакторе «interface» тоже находит DoesImplement (её 12.12: «в Unreal
+    её хотя бы можно найти, введя интерфейс»). Раньше искалось только по подписи на языке редактора."""
+    found = {}
+    for path in sorted((ROOT / "locales").glob("*.json")):
+        for key, text in json.loads(path.read_text(encoding="utf-8")).items():
+            if key.startswith("node."):
+                found.setdefault(key[5:], []).append(text)
+    return found
+
+
+def words(name, category):
+    """По чему ещё ищется нода: категория и подписи на всех языках."""
+    return " ".join((category, *_all_meanings().get(name, ())))
 
 
 def fitting(section, kind, is_input):
@@ -42,6 +62,7 @@ class NodeSearch(AddComponentPopup):
                 text = meaning(name)
                 item = QTreeWidgetItem(top, [f"{name}   {text}" if text else name])
                 item.setData(0, NAME, name)
+                item.setData(0, WORDS, words(name, category))
 
     def _filter(self, text):
         super()._filter(text)

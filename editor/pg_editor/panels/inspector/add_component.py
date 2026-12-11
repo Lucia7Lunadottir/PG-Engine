@@ -7,6 +7,7 @@ from ...kit import tr
 from ...widgets.component_icons import component_icon
 
 NAME = Qt.ItemDataRole.UserRole
+WORDS = Qt.ItemDataRole.UserRole + 1          # ещё по чему искать: категория, подписи на всех языках
 GROUPS = {
     "render": ("MeshRenderer", "Camera", "VirtualCamera", "CameraManager", "CameraPath", "TargetGroup", "ImpulseSource", "Light", "LightProbes", "Sky", "VolumetricFog", "PostProcessing", "LightZone", "ShadowProxy", "Terrain", "Grass", "Trees", "Scatter", "TerrainSpline", "Water", "GroundTracks", "ParticleSystem", "VisualEffect"),
     "physics": ("RigidBody", "Collider", "Door", "Joint", "GroundSurface", "RunLimitZone"),
@@ -73,7 +74,8 @@ class AddComponentPopup(QFrame):
         for i in range(self.tree.topLevelItemCount()):
             top, shown = self.tree.topLevelItem(i), 0
             for k in range(top.childCount()):
-                fits = text in f"{top.child(k).text(0)} {top.child(k).data(0, NAME)}".casefold()
+                leaf = top.child(k)
+                fits = text in f"{leaf.text(0)} {leaf.data(0, NAME)} {leaf.data(0, WORDS) or ''}".casefold()
                 top.child(k).setHidden(not fits)
                 shown += fits
             top.setHidden(not shown)

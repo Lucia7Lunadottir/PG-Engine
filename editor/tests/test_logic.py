@@ -1029,3 +1029,16 @@ def test_wires_convert_types_in_game(game, tmp_path):        # noqa: F811
     assert said[-2] in ("8,3", "8.3"), said[-5:]                         # 3,25 + галочка (1) + Y (4) = 8,25 — одним знаком 8,3
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+def test_node_search_finds_by_english_words_and_category(win):
+    """Её 12.12: «в Unreal эту ноду хотя бы можно найти, введя интерфейс» — в русском редакторе «interface» не находил
+    DoesImplement: искалось только по имени и подписи на языке редактора."""
+    from pg_editor.panels.graph.node_search import NAME, NodeSearch
+    search = NodeSearch(win, "logic")
+    found = lambda text: (search._filter(text), {i.data(0, NAME) for i in search.leaves()})[1]      # noqa: E731
+    assert {"DoesImplement", "Implements", "SendMessage"} <= found("interface")
+    assert {"DoesImplement", "SendMessage"} <= found("интерфейс")
+    assert "DoesImplement" in found("Interfaces")                       # и по категории
+    assert "HasComponent" in found("GetComponent")
+    search.deleteLater()
