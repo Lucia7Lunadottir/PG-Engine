@@ -82,7 +82,8 @@
    "Сборка",
    [
     "BUILD",
-    "WINDOWS"
+    "WINDOWS",
+    "CONSOLES"
    ]
   ],
   [
