@@ -128,12 +128,6 @@ def test_interface_methods_and_send():
     caller = {"t": node("OnTriggerEnter"), "s": node("SendMessage", Interface="IInteractable", Method="Hit"), "k": node("Float", Value=5),
               "1": wire("t", "Do", "s", "Do"), "2": wire("t", "Other", "s", "Target"), "3": wire("k", "Value", "s", "Value")}
     assert 'contact.Other.Send("IInteractable", "Hit", 5f);' in LogicCompiler(caller, "Caller", faces).code()
-    # HasComponent как TryGetComponent: с интерфейсом — «умеет ли» (её 12.12: «не показывает Interface»), с компонентом — как было
-    asks = {"u": node("OnUpdate"), "has": node("HasComponent", Component="IInteractable"), "b": node("Branch"),
-            "plain": node("HasComponent", Component="Burning"), "b2": node("Branch"),
-            "1": wire("u", "Do", "b", "Do"), "2": wire("has", "Result", "b", "If"), "3": wire("b", "True", "b2", "Do"), "4": wire("plain", "Result", "b2", "If")}
-    asked = LogicCompiler(asks, "Asker", faces).code()
-    assert 'if (self.Implements("IInteractable"))' in asked and "if (self.Has<Burning>())" in asked
     missing = LogicCompiler({"i": node("Implements", Interface="INope")}, "X", faces)
     missing.code()
     assert missing.problems

@@ -53,7 +53,6 @@ class LogicGraph(Calls, WaitingLoops):
         self.owner, self.later = "Logic", []          # имя компонента; узлы Delay — их продолжения станут методами
         self.traced = []                              # узлы с галочкой «сработал» (LogicTrace: подсветка в редакторе)
         self.returning = False                        # сейчас собирается метод с результатом: Return отдаёт значение
-        self.faces = {}                               # интерфейсы проекта (LogicCompiler): HasComponent проверяет и их
         self.tails, self.loops, self.stepped, self.fields_extra = [], [], set(), {}     # циклы по шагам (logic_waits)
 
     def hit(self, node, pad):
@@ -128,8 +127,6 @@ class LogicGraph(Calls, WaitingLoops):
         if self.kind(node) in ("Call", "CallOn") and port == "Result":
             return f"result_{safe(node)}"               # что вернул вызов (var перед вызовом, LogicGraph._call)
         template = spec.get("outs", {}).get(port) or spec.get("expr", "default")
-        if "interface_expr" in spec and self.nodes[node].get("values", {}).get("Component", "") in self.faces:
-            template = spec["interface_expr"]           # HasComponent с интерфейсом: Has<IКто>() не соберётся, умеет ли — Implements
         return self.fill(template, node, (*seen, node))
 
     def fill(self, template, node, seen=()):
@@ -260,7 +257,7 @@ class LogicCompiler:
         """faces — интерфейсы проекта (logic_interfaces.all_in): имя → методы."""
         from .logic_component import ComponentWriter
         self.graph, self.name = LogicGraph(nodes), name_of(name)
-        self.graph.owner, self.graph.faces = self.name, faces or {}
+        self.graph.owner = self.name
         self.writer = ComponentWriter(self.graph, self.name, faces or {})
 
     @property

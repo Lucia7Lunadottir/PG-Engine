@@ -56,12 +56,11 @@
 
 ## Компоненты
 
-`HasComponent` (есть ли, как `TryGetComponent`), `AddComponent`, `RemoveComponent` — в поле `Component` имя
+`HasComponent` (есть ли компонент: да или нет), `AddComponent`, `RemoveComponent` — в поле `Component` имя
 компонента: свой C#, другая логика или встроенный (`RigidBody`…). `GetField` / `SetField` — прочитать и записать поле
 компонента (`Component` + `Field`), как `GetComponent<Health>().Value`. Добавление и удаление случаются в конце кадра.
 
-`HasComponent` понимает и **интерфейс** проекта (`IInteractable`), как `TryGetComponent<IInteractable>`: «умеет ли объект».
-Интерфейсы стоят в том же списке после компонентов. Вызвать метод найденного — `SendMessage` с тем же `Target`.
+Есть ли у объекта **интерфейс** (`IDamageable`) — узел `DoesImplement` (раздел «Интерфейсы»).
 
 ## Свои методы и события
 

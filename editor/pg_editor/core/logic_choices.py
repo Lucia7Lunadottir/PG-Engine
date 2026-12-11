@@ -48,8 +48,6 @@ SOURCES = {
     "variables": lambda doc, item, _v, kind, _p: _variables(doc, item, kind),
     "methods": lambda doc, item, _v, _k, _p: [v.get("values", {}).get("Name", "") for v in _graph(doc, item) if v.get("type") == "Method"],
     "components": lambda *_: sorted(schema.COMPONENTS),
-    # HasComponent — как TryGetComponent: и компонент, и интерфейс (её 12.12: «не показывает Interface»)
-    "components_or_interfaces": lambda *_: [*sorted(schema.COMPONENTS), *sorted(interfaces)],
     "fields": lambda _d, _i, v, _k, _p: [f.name for f in schema.COMPONENTS.get(v.get("Component", ""), ()) if f.kind not in schema.STATELESS],
     "logics": lambda *_: sorted(_foreign()),
     "foreign_methods": lambda _d, _i, v, _k, _p: sorted(_foreign().get(v.get("Logic", ""), {})),

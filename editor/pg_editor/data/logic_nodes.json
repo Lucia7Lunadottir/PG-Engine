@@ -881,11 +881,10 @@
    "Component": {
     "kind": "choice",
     "default": "Health",
-    "source": "components_or_interfaces",
-    "tip": "компонент (встроенный, свой скрипт, другая логика) или интерфейс проекта — как TryGetComponent"
+    "source": "components",
+    "tip": "компонент: встроенный, свой скрипт или другая логика"
    }
-  },
-  "interface_expr": "$Target.Implements(\"%Component\")"
+  }
  },
  "AddComponent": {
   "category": "Components",
