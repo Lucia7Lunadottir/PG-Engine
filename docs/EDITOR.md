@@ -86,6 +86,45 @@ Command("arrange.to_zero", _to_zero, SCENE, "Ctrl+0"),
 
 Свои компоненты игры сюда писать не надо: они берутся из твоего C#-кода.
 
+## Урок 4. Новая панель
+
+Своя панель внутри редактора (как «Профайлер» или «Языки»). Для панели без Python есть `.pgpanel`
+(«Свои панели редактора»); здесь — встроенная, в исходниках.
+
+1. Папка `editor/pg_editor/panels/моя/`, в ней пустой `__init__.py` и `panel.py`:
+
+```python
+"""Окно «Моя»: что показывает, одной строкой."""
+from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
+
+from ...kit import tr
+
+
+class MyPanel(QWidget):
+    def __init__(self, doc):
+        super().__init__()
+        self.doc, self.count = doc, QLabel()
+        QVBoxLayout(self).addWidget(self.count)
+        doc.changed.connect(lambda section, _ids: section == "scene" and self.refresh())     # сцену поправили — обновиться
+        self.refresh()
+
+    def refresh(self):
+        self.count.setText(tr("my.count").format(len(self.doc.data["scene"])))
+```
+
+2. Поставить в окно: `app/main_window.py`, функция `_build_docks`. Создать (`self.my = MyPanel(self.doc)`),
+   добавить строку `("my", self.my, BOTTOM)` в список панелей и `"my"` в `row` — тогда она встанет вкладкой рядом
+   с «Проектом». `LEFT`, `RIGHT` — к «Иерархии» или «Свойствам».
+
+3. Название и строки — в `locales/ru.json` и `en.json`: `"panel.my": "Моя"`, `"my.count": "Объектов: {}"`.
+   В меню «Вид» панель появится сама.
+
+4. Тест `editor/tests/test_my.py`: создать панель с документом, поправить документ, проверить текст.
+   И `tests/test_architecture.py`: панели нельзя импортировать `app`, `scene`, `engine` — что нужно от движка,
+   передаёт ей `app/` (как `self.profiler.use(self.play.session)`).
+
+Правки данных из панели — только через `doc.edit(…)`, иначе не будет Ctrl+Z (страница «Редактор изнутри»).
+
 ## Где что лежит
 
 | Хочу изменить… | Открой в `editor/pg_editor/` |
@@ -98,8 +137,11 @@ Command("arrange.to_zero", _to_zero, SCENE, "Ctrl+0"),
 | окно «Игра» | `scene/game_view.py` |
 | что происходит при перетаскивании файла | `app/assets.py` |
 | иконки | `widgets/icons/*.svg` |
+| панели снизу и по бокам | `app/main_window.py`, `_build_docks`; сами панели — `panels/*/panel.py` |
 
 ## Если сломалось
+
+Как искать и чинить баг по шагам — «Как чинить баг» (`dev/BUGS.md`).
 
 Редактор не запускается — запусти `./start.sh` в терминале. Последняя строка — сама ошибка,
 над ней файл и номер строки. Как и в C#.

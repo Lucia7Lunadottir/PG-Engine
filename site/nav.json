@@ -99,7 +99,8 @@
     "ENGINE",
     "dev/PARTS",
     "ARCHITECTURE",
-    "dev/WORKFLOW"
+    "dev/WORKFLOW",
+    "dev/BUGS"
    ]
   ],
   [
