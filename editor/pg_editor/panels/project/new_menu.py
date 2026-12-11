@@ -1,13 +1,16 @@
-"""Пункты «Создать…» в меню «Проекта» (правая кнопка): папка, материал, шейдер, VFX, Timeline, данные, скрипт."""
-from ...core import schema
+"""Пункты «Создать…» в меню «Проекта» (правая кнопка): папка, сцена, материал, шейдер, VFX, Timeline, данные, скрипт."""
+from ...core import presets, schema
+from ...core.document import Document
 from ...core.assets import shader_code
 from ...kit import tr
+from .file_ops import free_path
 
 
 def fill_new(menu, panel, folder):
     """panel — ProjectPanel: его сигналы просят остальной редактор создать файл."""
     where = str(folder)
     menu.addAction(str(tr("folder.new")), lambda: panel.new_folder(folder))
+    menu.addAction(str(tr("scene.new")), lambda: _new_scene(panel, folder))
     menu.addAction(str(tr("material.new")), lambda: panel.material_requested.emit(where))
     shaders = menu.addMenu(str(tr("shader.new")))
     shaders.addAction(str(tr("shader.new_graph")), lambda: panel.shader_requested.emit(where))
@@ -30,3 +33,18 @@ def _new_code(panel, folder):
         panel.failed.emit(str(folder))
     else:
         panel.rename(str(path))
+
+
+def _new_scene(panel, folder):
+    """Сцена (её 11.12: «нельзя создать сцену в панели Проект»): камера, свет и небо, как «Файл → Новая сцена»; сразу ждёт имени.
+    Открытую сцену не трогает — открыть новую двойным щелчком."""
+    path = free_path(folder, "Scene", ".pgscene")
+    scene = Document()
+    try:
+        scene.reset(presets.starter(scene))
+        scene.save(path)
+    except OSError:
+        panel.failed.emit(str(folder))
+        return
+    panel.rename(str(path))
+
