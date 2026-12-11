@@ -18,7 +18,8 @@ shader PgCulling : PgSight
     stage float4 Near;      // треугольников на уровнях 0-3
     stage float4 Far;       // и 4-7
     stage float4 Screens;   // пороги LOD модели (как LOD Group): уровень k, пока part >= Screens[k]
-    stage float4 ScreenRule;    // x — сколько порогов (0 — уровни по треугольникам); y — меньше этого impostor (0 — нет); z — его уровень
+    stage float4 ScreenRule;    // x — сколько порогов (0 — уровни по треугольникам); y — меньше этого impostor (0 — нет); z — его уровень;
+                                // w — ширина полосы плавного перехода модель ↔ impostor, доля порога (0 — резко)
 
     stage StructuredBuffer<Row> All;
     stage RWStructuredBuffer<uint> Visible;
@@ -94,11 +95,26 @@ shader PgCulling : PgSight
             }
         }
         level = min(level + (int)(Mode.x + 0.5f), last);
+        int flat = (int)(ScreenRule.z + 0.5f);
+        float band = ScreenRule.y * ScreenRule.w;
         if (ScreenRule.y > 0 && part < ScreenRule.y)
         {
-            level = (int)(ScreenRule.z + 0.5f);     // совсем мелкое — квадрат impostor, его уровень последний
+            level = flat;                           // совсем мелкое — квадрат impostor, его уровень последний
         }
+        else if (ScreenRule.y > 0 && band > 0 && Ahead.w <= 0 && part < ScreenRule.y + band)
+        {
+            // полоса перехода (её 12.12: «плавные импосторы нужны»): и модель, и квадрат, каждый — своими точками экрана.
+            // Доля t (0 — ещё квадрат, 1 — уже модель) едет в старших 8 битах номера; у теней переход резкий
+            uint t = 1 + (uint)(saturate((part - ScreenRule.y) / band) * 253);
+            Put(flat, i | (t << 24));
+            Put(level, i | (t << 24));
+            return;
+        }
+        Put(level, i);
+    }
 
+    void Put(int level, uint value)
+    {
         uint parts = (uint)(Rules.w + 0.5f);
         uint place = 0;
         for (uint n = 0; n < parts; n++)
@@ -110,6 +126,6 @@ shader PgCulling : PgSight
                 place = before;
             }
         }
-        Visible[(uint)level * (uint)(Rules.z + 0.5f) + place] = i;
+        Visible[(uint)level * (uint)(Rules.z + 0.5f) + place] = value;
     }
 };

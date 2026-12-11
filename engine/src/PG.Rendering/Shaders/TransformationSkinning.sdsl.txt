@@ -47,9 +47,25 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         uint copy = streams.InstanceID;
         if (PgResident.x > 0.5f)
         {
-            copy = PgVisible[(uint)(PgResident.y + 0.5f) + copy];
+            copy = PgVisible[(uint)(PgResident.y + 0.5f) + copy] & 0xFFFFFF;     // старшие 8 бит — доля перехода (PgCulling)
         }
         return PgInstances[copy * 7 + row].V;
+    }
+
+    // Переход модель ↔ impostor: доля t в старших битах номера; модели — t, квадрату — −t (растворяет пиксельный шаг)
+    float Fade()
+    {
+        if (PgResident.x < 0.5f || PgResident.x > 1.5f)
+        {
+            return 0;
+        }
+        uint code = PgVisible[(uint)(PgResident.y + 0.5f) + streams.InstanceID] >> 24;
+        if (code == 0)
+        {
+            return 0;
+        }
+        float t = (code - 1) / 253.0f;
+        return PgResident.z > 0.5f ? -max(t, 0.001f) : max(t, 0.001f);
     }
 
     float4 Pose(float frame, uint bone, uint row)
@@ -164,10 +180,28 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         streams.PositionWS = float4(a.xyz + right * (p.x * wide) + up * (p.y * tall), 1);
     }
 
+    // Переход модель ↔ impostor (PgCulling, её 12.12): модель оставляет точки, где шум меньше доли, квадрат — остальные;
+    // вместе — ровно одна картинка, без двойной и без дыр. Здесь, а не у всех материалов: долю пишет только этот шейдер.
+    // Шум — по точкам экрана, тот же, что у лучей в тумане.
+    override stage void PSMain()
+    {
+        if (streams.PgFade != 0)
+        {
+            float2 pixel = streams.ShadingPosition.xy;
+            float noise = frac(52.9829189f * frac(dot(pixel, float2(0.06711056f, 0.00583715f))));
+            if (streams.PgFade > 0 ? noise >= streams.PgFade : noise < -streams.PgFade)
+            {
+                discard;
+            }
+        }
+        base.PSMain();
+    }
+
     override stage void PreTransformPosition()
     {
         base.PreTransformPosition();
         streams.PgFrame = float4(0, 0, 1, 1);
+        streams.PgFade = Fade();
         if (PgResident.x > 2.5f)
         {
             Particle();

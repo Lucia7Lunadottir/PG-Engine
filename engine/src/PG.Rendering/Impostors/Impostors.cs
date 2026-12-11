@@ -20,6 +20,12 @@ public sealed class Impostors(GraphicsDevice device, Materials materials)
     /// <summary>Меньше этого (радиус / (расстояние · tg половины угла)) — квадрат: ~8 % высоты кадра, ~90 точек на 1080p.</summary>
     public const float Part = .1f;
 
+    /// <summary>
+    /// Полоса плавного перехода модель ↔ квадрат — доля порога Part: от Part до Part × (1 + Blend) высоты кадра рисуются
+    /// оба, каждый своими точками экрана (как LOD Cross Fade в Unity). 0 — резко, как было до 12.12.
+    /// </summary>
+    public const float Blend = .4f;
+
     private readonly Dictionary<(LoadedModel, string), ImpostorJob> jobs = [];
 
     /// <summary>Запекание этой модели с этими материалами; looks[i] null — материал детали из файла.</summary>

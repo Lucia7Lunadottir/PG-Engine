@@ -3,4 +3,5 @@ shader PgInstanceStream
 {
     stage stream float4 PgData;
     stage stream float4 PgFrame;     // кадр картинки у частицы: сдвиг и размер
+    stage stream float PgFade;       // переход модель ↔ impostor: > 0 — модель, видна доля точек; < 0 — квадрат, остальные; 0 — целиком
 };
