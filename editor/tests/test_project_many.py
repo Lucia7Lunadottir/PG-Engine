@@ -7,6 +7,7 @@ from PyQt6.QtGui import QDragMoveEvent, QDropEvent
 from PyQt6.QtTest import QTest
 
 from test_engine import wait
+from test_play import pause
 from test_prefabs import project  # noqa: F401
 
 
@@ -101,6 +102,7 @@ def test_select_all_takes_files_not_scene_objects(project, tmp_path):   # noqa: 
     for name in ("A", "B", "C"):                                 # папка дочитана: файлы приходят от системы по одному
         _tile(panel, f"{name}.pgmat")
     wait(lambda: panel.model.rowCount(panel.tiles.rootIndex()) >= 3, 3000)
+    pause(500)                                                   # дочитав папку, панель заново ставит её корень — и снимает выделение
     many, before = [], dict(win.doc.selection)
     panel.picked_many.connect(many.append)
     panel.tiles.setFocus()
