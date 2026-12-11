@@ -122,7 +122,9 @@ public partial struct Knight : IComponent
   `ReachableCells` считает с ценой; тратить — `SpendMoves(PathCost(...))`, а не длину пути.
 - **GridBlocker** закрывает линию видимости; с галочкой `SeeThrough` (низкий забор, вода) — сквозь него видно.
 - `CanSee`, `InRange` (лучник: `InRange(Self, Target, Range 4)` → `SpendAction` → удар), `VisibleCells` — клетки,
-  которые видно. **Туман войны** из них: у каждого своего — `VisibleCells`, врагов вне их — `SetActive(false)`.
+  которые видно. **Туман войны**: `ShowFog(Visible: VisibleCells(Self, 4))` — всё поле, кроме видимого, накрыто
+  материалом `GridMap` → `FogMaterial` (тёмный полупрозрачный); `HideFog` — убрать. Видят несколько своих — сложи их
+  `VisibleCells` в один массив (`ArrayAdd` в цикле). Врагов вне видимого спрячь `SetActive(false)`.
 - В C#: `Grid.Costs()`, `Grid.Line(a, b)`, `Grid.CanSee`, `Grid.InRange`, `Grid.Visible`, `Grid.PathCost`.
 
 ## Сохранить партию

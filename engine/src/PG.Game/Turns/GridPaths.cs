@@ -8,8 +8,8 @@ namespace PG;
 /// </summary>
 public static partial class Grid
 {
-    private static MeshInstances? markers;
-    private static string markerKey = "";
+    // слои подсветки: "" — клетки хода (Marker), "fog" — туман войны (FogMaterial); у каждого свой список копий
+    private static readonly Dictionary<string, (MeshInstances Shown, string Key)> layers = [];
 
     /// <summary>
     /// Путь из клетки в клетку в обход занятых, без начальной, с конечной; не дойти — пусто.
@@ -76,15 +76,42 @@ public static partial class Grid
     public static void Show(IEnumerable<Vector3> places)
     {
         var (m, _) = Current();
-        string model = m.Marker is { Length: > 0 } own ? own : "Plane";
-        if (markers is null || markerKey != model + "|" + m.MarkerMaterial || markers.Gone)
+        Layer("", m.Marker is { Length: > 0 } own ? own : "Plane", m.MarkerMaterial ?? "", places, .09f, .01f);
+    }
+
+    /// <summary>
+    /// Туман войны: всё поле, кроме видимых клеток (из VisiblePlaces своих), накрыто квадратами FogMaterial из GridMap
+    /// (тёмный полупрозрачный — как в Heroes). Вызов заменяет прежний туман; пустой список видимых — туман везде.
+    /// </summary>
+    public static void ShowFog(IEnumerable<Vector3> visible)
+    {
+        var (m, _) = Current();
+        var seen = visible.Select(CellOf).ToHashSet();
+        var hidden = new List<Vector3>();
+        for (int y = 0; y < m.Height; y++)
+            for (int x = 0; x < m.Width; x++)
+                if (!seen.Contains(new Cell(x, y))) hidden.Add(Center(new Cell(x, y)));
+        Layer("fog", "Plane", m.FogMaterial ?? "", hidden, .1f, .02f);
+    }
+
+    /// <summary>Убрать туман.</summary>
+    public static void HideFog()
+    {
+        if (layers.TryGetValue("fog", out var fog)) fog.Shown.Set([]);
+    }
+
+    private static void Layer(string name, string model, string material, IEnumerable<Vector3> places, float part, float lift)
+    {
+        var (m, _) = Current();
+        string key = model + "|" + material;
+        if (!layers.TryGetValue(name, out var layer) || layer.Key != key || layer.Shown.Gone)
         {
-            markers?.Dispose();
-            (markers, markerKey) = (new MeshInstances(model, m.MarkerMaterial ?? "", shadows: false), model + "|" + m.MarkerMaterial);
+            if (layers.TryGetValue(name, out var old)) old.Shown.Dispose();
+            layers[name] = layer = (new MeshInstances(model, material, shadows: false), key);
         }
-        // встроенная Plane — 10 × 10 м: сжать до клетки, с зазором, чтобы соседние клетки различались
-        var size = model == "Plane" ? new Vector3(m.CellSize * .09f, 1, m.CellSize * .09f) : Vector3.One;
-        markers.Set([.. places.Select(p => new MeshInstance(p + new Vector3(0, .01f, 0)) { Scale = size })]);      // чуть выше земли, чтобы не мерцало
+        // встроенная Plane — 10 × 10 м: сжать до клетки (у подсветки — с зазором, чтобы соседние клетки различались)
+        var size = model == "Plane" ? new Vector3(m.CellSize * part, 1, m.CellSize * part) : Vector3.One;
+        layer.Shown.Set([.. places.Select(p => new MeshInstance(p + new Vector3(0, lift, 0)) { Scale = size })]);      // чуть выше земли — не мерцает
     }
 
     /// <summary>
@@ -127,5 +154,8 @@ public static partial class Grid
     }
 
     /// <summary>Убрать подсветку.</summary>
-    public static void Hide() => markers?.Set([]);
+    public static void Hide()
+    {
+        if (layers.TryGetValue("", out var shown)) shown.Shown.Set([]);
+    }
 }

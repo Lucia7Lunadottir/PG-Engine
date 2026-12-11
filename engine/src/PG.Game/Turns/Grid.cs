@@ -20,13 +20,16 @@ public struct GridMap : IComponent
     public GridShape Shape;
     /// <summary>У квадратов: ходить и наискосок.</summary>
     public bool Diagonal;
-    /// <summary>Чем подсвечивать клетки (Grid.Show): плоская модель .glb размером в клетку; пусто — не подсвечивать.</summary>
+    /// <summary>Чем подсвечивать клетки (Grid.Show): плоская модель .glb размером в клетку; пусто — встроенный квадрат.</summary>
     public string Marker, MarkerMaterial;
+    /// <summary>Чем накрывать клетки в тумане войны (Grid.ShowFog): тёмный полупрозрачный материал.</summary>
+    public string FogMaterial;
 
     internal static GridMap Read(ComponentReader c) => new()
     {
         CellSize = Math.Max(.01f, c.Float("CellSize", 1)), Width = Math.Max(1, (int)c.Float("Width", 10)), Height = Math.Max(1, (int)c.Float("Height", 10)),
         Shape = c.Enum("Shape", GridShape.Square), Diagonal = c.Bool("Diagonal", false), Marker = c.Text("Marker", ""), MarkerMaterial = c.Text("MarkerMaterial", ""),
+        FogMaterial = c.Text("FogMaterial", ""),
     };
 }
 

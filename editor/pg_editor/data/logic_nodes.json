@@ -2408,5 +2408,26 @@
     "tip": "есть ли сохранение — для кнопки «Продолжить»"
    }
   }
+ },
+ "ShowFog": {
+  "category": "Grid",
+  "in": {
+   "Do": "flow",
+   "Visible": "array"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "Grid.ShowFog($Visible);"
+ },
+ "HideFog": {
+  "category": "Grid",
+  "in": {
+   "Do": "flow"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "Grid.HideFog();"
  }
 }

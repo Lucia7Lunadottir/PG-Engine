@@ -1426,5 +1426,7 @@
  "node.VisibleCells": "cells that can be seen (fog of war)",
  "node.SaveGame": "save the game: places, fields, turns",
  "node.LoadGame": "load a saved game",
- "node.HasSave": "is there a save"
+ "node.HasSave": "is there a save",
+ "node.ShowFog": "fog of war over everything but the visible cells",
+ "node.HideFog": "remove the fog of war"
 }

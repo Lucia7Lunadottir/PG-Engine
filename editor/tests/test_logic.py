@@ -925,3 +925,40 @@ def test_cells_light_up_without_a_marker_model(game, tmp_path):        # noqa: F
     wait(lambda: red(win.game_view.image) > before + 40, 20000)
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_fog_of_war_covers_what_is_not_seen(game, tmp_path):        # noqa: F811
+    """Туман войны: ShowFog(VisibleCells(Self, 2)) — всё поле, кроме видимого вокруг пони, накрыто FogMaterial (тёмно-синим)."""
+    from PyQt6.QtGui import QColor
+    win = game
+    page = win.links.logic.page
+    (tmp_path / "Fog.pgmat").write_text(json.dumps({"Color": "#0000ff", "Emission": "#0000ff", "EmissionPower": 3}))
+    graph = {"s": node("OnStart"), "me": node("Self"), "seen": node("VisibleCells", Radius=2), "fog": node("ShowFog"),
+             "1": wire("s", "Do", "fog", "Do"), "2": wire("me", "Value", "seen", "From"), "3": wire("seen", "Value", "fog", "Visible")}
+    (tmp_path / "Mist.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Mist.pglogic")
+    page.button.click()
+    wait(lambda: "Mist" in page.status.text(), 90000)
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    spot = win.doc.data["scene"][pony]["components"]["Transform"]["Position"]
+    board = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", board, ["components", "Transform", "Position"], [spot[0] - 5, 0, spot[2] - 5])
+    win.doc.patch("x", "scene", board, ["components", "Transform", "Scale"], [.1, .1, .1])
+    win.doc.patch("x", "scene", board, ["components", "GridMap"], {"Width": 10, "Height": 10, "FogMaterial": "Fog.pgmat"})
+    win.doc.select("scene", [pony])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Mist")
+    win.doc.select("scene", [])
+
+    def blue(image):
+        return sum(1 for x in range(0, image.width(), 4) for y in range(0, image.height(), 4)
+                   if (c := QColor(image.pixel(x, y))).blue() > 180 and c.red() < 90 and c.green() < 90)
+    play(win)
+    wait(lambda: win.game_view.image is not None and blue(win.game_view.image) > 300, 20000)
+    image = win.game_view.image
+    near = QColor(image.pixel(image.width() // 2, int(image.height() * .62)))      # прямо перед пони — видно, тумана нет
+    assert not (near.blue() > 180 and near.red() < 90), near.getRgb()
+    image.save(str(tmp_path / "fog.png"))
+    assert not errors(win), errors(win)
+    win.play.stop()
