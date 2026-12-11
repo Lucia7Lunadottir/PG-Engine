@@ -73,3 +73,33 @@ def test_always_refresh_moves_water_and_pause_freezes_it(live):  # noqa: F811
     assert first == second                              # пауза: кадры идут, а время сцены стоит
     clock.set_always(False)
     clock.set_paused(False)
+
+
+@built
+def test_no_foam_around_a_thing_standing_in_front_of_water(live):    # noqa: F811
+    """Её 11.12: белые края вокруг пони над глубокой водой. Глубина за водой бралась у самой пони (она ближе воды) — отрицательная
+    обрезалась до нуля, ноль — «мелко», пена. Вокруг тёмного куба над глубокой водой белого быть не должно."""
+    win = live
+    win.resize(900, 600)
+    win.tabs.setCurrentWidget(win.scene_page)
+    for i, e in list(win.doc.data["scene"].items()):             # пол стартовой сцены у самой воды дал бы законную пену
+        if "MeshRenderer" in e["components"]:
+            win.doc.patch("x", "scene", i, ["active"], False)
+    bottom = place(win, "cube", 0, -30, 0)                        # дно глубоко: своей пены у воды нет
+    win.doc.patch("x", "scene", bottom, ["components", "Transform", "Scale"], [200, 1, 200])
+    win.create("water")
+    water = win.doc.selection["scene"][-1]
+    win.doc.patch("x", "scene", water, ["components", "Water", "WaveHeight"], 0.0)
+    box = place(win, "cube", 0, 1.5, 0)
+    win.doc.patch("x", "scene", box, ["components", "MeshRenderer", "Color"], "#202020")
+    win.doc.select("scene", [])
+    cam = win.viewport.camera
+    cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(0, 1, 0), 30, 30, 6
+    _warm(win)
+    for step in range(16):                                        # куб едет: глубина прошлого кадра у его края — сам куб
+        win.doc.patch("x", "scene", box, ["components", "Transform", "Position"], [step * .12, 1.5, 0])
+        pause(60)
+    image = win.viewport.image
+    cx, cy = image.width() // 2, image.height() // 2                # вокруг куба, без неба вдали
+    white = sum(QColor(image.pixel(x, y)).lightness() > 200 for x in range(cx - 150, cx + 150, 2) for y in range(cy - 120, cy + 150, 2))
+    assert white < 30, white

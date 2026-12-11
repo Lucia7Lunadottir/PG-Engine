@@ -35,6 +35,9 @@ shader PgScreen : PgGraph
         float4 clip = mul(float4(streams.PositionWS.xyz, 1), PgPast);
         float2 uv = clip.xy / max(clip.w, 0.001f) * float2(0.5f, -0.5f) + 0.5f;
         float depth = PgBehindDepth.SampleLevel(PointSampler, saturate(uv), 0.0f).x;
-        return max(Projection[3][2] / (depth + Projection[2][2]) - clip.w, 0.0f);
+        float behind = Projection[3][2] / (depth + Projection[2][2]) - clip.w;
+        // за этой точкой оказалось то, что ближе самой поверхности (край героя перед водой, глубина прошлого кадра): дна здесь
+        // не видно — глубоко, а не мелко. Раньше отрицательное обрезалось до нуля, и по краю героя шла пена (её 11.12)
+        return behind < -0.05f ? 1000.0f : max(behind, 0.0f);
     }
 };
