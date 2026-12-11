@@ -4,4 +4,17 @@ shader PgInstanceStream
     stage stream float4 PgData;
     stage stream float4 PgFrame;     // кадр картинки у частицы: сдвиг и размер
     stage stream float PgFade;       // переход модель ↔ impostor: > 0 — модель, видна доля точек; < 0 — квадрат, остальные; 0 — целиком
+
+    // Переход модель ↔ impostor (её 12.12): модель оставляет точки, где шум меньше доли, квадрат — остальные; вместе —
+    // ровно одна картинка, без двойной и без дыр. Шум — по точкам экрана, тот же, что у лучей в тумане. Зовут основной
+    // проход (TransformationSkinning) и проход глубины (PgDepthFade): точка, выброшенная в одном, выброшена и в другом.
+    bool PgFadedOut(float2 pixel)
+    {
+        if (streams.PgFade == 0)
+        {
+            return false;
+        }
+        float noise = frac(52.9829189f * frac(dot(pixel, float2(0.06711056f, 0.00583715f))));
+        return streams.PgFade > 0 ? noise >= streams.PgFade : noise < -streams.PgFade;
+    }
 };

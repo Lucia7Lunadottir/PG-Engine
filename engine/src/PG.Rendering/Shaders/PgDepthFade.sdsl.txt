@@ -1,0 +1,12 @@
+// Проход глубины (DepthPrepass) для копий, которые тают в impostor: пишет только глубину, но выбрасывает те же точки,
+// что основной проход, — иначе глубина тающей модели закрыла бы её impostor.
+shader PgDepthFade : Transformation, ShaderBase, PositionStream, PgInstanceStream
+{
+    override stage void PSMain()
+    {
+        if (PgFadedOut(streams.ShadingPosition.xy))
+        {
+            discard;
+        }
+    }
+};

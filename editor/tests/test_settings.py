@@ -111,14 +111,21 @@ def test_quality_reaches_the_picture(real, tmp_path):            # noqa: F811
     real.project = str(tmp_path)
     real.doc.reset({"scene": {"c": cube, "f": floor, "l": sun, "s": sky}})
 
-    def picture(**quality):
+    def picture(camera=None, **quality):
         real.send(type="settings", settings={"Quality": {f.name: f.default for f in schema.SETTINGS["Quality"]} | quality})
-        return shoot(real, OrbitCamera(), 4)
+        return shoot(real, camera or OrbitCamera(), 4)
 
     def dark(image):
         floor_light = image.pixelColor(120, 190).lightness()
         return sum(image.pixelColor(x, y).lightness() < floor_light * .7 for x in range(160, 240, 2) for y in range(165, 200, 2))
     assert dark(picture()) > dark(picture(Shadows="Off")) + 10
+    cube["components"]["Transform"].update(Position=[0, 9, 0], Scale=[12, 12, 12])
+    floor["components"]["Transform"]["Scale"] = [20, 1, 20]
+    real.doc.reset({"scene": {"c": cube, "f": floor, "l": sun, "s": sky}})
+    camera = OrbitCamera()
+    camera.distance = 60                        # 12.12: ShadowDistance — дальше него солнце теней не бросает
+    near, far = dark(picture(camera, ShadowDistance=10)), dark(picture(camera, ShadowDistance=150))
+    assert far > near + 10, (near, far)
 
 
 @built

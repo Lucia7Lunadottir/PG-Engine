@@ -69,10 +69,12 @@ public sealed class SceneDrawing
         Light = new SceneLight(View, assets, lands, new GlowLamps(scene), sparks, baked, probes, live, messages);
 
         Compositor = GraphicsCompositorHelper.CreateDefault(true);
+        var prepass = DepthPrepass.Replace(Compositor);
         Compositor.Game = upscaler = new Upscaler(Compositor.Game);
         occlusion = GpuAnimationFeature.AddTo(Compositor, probes, live);
         gizmos = new GizmoLayer(device);
         gizmos.AddTo(Compositor);
+        prepass.AddTo(Compositor);
         var forward = (ForwardRenderer)Compositor.SingleView;
         var effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos);
         forward.PostEffects = effects;
@@ -116,6 +118,7 @@ public sealed class SceneDrawing
         lands.Update(eye, camera.VerticalFieldOfView, picture.Height);
         faces.Update();
         shadows.Every = alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие
+        shadows.Distance = Quality.Now.ShadowDistance;
         shadows.Off = SceneLook.Now == SceneDraw.NoShadows;
         if (SceneLook.Now != drawn)                     // каркас и обратно: Stride помнит, как рисовать модель, — попросить пересчитать
         {

@@ -28,7 +28,7 @@ public sealed class GpuParts
         ["GraphicsCompositor"] = "total", ["ShadowMapRenderer"] = "shadows", ["Compositing.Opaque"] = "opaque",
         ["Compositing.Transparent"] = "transparent", ["Compositing.MSAA Resolve"] = "msaa", ["PostProcessingEffects"] = "post",
         ["PG.Plasma"] = "plasma", ["PG.Grass"] = "grass", ["PG.Particles"] = "particles", ["PG.Vfx"] = "vfx", ["PG.Occlusion"] = "occlusion",
-        ["PG.Culling"] = "culling", ["PG.Mirrors"] = "mirrors", ["PG.Upscale"] = "upscale", ["PG.Gizmos"] = "gizmos",
+        ["PG.Culling"] = "culling", ["PG.Mirrors"] = "mirrors", ["PG.Upscale"] = "upscale", ["PG.Gizmos"] = "gizmos", ["PG.Depth"] = "depth",
     };
 
     private ChannelReader<ProfilingEvent>? events;

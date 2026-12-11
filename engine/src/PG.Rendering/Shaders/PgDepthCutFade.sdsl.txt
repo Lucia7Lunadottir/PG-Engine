@@ -1,0 +1,13 @@
+// Проход глубины (DepthPrepass) для вырезанных материалов (листва, трава) у копий, которые тают в impostor:
+// сначала те же точки перехода, что в основном проходе, потом прозрачность материала, как у теней.
+shader PgDepthCutFade : ShadowMapCasterAlphaDiscard, PgInstanceStream
+{
+    override stage void PSMain()
+    {
+        if (PgFadedOut(streams.ShadingPosition.xy))
+        {
+            discard;
+        }
+        base.PSMain();
+    }
+};

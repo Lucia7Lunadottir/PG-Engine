@@ -152,6 +152,12 @@
    "max": 240,
    "slider": true
   },
+  "ShadowDistance": {
+   "kind": "float",
+   "default": 150,
+   "min": 10,
+   "max": 2000
+  },
   "Reflections": {
    "kind": "bool",
    "default": true

@@ -837,6 +837,7 @@
  "profiler.gpu_grass": "grass",
  "profiler.gpu_particles": "particles",
  "profiler.gpu_vfx": "VFX",
+ "profiler.gpu_depth": "depth pass",
  "profiler.gpu_occlusion": "behind walls",
  "profiler.gpu_culling": "visibility culling",
  "profiler.gpu_mirrors": "reflections and mirrors",

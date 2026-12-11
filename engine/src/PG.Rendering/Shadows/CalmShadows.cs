@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Stride.Core.Mathematics;
 using Stride.Graphics;
 using Stride.Rendering;
@@ -78,10 +79,27 @@ public sealed class CalmShadows(ShadowMapRenderer inner) : IShadowMapRenderer
     private void CollectFull(RenderContext context, Datas datas)
     {
         var size = main?.ViewSize ?? Vector2.One;
-        if (main is not null) main.ViewSize = size * Math.Max(1 / Scale, LeastView / Math.Max(size.X, size.Y));
+        float far = 0;
+        if (main is not null)
+        {
+            using (context.PushRenderViewAndRestore(main)) context.VisibilityGroup.TryCollect(main);      // до этого Stride не знает, как далеко видно
+            far = Seen(main);
+            main.ViewSize = size * Math.Max(1 / Scale, LeastView / Math.Max(size.X, size.Y));
+            Seen(main) = Math.Min(far, Distance);
+        }
         inner.Collect(context, datas);
-        if (main is not null) main.ViewSize = size;
+        if (main is not null) (main.ViewSize, Seen(main)) = (size, far);
     }
+
+    /// <summary>
+    /// Дальше этого, метров, солнце теней не бросает. Без границы карта теней делится на всё, что видно (в лесу — полкилометра):
+    /// и дорого, и вблизи тени грубые. У края тень плавно исчезает (шейдер ShadowMapReceiverDirectional).
+    /// </summary>
+    public float Distance { get; set; } = float.MaxValue;
+
+    /// <summary>До какого расстояния взгляду что-то видно: по нему Stride делит карту теней на каскады. Поле закрытое.</summary>
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "MaximumDistance")]
+    private static extern ref float Seen(RenderView view);
 
     private const float LeastView = 1000;
 

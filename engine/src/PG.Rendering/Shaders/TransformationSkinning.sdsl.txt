@@ -180,19 +180,13 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         streams.PositionWS = float4(a.xyz + right * (p.x * wide) + up * (p.y * tall), 1);
     }
 
-    // Переход модель ↔ impostor (PgCulling, её 12.12): модель оставляет точки, где шум меньше доли, квадрат — остальные;
-    // вместе — ровно одна картинка, без двойной и без дыр. Здесь, а не у всех материалов: долю пишет только этот шейдер.
-    // Шум — по точкам экрана, тот же, что у лучей в тумане.
+    // Переход модель ↔ impostor (PgCulling): доля точек — PgInstanceStream.PgFadedOut. Здесь, а не у всех материалов:
+    // долю пишет только этот шейдер.
     override stage void PSMain()
     {
-        if (streams.PgFade != 0)
+        if (PgFadedOut(streams.ShadingPosition.xy))
         {
-            float2 pixel = streams.ShadingPosition.xy;
-            float noise = frac(52.9829189f * frac(dot(pixel, float2(0.06711056f, 0.00583715f))));
-            if (streams.PgFade > 0 ? noise >= streams.PgFade : noise < -streams.PgFade)
-            {
-                discard;
-            }
+            discard;
         }
         base.PSMain();
     }
