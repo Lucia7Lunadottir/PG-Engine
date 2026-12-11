@@ -79,13 +79,24 @@ public static class LogicTrace
     /// Дошли до узла с точкой остановки: сказать редактору, где и какие значения пришли во входы, и попросить паузу.
     /// pairs — имя входа, значение, имя, значение… За кадр — одна остановка (у тысячи объектов — первая), до Resume.
     /// </summary>
-    public static void Stop(string graph, string node, params object?[] pairs)
+    public static void Stop(string graph, string node, params object?[] pairs) => StopWith(graph, node, [], pairs);
+
+    /// <summary>
+    /// То же и значения проводов: wires — пары «номер провода, значение» (сборщик «Логики» — метод PgWires: провода,
+    /// которые можно посчитать в любой миг, — переменные и математика над ними). Строка: граф|узел|входы|провода.
+    /// </summary>
+    public static void StopWith(string graph, string node, object?[] wires, params object?[] pairs)
     {
         if (Interlocked.Exchange(ref stopping, 1) == 1) return;
+        Console.WriteLine(StopMark + graph + "|" + node + "|" + Pairs(pairs) + "|" + Pairs(wires));
+        StopAsked = true;
+    }
+
+    private static string Pairs(object?[] pairs)
+    {
         var values = new List<string>();
         for (int i = 0; i + 1 < pairs.Length; i += 2) values.Add($"{pairs[i]}={Show(pairs[i + 1])}".Replace(";", ",").Replace("|", "/"));
-        Console.WriteLine(StopMark + graph + "|" + node + "|" + string.Join(";", values));
-        StopAsked = true;
+        return string.Join(";", values);
     }
 
     /// <summary>

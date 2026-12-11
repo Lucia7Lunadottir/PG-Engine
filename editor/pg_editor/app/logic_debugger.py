@@ -56,10 +56,13 @@ class LogicDebugger(QObject):
     def _clear(self):
         if self.stopped_at and (item := self.page.editor.view.items_by_id.get(self.stopped_at)) is not None:
             item.show_values({})
+        for link in self.page.editor.view.items_by_id.values():
+            if hasattr(link, "show_value"):
+                link.show_value("")
         self.stopped_at = None
 
-    def _stopped(self, graph, node, values):
-        """Игра встала на точке: пауза в редакторе, граф на узле, значения у входов."""
+    def _stopped(self, graph, node, values, wires=None):
+        """Игра встала на точке: пауза в редакторе, граф на узле, значения у входов и на проводах (переменные и их математика)."""
         play = self.window.play
         if play.session is not None:
             play.session.paused = True
@@ -72,5 +75,8 @@ class LogicDebugger(QObject):
             view.centerOn(item)
             item.show_values(values)
             self.stopped_at = node
+        for wire, text in (wires or {}).items():
+            if (link := view.items_by_id.get(wire)) is not None and hasattr(link, "show_value"):
+                link.show_value(text)
         said = ", ".join(f"{k} = {v}" for k, v in values.items())
         self.page.tell(str(tr("logic.stopped")).format(item.title if item is not None else node, said))

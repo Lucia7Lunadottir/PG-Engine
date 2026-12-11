@@ -166,9 +166,15 @@ class LinkItem(QGraphicsPathItem):
 
     def __init__(self, view, item_id, data):
         super().__init__()
-        self.view, self.item_id, self.ends = view, item_id, data
+        self.view, self.item_id, self.ends, self.value = view, item_id, data, ""
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
         self.setZValue(-1)
+
+    def show_value(self, text):
+        """Игра встала на точке остановки: что сейчас течёт по проводу — подписью посередине (app/logic_debugger.py)."""
+        self.prepareGeometryChange()
+        self.value = text
+        self.update()
 
     def load(self, data):
         self.ends = data
@@ -186,8 +192,14 @@ class LinkItem(QGraphicsPathItem):
         return stroker.createStroke(self.path())
 
     def boundingRect(self):
-        return super().boundingRect().adjusted(-8, -8, 8, 8)
+        grow = 120 if self.value else 8                 # подпись значения шире провода
+        return super().boundingRect().adjusted(-grow, -24, grow, 24)
 
     def paint(self, p, _option, _widget=None):
         p.setPen(QPen(qt.theme_color("accent") if self.isSelected() else self.color, 4 if self.isSelected() else 2.5))
         p.drawPath(self.path())
+        if self.value:
+            at = self.path().pointAtPercent(.5)
+            box = QRectF(at.x() - 110, at.y() - 22, 220, 18)
+            p.setPen(qt.theme_color("yellow"))
+            p.drawText(box, Qt.AlignmentFlag.AlignCenter, self.value)

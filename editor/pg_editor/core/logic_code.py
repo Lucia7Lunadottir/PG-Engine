@@ -43,6 +43,7 @@ class LogicGraph(Calls, WaitingLoops):
         self.problems = []
         self.nodes = {i: n for i, n in nodes.items() if n.get("type") != "link"}
         self.links = [n for n in nodes.values() if n.get("type") == "link"]
+        self.wire_ids = {i: n for i, n in nodes.items() if n.get("type") == "link"}       # провода с номерами: подписи при остановке
         self.specs = schema.LOGIC_SPECS
         self.owner, self.later = "Logic", []          # имя компонента; узлы Delay — их продолжения станут методами
         self.traced = []                              # узлы с галочкой «сработал» (LogicTrace: подсветка в редакторе)
@@ -54,8 +55,25 @@ class LogicGraph(Calls, WaitingLoops):
         if node not in self.traced:
             self.traced.append(node)
         k = self.traced.index(node)                   # писать, только если ещё нет: много потоков, одна строка кэша
-        stop = f"if (PgBreak[{k}]) LogicTrace.Stop(PgGraph, \"{node}\"{''.join(', ' + p for p in self._watch(node))});"     # точка остановки (пункт 4)
+        call, wires = ("StopWith", ", PgWires()") if self.wires_known() else ("Stop", "")      # провода — для подписей на них
+        stop = f"if (PgBreak[{k}]) LogicTrace.{call}(PgGraph, \"{node}\"{wires}{''.join(', ' + p for p in self._watch(node))});"     # точка остановки (пункт 4)
         return f"{pad}if (!PgTrace[{k}]) PgTrace[{k}] = true; {stop} // @{node}"      # метка: ошибка C# в этом месте — к узлу (logic_errors)
+
+    # что в выражении провода — только из места вызова: такой провод в PgWires не посчитать
+    LOCAL = re.compile(r"\b(self|transform|time|input|contact|part|(item|index|i|guard|arg|result|spawned|pgItems|pgAt)_\w+)\b")
+
+    def wires_known(self):
+        """Провода-значения, которые можно посчитать в любой миг (переменные и математика над ними): {номер: выражение}.
+        Им не нужны ни объект, ни его место, ни время — поэтому и самим методам игры ничего лишнего не передаётся."""
+        if getattr(self, "_wires", None) is None:
+            self._wires, problems = {}, list(self.problems)
+            for wire, v in self.wire_ids.items():
+                if v["from"][0] in self.nodes and self.ports(v["from"][0])[1].get(v["from"][1]) not in (None, "flow"):
+                    text = self.expr(*v["from"])
+                    if not self.LOCAL.search(text) and "%" not in text:
+                        self._wires[wire] = text
+            self.problems[:] = problems                 # пробные выражения не должны добавлять ошибок
+        return self._wires
 
     def _watch(self, node):
         """Что показать при остановке на узле: имя входа и его значение — у подключённых и у входов с полем."""

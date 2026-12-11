@@ -577,7 +577,9 @@ def test_breakpoint_pauses_and_shows_values(game, tmp_path):        # noqa: F811
     from PyQt6.QtTest import QTest
     win = game
     page = win.links.logic.page
-    graph = {"u": node("OnUpdate"), "t": node("TotalTime"), "l": node("Log"), "1": wire("u", "Do", "l", "Do"), "2": wire("t", "Value", "l", "Text")}
+    graph = {"u": node("OnUpdate"), "t": node("TotalTime"), "l": node("Log"), "1": wire("u", "Do", "l", "Do"), "2": wire("t", "Value", "l", "Text"),
+             "v": node("Variable", Name="Score", Type="float", Float=5), "m": node("Multiply", B=2), "l2": node("Log"),
+             "3": wire("v", "Value", "m", "A"), "4": wire("m", "Result", "l2", "Text"), "5": wire("l", "Then", "l2", "Do")}
     (tmp_path / "Clock.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Clock.pglogic")
     page.button.click()
@@ -597,6 +599,9 @@ def test_breakpoint_pauses_and_shows_values(game, tmp_path):        # noqa: F811
     wait(lambda: win.play.paused and item.values, 60000)                     # встала на узле
     first = float(item.values["Text"])
     assert "Text" in page.status.text()
+    labels = {link.ends["from"][1] + ">" + link.ends["to"][1]: link.value for link in page.editor.view.items_by_id.values() if hasattr(link, "show_value")}
+    assert labels["Value>A"] == "5" and labels["Result>Text"] == "10", labels     # значения на проводах: переменная и её математика
+    assert labels["Value>Text"] == "", labels                                       # время берётся в миг вызова — его на проводе нет
     win.play.toggle_pause()                                                    # дальше
     wait(lambda: win.play.paused and item.values and float(item.values["Text"]) > first, 20000)     # и снова, уже позже
     QTest.keyClick(page.editor.view.viewport(), Qt.Key.Key_F9)                 # сняла точку

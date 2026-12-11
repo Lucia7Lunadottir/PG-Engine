@@ -191,7 +191,9 @@ class ComponentWriter:
     def code(self, source=""):
         """Текст файла .cs. Тело — сначала: какие узлы отмечать, становится известно, когда оно собрано."""
         body = [*self.start(), *self.update(), *self.contacts(), *self.methods()]
-        extra = [f"    private {kind} {name}{' = []' if kind.endswith('[]') else ''};" for name, kind in sorted(self.graph.fields_extra.items())]     # состояние циклов по шагам, касание
+        extra = [f"    private {kind} {name}{' = []' if kind.endswith('[]') else ''};" for name, kind in sorted(self.graph.fields_extra.items())]
+        if wires := self.graph.wires_known():           # значения проводов при остановке (logic_debugger)
+            extra += ["    private object?[] PgWires() => [" + ", ".join(f'"{w}", (object)({e})' for w, e in wires.items()) + "];"]     # состояние циклов по шагам, касание
         nodes = ", ".join(f'"{n}"' for n in self.graph.traced)
         trace = [f'    private const string PgGraph = "{source or self.name}";',
                  f"    private static readonly bool[] PgTrace = LogicTrace.Register(PgGraph, [{nodes}]);",
