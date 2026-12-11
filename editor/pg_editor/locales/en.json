@@ -1419,5 +1419,9 @@
  "logic.type_title": "New type",
  "logic.type_ask": "Name (Latin letters, as in C#):",
  "logic.rename_type": "Rename type",
- "logic.type_taken": "Type {} already exists"
+ "logic.type_taken": "Type {} already exists",
+ "node.PathCost": "how many steps the path costs (swamps cost more)",
+ "node.CanSee": "is the cell visible: walls block sight",
+ "node.InRange": "is it in reach: within Range cells and visible",
+ "node.VisibleCells": "cells that can be seen (fog of war)"
 }

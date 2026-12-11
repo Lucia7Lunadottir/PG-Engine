@@ -90,6 +90,7 @@ public static class TurnComponents
         code.AddComponent(nameof(TurnUnit), TurnUnit.Read);
         code.AddComponent(nameof(GridMap), GridMap.Read);
         code.AddComponent(nameof(GridBlocker), GridBlocker.Read);
+        code.AddComponent(nameof(GridCost), GridCost.Read);
         code.AddSystem<TurnSystem>();
     }
 }

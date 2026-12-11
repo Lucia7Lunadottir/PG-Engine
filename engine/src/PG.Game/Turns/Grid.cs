@@ -30,10 +30,13 @@ public struct GridMap : IComponent
     };
 }
 
-/// <summary>Клетку не пройти: стена, камень, дерево. Объект занимает клетку, в которой стоит.</summary>
+/// <summary>Клетку не пройти: стена, камень, дерево. Объект занимает клетку, в которой стоит. SeeThrough — сквозь неё
+/// видно и можно стрелять (низкий забор, вода); без него она закрывает линию видимости (Grid.CanSee).</summary>
 public struct GridBlocker : IComponent
 {
-    internal static GridBlocker Read(ComponentReader _) => new();
+    public bool SeeThrough;
+
+    internal static GridBlocker Read(ComponentReader c) => new() { SeeThrough = c.Bool("SeeThrough", false) };
 }
 
 /// <summary>

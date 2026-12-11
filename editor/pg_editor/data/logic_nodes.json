@@ -2298,5 +2298,68 @@
     "tip": "своя структура: выход на каждое её поле"
    }
   }
+ },
+ "PathCost": {
+  "category": "Grid",
+  "in": {
+   "From": "vector3",
+   "To": "vector3",
+   "Who": "object"
+  },
+  "out": {
+   "Value": "float"
+  },
+  "expr": "Grid.PathCost($From, $To, $Who)"
+ },
+ "CanSee": {
+  "category": "Grid",
+  "in": {
+   "From": "vector3",
+   "To": "vector3"
+  },
+  "out": {
+   "Result": "bool"
+  },
+  "expr": "Grid.CanSeePlace($From, $To)"
+ },
+ "InRange": {
+  "category": "Grid",
+  "in": {
+   "From": "vector3",
+   "To": "vector3",
+   "Range": "float"
+  },
+  "out": {
+   "Result": "bool"
+  },
+  "expr": "Grid.InRangePlace($From, $To, $Range)",
+  "fields": {
+   "Range": {
+    "kind": "float",
+    "default": 3,
+    "min": 0,
+    "max": 1000
+   }
+  }
+ },
+ "VisibleCells": {
+  "category": "Grid",
+  "in": {
+   "From": "vector3",
+   "Radius": "float"
+  },
+  "out": {
+   "Value": "array"
+  },
+  "expr": "Grid.VisiblePlaces($From, $Radius)",
+  "items": "vector3",
+  "fields": {
+   "Radius": {
+    "kind": "float",
+    "default": 5,
+    "min": 0,
+    "max": 1000
+   }
+  }
  }
 }

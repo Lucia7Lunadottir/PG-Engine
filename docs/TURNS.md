@@ -78,6 +78,7 @@ OnTurnStart → Call Nearest → Target = Result → Exists(Target)?
 | Ходы | `OnTurnStart`, `OnTurnEnd` (события), `EndTurn`, `IsMyTurn`, `CurrentTeam`, `Round`, `ActionsLeft`, `MovesLeft` |
 | Потратить | `SpendAction`, `SpendMoves` — ветвятся: **True** — потрачено, можно действовать; **False** — не хватает или не твой ход |
 | Сетка | `GridPath` (точки пути), `GridSteps`, `ReachableCells`, `SnapToCell`, `ShowCells`, `HideCells`, `Walk` (идти по пути, потом `Completed`) |
+| Цена и видимость | `PathCost` (сколько стоит путь — столько и тратить `SpendMoves`), `CanSee` (стены закрывают), `InRange` (не дальше `Range` клеток и видно — атака лучника), `VisibleCells` (что видно — туман войны) |
 | Мышь | `PointerCell` (середина клетки под курсором), `PointerObject` (объект под курсором — у него должен быть Collider) |
 
 ## Из C#
@@ -114,8 +115,16 @@ public partial struct Knight : IComponent
 
 Подробно каждый — на сайте, **Scripting API**.
 
+## Цена клеток, видимость, дальность
+
+- **GridCost** на клетке (болото, снег): войти стоит `Cost` шагов. Путь (`GridPath`) обходит её, если в обход дешевле;
+  `ReachableCells` считает с ценой; тратить — `SpendMoves(PathCost(...))`, а не длину пути.
+- **GridBlocker** закрывает линию видимости; с галочкой `SeeThrough` (низкий забор, вода) — сквозь него видно.
+- `CanSee`, `InRange` (лучник: `InRange(Self, Target, Range 4)` → `SpendAction` → удар), `VisibleCells` — клетки,
+  которые видно. **Туман войны** из них: у каждого своего — `VisibleCells`, врагов вне их — `SetActive(false)`.
+- В C#: `Grid.Costs()`, `Grid.Line(a, b)`, `Grid.CanSee`, `Grid.InRange`, `Grid.Visible`, `Grid.PathCost`.
+
 ## Пока нет
 
-Разной цены клеток (болото дороже), тумана войны, линии видимости и «атаки по дальности» готовыми узлами — их
-можно собрать из `GridSteps`, `Physics.Raycast` и своих методов. Сохранения партии в файл — тоже пока руками
-(`Prefs`, `DataLink`).
+Сохранения партии в файл — пока руками (`Prefs`, `DataLink`). Готовой затемнённой подсветки тумана нет — `ShowCells`
+одной моделью.

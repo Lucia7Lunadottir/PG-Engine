@@ -119,4 +119,52 @@ public class TurnTests
         world.Input.Now.Set("Mouse/Position", new Vector2(.5f, 0));                         // правее на полкадра: при 90° — на полвысоты
         Assert.Equal(new Vector3(10.5f, 0, 5.5f), Pointer.Cell);
     }
+
+    [Fact]
+    public void SwampCostsMoreAndPathGoesAroundIt()
+    {
+        // её 11.12: болото дороже. Прямо через болото (цена 3) — 2 + 3 = 5 шагов, в обход по ряду 1 — 4: путь идёт в обход
+        using var world = Make("""{}""",
+            ("grid", """{"components":{"Transform":{},"GridMap":{"Width":5,"Height":3}}}"""),
+            ("swamp", """{"components":{"Transform":{"Position":[1.5,0,0.5]},"GridCost":{"Cost":3}}}"""),
+            ("hero", Unit("Player", .5f)));
+        var hero = new ObjectLink(world.Find("hero")!.Value);
+        var path = Grid.Path(new Cell(0, 0), new Cell(2, 0), hero);
+        Assert.DoesNotContain(new Cell(1, 0), path);
+        Assert.Equal(4, Grid.PathCost(new Vector3(.5f, 0, .5f), new Vector3(2.5f, 0, .5f), hero));
+        Assert.DoesNotContain(new Cell(1, 0), Grid.Reachable(new Cell(0, 0), 2, hero));     // в болото за 2 шага не войти
+        Assert.Contains(new Cell(1, 0), Grid.Reachable(new Cell(0, 0), 3, hero));           // за 3 — можно
+    }
+
+    [Fact]
+    public void WallsBlockSightLowFencesDoNot()
+    {
+        using var world = Make("""{}""",
+            ("grid", """{"components":{"Transform":{},"GridMap":{"Width":7,"Height":3}}}"""),
+            ("wall", """{"components":{"Transform":{"Position":[2.5,0,0.5]},"GridBlocker":{}}}"""),
+            ("fence", """{"components":{"Transform":{"Position":[2.5,0,2.5]},"GridBlocker":{"SeeThrough":true}}}"""));
+        Assert.False(Grid.CanSee(new Cell(0, 0), new Cell(5, 0)));                         // за стеной
+        Assert.True(Grid.CanSee(new Cell(0, 2), new Cell(5, 2)));                          // через забор видно
+        Assert.True(Grid.InRange(new Cell(0, 2), new Cell(4, 2), 4));
+        Assert.False(Grid.InRange(new Cell(0, 2), new Cell(5, 2), 4));                     // далеко
+        Assert.False(Grid.InRange(new Cell(0, 0), new Cell(4, 0), 6));                     // близко, но не видно
+        var seen = Grid.Visible(new Cell(0, 0), 6);
+        Assert.Contains(new Cell(2, 0), seen);                                              // саму стену видно
+        Assert.DoesNotContain(new Cell(4, 0), seen);                                        // что за ней — нет
+        Assert.Contains(new Cell(4, 2), seen);                                              // в обход стены — видно
+    }
+
+    [Fact]
+    public void HexLineIsUnbrokenAndAsLongAsDistance()
+    {
+        using var world = Make("""{}""", ("grid", """{"components":{"Transform":{},"GridMap":{"Width":12,"Height":12,"Shape":"Hex"}}}"""));
+        foreach (var (a, b) in new[] { (new Cell(1, 1), new Cell(8, 6)), (new Cell(5, 0), new Cell(2, 9)), (new Cell(0, 4), new Cell(10, 4)) })
+        {
+            var line = Grid.Line(a, b);
+            Assert.Equal(Grid.Distance(a, b) + 1, line.Count);
+            Assert.Equal(a, line[0]);
+            Assert.Equal(b, line[^1]);
+            for (int i = 1; i < line.Count; i++) Assert.Equal(1, Grid.Distance(line[i - 1], line[i]));    // соседи, без дыр
+        }
+    }
 }

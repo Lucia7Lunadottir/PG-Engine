@@ -2,7 +2,7 @@
 
 Доска 6×6, камень, две пони и волк. У всех одна логика Fighter — 30 узлов: свой метод Nearest (ближайший враг —
 возвращает объект, ForEach по ObjectsWithTag), свой метод Approach (клетка рядом с врагом из ReachableCells), путь по
-сетке, Walk, удар — CallOn чужой логики (её метод Hit возвращает, сколько здоровья осталось), павший исчезает.
+сетке (цена клеток — PathCost, болото обходят), Walk, удар — InRange и CallOn чужой логики (её метод Hit возвращает, сколько здоровья осталось), павший исчезает.
 Ход — по инициативе. Игра идёт сама, пока одна сторона не победит."""
 import json
 
@@ -96,17 +96,15 @@ def fighter():
     g.n("alive", "Exists")
     g.n("tif", "Branch")
     g.n("won", "Log", Text="ПОБЕДА")
-    g.n("dist", "GridSteps")
+    g.n("dist", "InRange", Range=1)
     g.n("tpos", "ObjectPosition")
-    g.n("close", "Compare", Op="<=", B=1)
     g.n("cif", "Branch")
     g.n("go", "Call", Name="Approach")
     g.n("path", "GridPath")
-    g.n("plen", "Length")
+    g.n("plen", "PathCost")
     g.n("pay", "SpendMoves")
     g.n("walk", "Walk", Speed=30)
-    g.n("dist2", "GridSteps")
-    g.n("close2", "Compare", Op="<=", B=1)
+    g.n("dist2", "InRange", Range=1)
     g.n("cif2", "Branch")
     g.n("swing", "SpendAction", Count=1)
     g.n("strike", "CallOn", Logic="Fighter", Method="Hit")
@@ -117,12 +115,11 @@ def fighter():
     g.n("end2", "EndTurn")
     for s, t in (("turn.Do", "find.Do"), ("find.Then", "tset.Do"), ("find.Result", "tset.Value"), ("tset.Then", "tif.Do"),
                  ("vTarget.Value", "alive.Target"), ("alive.Result", "tif.If"), ("tif.False", "won.Do"), ("tif.True", "cif.Do"),
-                 ("vTarget.Value", "tpos.Target"), ("me.Value", "dist.A"), ("tpos.Value", "dist.B"), ("dist.Value", "close.A"),
-                 ("close.Result", "cif.If"), ("cif.True", "swing.Do"), ("cif.False", "go.Do"), ("vTarget.Value", "go.Who"),
+                 ("vTarget.Value", "tpos.Target"), ("me.Value", "dist.From"), ("tpos.Value", "dist.To"), ("dist.Result", "cif.If"), ("cif.True", "swing.Do"), ("cif.False", "go.Do"), ("vTarget.Value", "go.Who"),
                  ("go.Then", "pay.Do"), ("me.Value", "path.From"), ("vSpot.Value", "path.To"), ("me.Value", "path.Who"),
-                 ("path.Value", "plen.Array"), ("plen.Result", "pay.Count"), ("me.Value", "pay.Target"), ("pay.True", "walk.Do"),
-                 ("path.Value", "walk.Path"), ("pay.False", "end2.Do"), ("walk.Completed", "cif2.Do"), ("me.Value", "dist2.A"),
-                 ("tpos.Value", "dist2.B"), ("dist2.Value", "close2.A"), ("close2.Result", "cif2.If"), ("cif2.True", "swing.Do"),
+                 ("me.Value", "plen.From"), ("vSpot.Value", "plen.To"), ("me.Value", "plen.Who"), ("plen.Value", "pay.Count"), ("me.Value", "pay.Target"), ("pay.True", "walk.Do"),
+                 ("path.Value", "walk.Path"), ("pay.False", "end2.Do"), ("walk.Completed", "cif2.Do"), ("me.Value", "dist2.From"),
+                 ("tpos.Value", "dist2.To"), ("dist2.Result", "cif2.If"), ("cif2.True", "swing.Do"),
                  ("cif2.False", "end2.Do"), ("me.Value", "swing.Target"), ("swing.True", "strike.Do"), ("vTarget.Value", "strike.Target"),
                  ("vPower.Value", "strike.Amount"), ("strike.Then", "slog.Do"), ("hpword.Value", "left_hp.A"), ("strike.Result", "left_hp.B"),
                  ("left_hp.Result", "slog.Text"), ("slog.Then", "end.Do"), ("swing.False", "end2.Do")):
@@ -155,6 +152,7 @@ def test_small_turn_based_level_entirely_in_logic(game, tmp_path):        # noqa
     put("Board", [0, -5, 0], {"GridMap": {"Width": 6, "Height": 6},
                               "TurnManager": {"Teams": [{"Value": "Ponies"}, {"Value": "Wolves"}], "Order": "Initiative"}})
     put("Rock", [2.5, 0.5, 2.5], {"GridBlocker": {}})
+    put("Swamp", [3.5, 0.5, 3.5], {"GridCost": {"Cost": 3}})                       # болото: путь его обходит
     pony = {"Foes": "Wolves", "HP": 5, "Power": 2}
     put("Rose", [0.5, 0.5, 0.5], {"TurnUnit": {"Team": "Ponies", "Initiative": 12, "Moves": 3}, "Fighter": pony}, ["Ponies"])
     put("Mint", [1.5, 0.5, 0.5], {"TurnUnit": {"Team": "Ponies", "Initiative": 11, "Moves": 3}, "Fighter": pony}, ["Ponies"])

@@ -2,7 +2,10 @@ using System.Numerics;
 
 namespace PG;
 
-/// <summary>Пути по сетке и подсветка клеток. Шаг в любую соседнюю клетку стоит одинаково, поэтому поиск — в ширину.</summary>
+/// <summary>
+/// Пути по сетке и подсветка клеток. Шаг в клетку стоит 1, в клетку с GridCost — её цену (болото дороже), поэтому
+/// поиск — с ценой (Дейкстра): путь обходит болото, если в обход дешевле.
+/// </summary>
 public static partial class Grid
 {
     private static MeshInstances? markers;
@@ -16,11 +19,7 @@ public static partial class Grid
     {
         var taken = Taken(who);
         if (from == to || !Inside(to) || taken.Contains(to)) return [];
-        var came = new Dictionary<Cell, Cell> { [from] = from };
-        var wave = new Queue<Cell>([from]);
-        while (wave.TryDequeue(out var c) && c != to)
-            foreach (var n in Neighbors(c))
-                if (!taken.Contains(n) && came.TryAdd(n, c)) wave.Enqueue(n);
+        var came = Spread(from, float.MaxValue, taken, Costs(), stopAt: to).Came;
         if (!came.ContainsKey(to)) return [];
         var path = new List<Cell>();
         for (var c = to; c != from; c = came[c]) path.Add(c);
@@ -28,17 +27,31 @@ public static partial class Grid
         return [.. path];
     }
 
-    /// <summary>Куда можно дойти не больше чем за steps шагов в обход занятых (без своей клетки) — для подсветки хода.</summary>
-    public static Cell[] Reachable(Cell from, int steps, ObjectLink who = default)
+    /// <summary>Куда можно дойти не больше чем за steps шагов (с ценой клеток) в обход занятых, без своей клетки — для подсветки хода.</summary>
+    public static Cell[] Reachable(Cell from, float steps, ObjectLink who = default) =>
+        [.. Spread(from, steps, Taken(who), Costs()).Spent.Keys.Where(c => c != from)];
+
+    /// <summary>Волна с ценой от from: сколько стоит дойти до каждой клетки (не дороже budget) и откуда в неё пришли.</summary>
+    private static (Dictionary<Cell, float> Spent, Dictionary<Cell, Cell> Came) Spread(Cell from, float budget, HashSet<Cell> taken,
+        Dictionary<Cell, float> costs, Cell? stopAt = null)
     {
-        var taken = Taken(who);
-        var depth = new Dictionary<Cell, int> { [from] = 0 };
-        var wave = new Queue<Cell>([from]);
-        while (wave.TryDequeue(out var c))
-            if (depth[c] < steps)
-                foreach (var n in Neighbors(c))
-                    if (!taken.Contains(n) && depth.TryAdd(n, depth[c] + 1)) wave.Enqueue(n);
-        return [.. depth.Keys.Where(c => c != from)];
+        var spent = new Dictionary<Cell, float> { [from] = 0 };
+        var came = new Dictionary<Cell, Cell> { [from] = from };
+        var wave = new PriorityQueue<Cell, float>();
+        wave.Enqueue(from, 0);
+        while (wave.TryDequeue(out var c, out float at))
+        {
+            if (at > spent[c]) continue;                    // эту клетку уже нашли дешевле
+            if (c == stopAt) break;
+            foreach (var n in Neighbors(c))
+            {
+                float next = at + costs.GetValueOrDefault(n, 1);
+                if (taken.Contains(n) || next > budget + 1e-4f || spent.TryGetValue(n, out float known) && known <= next) continue;
+                (spent[n], came[n]) = (next, c);
+                wave.Enqueue(n, next);
+            }
+        }
+        return (spent, came);
     }
 
     // --- то же точками мира: так удобнее «Логике» и тем, кто двигает объекты --------------------------------------
@@ -47,7 +60,7 @@ public static partial class Grid
     public static Vector3[] PathTo(Vector3 from, Vector3 to, ObjectLink who = default) => [.. Path(CellOf(from), CellOf(to), who).Select(Center)];
 
     /// <summary>Середины клеток, куда можно дойти за steps шагов.</summary>
-    public static Vector3[] ReachablePlaces(Vector3 from, float steps, ObjectLink who = default) => [.. Reachable(CellOf(from), (int)steps, who).Select(Center)];
+    public static Vector3[] ReachablePlaces(Vector3 from, float steps, ObjectLink who = default) => [.. Reachable(CellOf(from), steps, who).Select(Center)];
 
     /// <summary>Середина клетки, в которой точка: поставить ровно в клетку.</summary>
     public static Vector3 Snap(Vector3 place) => Center(CellOf(place));
