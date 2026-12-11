@@ -1,8 +1,10 @@
-"""Лучи (God Rays): туман, освещённый светом с тенями (MaterialSurfacePixelStageCompositor, FogDome)."""
-import numpy as np
-from PyQt6.QtGui import QVector3D
+"""Туман и лучи (God Rays): туман, освещённый светом с тенями (MaterialSurfacePixelStageCompositor, FogDome)."""
+import json
 
-from pg_editor.core import presets
+import numpy as np
+from PyQt6.QtGui import QColor, QImage, QVector3D
+
+from pg_editor.core import presets, schema
 from pg_editor.scene.camera import OrbitCamera
 from test_engine import built, real, shoot                       # noqa: F401
 
@@ -60,3 +62,26 @@ def test_sky_glows_toward_the_sun_and_switches_off(real):        # noqa: F811
     off = gray(shoot(real, camera, 6))
     real.send(type="settings", settings={"Quality": {}})
     assert abs(off.mean() - plain.mean()) < 2                    # «Лучи в тумане: Off» в настройках — как без лучей
+
+
+@built
+def test_leaves_drown_in_fog_like_everything_else(real, tmp_path):      # noqa: F811
+    """Её 11.12: «туман фальшивый, я вижу лес сквозь туман». Туману доставалась прозрачность картинки листа, и лист темнел."""
+    leaf = QImage(8, 8, QImage.Format.Format_ARGB32)
+    leaf.fill(QColor(20, 60, 20, 150))
+    leaf.save(str(tmp_path / "Leaf.png"))
+    (tmp_path / "Leaf.pgmat").write_text(json.dumps({**schema.defaults(schema.MATERIAL), "Texture": "Leaf.png", "Blend": "Cutout", "Cutoff": .3}))
+    wall, sky, sun, fog = (presets.make(real.doc, p) for p in ("cube", "sky", "light", "fog"))
+    wall["components"]["Transform"].update(Position=[0, 0, -60], Scale=[30, 30, 1])
+    wall["components"]["MeshRenderer"].update(Material="Leaf.pgmat")
+    real.project = str(tmp_path)
+    camera = OrbitCamera()
+    camera.look_from("front")
+    shots = []
+    for density in (0, .15):
+        fog["components"]["VolumetricFog"].update(Density=density, Start=0, LightRays=False, CoverSky=True)
+        real.doc.reset({"scene": {"w": wall, "s": sky, "l": sun, "g": fog}})
+        real.refresh_files()
+        picture = gray(shoot(real, camera, 6))
+        shots.append(abs(picture[150, 200] - picture[10, 10]))            # лист посередине и небо в углу
+    assert shots[0] > 30 and shots[1] < 6, shots

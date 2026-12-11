@@ -9,6 +9,11 @@ namespace Stride.Rendering.Materials
         compose IMaterialSurface materialPixelStage;
         compose IStreamInitializer streamInitializerPixelStage;
 
+        cbuffer PerMaterial
+        {
+            stage float PgSolid;        // 1 — непрозрачный или вырезанный (листва): туман ложится на него целиком. См. Materials.Create
+        }
+
         stage override float4 Shading()
         {
             streams.viewWS = normalize(Eye.xyz - streams.PositionWS.xyz);
@@ -21,7 +26,9 @@ namespace Stride.Rendering.Materials
             {
                 float far = max(0, distance(Eye.xyz, streams.PositionWS.xyz) - PgProbes[0].V.z);
                 float clear = exp(-far * density);
-                color.rgb = color.rgb * clear + PgProbes[1].V.rgb * (1 - clear) * color.a;
+                // у листа прозрачность — из картинки и меньше единицы: по ней тумана доставалось мало, и лес темнел сквозь туман (11.12)
+                float cover = PgSolid > 0.5f ? 1 : color.a;
+                color.rgb = color.rgb * clear + PgProbes[1].V.rgb * (1 - clear) * cover;
             }
             return color;
         }

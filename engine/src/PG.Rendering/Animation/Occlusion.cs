@@ -17,6 +17,12 @@ public static class PgDepthKeys
     public static readonly ObjectParameterKey<Buffer> Depths = ParameterKeys.NewObject<Buffer>();
 }
 
+/// <summary>Наше поле в шейдере затенения Stride.</summary>
+public static class AmbientOcclusionRawAOShaderKeys
+{
+    public static readonly ValueParameterKey<Vector4> PgMist = ParameterKeys.NewValue<Vector4>();
+}
+
 /// <summary>
 /// Глубина прошлого кадра, ужатая в пирамиду: в каждой клетке — самая далёкая точка. Кто дальше неё, тот за стеной, и рисовать его незачем.
 /// Появившийся из-за угла виден на кадр позже, поэтому работает только в идущей игре.
@@ -30,6 +36,9 @@ public sealed class Occlusion
     private Buffer? depths;
 
     public bool Enabled { get; set; }
+
+    /// <summary>Дальше этого, метров, всё скрыл туман (FogView.Veil): лес там не рисуется.</summary>
+    public float Veil { get; set; } = float.MaxValue;
 
     /// <summary>Чужие взгляды — из отражений. Кто за стеной для камеры, тот в отражении может быть виден.</summary>
     public HashSet<RenderView> Strangers { get; } = [];
@@ -105,9 +114,16 @@ public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion o
         occlusion.Keep(context, depth);
         screen.Keep(context, depth);
         fog.Draw(context, inputs[0], depth);
+        if (Shade(inner.AmbientOcclusion) is { } shade) shade.Parameters.Set(AmbientOcclusionRawAOShaderKeys.PgMist, Mist);
         inner.Draw(context, output, inputs, depth, target);
         gizmos.Draw(context, target);
     }
+
+    /// <summary>Туман для затенения: густота и откуда начинается (FogView).</summary>
+    public Vector4 Mist { get; set; }
+
+    [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Field, Name = "aoRawImageEffect")]
+    private static extern ref ImageEffectShader? Shade(AmbientOcclusion effect);
 
     public void Dispose() => inner.Dispose();
 }

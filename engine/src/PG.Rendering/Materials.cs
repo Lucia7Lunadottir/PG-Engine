@@ -68,6 +68,12 @@ public sealed record MaterialLook
     internal IEnumerable<Texture?> Pictures => [Texture, Normal, Fur.Mask, .. Graph?.Pictures ?? []];
 }
 
+/// <summary>Поле шейдера MaterialSurfacePixelStageCompositor.</summary>
+public static class MaterialSurfacePixelStageCompositorKeys
+{
+    public static readonly ValueParameterKey<float> PgSolid = ParameterKeys.NewValue<float>();
+}
+
 /// <summary>Материалы. Одинаковый вид — один и тот же материал: видеокарта рисует их пачкой.</summary>
 public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = null)
 {
@@ -126,6 +132,7 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
             if (look.Style == "Cloth") pass.Parameters.Set(PgClothLightKeys.PgFuzz, new Vector4(scatter.R, scatter.G, scatter.B, Math.Clamp(look.ScatterPower, 0, 1)));
             if (look.Style == "Skin") pass.Parameters.Set(PgSkinLightKeys.PgScatter, new Vector4(scatter.R, scatter.G, scatter.B, Math.Clamp(look.ScatterPower, 0, 1)));
             CharacterLooks.Fill(pass.Parameters, look);
+            if (look.Blend == "Cutout" || (look.Blend == "Opaque" && look.Opacity >= 1)) pass.Parameters.Set(MaterialSurfacePixelStageCompositorKeys.PgSolid, 1f);
             StencilProcessor.Mark(pass, look.Stencil, look.StencilBit);
         }
         looks.Add(material, look);

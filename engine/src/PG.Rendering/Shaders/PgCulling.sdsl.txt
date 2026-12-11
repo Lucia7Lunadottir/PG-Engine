@@ -21,6 +21,8 @@ shader PgCulling : PgSight
     stage float4 ScreenRule;    // x — сколько порогов (0 — уровни по треугольникам); y — меньше этого impostor (0 — нет); z — его уровень;
                                 // w — ширина полосы плавного перехода модель ↔ impostor, доля порога (0 — резко)
 
+    stage float4 Veil;      // x — дальше этого, метров, всё скрыл туман
+
     stage StructuredBuffer<Row> All;
     stage RWStructuredBuffer<uint> Visible;
     stage RWStructuredBuffer<uint> Orders;
@@ -46,7 +48,7 @@ shader PgCulling : PgSight
         float3 b = float3(x.y, y.y, z.y);
         float3 c = float3(x.z, y.z, z.z);
         float size = Shape.w * sqrt(max(dot(a, a), max(dot(b, b), dot(c, c))));
-        if (OutsideView(at, size))
+        if (distance(at, Eye.xyz) - size > Veil.x || OutsideView(at, size))
         {
             return;
         }

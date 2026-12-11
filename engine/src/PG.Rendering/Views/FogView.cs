@@ -21,6 +21,12 @@ public sealed class FogView(ProbeLight probes) : IWorldView
     /// <summary>В тумане видны лучи света: тогда работает проход FogRays.</summary>
     public bool HasRays => density > 0 && scattering > 0 && Quality.Now.FogSteps > 0;
 
+    /// <summary>Дальше этого, метров, за туманом ничего не видно (осталась тысячная доля). Небо не закрыто — силуэты на нём видны всегда.</summary>
+    public float Veil => density > 0 && Sky is not null ? start + 7 / density : float.MaxValue;
+
+    /// <summary>Для затенения (AmbientOcclusion): густота и откуда начинается.</summary>
+    public Vector4 Mist => new(density, start, 0, 0);
+
     /// <summary>Туман или его небо поменялись.</summary>
     public event Action? Changed;
 
@@ -60,9 +66,12 @@ public sealed class FogView(ProbeLight probes) : IWorldView
         int steps = scattering > 0 ? painted : 0;
         probes.ShowFog(lit, density, start, new Vector4(steps > 0 ? scattering : 0, anisotropy, reach, steps), color / Math.Max(.001f, Math.Max(color.X, Math.Max(color.Y, color.Z))));     // оттенок тумана, яркость — от RaysStrength
         var sky = cover ? new Color3(lit.X, lit.Y, lit.Z).ToSRgb() : (Color3?)null;
-        var next = sky is { } s ? new Vector3(MathF.Round(s.R, 2), MathF.Round(s.G, 2), MathF.Round(s.B, 2)) : (Vector3?)null;
+        var next = sky is { } s ? new Vector3(Step(s.R), Step(s.G), Step(s.B)) : (Vector3?)null;
         if (next == Sky) return;
         Sky = next;
         Changed?.Invoke();
     }
+
+    /// <summary>Цвет неба — до одной ступени экрана: грубее — у горизонта видна граница между туманом и небом.</summary>
+    private static float Step(float channel) => MathF.Round(channel * 255) / 255;
 }

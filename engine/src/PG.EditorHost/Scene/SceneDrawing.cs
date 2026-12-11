@@ -27,6 +27,7 @@ public sealed class SceneDrawing
     private readonly GizmoLayer gizmos;
     private readonly Mirrors mirrors;
     private readonly FogView fog;
+    private readonly DepthKeepingEffects effects;
     private readonly FogRays rays;
     private readonly Upscaler upscaler;
     private readonly ParticleLamps sparks;
@@ -77,7 +78,7 @@ public sealed class SceneDrawing
         prepass.AddTo(Compositor);
         rays.AddTo(Compositor);
         var forward = (ForwardRenderer)Compositor.SingleView;
-        var effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos, rays);
+        effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos, rays);
         forward.PostEffects = effects;
         foreach (var feature in Compositor.RenderFeatures.OfType<IndirectMeshFeature>()) feature.Screen = assets.Materials.Screen;
         shadows = Calm(Compositor);
@@ -119,7 +120,8 @@ public sealed class SceneDrawing
         lands.Update(eye, camera.VerticalFieldOfView, picture.Height);
         faces.Update();
         shadows.Every = alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие
-        shadows.Distance = Quality.Now.ShadowDistance;
+        shadows.Distance = Math.Min(Quality.Now.ShadowDistance, fog.Veil);
+        (occlusion.Veil, effects.Mist) = (fog.Veil, fog.Mist);
         shadows.Off = SceneLook.Now == SceneDraw.NoShadows;
         if (SceneLook.Now != drawn)                     // каркас и обратно: Stride помнит, как рисовать модель, — попросить пересчитать
         {
@@ -127,10 +129,10 @@ public sealed class SceneDrawing
             gizmos.ShowWires(drawn == SceneDraw.ShadedWireframe);
             foreach (var feature in Compositor.RenderFeatures.OfType<RootEffectRenderFeature>())
             {
-                var effects = feature.RenderData.GetData(feature.RenderEffectKey);     // как в Stride: объект × место эффекта
+                var found = feature.RenderData.GetData(feature.RenderEffectKey);     // как в Stride: объект × место эффекта
                 foreach (var item in feature.RenderObjects)
                     for (int slot = 0; slot < feature.EffectPermutationSlotCount; slot++)
-                        effects[item.StaticObjectNode * feature.EffectPermutationSlotCount + slot]?.InvalidatePipelineState();
+                        found[item.StaticObjectNode * feature.EffectPermutationSlotCount + slot]?.InvalidatePipelineState();
             }
         }
         shadows.Scale = mirrors.Scale = upscaler.Scale = inGame ? Quality.Now.Scale : 1;         // в редакторе — всегда чётко
