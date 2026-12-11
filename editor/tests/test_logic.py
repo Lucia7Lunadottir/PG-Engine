@@ -962,3 +962,40 @@ def test_fog_of_war_covers_what_is_not_seen(game, tmp_path):        # noqa: F811
     image.save(str(tmp_path / "fog.png"))
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_wires_convert_types_in_game(game, tmp_path):        # noqa: F811
+    """Её 12.12 («конвертации нет вообще»): число в переменную-текст, текст в число, галочка в математику, Y из вектора —
+    собирается и считает в игре."""
+    win = game
+    page = win.links.logic.page
+    graph = {"s": node("OnStart"), "label": node("Variable", Name="Label", Type="Text", Text=""), "set": node("SetVariable", Name="Label"),
+             "pi": node("Float", Value=3.25), "show": node("Log"), "num": node("ToNumber", Text="1,5"), "flag": node("Bool", Value=True),
+             "add": node("Add"), "add2": node("Add"), "show2": node("Log"), "split": node("SplitVector"), "v": node("Vector3", X=1, Y=4, Z=2),
+             "txt": node("ToText", Digits=1), "show3": node("Log"), "label2": node("Variable", Name="Label", Type="Text"),
+             "1": wire("s", "Do", "set", "Do"), "2": wire("pi", "Value", "set", "Value"), "3": wire("set", "Then", "show", "Do"),
+             "4": wire("label2", "Value", "show", "Text"), "5": wire("show", "Then", "show2", "Do"), "6": wire("num", "Value", "add", "A"),
+             "7": wire("flag", "Value", "add", "B"), "8": wire("add", "Result", "add2", "A"), "9": wire("v", "Value", "split", "Vector"),
+             "10": wire("split", "Y", "add2", "B"), "11": wire("add2", "Result", "txt", "Value"), "12": wire("txt", "Text", "show2", "Text"),
+             "13": wire("show2", "Then", "show3", "Do"), "14": wire("flag", "Value", "show3", "Text")}
+    (tmp_path / "Convert.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Convert.pglogic")
+    view = page.editor.view
+    ids = {v["type"]: i for i, v in win.doc.data["logic"].items() if v.get("file") == "Convert.pglogic" and v["type"] != "link"}
+    assert view.connect_ports(ids["Float"], "Value", ids["ToNumber"], "Text")      # число к тексту тянется: теперь «3,25» вместо «1,5»
+    page.button.click()
+    wait(lambda: "Convert" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    win.doc.select("scene", [pony])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Convert")
+    win.doc.select("scene", [])
+    play(win)
+    wait(lambda: any(x.strip() == "True" for _l, x in win.lines), 20000)
+    said = [x.strip() for _l, x in win.lines]
+    assert said[-3] in ("3,25", "3.25"), said[-5:]                       # число → в переменную-текст
+    assert said[-2] in ("8,3", "8.3"), said[-5:]                         # 3,25 + галочка (1) + Y (4) = 8,25 — одним знаком 8,3
+    assert not errors(win), errors(win)
+    win.play.stop()

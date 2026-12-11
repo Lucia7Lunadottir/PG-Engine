@@ -18,6 +18,11 @@ LOOPS = {"ForEach": "int index_@ = 0; foreach (var item_@ in $Array)",
          "ForLoop": "for (int i_@ = (int)$First; i_@ <= (int)$Last; i_@++)",
          "While": "for (int guard_@ = 0; guard_@ < 100000 && ($If); guard_@++)"}
 INDENT = "    "
+# перевод типа на проводе (schema.CONVERTIBLE): (что пришло, что нужно) → выражение C#
+CONVERT = {("float", "string"): "PgValue.Text({})", ("bool", "string"): "PgValue.Text({})", ("vector3", "string"): "PgValue.Text({})",
+           ("object", "string"): "PgValue.Text({})", ("color", "string"): "PgValue.Text({})", ("bool", "float"): "(({}) ? 1f : 0f)",
+           ("float", "bool"): "(({}) != 0f)", ("string", "float"): "PgValue.Number({})", ("string", "bool"): "PgValue.Truth({})",
+           ("object", "vector3"): "{}.Position"}
 
 
 def literal(kind, value):
@@ -127,8 +132,17 @@ class LogicGraph(Calls, WaitingLoops):
     def fill(self, template, node, seen=()):
         values = self.nodes[node].get("values", {})
         template = template.replace("@", re.sub(r"\W", "_", str(node)))        # @ — свой у каждого узла (переменная цикла)
-        text = re.sub(r"%(\w+)", lambda m: str(values.get(m.group(1), "")), template)
+        text = re.sub(r"%(\w+)", lambda m: self._field_text(values, m), template)
         return re.sub(r"\$(\w+)", lambda m: self.input(node, m.group(1), seen), text)
+
+    @staticmethod
+    def _field_text(values, m):
+        """%Поле: в кавычках — текст как есть; в коде — имя C#, очищенное так же, как у объявления (её 12.12: переменная
+        «Target Distance» объявлялась TargetDistance, а читалась «Target Distance» — C# не собирался)."""
+        value, quoted = values.get(m.group(1), ""), m.string[:m.start()].count('"') % 2 == 1
+        if quoted or not isinstance(value, str) or not value or m.group(1) == "Op":
+            return str(value)
+        return name_of(value)
 
     def input(self, node, port, seen=()):
         """Значение входа: по проводу или из поля узла; объект во вход-место — его место (.Position)."""
@@ -137,7 +151,11 @@ class LogicGraph(Calls, WaitingLoops):
         if source:
             text = self.expr(*source, seen)
             given = self.output_type(*source)
-            return f"{text}.Position" if given == "object" and wanted == "vector3" else text
+            if self.kind(node) == "SetVariable" and port == "Value":        # тип того, во что кладём: число в текст — текстом
+                wanted = self._variable_type(self.nodes[node].get("values", {}).get("Name", ""))
+            if wanted == "any" and given == "bool" and self.kind(node) in ("Add", "Subtract", "Multiply", "Divide"):
+                wanted = "float"                        # галочка в математике — 1 или 0, иначе C# не соберётся
+            return CONVERT[given, wanted].format(text) if (given, wanted) in CONVERT else text      # перевод типа на проводе
         field = spec.get("fields", {}).get(port)
         if field is None and wanted == "object":
             return "self"
@@ -146,12 +164,21 @@ class LogicGraph(Calls, WaitingLoops):
             return "default"
         return literal(field["kind"], self.nodes[node].get("values", {}).get(port, field.get("default")))
 
+    def _variable_type(self, name):
+        """Тип порта переменной с таким именем в графе; не нашли — «any» (без перевода)."""
+        for v in self.nodes.values():
+            if v.get("type") == "Variable" and v.get("values", {}).get("Name") == name:
+                kind = v.get("values", {}).get("Type", "float")
+                return {"float": "float", "bool": "bool", "Text": "string", "Vector3": "vector3", "Color": "color", "Object": "object"}.get(kind, "any")
+        return "any"
+
     def output_type(self, node, port):
         """Тип выхода; у переменной «any» — по её полю Type (переменная-объект — объект)."""
         given = self.ports(node)[1].get(port)
         if given == "any" and self.kind(node) == "Variable":
             kind = self.nodes[node].get("values", {}).get("Type", "")
-            return "array" if kind.endswith("[]") else {"Object": "object", "Vector3": "vector3"}.get(kind, given)
+            return "array" if kind.endswith("[]") else {"Object": "object", "Vector3": "vector3", "float": "float", "bool": "bool",
+                                                        "Text": "string", "Color": "color"}.get(kind, given)
         if self.kind(node) == "Reroute":                # перегиб — тот же тип, что пришёл в него
             source = self.into(node, "In")
             return self.output_type(*source) if source else given

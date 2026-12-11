@@ -211,3 +211,36 @@ def test_wires_to_not_yet_known_ports_survive_reading():
     SECTIONS["logic"].repair(items)
     assert {"1", "2", "3", "4"} <= set(items)
     assert "5" not in items                                         # а провод к несуществующему входу Log — выброшен
+
+
+def test_wires_convert_types_like_blueprint():
+    """Её 12.12: «конвертации нет вообще». Число, галочка, вектор, объект — в текст; галочка ↔ число; текст — в число.
+    Правила соединения (schema) и перевод в C# (CONVERT) — одни и те же пары; Shader Graph это не задевает."""
+    from pg_editor.core import schema
+    from pg_editor.core.logic_code import CONVERT, LogicCompiler
+    assert schema.CONVERTIBLE <= set(CONVERT)
+    assert schema.compatible("float", "string") and schema.compatible("bool", "float") and not schema.compatible("string", "vector3")
+    assert not schema.compatible("vec3", "texture") and not schema.compatible("float", "texture")         # шейдеры — как были
+    graph = {"s": node("OnStart"), "far": node("Distance"), "num": node("ToNumber"), "flag": node("Bool", Value=True),
+             "m": node("Multiply"), "v": node("Variable", Name="Hp", Type="float", Float=3), "map": node("Variable", Name="Scores", Type="Text→float"),
+             "get": node("MapGet", Name="Scores"), "split": node("SplitVector"), "pos": node("Position"), "say": node("Log"), "a": node("Add"),
+             "1": wire("s", "Do", "say", "Do"), "2": wire("far", "Result", "num", "Text"), "3": wire("flag", "Value", "m", "A"),
+             "4": wire("v", "Value", "get", "Key"), "5": wire("pos", "Value", "split", "Vector"), "6": wire("split", "Y", "m", "B"),
+             "7": wire("m", "Result", "a", "A"), "8": wire("num", "Value", "a", "B"), "9": wire("a", "Result", "say", "Text"),
+             "10": wire("get", "Value", "far", "A")}
+    code = LogicCompiler(graph, "T").code()
+    assert "PgValue.Number(PgValue.Text(Vector3.Distance(" in code       # число → текст → число
+    assert "PgValue.Get(Scores, PgValue.Text(Hp))" in code                 # переменная-число → текст (ключ словаря)
+    assert "((true) ? 1f : 0f)" in code and "(transform.Position).Y" in code     # галочка → число в математике, Y из вектора
+
+
+def test_names_with_spaces_are_the_same_in_every_place():
+    """Её 12.12: переменная «Target Distance» — поле TargetDistance, и читается, и пишется так же; текст в кавычках — как есть."""
+    from pg_editor.core.logic_code import LogicCompiler
+    graph = {"v": node("Variable", Name="Target Distance", Type="float", Float=2), "c": node("Compare", Op="<"), "b": node("Branch"),
+             "u": node("OnUpdate"), "set": node("SetVariable", Name="Target Distance", Value=3), "go": node("LoadScene", Scene="Level 2"),
+             "1": wire("v", "Value", "c", "B"), "2": wire("c", "Result", "b", "If"), "3": wire("u", "Do", "b", "Do"), "4": wire("b", "True", "set", "Do"),
+             "5": wire("set", "Then", "go", "Do")}
+    code = LogicCompiler(graph, "T").code()
+    assert "public float TargetDistance = 2f;" in code and "< TargetDistance)" in code and "TargetDistance = 3f;" in code
+    assert "Target Distance" not in code.replace("// Собрано", "") and 'Scenes.Load("Level 2")' in code

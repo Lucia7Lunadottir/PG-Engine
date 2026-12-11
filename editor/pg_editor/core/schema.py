@@ -97,13 +97,19 @@ def defaults(fields):
     return {f.name: deepcopy(f.default) for f in fields if f.kind not in STATELESS}
 
 
+# провод «Логики» сам переводит тип (её 12.12: «конвертации нет вообще»), как в Blueprint. Как именно — logic_code.CONVERT.
+# Типы string, bool, object, color, vector3 есть только у «Логики»: Shader Graph и VFX Graph это не задевает.
+CONVERTIBLE = {("float", "string"), ("bool", "string"), ("vector3", "string"), ("object", "string"), ("color", "string"),
+               ("bool", "float"), ("float", "bool"), ("string", "float"), ("string", "bool")}
+
+
 def compatible(source, target):
     """Число можно подключить к вектору, «any» подстраивается; остальные типы должны совпадать."""
     if "wire" in (source, target):                      # перегиб провода, ещё ни к чему не подключённый: принимает любой
         return True
     if "flow" in (source, target):                      # порядок действий (белый провод «Логики») — только к такому же
         return source == target
-    if source == "object" and target == "vector3":         # объект туда, где нужно место: «Логика» возьмёт его место
+    if source == "object" and target == "vector3" or (source, target) in CONVERTIBLE:      # объект туда, где нужно место; перевод типа
         return True
     return source == target or ("any" in (source, target) and not {source, target} & {"texture", "particles"}) or (source == "float" and target in ("vec2", "vec3", "vec4", "vector3"))
 

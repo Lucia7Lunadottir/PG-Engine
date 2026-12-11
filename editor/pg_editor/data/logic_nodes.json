@@ -2429,5 +2429,56 @@
    "Then": "flow"
   },
   "code": "Grid.HideFog();"
+ },
+ "SplitVector": {
+  "category": "Values",
+  "in": {
+   "Vector": "vector3"
+  },
+  "out": {
+   "X": "float",
+   "Y": "float",
+   "Z": "float"
+  },
+  "outs": {
+   "X": "($Vector).X",
+   "Y": "($Vector).Y",
+   "Z": "($Vector).Z"
+  }
+ },
+ "ToText": {
+  "category": "Values",
+  "in": {
+   "Value": "any"
+  },
+  "out": {
+   "Text": "string"
+  },
+  "expr": "PgValue.Text((object)($Value), %Digits)",
+  "fields": {
+   "Digits": {
+    "kind": "int",
+    "default": 2,
+    "min": 0,
+    "max": 9,
+    "tip": "сколько знаков после запятой у чисел"
+   }
+  }
+ },
+ "ToNumber": {
+  "category": "Values",
+  "in": {
+   "Text": "string"
+  },
+  "out": {
+   "Value": "float"
+  },
+  "expr": "PgValue.Number($Text)",
+  "fields": {
+   "Text": {
+    "kind": "str",
+    "default": "0"
+   }
+  }
  }
 }
