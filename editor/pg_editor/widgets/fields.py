@@ -13,6 +13,7 @@ from .shapes_field import ShapesEditor
 from .material_slots import MaterialSlots
 from .ramp_fields import GradientEditor, RampEditor
 from .sound_fields import GroupEditor, SoundEditor
+from .text_box import TextBox
 from .text_key_field import TextKeyEditor
 from .reference_fields import ClipEditor, EntityEditor, FileEditor
 from .number_box import DragLabel, FloatBox, IntBox
@@ -169,7 +170,7 @@ class BoolEditor(FieldEditor):
 
 class StrEditor(FieldEditor):
     def build(self):
-        self.box = QLineEdit()
+        self.box = TextBox() if self.field.lines else QLineEdit()        # lines — текст, а не имя: можно в несколько строк
         self.box.editingFinished.connect(self._finish)
         self.row.addWidget(self.box)
         self.old = ""

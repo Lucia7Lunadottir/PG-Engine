@@ -38,7 +38,9 @@ def literal(kind, value):
         return f'Color.Hex("{value}")'
     if kind == "object":
         return "self"                               # объект не указан — этот же
-    return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"') + '"'
+    escaped = str(value).replace("\\", "\\\\").replace('"', '\\"')
+    # перенос строки внутри "…" C# не соберёт: многострочный текст (Log, надпись) — через \n
+    return '"' + escaped.replace("\r\n", "\\n").replace("\n", "\\n").replace("\r", "\\n").replace("\t", "\\t") + '"'
 
 
 class LogicGraph(Calls, WaitingLoops):
