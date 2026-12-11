@@ -11,15 +11,22 @@ import os
 import socket
 import sys
 
-PATH = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/pg-engine-{os.getuid()}", "pg-engine.sock")
+# Linux — сокет в личной папке; Windows — именованный канал, его же слушает редактор (app/remote.py, QLocalServer)
+PATH = "pg-engine" if sys.platform == "win32" else \
+    os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/pg-engine-{os.getuid()}", "pg-engine.sock")
 
 
 def ask(do, arguments):
+    request = json.dumps({"do": do, "with": arguments}).encode() + b"\n"
     try:
+        if sys.platform == "win32":
+            with open("\\\\.\\pipe\\" + os.environ.get("PG_SOCKET", PATH), "r+b", buffering=0) as pipe:
+                pipe.write(request)
+                return json.loads(pipe.readline())
         with socket.socket(socket.AF_UNIX) as s:
             s.settimeout(30)
             s.connect(os.environ.get("PG_SOCKET", PATH))
-            s.sendall(json.dumps({"do": do, "with": arguments}).encode() + b"\n")
+            s.sendall(request)
             return json.loads(s.makefile().readline())
     except OSError as error:
         return {"ok": False, "error": f"the editor is not running ({error})"}

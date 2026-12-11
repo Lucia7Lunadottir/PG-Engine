@@ -3,6 +3,7 @@ import hashlib
 import os
 from pathlib import Path
 import shutil
+import sys
 import threading
 
 from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, QStandardPaths, pyqtSignal
@@ -95,11 +96,16 @@ class GameBuilder(QObject):
         mark = self.cache / f"{self.flavour_of(self.api)}.print"
         if mark.exists() and mark.read_text() == self.print and folder.is_dir():
             return self._pack_engine()
-        script = [f'dotnet publish "{self.engine}/src/PG.EditorHost" -c Release -r {self.values["target"]} --self-contained true --artifacts-path "{self.cache}/work-{self.api.lower()}" -o "{folder}" -p:DebugType=none -p:StrideGraphicsApi={self.api} -v quiet --nologo']
-        if self.values["target"] == settings.WINDOWS and self.api == self.apis[0]:
-            script.insert(0, f'sh "{self.engine}/build-native-windows.sh"')
+        publish = ["publish", str(self.engine / "src/PG.EditorHost"), "-c", "Release", "-r", self.values["target"], "--self-contained", "true",
+                   "--artifacts-path", str(self.cache / f"work-{self.api.lower()}"), "-o", str(folder), "-p:DebugType=none",
+                   f"-p:StrideGraphicsApi={self.api}", "-v", "quiet", "--nologo"]
         shutil.rmtree(folder, ignore_errors=True)
-        self._run("sh", ["-ec", "\n".join(script)], self._engine_done)
+        # без sh: так сборка идёт и на Windows. Родные библиотеки под Windows с Linux собирает mingw (build-native-windows.sh);
+        # на самой Windows они приезжают готовыми вместе с движком
+        if self.values["target"] == settings.WINDOWS and self.api == self.apis[0] and sys.platform != "win32":
+            return self._run("sh", [str(self.engine / "build-native-windows.sh")],
+                             lambda code: self._engine_done(code) if code else self._run("dotnet", publish, self._engine_done))
+        self._run("dotnet", publish, self._engine_done)
 
     def _engine_done(self, code):
         if code != 0:

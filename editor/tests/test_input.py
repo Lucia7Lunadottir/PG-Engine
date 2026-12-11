@@ -232,7 +232,10 @@ def live(tmp_path):
     w.workspace.make_project(tmp_path)
     yield w
     w.doc.undo.setClean()
+    w.workspace.can_discard = lambda: True
     w.close()
+    w.deleteLater()                         # как в conftest.win: закрытое окно не должно жить дальше — иначе его таймеры и
+    conftest._app.sendPostedEvents(None, QEvent.Type.DeferredDelete)    # слушатели «Консоли» трогают следующие тесты
 
 
 @built
