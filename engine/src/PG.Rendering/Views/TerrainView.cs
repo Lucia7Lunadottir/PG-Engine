@@ -65,6 +65,7 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
             model.Materials.Add(land.Material.Material);
         }
         entity.Add(land.Model = new ModelComponent(model));
+        GpuParts.Name(land.Model, "land");
         if (!live.Exists(l => l.Land == land)) live.Add((entity, land));
         land.Patch.Remember(grid, c);
     }

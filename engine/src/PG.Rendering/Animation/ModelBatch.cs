@@ -29,13 +29,14 @@ public sealed class ModelBatch : IDisposable
     private Stride.Core.Mathematics.BoundingBox box;
     private bool dirty;
 
-    public ModelBatch(GraphicsDevice device, Scene scene, Model model, PoseBank poses, Dictionary<MeshDraw, ShapeBuffer> shapes, bool shadowOnly)
+    public ModelBatch(GraphicsDevice device, Scene scene, Model model, PoseBank poses, Dictionary<MeshDraw, ShapeBuffer> shapes, bool shadowOnly, string name = "")
     {
         (this.device, this.shapes, Poses) = (device, shapes, poses);
         Instances = Create(data.Length);
         component = new ModelComponent(model) { IsShadowCaster = shadowOnly, Enabled = false };
         if (shadowOnly) component.RenderGroup = ShadowOnly;
         GpuAnimationFeature.Attach(component, this);
+        GpuParts.Name(component, name);
         scene.Entities.Add(new Entity("Batch") { component });
     }
 

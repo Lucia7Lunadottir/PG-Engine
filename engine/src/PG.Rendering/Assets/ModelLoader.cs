@@ -24,6 +24,9 @@ public sealed record ModelPart(Mesh[] Levels, Material Material, string Material
 /// <summary>Модель из файла: её части, габариты и позы, если у неё есть кости.</summary>
 public sealed record LoadedModel(IReadOnlyList<ModelPart> Parts, Vector3 Min, Vector3 Max, PoseBank? Poses) : IDisposable
 {
+    /// <summary>Имя файла модели: так её зовут в профайлере.</summary>
+    public string Name { get; init; } = "";
+
     /// <summary>Пороги LOD из настроек модели (LodScreens.cs).</summary>
     public LodScreens Lod { get; init; } = LodScreens.Auto;
 
@@ -100,7 +103,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
             ? AuthoredLods.Groups(shapes).Select(g => new ModelPart([.. g.Levels.Select(l => Build(l.Shape, settings, min, max, simplify: false)[0])],
                   MaterialOf(g.Levels[0]), NameOf(g.Levels[0]), Upload(g.Levels[0].Shape, names)) { Node = g.Node, Look = LookOf(g.Levels[0]) }).ToList()
             : [.. shapes.Select(s => new ModelPart(Build(s.Shape, settings, min, max), MaterialOf(s), NameOf(s), Upload(s.Shape, names)) { Node = s.Node, Look = LookOf(s) })];
-        return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Lod = settings.Lod, Shapes = names, Textures = [.. textures.Values.OfType<Texture>()], Moves = RigReader.Moves(scene), Solid = new(() => ReadSolid(path, settings)),
+        return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Name = Path.GetFileNameWithoutExtension(path), Lod = settings.Lod, Shapes = names, Textures = [.. textures.Values.OfType<Texture>()], Moves = RigReader.Moves(scene), Solid = new(() => ReadSolid(path, settings)),
                  Surfaces = new(() => ReadSurfaces(path, settings)) };
     }
 
@@ -114,7 +117,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         // у куба упрощать нечего, а круглым вдали столько граней ни к чему
         var settings = new ModelSettings { LodLevels = name is "Cube" or "Plane" ? 0 : 2 };
         var part = new ModelPart(Build(shape, settings, min, max), materials.Create(new MaterialLook()), name, null);
-        return new LoadedModel([part], min, max, new PoseBank(device, rig)) { Solid = new(() => Primitives.Solid(name) is var (points, indices) ? (points, indices, [indices.Length]) : null) };
+        return new LoadedModel([part], min, max, new PoseBank(device, rig)) { Name = name, Solid = new(() => Primitives.Solid(name) is var (points, indices) ? (points, indices, [indices.Length]) : null) };
     }
 
     /// <summary>Открыть .glb или .gltf; соседние файлы (.bin, картинки) берутся оттуда же.</summary>

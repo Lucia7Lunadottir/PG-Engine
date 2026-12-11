@@ -432,7 +432,7 @@ public sealed class ModelBatches(GraphicsDevice device, Scene scene, Func<Materi
         ResidentSet Resident() => new(device, scene, file, (level, shadow) => Assemble(level, true, shadow), shadows, outlined, impostor);
         if (!batches) return (null, Resident());
         ModelBatch[] All(bool shadowOnly) => Enumerable.Range(0, file.LevelCount).Select(level =>
-            new ModelBatch(device, scene, Assemble(level, false, shadowOnly), file.Poses!, shapes, shadowOnly) { Detailed = !shadowOnly && level < BatchGroup.FullBones }).ToArray();
+            new ModelBatch(device, scene, Assemble(level, false, shadowOnly), file.Poses!, shapes, shadowOnly, file.Name) { Detailed = !shadowOnly && level < BatchGroup.FullBones }).ToArray();
         return (new BatchGroup(file, All(false), shadows ? All(true) : []) { MakeResident = Resident, SettleFrom = impostor is null ? ResidentSet.Least : 1 }, null);
     }
 

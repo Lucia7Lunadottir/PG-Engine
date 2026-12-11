@@ -99,6 +99,7 @@ public sealed class ResidentSet : IDisposable
         var component = new ModelComponent(model) { IsShadowCaster = shadow, Enabled = false };
         if (shadow) component.RenderGroup = ModelBatch.ShadowOnly;
         GpuAnimationFeature.Attach(component, new ResidentPart(this, model, level));
+        GpuParts.Name(component, File.Name);
         scene.Entities.Add(new Entity("Resident") { component });
         components.Add(component);
     }

@@ -31,6 +31,23 @@ public sealed class GpuParts
         ["PG.Culling"] = "culling", ["PG.Mirrors"] = "mirrors", ["PG.Upscale"] = "upscale", ["PG.Gizmos"] = "gizmos", ["PG.Depth"] = "depth", ["PG.FogRays"] = "fog",
     };
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Stride.Engine.ModelComponent, string> names = [];
+    private static readonly Dictionary<(string Part, string Name), ProfilingKey> detailed = [];
+
+    /// <summary>Профайлер открыт: стоит делить непрозрачное и тени на модели.</summary>
+    public static bool Detailed { get; private set; }
+
+    /// <summary>Как звать эту модель в профайлере: «непрозрачное → Pine_Tree_2».</summary>
+    public static void Name(Stride.Engine.ModelComponent model, string name) => names.AddOrUpdate(model, name);
+
+    public static string NameOf(RenderObject item) => item.Source is Stride.Engine.ModelComponent model && names.TryGetValue(model, out var name) ? name : "other";
+
+    /// <summary>Замер одной модели внутри части part («opaque», «shadows»): ключ вида «PG.In/opaque/имя».</summary>
+    public static ProfilingKey Inside(string part, string name) =>
+        detailed.TryGetValue((part, name), out var key) ? key : detailed[(part, name)] = new ProfilingKey($"{Nested}{part}/{name}");
+
+    private const string Nested = "PG.In/";
+
     private ChannelReader<ProfilingEvent>? events;
 
     public bool On => events is not null;
@@ -41,6 +58,7 @@ public sealed class GpuParts
     public void Turn(bool on)
     {
         if (on == On) return;
+        Detailed = on;
         if (on)
         {
             StrideProfiler.EnableAll();
@@ -57,6 +75,10 @@ public sealed class GpuParts
     {
         if (events is null) return;
         while (events.TryRead(out var e))
-            if (e.IsGPUEvent() && e.Type == ProfilingMessageType.End && Shown.TryGetValue(e.Key.Name, out var name)) add(Prefix + name, e.ElapsedTime.TotalMilliseconds);
+        {
+            if (!e.IsGPUEvent() || e.Type != ProfilingMessageType.End) continue;
+            if (Shown.TryGetValue(e.Key.Name, out var name)) add(Prefix + name, e.ElapsedTime.TotalMilliseconds);
+            else if (e.Key.Name.StartsWith(Nested, StringComparison.Ordinal)) add(Prefix + e.Key.Name[Nested.Length..], e.ElapsedTime.TotalMilliseconds);
+        }
     }
 }

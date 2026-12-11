@@ -142,6 +142,22 @@ public sealed class IndirectMeshFeature : MeshRenderFeature
         if (name == "Transparent") Screen?.Take(context, view);
         if (name is "Opaque" or "Transparent" or "Main") Gizmos?.Watch(context.CommandList, view);
         context.CommandList.SetStencilReference(StencilProcessor.Reference);
+        var part = !GpuParts.Detailed ? null : name == "Opaque" ? "opaque" : name.StartsWith("ShadowMapCaster", StringComparison.Ordinal) ? "shadows" : null;
+        if (part is null)
+        {
+            Run(context, view, stage, start, end);
+            return;
+        }
+        for (int from = start, to; from < end; from = to)       // профайлер открыт: подряд идущие части одной модели — один замер
+        {
+            var model = GpuParts.NameOf(GetRenderNode(stage.SortedRenderNodes[from].RenderNode).RenderObject);
+            for (to = from + 1; to < end && GpuParts.NameOf(GetRenderNode(stage.SortedRenderNodes[to].RenderNode).RenderObject) == model; to++) { }
+            using (GpuParts.Measure(context, GpuParts.Inside(part, model))) Run(context, view, stage, from, to);
+        }
+    }
+
+    private void Run(RenderDrawContext context, RenderView view, RenderViewStage stage, int start, int end)
+    {
         int from = start;
         for (int i = start; i < end; i++)
         {

@@ -12,6 +12,7 @@ GOOD, BAD = 1000 / 60, 1000 / 30        # мс: 60 и 30 кадров в сек�
 KNOWN = ("input", "objects", "physics", "navigation", "animation", "placing", "cameras", "sound", "culling", "draw", "gpu")
 MEGABYTE = 1 << 20
 GPU, GPU_TOTAL = "gpu/", "gpu/total"      # части видеокарты (engine/src/PG.Rendering/GpuParts.cs); total — весь её кадр
+REST = "gpu/rest"                         # видеокарта: всё, что не разобрано по частям
 WAIT = "gpu"                              # процессор ждёт видеокарту и отдаёт кадр: это не его работа
 
 
@@ -64,7 +65,7 @@ class ProfilerPanel(QWidget):
         self.freeze.setCheckable(True)
         call(self.freeze.setText, tr("profiler.freeze"))
         self.freeze.toggled.connect(lambda on: setattr(self, "paused", on))
-        self.table.setRootIsDecorated(False)
+        self.table.setRootIsDecorated(True)
         self.table.setAlternatingRowColors(True)
         self.table.setColumnCount(3)
         for n, key in enumerate(("profiler.part", "profiler.average", "profiler.worst")):
@@ -131,22 +132,40 @@ class ProfilerPanel(QWidget):
 
     def _fill(self, parts):
         """Самое долгое — сверху. Строки не создаются заново, чтобы выделение не сбивалось."""
-        for name, (average, worst) in parts.items():
-            if name == GPU_TOTAL:
-                continue                    # он в заголовке: внутри него все остальные части видеокарты
-            row = self.rows.get(name)
-            if row is None:
-                row = self.rows[name] = _Row([_title(name)])
-                for column in (1, 2):
-                    row.setTextAlignment(column, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-                self.table.addTopLevelItem(row)
-            row.show(average, worst)
+        parts = with_rest(parts)
+        for name in sorted(parts, key=lambda name: name.count("/")):         # сначала «непрозрачное», потом модели внутри него
+            if name != GPU_TOTAL:                                            # он в заголовке: внутри него вся видеокарта
+                self._row(name).show(*parts[name])
         for name in self.rows.keys() - parts.keys():
             self.rows[name].show(0, 0)
         self.table.sortItems(1, Qt.SortOrder.DescendingOrder)
 
+    def _row(self, name):
+        if name in self.rows:
+            return self.rows[name]
+        row = self.rows[name] = _Row([_title(name)])
+        for column in (1, 2):
+            row.setTextAlignment(column, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        if name.count("/") > 1:                                              # «gpu/opaque/Pine»: внутри строки «непрозрачное»
+            self._row(name.rsplit("/", 1)[0]).addChild(row)
+        else:
+            self.table.addTopLevelItem(row)
+        return row
+
+
+def with_rest(parts):
+    """Видеокарта целиком минус названные части — строкой «остальное»: список сходится с заголовком."""
+    if GPU_TOTAL not in parts:
+        return parts
+    named = [v for name, v in parts.items() if name.startswith(GPU) and name.count("/") == 1 and name != GPU_TOTAL]
+    rest = parts[GPU_TOTAL][0] - sum(average for average, _worst in named)
+    return {**parts, REST: [rest, rest]} if rest > .05 else parts
+
 
 def _title(name):
+    if name.count("/") > 1:
+        own = name.rsplit("/", 1)[1]
+        return str(tr(f"profiler.model_{own}")) if own in ("land", "other") else own
     if name.startswith(GPU):
         return str(tr("profiler.on_gpu", tr(f"profiler.gpu_{name[len(GPU):]}")))
     return str(tr(f"profiler.{name}")) if name in KNOWN else name
