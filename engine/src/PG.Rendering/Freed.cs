@@ -22,9 +22,12 @@ public static class Freed
     /// <summary>
     /// В конце кадра: по-настоящему вернуть освобождённое. Stride 4.4.3 под Vulkan делает это только в ExecuteCommandLists, а сам зовёт его,
     /// лишь когда рисует в несколько потоков. Без этого каждое изменение размера вкладки навсегда занимало 20 МБ, пока память не кончалась.
+    /// Только Vulkan: Direct3D 11 такого не умеет вовсе (NotImplementedException — её игра для Windows падала при запуске, 11.12), а
+    /// Direct3D 12 зовёт сам.
     /// </summary>
     public static void Collect(GraphicsDevice device, CommandList commands)
     {
+        if (GraphicsDevice.Platform != GraphicsPlatform.Vulkan) return;
         one[0] = commands.Close();
         device.ExecuteCommandLists(1, one);
         commands.Reset();

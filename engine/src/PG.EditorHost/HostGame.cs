@@ -85,6 +85,18 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     protected SceneTime Clock { get; } = new();
 
     // --- начало -------------------------------------------------------------------------------------
+    /// <summary>
+    /// Direct3D: шейдерам нужен 11-й уровень (отбор деревьев пишет в два буфера сразу), а Stride без своих настроек проекта просит
+    /// десятый — и компилятор Microsoft отказывался: игра падала, не показав ничего (11.12). Vulkan уровней не знает.
+    /// </summary>
+    protected override void PrepareContext()
+    {
+        base.PrepareContext();
+        if (Stride.Graphics.GraphicsDevice.Platform == GraphicsPlatform.Vulkan) return;
+        GraphicsDeviceManager.PreferredGraphicsProfile = [GraphicsProfile.Level_11_1, GraphicsProfile.Level_11_0];
+        GraphicsDeviceManager.ShaderProfile = GraphicsProfile.Level_11_0;
+    }
+
     protected override void BeginRun()
     {
         base.BeginRun();
@@ -274,7 +286,11 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
             sender.Tell(back);
         }
         base.EndDraw(present);
+        Shown = true;
     }
+
+    /// <summary>Хоть один кадр нарисован до конца: графический API работает.</summary>
+    public bool Shown { get; private set; }
 
     private readonly PG.Rendering.GpuParts gpuParts = new();
 

@@ -42,9 +42,13 @@ public static class PlayerRun
         {
             game.Run(new GameContextSDL(window, setup.Width, setup.Height));
         }
-        catch (Exception e) when (game.GraphicsDevice is null && GraphicsChoice.Api is not null)
+        catch (Exception e) when (!game.Shown && GraphicsChoice.Api is not null)
         {
-            window.Dispose();               // устройство этого API не создалось: окно закрыть, игру запустить со следующим API
+            Console.Error.WriteLine(e);
+            window.Dispose();               // до первого кадра с этим API не дошло: окно закрыть, игру запустить со следующим
+            Console.SetOut(TextWriter.Null);
+            Console.SetError(TextWriter.Null);
+            log?.Dispose();                 // журнал — следующей копии: она пишет в тот же файл
             if (GraphicsChoice.TryNext(e) is { } next) return next;
             throw;
         }
@@ -55,6 +59,7 @@ public static class PlayerRun
     /// <summary>Без окна, для окна «Сборка»: пройти все сцены, проверить, что игра жива, и собрать шейдеры, которые ей нужны.</summary>
     public static int Check(PlayerSetup setup, GameCode code)
     {
+        Wine.Adapt();
         ProjectFolders.UserFolder = Path.Combine(Path.GetTempPath(), $"pg-build-{Environment.ProcessId}");
         ShaderCache.Fresh = true;
         try
@@ -77,7 +82,7 @@ public static class PlayerRun
             {
                 game.Run(new GameContextHeadless(1280, 720));
             }
-            catch (Exception e) when (game.GraphicsDevice is null && GraphicsChoice.TryNext(e) is { } next)
+            catch (Exception e) when (!game.Shown && GraphicsChoice.TryNext(e) is { } next)
             {
                 return next;                // этот API здесь не завёлся: проверила копия со следующим
             }
@@ -130,6 +135,7 @@ public static class PlayerRun
 
     private static void Prepare(PlayerSetup setup)
     {
+        Wine.Adapt();
         ProjectFolders.UserFolder = setup.User;
         ShaderCache.Stock = setup.Shaders;
     }
@@ -140,7 +146,9 @@ public static class PlayerRun
         try
         {
             Directory.CreateDirectory(setup.User);
-            var log = new StreamWriter(Path.Combine(setup.User, "Player.log")) { AutoFlush = true };
+            var file = Path.Combine(setup.User, "Player.log");
+            if (File.Exists(file)) File.Move(file, Path.Combine(setup.User, "Player-prev.log"), true);       // упала — следующий запуск не сотрёт, почему
+            var log = new StreamWriter(file) { AutoFlush = true };
             Console.SetError(log);
             Console.SetOut(log);
             AppDomain.CurrentDomain.UnhandledException += (_, e) => log.WriteLine(e.ExceptionObject);

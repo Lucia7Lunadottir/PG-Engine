@@ -42,7 +42,7 @@ public static class GraphicsChoice
     }
 
     /// <summary>
-    /// Устройство не создалось: запомнить, что этот API здесь не работает, и запустить игру заново — она возьмёт следующий.
+    /// Устройство не создалось или игра упала до первого кадра: запомнить, что этот API здесь не работает, и запустить игру заново — она возьмёт следующий.
     /// Ждёт её и отдаёт её код выхода (окно «Сборка» ждёт именно эту копию); null — пробовать больше нечего.
     /// </summary>
     public static int? TryNext(Exception why)
@@ -53,7 +53,11 @@ public static class GraphicsChoice
         File.AppendAllLines(Failed, [Api]);
         var order = File.ReadAllLines(Path.Combine(Root, "order.txt"));
         var bad = File.ReadAllLines(Failed).ToHashSet();
-        if (order.All(a => bad.Contains(a.Trim()))) return null;
+        if (order.All(a => bad.Contains(a.Trim())))
+        {
+            File.Delete(Failed);            // не завёлся ни один: дело не в API — в следующий раз всё сначала
+            return null;
+        }
         var self = Process.GetCurrentProcess().MainModule?.FileName;
         if (self is null) return null;
         var start = new ProcessStartInfo(self) { UseShellExecute = false };
@@ -65,6 +69,7 @@ public static class GraphicsChoice
         return next.ExitCode;
     }
 
-    /// <summary>Отпечаток этой игры: у разных игр свои записи о неудачах.</summary>
-    private static string Hash() => Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(AppContext.BaseDirectory)))[..12];
+    /// <summary>Отпечаток этой сборки: у разных игр свои записи о неудачах, а пересобрали игру — прежние неудачи забыты.</summary>
+    private static string Hash() => Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(
+        $"{AppContext.BaseDirectory} {File.GetLastWriteTimeUtc(typeof(GraphicsChoice).Assembly.Location).Ticks}")))[..12];
 }
