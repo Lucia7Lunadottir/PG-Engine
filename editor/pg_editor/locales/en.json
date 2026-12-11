@@ -1428,5 +1428,7 @@
  "node.LoadGame": "load a saved game",
  "node.HasSave": "is there a save",
  "node.ShowFog": "fog of war over everything but the visible cells",
- "node.HideFog": "remove the fog of war"
+ "node.HideFog": "remove the fog of war",
+ "component.renamed": "Component {} is now {}: links in the scene and graphs fixed, project files changed: {}",
+ "component.renamed_in_scripts": "{} is still mentioned in your scripts — fix it there: {}"
 }
