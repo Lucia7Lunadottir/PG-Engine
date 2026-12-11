@@ -41,7 +41,7 @@ class GameView(QWidget):
         super().__init__()
         self.session, self.playing, self.image, self.fps, self.count, self.busy_until = None, False, None, 0, 0, 0.0
         self.owed = 0                   # сколько кадров ещё надо показать после правки
-        self.pressed, self.mouse, self.over_ui, self.cursor_free = set(), None, False, False
+        self.pressed, self.mouse, self.over_ui, self.cursor_free, self.hero = set(), None, False, False, None
         self.screen_size, self.grab_mouse = None, MouseGrab(self)
         self.camera_shown = lambda: None        # настройки выделенной виртуальной камеры
         self.wants_mouse = lambda: False        # есть ли в игре герой, который смотрит мышью
@@ -73,6 +73,7 @@ class GameView(QWidget):
             self.session.frame.disconnect(self._show)
             self.session.cursor.disconnect(self._cursor)
             self.over_ui = self.cursor_free = False
+            self.hero = None
         keep = session is not None and not playing
         self.session, self.playing, self.fps, self.count = session, playing and session is not None, 0, 0
         self.image = self.image if keep else None       # при остановке картинка не мигает чёрным
@@ -173,15 +174,22 @@ class GameView(QWidget):
 
     def _cursor(self, message):
         """Игра рассказала: мышь над кнопкой или открыто меню."""
-        self.over_ui, self.cursor_free = message["over"], message["free"]
+        was = self.cursor_free
+        self.over_ui, self.cursor_free, self.hero = message["over"], message["free"], message.get("hero")
         if self.cursor_free:
             self.grab_mouse.stop()
+        elif was and self.hero and self.hasFocus():
+            self.grab_mouse.start()             # меню закрылось, а герой есть: мышь снова его, как в собранной игре (её 11.12)
         self.update()
+
+    def _wants_mouse(self):
+        """Есть ли герой, который смотрит мышью. Игра знает точно (она могла сменить сцену); пока не сказала — по сцене в редакторе."""
+        return self.hero if self.hero is not None else self.wants_mouse()
 
     def mousePressEvent(self, e):
         self.mouse = e.position()
         self.setFocus()
-        if self.playing and not self.grab_mouse.active and self.wants_mouse() and not self.over_ui and not self.cursor_free:
+        if self.playing and not self.grab_mouse.active and self._wants_mouse() and not self.over_ui and not self.cursor_free:
             self.grab_mouse.start()             # первый щелчок только берёт мышь
             return
         self._press(button_name(e), True)

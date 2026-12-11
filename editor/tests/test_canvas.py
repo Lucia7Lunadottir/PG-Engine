@@ -457,3 +457,123 @@ def test_button_sprites_and_sounds_from_real_files(page, tmp_path):
     key(Qt.Key.Key_Return)
     wait(lambda: level() > .1, 10000)                                                                # щелчок слышен
     assert not errors(win), errors(win)
+
+
+FREE = """
+public partial struct Menu8 : IComponent
+{
+    void Start() { Ui.CursorFree = true; }
+}
+"""
+
+
+@built
+def test_cursor_free_from_start_lets_the_mouse_go(page, tmp_path):
+    """Её 11.12: «в редакторе Ui.CursorFree ничего не делает после появления Canvas с кнопками; в сборке всё хорошо».
+    В сцене есть герой (мышь обычно ловится щелчком), а меню в Start освобождает курсор: щелчок должен нажать кнопку, а не поймать мышь."""
+    win, doc = page.window(), page.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Menu8.cs").write_text(FREE)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    presets.create(doc, "hero3")
+    put(page, "ui_button", 700, 400, 400, 200)
+    canvas = next(i for i, e in doc.data["scene"].items() if "Canvas" in e["components"])
+    doc.select("scene", [canvas])
+    win.inspector.add_component("Menu8")
+    win.game_view.use_screen("Full HD 1920×1080")
+    play(win)
+    view = win.game_view
+    wait(lambda: view.image is not None, 20000)
+    pause(800)
+    assert view.cursor_free
+    QTest.mouseClick(view, Qt.MouseButton.LeftButton, pos=view.rect().center())
+    pause(200)
+    assert not view.grab_mouse.active and view.cursor().shape() != Qt.CursorShape.BlankCursor
+    assert not errors(win), errors(win)
+
+
+GO = """
+public partial struct GoMenu : IComponent
+{
+    public int Frames;
+    void Update() { if (++Frames == 40) Scenes.Load("Menu"); }
+}
+"""
+
+BACK = """
+public partial struct PlayAgain : IComponent
+{
+    public int Frames;
+    void Update() { if (++Frames == 40) { Ui.CursorFree = false; Scenes.Load("Game"); } }
+}
+"""
+
+
+@built
+def test_cursor_frees_after_switching_to_a_menu_scene(page, tmp_path):
+    """Её путь: играла в сцене с героем (мышь поймана), игра перешла в сцену меню, где Start ставит Ui.CursorFree = true."""
+    import json
+    win, doc = page.window(), page.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Menu8.cs").write_text(FREE)
+    (tmp_path / "Scripts/GoMenu.cs").write_text(GO)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    put(page, "ui_button", 700, 400, 400, 200)
+    canvas = next(i for i, e in doc.data["scene"].items() if "Canvas" in e["components"])
+    doc.select("scene", [canvas])
+    win.inspector.add_component("Menu8")
+    from pg_editor.core.document import Document
+    menu = Document()
+    menu.reset(json.loads(json.dumps(doc.data)))
+    menu.save(tmp_path / "Scenes/Menu.pgscene")                   # копия: открытая сцена остаётся своей
+    for i in [i for i, e in doc.data["scene"].items() if "RectTransform" in e["components"]]:
+        doc.patch("x", "scene", i, ["active"], False)
+    hero = presets.create(doc, "hero3")
+    doc.select("scene", [hero])
+    win.inspector.add_component("GoMenu")
+    win.game_view.use_screen("Full HD 1920×1080")
+    play(win)
+    view = win.game_view
+    wait(lambda: view.image is not None, 20000)
+    QTest.mouseClick(view, Qt.MouseButton.LeftButton, pos=view.rect().center())
+    assert view.grab_mouse.active                                   # герой: мышь поймана
+    wait(lambda: view.cursor_free, 20000)                           # сцена меню: курсор свободен
+    pause(300)
+    assert not view.grab_mouse.active and view.cursor().shape() != Qt.CursorShape.BlankCursor
+    QTest.mouseClick(view, Qt.MouseButton.LeftButton, pos=view.rect().center())
+    pause(200)
+    assert not view.grab_mouse.active                               # щелчок по меню мышь не ловит
+    assert not errors(win), errors(win)
+
+
+@built
+def test_closing_the_menu_hides_the_cursor_again(page, tmp_path):
+    """Её 11.12 («курсор даже не убирается, а в сборке всё хорошо»): играла со сцены меню — героя в ней нет; кнопка ставит
+    Ui.CursorFree = false и грузит сцену с героем. В сборке мышь сразу его — и в редакторе так же, без щелчка."""
+    import json
+    from pg_editor.core.document import Document
+    win, doc = page.window(), page.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Menu8.cs").write_text(FREE)
+    (tmp_path / "Scripts/PlayAgain.cs").write_text(BACK)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    level = Document()
+    level.reset({"scene": {}})
+    presets.create(level, "hero3")
+    level.save(tmp_path / "Scenes/Game.pgscene")
+    put(page, "ui_button", 700, 400, 400, 200)
+    canvas = next(i for i, e in doc.data["scene"].items() if "Canvas" in e["components"])
+    doc.select("scene", [canvas])
+    win.inspector.add_component("Menu8")
+    win.inspector.add_component("PlayAgain")
+    win.game_view.use_screen("Full HD 1920×1080")
+    play(win)
+    view = win.game_view
+    wait(lambda: view.cursor_free, 20000)
+    assert not view.grab_mouse.active
+    wait(lambda: view.grab_mouse.active, 20000)                     # сцена с героем: мышь поймана сама
+    assert view.cursor().shape() == Qt.CursorShape.BlankCursor and not errors(win), errors(win)
+

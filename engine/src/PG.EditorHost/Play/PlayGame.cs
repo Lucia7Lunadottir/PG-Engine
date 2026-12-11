@@ -24,7 +24,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     private Timeline.PlayTimelines? timelines;
     private PlayUi? ui;
     private PG.Rendering.Interface.UiRenderer? uiRenderer;
-    private bool uiBusy, cursorFree;
+    private bool uiBusy, cursorFree, heroHere;
     private float passed;
 
     protected override float Passed() => passed;
@@ -177,9 +177,10 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         bool over = ui?.MouseOver ?? false;
         input.MouseTaken = over;
         input.KeysTaken = ui?.Typing ?? false;
-        if (preview || (over == uiBusy && Ui.CursorFree == cursorFree)) return;
-        (uiBusy, cursorFree) = (over, Ui.CursorFree);
-        Messages.Send(new { type = "cursor", over, free = cursorFree });
+        bool hero = world is not null && Characters.Any(world);       // как в собранной игре (PlayerRun): герой есть и меню закрыто — мышь его
+        if (preview || (over == uiBusy && Ui.CursorFree == cursorFree && hero == heroHere)) return;
+        (uiBusy, cursorFree, heroHere) = (over, Ui.CursorFree, hero);
+        Messages.Send(new { type = "cursor", over, free = cursorFree, hero });
     }
 
     protected override bool Alive => passed > 0 && !preview;
