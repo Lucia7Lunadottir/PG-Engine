@@ -15,6 +15,10 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
 
     private readonly nint world;
     private readonly List<Body?> bodies = [];
+    // Тела, которые надо сверять с игрой каждый кадр: подвижные и те, что следуют за объектом. Неподвижные стволы леса
+    // и куски земли сюда не входят — их сотни тысяч (её Forest 12.12: 500 000 стволов, физика 8,2 мс на кадр из-за обхода)
+    private readonly HashSet<int> live = [];
+    private readonly List<int> leaving = [];           // кого убрать после обхода: в кадре без нового мусора
     private readonly Stack<int> free = new();           // места убранных тел
     private readonly List<int> freed = [];              // освободятся после шага: физика ещё может о них вспомнить
     private readonly Dictionary<int, int> byEntity = [];
@@ -80,6 +84,7 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
         // сравнивать будем с тем, что сейчас записано в объекте, иначе первый же кадр «поправит» тело не туда
         var now = entity.GetComponent<Transform>();
         bodies[place] = new Body(id, entity, setup.Motion, setup.Offset, setup.Follows) { CollidesWith = setup.CollidesWith, Home = setup.Home, Position = now.Position, Rotation = now.Rotation, Field = desc.Field };
+        if (setup.Follows || setup.Motion != Motion.Static) live.Add(place);
     }
 
     public void Remove(Entity entity)
@@ -161,6 +166,7 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
         contacts.Forget(index);
         Destroy(body);
         bodies[index] = null;
+        live.Remove(index);
         freed.Add(index);
     }
 
@@ -175,16 +181,14 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
     /// <summary>Что код игры изменил с прошлого раза.</summary>
     private void ReadGame(float time)
     {
-        for (int i = 0; i < bodies.Count; i++)
+        ForgetOrphans();
+        leaving.Clear();
+        foreach (int i in live)
         {
             if (bodies[i] is not { } body) continue;
             if (body.Entity.IsNull || !body.Entity.HasComponent<Transform>())
             {
-                // номер удалённого объекта мог достаться новому
-                if (byEntity.TryGetValue(body.EntityId, out int own) && own == i) byEntity.Remove(body.EntityId);
-                lands.Remove(body.EntityId);
-                groves.Remove(body.EntityId);
-                Forget(i);
+                leaving.Add(i);                         // убрать после обхода: множество нельзя менять, пока по нему идём
                 continue;
             }
             ref var t = ref body.Entity.GetComponent<Transform>();
@@ -212,11 +216,20 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
             Native.pg_body_velocity(body.Id, &v);
             body.Velocity = v;
         }
+        foreach (int i in leaving)
+        {
+            if (bodies[i] is not { } body) continue;
+            // номер удалённого объекта мог достаться новому
+            if (byEntity.TryGetValue(body.EntityId, out int own) && own == i) byEntity.Remove(body.EntityId);
+            lands.Remove(body.EntityId);
+            groves.Remove(body.EntityId);
+            Forget(i);
+        }
     }
 
     private void ReadMoves()
     {
-        if (moves.Length < bodies.Count) moves = new Native.Move[bodies.Count * 2];
+        if (moves.Length < live.Count) moves = new Native.Move[live.Count * 2];      // сдвинуться могут только живые
         int count;
         fixed (Native.Move* list = moves) count = Native.pg_moves(world, list, moves.Length);
         for (int i = 0; i < count; i++)
@@ -264,9 +277,9 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
 
     private void WriteGame()
     {
-        foreach (var body in bodies)
+        foreach (int i in live)
         {
-            if (body is not { Motion: Motion.Dynamic } || body.Entity.IsNull) continue;
+            if (bodies[i] is not { Motion: Motion.Dynamic } body || body.Entity.IsNull) continue;
             ref var t = ref body.Entity.GetComponent<Transform>();
             (t.Position, t.Rotation) = (body.Position, body.Rotation);
             if (body.Entity.HasComponent<Velocity>()) body.Entity.GetComponent<Velocity>().Linear = body.Velocity;

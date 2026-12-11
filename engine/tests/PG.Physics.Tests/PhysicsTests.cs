@@ -186,6 +186,33 @@ public sealed class PhysicsTests(ITestOutputHelper log) : IDisposable
     }
 
     [Fact]
+    public void HugeStillForestCostsNothingPerFrame()
+    {
+        // её Forest 12.12: 500 000 стволов — физика 8,2 мс на кадр, потому что каждый кадр обходила все тела.
+        // Теперь кадр обходит только подвижные: 200 000 стволов почти не удорожают шаг
+        Floor();
+        var box = Make(new BodySetup { Motion = Motion.Dynamic, Position = new(0, 3, 0) });
+        double Step()
+        {
+            Run(.2f);
+            var clock = Stopwatch.StartNew();
+            Run(1);
+            return clock.Elapsed.TotalMilliseconds / 60;
+        }
+        double empty = Step();
+        var grove = Make(new BodySetup { Position = new(0, -50, 0) });
+        var trunk = new BodySetup { Shape = Shape.Cylinder, Size = new(.5f, 4, .5f), Center = new(0, 2, 0) };
+        var places = new List<Vector3>();
+        for (int x = 0; x < 450; x++)
+            for (int z = 0; z < 450; z++) places.Add(new(200 + x * 3, 0, z * 3));       // в стороне от ящика
+        physics.SetMany(grove, trunk, places);
+        double forest = Step();
+        log.WriteLine($"шаг: пусто {empty:0.000} мс, с {places.Count} стволами {forest:0.000} мс");
+        Assert.True(forest < empty + .5, $"{empty:0.000} → {forest:0.000} мс");
+        Assert.True(At(box).Y < 1);                                   // ящик по-прежнему падает
+    }
+
+    [Fact]
     public void RayFindsNearest()
     {
         Floor();

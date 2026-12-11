@@ -79,6 +79,33 @@ public sealed unsafe partial class PhysicsWorld
         })];
     }
 
+    /// <summary>
+    /// Объект леса или земли убрали из игры: его стволы и куски не «живые» и в обходе кадра их не видно — проверяем
+    /// хозяев (их единицы) и убираем всё разом.
+    /// </summary>
+    private readonly List<int> orphans = [];
+
+    private void ForgetOrphans()
+    {
+        orphans.Clear();
+        foreach (var (owner, places) in groves)
+            if (places.Length > 0 && bodies[places[0]] is { } first && Gone(first.Entity)) orphans.Add(owner);
+        foreach (int owner in orphans)
+            if (groves.Remove(owner, out var places))
+                foreach (int place in places) Forget(place);
+        orphans.Clear();
+        foreach (var (owner, land) in lands)
+            if (land.Places.Length > 0 && bodies[land.Places[0]] is { } first && Gone(first.Entity)) orphans.Add(owner);
+        foreach (int owner in orphans)
+            if (lands.Remove(owner, out var land))
+            {
+                if (byEntity.TryGetValue(owner, out int own) && own == land.Places[0]) byEntity.Remove(owner);
+                foreach (int place in land.Places) Forget(place);
+            }
+    }
+
+    private static bool Gone(Entity entity) => entity.IsNull || !entity.HasComponent<Transform>();
+
     private void RemoveExtra(Entity entity)
     {
         if (lands.Remove(entity.Id, out var land))
