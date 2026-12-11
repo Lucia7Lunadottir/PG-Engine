@@ -8,7 +8,7 @@ using PG.Rendering.Animation;
 namespace PG.Rendering;
 
 /// <summary>
-/// Проход глубины: сначала все непрозрачные модели рисуют только глубину (дёшево: без света и картинок), потом основной
+/// Проход глубины: сначала лес и трава (осевшие копии) рисуют только глубину (дёшево: без света и картинок), потом основной
 /// проход красит лишь ближние точки. В лесу каждая точка экрана — это десяток листьев и травинок друг за другом: без этого
 /// прохода свет и тени считались для каждого. Шейдер — «ZPrepass» Stride, только свой набор (<see cref="Caster"/>): модели,
 /// которые тают в impostor, в глубине тают так же.
@@ -72,7 +72,10 @@ public sealed class DepthPrepass : ForwardRenderer
         base.DrawView(context, drawContext, eyeIndex, eyeCount);
     }
 
-    /// <summary>Что рисует глубину: те же непрозрачные модели, что основной проход.</summary>
+    /// <summary>
+    /// Что рисует глубину: осевшие копии (лес, трава, камни) — листва и трава перекрывают себя десятки раз. Персонажи и всё,
+    /// что двигается, — нет: выигрыша там нет, а глубина, чуть ближе настоящей, съедает модель (12.12: синяя пони).
+    /// </summary>
     private sealed class Selector : RenderStageSelector
     {
         public MeshTransparentRenderStageSelector Opaque { get; init; } = null!;
@@ -81,7 +84,8 @@ public sealed class DepthPrepass : ForwardRenderer
         public override void Process(RenderObject item)
         {
             if (((1u << (int)item.RenderGroup) & (uint)Opaque.RenderGroup) == 0) return;
-            if (item is RenderMesh { MaterialPass.HasTransparency: false })
+            if (item is RenderMesh { MaterialPass: { HasTransparency: false } pass } && !pass.Parameters.ContainsKey(PgOutlineKeys.PgOutlineWidth)
+                && GpuAnimationFeature.ResidentOf(item) is not null)
                 item.ActiveRenderStages[Stage.Index] = new ActiveRenderStage("StrideForwardShadingEffect.ZPrepass");
         }
     }
