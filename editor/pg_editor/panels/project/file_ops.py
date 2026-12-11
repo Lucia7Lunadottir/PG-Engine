@@ -57,14 +57,15 @@ class FileOps(QObject):
         return [Path(model.filePath(i)) for i in view.selectionModel().selectedIndexes() if i.column() == 0]
 
     def attach(self, view):
-        """Ctrl+C, Ctrl+X, Ctrl+V и Delete в этом виде файлов. Не QShortcut: у главного окна те же клавиши (Delete — удалить
+        """Ctrl+C, Ctrl+X, Ctrl+V, Delete и Ctrl+A в этом виде файлов. Не QShortcut: у главного окна те же клавиши (Delete — удалить
         объект сцены), и Qt, увидев две одинаковые, не делал ничего (её 10.12: «Delete не работает в "Проекте"»).
         Пока фокус здесь, клавиши забирает панель: ShortcutOverride, как у числовых полей с Ctrl+Z."""
         view.installEventFilter(_Keys(view, (
             (QKeySequence.StandardKey.Copy, lambda: self.copy(self.selected(view))),
             (QKeySequence.StandardKey.Cut, lambda: self.cut(self.selected(view))),
             (QKeySequence.StandardKey.Paste, lambda: self.paste(self.panel.folder_of(view))),
-            (QKeySequence.StandardKey.Delete, lambda: self.delete(self.selected(view)))), self))
+            (QKeySequence.StandardKey.Delete, lambda: self.delete(self.selected(view))),
+            (QKeySequence.StandardKey.SelectAll, view.selectAll)), self))          # все файлы папки, а не объекты сцены
 
     def fill_menu(self, menu, view, folder):
         chosen = self.selected(view)

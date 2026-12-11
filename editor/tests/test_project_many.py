@@ -90,3 +90,19 @@ def test_delete_key_works_although_the_main_menu_has_it_too(project, tmp_path, m
     QTest.keyClick(panel.tiles, Qt.Key.Key_Delete)
     pause(200)
     assert not (tmp_path / "Red.pgmat").exists() and any(p.endswith("Red.pgmat") for p in trash)
+
+
+def test_select_all_takes_files_not_scene_objects(project, tmp_path):   # noqa: F811
+    """Ctrl+A в «Проекте» брал объекты сцены (у главного окна та же клавиша) — теперь все файлы папки, и «Свойства» правят их вместе."""
+    win, panel = project, project.files
+    for name in ("A", "B", "C"):
+        (tmp_path / f"{name}.pgmat").write_text(json.dumps({"Color": "#ffffff"}))
+    panel.enter(tmp_path)
+    _tile(panel, "C.pgmat")
+    many, before = [], dict(win.doc.selection)
+    panel.picked_many.connect(many.append)
+    panel.tiles.setFocus()
+    QTest.keyClick(panel.tiles, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    wait(lambda: many, 3000)
+    assert {p.rsplit("/", 1)[1] for p in many[-1]} >= {"A.pgmat", "B.pgmat", "C.pgmat"}
+    assert win.inspector.section == "materials" and win.doc.selection["scene"] == before["scene"]
