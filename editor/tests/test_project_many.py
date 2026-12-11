@@ -98,7 +98,9 @@ def test_select_all_takes_files_not_scene_objects(project, tmp_path):   # noqa: 
     for name in ("A", "B", "C"):
         (tmp_path / f"{name}.pgmat").write_text(json.dumps({"Color": "#ffffff"}))
     panel.enter(tmp_path)
-    _tile(panel, "C.pgmat")
+    for name in ("A", "B", "C"):                                 # папка дочитана: файлы приходят от системы по одному
+        _tile(panel, f"{name}.pgmat")
+    wait(lambda: panel.model.rowCount(panel.tiles.rootIndex()) >= 3, 3000)
     many, before = [], dict(win.doc.selection)
     panel.picked_many.connect(many.append)
     panel.tiles.setFocus()

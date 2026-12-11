@@ -53,8 +53,11 @@ class FileOps(QObject):
 
     # --- что выделено ----------------------------------------------------------------
     def selected(self, view):
-        model = self.panel.model
-        return [Path(model.filePath(i)) for i in view.selectionModel().selectedIndexes() if i.column() == 0]
+        model, seen = self.panel.model, {}
+        # строки, а не клетки: Ctrl+A выделяет все столбцы модели, а вид отдаёт только видимые (у плиток — ни одного из первого)
+        for i in view.selectionModel().selection().indexes():
+            seen.setdefault(model.filePath(i.siblingAtColumn(0)), None)
+        return [Path(path) for path in seen]
 
     def attach(self, view):
         """Ctrl+C, Ctrl+X, Ctrl+V, Delete и Ctrl+A в этом виде файлов. Не QShortcut: у главного окна те же клавиши (Delete — удалить
@@ -65,7 +68,16 @@ class FileOps(QObject):
             (QKeySequence.StandardKey.Cut, lambda: self.cut(self.selected(view))),
             (QKeySequence.StandardKey.Paste, lambda: self.paste(self.panel.folder_of(view))),
             (QKeySequence.StandardKey.Delete, lambda: self.delete(self.selected(view))),
-            (QKeySequence.StandardKey.SelectAll, view.selectAll)), self))          # все файлы папки, а не объекты сцены
+            (QKeySequence.StandardKey.SelectAll, lambda: self.select_all(view))), self))          # все файлы папки, а не объекты сцены
+
+    def select_all(self, view):
+        """Все строки папки — целиком, со всеми столбцами: выбор переживает пересортировку модели, когда она дочитывает папку."""
+        from PyQt6.QtCore import QItemSelection, QItemSelectionModel
+        model, root = self.panel.model, view.rootIndex()
+        rows = model.rowCount(root)
+        if rows:
+            whole = QItemSelection(model.index(0, 0, root), model.index(rows - 1, model.columnCount(root) - 1, root))
+            view.selectionModel().select(whole, QItemSelectionModel.SelectionFlag.ClearAndSelect | QItemSelectionModel.SelectionFlag.Rows)
 
     def fill_menu(self, menu, view, folder):
         chosen = self.selected(view)
