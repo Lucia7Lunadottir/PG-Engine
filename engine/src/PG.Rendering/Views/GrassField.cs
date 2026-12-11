@@ -38,7 +38,9 @@ public sealed record GrassLook(int Layer, float Density, float Height, float Wid
 /// <summary>Трава на одной земле. В памяти её нет: каждый кадр видеокарта растит пучки вокруг камеры заново, всегда на тех же местах.</summary>
 public sealed class GrassField : IndirectPart, IDisposable
 {
-    private const int MostCells = 1024, GroupSize = 8, MostTufts = 1 << 17, Blades = 5;
+    // Пучков на кадр: полмиллиона (16 МБ). Было 131 тысяча — у широкого кадра на густую траву (её: Density 30, Distance 100, бег — FOV
+    // шире) не хватало, а раскладываются пучки от дальнего угла поля: пропадала трава у самой камеры (её 11.12).
+    private const int MostCells = 1024, GroupSize = 8, MostTufts = 1 << 19, Blades = 5;
 
     private sealed class Seen(GraphicsDevice device)
     {

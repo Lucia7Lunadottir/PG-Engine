@@ -462,3 +462,24 @@ def test_switched_off_folder_hides_its_children(real):           # noqa: F811
     assert not is_red(shoot(real, camera, w=400, h=300), centre)
     real.doc.patch("x", "scene", "f", ["active"], True)
     assert is_red(shoot(real, camera, w=400, h=300), centre)
+
+
+@built
+def test_wide_view_of_dense_grass_loses_no_side(real):
+    """Её 11.12: «далеко уйдёшь, побежишь, смотришь в сторону центра — трава исчезает». Пучков в кадре было не больше 131 тысячи,
+    а раскладывались они от угла поля: широкий кадр на густую траву терял одну сторону целиком. Трава есть и у самой камеры, по всей ширине."""
+    from PyQt6.QtGui import QVector3D
+    real.doc.reset(scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("terrain", [0] * 3, [0] * 3, [1] * 3)))
+    real.doc.patch("x", "scene", "1", ["components", "Terrain", "Size"], 1000.0)
+    red = {"Layer": 0, "Density": 30.9, "Height": 1.4, "Width": .3, "Distance": 100, "Wind": 0, "BottomColor": "#ff0000", "TopColor": "#ff0000"}
+    real.doc.patch("x", "scene", "1", ["components", "Grass"], red)
+    camera = OrbitCamera()
+    camera.target, camera.yaw, camera.pitch, camera.distance = QVector3D(0, 1.2, 0), 0.0, 4.0, 2.0      # смотрит вдоль поля, низко
+    image = shoot(real, camera, 4, w=900, h=300)                    # кадр шире, чем у бегущей камеры
+
+    def grass(xs, ys):
+        return sum((c := QColor(image.pixel(x, y))).red() > 60 and c.red() > 2 * max(c.green(), c.blue()) for x in xs for y in ys)
+    near = range(200, 300, 3)                                        # у самой камеры: пропадала именно она
+    left, right = grass(range(0, 300, 3), near), grass(range(600, 900, 3), near)
+    assert left > 2000 and right > 2000, (left, right)
+
