@@ -4,7 +4,7 @@
 """
 import re
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QKeySequence, QValidator
 from PyQt6.QtWidgets import QDoubleSpinBox, QLabel, QSpinBox
 
@@ -26,6 +26,20 @@ class _Number:
         self.setButtonSymbols(self.ButtonSymbols.NoButtons)
         self.setMinimumWidth(46)
         self.setRange(low, high)
+        self.mixed = False
+        self.editingFinished.connect(self._finished)
+
+    def show_mixed(self):
+        """У выделенных разные числа: «—». Введённое число тогда применяется ко всем, даже если оно совпало с показанным
+        (её 11.12: вторая кнопка не приняла Hover Scale — у первой уже было такое число, и поле молчало)."""
+        self.mixed = True
+        self.lineEdit().setText("—")
+
+    def _finished(self):
+        text = self.lineEdit().text().strip()
+        if self.mixed and NUMBER.fullmatch(text):
+            self.mixed = False
+            self.forced.emit(self.valueFromText(text))
 
     def validate(self, text, pos):
         """Печатать можно любое число: за пределом оно станет ближайшим возможным. Сам Qt такие цифры просто не пускает: вместо 500 выходило 50."""
@@ -63,6 +77,7 @@ class _Number:
 
 class FloatBox(_Number, QDoubleSpinBox):
     kind = float
+    forced = pyqtSignal(float)          # число ввели в поле «—»: применить ко всем выделенным
 
     def __init__(self, low, high):
         super().__init__()
@@ -78,6 +93,7 @@ class FloatBox(_Number, QDoubleSpinBox):
 
 class IntBox(_Number, QSpinBox):
     kind = round
+    forced = pyqtSignal(int)
 
     def __init__(self, low, high):
         super().__init__()

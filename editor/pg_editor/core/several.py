@@ -13,6 +13,21 @@ def is_vector(value):
     return isinstance(value, list) and bool(value) and all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in value)
 
 
+class Forced(list):
+    """Вектор, у которого ось axis ввели в поле «—»: она меняется у всех, даже если число совпало с показанным."""
+
+    def __init__(self, values, axis):
+        super().__init__(values)
+        self.axis = axis
+
+
 def only_changed(old, new, own):
     """Изменили X у одного — у остальных тоже меняется только X, а Y и Z остаются своими."""
-    return [n if n != o else mine for o, n, mine in zip(old, new, own)]
+    forced = getattr(new, "axis", None)
+    return [n if n != o or k == forced else mine for k, (o, n, mine) in enumerate(zip(old, new, own))]
+
+
+def plain(value):
+    """Forced — для правки; в документ ложится обычный список."""
+    return list(value) if isinstance(value, Forced) else value
+

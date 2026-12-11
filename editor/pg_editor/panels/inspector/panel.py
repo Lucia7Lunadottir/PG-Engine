@@ -89,6 +89,8 @@ class InspectorPanel(QScrollArea):
             self._build(items, groups, header)
         for card in self.cards:
             card.show_values(items[-1])
+            if len(items) > 1 and hasattr(card, "show_mixed"):
+                card.show_mixed(items)
         if self.materials:
             self.materials.show_item(items[-1])
         if header:
@@ -249,7 +251,7 @@ class InspectorPanel(QScrollArea):
         old, changes = several.at(records[ids[-1]], path), {}
         for i in ids:
             own = several.at(records[i], path)
-            changes[i] = replaced(records[i], path, several.only_changed(old, value, own) if several.is_vector(own) and several.is_vector(old) and len(own) == len(old) == len(value) else value)
+            changes[i] = replaced(records[i], path, several.only_changed(old, value, own) if several.is_vector(own) and several.is_vector(old) and len(own) == len(old) == len(value) else several.plain(value))
         single = isinstance(value, list) and all(isinstance(v, dict) for v in value)       # список событий: каждая правка — своя отмена
         self.doc.edit(f"change {path[-1]}", self.section, changes, None if single else self.merge_key((tuple(ids), path)))
 

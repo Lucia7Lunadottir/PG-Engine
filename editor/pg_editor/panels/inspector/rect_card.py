@@ -1,7 +1,7 @@
 """RectTransform в «Свойствах»: якоря картинкой и четыре числа. Что они значат, зависит от якорей."""
 from PyQt6.QtWidgets import QFormLayout, QGridLayout, QHBoxLayout, QWidget
 
-from ...core import rects
+from ...core import rects, several
 from ...widgets.anchor_button import AnchorButton
 from ...widgets.number_box import DragLabel, FloatBox
 from .component_card import ComponentCard
@@ -27,6 +27,7 @@ class RectCard(ComponentCard):
             box = FloatBox(-FAR, FAR)
             label = DragLabel("", box)
             box.valueChanged.connect(lambda v, n=n: self._number(n, v))
+            box.forced.connect(lambda v, n=n: self._number(n, v))
             self.boxes.append(box)
             self.names.append(label)
             grid.addWidget(label, n // 2 * 2, n % 2)
@@ -47,6 +48,14 @@ class RectCard(ComponentCard):
             self.boxes[n].blockSignals(True)
             self.boxes[n].setValue(value)
             self.boxes[n].blockSignals(False)
+            self.boxes[n].mixed = False
+
+    def show_mixed(self, items):
+        super().show_mixed(items)
+        fours = [[v for _n, v in self._four({**self.values, **item["components"].get(rects.RECT, {})})] for item in items]
+        for n, box in enumerate(self.boxes):
+            if any(f[n] != fours[-1][n] for f in fours):
+                box.show_mixed()
 
     @staticmethod
     def _stretched(r):
@@ -65,7 +74,11 @@ class RectCard(ComponentCard):
         r, stretched = self.values, self._stretched(self.values)
         position, size, axis = list(r["Position"]), list(r["Size"]), n % 2
         if not stretched[axis]:
-            (position if n < 2 else size)[axis] = value
+            # одна ось одного поля: у других выделенных остальное своё (её 11.12: правка двух кнопок давала обеим одно место и размер)
+            name, vector = ("Position", position) if n < 2 else ("Size", size)
+            vector[axis] = value
+            self.edited.emit((*self.group.path, name), several.Forced(vector, axis))
+            return
         else:
             low, high = self._margins(r, axis)
             if axis == 0:

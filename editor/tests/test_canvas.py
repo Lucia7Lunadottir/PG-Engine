@@ -605,3 +605,33 @@ def test_canvas_first_selected_button(page, tmp_path):
     wait(lambda: spot(900, 400).green() < 80, 10000)             # первой выбрана средняя — FirstSelected, а не верхняя
     assert spot(900, 100).green() > 200 and not errors(win), errors(win)
 
+
+def test_same_number_typed_for_two_buttons_reaches_both(page):
+    """Её 11.12: две кнопки, Hover Scale — у первой уже было 1.1, ввела 1.1, вторая не приняла. Разное у выделенных — «—»,
+    и введённое число ложится на всех, даже совпавшее с показанным; у векторов — по своей оси."""
+    from PyQt6.QtTest import QTest
+    win, doc = page.window(), page.doc
+    a, b = put(page, "ui_button", 100, 100), put(page, "ui_button", 400, 100)
+    doc.patch("x", "scene", a, ["components", "Button", "HoverScale"], 1.1)
+    doc.select("scene", [b, a])                                  # показывается последний — у него уже 1.1
+    card = next(c for c in win.inspector.cards if c.group.title == "Button")
+    box = next(e for _p, e in card.editors if e.field.name == "HoverScale").box
+    assert box.lineEdit().text() == "—"
+    box.setFocus()
+    box.lineEdit().selectAll()
+    QTest.keyClicks(box.lineEdit(), "1.1")
+    QTest.keyClick(box.lineEdit(), Qt.Key.Key_Return)
+    assert [doc.data["scene"][i]["components"]["Button"]["HoverScale"] for i in (a, b)] == [1.1, 1.1]
+    doc.patch("x", "scene", b, ["components", "RectTransform", "Size"], [300.0, 60.0])
+    rect = next(c for c in win.inspector.cards if c.group.title == "RectTransform")
+    pos_x, pos_y, width = rect.boxes[0], rect.boxes[1], rect.boxes[2]
+    assert pos_x.lineEdit().text() == "—" and pos_y.lineEdit().text() != "—" and width.lineEdit().text() == "—"
+    pos_x.setFocus()
+    pos_x.lineEdit().selectAll()
+    shown = doc.data["scene"][a]["components"]["RectTransform"]["Position"][0]
+    QTest.keyClicks(pos_x.lineEdit(), str(int(shown)))
+    QTest.keyClick(pos_x.lineEdit(), Qt.Key.Key_Return)
+    rects = [doc.data["scene"][i]["components"]["RectTransform"] for i in (a, b)]
+    assert {r["Position"][0] for r in rects} == {int(shown)}                  # Pos X — у обеих
+    assert [r["Size"] for r in rects] == [[200.0, 100.0], [300.0, 60.0]]      # размеры — свои, как были
+

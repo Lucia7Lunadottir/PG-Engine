@@ -200,6 +200,19 @@ class ComponentCard(QFrame):
             editor.set_value(values[editor.field.name])
         self._show_rows()
 
+    def show_mixed(self, items):
+        """Выделено несколько: поля, где у них разное, показывают «—»."""
+        for _path, editor in self.editors:
+            if not hasattr(editor, "show_mixed"):          # картинки, ссылки: показывают последнего, как прежде
+                continue
+            values = []
+            for item in items:
+                value = item
+                for key in (*self.group.path, editor.field.name):
+                    value = value.get(key) if isinstance(value, dict) else None
+                values.append(editor.field.default if value is None else value)
+            editor.show_mixed(values)
+
     def _show_rows(self):
         """Какие строки видно: режим компонента и свёрнутые разделы."""
         hidden = {row for header in self.headers if header.folded for row in header.rows}

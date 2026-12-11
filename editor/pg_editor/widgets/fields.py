@@ -5,7 +5,7 @@
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QWidget
 
-from ..core import kelvin, schema
+from ..core import kelvin, schema, several
 from .bone_fields import BoneEditor, BonesEditor
 from .color import ColorButton
 from .event_field import EventEditor
@@ -45,6 +45,9 @@ class FieldEditor(QWidget):
     def set_value(self, value):
         raise NotImplementedError
 
+    def show_mixed(self, values):
+        """Выделено несколько, и у них разное: values — значение каждого. Числа и векторы показывают «—» (FloatEditor, Vec3Editor)."""
+
     def label(self):
         """Подпись поля слева."""
         return QLabel(schema.label(self.field.name))
@@ -56,6 +59,7 @@ class FloatEditor(FieldEditor):
     def build(self):
         self.box = self.box_type(self.field.min, self.field.max)
         self.box.valueChanged.connect(self._changed)
+        self.box.forced.connect(self._changed)
         self.slider = SafeSlider(Qt.Orientation.Horizontal) if self.field.slider or (self.field.min, self.field.max) == (0, 1) else None
         if self.slider:
             self.slider.setRange(0, SLIDER_STEPS)
@@ -99,7 +103,12 @@ class FloatEditor(FieldEditor):
         self.box.blockSignals(True)
         self.box.setValue(value)
         self.box.blockSignals(False)
+        self.box.mixed = False
         self._place_slider(value)
+
+    def show_mixed(self, values):
+        if any(v != values[-1] for v in values):
+            self.box.show_mixed()
 
 
 class IntEditor(FloatEditor):
@@ -117,16 +126,17 @@ class Vec3Editor(FieldEditor):
             box.setMinimumWidth(38)
             box.setProperty("axis", axis)
             box.valueChanged.connect(lambda v, n=i: self._edit(n, v))
+            box.forced.connect(lambda v, n=i: self._edit(n, v, forced=True))
             label = DragLabel(axis, box)
             label.setObjectName("axis")
             self.row.addWidget(label)
             self.row.addWidget(box, 1)
             self.boxes.append(box)
 
-    def _edit(self, index, number):
+    def _edit(self, index, number, forced=False):
         # остальные оси берём из данных: поле показывает их округлёнными
         self.value[index] = number
-        self.edited.emit(list(self.value))
+        self.edited.emit(several.Forced(self.value, index) if forced else list(self.value))
 
     def set_value(self, value):
         self.value = list(value)
@@ -134,6 +144,12 @@ class Vec3Editor(FieldEditor):
             box.blockSignals(True)
             box.setValue(number)
             box.blockSignals(False)
+            box.mixed = False
+
+    def show_mixed(self, values):
+        for axis, box in enumerate(self.boxes):         # «—» только у той оси, что разная
+            if any(len(v) > axis and v[axis] != values[-1][axis] for v in values if isinstance(v, list)):
+                box.show_mixed()
 
 
 class Vec2Editor(Vec3Editor):
