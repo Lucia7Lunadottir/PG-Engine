@@ -244,3 +244,29 @@ def test_names_with_spaces_are_the_same_in_every_place():
     code = LogicCompiler(graph, "T").code()
     assert "public float TargetDistance = 2f;" in code and "< TargetDistance)" in code and "TargetDistance = 3f;" in code
     assert "Target Distance" not in code.replace("// Собрано", "") and 'Scenes.Load("Level 2")' in code
+
+
+def test_her_interface_try(tmp_path):
+    """Её 12.12: «реализовать интерфейс и вызвать лог при проверке у другого объекта — не сработало». Две причины:
+    два графа InterfaceLogic (в корне и в Logic/) писали один C#, пустой затирал полный; у Branch не было провода Do."""
+    from pg_editor.core import logic_files, logic_interfaces
+    logic_interfaces.save(tmp_path / "Logic/IInteractable.pginterface", [{"Name": "Interact", "Takes": "none"}])
+    full = {"i": node("Implements", Interface="IInteractable"), "m": node("Method", Name="Interact"), "l": node("Log", Text="Привет"),
+            "1": wire("m", "Do", "l", "Do")}
+    empty = {"i": node("Implements", Interface="IInteractable")}
+    for key, nodes in (("Logic/InterfaceLogic.pglogic", full), ("InterfaceLogic.pglogic", empty)):
+        logic_files.save(tmp_path / key, nodes)
+    path, problems = logic_files.compile_to(tmp_path, "Logic/InterfaceLogic.pglogic", full)
+    assert any("InterfaceLogic.pglogic" in p and "переименуй" in p for p in problems) and not path.exists()
+    (tmp_path / "InterfaceLogic.pglogic").rename(tmp_path / "Other.pglogic")             # переименовала — пишется
+    path, problems = logic_files.compile_to(tmp_path, "Logic/InterfaceLogic.pglogic", full)
+    assert not problems and 'Debug.Log(("Привет").ToString());' in path.read_text()
+    test = {"t": node("OnTriggerEnter"), "d": node("DoesImplementInterface", Interface="IInteractable"), "b": node("Branch"),
+            "l": node("Log", Text="Привет!"), "1": wire("t", "Other", "d", "Target"), "2": wire("d", "Result", "b", "If"),
+            "3": wire("b", "True", "l", "Do")}
+    c = LogicCompiler(test, "InterfaceTest")
+    assert "Debug.Log" not in c.code() and any(p.startswith("Branch: к входу Do") for p in c.problems)
+    test["4"] = wire("t", "Do", "b", "Do")                                                 # белый провод — и всё есть
+    c = LogicCompiler(test, "InterfaceTest")
+    code = c.code()
+    assert not c.problems and 'if (contact.Other.Implements("IInteractable"))' in code and "Debug.Log" in code

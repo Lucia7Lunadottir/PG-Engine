@@ -40,6 +40,13 @@ def code_path(project, key):
     return Path(project) / FOLDER / f"{LogicCompiler({}, Path(key).stem).name}.cs"
 
 
+def namesakes(project, key):
+    """Другие графы проекта, которые собрались бы в тот же компонент (то же имя в другой папке)."""
+    mine = code_path(project, key)
+    return sorted(p.relative_to(project).as_posix() for p in Path(project).rglob(f"*{SUFFIX}")
+                  if p.relative_to(project).as_posix() != Path(key).as_posix() and code_path(project, p.relative_to(project).as_posix()) == mine)
+
+
 def compile_to(project, key, nodes):
     """Собрать граф в C# рядом со скриптами. Возвращает (путь, что не так)."""
     logic_interfaces.compile_all(project)
@@ -47,8 +54,12 @@ def compile_to(project, key, nodes):
     compiler = LogicCompiler(nodes, Path(key).stem, logic_interfaces.all_in(project))
     logic_ports.remember(compiler.name, nodes)
     path = code_path(project, key)
-    path.parent.mkdir(parents=True, exist_ok=True)
     text = compiler.code(key)
+    if twins := namesakes(project, key):
+        # два графа — один компонент: файл одного затирал бы файл другого (её 12.12: пустой InterfaceLogic в корне
+        # стёр полный из Logic/, и Interact стал пустым). Ничего не пишем, пока у них одинаковые имена.
+        return path, [*compiler.problems, f"то же имя у {', '.join(twins)}: компонент один, графов два — переименуй один, C# не записан"]
+    path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists() or path.read_text(encoding="utf-8") != text:
         path.write_text(text, encoding="utf-8")
     return path, compiler.problems

@@ -267,4 +267,14 @@ class LogicCompiler:
         return self.graph.problems
 
     def code(self, source=""):
-        return self.writer.code(source)
+        text = self.writer.code(source)
+        self._unwired()
+        return text
+
+    def _unwired(self):
+        """Действие без белого провода в Do не выполнится никогда (её 12.12: Branch → Log не срабатывал, потому что
+        от OnTriggerEnter к Branch не было провода, а сборка молчала)."""
+        g = self.graph
+        for node in g.nodes:
+            if g.ports(node)[0].get("Do") == "flow" and not g.into(node, "Do"):
+                g.problems.append(f"{g.kind(node)}: к входу Do не подходит белый провод — узел не сработает")
