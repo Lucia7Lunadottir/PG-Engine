@@ -425,3 +425,40 @@ def test_code_shader_glow_lights_the_room(real, tmp_path):        # noqa: F811
         real.doc.patch("x", "scene", "o", ["components", "MeshRenderer", "Material"], "Code.pgmat")
         seen[red] = sum(wall(i) for i in list(film(real, camera, 200))[-10:]) / 10
     assert seen[1] > 100 and seen[0] < 10, seen
+
+
+@built
+@pytest.mark.parametrize("behind", [True, False])
+def test_glow_does_not_leak_through_a_wall(real, tmp_path, behind):       # noqa: F811
+    """Аудит 12.12 (ROADMAP: «видимость по Чебышёву — от протекания сквозь стены»): светящийся ящик с RigidBody за стеной —
+    лицевая сторона стены такая же, как без ящика; перед стеной (контроль) — краснеет, иначе замер слепой."""
+    (tmp_path / "Hot.pgmat").write_text(json.dumps({"Color": "#ff0000", "Emission": "#ff0000", "EmissionPower": 6}))
+    real.open_project(str(tmp_path))
+    camera = OrbitCamera()
+    camera.target, camera.distance, camera.yaw, camera.pitch = QVector3D(0, 2, -1.75), 6.0, 0.0, 5.0
+
+    def redness(with_crate):
+        parts = {n: presets.make(real.doc, p) for n, p in (("floor", "cube"), ("wall", "cube"), ("crate", "cube"), ("sun", "light"), ("sky", "sky"), ("p", "light_probes"))}
+        for name, color, place, size in (("floor", "#ffffff", [0, -.5, 0], [14, 1, 14]), ("wall", "#ffffff", [0, 2, -2], [8, 5, .5]),
+                                         ("crate", "#ff0000", [2.5, 1, -3 if behind else -1], [1.5, 2, 1.5])):     # в полуметре от стены
+            parts[name]["components"]["MeshRenderer"]["Color"] = color
+            parts[name]["components"]["Transform"].update(Position=place, Scale=size)
+        parts["crate"]["components"]["MeshRenderer"]["Material"] = "Hot.pgmat"
+        parts["crate"]["components"]["RigidBody"] = {}
+        parts["sky"]["components"]["Sky"]["Intensity"] = .3
+        parts["p"]["components"]["LightProbes"].update(Mode="Realtime", Step=.5, Size=[16, 8, 16])
+        del parts["sun"]                                   # без солнца: стена не белая, отсвет виден
+        if not with_crate:
+            del parts["crate"]
+        real.doc.reset({"scene": parts})
+        for _ in range(60):
+            pause(30)
+            image = shoot(real, camera, 1, w=640, h=400)
+        found = [image.pixelColor(x, y) for x in range(300, 420, 10) for y in range(100, 200, 10)]    # стена слева от ящика и выше
+        return sum(c.red() / max(1, c.green()) for c in found) / len(found)
+    near, empty = redness(True), redness(False)
+    print("LEAK", behind, round(near, 3), round(empty, 3))
+    if behind:
+        assert near < empty * 1.03, (near, empty)            # за стеной — не просачивается
+    else:
+        assert near > empty * 1.05, (near, empty)            # перед стеной — краснеет: замер не слепой
