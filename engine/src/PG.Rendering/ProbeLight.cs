@@ -98,7 +98,7 @@ public sealed class ProbeLight(GraphicsDevice device)
 
     /// <summary>
     /// Точки слоя layer, посчитанные процессором (свет по кластерам): по RowsPerProbe строк на точку, в порядке памяти слоя.
-    /// plan — для каких слоёв считали: слои с тех пор переехали — строки уже не к месту, их не пишем.
+    /// plan — для каких слоёв считали: решётка с тех пор другая — строки уже не к месту, их не пишем.
     /// </summary>
     public void Write(Cascade[] plan, int layer, Vector4[] rows, Vector4[]? sightRows = null) => written.Enqueue((plan, layer, rows, sightRows));
 
@@ -107,7 +107,9 @@ public sealed class ProbeLight(GraphicsDevice device)
     {
         while (written.TryDequeue(out var job))
         {
-            if (!job.Plan.SequenceEqual(layers) || job.Layer >= layers.Length) continue;
+            // слои сдвинулись, но решётка та же — строки годятся: у каждой своя клетка, чужую шейдер не возьмёт. Выбрасывали — и в
+            // полёте свет не доходил никогда, а считался без конца (12.12)
+            if (job.Layer >= layers.Length || job.Layer >= job.Plan.Length || !job.Plan[job.Layer].SameLattice(layers[job.Layer])) continue;
             var into = Buffer;          // ещё нет — заводим сейчас: иначе первый свет пропал бы
             into.SetData(commands, (ReadOnlySpan<Vector4>)job.Rows, RowOf(job.Layer) * System.Runtime.CompilerServices.Unsafe.SizeOf<Vector4>());
             commands.ResourceBarrierTransition(into, BarrierLayout.ShaderResource);

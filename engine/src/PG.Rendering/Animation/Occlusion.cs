@@ -77,7 +77,7 @@ public sealed class Occlusion
 }
 
 /// <summary>Постобработка Stride, которая по пути отдаёт глубину кадра.</summary>
-public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion occlusion, ScreenCopy screen, GizmoLayer gizmos) : IPostProcessingEffects
+public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion occlusion, ScreenCopy screen, GizmoLayer gizmos, Views.FogRays fog) : IPostProcessingEffects
 {
     public PostProcessingEffects Inner => inner;
     public Guid Id { get => inner.Id; set => inner.Id = value; }
@@ -97,12 +97,14 @@ public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion o
     {
         inner.Collect(context);
         gizmos.Collect(context);
+        fog.Collect(context);
     }
 
     public void Draw(RenderDrawContext context, RenderOutputValidator output, Span<Texture> inputs, Texture depth, Texture target)
     {
         occlusion.Keep(context, depth);
         screen.Keep(context, depth);
+        fog.Draw(context, inputs[0], depth);
         inner.Draw(context, output, inputs, depth, target);
         gizmos.Draw(context, target);
     }

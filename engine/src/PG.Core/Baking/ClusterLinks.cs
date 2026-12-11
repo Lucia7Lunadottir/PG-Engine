@@ -56,14 +56,17 @@ public sealed class ClusterLinks
         return new ClusterLinks(rows, open, inside);
     }
 
+    [ThreadStatic] private static Dictionary<int, Vector4>? draft;         // точек — десятки тысяч, и камера едет: без мусора
+
     /// <summary>Свет в точках сетки: лучи во все стороны, вес — доли L1.</summary>
-    public static ClusterLinks ForPoints(ClusterScene s, IReadOnlyList<Vector3> points, int rays, CancellationToken stop = default)
+    public static ClusterLinks ForPoints(ClusterScene s, IReadOnlyList<Vector3> points, int rays, CancellationToken stop = default, int threads = -1)
     {
         var rows = new List<(int, Vector4)>[points.Count];
         var (open, inside, free) = (new float[points.Count], new bool[points.Count], new (Vector3, Vector3)[points.Count]);
-        Parallel.For(0, points.Count, new ParallelOptions { CancellationToken = stop }, i =>
+        Parallel.For(0, points.Count, new ParallelOptions { CancellationToken = stop, MaxDegreeOfParallelism = threads }, i =>
         {
-            var found = new Dictionary<int, Vector4>();
+            var found = draft ??= [];
+            found.Clear();
             Cast(s, points[i], null, rays, i, found, ref open[i], out int backs);
             inside[i] = backs > rays / 4;
             rows[i] = Squeeze(s, found, 1);

@@ -27,7 +27,7 @@ public sealed class SceneDrawing
     private readonly GizmoLayer gizmos;
     private readonly Mirrors mirrors;
     private readonly FogView fog;
-    private readonly FogDome dome;
+    private readonly FogRays rays;
     private readonly Upscaler upscaler;
     private readonly ParticleLamps sparks;
     private readonly bool inGame;
@@ -48,7 +48,7 @@ public sealed class SceneDrawing
         Particles = new ParticleView(device, scene, assets, primitives);
         Effects = new VfxView(device, scene, assets, primitives, lands);
         fog = new FogView(probes);
-        dome = new FogDome(device, scene, primitives);
+        rays = new FogRays(device, scene, primitives);
         View = new SceneView(scene,
         [
             new MeshView(primitives, assets, lods, Batches),
@@ -75,8 +75,9 @@ public sealed class SceneDrawing
         gizmos = new GizmoLayer(device);
         gizmos.AddTo(Compositor);
         prepass.AddTo(Compositor);
+        rays.AddTo(Compositor);
         var forward = (ForwardRenderer)Compositor.SingleView;
-        var effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos);
+        var effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos, rays);
         forward.PostEffects = effects;
         foreach (var feature in Compositor.RenderFeatures.OfType<IndirectMeshFeature>()) feature.Screen = assets.Materials.Screen;
         shadows = Calm(Compositor);
@@ -114,7 +115,7 @@ public sealed class SceneDrawing
         sparks.Update();
         Light.Follow(alive, eye.ToNumerics());
         fog.Light(Light.Around);
-        dome.Update(eye, camera.FarClipPlane, fog.HasRays);
+        rays.Update(eye, camera.FarClipPlane, fog.HasRays);
         lands.Update(eye, camera.VerticalFieldOfView, picture.Height);
         faces.Update();
         shadows.Every = alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие

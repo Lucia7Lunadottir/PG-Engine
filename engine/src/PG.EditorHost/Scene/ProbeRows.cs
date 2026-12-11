@@ -18,11 +18,11 @@ public sealed class ProbeRows
 
     public void Clear() => known.Clear();
 
-    /// <summary>Клетки слоёв, которых ещё нет, — ближние к камере первыми, порциями по portion.</summary>
-    public IEnumerable<List<Cell>> Missing(Cascade[] plan, Vector3 eye, int portion)
+    /// <summary>Клетки слоёв, которых ещё нет, — ближние к камере первыми, порциями по portion; слои мельче from — пропустить.</summary>
+    public IEnumerable<List<Cell>> Missing(Cascade[] plan, Vector3 eye, int portion, int from = 0)
     {
         var all = new List<Cell>();
-        for (int layer = 0; layer < plan.Length; layer++)
+        for (int layer = from; layer < plan.Length; layer++)
         {
             var c = plan[layer];
             for (int z = 0; z < c.Z; z++)
@@ -56,9 +56,10 @@ public sealed class ProbeRows
     {
         var rows = new Vector4[c.Count * ProbeLight.RowsPerProbe];
         var seen = sight = new Vector4[c.Count * ProbeLight.SightPerProbe];
-        var found = new (Probe Light, bool Inside, Vector3 Plus, Vector3 Minus)?[c.Count];
-        Parallel.For(0, c.Count, slot =>
+        var (found, spare) = Drafts(layer, c.Count);
+        Parallel.For(0, c.Count, Threads, slot =>
         {
+            found[slot] = null;
             var (cx, cy, cz) = CellOf(c, slot);
             if (!known.TryGetValue((layer, cx, cy, cz), out var at)) return;
             var free = at.Batch.Free.Length > at.Row ? at.Batch.Free[at.Row] : (new Vector3(1e3f), new Vector3(1e3f));
@@ -69,15 +70,42 @@ public sealed class ProbeRows
         });
         for (int pass = 0; pass < Denoise.Passes; pass++)          // шумоподавитель: два прохода — пятна у прожектора уходят (её 10.12)
         {
-            var now = found;
-            var next = new (Probe Light, bool Inside, Vector3 Plus, Vector3 Minus)?[c.Count];
-            Parallel.For(0, c.Count, slot => next[slot] = now[slot] is { } me ? me with { Light = me.Inside ? me.Light : Smooth(c, now, slot, me.Light, me.Plus, me.Minus, Denoise.Self) } : null);
-            found = next;
+            var (now, next) = (found, spare);
+            Parallel.For(0, c.Count, Threads, slot => next[slot] = now[slot] is { } me ? me with { Light = me.Inside ? me.Light : Smooth(c, now, slot, me.Light, me.Plus, me.Minus, Denoise.Self) } : null);
+            (found, spare) = (next, now);
         }
         for (int slot = 0; slot < c.Count; slot++)
             if (found[slot] is { } p) (rows[slot * 4], rows[slot * 4 + 1], rows[slot * 4 + 2]) = (p.Light.R, p.Light.G, p.Light.B);
         return rows;
     }
+
+    /// <summary>Половина мощности — игре: свет может подождать, кадр — нет.</summary>
+    internal static readonly ParallelOptions Threads = new() { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 4) };
+
+    private readonly Dictionary<int, ((Probe, bool, Vector3, Vector3)?[], (Probe, bool, Vector3, Vector3)?[])> drafts = [];
+
+    /// <summary>Черновики слоя: одни и те же, иначе в полёте — десятки мегабайт мусора на каждый пересчёт. Пересчёт всегда один.</summary>
+    private ((Probe Light, bool Inside, Vector3 Plus, Vector3 Minus)?[], (Probe Light, bool Inside, Vector3 Plus, Vector3 Minus)?[]) Drafts(int layer, int count)
+    {
+        if (!drafts.TryGetValue(layer, out var made) || made.Item1.Length != count)
+            drafts[layer] = made = (new (Probe, bool, Vector3, Vector3)?[count], new (Probe, bool, Vector3, Vector3)?[count]);
+        return made;
+    }
+
+    private const int Remember = 4;         // во сколько раз больше клеток, чем в слоях, помним: вернулась камера — свет уже готов
+
+    /// <summary>Забыть клетки, от которых камера далеко улетела: иначе память растёт, пока летишь.</summary>
+    public void Forget(Cascade[] plan)
+    {
+        if (known.Count <= plan.Sum(c => c.Count) * Remember) return;
+        foreach (var (layer, x, y, z) in known.Keys)
+        {
+            if (layer < plan.Length && Near(x, plan[layer].FirstX, plan[layer].X) && Near(y, plan[layer].FirstY, plan[layer].Y) && Near(z, plan[layer].FirstZ, plan[layer].Z)) continue;
+            known.TryRemove((layer, x, y, z), out _);
+        }
+    }
+
+    private static bool Near(int at, int first, int count) => at >= first - count / 4 && at < first + count + count / 4;
 
     /// <summary>Шумоподавитель (её вопрос 10.12: «почему у ряби нет размытия?») — общий с запеканием: <see cref="ProbeDenoise"/>.</summary>
     private static Probe Smooth(Cascade c, (Probe Light, bool Inside, Vector3 Plus, Vector3 Minus)?[] found, int slot, Probe mine, Vector3 plus, Vector3 minus, float self)

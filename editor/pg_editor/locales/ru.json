@@ -837,6 +837,7 @@
  "profiler.gpu_grass": "трава",
  "profiler.gpu_particles": "частицы",
  "profiler.gpu_vfx": "VFX",
+ "profiler.gpu_fog": "лучи в тумане",
  "profiler.gpu_depth": "проход глубины",
  "profiler.gpu_occlusion": "что за стенами",
  "profiler.gpu_culling": "отбор видимого",

@@ -1,0 +1,76 @@
+// Лучи (God Rays), как Volumetric Fog: идём от глаза до видимой точки несколькими шагами и спрашиваем у каждого света,
+// сколько его доходит до этого места тумана с учётом тени. Где тень от стены или листвы — туман тёмный, между ними — полоса света.
+// Один раз на экран (FogRays.cs): раньше это считал каждый материал, и в лесу — каждый лист под другим листом (12.12: +22 мс).
+// Подмешивается поверх обычного материала купола: от него — источники света и тени.
+namespace Stride.Rendering.Materials
+{
+    shader PgFogRays : MaterialSurfacePixelStageCompositor, Texturing
+    {
+        rgroup PerMaterial
+        {
+            stage Texture2D PgFogDepth;         // глубина этого кадра
+        }
+
+        stage override float4 Shading()
+        {
+            float4 plain = base.Shading();      // готовит потоки материала, без которых свету не посчитать тень
+            float density = PgProbes[1].V.w;
+            if (density <= 0) return float4(0, 0, 0, 0);
+            float4 clip = mul(float4(streams.PositionWS.xyz, 1), ViewProjection);
+            float2 uv = clip.xy / clip.w * float2(0.5f, -0.5f) + 0.5f;
+            float depth = PgFogDepth.SampleLevel(PointSampler, saturate(uv), 0.0f).x;
+            float far = Projection[3][2] / (depth + Projection[2][2]);          // метров до видимой точки вдоль взгляда
+            float3 target = Eye.xyz + (streams.PositionWS.xyz - Eye.xyz) * (far / clip.w);
+            return float4(PgRays(target, density), plain.a * 0);
+        }
+
+        // Хеньи — Гринстейн: g > 0 — туман светится сильнее, когда смотришь в сторону света (лучи сквозь листву против солнца)
+        float PgPhase(float cosine, float g)
+        {
+            float g2 = g * g;
+            return (1 - g2) / (12.566f * pow(max(1 + g2 - 2 * g * cosine, 0.0001f), 1.5f));
+        }
+
+        float3 PgRays(float3 target, float density)
+        {
+            float4 volume = PgProbes[5].V;                  // сила, вытянутость, до скольких метров, сколько шагов (ProbeLight.VolumeRow)
+            int steps = (int)(volume.w + 0.5f);
+            if (steps <= 0 || volume.x <= 0) return float3(0, 0, 0);
+            float3 ray = target - Eye.xyz;
+            float length = max(sqrt(dot(ray, ray)), 0.001f);
+            float3 direction = ray / length;
+            float reach = min(length, volume.z);
+            float step = reach / steps;
+            // сдвиг шагов от точки к точке экрана: вместо полос от шагов — мелкое зерно, которое глаз сглаживает
+            float2 pixel = streams.ShadingPosition.xy;
+            float jitter = frac(52.9829189f * frac(dot(pixel, float2(0.06711056f, 0.00583715f))));
+            float4 saved = streams.PositionWS;
+            float savedDepth = streams.DepthVS;
+            float3 sum = 0;
+            for (int s = 0; s < steps; s++)
+            {
+                float t = (s + jitter) * step;
+                float3 at = Eye.xyz + direction * t;
+                streams.PositionWS = float4(at, 1);
+                streams.DepthVS = mul(float4(at, 1), ViewProjection).w;   // по ней тень выбирает каскад
+                float3 light = 0;
+                foreach (var lightGroup in directLightGroups)
+                {
+                    lightGroup.PrepareDirectLights();
+                    const int most = lightGroup.GetMaxLightCount();
+                    int count = lightGroup.GetLightCount();
+                    for (int i = 0; i < most; i++)
+                    {
+                        if (i >= count) break;
+                        lightGroup.PrepareDirectLight(i);
+                        light += streams.lightColor * streams.lightAttenuation * streams.shadowColor * PgPhase(dot(direction, streams.lightDirectionWS), volume.y);
+                    }
+                }
+                sum += light * exp(-density * t);
+            }
+            streams.PositionWS = saved;
+            streams.DepthVS = savedDepth;
+            return sum * PgProbes[6].V.rgb * density * step * volume.x * 3.14159f;     // окрашено цветом тумана (ProbeLight.AlbedoRow)
+        }
+    };
+}

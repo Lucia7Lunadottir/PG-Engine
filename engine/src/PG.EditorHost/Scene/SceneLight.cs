@@ -106,7 +106,7 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
             changed = null;
         }
         clusters.Follow(scene, edited, plan, lamps, eye);
-        bool moved = !Covers(cubes, plan);
+        bool moved = !Covers(cubes, plan) && clock.Elapsed.TotalSeconds - cubesAt > CubesPause;
         if ((edited || moved) && Interlocked.Exchange(ref building, 1) == 0) Build(scene, plan, settings);      // кубики — для лучей возле предметов
         Settle(movers.Count > 0 && live.Unsettled);
         if (!alive && (changed is not null || clusters.Busy || building == 1 || !finished.IsEmpty || live.Unsettled)) messages.Send(new { type = "again", soon = true });
@@ -138,11 +138,14 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
     private static ColorCells Cubes(BakeScene from, Cascade layer, float spare, float cube) =>
         ColorCells.Make(from, layer.Start - new System.Numerics.Vector3(spare), layer.Size + new System.Numerics.Vector3(spare * 2), cube);
 
+    private const double CubesPause = .5;                   // секунд между раскладками, пока камера летит
+    private double cubesAt = double.NegativeInfinity;
     private const int Spare = 4;                            // на сколько точек кубиков больше с каждой стороны
 
     /// <summary>Разложить сцену на цветные кубики: вокруг каждого слоя точек свой набор.</summary>
     private void Build(BakeScene from, Cascade[] plan, ComponentReader c)
     {
+        cubesAt = clock.Elapsed.TotalSeconds;
         int rays = (int)Math.Clamp(c.Float("LiveRays", 64) / Quality.Now.PlasmaCoarse, 8, 256), each = (int)Math.Clamp(c.Float("PointsPerFrame", 512), 64, 8192), lag = (int)Math.Clamp(c.Float("Lag", 0), 0, 60);
         Task.Run(() =>
         {

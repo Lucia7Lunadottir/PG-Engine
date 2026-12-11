@@ -18,7 +18,7 @@ public sealed class FogView(ProbeLight probes) : IWorldView
     /// <summary>Чем закрыть небо; null — небо видно как есть. Цвет sRGB, как у неба.</summary>
     public Vector3? Sky { get; private set; }
 
-    /// <summary>В тумане видны лучи света: тогда нужен и купол неба (FogDome).</summary>
+    /// <summary>В тумане видны лучи света: тогда работает проход FogRays.</summary>
     public bool HasRays => density > 0 && scattering > 0 && Quality.Now.FogSteps > 0;
 
     /// <summary>Туман или его небо поменялись.</summary>

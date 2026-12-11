@@ -32,6 +32,8 @@ public sealed class ClusterLight(ProbeLight probes)
     private int written = -1;                       // для какого буфера точек свет записан (ProbeLight.Generation)
     private Vector4[] solvedSky = [];
     private volatile bool fresh;
+    private const double Pause = .2;                // секунд между пересчётами, если лампы не менялись
+    private readonly System.Diagnostics.Stopwatch since = System.Diagnostics.Stopwatch.StartNew();
 
     private (int Passes, float Self) denoise = (2, 2);
 
@@ -61,24 +63,49 @@ public sealed class ClusterLight(ProbeLight probes)
     {
         if (building is { IsCompleted: true }) building = null;
         if (solving is { IsCompleted: true }) solving = null;
+        start = Start(plan, eye);
         edited = edited && !Same(from, built);         // сила или цвет лампы — не правка геометрии: таблицу не трогаем
         bool outside = scene is null || !Inside(plan, area);
         if (edited || outside)
         {
-            if (edited || building is null) Build(from, plan, eye, whole: true);
+            if (edited || building is null) Build(from, plan, eye, whole: true, edited || scene is null);
         }
-        else if (building is null && !plan.SequenceEqual(shown)) Build(from, plan, eye, whole: false);
+        else if (building is null && (!plan.SequenceEqual(shown) || start < filled) && since.Elapsed.TotalSeconds >= Pause) Build(from, plan, eye, whole: false, false);
         // буфер точек завели заново (слои сдвинулись, сменили режим) — записанный свет пропал: записать снова (её 10.12: свет
         // появлялся, только когда щёлкнешь по объекту)
         if (solver is not null && written != probes.Generation) fresh = true;
-        if (solver is { } s && solving is null && (fresh || !lamps.SequenceEqual(solvedLamps) || !probes.Sky.SequenceEqual(solvedSky)))
+        bool waiting = fresh && since.Elapsed.TotalSeconds < Pause && lamps.SequenceEqual(solvedLamps);       // камера летит: новые клетки — порциями, не каждый кадр
+        if (solver is { } s && solving is null && !waiting && (fresh || !lamps.SequenceEqual(solvedLamps) || !probes.Sky.SequenceEqual(solvedSky)))
         {
             (fresh, written) = (false, probes.Generation);
+            since.Restart();
             (solvedLamps, solvedSky) = ([.. lamps], [.. probes.Sky]);
             var (all, sky, now) = (solvedLamps, solvedSky, shown);
             solving = Task.Run(() => Solve(s, now, all, sky));
         }
     }
+
+    /// <summary>
+    /// С какого слоя считать точки. Быстро летим — ближние, мелкие слои останутся позади раньше, чем их досчитают: хватит дальних
+    /// (шейдер там, где точки ещё нет, берёт следующий слой). Замедлились — досчитываются и ближние.
+    /// </summary>
+    private int Start(Cascade[] plan, Vector3 eye)
+    {
+        double passed = Math.Max(1e-3, pace.Elapsed.TotalSeconds);
+        pace.Restart();
+        float now = passed < .5 ? (float)(Vector3.Distance(eye, seen) / passed) : 0;
+        speed += (now - speed) * (float)Math.Min(1, passed * 3);
+        seen = eye;
+        int from = 0;
+        while (from < plan.Length - 1 && plan[from].Size.X / 2 < speed * Useful) from++;
+        return from;
+    }
+
+    private const float Useful = 2;                 // слой, который камера пролетит быстрее, чем за столько секунд, считать незачем
+    private readonly System.Diagnostics.Stopwatch pace = System.Diagnostics.Stopwatch.StartNew();
+    private Vector3 seen;
+    private float speed;
+    private volatile int start, filled;             // с какого слоя считать сейчас и с какого посчитано
 
     public void Stop()
     {
@@ -88,11 +115,11 @@ public sealed class ClusterLight(ProbeLight probes)
     }
 
     /// <summary>whole — сцену поправили или камера ушла далеко: кластеры заново; иначе только новые клетки слоёв.</summary>
-    private void Build(BakeScene from, Cascade[] plan, Vector3 eye, bool whole)
+    private void Build(BakeScene from, Cascade[] plan, Vector3 eye, bool whole, bool changed)
     {
         stop?.Cancel();
         var token = (stop = new CancellationTokenSource()).Token;
-        Remaking |= whole;
+        Remaking |= changed;            // просто улетели далеко — прежний свет ещё годится, лучи видеокарты не нужны
         building = Task.Run(() =>
         {
             try
@@ -144,9 +171,11 @@ public sealed class ClusterLight(ProbeLight probes)
     private void Fill(ProbeRows into, ClusterScene made, Cascade[] plan, Vector3 eye, bool show, CancellationToken token)
     {
         fresh |= show;
-        foreach (var portion in into.Missing(plan, eye, Portion))
+        into.Forget(plan);
+        filled = start;
+        foreach (var portion in into.Missing(plan, eye, Portion, filled))
         {
-            into.Add(portion, ClusterLinks.ForPoints(made, portion.Select(c => c.Place).ToArray(), PointRays, token));
+            into.Add(portion, ClusterLinks.ForPoints(made, portion.Select(c => c.Place).ToArray(), PointRays, token, ProbeRows.Threads.MaxDegreeOfParallelism));
             fresh |= show;
         }
     }

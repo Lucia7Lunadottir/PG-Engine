@@ -1,0 +1,35 @@
+// Лучи тумана (посчитаны в половинном размере) — на картинку. Соседние точки берём, только если они на той же глубине:
+// иначе свет из-за дерева вылез бы на его край. Заодно сглаживает зерно. См. FogRays.cs.
+shader PgFogUp : ImageEffectShader
+{
+    stage float4 PgLens;        // Projection[3][2] и Projection[2][2]: из глубины — метры
+
+    float Far(float2 uv)
+    {
+        return PgLens.x / (Texture1.SampleLevel(PointSampler, uv, 0).x + PgLens.y);
+    }
+
+    stage override float4 Shading()
+    {
+        float2 uv = streams.TexCoord;
+        float here = Far(uv);
+        float2 grid = uv / Texture0TexelSize.xy - 0.5f;
+        float2 first = floor(grid);
+        float2 part = grid - first;
+        float3 sum = 0;
+        float all = 0;
+        for (int y = -1; y <= 2; y++)
+        {
+            for (int x = -1; x <= 2; x++)
+            {
+                float2 at = (first + float2(x, y) + 0.5f) * Texture0TexelSize.xy;
+                float2 off = abs(float2(x, y) - part) / 2.0f;
+                float weight = max(0, 1 - off.x) * max(0, 1 - off.y) + 0.001f;
+                weight *= exp(-abs(Far(at) - here) / (here * 0.05f)) + 0.0001f;
+                sum += Texture0.SampleLevel(PointSampler, at, 0).rgb * weight;
+                all += weight;
+            }
+        }
+        return float4(sum / all, 0);
+    }
+};

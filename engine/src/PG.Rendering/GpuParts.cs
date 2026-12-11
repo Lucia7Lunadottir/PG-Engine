@@ -17,7 +17,7 @@ public sealed class GpuParts
 
     public static readonly ProfilingKey Plasma = new("PG.Plasma"), Grass = new("PG.Grass"), Particles = new("PG.Particles"), Vfx = new("PG.Vfx"),
         Occlusion = new("PG.Occlusion"), Culling = new("PG.Culling"), Mirrors = new("PG.Mirrors"), Upscale = new("PG.Upscale"),
-        Gizmos = new("PG.Gizmos");
+        Gizmos = new("PG.Gizmos"), FogRays = new("PG.FogRays");
 
     /// <summary>
     /// Что показывать: замеры Stride вложены друг в друга (кадр → рендерер → тени), поэтому берём только конечные части —
@@ -28,7 +28,7 @@ public sealed class GpuParts
         ["GraphicsCompositor"] = "total", ["ShadowMapRenderer"] = "shadows", ["Compositing.Opaque"] = "opaque",
         ["Compositing.Transparent"] = "transparent", ["Compositing.MSAA Resolve"] = "msaa", ["PostProcessingEffects"] = "post",
         ["PG.Plasma"] = "plasma", ["PG.Grass"] = "grass", ["PG.Particles"] = "particles", ["PG.Vfx"] = "vfx", ["PG.Occlusion"] = "occlusion",
-        ["PG.Culling"] = "culling", ["PG.Mirrors"] = "mirrors", ["PG.Upscale"] = "upscale", ["PG.Gizmos"] = "gizmos", ["PG.Depth"] = "depth",
+        ["PG.Culling"] = "culling", ["PG.Mirrors"] = "mirrors", ["PG.Upscale"] = "upscale", ["PG.Gizmos"] = "gizmos", ["PG.Depth"] = "depth", ["PG.FogRays"] = "fog",
     };
 
     private ChannelReader<ProfilingEvent>? events;
