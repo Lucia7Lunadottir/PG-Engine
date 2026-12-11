@@ -415,3 +415,45 @@ def test_canvas_buttons_for_gamepad_and_keyboard(page, tmp_path):
     key(Qt.Key.Key_Escape)
     wait(lambda: any("BACK" in x for _l, x in win.lines), 10000)
     assert not errors(win), errors(win)
+
+
+@built
+def test_button_sprites_and_sounds_from_real_files(page, tmp_path):
+    """ROADMAP, хвост 11.12: SpriteSwap и звук кнопки — на настоящих файлах. Обычная картинка белая, выбранная стрелками —
+    синяя (SelectedSprite), Enter — щелчок ClickSound слышен в группе UI микшера."""
+    from test_sound import make_wave
+    win, doc = page.window(), page.doc
+    png(tmp_path / "Textures/plain.png", (255, 255, 255))
+    png(tmp_path / "Textures/chosen.png", (0, 0, 255))
+    make_wave(tmp_path / "Audio/click.wav", seconds=1.0)
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Menu9.cs").write_text(NAV)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    button = put(page, "ui_button", 700, 400, 400, 200)
+    canvas = next(i for i, e in doc.data["scene"].items() if "Canvas" in e["components"])
+    doc.select("scene", [canvas])
+    win.inspector.add_component("Menu9")                        # меню: курсор свободен, стрелки выбирают кнопки
+    doc.patch("x", "scene", button, ["components", "Image", "Sprite"], "Textures/plain.png")
+    doc.patch("x", "scene", button, ["components", "Image", "Color"], "#ffffff")
+    for field, value in (("Transition", "SpriteSwap"), ("SelectedSprite", "Textures/chosen.png"), ("ClickSound", "Audio/click.wav")):
+        doc.patch("x", "scene", button, ["components", "Button", field], value)
+    win.docks["mixer"].show()
+    win.game_view.use_screen("Full HD 1920×1080")
+    play(win)
+    view = win.game_view
+    spot = lambda: color(view, 900 / 1920, 500 / 1080)          # noqa: E731
+    wait(lambda: view.image is not None and spot().red() > 200 and spot().blue() > 200, 20000)      # обычная — белая
+
+    def key(k):
+        QTest.keyPress(view, k)
+        pause(150)
+        QTest.keyRelease(view, k)
+        pause(150)
+    key(Qt.Key.Key_Down)
+    wait(lambda: spot().red() < 80 and spot().blue() > 200, 10000)                                   # выбрана — синяя картинка
+    level = lambda: win.mixer.strips["UI"].meter.level           # noqa: E731
+    assert level() < .02
+    key(Qt.Key.Key_Return)
+    wait(lambda: level() > .1, 10000)                                                                # щелчок слышен
+    assert not errors(win), errors(win)
