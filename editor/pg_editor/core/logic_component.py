@@ -86,6 +86,8 @@ class ComponentWriter:
             line = (f"    public {csharp} {name};" if kind is None else f"    public {csharp} {name} = [];" if kind == "array" else
                     f"    public {csharp} {name} = new();" if kind == "map" else
                     f"    public {csharp} {name} = {literal(kind, v.get(slot, spec[slot]['default']))};")
+            if kind == "map" or v.get("Type") in logic_types.structs():      # в «Свойствах» их пока не показать — и не ругаться
+                line = line.replace("    public ", "    [HideInInspector] public ", 1)
             result.append(f"{line} // @{node}")
         return result
 

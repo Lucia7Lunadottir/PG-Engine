@@ -8,6 +8,8 @@ public partial struct Health : IComponent
 {
     public float Value;
     public Mood Feeling;
+    public ObjectLink[] Foes = [];
+    [HideInInspector] public Dictionary<string, float> Scores = [];
     private ObjectLink lastHit;
     private int hits;
 
@@ -45,6 +47,7 @@ public class SaveGameTests
             var (rose, wolf) = (new ObjectLink(world.Find("rose")!.Value), new ObjectLink(world.Find("wolf")!.Value));
             var h = rose.Get<Health>();
             h.Hit(wolf);
+            (h.Foes, h.Scores) = ([wolf], new() { ["gold"] = 3 });
             rose.Set(h);
             Assert.True(SaveGame.Save("slot1"));
             Assert.True(SaveGame.Has("slot1") && !SaveGame.Has("other"));
@@ -53,6 +56,7 @@ public class SaveGameTests
             rose.Entity.GetComponent<Transform>().Position = new Vector3(9, 0, 9);  // ушла,
             h = rose.Get<Health>();
             h.Hit(rose);
+            (h.Foes, h.Scores) = ([], new() { ["gold"] = 99 });
             rose.Set(h);
             Put("ghost", """{"components":{"Transform":{},"Health":{"Value":1}}}""");     // появился новый
             Assert.True(SaveGame.Load("slot1"));
@@ -62,6 +66,8 @@ public class SaveGameTests
             var back = rose.Get<Health>();
             Assert.Equal((4f, 1, Mood.Angry), (back.Value, back.Hits, back.Feeling));
             Assert.Equal(wolf.Entity, back.LastHit.Entity);                     // ссылка на объект — тот же объект
+            Assert.Equal(wolf.Entity, Assert.Single(back.Foes).Entity);          // массив объектов
+            Assert.Equal(3, back.Scores["gold"]);                                // словарь
             Assert.Equal(2, Turns.ActionsLeft(rose));                            // очки хода — как были
             Assert.Null(world.Find("ghost") is { IsNull: false } ? "ghost" : null);    // его при сохранении не было
             Assert.False(SaveGame.Load("other"));

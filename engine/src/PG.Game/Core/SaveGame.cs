@@ -149,8 +149,28 @@ public sealed partial class World
         Vector2 v => new JsonArray(v.X, v.Y),
         Quaternion q => new JsonArray(q.X, q.Y, q.Z, q.W),
         ObjectLink link => JsonValue.Create(link.Exists && ids.TryGetValue(link.Entity.Id, out var id) ? id : ""),
-        _ => null,                                          // массивы, словари, ссылки на классы — не сохраняем
+        Array list => new JsonArray([.. list.Cast<object?>().Select(ToJson)]),                       // массивы «Логики»: цели, очки
+        System.Collections.IDictionary map when map.GetType().GetGenericArguments() is [var key, _] && key == typeof(string) =>
+            new JsonObject(map.Keys.Cast<string>().Select(k => KeyValuePair.Create(k, ToJson(map[k])))),    // словари Text→…
+        _ => null,                                          // ссылки на классы — не сохраняем
     };
+
+    private Array ArrayOf(Type element, JsonArray items)
+    {
+        var array = Array.CreateInstance(element, items.Count);
+        for (int i = 0; i < items.Count; i++)
+            if (items[i] is { } item && FromJson(item, element) is { } value) array.SetValue(value, i);
+        return array;
+    }
+
+    private object? MapOf(Type type, JsonObject pairs)
+    {
+        if (type.GetGenericArguments() is not [var key, var value] || key != typeof(string)) return null;
+        var map = (System.Collections.IDictionary)Activator.CreateInstance(type)!;
+        foreach (var (name, item) in pairs)
+            if (item is not null && FromJson(item, value) is { } read) map[name] = read;
+        return map;
+    }
 
     private object? FromJson(JsonNode node, Type type)
     {
@@ -168,6 +188,8 @@ public sealed partial class World
                 _ when type == typeof(Vector2) => new Vector2(F(0), F(1)),
                 _ when type == typeof(Quaternion) => new Quaternion(F(0), F(1), F(2), F(3)),
                 _ when type == typeof(ObjectLink) => new ObjectLink(Find(node.GetValue<string>()) ?? default),
+                _ when type.IsArray && node is JsonArray items => ArrayOf(type.GetElementType()!, items),
+                _ when type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Dictionary<,>) && node is JsonObject pairs => MapOf(type, pairs),
                 _ => null,
             };
         }
