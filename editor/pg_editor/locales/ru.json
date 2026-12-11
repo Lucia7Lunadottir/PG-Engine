@@ -1329,7 +1329,7 @@
  "node.ObjectsNamed": "объекты с именем, массив",
  "node.Implements": "реализует интерфейс (как : IInteractable)",
  "node.SendMessage": "вызвать метод интерфейса у объекта",
- "node.DoesImplement": "реализует ли объект интерфейс",
+ "node.DoesImplementInterface": "реализует ли объект интерфейс",
  "node.SetUiText": "надпись холста: текст",
  "node.SetFill": "картинка холста: заполнение (полоса здоровья)",
  "node.SetSlider": "ползунок: значение",

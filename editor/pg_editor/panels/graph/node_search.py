@@ -19,8 +19,8 @@ def meaning(name):
 
 @cache
 def _all_meanings():
-    """Подписи нод на всех языках: в русском редакторе «interface» тоже находит DoesImplement (её 12.12: «в Unreal
-    её хотя бы можно найти, введя интерфейс»). Раньше искалось только по подписи на языке редактора."""
+    """Подписи нод на всех языках: в русском редакторе «interface» тоже находит DoesImplementInterface (её 12.12:
+    по слову «интерфейс» узел не находился). Раньше искалось только по подписи на языке редактора."""
     found = {}
     for path in sorted((ROOT / "locales").glob("*.json")):
         for key, text in json.loads(path.read_text(encoding="utf-8")).items():

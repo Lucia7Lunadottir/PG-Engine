@@ -1271,7 +1271,7 @@
    }
   }
  },
- "DoesImplement": {
+ "DoesImplementInterface": {
   "category": "Interfaces",
   "in": {
    "Target": "object"

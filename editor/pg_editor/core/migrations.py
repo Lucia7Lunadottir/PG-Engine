@@ -94,3 +94,7 @@ def _hero_parts(name, old):
     if number("DashTime", .2) > 0:
         parts["DashController"] = {"DashSpeed": number("DashSpeed", 12), "DashDuration": number("DashTime", .2), "DashCooldown": number("DashCooldown", 1)}
     return parts
+
+
+# узлы графов, сменившие имя: старые файлы открываются с новым (её 12.12: «DoesImplement переименуй в DoesImplementInterface»)
+RENAMED_NODES = {"DoesImplement": "DoesImplementInterface"}

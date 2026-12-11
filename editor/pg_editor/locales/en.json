@@ -1329,7 +1329,7 @@
  "node.ObjectsNamed": "objects named, array",
  "node.Implements": "implements interface",
  "node.SendMessage": "call interface method on object",
- "node.DoesImplement": "does object implement interface",
+ "node.DoesImplementInterface": "does object implement interface",
  "node.SetUiText": "canvas text: set",
  "node.SetFill": "canvas image: fill amount (health bar)",
  "node.SetSlider": "slider: set value",

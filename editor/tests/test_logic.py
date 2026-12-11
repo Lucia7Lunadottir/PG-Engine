@@ -462,7 +462,7 @@ def test_names_are_chosen_from_lists_and_follow_renames(project, tmp_path):     
 
 
 def test_component_field_searches(project, tmp_path):        # noqa: F811
-    """Её 12.12: «HasComponent не имеет поиска, чисто Dropdown». Интерфейс проверяет DoesImplement, а не HasComponent."""
+    """Её 12.12: «HasComponent не имеет поиска, чисто Dropdown». Интерфейс проверяет DoesImplementInterface, а не HasComponent."""
     from PyQt6.QtCore import Qt
     from PyQt6.QtTest import QTest
     from pg_editor.core import logic_interfaces
@@ -1031,13 +1031,22 @@ def test_wires_convert_types_in_game(game, tmp_path):        # noqa: F811
 
 
 def test_node_search_finds_by_english_words_and_category(win):
-    """Её 12.12: «в Unreal эту ноду хотя бы можно найти, введя интерфейс» — в русском редакторе «interface» не находил
+    """Её 12.12: по слову «интерфейс» узел проверки не находился — в русском редакторе «interface» не находил
     DoesImplement: искалось только по имени и подписи на языке редактора."""
     from pg_editor.panels.graph.node_search import NAME, NodeSearch
     search = NodeSearch(win, "logic")
     found = lambda text: (search._filter(text), {i.data(0, NAME) for i in search.leaves()})[1]      # noqa: E731
-    assert {"DoesImplement", "Implements", "SendMessage"} <= found("interface")
-    assert {"DoesImplement", "SendMessage"} <= found("интерфейс")
-    assert "DoesImplement" in found("Interfaces")                       # и по категории
+    assert {"DoesImplementInterface", "Implements", "SendMessage"} <= found("interface")
+    assert {"DoesImplementInterface", "SendMessage"} <= found("интерфейс")
+    assert "DoesImplementInterface" in found("Interfaces")                       # и по категории
     assert "HasComponent" in found("GetComponent")
     search.deleteLater()
+
+
+def test_old_does_implement_node_opens_under_new_name(tmp_path):
+    """Её 12.12: DoesImplement → DoesImplementInterface. Её старые графы открываются, провода целы."""
+    from pg_editor.core import logic_files
+    graph = {"d": node("DoesImplement", Interface="IUse"), "b": node("Branch"), "1": wire("d", "Result", "b", "If")}
+    (tmp_path / "Old.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    nodes = logic_files.load(tmp_path / "Old.pglogic")
+    assert nodes["d"]["type"] == "DoesImplementInterface" and nodes["d"]["values"]["Interface"] == "IUse" and "1" in nodes

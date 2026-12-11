@@ -116,6 +116,7 @@ class GraphSection(ShiftedSection):
 
     def repair(self, items):
         for item in items.values():
+            item["type"] = migrations.RENAMED_NODES.get(item["type"], item["type"])
             if item["type"] != "link":
                 item["x"], item["y"] = float(item["x"]), float(item["y"])
                 item["values"] = schema.fill(item.get("values"), self.types[item["type"]].fields)

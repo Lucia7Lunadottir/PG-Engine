@@ -1,7 +1,7 @@
 """Переименовать интерфейс «Логики» или метод в нём — и всё, что на них ссылается (её 11.12: «переименование интерфейса
 и его методов надо сейчас»).
 
-Ссылки — узлы Implements, SendMessage, DoesImplement (поле Interface), SendMessage.Method и узлы Method в графах, которые
+Ссылки — узлы Implements, SendMessage, DoesImplementInterface (поле Interface), SendMessage.Method и узлы Method в графах, которые
 обещают этот интерфейс. Открытые графы правятся в документе (Ctrl+Z), остальные — прямо в своих файлах .pglogic на диске.
 Свои C#-скрипты не трогаем: в них имя только называем (find_in_scripts) — там его меняет человек."""
 from pathlib import Path
@@ -9,7 +9,7 @@ from pathlib import Path
 from . import logic_files, logic_interfaces as faces
 from .logic_code import name_of
 
-USES = ("Implements", "SendMessage", "DoesImplement")
+USES = ("Implements", "SendMessage", "DoesImplementInterface")
 
 
 def interface_rule(old, new):

@@ -11,7 +11,7 @@
    «Собрать» сама спросит имя и положит граф в `Logic/Имя.pglogic`.
 2. Начни с события: `OnStart` (один раз), `OnUpdate` (каждый кадр), `OnButton` (кнопка из «Управления»).
    Пробел или правая кнопка — поиск узлов, можно по-русски: «если», «вращать», «включить объект».
-   Находит и по-английски, и по категории: «interface» → `DoesImplement`, `SendMessage`; «GetComponent» → `HasComponent`.
+   Находит и по-английски, и по категории: «interface» → `DoesImplementInterface`, `SendMessage`; «GetComponent» → `HasComponent`.
 3. От события **белым проводом** — действия по порядку. **Цветные** провода — значения: тяни от кружка к кружку.
    Вход без провода берёт число из «Свойств» узла: щёлкни узел, и его поля — справа в «Свойствах».
 4. Нажми **▶ Собрать** вверху. Это всё сохранение: граф сохранится, соберётся в C# и соберутся скрипты.
@@ -60,7 +60,7 @@
 компонента: свой C#, другая логика или встроенный (`RigidBody`…). `GetField` / `SetField` — прочитать и записать поле
 компонента (`Component` + `Field`), как `GetComponent<Health>().Value`. Добавление и удаление случаются в конце кадра.
 
-Есть ли у объекта **интерфейс** (`IDamageable`) — узел `DoesImplement` (раздел «Интерфейсы»).
+Есть ли у объекта **интерфейс** (`IDamageable`) — узел `DoesImplementInterface` (раздел «Интерфейсы»).
 
 ## Свои методы и события
 
@@ -168,10 +168,10 @@
 2. Открой логику двери и поставь галочку **«Этот граф реализует»** — в графе появится узел `Implements`.
    Нарисуй узел `Method` с именем `Interact` — что делать. Не нарисуешь — метод будет пустым.
 3. У того, кто зовёт: `SendMessage` (поля `Interface`, `Method`, вход `Target` — кому, `Value` — что передать).
-   `DoesImplement` — умеет ли объект. Вызов случается в конце кадра, как события.
+   `DoesImplementInterface` — умеет ли объект. Вызов случается в конце кадра, как события.
 
 **Переименовать интерфейс** — кнопка «Переименовать» или двойной щелчок по нему в списке: переименуются файл, C#
-и узлы `Implements`, `SendMessage`, `DoesImplement` во всех графах — и в открытых (Ctrl+Z), и в лежащих на диске.
+и узлы `Implements`, `SendMessage`, `DoesImplementInterface` во всех графах — и в открытых (Ctrl+Z), и в лежащих на диске.
 **Переименовать метод** — прямо в списке методов: следом переименуются `SendMessage` с этим методом и узлы `Method`
 в графах, которые обещают интерфейс (а за ними и `Call`). Свои C#-скрипты с этим именем не трогаются — «Консоль»
 называет их файлы, имя там поправь сама.
@@ -260,7 +260,7 @@
 |---|---|
 | События — начало цепочки | `OnStart` (один раз), `OnUpdate` (каждый кадр), `OnButton` (кнопка из «Управления»: Pressed, Released, Held), касания `OnTrigger…`/`OnCollision…`, `Method` |
 | Порядок | `Branch` (если), `Sequence` (сначала одно, потом другое), `ForEach`, `ForLoop`, `While`, `Break`, `Call`, `Invoke` |
-| Интерфейсы | `Implements`, `SendMessage`, `DoesImplement` |
+| Интерфейсы | `Implements`, `SendMessage`, `DoesImplementInterface` |
 | UI | `SetUiText`, `SetFill`, `SetSlider`, `SliderValue`, `PageText`, `PageProgress`, `PageShow`, `CursorFree` |
 | Массивы | `Length`, `GetItem`, `Contains`, `ArrayAdd`, `ArrayRemove`, `ArrayRemoveAt`, `ArrayClear`, `ObjectsWithTag`, `ObjectsNamed` |
 | Компоненты | `HasComponent`, `AddComponent`, `RemoveComponent`, `GetField`, `SetField` |
