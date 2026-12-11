@@ -70,18 +70,21 @@ public static partial class Grid
 
     /// <summary>
     /// Подсветить клетки моделью Marker из GridMap (одна копия на клетку, тысячи — дёшево); пустой список — убрать подсветку.
-    /// Вызов заменяет прежнюю подсветку.
+    /// Вызов заменяет прежнюю подсветку. Marker не задан — плоский квадрат чуть меньше клетки (встроенная Plane):
+    /// подсветка работает сразу, без модели из Blender; цвет — MarkerMaterial.
     /// </summary>
     public static void Show(IEnumerable<Vector3> places)
     {
         var (m, _) = Current();
-        if (m.Marker is not { Length: > 0 }) return;
-        if (markers is null || markerKey != m.Marker + "|" + m.MarkerMaterial || markers.Gone)
+        string model = m.Marker is { Length: > 0 } own ? own : "Plane";
+        if (markers is null || markerKey != model + "|" + m.MarkerMaterial || markers.Gone)
         {
             markers?.Dispose();
-            (markers, markerKey) = (new MeshInstances(m.Marker, m.MarkerMaterial ?? "", shadows: false), m.Marker + "|" + m.MarkerMaterial);
+            (markers, markerKey) = (new MeshInstances(model, m.MarkerMaterial ?? "", shadows: false), model + "|" + m.MarkerMaterial);
         }
-        markers.Set([.. places.Select(p => new MeshInstance(p + new Vector3(0, .01f, 0)))]);      // чуть выше земли, чтобы не мерцало
+        // встроенная Plane — 10 × 10 м: сжать до клетки, с зазором, чтобы соседние клетки различались
+        var size = model == "Plane" ? new Vector3(m.CellSize * .09f, 1, m.CellSize * .09f) : Vector3.One;
+        markers.Set([.. places.Select(p => new MeshInstance(p + new Vector3(0, .01f, 0)) { Scale = size })]);      // чуть выше земли, чтобы не мерцало
     }
 
     /// <summary>

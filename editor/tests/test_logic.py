@@ -884,3 +884,44 @@ def test_save_and_load_game_from_logic(game, tmp_path):        # noqa: F811
     assert place.startswith("<3") and "2>" in place, place                               # место — тоже из сохранения
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_cells_light_up_without_a_marker_model(game, tmp_path):        # noqa: F811
+    """ROADMAP (подсветка клеток не смотрена): Marker не задан — клетки хода подсвечиваются встроенным квадратом цвета
+    MarkerMaterial. Видно в окне игры: красного стало много, а без ShowCells его нет."""
+    from PyQt6.QtGui import QColor
+    win = game
+    page = win.links.logic.page
+    (tmp_path / "Mark.pgmat").write_text(json.dumps({"Color": "#ff0000", "Emission": "#ff0000", "EmissionPower": 3}))
+    graph = {"s": node("OnStart"), "me": node("Self"), "cells": node("ReachableCells", Steps=2), "show": node("ShowCells"),
+             "1": wire("s", "Do", "show", "Do"), "2": wire("me", "Value", "cells", "From"), "3": wire("me", "Value", "cells", "Who"),
+             "4": wire("cells", "Value", "show", "Places")}
+    (tmp_path / "Glow.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Glow.pglogic")
+    page.button.click()
+    wait(lambda: "Glow" in page.status.text(), 90000)
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    spot = win.doc.data["scene"][pony]["components"]["Transform"]["Position"]
+    board = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", board, ["components", "Transform", "Position"], [spot[0] - 5, 0, spot[2] - 5])     # клетки — на высоте сетки
+    win.doc.patch("x", "scene", board, ["components", "Transform", "Scale"], [.1, .1, .1])
+    win.doc.patch("x", "scene", board, ["components", "GridMap"], {"Width": 10, "Height": 10, "MarkerMaterial": "Mark.pgmat"})
+
+    def red(image):
+        return sum(1 for x in range(0, image.width(), 4) for y in range(0, image.height(), 4)
+                   if (c := QColor(image.pixel(x, y))).red() > 180 and c.green() < 90 and c.blue() < 90)
+    play(win)
+    wait(lambda: win.game_view.image is not None, 20000)
+    pause(500)
+    before = red(win.game_view.image)
+    win.play.stop()
+    wait(lambda: not win.play.playing, 20000)
+    win.doc.select("scene", [pony])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Glow")
+    win.doc.select("scene", [])
+    play(win)
+    wait(lambda: red(win.game_view.image) > before + 40, 20000)
+    assert not errors(win), errors(win)
+    win.play.stop()

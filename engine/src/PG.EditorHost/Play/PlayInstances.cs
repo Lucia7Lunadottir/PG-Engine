@@ -51,7 +51,9 @@ public sealed class PlayInstances(World world, ModelBatches batches, AssetLibrar
 
     private ResidentSet? Make(MeshInstances one)
     {
-        if (assets.Model(one.Model) is not { Poses: not null } file)
+        // без расширения — встроенная форма (Plane, Cube…): подсветка клеток работает и без своей модели
+        var file = Path.HasExtension(one.Model) ? assets.Model(one.Model) : assets.Primitive(one.Model);
+        if (file is not { Poses: not null })
         {
             missing(one.Model);
             return null;
