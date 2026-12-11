@@ -1,24 +1,29 @@
 """Поле-выбор с подсказками: список из графа, проекта или компонентов, но писать своё можно (core/logic_choices.py).
 Значения, которого нет в списке, поле подчёркивает красным: опечатка видна сразу, а не ошибкой C# после сборки."""
-from PyQt6.QtWidgets import QComboBox
-
 from ..core import logic_choices
 from ..kit import qt
 from .fields import FieldEditor
+from .search_combo import SearchCombo
 
 
-class _Box(QComboBox):
-    """Список строится заново, когда его открывают: переменную только что добавили — она уже там."""
+class _Box(SearchCombo):
+    """Список с поиском (печатаешь — остаются строки с этими буквами в любом месте: её 12.12, «HasComponent — чисто
+    Dropdown»). Строится заново, когда его открывают или начинают печатать: переменную только что добавили — она уже там."""
 
     def __init__(self, fill):
         super().__init__()
         self.fill = fill
-        self.setEditable(True)
-        self.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
 
     def showPopup(self):
         self.fill()
         super().showPopup()
+
+    def focusInEvent(self, e):
+        self.fill()                             # подсказки при печати берутся из этого же списка
+        super().focusInEvent(e)
+
+    def _back(self):
+        """Своё имя оставляем: компонент из нового скрипта появится в списке только после сборки."""
 
 
 class ChoiceEditor(FieldEditor):
@@ -26,6 +31,7 @@ class ChoiceEditor(FieldEditor):
         self.context, self.value = None, ""
         self.box = _Box(self._fill)
         self.box.textActivated.connect(self._chosen)
+        self.box.picked.connect(lambda i: self._chosen(self.box.itemText(i)))
         self.box.lineEdit().editingFinished.connect(lambda: self._chosen(self.box.currentText()))
         self.row.addWidget(self.box)
 
