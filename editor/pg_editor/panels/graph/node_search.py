@@ -14,7 +14,7 @@ def meaning(name):
     """Что делает нода: «шум, облака»."""
     key = f"node.{name}"
     text = str(tr(key))
-    return "" if text == key else text
+    return schema.LOGIC_SPECS.get(name, {}).get("tip", "") if text == key else text      # узел из кода проекта — его подсказка
 
 
 @cache

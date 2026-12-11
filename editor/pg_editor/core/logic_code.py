@@ -229,6 +229,9 @@ class LogicGraph(Calls, WaitingLoops):
 
     def _step(self, node, depth, seen):
         kind, pad = self.kind(node), INDENT * depth
+        if self.spec(node).get("missing"):              # метод [LogicNode] удалили: узел-пустышка (project_nodes.stale)
+            self.problems.append(f"{kind}: такого метода с [LogicNode] больше нет в скриптах проекта")
+            return []
         if kind in ("Branch",) or self.spec(node).get("branch"):        # «получилось?» (SpendAction) ветвится, как Branch
             test = self.input(node, "If") if kind == "Branch" else self.fill(self.spec(node)["branch"], node)
             else_ = self.chain(node, "False", depth + 1, seen)

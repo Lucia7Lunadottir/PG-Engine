@@ -22,6 +22,9 @@ public sealed class GameCode
     public IReadOnlyDictionary<string, Type> Behaviours => behaviours;
 
     public IReadOnlyList<GameComponent> Components => components;
+
+    /// <summary>Сборка игры, из которой всё найдено (редактору: методы [LogicNode]).</summary>
+    public Assembly? Source { get; private set; }
     public IReadOnlyList<Func<ISystem>> Systems => systems;
 
     /// <summary>Обновить управление в начале кадра.</summary>
@@ -66,6 +69,7 @@ public sealed class GameCode
     public static GameCode Load(Assembly game, GameCode? code = null)
     {
         code ??= new GameCode();
+        code.Source = game;
         var list = game.GetType("PG.Generated.GameCodeList");
         list?.GetMethod("Fill", BindingFlags.Public | BindingFlags.Static)?.CreateDelegate<Action<GameCode>>()(code);
         foreach (var type in game.GetTypes())

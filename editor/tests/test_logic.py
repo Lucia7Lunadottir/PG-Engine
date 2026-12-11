@@ -1102,3 +1102,66 @@ def test_merge_waits_for_every_input_in_game(game, tmp_path):        # noqa: F81
     assert sum("MERGE BOTH" in x for _l, x in win.lines) == 1
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+BANK = """using PG;
+
+public static class Bank
+{
+    [LogicNode("Money", "pay a sum")]
+    public static void Pay(ObjectLink who, int sum) => Debug.Log($"PAY {sum}");
+
+    [LogicNode]
+    public static float Twice(float x) => x * 2;
+
+    [LogicNode]
+    public static void Odd(System.DateTime when) { }
+}
+"""
+
+
+@built
+def test_project_nodes_from_csharp_in_game(game, tmp_path):        # noqa: F811
+    """Её 12.12: «можно ли делать кастомные ноды для отдельного проекта» — метод с [LogicNode] в скрипте проекта
+    становится узлом: void — действие (Do → Then), с результатом — значение. Неподходящий — предупреждение."""
+    from pg_editor.core import schema
+    from pg_editor.panels.graph.node_search import meaning
+    win = game
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Bank.cs").write_text(BANK)
+    win.play.build()
+    wait(lambda: not win.play.building, 90000)
+    assert not errors(win), errors(win)
+    logic = schema.GRAPHS["logic"]
+    assert logic["Bank.Pay"].category == "Money" and set(logic["Bank.Pay"].inputs) == {"Do", "who", "sum"}
+    assert logic["Bank.Twice"].outputs == {"Result": "float"} and meaning("Bank.Pay") == "pay a sum"
+    assert "Bank.Odd" not in logic and any("Bank.Odd" in x for _l, x in win.lines)          # неподходящий — в «Консоли»
+    graph = {"s": node("OnStart"), "p": node("Bank.Pay"), "t": node("Bank.Twice", x=21),
+             "1": wire("s", "Do", "p", "Do"), "2": wire("t", "Result", "p", "sum")}
+    (tmp_path / "Pays.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Pays.pglogic")
+    page = win.links.logic.page
+    page.button.click()
+    wait(lambda: "Pays" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    cube = place(win, "cube", 0, .5, 0)
+    win.doc.select("scene", [cube])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Pays")
+    play(win)
+    wait(lambda: any("PAY 42" in x for _l, x in win.lines), 20000)
+    assert not errors(win), errors(win)
+    win.play.stop()
+
+
+def test_graph_with_a_removed_project_node_still_opens(tmp_path):
+    """Метод [LogicNode] удалили — граф открывается, узел-пустышка держит провода, сборка говорит, чего нет."""
+    from pg_editor.core import logic_files
+    graph = {"s": node("OnStart"), "g": node("Bank.Gone"), "l": node("Log"), "1": wire("s", "Do", "g", "Do"), "2": wire("g", "Then", "l", "Do")}
+    (tmp_path / "Old.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    nodes = logic_files.load(tmp_path / "Old.pglogic")
+    assert nodes["g"]["type"] == "Bank.Gone" and {"1", "2"} <= set(nodes)
+    from pg_editor.core.logic_code import LogicCompiler
+    c = LogicCompiler(nodes, "Old")
+    c.code()
+    assert any("Bank.Gone" in p and "LogicNode" in p for p in c.problems)

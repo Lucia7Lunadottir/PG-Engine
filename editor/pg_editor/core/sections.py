@@ -117,11 +117,23 @@ class GraphSection(ShiftedSection):
     def repair(self, items):
         for item in items.values():
             item["type"] = migrations.RENAMED_NODES.get(item["type"], item["type"])
+        self._keep_unknown(items)
+        for item in items.values():
             if item["type"] != "link":
                 item["x"], item["y"] = float(item["x"]), float(item["y"])
                 item["values"] = schema.fill(item.get("values"), self.types[item["type"]].fields)
         for i in [i for i, v in items.items() if v["type"] == "link" and not self._link_ok(items, v)]:
             del items[i]
+
+    def _keep_unknown(self, items):
+        """Узел «Логики», которого нет (метод [LogicNode] удалили или проект ещё не собран): пустышка, а не испорченный граф."""
+        if self.section != "logic":
+            return
+        from . import project_nodes
+        links = [v for v in items.values() if v["type"] == "link"]
+        for i, v in items.items():
+            if v["type"] != "link" and v["type"] not in self.types:
+                project_nodes.stale(v["type"], {l["to"][1] for l in links if l["to"][0] == i}, {l["from"][1] for l in links if l["from"][0] == i})
 
     def _link_ok(self, items, link):
         (a, out), (b, inp) = link["from"], link["to"]

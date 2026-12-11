@@ -36,3 +36,18 @@ public sealed class AssetAttribute(params string[] extensions) : Attribute
 {
     public string[] Extensions => extensions;
 }
+
+/// <summary>
+/// Метод — узел «Логики» этого проекта (как BlueprintCallable): <c>[LogicNode] public static void Heal(ObjectLink target, float amount)</c>.
+/// Метод должен быть <c>public static</c>. Параметры — входы узла; без результата — действие (белые провода Do и Then),
+/// с результатом — значение (выход Result). Типы: float, int, bool, string, Vector3, Color, ObjectLink и их массивы.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class LogicNodeAttribute(string category = "", string tip = "") : Attribute
+{
+    /// <summary>Группа в поиске узлов; пусто — имя класса.</summary>
+    public string Category => category;
+
+    /// <summary>Подсказка у узла.</summary>
+    public string Tip => tip;
+}

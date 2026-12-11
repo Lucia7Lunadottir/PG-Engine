@@ -7,7 +7,7 @@ from xml.sax.saxutils import escape
 
 from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, pyqtSignal
 
-from ..core import build_settings, layers, layout, schema
+from ..core import build_settings, layers, layout, project_nodes, schema
 from .process import HOST
 
 PROBLEM = re.compile(r"^(?P<file>.+?)\((?P<line>\d+),\d+\): (?P<kind>error|warning) (?P<code>\w+): (?P<text>.+?)(?: \[.*)?$")
@@ -226,6 +226,8 @@ class ScriptBuilder(QObject):
         try:
             raw = json.loads(out)
             schema.set_project_components(raw)
+            for problem in project_nodes.problems(raw):
+                self.problem.emit(False, f"[LogicNode] {problem}")          # предупреждение, не ошибка: остальное собралось
             (layout.library(self.project) / "components.json").write_text(json.dumps(raw, indent=1), encoding="utf-8")
             (layout.library(self.project) / "built").write_text(self.print)
         except (ValueError, OSError) as error:
