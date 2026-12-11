@@ -182,14 +182,12 @@ class GameView(QWidget):
             self.grab_mouse.start()             # меню закрылось, а герой есть: мышь снова его, как в собранной игре (её 11.12)
         self.update()
 
-    def _wants_mouse(self):
-        """Есть ли герой, который смотрит мышью. Игра знает точно (она могла сменить сцену); пока не сказала — по сцене в редакторе."""
-        return self.hero if self.hero is not None else self.wants_mouse()
-
     def mousePressEvent(self, e):
         self.mouse = e.position()
         self.setFocus()
-        if self.playing and not self.grab_mouse.active and self._wants_mouse() and not self.over_ui and not self.cursor_free:
+        # есть ли герой, который смотрит мышью: игра знает точно (могла сменить сцену); пока не сказала — по сцене в редакторе
+        hero = self.hero if self.hero is not None else self.wants_mouse()
+        if self.playing and not self.grab_mouse.active and hero and not self.over_ui and not self.cursor_free:
             self.grab_mouse.start()             # первый щелчок только берёт мышь
             return
         self._press(button_name(e), True)

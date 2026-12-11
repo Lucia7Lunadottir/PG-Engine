@@ -191,6 +191,7 @@ class ProjectPanel(QWidget):
     def resize_tiles(self, size):
         self.tiles.setIconSize(QSize(size, size))
         self.tiles.setGridSize(QSize(size + 56, size + 50))
+        self.tiles.doItemsLayout()              # размер плитки берётся из сетки (RenameDelegate.sizeHint): пересчитать сейчас
 
     def _find(self, text):
         """Поиск по всему проекту: показывает список."""

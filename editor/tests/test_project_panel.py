@@ -132,3 +132,23 @@ def test_copy_cut_paste_delete_and_drag(project, tmp_path, monkeypatch):      # 
     (tmp_path / "Empty").mkdir()
     assert icons._has_files(QFileInfo(str(tmp_path / "Deep"))) and not icons._has_files(QFileInfo(str(tmp_path / "Empty")))
     assert json.loads((tmp_path / "Deep/Box/Red 2.pgmat").read_text())["Color"] == "#ff0000"
+
+
+def test_tile_names_stay_visible_with_long_names_and_big_tiles(win, tmp_path):
+    """Её «панель проекта перестаёт показывать имена»: длинное имя раздвигало плитки, крупные миниатюры съедали место имени."""
+    names = ["A", "ОченьДлинноеИмяМатериалаБезПробелов.pgmat", "Длинное имя с пробелами для проверки.pgmat", "Ground_Grass_Albedo_4k.png"]
+    for name in names:
+        (tmp_path / name).write_text("{}") if "." in name else (tmp_path / name).mkdir()
+    panel = win.files
+    panel.resize(900, 300)
+    panel.set_root(tmp_path)
+    tiles, model = panel.tiles, panel.model
+    wait(lambda: model.rowCount(model.index(str(tmp_path))) == len(names))
+    line = tiles.fontMetrics().height()
+    for size in (56, 96, 32):
+        panel.resize_tiles(size)
+        QTest.qWait(150)
+        for row in range(len(names)):
+            rect = tiles.visualRect(model.index(row, 0, tiles.rootIndex()))
+            assert rect.width() <= tiles.gridSize().width(), (size, row, rect)              # не налезает на соседей
+            assert rect.height() >= size + line, (size, row, rect)                           # под значком есть место имени

@@ -38,6 +38,13 @@ class RenameDelegate(MarkingDelegate):
         super().__init__(parent, mark)
         self.closeEditor.connect(lambda *_: self.finished.emit())
 
+    def sizeHint(self, option, index):
+        """Плитка — ровно клетка сетки. Иначе Qt (setUniformItemSizes) берёт размер одной плитки по её имени в строку
+        и значку на тот момент: длинное имя раздвигало все плитки поверх соседей, а после крупных миниатюр
+        под имя не оставалось места, и имена пропадали совсем (её «панель проекта перестаёт показывать имена»)."""
+        grid = self.view.gridSize() if isinstance(self.view, TileView) else None
+        return grid if grid and grid.isValid() else super().sizeHint(option, index)
+
     def setEditorData(self, editor, index):
         super().setEditorData(editor, index)
         info = index.model().fileInfo(index)
