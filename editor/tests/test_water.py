@@ -103,3 +103,40 @@ def test_no_foam_around_a_thing_standing_in_front_of_water(live):    # noqa: F81
     cx, cy = image.width() // 2, image.height() // 2                # вокруг куба, без неба вдали
     white = sum(QColor(image.pixel(x, y)).lightness() > 200 for x in range(cx - 150, cx + 150, 2) for y in range(cy - 120, cy + 150, 2))
     assert white < 30, white
+
+
+@built
+def test_water_reflects_things_above_it(live):                   # noqa: F811
+    """Её 11.12: «у воды нельзя включить отражения». Красный куб над водой: под ним в воде — красное отражение (поле Reflect),
+    при Reflect = 0 его нет. Нужны «Отражения» в Post Processing камеры, как у зеркал."""
+    from pg_editor.core import schema
+    win = live
+    win.resize(900, 600)
+    win.tabs.setCurrentWidget(win.scene_page)
+    for i, e in list(win.doc.data["scene"].items()):
+        if "MeshRenderer" in e["components"]:
+            win.doc.patch("x", "scene", i, ["active"], False)
+    camera = next(i for i, e in win.doc.data["scene"].items() if "Camera" in e["components"])
+    win.doc.patch("x", "scene", camera, ["components", "PostProcessing"], {**schema.defaults(schema.COMPONENTS["PostProcessing"]), "Reflections": "Full"})
+    bottom = place(win, "cube", 0, -30, 0)
+    win.doc.patch("x", "scene", bottom, ["components", "Transform", "Scale"], [200, 1, 200])
+    win.create("water")
+    water = win.doc.selection["scene"][-1]
+    win.doc.patch("x", "scene", water, ["components", "Transform", "Scale"], [10, 1, 10])
+    for field, value in (("WaveHeight", 0.0), ("Ripples", 0.0), ("Clarity", 0.05)):
+        win.doc.patch("x", "scene", water, ["components", "Water", field], value)
+    box = place(win, "cube", 0, 2, 0)
+    win.doc.patch("x", "scene", box, ["components", "MeshRenderer", "Color"], "#ff0000")
+    win.doc.select("scene", [])
+    cam = win.viewport.camera
+    cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(0, 0, 0), 20, 12, 14
+
+    def red_below():
+        _warm(win)
+        image = win.viewport.image
+        cx, cy = image.width() // 2, image.height() // 2               # отражение — настолько же ниже воды, насколько куб над ней
+        return sum(max(0, (c := QColor(image.pixel(x, y))).red() - (c.green() + c.blue()) // 2) for x in range(cx - 60, cx + 60, 2) for y in range(cy + 10, cy + 90, 2))
+    seen = red_below()
+    win.doc.patch("x", "scene", water, ["components", "Water", "Reflect"], 0.0)
+    off = red_below()
+    assert seen > off * 2 + 500, (seen, off)

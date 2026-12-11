@@ -10,6 +10,8 @@ public static class PgScreenKeys
     public static readonly ObjectParameterKey<Texture> PgBehindPicture = ParameterKeys.NewObject<Texture>();
     public static readonly ObjectParameterKey<Texture> PgBehindDepth = ParameterKeys.NewObject<Texture>();
     public static readonly ValueParameterKey<Matrix> PgPast = ParameterKeys.NewValue<Matrix>();
+    public static readonly ValueParameterKey<Vector4> PgReflectionOn = ParameterKeys.NewValue<Vector4>();
+    public static readonly ObjectParameterKey<Texture> PgReflection = ParameterKeys.NewObject<Texture>();
 }
 
 /// <summary>

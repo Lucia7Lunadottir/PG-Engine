@@ -17,7 +17,7 @@ namespace PG.Core;
 /// Vertex     { Offset = float3(0, sin(Time + WorldPosition.x) * 0.1, 0); }
 /// </code>
 /// Внутри Surface и Vertex — обычный HLSL. Свойства — переменные с их именами; Time, UV, WorldPosition, WorldNormal, ViewDirection;
-/// Noise, Voronoi, Checker, Fresnel; при Blend = Transparent — SceneColor(сдвиг) и SceneDepth, как узлы графа. Выходы Surface: Color, Normal, Metallic, Roughness, Emission, Alpha. Vertex: Offset.
+/// Noise, Voronoi, Checker, Fresnel; при Blend = Transparent — SceneColor(сдвиг), SceneDepth и SceneReflection(сдвиг) (снимок отражения, a — есть ли он), как узлы графа. Выходы Surface: Color, Normal, Metallic, Roughness, Emission, Alpha. Vertex: Offset.
 /// </summary>
 public static partial class ShaderCode
 {
@@ -190,14 +190,16 @@ public static partial class ShaderCode
     }
 
     /// <summary>
-    /// Что за поверхностью: SceneColor(сдвиг) — картинка позади (преломление), SceneDepth — метров до дна (её вода 10.12).
+    /// Что за поверхностью: SceneColor(сдвиг) — картинка позади (преломление), SceneDepth — метров до дна (её вода 10.12),
+    /// SceneReflection(сдвиг) — снимок отражения плоскости (Mirrors), a = 1 — он есть.
     /// Видны только прозрачному: непрозрачное рисуется раньше, чем есть «позади», — тогда ноль и строка в «Консоли».
     /// </summary>
     private static string Screen(string code, bool transparent, int line, List<string> problems)
     {
-        bool used = Regex.IsMatch(code, @"(?<![\w.])Scene(Color|Depth)\b");
-        if (used && !transparent) problems.Add($"{line}: SceneColor, SceneDepth — Blend = Transparent");
+        bool used = Regex.IsMatch(code, @"(?<![\w.])Scene(Color|Depth|Reflection)\b");
+        if (used && !transparent) problems.Add($"{line}: SceneColor, SceneDepth, SceneReflection — Blend = Transparent");
         code = Regex.Replace(code, @"(?<![\w.])SceneColor\s*\(", transparent ? "PgBehind(" : "0 * float3(1, 1, 1) * length(");
+        code = Regex.Replace(code, @"(?<![\w.])SceneReflection\s*\(", transparent ? "PgReflected(" : "0 * float4(1, 1, 1, 1) * length(");
         return Word(code, "SceneDepth", transparent ? "PgThickness()" : "0.0f");
     }
 

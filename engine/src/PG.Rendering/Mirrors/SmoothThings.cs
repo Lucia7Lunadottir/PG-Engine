@@ -5,20 +5,22 @@ using Stride.Engine;
 
 namespace PG.Rendering.Mirrors;
 
-/// <summary>Гладкая плоская грань: точка, куда смотрит, её стороны и цвет. Matte — не зеркало, а тусклый металл или полировка.</summary>
-public readonly record struct Face(Vector3 Point, Vector3 Normal, Vector3 Along, Vector3 Up, Color3 Tint, float Worth, bool Matte);
+/// <summary>Гладкая плоская грань: точка, куда смотрит, её стороны и цвет. Matte — не зеркало, а тусклый металл или полировка.
+/// Water — id воды: стекла поверх не нужно, снимок берёт её шейдер (SceneReflection).</summary>
+public readonly record struct Face(Vector3 Point, Vector3 Normal, Vector3 Along, Vector3 Up, Color3 Tint, float Worth, bool Matte, string? Water = null);
 
 /// <summary>Ищет в сцене гладкие металлические предметы и следит, сдвинулось ли что-нибудь.</summary>
 public sealed class SmoothThings(SceneView view, AssetLibrary assets)
 {
+    private const float WaterSide = 10;          // плоскость Water — 10 × 10 м при масштабе 1 (Primitives)
     private const float Glass = .15f, Smooth = .4f, Metal = .7f, HalfMetal = .5f, Dull = .5f, Trace = .15f, Thin = .2f;
 
     /// <summary>Shine — насколько заметно отражение, от 0 до 1. IsModel — размер берём у самой модели: годится, только если она плоская, как пол или плита.</summary>
-    private sealed record Wall(string Id, bool OnlyTop, Vector3 Size, Color3 Tint, bool Matte, float Shine, bool IsModel = false);
+    private sealed record Wall(string Id, bool OnlyTop, Vector3 Size, Color3 Tint, bool Matte, float Shine, bool IsModel = false, bool Water = false);
 
     private readonly List<Wall> walls = [];
     private readonly List<string> others = [];
-    private object? known;
+    private object? known, knownWaters;
 
     /// <summary>Меняется, когда в сцене что-то сдвинулось.</summary>
     public int State { get; private set; }
@@ -47,8 +49,9 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
     private void Find()
     {
         var all = view.Records.With("MeshRenderer");
-        if (ReferenceEquals(all, known)) return;
-        known = all;
+        var waters = view.Records.With("Water");
+        if (ReferenceEquals(all, known) && ReferenceEquals(waters, knownWaters)) return;
+        (known, knownWaters) = (all, waters);
         walls.Clear();
         others.Clear();
         foreach (var (id, record) in all)
@@ -67,6 +70,9 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
             }
             if (!flat && look.Graph is null && look.Roughness <= Smooth && look.Metallic >= HalfMetal) others.Add(id);
         }
+        foreach (var (id, record) in view.Records.With("Water"))           // вода (её 11.12): отражает берег и героя
+            if (new ComponentReader(record.Components["Water"]).Float("Reflect", 1) > 0)
+                walls.Add(new Wall(id, true, new(WaterSide, 0, WaterSide), new Color3(1, 1, 1), false, 1, Water: true));
     }
 
     /// <summary>Самые заметные плоские грани: большие, близкие, повёрнутые к камере.</summary>
@@ -121,7 +127,7 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
         var point = m.TranslationVector + Axis(axis) * (side / 2f);
         var to = eye - point;
         float away = to.Length(), facing = Vector3.Dot(to, normal);
-        return facing > .02f ? new Face(point, normal, along, up, wall.Tint, area * facing / (away * away * away + .1f) * wall.Shine, wall.Matte) : null;
+        return facing > .02f ? new Face(point, normal, along, up, wall.Tint, area * facing / (away * away * away + .1f) * wall.Shine, wall.Matte, wall.Water ? wall.Id : null) : null;
     }
 
     /// <summary>Самые заметные неплоские предметы. Кто уже выбран, тот держится: иначе снимки прыгали бы с предмета на предмет.</summary>

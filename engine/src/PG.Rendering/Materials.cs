@@ -91,6 +91,12 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
 
     public ShaderSources? Shaders => shaders;
 
+    /// <summary>Снимок отражения плоскости для материала воды (Mirrors); нет — отражения нет.</summary>
+    public Dictionary<Material, Texture> Reflections { get; } = [];
+
+    /// <summary>Пустая картинка: ключ текстуры должен быть в материале с самого начала, иначе Stride его не заметит.</summary>
+    public Texture White => device.GetSharedWhiteTexture();
+
     /// <summary>Что видно сквозь прозрачное.</summary>
     public ScreenCopy Screen { get; } = new(device);
 
@@ -102,15 +108,20 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
             Screen.Wanted = true;
             foreach (var material in screens)
                 foreach (var pass in material.Passes)
-                {
-                    pass.Parameters.Set(PgScreenKeys.PgBehindPicture, Screen.Picture);
-                    pass.Parameters.Set(PgScreenKeys.PgBehindDepth, Screen.Depth);
-                    pass.Parameters.Set(PgScreenKeys.PgPast, Screen.Past);
-                }
+                    Screened(pass.Parameters, Reflections.GetValueOrDefault(material));
         }
         var clock = new Vector4((float)(seconds % 3600), 0, 0, 0);
         foreach (var material in living)
             foreach (var pass in material.Passes) pass.Parameters.Set(PgGraphBaseKeys.PgClock, clock);
+    }
+
+    private void Screened(ParameterCollection to, Texture? mirrored)
+    {
+        to.Set(PgScreenKeys.PgBehindPicture, Screen.Picture);
+        to.Set(PgScreenKeys.PgBehindDepth, Screen.Depth);
+        to.Set(PgScreenKeys.PgPast, Screen.Past);
+        to.Set(PgScreenKeys.PgReflection, mirrored ?? White);
+        to.Set(PgScreenKeys.PgReflectionOn, new Vector4(mirrored is null ? 0 : 1, 0, 0, 0));
     }
 
     public Material Create(MaterialLook look)
@@ -141,7 +152,13 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
         if (look.Graph is not null)
         {
             living.Add(material);
-            if (look.Graph.NeedsScreen) screens.Add(material);
+            if (look.Graph.NeedsScreen)
+            {
+                screens.Add(material);
+                // все ключи «что позади» и отражения — сразу: Stride запоминает список параметров материала при первом рисовании,
+                // и ключ, добавленный позже, молча пропускает (её вода 11.12: снимок отражения так и не доходил)
+                foreach (var pass in material.Passes) Screened(pass.Parameters, null);
+            }
             foreach (var pass in material.Passes) look.Graph.Fill(pass.Parameters, device.GetSharedWhiteTexture());
         }
         return material;

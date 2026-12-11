@@ -5,6 +5,7 @@
 //   Surface — наклон волн и мелкая рябь дают нормаль; блеск солнца и неба считает свет (Lit, гладкая).
 //             SceneDepth — сколько метров до дна: у берега вода прозрачная и бирюзовая, на глубине тёмная.
 //             SceneColor — дно сквозь воду, чуть сдвинутое рябью (преломление). У самого берега — пена.
+//             SceneReflection — предметы над водой отражаются (снимок плоскости, как у зеркал; Mirrors.cs).
 
 Properties
 {
@@ -20,6 +21,7 @@ Properties
     Color Foam = #f4fbff;
     Float FoamWidth = 0.5;          // ширина пены у берега, метры
     Float Smoothness = 0.95;        // гладкость: насколько вода зеркалит небо и солнце (1 — зеркало, 0 — матовая)
+    Float Reflect = 1;              // отражение предметов: берег, деревья, герой (0 — только небо); нужны «Отражения» в Post Processing
 }
 
 Options
@@ -73,7 +75,10 @@ Surface
     foam *= smoothstep(0.3, 0.6, spots + foam * 0.4) * 0.85;
     float edge = Fresnel(5);
     Color = lerp(body * (1 - clear * 0.7), Foam, foam);
-    Emission = bottom * lerp(Shallow, float3(1, 1, 1), clear) * clear * (1 - edge) * (1 - foam);
+    // отражение предметов (её 11.12: «у воды нельзя включить отражения»): снимок сцены из-под воды, рябь чуть гнёт его
+    float4 mirrored = SceneReflection(Normal.xy * Refraction * 0.5);
+    float mirror = mirrored.a * Reflect * lerp(0.15, 1, edge) * (1 - foam);
+    Emission = bottom * lerp(Shallow, float3(1, 1, 1), clear) * clear * (1 - edge) * (1 - foam) + mirrored.rgb * mirror;
     Roughness = lerp(1 - Smoothness, 0.7, foam);
     Metallic = 0;
 }

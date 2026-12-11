@@ -4,12 +4,14 @@ shader PgScreen : PgGraph
     cbuffer PerMaterial
     {
         stage float4x4 PgPast;
+        stage float4 PgReflectionOn;    // x = 1 — снимок отражения есть (Mirrors.Water)
     }
 
     rgroup PerMaterial
     {
         stage Texture2D PgBehindPicture;
         stage Texture2D PgBehindDepth;
+        stage Texture2D PgReflection;   // сцена с той стороны плоскости воды, перевёрнутая слева направо (MirrorPass)
     }
 
     // из места в мире: так не нужно знать размер экрана
@@ -39,5 +41,14 @@ shader PgScreen : PgGraph
         // за этой точкой оказалось то, что ближе самой поверхности (край героя перед водой, глубина прошлого кадра): дна здесь
         // не видно — глубоко, а не мелко. Раньше отрицательное обрезалось до нуля, и по краю героя шла пена (её 11.12)
         return behind < -0.05f ? 1000.0f : max(behind, 0.0f);
+    }
+
+    // отражение плоскости (вода): снимок из-под неё, по месту на экране; shift — рябь. a = 0 — снимка нет
+    stage float4 PgReflected(float2 shift)
+    {
+        if (PgReflectionOn.x < 0.5f) return float4(0, 0, 0, 0);
+        float4 clip = PgClip();
+        float2 uv = clip.xy / clip.w * float2(-0.5f, -0.5f) + 0.5f + shift;
+        return float4(PgReflection.SampleLevel(LinearSampler, saturate(uv), 0.0f).rgb, 1);
     }
 };

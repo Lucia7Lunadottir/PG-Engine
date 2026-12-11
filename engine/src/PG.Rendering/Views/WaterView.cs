@@ -24,12 +24,15 @@ public sealed class WaterView(Primitives primitives, Materials materials) : ICom
     {
         var graph = Shader.Value;
         var values = graph.Values.Select(v => v.IsColor ? Linear(c.Color(v.Name, new System.Numerics.Vector3(v.Value.X, v.Value.Y, v.Value.Z))) : new Vector4(c.Float(v.Name, v.Value.X))).ToArray();
-        var look = new MaterialLook { Graph = new GraphLook(graph, values, []), Style = "Lit", Blend = "Transparent", Roughness = .05f };
+        // EmissionPower 1: дно сквозь воду и отражение — её Emission; с нулём (по умолчанию) их не было видно вовсе (11.12)
+        var look = new MaterialLook { Graph = new GraphLook(graph, values, []), Style = "Lit", Blend = "Transparent", Roughness = .05f, EmissionPower = 1 };
         var model = new Model();
         var mesh = new Mesh(primitives.Get("Water")) { MaterialIndex = 0 };
         model.Meshes.Add(mesh);
-        model.Materials.Add(materials.Create(look));
-        entity.Add(new ModelComponent(model) { IsShadowCaster = false });
+        var material = materials.Create(look);
+        model.Materials.Add(material);
+        // в снимок отражения сама вода не попадает: иначе она отражала бы себя (SidePass не рисует слой Glass)
+        entity.Add(new ModelComponent(model) { IsShadowCaster = false, RenderGroup = Mirrors.SidePass.Glass });
     }
 
     private static Vector4 Linear(System.Numerics.Vector3 srgb)

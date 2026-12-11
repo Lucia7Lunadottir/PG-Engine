@@ -165,7 +165,7 @@ Vertex
 | Выход `Vertex` | `Offset` — сдвиг вершины в мире, метры |
 | Готовое | `Time`, `UV`, `WorldPosition`, `WorldNormal`, `ViewDirection` |
 | Функции | `Noise(p)`, `Voronoi(p)`, `Checker(p)`, `Fresnel(сила)` (в `Vertex` — нет) |
-| Что позади (только `Blend = Transparent`) | `SceneColor(сдвиг)` — картинка за поверхностью, `SceneDepth` — метров до дна |
+| Что позади (только `Blend = Transparent`) | `SceneColor(сдвиг)` — картинка за поверхностью, `SceneDepth` — метров до дна, `SceneReflection(сдвиг)` — отражение предметов (rgb; a = 1 — снимок есть; у воды, при «Отражениях» в Post Processing) |
 | Картинка | `Main.Sample(uv)` — цвет и альфа; у `Normal` — сразу нормаль |
 
 Ошибка в коде — объект станет розовым, а в «Консоли» строка вида `Lava.pgsl:21: Expected closing parenthesis`.

@@ -42,6 +42,7 @@ public sealed class Mirrors
     }
 
     private readonly SceneView view;
+    private readonly Materials materials;
     private readonly SmoothThings things;
     private readonly List<Pane> panes = [];
     private readonly SoftPanes soft = new();
@@ -52,7 +53,7 @@ public sealed class Mirrors
 
     public Mirrors(GraphicsDevice device, Scene scene, SceneView view, AssetLibrary assets, GraphicsCompositor compositor, ForwardRenderer forward, Animation.Occlusion occlusion, Shadows.CalmShadows shadows, GizmoLayer gizmos)
     {
-        (this.view, things) = (view, new SmoothThings(view, assets));
+        (this.view, things, materials) = (view, new SmoothThings(view, assets), assets.Materials);
         var store = new SideStore(((Animation.DepthKeepingEffects)forward.PostEffects).Inner.Fog);
         for (int i = 0; i < SoftPanes.Most; i++) panes.Add(MakePane(device, scene, new MirrorPass(device, scene, compositor, forward, store)));
         capture = new CapturePass(device, scene, compositor, forward, store);
@@ -110,7 +111,9 @@ public sealed class Mirrors
         var quality = Quality.Now.Reflections && view.Records.First("PostProcessing") is { } c ? c.Text("Reflections", "Off") : "Off";
         bool on = quality != "Off";
         if (on) things.Look(alive);
-        ShowPanes(on ? things.Faces(camera, aspect, quality switch { "Full" => 3, "Half" => 2, _ => 1 }) : [], camera, aspect);
+        var faces = on ? things.Faces(camera, aspect, quality switch { "Full" => 3, "Half" => 2, _ => 1 }) : [];
+        ShowPanes(faces, camera, aspect);
+        ShowWaters(faces);
         ShowSpots(on ? things.Round(camera, aspect, spots.Select(s => s.Id), Bold) : [], quality switch { "Full" => 512, "Half" => 320, _ => 192 });
         Cones = cones.Count > 0 ? [.. cones] : null;
         if (reflections.Enabled && Combine is { } combine) soft.Tell(combine.Parameters, panes[0].Pass.Blank, camera.VerticalFieldOfView, panes[0].Pass.Width, panes[0].Pass.Height);
@@ -122,7 +125,7 @@ public sealed class Mirrors
         for (int i = 0; i < panes.Count; i++)
         {
             var pane = panes[i];
-            bool glass = i < faces.Count && !faces[i].Matte;           // матовой плоскости стекло не нужно: см. SoftPanes
+            bool glass = i < faces.Count && !faces[i].Matte && faces[i].Water is null;     // матовой плоскости стекло не нужно (SoftPanes), воде — тоже
             if (pane.Surface.Enabled != glass) pane.Surface.Enabled = glass;
             pane.Pass.Enabled = false;
             if (i >= faces.Count)
@@ -158,6 +161,28 @@ public sealed class Mirrors
             p.Parameters.Set(PgMirrorKeys.PgMirrorPicture, pane.Pass.Picture);
             p.Parameters.Set(PgMirrorKeys.PgMirrorTint, new Vector4(face.Tint.R, face.Tint.G, face.Tint.B, 1));
         }
+    }
+
+    private readonly HashSet<string> waters = [];
+
+    /// <summary>Воде — снимок её плоскости (шейдер берёт его через SceneReflection); у кого плоскости больше нет — снимка нет.</summary>
+    private void ShowWaters(List<Face> faces)
+    {
+        var now = new Dictionary<string, Texture>();
+        for (int i = 0; i < faces.Count && i < panes.Count; i++)
+            if (faces[i].Water is { } id && panes[i].Pass.Drawn) now.TryAdd(id, panes[i].Pass.Picture);
+        foreach (var id in waters.Where(w => !now.ContainsKey(w)).ToList()) Tell(id, null);
+        foreach (var (id, picture) in now) Tell(id, picture);
+        waters.Clear();
+        waters.UnionWith(now.Keys);
+    }
+
+    private void Tell(string id, Texture? picture)
+    {
+        if (view.Find(id)?.Get<ModelComponent>()?.Model is not { } model) return;
+        foreach (var material in model.Materials.Select(m => m.Material).OfType<Material>())
+            if (picture is null) materials.Reflections.Remove(material);
+            else materials.Reflections[material] = picture;
     }
 
     // --- остальные -----------------------------------------------------------------------------------

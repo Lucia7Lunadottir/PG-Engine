@@ -34,7 +34,8 @@ public sealed class GraphLook(ShaderGraph graph, Vector4[] values, Texture?[] pi
 
     public bool Has(string port) => graph.Sources.ContainsKey(port);
 
-    private static bool UsesScreen(string body) => body.Contains("PgBehind(", StringComparison.Ordinal) || body.Contains("PgThickness(", StringComparison.Ordinal);
+    private static bool UsesScreen(string body) => body.Contains("PgBehind(", StringComparison.Ordinal) || body.Contains("PgThickness(", StringComparison.Ordinal)
+        || body.Contains("PgReflected(", StringComparison.Ordinal);
 
     /// <summary>Смотрит, что нарисовано позади.</summary>
     public bool NeedsScreen => graph.Sources.Values.Any(UsesScreen);
