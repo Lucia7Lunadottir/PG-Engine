@@ -97,4 +97,15 @@ public class CoreTests
     [InlineData("""{"root":"x","items":{}}""")]
     [InlineData("""{"root":"r","items":{"r":5}}""")]
     public void BrokenPrefabIsNotCopied(string text) => Assert.Null(PrefabCopy.Make(JsonDocument.Parse(text).RootElement, "n", default));
+
+    [Fact]
+    public void CopyOfRecordWithOtherComponentsListsThem()
+    {
+        // копия записи (with) несла старый список Pairs: клип снимал компонент, а мир его не замечал (11.12)
+        var record = EntityRecord.Parse(System.Text.Json.JsonDocument.Parse("""{"components":{"Transform":{},"Tick":{},"Light":{}},"off":["Light"]}""").RootElement);
+        Assert.Equal(["Transform", "Tick"], record.Pairs.Select(p => p.Key));
+        Assert.True(record.Off.ContainsKey("Light"));
+        var without = record with { Components = record.Components.Where(p => p.Key != "Tick").ToDictionary() };
+        Assert.Equal(["Transform"], without.Pairs.Select(p => p.Key));
+    }
 }

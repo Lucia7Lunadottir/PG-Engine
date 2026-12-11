@@ -10,6 +10,7 @@ STEPPED = ("enum", "file", "str", "entity", "sound", "clip", "bone", "text_key",
 # Transform — свои дорожки Position, Rotation, Scale; физика живёт своим телом и поле в нём на лету не меняется
 SKIPPED = ("Transform", "Collider", "RigidBody", "Joint", "Door", "CharacterController")
 ACTIVE = "Object.Active"        # объект включён: дорожка-галочка, видна в игре и в Timeline
+ENABLED = "Enabled"             # «Light.Enabled» — компонент включён (галочка карточки): в игре его снимают и возвращают
 MATERIAL = ("Color", "Metallic", "Roughness", "Emission", "EmissionPower", "Opacity")
 MESH = ("Color", "Metallic", "Roughness")
 
@@ -32,6 +33,8 @@ def fields(doc, project, item):
     """[(имя, поле)] — всё, что у этого объекта можно анимировать."""
     result = [(ACTIVE, schema.Field("Active", "bool", True))]
     for name in item["components"]:
+        if name != "Transform" and not any(f.name == ENABLED for f in schema.COMPONENTS.get(name, ())):
+            result.append((f"{name}.{ENABLED}", schema.Field(ENABLED, "bool", True)))
         if name not in SKIPPED and name in schema.COMPONENTS:            # любой компонент: тяжёлые (земля, навигация) просто пересоберутся
             result += [(f"{name}.{f.name}", f) for f in schema.COMPONENTS[name]
                        if f.kind in STEPPED or f.kind in KINDS and not (name == "MeshRenderer" and f.name in MESH)]    # цвет куба — ниже, с материалом
@@ -110,6 +113,8 @@ def value(doc, project, item, target):
     if target == ACTIVE:
         return item.get("active", True)
     component, *path = target.split(".")
+    if path == [ENABLED] and not any(f.name == ENABLED for f in schema.COMPONENTS.get(component, ())):
+        return component not in item.get("off", ())
     values = material_of(doc, project, item) if component == "Material" else item["components"].get(component)
     for key in path:
         values = values.get(key) if isinstance(values, dict) else None

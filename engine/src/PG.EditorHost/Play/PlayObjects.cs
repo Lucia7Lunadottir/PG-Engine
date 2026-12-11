@@ -24,6 +24,43 @@ public sealed partial class PlayGame
         if (others is not null) cameras?.Find();
     }
 
+    private readonly Dictionary<(string Id, string Component), (JsonElement Json, object? Value)> switchedOff = [];
+
+    /// <summary>
+    /// Клип выключил компонент («Light.Enabled» = 0): его нет ни на экране, ни в мире игры, но значения и состояние
+    /// компонента из кода ждут. Включил — вернулся тем же. Выключенный в сцене (галочка карточки) включается из Off.
+    /// </summary>
+    private void SwitchComponent(string id, string component, bool on)
+    {
+        if (world is null || !SceneView.Records.All.TryGetValue(id, out var record)) return;
+        if (!on && record.Components.TryGetValue(component, out var json))
+        {
+            switchedOff[(id, component)] = (json, world.Find(id) is { IsNull: false } entity ? world.Take(entity, component) : null);
+            var without = new Dictionary<string, JsonElement>(record.Components);
+            without.Remove(component);
+            Replace(id, component, record with { Components = without });
+        }
+        else if (on && !record.Components.ContainsKey(component))
+        {
+            var (back, value) = switchedOff.Remove((id, component), out var kept) ? kept : (record.Off.GetValueOrDefault(component), null);
+            if (back.ValueKind != JsonValueKind.Object) return;
+            Replace(id, component, record with { Components = new Dictionary<string, JsonElement>(record.Components) { [component] = back } });
+            if (value is not null && world.Find(id) is { IsNull: false } entity) world.Give(entity, component, value);
+        }
+    }
+
+    /// <summary>
+    /// Запись объекта без компонента или с ним. Аниматор и физику трогаем, только если переключили их самих:
+    /// иначе аниматор начал бы клип заново — и тот, что выключил компонент, тут же включил бы его обратно.
+    /// </summary>
+    private void Replace(string id, string component, EntityRecord record)
+    {
+        SceneView.Change(id, record);
+        world!.Put(id, record);
+        if (component is "RigidBody" or "Collider" or "CharacterController" or "Joint") physics?.Update(id);
+        if (component == "Animator") animators?.Update(id);
+    }
+
     /// <summary>Код игры включил или выключил объект вместе с детьми. Выключенный не исчезает: его числа ждут.</summary>
     private void SetActive(string id, bool on)
     {

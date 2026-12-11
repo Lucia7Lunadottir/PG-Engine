@@ -88,11 +88,17 @@ def _with(clip, kind, target, keys):
     return {**clip, "tracks": tracks}
 
 
+# дорожки-галочки: объект включён, компонент включён. Их ключ — ступенькой, как у bool в Unity: «включить в 1 с» значит
+# в 1 с, а не на полпути от прошлого ключа (плавная кривая пересекала бы середину раньше)
+SWITCHES = ("Active", "Enabled")
+
+
 def set_key(clip, kind, target, time, value):
     track = find(clip, kind, target)
     old = next((k for k in (track["keys"] if track else ()) if abs(k[0] - time) <= SAME), [])
     keys = [k for k in (track["keys"] if track else ()) if abs(k[0] - time) > SAME]
-    return _with(clip, kind, target, [*keys, [round(time, 4), value, *old[2:]]])
+    mode = old[2:] or (["step"] if kind == "Field" and target.rsplit(".", 1)[-1] in SWITCHES else [])
+    return _with(clip, kind, target, [*keys, [round(time, 4), value, *mode]])
 
 
 def set_mode(clip, kind, target, time, mode):

@@ -25,6 +25,11 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
 
     public const string Active = "Object.Active";
 
+    /// <summary>Дорожка «Light.Enabled»: компонент включили или выключили (галочка карточки). Только в игре.</summary>
+    public event Action<string, string, bool>? Switched;
+
+    public const string Enabled = "Enabled";
+
     /// <summary>part — доля клипа, от нуля до единицы. Поле ребёнка — «Lamp/Light.Intensity»: путь по именам детей, потом поле.</summary>
     public void Apply(string id, Clip clip, float part)
     {
@@ -61,6 +66,13 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
                 last[(id, target)] = value;
                 continue;
             }
+            if (field == Enabled && !HasOwnField(record, component, field))
+            {
+                bool on = value.X > .5f;
+                if (!last.TryGetValue((id, target), out var was) || was.X > .5f != on) Switched?.Invoke(id, component, on);
+                last[(id, target)] = value;
+                continue;
+            }
             if (IsMaterial(record, component, field)) materials.Set(id, field, value);
             else if (world is not null && world.SetField(world.Find(id) ?? default, component, field, value)) continue;
             else if (!last.TryGetValue((id, target), out var old) || old != value || !ReferenceEquals(record, view.Records.All[id]))
@@ -83,6 +95,11 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
     }
 
     private readonly Dictionary<(string Id, string Target), string> lastText = [];
+
+    /// <summary>У компонента своё поле с таким именем (тогда «Enabled» — обычное поле, а не галочка карточки).</summary>
+    private static bool HasOwnField(EntityRecord record, string component, string field) =>
+        (record.Components.TryGetValue(component, out var json) || record.Off.TryGetValue(component, out json))
+        && json.ValueKind == JsonValueKind.Object && json.TryGetProperty(field, out _);
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Clip, Dictionary<string, Clip>> split = [];
 
     /// <summary>Клип по детям: путь → поля этого ребёнка без пути. Считается один раз на клип.</summary>

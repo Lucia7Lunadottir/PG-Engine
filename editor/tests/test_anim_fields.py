@@ -184,7 +184,8 @@ def test_every_component_and_choices_can_be_keyed(win):
         win.inspector.add_component(name)
     names = dict(anim_fields.of(win.doc, win.workspace.project, cube))
     assert anim_fields.ACTIVE in names and "MeshRenderer.Material" in names and "AudioSource.Clip" in names
-    assert any(n.startswith("ParticleSystem.") for n in names) and not any(n.startswith("Collider.") for n in names)
+    assert any(n.startswith("ParticleSystem.") for n in names)
+    assert [n for n in names if n.startswith("Collider.")] == ["Collider.Enabled"]      # поля физики — нет, а включить/выключить — да
     field = names["MeshRenderer.Mesh"]
     assert anim_fields.to_key("Sphere", field) == "Sphere" and anim_fields.from_key(field, "Sphere") == "Sphere"
     clip = ac.set_key(ac.set_key(ac.empty(), "Field", "MeshRenderer.Mesh", 0, "Cube"), "Field", "MeshRenderer.Mesh", 1, "Sphere")
@@ -254,3 +255,67 @@ def test_clip_switches_material_and_object_in_game(game, tmp_path):     # noqa: 
     wait(lambda: is_red(win.game_view.image, QPointF(win.game_view.image.width() / 2, win.game_view.image.height() / 2)))
     wait(lambda: not is_red(win.game_view.image, QPointF(win.game_view.image.width() / 2, win.game_view.image.height() / 2)), 15000)     # выключился
     assert not errors(win), errors(win)
+
+
+TICK = """
+using System;
+using PG;
+
+public partial struct Tick : IComponent
+{
+    public string Word;
+    int n;
+
+    void Update(ObjectLink self)
+    {
+        n++;
+        if (n % 10 == 0) Console.WriteLine($"{Word} {n} {(World.Current?.Time.Total ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+    }
+}
+"""
+
+
+@built
+def test_clip_switches_one_component_and_keeps_its_state(game, tmp_path):     # noqa: F811
+    """Её 09.12: включение отдельного компонента клипом («Tick.Enabled»). Выключенный компонент молчит, включённый —
+    продолжает счёт с того же места (как enabled в Unity). Выключенный в сцене (галочка карточки) клип включает."""
+    win = game
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Tick.cs").write_text(TICK)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    cube = place(win, "cube", 0, .5, 0)
+    win.doc.select("scene", [cube])
+    win.inspector.add_component("Tick")
+    names = dict(anim_fields.of(win.doc, win.workspace.project, cube))
+    assert "Tick.Enabled" in names and "Transform.Enabled" not in names
+    win.doc.patch("x", "scene", cube, ["components", "Tick", "Word"], "A")
+    sleeper = place(win, "cube", 3, .5, 0)
+    win.doc.select("scene", [sleeper])
+    win.inspector.add_component("Tick")
+    win.doc.patch("x", "scene", sleeper, ["components", "Tick", "Word"], "B")
+    win.doc.patch("x", "scene", sleeper, ["off"], ["Tick"])                        # галочка карточки снята
+    assert anim_fields.value(win.doc, win.workspace.project, win.doc.data["scene"][sleeper], "Tick.Enabled") is False
+    (tmp_path / "Animations").mkdir(exist_ok=True)
+    (tmp_path / "Animations/pause.pganim").write_text(json.dumps({**ac.empty(), "length": 3.0, "loop": False, "tracks": [
+        {"kind": "Field", "target": "Tick.Enabled", "keys": [[0, 1.0, "step"], [.5, 0.0, "step"], [1.5, 1.0, "step"]]}]}))
+    (tmp_path / "Animations/wake.pganim").write_text(json.dumps({**ac.empty(), "length": 3.0, "loop": False, "tracks": [
+        {"kind": "Field", "target": "Tick.Enabled", "keys": [[0, 0.0, "step"], [1.0, 1.0, "step"]]}]}))
+    keyed = ac.set_key(ac.empty(), "Field", "Tick.Enabled", 1.0, 1.0)                 # редактор так их и пишет
+    assert ac.find(keyed, "Field", "Tick.Enabled")["keys"] == [[1.0, 1.0, "step"]]
+    for target, clip in ((cube, "pause"), (sleeper, "wake")):
+        win.doc.select("scene", [target])
+        win.inspector.add_component("Animator")
+        win.doc.patch("x", "scene", target, ["components", "Animator", "Idle"], f"Animations/{clip}.pganim")
+    win.doc.select("scene", [])
+    play(win)
+    wait(lambda: any(t.startswith("B ") for _l, t in win.lines) and sum(t.startswith("A ") for _l, t in win.lines) > 12, 20000)
+    ticks = [(int(t.split()[1]), float(t.split()[2])) for _l, t in win.lines if t.startswith("A ")]
+    counts = [n for n, _t in ticks]
+    assert counts == list(range(10, 10 * len(counts) + 1, 10)), counts                 # счёт не начинался заново
+    gaps = [b - a for (_n, a), (_m, b) in zip(ticks, ticks[1:])]
+    assert .8 < max(gaps) < 1.2, gaps                                                  # но была пауза ~1 с: компонент снимали
+    woke = [float(t.split()[2]) for _l, t in win.lines if t.startswith("B ")]
+    assert woke and woke[0] > .9, woke                                                 # выключенный в сцене — заговорил после 1 с
+    assert not errors(win), errors(win)
+    win.play.stop()

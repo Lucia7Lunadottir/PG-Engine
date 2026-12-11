@@ -4,7 +4,7 @@ using PG.Core;
 namespace PG;
 
 /// <summary>Игровой мир: объекты, их компоненты и системы.</summary>
-public sealed class World : IDisposable
+public sealed partial class World : IDisposable
 {
     /// <summary>Больше шести потоков не ускоряют, а все шестнадцать замедляют (замер 07.12.2026, docs/PLAN.md).</summary>
     private const int MaxThreads = 6;
