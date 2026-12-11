@@ -93,7 +93,13 @@ public sealed class CanvasTree
     /// <summary>То, что зависит от соседей: ползунок двигает полоску, галочка прячет знак, группа запирает детей.</summary>
     private void Link()
     {
-        foreach (var node in nodes.Values) node.Unmarked = false;
+        foreach (var node in nodes.Values)
+        {
+            node.Unmarked = false;
+            node.Element.Unset("autofocus");
+        }
+        foreach (var node in nodes.Values)                      // стартовая кнопка холста — UiFocus.First выберет её первой
+            if (node.Parts.FirstSelected is { Length: > 0 } first && nodes.TryGetValue(first, out var chosen)) chosen.Element.Set("autofocus", "");
         foreach (var node in nodes.Values)
         {
             var p = node.Parts;

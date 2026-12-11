@@ -157,10 +157,13 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
     private void Pad(float delta)
     {
         var menu = Order().Reverse().FirstOrDefault(d => (Ui.CursorFree || d.IsMenu) && d.CanNavigate);
+        if (menu != opened && menu is not null && world.Input.Now.Device != DeviceKind.Keyboard) menu.FocusFirst();     // меню открылось у геймпада: выбор сразу виден
+        opened = menu;
         if (menu is null || menu.Typing) return;
         pad.Step(menu, world.Input.Now, delta);
     }
 
+    private UiDocument? opened;
     private DeviceKind? promptsFor;
     private int promptPages = -1;
 

@@ -26,6 +26,9 @@ public record struct CanvasParts
     /// <summary>Соседи для геймпада — id объектов; пусто — ближайшая кнопка в ту сторону.</summary>
     public string NavUp, NavDown, NavLeft, NavRight;
 
+    /// <summary>У холста: какой объект выбран первым, когда меню открыли геймпадом или стрелками (Canvas.FirstSelected).</summary>
+    public string FirstSelected;
+
     /// <summary>Ряд вкладок (TabBar) и холст, который слушает «Назад» (Canvas.OnBack).</summary>
     public bool Tabs, Back;
 
@@ -43,7 +46,7 @@ public record struct CanvasParts
     private static CanvasParts Empty => new()
     {
         Control = "", Words = "", Hint = "", Options = "", Fill = "", Handle = "", Mark = "", Interactable = true, HoverScale = 1, SelectedScale = 1,
-        HoverSprite = "", SelectedSprite = "", PressedSprite = "", DisabledSprite = "", NavUp = "", NavDown = "", NavLeft = "", NavRight = "",
+        HoverSprite = "", SelectedSprite = "", PressedSprite = "", DisabledSprite = "", NavUp = "", NavDown = "", NavLeft = "", NavRight = "", FirstSelected = "",
     };
 
     /// <summary>Соседи кнопки и вкладки, «Назад» холста — из записи сцены: там ссылки на объекты лежат как id.</summary>
@@ -51,6 +54,7 @@ public record struct CanvasParts
     {
         string Text(string component, string field) => record.Components.TryGetValue(component, out var json) ? new ComponentReader(json).Text(field, "") : "";
         (NavUp, NavDown, NavLeft, NavRight) = (Text(CanvasComponents.Button, "NavUp"), Text(CanvasComponents.Button, "NavDown"), Text(CanvasComponents.Button, "NavLeft"), Text(CanvasComponents.Button, "NavRight"));
+        FirstSelected = Text(nameof(Canvas), "FirstSelected");
         Tabs = record.Components.ContainsKey(nameof(TabBar));
         Back = record.Components.TryGetValue(nameof(Canvas), out var canvas) && canvas.ValueKind == System.Text.Json.JsonValueKind.Object
                && canvas.TryGetProperty("OnBack", out var calls) && calls.ValueKind == System.Text.Json.JsonValueKind.Array && calls.GetArrayLength() > 0;

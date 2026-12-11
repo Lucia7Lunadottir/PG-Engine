@@ -44,8 +44,12 @@ public record struct Canvas : IComponent
     /// <summary>«Назад» (B, ○, Esc) на этом холсте: закрыть меню, вернуться на прошлый экран.</summary>
     public GameEvent OnBack;
 
+    /// <summary>Какая кнопка выбрана первой, когда меню открыли геймпадом или стрелками; пусто — верхняя.</summary>
+    public ObjectLink FirstSelected;
+
     internal static Canvas Read(ComponentReader c) => new()
     {
+        FirstSelected = new(c.Text("FirstSelected", "")),
         Reference = c.Vector2("Reference", new(1920, 1080)), Match = c.Float("Match", .5f), Order = (int)c.Float("Order", 0), OnBack = GameEvent.Read(c.Json("OnBack")),
     };
 

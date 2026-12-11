@@ -577,3 +577,31 @@ def test_closing_the_menu_hides_the_cursor_again(page, tmp_path):
     wait(lambda: view.grab_mouse.active, 20000)                     # сцена с героем: мышь поймана сама
     assert view.cursor().shape() == Qt.CursorShape.BlankCursor and not errors(win), errors(win)
 
+
+@built
+def test_canvas_first_selected_button(page, tmp_path):
+    """Её 11.12: «у канваса нельзя задать стартовую кнопку для геймпада или клавиатуры» — Canvas.FirstSelected."""
+    win, doc = page.window(), page.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Menu9.cs").write_text(NAV)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    a, b, c = (put(page, "ui_button", 700, y, 400, 200) for y in (0, 300, 600))
+    canvas = next(i for i, e in doc.data["scene"].items() if "Canvas" in e["components"])
+    doc.select("scene", [canvas])
+    win.inspector.add_component("Menu9")
+    for i in (a, b, c):
+        doc.patch("x", "scene", i, ["components", "Image", "Color"], "#ffffff")
+        doc.patch("x", "scene", i, ["components", "Button", "SelectedColor"], "#ff0000")
+    doc.patch("x", "scene", canvas, ["components", "Canvas", "FirstSelected"], b)
+    win.game_view.use_screen("Full HD 1920×1080")
+    play(win)
+    view = win.game_view
+    spot = lambda x, y: color(view, x / 1920, y / 1080)          # noqa: E731
+    wait(lambda: view.image is not None and spot(900, 700).green() > 200, 20000)
+    QTest.keyPress(view, Qt.Key.Key_Down)
+    pause(150)
+    QTest.keyRelease(view, Qt.Key.Key_Down)
+    wait(lambda: spot(900, 400).green() < 80, 10000)             # первой выбрана средняя — FirstSelected, а не верхняя
+    assert spot(900, 100).green() > 200 and not errors(win), errors(win)
+
