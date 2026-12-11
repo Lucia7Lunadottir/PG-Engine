@@ -22,7 +22,7 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
         var own = Mine(assets.Look(c.Text("Material", "")));      // материал объекта главнее материалов модели
         var name = c.Text("Model", "");
         bool shadows = c.Bool("CastShadows", true);
-        if (assets.Model(name) is { } file) ShowModel(entity, file, assets.Settings(name), own, new ComponentReader(c.Json("Materials")), shadows, Mine);
+        if (assets.Model(name) is { } file) ShowModel(entity, file, assets.Settings(name), own, new ComponentReader(c.Json("Materials")), shadows, Mine, c.Bool("Impostor", false));
         else ShowPrimitive(entity, c.Text("Mesh", "Cube"), own ?? Mine(Plain(c))!, shadows);
     }
 
@@ -41,13 +41,16 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
         entity.Add(new ModelComponent(model) { IsShadowCaster = shadows });
     }
 
-    private void ShowModel(Entity entity, LoadedModel file, ModelSettings settings, MaterialLook? own, ComponentReader slots, bool shadows, Func<MaterialLook?, MaterialLook?> mine)
+    /// <summary>impostor — галочка Impostor (12.12): вдали одиночную модель рисует снимок, как в лесу (TERRAIN.md).</summary>
+    private void ShowModel(Entity entity, LoadedModel file, ModelSettings settings, MaterialLook? own, ComponentReader slots, bool shadows, Func<MaterialLook?, MaterialLook?> mine,
+        bool impostor = false)
     {
         var looks = file.Parts.Select(part => assets.PartLook(part, settings, own, slots) is { } look ? ReferenceEquals(look, own) ? look : mine(look) : null).ToArray();
         shadows &= !file.Parts.Select((part, i) => looks[i] is { } l ? Materials.Glow(l) : assets.Materials.Glow(part.Material)).All(g => g != System.Numerics.Vector3.Zero);
         if (file.Poses is not null)
         {
-            entity.Add(batches.Create(file, file.Parts.Select((part, i) => looks[i] is { } l ? assets.Materials.Create(l) : part.Material).ToArray(), shadows));
+            var job = impostor ? assets.Impostors.For(file, looks) : null;
+            entity.Add(batches.Create(file, file.Parts.Select((part, i) => looks[i] is { } l ? assets.Materials.Create(l) : part.Material).ToArray(), shadows, job));
             return;
         }
         var box = new BoundingBox(file.Min.ToStride(), file.Max.ToStride());

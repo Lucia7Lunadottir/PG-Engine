@@ -133,6 +133,10 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
 
     internal Func<ResidentSet>? MakeResident;
 
+    /// <summary>С какого числа неподвижных копий переезжать в память видеокарты. У моделей с галочкой Impostor — с одной:
+    /// снимок вдали есть только у осевших (её 12.12: одиночные деревья и скалы).</summary>
+    internal int SettleFrom = ResidentSet.Least;
+
     /// <summary>Ни одной копии не осталось.</summary>
     internal bool IsEmpty
     {
@@ -175,11 +179,11 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
             returned.Clear();
         }
         resident?.Verify();
-        if (++calm % CheckEvery != 0) return;
+        if (++calm % (SettleFrom == 1 ? 1 : CheckEvery) != 0) return;      // со снимком — каждый кадр: в «Сцене» кадров мало
         int still = 0;
         foreach (var model in members)
             if (IsStill(model)) still++;
-        if (still >= ResidentSet.Least || resident is { Count: > 0 } && still > 0)
+        if (still >= SettleFrom || resident is { Count: > 0 } && still > 0)
         {
             resident ??= MakeResident?.Invoke();
             if (resident is null) return;
@@ -382,16 +386,17 @@ public readonly struct CameraCone(Matrix view, float fieldOfView, float aspect, 
 /// <summary>Все пачки сцены.</summary>
 public sealed class ModelBatches(GraphicsDevice device, Scene scene, Func<Material, IReadOnlyList<Material>> extras)
 {
-    private readonly record struct Key(LoadedModel File, int Looks, bool Shadows);
+    private readonly record struct Key(LoadedModel File, int Looks, bool Shadows, Impostors.ImpostorJob? Impostor);
 
     private readonly Dictionary<Key, List<(Material[] Looks, BatchGroup Group)>> groups = [];
 
-    public BatchedModel Create(LoadedModel file, Material[] looks, bool shadows)
+    /// <summary>impostor — снимок вдали у осевших копий (галочка Impostor у MeshRenderer); с ним и без — разные пачки.</summary>
+    public BatchedModel Create(LoadedModel file, Material[] looks, bool shadows, Impostors.ImpostorJob? impostor = null)
     {
-        var key = new Key(file, looks.Aggregate(0, (h, m) => HashCode.Combine(h, m.GetHashCode())), shadows);
+        var key = new Key(file, looks.Aggregate(0, (h, m) => HashCode.Combine(h, m.GetHashCode())), shadows, impostor);
         if (!groups.TryGetValue(key, out var same)) groups[key] = same = [];
         var group = same.FirstOrDefault(g => g.Looks.SequenceEqual(looks)).Group;
-        if (group is null) same.Add((looks, group = Make(file, looks, shadows)));
+        if (group is null) same.Add((looks, group = Make(file, looks, shadows, impostor)));
         var model = new BatchedModel(file);
         group.Add(model);
         return model;
@@ -400,7 +405,7 @@ public sealed class ModelBatches(GraphicsDevice device, Scene scene, Func<Materi
     /// <summary>Список копий, который ведёт код игры.</summary>
     public ResidentSet Instances(LoadedModel file, Material[] looks, bool shadows, Impostors.ImpostorJob? impostor = null) => Make(file, looks, shadows, batches: false, impostor).Set!;
 
-    private BatchGroup Make(LoadedModel file, Material[] looks, bool shadows) => Make(file, looks, shadows, batches: true).Group!;
+    private BatchGroup Make(LoadedModel file, Material[] looks, bool shadows, Impostors.ImpostorJob? impostor) => Make(file, looks, shadows, batches: true, impostor).Group!;
 
     private (BatchGroup? Group, ResidentSet? Set) Make(LoadedModel file, Material[] looks, bool shadows, bool batches, Impostors.ImpostorJob? impostor = null)
     {
@@ -428,7 +433,7 @@ public sealed class ModelBatches(GraphicsDevice device, Scene scene, Func<Materi
         if (!batches) return (null, Resident());
         ModelBatch[] All(bool shadowOnly) => Enumerable.Range(0, file.LevelCount).Select(level =>
             new ModelBatch(device, scene, Assemble(level, false, shadowOnly), file.Poses!, shapes, shadowOnly) { Detailed = !shadowOnly && level < BatchGroup.FullBones }).ToArray();
-        return (new BatchGroup(file, All(false), shadows ? All(true) : []) { MakeResident = Resident }, null);
+        return (new BatchGroup(file, All(false), shadows ? All(true) : []) { MakeResident = Resident, SettleFrom = impostor is null ? ResidentSet.Least : 1 }, null);
     }
 
     /// <summary>Убрать пачки, в которых никого не осталось.</summary>
