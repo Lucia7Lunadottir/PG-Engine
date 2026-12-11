@@ -1,7 +1,7 @@
 // Замена встроенного шейдера Stride (MIT): там, где свет запечён, вместо ровного света неба — свет из сетки точек. См. ProbeLight.cs.
 namespace Stride.Rendering.Lights
 {
-    shader LightSimpleAmbient : EnvironmentLight, MaterialPixelShadingStream, PositionStream4, Transformation, PgProbeData
+    shader LightSimpleAmbient : EnvironmentLight, MaterialPixelShadingStream, PositionStream4, Transformation, PgProbeData, PgMaterialKind
     {
 
         cbuffer PerView.Lighting
@@ -76,23 +76,58 @@ namespace Stride.Rendering.Lights
             float sum = 0;
             float ripe = 0;
             float sky = 0;
-            for (int i = 0; i < 8; i++)
+            // между четырьмя углами клетки, а не восемью (пирамида вместо куба): так же плавно, а читать вдвое меньше (11.12).
+            // Хоть один угол не годится (в стене, за стеной, не посчитан) — считаем заново по всем восьми.
+            // Углы: нижний; по самой большой доле; по двум большим; верхний
+            float3 more = step(t.yzx, t.xyz);
+            float3 less = 1 - more;
+            float3 second = min(more, less.zxy);
+            float3 third = max(more, less.zxy);
+            float most = max(t.x, max(t.y, t.z));
+            float least = min(t.x, min(t.y, t.z));
+            float4 parts = float4(1 - most, most * 2 - t.x - t.y - t.z + least, t.x + t.y + t.z - most - least * 2, least);
+            bool whole = true;
+            bool leaf = PgSolid > 1.5f;         // листва: стен вокруг не ищет и лишнего не читает — её в лесу на весь экран
+            for (int i = 0; i < 12; i++)
             {
-                int3 corner = int3(i & 1, (i >> 1) & 1, i >> 2);
+                if (i == 4)
+                {
+                    if (whole || leaf)
+                    {
+                        break;
+                    }
+                    sum = 0;
+                    ripe = 0;
+                    sky = 0;
+                    r = float4(0, 0, 0, 0);
+                    g = float4(0, 0, 0, 0);
+                    b = float4(0, 0, 0, 0);
+                }
+                int n = i - 4;
+                int3 corner = i >= 4 ? int3(n & 1, (n >> 1) & 1, n >> 2)
+                    : int3((i == 0 ? float3(0, 0, 0) : i == 1 ? second : i == 2 ? third : float3(1, 1, 1)) + 0.5f);
+                float3 side = lerp(1 - t, t, float3(corner));
+                float share = i >= 4 ? side.x * side.y * side.z : parts[i];
+                if (share <= 0.0001f)
+                {
+                    continue;
+                }
                 int3 knot = first + low + corner;
                 int3 turn = knot % count;
                 int slot = (int)(size.w + 0.5f) + (turn.x + count.x * (turn.y + count.y * turn.z)) * 4;
                 float4 key = PgProbes[slot + 3].V;
                 if (key.w <= 0 || any(abs(key.xyz - float3(knot)) > 0.5f))
                 {
+                    whole = false;
                     continue;
                 }
-                float3 part = lerp(1 - t, t, float3(corner));
                 // точка за стеной поверхности не светит: иначе сквозь стены просачивался бы свет улицы
                 float3 toKnot = grid.xyz + float3(low + corner) * grid.w - at;
                 float facing = dot(toKnot, normal) / max(length(toKnot), 0.001f) * 0.5f + 0.5f;
-                float weight = part.x * part.y * part.z * (facing * facing + 0.05f) * (key.w < 0.5f ? 0.0005f : 1);      // точке внутри стены верим, только если других нет
-                weight *= PgSees(slot, -toKnot + normal * 0.05f);
+                float weight = share * (facing * facing + 0.05f) * (key.w < 0.5f ? 0.0005f : 1);      // точке внутри стены верим, только если других нет
+                float sees = leaf ? 1 : PgSees(slot, -toKnot + normal * 0.05f);
+                whole = whole && sees > 0.5f && key.w >= 0.5f;
+                weight *= sees;
 
                 sum += weight;
                 if (key.w < 0.5f)
@@ -156,6 +191,14 @@ namespace Stride.Rendering.Lights
         override void PrepareEnvironmentLight()
         {
             base.PrepareEnvironmentLight();
+            // в густом тумане отсюда до глаза доходит пара сотых цвета: какой здесь отражённый свет, не видно — не читаем
+            float mist = PgProbes[1].V.w * max(0, distance(Eye.xyz, streams.PositionWS.xyz) - PgProbes[0].V.z);
+            if (mist > 4)
+            {
+                streams.envLightDiffuseColor = AmbientLight * streams.matAmbientOcclusion;
+                streams.envLightSpecularColor = streams.envLightDiffuseColor;
+                return;
+            }
             float3 way = reflect(normalize(streams.PositionWS.xyz - Eye.xyz), streams.normalWS);
             float3 there;
             float open;

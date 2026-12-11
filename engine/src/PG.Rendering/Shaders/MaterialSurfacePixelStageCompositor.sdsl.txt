@@ -4,15 +4,10 @@
 // Лучи (God Rays) — отдельно, один раз на экран: PgFogRays.
 namespace Stride.Rendering.Materials
 {
-    shader MaterialSurfacePixelStageCompositor : ShadingBase, Transformation, PositionStream, MaterialPixelShadingStream, DirectLightGroupArray, EnvironmentLightArray, PgProbeData, ShadowStream
+    shader MaterialSurfacePixelStageCompositor : ShadingBase, Transformation, PositionStream, MaterialPixelShadingStream, DirectLightGroupArray, EnvironmentLightArray, PgProbeData, PgMaterialKind, ShadowStream
     {
         compose IMaterialSurface materialPixelStage;
         compose IStreamInitializer streamInitializerPixelStage;
-
-        cbuffer PerMaterial
-        {
-            stage float PgSolid;        // 1 — непрозрачный или вырезанный (листва): туман ложится на него целиком. См. Materials.Create
-        }
 
         stage override float4 Shading()
         {

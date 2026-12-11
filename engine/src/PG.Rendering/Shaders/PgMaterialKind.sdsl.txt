@@ -1,0 +1,8 @@
+// Что за материал: спрашивают туман (MaterialSurfacePixelStageCompositor) и отражённый свет (LightSimpleAmbient). Ставит Materials.Create.
+shader PgMaterialKind
+{
+    cbuffer PerMaterial
+    {
+        stage float PgSolid;        // 0 — прозрачный; 1 — непрозрачный: туман ложится целиком; 2 — вырезанный, листва: ещё и стен вокруг не ищет
+    }
+};
