@@ -3,6 +3,7 @@ import time as clock
 from pathlib import Path
 from types import SimpleNamespace
 
+from PyQt6 import sip
 from PyQt6.QtCore import QTimer, Qt, pyqtSignal
 from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QMenu, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget
@@ -85,7 +86,7 @@ class TimelinePanel(QWidget):
         v.remove_wanted.connect(self._remove)
         v.drag_started.connect(lambda: self.model and self.model.remember())
         v.placed.connect(lambda t, i, start, length: self.model.place(t, i, start, length) or self._changed(form=False))
-        v.dropped.connect(self._save)
+        v.dropped.connect(lambda: (self._save(), self._show_form()))      # перенесли — Start и Length в «Свойствах» новые
         for keys, slot in (("Ctrl+Z", self.undo), ("Ctrl+Shift+Z", self.redo), ("Space", self.toggle)):
             QShortcut(QKeySequence(keys), self, slot, context=Qt.ShortcutContext.WidgetWithChildrenShortcut)
 
@@ -208,14 +209,19 @@ class TimelinePanel(QWidget):
             editor = EDITORS[field.kind](field)
             editor.attach(context)
             editor.set_value(values[field.name])
-            editor.edited.connect(lambda value, name=field.name, row=track, at=item if target is not data else -1: self._edit(row, at, name, value))
+            editor.edited.connect(lambda value, name=field.name, row=track, at=item if target is not data else -1, e=editor: self._edit(row, at, name, value, e))
             form.addRow(editor.label(), editor)
         self.form_host.setWidget(holder)
 
-    def _edit(self, track, item, name, value):
+    def _edit(self, track, item, name, value, editor=None):
         if item < 0:
             self.model.set_track(track, name, value)
         else:
             self.model.set_item(track, item, name, value)
         self._save()
         self._changed(form=name in ("move", "turn", "resize"))
+        if editor is not None and not sip.isdeleted(editor):
+            # поле показывает, что записано: выбор анимации в окне поиска записывался в клип, а поле оставалось пустым,
+            # и казалось, что значение сбросилось (её 12.12: «Timeline сбрасывает значение в Animation»)
+            data = self.model.tracks[track]
+            editor.set_value(get(data if item < 0 else self.model.spots(data)[item], name))

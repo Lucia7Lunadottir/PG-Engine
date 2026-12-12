@@ -64,3 +64,37 @@ def test_scene_shows_the_moment_and_comes_back(real, tmp_path):   # noqa: F811
     real.send(type="timeline", timeline=timeline, time=2)
     real.send(type="timeline")                                    # окно закрыли
     assert is_red(shoot(real, camera), centre)
+
+
+def _form(panel):
+    """Подпись → поле в «Свойствах» Timeline."""
+    lay = panel.form_host.widget().layout()
+    found = {}
+    for i in range(lay.rowCount()):
+        label, field = lay.itemAt(i, lay.ItemRole.LabelRole), lay.itemAt(i, lay.ItemRole.FieldRole)
+        if label and field and field.widget():
+            found[label.widget().text()] = field.widget()
+    return found
+
+
+def test_clip_fields_show_what_is_saved(win, tmp_path):
+    """Её 12.12: «Timeline сбрасывает значение в Animation, когда берёшь и ставишь» — выбранная анимация записывалась в клип,
+    а поле оставалось пустым; после переноса клипа Start в «Свойствах» оставался прежним."""
+    win.workspace.make_project(tmp_path)
+    presets.create(win.doc, "cube")
+    win.files.timeline_requested.emit(str(tmp_path))
+    panel, view = win.timeline, win.timeline.view
+    panel.add_track("Animation")
+    view.resize(900, 200)
+    y, x = RULER + ROW / 2, NAMES + 1.0 * view.scale
+    QApplication.sendEvent(view, QMouseEvent(QMouseEvent.Type.MouseButtonDblClick, QPointF(x, y), QPointF(x, y), Qt.MouseButton.LeftButton,
+                                             Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+    _form(panel)["Clip"].edited.emit("Anims/Walk.anim")               # выбрала в окне поиска
+    assert panel.model.tracks[0]["clips"][0]["clip"] == "Anims/Walk.anim"
+    assert _form(panel)["Clip"].value == "Anims/Walk.anim"           # и поле это показывает
+    middle = NAMES + 1.2 * view.scale
+    click(view, QMouseEvent.Type.MouseButtonPress, middle, y)
+    click(view, QMouseEvent.Type.MouseMove, middle + view.scale, y)
+    click(view, QMouseEvent.Type.MouseButtonRelease, middle + view.scale, y)
+    assert panel.model.tracks[0]["clips"][0]["start"] == 2.0 and panel.model.tracks[0]["clips"][0]["clip"] == "Anims/Walk.anim"
+    assert _form(panel)["Start"].box.value() == 2.0 and _form(panel)["Clip"].value == "Anims/Walk.anim"
