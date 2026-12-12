@@ -24,15 +24,21 @@ namespace PG.Generators
         {
             var methods = SystemModel.Calls.Keys.SelectMany(n => type.GetMembers(n).OfType<IMethodSymbol>().Where(m => !m.IsStatic).Take(1)).ToList();
             bool isPartial = node.Modifiers.Any(SyntaxKind.PartialKeyword);
+            var name = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            var buttons = InputModel.From(type, name);          // OnJump() и подобные: кнопки как события
             if (!isPartial || type.ContainingType != null)
             {
-                if (methods.Count > 0) problems.Add(Diagnostic.Create(Problems.NotPartial, node.Identifier.GetLocation(), type.Name));
+                if (methods.Count > 0 || buttons is not null) problems.Add(Diagnostic.Create(Problems.NotPartial, node.Identifier.GetLocation(), type.Name));
                 return null;
             }
             var body = "";
             if (!type.InstanceConstructors.Any(c => c.Parameters.Length == 0 && !c.IsImplicitlyDeclared)) body += $"        public {type.Name}() {{ }}\n";
             var systems = new List<SystemModel>();
-            var name = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            if (buttons is { } b)
+            {
+                body += b.Part;
+                systems.Add(b.System);
+            }
             foreach (var method in methods)
             {
                 var list = string.Concat(method.Parameters.Select(p => $", {Word(p)}{p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)} {p.Name}"));

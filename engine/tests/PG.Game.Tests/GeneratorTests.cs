@@ -8,6 +8,9 @@ namespace PG.Game.Tests;
 /// <summary>Ошибки в коде игры должны быть понятными, а правильный код — проходить без ошибок.</summary>
 public class GeneratorTests
 {
+    /// <summary>Управление, как его пишет редактор (Library/GameInput.g.cs): кнопки — ButtonControl.</summary>
+    private const string Buttons = "public struct GameInput : IGameInput<GameInput> { public ButtonControl Jump; public Vector2 Move; public static GameInput Read(InputActions a) => default; }\n";
+
     private const string Start = "using PG; using System.Numerics;\npublic struct A : IComponent { public float X; }\n";
 
     private static string[] Check(string code)
@@ -35,6 +38,8 @@ public class GeneratorTests
     [InlineData("public sealed class Hit : StateMachineBehaviour { [SerializeField] private float power = 1; public override void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex) { animator.SetFloat(\"x\", power); } }")]
     [InlineData("public partial struct B : IComponent { public int N; void Awake(ObjectLink self) { N = 1; } void OnEnable() {} void Start(ref Transform t, in Time time) { self_(); } void OnDisable() {} void OnDestroy(ObjectLink self) { self.StopAllCoroutines(); } static void self_() {} "
                 + "void Update(ObjectLink self) { self.StartCoroutine(Go()); } static System.Collections.IEnumerator Go() { yield return new WaitForSeconds(1); yield return new WaitUntil(() => true); yield return null; } }")]
+    [InlineData(Buttons + "public partial struct B : IComponent { public int N; void OnJump() { N++; } void OnJumpStarted(ObjectLink self) { } void OnJumpCanceled() { } public void Update() { } }")]
+    [InlineData(Buttons + "namespace Game { public partial struct C : IComponent { public int N; void OnJump(ObjectLink self) { N++; } } }")]
     [InlineData("")]
     public void GoodCode(string code) => Assert.DoesNotContain(Check(code), id => id is not ("CS0169" or "CS8618" or "CS0649"));
 
@@ -54,6 +59,7 @@ public class GeneratorTests
     [InlineData("PG003", "public partial struct B : IComponent { void Update(ref int t) {} }")]
     [InlineData("PG006", "static class S { [System] public static void M(ref A a) {} }")]
     [InlineData("PG006", "struct B : IComponent { public float X; }")]
+    [InlineData("PG007", Buttons + "public struct B : IComponent { void OnJump() {} }")]
     public void BadCode(string id, string code) => Assert.Contains(id, Check(code));
 
     [Fact]

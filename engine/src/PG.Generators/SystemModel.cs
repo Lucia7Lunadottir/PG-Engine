@@ -157,6 +157,20 @@ namespace PG.Generators
                  + $"    public string Name => \"{method.ContainingType.Name}.{method.Name}\";\n    public int Order => {order};\n{kind}{body}}}\n";
         }
 
+        /// <summary>Система кнопок-событий компонента (InputModel): как Update, только зовёт PgInput.</summary>
+        public static SystemModel ForInput(INamedTypeSymbol type, string owner, string inputName)
+        {
+            var className = "Input_" + new string(owner.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
+            var call = $"{owner}.PgInput(ref s0[i], in global::PG.InputValue<{inputName}>.Current, new global::PG.ObjectLink(entities.EntityAt(i)));";
+            var body = $"    private global::Friflo.Engine.ECS.QueryJob<{owner}> job = null!;\n"
+                     + "    public void Run() => job.RunParallel();\n"
+                     + "    public void Start(global::PG.World world)\n    {\n"
+                     + $"        job = world.Store.Query<{owner}>().ForEach((c0, entities) =>\n        {{\n            var s0 = c0.Span;\n"
+                     + $"            for (int i = 0; i < s0.Length; i++) {call}\n        }});\n    }}\n";
+            return new SystemModel(className, $"internal sealed class {className} : global::PG.ISystem\n{{\n"
+                 + $"    public string Name => \"{type.Name}.Input\";\n    public int Order => 0;\n{body}}}\n");
+        }
+
         public static bool IsSystem(AttributeData a) => a.AttributeClass?.ToDisplayString() == "PG.SystemAttribute";
     }
 }

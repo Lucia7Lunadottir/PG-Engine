@@ -69,6 +69,28 @@ public partial struct Walker : IComponent
 У кнопки: `Pressed` — нажали в этом кадре, `Held` — держат,
 `Released` — отпустили.
 
+**Кнопки как события** — как `PlayerInput` в Unity (Send Messages) или `action.performed += …`: проверять в `Update`
+не нужно. Метод с именем `On` + имя действия движок зовёт сам, в тот кадр, когда это случилось:
+
+```csharp
+public partial struct Hero : IComponent
+{
+    void OnJump() => Debug.Log("прыжок");                     // действие сработало (performed)
+    void OnInteractStarted(ObjectLink self) { }               // жест начался (started): начали держать E
+    void OnInteractCanceled() { }                             // жест сорвался (canceled): отпустили раньше времени
+}
+```
+
+| Метод | Когда | Как в Unity |
+|---|---|---|
+| `OnJump()` | действие сработало: нажали, а у «держать» — додержали | `performed` |
+| `OnJumpStarted()` | жест начался | `started` |
+| `OnJumpCanceled()` | жест закончился или сорвался | `canceled` |
+
+Можно с параметром `ObjectLink self` — сам объект. Нужен `partial` у struct, как для `Update`. Работает для кнопок;
+стик (`Move`, `Look`) читают в `Update`: у него значение каждый кадр, а не событие. Набор выключен (`Controls.Use`) —
+его кнопки молчат, как и в `Update`.
+
 
 ## 3. «Я сам» и другие объекты
 

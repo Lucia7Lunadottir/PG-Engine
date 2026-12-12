@@ -14,6 +14,18 @@ public struct TestInput : IGameInput<TestInput>
 
 public struct Jumper : IComponent { public int Jumps; public float X; }
 
+/// <summary>Кнопки как события (её 12.12): методы зовёт движок сам, без Update.</summary>
+public partial struct ButtonEvents : IComponent
+{
+    public int Performed, Started, Canceled;
+
+    void OnJump() => Performed++;
+
+    void OnJumpStarted(ObjectLink self) { if (self.Exists) Started++; }
+
+    void OnJumpCanceled() => Canceled++;
+}
+
 public static class InputSystems
 {
     [System]
@@ -131,6 +143,25 @@ public class InputTests
         var jumper = world.Find("a")!.Value.GetComponent<Jumper>();
         Assert.Equal(1, jumper.Jumps);      // держали пять кадров, а прыжок один
         Assert.Equal(1f, jumper.X);
+    }
+
+    [Theory]
+    [InlineData("01110", 0, 1, 1)]                  // не додержали: начался и сорвался
+    [InlineData("01111111100", 1, 1, 1)]            // додержали: сработал один раз, отпустили — конец жеста
+    public void ButtonMethodsAreCalledLikeEvents(string pattern, int performed, int started, int canceled)
+    {
+        var code = GameCode.Load(typeof(InputTests).Assembly);
+        using var world = World.Current = new World(code);
+        world.Input.Load(JsonDocument.Parse("""[{"name":"Jump","interaction":"Hold","time":0.25,"bindings":[{"kind":"control","path":"Key/Space"}]}]""").RootElement);
+        world.Put("a", PG.Core.EntityRecord.Parse(JsonDocument.Parse("""{"components":{"Transform":{},"ButtonEvents":{}}}""").RootElement));
+        foreach (var c in pattern)
+        {
+            world.Input.Now.Set("Key/Space", c == '1' ? 1f : 0f);
+            world.Step(.1f);
+        }
+        var got = world.Find("a")!.Value.GetComponent<ButtonEvents>();
+        Assert.Equal((performed, started, canceled), (got.Performed, got.Started, got.Canceled));
+        World.Current = null;
     }
 
     private static string Frames(InputActions a, string action, string pattern)

@@ -82,6 +82,9 @@ public partial struct Door : IComponent
 
 `Pressed` и `Released` — сама кнопка, `Started`, `Performed`, `Canceled` — жест, как в Unity.
 
+**Или событиями, без Update:** `void OnInteract()` — сработало, `OnInteractStarted()` — начали, `OnInteractCanceled()` —
+сорвалось (как `performed`, `started`, `canceled`). Подробно — `PROGRAMMING.md`, раздел 2. В «Логике» — узел `OnButton`.
+
 | Команда | Что делает |
 |---|---|
 | `Controls.Use("Menu")` | включить только этот набор |
