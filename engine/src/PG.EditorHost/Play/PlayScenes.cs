@@ -152,7 +152,8 @@ public sealed class PlayScenes(World world, SceneView view, AssetLibrary assets,
         {
             if (Find(name) is not { } path) return null;
             using var json = JsonDocument.Parse(GameFiles.ReadAllBytes(path));
-            return json.RootElement.GetProperty("scene").EnumerateObject().ToDictionary(p => p.Name, p => EntityRecord.Parse(p.Value));
+            // сплайны земли — в её поле Splines, как у сцены из редактора: иначе маски и дороги в загруженной сцене пропадали
+            return PG.Core.Terrains.SceneSplines.Mixed(json.RootElement.GetProperty("scene").EnumerateObject().ToDictionary(p => p.Name, p => EntityRecord.Parse(p.Value)));
         }
         catch (Exception e) when (e is IOException or JsonException or KeyNotFoundException or InvalidOperationException or UnauthorizedAccessException)
         {

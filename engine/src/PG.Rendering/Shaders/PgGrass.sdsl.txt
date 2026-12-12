@@ -40,16 +40,28 @@ shader PgGrass : PgSight
         return lerp(lerp(Heights[i], Heights[i + 1], part.x), lerp(Heights[i + side], Heights[i + side + 1], part.x), part.y);
     }
 
+    // доля слоя в точке сетки
+    float Share(uint2 at, uint layer)
+    {
+        uint paint = Paint[(at.y * (uint)(Grid.x + 0.5f) + at.x) * 2u + layer / 4u];     // слои 1–4, потом 5–8
+        return ((paint >> (8u * (layer % 4u))) & 255u) / 255.0f;
+    }
+
+    // сколько слоя травы здесь: плавно между четырьмя точками сетки, как краска самой земли. Раньше бралась
+    // ближайшая точка — и маска резала траву квадратами по клетке сетки (её 12.12: при 129 точках на 1000 м — 8 м)
     float Painted(float2 at)
     {
         if (Grid.y < 0)
         {
             return 1;
         }
-        uint2 near = (uint2)(at + 0.5f);
         uint layer = (uint)(Grid.y + 0.5f);
-        uint paint = Paint[(near.y * (uint)(Grid.x + 0.5f) + near.x) * 2u + layer / 4u];     // слои 1–4, потом 5–8
-        return ((paint >> (8u * (layer % 4u))) & 255u) / 255.0f;
+        float last = Grid.x - 1;
+        float2 low = clamp(floor(at), 0, last);
+        float2 part = saturate(at - low);
+        uint2 a = (uint2)low, b = (uint2)min(low + 1, last);
+        return lerp(lerp(Share(a, layer), Share(uint2(b.x, a.y), layer), part.x),
+                    lerp(Share(uint2(a.x, b.y), layer), Share(b, layer), part.x), part.y);
     }
 
     override void Compute()
