@@ -1442,5 +1442,11 @@
  "node.ToNumber": "text as a number",
  "logic.promise_drawn": "✓ {}",
  "logic.promise_missing": "＋ {} (no Method)",
- "node.Merge": "wait until every wired input A–D has arrived, then Completed; Reset starts over"
+ "node.Merge": "wait until every wired input A–D has arrived, then Completed; Reset starts over",
+ "node.WriteFile": "write text to a file (WriteAllText) in the game folder",
+ "node.AppendFile": "append text to a file (AppendAllText)",
+ "node.ReadFile": "file text (ReadAllText); no file — empty",
+ "node.FileExists": "does the file exist",
+ "node.DeleteFile": "delete a file",
+ "node.ListFiles": "file names in the game folder"
 }

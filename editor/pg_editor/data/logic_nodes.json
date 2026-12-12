@@ -2498,5 +2498,122 @@
     "default": "0"
    }
   }
+ },
+ "WriteFile": {
+  "category": "Files",
+  "in": {
+   "Do": "flow",
+   "Path": "string",
+   "Text": "string"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "Files.WriteAllText(($Path).ToString(), ($Text).ToString());",
+  "fields": {
+   "Path": {
+    "kind": "str",
+    "default": "notes.txt",
+    "tip": "путь внутри папки игры (Files/): «notes.txt», «day/1.txt»"
+   },
+   "Text": {
+    "kind": "str",
+    "default": "",
+    "lines": true
+   }
+  }
+ },
+ "AppendFile": {
+  "category": "Files",
+  "in": {
+   "Do": "flow",
+   "Path": "string",
+   "Text": "string"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "Files.AppendAllText(($Path).ToString(), ($Text).ToString());",
+  "fields": {
+   "Path": {
+    "kind": "str",
+    "default": "notes.txt",
+    "tip": "путь внутри папки игры (Files/): «notes.txt», «day/1.txt»"
+   },
+   "Text": {
+    "kind": "str",
+    "default": "",
+    "lines": true
+   }
+  }
+ },
+ "ReadFile": {
+  "category": "Files",
+  "in": {
+   "Path": "string"
+  },
+  "out": {
+   "Text": "string"
+  },
+  "expr": "Files.ReadAllText(($Path).ToString())",
+  "fields": {
+   "Path": {
+    "kind": "str",
+    "default": "notes.txt",
+    "tip": "путь внутри папки игры (Files/): «notes.txt», «day/1.txt»"
+   }
+  }
+ },
+ "FileExists": {
+  "category": "Files",
+  "in": {
+   "Path": "string"
+  },
+  "out": {
+   "Result": "bool"
+  },
+  "expr": "Files.Exists(($Path).ToString())",
+  "fields": {
+   "Path": {
+    "kind": "str",
+    "default": "notes.txt",
+    "tip": "путь внутри папки игры (Files/): «notes.txt», «day/1.txt»"
+   }
+  }
+ },
+ "DeleteFile": {
+  "category": "Files",
+  "in": {
+   "Do": "flow",
+   "Path": "string"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "Files.Delete(($Path).ToString());",
+  "fields": {
+   "Path": {
+    "kind": "str",
+    "default": "notes.txt",
+    "tip": "путь внутри папки игры (Files/): «notes.txt», «day/1.txt»"
+   }
+  }
+ },
+ "ListFiles": {
+  "category": "Files",
+  "in": {
+   "Folder": "string"
+  },
+  "out": {
+   "Names": "array"
+  },
+  "expr": "Files.List(($Folder).ToString())",
+  "fields": {
+   "Folder": {
+    "kind": "str",
+    "default": "",
+    "tip": "папка внутри Files/; пусто — сама Files/"
+   }
+  }
  }
 }

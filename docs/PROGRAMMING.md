@@ -246,6 +246,20 @@ public partial struct ScoreKeeper : IComponent
 
 Подробнее — `UI.md`, `SCENES.md`, `TIMELINE.md`.
 
+**Свои файлы** — как `File` в C#, только всегда внутри папки игрока (как `Application.persistentDataPath`):
+
+```csharp
+Files.WriteAllText("notes/day1.txt", "Нашла ключ");     // папки создаются сами
+Files.AppendAllText("log.txt", "ещё строка\n");
+string text = Files.ReadAllText("notes/day1.txt");     // нет файла — пустой текст
+bool has = Files.Exists("notes/day1.txt");
+Files.Delete("log.txt");
+string[] names = Files.List("notes");                  // имена файлов в папке
+```
+
+Файлы лежат в `Files/` рядом с настройками и сохранениями игрока (`Files.Folder`). Путь наружу (`../`, `/home/…`)
+не выполняется: в «Консоли» — предупреждение. Ошибка диска игру не роняет: запись вернёт `false`.
+
 
 ## 10. Одно правило на всех: система
 

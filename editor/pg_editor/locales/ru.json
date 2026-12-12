@@ -1442,5 +1442,11 @@
  "node.ToNumber": "текст — числом («1,5» и «1.5»)",
  "logic.promise_drawn": "✓ {}",
  "logic.promise_missing": "＋ {} (нет Method)",
- "node.Merge": "ждать, пока придут все подключённые входы A–D, потом Completed; Reset — начать заново"
+ "node.Merge": "ждать, пока придут все подключённые входы A–D, потом Completed; Reset — начать заново",
+ "node.WriteFile": "записать текст в файл (WriteAllText), файл в папке игры",
+ "node.AppendFile": "дописать текст в конец файла (AppendAllText)",
+ "node.ReadFile": "текст файла (ReadAllText); нет файла — пусто",
+ "node.FileExists": "есть ли файл",
+ "node.DeleteFile": "удалить файл",
+ "node.ListFiles": "имена файлов в папке игры"
 }

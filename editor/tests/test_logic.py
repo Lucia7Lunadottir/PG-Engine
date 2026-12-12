@@ -1165,3 +1165,37 @@ def test_graph_with_a_removed_project_node_still_opens(tmp_path):
     c = LogicCompiler(nodes, "Old")
     c.code()
     assert any("Bank.Gone" in p and "LogicNode" in p for p in c.problems)
+
+
+@built
+def test_file_nodes_in_game(game, tmp_path):        # noqa: F811
+    """Её 12.12: «ноды для работы с файлами, как WriteAllText». Файлы — только в папке игры; путь наружу — предупреждение."""
+    win = game
+    graph = {"s": node("OnStart"), "w": node("WriteFile", Path="notes/day.txt", Text="Hello"),
+             "a": node("AppendFile", Path="notes/day.txt", Text=" World"), "r": node("ReadFile", Path="notes/day.txt"),
+             "l": node("Log"), "e": node("FileExists", Path="notes/day.txt"), "le": node("Log"),
+             "n": node("ListFiles", Folder="notes"), "c": node("Length"), "lc": node("Log"),
+             "bad": node("WriteFile", Path="../../evil.txt", Text="x"),
+             "1": wire("s", "Do", "w", "Do"), "2": wire("w", "Then", "a", "Do"), "3": wire("a", "Then", "l", "Do"),
+             "4": wire("r", "Text", "l", "Text"), "5": wire("l", "Then", "le", "Do"), "6": wire("e", "Result", "le", "Text"),
+             "7": wire("le", "Then", "bad", "Do"), "8": wire("bad", "Then", "lc", "Do"), "9": wire("n", "Names", "c", "Array"),
+             "10": wire("c", "Result", "lc", "Text")}
+    (tmp_path / "Notes.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Notes.pglogic")
+    page = win.links.logic.page
+    page.button.click()
+    wait(lambda: "Notes" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    cube = place(win, "cube", 0, .5, 0)
+    win.doc.select("scene", [cube])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Notes")
+    play(win)
+    wait(lambda: any("вне папки игры" in x for _l, x in win.lines), 20000)
+    heard = [x for _l, x in win.lines]
+    assert any("Hello World" in x for x in heard) and any(x.strip().endswith("True") for x in heard), heard
+    written = list(tmp_path.parent.rglob("Files/notes/day.txt")) + list(tmp_path.rglob("Files/notes/day.txt"))
+    assert written and written[0].read_text() == "Hello World"
+    assert not list(tmp_path.parent.parent.rglob("evil.txt"))                          # наружу — не записано
+    assert not errors(win), errors(win)
+    win.play.stop()
