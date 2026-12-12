@@ -18,3 +18,29 @@ def test_particle_gradient_and_curve_are_drawn(win):
     curve = next(e for p, e in win.inspector.editors if p[-1] == "SizeOverLife")
     assert len(_colors(gradient)) > 20                     # полоса от жёлтого к красному, а не пустое поле
     assert len(_colors(curve)) > 4                         # линия и точки кривой
+
+
+def test_curve_points_can_be_set_exactly(win):
+    """Её 12.12: «Curves неудобный, нельзя настроить плотно» — у выбранной точки числа «Время» и «Значение», и большое окно."""
+    item = next(i for i, e in win.doc.data["scene"].items() if "Transform" in e["components"])
+    win.doc.select("scene", [item])
+    win.inspector.add_component("ParticleSystem")
+    curve = next(e for p, e in win.inspector.editors if p[-1] == "SizeOverLife")
+    values = lambda: win.doc.data["scene"][item]["components"]["ParticleSystem"]["SizeOverLife"]      # noqa: E731
+    curve.strip.chosen = 0
+    curve.numbers.show_chosen()
+    curve.numbers.value.setValue(.35)                                     # первая точка — ровно 0,35
+    assert values()[0][1] == .35
+    curve.strip.chosen = len(curve.strip.keys) - 1
+    curve.numbers.show_chosen()
+    curve.numbers.time.setValue(.8)                                       # последняя — на 0,8 жизни
+    assert values()[-1][0] == .8
+    curve.open_wide()
+    wide = curve.wide
+    wide.strip.chosen = 0
+    wide.numbers.show_chosen()
+    assert wide.numbers.value.value() == .35                              # окно видит те же точки
+    wide.numbers.value.setValue(.5)
+    assert values()[0][1] == .5 and curve.strip.keys[0][1] == .5          # правка из окна — сразу в данных и в поле
+    curve.grab().save("/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/35f8eb1c-a27a-4943-afec-ce68d8c3d3ee/scratchpad/curve_field.png")
+    wide.close()

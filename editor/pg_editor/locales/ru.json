@@ -1472,5 +1472,6 @@
  "data_check.not_node": "{file}: «{name}» — не узел. Узел пишется так: \"ИмяУзла\": {{ \"category\": \"Objects\", \"in\": {{…}}, \"out\": {{…}}, \"expr\": \"…\" }} — пример в docs/LOGIC.md",
  "data_check.no_category": "{file}: у узла «{name}» нет \"category\" — в какой группе поиска он стоит",
  "data_check.ports": "{file}: у узла «{name}» \"{side}\" — не список кружков {{\"Имя\": \"тип\"}}",
- "node.IsActive": "включён ли объект — как activeSelf: SetActive(false) — нет"
+ "node.IsActive": "включён ли объект — как activeSelf: SetActive(false) — нет",
+ "ramp.expand": "Развернуть"
 }

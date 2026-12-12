@@ -1472,5 +1472,6 @@
  "data_check.not_node": "{file}: \"{name}\" is not a node. A node looks like: \"NodeName\": {{ \"category\": \"Objects\", \"in\": {{…}}, \"out\": {{…}}, \"expr\": \"…\" }} — see docs/LOGIC.md",
  "data_check.no_category": "{file}: node \"{name}\" has no \"category\" (its group in node search)",
  "data_check.ports": "{file}: node \"{name}\" \"{side}\" is not a list of ports {{\"Name\": \"type\"}}",
- "node.IsActive": "is the object on — like activeSelf"
+ "node.IsActive": "is the object on — like activeSelf",
+ "ramp.expand": "Expand"
 }

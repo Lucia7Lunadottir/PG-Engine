@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 from ..core import ramps, schema
 from ..kit import call, qt, tr
 from .color import ColorButton
+from .curve_keys import CurveWindow, KeyNumbers
 from .safe_slider import SafeSlider
 
 EDGE, GRAB = 9, 11              # поле по краям; как близко надо попасть мышью
@@ -79,8 +80,8 @@ class _Keys(QWidget):
 
 
 class CurveStrip(_Keys):
-    def __init__(self):
-        super().__init__(96)
+    def __init__(self, height=96):
+        super().__init__(height)
         self.top, self.low = 1.0, 0.0
 
     def show_keys(self, keys):
@@ -170,7 +171,7 @@ class ColorStrip(_Keys):
 
 
 class RampEditor(QWidget):
-    """Кривая."""
+    """Кривая: полоска, под ней числа выбранной точки и «Развернуть»."""
     edited = pyqtSignal(object)
     strip_type, clean = CurveStrip, staticmethod(ramps.clean)
 
@@ -181,6 +182,17 @@ class RampEditor(QWidget):
         self.column.setSpacing(6)
         self.column.addWidget(self.strip)
         self.strip.edited.connect(self.edited.emit)
+        if self.strip_type is CurveStrip:
+            self.numbers = KeyNumbers(self.strip)
+            self.numbers.expand.connect(self.open_wide)
+            self.column.addWidget(self.numbers)
+
+    def open_wide(self):
+        """Большое окно той же кривой: что там правят, сразу здесь и в данных."""
+        wide = CurveWindow(self.window(), CurveStrip, self.strip.keys, str(schema.label(self.field.name)))
+        wide.strip.edited.connect(lambda keys: (self.strip.show_keys(keys), self.numbers.show_chosen(), self.edited.emit(keys)))
+        self.wide = wide
+        wide.show()
 
     def attach(self, context):
         pass
@@ -190,6 +202,8 @@ class RampEditor(QWidget):
 
     def set_value(self, value):
         self.strip.show_keys(self.clean(value))
+        if hasattr(self, "numbers"):
+            self.numbers.show_chosen()
 
 
 class GradientEditor(RampEditor):
