@@ -62,6 +62,36 @@ public class GeneratorTests
     [InlineData("PG007", Buttons + "public struct B : IComponent { void OnJump() {} }")]
     public void BadCode(string id, string code) => Assert.Contains(id, Check(code));
 
+    /// <summary>
+    /// Пример из docs/INPUT.md («Пример целиком») собирается как есть (её 12.12: «в документации нет реальной демонстрации,
+    /// как использовать Input в коде»). Управление — как его напишет редактор по таблице из того же раздела.
+    /// </summary>
+    [Fact]
+    public void InputExampleFromDocsBuilds()
+    {
+        var doc = File.ReadAllText(Path.Combine(Root(), "docs/INPUT.md"));
+        var start = doc.IndexOf("```csharp", doc.IndexOf("<!-- input-example -->", StringComparison.Ordinal), StringComparison.Ordinal) + "```csharp".Length;
+        var example = doc[start..doc.IndexOf("```", start, StringComparison.Ordinal)];
+        const string usings = "global using PG; global using System.Numerics;\n";
+        const string input = "public struct GameInput : IGameInput<GameInput> { public Vector2 Move; public Vector2 Look; public ButtonControl Jump; "
+            + "public ButtonControl Interact; public ButtonControl Pause; public ButtonControl Back; public DeviceKind Device; public static GameInput Read(InputActions a) => default; }\n"
+            + "public static class InputMaps { public const string Game = \"Game\"; public const string Menu = \"Menu\"; }\n";
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator).Select(p => MetadataReference.CreateFromFile(p));
+        var compilation = CSharpCompilation.Create("g", [CSharpSyntaxTree.ParseText(usings + input + example)], references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        CSharpGeneratorDriver.Create(new GameCodeGenerator()).RunGeneratorsAndUpdateCompilation(compilation, out var result, out var found);
+        var bad = found.Concat(result.GetDiagnostics()).Where(d => d.Severity == DiagnosticSeverity.Error || d.Id.StartsWith("PG", StringComparison.Ordinal));
+        Assert.Empty(bad.Select(d => d.ToString()));
+        Assert.Contains(result.SyntaxTrees, t => t.ToString().Contains("pgSelf.OnInteract(self)", StringComparison.Ordinal));   // кнопки стали событиями
+    }
+
+    private static string Root()
+    {
+        var here = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(here, "docs/INPUT.md"))) here = Path.GetDirectoryName(here)!;
+        return here;
+    }
+
     [Fact]
     public void TooManyComponents()
     {

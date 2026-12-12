@@ -25,21 +25,97 @@ PS5 и Switch (https://wiki.libsdl.org/SDL3/SDL_GamepadType). В системе 
 - Дешёвые геймпады притворяются чужими: игрок может сам выбрать вид подсказок.
 - Не проверено: C#-обёртка, Steam Deck, Steam Input (он может выдавать любой геймпад за Xbox).
 
-## Код для неё
+## Пример целиком: персонаж и меню паузы
 
+Персонаж ходит стиком или WASD, поворачивается мышью, прыгает, открывает сундук, **удерживая** E, и ставит игру на паузу.
+В паузе работает только меню: Escape возвращает в игру, кнопка в меню переназначает прыжок.
+
+**1. Вкладка «Управление».** Два набора действий: `Game` и `Menu`.
+
+| Набор | Действие | Чем вызывать | «Нажать» |
+|---|---|---|---|
+| `Game` | `Move` | WASD и левый стик | — |
+| `Game` | `Look` | мышь (Delta) и правый стик | — |
+| `Game` | `Jump` | Пробел, нижняя кнопка геймпада | обычное |
+| `Game` | `Interact` | E, левая кнопка геймпада | **Удержание**, 0,5 с |
+| `Game` | `Pause` | Escape, Start | обычное |
+| `Menu` | `Back` | Escape, правая кнопка геймпада | обычное |
+
+Сохранила — редактор сам написал `GameInput` (у каждого действия своё поле) и `InputMaps` (имена наборов).
+
+**2. Скрипт `Scripts/Hero.cs`.** `using` писать не нужно: `PG` и `System.Numerics` подключены сами.
+
+<!-- input-example -->
 ```csharp
-[System]
-public static void Run(ref Velocity vel, in Player player, in GameInput input)
+public partial struct Hero : IComponent
 {
-    vel.Value = new Vector3(input.Move.X, 0, input.Move.Y) * player.Speed;
+    public float Speed = 4f;
+    public float TurnSpeed = 90f;
+    public int Opened;
+
+    public Hero() { }
+
+    // Каждый кадр — то, что меняется плавно: стик, мышь и круг «держи E»
+    void Update(ref Transform transform, in Time time, in GameInput input)
+    {
+        Vector2 move = input.Move;                                  // от -1 до 1; WASD и стик — одно и то же
+        transform.Position += new Vector3(move.X, 0, -move.Y) * Speed * time.Delta;
+        transform.Rotate(0, input.Look.X * TurnSpeed * time.Delta, 0);
+        Ui.SetProgress("#hold", input.Interact.Progress);           // 0…1, пока держат E
+    }
+
+    // Кнопки — событиями: движок зовёт сам, в тот кадр, когда это случилось
+    void OnJump()
+    {
+        Debug.Log("прыжок");
+        Controls.Rumble(.3f, .1f, .15f);                             // геймпад дрогнул; на клавиатуре — ничего
+    }
+
+    void OnInteractStarted() => Ui.Show("#hold", true);             // начали держать — показать круг
+
+    void OnInteract(ObjectLink self)                                  // додержали полсекунды
+    {
+        Opened++;
+        Ui.SetText("#hint", $"Открыто сундуков: {Opened}");
+    }
+
+    void OnInteractCanceled() => Ui.Show("#hold", false);           // отпустили — раньше или после, круг прячем
+
+    void OnPause()
+    {
+        Controls.Use(InputMaps.Menu);                                // теперь работает только набор Menu
+        Ui.Show("#pause", true);
+        Ui.SetText("#jump-key", $"Прыжок: {Controls.Label("Jump")}");  // «Space», «A» или «✕» — по устройству
+    }
+}
+
+public partial struct PauseMenu : IComponent
+{
+    void OnBack()
+    {
+        Controls.Use(InputMaps.Game);                                // назад в игру
+        Ui.Show("#pause", false);
+    }
+
+    // Для кнопок меню: у кнопки «＋ Что вызвать» → объект с PauseMenu → метод
+    public void RebindJump() => Controls.Rebind("Jump");            // ждёт новую кнопку; Escape отменяет
+    public void DefaultKeys() => Controls.ResetBindings();
 }
 ```
 
-`GameInput` — struct, который движок создаёт из `.pginput`: опечатку в имени поймает
-компилятор. Ввод читается один раз за кадр, поэтому системы в разных потоках видят одно.
+**3. Сцена.** `Hero` — персонажу, `PauseMenu` — любому объекту (например, тому, где страница интерфейса с `#pause`).
 
-Для первой игры: действия, клавиатура и мышь, геймпад, WASD, мёртвая зона.
-Потом: удержание, переназначение, касания, гироскоп, VR.
+Что здесь важно:
+
+- **Стик и мышь — в `Update`**: у них значение каждый кадр. **Кнопки — методами `On…`**: `OnJump()` — сработало,
+  `OnJumpStarted()` — начали, `OnJumpCanceled()` — жест закончился. Как `performed`, `started`, `canceled` в Unity:
+  `Canceled` приходит и после удачного удержания, когда кнопку отпустили.
+- Кнопку можно проверить и в `Update`: `if (input.Jump.Pressed)` — нажали в этом кадре, `Held` — держат,
+  `Released` — отпустили. Это удобно, когда кнопка влияет на движение («бег, пока держат Shift»).
+- **Выключенный набор молчит**: в паузе `OnJump` не придёт, сколько ни жми Пробел.
+- Опечатку в имени действия (`input.Jmup`) поймает компилятор: `GameInput` пишет редактор по вкладке.
+- Ввод читается один раз за кадр: все системы, даже в разных потоках, видят одно и то же.
+- В «Логике» то же самое — узел `OnButton` (`When`: Pressed, Released, Held).
 
 ## Что сделано (07.12.2026)
 
