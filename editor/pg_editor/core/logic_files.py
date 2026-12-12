@@ -40,11 +40,26 @@ def code_path(project, key):
     return Path(project) / FOLDER / f"{LogicCompiler({}, Path(key).stem).name}.cs"
 
 
-def namesakes(project, key):
+def orphans(project):
+    """Собранные C# «Логики», чьих графов больше нет: [(путь .cs, граф из заголовка)]."""
+    from .logic_errors import source_of
+    found = []
+    for path in sorted((Path(project) / FOLDER).glob("*.cs")):
+        try:
+            key = source_of(path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        if key and key.endswith(SUFFIX) and not (Path(project) / key).exists() and not namesakes(project, key, any_key=True):
+            found.append((path, key))
+    return found
+
+
+def namesakes(project, key, any_key=False):
     """Другие графы проекта, которые собрались бы в тот же компонент (то же имя в другой папке)."""
     mine = code_path(project, key)
     return sorted(p.relative_to(project).as_posix() for p in Path(project).rglob(f"*{SUFFIX}")
-                  if p.relative_to(project).as_posix() != Path(key).as_posix() and code_path(project, p.relative_to(project).as_posix()) == mine)
+                  if (any_key or p.relative_to(project).as_posix() != Path(key).as_posix())
+                  and code_path(project, p.relative_to(project).as_posix()) == mine)
 
 
 def compile_to(project, key, nodes):

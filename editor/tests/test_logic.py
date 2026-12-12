@@ -1,6 +1,7 @@
 """Вкладка «Логика» (Blueprint, её 10.12): «Создать → Новая логика», граф сохраняется и сам собирается в компонент C#;
 после Ctrl+B его вешают на объект — и в игре он работает."""
 import json
+from pathlib import Path
 
 from pg_editor.core import logic_files, presets, schema
 from test_engine import built, wait
@@ -1305,3 +1306,52 @@ def test_struct_and_enum_from_scripts_in_logic(game, tmp_path):        # noqa: F
     assert any('"Mood":"Angry"' in x and "Pony" in x for _l, x in win.lines)
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+ORPHAN = """// Собрано из графа «Логика» InterfaceTest.pglogic — правь граф, а не этот файл: он пишется заново при сохранении.
+using PG;
+
+public partial struct InterfaceTest : IComponent
+{
+    private object?[] PgWires() => ["w", (object)(new Value {  })];
+}
+"""
+
+
+@built
+def test_deleted_graph_does_not_block_the_build(game, tmp_path):        # noqa: F811
+    """Её 12.12: удалила граф InterfaceTest — его сломанный C# остался, и скрипты больше не собирались вовсе."""
+    from pg_editor.core import logic_code
+    win = game
+    (tmp_path / "Scripts/Logic").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "Scripts/Logic/InterfaceTest.cs").write_text(ORPHAN)
+    win.play.build()
+    wait(lambda: not win.play.building, 90000)
+    assert not errors(win), errors(win)                                           # собралось, несмотря на сломанный файл
+    assert any("InterfaceTest.cs" in x and "удалён" in x for _l, x in win.lines)     # и сказано, что с ним
+    from pg_editor.core import layout
+    assert "InterfaceTest.cs" in (layout.library(tmp_path) / "Engine.props").read_text()       # исключён из сборки
+    make = {"s": node("OnStart"), "m": node("Make"), "j": node("ToJson"), "l": node("Log"),
+            "1": wire("s", "Do", "l", "Do"), "2": wire("m", "Value", "j", "Value"), "3": wire("j", "Text", "l", "Text")}
+    c = logic_code.LogicCompiler(make, "Typeless")
+    assert "new Value" not in c.code() and any("Make: не выбран тип" in p for p in c.problems)
+
+
+def test_deleting_a_graph_in_project_removes_its_code(project, tmp_path, monkeypatch):        # noqa: F811
+    """Удалила граф в «Проекте»: вкладка его больше не держит и не пересобирает, собранный C# — в корзину следом."""
+    from PyQt6.QtCore import QFile
+    from pg_editor.core import logic_files
+    win = project
+    trashed = []
+    monkeypatch.setattr(QFile, "moveToTrash", lambda path: (trashed.append(path), Path(path).unlink(), (True, ""))[2])
+    logic_files.save(tmp_path / "Gone.pglogic", {"s": node("OnStart"), "l": node("Log"), "1": wire("s", "Do", "l", "Do")})
+    win.links.logic.actions.open(tmp_path / "Gone.pglogic")
+    win.workspace.save()
+    code = tmp_path / "Scripts/Logic/Gone.cs"
+    assert code.exists()
+    (tmp_path / "Gone.pglogic").unlink()                                              # «Проект» уже убрал файл в корзину
+    win.files.deleted.emit(str(tmp_path / "Gone.pglogic"))
+    assert not code.exists() and str(code) in trashed
+    assert "Gone.pglogic" not in win.links.logic.actions.opened
+    win.workspace.save()
+    assert not (tmp_path / "Gone.pglogic").exists() and not code.exists()             # сохранение их не вернуло

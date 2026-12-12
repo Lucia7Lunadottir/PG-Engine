@@ -59,6 +59,8 @@ class LogicProblems(QObject):
         if not found:
             return False
         key, node = found
+        if not (self._project() / key).exists():
+            return False                        # граф удалён: открыть нечего (её 12.12), откроется сам .cs
         self.actions.open(self._project() / key)
         if (item := self.editor.view.items_by_id.get(node)) is not None:
             self.window.doc.select("logic", [node])

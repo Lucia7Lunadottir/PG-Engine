@@ -32,7 +32,8 @@ public static class LogicTypes
     private static bool Wanted(Type t) =>
         (t.IsPublic || t.IsNestedPublic) && !t.IsNested && !t.IsGenericType && !t.Name.Contains('<')
         && (t.IsEnum || (t.IsValueType && !t.IsPrimitive && !typeof(IComponent).IsAssignableFrom(t)))
-        && t.Namespace?.StartsWith("PG.Generated", StringComparison.Ordinal) != true;
+        && t.Namespace?.StartsWith("PG.Generated", StringComparison.Ordinal) != true
+        && !t.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IGameInput<>));      // управление — не данные
 
     private static List<Dictionary<string, string>> Fields(Type type, Dictionary<Type, string> names)
     {

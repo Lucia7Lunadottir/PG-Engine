@@ -1457,5 +1457,7 @@
  "choice.empty.interfaces": "no interfaces: ＋ Interface on the right",
  "choice.empty.variables": "no variables: ＋ Variable on the right",
  "choice.empty.methods": "no methods: add a Method node",
- "choice.empty.actions": "no actions: the Input tab"
+ "choice.empty.actions": "no actions: the Input tab",
+ "logic.orphan": "{} is not built: its Logic graph {} was deleted. Delete the file (and the component on objects) if you no longer need it",
+ "logic.code_removed": "graph deleted — its built C# went to the trash too: {}"
 }

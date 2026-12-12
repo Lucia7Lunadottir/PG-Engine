@@ -2,7 +2,7 @@
 файлы .pglogic, а при сохранении каждый открытый граф собирается в компонент C# (core/logic_files.py, logic_code.py)."""
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QTimer
+from PyQt6.QtCore import QFile, QObject, QTimer
 from PyQt6.QtWidgets import QInputDialog
 
 from ..core import logic_collapse, logic_files, logic_interfaces, logic_rename, logic_types, schema
@@ -30,6 +30,21 @@ class LogicActions(GraphActions):
         super()._save()
         self.compile_all()
 
+    def deleted(self, path):
+        """Граф (или папку с графами) удалили в «Проекте»: открытые — закрыть, их собранный C# — в корзину следом.
+        Иначе граф пересобирался из открытой вкладки, а его C# без графа уже никто не мог поправить (её 12.12)."""
+        if not self.workspace.project:
+            return
+        gone = Path(path).resolve()
+        for key in [k for k in self.opened if self.project / k == gone or gone in (self.project / k).parents]:
+            self.forget(key)
+        for code, key in logic_files.orphans(self.project):
+            if self.project / key == gone or gone in (self.project / key).parents:
+                for one in (code, Path(f"{code}.meta")):
+                    if one.exists():
+                        QFile.moveToTrash(str(one))
+                log.info(str(tr("logic.code_removed")).format(code.relative_to(self.project).as_posix()))
+
     def compile_all(self):
         """Каждый открытый граф — в C# (и перед сборкой скриптов: метки узлов совпадут, logic_problems)."""
         if not self.workspace.project:
@@ -52,6 +67,7 @@ class LogicLink(QObject):
         call(window.tabs.addTab, self.page, tr("tab.logic"))
         self.actions = LogicActions(window.doc, window.workspace, self.page.editor, lambda: window.tabs.setCurrentWidget(self.page))
         window.files.open_logic.connect(self.actions.open)
+        window.files.deleted.connect(self.actions.deleted)
         window.files.logic_requested.connect(self.actions.new)
         self.actions.made.connect(window.files.rename)
         window.renames.moved_file.connect(self.actions.renamed)

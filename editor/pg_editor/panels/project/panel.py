@@ -47,6 +47,7 @@ class ProjectPanel(QWidget):
     vfx_requested = pyqtSignal(str)
     logic_requested, open_logic = pyqtSignal(str), pyqtSignal(str)        # «Логика» (Blueprint): app/logic.py
     picked = pyqtSignal(str)                    # щёлкнули по файлу
+    deleted = pyqtSignal(str)                   # удалили файл (полный путь): app/logic.py убирает собранный C# графа
     picked_many = pyqtSignal(list)              # выделили несколько файлов (Ctrl, Shift): править вместе
     files_dropped = pyqtSignal(list, str)       # файлы снаружи, в какую папку
     place_model = pyqtSignal(str)
@@ -137,6 +138,7 @@ class ProjectPanel(QWidget):
         self.drops.entities.connect(self.entity_dropped)
         self.ops = FileOps(self)                # копировать, вырезать, вставить, удалить, переложить мышью
         self.ops.failed.connect(self.failed)
+        self.ops.deleted.connect(self.deleted)
         self.drops.inside.connect(lambda paths, place: self.ops.move(paths, self._folder_at(*place)))
         for view in (self.tree, self.tiles):
             view.setEditTriggers(QAbstractItemView.EditTrigger.EditKeyPressed)

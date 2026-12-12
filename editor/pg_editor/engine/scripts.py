@@ -7,7 +7,8 @@ from xml.sax.saxutils import escape
 
 from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, pyqtSignal
 
-from ..core import build_settings, layers, layout, project_nodes, schema
+from ..core import build_settings, layers, layout, logic_files, project_nodes, schema
+from ..kit import tr
 from .process import HOST
 
 PROBLEM = re.compile(r"^(?P<file>.+?)\((?P<line>\d+),\d+\): (?P<kind>error|warning) (?P<code>\w+): (?P<text>.+?)(?: \[.*)?$")
@@ -53,7 +54,7 @@ ENGINE = """<Project>
     <Reference Include="{folder}/PG.Core.dll" Private="false" />
     <Reference Include="{folder}/PG.Ui.dll" Private="false" />
     <Reference Include="{folder}/Friflo.Engine.ECS.dll" Private="false" />
-    <Compile Include="$(MSBuildThisFileDirectory)*.g.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)*.g.cs" />{removed}
     <Analyzer Include="{folder}/PG.Generators.dll" />
   </ItemGroup>
 </Project>
@@ -99,7 +100,10 @@ def write_project(project, host=HOST, defines=None):
         if not (home / name).exists():
             (home / name).write_text(text, encoding="utf-8")
     engine = library / "Engine.props"
-    text = ENGINE.format(folder=escape(str(Path(host).parent), {'"': "&quot;"}), defines=";".join(editor_defines(project) if defines is None else defines))
+    # C# «Логики», чей граф удалили, не собирается: исправить его уже нечем, а сломанный он валил всю сборку (её 12.12)
+    removed = "".join(f'\n    <Compile Remove="{escape(str(path), {chr(34): "&quot;"})}" />' for path, _key in logic_files.orphans(project))
+    text = ENGINE.format(folder=escape(str(Path(host).parent), {'"': "&quot;"}), defines=";".join(editor_defines(project) if defines is None else defines),
+                         removed=removed)
     if not engine.exists() or engine.read_text(encoding="utf-8") != text:
         engine.write_text(text, encoding="utf-8")
 
@@ -156,6 +160,8 @@ class ScriptBuilder(QObject):
         self.project = Path(project)
         try:
             write_project(self.project, self.host, defines)
+            for path, key in logic_files.orphans(self.project):
+                self.problem.emit(False, str(tr("logic.orphan")).format(path.relative_to(self.project).as_posix(), key))
             self.print = fingerprint(self.project, self.host)
             if self._is_fresh():
                 return self.built.emit()

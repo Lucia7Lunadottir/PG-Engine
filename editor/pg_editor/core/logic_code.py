@@ -9,6 +9,7 @@ import re
 
 from . import logic_ports, schema
 from .logic_calls import CALLS, Calls
+from .logic_checks import Checks, unwired
 from .logic_names import later_name, name_of, safe  # noqa: F401  (их берут отсюда и другие модули)
 from .logic_waits import WaitingLoops
 
@@ -43,7 +44,7 @@ def literal(kind, value):
     return '"' + escaped.replace("\r\n", "\\n").replace("\n", "\\n").replace("\r", "\\n").replace("\t", "\\t") + '"'
 
 
-class LogicGraph(Calls, WaitingLoops):
+class LogicGraph(Calls, WaitingLoops, Checks):
     """Граф и то, как из его узлов получаются выражения и строки кода."""
 
     def __init__(self, nodes):
@@ -124,6 +125,8 @@ class LogicGraph(Calls, WaitingLoops):
             return self.stepwise_expr(node, port)       # цикл по шагам: элемент и номер — из полей
         if self.kind(node) == "Method" and port != "Do":
             return f"arg_{name_of(port)}"               # параметр своего метода
+        if (missing := self._typeless(node)) is not None:
+            return missing
         if self.kind(node) == "Make":                   # своя структура из полей (logic_types)
             from .logic_types import clean, members
             ints = {name for name, kind in members(self.nodes[node].get("values", {}).get("Type", "")) if kind == "int"}
@@ -280,13 +283,5 @@ class LogicCompiler:
 
     def code(self, source=""):
         text = self.writer.code(source)
-        self._unwired()
+        unwired(self.graph)
         return text
-
-    def _unwired(self):
-        """Действие без белого провода в Do не выполнится никогда (её 12.12: Branch → Log не срабатывал, потому что
-        от OnTriggerEnter к Branch не было провода, а сборка молчала)."""
-        g = self.graph
-        for node in g.nodes:
-            if g.ports(node)[0].get("Do") == "flow" and not g.into(node, "Do"):
-                g.problems.append(f"{g.kind(node)}: к входу Do не подходит белый провод — узел не сработает")

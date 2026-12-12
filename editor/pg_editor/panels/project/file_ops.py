@@ -45,6 +45,7 @@ class _Keys(QObject):
 
 class FileOps(QObject):
     moved = pyqtSignal(str, str)            # прежний путь, новый (полные)
+    deleted = pyqtSignal(str)               # файл ушёл в корзину (полный путь): кто от него зависел — следом
     failed = pyqtSignal(str)
 
     def __init__(self, panel):
@@ -161,3 +162,5 @@ class FileOps(QObject):
             for one in (path, Path(f"{path}{PASSPORT}")):
                 if one.exists() and not QFile.moveToTrash(str(one))[0]:
                     self.failed.emit(f"{tr('project.delete_failed')} {one}")
+            if not path.exists():
+                self.deleted.emit(str(path))

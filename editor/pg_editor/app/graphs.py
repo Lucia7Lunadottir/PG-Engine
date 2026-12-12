@@ -59,8 +59,19 @@ class GraphActions(QObject):
         if not self.workspace.project:
             return
         nodes = self.files.by_file(self.doc.data[self.files.SECTION])
+        for key in [k for k in self.opened if not (self.project / k).exists()]:
+            self.forget(key)                    # файл удалили, пока граф был открыт: не создавать его заново
         for key in self.opened:
             self.files.save(self.project / key, nodes.get(key, {}))
+
+    def forget(self, key):
+        """Граф удалён: его узлы — из документа (без отмены: файла уже нет), вкладка — пустая."""
+        self.opened.discard(key)
+        items = self.doc.data[self.files.SECTION]
+        for item in [i for i, v in items.items() if v.get("file") == key]:
+            items.pop(item)
+        if self.editor.file == key:
+            self.editor.open_file("")
 
     def _read(self, key):
         if key not in self.opened:
