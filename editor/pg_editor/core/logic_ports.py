@@ -99,7 +99,7 @@ def ports(section, data, items=None):
         outputs = {"Then": "flow", **({"Result": PORT.get(result, "any")} if result != "none" else {})}
     elif data["type"] in ("Make", "Split"):            # своя структура: кружок на каждое её поле (logic_types)
         from .logic_types import members
-        own = {name: PORT.get(t, "any") for name, t in members(values.get("Type", ""))}
+        own = {name: "float" if t == "int" else PORT.get(t, "any") for name, t in members(values.get("Type", ""))}
         inputs, outputs = (own, {"Value": "any"}) if data["type"] == "Make" else ({"Value": "any"}, own)
     elif data["type"] == "Call":
         method = method_of(data, items)

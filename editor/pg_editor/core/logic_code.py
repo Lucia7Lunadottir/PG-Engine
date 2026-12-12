@@ -125,8 +125,10 @@ class LogicGraph(Calls, WaitingLoops):
         if self.kind(node) == "Method" and port != "Do":
             return f"arg_{name_of(port)}"               # параметр своего метода
         if self.kind(node) == "Make":                   # своя структура из полей (logic_types)
-            from .logic_types import clean
-            parts = ", ".join(f"{p} = {self.input(node, p, (*seen, node))}" for p in self.ports(node)[0] if self.into(node, p))
+            from .logic_types import clean, members
+            ints = {name for name, kind in members(self.nodes[node].get("values", {}).get("Type", "")) if kind == "int"}
+            value = lambda p: f"(int)({self.input(node, p, (*seen, node))})" if p in ints else self.input(node, p, (*seen, node))     # noqa: E731
+            parts = ", ".join(f"{p} = {value(p)}" for p in self.ports(node)[0] if self.into(node, p))
             return f"new {clean(self.nodes[node].get('values', {}).get('Type', ''))} {{ {parts} }}"
         if self.kind(node) == "Split":
             return f"({self.input(node, 'Value', (*seen, node))}).{port}"

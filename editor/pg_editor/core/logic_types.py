@@ -53,14 +53,41 @@ def save(path, data):
 
 
 # Последние прочитанные типы проекта: по ним узлы Make/Break знают свои кружки, а сборщик — тип C# переменной.
+# Вместе: «Свои типы» (.pgtype) и структуры/перечисления из C#-скриптов проекта (from_code, после сборки скриптов).
 known = {}
+_files, _code = {}, {}
 
 
 def all_in(project):
+    """Свои типы из файлов .pgtype (их правят на панели «Свои типы»); типы из кода остаются."""
     found = {clean(p.stem): load(p) for p in sorted(Path(project).rglob(f"*{SUFFIX}"))} if project else {}
-    known.clear()
-    known.update(found)
+    _files.clear()
+    _files.update(found)
+    _merge()
     return found
+
+
+def use_code(raw):
+    """Сборка скриптов рассказала о public struct и public enum проекта (её 12.12: «а я что, другие штуки из кода не
+    смогу использовать?»). Тип с тем же именем из .pgtype главнее: «Логика» сама собирает его в C#."""
+    _code.clear()
+    for key, about in raw.items():
+        if key.startswith("type:"):
+            entry = load_from(about)
+            if entry["kind"] == "struct":                    # поля из кода: и int, и вложенные структуры — как есть
+                entry["fields"] = [{"Name": f["Name"], "Type": f["Type"]} for f in about.get("fields", [])]
+            _code[key.removeprefix("type:")] = {**entry, "code": True, "namespace": about.get("namespace", "")}
+    _merge()
+
+
+def _merge():
+    known.clear()
+    known.update({**_code, **_files})
+
+
+def namespaces():
+    """Пространства имён типов из кода: их using — в собранном C# графа."""
+    return sorted({t["namespace"] for t in known.values() if t.get("code") and t.get("namespace")})
 
 
 def enums():
@@ -79,7 +106,7 @@ def members(name):
 
 def csharp(kind):
     """Тип C# поля структуры или значения словаря: обычный, перечисление проекта или незнакомый (float)."""
-    return CSHARP.get(kind) or (clean(kind) if kind in known else "float")
+    return CSHARP.get(kind) or ("int" if kind == "int" else clean(kind) if kind in known else "float")
 
 
 def code(name, data):

@@ -161,7 +161,7 @@ def is_project_component(name):
 def set_project_components(raw):
     """Компоненты из C#-кода проекта; прежние компоненты проекта забываются. Встроенные главнее."""
     try:
-        new = {name: _fields(fields) for name, fields in raw.items() if name not in _BUILT_IN and not name.startswith((_STATE, _DATA, _CALLS, "node:", "nodeproblems:"))}
+        new = {name: _fields(fields) for name, fields in raw.items() if name not in _BUILT_IN and not name.startswith((_STATE, _DATA, _CALLS, "node:", "nodeproblems:", "type:"))}
         data = {name.removeprefix(_DATA): _fields(fields) for name, fields in raw.items() if name.startswith(_DATA)}
         calls = {name.removeprefix(_CALLS): {str(k): str(v) for k, v in methods.items()} for name, methods in raw.items() if name.startswith(_CALLS)}
         states = {name.removeprefix(_STATE): _fields(fields) for name, fields in raw.items() if name.startswith(_STATE)}
@@ -178,6 +178,8 @@ def set_project_components(raw):
     BEHAVIOURS.update(states)
     from . import project_nodes                     # методы [LogicNode] — узлы «Логики» этого проекта
     project_nodes.use(raw)
+    from . import logic_types                       # public struct и enum проекта — в списках типов «Логики»
+    logic_types.use_code(raw)
 
 
 def forget_project_components(names):

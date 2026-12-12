@@ -204,6 +204,7 @@ class ComponentWriter:
             "using System;",
             "using System.Numerics;",
             "using PG;",
+            *(f"using {ns};" for ns in logic_types.namespaces()),      # свои типы из кода в пространстве имён
             "",
             f"public partial struct {self.name} : {', '.join(['IComponent', *self.implemented()])}",
             "{",

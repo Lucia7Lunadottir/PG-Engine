@@ -1253,3 +1253,55 @@ def test_empty_choice_says_where_to_make_it(project, tmp_path):        # noqa: F
     editor.box.showPopup()
     assert editor.known() == ["Stats"] and not editor.box.lineEdit().placeholderText()
     editor.box.hidePopup()
+
+
+PONY = """using System.Numerics;
+
+namespace Game.Data
+{
+    public enum Mood { Calm, Angry }
+
+    public struct Pony
+    {
+        public string Name;
+        public int Level;
+        public Mood Mood;
+        public Vector3 Home;
+    }
+}
+"""
+
+
+@built
+def test_struct_and_enum_from_scripts_in_logic(game, tmp_path):        # noqa: F811
+    """Её 12.12: «а я что, другие штуки из кода не смогу использовать?» — public struct и enum из скриптов проекта
+    стоят в списках типов «Логики» рядом со «Своими типами»: Make, Split, EnumValue, ToJson."""
+    from pg_editor.core import logic_types
+    win = game
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Pony.cs").write_text(PONY)
+    win.play.build()
+    wait(lambda: not win.play.building, 90000)
+    assert not errors(win), errors(win)
+    assert "Pony" in logic_types.structs() and "Mood" in logic_types.enums()
+    assert ("Level", "int") in logic_types.members("Pony")
+    graph = {"s": node("OnStart"), "make": node("Make", Type="Pony"), "nm": node("Text", Value="Pony"), "lv": node("Float", Value=7),
+             "md": node("EnumValue", Type="Mood", Value="Angry"), "tj": node("ToJson"), "l": node("Log"),
+             "1": wire("nm", "Value", "make", "Name"), "2": wire("lv", "Value", "make", "Level"), "3": wire("md", "Value", "make", "Mood"),
+             "4": wire("make", "Value", "tj", "Value"), "5": wire("s", "Do", "l", "Do"), "6": wire("tj", "Text", "l", "Text")}
+    (tmp_path / "UsePony.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "UsePony.pglogic")
+    page = win.links.logic.page
+    page.button.click()
+    wait(lambda: "UsePony" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    assert "using Game.Data;" in (tmp_path / "Scripts/Logic/UsePony.cs").read_text()
+    cube = place(win, "cube", 0, .5, 0)
+    win.doc.select("scene", [cube])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("UsePony")
+    play(win)
+    wait(lambda: any('"Level":7' in x for _l, x in win.lines), 20000)
+    assert any('"Mood":"Angry"' in x and "Pony" in x for _l, x in win.lines)
+    assert not errors(win), errors(win)
+    win.play.stop()
