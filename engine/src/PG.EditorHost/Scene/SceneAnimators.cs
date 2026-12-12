@@ -158,6 +158,37 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         else takeovers[id] = layer;
     }
 
+    /// <summary>
+    /// Слой поверх (Override-дорожка Timeline, её 12.12: «нельзя сделать Override анимации»): slot — какая дорожка, по
+    /// порядку их имён; null — убрать. Ложится поверх дорожки Timeline, а если её нет — поверх своей анимации объекта.
+    /// </summary>
+    public void Layer(string id, string slot, MixLayer? layer)
+    {
+        if (!overs.TryGetValue(id, out var mine)) overs[id] = mine = new SortedDictionary<string, MixLayer>(StringComparer.Ordinal);
+        if (layer is null) mine.Remove(slot);
+        else mine[slot] = layer;
+        if (mine.Count == 0) overs.Remove(id);
+    }
+
+    /// <summary>Кости маски вместе со всеми, кто ниже: выбрала плечо — двигается вся рука. null — у объекта нет скелета.</summary>
+    public IReadOnlySet<string>? MaskOf(string id, IReadOnlyList<string> names)
+    {
+        if (names.Count == 0 || !actors.TryGetValue(id, out var actor) || actor.Pose is null) return null;
+        var nodes = actor.Pose.Bank.Rig.Nodes;
+        var inside = new bool[nodes.Count];
+        var result = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < nodes.Count; i++)          // родитель раньше ребёнка
+        {
+            inside[i] = names.Contains(nodes[i].Name) || nodes[i].Parent >= 0 && inside[nodes[i].Parent];
+            if (inside[i]) result.Add(nodes[i].Name);
+        }
+        return result;
+    }
+
+    private readonly Dictionary<string, SortedDictionary<string, MixLayer>> overs = [];
+
+    private IReadOnlyList<MixLayer>? Overs(string id) => overs.TryGetValue(id, out var mine) ? [.. mine.Values] : null;
+
     public bool Overridden(string id) => takeovers.ContainsKey(id);
 
     /// <summary>Чью позу сейчас показывает окно «Анимация»: её аниматор не трогает. Пусто — ничью.</summary>
@@ -165,10 +196,11 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
 
     private void Play(Actor actor, float delta)
     {
+        var over = Overs(actor.Id);
         if (takeovers.TryGetValue(actor.Id, out var layer))
         {
             if (actor.Bones.Length != actor.Pose!.Bank.Bones) actor.Bones = new Matrix4x4[actor.Pose.Bank.Bones];
-            actor.Pose.Bank.Rig.Mix([layer], actor.Bones, Correction(actor, delta));        // персонажи считаются в нескольких потоках: массив у каждого свой
+            actor.Pose.Bank.Rig.Mix(over is null ? [layer] : [layer, .. over], actor.Bones, Correction(actor, delta));        // персонажи считаются в нескольких потоках: массив у каждого свой
             actor.Pose.ShowMixed(actor.Bones);
             return;
         }
@@ -176,12 +208,13 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         {
             var parameters = actor.Entity.GetComponent<Animator>().Parameters;
             controller.Feed(parameters, actor.Entity, world.Input);
-            controller.Step(actor.Model!, parameters, delta, Correction(actor, delta));
+            controller.Step(actor.Model!, parameters, delta, Correction(actor, delta), over);
             return;
         }
         Choose(actor, actor.Entity, delta);
         Show(actor, actor.Pose!, delta);
-        if (Correction(actor, delta) is { } correct) ShowCorrected(actor, actor.Pose!, correct);
+        var correction = Correction(actor, delta);
+        if (correction is not null || over is not null) ShowCorrected(actor, actor.Pose!, correction, over);
     }
 
     private float frame;
@@ -199,7 +232,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         };
     }
 
-    private static void ShowCorrected(Actor actor, SkinPose pose, Action<BonePose> correct)
+    private static void ShowCorrected(Actor actor, SkinPose pose, Action<BonePose>? correct, IReadOnlyList<MixLayer>? over = null)
     {
         var (p, clips) = (actor.Player, actor.Mix[0].Clips);
         clips.Clear();
@@ -211,7 +244,7 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         Add(p.Clip, p.Frame, 1 - p.Fade);
         Add(p.Before, p.FrameBefore, p.Fade);
         if (actor.Bones.Length != pose.Bank.Bones) actor.Bones = new Matrix4x4[pose.Bank.Bones];
-        pose.Bank.Rig.Mix(actor.Mix, actor.Bones, correct);
+        pose.Bank.Rig.Mix(over is null ? actor.Mix : [.. actor.Mix, .. over], actor.Bones, correct);
         pose.ShowMixed(actor.Bones);
     }
 

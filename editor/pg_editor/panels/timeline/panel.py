@@ -210,7 +210,10 @@ class TimelinePanel(QWidget):
             editor.attach(context)
             editor.set_value(values[field.name])
             editor.edited.connect(lambda value, name=field.name, row=track, at=item if target is not data else -1, e=editor: self._edit(row, at, name, value, e))
-            form.addRow(editor.label(), editor)
+            label = editor.label()
+            if field.tip:                       # подсказка: ключ перевода (tip.…) или готовый текст
+                label.setToolTip(str(tr(field.tip)) if field.tip.startswith("tip.") else field.tip)
+            form.addRow(label, editor)
         self.form_host.setWidget(holder)
 
     def _edit(self, track, item, name, value, editor=None):

@@ -36,7 +36,11 @@ _TWEEN = {"move": "position", "turn": "rotation", "resize": "scale"}
 
 
 def track_fields(kind):
-    extra = {"Text": (Field("element", "str", ""),), "Property": (Field("field", "str", "Light.Intensity"),)}.get(kind, ())
+    extra = {"Text": (Field("element", "str", ""),), "Property": (Field("field", "str", "Light.Intensity"),),
+             # Override — поверх другой анимации, как Override Track в Unity (её 12.12): кости маски и всё, что ниже них
+             "Animation": (Field("override", "bool", False, tip="tip.timeline_override"),
+                           Field("mask", "bones", "", when={"override": [True]}, tip="tip.timeline_mask"),
+                           Field("weight", "float", 1.0, 0, 1, slider=True, when={"override": [True]}))}.get(kind, ())
     target = () if kind in ("Signal",) else (Field("target", "entity", "", options=NEEDS.get(kind, ())),)
     return (Field("name", "str", kind), *target, *extra, Field("muted", "bool", False))
 

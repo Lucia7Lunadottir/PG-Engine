@@ -13,7 +13,11 @@ internal static class TrackReader
         var clips = TimelineFile.Each(c.Json("clips"));
         return c.Text("type", "") switch
         {
-            "Animation" => new AnimationTrack(id, name, target, muted, Sorted(clips, Animation)),
+            "Animation" => new AnimationTrack(id, name, target, muted, Sorted(clips, Animation))
+            {
+                Override = c.Bool("override", false), Weight = Math.Clamp(c.Float("weight", 1), 0, 1),
+                Mask = [.. c.Text("mask", "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)],
+            },
             "Audio" => new AudioTrack(id, name, target, muted, Sorted(clips, Audio)),
             "Text" => new TextTrack(id, name, target, muted, c.Text("element", ""), Sorted(clips, Text)),
             "Particles" or "Vfx" => new EffectTrack(id, name, target, muted, c.Text("type", ""), Sorted(clips, Effect)),

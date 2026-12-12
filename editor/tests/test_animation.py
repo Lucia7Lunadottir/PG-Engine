@@ -306,3 +306,35 @@ def test_particles_born_on_a_moving_model(game, tmp_path, pole):           # noq
         widths.append(green_width(win.game_view.image))
     assert max(widths) > min(widths) * 2, widths                    # облако частиц гнётся вместе со столбом
     assert not errors(win), errors(win)
+
+
+@blender
+@built
+@pytest.mark.parametrize("mask, bends", [("Bone", True), ("", True), ("Nope", False)])
+def test_timeline_override_track(game, tmp_path, pole, mask, bends):           # noqa: F811
+    """Её 12.12: «Timeline, нельзя сделать Override анимации». Override-дорожка кладёт клип поверх своей анимации объекта —
+    только кости маски (и их детей): у столба одна кость Bone; чужая кость в маске — столб не гнётся."""
+    import json
+    win = game
+    shutil.copy(pole, tmp_path / "Models/Pole.glb")
+    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+        win.doc.edit("x", "scene", {item: None})
+    win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
+    item = win.doc.selection["scene"][0]
+    win.inspector.add_component("Animator")                         # своя анимация — никакая: столб прямой
+    (tmp_path / "Bend.pgtimeline").write_text(json.dumps({"format": 1, "length": 30, "tracks": [
+        {"id": "over", "type": "Animation", "target": item, "override": True, "mask": mask, "weight": 1,
+         "clips": [{"start": 0, "length": 30, "clip": "Models/Pole.glb#Bend", "loop": True}]}]}))
+    win.inspector.add_component("Director")
+    win.doc.patch("x", "scene", item, ["components", "Director", "Timeline"], "Bend.pgtimeline")
+    play(win)
+    wait(lambda: red_width(win.game_view.image) > 0)
+    widths = []
+    for _ in range(12):
+        pause(150)
+        widths.append(red_width(win.game_view.image))
+    if bends:
+        assert max(widths) > min(widths) * 2, widths
+    else:
+        assert max(widths) - min(widths) <= 8, widths
+    assert not errors(win), errors(win)

@@ -33,6 +33,13 @@ public sealed class AnimationTrackPlayer(World world, SceneAnimators animators, 
             layer.Clips.Add((clip, part, weight));
             if (weight > heaviest.Weight) heaviest = (clip, part, weight);
         }
+        if (track.Override)
+        {
+            // поверх: только кости маски и их дети (пустая маска — все), со своей силой; объект и поля не трогает
+            (layer.Mask, layer.Weight) = (animators.MaskOf(id, track.Mask), track.Weight);
+            animators.Layer(id, key, layer.Clips.Count > 0 ? layer : null);
+            return;
+        }
         animators.Override(id, layer.Clips.Count > 0 ? layer : null);
         if (heaviest.Clip is null) return;
         if (heaviest.Clip.Fields.Count > 0) fields.Apply(id, heaviest.Clip, heaviest.Part);
@@ -76,6 +83,8 @@ public sealed class AnimationTrackPlayer(World world, SceneAnimators animators, 
         layers.Remove(KeyOf(director, track));
         if (carried.Remove(KeyOf(director, track), out var moved) && putBack is not null)
             foreach (var child in moved) putBack(child);
-        if (target.Length > 0) animators.Override(target, null);
+        if (target.Length == 0) return;
+        if (track.Override) animators.Layer(target, KeyOf(director, track), null);
+        else animators.Override(target, null);
     }
 }

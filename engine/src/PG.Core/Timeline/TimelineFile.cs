@@ -53,7 +53,15 @@ public sealed record Signal(float Time, string Target, string Method, string Arg
 /// <summary>Дорожка. Target — id объекта сцены; Director может подставить другой (Bindings), тогда один Timeline служит разным героям.</summary>
 public abstract record TimelineTrack(string Id, string Name, string Target, bool Muted);
 
-public sealed record AnimationTrack(string Id, string Name, string Target, bool Muted, IReadOnlyList<AnimationItem> Items) : TimelineTrack(Id, Name, Target, Muted);
+public sealed record AnimationTrack(string Id, string Name, string Target, bool Muted, IReadOnlyList<AnimationItem> Items) : TimelineTrack(Id, Name, Target, Muted)
+{
+    /// <summary>Поверх другой анимации (как Override Track в Unity): только кости Mask и их дети, с силой Weight.</summary>
+    public bool Override { get; init; }
+
+    public IReadOnlyList<string> Mask { get; init; } = [];
+
+    public float Weight { get; init; } = 1;
+}
 public sealed record AudioTrack(string Id, string Name, string Target, bool Muted, IReadOnlyList<AudioItem> Items) : TimelineTrack(Id, Name, Target, Muted);
 
 /// <summary>Element — куда писать текст (селектор интерфейса, например «#subtitle»); пусто — встроенные субтитры внизу экрана.</summary>

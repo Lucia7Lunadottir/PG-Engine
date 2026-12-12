@@ -1473,5 +1473,7 @@
  "data_check.no_category": "{file}: node \"{name}\" has no \"category\" (its group in node search)",
  "data_check.ports": "{file}: node \"{name}\" \"{side}\" is not a list of ports {{\"Name\": \"type\"}}",
  "node.IsActive": "is the object on — like activeSelf",
- "ramp.expand": "Expand"
+ "ramp.expand": "Expand",
+ "tip.timeline_override": "On top of another animation: the base Timeline track or the object's own animation (like an Override Track)",
+ "tip.timeline_mask": "Which bones it moves, with everything below them; empty — all"
 }
