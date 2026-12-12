@@ -12,6 +12,20 @@ def _report(kind, error, trace):
     log.error(text)
 
 
+def _data_ok():
+    """Файлы data/*.json целы: иначе редактор упал бы при чтении узлов и компонентов без объяснения."""
+    from ..core import data_check
+    from ..kit import tr
+    found = [str(tr(key)).format(**{**values, "hint": str(tr(values["hint"])) if values.get("hint") else values.get("raw", "")})
+             for key, values in data_check.problems()]
+    if found:
+        from PyQt6.QtWidgets import QMessageBox
+        text = str(tr("data_check.title")) + "\n\n" + "\n\n".join(found)
+        sys.stderr.write(text + "\n")
+        QMessageBox.critical(None, "PG Engine", text)
+    return not found
+
+
 def _choose(argv, theme=None):
     """Проект из командной строки, а без него — из лаунчера. (папка, создать ли) или (None, False), если закрыли."""
     if len(argv) > 1:
@@ -45,6 +59,8 @@ def run(argv):
     app.setDesktopFileName("pg-engine")
     app.setStyle("Fusion")
     sys.excepthook = _report
+    if not _data_ok():
+        return 1
     from .. import kit
     kit.catalog.set_language(kit.catalog.lang, persist=False)
     from .splash import Splash, app_icon

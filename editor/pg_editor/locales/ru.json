@@ -1459,5 +1459,18 @@
  "choice.empty.methods": "методов нет: поставь узел Method",
  "choice.empty.actions": "действий нет: вкладка «Управление»",
  "logic.orphan": "{} не собирается: граф «Логики» {} удалён. Удали этот файл (и компонент у объектов), если он больше не нужен",
- "logic.code_removed": "граф удалён — его собранный C# тоже в корзине: {}"
+ "logic.code_removed": "граф удалён — его собранный C# тоже в корзине: {}",
+ "data_check.title": "Редактор не запустится: испорчен файл в editor/pg_editor/data.",
+ "data_check.json": "{file}, строка {line}, знак {column}: {hint}\n    {text}",
+ "data_check.comma": "лишняя запятая перед } или ]: у последнего значения запятой нет",
+ "data_check.no_comma": "не хватает запятой между значениями",
+ "data_check.quotes": "имя должно быть в двойных кавычках \"…\" (или лишняя запятая перед })",
+ "data_check.value": "здесь ждали значение: число, \"текст\", true/false, {…} или […]",
+ "data_check.colon": "после имени нужно двоеточие: \"Имя\": значение",
+ "data_check.extra": "лишнее после конца файла: скобки { } не сходятся",
+ "data_check.string": "кавычка не закрыта",
+ "data_check.not_node": "{file}: «{name}» — не узел. Узел пишется так: \"ИмяУзла\": {{ \"category\": \"Objects\", \"in\": {{…}}, \"out\": {{…}}, \"expr\": \"…\" }} — пример в docs/LOGIC.md",
+ "data_check.no_category": "{file}: у узла «{name}» нет \"category\" — в какой группе поиска он стоит",
+ "data_check.ports": "{file}: у узла «{name}» \"{side}\" — не список кружков {{\"Имя\": \"тип\"}}",
+ "node.IsActive": "включён ли объект — как activeSelf: SetActive(false) — нет"
 }

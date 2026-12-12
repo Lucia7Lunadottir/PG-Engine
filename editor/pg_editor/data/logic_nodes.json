@@ -1030,6 +1030,16 @@
   },
   "expr": "$Target.Exists"
  },
+ "IsActive": {
+  "category": "Objects",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Result": "bool"
+  },
+  "expr": "$Target.Active"
+ },
  "ForEach": {
   "category": "Flow",
   "in": {
