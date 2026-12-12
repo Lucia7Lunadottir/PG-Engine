@@ -1,7 +1,7 @@
 """Поле-выбор с подсказками: список из графа, проекта или компонентов, но писать своё можно (core/logic_choices.py).
 Значения, которого нет в списке, поле подчёркивает красным: опечатка видна сразу, а не ошибкой C# после сборки."""
 from ..core import logic_choices
-from ..kit import qt
+from ..kit import qt, tr
 from .fields import FieldEditor
 from .search_combo import SearchCombo
 
@@ -46,11 +46,20 @@ class ChoiceEditor(FieldEditor):
 
     def _fill(self):
         text = self.box.currentText()
+        known = self.known()
         self.box.blockSignals(True)
         self.box.clear()
-        self.box.addItems(self.known())
+        self.box.addItems(known)
+        # выбрать не из чего — сказать, откуда это берётся (её 12.12: «Make — список ничего не показывает»)
+        self.box.lineEdit().setPlaceholderText("" if known else self._empty_hint())
         self.box.setEditText(text)
         self.box.blockSignals(False)
+
+    def _empty_hint(self):
+        source = self.field.source.partition(":")[0]
+        key = f"choice.empty.{source}"
+        text = str(tr(key))
+        return str(tr("choice.empty")) if text == key else text
 
     def _chosen(self, text):
         text = text.strip()
@@ -61,6 +70,8 @@ class ChoiceEditor(FieldEditor):
 
     def set_value(self, value):
         self.value = str(value or "")
+        if not self.value:
+            self._fill()                        # пустое поле — сразу видно подсказку, без щелчка
         self.box.blockSignals(True)
         self.box.setEditText(self.value)
         self.box.blockSignals(False)

@@ -1232,3 +1232,24 @@ def test_json_with_files_in_game(game, tmp_path):        # noqa: F811
     assert written and '"Health": 42' in written[0].read_text()                   # Pretty — с отступами
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+def test_empty_choice_says_where_to_make_it(project, tmp_path):        # noqa: F811
+    """Её 12.12: «Make — список ничего не показывает»: своих структур не было, а поле молчало."""
+    from pg_editor.core import logic_types
+    from pg_editor.widgets.choice_field import ChoiceEditor
+    win, page = project, project.links.logic.page
+    logic_types.all_in(tmp_path)
+    (tmp_path / "Mk.pglogic").write_text(json.dumps({"format": 1, "nodes": {"m": node("Make")}}))
+    win.links.logic.actions.open(tmp_path / "Mk.pglogic")
+    make = next(i for i, v in win.doc.data["logic"].items() if v.get("type") == "Make")
+    win.tabs.setCurrentWidget(page)
+    win.doc.select("logic", [make])
+    win.inspector.show_section("logic")
+    editor = next(e for _p, e in win.inspector.editors if isinstance(e, ChoiceEditor))
+    assert "＋ Структура" in editor.box.lineEdit().placeholderText()
+    logic_types.save(tmp_path / "Logic/Stats.pgtype", {"kind": "struct", "fields": [{"Name": "Health", "Type": "float"}]})
+    page.types.refresh()
+    editor.box.showPopup()
+    assert editor.known() == ["Stats"] and not editor.box.lineEdit().placeholderText()
+    editor.box.hidePopup()

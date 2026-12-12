@@ -1450,5 +1450,12 @@
  "node.DeleteFile": "delete a file",
  "node.ListFiles": "file names in the game folder",
  "node.ToJson": "a value (struct, array) as JSON text, like JsonUtility.ToJson",
- "node.FromJson": "JSON text back into a struct, like JsonUtility.FromJson"
+ "node.FromJson": "JSON text back into a struct, like JsonUtility.FromJson",
+ "choice.empty": "nothing to choose yet",
+ "choice.empty.structs": "no structs: Own types → ＋ Struct",
+ "choice.empty.enums": "no enums: Own types → ＋ Enum",
+ "choice.empty.interfaces": "no interfaces: ＋ Interface on the right",
+ "choice.empty.variables": "no variables: ＋ Variable on the right",
+ "choice.empty.methods": "no methods: add a Method node",
+ "choice.empty.actions": "no actions: the Input tab"
 }

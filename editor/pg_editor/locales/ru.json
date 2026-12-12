@@ -1450,5 +1450,12 @@
  "node.DeleteFile": "удалить файл",
  "node.ListFiles": "имена файлов в папке игры",
  "node.ToJson": "значение (структуру, массив) — текстом JSON, как JsonUtility.ToJson",
- "node.FromJson": "текст JSON — обратно в структуру, как JsonUtility.FromJson"
+ "node.FromJson": "текст JSON — обратно в структуру, как JsonUtility.FromJson",
+ "choice.empty": "пока не из чего выбрать",
+ "choice.empty.structs": "своих структур нет: «Свои типы» → ＋ Структура",
+ "choice.empty.enums": "перечислений нет: «Свои типы» → ＋ Перечисление",
+ "choice.empty.interfaces": "интерфейсов нет: ＋ Интерфейс справа",
+ "choice.empty.variables": "переменных нет: ＋ Переменная справа",
+ "choice.empty.methods": "методов нет: поставь узел Method",
+ "choice.empty.actions": "действий нет: вкладка «Управление»"
 }
