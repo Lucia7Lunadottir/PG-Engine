@@ -104,6 +104,43 @@ public sealed record ParticleSettings
     /// <summary>Во сколько раз сильнее светить вокруг; 0 — не светят.</summary>
     public float Light { get; init; }
 
+    // --- свет частиц (Emitter.Lights), как модуль Lights в Unity
+    /// <summary>Какая доля частиц светит, 0–1.</summary>
+    public float LightRatio { get; init; } = 1;
+
+    /// <summary>Больше ламп у одного источника не бывает.</summary>
+    public int LightsMax { get; init; } = 8;
+
+    /// <summary>Докуда достаёт свет частицы, метров.</summary>
+    public float LightRange { get; init; } = 2;
+
+    /// <summary>Цвет света — цвет частицы; иначе LightColor.</summary>
+    public bool LightTint { get; init; } = true;
+
+    /// <summary>Свой цвет света (линейный), если не цвет частицы.</summary>
+    public Vector3 LightColor { get; init; } = Vector3.One;
+
+    /// <summary>Сила света по жизни частицы.</summary>
+    public Ramp LightCurve { get; init; } = Ramp.Flat;
+
+    /// <summary>Дальность растёт и падает вместе с размером частицы.</summary>
+    public bool LightBySize { get; init; }
+
+    /// <summary>
+    /// Лампа одной частицы: part — доля прожитого, color — её цвет сейчас, size — её размер сейчас. null — не светит.
+    /// Сила — LightPower × кривая по жизни × прозрачность: свет гаснет вместе с частицей. Общее для CPU и GPU.
+    /// </summary>
+    public (Vector3 Color, float Range)? Lamp(float part, Vector4 color, float size)
+    {
+        float power = Light * LightCurve.At(part) * Math.Clamp(color.W, 0, 1);
+        if (power <= 1e-4f) return null;
+        var tint = LightTint ? new Vector3(color.X, color.Y, color.Z) : LightColor;
+        float range = LightRange * (LightBySize ? size / Math.Max(Size, 1e-4f) : 1);
+        return (tint * power, Math.Max(.05f, range));
+    }
+
+    private static Vector3 Linear(Vector3 srgb) => new(MathF.Pow(srgb.X, 2.2f), MathF.Pow(srgb.Y, 2.2f), MathF.Pow(srgb.Z, 2.2f));
+
     /// <summary>amount — сколько частиц разрешают настройки качества: 1 — все.</summary>
     public static ParticleSettings Read(ComponentReader c, float amount = 1)
     {
@@ -127,6 +164,9 @@ public sealed record ParticleSettings
             Look = c.Enum("Render", ParticleShape.Billboard), Stretch = c.Float("Stretch", .1f), TilesX = (int)Math.Clamp(c.Float("TilesX", 1), 1, 64), TilesY = (int)Math.Clamp(c.Float("TilesY", 1), 1, 64), Cycles = Math.Max(0, c.Float("Cycles", 1)),
             Texture = c.Text("Texture", ""), Model = c.Text("Model", ""), Additive = c.Text("Blend", "Additive") == "Additive",
             Light = c.Bool("CastLight", false) ? Math.Max(0, c.Float("LightPower", 1)) : 0,
+            LightRatio = Math.Clamp(c.Float("LightRatio", 1), 0, 1), LightsMax = (int)Math.Clamp(c.Float("LightsMax", 8), 1, 64),
+            LightRange = Math.Max(.05f, c.Float("LightRange", 2)), LightTint = c.Text("LightColorFrom", "Particle") == "Particle",
+            LightColor = Linear(c.Color("LightColor", Vector3.One)), LightCurve = Ramp.Read(c.Json("LightOverLife")), LightBySize = c.Bool("LightSizeRange", false),
         };
     }
 }

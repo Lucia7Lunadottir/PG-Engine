@@ -36,6 +36,9 @@ public sealed class Emitter
         public float Age, Life, Size, Turn, Spin;
         public float TrailWait;
 
+        /// <summary>Своё число частицы от 0 до 1: светит ли она (доля LightRatio). Не меняется всю её жизнь.</summary>
+        public float Pick;
+
         /// <summary>Поверхность впереди: куда смотрит и где; нулевая — пусто.</summary>
         public Vector3 Wall, WallPoint;
     }
@@ -49,6 +52,7 @@ public sealed class Emitter
     private bool started;
     private Matrix4x4 last = Matrix4x4.Identity;
     private int turnOfHits, bursts;
+    private uint born;              // сколько родилось: из номера — своё число частицы (Pick), общий random не трогаем
 
     public Emitter(ParticleSettings settings, int seed = 0)
     {
@@ -111,7 +115,7 @@ public sealed class Emitter
         all[n] = new One
         {
             Place = place + velocity * age, Velocity = velocity, Age = age, Life = s.Life * (1 - s.LifeSpread * random.NextSingle()), Size = s.Size * (1 - s.SizeSpread * random.NextSingle()),
-            Turn = s.RandomTurn ? random.NextSingle() * MathF.Tau : 0, Spin = random.Next(2) == 0 ? 1 : -1,
+            Turn = s.RandomTurn ? random.NextSingle() * MathF.Tau : 0, Spin = random.Next(2) == 0 ? 1 : -1, Pick = Mix(born++),
         };
         if (s.Trails) trail.AsSpan(n * TrailPoints, TrailPoints).Fill(all[n].Place);
     }
@@ -318,23 +322,29 @@ public sealed class Emitter
     }
 
     /// <summary>Как частицы светят вокруг: середина, где они ярче всего, и сколько света; всего один свет на всех.</summary>
-    public (Vector3 Place, Vector3 Light) Shine(in Matrix4x4 at)
+    /// <summary>
+    /// Лампы у частиц, как модуль Lights в Unity (её 12.12: «свет резко пропадает, а не по частицам, и его нельзя настроить»):
+    /// светит доля LightRatio частиц, не больше LightsMax. Сила — LightPower × кривая по жизни × прозрачность частицы,
+    /// поэтому свет гаснет вместе с частицей. Цвет — частицы или свой; дальность — LightRange, по желанию × размер.
+    /// </summary>
+    public void Lights(in Matrix4x4 at, List<(Vector3 Place, Vector3 Color, float Range)> into)
     {
-        Vector3 place = Vector3.Zero, light = Vector3.Zero;
-        float total = 0;
-        for (int i = 0; i < Count; i++)
+        if (s.Light <= 0) return;
+        for (int i = 0, made = 0; i < Count && made < s.LightsMax; i++)
         {
             ref readonly var p = ref all[i];
-            if (p.Age >= p.Life) continue;
-            float part = Math.Clamp(p.Age / p.Life, 0, 1), half = p.Size * s.Sizes.At(part) / 2;
-            var color = s.Colors.At(part);
-            var own = new Vector3(color.X, color.Y, color.Z) * (Math.Clamp(color.W, 0, 1) * half * half);
-            float weight = own.X + own.Y + own.Z;
-            (place, light, total) = (place + p.Place * weight, light + own, total + weight);
+            if (p.Age >= p.Life || p.Pick >= s.LightRatio) continue;
+            float part = Math.Clamp(p.Age / p.Life, 0, 1);
+            if (s.Lamp(part, s.Colors.At(part), p.Size * s.Sizes.At(part)) is not { } lamp) continue;
+            into.Add((s.Local ? Vector3.Transform(p.Place, at) : p.Place, lamp.Color, lamp.Range));
+            made++;
         }
-        if (total <= 0) return (at.Translation, Vector3.Zero);
-        place /= total;
-        return (s.Local ? Vector3.Transform(place, at) : place, light * s.Light);
+    }
+
+    private static float Mix(uint n)
+    {
+        n ^= n >> 16; n *= 0x7feb352d; n ^= n >> 15; n *= 0x846ca68b; n ^= n >> 16;
+        return (n & 0xffffff) / (float)0x1000000;
     }
 
     private Vector4 Frame(float part, int frames)

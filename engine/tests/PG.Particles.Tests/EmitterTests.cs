@@ -191,18 +191,52 @@ public sealed class EmitterTests(ITestOutputHelper output)
         Assert.Equal(e.Count, Rows(e).Length);
     }
 
-    [Fact]
-    public void LightIsWhereParticlesAre()
+    private const string Lit = "\"Emission\":\"Burst\",\"Count\":10,\"Lifetime\":2,\"Speed\":2,\"Colors\":[[0,\"#ff0000\",1]],\"SizeOverLife\":[[0,1]],\"CastLight\":true,\"LightPower\":2";
+
+    private static List<(Vector3 Place, Vector3 Color, float Range)> Lamps(Emitter e, Matrix4x4? at = null)
     {
-        const string Red = "\"Emission\":\"Burst\",\"Count\":10,\"Lifetime\":10,\"Speed\":2,\"Colors\":[[0,\"#ff0000\",1]],\"SizeOverLife\":[[0,1]],\"CastLight\":true,\"LightPower\":";
-        var e = Make(Red + "2");
-        Run(e, 1, _ => Matrix4x4.CreateTranslation(5, 0, 0));
-        var (place, light) = e.Shine(Matrix4x4.CreateTranslation(5, 0, 0));
-        Assert.Equal(5, place.X, 2f);
-        Assert.InRange(place.Y, 1.8f, 2.1f);
-        Assert.Equal(10 * .25f * 2, light.X, .01f);         // десять частиц радиусом в полметра, свет удвоен
-        Assert.Equal(0, light.Y);
-        Assert.Equal(Vector3.Zero, Make(Red + "0").Shine(Matrix4x4.Identity).Light);
+        var found = new List<(Vector3, Vector3, float)>();
+        e.Lights(at ?? Matrix4x4.Identity, found);
+        return found;
+    }
+
+    [Fact]
+    public void LampsSitOnTheParticles()
+    {
+        // её 12.12: «свет резко пропадает, а не по частицам»: лампа — у каждой частицы, не больше LightsMax
+        var e = Make(Lit + ",\"LightsMax\":4,\"LightRange\":3");
+        Run(e, .5f);
+        var lamps = Lamps(e);
+        var places = Rows(e).Select(r => r.Place).ToArray();
+        Assert.Equal(4, lamps.Count);
+        Assert.All(lamps, l => Assert.Contains(places, p => Vector3.Distance(p, l.Place) < 1e-3f));
+        Assert.All(lamps, l => Assert.True(l.Color.X > 0 && l.Color.Y == 0 && l.Range == 3));          // красный свет частицы
+        Assert.Empty(Lamps(Make(Lit.Replace("true", "false"))));
+    }
+
+    [Fact]
+    public void LightFadesWithItsParticle()
+    {
+        var e = Make(Lit + ",\"Loop\":false,\"LifetimeSpread\":0,\"LightOverLife\":[[0,1],[1,0]]");
+        var powers = new List<float>();
+        for (int i = 0; i < 12; i++)
+        {
+            Run(e, .2f);
+            powers.Add(Lamps(e).Sum(l => l.Color.X));
+        }
+        for (int i = 1; i < powers.Count; i++) Assert.True(powers[i] <= powers[i - 1] + 1e-4f);      // только тише
+        Assert.True(powers[8] > 0 && powers[8] < powers[0] * .3f);                                       // гаснет понемногу, а не разом
+        Assert.Equal(0, powers[^1]);                                                                      // частицы кончились — света нет
+    }
+
+    [Fact]
+    public void RatioPicksAPartOfParticles()
+    {
+        var e = Make(Lit.Replace("\"Count\":10", "\"Count\":200") + ",\"LightRatio\":0.25,\"LightsMax\":64,\"LightColorFrom\":\"Own\",\"LightColor\":\"#00ff00\"");
+        Run(e, .3f);
+        var lamps = Lamps(e);
+        Assert.InRange(lamps.Count, 35, 64);                    // примерно четверть от 200, и не больше предела
+        Assert.All(lamps, l => Assert.True(l.Color.Y > 0 && l.Color.X == 0));       // свой цвет, а не частицы
     }
 
     /// <summary>Не проверка, а замер.</summary>

@@ -67,6 +67,7 @@ def test_particles_light_the_floor(real, tmp_path, simulation):  # noqa: F811
     real.doc.edit("x", "scene", {"f": plane})
     real.doc.patch("x", "scene", "p", ["components", "Transform", "Position"], [0, 1.5, 0])
     assert abs(floor()) < 12
+    real.doc.patch("x", "scene", "p", ["components", "ParticleSystem", "LightRange"], 10)     # пол в стороне — свет должен достать
     real.doc.patch("x", "scene", "p", ["components", "ParticleSystem", "CastLight"], True)
     assert floor() > 25
 

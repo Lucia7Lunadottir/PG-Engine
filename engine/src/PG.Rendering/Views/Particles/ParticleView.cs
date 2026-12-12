@@ -101,9 +101,10 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
     }
 
     /// <summary>Кто сейчас светит вокруг.</summary>
-    public IEnumerable<(System.Numerics.Vector3 Place, System.Numerics.Vector3 Light)> Shining()
+    /// <summary>Лампы всех светящихся частиц (CastLight) — в into.</summary>
+    public void Lights(List<(System.Numerics.Vector3 Place, System.Numerics.Vector3 Color, float Range)> into)
     {
         foreach (var mark in live)
-            if (mark.Shown && mark.Look.Light > 0 && mark.Entity is { } entity) yield return mark.Field.Shine(entity.Transform.WorldMatrix);
+            if (mark.Shown && mark.Look.Light > 0 && mark.Entity is { } entity) mark.Field.Lights(entity.Transform.WorldMatrix, into);
     }
 }

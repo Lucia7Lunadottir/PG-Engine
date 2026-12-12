@@ -17,8 +17,8 @@ public interface IParticles : IDisposable
 
     void Step(in Matrix at, float delta);
 
-    /// <summary>Где и сколько света дают частицы.</summary>
-    (System.Numerics.Vector3 Place, System.Numerics.Vector3 Light) Shine(in Matrix at);
+    /// <summary>Лампы частиц: где, какого цвета с силой, докуда.</summary>
+    void Lights(in Matrix at, List<(System.Numerics.Vector3 Place, System.Numerics.Vector3 Color, float Range)> into);
 }
 
 /// <summary>Частицы, которые считает процессор: ударяются о мир, оставляют следы, рождают другие.</summary>
@@ -103,7 +103,7 @@ public sealed class CpuParticles : IParticles
         trails.Show(a - new Vector3(5), b + new Vector3(5));
     }
 
-    public (System.Numerics.Vector3 Place, System.Numerics.Vector3 Light) Shine(in Matrix at) => Emitter.Shine(at.ToNumerics());
+    public void Lights(in Matrix at, List<(System.Numerics.Vector3 Place, System.Numerics.Vector3 Color, float Range)> into) => Emitter.Lights(at.ToNumerics(), into);
 
     public void Dispose()
     {

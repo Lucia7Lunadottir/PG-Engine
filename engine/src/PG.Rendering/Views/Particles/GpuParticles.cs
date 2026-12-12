@@ -88,20 +88,26 @@ public sealed class GpuParticles : ParticlePart, IParticles
     }
 
     /// <summary>Сами частицы знает только видеокарта, поэтому свет — по настройкам, в среднем за жизнь.</summary>
-    public (System.Numerics.Vector3 Place, System.Numerics.Vector3 Light) Shine(in Matrix at)
+    /// <summary>
+    /// Лампы у частиц, как у CPU: процессор той же формулой (GpuParticleMath) считает несколько частиц, равномерно по
+    /// номерам — их не больше LightsMax, и это доля LightRatio от всех. Раньше была одна общая лампа на струю.
+    /// </summary>
+    public void Lights(in Matrix at, List<(System.Numerics.Vector3 Place, System.Numerics.Vector3 Color, float Range)> into)
     {
-        const int Moments = 16;
-        var light = System.Numerics.Vector3.Zero;
-        for (int i = 0; i < Moments; i++)
-        {
-            float part = (i + .5f) / Moments, half = look.Size * look.Sizes.At(part) / 2;
-            var color = look.Colors.At(part);
-            light += new System.Numerics.Vector3(color.X, color.Y, color.Z) * (Math.Clamp(color.W, 0, 1) * half * half / Moments);
-        }
-        // вылетают вверх по оси источника: середина струи — на полпути
-        var up = look.Shape is EmitterShape.Cone or EmitterShape.Hemisphere ? at.Row2.XYZ() * (look.Speed * look.Life * .4f) : Vector3.Zero;
-        float alive = Over ? 0 : count * Math.Min(1, time / look.Life);
-        return ((at.TranslationVector + up).ToNumerics(), light * alive * look.Light);
+        int want = (int)Math.Min(look.LightsMax, MathF.Ceiling(look.LightRatio * count));
+        if (Over || want <= 0) return;
+        var (x, y, z) = (place.Row1.XYZ().ToNumerics(), place.Row2.XYZ().ToNumerics(), place.Row3.XYZ().ToNumerics());
+        // светит каждая step-я по рождению: такая частица светит всю жизнь, лампа не прыгает; и выбор — среди живых.
+        // Шаг — от числа живых (в начале их мало), до степени двойки: пока поток разгоняется, шаг меняется редко
+        long newest = look.Rate > 0 ? (long)MathF.Floor(time * look.Rate) : count - 1;
+        long alive = Math.Min(count, newest + 1);
+        int step = (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)Math.Max(1, MathF.Ceiling(alive / (float)want)));
+        for (long m = newest - newest % step, made = 0; m >= 0 && m > newest - count && made < want; m -= step)
+            if (GpuParticleMath.At((int)(m % count), look, count, time, x, y, z, trail) is { } p && look.Lamp(p.Part, p.Color, p.Size) is { } lamp)
+            {
+                into.Add((p.Place, lamp.Color, lamp.Range));
+                made++;
+            }
     }
 
     protected override void Fill(RenderDrawContext context)
