@@ -63,6 +63,26 @@ public class WorldTests
     }
 
     [Fact]
+    public void ActiveAnswersRightAfterSetActive()
+    {
+        // её 12.12: SetActive(!IsActive) → Branch(IsActive) шёл наоборот: выключение — в конце кадра, а спросили сразу
+        using var world = Build("""{"a":{"components":""" + Walker + "}}");
+        World.Current = world;
+        var switched = new List<(string, bool)>();
+        world.ActiveAsked += (id, on) => switched.Add((id, on));
+        var panel = new ObjectLink(world.Find("a")!.Value);
+        Assert.True(panel.Active);
+        panel.SetActive(!panel.Active);
+        Assert.False(panel.Active);                                  // сразу, как activeSelf в Unity
+        panel.SetActive(true);
+        Assert.True(panel.Active);                                   // последняя просьба
+        world.Step(.1f);
+        Assert.Equal([("a", false), ("a", true)], switched);         // сделано в конце кадра, по порядку
+        Assert.True(panel.Active);                                   // а дальше — как есть у объекта
+        World.Current = null;
+    }
+
+    [Fact]
     public void MissingFieldsKeepCodeDefaults()
     {
         using var world = Build("""{"a":{"components":{"Transform":{},"Mover":{}}}}""");

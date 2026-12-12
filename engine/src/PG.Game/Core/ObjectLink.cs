@@ -135,8 +135,8 @@ public readonly struct ObjectLink
         if (Id is { Length: > 0 } target) World.Current?.AskActive(target, on);
     }
 
-    /// <summary>Включён ли: сам и все его родители.</summary>
-    public bool Active => Entity is { IsNull: false, Enabled: true };
+    /// <summary>Включён ли: сам и все его родители. После SetActive — сразу новое, хоть сам объект переключится в конце кадра.</summary>
+    public bool Active => World.Current?.Asked(Id) ?? Entity is { IsNull: false, Enabled: true };
 
     /// <summary>Не убирать при смене сцены: герой, музыка.</summary>
     public void DontDestroyOnLoad() => World.Current?.Keep(Entity);

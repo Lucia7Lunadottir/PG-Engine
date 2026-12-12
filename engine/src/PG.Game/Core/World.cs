@@ -160,7 +160,26 @@ public sealed partial class World : IDisposable
     /// <summary>Код игры включает или выключает объект.</summary>
     public event Action<string, bool>? ActiveAsked;
 
-    internal void AskActive(string id, bool on) => switches.Enqueue((id, on));
+    internal void AskActive(string id, bool on)
+    {
+        asking[id] = on;
+        switches.Enqueue((id, on));
+    }
+
+    /// <summary>
+    /// О чём уже попросили SetActive в этом кадре, но ещё не сделали (сделается в конце кадра). Чтобы Active сразу
+    /// отвечал новым, как activeSelf в Unity: SetActive(false) → Active == false (её 12.12: Branch по IsActive сразу после
+    /// SetActive шёл наоборот). null — никто не просил.
+    /// </summary>
+    internal bool? Asked(string id) => asking.IsEmpty || id.Length == 0 ? null : asking.TryGetValue(id, out var on) ? on : null;
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> asking = new();
+
+    private void Switch()
+    {
+        while (switches.TryDequeue(out var order)) ActiveAsked?.Invoke(order.Id, order.On);
+        asking.Clear();
+    }
 
     internal void AskScene(SceneOrder order) => scenes.Enqueue(order);
 
@@ -313,10 +332,7 @@ public sealed partial class World : IDisposable
     }
 
     /// <summary>Включить и выключить, о чём просили, не запуская систем: режим редактирования.</summary>
-    public void ApplySwitches()
-    {
-        while (switches.TryDequeue(out var order)) ActiveAsked?.Invoke(order.Id, order.On);
-    }
+    public void ApplySwitches() => Switch();
 
     public void Put(string id, EntityRecord? record)
     {
@@ -438,7 +454,7 @@ public sealed partial class World : IDisposable
         Profiler.End("coroutines", start);
         said.Clear();
         RunCalls();
-        while (switches.TryDequeue(out var order)) ActiveAsked?.Invoke(order.Id, order.On);
+        Switch();
         start = Profiler.Start();
         SpawnAsked();
         while (later.TryDequeue(out var change)) change();

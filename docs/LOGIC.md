@@ -48,6 +48,10 @@
 `OnUpdate → Branch(Distance(Self, Door) < 2) → SetActive(Door, false)`. Объект можно подключить прямо туда, где
 нужно место (`Distance`, `Move`…): возьмётся его место. `FindObject` — найти по имени, `ObjectName`, `Exists`.
 
+`IsActive` — включён ли объект. Сразу после `SetActive` он уже отвечает новым значением, как `activeSelf` в Unity, хотя
+сам объект включится или выключится в конце кадра. Поэтому «переключить и разветвиться» работает как ждёшь:
+`SetActive(Panel, Not(IsActive(Panel))) → Branch(IsActive(Panel))` — `True`, если панель теперь включена.
+
 ## Касания (триггеры)
 
 `OnTriggerEnter`, `OnTriggerStay`, `OnTriggerExit` — зона: у Collider объекта включи `IsTrigger`.
@@ -299,7 +303,7 @@
 | Массивы | `Length`, `GetItem`, `Contains`, `ArrayAdd`, `ArrayRemove`, `ArrayRemoveAt`, `ArrayClear`, `ObjectsWithTag`, `ObjectsNamed` |
 | Компоненты | `HasComponent`, `AddComponent`, `RemoveComponent`, `GetField`, `SetField` |
 | Действия | `Log`, `Move`, `SetPosition`, `Turn`, `SetColor`, `SetVariable`, `TimeScale` |
-| Объекты | `Self`, `ObjectPosition`, `SetObjectPosition`, `SetActive`, `Destroy`, `SetObjectColor`, `Distance`, `FindObject`, `ObjectName`, `Exists` |
+| Объекты | `Self`, `ObjectPosition`, `SetObjectPosition`, `SetActive`, `IsActive`, `Destroy`, `SetObjectColor`, `Distance`, `FindObject`, `ObjectName`, `Exists` |
 | Значения | `Variable` (поле компонента в «Свойствах»), `Float`, `Bool`, `Vector3`, `Text`, `DeltaTime`, `TotalTime`, `Position`, `Forward`, `MoveInput`, `ButtonHeld` |
 | Математика | `Add`, `Subtract`, `Multiply`, `Divide`, `Sin`, `Compare`, `And`, `Or`, `Not` |
 
