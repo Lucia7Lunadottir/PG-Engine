@@ -99,7 +99,8 @@
 - **Сохранить игру:** `SaveGame`, `LoadGame`, `HasSave` — что сохраняется, в `TURNS.md` («Сохранить партию»).
 - **Свои файлы** (группа **Files**): `WriteFile`, `AppendFile`, `ReadFile`, `FileExists`, `DeleteFile`, `ListFiles` — как
   `File.WriteAllText` и другие, но только в папке игры (`Files/` у игрока); путь наружу не выполняется. В коде — `Files`
-  (`PROGRAMMING.md`, раздел 9).
+  (`PROGRAMMING.md`, раздел 9). `ToJson` — структура (свой тип) или массив текстом JSON, `FromJson` — обратно, в поле
+  `Type` — какая структура. Вместе: `Make` → `ToJson` → `WriteFile`, потом `ReadFile` → `FromJson` → `Split`.
 - **Сцены:** `LoadScene` (перейти), `AddScene` (добавить поверх, Additive), `UnloadScene`, `RestartScene`,
   `QuitGame`, `CurrentScene`. Поле `Scene` — имя файла сцены без `.pgscene`.
 

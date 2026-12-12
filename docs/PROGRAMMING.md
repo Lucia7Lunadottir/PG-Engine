@@ -260,6 +260,22 @@ string[] names = Files.List("notes");                  // имена файло�
 Файлы лежат в `Files/` рядом с настройками и сохранениями игрока (`Files.Folder`). Путь наружу (`../`, `/home/…`)
 не выполняется: в «Консоли» — предупреждение. Ошибка диска игру не роняет: запись вернёт `false`.
 
+**JSON** — как `JsonUtility` в Unity: вместе с `Files` это свои файлы данных игры.
+
+```csharp
+public struct Stats { public string Name; public float Health; [SerializeField] private int secret; }
+
+string text = JsonUtility.ToJson(stats, true);           // true — с отступами, удобно читать глазами
+Files.WriteAllText("stats.json", text);
+var back = JsonUtility.FromJson<Stats>(Files.ReadAllText("stats.json"));
+JsonUtility.FromJsonOverwrite("{\"Health\": 50}", ref stats);  // поменять только то, что есть в тексте
+```
+
+Как в Unity: пишутся поля `public` и с `[SerializeField]` (и скрытые `[HideInInspector]`), а свойства и `[NonSerialized]` —
+нет. Перечисления пишутся именами (`"Mood": "Angry"`), массивы, списки, вложенные структуры, `Vector3`, `Color` — как есть.
+Ссылки на объекты сцены (`ObjectLink`) не пишутся. Испорченный текст игру не роняет: `FromJson` вернёт пустое значение,
+а «Консоль» скажет, что не так.
+
 
 ## 10. Одно правило на всех: система
 

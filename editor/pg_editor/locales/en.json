@@ -1448,5 +1448,7 @@
  "node.ReadFile": "file text (ReadAllText); no file — empty",
  "node.FileExists": "does the file exist",
  "node.DeleteFile": "delete a file",
- "node.ListFiles": "file names in the game folder"
+ "node.ListFiles": "file names in the game folder",
+ "node.ToJson": "a value (struct, array) as JSON text, like JsonUtility.ToJson",
+ "node.FromJson": "JSON text back into a struct, like JsonUtility.FromJson"
 }

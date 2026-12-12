@@ -1448,5 +1448,7 @@
  "node.ReadFile": "текст файла (ReadAllText); нет файла — пусто",
  "node.FileExists": "есть ли файл",
  "node.DeleteFile": "удалить файл",
- "node.ListFiles": "имена файлов в папке игры"
+ "node.ListFiles": "имена файлов в папке игры",
+ "node.ToJson": "значение (структуру, массив) — текстом JSON, как JsonUtility.ToJson",
+ "node.FromJson": "текст JSON — обратно в структуру, как JsonUtility.FromJson"
 }

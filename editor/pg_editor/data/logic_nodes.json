@@ -2615,5 +2615,41 @@
     "tip": "папка внутри Files/; пусто — сама Files/"
    }
   }
+ },
+ "ToJson": {
+  "category": "Files",
+  "in": {
+   "Value": "any",
+   "Pretty": "bool"
+  },
+  "out": {
+   "Text": "string"
+  },
+  "expr": "JsonUtility.ToJson($Value, $Pretty)",
+  "fields": {
+   "Pretty": {
+    "kind": "bool",
+    "default": false,
+    "tip": "с отступами и переносами — удобно читать глазами"
+   }
+  }
+ },
+ "FromJson": {
+  "category": "Files",
+  "in": {
+   "Text": "string"
+  },
+  "out": {
+   "Value": "any"
+  },
+  "expr": "JsonUtility.FromJson<%Type>(($Text).ToString())",
+  "fields": {
+   "Type": {
+    "kind": "choice",
+    "default": "",
+    "source": "structs",
+    "tip": "какую структуру прочитать (свои типы)"
+   }
+  }
  }
 }

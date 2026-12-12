@@ -1199,3 +1199,36 @@ def test_file_nodes_in_game(game, tmp_path):        # noqa: F811
     assert not list(tmp_path.parent.parent.rglob("evil.txt"))                          # наружу — не записано
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_json_with_files_in_game(game, tmp_path):        # noqa: F811
+    """Её 12.12: «а JsonUtility можем?» — структура → ToJson → файл → ReadFile → FromJson → поле обратно."""
+    from pg_editor.core import logic_types
+    win = game
+    page = win.links.logic.page
+    logic_types.save(tmp_path / "Logic/Stats.pgtype", {"kind": "struct", "fields": [{"Name": "Health", "Type": "float"}, {"Name": "Name", "Type": "Text"}]})
+    page.types.refresh()
+    graph = {"s": node("OnStart"), "make": node("Make", Type="Stats"), "hp": node("Float", Value=42), "nm": node("Text", Value="Pony"),
+             "tj": node("ToJson", Pretty=True), "w": node("WriteFile", Path="stats.json"), "r": node("ReadFile", Path="stats.json"),
+             "fj": node("FromJson", Type="Stats"), "split": node("Split", Type="Stats"), "l": node("Log"), "l2": node("Log"),
+             "1": wire("hp", "Value", "make", "Health"), "2": wire("nm", "Value", "make", "Name"), "3": wire("make", "Value", "tj", "Value"),
+             "4": wire("s", "Do", "w", "Do"), "5": wire("tj", "Text", "w", "Text"), "6": wire("w", "Then", "l", "Do"),
+             "7": wire("r", "Text", "fj", "Text"), "8": wire("fj", "Value", "split", "Value"), "9": wire("split", "Name", "l", "Text"),
+             "10": wire("l", "Then", "l2", "Do"), "11": wire("split", "Health", "l2", "Text")}
+    (tmp_path / "Saver.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Saver.pglogic")
+    page.button.click()
+    wait(lambda: "Saver" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    cube = place(win, "cube", 0, .5, 0)
+    win.doc.select("scene", [cube])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Saver")
+    play(win)
+    wait(lambda: any(x.strip() == "42" for _l, x in win.lines), 20000)
+    assert any(x.strip() == "Pony" for _l, x in win.lines)
+    written = list(tmp_path.parent.rglob("Files/stats.json")) + list(tmp_path.rglob("Files/stats.json"))
+    assert written and '"Health": 42' in written[0].read_text()                   # Pretty — с отступами
+    assert not errors(win), errors(win)
+    win.play.stop()
