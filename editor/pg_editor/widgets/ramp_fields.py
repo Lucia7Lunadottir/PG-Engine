@@ -106,10 +106,10 @@ class CurveStrip(_Keys):
         return ramps.move(self.keys, n, self.time_at(at.x()), max(0.0 if self.low >= 0 else -1e6, self.value_at(at.y())))
 
     def paintEvent(self, _e):
-        p, theme = QPainter(self), qt.theme()
+        p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setPen(QPen(QColor(theme["surface1"]), 1))
-        p.setBrush(QColor(theme["mantle"]))
+        p.setPen(QPen(qt.theme_color("surface1"), 1))
+        p.setBrush(qt.theme_color("mantle"))
         p.drawRoundedRect(QRectF(self.rect()).adjusted(.5, .5, -.5, -.5), 4, 4)
         for value in {self.low, self.top}:
             p.drawLine(QPointF(EDGE, self.y_of(value)), QPointF(self.width() - EDGE, self.y_of(value)))
@@ -118,14 +118,14 @@ class CurveStrip(_Keys):
         path = QPainterPath(QPointF(EDGE, self.y_of(ramps.at(self.keys, 0.0))))
         for i in range(1, 61):
             path.lineTo(self.x_of(i / 60), self.y_of(ramps.at(self.keys, i / 60)))
-        p.setPen(QPen(QColor(theme["accent"]), 2))
+        p.setPen(QPen(qt.theme_color("accent"), 2))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawPath(path)
         for n in range(len(self.keys)):
-            p.setBrush(QColor(theme["accent" if n == self.chosen else "text"]))
-            p.setPen(QPen(QColor(theme["crust"]), 1))
+            p.setBrush(qt.theme_color("accent" if n == self.chosen else "text"))
+            p.setPen(QPen(qt.theme_color("crust"), 1))
             p.drawEllipse(self.point(n), 5, 5)
-        p.setPen(QColor(theme["subtext"] if "subtext" in theme else theme["text"]))
+        p.setPen(qt.theme_color("subtext"))
         p.drawText(QRectF(EDGE + 2, 2, 80, 16), f"{self.top:g}")
 
 
@@ -151,7 +151,7 @@ class ColorStrip(_Keys):
         return ramps.move(self.keys, n, self.time_at(at.x()))
 
     def paintEvent(self, _e):
-        p, theme = QPainter(self), qt.theme()
+        p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         bar = QRectF(EDGE, 1, self.width() - 2 * EDGE, self.BAR)
         p.fillRect(bar, QColor("#9a9a9a"))                  # шахматка: сквозь неё видна прозрачность
@@ -164,7 +164,7 @@ class ColorStrip(_Keys):
         p.fillRect(bar, gradient)
         for n, (_time, color, _opacity) in enumerate(self.keys):
             p.setBrush(QColor(color))
-            p.setPen(QPen(QColor(theme["accent" if n == self.chosen else "text"]), 2))
+            p.setPen(QPen(qt.theme_color("accent" if n == self.chosen else "text"), 2))
             at = self.point(n)
             p.drawPolygon([QPointF(at.x(), self.BAR + 2), QPointF(at.x() + 6, self.BAR + 9), QPointF(at.x() + 6, self.BAR + 17), QPointF(at.x() - 6, self.BAR + 17), QPointF(at.x() - 6, self.BAR + 9)])
 
