@@ -47,6 +47,11 @@ class ChoiceEditor(FieldEditor):
     def _fill(self):
         text = self.box.currentText()
         known = self.known()
+        if known == [self.box.itemText(i) for i in range(self.box.count())]:
+            # список тот же — не трогать: открытый список при возврате фокуса перестраивался, и выбранная строка
+            # сбрасывалась на первую (её 12.12: «в старых свойствах сломались все Dropdown»)
+            self.box.lineEdit().setPlaceholderText("" if known else self._empty_hint())
+            return
         self.box.blockSignals(True)
         self.box.clear()
         self.box.addItems(known)

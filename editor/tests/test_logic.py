@@ -1355,3 +1355,44 @@ def test_deleting_a_graph_in_project_removes_its_code(project, tmp_path, monkeyp
     assert "Gone.pglogic" not in win.links.logic.actions.opened
     win.workspace.save()
     assert not (tmp_path / "Gone.pglogic").exists() and not code.exists()             # сохранение их не вернуло
+
+
+def _pick_from_list(box, steps=1):
+    """Как она: стрелка списка, вниз, Enter."""
+    from PyQt6.QtCore import QPoint, Qt
+    from PyQt6.QtTest import QTest
+    from PyQt6.QtWidgets import QApplication
+    QTest.mouseClick(box, Qt.MouseButton.LeftButton, pos=QPoint(box.width() - 8, box.height() // 2))
+    QApplication.processEvents()
+    for _ in range(steps):
+        QTest.keyClick(box.view(), Qt.Key.Key_Down)
+    QTest.keyClick(box.view(), Qt.Key.Key_Return)
+    QApplication.processEvents()
+
+
+def test_dropdowns_take_the_chosen_item(project, tmp_path):        # noqa: F811
+    """Её 12.12: «в старых свойствах сломались все Dropdown: Input, Type в переменной» — открытый список при возврате фокуса
+    перестраивался, и выбранное сбрасывалось на первую строку."""
+    win, page = project, project.links.logic.page
+    (tmp_path / "V.pglogic").write_text(json.dumps({"format": 1, "nodes": {"v": node("Variable", Name="Speed", Type="float"),
+                                                                           "b": node("OnButton", Action="")}}))
+    win.links.logic.actions.open(tmp_path / "V.pglogic")
+    items = win.doc.data["logic"]
+    of = lambda kind: next(i for i, x in items.items() if x.get("type") == kind)      # noqa: E731
+    win.tabs.setCurrentWidget(page)
+    win.doc.select("logic", [of("Variable")])
+    win.inspector.show_section("logic")
+    _pick_from_list(next(e for p, e in win.inspector.editors if p[-1] == "Type").box)
+    assert items[of("Variable")]["values"]["Type"] == "bool"
+    actions = [a["name"] for a in sorted(win.doc.data["input"].values(), key=lambda a: a.get("order", 0))]
+    win.doc.select("logic", [of("OnButton")])
+    _pick_from_list(next(e for p, e in win.inspector.editors if p[-1] == "Action").box, 2)
+    assert items[of("OnButton")]["values"]["Action"] == actions[2], actions         # с первой строки два вниз
+    light = next(i for i, e in win.doc.data["scene"].items() if "Light" in e["components"])
+    win.tabs.setCurrentIndex(0)
+    win.doc.select("scene", [light])
+    win.inspector.show_section("scene")
+    kind = next(e for p, e in win.inspector.editors if p[-1] == "Type" and "Light" in p)
+    now = win.doc.data["scene"][light]["components"]["Light"]["Type"]
+    _pick_from_list(kind.box)
+    assert win.doc.data["scene"][light]["components"]["Light"]["Type"] != now                 # обычный список тоже
