@@ -63,6 +63,9 @@ public sealed class Emitter
 
     public int Count { get; private set; }
 
+    /// <summary>Shape = Mesh: откуда брать точки. Нет — частицы рождаются в середине источника.</summary>
+    public IEmitSurface? Surface { get; set; }
+
     /// <summary>Рождает ли новых. Старые всё равно долетят.</summary>
     public bool Playing { get; private set; } = true;
 
@@ -150,6 +153,11 @@ public sealed class Emitter
                 return (out_ * s.Radius * (s.Shape == EmitterShape.Disk ? MathF.Sqrt(spread) : 1), out_);
             case EmitterShape.Edge:
                 return (new((spread * 2 - 1) * s.Radius, 0, 0), Vector3.UnitY);
+            case EmitterShape.Mesh:
+                // с поверхности модели, наружу по её нормали; Angle — разброс от нормали
+                if (Surface?.Sample(random) is not { } on) return (Vector3.Zero, Vector3.UnitY);
+                var scatter = Ball() * MathF.Sin(Math.Min(s.Angle, MathF.PI / 2)) * .99f;
+                return (on.Place + on.Normal * s.Radius * spread, Vector3.Normalize(on.Normal + scatter));
             default:
                 float lean = s.Angle * MathF.Sqrt(spread);
                 return (new Vector3(cos, 0, sin) * s.Radius * MathF.Sqrt(spread), new(cos * MathF.Sin(lean), MathF.Cos(lean), sin * MathF.Sin(lean)));

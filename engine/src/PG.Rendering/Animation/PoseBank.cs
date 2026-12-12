@@ -73,6 +73,47 @@ public sealed class PoseBank : IDisposable
         mixedChanged = true;
     }
 
+    /// <summary>
+    /// Поза на процессоре — та же, что покажет видеокарта: смешанная (ShowMixed) как есть, иначе кадры с весами
+    /// (дробный кадр — между ним и следующим). Для частиц с двигающейся модели (Shape = Mesh).
+    /// </summary>
+    public void Current(SkinPose pose, Matrix4x4[] into)
+    {
+        lock (gate)
+        {
+            if (pose.Frames.X < 0)
+            {
+                Read(mixed, ((int)-pose.Frames.X - 1) * Bones * 3, 1, into, true);
+                return;
+            }
+            Array.Clear(into);
+            Span<float> frames = [pose.Frames.X, pose.Frames.Y, pose.Frames.Z, pose.Frames.W];
+            Span<float> weights = [pose.FrameWeights.X, pose.FrameWeights.Y, pose.FrameWeights.Z, pose.FrameWeights.W];
+            var all = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(rows);
+            for (int k = 0; k < 4; k++)
+            {
+                if (weights[k] <= 0) continue;
+                int low = (int)MathF.Floor(frames[k]), stride = Bones * 3;
+                float part = frames[k] - low;
+                int last = all.Length / stride - 1;
+                Read(all, Math.Clamp(low, 0, last) * stride, weights[k] * (1 - part), into, false);
+                Read(all, Math.Clamp(low + 1, 0, last) * stride, weights[k] * part, into, false);
+            }
+            for (int b = 0; b < into.Length; b++) into[b].M44 = 1;
+        }
+    }
+
+    private void Read(ReadOnlySpan<Vector4> from, int at, float weight, Matrix4x4[] into, bool replace)
+    {
+        if (weight <= 0 || at + Bones * 3 > from.Length) return;
+        for (int b = 0; b < Bones && b < into.Length; b++)
+        {
+            var (x, y, z) = (from[at + b * 3], from[at + b * 3 + 1], from[at + b * 3 + 2]);
+            var m = new Matrix4x4(x.X, y.X, z.X, 0, x.Y, y.Y, z.Y, 0, x.Z, y.Z, z.Z, 0, x.W, y.W, z.W, replace ? 1 : 0) * weight;
+            into[b] = replace ? m : into[b] + m;
+        }
+    }
+
     /// <summary>Отправить видеокарте: один раз за кадр.</summary>
     public void Upload(CommandList commands)
     {

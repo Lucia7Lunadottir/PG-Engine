@@ -95,18 +95,29 @@ public sealed class MeshShape
     /// <summary>Вершины в этой позе.</summary>
     public IEnumerable<Vector3> Placed(Matrix4x4[]? pose)
     {
-        for (int i = 0; i < Vertices.Length; i++)
-        {
-            var v = Vertices[i].Position;
-            var p = new Vector3(v.X, v.Y, v.Z);
-            if (pose is not null && Skin is not null)
-            {
-                var s = Skin[i];
-                p = Vector3.Transform(p, pose[s.Bone0]) * s.Weights.X + Vector3.Transform(p, pose[s.Bone1]) * s.Weights.Y
-                  + Vector3.Transform(p, pose[s.Bone2]) * s.Weights.Z + Vector3.Transform(p, pose[s.Bone3]) * s.Weights.W;
-            }
-            yield return p;
-        }
+        for (int i = 0; i < Vertices.Length; i++) yield return PlacedAt(i, pose);
+    }
+
+    /// <summary>Одна вершина в этой позе: частицам с двигающейся модели нужны только вершины выбранного треугольника.</summary>
+    public Vector3 PlacedAt(int i, Matrix4x4[]? pose)
+    {
+        var v = Vertices[i].Position;
+        var p = new Vector3(v.X, v.Y, v.Z);
+        if (pose is null || Skin is null || pose.Length == 0) return p;
+        var s = Skin[i];
+        return Vector3.Transform(p, pose[s.Bone0]) * s.Weights.X + Vector3.Transform(p, pose[s.Bone1]) * s.Weights.Y
+             + Vector3.Transform(p, pose[s.Bone2]) * s.Weights.Z + Vector3.Transform(p, pose[s.Bone3]) * s.Weights.W;
+    }
+
+    /// <summary>Нормаль вершины в этой позе (повёрнутая костями так же, как вершина).</summary>
+    public Vector3 NormalAt(int i, Matrix4x4[]? pose)
+    {
+        var v = Vertices[i].Normal;
+        var n = new Vector3(v.X, v.Y, v.Z);
+        if (pose is null || Skin is null || pose.Length == 0) return n;
+        var s = Skin[i];
+        return Vector3.TransformNormal(n, pose[s.Bone0]) * s.Weights.X + Vector3.TransformNormal(n, pose[s.Bone1]) * s.Weights.Y
+             + Vector3.TransformNormal(n, pose[s.Bone2]) * s.Weights.Z + Vector3.TransformNormal(n, pose[s.Bone3]) * s.Weights.W;
     }
 
     private static VertexPositionNormalTexture[] ReadVertices(MeshPrimitive primitive, IList<Vector3> positions, Matrix4x4 world)

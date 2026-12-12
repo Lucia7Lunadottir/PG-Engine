@@ -272,3 +272,37 @@ def test_spring_parts_are_shown_when_selected(real, tmp_path, pole):     # noqa:
     assert colors([]) < 5
     assert colors(["p"]) > 40
     assert colors([]) < 5
+
+
+def green_width(image):
+    xs = [x for y in range(0, image.height(), 3) for x in range(0, image.width(), 3)
+          if (c := image.pixelColor(x, y)).green() > 90 and c.red() < c.green() / 2 and c.blue() < c.green() / 2]
+    return max(xs) - min(xs) if xs else 0
+
+
+@blender
+@built
+def test_particles_born_on_a_moving_model(game, tmp_path, pole):           # noqa: F811
+    """Её 12.12: «частицам нельзя Mesh как Shape, особенно динамический» — Shape = Mesh, Self: частицы рождаются на
+    гнущемся столбе в его позе сейчас, поэтому облако гнётся вместе с ним."""
+    from pg_editor.core import presets
+    win = game
+    shutil.copy(pole, tmp_path / "Models/Pole.glb")
+    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+        win.doc.edit("x", "scene", {item: None})
+    win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
+    item = win.doc.selection["scene"][0]
+    win.inspector.add_component("Animator")
+    win.doc.patch("x", "scene", item, ["components", "Animator", "Idle"], "Models/Pole.glb#Bend")
+    sparks = presets.make(win.doc, "particles")["components"]["ParticleSystem"]
+    sparks.update({"Shape": "Mesh", "MeshFrom": "Self", "Rate": 2000, "Lifetime": .08, "LifetimeSpread": 0, "Speed": 0, "SpeedSpread": 0,
+                   "StartSize": .12, "SizeSpread": 0, "MaxParticles": 2000, "SizeOverLife": [[0, 1]], "Colors": [[0, "#00ff00", 1]], "Simulation": "GPU"})
+    win.doc.patch("x", "scene", item, ["components", "ParticleSystem"], sparks)
+    play(win)
+    wait(lambda: green_width(win.game_view.image) > 0)
+    widths = []
+    for _ in range(12):
+        pause(150)
+        widths.append(green_width(win.game_view.image))
+    assert max(widths) > min(widths) * 2, widths                    # облако частиц гнётся вместе со столбом
+    assert not errors(win), errors(win)

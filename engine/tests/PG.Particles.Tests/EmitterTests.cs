@@ -191,6 +191,27 @@ public sealed class EmitterTests(ITestOutputHelper output)
         Assert.Equal(e.Count, Rows(e).Length);
     }
 
+    /// <summary>Поверхность-пример: квадрат 2×2 на высоте 5, смотрит вдоль X.</summary>
+    private sealed class Wall : IEmitSurface
+    {
+        public (Vector3 Place, Vector3 Normal)? Sample(Random random) => (new Vector3(0, 5 + random.NextSingle() * 2 - 1, random.NextSingle() * 2 - 1), Vector3.UnitX);
+    }
+
+    [Fact]
+    public void MeshShapeBornsOnTheSurfaceAlongItsNormal()
+    {
+        // её 12.12: «частицам нельзя настроить Mesh как Shape»
+        var e = Make("\"Shape\":\"Mesh\",\"Emission\":\"Burst\",\"Count\":50,\"Loop\":false,\"Lifetime\":5,\"Speed\":1,\"SpeedSpread\":0,\"Angle\":0,\"Radius\":0");
+        e.Surface = new Wall();
+        Run(e, .5f);
+        Assert.Equal(50, e.Count);
+        Assert.All(Rows(e), r => Assert.True(r.Place.X > .4f && r.Place.X < .6f && r.Place.Y > 3.9f && r.Place.Y < 6.1f));     // с квадрата и полсекунды вдоль X
+        var none = Make("\"Shape\":\"Mesh\",\"Emission\":\"Burst\",\"Count\":5,\"Speed\":0");
+        Run(none, .1f);
+        Assert.All(Rows(none), r => Assert.True(r.Place.Length() < 1e-3f));                                              // поверхности нет — из середины
+        Assert.False(ParticleSettings.Read(new ComponentReader(JsonDocument.Parse("{\"Shape\":\"Mesh\",\"Simulation\":\"GPU\"}").RootElement)).Gpu);
+    }
+
     private const string Lit = "\"Emission\":\"Burst\",\"Count\":10,\"Lifetime\":2,\"Speed\":2,\"Colors\":[[0,\"#ff0000\",1]],\"SizeOverLife\":[[0,1]],\"CastLight\":true,\"LightPower\":2";
 
     private static List<(Vector3 Place, Vector3 Color, float Range)> Lamps(Emitter e, Matrix4x4? at = null)

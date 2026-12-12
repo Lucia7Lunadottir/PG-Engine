@@ -3,7 +3,17 @@ using PG.Core;
 
 namespace PG.Emitters;
 
-public enum EmitterShape { Cone, Sphere, Hemisphere, Box, Circle, Edge, Disk }
+public enum EmitterShape { Cone, Sphere, Hemisphere, Box, Circle, Edge, Disk, Mesh }
+
+/// <summary>
+/// Поверхность, с которой вылетают частицы (Shape = Mesh): модель объекта, в том числе двигающаяся, или модель из файла.
+/// Точка и нормаль — в пространстве источника. Даёт графика (PG.Rendering: MeshEmitSurface).
+/// </summary>
+public interface IEmitSurface
+{
+    /// <summary>Случайная точка поверхности (по площади) и куда смотрит поверхность там; null — поверхности пока нет.</summary>
+    (Vector3 Place, Vector3 Normal)? Sample(Random random);
+}
 
 /// <summary>None — сами частицы не рисуются: видны только их следы.</summary>
 public enum ParticleShape { Billboard, Stretched, Horizontal, Mesh, None }
@@ -44,6 +54,11 @@ public sealed record ParticleSettings
     public EmitterShape Shape { get; init; }
     public float Radius { get; init; }
     public float Angle { get; init; }
+
+    /// <summary>Shape = Mesh: откуда поверхность — Self (модель этого объекта, с анимацией) или Model (файл MeshModel).</summary>
+    public string MeshFrom { get; init; } = "Self";
+
+    public string MeshModel { get; init; } = "";
 
     /// <summary>Частицы едут вместе с источником.</summary>
     public bool Local { get; init; }
@@ -144,7 +159,8 @@ public sealed record ParticleSettings
     /// <summary>amount — сколько частиц разрешают настройки качества: 1 — все.</summary>
     public static ParticleSettings Read(ComponentReader c, float amount = 1)
     {
-        bool gpu = c.Text("Simulation", "CPU") == "GPU";
+        // Mesh — на процессоре: частица рождается на поверхности, которая двигается; у видеокарты формула без памяти
+        bool gpu = c.Text("Simulation", "CPU") == "GPU" && c.Text("Shape", "Cone") != "Mesh";
         int most = gpu ? MostOnGpu : Most;
         bool burst = c.Text("Emission", "Stream") == "Burst";
         float life = Math.Clamp(c.Float("Lifetime", 2), .01f, LongestLife);
@@ -154,7 +170,7 @@ public sealed record ParticleSettings
             PlayOnAwake = c.Bool("PlayOnAwake", true), Loop = c.Bool("Loop", true), Prewarm = c.Bool("Prewarm", false), Duration = Math.Max(.05f, c.Float("Duration", 2)), Delay = Math.Max(0, c.Float("Delay", 0)), Max = (int)Math.Clamp(c.Float("MaxParticles", 1000), 1, most),
             Life = life, LifeSpread = Math.Clamp(c.Float("LifetimeSpread", .3f), 0, .95f), Speed = c.Float("Speed", 2), SpeedSpread = Math.Clamp(c.Float("SpeedSpread", .3f), 0, 1),
             Size = Math.Max(0, c.Float("StartSize", .2f)), SizeSpread = Math.Clamp(c.Float("SizeSpread", .3f), 0, .95f), RandomTurn = c.Bool("RandomRotation", true),
-            Shape = c.Enum("Shape", EmitterShape.Cone), Radius = Math.Max(0, c.Float("Radius", .2f)), Angle = Math.Clamp(c.Float("Angle", 25), 0, 180) * MathF.PI / 180, Local = c.Text("Space", "World") == "Local",
+            Shape = c.Enum("Shape", EmitterShape.Cone), MeshFrom = c.Text("MeshFrom", "Self"), MeshModel = c.Text("MeshModel", ""), Radius = Math.Max(0, c.Float("Radius", .2f)), Angle = Math.Clamp(c.Float("Angle", 25), 0, 180) * MathF.PI / 180, Local = c.Text("Space", "World") == "Local",
             Gravity = c.Float("Gravity", 0), Drag = Math.Max(0, c.Float("Drag", 0)), Wind = c.Vector("Wind", Vector3.Zero), Orbit = c.Float("Orbit", 0) * MathF.PI / 180, Turbulence = c.Float("Turbulence", 0),
             TurbulenceScale = Math.Max(.01f, c.Float("TurbulenceScale", 1)), SpeedLimit = Math.Max(0, c.Float("SpeedLimit", 0)),
             Colors = Gradient.Read(c.Json("Colors"), Math.Max(0, c.Float("Glow", 1))), Sizes = Ramp.Read(c.Json("SizeOverLife")), Spin = c.Float("Spin", 0) * MathF.PI / 180,

@@ -78,12 +78,25 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
             else
             {
                 if (!mark.Shown) Begin(mark);
+                if (mark.Look.Shape == EmitterShape.Mesh && mark.Field is CpuParticles { Emitter.Surface: null } cpu) cpu.Emitter.Surface = Surface(entity, mark.Look);
                 entity.Transform.UpdateWorldMatrix();
                 mark.Field.Step(entity.Transform.WorldMatrix, delta);
                 Breed(mark);
             }
             mark.Shown = shown;
         }
+    }
+
+    /// <summary>
+    /// Поверхность для Shape = Mesh: модель этого объекта (с его позой — частицы рождаются на двигающемся теле) или модель
+    /// из файла MeshModel (стоит). null — модели ещё нет (объект только что появился): спросим в следующем кадре.
+    /// </summary>
+    private IEmitSurface? Surface(Entity entity, ParticleSettings look)
+    {
+        if (look.MeshFrom == "Model")
+            return assets.Model(look.MeshModel) is { } file ? new MeshEmitSurface(file.Pieces.Value, static () => null) : null;
+        if (entity.Get<Animation.BatchedModel>() is not { } own) return null;
+        return new MeshEmitSurface(own.File.Pieces.Value, own.File.Moves && own.File.Poses is not null ? () => own.Pose : static () => null);
     }
 
     /// <summary>Появился впервые или копия префаба появилась снова.</summary>
@@ -100,7 +113,6 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
         foreach (var (place, _) in cpu.Emitter.Dead) child.Emit(mark.Look.OnDeathCount, place);
     }
 
-    /// <summary>Кто сейчас светит вокруг.</summary>
     /// <summary>Лампы всех светящихся частиц (CastLight) — в into.</summary>
     public void Lights(List<(System.Numerics.Vector3 Place, System.Numerics.Vector3 Color, float Range)> into)
     {
