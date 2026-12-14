@@ -1,0 +1,5395 @@
+{
+  "AimIK": {
+    "Bones": {
+      "kind": "bones",
+      "default": ""
+    },
+    "Target": {
+      "kind": "entity",
+      "default": ""
+    },
+    "Weight": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "Limit": {
+      "kind": "float",
+      "default": 70,
+      "min": 0,
+      "max": 180
+    }
+  },
+  "Animator": {
+    "Controller": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "pgcontroller",
+        "controller"
+      ]
+    },
+    "Movement Clips": {
+      "kind": "header",
+      "default": "",
+      "when": {
+        "Controller": [
+          ""
+        ]
+      }
+    },
+    "Idle": {
+      "kind": "clip",
+      "default": "",
+      "when": {
+        "Controller": [
+          ""
+        ]
+      }
+    },
+    "Walk": {
+      "kind": "clip",
+      "default": "",
+      "when": {
+        "Controller": [
+          ""
+        ]
+      }
+    },
+    "Run": {
+      "kind": "clip",
+      "default": "",
+      "when": {
+        "Controller": [
+          ""
+        ]
+      }
+    },
+    "Air": {
+      "kind": "clip",
+      "default": "",
+      "when": {
+        "Controller": [
+          ""
+        ]
+      }
+    },
+    "Dash": {
+      "kind": "clip",
+      "default": "",
+      "when": {
+        "Controller": [
+          ""
+        ]
+      }
+    },
+    "Action Clips": {
+      "kind": "header",
+      "default": "",
+      "when": {
+        "Controller": [
+          ""
+        ]
+      }
+    },
+    "Action1": {
+      "kind": "clip",
+      "default": "",
+      "when": {
+        "Controller": [
+          ""
+        ]
+      }
+    },
+    "Action2": {
+      "kind": "clip",
+      "default": "",
+      "when": {
+        "Controller": [
+          ""
+        ]
+      }
+    },
+    "Action3": {
+      "kind": "clip",
+      "default": "",
+      "when": {
+        "Controller": [
+          ""
+        ]
+      }
+    },
+    "Blending": {
+      "kind": "header",
+      "default": "",
+      "when": {
+        "Controller": [
+          ""
+        ]
+      }
+    },
+    "BlendTime": {
+      "kind": "float",
+      "default": 0.2,
+      "min": 0,
+      "max": 5,
+      "when": {
+        "Controller": [
+          ""
+        ]
+      }
+    },
+    "WalkRate": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 10,
+      "when": {
+        "Controller": [
+          ""
+        ]
+      }
+    },
+    "RunRate": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 10,
+      "when": {
+        "Controller": [
+          ""
+        ]
+      }
+    }
+  },
+  "AudioSource": {
+    "Clip": {
+      "kind": "sound",
+      "default": "",
+      "options": [
+        "wav",
+        "mp3",
+        "ogg",
+        "flac",
+        "mp4",
+        "webm",
+        "mkv",
+        "mov",
+        "ogv"
+      ],
+      "tip": "звук; можно и ролик — тогда его звук: телевизор звучит в 3D от себя, а картинку ролика даёт материал"
+    },
+    "Group": {
+      "kind": "audio_group",
+      "default": "Effects"
+    },
+    "Volume": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "Pitch": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.05,
+      "max": 4
+    },
+    "RandomPitch": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    },
+    "Loop": {
+      "kind": "bool",
+      "default": false
+    },
+    "PlayOnStart": {
+      "kind": "bool",
+      "default": true
+    },
+    "Space": {
+      "kind": "header",
+      "default": ""
+    },
+    "Spatial": {
+      "kind": "bool",
+      "default": true
+    },
+    "MinDistance": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.01,
+      "when": {
+        "Spatial": [
+          true
+        ]
+      }
+    },
+    "MaxDistance": {
+      "kind": "float",
+      "default": 30,
+      "min": 0.1,
+      "when": {
+        "Spatial": [
+          true
+        ]
+      }
+    },
+    "Rolloff": {
+      "kind": "enum",
+      "default": "Smooth",
+      "options": [
+        "Smooth",
+        "Linear",
+        "Realistic"
+      ],
+      "when": {
+        "Spatial": [
+          true
+        ]
+      }
+    },
+    "Occlusion": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "when": {
+        "Spatial": [
+          true
+        ]
+      }
+    },
+    "Doppler": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 5,
+      "when": {
+        "Spatial": [
+          true
+        ]
+      }
+    }
+  },
+  "BlendShapes": {
+    "Weights": {
+      "kind": "shapes",
+      "default": {}
+    }
+  },
+  "BoneAttach": {
+    "Owner": {
+      "kind": "entity",
+      "default": ""
+    },
+    "Bone": {
+      "kind": "bone",
+      "default": ""
+    },
+    "Offset": {
+      "kind": "vec3",
+      "default": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Rotation": {
+      "kind": "vec3",
+      "default": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "Button": {
+    "Interactable": {
+      "kind": "bool",
+      "default": true
+    },
+    "Transition": {
+      "kind": "enum",
+      "default": "ColorTint",
+      "options": [
+        "ColorTint",
+        "SpriteSwap",
+        "None"
+      ],
+      "tip": "как кнопка показывает состояние: цветом, своей картинкой или никак"
+    },
+    "HoverColor": {
+      "kind": "color",
+      "default": "#d9d9d9",
+      "when": {
+        "Transition": [
+          "ColorTint"
+        ]
+      },
+      "tip": "навели мышью"
+    },
+    "SelectedColor": {
+      "kind": "color",
+      "default": "#d9d9d9",
+      "when": {
+        "Transition": [
+          "ColorTint"
+        ]
+      },
+      "tip": "выбрана геймпадом или стрелками"
+    },
+    "PressedColor": {
+      "kind": "color",
+      "default": "#a6a6a6",
+      "when": {
+        "Transition": [
+          "ColorTint"
+        ]
+      }
+    },
+    "DisabledColor": {
+      "kind": "color",
+      "default": "#808080",
+      "when": {
+        "Transition": [
+          "ColorTint"
+        ]
+      }
+    },
+    "HoverSprite": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ],
+      "when": {
+        "Transition": [
+          "SpriteSwap"
+        ]
+      }
+    },
+    "SelectedSprite": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ],
+      "when": {
+        "Transition": [
+          "SpriteSwap"
+        ]
+      }
+    },
+    "PressedSprite": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ],
+      "when": {
+        "Transition": [
+          "SpriteSwap"
+        ]
+      }
+    },
+    "DisabledSprite": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ],
+      "when": {
+        "Transition": [
+          "SpriteSwap"
+        ]
+      }
+    },
+    "HoverScale": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.1,
+      "max": 3
+    },
+    "SelectedScale": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.1,
+      "max": 3
+    },
+    "FadeTime": {
+      "kind": "float",
+      "default": 0.1,
+      "min": 0,
+      "max": 5
+    },
+    "Sound": {
+      "kind": "header",
+      "default": ""
+    },
+    "HoverSound": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "wav",
+        "ogg",
+        "mp3",
+        "flac"
+      ],
+      "tip": "когда подсветили: мышью или геймпадом"
+    },
+    "ClickSound": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "wav",
+        "ogg",
+        "mp3",
+        "flac"
+      ]
+    },
+    "Navigation": {
+      "kind": "header",
+      "default": ""
+    },
+    "NavUp": {
+      "kind": "entity",
+      "default": "",
+      "tip": "куда с геймпада вверх; пусто — ближайшая кнопка в ту сторону"
+    },
+    "NavDown": {
+      "kind": "entity",
+      "default": ""
+    },
+    "NavLeft": {
+      "kind": "entity",
+      "default": ""
+    },
+    "NavRight": {
+      "kind": "entity",
+      "default": ""
+    },
+    "OnClick": {
+      "kind": "event",
+      "default": []
+    }
+  },
+  "Camera": {
+    "FieldOfView": {
+      "kind": "float",
+      "default": 60,
+      "min": 1,
+      "max": 179
+    },
+    "Near": {
+      "kind": "float",
+      "default": 0.1,
+      "min": 0.001
+    },
+    "Far": {
+      "kind": "float",
+      "default": 500,
+      "min": 1
+    }
+  },
+  "CameraManager": {
+    "Mode": {
+      "kind": "enum",
+      "default": "ClearShot",
+      "options": [
+        "ClearShot",
+        "StateDriven",
+        "Sequencer"
+      ]
+    },
+    "Priority": {
+      "kind": "int",
+      "default": 10,
+      "min": -1000,
+      "max": 1000
+    },
+    "Target": {
+      "kind": "entity",
+      "default": "",
+      "options": [
+        "Animator"
+      ],
+      "when": {
+        "Mode": [
+          "StateDriven"
+        ]
+      }
+    },
+    "Loop": {
+      "kind": "bool",
+      "default": true,
+      "when": {
+        "Mode": [
+          "Sequencer"
+        ]
+      }
+    },
+    "MinDuration": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 60,
+      "when": {
+        "Mode": [
+          "ClearShot",
+          "StateDriven"
+        ]
+      }
+    }
+  },
+  "CameraPath": {
+    "Closed": {
+      "kind": "bool",
+      "default": false
+    }
+  },
+  "Canvas": {
+    "Reference": {
+      "kind": "vec2",
+      "default": [
+        1920,
+        1080
+      ]
+    },
+    "Match": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0,
+      "max": 1
+    },
+    "Order": {
+      "kind": "int",
+      "default": 0,
+      "min": -1000,
+      "max": 1000
+    },
+    "OnBack": {
+      "kind": "event",
+      "default": [],
+      "tip": "«Назад» (B, ○, Esc) на этом холсте: закрыть меню, вернуться на прошлый экран"
+    },
+    "FirstSelected": {
+      "kind": "entity",
+      "default": "",
+      "tip": "какая кнопка выбрана первой у геймпада и стрелок; пусто — верхняя"
+    }
+  },
+  "CanvasGroup": {
+    "Alpha": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "Interactable": {
+      "kind": "bool",
+      "default": true
+    },
+    "BlocksClicks": {
+      "kind": "bool",
+      "default": true
+    }
+  },
+  "ChainIK": {
+    "Root": {
+      "kind": "bone",
+      "default": ""
+    },
+    "Tip": {
+      "kind": "bone",
+      "default": ""
+    },
+    "Target": {
+      "kind": "entity",
+      "default": ""
+    },
+    "Weight": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    }
+  },
+  "CharacterController": {
+    "SlopeLimit": {
+      "kind": "float",
+      "default": 50,
+      "min": 0,
+      "max": 89
+    },
+    "StepOffset": {
+      "kind": "float",
+      "default": 0.35,
+      "min": 0,
+      "max": 5
+    },
+    "PushForce": {
+      "kind": "float",
+      "default": 300,
+      "min": 0
+    }
+  },
+  "Collider": {
+    "Shape": {
+      "kind": "enum",
+      "default": "Box",
+      "options": [
+        "Box",
+        "Sphere",
+        "Capsule",
+        "Cylinder",
+        "Mesh"
+      ]
+    },
+    "Fit": {
+      "kind": "enum",
+      "default": "Model",
+      "options": [
+        "Model",
+        "Custom"
+      ],
+      "tip": "Model — по габаритам модели, Size — доли. Custom — как в Unity: Center и Size в метрах"
+    },
+    "Center": {
+      "kind": "vec3",
+      "default": [
+        0,
+        0,
+        0
+      ],
+      "when": {
+        "Fit": [
+          "Custom"
+        ]
+      }
+    },
+    "Size": {
+      "kind": "vec3",
+      "default": [
+        1,
+        1,
+        1
+      ]
+    },
+    "IsTrigger": {
+      "kind": "bool",
+      "default": false
+    },
+    "Surface": {
+      "kind": "header",
+      "default": ""
+    },
+    "Friction": {
+      "kind": "float",
+      "default": 0.6,
+      "min": 0,
+      "max": 5
+    },
+    "Bounce": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    }
+  },
+  "ContentSizeFitter": {
+    "Width": {
+      "kind": "bool",
+      "default": false
+    },
+    "Height": {
+      "kind": "bool",
+      "default": true
+    }
+  },
+  "Crowd": {
+    "Count": {
+      "kind": "int",
+      "default": 10000,
+      "min": 1,
+      "max": 1000000
+    },
+    "Radius": {
+      "kind": "float",
+      "default": 50,
+      "min": 0
+    },
+    "Speed": {
+      "kind": "float",
+      "default": 3,
+      "min": 0
+    },
+    "Movement": {
+      "kind": "enum",
+      "default": "Gpu",
+      "options": [
+        "Gpu",
+        "Cpu"
+      ]
+    }
+  },
+  "DashController": {
+    "DashSpeed": {
+      "kind": "float",
+      "default": 7.5,
+      "min": 0
+    },
+    "DashDuration": {
+      "kind": "float",
+      "default": 0.75,
+      "min": 0,
+      "max": 5
+    },
+    "DashCooldown": {
+      "kind": "float",
+      "default": 0.1,
+      "min": 0,
+      "max": 60
+    }
+  },
+  "Director": {
+    "Timeline": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "pgtimeline"
+      ]
+    },
+    "PlayOnAwake": {
+      "kind": "bool",
+      "default": true
+    },
+    "Wrap": {
+      "kind": "enum",
+      "default": "Hold",
+      "options": [
+        "Hold",
+        "Loop",
+        "None"
+      ]
+    },
+    "Speed": {
+      "kind": "float",
+      "default": 1,
+      "min": -10,
+      "max": 10
+    }
+  },
+  "Door": {
+    "Hinge": {
+      "kind": "enum",
+      "default": "Left",
+      "options": [
+        "Left",
+        "Right"
+      ]
+    },
+    "OpenAngle": {
+      "kind": "float",
+      "default": 110,
+      "min": 1,
+      "max": 175,
+      "slider": true
+    },
+    "BothWays": {
+      "kind": "bool",
+      "default": true
+    },
+    "CloseForce": {
+      "kind": "float",
+      "default": 0.7,
+      "min": 0
+    },
+    "Friction": {
+      "kind": "float",
+      "default": 0.3,
+      "min": 0
+    },
+    "Mass": {
+      "kind": "float",
+      "default": 20,
+      "min": 0.1
+    }
+  },
+  "Dropdown": {
+    "Options": {
+      "kind": "str",
+      "default": ""
+    },
+    "Value": {
+      "kind": "int",
+      "default": 0,
+      "min": 0,
+      "max": 1000
+    },
+    "Interactable": {
+      "kind": "bool",
+      "default": true
+    },
+    "OnChange": {
+      "kind": "event",
+      "default": []
+    }
+  },
+  "FirstPersonMovement": {
+    "Move": {
+      "kind": "header",
+      "default": ""
+    },
+    "MoveSpeed": {
+      "kind": "float",
+      "default": 3,
+      "min": 0
+    },
+    "RunSpeed": {
+      "kind": "float",
+      "default": 6,
+      "min": 0
+    },
+    "UseMove": {
+      "kind": "bool",
+      "default": true
+    },
+    "Camera": {
+      "kind": "header",
+      "default": ""
+    },
+    "LookHeight": {
+      "kind": "float",
+      "default": 0.9,
+      "min": 0,
+      "max": 3
+    },
+    "LookSpeed": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "MinPitch": {
+      "kind": "float",
+      "default": -89,
+      "min": -89,
+      "max": 89
+    },
+    "MaxPitch": {
+      "kind": "float",
+      "default": 89,
+      "min": -89,
+      "max": 89
+    },
+    "FieldOfView": {
+      "kind": "float",
+      "default": 60,
+      "min": 1,
+      "max": 179
+    },
+    "HideBody": {
+      "kind": "bool",
+      "default": true
+    }
+  },
+  "FlyController": {
+    "Glide": {
+      "kind": "header",
+      "default": ""
+    },
+    "GlideSpeed": {
+      "kind": "float",
+      "default": 15,
+      "min": 0,
+      "tip": "скорость парения вперёд, м/с"
+    },
+    "YawTurnSpeed": {
+      "kind": "float",
+      "default": 90,
+      "min": 0,
+      "tip": "градусов в секунду при полном Move влево-вправо"
+    },
+    "CameraFollowSpeed": {
+      "kind": "float",
+      "default": 5,
+      "min": 0
+    },
+    "FlyingGravity": {
+      "kind": "float",
+      "default": -4,
+      "max": 0,
+      "tip": "тяжесть во время парения: медленно опускается"
+    },
+    "GlideHorizontalDrag": {
+      "kind": "float",
+      "default": 0.3,
+      "min": 0
+    },
+    "Fly Up": {
+      "kind": "header",
+      "default": ""
+    },
+    "FlyUpForce": {
+      "kind": "float",
+      "default": 20,
+      "min": 0
+    },
+    "MinFlyFactor": {
+      "kind": "float",
+      "default": 0.1,
+      "min": 0,
+      "max": 1,
+      "tip": "доля силы при коротком нажатии"
+    },
+    "FullPowerHoldTime": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0.01,
+      "max": 5
+    },
+    "FlyUpForwardMultiplier": {
+      "kind": "float",
+      "default": 1.2,
+      "min": 0
+    },
+    "FlyUpForwardAcceleration": {
+      "kind": "float",
+      "default": 15,
+      "min": 0
+    },
+    "Dive": {
+      "kind": "header",
+      "default": ""
+    },
+    "DiveAcceleration": {
+      "kind": "float",
+      "default": -20,
+      "max": 0
+    },
+    "MaxDiveSpeed": {
+      "kind": "float",
+      "default": 35,
+      "min": 0
+    },
+    "BoostPerSecond": {
+      "kind": "float",
+      "default": 15,
+      "min": 0
+    },
+    "MaxFallBoost": {
+      "kind": "float",
+      "default": 40,
+      "min": 0
+    }
+  },
+  "FootIK": {
+    "Feet": {
+      "kind": "bones",
+      "default": ""
+    },
+    "Hips": {
+      "kind": "bone",
+      "default": ""
+    },
+    "Weight": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "Reach": {
+      "kind": "float",
+      "default": 0.4,
+      "min": 0.01,
+      "max": 2
+    }
+  },
+  "Grass": {
+    "Layer": {
+      "kind": "int",
+      "default": 1,
+      "min": 0,
+      "max": 8
+    },
+    "Density": {
+      "kind": "float",
+      "default": 4,
+      "min": 0.01,
+      "max": 50
+    },
+    "Height": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0.01,
+      "max": 10
+    },
+    "Width": {
+      "kind": "float",
+      "default": 0.05,
+      "min": 0.001,
+      "max": 2
+    },
+    "Distance": {
+      "kind": "float",
+      "default": 60,
+      "min": 1,
+      "max": 500
+    },
+    "Wind": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0,
+      "max": 5
+    },
+    "BottomColor": {
+      "kind": "color",
+      "default": "#294a1f"
+    },
+    "TopColor": {
+      "kind": "color",
+      "default": "#8fc24f"
+    }
+  },
+  "GravityCharacter": {
+    "Gravity": {
+      "kind": "float",
+      "default": -9.81,
+      "min": -200
+    },
+    "UseGravity": {
+      "kind": "bool",
+      "default": true
+    },
+    "CoyoteTime": {
+      "kind": "float",
+      "default": 0.2,
+      "min": 0,
+      "max": 2
+    },
+    "TerminalFallSpeed": {
+      "kind": "float",
+      "default": -55,
+      "min": -1000,
+      "max": 0
+    },
+    "Air": {
+      "kind": "header",
+      "default": ""
+    },
+    "UseDrag": {
+      "kind": "bool",
+      "default": false
+    },
+    "Mass": {
+      "kind": "float",
+      "default": 90,
+      "min": 0.01,
+      "max": 10000
+    },
+    "DragCoeff": {
+      "kind": "float",
+      "default": 12,
+      "min": 0
+    },
+    "HorizontalFriction": {
+      "kind": "float",
+      "default": 5,
+      "min": 0
+    },
+    "MaxHorizontalBoost": {
+      "kind": "float",
+      "default": 25,
+      "min": 0
+    }
+  },
+  "GridBlocker": {
+    "SeeThrough": {
+      "kind": "bool",
+      "default": false,
+      "tip": "сквозь неё видно и можно стрелять (низкий забор, вода); без галочки она закрывает линию видимости"
+    }
+  },
+  "GridCost": {
+    "Cost": {
+      "kind": "float",
+      "default": 2,
+      "min": 0.01,
+      "max": 1000,
+      "tip": "сколько шагов стоит войти в эту клетку: болото, снег; путь обходит её, если в обход дешевле"
+    }
+  },
+  "GridLayoutGroup": {
+    "Cell": {
+      "kind": "vec2",
+      "default": [
+        100,
+        100
+      ]
+    },
+    "Columns": {
+      "kind": "int",
+      "default": 0,
+      "min": 0,
+      "max": 1000
+    },
+    "Spacing": {
+      "kind": "vec2",
+      "default": [
+        0,
+        0
+      ]
+    },
+    "Left": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 100000
+    },
+    "Right": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 100000
+    },
+    "Top": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 100000
+    },
+    "Bottom": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 100000
+    },
+    "Align": {
+      "kind": "enum",
+      "default": "UpperLeft",
+      "options": [
+        "UpperLeft",
+        "UpperCenter",
+        "UpperRight",
+        "MiddleLeft",
+        "MiddleCenter",
+        "MiddleRight",
+        "LowerLeft",
+        "LowerCenter",
+        "LowerRight"
+      ]
+    },
+    "Reverse": {
+      "kind": "bool",
+      "default": false
+    }
+  },
+  "GridMap": {
+    "CellSize": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.01,
+      "max": 1000
+    },
+    "Width": {
+      "kind": "int",
+      "default": 10,
+      "min": 1,
+      "max": 10000
+    },
+    "Height": {
+      "kind": "int",
+      "default": 10,
+      "min": 1,
+      "max": 10000
+    },
+    "Shape": {
+      "kind": "enum",
+      "default": "Square",
+      "options": [
+        "Square",
+        "Hex"
+      ]
+    },
+    "Diagonal": {
+      "kind": "bool",
+      "default": false,
+      "when": {
+        "Shape": [
+          "Square"
+        ]
+      },
+      "tip": "ходить и наискосок"
+    },
+    "Marker": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "glb",
+        "gltf"
+      ],
+      "tip": "чем подсвечивать клетки (Grid.Show): плоская модель размером в клетку"
+    },
+    "MarkerMaterial": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "pgmat"
+      ],
+      "tip": "цвет подсветки клеток; без Marker — встроенный квадрат"
+    },
+    "FogMaterial": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "pgmat"
+      ],
+      "tip": "чем накрыт туман войны (Grid.ShowFog): тёмный полупрозрачный материал"
+    }
+  },
+  "GroundSurface": {
+    "SpeedMultiplier": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "SlideFriction": {
+      "kind": "float",
+      "default": 1.5,
+      "min": 0
+    },
+    "SlideForce": {
+      "kind": "float",
+      "default": 20,
+      "min": 0
+    }
+  },
+  "GroundTracks": {
+    "Radius": {
+      "kind": "float",
+      "default": 0.12,
+      "min": 0.02,
+      "max": 5
+    },
+    "Depth": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "Legs": {
+      "kind": "int",
+      "default": 4,
+      "min": 0,
+      "max": 4
+    },
+    "Step": {
+      "kind": "float",
+      "default": 0.6,
+      "min": 0.05,
+      "max": 10,
+      "when": {
+        "Legs": [
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    },
+    "Width": {
+      "kind": "float",
+      "default": 0.3,
+      "min": 0,
+      "max": 10,
+      "when": {
+        "Legs": [
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    },
+    "Length": {
+      "kind": "float",
+      "default": 0.7,
+      "min": 0,
+      "max": 10,
+      "when": {
+        "Legs": [
+          3,
+          4
+        ]
+      }
+    },
+    "Reach": {
+      "kind": "float",
+      "default": 0.4,
+      "min": 0.01,
+      "max": 10
+    }
+  },
+  "HorizontalLayoutGroup": {
+    "Left": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 100000
+    },
+    "Right": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 100000
+    },
+    "Top": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 100000
+    },
+    "Bottom": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 100000
+    },
+    "Spacing": {
+      "kind": "float",
+      "default": 0,
+      "min": -10000,
+      "max": 100000
+    },
+    "Align": {
+      "kind": "enum",
+      "default": "UpperLeft",
+      "options": [
+        "UpperLeft",
+        "UpperCenter",
+        "UpperRight",
+        "MiddleLeft",
+        "MiddleCenter",
+        "MiddleRight",
+        "LowerLeft",
+        "LowerCenter",
+        "LowerRight"
+      ]
+    },
+    "ControlWidth": {
+      "kind": "bool",
+      "default": false
+    },
+    "ControlHeight": {
+      "kind": "bool",
+      "default": false
+    },
+    "ExpandWidth": {
+      "kind": "bool",
+      "default": false
+    },
+    "ExpandHeight": {
+      "kind": "bool",
+      "default": false
+    },
+    "Reverse": {
+      "kind": "bool",
+      "default": false
+    }
+  },
+  "Image": {
+    "Sprite": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ]
+    },
+    "Color": {
+      "kind": "color",
+      "default": "#ffffff"
+    },
+    "Alpha": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "Type": {
+      "kind": "enum",
+      "default": "Simple",
+      "options": [
+        "Simple",
+        "Sliced",
+        "Filled"
+      ]
+    },
+    "Border": {
+      "kind": "float",
+      "default": 16,
+      "min": 0,
+      "max": 2000,
+      "when": {
+        "Type": [
+          "Sliced"
+        ]
+      }
+    },
+    "FillFrom": {
+      "kind": "enum",
+      "default": "Left",
+      "options": [
+        "Left",
+        "Right",
+        "Bottom",
+        "Top"
+      ],
+      "when": {
+        "Type": [
+          "Filled"
+        ]
+      }
+    },
+    "FillAmount": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "when": {
+        "Type": [
+          "Filled"
+        ]
+      }
+    },
+    "PreserveAspect": {
+      "kind": "bool",
+      "default": false
+    },
+    "Radius": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 5000
+    },
+    "BlocksClicks": {
+      "kind": "bool",
+      "default": true
+    }
+  },
+  "ImpulseSource": {
+    "OnTouch": {
+      "kind": "bool",
+      "default": true
+    },
+    "OnStart": {
+      "kind": "bool",
+      "default": false
+    },
+    "Force": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "Radius": {
+      "kind": "float",
+      "default": 30,
+      "min": 0.1
+    },
+    "Duration": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0.05,
+      "max": 10
+    }
+  },
+  "InputField": {
+    "Value": {
+      "kind": "str",
+      "default": "",
+      "lines": true
+    },
+    "Placeholder": {
+      "kind": "str",
+      "default": ""
+    },
+    "MaxLength": {
+      "kind": "int",
+      "default": 0,
+      "min": 0,
+      "max": 10000
+    },
+    "Password": {
+      "kind": "bool",
+      "default": false
+    },
+    "Interactable": {
+      "kind": "bool",
+      "default": true
+    },
+    "OnChange": {
+      "kind": "event",
+      "default": []
+    }
+  },
+  "Joint": {
+    "Kind": {
+      "kind": "enum",
+      "default": "Fixed",
+      "options": [
+        "Fixed",
+        "Hinge",
+        "Slider",
+        "Spring",
+        "Rope"
+      ]
+    },
+    "Connected": {
+      "kind": "entity",
+      "default": ""
+    },
+    "Anchor": {
+      "kind": "vec3",
+      "default": [
+        0,
+        0,
+        0
+      ]
+    },
+    "ConnectedAnchor": {
+      "kind": "vec3",
+      "default": [
+        0,
+        0,
+        0
+      ],
+      "when": {
+        "Kind": [
+          "Spring",
+          "Rope"
+        ]
+      }
+    },
+    "Axis": {
+      "kind": "enum",
+      "default": "Y",
+      "options": [
+        "X",
+        "Y",
+        "Z"
+      ],
+      "when": {
+        "Kind": [
+          "Hinge",
+          "Slider"
+        ]
+      }
+    },
+    "UseLimits": {
+      "kind": "bool",
+      "default": false,
+      "when": {
+        "Kind": [
+          "Hinge",
+          "Slider"
+        ]
+      }
+    },
+    "Min": {
+      "kind": "float",
+      "default": -45,
+      "min": -1000,
+      "max": 1000,
+      "when": {
+        "Kind": [
+          "Hinge",
+          "Slider"
+        ],
+        "UseLimits": [
+          true
+        ]
+      }
+    },
+    "Max": {
+      "kind": "float",
+      "default": 45,
+      "min": -1000,
+      "max": 1000,
+      "when": {
+        "Kind": [
+          "Hinge",
+          "Slider"
+        ],
+        "UseLimits": [
+          true
+        ]
+      }
+    },
+    "Length": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "when": {
+        "Kind": [
+          "Spring",
+          "Rope"
+        ]
+      }
+    },
+    "Spring": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 60,
+      "when": {
+        "Kind": [
+          "Hinge",
+          "Slider",
+          "Spring"
+        ]
+      }
+    },
+    "Damping": {
+      "kind": "float",
+      "default": 0.3,
+      "min": 0,
+      "max": 10,
+      "when": {
+        "Kind": [
+          "Hinge",
+          "Slider",
+          "Spring"
+        ]
+      }
+    },
+    "Friction": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "when": {
+        "Kind": [
+          "Hinge",
+          "Slider"
+        ]
+      }
+    },
+    "BreakForce": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1000000
+    }
+  },
+  "JumpController": {
+    "JumpPower": {
+      "kind": "float",
+      "default": 5,
+      "min": 0
+    },
+    "UltraJumpPower": {
+      "kind": "float",
+      "default": 10,
+      "min": 0
+    },
+    "ForwardJumpMultiplier": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "UltraJumpDuration": {
+      "kind": "float",
+      "default": 0.53,
+      "min": 0,
+      "max": 10
+    }
+  },
+  "LanguageList": {},
+  "LanguageOnly": {
+    "Languages": {
+      "kind": "str",
+      "default": ""
+    }
+  },
+  "LayoutElement": {
+    "PreferredWidth": {
+      "kind": "float",
+      "default": -1,
+      "min": -1,
+      "max": 100000
+    },
+    "PreferredHeight": {
+      "kind": "float",
+      "default": -1,
+      "min": -1,
+      "max": 100000
+    },
+    "FlexibleWidth": {
+      "kind": "float",
+      "default": -1,
+      "min": -1,
+      "max": 100000
+    },
+    "FlexibleHeight": {
+      "kind": "float",
+      "default": -1,
+      "min": -1,
+      "max": 100000
+    },
+    "Ignore": {
+      "kind": "bool",
+      "default": false
+    }
+  },
+  "Light": {
+    "Type": {
+      "kind": "enum",
+      "default": "Directional",
+      "options": [
+        "Directional",
+        "Point",
+        "Spot"
+      ]
+    },
+    "Appearance": {
+      "kind": "enum",
+      "default": "Color",
+      "options": [
+        "Color",
+        "Temperature"
+      ]
+    },
+    "Temperature": {
+      "kind": "float",
+      "default": 6570,
+      "min": 1000,
+      "max": 20000,
+      "slider": true,
+      "when": {
+        "Appearance": [
+          "Temperature"
+        ]
+      },
+      "ramp": "kelvin"
+    },
+    "Color": {
+      "kind": "color",
+      "default": "#fff2cc"
+    },
+    "Intensity": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "Units": {
+      "kind": "enum",
+      "default": "Engine",
+      "options": [
+        "Engine",
+        "Lux",
+        "Lumen",
+        "Candela",
+        "EV100"
+      ]
+    },
+    "IndirectMultiplier": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 16,
+      "tip": "Сколько этого света отражается от стен (отражённый свет); 0 — только прямой"
+    },
+    "Range": {
+      "kind": "float",
+      "default": 12,
+      "min": 0.1,
+      "when": {
+        "Type": [
+          "Point",
+          "Spot"
+        ]
+      }
+    },
+    "Angle": {
+      "kind": "float",
+      "default": 45,
+      "min": 1,
+      "max": 170,
+      "when": {
+        "Type": [
+          "Spot"
+        ]
+      }
+    },
+    "Softness": {
+      "kind": "float",
+      "default": 0.3,
+      "min": 0,
+      "max": 1,
+      "when": {
+        "Type": [
+          "Spot"
+        ]
+      }
+    },
+    "Shadows": {
+      "kind": "header",
+      "default": ""
+    },
+    "CastShadows": {
+      "kind": "bool",
+      "default": true
+    }
+  },
+  "LightProbes": {
+    "Mode": {
+      "kind": "enum",
+      "default": "Baked",
+      "options": [
+        "Baked",
+        "Realtime"
+      ],
+      "tip": "Realtime — живой свет: неподвижный мир по кластерам (без шума, сразу), возле движущихся предметов — лучами видеокарты. Baked — запечённый заранее"
+    },
+    "Size": {
+      "kind": "vec3",
+      "default": [
+        20,
+        6,
+        20
+      ]
+    },
+    "Step": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.1,
+      "max": 100
+    },
+    "Rays": {
+      "kind": "int",
+      "default": 256,
+      "min": 16,
+      "max": 8192,
+      "when": {
+        "Mode": [
+          "Baked"
+        ]
+      }
+    },
+    "Bounces": {
+      "kind": "int",
+      "default": 3,
+      "min": 1,
+      "max": 8,
+      "when": {
+        "Mode": [
+          "Baked"
+        ]
+      }
+    },
+    "Denoiser": {
+      "kind": "header",
+      "default": ""
+    },
+    "DenoiseStrength": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "slider": true,
+      "tip": "Шумоподавитель: 0 — выключен, 1 — сильнее всего. Смешивает свет точки с соседями, которых она видит: сквозь стены не размывает"
+    },
+    "DenoisePasses": {
+      "kind": "int",
+      "default": 2,
+      "min": 0,
+      "max": 4,
+      "when": {
+        "Mode": [
+          "Baked",
+          "Realtime"
+        ]
+      },
+      "tip": "Сколько раз сглаживать точки (у Plasma сглаживание идёт каждый кадр само)"
+    },
+    "Bake": {
+      "kind": "button",
+      "default": "",
+      "when": {
+        "Mode": [
+          "Baked"
+        ]
+      },
+      "do": "bake_light"
+    },
+    "LiveRays": {
+      "kind": "int",
+      "default": 64,
+      "min": 8,
+      "max": 256,
+      "when": {
+        "Mode": [
+          "Realtime"
+        ]
+      }
+    },
+    "PointsPerFrame": {
+      "kind": "hidden",
+      "default": 512,
+      "min": 64,
+      "max": 8192,
+      "when": {
+        "Mode": [
+          "Realtime"
+        ]
+      }
+    },
+    "Lag": {
+      "kind": "hidden",
+      "default": 0,
+      "min": 0,
+      "max": 60,
+      "when": {
+        "Mode": [
+          "Realtime"
+        ]
+      }
+    },
+    "MovingObjects": {
+      "kind": "bool",
+      "default": true,
+      "when": {
+        "Mode": [
+          "Realtime"
+        ]
+      }
+    },
+    "Power": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "Baked": {
+      "kind": "hidden",
+      "default": ""
+    },
+    "BakedAt": {
+      "kind": "hidden",
+      "default": 0
+    }
+  },
+  "LightZone": {
+    "Mode": {
+      "kind": "enum",
+      "default": "Light",
+      "options": [
+        "Light",
+        "Darkness"
+      ]
+    },
+    "Size": {
+      "kind": "vec3",
+      "default": [
+        10,
+        4,
+        10
+      ]
+    },
+    "Color": {
+      "kind": "color",
+      "default": "#ffd27a"
+    },
+    "Intensity": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "EdgeBlend": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "Priority": {
+      "kind": "int",
+      "default": 0,
+      "min": -100,
+      "max": 100
+    }
+  },
+  "LocalizeImage": {},
+  "LocalizeText": {
+    "Key": {
+      "kind": "text_key",
+      "default": ""
+    }
+  },
+  "Mask": {},
+  "MeshRenderer": {
+    "Mesh": {
+      "kind": "enum",
+      "default": "Cube",
+      "options": [
+        "Cube",
+        "Sphere",
+        "Capsule",
+        "Cylinder",
+        "Cone",
+        "Torus",
+        "Plane",
+        "Water",
+        "Pony",
+        "Tree"
+      ],
+      "when": {
+        "Model": [
+          ""
+        ]
+      }
+    },
+    "Model": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "glb",
+        "gltf"
+      ]
+    },
+    "Material": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "pgmat"
+      ],
+      "when": {
+        "Model": [
+          ""
+        ]
+      },
+      "keep": true
+    },
+    "Materials": {
+      "kind": "materials",
+      "default": {},
+      "unless": {
+        "Model": [
+          ""
+        ]
+      }
+    },
+    "Color": {
+      "kind": "color",
+      "default": "#b48ce8",
+      "when": {
+        "Material": [
+          ""
+        ],
+        "Model": [
+          ""
+        ]
+      }
+    },
+    "Metallic": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "when": {
+        "Material": [
+          ""
+        ],
+        "Model": [
+          ""
+        ]
+      }
+    },
+    "Roughness": {
+      "kind": "float",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "when": {
+        "Material": [
+          ""
+        ],
+        "Model": [
+          ""
+        ]
+      }
+    },
+    "CastShadows": {
+      "kind": "bool",
+      "default": true
+    },
+    "Impostor": {
+      "kind": "bool",
+      "default": false,
+      "unless": {
+        "Model": [
+          ""
+        ]
+      },
+      "tip": "вдали рисовать снимком модели, как в лесу: для деревьев, скал, домов; переход к модели — плавный"
+    }
+  },
+  "MovementCameraFOV": {
+    "BaseFOV": {
+      "kind": "float",
+      "default": 60,
+      "min": 1,
+      "max": 179
+    },
+    "WalkFOV": {
+      "kind": "float",
+      "default": 60,
+      "min": 1,
+      "max": 179
+    },
+    "RunFOV": {
+      "kind": "float",
+      "default": 90,
+      "min": 1,
+      "max": 179
+    },
+    "FOVSpeed": {
+      "kind": "float",
+      "default": 4,
+      "min": 0,
+      "max": 100
+    }
+  },
+  "MusicZone": {
+    "Clip": {
+      "kind": "sound",
+      "default": "",
+      "options": [
+        "wav",
+        "mp3",
+        "ogg",
+        "flac"
+      ]
+    },
+    "Volume": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "Fade": {
+      "kind": "float",
+      "default": 2,
+      "min": 0,
+      "max": 30
+    }
+  },
+  "NavAgent": {
+    "Speed": {
+      "kind": "float",
+      "default": 3.5,
+      "min": 0
+    },
+    "Acceleration": {
+      "kind": "float",
+      "default": 12,
+      "min": 0.1
+    },
+    "TurnTime": {
+      "kind": "float",
+      "default": 0.15,
+      "min": 0,
+      "max": 5
+    },
+    "StoppingDistance": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0
+    },
+    "Radius": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0.05,
+      "max": 50
+    },
+    "Avoid": {
+      "kind": "bool",
+      "default": true
+    },
+    "Rotate": {
+      "kind": "bool",
+      "default": true
+    },
+    "Follow": {
+      "kind": "entity",
+      "default": ""
+    },
+    "FollowRange": {
+      "kind": "float",
+      "default": 0,
+      "min": 0
+    }
+  },
+  "NavMesh": {
+    "AgentRadius": {
+      "kind": "float",
+      "default": 0.4,
+      "min": 0.05,
+      "max": 10
+    },
+    "AgentHeight": {
+      "kind": "float",
+      "default": 1.6,
+      "min": 0.2,
+      "max": 50
+    },
+    "MaxSlope": {
+      "kind": "float",
+      "default": 45,
+      "min": 0,
+      "max": 85
+    },
+    "StepHeight": {
+      "kind": "float",
+      "default": 0.4,
+      "min": 0,
+      "max": 10
+    },
+    "CellSize": {
+      "kind": "float",
+      "default": 0.2,
+      "min": 0.05,
+      "max": 2
+    },
+    "ShowInScene": {
+      "kind": "bool",
+      "default": true
+    },
+    "AutoUpdate": {
+      "kind": "bool",
+      "default": true,
+      "tip": "Пересчитывать карту в «Сцене» после каждой правки. Выключено — показывается запечённая"
+    },
+    "Baked": {
+      "kind": "hidden",
+      "default": ""
+    },
+    "Bake": {
+      "kind": "button",
+      "default": "",
+      "do": "bake_nav"
+    }
+  },
+  "NavObstacle": {
+    "Radius": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.05,
+      "max": 100
+    }
+  },
+  "Outline": {
+    "Color": {
+      "kind": "color",
+      "default": "#ffffff"
+    },
+    "Alpha": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "Width": {
+      "kind": "float",
+      "default": 2,
+      "min": 0,
+      "max": 200
+    }
+  },
+  "ParticleSystem": {
+    "Simulation": {
+      "kind": "enum",
+      "default": "CPU",
+      "options": [
+        "CPU",
+        "GPU"
+      ]
+    },
+    "PlayOnAwake": {
+      "kind": "bool",
+      "default": true,
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "Loop": {
+      "kind": "bool",
+      "default": true
+    },
+    "Duration": {
+      "kind": "float",
+      "default": 2,
+      "min": 0.05,
+      "max": 600
+    },
+    "Prewarm": {
+      "kind": "bool",
+      "default": false,
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "Delay": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 600,
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "MaxParticles": {
+      "kind": "int",
+      "default": 1000,
+      "min": 1,
+      "max": 20000,
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "Emitting": {
+      "kind": "header",
+      "default": ""
+    },
+    "Emission": {
+      "kind": "enum",
+      "default": "Stream",
+      "options": [
+        "Stream",
+        "Burst"
+      ]
+    },
+    "Rate": {
+      "kind": "float",
+      "default": 50,
+      "min": 0,
+      "max": 200000,
+      "when": {
+        "Emission": [
+          "Stream"
+        ]
+      }
+    },
+    "RateOverDistance": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "when": {
+        "Emission": [
+          "Stream"
+        ],
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "Count": {
+      "kind": "int",
+      "default": 50,
+      "min": 1,
+      "max": 200000,
+      "when": {
+        "Emission": [
+          "Burst"
+        ]
+      }
+    },
+    "Birth": {
+      "kind": "header",
+      "default": ""
+    },
+    "Lifetime": {
+      "kind": "float",
+      "default": 2,
+      "min": 0.01,
+      "max": 60
+    },
+    "LifetimeSpread": {
+      "kind": "float",
+      "default": 0.3,
+      "min": 0,
+      "max": 0.95
+    },
+    "Speed": {
+      "kind": "float",
+      "default": 2,
+      "min": -1000
+    },
+    "SpeedSpread": {
+      "kind": "float",
+      "default": 0.3,
+      "min": 0,
+      "max": 1
+    },
+    "StartSize": {
+      "kind": "float",
+      "default": 0.2,
+      "min": 0
+    },
+    "SizeSpread": {
+      "kind": "float",
+      "default": 0.3,
+      "min": 0,
+      "max": 0.95
+    },
+    "RandomRotation": {
+      "kind": "bool",
+      "default": true,
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "Source": {
+      "kind": "header",
+      "default": ""
+    },
+    "Shape": {
+      "kind": "enum",
+      "default": "Cone",
+      "options": [
+        "Cone",
+        "Sphere",
+        "Hemisphere",
+        "Box",
+        "Circle",
+        "Disk",
+        "Edge",
+        "Mesh"
+      ]
+    },
+    "MeshFrom": {
+      "kind": "enum",
+      "default": "Self",
+      "options": [
+        "Self",
+        "Model"
+      ],
+      "when": {
+        "Shape": [
+          "Mesh"
+        ]
+      },
+      "tip": "Self — модель этого же объекта, и если она двигается (Animator), частицы рождаются на ней в её позе сейчас; Model — модель из файла. Считается на процессоре, даже если выбран GPU"
+    },
+    "MeshModel": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "glb",
+        "gltf"
+      ],
+      "when": {
+        "Shape": [
+          "Mesh"
+        ],
+        "MeshFrom": [
+          "Model"
+        ]
+      }
+    },
+    "Radius": {
+      "kind": "float",
+      "default": 0.2,
+      "min": 0
+    },
+    "Angle": {
+      "kind": "float",
+      "default": 25,
+      "min": 0,
+      "max": 180
+    },
+    "Space": {
+      "kind": "enum",
+      "default": "World",
+      "options": [
+        "World",
+        "Local"
+      ],
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "OverLife": {
+      "kind": "header",
+      "default": ""
+    },
+    "Colors": {
+      "kind": "gradient",
+      "default": [
+        [
+          0,
+          "#ffcc66",
+          0
+        ],
+        [
+          0.08,
+          "#ffc460",
+          1
+        ],
+        [
+          0.85,
+          "#ff4a1a",
+          0.6
+        ],
+        [
+          1,
+          "#ff330d",
+          0
+        ]
+      ]
+    },
+    "Glow": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "SizeOverLife": {
+      "kind": "ramp",
+      "default": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0.25
+        ]
+      ]
+    },
+    "Spin": {
+      "kind": "float",
+      "default": 0,
+      "min": -3600
+    },
+    "Motion": {
+      "kind": "header",
+      "default": ""
+    },
+    "Gravity": {
+      "kind": "float",
+      "default": 0,
+      "min": -100
+    },
+    "Drag": {
+      "kind": "float",
+      "default": 0,
+      "min": 0
+    },
+    "Wind": {
+      "kind": "vec3",
+      "default": [
+        0,
+        0,
+        0
+      ],
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "Orbit": {
+      "kind": "float",
+      "default": 0,
+      "min": -3600,
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "SpeedLimit": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "Turbulence": {
+      "kind": "float",
+      "default": 0,
+      "min": 0
+    },
+    "TurbulenceScale": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.01,
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "Collisions": {
+      "kind": "header",
+      "default": ""
+    },
+    "Collision": {
+      "kind": "bool",
+      "default": false,
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "Bounce": {
+      "kind": "float",
+      "default": 0.4,
+      "min": 0,
+      "max": 1,
+      "when": {
+        "Collision": [
+          true
+        ],
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "Friction": {
+      "kind": "float",
+      "default": 0.2,
+      "min": 0,
+      "max": 1,
+      "when": {
+        "Collision": [
+          true
+        ],
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "LifeLoss": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "when": {
+        "Collision": [
+          true
+        ],
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "TrailsAndChildren": {
+      "kind": "header",
+      "default": ""
+    },
+    "Trails": {
+      "kind": "bool",
+      "default": false,
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "TrailTime": {
+      "kind": "float",
+      "default": 0.4,
+      "min": 0.02,
+      "max": 10,
+      "when": {
+        "Trails": [
+          true
+        ],
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "TrailWidth": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0,
+      "when": {
+        "Trails": [
+          true
+        ],
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "OnDeath": {
+      "kind": "entity",
+      "default": "",
+      "options": [
+        "ParticleSystem"
+      ],
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "OnDeathCount": {
+      "kind": "int",
+      "default": 10,
+      "min": 0,
+      "max": 1000,
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "Drawing": {
+      "kind": "header",
+      "default": ""
+    },
+    "Render": {
+      "kind": "enum",
+      "default": "Billboard",
+      "options": [
+        "Billboard",
+        "Stretched",
+        "Horizontal",
+        "Mesh",
+        "None"
+      ]
+    },
+    "Stretch": {
+      "kind": "float",
+      "default": 0.1,
+      "min": 0,
+      "when": {
+        "Render": [
+          "Stretched"
+        ]
+      }
+    },
+    "Model": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "glb",
+        "gltf"
+      ],
+      "when": {
+        "Render": [
+          "Mesh"
+        ]
+      }
+    },
+    "Blend": {
+      "kind": "enum",
+      "default": "Additive",
+      "options": [
+        "Additive",
+        "Transparent"
+      ]
+    },
+    "Texture": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ]
+    },
+    "TilesX": {
+      "kind": "int",
+      "default": 1,
+      "min": 1,
+      "max": 64,
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "TilesY": {
+      "kind": "int",
+      "default": 1,
+      "min": 1,
+      "max": 64,
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "Cycles": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 100,
+      "when": {
+        "Simulation": [
+          "CPU"
+        ]
+      }
+    },
+    "Lighting": {
+      "kind": "header",
+      "default": ""
+    },
+    "CastLight": {
+      "kind": "bool",
+      "default": false
+    },
+    "LightPower": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "when": {
+        "CastLight": [
+          true
+        ]
+      }
+    },
+    "LightRange": {
+      "kind": "float",
+      "default": 2,
+      "min": 0.05,
+      "max": 100,
+      "when": {
+        "CastLight": [
+          true
+        ]
+      },
+      "tip": "докуда достаёт свет каждой частицы, метров"
+    },
+    "LightRatio": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "slider": true,
+      "when": {
+        "CastLight": [
+          true
+        ]
+      },
+      "tip": "какая доля частиц светит"
+    },
+    "LightsMax": {
+      "kind": "int",
+      "default": 8,
+      "min": 1,
+      "max": 64,
+      "when": {
+        "CastLight": [
+          true
+        ]
+      },
+      "tip": "больше ламп у этого источника не бывает: каждая лампа стоит кадра"
+    },
+    "LightColorFrom": {
+      "kind": "enum",
+      "default": "Particle",
+      "options": [
+        "Particle",
+        "Own"
+      ],
+      "when": {
+        "CastLight": [
+          true
+        ]
+      }
+    },
+    "LightColor": {
+      "kind": "color",
+      "default": "#ffffff",
+      "when": {
+        "CastLight": [
+          true
+        ],
+        "LightColorFrom": [
+          "Own"
+        ]
+      }
+    },
+    "LightOverLife": {
+      "kind": "ramp",
+      "default": [
+        [
+          0,
+          1
+        ]
+      ],
+      "when": {
+        "CastLight": [
+          true
+        ]
+      },
+      "tip": "сила света за жизнь частицы; умножается и на её прозрачность"
+    },
+    "LightSizeRange": {
+      "kind": "bool",
+      "default": false,
+      "when": {
+        "CastLight": [
+          true
+        ]
+      },
+      "tip": "дальность растёт и падает вместе с размером частицы"
+    }
+  },
+  "PostProcessing": {
+    "Reflections": {
+      "kind": "enum",
+      "default": "Off",
+      "options": [
+        "Off",
+        "Low",
+        "Half",
+        "Full"
+      ]
+    },
+    "Exposure and Color": {
+      "kind": "header",
+      "default": ""
+    },
+    "Exposure": {
+      "kind": "float",
+      "default": 0,
+      "min": -8,
+      "max": 8
+    },
+    "PhysicalExposure": {
+      "kind": "float",
+      "default": 15,
+      "min": -6,
+      "max": 20
+    },
+    "AutoExposure": {
+      "kind": "bool",
+      "default": false
+    },
+    "Contrast": {
+      "kind": "float",
+      "default": 0,
+      "min": -1,
+      "max": 1
+    },
+    "Brightness": {
+      "kind": "float",
+      "default": 0,
+      "min": -1,
+      "max": 1
+    },
+    "Glow": {
+      "kind": "header",
+      "default": ""
+    },
+    "Bloom": {
+      "kind": "float",
+      "default": 0.3,
+      "min": 0
+    },
+    "BloomThreshold": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "Lens Effects": {
+      "kind": "header",
+      "default": ""
+    },
+    "Vignette": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    },
+    "FilmGrain": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    },
+    "Scene Effects": {
+      "kind": "header",
+      "default": ""
+    },
+    "AmbientOcclusion": {
+      "kind": "bool",
+      "default": false
+    },
+    "DepthOfField": {
+      "kind": "bool",
+      "default": false
+    },
+    "LensFlare": {
+      "kind": "bool",
+      "default": false
+    }
+  },
+  "RectTransform": {
+    "Position": {
+      "kind": "vec2",
+      "default": [
+        0,
+        0
+      ]
+    },
+    "Size": {
+      "kind": "vec2",
+      "default": [
+        100,
+        100
+      ]
+    },
+    "AnchorMin": {
+      "kind": "vec2",
+      "default": [
+        0.5,
+        0.5
+      ]
+    },
+    "AnchorMax": {
+      "kind": "vec2",
+      "default": [
+        0.5,
+        0.5
+      ]
+    },
+    "Pivot": {
+      "kind": "vec2",
+      "default": [
+        0.5,
+        0.5
+      ]
+    },
+    "Rotation": {
+      "kind": "float",
+      "default": 0,
+      "min": -3600,
+      "max": 3600
+    },
+    "Scale": {
+      "kind": "vec2",
+      "default": [
+        1,
+        1
+      ]
+    }
+  },
+  "ReverbZone": {
+    "Reverb": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0,
+      "max": 1
+    },
+    "RoomSize": {
+      "kind": "float",
+      "default": 0.7,
+      "min": 0,
+      "max": 1
+    },
+    "Lowpass": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 20000
+    },
+    "Blend": {
+      "kind": "float",
+      "default": 3,
+      "min": 0,
+      "max": 100
+    }
+  },
+  "Rig": {
+    "Type": {
+      "kind": "enum",
+      "default": "Auto",
+      "options": [
+        "Auto",
+        "Pony",
+        "Humanoid",
+        "Quadruped",
+        "Bird",
+        "Generic"
+      ],
+      "tip": "Auto — движок угадывает по костям, как Avatar при импорте"
+    },
+    "FootIK": {
+      "kind": "bool",
+      "default": true,
+      "tip": "Ставить ноги на землю и ступеньки самим: какие — по типу скелета (у пони четыре, у человека две)"
+    },
+    "Reach": {
+      "kind": "float",
+      "default": 0.4,
+      "min": 0.01,
+      "max": 2,
+      "when": {
+        "FootIK": [
+          true
+        ]
+      }
+    },
+    "Setup": {
+      "kind": "button",
+      "default": "",
+      "tip": "Цепочки костей — в настройках модели: по ним анимация любого другого скелета играет на этом сама",
+      "do": "rig_setup"
+    }
+  },
+  "RigidBody": {
+    "Mass": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "UseGravity": {
+      "kind": "bool",
+      "default": true
+    },
+    "Kinematic": {
+      "kind": "bool",
+      "default": false
+    },
+    "LockRotation": {
+      "kind": "bool",
+      "default": false
+    }
+  },
+  "RunLimitZone": {
+    "RunOfWalk": {
+      "kind": "float",
+      "default": 2,
+      "min": 1,
+      "max": 100
+    }
+  },
+  "Scatter": {
+    "Model": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "glb",
+        "gltf"
+      ]
+    },
+    "Material": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "pgmat"
+      ]
+    },
+    "Materials": {
+      "kind": "materials",
+      "default": {},
+      "unless": {
+        "Model": [
+          ""
+        ]
+      }
+    },
+    "Shadows": {
+      "kind": "bool",
+      "default": true
+    },
+    "Impostor": {
+      "kind": "bool",
+      "default": true,
+      "tip": "Самые дальние — снимками модели (impostor): лес до горизонта дёшево. Запекается сам"
+    },
+    "Placement": {
+      "kind": "header",
+      "default": ""
+    },
+    "Area": {
+      "kind": "vec2",
+      "default": [
+        50,
+        50
+      ]
+    },
+    "Density": {
+      "kind": "float",
+      "default": 2,
+      "min": 0,
+      "max": 10000
+    },
+    "Spacing": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.05,
+      "max": 100
+    },
+    "Seed": {
+      "kind": "int",
+      "default": 1,
+      "min": 0,
+      "max": 1000000
+    },
+    "Rules": {
+      "kind": "header",
+      "default": ""
+    },
+    "Layer": {
+      "kind": "int",
+      "default": 0,
+      "min": 0,
+      "max": 8
+    },
+    "LayerAmount": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "slider": true,
+      "unless": {
+        "Layer": [
+          0
+        ]
+      }
+    },
+    "MinHeight": {
+      "kind": "float",
+      "default": -1000,
+      "min": -10000,
+      "max": 10000
+    },
+    "MaxHeight": {
+      "kind": "float",
+      "default": 1000,
+      "min": -10000,
+      "max": 10000
+    },
+    "MinSlope": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 90
+    },
+    "MaxSlope": {
+      "kind": "float",
+      "default": 30,
+      "min": 0,
+      "max": 90
+    },
+    "Look": {
+      "kind": "header",
+      "default": ""
+    },
+    "MinScale": {
+      "kind": "float",
+      "default": 0.8,
+      "min": 0.01,
+      "max": 100
+    },
+    "MaxScale": {
+      "kind": "float",
+      "default": 1.2,
+      "min": 0.01,
+      "max": 100
+    },
+    "Turn": {
+      "kind": "bool",
+      "default": true
+    },
+    "Sink": {
+      "kind": "float",
+      "default": 0,
+      "min": -10,
+      "max": 10
+    },
+    "Physics": {
+      "kind": "header",
+      "default": ""
+    },
+    "Collider": {
+      "kind": "bool",
+      "default": false
+    },
+    "TrunkRadius": {
+      "kind": "float",
+      "default": 0.25,
+      "min": 0.02,
+      "max": 20,
+      "when": {
+        "Collider": [
+          true
+        ]
+      }
+    },
+    "TrunkHeight": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.1,
+      "max": 100,
+      "when": {
+        "Collider": [
+          true
+        ]
+      }
+    }
+  },
+  "Script": {
+    "System": {
+      "kind": "str",
+      "default": ""
+    }
+  },
+  "ScrollRect": {},
+  "Shadow": {
+    "Color": {
+      "kind": "color",
+      "default": "#000000"
+    },
+    "Alpha": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0,
+      "max": 1
+    },
+    "Offset": {
+      "kind": "vec2",
+      "default": [
+        3,
+        -3
+      ]
+    },
+    "Blur": {
+      "kind": "float",
+      "default": 4,
+      "min": 0,
+      "max": 200
+    }
+  },
+  "ShadowProxy": {
+    "Shape": {
+      "kind": "enum",
+      "default": "Auto",
+      "options": [
+        "Auto",
+        "Box",
+        "Sphere",
+        "Capsule",
+        "Tree"
+      ]
+    },
+    "UpdateEveryFrames": {
+      "kind": "int",
+      "default": 4,
+      "min": 1,
+      "max": 240
+    },
+    "MaxDistance": {
+      "kind": "float",
+      "default": 2000,
+      "min": 1,
+      "max": 20000
+    }
+  },
+  "Sky": {
+    "Type": {
+      "kind": "enum",
+      "default": "Gradient",
+      "options": [
+        "Gradient",
+        "Panorama",
+        "SixSides",
+        "Cubemap"
+      ]
+    },
+    "TopColor": {
+      "kind": "color",
+      "default": "#3d7fe0",
+      "when": {
+        "Type": [
+          "Gradient"
+        ]
+      }
+    },
+    "HorizonColor": {
+      "kind": "color",
+      "default": "#cfe4f5",
+      "when": {
+        "Type": [
+          "Gradient"
+        ]
+      }
+    },
+    "GroundColor": {
+      "kind": "color",
+      "default": "#7a7f86",
+      "when": {
+        "Type": [
+          "Gradient"
+        ]
+      }
+    },
+    "Panorama": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "hdr",
+        "png",
+        "jpg",
+        "jpeg"
+      ],
+      "when": {
+        "Type": [
+          "Panorama"
+        ]
+      }
+    },
+    "Right": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "hdr",
+        "png",
+        "jpg",
+        "jpeg"
+      ],
+      "when": {
+        "Type": [
+          "SixSides"
+        ]
+      }
+    },
+    "Left": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "hdr",
+        "png",
+        "jpg",
+        "jpeg"
+      ],
+      "when": {
+        "Type": [
+          "SixSides"
+        ]
+      }
+    },
+    "Up": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "hdr",
+        "png",
+        "jpg",
+        "jpeg"
+      ],
+      "when": {
+        "Type": [
+          "SixSides"
+        ]
+      }
+    },
+    "Down": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "hdr",
+        "png",
+        "jpg",
+        "jpeg"
+      ],
+      "when": {
+        "Type": [
+          "SixSides"
+        ]
+      }
+    },
+    "Front": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "hdr",
+        "png",
+        "jpg",
+        "jpeg"
+      ],
+      "when": {
+        "Type": [
+          "SixSides"
+        ]
+      }
+    },
+    "Back": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "hdr",
+        "png",
+        "jpg",
+        "jpeg"
+      ],
+      "when": {
+        "Type": [
+          "SixSides"
+        ]
+      }
+    },
+    "Cubemap": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "hdr",
+        "png",
+        "jpg",
+        "jpeg"
+      ],
+      "when": {
+        "Type": [
+          "Cubemap"
+        ]
+      }
+    },
+    "Rotation": {
+      "kind": "float",
+      "default": 0,
+      "min": -360,
+      "max": 360,
+      "when": {
+        "Type": [
+          "Panorama",
+          "SixSides",
+          "Cubemap"
+        ]
+      }
+    },
+    "Intensity": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    }
+  },
+  "Slider": {
+    "Value": {
+      "kind": "float",
+      "default": 0.5,
+      "min": -100000,
+      "max": 100000
+    },
+    "Min": {
+      "kind": "float",
+      "default": 0,
+      "min": -100000,
+      "max": 100000
+    },
+    "Max": {
+      "kind": "float",
+      "default": 1,
+      "min": -100000,
+      "max": 100000
+    },
+    "Whole": {
+      "kind": "bool",
+      "default": false
+    },
+    "Interactable": {
+      "kind": "bool",
+      "default": true
+    },
+    "Fill": {
+      "kind": "entity",
+      "default": "",
+      "options": [
+        "RectTransform"
+      ]
+    },
+    "Handle": {
+      "kind": "entity",
+      "default": "",
+      "options": [
+        "RectTransform"
+      ]
+    },
+    "OnChange": {
+      "kind": "event",
+      "default": []
+    }
+  },
+  "SpringBone": {
+    "Bones": {
+      "kind": "bones",
+      "default": ""
+    },
+    "Exclude": {
+      "kind": "bones",
+      "default": ""
+    },
+    "Stiffness": {
+      "kind": "float",
+      "default": 0.15,
+      "min": 0,
+      "max": 1
+    },
+    "Damping": {
+      "kind": "float",
+      "default": 0.08,
+      "min": 0,
+      "max": 1
+    },
+    "GravityPower": {
+      "kind": "float",
+      "default": 0.02,
+      "min": -10
+    },
+    "AngleLimit": {
+      "kind": "float",
+      "default": 60,
+      "min": 0,
+      "max": 180,
+      "when": {
+        "End": [
+          ""
+        ]
+      }
+    },
+    "Radius": {
+      "kind": "float",
+      "default": 0.02,
+      "min": 0
+    },
+    "Inertia": {
+      "kind": "float",
+      "default": 0.6,
+      "min": 0,
+      "max": 2
+    },
+    "Wind": {
+      "kind": "vec3",
+      "default": [
+        0,
+        0,
+        0
+      ]
+    },
+    "SecondEnd": {
+      "kind": "header",
+      "default": ""
+    },
+    "End": {
+      "kind": "bone",
+      "default": ""
+    },
+    "EndObject": {
+      "kind": "entity",
+      "default": "",
+      "unless": {
+        "End": [
+          ""
+        ]
+      }
+    },
+    "RootAndTip": {
+      "kind": "header",
+      "default": ""
+    },
+    "StiffnessRootTip": {
+      "kind": "vec2",
+      "default": [
+        1,
+        0.4
+      ]
+    },
+    "DampingRootTip": {
+      "kind": "vec2",
+      "default": [
+        0.6,
+        1.2
+      ]
+    },
+    "GravityRootTip": {
+      "kind": "vec2",
+      "default": [
+        0.5,
+        1.5
+      ]
+    },
+    "RadiusRootTip": {
+      "kind": "vec2",
+      "default": [
+        1.2,
+        0.6
+      ]
+    }
+  },
+  "SpringCollider": {
+    "Bone": {
+      "kind": "bone",
+      "default": ""
+    },
+    "Radius": {
+      "kind": "float",
+      "default": 0.05,
+      "min": 0
+    },
+    "Offset": {
+      "kind": "vec3",
+      "default": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Tail": {
+      "kind": "vec3",
+      "default": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "TabBar": {},
+  "TargetGroup": {
+    "MemberRadius": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 100
+    }
+  },
+  "Terrain": {
+    "Size": {
+      "kind": "float",
+      "default": 100,
+      "min": 4,
+      "max": 4000
+    },
+    "Resolution": {
+      "kind": "enum",
+      "default": "129",
+      "options": [
+        "129",
+        "257",
+        "513",
+        "1025"
+      ]
+    },
+    "Material": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "pgmat"
+      ]
+    },
+    "Layer1": {
+      "kind": "color",
+      "default": "#6f9a4e"
+    },
+    "Texture1": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ]
+    },
+    "Tiling1": {
+      "kind": "float",
+      "default": 4,
+      "min": 0.05,
+      "max": 1000
+    },
+    "Softness1": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    },
+    "Layer2": {
+      "kind": "color",
+      "default": "#8a6a48"
+    },
+    "Texture2": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ]
+    },
+    "Tiling2": {
+      "kind": "float",
+      "default": 4,
+      "min": 0.05,
+      "max": 1000
+    },
+    "Softness2": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    },
+    "Layer3": {
+      "kind": "color",
+      "default": "#8a8a92"
+    },
+    "Texture3": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ]
+    },
+    "Tiling3": {
+      "kind": "float",
+      "default": 4,
+      "min": 0.05,
+      "max": 1000
+    },
+    "Softness3": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    },
+    "Layer4": {
+      "kind": "color",
+      "default": "#eef2f7"
+    },
+    "Texture4": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ]
+    },
+    "Tiling4": {
+      "kind": "float",
+      "default": 4,
+      "min": 0.05,
+      "max": 1000
+    },
+    "Softness4": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    },
+    "Layer5": {
+      "kind": "color",
+      "default": "#c2b380"
+    },
+    "Texture5": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ]
+    },
+    "Tiling5": {
+      "kind": "float",
+      "default": 4,
+      "min": 0.05,
+      "max": 1000
+    },
+    "Softness5": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    },
+    "Layer6": {
+      "kind": "color",
+      "default": "#4a6b3a"
+    },
+    "Texture6": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ]
+    },
+    "Tiling6": {
+      "kind": "float",
+      "default": 4,
+      "min": 0.05,
+      "max": 1000
+    },
+    "Softness6": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    },
+    "Layer7": {
+      "kind": "color",
+      "default": "#6b5c4a"
+    },
+    "Texture7": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ]
+    },
+    "Tiling7": {
+      "kind": "float",
+      "default": 4,
+      "min": 0.05,
+      "max": 1000
+    },
+    "Softness7": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    },
+    "Layer8": {
+      "kind": "color",
+      "default": "#404a59"
+    },
+    "Texture8": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ]
+    },
+    "Tiling8": {
+      "kind": "float",
+      "default": 4,
+      "min": 0.05,
+      "max": 1000
+    },
+    "Softness8": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    },
+    "TracksFade": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 3600
+    },
+    "Paint Rules": {
+      "kind": "header",
+      "default": ""
+    },
+    "Rules": {
+      "kind": "list",
+      "default": [],
+      "item": {
+        "Layer": {
+          "kind": "int",
+          "default": 3,
+          "min": 1,
+          "max": 8
+        },
+        "MinHeight": {
+          "kind": "float",
+          "default": -1000,
+          "min": -10000,
+          "max": 10000
+        },
+        "MaxHeight": {
+          "kind": "float",
+          "default": 1000,
+          "min": -10000,
+          "max": 10000
+        },
+        "MinSlope": {
+          "kind": "float",
+          "default": 35,
+          "min": 0,
+          "max": 90
+        },
+        "MaxSlope": {
+          "kind": "float",
+          "default": 90,
+          "min": 0,
+          "max": 90
+        },
+        "Blend": {
+          "kind": "float",
+          "default": 3,
+          "min": 0,
+          "max": 100
+        },
+        "Noise": {
+          "kind": "float",
+          "default": 0.3,
+          "min": 0,
+          "max": 1
+        },
+        "NoiseScale": {
+          "kind": "float",
+          "default": 8,
+          "min": 0.01,
+          "max": 1000
+        },
+        "Strength": {
+          "kind": "float",
+          "default": 1,
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    "Heights": {
+      "kind": "hidden",
+      "default": ""
+    },
+    "Paint": {
+      "kind": "hidden",
+      "default": ""
+    },
+    "Paint2": {
+      "kind": "hidden",
+      "default": ""
+    },
+    "LayerCount": {
+      "kind": "hidden",
+      "default": 4
+    }
+  },
+  "TerrainSpline": {
+    "Mode": {
+      "kind": "enum",
+      "default": "Road",
+      "options": [
+        "Road",
+        "River",
+        "Mask"
+      ]
+    },
+    "Closed": {
+      "kind": "bool",
+      "default": false
+    },
+    "Width": {
+      "kind": "float",
+      "default": 6,
+      "min": 0.1,
+      "max": 1000,
+      "unless": {
+        "Mode": [
+          "Mask"
+        ]
+      }
+    },
+    "Falloff": {
+      "kind": "float",
+      "default": 4,
+      "min": 0,
+      "max": 1000
+    },
+    "Depth": {
+      "kind": "float",
+      "default": 2,
+      "min": -100,
+      "max": 100,
+      "when": {
+        "Mode": [
+          "River"
+        ]
+      }
+    },
+    "Layer": {
+      "kind": "int",
+      "default": 0,
+      "min": 0,
+      "max": 8
+    }
+  },
+  "Text": {
+    "Value": {
+      "kind": "str",
+      "default": "",
+      "lines": true
+    },
+    "Font": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "ttf",
+        "otf"
+      ]
+    },
+    "FontSize": {
+      "kind": "float",
+      "default": 32,
+      "min": 1,
+      "max": 400
+    },
+    "Color": {
+      "kind": "color",
+      "default": "#ffffff"
+    },
+    "Alpha": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "Align": {
+      "kind": "enum",
+      "default": "Center",
+      "options": [
+        "Left",
+        "Center",
+        "Right"
+      ]
+    },
+    "Vertical": {
+      "kind": "enum",
+      "default": "Middle",
+      "options": [
+        "Top",
+        "Middle",
+        "Bottom"
+      ]
+    },
+    "Bold": {
+      "kind": "bool",
+      "default": false
+    },
+    "Italic": {
+      "kind": "bool",
+      "default": false
+    },
+    "Wrap": {
+      "kind": "bool",
+      "default": true
+    },
+    "BestFit": {
+      "kind": "bool",
+      "default": false
+    },
+    "Spacing": {
+      "kind": "float",
+      "default": 0,
+      "min": -100,
+      "max": 200
+    },
+    "LineHeight": {
+      "kind": "float",
+      "default": 1.2,
+      "min": 0.5,
+      "max": 5
+    }
+  },
+  "ThirdPersonMovement": {
+    "Move": {
+      "kind": "header",
+      "default": ""
+    },
+    "MoveSpeed": {
+      "kind": "float",
+      "default": 3,
+      "min": 0
+    },
+    "RunSpeed": {
+      "kind": "float",
+      "default": 6,
+      "min": 0
+    },
+    "TurnSmoothTime": {
+      "kind": "float",
+      "default": 0.25,
+      "min": 0,
+      "max": 5
+    },
+    "MoveFollowsBody": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "UseMove": {
+      "kind": "bool",
+      "default": true
+    },
+    "Combat": {
+      "kind": "header",
+      "default": ""
+    },
+    "CombatReleaseDelay": {
+      "kind": "float",
+      "default": 0.05,
+      "min": 0,
+      "max": 5
+    },
+    "CombatStopTime": {
+      "kind": "float",
+      "default": 0.15,
+      "min": 0.01,
+      "max": 5
+    },
+    "CombatResumeTime": {
+      "kind": "float",
+      "default": 0.2,
+      "min": 0.01,
+      "max": 5
+    }
+  },
+  "Toggle": {
+    "IsOn": {
+      "kind": "bool",
+      "default": true
+    },
+    "Interactable": {
+      "kind": "bool",
+      "default": true
+    },
+    "Mark": {
+      "kind": "entity",
+      "default": "",
+      "options": [
+        "RectTransform"
+      ]
+    },
+    "OnChange": {
+      "kind": "event",
+      "default": []
+    }
+  },
+  "Transform": {
+    "Position": {
+      "kind": "vec3",
+      "default": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Rotation": {
+      "kind": "vec3",
+      "default": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Scale": {
+      "kind": "vec3",
+      "default": [
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "Trees": {
+    "Model": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "glb",
+        "gltf"
+      ]
+    },
+    "Material": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "pgmat"
+      ]
+    },
+    "Materials": {
+      "kind": "materials",
+      "default": {},
+      "unless": {
+        "Model": [
+          ""
+        ]
+      }
+    },
+    "Shadows": {
+      "kind": "bool",
+      "default": true
+    },
+    "Impostor": {
+      "kind": "bool",
+      "default": true,
+      "tip": "Самые дальние — снимками модели (impostor): лес до горизонта дёшево. Запекается сам"
+    },
+    "Planting": {
+      "kind": "header",
+      "default": ""
+    },
+    "MinScale": {
+      "kind": "float",
+      "default": 0.8,
+      "min": 0.01,
+      "max": 100
+    },
+    "MaxScale": {
+      "kind": "float",
+      "default": 1.2,
+      "min": 0.01,
+      "max": 100
+    },
+    "Sink": {
+      "kind": "float",
+      "default": 0,
+      "min": -10,
+      "max": 10
+    },
+    "Trunk": {
+      "kind": "header",
+      "default": ""
+    },
+    "Collider": {
+      "kind": "bool",
+      "default": true
+    },
+    "TrunkRadius": {
+      "kind": "float",
+      "default": 0.25,
+      "min": 0.02,
+      "max": 50,
+      "when": {
+        "Collider": [
+          true
+        ]
+      }
+    },
+    "TrunkHeight": {
+      "kind": "float",
+      "default": 3,
+      "min": 0.1,
+      "max": 200,
+      "when": {
+        "Collider": [
+          true
+        ]
+      }
+    },
+    "Places": {
+      "kind": "hidden",
+      "default": ""
+    }
+  },
+  "TurnManager": {
+    "Teams": {
+      "kind": "list",
+      "default": [
+        {
+          "Value": "Player"
+        },
+        {
+          "Value": "Enemy"
+        }
+      ],
+      "tip": "команды по порядку ходов; у участника (TurnUnit) в поле Team — одна из них",
+      "item": {
+        "Value": {
+          "kind": "str",
+          "default": "Player"
+        }
+      }
+    },
+    "Order": {
+      "kind": "enum",
+      "default": "Teams",
+      "options": [
+        "Teams",
+        "Initiative"
+      ],
+      "tip": "Teams — ходит вся команда, потом следующая; Initiative — каждый по очереди, у кого Initiative больше — раньше"
+    },
+    "AutoEnd": {
+      "kind": "bool",
+      "default": false,
+      "tip": "ход сам переходит дальше, когда у всех ходящих кончились действия (Actions)"
+    },
+    "OnTurnStart": {
+      "kind": "event",
+      "default": [],
+      "tip": "ход начался — например, показать «Ход игрока»"
+    }
+  },
+  "TurnUnit": {
+    "Team": {
+      "kind": "str",
+      "default": "Player"
+    },
+    "Initiative": {
+      "kind": "float",
+      "default": 10,
+      "min": -1000,
+      "max": 1000
+    },
+    "Actions": {
+      "kind": "int",
+      "default": 1,
+      "min": 0,
+      "max": 100,
+      "tip": "действий за ход: атака, умение"
+    },
+    "Moves": {
+      "kind": "int",
+      "default": 4,
+      "min": 0,
+      "max": 100,
+      "tip": "шагов по клеткам за ход"
+    }
+  },
+  "TwoBoneIK": {
+    "Bone": {
+      "kind": "bone",
+      "default": ""
+    },
+    "Target": {
+      "kind": "entity",
+      "default": ""
+    },
+    "Hint": {
+      "kind": "entity",
+      "default": ""
+    },
+    "Weight": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "RotateLikeTarget": {
+      "kind": "bool",
+      "default": false
+    }
+  },
+  "UiDocument": {
+    "Page": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "html",
+        "htm"
+      ]
+    },
+    "Order": {
+      "kind": "int",
+      "default": 0
+    }
+  },
+  "VatAnimation": {
+    "Clip": {
+      "kind": "str",
+      "default": ""
+    },
+    "Speed": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "RandomOffset": {
+      "kind": "bool",
+      "default": true
+    }
+  },
+  "VerticalLayoutGroup": {
+    "Left": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 100000
+    },
+    "Right": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 100000
+    },
+    "Top": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 100000
+    },
+    "Bottom": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 100000
+    },
+    "Spacing": {
+      "kind": "float",
+      "default": 0,
+      "min": -10000,
+      "max": 100000
+    },
+    "Align": {
+      "kind": "enum",
+      "default": "UpperLeft",
+      "options": [
+        "UpperLeft",
+        "UpperCenter",
+        "UpperRight",
+        "MiddleLeft",
+        "MiddleCenter",
+        "MiddleRight",
+        "LowerLeft",
+        "LowerCenter",
+        "LowerRight"
+      ]
+    },
+    "ControlWidth": {
+      "kind": "bool",
+      "default": false
+    },
+    "ControlHeight": {
+      "kind": "bool",
+      "default": false
+    },
+    "ExpandWidth": {
+      "kind": "bool",
+      "default": false
+    },
+    "ExpandHeight": {
+      "kind": "bool",
+      "default": false
+    },
+    "Reverse": {
+      "kind": "bool",
+      "default": false
+    }
+  },
+  "VirtualCamera": {
+    "Priority": {
+      "kind": "int",
+      "default": 10,
+      "min": -1000,
+      "max": 1000
+    },
+    "Follow": {
+      "kind": "entity",
+      "default": ""
+    },
+    "LookAt": {
+      "kind": "entity",
+      "default": ""
+    },
+    "Position": {
+      "kind": "header",
+      "default": ""
+    },
+    "PositionControl": {
+      "kind": "enum",
+      "default": "Follow",
+      "options": [
+        "None",
+        "Follow",
+        "OrbitalFollow",
+        "ThirdPersonFollow",
+        "PositionComposer",
+        "HardLock",
+        "SplineDolly"
+      ]
+    },
+    "Offset": {
+      "kind": "vec3",
+      "default": [
+        0,
+        3,
+        6
+      ],
+      "when": {
+        "PositionControl": [
+          "Follow"
+        ]
+      }
+    },
+    "Binding": {
+      "kind": "enum",
+      "default": "World",
+      "options": [
+        "World",
+        "LockToTarget",
+        "LockToTargetNoRoll",
+        "LockToTargetOnAssign",
+        "LazyFollow"
+      ],
+      "when": {
+        "PositionControl": [
+          "Follow"
+        ]
+      }
+    },
+    "OrbitStyle": {
+      "kind": "enum",
+      "default": "Sphere",
+      "options": [
+        "Sphere",
+        "ThreeRing"
+      ],
+      "when": {
+        "PositionControl": [
+          "OrbitalFollow"
+        ]
+      }
+    },
+    "Radius": {
+      "kind": "float",
+      "default": 6,
+      "min": 0.01,
+      "when": {
+        "PositionControl": [
+          "OrbitalFollow"
+        ],
+        "OrbitStyle": [
+          "Sphere"
+        ]
+      }
+    },
+    "TopHeight": {
+      "kind": "float",
+      "default": 5,
+      "min": -100,
+      "when": {
+        "PositionControl": [
+          "OrbitalFollow"
+        ],
+        "OrbitStyle": [
+          "ThreeRing"
+        ]
+      }
+    },
+    "TopRadius": {
+      "kind": "float",
+      "default": 2,
+      "min": 0.01,
+      "when": {
+        "PositionControl": [
+          "OrbitalFollow"
+        ],
+        "OrbitStyle": [
+          "ThreeRing"
+        ]
+      }
+    },
+    "MiddleHeight": {
+      "kind": "float",
+      "default": 2.5,
+      "min": -100,
+      "when": {
+        "PositionControl": [
+          "OrbitalFollow"
+        ],
+        "OrbitStyle": [
+          "ThreeRing"
+        ]
+      }
+    },
+    "MiddleRadius": {
+      "kind": "float",
+      "default": 6,
+      "min": 0.01,
+      "when": {
+        "PositionControl": [
+          "OrbitalFollow"
+        ],
+        "OrbitStyle": [
+          "ThreeRing"
+        ]
+      }
+    },
+    "BottomHeight": {
+      "kind": "float",
+      "default": 0.3,
+      "min": -100,
+      "when": {
+        "PositionControl": [
+          "OrbitalFollow"
+        ],
+        "OrbitStyle": [
+          "ThreeRing"
+        ]
+      }
+    },
+    "BottomRadius": {
+      "kind": "float",
+      "default": 4,
+      "min": 0.01,
+      "when": {
+        "PositionControl": [
+          "OrbitalFollow"
+        ],
+        "OrbitStyle": [
+          "ThreeRing"
+        ]
+      }
+    },
+    "ShoulderOffset": {
+      "kind": "vec3",
+      "default": [
+        0.5,
+        0,
+        0
+      ],
+      "when": {
+        "PositionControl": [
+          "ThirdPersonFollow"
+        ]
+      }
+    },
+    "VerticalArm": {
+      "kind": "float",
+      "default": 0.4,
+      "min": -10,
+      "max": 10,
+      "when": {
+        "PositionControl": [
+          "ThirdPersonFollow"
+        ]
+      }
+    },
+    "CameraSide": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "when": {
+        "PositionControl": [
+          "ThirdPersonFollow"
+        ]
+      }
+    },
+    "CameraDistance": {
+      "kind": "float",
+      "default": 5,
+      "min": 0.01,
+      "when": {
+        "PositionControl": [
+          "ThirdPersonFollow",
+          "PositionComposer"
+        ]
+      }
+    },
+    "Spline": {
+      "kind": "entity",
+      "default": "",
+      "when": {
+        "PositionControl": [
+          "SplineDolly"
+        ]
+      }
+    },
+    "AutoDolly": {
+      "kind": "bool",
+      "default": true,
+      "when": {
+        "PositionControl": [
+          "SplineDolly"
+        ]
+      }
+    },
+    "SplinePosition": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "when": {
+        "PositionControl": [
+          "SplineDolly"
+        ],
+        "AutoDolly": [
+          false
+        ]
+      }
+    },
+    "PositionDamping": {
+      "kind": "vec3",
+      "default": [
+        0.3,
+        0.3,
+        0.3
+      ],
+      "when": {
+        "PositionControl": [
+          "Follow",
+          "OrbitalFollow",
+          "ThirdPersonFollow",
+          "PositionComposer",
+          "SplineDolly"
+        ]
+      }
+    },
+    "Rotation": {
+      "kind": "header",
+      "default": ""
+    },
+    "RotationControl": {
+      "kind": "enum",
+      "default": "RotationComposer",
+      "options": [
+        "None",
+        "RotationComposer",
+        "HardLookAt",
+        "PanTilt",
+        "SameAsTarget"
+      ]
+    },
+    "LookOffset": {
+      "kind": "vec3",
+      "default": [
+        0,
+        0.5,
+        0
+      ]
+    },
+    "ScreenX": {
+      "kind": "float",
+      "default": 0,
+      "min": -0.5,
+      "max": 0.5,
+      "when": {
+        "RotationControl": [
+          "RotationComposer"
+        ]
+      }
+    },
+    "ScreenY": {
+      "kind": "float",
+      "default": 0,
+      "min": -0.5,
+      "max": 0.5,
+      "when": {
+        "RotationControl": [
+          "RotationComposer"
+        ]
+      }
+    },
+    "DeadZoneX": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "when": {
+        "RotationControl": [
+          "RotationComposer"
+        ]
+      }
+    },
+    "DeadZoneY": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "when": {
+        "RotationControl": [
+          "RotationComposer"
+        ]
+      }
+    },
+    "SoftZoneX": {
+      "kind": "float",
+      "default": 0.8,
+      "min": 0,
+      "max": 2,
+      "when": {
+        "RotationControl": [
+          "RotationComposer"
+        ]
+      }
+    },
+    "SoftZoneY": {
+      "kind": "float",
+      "default": 0.8,
+      "min": 0,
+      "max": 2,
+      "when": {
+        "RotationControl": [
+          "RotationComposer"
+        ]
+      }
+    },
+    "AimDamping": {
+      "kind": "float",
+      "default": 0.3,
+      "min": 0,
+      "max": 10,
+      "when": {
+        "RotationControl": [
+          "RotationComposer",
+          "SameAsTarget"
+        ]
+      }
+    },
+    "Lookahead": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 2,
+      "when": {
+        "RotationControl": [
+          "RotationComposer"
+        ]
+      }
+    },
+    "LookSpeed": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "TiltMin": {
+      "kind": "float",
+      "default": -70,
+      "min": -89,
+      "max": 89
+    },
+    "TiltMax": {
+      "kind": "float",
+      "default": 70,
+      "min": -89,
+      "max": 89
+    },
+    "RecenterWait": {
+      "kind": "float",
+      "default": -1,
+      "min": -1,
+      "max": 60,
+      "when": {
+        "PositionControl": [
+          "OrbitalFollow",
+          "ThirdPersonFollow"
+        ]
+      }
+    },
+    "RecenterTime": {
+      "kind": "float",
+      "default": 2,
+      "min": 0.01,
+      "max": 60,
+      "when": {
+        "PositionControl": [
+          "OrbitalFollow",
+          "ThirdPersonFollow"
+        ]
+      }
+    },
+    "Lens": {
+      "kind": "header",
+      "default": ""
+    },
+    "FieldOfView": {
+      "kind": "float",
+      "default": 60,
+      "min": 1,
+      "max": 179
+    },
+    "Dutch": {
+      "kind": "float",
+      "default": 0,
+      "min": -180,
+      "max": 180
+    },
+    "FollowZoom": {
+      "kind": "bool",
+      "default": false
+    },
+    "ZoomWidth": {
+      "kind": "float",
+      "default": 4,
+      "min": 0.01,
+      "max": 100,
+      "when": {
+        "FollowZoom": [
+          true
+        ]
+      }
+    },
+    "Noise": {
+      "kind": "enum",
+      "default": "None",
+      "options": [
+        "None",
+        "Handheld",
+        "HandheldStrong",
+        "Shake",
+        "Earthquake"
+      ]
+    },
+    "NoiseAmplitude": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "when": {
+        "Noise": [
+          "Handheld",
+          "HandheldStrong",
+          "Shake",
+          "Earthquake"
+        ]
+      }
+    },
+    "NoiseFrequency": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "when": {
+        "Noise": [
+          "Handheld",
+          "HandheldStrong",
+          "Shake",
+          "Earthquake"
+        ]
+      }
+    },
+    "Extensions": {
+      "kind": "header",
+      "default": ""
+    },
+    "AvoidObstacles": {
+      "kind": "bool",
+      "default": false
+    },
+    "ObstacleRadius": {
+      "kind": "float",
+      "default": 0.2,
+      "min": 0.01,
+      "max": 5,
+      "when": {
+        "AvoidObstacles": [
+          true
+        ]
+      }
+    },
+    "ConfineTo": {
+      "kind": "entity",
+      "default": ""
+    },
+    "GroupFraming": {
+      "kind": "enum",
+      "default": "None",
+      "options": [
+        "None",
+        "Dolly",
+        "Zoom"
+      ]
+    },
+    "FramingSize": {
+      "kind": "float",
+      "default": 0.8,
+      "min": 0.05,
+      "max": 2,
+      "when": {
+        "GroupFraming": [
+          "Dolly",
+          "Zoom"
+        ]
+      }
+    },
+    "Blend": {
+      "kind": "header",
+      "default": ""
+    },
+    "BlendStyle": {
+      "kind": "enum",
+      "default": "EaseInOut",
+      "options": [
+        "Cut",
+        "EaseInOut",
+        "EaseIn",
+        "EaseOut",
+        "HardIn",
+        "HardOut",
+        "Linear"
+      ]
+    },
+    "BlendTime": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 30
+    },
+    "BlendFrom": {
+      "kind": "entity",
+      "default": "",
+      "options": [
+        "VirtualCamera"
+      ]
+    },
+    "BlendFromStyle": {
+      "kind": "enum",
+      "default": "Cut",
+      "options": [
+        "Cut",
+        "EaseInOut",
+        "EaseIn",
+        "EaseOut",
+        "HardIn",
+        "HardOut",
+        "Linear"
+      ]
+    },
+    "BlendFromTime": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 30
+    },
+    "HoldTime": {
+      "kind": "float",
+      "default": 2,
+      "min": 0,
+      "max": 600
+    }
+  },
+  "VisualEffect": {
+    "Graph": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "pgvfx"
+      ]
+    },
+    "PlayOnAwake": {
+      "kind": "bool",
+      "default": true
+    },
+    "Values": {
+      "kind": "hidden",
+      "default": {}
+    }
+  },
+  "VolumetricFog": {
+    "Color": {
+      "kind": "color",
+      "default": "#b8c6e0"
+    },
+    "Density": {
+      "kind": "float",
+      "default": 0.02,
+      "min": 0,
+      "max": 1
+    },
+    "Start": {
+      "kind": "float",
+      "default": 2,
+      "min": 0
+    },
+    "CoverSky": {
+      "kind": "bool",
+      "default": true
+    },
+    "Light Rays": {
+      "kind": "header",
+      "default": ""
+    },
+    "LightRays": {
+      "kind": "bool",
+      "default": true
+    },
+    "RaysStrength": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 20,
+      "when": {
+        "LightRays": [
+          true
+        ]
+      }
+    },
+    "Anisotropy": {
+      "kind": "float",
+      "default": 0.6,
+      "min": -0.95,
+      "max": 0.95,
+      "slider": true,
+      "when": {
+        "LightRays": [
+          true
+        ]
+      }
+    },
+    "RaysDistance": {
+      "kind": "float",
+      "default": 60,
+      "min": 1,
+      "max": 1000,
+      "when": {
+        "LightRays": [
+          true
+        ]
+      }
+    },
+    "Ambient": {
+      "kind": "float",
+      "default": 0.35,
+      "min": 0,
+      "max": 1,
+      "when": {
+        "LightRays": [
+          true
+        ]
+      }
+    }
+  },
+  "Water": {
+    "Shallow": {
+      "kind": "color",
+      "default": "#3fc2c9",
+      "tip": "цвет на мелководье"
+    },
+    "Deep": {
+      "kind": "color",
+      "default": "#0a3552",
+      "tip": "цвет в глубине"
+    },
+    "Clarity": {
+      "kind": "float",
+      "default": 3,
+      "min": 0.05,
+      "max": 100,
+      "tip": "на сколько метров видно дно"
+    },
+    "Waves": {
+      "kind": "header",
+      "default": ""
+    },
+    "WaveHeight": {
+      "kind": "float",
+      "default": 0.25,
+      "min": 0,
+      "max": 20
+    },
+    "WaveLength": {
+      "kind": "float",
+      "default": 9,
+      "min": 0.1,
+      "max": 500
+    },
+    "WaveSpeed": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 20
+    },
+    "Ripples": {
+      "kind": "float",
+      "default": 0.35,
+      "min": 0,
+      "max": 3,
+      "tip": "мелкая рябь: только свет, вершины не двигаются"
+    },
+    "RippleSize": {
+      "kind": "float",
+      "default": 1.5,
+      "min": 0.05,
+      "max": 50
+    },
+    "Refraction": {
+      "kind": "float",
+      "default": 0.025,
+      "min": 0,
+      "max": 0.3
+    },
+    "Shore": {
+      "kind": "header",
+      "default": ""
+    },
+    "Foam": {
+      "kind": "color",
+      "default": "#f4fbff"
+    },
+    "FoamWidth": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0,
+      "max": 20,
+      "tip": "пена там, где до дна меньше стольких метров"
+    },
+    "Reflections": {
+      "kind": "header",
+      "default": ""
+    },
+    "Smoothness": {
+      "kind": "float",
+      "default": 0.95,
+      "min": 0,
+      "max": 1,
+      "slider": true,
+      "tip": "насколько вода зеркалит небо и солнце: 1 — зеркало, 0 — матовая"
+    },
+    "Reflect": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "slider": true,
+      "tip": "отражение предметов: берег, деревья, герой; 0 — только небо. Нужны «Отражения» в Post Processing камеры"
+    }
+  }
+}

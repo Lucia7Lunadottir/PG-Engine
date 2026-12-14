@@ -76,7 +76,7 @@ public sealed class TerrainMaterial(GraphicsDevice device)
         }
     }
 
-    // как в editor/pg_editor/data/components.json: слои 5–8 тоже с цветом, пока картинку не выбрали
+    // как в PG.Game/Components/Terrain.cs: слои 5–8 тоже с цветом, пока картинку не выбрали
     private static readonly Vector3[] Usual = [new(.44f, .6f, .31f), new(.54f, .42f, .28f), new(.54f, .54f, .57f), new(.93f, .95f, .97f),
                                                new(.76f, .7f, .5f), new(.29f, .42f, .23f), new(.42f, .36f, .29f), new(.25f, .29f, .35f)];
 

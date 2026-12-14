@@ -55,7 +55,7 @@
 
 | Хочу | Где |
 |---|---|
-| новый компонент игры | `struct` в `PG.Game` (или в своём скрипте) — генератор сделает остальное; описание полей — `editor/pg_editor/data/components.json` для встроенных |
+| новый компонент игры | `struct` в `PG.Game` (или в своём скрипте) — генератор сделает остальное; описание полей — атрибуты на struct с `[AddComponentMenu]` (или `PG.Game/Components/<Имя>.cs`, если движок читает компонент по именам) |
 | как компонент выглядит | класс `IComponentView` в `PG.Rendering/Views` + строка в `PG.EditorHost/Scene/SceneDrawing.cs` |
 | новый узел «Логики» | метод с `[LogicNode]` в `engine/src/PG.Game/Logic/Nodes/` (страница «Логика»: «Свой узел для всех проектов») |
 | новое поле в «Свойствах» | вид поля — `editor/pg_editor/widgets/fields.py` (`EDITORS`), чтение в движке — `ComponentReader` |

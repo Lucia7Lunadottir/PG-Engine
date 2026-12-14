@@ -3,10 +3,13 @@ using System.Numerics;
 namespace PG;
 
 /// <summary>Где стоит объект, как повёрнут и какого размера (относительно родителя).</summary>
+[AddComponentMenu]
 public struct Transform : IComponent
 {
     public Vector3 Position;
+    [Kind("vec3")]
     public Quaternion Rotation;
+    [Default(1f, 1f, 1f)]
     public Vector3 Scale;
 
     /// <summary>Куда объект смотрит.</summary>

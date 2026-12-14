@@ -3,9 +3,22 @@ using PG.Core;
 namespace PG;
 
 /// <summary>Рывок вперёд. Действие управления — Dash. Перенесено из World without Time, DashController.cs.</summary>
+[AddComponentMenu]
 public struct DashController : IHeroPart
 {
-    public float DashSpeed, DashDuration, DashCooldown;
+    [Default(7.5f)]
+    [Min(0f)]
+    public float DashSpeed;
+
+    [Default(0.75f)]
+    [Min(0f)]
+    [Max(5f)]
+    public float DashDuration;
+
+    [Default(0.1f)]
+    [Min(0f)]
+    [Max(60f)]
+    public float DashCooldown;
 
     public bool IsDashing { get; private set; }
 

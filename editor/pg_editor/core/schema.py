@@ -1,7 +1,8 @@
 """Описание данных: какие бывают компоненты, элементы UI и узлы графов.
 
-Всё читается из data/*.json. Новый компонент или узел = новая запись в JSON,
-код редактора менять не нужно. Позже эти файлы сможет создавать C#-движок.
+Встроенные компоненты описаны на C# — struct с [AddComponentMenu] в движке (её решение 14.12); сборка движка
+пишет их поля в data/components.generated.json, этот файл руками не правят. Узлы «Логики» — тоже на C#
+(core/builtin_nodes.py). Остальное (узлы шейдеров и VFX, настройки проекта) пока в data/*.json.
 """
 from copy import deepcopy
 from dataclasses import dataclass
@@ -18,9 +19,10 @@ ROOT = Path(__file__).resolve().parents[1]
 @dataclass(frozen=True)
 class Field:
     """
-    Одно поле в «Свойствах»: из строки data/components.json вида
-        "Range": {"kind": "float", "default": 10, "min": 0}
-    получается Field(name="Range", kind="float", default=10, min=0).
+    Одно поле в «Свойствах». Из поля struct движка
+        [Default(10f)] [Min(0f)] public float Range;
+    сборка пишет в data/components.generated.json строку "Range": {"kind": "float", "default": 10, "min": 0},
+    а отсюда получается Field(name="Range", kind="float", default=10, min=0).
 
     @dataclass — Python сам пишет конструктор по списку полей (как record в C#),
     frozen=True — поля после создания не меняются (как init-only свойства).
@@ -103,7 +105,8 @@ MODEL = _fields(_load("model.json"))
 SETTINGS = {page: _fields(raw) for page, raw in _load("settings.json").items()}      # настройки проекта: страница -> поля
 COMPONENT_PRESETS = _load("component_presets.json")      # готовые наборы значений: кнопки в «Свойствах»
 COMPONENT_NEEDS = _load("component_needs.json")          # что добавляется вместе с компонентом
-COMPONENTS = {name: _fields(raw) for name, raw in _load("components.json").items()}
+# встроенные компоненты: struct с [AddComponentMenu] в engine/src (PG.Game/Components — те, что движок читает по именам)
+COMPONENTS = {name: _fields(raw) for name, raw in _load("components.generated.json").items()}
 # «Логика» (Blueprint): узлы-конструкции и ещё не перенесённые — logic_nodes.json (с шаблонами кода, core/logic_code.py);
 # перенесённые на C# — методы с [LogicNode] в движке, описание пишет сборка движка (core/builtin_nodes.py)
 LOGIC_SPECS = {**_load("logic_nodes.json"), **builtin_nodes.load()}
@@ -187,7 +190,7 @@ CALLS = dict(BUILT_IN_CALLS)
 _STATE = "state:"
 _DATA = "data:"
 _CALLS = "calls:"
-_BUILT_IN = frozenset(COMPONENTS)
+_BUILT_IN = set(COMPONENTS)                 # имена встроенных; меняется только в reload_builtin
 
 
 def is_project_component(name):
@@ -217,6 +220,22 @@ def set_project_components(raw):
     project_nodes.use(raw)
     from . import logic_types                       # public struct и enum проекта — в списках типов «Логики»
     logic_types.use_code(raw)
+
+
+def reload_builtin():
+    """
+    Движок пересобран (app/engine_watch.py): перечитать описания, которые пишет сборка, — встроенные компоненты
+    и узлы «Логики». Так новое поле struct видно в «Свойствах» без перезапуска редактора. Компоненты проекта остаются.
+    """
+    project = {name: fields for name, fields in COMPONENTS.items() if name not in _BUILT_IN}
+    builtin = {name: _fields(raw) for name, raw in _load("components.generated.json").items()}
+    COMPONENTS.clear()
+    COMPONENTS.update(builtin)
+    COMPONENTS.update({name: fields for name, fields in project.items() if name not in builtin})
+    _BUILT_IN.clear()
+    _BUILT_IN.update(builtin)
+    LOGIC_SPECS.update(builtin_nodes.load())
+    GRAPHS["logic"].update(_node_types(LOGIC_SPECS))
 
 
 def forget_project_components(names):

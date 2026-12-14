@@ -56,6 +56,13 @@ switch (args)
         foreach (var problem in nodeProblems)
             Console.Error.WriteLine($"[LogicNode] {problem}");
         return nodeProblems.Count == 0 ? 0 : 1;
+    case ["--components", var path]:
+        // встроенные компоненты (struct с [AddComponentMenu]) → поля «Свойств» для редактора; зовёт engine/build.sh
+        var fieldProblems = new List<string>();
+        File.WriteAllText(path, PG.EditorHost.BuiltinComponents.Describe(fieldProblems) + "\n");
+        foreach (var problem in fieldProblems)
+            Console.Error.WriteLine($"[AddComponentMenu] {problem}");
+        return fieldProblems.Count == 0 ? 0 : 1;
     case ["--describe", var path]:
         answers.WriteLine(Describer.Describe(LoadGame(path, Scripts())));
         return 0;

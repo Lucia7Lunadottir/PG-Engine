@@ -70,20 +70,39 @@ public struct UiButton : IComponent
 }
 
 /// <summary>Ряд вкладок: его кнопки переключаются бамперами (LB/RB, L1/R1, на клавиатуре Q/E). Текущая — последняя нажатая.</summary>
+[AddComponentMenu]
 public struct TabBar : IComponent
 {
     internal static TabBar Read(ComponentReader _) => new();
 }
 
 /// <summary>Ползунок. Fill — что растягивается, Handle — что ездит.</summary>
+[AddComponentMenu]
 public struct Slider : IComponent
 {
-    public float Value, Min, Max;
+    [Default(0.5f)]
+    [Min(-100000f)]
+    [Max(100000f)]
+    public float Value;
+
+    [Min(-100000f)]
+    [Max(100000f)]
+    public float Min;
+
+    [Default(1f)]
+    [Min(-100000f)]
+    [Max(100000f)]
+    public float Max;
 
     /// <summary>Только целые.</summary>
     public bool Whole;
+    [Default(true)]
     public bool Interactable;
-    public ObjectLink Fill, Handle;
+    [OnlyWith("RectTransform")]
+    public ObjectLink Fill;
+
+    [OnlyWith("RectTransform")]
+    public ObjectLink Handle;
     public GameEvent OnChange;
 
     internal string FillId, HandleId;
@@ -106,9 +125,15 @@ public struct Slider : IComponent
 }
 
 /// <summary>Галочка. Mark — что видно, когда включена.</summary>
+[AddComponentMenu]
 public struct Toggle : IComponent
 {
-    public bool IsOn, Interactable;
+    [Default(true)]
+    public bool IsOn;
+
+    [Default(true)]
+    public bool Interactable;
+    [OnlyWith("RectTransform")]
     public ObjectLink Mark;
     public GameEvent OnChange;
 
@@ -125,11 +150,20 @@ public struct Toggle : IComponent
 }
 
 /// <summary>Поле ввода. Буквы — компонент Text на том же объекте.</summary>
+[AddComponentMenu]
 public struct InputField : IComponent
 {
-    public string Value, Placeholder;
+    [TextArea]
+    public string Value;
+
+    public string Placeholder;
+    [Min(0f)]
+    [Max(10000f)]
     public int MaxLength;
-    public bool Password, Interactable;
+    public bool Password;
+
+    [Default(true)]
+    public bool Interactable;
     public GameEvent OnChange;
 
     internal static InputField Read(ComponentReader c) => new()
@@ -144,10 +178,14 @@ public struct InputField : IComponent
 }
 
 /// <summary>Список: щелчок слева и справа листает. Options — по одному в строке или через запятую.</summary>
+[AddComponentMenu]
 public struct Dropdown : IComponent
 {
     public string Options;
+    [Min(0f)]
+    [Max(1000f)]
     public int Value;
+    [Default(true)]
     public bool Interactable;
     public GameEvent OnChange;
 
@@ -163,6 +201,7 @@ public struct Dropdown : IComponent
 }
 
 /// <summary>Прокрутка: дети ездят колесом и полоской, за краем не видны.</summary>
+[AddComponentMenu]
 public record struct ScrollRect : IComponent
 {
     internal static ScrollRect Read(ComponentReader c) => default;

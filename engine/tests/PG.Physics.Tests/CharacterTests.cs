@@ -411,7 +411,7 @@ public sealed class CharacterTests
     {
         var folder = AppContext.BaseDirectory;
         while (!Directory.Exists(Path.Combine(folder, "editor"))) folder = Path.GetDirectoryName(folder)!;
-        var fields = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "editor/pg_editor/data/components.json"))).RootElement.GetProperty(name);
+        var fields = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "editor/pg_editor/data/components.generated.json"))).RootElement.GetProperty(name);
         var values = fields.EnumerateObject().Where(f => f.Value.GetProperty("kind").GetString() != "header").ToDictionary(f => f.Name, f => f.Value.GetProperty("default"));
         Assert.All(values.Keys, key => Assert.Contains(parts, p => p.GetType().GetField(key) is not null));
         foreach (var part in parts)

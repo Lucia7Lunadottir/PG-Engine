@@ -3,26 +3,31 @@ using PG.Core;
 namespace PG;
 
 /// <summary>Надпись (Text на том же объекте) берёт слова из таблицы переводов.</summary>
+[AddComponentMenu]
 public record struct LocalizeText : IComponent
 {
+    [Kind("text_key")]
     public string Key;
 
     internal static LocalizeText Read(ComponentReader c) => new() { Key = c.Text("Key", "") };
 }
 
 /// <summary>Картинка (Image) своя на каждом языке: рядом с «Logo.png» лежит «Logo.Russian.png».</summary>
+[AddComponentMenu]
 public record struct LocalizeImage : IComponent
 {
     internal static LocalizeImage Read(ComponentReader c) => default;
 }
 
 /// <summary>Список (Dropdown) сам показывает языки игры и переключает их.</summary>
+[AddComponentMenu]
 public record struct LanguageList : IComponent
 {
     internal static LanguageList Read(ComponentReader c) => default;
 }
 
 /// <summary>Объект есть только на этих языках: через запятую, как в заголовке таблицы.</summary>
+[AddComponentMenu]
 public record struct LanguageOnly : IComponent
 {
     public string Languages;

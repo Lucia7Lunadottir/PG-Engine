@@ -4,7 +4,7 @@
     set_value(value)   — показать значение из документа (сигнал при этом НЕ отправляется);
     edited(value)      — сигнал: человек поменял значение; «Свойства» запишут его через doc.patch.
 
-Как поле попадает в «Свойства»: data/components.json → schema.Field → EDITORS[field.kind](field) → строка формы.
+Как поле попадает в «Свойства»: struct движка с [AddComponentMenu] → data/components.generated.json (пишет сборка) → schema.Field → EDITORS[field.kind](field) → строка формы.
 """
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QWidget

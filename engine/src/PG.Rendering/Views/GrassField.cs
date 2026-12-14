@@ -27,7 +27,7 @@ public static class PgGrassKeys
     public static readonly ObjectParameterKey<Buffer> Orders = ParameterKeys.NewObject<Buffer>();
 }
 
-/// <summary>Какая трава. Значения по умолчанию — те же, что в editor/pg_editor/data/components.json.</summary>
+/// <summary>Какая трава. Значения по умолчанию — те же, что у компонента Grass в PG.Game/Components/Grass.cs.</summary>
 public sealed record GrassLook(int Layer, float Density, float Height, float Width, float Distance, float Wind, Color3 Bottom, Color3 Top)
 {
     public static GrassLook Read(ComponentReader c) => new(

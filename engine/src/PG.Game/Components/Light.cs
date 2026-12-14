@@ -1,0 +1,60 @@
+using System.Numerics;
+
+namespace PG.Components;
+
+/// <summary>
+/// Компонент Light в «Свойствах»: поля, их значения по умолчанию и когда они видны.
+/// Движок читает этот компонент из сцены по именам полей (своей struct с [AddComponentMenu] у него пока нет).
+/// </summary>
+[AddComponentMenu]
+public struct Light
+{
+    [Choice("Directional", "Point", "Spot")]
+    public string Type;
+
+    [Choice("Color", "Temperature")]
+    public string Appearance;
+
+    [Default(6570f)]
+    [Range(1000f, 20000f)]
+    [ShowIf("Appearance", "Temperature")]
+    [ColorStrip("kelvin")]
+    public float Temperature;
+
+    [Default("#fff2cc")]
+    public Color Color;
+
+    [Default(1f)]
+    [Min(0f)]
+    public float Intensity;
+
+    [Choice("Engine", "Lux", "Lumen", "Candela", "EV100")]
+    public string Units;
+
+    [Default(1f)]
+    [Min(0f)]
+    [Max(16f)]
+    [Tooltip("Сколько этого света отражается от стен (отражённый свет); 0 — только прямой")]
+    public float IndirectMultiplier;
+
+    [Default(12f)]
+    [Min(0.1f)]
+    [ShowIf("Type", "Point", "Spot")]
+    public float Range;
+
+    [Default(45f)]
+    [Min(1f)]
+    [Max(170f)]
+    [ShowIf("Type", "Spot")]
+    public float Angle;
+
+    [Default(0.3f)]
+    [Min(0f)]
+    [Max(1f)]
+    [ShowIf("Type", "Spot")]
+    public float Softness;
+
+    [Header("Shadows")]
+    [Default(true)]
+    public bool CastShadows;
+}

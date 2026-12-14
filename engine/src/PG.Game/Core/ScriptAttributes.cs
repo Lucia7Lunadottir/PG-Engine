@@ -13,6 +13,9 @@ public sealed class RangeAttribute(float min, float max) : Attribute
 public sealed class HeaderAttribute(string text) : Attribute
 {
     public string Text => text;
+
+    /// <summary>Показывать заголовок, только пока это поле пустое: <c>[Header("Clips", ShowIfEmpty = "Controller")]</c>.</summary>
+    public string ShowIfEmpty { get; init; } = "";
 }
 
 /// <summary>Подсказка, когда навели мышь на поле.</summary>
@@ -56,13 +59,29 @@ public sealed class LogicNodeAttribute(string category = "", string tip = "") : 
 }
 
 /// <summary>
-/// Значение поля узла «Логики», которое в C# нельзя написать значением параметра по умолчанию (цвет):
-/// <c>[LogicNode] public static void Paint(ObjectLink target, [Default("#ff8800")] Color color)</c>.
+/// Значение по умолчанию, которое в C# нельзя написать значением параметра (цвет), или значение поля встроенного
+/// компонента в «Свойствах»:
+/// <c>[LogicNode] public static void Paint(ObjectLink target, [Default("#ff8800")] Color color)</c>,
+/// <c>[Default(1f)] public float Volume;</c>, <c>[Default(0, 1, 0)] public Vector3 Up;</c>.
 /// </summary>
-[AttributeUsage(AttributeTargets.Parameter)]
-public sealed class DefaultAttribute(string value) : Attribute
+[AttributeUsage(AttributeTargets.Parameter | AttributeTargets.Field)]
+public sealed class DefaultAttribute : Attribute
 {
-    public string Value => value;
+    public DefaultAttribute(string value) => Value = value;
+
+    public DefaultAttribute(float value) => Value = value;
+
+    public DefaultAttribute(int value) => Value = value;
+
+    public DefaultAttribute(bool value) => Value = value;
+
+    /// <summary>Vector2: два числа.</summary>
+    public DefaultAttribute(float x, float y) => Value = new[] { x, y };
+
+    /// <summary>Vector3: три числа.</summary>
+    public DefaultAttribute(float x, float y, float z) => Value = new[] { x, y, z };
+
+    public object Value { get; }
 }
 
 /// <summary>
@@ -70,7 +89,7 @@ public sealed class DefaultAttribute(string value) : Attribute
 /// <c>[LogicNode] public static bool Compare(float a, [Choice("&gt;", "&lt;")] string op, float b)</c>.
 /// В редакторе это выпадающее поле узла.
 /// </summary>
-[AttributeUsage(AttributeTargets.Parameter)]
+[AttributeUsage(AttributeTargets.Parameter | AttributeTargets.Field)]
 public sealed class ChoiceAttribute(params string[] options) : Attribute
 {
     public string[] Options => options;

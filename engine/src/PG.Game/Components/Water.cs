@@ -1,0 +1,78 @@
+using System.Numerics;
+
+namespace PG.Components;
+
+/// <summary>
+/// Компонент Water в «Свойствах»: поля, их значения по умолчанию и когда они видны.
+/// Движок читает этот компонент из сцены по именам полей (своей struct с [AddComponentMenu] у него пока нет).
+/// </summary>
+[AddComponentMenu]
+public struct Water
+{
+    [Default("#3fc2c9")]
+    [Tooltip("цвет на мелководье")]
+    public Color Shallow;
+
+    [Default("#0a3552")]
+    [Tooltip("цвет в глубине")]
+    public Color Deep;
+
+    [Default(3f)]
+    [Min(0.05f)]
+    [Max(100f)]
+    [Tooltip("на сколько метров видно дно")]
+    public float Clarity;
+
+    [Header("Waves")]
+    [Default(0.25f)]
+    [Min(0f)]
+    [Max(20f)]
+    public float WaveHeight;
+
+    [Default(9f)]
+    [Min(0.1f)]
+    [Max(500f)]
+    public float WaveLength;
+
+    [Default(1f)]
+    [Min(0f)]
+    [Max(20f)]
+    public float WaveSpeed;
+
+    [Default(0.35f)]
+    [Min(0f)]
+    [Max(3f)]
+    [Tooltip("мелкая рябь: только свет, вершины не двигаются")]
+    public float Ripples;
+
+    [Default(1.5f)]
+    [Min(0.05f)]
+    [Max(50f)]
+    public float RippleSize;
+
+    [Default(0.025f)]
+    [Min(0f)]
+    [Max(0.3f)]
+    public float Refraction;
+
+    [Header("Shore")]
+    [Default("#f4fbff")]
+    public Color Foam;
+
+    [Default(0.5f)]
+    [Min(0f)]
+    [Max(20f)]
+    [Tooltip("пена там, где до дна меньше стольких метров")]
+    public float FoamWidth;
+
+    [Header("Reflections")]
+    [Default(0.95f)]
+    [Range(0f, 1f)]
+    [Tooltip("насколько вода зеркалит небо и солнце: 1 — зеркало, 0 — матовая")]
+    public float Smoothness;
+
+    [Default(1f)]
+    [Range(0f, 1f)]
+    [Tooltip("отражение предметов: берег, деревья, герой; 0 — только небо. Нужны «Отражения» в Post Processing камеры")]
+    public float Reflect;
+}

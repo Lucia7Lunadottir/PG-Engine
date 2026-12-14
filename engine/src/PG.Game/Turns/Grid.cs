@@ -13,16 +13,38 @@ public enum GridShape { Square, Hex }
 /// X идёт вдоль мировой X, Y — вдоль Z. Hex — шестиугольники «остриём вверх», нечётные ряды сдвинуты на полклетки.
 /// Кто занимает клетку — объекты с TurnUnit и GridBlocker. Всё остальное — <see cref="Grid"/>.
 /// </summary>
+[AddComponentMenu]
 public struct GridMap : IComponent
 {
+    [Default(1f)]
+    [Min(0.01f)]
+    [Max(1000f)]
     public float CellSize;
-    public int Width, Height;
+    [Default(10)]
+    [Min(1f)]
+    [Max(10000f)]
+    public int Width;
+
+    [Default(10)]
+    [Min(1f)]
+    [Max(10000f)]
+    public int Height;
     public GridShape Shape;
     /// <summary>У квадратов: ходить и наискосок.</summary>
+    [ShowIf("Shape", "Square")]
+    [Tooltip("ходить и наискосок")]
     public bool Diagonal;
     /// <summary>Чем подсвечивать клетки (Grid.Show): плоская модель .glb размером в клетку; пусто — встроенный квадрат.</summary>
-    public string Marker, MarkerMaterial;
+    [Asset("glb", "gltf")]
+    [Tooltip("чем подсвечивать клетки (Grid.Show): плоская модель размером в клетку")]
+    public string Marker;
+
+    [Asset("pgmat")]
+    [Tooltip("цвет подсветки клеток; без Marker — встроенный квадрат")]
+    public string MarkerMaterial;
     /// <summary>Чем накрывать клетки в тумане войны (Grid.ShowFog): тёмный полупрозрачный материал.</summary>
+    [Asset("pgmat")]
+    [Tooltip("чем накрыт туман войны (Grid.ShowFog): тёмный полупрозрачный материал")]
     public string FogMaterial;
 
     internal static GridMap Read(ComponentReader c) => new()
@@ -40,8 +62,10 @@ public struct GridMap : IComponent
 
 /// <summary>Клетку не пройти: стена, камень, дерево. Объект занимает клетку, в которой стоит. SeeThrough — сквозь неё
 /// видно и можно стрелять (низкий забор, вода); без него она закрывает линию видимости (Grid.CanSee).</summary>
+[AddComponentMenu]
 public struct GridBlocker : IComponent
 {
+    [Tooltip("сквозь неё видно и можно стрелять (низкий забор, вода); без галочки она закрывает линию видимости")]
     public bool SeeThrough;
 
     internal static GridBlocker Read(ComponentReader c) => new() { SeeThrough = c.Bool("SeeThrough", false) };

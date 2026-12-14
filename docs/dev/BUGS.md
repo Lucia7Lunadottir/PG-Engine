@@ -29,7 +29,7 @@
 - **Знаешь надпись на экране** — найди её в `editor/pg_editor/locales/ru.json`, возьми ключ (`panel.texts`)
   и поищи ключ в коде: `grep -rn "panel.texts" editor/pg_editor`.
 - **Баг у компонента** — имя компонента (`Water`) ведёт к виду `engine/src/PG.Rendering/Views/WaterView.cs`
-  (`grep -rn '"Water"' engine/src`), поля — в `editor/pg_editor/data/components.json`.
+  (`grep -rn '"Water"' engine/src`), поля — в `engine/src/PG.Game/Components/Water.cs`.
 - **Раньше работало** — `git log --oneline -- путь/к/файлу` покажет, что менялось; `git log -S "слово"` —
   коммит, где слово появилось или исчезло. `git bisect` найдёт сам коммит, после которого сломалось.
 - Карта частей — «Из чего состоит движок» (`dev/PARTS.md`), путь кадра — «Кадр изнутри» и раздел 1 «Графики».

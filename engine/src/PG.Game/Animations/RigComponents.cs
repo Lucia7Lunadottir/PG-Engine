@@ -43,21 +43,37 @@ public struct TwoBoneIK : IComponent
 }
 
 /// <summary>Длинная цепочка костей тянется к объекту: шея, хвост, щупальце.</summary>
+[AddComponentMenu]
 public struct ChainIK : IComponent
 {
-    public string Root, Tip;
+    [Kind("bone")]
+    public string Root;
+
+    [Kind("bone")]
+    public string Tip;
     public ObjectLink Target;
+    [Default(1f)]
+    [Min(0f)]
+    [Max(1f)]
     public float Weight;
 }
 
 /// <summary>Кости поворачиваются к объекту: голова и шея следят за героем. Костей несколько — поворот делится между ними.</summary>
+[AddComponentMenu]
 public struct AimIK : IComponent
 {
+    [Kind("bones")]
     public string Bones;
     public ObjectLink Target;
+    [Default(1f)]
+    [Min(0f)]
+    [Max(1f)]
     public float Weight;
 
     /// <summary>Дальше этого угла не поворачивается, в градусах.</summary>
+    [Default(70f)]
+    [Min(0f)]
+    [Max(180f)]
     public float Limit;
 }
 

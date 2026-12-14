@@ -79,11 +79,21 @@ Command("arrange.to_zero", _to_zero, SCENE, "Ctrl+0"),
 
 ## Урок 3. Настройка компонента
 
-Файл `editor/pg_editor/data/components.json`. Поле само появится в «Свойствах»:
+Компоненты движка описаны на C#: struct с `[AddComponentMenu]`, поле само появится в «Свойствах»
+после сборки движка. Если у компонента своя struct в движке — атрибуты прямо на ней; если движок читает его
+по именам полей — описание в `engine/src/PG.Game/Components/<Имя>.cs`:
 
-```json
-"Candle": {"Power": {"kind": "float", "default": 1, "min": 0, "max": 10}}
+```csharp
+[AddComponentMenu]
+public struct Candle
+{
+    [Default(1f)]
+    [Range(0f, 10f)]
+    public float Power;
+}
 ```
+
+Все атрибуты с примерами — `engine/src/PG.Game/Core/InspectorAttributes.cs`.
 
 Свои компоненты игры сюда писать не надо: они берутся из твоего C#-кода.
 

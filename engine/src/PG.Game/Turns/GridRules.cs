@@ -7,8 +7,13 @@ namespace PG;
 /// Клетка дороже обычной: болото, снег, лес (её 11.12, пошаговка дальше). Шаг В эту клетку стоит Cost шагов;
 /// путь обходит её, если в обход дешевле. Объект занимает клетку, в которой стоит.
 /// </summary>
+[AddComponentMenu]
 public struct GridCost : IComponent
 {
+    [Default(2f)]
+    [Min(0.01f)]
+    [Max(1000f)]
+    [Tooltip("сколько шагов стоит войти в эту клетку: болото, снег; путь обходит её, если в обход дешевле")]
     public float Cost;
 
     internal static GridCost Read(ComponentReader c) => new() { Cost = Math.Max(.01f, c.Float("Cost", 2)) };

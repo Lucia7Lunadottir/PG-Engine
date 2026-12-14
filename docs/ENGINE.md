@@ -67,11 +67,23 @@
 
 Обычный компонент игры пишут скриптом. Но если нужно, чтобы он был **виден в редакторе без «Играть»**, его добавляют в движок. Сделаем маяк — светящийся объект.
 
-**Шаг 1.** Поля для «Свойств». В `editor/pg_editor/data/components.json` после первой скобки:
+**Шаг 1.** Поля для «Свойств». Новый файл `engine/src/PG.Game/Components/Beacon.cs`:
 
-```json
-"Beacon": {"Power": {"kind": "float", "default": 20, "min": 0, "max": 200}},
+```csharp
+namespace PG.Components;
+
+/// <summary>Маяк: светящийся объект.</summary>
+[AddComponentMenu]
+public struct Beacon
+{
+    [Default(20f)]
+    [Min(0f)]
+    [Max(200f)]
+    public float Power;
+}
 ```
+
+Сборка движка сама расскажет редактору про это поле (`components.generated.json`, руками его не правят).
 
 **Шаг 2.** Новый файл `engine/src/PG.Rendering/Views/BeaconView.cs`:
 
@@ -84,14 +96,14 @@ namespace PG.Rendering.Views;
 
 public sealed class BeaconView : IComponentView
 {
-    public string Component => "Beacon";            // имя из components.json
+    public string Component => "Beacon";            // имя struct из Components/Beacon.cs
 
     public void Show(Entity entity, ComponentReader values)
     {
         entity.Add(new LightComponent
         {
             Type = new LightPoint { Radius = 10 },
-            Intensity = values.Float("Power", 20),  // поле из components.json
+            Intensity = values.Float("Power", 20),  // поле Power, 20 — как в [Default]
         });
     }
 }

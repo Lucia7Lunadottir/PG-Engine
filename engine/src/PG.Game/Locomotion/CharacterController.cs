@@ -9,15 +9,24 @@ namespace PG;
 /// а в конце кадра он сдвигается один раз. Капсула приподнята на высоту ступеньки, поэтому о ступеньки не спотыкается,
 /// а землю под ногами ищет шар, опущенный от головы.
 /// </summary>
+[AddComponentMenu]
 public struct CharacterController : IHeroPart
 {
     /// <summary>На какую кручу ещё взойдёт, в градусах.</summary>
+    [Default(50f)]
+    [Min(0f)]
+    [Max(89f)]
     public float SlopeLimit;
 
     /// <summary>На какую ступеньку взойдёт, в метрах.</summary>
+    [Default(0.35f)]
+    [Min(0f)]
+    [Max(5f)]
     public float StepOffset;
 
     /// <summary>С какой силой толкает предметы.</summary>
+    [Default(300f)]
+    [Min(0f)]
     public float PushForce;
 
     /// <summary>Стоит на земле.</summary>

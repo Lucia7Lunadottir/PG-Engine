@@ -36,20 +36,29 @@ public record struct RectTransform : IComponent
 }
 
 /// <summary>Холст: экран, на котором лежат элементы. Reference — под какой экран он нарисован; на других всё растёт или уменьшается.</summary>
+[AddComponentMenu]
 public record struct Canvas : IComponent
 {
+    [Default(1920f, 1080f)]
     public Vector2 Reference;
 
     /// <summary>0 — подгонять по ширине экрана, 1 — по высоте.</summary>
+    [Default(0.5f)]
+    [Min(0f)]
+    [Max(1f)]
     public float Match;
 
     /// <summary>Кто выше, тот поверх.</summary>
+    [Min(-1000f)]
+    [Max(1000f)]
     public int Order;
 
     /// <summary>«Назад» (B, ○, Esc) на этом холсте: закрыть меню, вернуться на прошлый экран.</summary>
+    [Tooltip("«Назад» (B, ○, Esc) на этом холсте: закрыть меню, вернуться на прошлый экран")]
     public GameEvent OnBack;
 
     /// <summary>Какая кнопка выбрана первой, когда меню открыли геймпадом или стрелками; пусто — верхняя.</summary>
+    [Tooltip("какая кнопка выбрана первой у геймпада и стрелок; пусто — верхняя")]
     public ObjectLink FirstSelected;
 
     internal static Canvas Read(ComponentReader c) => new()
@@ -70,14 +79,20 @@ public record struct Canvas : IComponent
 }
 
 /// <summary>Прозрачность и доступность всех детей разом.</summary>
+[AddComponentMenu]
 public record struct CanvasGroup : IComponent
 {
+    [Default(1f)]
+    [Min(0f)]
+    [Max(1f)]
     public float Alpha;
 
     /// <summary>Кнопки внутри нажимаются.</summary>
+    [Default(true)]
     public bool Interactable;
 
     /// <summary>Мышь не проходит насквозь.</summary>
+    [Default(true)]
     public bool BlocksClicks;
 
     internal static CanvasGroup Read(ComponentReader c) => new() { Alpha = c.Float("Alpha", 1), Interactable = c.Bool("Interactable", true), BlocksClicks = c.Bool("BlocksClicks", true) };

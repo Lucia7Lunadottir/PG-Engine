@@ -91,24 +91,51 @@ public static class Trees
 }
 
 /// <summary>Оставляет следы на мягкой земле: снегу, песке. Какие слои мягкие, выбирают у Terrain.</summary>
+[AddComponentMenu]
 public struct GroundTracks : IComponent
 {
     /// <summary>Размер одного следа, метров.</summary>
+    [Default(0.12f)]
+    [Min(0.02f)]
+    [Max(5f)]
     public float Radius;
 
     /// <summary>Насколько глубокий, от 0 до 1.</summary>
+    [Default(1f)]
+    [Min(0f)]
+    [Max(1f)]
     public float Depth;
 
     /// <summary>Сколько ног: 0 — сплошной след, как у шара или саней.</summary>
+    [Default(4)]
+    [Min(0f)]
+    [Max(4f)]
     public int Legs;
 
     /// <summary>Длина шага.</summary>
+    [Default(0.6f)]
+    [Min(0.05f)]
+    [Max(10f)]
+    [ShowIf("Legs", 1, 2, 3, 4)]
     public float Step;
 
     /// <summary>Расстояние между левым и правым следом, между передними и задними.</summary>
-    public float Width, Length;
+    [Default(0.3f)]
+    [Min(0f)]
+    [Max(10f)]
+    [ShowIf("Legs", 1, 2, 3, 4)]
+    public float Width;
+
+    [Default(0.7f)]
+    [Min(0f)]
+    [Max(10f)]
+    [ShowIf("Legs", 3, 4)]
+    public float Length;
 
     /// <summary>Выше этого над землёй следов нет.</summary>
+    [Default(0.4f)]
+    [Min(0.01f)]
+    [Max(10f)]
     public float Reach;
 
     internal Vector3 Last;

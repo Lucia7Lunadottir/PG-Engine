@@ -1,4 +1,4 @@
-"""Кнопки компонентов (вид поля «button» в components.json): «Запечь навигацию» у NavMesh, «Запечь свет» у LightProbes."""
+"""Кнопки компонентов ([InspectorButton] у поля struct компонента): «Запечь навигацию» у NavMesh, «Запечь свет» у LightProbes."""
 from PyQt6.QtWidgets import QPushButton
 
 from pg_editor.core import presets

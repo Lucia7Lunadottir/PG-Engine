@@ -8,22 +8,78 @@ namespace PG;
 /// вправо. Пока парит, герой поворачивается за камерой; Tilt — наклон в повороте для анимации (−1 влево … 1 вправо).
 /// Чего пока нет из WWT: запаса сил (стамины) и зон, где летать нельзя.
 /// </summary>
+[AddComponentMenu]
 public struct FlyController : IHeroPart
 {
     /// <summary>Скорость парения вперёд, м/с.</summary>
+    [Header("Glide")]
+    [Default(15f)]
+    [Min(0f)]
+    [Tooltip("скорость парения вперёд, м/с")]
     public float GlideSpeed;
 
     /// <summary>Градусов в секунду, если Move отклонён до конца; и как быстро догоняет камеру.</summary>
-    public float YawTurnSpeed, CameraFollowSpeed;
+    [Default(90f)]
+    [Min(0f)]
+    [Tooltip("градусов в секунду при полном Move влево-вправо")]
+    public float YawTurnSpeed;
+
+    [Default(5f)]
+    [Min(0f)]
+    public float CameraFollowSpeed;
 
     /// <summary>Тяжесть во время парения (медленно опускается) и как гаснет скорость, когда парить перестала.</summary>
-    public float FlyingGravity, GlideHorizontalDrag;
+    [Default(-4f)]
+    [Max(0f)]
+    [Tooltip("тяжесть во время парения: медленно опускается")]
+    public float FlyingGravity;
+
+    [Default(0.3f)]
+    [Min(0f)]
+    public float GlideHorizontalDrag;
 
     /// <summary>Взлёт: сила, доля при коротком нажатии, за сколько секунд набирается полная; скорость вперёд при взлёте.</summary>
-    public float FlyUpForce, MinFlyFactor, FullPowerHoldTime, FlyUpForwardMultiplier, FlyUpForwardAcceleration;
+    [Header("Fly Up")]
+    [Default(20f)]
+    [Min(0f)]
+    public float FlyUpForce;
+
+    [Default(0.1f)]
+    [Min(0f)]
+    [Max(1f)]
+    [Tooltip("доля силы при коротком нажатии")]
+    public float MinFlyFactor;
+
+    [Default(0.5f)]
+    [Min(0.01f)]
+    [Max(5f)]
+    public float FullPowerHoldTime;
+
+    [Default(1.2f)]
+    [Min(0f)]
+    public float FlyUpForwardMultiplier;
+
+    [Default(15f)]
+    [Min(0f)]
+    public float FlyUpForwardAcceleration;
 
     /// <summary>Пике: ускорение вниз (с минусом), предел скорости вниз, разгон вперёд в секунду и его предел сверх GlideSpeed.</summary>
-    public float DiveAcceleration, MaxDiveSpeed, BoostPerSecond, MaxFallBoost;
+    [Header("Dive")]
+    [Default(-20f)]
+    [Max(0f)]
+    public float DiveAcceleration;
+
+    [Default(35f)]
+    [Min(0f)]
+    public float MaxDiveSpeed;
+
+    [Default(15f)]
+    [Min(0f)]
+    public float BoostPerSecond;
+
+    [Default(40f)]
+    [Min(0f)]
+    public float MaxFallBoost;
 
     public bool IsGliding { get; private set; }
     public bool IsFlyingUp { get; private set; }

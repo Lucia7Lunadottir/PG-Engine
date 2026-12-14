@@ -8,6 +8,7 @@ from pathlib import Path
 from PyQt6.QtCore import QElapsedTimer, QObject, QProcess, Qt, QTimer, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QGuiApplication
 
+from ..core import schema
 from ..engine.process import HOST
 from ..engine.run_copy import stamp
 from . import engine_build
@@ -94,6 +95,7 @@ class EngineWatch(QObject):
         self.rebuilt.emit()
 
     def _reload(self):
+        schema.reload_builtin()                 # сборка переписала описания компонентов и узлов
         window = self.window
         if window.engine:
             window.engine.reload()

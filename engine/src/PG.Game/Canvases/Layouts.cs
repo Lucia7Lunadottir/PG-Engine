@@ -51,17 +51,40 @@ public record struct LayoutGroup : IComponent
 }
 
 /// <summary>Размер объекта — по содержимому: надписи, картинке или детям.</summary>
+[AddComponentMenu]
 public record struct ContentSizeFitter : IComponent
 {
-    public bool Width, Height;
+    public bool Width;
+
+    [Default(true)]
+    public bool Height;
 
     internal static ContentSizeFitter Read(ComponentReader c) => new() { Width = c.Bool("Width", false), Height = c.Bool("Height", true) };
 }
 
 /// <summary>Что группе-родителю знать об этом ребёнке. Меньше нуля — решай сама.</summary>
+[AddComponentMenu]
 public record struct LayoutElement : IComponent
 {
-    public float PreferredWidth, PreferredHeight, FlexibleWidth, FlexibleHeight;
+    [Default(-1f)]
+    [Min(-1f)]
+    [Max(100000f)]
+    public float PreferredWidth;
+
+    [Default(-1f)]
+    [Min(-1f)]
+    [Max(100000f)]
+    public float PreferredHeight;
+
+    [Default(-1f)]
+    [Min(-1f)]
+    [Max(100000f)]
+    public float FlexibleWidth;
+
+    [Default(-1f)]
+    [Min(-1f)]
+    [Max(100000f)]
+    public float FlexibleHeight;
 
     /// <summary>Группа его не трогает.</summary>
     public bool Ignore;

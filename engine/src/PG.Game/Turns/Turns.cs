@@ -15,12 +15,18 @@ public enum TurnOrder
 /// ходящих кончились очки действий. В начале хода TurnUnit получают свои очки обратно, а у их логик и скриптов
 /// вызывается OnTurnStart(ObjectLink self) (в «Логике» — событие OnTurnStart), в конце — OnTurnEnd.
 /// </summary>
+[AddComponentMenu]
 public struct TurnManager : IComponent
 {
+    [DefaultList("Player", "Enemy")]
+    [Tooltip("команды по порядку ходов; у участника (TurnUnit) в поле Team — одна из них")]
     public string[] Teams;
+    [Tooltip("Teams — ходит вся команда, потом следующая; Initiative — каждый по очереди, у кого Initiative больше — раньше")]
     public TurnOrder Order;
+    [Tooltip("ход сам переходит дальше, когда у всех ходящих кончились действия (Actions)")]
     public bool AutoEnd;
     /// <summary>Ход начался (номер раунда — Turns.Round): для интерфейса — «Ход игрока», «Раунд 3».</summary>
+    [Tooltip("ход начался — например, показать «Ход игрока»")]
     public GameEvent OnTurnStart;
 
     internal int Round, Team, Unit;
@@ -44,11 +50,26 @@ public struct TurnManager : IComponent
 /// Участник пошаговой игры: команда, инициатива, сколько действий и шагов за ход. Его клетка занята для чужих путей.
 /// Сколько осталось сейчас — Turns.ActionsLeft / MovesLeft, потратить — Turns.Spend / SpendMoves.
 /// </summary>
+[AddComponentMenu]
 public struct TurnUnit : IComponent
 {
+    [Default("Player")]
     public string Team;
+    [Default(10f)]
+    [Min(-1000f)]
+    [Max(1000f)]
     public float Initiative;
-    public int Actions, Moves;
+    [Default(1)]
+    [Min(0f)]
+    [Max(100f)]
+    [Tooltip("действий за ход: атака, умение")]
+    public int Actions;
+
+    [Default(4)]
+    [Min(0f)]
+    [Max(100f)]
+    [Tooltip("шагов по клеткам за ход")]
+    public int Moves;
 
     internal int ActionsLeft, MovesLeft;
 

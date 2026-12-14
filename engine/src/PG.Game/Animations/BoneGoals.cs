@@ -6,17 +6,26 @@ using PG.Core.Animation;
 namespace PG;
 
 /// <summary>Ноги стоят на земле и на ступеньках, а не висят в воздухе. Вешается рядом с Animator.</summary>
+[AddComponentMenu]
 public struct FootIK : IComponent
 {
     /// <summary>Кости ступней или копыт через запятую.</summary>
+    [Kind("bones")]
     public string Feet;
 
     /// <summary>Кость таза: опустится, если одной ноге не дотянуться. Можно не указывать.</summary>
+    [Kind("bone")]
     public string Hips;
 
+    [Default(1f)]
+    [Min(0f)]
+    [Max(1f)]
     public float Weight;
 
     /// <summary>На сколько метров нога может подняться или опуститься.</summary>
+    [Default(0.4f)]
+    [Min(0.01f)]
+    [Max(2f)]
     public float Reach;
 }
 

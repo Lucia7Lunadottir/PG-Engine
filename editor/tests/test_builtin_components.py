@@ -1,0 +1,84 @@
+"""Встроенные компоненты на C# (её решение 14.12): поля «Свойств» — struct с [AddComponentMenu] и атрибутами.
+Описание для редактора пишет сборка движка (data/components.generated.json); прежний components.json убран."""
+import json
+import subprocess
+from pathlib import Path
+
+from pg_editor.core import schema
+from test_engine import built
+
+ROOT = Path(__file__).resolve().parents[2]
+HOST = ROOT / "engine/src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll"
+CATALOG = ROOT / "editor/pg_editor/data/components.generated.json"
+
+
+def field(component, name):
+    """Поле компонента из описания редактора."""
+    return next(f for f in schema.COMPONENTS[component] if f.name == name)
+
+
+@built
+def test_catalog_matches_the_engine(tmp_path):
+    """Описание в репозитории = то, что пишет движок. Поменяла struct и не пересобрала — тест скажет."""
+    fresh = tmp_path / "components.json"
+    done = subprocess.run(["dotnet", str(HOST), "--components", str(fresh)], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(fresh.read_text()) == json.loads(CATALOG.read_text()), \
+        "компоненты в engine/src поменялись: пересобери движок (engine/build.sh)"
+
+
+def test_engine_struct_attributes_become_fields():
+    """AudioSource — struct движка: [Default], [Min]/[Max], [Header], [ShowIf], [Kind] дают те же поля, что раньше."""
+    volume = field("AudioSource", "Volume")
+    assert (volume.kind, volume.default, volume.min, volume.max, volume.slider) == ("float", 1, 0, 1, False)
+    assert field("AudioSource", "Space").kind == "header"
+    assert field("AudioSource", "MinDistance").when == {"Spatial": [True]}
+    assert field("AudioSource", "Rolloff").options == ["Smooth", "Linear", "Realistic"]       # имена enum AudioRolloff
+    assert field("AudioSource", "Clip").kind == "sound"
+
+
+def test_description_structs_keep_special_fields():
+    """Компоненты, которые движок читает по именам (PG.Game/Components): ползунок, кнопка, список, кривая — как были."""
+    temperature = field("Light", "Temperature")
+    assert temperature.slider and temperature.ramp == "kelvin" and temperature.default == 6570
+    bake = field("LightProbes", "Bake")
+    assert (bake.kind, bake.do, bake.when) == ("button", "bake_light", {"Mode": ["Baked"]})
+    rules = field("Terrain", "Rules")
+    assert rules.kind == "list" and [f.name for f in rules.item][:2] == ["Layer", "MinHeight"]
+    assert field("ParticleSystem", "SizeOverLife").default == [[0, 1], [1, 0.25]]
+    assert field("MeshRenderer", "Material").keep and field("MeshRenderer", "Materials").unless == {"Model": [""]}
+    assert field("Animator", "Movement Clips").when == {"Controller": [""]}
+
+
+def test_list_of_names_has_its_rows():
+    """TurnManager.Teams — string[] в движке: строки с полем Value, по умолчанию Player и Enemy."""
+    teams = field("TurnManager", "Teams")
+    assert teams.default == [{"Value": "Player"}, {"Value": "Enemy"}]
+    assert [(f.name, f.kind, f.default) for f in teams.item] == [("Value", "str", "Player")]
+
+
+def test_every_component_has_a_transform_and_known_kinds():
+    """Все прежние компоненты на месте, у каждого поля — вид, который «Свойства» умеют показать."""
+    from pg_editor.widgets.fields import EDITORS
+    assert len(schema.COMPONENTS) >= 88 and "Transform" in schema.COMPONENTS
+    shown = set(EDITORS) | set(schema.STATELESS) | {"hidden"}
+    unknown = {(c, f.name, f.kind) for c, fields in schema.COMPONENTS.items() for f in fields if f.kind not in shown}
+    assert not unknown, unknown
+
+
+def test_rebuilt_engine_shows_new_field_without_restart(monkeypatch):
+    """Дописала поле в struct, редактор сам пересобрал движок — поле сразу в «Свойствах»; компонент проекта не пропал."""
+    real = schema._load
+    schema.set_project_components({"Bonus": {"Amount": {"kind": "int", "default": 2}}})
+    grown = json.loads(CATALOG.read_text())
+    grown["DashController"]["OnlyOnGround"] = {"kind": "bool", "default": False}
+    monkeypatch.setattr(schema, "_load", lambda name: grown if name == "components.generated.json" else real(name))
+    try:
+        schema.reload_builtin()
+        assert "OnlyOnGround" in [f.name for f in schema.COMPONENTS["DashController"]]
+        assert schema.is_project_component("Bonus") and not schema.is_project_component("DashController")
+    finally:
+        monkeypatch.setattr(schema, "_load", real)
+        schema.reload_builtin()
+        schema.set_project_components({})
+    assert "OnlyOnGround" not in [f.name for f in schema.COMPONENTS["DashController"]]

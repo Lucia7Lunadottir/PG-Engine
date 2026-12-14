@@ -82,8 +82,12 @@ public struct NavAgent : IComponent
 }
 
 /// <summary>Круглое препятствие, которое обходят: костёр, ящик. Может двигаться.</summary>
+[AddComponentMenu]
 public struct NavObstacle : IComponent
 {
+    [Default(1f)]
+    [Min(0.05f)]
+    [Max(100f)]
     public float Radius;
 
     internal static NavObstacle Read(ComponentReader c) => new() { Radius = Math.Max(.05f, c.Float("Radius", 1)) };

@@ -2,6 +2,24 @@
 
 Обновлено: 14.12.2026
 
+## 14.12, ночь — переезд на C#: компоненты (её «да»: «его тоже хуй настроишь»)
+
+- `editor/pg_editor/data/components.json` удалён. Все 88 встроенных компонентов — struct с `[AddComponentMenu]`,
+  поля «Свойств» — открытые поля struct, вид — атрибутами (`PG.Game/Core/InspectorAttributes.cs`: `[Default]`,
+  `[Min]`/`[Max]`/`[Range]`, `[ShowIf]`/`[HideIf]`, `[Header]`, `[Kind]`, `[InspectorButton]`, `[OnlyWith]`…).
+- 41 компонент — атрибуты прямо на struct движка (AudioSource, Canvas-компоненты, Turns, части героя…).
+  47 — описание в `PG.Game/Components/<Имя>.cs` (namespace `PG.Components`): у них нет своей struct (Light, Camera,
+  MeshRenderer, Terrain…) или struct движка ещё не совпадает с полями сцены (Animator, SpringBone, TwoBoneIK,
+  BoneAttach — другие имена; ImpulseSource, SpringCollider, RectTransform, NavAgent — другой порядок полей).
+  Когда у такого появится своя struct — атрибуты переносятся на неё, файл из Components удаляется.
+- Сборка: `PG.EditorHost --components путь` (`Link/BuiltinComponents.cs`) → `data/components.generated.json`;
+  зовёт `engine/build.sh`. Редактор после своей пересборки движка перечитывает описание (`schema.reload_builtin`).
+- Перенос сверен: описание из C# = прежний JSON по всем 88 компонентам, поле в поле (генератор и сверка —
+  scratchpad, не в репо). Тесты: `editor/tests/test_builtin_components.py` (каталог = движок, отрицательный контроль
+  проверен), `CharacterTests.EditorShowsSameDefaults` читает новый файл.
+- Дальше по переезду: группы меню «Добавить компонент» (`panels/inspector/add_component.py`, GROUPS) — в атрибут;
+  сборщик графа «Логики» и оставшиеся 97 узлов; папки — по списку с её «да».
+
 ## 14.12 — её список «Работай. Всё открыто» (идёт)
 
 Её слова: «документация никуда не годится, PyQt ничего не объясняет, нужно очень много деления на отдельные

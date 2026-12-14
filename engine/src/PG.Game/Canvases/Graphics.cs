@@ -9,24 +9,42 @@ public enum ImageType { Simple, Sliced, Filled }
 public enum ImageFill { Left, Right, Bottom, Top }
 
 /// <summary>Картинка или просто цвет. <c>ref Image image</c>, затем <c>image.FillAmount = 0.5f</c>.</summary>
+[AddComponentMenu]
 public record struct Image : IComponent
 {
+    [Asset("png", "jpg", "jpeg", "bmp", "tga")]
     public string Sprite;
+    [Kind("color")]
     public Vector3 Color;
+    [Default(1f)]
+    [Min(0f)]
+    [Max(1f)]
     public float Alpha;
     public ImageType Type;
 
     /// <summary>Sliced: сколько точек картинки с каждого края не растягивать.</summary>
+    [Default(16f)]
+    [Min(0f)]
+    [Max(2000f)]
+    [ShowIf("Type", "Sliced")]
     public float Border;
 
+    [ShowIf("Type", "Filled")]
     public ImageFill FillFrom;
+    [Default(1f)]
+    [Min(0f)]
+    [Max(1f)]
+    [ShowIf("Type", "Filled")]
     public float FillAmount;
     public bool PreserveAspect;
 
     /// <summary>Скругление углов, в точках.</summary>
+    [Min(0f)]
+    [Max(5000f)]
     public float Radius;
 
     /// <summary>Мышь не проходит насквозь.</summary>
+    [Default(true)]
     public bool BlocksClicks;
 
     internal static Image Read(ComponentReader c) => new()
@@ -49,20 +67,46 @@ public enum TextSide { Left, Center, Right }
 public enum TextHeight { Top, Middle, Bottom }
 
 /// <summary>Надпись. <c>ref Text text</c>, затем <c>text.Value = "Привет"</c>.</summary>
+[AddComponentMenu]
 public record struct Text : IComponent
 {
-    public string Value, Font;
+    [TextArea]
+    public string Value;
+
+    [Asset("ttf", "otf")]
+    public string Font;
+    [Default(32f)]
+    [Min(1f)]
+    [Max(400f)]
     public float FontSize;
+    [Kind("color")]
     public Vector3 Color;
+    [Default(1f)]
+    [Min(0f)]
+    [Max(1f)]
     public float Alpha;
+    [Default("Center")]
     public TextSide Align;
+    [Default("Middle")]
     public TextHeight Vertical;
-    public bool Bold, Italic, Wrap;
+    public bool Bold;
+
+    public bool Italic;
+
+    [Default(true)]
+    public bool Wrap;
 
     /// <summary>Уменьшать буквы, пока не поместится.</summary>
     public bool BestFit;
 
-    public float Spacing, LineHeight;
+    [Min(-100f)]
+    [Max(200f)]
+    public float Spacing;
+
+    [Default(1.2f)]
+    [Min(0.5f)]
+    [Max(5f)]
+    public float LineHeight;
 
     internal static Text Read(ComponentReader c) => new()
     {
@@ -82,28 +126,49 @@ public record struct Text : IComponent
 }
 
 /// <summary>Тень под картинкой или надписью.</summary>
+[AddComponentMenu]
 public record struct Shadow : IComponent
 {
+    [Kind("color")]
+    [Default("#000000")]
     public Vector3 Color;
+    [Default(0.5f)]
+    [Min(0f)]
+    [Max(1f)]
     public float Alpha;
 
     /// <summary>Куда отброшена; Y вверх.</summary>
+    [Default(3f, -3f)]
     public Vector2 Offset;
+    [Default(4f)]
+    [Min(0f)]
+    [Max(200f)]
     public float Blur;
 
     internal static Shadow Read(ComponentReader c) => new() { Color = c.Color("Color", default), Alpha = c.Float("Alpha", .5f), Offset = c.Vector2("Offset", new(3, -3)), Blur = c.Float("Blur", 4) };
 }
 
 /// <summary>Рамка вокруг картинки.</summary>
+[AddComponentMenu]
 public record struct Outline : IComponent
 {
+    [Kind("color")]
     public Vector3 Color;
-    public float Alpha, Width;
+    [Default(1f)]
+    [Min(0f)]
+    [Max(1f)]
+    public float Alpha;
+
+    [Default(2f)]
+    [Min(0f)]
+    [Max(200f)]
+    public float Width;
 
     internal static Outline Read(ComponentReader c) => new() { Color = c.Color("Color", Vector3.One), Alpha = c.Float("Alpha", 1), Width = c.Float("Width", 2) };
 }
 
 /// <summary>Дети не видны за краем.</summary>
+[AddComponentMenu]
 public record struct Mask : IComponent
 {
     internal static Mask Read(ComponentReader c) => default;

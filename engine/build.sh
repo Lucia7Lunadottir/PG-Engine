@@ -11,3 +11,5 @@ dotnet restore packages/Fetch.csproj -v quiet
 dotnet build src/PG.EditorHost -c Release -v quiet --nologo
 # встроенные узлы «Логики» (методы с [LogicNode] в PG.Game/Logic/Nodes) → описание для редактора; руками не править
 dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --nodes ../editor/pg_editor/data/builtin_nodes.generated.json
+# встроенные компоненты (struct с [AddComponentMenu]) → поля «Свойств» для редактора; руками не править
+dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --components ../editor/pg_editor/data/components.generated.json

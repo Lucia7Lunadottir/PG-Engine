@@ -6,32 +6,68 @@ namespace PG;
 public enum AudioRolloff { Smooth, Linear, Realistic }
 
 /// <summary>Звук на объекте: костёр, шаги, голос. В своей системе: <c>ref AudioSource sound</c>, затем <c>sound.Play()</c>.</summary>
+[AddComponentMenu]
 public struct AudioSource : IComponent
 {
     /// <summary>Файл звука: wav, mp3, ogg, flac.</summary>
+    [Kind("sound")]
+    [Asset("wav", "mp3", "ogg", "flac", "mp4", "webm", "mkv", "mov", "ogv")]
+    [Tooltip("звук; можно и ролик — тогда его звук: телевизор звучит в 3D от себя, а картинку ролика даёт материал")]
     public string Clip;
 
     /// <summary>Группа микшера: Effects, Music, Voice, UI.</summary>
+    [Kind("audio_group")]
+    [Default("Effects")]
     public string Group;
 
-    public float Volume, Pitch;
+    [Default(1f)]
+    [Min(0f)]
+    [Max(1f)]
+    public float Volume;
+
+    [Default(1f)]
+    [Min(0.05f)]
+    [Max(4f)]
+    public float Pitch;
 
     /// <summary>Каждый раз высота чуть другая: шаги не звучат как пулемёт. 0,1 — плюс-минус десятая.</summary>
+    [Min(0f)]
+    [Max(1f)]
     public float RandomPitch;
 
-    public bool Loop, PlayOnStart;
+    public bool Loop;
+
+    [Default(true)]
+    public bool PlayOnStart;
 
     /// <summary>true — слышно, где он: слева, справа, вдали. false — одинаково везде.</summary>
+    [Header("Space")]
+    [Default(true)]
     public bool Spatial;
 
     /// <summary>До Min — полная громкость, за Max — не слышно.</summary>
-    public float MinDistance, MaxDistance;
+    [Default(1f)]
+    [Min(0.01f)]
+    [ShowIf("Spatial", true)]
+    public float MinDistance;
+
+    [Default(30f)]
+    [Min(0.1f)]
+    [ShowIf("Spatial", true)]
+    public float MaxDistance;
+    [ShowIf("Spatial", true)]
     public AudioRolloff Rolloff;
 
     /// <summary>Насколько глуше за стеной: 0 — всё равно, 1 — сильно.</summary>
+    [Min(0f)]
+    [Max(1f)]
+    [ShowIf("Spatial", true)]
     public float Occlusion;
 
     /// <summary>Высота тона меняется, когда он проносится мимо.</summary>
+    [Min(0f)]
+    [Max(5f)]
+    [ShowIf("Spatial", true)]
     public float Doppler;
 
     /// <summary>Играет сейчас.</summary>
@@ -93,18 +129,47 @@ public struct AudioSource : IComponent
 }
 
 /// <summary>Зона с музыкой: вошли в коробку — заиграла, плавно сменив прежнюю. Размер — Scale объекта.</summary>
+[AddComponentMenu]
 public struct MusicZone : IComponent
 {
+    [Kind("sound")]
+    [Asset("wav", "mp3", "ogg", "flac")]
     public string Clip;
-    public float Volume, Fade;
+    [Default(1f)]
+    [Min(0f)]
+    [Max(1f)]
+    public float Volume;
+
+    [Default(2f)]
+    [Min(0f)]
+    [Max(30f)]
+    public float Fade;
 
     internal static MusicZone Read(ComponentReader c) => new() { Clip = c.Text("Clip", ""), Volume = c.Float("Volume", 1), Fade = c.Float("Fade", 2) };
 }
 
 /// <summary>Зона с эхом: пещера, зал, под водой. Размер — Scale объекта; Blend — на сколько метров снаружи она чувствуется.</summary>
+[AddComponentMenu]
 public struct ReverbZone : IComponent
 {
-    public float Reverb, RoomSize, Lowpass, Blend;
+    [Default(0.5f)]
+    [Min(0f)]
+    [Max(1f)]
+    public float Reverb;
+
+    [Default(0.7f)]
+    [Min(0f)]
+    [Max(1f)]
+    public float RoomSize;
+
+    [Min(0f)]
+    [Max(20000f)]
+    public float Lowpass;
+
+    [Default(3f)]
+    [Min(0f)]
+    [Max(100f)]
+    public float Blend;
 
     internal static ReverbZone Read(ComponentReader c) => new() { Reverb = c.Float("Reverb", .5f), RoomSize = c.Float("RoomSize", .7f), Lowpass = c.Float("Lowpass", 0), Blend = c.Float("Blend", 3) };
 }

@@ -4,25 +4,49 @@ using PG.Core;
 namespace PG;
 
 /// <summary>Тяжесть. Перенесено из World without Time, GravityCharacter.cs.</summary>
+[AddComponentMenu]
 public struct GravityCharacter : IHeroPart
 {
     /// <summary>Метров в секунду за секунду, вниз — с минусом.</summary>
+    [Default(-9.81f)]
+    [Min(-200f)]
     public float Gravity;
 
+    [Default(true)]
     public bool UseGravity;
 
     /// <summary>Столько секунд после края ещё считается, что стоит на земле.</summary>
+    [Default(0.2f)]
+    [Min(0f)]
+    [Max(2f)]
     public float CoyoteTime;
 
     /// <summary>Быстрее не упадёт. С минусом.</summary>
+    [Default(-55f)]
+    [Min(-1000f)]
+    [Max(0f)]
     public float TerminalFallSpeed;
 
     /// <summary>Сопротивление воздуха: для парения.</summary>
+    [Header("Air")]
     public bool UseDrag;
-    public float Mass, DragCoeff;
+    [Default(90f)]
+    [Min(0.01f)]
+    [Max(10000f)]
+    public float Mass;
+
+    [Default(12f)]
+    [Min(0f)]
+    public float DragCoeff;
 
     /// <summary>Как быстро гаснет толчок ветра и его предел. Предел 0 — без предела.</summary>
-    public float HorizontalFriction, MaxHorizontalBoost;
+    [Default(5f)]
+    [Min(0f)]
+    public float HorizontalFriction;
+
+    [Default(25f)]
+    [Min(0f)]
+    public float MaxHorizontalBoost;
 
     /// <summary>Скорость вверх. Прыжок просто записывает её.</summary>
     public float YVelocity { get; set; }

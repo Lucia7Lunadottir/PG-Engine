@@ -6,15 +6,27 @@ namespace PG;
 /// Прыжок: прыгает, когда кнопку отпускают; подержали дольше UltraJumpDuration — большой прыжок.
 /// Перенесено из World without Time, JumpController.cs.
 /// </summary>
+[AddComponentMenu]
 public struct JumpController : IHeroPart
 {
     /// <summary>Скорость вверх, метров в секунду.</summary>
-    public float JumpPower, UltraJumpPower;
+    [Default(5f)]
+    [Min(0f)]
+    public float JumpPower;
+
+    [Default(10f)]
+    [Min(0f)]
+    public float UltraJumpPower;
 
     /// <summary>Насколько большой прыжок сильнее бросает вперёд: 0 — как обычный, 1 — во столько же раз, во сколько он выше.</summary>
+    [Default(1f)]
+    [Min(0f)]
     public float ForwardJumpMultiplier;
 
     /// <summary>Сколько держать кнопку до большого прыжка.</summary>
+    [Default(0.53f)]
+    [Min(0f)]
+    [Max(10f)]
     public float UltraJumpDuration;
 
     public bool IsJumping { get; private set; }
