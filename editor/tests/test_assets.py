@@ -468,3 +468,14 @@ def test_part_without_material_gets_a_slot(real, tmp_path, bare_trunk_glb):     
     (tmp_path / "Red.pgmat").write_text(json.dumps({**schema.defaults(schema.MATERIAL), "Color": "#ff0000"}))
     assert not is_red(show(real, tmp_path, Model="Models/Tree.glb"), CENTRE)
     assert is_red(show(real, tmp_path, Model="Models/Tree.glb", Materials={"Trunk": "Red.pgmat"}), CENTRE)    # ствол покрасился
+
+
+@built
+def test_emission_map_glows_with_its_picture(real, tmp_path):        # noqa: F811
+    """Её 12.12: «для Emission в базовом шейдере не хватает текстуры» — EmissionMap × цвет Emission."""
+    png(tmp_path / "Textures/glow.png", (255, 0, 0))
+    glow = {**schema.defaults(schema.MATERIAL), "Color": "#000000", "Emission": "#ffffff", "EmissionPower": 3}
+    (tmp_path / "White.pgmat").write_text(json.dumps(glow))
+    (tmp_path / "Red.pgmat").write_text(json.dumps({**glow, "EmissionMap": "Textures/glow.png"}))
+    assert not is_red(show(real, tmp_path, Material="White.pgmat"), CENTRE)          # без картинки — светится белым
+    assert is_red(show(real, tmp_path, Material="Red.pgmat"), CENTRE)                # с картинкой — её цветом

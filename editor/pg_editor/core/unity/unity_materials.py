@@ -71,6 +71,7 @@ class Materials:
             return "", 1.0
         texture, tiling = picture("_BaseMap", "_MainTex", "_BaseColorMap", "_Albedo", "_MainTexture")
         normal, _ = picture("_BumpMap", "_NormalMap", "_Normal")
+        glow_map, _ = picture("_EmissionMap", "_EmissiveMap", "_EmissionTex")
         shader = self.files.find(link(raw.get("m_Shader"))[1])
         graph = UnityShaderGraph.read(shader)       # у Shader Graph — только свойства, которые граф объявил: старые остаются в .mat зря
         tint = next((colors[n] for n in ("_BaseColor", "_Color", "_MainColor") if n in colors and (graph is None or n in graph.properties)), {})
@@ -84,7 +85,7 @@ class Materials:
         blend = "Transparent" if see_through else "Cutout" if clip else "Opaque"
         cutoff = graph.cutoff(floats, number) if graph else number(floats.get("_Cutoff"), .5)
         two_sided = graph.two_sided if graph else number(floats.get("_Cull"), 2) == 0
-        return {"Style": style, "Color": color, "Texture": texture, "Tiling": tiling or 1.0, "NormalMap": normal, "Metallic": graph.metal(floats, number) if graph else number(floats.get("_Metallic")),
+        return {"Style": style, "Color": color, "Texture": texture, "Tiling": tiling or 1.0, "NormalMap": normal, "EmissionMap": glow_map, "Metallic": graph.metal(floats, number) if graph else number(floats.get("_Metallic")),
                 "Roughness": graph.roughness(floats, number) if graph else 1 - number(floats.get("_Smoothness", floats.get("_Glossiness")), .4), "Emission": emission,
                 "EmissionPower": power if power > 0 and emission != "#000000" else 0, "Blend": blend, "Opacity": vector(tint, "rgba", 1.0)[3] if tint else 1.0,
                 "Cutoff": cutoff, "TwoSided": two_sided}

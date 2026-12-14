@@ -151,7 +151,7 @@ public sealed class AssetLibrary
             var values = edited.TryGetValue(name, out var now) ? now : materialFiles.Get(name)?.RootElement;
             if (values is not { } v) continue;
             var c = new ComponentReader(v);
-            usedPictures.UnionWith([c.Text("Texture", ""), c.Text("NormalMap", ""), .. graphs.Pictures(c.Text("Shader", ""), Own(v))]);
+            usedPictures.UnionWith([c.Text("Texture", ""), c.Text("NormalMap", ""), c.Text("EmissionMap", ""), .. graphs.Pictures(c.Text("Shader", ""), Own(v))]);
         }
         var gone = models.Keep(usedModels);
         var pictures = textures.Keep(usedPictures).Concat(maps.Keep(usedPictures)).Concat(gone.SelectMany(m => m.Textures)).ToHashSet();
@@ -295,6 +295,7 @@ public sealed class AssetLibrary
         Roughness = c.Float("Roughness", .6f),
         Emission = c.Color("Emission", System.Numerics.Vector3.One).ToColor(),
         EmissionPower = Math.Max(0f, c.Float("EmissionPower", 0f)),
+        EmissionMap = Picture(c.Text("EmissionMap", "")),
         Opacity = Math.Clamp(c.Float("Opacity", 1f), 0f, 1f),
     };
     }

@@ -16,6 +16,9 @@ public sealed record MaterialLook
     public float Roughness { get; init; } = .6f;
     public Color3 Emission { get; init; }
     public float EmissionPower { get; init; }
+
+    /// <summary>Картинка свечения (как Emission Map в Unity): светится то, что на ней светлое, цвета Emission.</summary>
+    public Texture? EmissionMap { get; init; }
     public float Opacity { get; init; } = 1f;
     public Texture? Normal { get; init; }
     public float NormalStrength { get; init; } = 1f;
@@ -224,6 +227,14 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
         return new ComputeBinaryColor(new ComputeTextureColor(look.Texture) { Scale = new Vector2(look.Tiling) }, color, BinaryOperator.Multiply);
     }
 
+    /// <summary>Свечение: цвет Emission, а с картинкой — картинка × цвет (её 12.12: «для Emission не хватает текстуры»).</summary>
+    private static IComputeColor GlowOf(MaterialLook look)
+    {
+        IComputeColor color = new ComputeColor(new Color4(look.Emission, 1f));
+        return look.EmissionMap is null ? color
+            : new ComputeBinaryColor(new ComputeTextureColor(look.EmissionMap) { Scale = new Vector2(look.Tiling) }, color, BinaryOperator.Multiply);
+    }
+
     private static MaterialAttributes Describe(MaterialLook look)
     {
         var parts = new MaterialAttributes { CullMode = look.TwoSided ? CullMode.None : CullMode.Back };
@@ -254,7 +265,7 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
             parts.Surface = new MaterialNormalMapFeature(Bump(normal, look)) { ScaleAndBias = true };
         if (graph?.Color("Emission") is { } glow) parts.Emissive = new MaterialEmissiveMapFeature(glow) { Intensity = new ComputeFloat(look.EmissionPower) };
         else if (look.EmissionPower > 0f)
-            parts.Emissive = new MaterialEmissiveMapFeature(new ComputeColor(new Color4(look.Emission, 1f))) { Intensity = new ComputeFloat(look.EmissionPower) };
+            parts.Emissive = new MaterialEmissiveMapFeature(GlowOf(look)) { Intensity = new ComputeFloat(look.EmissionPower) };
     }
 
     /// <summary>Слабее — ближе к ровной поверхности (0.5, 0.5, 1).</summary>

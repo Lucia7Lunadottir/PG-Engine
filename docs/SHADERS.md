@@ -11,6 +11,7 @@
 |---|---|
 | `Style` | `Lit` — обычный свет, `Toon` — мультяшный, `Skin` — кожа и листья (Subsurface), `Cloth` — ткань, `Unlit` — без света |
 | `NormalMap` | карта нормалей, как в Unity и Blender (зелёный канал вверх) |
+| `Emission`, `EmissionPower`, `EmissionMap` | свечение: цвет, сила и картинка (светится светлое на ней, цвета `Emission`); `_EmissionMap` из Unity переносится сам |
 | `Blend` | `Opaque`, `Cutout` (дырки), `Transparent`, `Additive` (светится поверх) |
 | `Outline` | толщина обводки в точках экрана |
 | `Stencil` | трафарет: `Write` оставляет след, `Inside` рисует только на нём, `Outside` — только мимо |
