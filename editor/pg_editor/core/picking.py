@@ -2,9 +2,14 @@
 from dataclasses import dataclass
 import math
 
+import numpy as np
 from PyQt6.QtGui import QVector3D
 
 from . import shapes, transforms as tf
+from .land import ground
+
+LAND_STEPS = 1500           # сколько точек луча проверяем по земле
+LAND_LIMIT = 5000.0         # дальше этого землю не ищем, м
 
 
 
@@ -78,3 +83,33 @@ def cast(scene, start, direction, skip=()):
             normal = inverse.transposed().mapVector(found[1]).normalized()
             best = Hit(i, start + direction * found[0], normal, found[0])
     return best
+
+
+def land(scene, start, direction):
+    """Ближайший Terrain на луче или None: у земли нет коробки, луч идёт по её высотам (её 14.12: щелчок по земле не выделял)."""
+    length = direction.length()
+    if length < 1e-9:
+        return None
+    d = direction / length
+    t = np.geomspace(.1, LAND_LIMIT, LAND_STEPS)
+    x, y, z = (start[i] + d[i] * t for i in range(3))
+    best = None
+    for item_id, terrain in ground.terrains(scene).items():
+        gap = y - terrain.sample(x, z)                             # за краем земли высота NaN: сравнение ложно
+        below = np.flatnonzero(gap <= 0)
+        if not len(below):
+            continue
+        n = below[0]
+        metres = float(t[n])
+        if n > 0 and gap[n - 1] > 0:                               # уточнить между двумя шагами: иначе ошибка в сантиметры
+            metres = float(t[n - 1] + (t[n] - t[n - 1]) * gap[n - 1] / (gap[n - 1] - gap[n]))
+        distance = metres / length                                 # доля луча, как у cast: их можно сравнивать
+        if best is None or distance < best.distance:
+            best = Hit(item_id, start + d * metres, QVector3D(0, 1, 0), distance)
+    return best
+
+
+def nearest(scene, start, direction, skip=()):
+    """Что под лучом ближе: тело объекта или земля."""
+    hits = [h for h in (cast(scene, start, direction, skip), land(scene, start, direction)) if h]
+    return min(hits, key=lambda h: h.distance, default=None)

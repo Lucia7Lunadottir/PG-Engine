@@ -21,7 +21,7 @@ from .spaces import SPACES
 
 PICK_RADIUS = 18
 RAY_LIMIT = 5000.0
-NO_MARK = {"Terrain", "Sky"}       # по ним щёлкают только в списке объектов
+NO_MARK = {"Terrain", "Sky"}       # значка у них нет: землю выделяют щелчком по ней самой (picking.land), небо — в списке объектов
 
 
 @dataclass
@@ -99,7 +99,7 @@ class ToolContext:
         distance, mark = min(near, default=(PICK_RADIUS, None))
         if distance < PICK_RADIUS:
             return mark
-        hit = picking.cast(self.scene, projector.eye, projector.direction(pos))
+        hit = picking.nearest(self.scene, projector.eye, projector.direction(pos))       # тело объекта или земля (Terrain)
         return hit.item_id if hit else None
 
     def _has_mark(self, item_id):
