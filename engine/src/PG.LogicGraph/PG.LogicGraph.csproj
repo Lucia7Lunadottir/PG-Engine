@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Сборщик графа «Логика» → компонент C# (её решение 14.12: всё на C#). Без Stride и без движка: только текст. -->
+  <PropertyGroup>
+    <RootNamespace>PG.LogicGraph</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PG.LogicGraph.Tests" />
+  </ItemGroup>
+</Project>

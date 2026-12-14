@@ -30,4 +30,5 @@ dotnet test engine/tests/PG.Physics.Tests -v quiet --nologo
 dotnet test engine/tests/PG.Audio.Tests -v quiet --nologo
 dotnet test engine/tests/PG.Navigation.Tests -v quiet --nologo
 dotnet test engine/tests/PG.Particles.Tests -v quiet --nologo
+dotnet test engine/tests/PG.LogicGraph.Tests -v quiet --nologo
 echo "Всё в порядке."
