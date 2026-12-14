@@ -8,6 +8,7 @@ from PyQt6.QtCore import QFileInfo, QSize
 from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from ...core.schema import Field
+from ...widgets.anchor_button import AnchorButton
 from ...widgets.fields import EDITORS
 from ...widgets.thumbnails import Thumbnails
 from .widget_kinds import Kind, Made
@@ -60,6 +61,18 @@ class Points(Kind):
         made.editor.set_value(keys)
 
 
+class Anchors(Kind):
+    """Якоря RectTransform: кнопка с сеткой 4×4, как в старых «Свойствах»; с Alt элемент прижимается к якорям."""
+    def make(self, name, tell, view):
+        button = AnchorButton()
+        button.chosen.connect(lambda across, down, snap: tell("set", value=f"{across},{down},{str(snap).lower()}"))
+        return Made(name, button)
+
+    def show(self, made, node, a):
+        across, down, *_ = [*a.get("value", "").split(","), "", ""]        # «Left,Top»; сразу после выбора — ещё и «,true»
+        made.widget.show_anchors(across or None, down or None)
+
+
 class Ball(Kind):
     """Шарик материала: картинку рисует движок (Thumbnails), как в старых «Свойствах»."""
     def make(self, name, tell, view):
@@ -86,4 +99,4 @@ class Ball(Kind):
             made.widget.setPixmap(icon.pixmap(BALL))
 
 
-REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball(), "ramp": Points(), "gradient": Points()}
+REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball(), "ramp": Points(), "gradient": Points(), "anchors": Anchors()}

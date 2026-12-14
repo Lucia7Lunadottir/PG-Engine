@@ -136,3 +136,22 @@ def test_curves_and_gradients_are_edited_right_here(game):      # noqa: F811
     win.doc.patch("x", "scene", sparks, ["components", "ParticleSystem", "SizeOverLife"], [[0.0, 1.0], [1.0, 1.0]])
     wait(lambda: made("Size Over Life").editor.strip.keys == [[0.0, 1.0], [1.0, 1.0]], 20000)       # правка снаружи видна
     assert not errors(win), errors(win)
+
+
+@built
+def test_anchors_are_chosen_right_here(game):                    # noqa: F811
+    """Якоря RectTransform — кнопкой-сеткой старых «Свойств» прямо в новых; выбор растягивает элемент."""
+    from pg_editor.core import ui_presets
+    from pg_editor.widgets.anchor_button import AnchorButton
+    win = game
+    view = view_of(win)
+    image = ui_presets.create(win.doc, "ui_image")
+    rect = lambda: win.doc.data["scene"][image]["components"]["RectTransform"]      # noqa: E731
+    button = lambda: next((m.widget for m in view.made.values() if m.kind == "anchors"), None)      # noqa: E731
+    wait(lambda: button() is not None, 20000)
+    assert isinstance(button(), AnchorButton)
+    button().chosen.emit("Stretch", "Stretch", False)
+    wait(lambda: rect()["AnchorMin"] == [0.0, 0.0] and rect()["AnchorMax"] == [1.0, 1.0], 20000)
+    wait(lambda: "Left" in view.texts() and "Bottom" in view.texts(), 20000)       # числа — по новым якорям
+    assert not any(m.kind == "drawn" and m.widget.isVisible() for m in view.made.values())
+    assert not errors(win), errors(win)

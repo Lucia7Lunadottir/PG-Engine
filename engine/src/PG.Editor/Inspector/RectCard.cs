@@ -80,6 +80,7 @@ public sealed class RectCard : ICustomCard
         picker.style.display = DisplayStyle.None;
         var anchors = new Button(() => picker.style.display = picker.style.display.value == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None) { tooltip = EditorWords.Of("ui.anchors") };
         anchors.AddToClassList("pg-anchor-button");
+        anchors.Node.Set("type", "anchors");           // редактору (виджеты Qt): своя кнопка-сетка якорей; выбор приходит сюда
         row.Add(anchors);
         var grid = new VisualElement();
         grid.AddToClassList("pg-rect-grid");
@@ -118,6 +119,12 @@ public sealed class RectCard : ICustomCard
         }
         picker.Add(snap);
         top.Add(picker);
+        anchors.Node.Changed += chosen =>               // «Left,Top,true»: якоря и прижать ли (Alt в редакторе)
+        {
+            var parts = chosen.Split(',');
+            if (parts.Length == 3 && Across.Contains(parts[0]) && Down.Contains(parts[1]))
+                target.Anchor(parts[0], parts[1], parts[2] == "true");
+        };
         void Load()
         {
             var rect = Now(target);
@@ -128,6 +135,7 @@ public sealed class RectCard : ICustomCard
                 boxes[n].SetValueWithoutNotify(MathF.Round(four[n].Value, 3));
             }
             var (across, down) = rect.Names();
+            anchors.Node.Set("value", $"{across},{down}");
             anchors.Clear();
             anchors.Add(Icon(across, down));
         }

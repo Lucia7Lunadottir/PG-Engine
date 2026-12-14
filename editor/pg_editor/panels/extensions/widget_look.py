@@ -151,6 +151,8 @@ def kind(node):
     """Какой виджет нужен элементу."""
     tag = node["t"]
     a = node.get("a", {})
+    if "pg-anchor-button" in _classes(node) and a.get("type") == "anchors":
+        return "anchors"                    # якоря RectTransform: кнопка-сетка старых «Свойств»
     if "pg-strip-field" in _classes(node) and a.get("type") in ("ramp", "gradient"):
         return a["type"]                    # кривая, градиент: редактор старых «Свойств» (widget_refs.Points)
     if _classes(node) & DRAWN:
