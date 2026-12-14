@@ -452,7 +452,7 @@ def test_button_sprites_and_sounds_from_real_files(page, tmp_path):
         pause(150)
     key(Qt.Key.Key_Down)
     wait(lambda: spot().red() < 80 and spot().blue() > 200, 10000)                                   # выбрана — синяя картинка
-    level = lambda: win.mixer.strips["UI"].meter.level           # noqa: E731
+    level = lambda: win.mixer.level("UI")                       # noqa: E731
     assert level() < .02
     key(Qt.Key.Key_Return)
     wait(lambda: level() > .1, 10000)                                                                # щелчок слышен

@@ -91,6 +91,31 @@ public static class EditorStyle
         .pg-anchor-icon { position: relative; width: 100%; height: 100%; border: 1px solid var(--dim); pointer-events: none }
         .pg-anchor-inner { position: absolute; background: var(--accent); pointer-events: none }
         .pg-anchor-custom { opacity: .4 }
+        /* окно «Микшер» (PG.Editor/Mixer) */
+        .mx-window { display: flex; flex-direction: column; height: 100%; position: relative }
+        .mx-scroll { flex-grow: 1; min-height: 0 }
+        .mx-line { gap: 10px; padding: 8px 10px }
+        .mx-row { display: flex; flex-direction: row; flex-wrap: wrap; gap: 10px; align-items: flex-start }
+        .mx-tail { display: flex; flex-direction: column; gap: 6px; width: 150px; flex-shrink: 0 }
+        .mx-strip { display: flex; flex-direction: column; gap: 8px; width: 190px; padding: 8px 10px 10px 10px; background: var(--field); border: 1px solid var(--line); border-radius: 6px }
+        .mx-head { gap: 6px }
+        .mx-title { flex-grow: 1; margin: 0; font-weight: bold }
+        .mx-head .unity-button { padding: 2px 8px }
+        .mx-middle { gap: 8px; height: 110px }
+        .mx-meter { position: relative; width: 10px; background: var(--back); overflow: hidden }
+        .mx-level { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; background: linear-gradient(to top, #3fae5a, #c9c23a 75%, #d8443c 95%) }
+        .mx-fader { position: relative; width: 22px; overflow: hidden; pointer-events: auto }       /* фона нет, а мышь ловить надо */
+        .mx-knob { position: relative; height: 20px; overflow: hidden; pointer-events: auto }
+        .mx-track { background: var(--back); border-radius: 2px }
+        .mx-filled { background: var(--accent); border-radius: 2px }
+        .mx-thumb { background: var(--text); border-radius: 3px }
+        .mx-side { display: flex; flex-direction: column; gap: 6px; flex-grow: 1; align-items: flex-start }
+        .mx-side .unity-button { padding: 3px 9px }
+        .mx-side .unity-label { margin: 0; color: var(--dim) }
+        .mx-effect { gap: 6px }
+        .mx-effect-title { flex-grow: 1; margin: 0 }
+        .mx-effect .unity-button { padding: 0 7px }
+
         /* окно «Профайлер» (PG.Editor/Profiling) */
         .pf-window { display: flex; flex-direction: column; gap: 8px; height: 100% }
         .pf-top { gap: 8px; flex-shrink: 0 }

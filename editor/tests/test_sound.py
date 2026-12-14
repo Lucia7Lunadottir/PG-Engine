@@ -7,6 +7,7 @@ import wave
 import pytest
 from PyQt6.QtGui import QVector3D
 
+from helpers import run
 from pg_editor.core import audio_mixer as mix, presets
 from test_engine import built, wait
 from test_play import errors, game, pause, play                  # noqa: F401
@@ -24,18 +25,63 @@ def make_wave(path, hz=440, seconds=2.0):
 def test_mixer_is_saved_undone_and_read_back(game, tmp_path):    # noqa: F811
     win = game
     assert mix.names(win.doc.data["mixer"]) == ["Master", "Music", "Effects", "Voice", "UI"]
-    strip = win.mixer.strips["Music"]
-    strip.fader.setValue(500)
-    strip.turn("reverb", True)
+    shown = lambda name: next(g for g in win.mixer.state()["groups"] if g["name"] == name)      # noqa: E731
+    run(win, "mixer_change", name="Music", values={"volume": .4}, merge="volume")
+    run(win, "mixer_change", name="Music", values={"volume": .5}, merge="volume")       # ползунок тянут: одна отмена
+    run(win, "mixer_effect", name="Music", effect="reverb", on=True)
     assert win.doc.data["mixer"]["Music"]["volume"] == .5 and win.doc.data["mixer"]["Music"]["reverb"] == .4
+    assert [e["name"] for e in shown("Music")["effects"]] == ["reverb", "duck"]       # у «Музыки» с начала стоит «тише под голос»
     win.doc.undo.undo()
-    assert win.doc.data["mixer"]["Music"]["reverb"] == 0 and ("reverb", "reverb") not in strip.knobs
-    name = mix.add(win.doc, "Music")
-    assert name == "Music 2" and name in win.mixer.strips
+    assert win.doc.data["mixer"]["Music"]["reverb"] == 0 and [e["name"] for e in shown("Music")["effects"]] == ["duck"]
+    win.doc.undo.undo()
+    assert win.doc.data["mixer"]["Music"]["volume"] == 1.0                             # оба шага ползунка — одной отменой
+    run(win, "mixer_change", name="Music", values={"volume": .5})
+    name = run(win, "mixer_new", name="Music")
+    assert name == "Music 2" and shown(name)["menu"][0] == {"effect": "lowpass", "title": "Глушить высокое (под водой)", "on": False}
     win.workspace.saving.emit()
     assert mix.load(win.workspace.project) == {n: {**g, "order": i} for i, (n, g) in enumerate(sorted(win.doc.data["mixer"].items(), key=lambda p: p[1]["order"]))}
     win.doc.reset()                                              # открыли другую сцену
     assert win.doc.data["mixer"]["Music"]["volume"] == .5
+
+
+@built
+def test_mixer_window_shows_groups_and_edits_them(game):        # noqa: F811
+    """Окно «Микшер» — на C# (engine/src/PG.Editor/Mixer). Здесь — оно в редакторе: полоски групп, кнопка M, новая группа,
+    уровень громкости. Ползунки, меню и шкалы проверяет MixerTests на C#."""
+    import os
+    win = game
+    name = "builtin:mixer"
+    wait(lambda: name in win.extensions.windows.views, 30000)
+    view = win.extensions.windows.views[name]
+    win.resize(1400, 900)
+    win.show()
+    win.docks["mixer"].show()
+    win.docks["mixer"].raise_()
+    texts = lambda: [d["text"] for d in view.picture.draws if d.get("text")]      # noqa: E731
+    wait(lambda: {"Master", "Music", "Effects", "Voice", "UI", "＋ Группа"} <= set(texts()), 30000)
+    assert texts().count("+0.0 dB") == 5 and texts().count("S") == 4          # у главной группы кнопки «слушать только её» нет
+
+    def click(box):
+        at = (box[0] + box[2] / 2, box[1] + box[3] / 2)
+        view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": True})
+        view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": False})
+    music = next(d["box"] for d in view.picture.draws if d.get("text") == "Music")
+    mute = min((d["box"] for d in view.picture.draws if d.get("text") == "M" and d["box"][0] > music[0]), key=lambda b: b[0])
+    click(mute)                                                               # M у «Музыки»
+    wait(lambda: win.doc.data["mixer"]["Music"]["mute"] and not win.extensions.busy, 20000)      # окно закончило действие — правка записана
+    win.doc.undo.undo()
+    assert not win.doc.data["mixer"]["Music"]["mute"]
+    click(next(d["box"] for d in view.picture.draws if d.get("text") == "＋ Группа"))
+    wait(lambda: view.keys.typing, 20000)                                     # под кнопкой — поле имени
+    for letter in "Magic":
+        view.said.emit({"type": "text", "text": letter})
+    view.said.emit({"type": "key", "key": "Enter"})
+    wait(lambda: "Magic" in win.doc.data["mixer"] and "Magic" in texts(), 20000)
+    win.mixer._levels({"levels": {"Music": 1.0}})                             # так игра говорит, насколько громко сейчас
+    pause(600)
+    if os.environ.get("PG_SHOT"):
+        win.docks["mixer"].grab().save(os.environ["PG_SHOT"])
+    assert win.mixer.level("Music") == 1.0 and not errors(win), errors(win)
 
 
 def test_removed_group_gives_children_to_parent(win):
@@ -55,17 +101,19 @@ def test_broken_mixer_file_is_fine(tmp_path, text):
 
 
 def test_every_effect_turns_on_and_off(win):
-    strip = win.mixer.strips["Effects"]
+    group = lambda: next(g for g in win.mixer.state()["groups"] if g["name"] == "Effects")      # noqa: E731
     for effect in mix.EFFECTS:
-        strip.turn(effect, True)
-        assert mix.is_on(strip.group, effect) and any(e == effect for e, _f in strip.knobs)
-        for (e, _f), knob in list(strip.knobs.items()):
-            if e == effect:
-                knob.setValue(900)
-    strip.build_menu()
-    win.mixer.grab()
+        run(win, "mixer_effect", name="Effects", effect=effect, on=True)
+        shown = next(e for e in group()["effects"] if e["name"] == effect)
+        assert mix.is_on(win.doc.data["mixer"]["Effects"], effect) and shown["knobs"]
+        for knob in shown["knobs"]:                                  # каждую ручку — почти до упора
+            run(win, "mixer_change", name="Effects", values={knob["field"]: knob["low"] + (knob["high"] - knob["low"]) * .9}, merge=knob["field"])
+    assert all(item["on"] for item in group()["menu"])
     for effect in mix.EFFECTS:
-        strip.turn(effect, False)
+        run(win, "mixer_effect", name="Effects", effect=effect, on=False)
+    assert group()["effects"] == []
+    with pytest.raises(ValueError):
+        run(win, "mixer_effect", name="Нет такой", effect="reverb", on=True)
         assert not mix.is_on(strip.group, effect)
 
 
@@ -152,11 +200,11 @@ def test_sound_plays_in_game_and_mixer_hears_it(game, tmp_path): # noqa: F811
     win.docks["mixer"].raise_()
     win.show()
     play(win)
-    level = lambda name: win.mixer.strips[name].meter.level      # noqa: E731
+    level = win.mixer.level
     wait(lambda: level("Music") > .1 and level("Master") > .1 and level("Voice") == 0, 15000)
     wait(lambda: any("PLAY True True" in x for _l, x in win.lines), 15000)
     wait(lambda: level("UI") > .1)                               # Audio.Play из кода
-    win.mixer.strips["Music"].mute.click()                       # слышно сразу
+    run(win, "mixer_change", name="Music", values={"mute": True})        # кнопка M в окне: слышно сразу
     wait(lambda: level("Music") < .02, 8000)
     win.game_view.mute.setChecked(True)
     wait(lambda: level("Master") < .02, 8000)

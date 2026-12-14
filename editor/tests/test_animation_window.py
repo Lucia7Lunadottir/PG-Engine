@@ -123,7 +123,8 @@ def test_value_field_sets_a_key_and_ctrl_z_undoes_it(game):     # noqa: F811
     view.said.emit({"type": "text", "text": "5"})
     view.said.emit({"type": "key", "key": "Enter"})
     wait(lambda: keys_of(win, "Scale") and keys_of(win, "Scale")[0][1][0] == 15, 20000)      # было 1, допечатали 5
-    wait(lambda: not view.keys.typing, 20000)
+    wait(lambda: not view.keys.typing and not win.extensions.busy, 20000)      # окно закончило действие: правка записана одним шагом
+    win.activateWindow()
     view.setFocus()
     QApplication.processEvents()
     QTest.keyClick(view, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)

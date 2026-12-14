@@ -19,7 +19,7 @@ from .hierarchy import HierarchyLink
 from ..panels.input.panel import InputEditor
 from ..panels.inspector.panel import InspectorPanel
 from ..panels.interface.panel import InterfacePage
-from ..panels.mixer.panel import MixerPanel
+from .mixer_link import MixerLink
 from .profiler_link import ProfilerLink
 from ..panels.project.panel import ProjectPanel
 from ..panels.texts.panel import TextsPanel
@@ -39,7 +39,7 @@ DOCKS = (
     ("console", "console_host", BOTTOM),
     ("animation", "animation_host", BOTTOM),
     ("profiler", "profiler_host", BOTTOM),
-    ("mixer", "mixer", BOTTOM),
+    ("mixer", "mixer_host", BOTTOM),
     ("texts", "texts", BOTTOM),
 )
 TABBED = ("project", "console", "animation", "profiler", "mixer", "texts")      # нижние: вкладками друг над другом
@@ -104,7 +104,8 @@ def _make_panels(window):
     window.animation_host = window.animation.host
     window.profiler = ProfilerLink()                 # само окно «Профайлер» — на C#; здесь отчёты игры и место в окне
     window.profiler_host = window.profiler.host
-    window.mixer = MixerPanel(window.doc)
+    window.mixer = MixerLink(window.doc)             # само окно «Микшер» — на C#; здесь группы, уровни и место в окне
+    window.mixer_host = window.mixer.host
     window.texts = TextsPanel(window.doc)
 
 
