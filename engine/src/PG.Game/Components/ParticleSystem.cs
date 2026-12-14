@@ -13,7 +13,6 @@ public struct ParticleSystem
     public string Simulation;
 
     [Default(true)]
-    [ShowIf("Simulation", "CPU")]
     public bool PlayOnAwake;
 
     [Default(true)]

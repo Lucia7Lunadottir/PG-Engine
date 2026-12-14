@@ -226,3 +226,12 @@ def test_play_on_awake_off_waits_for_play_and_stop_lets_them_fade(game, simulati
     wait(lambda: at(420), 30000)
     wait(lambda: reds(win.game_view.image) == 0, 15000)           # а новых нет: долетели и кончились
     assert not errors(win), errors(win)
+
+
+def test_play_on_awake_is_shown_for_gpu_too():
+    """Её 15.12: «нет галочки на GPU» — поле было спрятано правилом «только CPU», хотя движок его уже слушает."""
+    from pg_editor.core import schema
+    fields = {f.name: f for f in schema.COMPONENTS["ParticleSystem"]}
+    gpu = {"Simulation": "GPU"}
+    assert schema.visible(fields["PlayOnAwake"], gpu)
+    assert not schema.visible(fields["Trails"], gpu) and schema.visible(fields["Trails"], {"Simulation": "CPU"})      # следы на GPU пока не умеют — спрятаны честно
