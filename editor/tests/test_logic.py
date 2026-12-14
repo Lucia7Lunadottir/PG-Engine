@@ -386,7 +386,7 @@ def test_turn_based_walk_and_end_turn_in_game(game, tmp_path):        # noqa: F8
     heard = [x.strip() for _l, x in win.lines]
     assert heard.index("ДОШЁЛ") < heard.index("Wolves"), heard
     code = (tmp_path / "Scripts/Logic/Mover.cs").read_text()
-    assert "public void PgLater_" in code and 'Debug.Log(("ДОШЁЛ").ToString());' in code     # продолжение после Walk собрано
+    assert "public void PgLater_" in code and 'global::PG.Logic.ActionsNodes.Log("ДОШЁЛ");' in code     # продолжение после Walk собрано
     assert not errors(win), errors(win)
     win.play.stop()
 
@@ -587,9 +587,9 @@ def test_collapse_selection_into_a_method(project, tmp_path, monkeypatch):      
     code = LogicCompiler(nodes, "Fold").code()
     assert "public void Greet(ObjectLink self, float arg_Text)" in code
     start = code[code.index("void Start("):code.index("public void Greet")]
-    assert "Greet(self, global::PG.Logic.ObjectsNodes.Distance(self.Position, Door.Position));" in start and 'Debug.Log(("after").ToString());' in start
+    assert "Greet(self, global::PG.Logic.ObjectsNodes.Distance(self.Position, Door.Position));" in start and 'global::PG.Logic.ActionsNodes.Log("after");' in start
     body = code[code.index("public void Greet"):]
-    assert "Debug.Log((arg_Text).ToString());" in body and "transform.Rotate" in body
+    assert "global::PG.Logic.ActionsNodes.Log(arg_Text);" in body and "transform.Rotate" in body
     assert any(v["type"] == "Comment" and v["values"]["Text"] == "Greet" for v in items.values())       # метод — в рамке
     win.doc.undo.undo()
     assert not any(v["type"] in ("Method", "Call") for v in items.values())                             # Ctrl+Z — как было

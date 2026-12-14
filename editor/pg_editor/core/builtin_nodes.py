@@ -35,7 +35,7 @@ def load(path=CATALOG):
 def spec_of(about):
     """Описание метода → узел: входы — параметры, без результата — действие (Do → Then), с результатом — Result."""
     params = about["params"]
-    ins = {p["name"]: PORT.get(p["kind"], "any") for p in params}
+    ins = {p["name"]: port(p["kind"]) for p in params}
     spec = {
         "category": about["category"] or "Math",
         "tip": about.get("tip", ""),
@@ -46,7 +46,12 @@ def spec_of(about):
     if about["returns"] == "none":
         return {**spec, "in": {"Do": "flow", **ins}, "out": {"Then": "flow"}, "code": f"{call};"}
     out = about.get("out", "Result")                 # у некоторых узлов выход — Value: так подключены старые графы
-    return {**spec, "in": ins, "out": {out: PORT.get(about["returns"], "any")}, "expr": call}
+    return {**spec, "in": ins, "out": {out: port(about["returns"])}, "expr": call}
+
+
+def port(kind):
+    """Тип «Логики» → кружок: массивы (Text[], Vector3[]…) — кружок array."""
+    return "array" if kind.endswith("[]") else PORT.get(kind, "any")
 
 
 def _argument(param):

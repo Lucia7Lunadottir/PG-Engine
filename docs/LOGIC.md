@@ -387,8 +387,11 @@ public static partial class ObjectsNodes
 (`FindObject`, `ObjectName`, `ObjectPosition`, `SetObjectPosition`, `SetActive`, `IsActive`, `Exists`, `Destroy`,
 `SetObjectColor`, `Distance`, `PointerObject`). У части узлов выход называется `Value` — `[LogicNode("Objects", Out = "Value")]`;
 цвет по умолчанию — `[Default("#ff8800")] Color color`.
-Ещё на C#: Files (кроме JSON), Timeline, Scenes (кроме загрузки сцен), UI-узлы холста. Поле в несколько строк —
-`[TextArea]`, как в Unity. Остальные пока в
+Ещё на C#: Files, Timeline, Scenes (кроме загрузки сцен), UI-узлы холста, Navigation, Grid, Turns, `Log`, `TimeScale`,
+`AnimState`, `Vector3`, `ToNumber` — всего 72 узла. Поле в несколько строк — `[TextArea]`, как в Unity.
+Шаблонами в JSON остались: конструкции (`Branch`, `ForEach`, `Delay`, события…), узлы с типом из поля
+(`Get<%Component>`), обобщённые (массивы `Length`/`GetItem`/`Contains`, `Equals` — для любого типа без лишнего мусора)
+и константы `Float`/`Bool`/`Text`. Остальные пока в
 `editor/pg_editor/data/logic_nodes.json` и переезжают по разделам. Узлы-конструкции (`Branch`, `ForEach`, `Delay`,
 события) — правила сборщика графа, они переедут в C# вместе с ним.
 

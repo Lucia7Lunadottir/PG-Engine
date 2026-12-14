@@ -53,4 +53,4 @@ def test_log_node_text_takes_several_lines_and_compiles(project, tmp_path):     
     assert items[log]["values"]["Text"] == "First\nSecond"
     assert literal("str", "Первая\nВторая") == '"Первая\\nВторая"'          # в C# — \n, а не перенос внутри кавычек
     graph = {"s": node("OnStart"), "l": node("Log", Text="Первая\nВторая"), "1": {"type": "link", "from": ["s", "Do"], "to": ["l", "Do"]}}
-    assert 'Debug.Log(("Первая\\nВторая").ToString());' in LogicCompiler(graph, "Say").code()
+    assert 'global::PG.Logic.ActionsNodes.Log("Первая\\nВторая");' in LogicCompiler(graph, "Say").code()

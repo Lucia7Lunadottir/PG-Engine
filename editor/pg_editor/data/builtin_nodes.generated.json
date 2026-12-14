@@ -1,4 +1,18 @@
 {
+  "ActionsLeft": {
+    "call": "global::PG.Logic.TurnsNodes.ActionsLeft",
+    "category": "Turns",
+    "tip": "Сколько действий осталось.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "float",
+    "out": "Value"
+  },
   "Add": {
     "call": "global::PG.Logic.MathNodes.Add",
     "category": "Math",
@@ -39,6 +53,20 @@
     "returns": "bool",
     "out": "Result"
   },
+  "AnimState": {
+    "call": "global::PG.Logic.AnimationNodes.AnimState",
+    "category": "Animation",
+    "tip": "Аниматор: что играет.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "Text",
+    "out": "Value"
+  },
   "AppendFile": {
     "call": "global::PG.Logic.FilesNodes.AppendFile",
     "category": "Files",
@@ -58,6 +86,39 @@
       }
     ],
     "returns": "none",
+    "out": "Result"
+  },
+  "Arrived": {
+    "call": "global::PG.Logic.NavigationNodes.Arrived",
+    "category": "Navigation",
+    "tip": "Агент: дошёл.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "bool",
+    "out": "Result"
+  },
+  "CanSee": {
+    "call": "global::PG.Logic.GridNodes.CanSee",
+    "category": "Grid",
+    "tip": "Видно ли клетку: стены закрывают.",
+    "params": [
+      {
+        "name": "From",
+        "kind": "Vector3",
+        "field": "Vector3"
+      },
+      {
+        "name": "To",
+        "kind": "Vector3",
+        "field": "Vector3"
+      }
+    ],
+    "returns": "bool",
     "out": "Result"
   },
   "Compare": {
@@ -98,6 +159,14 @@
     "call": "global::PG.Logic.ScenesNodes.CurrentScene",
     "category": "Scenes",
     "tip": "Какая сцена сейчас.",
+    "params": [],
+    "returns": "Text",
+    "out": "Value"
+  },
+  "CurrentTeam": {
+    "call": "global::PG.Logic.TurnsNodes.CurrentTeam",
+    "category": "Turns",
+    "tip": "Чья команда ходит.",
     "params": [],
     "returns": "Text",
     "out": "Value"
@@ -186,6 +255,14 @@
     "returns": "any",
     "out": "Result"
   },
+  "EndTurn": {
+    "call": "global::PG.Logic.TurnsNodes.EndTurn",
+    "category": "Turns",
+    "tip": "Закончить ход.",
+    "params": [],
+    "returns": "none",
+    "out": "Result"
+  },
   "Exists": {
     "call": "global::PG.Logic.ObjectsNodes.Exists",
     "category": "Objects",
@@ -230,6 +307,85 @@
     "returns": "Object",
     "out": "Value"
   },
+  "FollowObject": {
+    "call": "global::PG.Logic.NavigationNodes.FollowObject",
+    "category": "Navigation",
+    "tip": "Агент: следовать за объектом.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      },
+      {
+        "name": "Leader",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
+  "GridSteps": {
+    "call": "global::PG.Logic.GridNodes.GridSteps",
+    "category": "Grid",
+    "tip": "Шагов между клетками.",
+    "params": [
+      {
+        "name": "A",
+        "kind": "Vector3",
+        "field": "Vector3"
+      },
+      {
+        "name": "B",
+        "kind": "Vector3",
+        "field": "Vector3"
+      }
+    ],
+    "returns": "float",
+    "out": "Value"
+  },
+  "HideCells": {
+    "call": "global::PG.Logic.GridNodes.HideCells",
+    "category": "Grid",
+    "tip": "Убрать подсветку клеток.",
+    "params": [],
+    "returns": "none",
+    "out": "Result"
+  },
+  "HideFog": {
+    "call": "global::PG.Logic.GridNodes.HideFog",
+    "category": "Grid",
+    "tip": "Убрать туман войны.",
+    "params": [],
+    "returns": "none",
+    "out": "Result"
+  },
+  "InRange": {
+    "call": "global::PG.Logic.GridNodes.InRange",
+    "category": "Grid",
+    "tip": "Достаёт ли: не дальше Range клеток и видно.",
+    "params": [
+      {
+        "name": "From",
+        "kind": "Vector3",
+        "field": "Vector3"
+      },
+      {
+        "name": "To",
+        "kind": "Vector3",
+        "field": "Vector3"
+      },
+      {
+        "name": "Range",
+        "kind": "float",
+        "field": "float",
+        "default": 3
+      }
+    ],
+    "returns": "bool",
+    "out": "Result"
+  },
   "IsActive": {
     "call": "global::PG.Logic.ObjectsNodes.IsActive",
     "category": "Objects",
@@ -243,6 +399,84 @@
     ],
     "returns": "bool",
     "out": "Result"
+  },
+  "IsMyTurn": {
+    "call": "global::PG.Logic.TurnsNodes.IsMyTurn",
+    "category": "Turns",
+    "tip": "Мой ли ход.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "bool",
+    "out": "Result"
+  },
+  "ListFiles": {
+    "call": "global::PG.Logic.FilesNodes.ListFiles",
+    "category": "Files",
+    "tip": "Имена файлов в папке игры (Folder пустой — сама папка игры).",
+    "params": [
+      {
+        "name": "Folder",
+        "kind": "Text",
+        "field": "Text",
+        "default": ""
+      }
+    ],
+    "returns": "Text[]",
+    "out": "Names"
+  },
+  "Log": {
+    "call": "global::PG.Logic.ActionsNodes.Log",
+    "category": "Actions",
+    "tip": "Написать в «Консоль», как Debug.Log. Можно подвести что угодно — число, вектор, объект.",
+    "params": [
+      {
+        "name": "Text",
+        "kind": "any",
+        "field": "Text",
+        "lines": true,
+        "default": "Привет"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
+  "MoveTo": {
+    "call": "global::PG.Logic.NavigationNodes.MoveTo",
+    "category": "Navigation",
+    "tip": "Агент: идти к точке, SetDestination.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      },
+      {
+        "name": "Destination",
+        "kind": "Vector3",
+        "field": "Vector3"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
+  "MovesLeft": {
+    "call": "global::PG.Logic.TurnsNodes.MovesLeft",
+    "category": "Turns",
+    "tip": "Сколько шагов осталось.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "float",
+    "out": "Value"
   },
   "Multiply": {
     "call": "global::PG.Logic.MathNodes.Multiply",
@@ -264,6 +498,20 @@
     ],
     "returns": "any",
     "out": "Result"
+  },
+  "NearestPlace": {
+    "call": "global::PG.Logic.NavigationNodes.NearestPlace",
+    "category": "Navigation",
+    "tip": "Ближайшее проходимое место.",
+    "params": [
+      {
+        "name": "Point",
+        "kind": "Vector3",
+        "field": "Vector3"
+      }
+    ],
+    "returns": "Vector3",
+    "out": "Value"
   },
   "Not": {
     "call": "global::PG.Logic.MathNodes.Not",
@@ -326,6 +574,30 @@
     "returns": "bool",
     "out": "Result"
   },
+  "PathCost": {
+    "call": "global::PG.Logic.GridNodes.PathCost",
+    "category": "Grid",
+    "tip": "Сколько шагов стоит путь (болото дороже) — столько и тратить.",
+    "params": [
+      {
+        "name": "From",
+        "kind": "Vector3",
+        "field": "Vector3"
+      },
+      {
+        "name": "To",
+        "kind": "Vector3",
+        "field": "Vector3"
+      },
+      {
+        "name": "Who",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "float",
+    "out": "Value"
+  },
   "PauseTimeline": {
     "call": "global::PG.Logic.TimelineNodes.PauseTimeline",
     "category": "Timeline",
@@ -354,6 +626,14 @@
     "returns": "none",
     "out": "Result"
   },
+  "PointerCell": {
+    "call": "global::PG.Logic.GridNodes.PointerCell",
+    "category": "Grid",
+    "tip": "Клетка под курсором, мышь.",
+    "params": [],
+    "returns": "Vector3",
+    "out": "Value"
+  },
   "PointerObject": {
     "call": "global::PG.Logic.ObjectsNodes.PointerObject",
     "category": "Objects",
@@ -370,6 +650,26 @@
     "returns": "none",
     "out": "Result"
   },
+  "RandomPlace": {
+    "call": "global::PG.Logic.NavigationNodes.RandomPlace",
+    "category": "Navigation",
+    "tip": "Случайное проходимое место.",
+    "params": [
+      {
+        "name": "Center",
+        "kind": "Vector3",
+        "field": "Vector3"
+      },
+      {
+        "name": "Radius",
+        "kind": "float",
+        "field": "float",
+        "default": 10
+      }
+    ],
+    "returns": "Vector3",
+    "out": "Value"
+  },
   "ReadFile": {
     "call": "global::PG.Logic.FilesNodes.ReadFile",
     "category": "Files",
@@ -385,6 +685,20 @@
     "returns": "Text",
     "out": "Text"
   },
+  "RemainingDistance": {
+    "call": "global::PG.Logic.NavigationNodes.RemainingDistance",
+    "category": "Navigation",
+    "tip": "Агент: сколько осталось.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "float",
+    "out": "Value"
+  },
   "RestartScene": {
     "call": "global::PG.Logic.ScenesNodes.RestartScene",
     "category": "Scenes",
@@ -392,6 +706,14 @@
     "params": [],
     "returns": "none",
     "out": "Result"
+  },
+  "Round": {
+    "call": "global::PG.Logic.TurnsNodes.Round",
+    "category": "Turns",
+    "tip": "Номер раунда.",
+    "params": [],
+    "returns": "float",
+    "out": "Value"
   },
   "SaveGame": {
     "call": "global::PG.Logic.ScenesNodes.SaveGame",
@@ -567,6 +889,34 @@
     "returns": "none",
     "out": "Result"
   },
+  "ShowCells": {
+    "call": "global::PG.Logic.GridNodes.ShowCells",
+    "category": "Grid",
+    "tip": "Подсветить клетки (места клеток, например из ReachableCells).",
+    "params": [
+      {
+        "name": "Places",
+        "kind": "Vector3[]",
+        "field": "Vector3[]"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
+  "ShowFog": {
+    "call": "global::PG.Logic.GridNodes.ShowFog",
+    "category": "Grid",
+    "tip": "Туман войны: видно только эти клетки (например, из VisibleCells), остальные — в тумане.",
+    "params": [
+      {
+        "name": "Visible",
+        "kind": "Vector3[]",
+        "field": "Vector3[]"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
   "Sin": {
     "call": "global::PG.Logic.MathNodes.Sin",
     "category": "Math",
@@ -594,6 +944,40 @@
     ],
     "returns": "float",
     "out": "Value"
+  },
+  "SnapToCell": {
+    "call": "global::PG.Logic.GridNodes.SnapToCell",
+    "category": "Grid",
+    "tip": "Середина клетки, выровнять по сетке.",
+    "params": [
+      {
+        "name": "Place",
+        "kind": "Vector3",
+        "field": "Vector3"
+      }
+    ],
+    "returns": "Vector3",
+    "out": "Value"
+  },
+  "StopAgent": {
+    "call": "global::PG.Logic.NavigationNodes.StopAgent",
+    "category": "Navigation",
+    "tip": "Агент: стоять.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      },
+      {
+        "name": "Stop",
+        "kind": "bool",
+        "field": "bool",
+        "default": true
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
   },
   "StopTimeline": {
     "call": "global::PG.Logic.TimelineNodes.StopTimeline",
@@ -626,6 +1010,21 @@
       }
     ],
     "returns": "any",
+    "out": "Result"
+  },
+  "TimeScale": {
+    "call": "global::PG.Logic.ActionsNodes.TimeScale",
+    "category": "Actions",
+    "tip": "Скорость времени, замедление, пауза.",
+    "params": [
+      {
+        "name": "Scale",
+        "kind": "float",
+        "field": "float",
+        "default": 1
+      }
+    ],
+    "returns": "none",
     "out": "Result"
   },
   "TimelineLength": {
@@ -669,6 +1068,68 @@
     ],
     "returns": "float",
     "out": "Time"
+  },
+  "ToJson": {
+    "call": "global::PG.Logic.FilesNodes.ToJson",
+    "category": "Files",
+    "tip": "Значение (структура, массив, число) → текст JSON, как JsonUtility.ToJson. Pretty — с отступами, удобно читать.",
+    "params": [
+      {
+        "name": "Value",
+        "kind": "any",
+        "field": "Text"
+      },
+      {
+        "name": "Pretty",
+        "kind": "bool",
+        "field": "bool",
+        "default": false
+      }
+    ],
+    "returns": "Text",
+    "out": "Text"
+  },
+  "ToNumber": {
+    "call": "global::PG.Logic.ValuesNodes.ToNumber",
+    "category": "Values",
+    "tip": "Текст — числом («1,5» и «1.5»).",
+    "params": [
+      {
+        "name": "Text",
+        "kind": "Text",
+        "field": "Text",
+        "default": "0"
+      }
+    ],
+    "returns": "float",
+    "out": "Value"
+  },
+  "Vector3": {
+    "call": "global::PG.Logic.ValuesNodes.Vector3",
+    "category": "Values",
+    "tip": "Три числа.",
+    "params": [
+      {
+        "name": "X",
+        "kind": "float",
+        "field": "float",
+        "default": 0
+      },
+      {
+        "name": "Y",
+        "kind": "float",
+        "field": "float",
+        "default": 0
+      },
+      {
+        "name": "Z",
+        "kind": "float",
+        "field": "float",
+        "default": 0
+      }
+    ],
+    "returns": "Vector3",
+    "out": "Value"
   },
   "WriteFile": {
     "call": "global::PG.Logic.FilesNodes.WriteFile",

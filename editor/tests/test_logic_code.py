@@ -28,7 +28,7 @@ def test_update_branch_and_variable_become_code():
     assert "public partial struct Lift : IComponent" in code
     assert "public float Speed = 2.5f;" in code
     assert 'if (global::PG.Logic.MathNodes.Compare(Speed, "<", 3f))' in code          # узел Compare — метод на C# (её 14.12)
-    assert "transform.Position += new Vector3(0f, 1f, 0f) * time.Delta;" in code and 'Debug.Log(("вниз").ToString());' in code
+    assert "transform.Position += new Vector3(0f, 1f, 0f) * time.Delta;" in code and 'global::PG.Logic.ActionsNodes.Log("вниз");' in code
     assert code.index("else") > code.index("transform.Position +=")
     assert "GameInput" not in code                         # без кнопок управление не нужно
 
@@ -69,7 +69,7 @@ def test_objects_plug_into_places_directly():
     graph = {"u": node("OnUpdate"), "door": node("Variable", Name="Door", Type="Object"), "me": node("Self"), "d": node("Distance"),
              "l": node("Log"), "1": wire("u", "Do", "l", "Do"), "2": wire("me", "Value", "d", "A"), "3": wire("door", "Value", "d", "B"),
              "4": wire("d", "Result", "l", "Text")}
-    assert "Debug.Log((global::PG.Logic.ObjectsNodes.Distance(self.Position, Door.Position)).ToString());" in LogicCompiler(graph, "Near").code()
+    assert "global::PG.Logic.ActionsNodes.Log(global::PG.Logic.ObjectsNodes.Distance(self.Position, Door.Position));" in LogicCompiler(graph, "Near").code()
 
 
 def test_triggers_methods_events_and_components():
@@ -85,7 +85,7 @@ def test_triggers_methods_events_and_components():
              "10": wire("b", "True", "call", "Do"), "11": wire("k", "Value", "call", "Value"), "12": wire("call", "Then", "rm", "Do")}
     code = LogicCompiler(graph, "Gate").code()
     assert "void OnTriggerEnter(Contact contact)" in code
-    assert "contact.Other.Add<Burning>();" in code and "Debug.Log((contact.Other).ToString());" in code
+    assert "contact.Other.Add<Burning>();" in code and "global::PG.Logic.ActionsNodes.Log(contact.Other);" in code
     assert "public void Open(ObjectLink self, float arg_Value)" in code
     assert "{ var part = self.Get<Door3D>(); part.Angle = arg_Value; self.Set(part); }" in code
     assert "public GameEvent Opened;" in code and "Opened.Invoke();" in code
@@ -154,7 +154,7 @@ def test_method_with_many_params_returns_object():
     assert "PgArray.Tagged(arg_Tag)" in code and "return item_each;" in code and "return default;" in code
     assert "finally" in code and "self.Set(transform);" in code                       # место объекта сохранится и после return
     assert "var result_call = Nearest(self, self, 5f, default);" in code              # Tag без провода — пусто
-    assert "Debug.Log((global::PG.Logic.ObjectsNodes.ObjectName(result_call)).ToString());" in code
+    assert "global::PG.Logic.ActionsNodes.Log(global::PG.Logic.ObjectsNodes.ObjectName(result_call));" in code
 
 
 def test_comment_is_invisible_and_reroute_passes_through():
@@ -166,7 +166,7 @@ def test_comment_is_invisible_and_reroute_passes_through():
     c = LogicCompiler(graph, "Tidy")
     code = c.code()
     assert not c.problems, c.problems
-    assert "Debug.Log((global::PG.Logic.ObjectsNodes.Distance(Door.Position, self.Position)).ToString());" in code
+    assert "global::PG.Logic.ActionsNodes.Log(global::PG.Logic.ObjectsNodes.Distance(Door.Position, self.Position));" in code
     assert "Двери" not in code
 
 
@@ -229,7 +229,7 @@ def test_wires_convert_types_like_blueprint():
              "7": wire("m", "Result", "a", "A"), "8": wire("num", "Value", "a", "B"), "9": wire("a", "Result", "say", "Text"),
              "10": wire("get", "Value", "far", "A")}
     code = LogicCompiler(graph, "T").code()
-    assert "PgValue.Number(PgValue.Text(global::PG.Logic.ObjectsNodes.Distance(" in code       # число → текст → число
+    assert "global::PG.Logic.ValuesNodes.ToNumber(PgValue.Text(global::PG.Logic.ObjectsNodes.Distance(" in code       # число → текст → число
     assert "PgValue.Get(Scores, PgValue.Text(Hp))" in code                 # переменная-число → текст (ключ словаря)
     assert "((true) ? 1f : 0f)" in code and "(transform.Position).Y" in code     # галочка → число в математике, Y из вектора
 
@@ -260,16 +260,16 @@ def test_her_interface_try(tmp_path):
     assert any("InterfaceLogic.pglogic" in p and "переименуй" in p for p in problems) and not path.exists()
     (tmp_path / "InterfaceLogic.pglogic").rename(tmp_path / "Other.pglogic")             # переименовала — пишется
     path, problems = logic_files.compile_to(tmp_path, "Logic/InterfaceLogic.pglogic", full)
-    assert not problems and 'Debug.Log(("Привет").ToString());' in path.read_text()
+    assert not problems and 'global::PG.Logic.ActionsNodes.Log("Привет");' in path.read_text()
     test = {"t": node("OnTriggerEnter"), "d": node("DoesImplementInterface", Interface="IInteractable"), "b": node("Branch"),
             "l": node("Log", Text="Привет!"), "1": wire("t", "Other", "d", "Target"), "2": wire("d", "Result", "b", "If"),
             "3": wire("b", "True", "l", "Do")}
     c = LogicCompiler(test, "InterfaceTest")
-    assert "Debug.Log" not in c.code() and any(p.startswith("Branch: к входу Do") for p in c.problems)
+    assert "ActionsNodes.Log" not in c.code() and any(p.startswith("Branch: к входу Do") for p in c.problems)
     test["4"] = wire("t", "Do", "b", "Do")                                                 # белый провод — и всё есть
     c = LogicCompiler(test, "InterfaceTest")
     code = c.code()
-    assert not c.problems and 'if (contact.Other.Implements("IInteractable"))' in code and "Debug.Log" in code
+    assert not c.problems and 'if (contact.Other.Implements("IInteractable"))' in code and "ActionsNodes.Log" in code
 
 
 def test_merge_code():
@@ -281,4 +281,4 @@ def test_merge_code():
     assert not c.problems, c.problems
     assert "private int pgMerge_m;" in code and "pgMerge_m |= 1;" in code and "pgMerge_m |= 4;" in code     # A и C
     assert "if ((pgMerge_m & 5) == 5)" in code and "pgMerge_m = 0;" in code
-    assert code.count("public void PgLater_m(ObjectLink self)") == 1 and code.count('Debug.Log(("оба")') == 1
+    assert code.count("public void PgLater_m(ObjectLink self)") == 1 and code.count('global::PG.Logic.ActionsNodes.Log("оба")') == 1

@@ -77,24 +77,6 @@
    "Completed": "flow"
   }
  },
- "Log": {
-  "category": "Actions",
-  "in": {
-   "Do": "flow",
-   "Text": "any"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "Debug.Log(($Text).ToString());",
-  "fields": {
-   "Text": {
-    "kind": "str",
-    "default": "Привет",
-    "lines": true
-   }
-  }
- },
  "Move": {
   "category": "Actions",
   "in": {
@@ -195,24 +177,6 @@
    "Value": {
     "kind": "float",
     "default": 0
-   }
-  }
- },
- "TimeScale": {
-  "category": "Actions",
-  "in": {
-   "Do": "flow",
-   "Scale": "float"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "Time.Scale = $Scale;",
-  "fields": {
-   "Scale": {
-    "kind": "float",
-    "default": 1,
-    "min": 0
    }
   }
  },
@@ -324,32 +288,6 @@
    "Value": {
     "kind": "bool",
     "default": true
-   }
-  }
- },
- "Vector3": {
-  "category": "Values",
-  "out": {
-   "Value": "vector3"
-  },
-  "expr": "new Vector3($X, $Y, $Z)",
-  "in": {
-   "X": "float",
-   "Y": "float",
-   "Z": "float"
-  },
-  "fields": {
-   "X": {
-    "kind": "float",
-    "default": 0
-   },
-   "Y": {
-    "kind": "float",
-    "default": 0
-   },
-   "Z": {
-    "kind": "float",
-    "default": 0
    }
   }
  },
@@ -1184,16 +1122,6 @@
    }
   }
  },
- "AnimState": {
-  "category": "Animation",
-  "in": {
-   "Target": "object"
-  },
-  "out": {
-   "Value": "string"
-  },
-  "expr": "$Target.Get<Animator>().State"
- },
  "AnimPlayAction": {
   "category": "Animation",
   "in": {
@@ -1262,97 +1190,6 @@
     "max": 1
    }
   }
- },
- "MoveTo": {
-  "category": "Navigation",
-  "in": {
-   "Do": "flow",
-   "Target": "object",
-   "Destination": "vector3"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "{ var agent = $Target.Get<NavAgent>(); agent.SetDestination($Destination); $Target.Set(agent); }"
- },
- "StopAgent": {
-  "category": "Navigation",
-  "in": {
-   "Do": "flow",
-   "Target": "object",
-   "Stop": "bool"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "{ var agent = $Target.Get<NavAgent>(); agent.IsStopped = $Stop; $Target.Set(agent); }",
-  "fields": {
-   "Stop": {
-    "kind": "bool",
-    "default": true
-   }
-  }
- },
- "FollowObject": {
-  "category": "Navigation",
-  "in": {
-   "Do": "flow",
-   "Target": "object",
-   "Leader": "object"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "{ var agent = $Target.Get<NavAgent>(); agent.Follow = $Leader; $Target.Set(agent); }"
- },
- "Arrived": {
-  "category": "Navigation",
-  "in": {
-   "Target": "object"
-  },
-  "out": {
-   "Result": "bool"
-  },
-  "expr": "$Target.Get<NavAgent>().Arrived"
- },
- "RemainingDistance": {
-  "category": "Navigation",
-  "in": {
-   "Target": "object"
-  },
-  "out": {
-   "Value": "float"
-  },
-  "expr": "$Target.Get<NavAgent>().RemainingDistance"
- },
- "RandomPlace": {
-  "category": "Navigation",
-  "in": {
-   "Center": "vector3",
-   "Radius": "float"
-  },
-  "out": {
-   "Value": "vector3"
-  },
-  "expr": "(Nav.Random($Center, $Radius) ?? $Center)",
-  "fields": {
-   "Radius": {
-    "kind": "float",
-    "default": 10,
-    "min": 0,
-    "max": 1000
-   }
-  }
- },
- "NearestPlace": {
-  "category": "Navigation",
-  "in": {
-   "Point": "vector3"
-  },
-  "out": {
-   "Value": "vector3"
-  },
-  "expr": "(Nav.Nearest($Point) ?? $Point)"
  },
  "Delay": {
   "category": "Flow",
@@ -1471,16 +1308,6 @@
   "event": "callback",
   "method": "OnTurnEnd"
  },
- "EndTurn": {
-  "category": "Turns",
-  "in": {
-   "Do": "flow"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "Turns.End();"
- },
  "SpendAction": {
   "category": "Turns",
   "in": {
@@ -1523,62 +1350,6 @@
    }
   }
  },
- "IsMyTurn": {
-  "category": "Turns",
-  "in": {
-   "Target": "object"
-  },
-  "out": {
-   "Result": "bool"
-  },
-  "expr": "Turns.IsTurnOf($Target)"
- },
- "CurrentTeam": {
-  "category": "Turns",
-  "in": {},
-  "out": {
-   "Value": "string"
-  },
-  "expr": "Turns.Team"
- },
- "Round": {
-  "category": "Turns",
-  "in": {},
-  "out": {
-   "Value": "float"
-  },
-  "expr": "(float)Turns.Round"
- },
- "ActionsLeft": {
-  "category": "Turns",
-  "in": {
-   "Target": "object"
-  },
-  "out": {
-   "Value": "float"
-  },
-  "expr": "(float)Turns.ActionsLeft($Target)"
- },
- "MovesLeft": {
-  "category": "Turns",
-  "in": {
-   "Target": "object"
-  },
-  "out": {
-   "Value": "float"
-  },
-  "expr": "(float)Turns.MovesLeft($Target)"
- },
- "SnapToCell": {
-  "category": "Grid",
-  "in": {
-   "Place": "vector3"
-  },
-  "out": {
-   "Value": "vector3"
-  },
-  "expr": "Grid.Snap($Place)"
- },
  "GridPath": {
   "category": "Grid",
   "in": {
@@ -1591,17 +1362,6 @@
   },
   "expr": "Grid.PathTo($From, $To, $Who)",
   "items": "vector3"
- },
- "GridSteps": {
-  "category": "Grid",
-  "in": {
-   "A": "vector3",
-   "B": "vector3"
-  },
-  "out": {
-   "Value": "float"
-  },
-  "expr": "Grid.StepsBetween($A, $B)"
  },
  "ReachableCells": {
   "category": "Grid",
@@ -1624,27 +1384,6 @@
    }
   }
  },
- "ShowCells": {
-  "category": "Grid",
-  "in": {
-   "Do": "flow",
-   "Places": "array"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "Grid.Show($Places);"
- },
- "HideCells": {
-  "category": "Grid",
-  "in": {
-   "Do": "flow"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "Grid.Hide();"
- },
  "Walk": {
   "category": "Grid",
   "in": {
@@ -1663,14 +1402,6 @@
     "max": 100
    }
   }
- },
- "PointerCell": {
-  "category": "Grid",
-  "in": {},
-  "out": {
-   "Value": "vector3"
-  },
-  "expr": "Pointer.Cell"
  },
  "Comment": {
   "category": "Flow",
@@ -1939,49 +1670,6 @@
    }
   }
  },
- "PathCost": {
-  "category": "Grid",
-  "in": {
-   "From": "vector3",
-   "To": "vector3",
-   "Who": "object"
-  },
-  "out": {
-   "Value": "float"
-  },
-  "expr": "Grid.PathCost($From, $To, $Who)"
- },
- "CanSee": {
-  "category": "Grid",
-  "in": {
-   "From": "vector3",
-   "To": "vector3"
-  },
-  "out": {
-   "Result": "bool"
-  },
-  "expr": "Grid.CanSeePlace($From, $To)"
- },
- "InRange": {
-  "category": "Grid",
-  "in": {
-   "From": "vector3",
-   "To": "vector3",
-   "Range": "float"
-  },
-  "out": {
-   "Result": "bool"
-  },
-  "expr": "Grid.InRangePlace($From, $To, $Range)",
-  "fields": {
-   "Range": {
-    "kind": "float",
-    "default": 3,
-    "min": 0,
-    "max": 1000
-   }
-  }
- },
  "VisibleCells": {
   "category": "Grid",
   "in": {
@@ -2032,27 +1720,6 @@
    }
   }
  },
- "ShowFog": {
-  "category": "Grid",
-  "in": {
-   "Do": "flow",
-   "Visible": "array"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "Grid.ShowFog($Visible);"
- },
- "HideFog": {
-  "category": "Grid",
-  "in": {
-   "Do": "flow"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "Grid.HideFog();"
- },
  "SplitVector": {
   "category": "Values",
   "in": {
@@ -2085,57 +1752,6 @@
     "min": 0,
     "max": 9,
     "tip": "сколько знаков после запятой у чисел"
-   }
-  }
- },
- "ToNumber": {
-  "category": "Values",
-  "in": {
-   "Text": "string"
-  },
-  "out": {
-   "Value": "float"
-  },
-  "expr": "PgValue.Number($Text)",
-  "fields": {
-   "Text": {
-    "kind": "str",
-    "default": "0"
-   }
-  }
- },
- "ListFiles": {
-  "category": "Files",
-  "in": {
-   "Folder": "string"
-  },
-  "out": {
-   "Names": "array"
-  },
-  "expr": "Files.List(($Folder).ToString())",
-  "fields": {
-   "Folder": {
-    "kind": "str",
-    "default": "",
-    "tip": "папка внутри Files/; пусто — сама Files/"
-   }
-  }
- },
- "ToJson": {
-  "category": "Files",
-  "in": {
-   "Value": "any",
-   "Pretty": "bool"
-  },
-  "out": {
-   "Text": "string"
-  },
-  "expr": "JsonUtility.ToJson($Value, $Pretty)",
-  "fields": {
-   "Pretty": {
-    "kind": "bool",
-    "default": false,
-    "tip": "с отступами и переносами — удобно читать глазами"
    }
   }
  },

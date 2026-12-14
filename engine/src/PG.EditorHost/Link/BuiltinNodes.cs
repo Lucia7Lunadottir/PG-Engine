@@ -120,6 +120,7 @@ public static class BuiltinNodes
         _ when type == typeof(Color) => "Color",
         _ when type == typeof(ObjectLink) => "Object",
         _ when type == typeof(object) => "any",            // что угодно: «строка + число»
+        { IsArray: true } when Kind(type.GetElementType()!) is { } item and not ("none" or "any") => item + "[]",
         _ => null,
     };
 
