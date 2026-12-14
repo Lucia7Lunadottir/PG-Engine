@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from PyQt6.QtWidgets import QFormLayout, QLabel, QPushButton, QTreeWidget, QTreeWidgetItem, QWidget
 
-from ...core.assets import glb, model_import
+from ...core.assets import glb, mesh_materials, model_import
 from ...core.schema import Field
 from ...kit import call, tr
 from ...widgets.reference_fields import FileEditor
@@ -88,8 +88,8 @@ class ModelMaterials(QWidget):
         self.rows = QFormLayout(self)
         self.rows.setContentsMargins(0, 0, 0, 0)
         self.rows.addRow(self._title())
-        for name in self._parts_of_model():
-            self.rows.addRow(QLabel(name), self._slot(name))
+        for key, name in self._parts_of_model():
+            self.rows.addRow(QLabel(name), self._slot(key, name))
 
     def _title(self):
         """Заголовок с подсказкой. call() перепишет текст сам, когда сменят язык редактора."""
@@ -99,34 +99,30 @@ class ModelMaterials(QWidget):
         return title
 
     def _parts_of_model(self):
-        """Имена материалов в файле модели и деталей без материала. Файл испорчен — пустой список."""
-        try:
-            inside = glb.contents(Path(self.project) / self.key)
-        except (OSError, ValueError):
-            return []
-        return inside["materials"] + inside["bare"]
+        """Слоты модели [(ключ «#номер», имя материала)] и детали без материала. Файл испорчен — пустой список."""
+        return mesh_materials.parts_of(self.project, self.key)
 
-    def _slot(self, name):
+    def _slot(self, key, name):
         """Поле «файл .pgmat» для одного материала модели — то же, что в «Свойствах» компонентов."""
         field = Field(name, "file", "", options=("pgmat",))
         editor = FileEditor(field)
         editor.attach(self._context())
         links = self.doc.data["models"][self.key]["Materials"]
-        editor.set_value(links.get(name, ""))
-        editor.edited.connect(lambda value, material=name: self._link(material, value))
+        editor.set_value(mesh_materials.find(links, key, name))
+        editor.edited.connect(lambda value, slot=key: self._link(slot, value))
         return editor
 
     def _context(self):
         """Что поле файла спрашивает у «Свойств»: документ и папку проекта (для поиска и картинок)."""
         return SimpleNamespace(doc=self.doc, project=self.project, item_id="", section="models", command_items=lambda: [])
 
-    def _link(self, name, value):
-        """Выбрали файл (или очистили крестиком) — записать в настройки модели через doc.patch, с Ctrl+Z."""
-        links = dict(self.doc.data["models"][self.key]["Materials"])
+    def _link(self, key, value):
+        """Выбрали файл (или очистили крестиком) — записать в настройки модели через doc.patch, с Ctrl+Z. Старые имена — на ключи."""
+        links = mesh_materials.keyed(self.doc.data["models"][self.key]["Materials"], self._parts_of_model())
         if value:
-            links[name] = value
+            links[key] = value
         else:
-            links.pop(name, None)
+            links.pop(key, None)
         self.doc.patch("model.remap", "models", self.key, ["Materials"], links)
 
 def model_page(doc, project, key, open_file):

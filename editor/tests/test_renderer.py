@@ -20,7 +20,7 @@ public partial struct Paint : IComponent
         transform.Rotation = Quaternion.Euler(0, n, 0) * Quaternion.identity;      // повороты компилируются в коде игры
         transform.Position += Vector3.up.normalized * 0;
         if (n <= 40) Left.MeshRenderer.Material.Color = Color.Lerp(Color.black, Tint, Mathf.Clamp01(n / 40f));
-        if (n == 140) { Renderer.Set(Left, "Emission", new Vector3(1, 0, 0)); Renderer.Set(Left, "EmissionPower", 2); Renderer.SetMaterial(Right, "Blue.pgmat"); }
+        if (n == 140) { Renderer.Set(Left, "Emission", new Vector3(1, 0, 0)); Renderer.Set(Left, "EmissionPower", 2); Renderer.SetMaterial(Right, new MaterialAssetLink("Blue.pgmat")); }
         if (n == 20 || n == 120 || n == 240) Console.WriteLine("AT " + n);
     }
 }

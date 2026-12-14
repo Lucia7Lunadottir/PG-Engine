@@ -12,6 +12,7 @@ public partial struct Mover : IComponent
     public AudioClipLink Hit;
     public VideoLink Intro;
     public TimelineLink Cut;
+    public MaterialAssetLink Gold;
 
     public void Go(SceneLink scene) => Scenes.Load(scene);
 }
@@ -22,7 +23,7 @@ def test_every_asset_kind_comes_from_the_engine():
     """Виды ассетов пишет сборка движка: каждый — ссылка C# и свои файлы."""
     assert {"asset:Scene", "asset:AudioClip", "asset:Video", "asset:Timeline", "asset:Prefab"} <= set(asset_kinds.KINDS)
     assert asset_kinds.link("asset:Scene") == "global::PG.SceneLink" and asset_kinds.KINDS["asset:Scene"]["files"] == ["pgscene"]
-    assert {"Scene", "AudioClip", "Video", "Timeline", "Prefab"} <= set(logic_choices.SOURCES["types"]())
+    assert {"Scene", "AudioClip", "Video", "Timeline", "Prefab", "MaterialAsset"} <= set(logic_choices.SOURCES["types"]())
 
 
 def test_event_calls_take_assets_not_text():
@@ -52,5 +53,6 @@ def test_script_asset_fields_and_methods(game, tmp_path):     # noqa: F811
     fields = {f.name: f for f in schema.COMPONENTS["Mover"]}
     assert {name: (f.kind, list(f.options)) for name, f in fields.items()} == {
         "Next": ("file", ["pgscene"]), "Hit": ("file", ["wav", "mp3", "ogg", "flac"]),
-        "Intro": ("file", ["mp4", "webm", "mkv", "mov", "ogv"]), "Cut": ("file", ["pgtimeline"])}
+        "Intro": ("file", ["mp4", "webm", "mkv", "mov", "ogv"]), "Cut": ("file", ["pgtimeline"]),
+        "Gold": ("file", ["pgmat"])}
     assert schema.CALLS["Mover"]["Go"] == "asset:Scene"

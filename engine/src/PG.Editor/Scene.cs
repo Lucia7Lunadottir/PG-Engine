@@ -143,6 +143,14 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
     internal void Anchor(string across, string down, bool snap) => Call("anchor_rect", ("across", across), ("down", down), ("snap", snap));
 
     /// <summary>Из чего выбирать в поле-списке: клипы проекта, кости модели, группы микшера. Пары (значение, как показать).</summary>
+    /// <summary>
+    /// Слоты материалов модели: ключ («#2» — материал №2 в файле, как fileID), материал самой модели, подпись (имя в модели).
+    /// По ключу, а не по имени: имена в модели могут повторяться (её 14.12).
+    /// </summary>
+    public IReadOnlyList<(string Key, string Base, string Title)> MaterialSlots(string component, string field) =>
+        [.. Call("choices", ("component", component), ("field", field)).EnumerateArray()
+            .Select(p => (p[0].GetString() ?? "", p[1].GetString() ?? "", p.GetArrayLength() > 2 ? p[2].GetString() ?? "" : p[0].GetString() ?? ""))];
+
     public IReadOnlyList<(string Value, string Title)> Choices(string component, string field) =>
         [.. Call("choices", ("component", component), ("field", field)).EnumerateArray().Select(p => (p[0].GetString() ?? "", p[1].GetString() ?? ""))];
 

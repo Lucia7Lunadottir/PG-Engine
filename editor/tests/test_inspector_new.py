@@ -289,7 +289,7 @@ def test_material_slots_follow_the_model(game, painted_glb):    # noqa: F811
     wait(lambda: "Gold.pgmat" in texts(win), 20000)
     press(win, where(win, "Gold.pgmat"))
     own = lambda: win.doc.data["scene"][pony]["components"]["MeshRenderer"]["Materials"]    # noqa: E731
-    wait(lambda: own() == {"Body": "Gold.pgmat"}, 20000)
+    wait(lambda: own() == {"#0": "Gold.pgmat"}, 20000)                 # слот — номер материала в модели, не имя
     wait(lambda: not win.extensions.busy)
     pause(300)
     press(win, where(win, "Gold.pgmat"))

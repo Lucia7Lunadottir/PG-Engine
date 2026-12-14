@@ -16,10 +16,9 @@ public struct MeshRenderer
     [Asset("glb", "gltf")]
     public string Model;
 
-    [Asset("pgmat")]
     [ShowIf("Model", "")]
     [KeepShown]
-    public string Material;
+    public MaterialAssetLink Material;
 
     [Kind("materials")]
     [HideIf("Model", "")]

@@ -8,8 +8,10 @@ from pathlib import Path
 
 from . import asset_meta, glb, model_import
 
-# name — как материал называется в модели; file — что на самом деле нарисовано; base — что было бы без правки слота
-Slot = namedtuple("Slot", "name file base")
+# key — постоянный ключ слота: «#2» — материал №2 в файле модели (её 14.12: имена в модели могут повторяться,
+#       поэтому как fileID в Unity — номер, а не имя); у детали без материала — имя её узла.
+# name — подпись: как материал называется в модели; file — что на самом деле нарисовано; base — что было бы без правки слота
+Slot = namedtuple("Slot", "key name file base")
 
 
 def slots(doc, project, mesh):
@@ -17,14 +19,41 @@ def slots(doc, project, mesh):
     model = mesh.get("Model", "")
     if not model or not project:
         return []
-    names, links = _model(Path(project) / model)
+    parts, links = _model(Path(project) / model)
     links = doc.data["models"].get(model, {}).get("Materials", links)       # настройки модели правят прямо сейчас
     own = mesh.get("Materials") or {}
     common = mesh.get("Material", "")
     result = []
-    for name in names:
-        base = common or links.get(name, "")
-        result.append(Slot(name, own.get(name) or base, base))
+    for key, name in parts:
+        base = common or find(links, key, name)
+        result.append(Slot(key, name, find(own, key, name) or base, base))
+    return result
+
+
+def parts_of(project, model):
+    """Слоты модели: [(ключ, подпись)]. Модели нет или испорчена — пусто."""
+    if not project or not model:
+        return []
+    return _model(Path(project) / model)[0]
+
+
+def find(links, key, name):
+    """Материал слота: по ключу «#номер»; записи до 14.12 были по имени — их тоже понимаем."""
+    return links.get(key) or links.get(name, "")
+
+
+def keyed(links, parts):
+    """
+    Те же назначения, но по ключам: старые записи по имени переходят на «#номер» каждого слота с этим именем.
+    Так при первой правке слоты старой сцены перестают сливаться, а то, что было назначено, остаётся.
+    """
+    result = dict(links)
+    for key, name in parts:
+        if key != name and key not in result and name in result:
+            result[key] = result[name]
+    for key, name in parts:
+        if key != name:
+            result.pop(name, None)
     return result
 
 
@@ -47,11 +76,13 @@ def _model(path):
 
 @lru_cache(maxsize=256)
 def _read(path, _model_time, _meta_time):
+    """Слоты модели [(ключ, подпись)] и материалы из её настроек."""
     links = model_import.read_settings(path)["Materials"]
     try:
         inside = glb.contents(path)
         # детали без материала — слотом по имени узла (её 12.12: у сосны ствол без материала, и его нельзя было покрасить)
-        names = [*inside["materials"], *inside["bare"]] or ["Material 0"]       # так движок зовёт деталь без материала
+        parts = [(f"#{number}", name) for number, name in enumerate(inside["materials"])] + [(node, node) for node in inside["bare"]]
+        parts = parts or [("Material 0", "Material 0")]           # так движок зовёт деталь без материала
     except (OSError, ValueError):
-        names = list(links)
-    return names, links
+        parts = [(name, name) for name in links]
+    return parts, links

@@ -27,7 +27,7 @@ class MaterialSlots(QWidget):
         self.context = None
         self.value = {}
         self.slots = {}
-        self.names = []
+        self.parts = []
         self.column = QVBoxLayout(self)
         self.column.setContentsMargins(0, 0, 0, 0)
         self.column.setSpacing(3)
@@ -46,32 +46,34 @@ class MaterialSlots(QWidget):
     def set_value(self, value):
         self.value = dict(value) if isinstance(value, dict) else {}
         found = self._found()
-        if [s.name for s in found] != self.names:
-            self._build([s.name for s in found])
+        parts = [(s.key, s.name) for s in found]
+        if parts != self.parts:
+            self._build(parts)
         for slot in found:
-            editor = self.slots[slot.name]
+            editor = self.slots[slot.key]
             editor.base = slot.base
-            editor.set_value(self.value.get(slot.name, ""))
+            editor.set_value(mesh_materials.find(self.value, slot.key, slot.name))
 
-    def _build(self, names):
+    def _build(self, parts):
+        """Строка на слот: подпись — имя материала в модели, ключ — его номер (одинаковые имена не сливаются)."""
         while self.column.count():
             widget = self.column.takeAt(0).widget()
             widget.hide()
             widget.deleteLater()
-        self.names = names
+        self.parts = parts
         self.slots = {}
-        for name in names:
+        for key, name in parts:
             editor = _Slot(Field(name, "file", "", options=("pgmat",)))
             title = QLabel(name)
             editor.attach(self.context)
-            editor.edited.connect(lambda file, n=name: self._edit(n, file))
-            self.slots[name] = editor
+            editor.edited.connect(lambda file, k=key: self._edit(k, file))
+            self.slots[key] = editor
             self.column.addWidget(title)
             self.column.addWidget(editor)
 
-    def _edit(self, name, file):
-        """Пусто или тот же, что у модели, — слот снова следует за моделью."""
-        self.value = {k: v for k, v in self.value.items() if k != name}
-        if file and file != self.slots[name].base:
-            self.value[name] = file
+    def _edit(self, key, file):
+        """Пусто или тот же, что у модели, — слот снова следует за моделью. Старые записи по имени — на ключи."""
+        self.value = {k: v for k, v in mesh_materials.keyed(self.value, self.parts).items() if k != key}
+        if file and file != self.slots[key].base:
+            self.value[key] = file
         self.edited.emit(dict(self.value))

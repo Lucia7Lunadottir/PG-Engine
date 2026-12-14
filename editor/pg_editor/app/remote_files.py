@@ -2,7 +2,7 @@
 Звук играет тот же плеер редактора, что и у старых «Свойств»: послушать можно только одно сразу."""
 from pathlib import Path
 
-from ..core.assets import glb
+from ..core.assets import glb, mesh_materials
 from .remote_base import RemoteError, command
 
 
@@ -65,5 +65,6 @@ class FileCommands:
         except (OSError, ValueError) as error:
             raise RemoteError(str(error)) from error
         links = record.get("Materials", {})
-        return {"meshes": [[n, c] for n, c in inside["meshes"].items()], "materials": [[n, links.get(n, "")] for n in inside["materials"]],
+        materials = [[name, mesh_materials.find(links, f"#{number}", name)] for number, name in enumerate(inside["materials"])]
+        return {"meshes": [[n, c] for n, c in inside["meshes"].items()], "materials": materials,
                 "clips": inside["clips"], "shapes": inside["shapes"], "bones": inside["bones"]}

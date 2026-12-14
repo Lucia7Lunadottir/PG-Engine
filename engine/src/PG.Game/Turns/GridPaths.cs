@@ -77,7 +77,7 @@ public static partial class Grid
     public static void Show(IEnumerable<Vector3> places)
     {
         var (m, _) = Current();
-        Layer("", m.Marker is { Length: > 0 } own ? own : "Plane", m.MarkerMaterial ?? "", places, .09f, .01f);
+        Layer("", m.Marker is { Length: > 0 } own ? own : "Plane", m.MarkerMaterial.Path, places, .09f, .01f);
     }
 
     /// <summary>
@@ -92,7 +92,7 @@ public static partial class Grid
         for (int y = 0; y < m.Height; y++)
             for (int x = 0; x < m.Width; x++)
                 if (!seen.Contains(new Cell(x, y))) hidden.Add(Center(new Cell(x, y)));
-        Layer("fog", "Plane", m.FogMaterial ?? "", hidden, .1f, .02f);
+        Layer("fog", "Plane", m.FogMaterial.Path, hidden, .1f, .02f);
     }
 
     /// <summary>Убрать туман.</summary>

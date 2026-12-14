@@ -206,7 +206,7 @@ def test_model_from_file_manager_brings_materials_and_textures(project, tmp_path
     meta = json.loads((tmp_path / "Models/Pony.glb.meta").read_text())
     links = meta["import"]["Materials"]
     assert len(meta["guid"]) == 32 and len(meta["contents"]["meshes"]) == 2
-    assert links == {"Body": "Materials/Pony/Body.pgmat", "Skin": "Materials/Pony/Skin.pgmat"}
+    assert links == {"#0": "Materials/Pony/Body.pgmat", "#1": "Materials/Pony/Skin.pgmat"}       # слот — номер в модели
     # повторный импорт правки человека не трогает
     (tmp_path / "Materials/Pony/Body.pgmat").write_text(json.dumps({**body, "Color": "#123456"}))
     win.workspace.show_project(tmp_path)
@@ -226,6 +226,50 @@ def test_editing_model_material_changes_picture(real, tmp_path, painted_glb):   
     real.doc.data["materials"][key] = json.loads((tmp_path / key).read_text())
     real.doc.patch("x", "materials", key, ["Color"], "#ff0000")
     assert is_red(shoot(real, OrbitCamera(), 2), CENTRE)
+
+
+def twins(painted, folder):
+    """Та же модель, но оба материала названы одинаково — «Paint» (так бывает у моделей из других программ)."""
+    data = painted.read_bytes()
+    size = struct.unpack_from("<I", data, 12)[0]
+    tree = json.loads(data[20:20 + size])
+    for material in tree["materials"]:
+        material["name"] = "Paint"
+    text = json.dumps(tree).encode()
+    text += b" " * (-len(text) % 4)
+    rest = data[20 + size:]
+    body = struct.pack("<II", len(text), 0x4E4F534A) + text + rest
+    path = folder / "Twins.glb"
+    path.write_bytes(struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body)
+    return path
+
+
+@blender
+def test_same_named_materials_stay_separate_slots(tmp_path, painted_glb):
+    """Её 14.12: имена материалов в модели могут повторяться — слот по номеру (как fileID), два файла, а не один."""
+    from pg_editor.core.assets import mesh_materials, model_import
+    (tmp_path / "Models").mkdir()
+    model = twins(painted_glb, tmp_path / "Models")
+    assert mesh_materials.parts_of(tmp_path, "Models/Twins.glb") == [("#0", "Paint"), ("#1", "Paint")]
+    model_import.import_model(tmp_path, model)
+    links = model_import.read_settings(model)["Materials"]
+    assert set(links) == {"#0", "#1"} and links["#0"] != links["#1"]
+    assert all((tmp_path / f).exists() for f in links.values())
+    old = {"Paint": "Gold.pgmat", "Other": "x.pgmat"}                    # запись до 14.12 — по имени
+    assert mesh_materials.keyed(old, [("#0", "Paint"), ("#1", "Paint")]) == {"#0": "Gold.pgmat", "#1": "Gold.pgmat", "Other": "x.pgmat"}
+
+
+@blender
+@built
+def test_slot_by_number_paints_only_its_part(real, tmp_path, painted_glb):               # noqa: F811
+    """Слот «#1» красит только второй шар, «#0» — первый; старая запись по имени «Paint» красит оба, как раньше."""
+    (tmp_path / "Models").mkdir()
+    twins(painted_glb, tmp_path / "Models")
+    values = {**schema.defaults(schema.MATERIAL), "Color": "#ff0000"}
+    (tmp_path / "Red.pgmat").write_text(json.dumps(values))
+    assert not is_red(show(real, tmp_path, Model="Models/Twins.glb", Materials={"#1": "Red.pgmat"}), CENTRE)
+    assert is_red(show(real, tmp_path, Model="Models/Twins.glb", Materials={"#0": "Red.pgmat"}), CENTRE)
+    assert is_red(show(real, tmp_path, Model="Models/Twins.glb", Materials={"Paint": "Red.pgmat"}), CENTRE)
 
 
 @blender
@@ -295,7 +339,7 @@ def test_click_on_model_shows_its_settings(project, tmp_path, painted_glb):     
     next(e for p, e in win.inspector.editors if p[-1] == "Scale").box.setValue(2)
     win.workspace.save()
     saved = json.loads((tmp_path / "Models/Pony.glb.meta").read_text())["import"]
-    assert saved["Scale"] == 2 and "Body" in saved["Materials"]
+    assert saved["Scale"] == 2 and "#0" in saved["Materials"]           # слот Body — материал №0
 
 
 @pytest.mark.parametrize("data", [b"", b"junk" * 10, struct.pack("<III", 0x46546C67, 2, 20) + struct.pack("<II", 4, 0x4E4F534A) + b"{}  "])
@@ -354,7 +398,7 @@ def test_model_shows_all_its_materials(project, tmp_path, painted_glb):  # noqa:
     win.assets.drop(str(painted_glb), QVector3D(0, 0, 0), QPointF())
     pony = win.doc.selection["scene"][0]
     editor = slots_of(win)
-    assert {n: s.button.text() for n, s in editor.slots.items()} == {"Body": "Body.pgmat", "Skin": "Skin.pgmat"}         # не пусто, хотя объект ничего не менял
+    assert {n: s.button.text() for n, s in editor.slots.items()} == {"#0": "Body.pgmat", "#1": "Skin.pgmat"}         # не пусто, хотя объект ничего не менял
     material = next(e for p, e in win.inspector.editors if p[-1] == "Material")
     assert not material.isVisibleTo(win.inspector)               # один общий слот тут только путал бы
     body, skin = "Materials/Pony/Body.pgmat", "Materials/Pony/Skin.pgmat"
@@ -367,11 +411,11 @@ def test_model_shows_all_its_materials(project, tmp_path, painted_glb):  # noqa:
     win.doc.select("scene", [pony])
     assert [c.body.isHidden() for c in win.inspector.materials.cards] == [True, False]           # выбор помнится
     (tmp_path / "Gold.pgmat").write_text('{"Color": "#ffcc00"}')
-    editor.slots["Body"].edited.emit("Gold.pgmat")
-    assert win.doc.data["scene"][pony]["components"]["MeshRenderer"]["Materials"] == {"Body": "Gold.pgmat"}
-    assert slots_of(win).slots["Body"].button.text() == "Gold.pgmat" and [c.key for c in win.inspector.materials.cards] == ["Gold.pgmat", skin]
-    slots_of(win).slots["Body"].edited.emit("")                  # убрали — снова как у модели
-    assert win.doc.data["scene"][pony]["components"]["MeshRenderer"]["Materials"] == {} and slots_of(win).slots["Body"].button.text() == "Body.pgmat"
+    editor.slots["#0"].edited.emit("Gold.pgmat")
+    assert win.doc.data["scene"][pony]["components"]["MeshRenderer"]["Materials"] == {"#0": "Gold.pgmat"}
+    assert slots_of(win).slots["#0"].button.text() == "Gold.pgmat" and [c.key for c in win.inspector.materials.cards] == ["Gold.pgmat", skin]
+    slots_of(win).slots["#0"].edited.emit("")                  # убрали — снова как у модели
+    assert win.doc.data["scene"][pony]["components"]["MeshRenderer"]["Materials"] == {} and slots_of(win).slots["#0"].button.text() == "Body.pgmat"
     win.doc.patch("x", "scene", pony, ["components", "MeshRenderer", "Material"], "Gold.pgmat")    # общий материал: виден, чтобы его можно было убрать
     assert next(e for p, e in win.inspector.editors if p[-1] == "Material").isVisibleTo(win.inspector) and {s.button.text() for s in slots_of(win).slots.values()} == {"Gold.pgmat"}
 
@@ -494,7 +538,7 @@ def test_extract_materials_from_a_model(real, tmp_path, bare_trunk_glb):        
     real.doc.data["models"]["Models/Tree.glb"] = model_import.read_settings(tmp_path / "Models/Tree.glb")
     ExtractMaterials(real.doc, tmp_path, "Models/Tree.glb").click()
     links = real.doc.data["models"]["Models/Tree.glb"]["Materials"]
-    assert links == {"Needles": "Materials/Tree/Needles.pgmat", "Trunk": "Materials/Tree/Trunk.pgmat"}
+    assert links == {"#0": "Materials/Tree/Needles.pgmat", "Trunk": "Materials/Tree/Trunk.pgmat"}        # ствол без материала — по узлу
     trunk = tmp_path / "Materials/Tree/Trunk.pgmat"
     trunk.write_text(json.dumps({**json.loads(trunk.read_text()), "Color": "#ff0000"}))      # поправила материал ствола
     assert is_red(show(real, tmp_path, Model="Models/Tree.glb"), CENTRE)                    # и ствол стал красным

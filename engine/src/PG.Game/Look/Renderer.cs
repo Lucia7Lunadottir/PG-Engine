@@ -21,7 +21,7 @@ public interface IRenderControl
 /// Renderer.Set(Lamp, "Color", new Vector3(1, .2f, .2f));      // цвет — от 0 до 1
 /// Renderer.Set(Lamp, "EmissionPower", 4);
 /// Renderer.Set(Lamp, "Values.Speed", 2);                       // число из Shader Graph (узел с этим именем)
-/// Renderer.SetMaterial(Lamp, "Materials/Red.pgmat");
+/// Renderer.SetMaterial(Lamp, Red);                            // public MaterialAssetLink Red; — выбран в «Свойствах»
 /// </code>
 /// Звать можно из любой системы и любого потока: правки применятся в этом же кадре, перед рисованием.
 /// </summary>
@@ -42,7 +42,7 @@ public static class Renderer
     public static void Set(ObjectLink who, string field, Color value) => Send(who, field, value.RGB);
 
     /// <summary>Надеть другой материал. Личные правки, сделанные раньше, при этом пропадают.</summary>
-    public static void SetMaterial(ObjectLink who, string material) => Control?.SetMaterial(who.Id, material ?? "");
+    public static void SetMaterial(ObjectLink who, MaterialAssetLink material) => Control?.SetMaterial(who.Id, material.Path);
 
     private static void Send(ObjectLink who, string field, Vector3 value)
     {
@@ -67,8 +67,8 @@ public sealed class MeshRendererLink
     /// <summary>Материал объекта. Первая правка даёт объекту личную копию.</summary>
     public MaterialLink Material { get; }
 
-    /// <summary>Надеть другой материал (файл .pgmat). Личные правки при этом пропадают.</summary>
-    public void SetMaterial(string material) => Renderer.SetMaterial(owner, material);
+    /// <summary>Надеть другой материал (ассет .pgmat): <c>self.MeshRenderer.SetMaterial(Gold);</c>. Личные правки при этом пропадают.</summary>
+    public void SetMaterial(MaterialAssetLink material) => Renderer.SetMaterial(owner, material);
 }
 
 /// <summary>

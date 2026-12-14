@@ -19,6 +19,12 @@ public sealed record ModelPart(Mesh[] Levels, Material Material, string Material
 
     /// <summary>Каким был материал из файла: по нему запекается impostor, если у объекта своего материала нет.</summary>
     public MaterialLook Look { get; init; } = new();
+
+    /// <summary>
+    /// Постоянный ключ слота: «#2» — материал №2 в файле модели (как fileID в Unity: имена в модели могут повторяться).
+    /// У детали без материала — имя её узла. Так слот записан в MeshRenderer.Materials и в настройках модели.
+    /// </summary>
+    public string Slot { get; init; } = "";
 }
 
 /// <summary>Модель из файла: её части, габариты и позы, если у неё есть кости.</summary>
@@ -105,8 +111,8 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         // свои уровни в файле (узлы Ветки_LOD0, _LOD1… — как у моделей Unity): рисуются по очереди, а не все сразу, и движок их не упрощает
         var parts = AuthoredLods.Has(shapes)
             ? AuthoredLods.Groups(shapes).Select(g => new ModelPart([.. g.Levels.Select(l => Build(l.Shape, settings, min, max, simplify: false)[0])],
-                  MaterialOf(g.Levels[0]), NameOf(g.Levels[0]), Upload(g.Levels[0].Shape, names)) { Node = g.Node, Look = LookOf(g.Levels[0]) }).ToList()
-            : [.. shapes.Select(s => new ModelPart(Build(s.Shape, settings, min, max), MaterialOf(s), NameOf(s), Upload(s.Shape, names)) { Node = s.Node, Look = LookOf(s) })];
+                  MaterialOf(g.Levels[0]), NameOf(g.Levels[0]), Upload(g.Levels[0].Shape, names)) { Node = g.Node, Look = LookOf(g.Levels[0]), Slot = SlotOf(g.Levels[0], g.Node) }).ToList()
+            : [.. shapes.Select(s => new ModelPart(Build(s.Shape, settings, min, max), MaterialOf(s), NameOf(s), Upload(s.Shape, names)) { Node = s.Node, Look = LookOf(s), Slot = SlotOf(s, s.Node) })];
         return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Name = Path.GetFileNameWithoutExtension(path), Lod = settings.Lod, Shapes = names, Textures = [.. textures.Values.OfType<Texture>()], Moves = RigReader.Moves(scene), Solid = new(() => ReadSolid(path, settings)),
                  Surfaces = new(() => ReadSurfaces(path, settings)), Pieces = new(() => ReadPieces(path, settings).Shapes) };
     }
@@ -196,6 +202,9 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
                     (rows[(n * count + i) * 2], rows[(n * count + i) * 2 + 1]) = (new(deltas[i].Position, 0), new(deltas[i].Normal, 0));
         return new ShapeBuffer(Buffer.Structured.New(device, rows), count, names);
     }
+
+    /// <summary>Ключ слота: номер материала в файле, у детали без материала — её узел.</summary>
+    private static string SlotOf(AuthoredLods.Piece s, string node) => s.Material is { } material ? $"#{material.LogicalIndex}" : node;
 
     private static string NameOf(AuthoredLods.Piece s) => s.Material?.Name ?? $"Material {(s.Material?.LogicalIndex ?? -1) + 1}";
 

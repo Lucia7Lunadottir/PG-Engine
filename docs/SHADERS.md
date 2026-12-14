@@ -90,7 +90,7 @@ public partial struct Lamp : IComponent
 | `Metallic`, `Roughness`, `EmissionPower`, `Opacity` | число |
 | `Set("Имя", …)` (у `Renderer.Set` — `"Values.Имя"`) | число или цвет из Shader Graph: узел с этим именем |
 
-`self.MeshRenderer.SetMaterial("Materials/Red.pgmat")` надевает другой материал целиком; личные правки при этом пропадают.
+`self.MeshRenderer.SetMaterial(Red)` (поле `public MaterialAssetLink Red;` — материал выбран в «Свойствах») надевает другой материал целиком; личные правки при этом пропадают.
 
 Шейдер не пересобирается: видеокарте уходят только новые числа, поэтому менять можно хоть каждый кадр.
 Звать можно из любой системы: правки применяются в том же кадре, перед рисованием. Ошибку в имени поля покажет «Консоль».

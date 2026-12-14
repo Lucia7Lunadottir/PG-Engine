@@ -99,7 +99,7 @@ docs/
 | узел «Логики» с файлом | параметр `TimelineLink timeline` — на узле выбор файла, вход принимает переменную того же типа | параметр `string` с путём |
 
 Все ссылки — один вид ассетов, `IAssetLink` (`engine/src/PG.Game/Core/Assets`): `PrefabLink`, `TimelineLink`,
-`SceneLink`, `AudioClipLink`, `VideoLink`, `DataLink<T>`. Новый вид файла — одна struct рядом:
+`SceneLink`, `AudioClipLink`, `VideoLink`, `MaterialAssetLink`, `DataLink<T>`. Новый вид файла — одна struct рядом:
 
 ```cs
 [AssetFiles("pganim")]
@@ -109,6 +109,10 @@ public readonly struct AnimationClipLink(string path) : IAssetLink { … }
 Больше ничего писать не нужно: чтение из сцены (`ScriptFields`), «Свойства» (`Describer`, `BuiltinComponents`),
 генератор скриптов, события (вызов метода с таким параметром — выбор файла) и «Логика» (тип переменной, вход узла,
 `assets.generated.json`) узнают её по интерфейсу.
+
+Часть файла (материал внутри модели) — по номеру, а не по имени, как fileID в Unity: слот MeshRenderer.Materials и
+настроек модели записан ключом `#2` — материал №2 в `.glb`; имя — только подпись (имена в модели могут повторяться).
+Записи до 14.12 по имени движок и редактор понимают, при первой правке они переходят на номера (`mesh_materials.keyed`).
 `string` — только где по смыслу нужен текст: надпись, имя, ключ перевода, сообщение.
 
 ## Читаемость: одна мысль на строку

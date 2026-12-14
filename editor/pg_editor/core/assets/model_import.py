@@ -51,11 +51,18 @@ def import_model(project, model):
     project, model, made = Path(project), Path(model), []
     content = glb.read(model)
     settings = read_settings(model)
-    for material in content.materials:
-        linked = settings["Materials"].get(material.name)
+    legacy = dict(settings["Materials"])        # записи до 14.12 — по имени материала
+    names = [m.name for m in content.materials]
+    for number, material in enumerate(content.materials):
+        key = f"#{number}"                      # слот — номер материала в модели, а не имя: имена могут повторяться (её 14.12)
+        settings["Materials"].pop(material.name, None)
+        linked = legacy.get(key) or legacy.get(material.name)
         if linked and (project / linked).exists():
+            settings["Materials"][key] = linked
             continue
-        path = project / "Materials" / safe(model.stem) / f"{safe(material.name)}.pgmat"
+        twin = names.count(material.name) > 1           # одинаковые имена — разные файлы: «Body 0.pgmat», «Body 3.pgmat»
+        file = f"{safe(material.name)} {number}" if twin else safe(material.name)
+        path = project / "Materials" / safe(model.stem) / f"{file}.pgmat"
         if not path.exists():
             values = {**schema.defaults(schema.MATERIAL), **material.values}
             if material.image in content.images:
@@ -63,7 +70,7 @@ def import_model(project, model):
             path.parent.mkdir(parents=True, exist_ok=True)
             write_file(path, values)
             made.append(path)
-        settings["Materials"][material.name] = path.relative_to(project).as_posix()
+        settings["Materials"][key] = path.relative_to(project).as_posix()
     for node in glb.contents(model)["bare"]:          # деталь без материала (ствол из FBX): свой белый материал, слот по узлу
         linked = settings["Materials"].get(node)
         if linked and (project / linked).exists():

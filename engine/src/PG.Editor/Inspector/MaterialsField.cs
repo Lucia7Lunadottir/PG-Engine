@@ -12,6 +12,7 @@ public sealed class MaterialsField : VisualElement
     private static string FromModel => EditorWords.Of("materials.from_model");
     private readonly FieldSlot slot;
     private readonly Dictionary<string, (DropdownField Field, string Base)> slots = [];
+    private readonly Dictionary<string, string> titles = [];       // ключ слота → имя материала в модели
 
     public MaterialsField(FieldSlot slot)
     {
@@ -19,10 +20,10 @@ public sealed class MaterialsField : VisualElement
         style.flexDirection = FlexDirection.Column;
         AddToClassList("pg-event");
         Add(new Label("Materials"));
-        IReadOnlyList<(string Value, string Title)> found;
+        IReadOnlyList<(string Key, string Base, string Title)> found;
         try
         {
-            found = slot.Owner.Choices(slot.Component, slot.Field);
+            found = slot.Owner.MaterialSlots(slot.Component, slot.Field);
         }
         catch (EditorException)
         {
@@ -38,19 +39,20 @@ public sealed class MaterialsField : VisualElement
         {
             files = [];
         }
-        foreach (var (name, baseFile) in found)
+        foreach (var (name, baseFile, title) in found)
         {
             var choices = files.Contains(baseFile) || baseFile.Length == 0 ? files : [baseFile, .. files];
-            var field = new DropdownField(name, ["", .. choices], 0)
+            var field = new DropdownField(title, ["", .. choices], 0)
             {
                 formatListItemCallback = v => v.Length == 0 ? FromModel : v == baseFile ? $"{v}  ({FromModel.ToLowerInvariant()})" : v,
             };
             field.RegisterValueChangedCallback(e => Write(name, e.newValue));
             slots[name] = (field, baseFile);
+            titles[name] = title;
             var row = new Row();
             field.style.flexGrow = 1;
             row.Add(field);
-            row.Add(new MaterialBall(() => Read().GetValueOrDefault(name, baseFile)));      // что сейчас в слоте: своё или модели
+            row.Add(new MaterialBall(() => Read().GetValueOrDefault(name, Legacy(Read(), name, baseFile))));      // что сейчас в слоте: своё или модели
             Add(row);
         }
         Load();
@@ -68,12 +70,22 @@ public sealed class MaterialsField : VisualElement
     {
         var now = Read();
         foreach (var (name, (field, baseFile)) in slots)
-            field.SetValueWithoutNotify(now.GetValueOrDefault(name, baseFile));
+            field.SetValueWithoutNotify(now.GetValueOrDefault(name, Legacy(now, name, baseFile)));
     }
+
+    /// <summary>Запись до 14.12 — по имени материала (подписи слота), а не по ключу «#номер».</summary>
+    private string Legacy(Dictionary<string, string> now, string key, string baseFile) =>
+        titles.TryGetValue(key, out var title) && now.TryGetValue(title, out var file) ? file : baseFile;
 
     private void Write(string name, string file)
     {
         var all = Read();
+        foreach (var (key, title) in titles)            // старые записи по имени — на ключи: слоты с одинаковым именем больше не сливаются
+            if (!all.ContainsKey(key) && all.TryGetValue(title, out var old) && key != title)
+                all[key] = old;
+        foreach (var (key, title) in titles)
+            if (key != title)
+                all.Remove(title);
         all.Remove(name);
         if (file.Length > 0 && file != slots[name].Base) all[name] = file;
         slot.Write(all);

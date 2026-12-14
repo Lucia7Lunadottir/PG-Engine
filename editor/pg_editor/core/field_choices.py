@@ -52,9 +52,9 @@ def choices(doc, project, item_id, kind):
         for bone, parent in bones_near(doc.data["scene"], item_id, project):      # родитель всегда раньше ребёнка
             depth[bone] = depth.get(parent, -1) + 1
         return [("", "")] + [(bone, "   " * level + bone) for bone, level in depth.items()]       # отступ — как дерево костей
-    if kind == "materials":                                  # слоты модели: имя слота и материал самой модели в нём
+    if kind == "materials":                                  # слоты модели: ключ («#номер»), материал самой модели в нём, подпись
         mesh = (doc.data["scene"].get(item_id) or {"components": {}})["components"].get("MeshRenderer", {})
-        return [(slot.name, slot.base) for slot in (mesh_materials.slots(doc, project, mesh) if mesh else [])]
+        return [(slot.key, slot.base, slot.name) for slot in (mesh_materials.slots(doc, project, mesh) if mesh else [])]
     if kind == "shapes":
         return [(name, name) for name in shapes_of(doc.data["scene"], item_id, project)]
     if kind == "audio_group":

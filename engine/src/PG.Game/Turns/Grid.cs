@@ -39,13 +39,11 @@ public struct GridMap : IComponent
     [Tooltip("чем подсвечивать клетки (Grid.Show): плоская модель размером в клетку")]
     public string Marker;
 
-    [Asset("pgmat")]
     [Tooltip("цвет подсветки клеток; без Marker — встроенный квадрат")]
-    public string MarkerMaterial;
+    public MaterialAssetLink MarkerMaterial;
     /// <summary>Чем накрывать клетки в тумане войны (Grid.ShowFog): тёмный полупрозрачный материал.</summary>
-    [Asset("pgmat")]
     [Tooltip("чем накрыт туман войны (Grid.ShowFog): тёмный полупрозрачный материал")]
-    public string FogMaterial;
+    public MaterialAssetLink FogMaterial;
 
     internal static GridMap Read(ComponentReader c) => new()
     {
@@ -55,8 +53,8 @@ public struct GridMap : IComponent
         Shape = c.Enum("Shape", GridShape.Square),
         Diagonal = c.Bool("Diagonal", false),
         Marker = c.Text("Marker", ""),
-        MarkerMaterial = c.Text("MarkerMaterial", ""),
-        FogMaterial = c.Text("FogMaterial", ""),
+        MarkerMaterial = new MaterialAssetLink(c.Text("MarkerMaterial", "")),
+        FogMaterial = new MaterialAssetLink(c.Text("FogMaterial", "")),
     };
 }
 

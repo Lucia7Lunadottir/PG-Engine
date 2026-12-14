@@ -12,8 +12,7 @@ public struct Scatter
     [Asset("glb", "gltf")]
     public string Model;
 
-    [Asset("pgmat")]
-    public string Material;
+    public MaterialAssetLink Material;
 
     [Kind("materials")]
     [HideIf("Model", "")]

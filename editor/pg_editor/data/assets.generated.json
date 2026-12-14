@@ -8,6 +8,12 @@
       "flac"
     ]
   },
+  "asset:MaterialAsset": {
+    "link": "global::PG.MaterialAssetLink",
+    "files": [
+      "pgmat"
+    ]
+  },
   "asset:Prefab": {
     "link": "global::PG.PrefabLink",
     "files": [

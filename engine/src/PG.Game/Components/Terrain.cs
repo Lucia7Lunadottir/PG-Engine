@@ -17,8 +17,7 @@ public struct Terrain
     [Choice("129", "257", "513", "1025")]
     public string Resolution;
 
-    [Asset("pgmat")]
-    public string Material;
+    public MaterialAssetLink Material;
 
     [Default("#6f9a4e")]
     public Color Layer1;
