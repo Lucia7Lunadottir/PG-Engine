@@ -1,9 +1,9 @@
-"""Все устройства и их кнопки и оси для вкладки «Управление» (data/input_controls.json): клавиатура, мышь, геймпад,
-джойстик, касания. Вид каждого — кнопка, ось (−1…1) или X и Y; по нему окно выбора подсказывает, что подходит действию."""
+"""Все устройства и их кнопки и оси для вкладки «Управление»: клавиатура, мышь, геймпад, джойстик, касания.
+Список — engine/src/PG.Game/Inputs/InputControls.cs, сборка движка пишет его в data/generated/input_controls.json. Вид каждого — кнопка, ось (−1…1) или X и Y; по нему окно выбора подсказывает, что подходит действию."""
 import json
 from pathlib import Path
 
-DATA = json.loads((Path(__file__).resolve().parents[2] / "data" / "input_controls.json").read_text(encoding="utf-8"))
+DATA = json.loads((Path(__file__).resolve().parents[2] / "data" / "generated" / "input_controls.json").read_text(encoding="utf-8"))
 KINDS = {control: group["kind"] for device in DATA["devices"] for group in device["groups"] for control in group["controls"]}
 
 # тип действия -> какие виды ему подходят, лучшие первыми

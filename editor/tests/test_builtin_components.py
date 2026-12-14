@@ -130,3 +130,14 @@ def test_presets_come_from_csharp(tmp_path):
     assert json.loads(fresh.read_text()) == schema.COMPONENT_PRESETS, "наборы поменялись: пересобери движок (engine/build.sh)"
     assert list(schema.COMPONENT_PRESETS["Sky"]) == ["day", "sunset", "night", "magic"]
     assert schema.COMPONENT_PRESETS["ParticleSystem"]["fire"]["SizeOverLife"][0] == [0, 0.5]
+
+
+@built
+def test_input_controls_come_from_csharp(tmp_path):
+    """Кнопки и оси устройств для «Управления» — список InputControls.cs; описание = то, что пишет движок."""
+    from pg_editor.core.input import input_controls
+    fresh = tmp_path / "controls.json"
+    done = subprocess.run(["dotnet", str(HOST), "--controls", str(fresh)], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(fresh.read_text()) == input_controls.DATA, "список кнопок поменялся: пересобери движок (engine/build.sh)"
+    assert [d["name"] for d in input_controls.DATA["devices"]] == ["keyboard", "mouse", "gamepad", "joystick", "touch"]

@@ -84,6 +84,11 @@ switch (args)
         // готовые наборы значений компонентов ([ComponentPreset]) → кнопки в «Свойствах»; зовёт engine/build.sh
         File.WriteAllText(path, PG.EditorHost.BuiltinComponents.Presets() + "\n");
         return 0;
+    case ["--controls", var path]:
+        // устройства управления и их кнопки (PG.Game/Inputs/InputControls.cs) → вкладка «Управление»; зовёт engine/build.sh
+        var naming = new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase, WriteIndented = true };
+        File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(new { devices = PG.InputControls.Devices }, naming) + "\n");
+        return 0;
     case ["--components", var path]:
         // встроенные компоненты (struct с [AddComponentMenu]) → поля «Свойств» для редактора; зовёт engine/build.sh
         var fieldProblems = new List<string>();
