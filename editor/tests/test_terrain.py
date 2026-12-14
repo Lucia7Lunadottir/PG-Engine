@@ -164,3 +164,20 @@ def test_brush_repacks_only_touched_bands(land):
     was, now = before.split(","), corner.split(",")
     assert was[0] != now[0] and was[1:] == now[1:]
     assert tr.heights_of(corner).max() > 9 and tr.heights_of(tr._pack(tr.heights_of(corner))).max() > 9    # и старый вид читается
+
+
+def test_height_brush_does_not_gather_all_paint_and_reuses_its_heights():
+    """Её 14.12: лепка земли лагала на урезанной частоте. На каждый шаг кисти склеивались все 8 слоёв краски
+    (1025 × 1025 × 8) и только что сделанная сетка высот распаковывалась обратно: 11 мс на шаг, стало 2,4."""
+    from PyQt6.QtGui import QVector3D
+    from pg_editor.core import schema
+    from pg_editor.core.land import terrain as land
+    values = {**schema.defaults(schema.COMPONENTS["Terrain"]), "Resolution": "513", "Size": 200.0}
+    ground = land.Terrain(values, QVector3D(0, 0, 0))
+    raised = land.brushed(values, ground, "Raise", QVector3D(0, 0, 0), 6, .5, 0, 0)
+    assert "paint" not in ground.__dict__                              # краска целиком не собиралась
+    fresh = land.heights_of(raised["Heights"], 513)
+    honest = land._heights_decoded(raised["Heights"], 513)
+    assert fresh is not honest and (fresh == honest).all() and fresh.max() > 0
+    painted = land.brushed(values, ground, "Paint", QVector3D(0, 0, 0), 6, 1, 0, 1)
+    assert painted["Paint"] != values["Paint"]                         # кисть краски по-прежнему красит

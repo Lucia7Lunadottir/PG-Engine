@@ -32,7 +32,8 @@ def _encode(array, old="", rows=None):
     count = (side + BAND - 1) // BAND
     ready = old[len(MARK):].split(",") if old.startswith(MARK) and rows else []
     if len(ready) != count:
-        ready, rows = [None] * count, slice(0, side)
+        ready = [None] * count
+        rows = slice(0, side)
     for n in range(rows.start // BAND, (rows.stop + BAND - 1) // BAND):
         ready[n] = _pack(array[n * BAND:(n + 1) * BAND])
     return MARK + ",".join(ready)
@@ -77,8 +78,28 @@ def _fit(array, side):
     return (np.rint(result) if array.dtype.kind == "u" else result).astype(array.dtype)
 
 
-@lru_cache(maxsize=32)
+_fresh = {}                 # строка высот → сетка, которую только что сделала кисть: не распаковывать её обратно
+
+
 def heights_of(text, side=RES):
+    """Сетка высот (side × side) из строки поля Heights. Только что нарисованная кистью — готовая, без распаковки."""
+    made = _fresh.get(text)
+    if made is not None and len(made) == side:
+        return made
+    return _heights_decoded(text, side)
+
+
+def _remember(text, heights):
+    """Запомнить сетку для строки, которую сделали из неё сами (держим только последние 4)."""
+    heights = np.ascontiguousarray(heights, "<f4")
+    heights.setflags(write=False)
+    _fresh[text] = heights
+    while len(_fresh) > 4:
+        _fresh.pop(next(iter(_fresh)))
+
+
+@lru_cache(maxsize=32)
+def _heights_decoded(text, side):
     array = _decode(text, "<f4", 1)
     if array is None or not np.isfinite(array).all():
         array = np.zeros((side, side, 1), "<f4")
@@ -109,7 +130,8 @@ class Terrain:
 
     def __init__(self, values, center, lines=()):
         """lines — поле Splines (land_splines.for_terrain): дороги и реки меняют только то, на что встают объекты, не саму лепку."""
-        self.size, self.center = values["Size"], center
+        self.size = values["Size"]
+        self.center = center
         self.cells = side_of(values) - 1
         self.heights = heights_of(values["Heights"], self.cells + 1)
         self._paint = (values["Paint"], values.get("Paint2", ""))
@@ -120,6 +142,13 @@ class Terrain:
         """Доли всех восьми слоёв, (side, side, 8). Собирается только кистью краски."""
         low, high = self._paint
         return np.concatenate([paint_of(low, self.cells + 1), paint_of(high, self.cells + 1, False)], -1)
+
+    def paint_window(self, window):
+        """Доли восьми слоёв только под кистью. Склеивать всю краску (1025 × 1025 × 8 байт) на каждый шаг кисти
+        стоило 8 мс — на урезанной частоте процессора это и были лаги кисти (её 14.12)."""
+        low, high = self._paint
+        side = self.cells + 1
+        return np.concatenate([paint_of(low, side)[window], paint_of(high, side, False)[window]], -1)
 
     @property
     def step(self):
@@ -137,7 +166,9 @@ class Terrain:
         inside = (u >= 0) & (u <= 1) & (v >= 0) & (v <= 1)
         gx, gz = (np.where(inside, t, 0) * self.cells for t in (u, v))
         ix, iz = (np.minimum(g.astype(int), self.cells - 1) for g in (gx, gz))
-        fx, fz, h = gx - ix, gz - iz, self.ground
+        fx = gx - ix
+        fz = gz - iz
+        h = self.ground
         top = h[iz, ix] * (1 - fx) + h[iz, ix + 1] * fx
         low = h[iz + 1, ix] * (1 - fx) + h[iz + 1, ix + 1] * fx
         return np.where(inside, top * (1 - fz) + low * fz + self.center.y(), np.nan)
@@ -152,7 +183,8 @@ class Terrain:
     def falloff(self, x, z, radius, window, shape="Soft"):
         """Сила кисти в точках окна: 1 в центре, 0 за радиусом. shape — форма кисти (SHAPES)."""
         xs, zs = self.axes()
-        gx, gz = xs[window[1]][None, :], zs[window[0]][:, None]
+        gx = xs[window[1]][None, :]
+        gz = zs[window[0]][:, None]
         d2 = ((gx - x) ** 2 + (gz - z) ** 2) / radius ** 2
         return SHAPES.get(shape, SHAPES["Soft"])(d2, gx, gz, radius)
 
@@ -165,10 +197,15 @@ def _hash(x, z):
 
 def _noise(x, z):
     """Гладкий шум 0…1 по координатам мира."""
-    ix, iz = np.floor(x).astype(np.int64), np.floor(z).astype(np.int64)
-    fx, fz = x - ix, z - iz
+    ix = np.floor(x).astype(np.int64)
+    iz = np.floor(z).astype(np.int64)
+    fx = x - ix
+    fz = z - iz
     fx, fz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
-    a, b, c, d = _hash(ix, iz), _hash(ix + 1, iz), _hash(ix, iz + 1), _hash(ix + 1, iz + 1)
+    a = _hash(ix, iz)
+    b = _hash(ix + 1, iz)
+    c = _hash(ix, iz + 1)
+    d = _hash(ix + 1, iz + 1)
     return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz
 
 
@@ -240,12 +277,14 @@ def brushed(values, terrain, brush, point, radius, strength, target, layer, shap
     force = terrain.falloff(point.x(), point.z(), radius, window, shape) * strength
     if not force.size:
         return values               # мимо земли
-    heights, paint = BRUSHES[brush].stroke(terrain.heights[window].astype("f8"), terrain.paint[window].astype("f8"),
-                                           force, target - terrain.center.y(), layer)
+    under = terrain.paint_window(window).astype("f8")
+    heights, paint = BRUSHES[brush].stroke(terrain.heights[window].astype("f8"), under, force, target - terrain.center.y(), layer)
     if brush == "Paint":
         result = terrain.paint.copy()
         result[window] = np.clip(np.rint(paint), 0, 255)
         return painted(values, result, window[0])
     result = terrain.heights.copy()
     result[window] = heights
-    return {**values, "Heights": _encode(result, values["Heights"], window[0])}
+    text = _encode(result, values["Heights"], window[0])
+    _remember(text, result)
+    return {**values, "Heights": text}
