@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import QDockWidget, QStackedWidget, QTabWidget
 from ..kit import call, tr
 from ..panels.animation.panel import AnimationPanel
 from ..panels.animator.panel import AnimatorPanel
-from ..panels.console.panel import ConsolePanel
+from .console import ConsoleLink
 from ..panels.graph.panel import GraphEditor
 from .hierarchy import HierarchyLink
 from ..panels.input.panel import InputEditor
@@ -36,7 +36,7 @@ DOCKS = (
     ("hierarchy", "hierarchy_host", LEFT),
     ("inspector", "properties", RIGHT),
     ("project", "files", BOTTOM),
-    ("console", "console", BOTTOM),
+    ("console", "console_host", BOTTOM),
     ("animation", "animation", BOTTOM),
     ("profiler", "profiler", BOTTOM),
     ("mixer", "mixer", BOTTOM),
@@ -98,7 +98,8 @@ def _make_panels(window):
     window.properties.addWidget(window.inspector)
     window.properties.addWidget(window.ui_page.pages.styles)
     window.files = ProjectPanel()
-    window.console = ConsolePanel()
+    window.console = ConsoleLink(window)             # само окно «Консоль» — на C#; здесь его сообщения и место в окне
+    window.console_host = window.console.host
     window.animation = AnimationPanel(window.doc)
     window.profiler = ProfilerPanel()
     window.mixer = MixerPanel(window.doc)

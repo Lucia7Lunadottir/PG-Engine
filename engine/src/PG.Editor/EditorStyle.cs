@@ -91,6 +91,24 @@ public static class EditorStyle
         .pg-anchor-icon { position: relative; width: 100%; height: 100%; border: 1px solid var(--dim); pointer-events: none }
         .pg-anchor-inner { position: absolute; background: var(--accent); pointer-events: none }
         .pg-anchor-custom { opacity: .4 }
+        /* окно «Консоль» (PG.Editor/Console) */
+        .cs-window { display: flex; flex-direction: column; height: 100%; position: relative }
+        .cs-bar { gap: 6px; padding: 5px 8px }
+        .cs-search { flex-grow: 1 }
+        .cs-filter { gap: 4px; padding: 4px 8px; opacity: .45 }
+        .cs-filter .unity-image { width: 16px; height: 16px }
+        .cs-on { opacity: 1; border: 1px solid var(--accent) }
+        .cs-list { flex-grow: 1; display: flex; flex-direction: column; background: var(--back); min-height: 0 }
+        .cs-row { min-height: 22px; gap: 6px; padding: 1px 8px }
+        .cs-even { background: var(--field) }
+        .cs-row:hover { background: var(--line) }
+        .cs-chosen, .cs-chosen:hover { background: var(--accent) }
+        .cs-chosen .cs-text { color: var(--field) }      /* на цвете акцента светлый текст не читается */
+        .cs-icon { width: 16px; height: 16px; min-width: 16px }
+        .cs-text { white-space: nowrap; overflow: hidden; margin: 0; flex-grow: 1 }
+        .cs-more { color: var(--dim); padding: 4px 8px; margin: 0 }
+        .cs-details { height: 64px; flex-shrink: 0; border-top: 1px solid var(--line); background: var(--field); padding: 6px 8px }
+        .cs-details-text { margin: 0; white-space: pre-wrap }
         /* окно «Иерархия» (PG.Editor/Hierarchy): строки по 24 точки, отступ на уровень — 16 */
         .hr-window { display: flex; flex-direction: column; height: 100%; position: relative }
         .hr-bar { gap: 6px; padding: 6px 8px }
@@ -100,6 +118,7 @@ public static class EditorStyle
         .hr-row { height: 24px; min-height: 24px; gap: 4px; padding-right: 6px }
         .hr-row:hover { background: var(--line) }
         .hr-selected, .hr-selected:hover { background: var(--accent) }
+        .hr-selected .hr-name, .hr-selected .hr-arrow { color: var(--field) }
         .hr-pointed { background: var(--button) }
         .hr-drop-into { border: 1px solid var(--text) }
         .hr-off { opacity: .45 }

@@ -7,7 +7,7 @@ from ..core.document import Document, write_file
 from ..core.unity.unity_files import UnityFiles
 from ..engine.blender import convert_now
 from ..kit import tr
-from ..panels.console.panel import log
+from ..core.log import log
 
 
 SCENE = ".unity"

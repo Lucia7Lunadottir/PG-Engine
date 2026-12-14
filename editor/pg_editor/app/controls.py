@@ -6,7 +6,7 @@ from ..core.input.input_model import InputFiles
 from .settings import use_input_settings
 from ..engine.gamepads import GamepadWatch
 from ..kit import tr
-from ..panels.console.panel import log
+from ..core.log import log
 
 
 class ControlsActions(QObject):

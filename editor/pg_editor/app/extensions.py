@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import QMessageBox
 from ..core import asset_kinds, schema
 from ..engine import extensions as ext
 from ..kit import tr
-from ..panels.console.panel import log
+from ..core.log import log
 from ..panels.project.panel import free_path
 from ..panels.inspector.add_component import group_of
 from .engine_watch import EngineWatch
@@ -47,20 +47,25 @@ class Extensions(QObject):
             timer.setSingleShot(True)
             timer.setInterval(time)
             timer.timeout.connect(slot)
+        self._listen(window)
+        self.workspace.project_opened.connect(self._opened)
+        window.play.builder.built.connect(self.build)
+        window.play.builder.failed.connect(lambda: self._note("selection"))        # плашка «скрипты не собрались» в новых «Свойствах»
+        window.play.builder.built.connect(lambda: self._note("selection"))
+
+    def _listen(self, window):
+        """О чём говорить окнам на C#: выделили другое ("selection") или что-то поменялось ("changed")."""
         self.doc.selected.connect(lambda section: section in ("scene", window.inspector.section) and self._note("selection"))
         # материалы правят прямо на объекте; остальные разделы — когда «Свойства» показывают их
         self.doc.changed.connect(lambda section, _ids: section in ("scene", "materials", window.inspector.section) and self._note("changed"))
         window.inspector.showing_changed.connect(lambda: self._note("selection"))
+        window.console.changed.connect(lambda: self._note("changed"))          # новое сообщение — окну «Консоль»
         # страница интерфейса в режиме стилей: выделили другой элемент или поправили HTML
         window.ui_page.pages.model.picked.connect(lambda: getattr(window, "page_styles", False) and self._note("selection"))
         self.doc.changed.connect(lambda section, _ids: section == "pages" and getattr(window, "page_styles", False) and self._note("changed"))
         # звук для новых «Свойств»: его длина и картинка, где он сейчас играет
         window.sound.link.looked.connect(lambda answer: self.process and self._say(type="sound_look", answer=answer))
         window.sound.link.at.connect(lambda seconds: self.process and self._say(type="sound_at", at=seconds))
-        self.workspace.project_opened.connect(self._opened)
-        window.play.builder.built.connect(self.build)
-        window.play.builder.failed.connect(lambda: self._note("selection"))        # плашка «скрипты не собрались» в новых «Свойствах»
-        window.play.builder.built.connect(lambda: self._note("selection"))
 
     def note_selection(self):
         """Окно справа стало показывать другое (например, стили элемента страницы): новым «Свойствам» перестроиться."""

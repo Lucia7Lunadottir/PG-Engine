@@ -8,7 +8,7 @@ def _report(kind, error, trace):
     """Ошибка в редакторе попадает в консоль, а не закрывает программу."""
     text = "".join(traceback.format_exception(kind, error, trace))
     sys.stderr.write(text)
-    from ..panels.console.panel import log
+    from ..core.log import log
     log.error(text)
 
 
@@ -64,7 +64,7 @@ def run(argv):
         trouble = engine_build.build(splash, .05, .6)
     window = _window(app, manager, splash)
     (window.workspace.make_project(project, like_unity=True, template=fresh) if fresh else window.workspace.show_project(project))
-    from ..panels.console.panel import log
+    from ..core.log import log
     from .remote import Remote
     remote = Remote(window)
     remote.start()

@@ -10,7 +10,7 @@ from ..core.unity import unity_controller
 from ..core.document import write_file
 from ..kit import tr
 from ..panels.animator.mask import MaskDialog
-from ..panels.console.panel import log
+from ..core.log import log
 from ..panels.project.panel import free_path
 
 UNITY = ".controller"

@@ -11,7 +11,7 @@ from ..engine.console_lines import to_console
 from ..engine.game_channel import GameChannel
 from ..engine.play import PlaySession
 from ..kit import tr
-from ..panels.console.panel import log
+from ..core.log import log
 
 
 class PlayController(QObject):

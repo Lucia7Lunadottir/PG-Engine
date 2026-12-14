@@ -12,7 +12,7 @@ from ..engine.game_build import GameBuilder
 from ..engine.scene_sync import whole
 from ..kit import tr
 from ..panels.build.window import BuildWindow
-from ..panels.console.panel import log
+from ..core.log import log
 
 FROM_PROJECT = ("input", "mixer")           # это одно на все сцены
 

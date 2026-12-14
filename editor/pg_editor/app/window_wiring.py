@@ -8,7 +8,7 @@ open_scene, а кто откроет — решается здесь: window.wor
 from pathlib import Path
 
 from ..kit import tr
-from ..panels.console.panel import log
+from ..core.log import log
 from ..panels.shared.canvas import SectionView
 from .code_editor import open_script
 

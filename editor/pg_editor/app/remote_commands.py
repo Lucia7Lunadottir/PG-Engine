@@ -10,7 +10,7 @@ import uuid
 from ..core import field_choices, presets, schema
 from ..core.assets import mesh_materials
 from ..panels.inspector.sources import SOURCES
-from ..panels.console.panel import log
+from ..core.log import log
 from .remote_base import COMMANDS, RemoteError, command
 from .remote_bakes import BakeCommands
 from .remote_edits import EditCommands
@@ -18,6 +18,7 @@ from .remote_files import FileCommands
 from .remote_pictures import PictureCommands
 from .remote_inspector import InspectorCommands
 from .remote_play import PlayCommands
+from .remote_console import ConsoleCommands
 from .remote_hierarchy import HierarchyCommands
 from .remote_terrain import TerrainCommands
 from .remote_timeline import TimelineCommands
@@ -29,7 +30,7 @@ def describe():
             for name, method in COMMANDS.items()]
 
 
-class RemoteCommands(EditCommands, InspectorCommands, HierarchyCommands, TerrainCommands, TimelineCommands, FileCommands, PictureCommands, BakeCommands, PlayCommands):
+class RemoteCommands(EditCommands, InspectorCommands, HierarchyCommands, ConsoleCommands, TerrainCommands, TimelineCommands, FileCommands, PictureCommands, BakeCommands, PlayCommands):
     def __init__(self, window):
         self.window = window
         self.doc = window.doc

@@ -8,7 +8,7 @@ from ..core.assets import asset_meta, script_files
 from ..core import schema
 from ..core.assets.asset_index import AssetIndex
 from ..kit import tr
-from ..panels.console.panel import log
+from ..core.log import log
 
 SECTIONS = ("data", "materials", "models", "textures", "clips", "controllers", "pages")     # разделы документа, где ключ — путь к файлу
 

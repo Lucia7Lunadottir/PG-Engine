@@ -10,7 +10,7 @@ from ..core.document import Document
 from ..core.assets.prefab_files import SUFFIX, PrefabFiles
 from ..engine.scripts import script_text, write_project
 from ..kit import tr
-from ..panels.console.panel import log
+from ..core.log import log
 
 SCENE_FILTER = "PG Scene (*.pgscene)"
 FOLDERS = ("Scenes", "Prefabs", "Materials", "Scripts", "Models", "Textures", "Audio")

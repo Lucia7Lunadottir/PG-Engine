@@ -13,7 +13,7 @@ from ..engine.process import HOST
 from ..engine.run_copy import stamp
 from . import engine_build
 from ..kit import tr
-from ..panels.console.panel import log
+from ..core.log import log
 
 CALM = 5000             # мс: не чаще — свернули и развернули окно несколько раз подряд
 SETTLE = 1500           # мс: файлы изменились — подождать, пока сборка допишет, и посмотреть ещё раз

@@ -3,11 +3,10 @@
 from pathlib import Path
 
 from PyQt6.QtCore import QObject, QSize, QTimer, pyqtSignal
-from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
-from ..kit import call, tr
 from ..widgets.component_icons import COMPONENTS, _PLAIN
 from ..widgets.icons import picture
+from .window_place import WindowPlace
 
 VIEW = "builtin:hierarchy"          # имя окна «Иерархия» у окон на C# (app/extension_windows.py)
 ICONS = Path.home() / ".cache/pg-engine/icons"        # значки строк картинками: рисуются один раз на цвет
@@ -50,25 +49,7 @@ class HierarchyLink(QObject):
         self.pointed = ""                       # объект, на который указали из «Свойств»: светится LIT мс
         self.dragged = []                       # кого последним унесли из «Иерархии» в другое окно
         self.files = {}                         # (значок, цвет) -> файл картинки
-        self.host = QWidget()                   # место в окне редактора, куда встанет окно на C#
-        column = QVBoxLayout(self.host)
-        column.setContentsMargins(0, 0, 0, 0)
-        self.waiting = QLabel()                 # пока окна на C# не запустились
-        self.waiting.setObjectName("hint")
-        self.waiting.setWordWrap(True)
-        self.waiting.setContentsMargins(14, 12, 14, 8)
-        call(self.waiting.setText, tr("hierarchy.waiting"))
-        column.addWidget(self.waiting)
-        column.addStretch(1)
-
-    def take(self, view):
-        """Окно на C# запустилось: поставить его на место надписи."""
-        layout = self.host.layout()
-        while layout.count():
-            item = layout.takeAt(0)
-            if item.widget() is not None:
-                item.widget().hide()
-        layout.addWidget(view, 1)
+        self.host = WindowPlace()               # место в окне редактора, куда встанет окно на C#
 
     def _tell(self):
         """Окну «Иерархия» — перечитать, что показывать."""

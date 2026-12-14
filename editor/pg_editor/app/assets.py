@@ -14,7 +14,7 @@ from ..core.shapes import learn_model
 from ..engine.blender import ModelConverter
 from .pony_watch import PonyWatch
 from ..kit import tr
-from ..panels.console.panel import log
+from ..core.log import log
 from ..panels.project.panel import CONVERTIBLE, free_path
 from . import unity
 

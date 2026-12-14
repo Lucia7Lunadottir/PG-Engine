@@ -8,7 +8,7 @@ from ..core import component_rename
 from ..core.logic import files as logic_files
 from ..engine.logic_compiler import compile_to
 from ..kit import tr
-from ..panels.console.panel import log
+from ..core.log import log
 
 GENERATED = "// Собрано из графа «Логика»"           # первая строка C#, собранного из графа: его можно убрать
 

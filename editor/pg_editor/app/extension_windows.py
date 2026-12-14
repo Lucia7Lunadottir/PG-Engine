@@ -11,7 +11,7 @@ from ..panels.extensions.widget_view import WidgetView
 BUILTIN = "builtin:"
 # встроенное окно на C# -> (название, рядом с какой панелью встать, показывать виджетами Qt или картинкой, которую разложил PG UI)
 BUILTINS = {"inspector": ("inspector.new", "inspector", True), "timeline": ("panel.timeline", "animation", False)}
-INSIDE = {"hierarchy": "hierarchy"}     # встроенное окно на C#, которое встаёт внутрь готовой панели редактора (картинкой PG UI)
+INSIDE = {"hierarchy": "hierarchy", "console": "console"}     # встроенное окно на C#, которое встаёт внутрь готовой панели редактора (картинкой PG UI)
 
 
 class ExtensionWindows(QObject):
@@ -102,7 +102,7 @@ class ExtensionWindows(QObject):
         for name, panel in INSIDE.items():
             view = f"{BUILTIN}{name}"
             if view not in self.views:
-                getattr(self.window, panel).take(self._new_view(view))
+                getattr(self.window, panel).host.take(self._new_view(view))
             self.said.emit({"type": "open", "name": name, "view": view})
             self.views[view].start()
         for view in self.pins:              # процесс окон перезапустился: «Ещё одни „Свойства“» открыть заново, замок тот же

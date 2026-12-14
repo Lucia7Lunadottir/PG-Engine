@@ -1,5 +1,5 @@
 """Строки, которые печатает движок. «[Warning] …» и «[Error] …» — в консоль редактора (Debug.LogWarning, Debug.LogError,
-ошибки шейдеров кодом). Консоль слушает журнал «pg» (panels/console/panel.py)."""
+ошибки шейдеров кодом). Консоль слушает журнал «pg» (core/log.py, app/console.py)."""
 import logging
 
 log = logging.getLogger("pg")

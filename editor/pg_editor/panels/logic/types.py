@@ -16,7 +16,7 @@ from ...kit import call, tr
 from ...panels.project.file_ops import free_path
 from ...widgets.framed import framed
 from ...widgets.list_field import ListEditor
-from ..console.panel import log
+from ...core.log import log
 
 PATH = Qt.ItemDataRole.UserRole
 

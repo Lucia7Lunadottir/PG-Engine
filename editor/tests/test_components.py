@@ -139,20 +139,29 @@ def test_axis_in_the_corner_turns_camera(win):
 
 
 def test_console_counts_filters_and_collapses(win):
-    from pg_editor.panels.console.panel import log
+    """Сообщения «Консоли» (окно — на C#): счётчики по видам, «сложить» повторы, фильтр по виду и поиск, место в коде."""
+    from pg_editor.core.log import log
     console = win.console
     console.clear()
-    console.collapse.setChecked(True)
+    console.collapse = True
     for _ in range(3):
         log.warning("одно и то же")
-    log.error("Scripts/A.cs:7 беда")
-    assert [console.filters[k].text() for k in ("warning", "error")] == ["3", "1"] and console.list.count() == 2
-    console.filters["warning"].setChecked(False)
-    assert [console.list.item(i).isHidden() for i in range(2)] == [True, False]
+    log.error("Scripts/A.cs:7 беда\nвторая строка")
+    shown = console.shown({"info", "warning", "error"}, "")
+    assert shown["counts"] == {"info": 0, "warning": 3, "error": 1}
+    assert [(line["kind"], line["count"], line["line"]) for line in shown["lines"]] == [("warning", 3, "одно и то же"), ("error", 1, "Scripts/A.cs:7 беда")]
+    assert [line["kind"] for line in console.shown({"info", "error"}, "")["lines"]] == ["error"]         # выключили «предупреждения»
+    assert [line["kind"] for line in console.shown({"info", "warning", "error"}, "ОДНО")["lines"]] == ["warning"]      # поиск
     opened = []
-    console.open_code.connect(lambda *a: opened.append(a))
-    console._open(console.list.item(1))
+    console.open_code.connect(lambda file, line: opened.append((file, line)))
+    error = shown["lines"][1]["n"]
+    assert console.text_of(error).endswith("вторая строка")       # внизу окна — сообщение целиком
+    console.open(error)                                           # двойной щелчок: «Файл.cs:строка» — открыть код там
     assert opened == [("Scripts/A.cs", 7)]
+    console.collapse = False
+    console.clear()
+    assert console.shown({"error"}, "")["lines"] == [] and console.texts() == []
+
 
 
 def test_section_folds_and_stays_folded(win):

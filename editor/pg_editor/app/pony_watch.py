@@ -7,7 +7,7 @@ from PyQt6.QtGui import QGuiApplication
 
 from ..engine import pony_creator
 from ..kit import tr
-from ..panels.console.panel import log
+from ..core.log import log
 
 
 class PonyWatch(QObject):

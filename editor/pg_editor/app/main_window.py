@@ -16,7 +16,7 @@ from ..core import layout, presets, rects, ui_presets
 from ..core.document import Document
 from ..core.prefabs import PrefabError
 from ..kit import qt, tr
-from ..panels.console.panel import log
+from ..core.log import log
 from ..panels.inspector.field_keys import FieldKeys
 from .animation import AnimationActions
 from .animator import AnimatorActions
@@ -224,7 +224,7 @@ class MainWindow(QMainWindow):
             return event.ignore()
         self._save_layout()
         self.doc.undo.blockSignals(True)        # иначе стек отмены сообщит о себе уже закрытому окну
-        log.removeHandler(self.console.handler)
+        self.console.close()
         self._stop_background()
         event.accept()
 

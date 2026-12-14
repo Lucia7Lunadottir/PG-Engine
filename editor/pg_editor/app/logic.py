@@ -14,7 +14,7 @@ from ..core.logic import types as logic_types
 from ..core.logic.names import name_of
 from ..engine.logic_compiler import compile_to
 from ..kit import call, tr
-from ..panels.console.panel import log
+from ..core.log import log
 from ..engine import console_lines
 from ..panels.graph.flash import GraphFlash
 from ..panels.logic.page import LogicPage
