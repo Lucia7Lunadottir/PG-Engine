@@ -237,7 +237,9 @@ public sealed class AssetLibrary
         if (slots.Text(part.MaterialName, "") is { Length: > 0 } own && Look(own) is { } look) return look;
         // слот по узлу модели: так приходят материалы из префабов Unity — по частям, а у ствола своего материала в файле может и не быть
         if (part.Node.Length > 0 && slots.Text(part.Node, "") is { Length: > 0 } byNode && Look(byNode) is { } nodeLook) return nodeLook;
-        return common ?? (settings.Materials.TryGetValue(part.MaterialName, out var link) ? Look(link) : null);
+        if (common is not null) return common;
+        // настройки модели: по имени материала, а у детали без материала — по узлу («Достать материалы», её 12.12)
+        return settings.Materials.TryGetValue(part.MaterialName, out var link) || part.Node.Length > 0 && settings.Materials.TryGetValue(part.Node, out link) ? Look(link) : null;
     }
 
     public LoadedModel? Model(string name) => models.Get(name);

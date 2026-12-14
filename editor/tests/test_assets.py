@@ -479,3 +479,22 @@ def test_emission_map_glows_with_its_picture(real, tmp_path):        # noqa: F81
     (tmp_path / "Red.pgmat").write_text(json.dumps({**glow, "EmissionMap": "Textures/glow.png"}))
     assert not is_red(show(real, tmp_path, Material="White.pgmat"), CENTRE)          # без картинки — светится белым
     assert is_red(show(real, tmp_path, Material="Red.pgmat"), CENTRE)                # с картинкой — её цветом
+
+
+@blender
+@built
+def test_extract_materials_from_a_model(real, tmp_path, bare_trunk_glb):        # noqa: F811
+    """Её 12.12: «если перейти к модели, там нет функции импортировать материал из модели» (сосна из Unity: паспорт есть,
+    материалов нет). «Достать материалы» — как Extract Materials: файлы .pgmat, и ствол без материала тоже."""
+    from pg_editor.core.assets import model_import
+    from pg_editor.panels.inspector.model_contents import ExtractMaterials
+    (tmp_path / "Models").mkdir()
+    shutil.copy(bare_trunk_glb, tmp_path / "Models/Tree.glb")
+    model_import.write_settings(tmp_path / "Models/Tree.glb", model_import.read_settings(tmp_path / "Models/Tree.glb"))     # как после переноса: паспорт без материалов
+    real.doc.data["models"]["Models/Tree.glb"] = model_import.read_settings(tmp_path / "Models/Tree.glb")
+    ExtractMaterials(real.doc, tmp_path, "Models/Tree.glb").click()
+    links = real.doc.data["models"]["Models/Tree.glb"]["Materials"]
+    assert links == {"Needles": "Materials/Tree/Needles.pgmat", "Trunk": "Materials/Tree/Trunk.pgmat"}
+    trunk = tmp_path / "Materials/Tree/Trunk.pgmat"
+    trunk.write_text(json.dumps({**json.loads(trunk.read_text()), "Color": "#ff0000"}))      # поправила материал ствола
+    assert is_red(show(real, tmp_path, Model="Models/Tree.glb"), CENTRE)                    # и ствол стал красным

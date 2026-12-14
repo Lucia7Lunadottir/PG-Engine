@@ -63,6 +63,16 @@ def import_model(project, model):
             write_file(path, values)
             made.append(path)
         settings["Materials"][material.name] = path.relative_to(project).as_posix()
+    for node in glb.contents(model)["bare"]:          # деталь без материала (ствол из FBX): свой белый материал, слот по узлу
+        linked = settings["Materials"].get(node)
+        if linked and (project / linked).exists():
+            continue
+        path = project / "Materials" / safe(model.stem) / f"{safe(node)}.pgmat"
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            write_file(path, schema.defaults(schema.MATERIAL))
+            made.append(path)
+        settings["Materials"][node] = path.relative_to(project).as_posix()
     write_settings(model, settings)
     asset_meta.write(model, contents=glb.contents(model))
     return made

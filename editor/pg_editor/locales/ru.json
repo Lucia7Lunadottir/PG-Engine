@@ -909,7 +909,7 @@
  "build.defines_example": "Например: DEMO;STEAM",
  "build.defines_hint": "Выбранный профиль действует и в редакторе, по F5. В коде: #if DEMO … #endif",
  "materials.title": "Материалы",
- "materials.inside": "внутри модели",
+ "materials.inside": "внутри модели — «Достать материалы» в настройках модели",
  "materials.one": "Материал «{}»",
  "field.locked": "К этому входу Surface подведён провод: значение решает граф",
  "inspector.later": "{} — пока в старых «Свойствах»",
@@ -1485,5 +1485,7 @@
  "node.SetTimelineSpeed": "скорость Timeline: 1 — обычно, 2 — вдвое быстрее, меньше нуля — назад",
  "node.TimelineTime": "где сейчас Timeline, секунд",
  "node.TimelineLength": "длина Timeline, секунд",
- "node.TimelinePlaying": "идёт ли Timeline"
+ "node.TimelinePlaying": "идёт ли Timeline",
+ "model.extract": "Достать материалы из модели",
+ "model.extract_tip": "Как Extract Materials в Unity: материалы из файла модели станут отдельными файлами .pgmat — их видно и можно править. Уже связанные не трогаются"
 }

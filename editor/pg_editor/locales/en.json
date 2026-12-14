@@ -909,7 +909,7 @@
  "build.defines_example": "For example: DEMO;STEAM",
  "build.defines_hint": "The selected profile also works in the editor, on F5. In code: #if DEMO … #endif",
  "materials.title": "Materials",
- "materials.inside": "inside the model",
+ "materials.inside": "inside the model — Extract materials in the model settings",
  "materials.one": "Material “{}”",
  "field.locked": "This Surface input is wired: the graph decides",
  "inspector.later": "{} — still in the old Inspector",
@@ -1485,5 +1485,7 @@
  "node.SetTimelineSpeed": "Timeline speed: 1 normal, 2 twice as fast, below zero backwards",
  "node.TimelineTime": "where the Timeline is, seconds",
  "node.TimelineLength": "Timeline length, seconds",
- "node.TimelinePlaying": "is the Timeline playing"
+ "node.TimelinePlaying": "is the Timeline playing",
+ "model.extract": "Extract materials",
+ "model.extract_tip": "Like Extract Materials: the model's own materials become .pgmat files you can see and edit. Already linked ones are kept"
 }

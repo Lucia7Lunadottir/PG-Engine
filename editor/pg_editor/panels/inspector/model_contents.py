@@ -2,10 +2,10 @@
 from pathlib import Path
 
 from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtWidgets import QTreeWidget, QTreeWidgetItem
+from PyQt6.QtWidgets import QPushButton, QTreeWidget, QTreeWidgetItem
 
-from ...core.assets import glb
-from ...kit import tr
+from ...core.assets import glb, model_import
+from ...kit import call, tr
 from ...widgets.icons import picture
 
 FILE = Qt.ItemDataRole.UserRole
@@ -24,7 +24,8 @@ class ModelContents(QTreeWidget):
         except (OSError, ValueError):
             return
         self._group("mesh", "model.meshes", [(n, f"{c:,}".replace(",", " "), None) for n, c in inside["meshes"].items()])
-        self._group("material", "model.materials", [(n, Path(materials[n]).name if n in materials else "", materials.get(n)) for n in inside["materials"]])
+        names = [*inside["materials"], *inside["bare"]]
+        self._group("material", "model.materials", [(n, Path(materials[n]).name if n in materials else str(tr("materials.inside")), materials.get(n)) for n in names])
         self._group("animation", "model.clips", [(n, "", None) for n in inside["clips"]])
         self._group("hero", "model.shapes", [(n, "", None) for n in inside["shapes"]])
         if inside["bones"]:
@@ -41,3 +42,24 @@ class ModelContents(QTreeWidget):
             row = QTreeWidgetItem(top, [name, about])
             row.setData(0, FILE, file)
         top.setExpanded(len(items) <= 8)
+
+
+class ExtractMaterials(QPushButton):
+    """Как Extract Materials в Unity (её 12.12: «у модели нет функции импортировать материал»): материалы из файла модели —
+    отдельными .pgmat (цвет, картинки), деталь без материала — белым; модель с ними связывается, их можно править."""
+
+    def __init__(self, doc, project, key):
+        super().__init__()
+        self.doc, self.project, self.key = doc, Path(project), key
+        call(self.setText, tr("model.extract"))
+        call(self.setToolTip, tr("model.extract_tip"))
+        self.clicked.connect(self._extract)
+
+    def _extract(self):
+        model = self.project / self.key
+        try:
+            model_import.import_model(self.project, model)
+        except (OSError, ValueError) as error:
+            self.setToolTip(str(error))
+            return
+        self.doc.patch("model.extract", "models", self.key, ["Materials"], model_import.read_settings(model)["Materials"])
