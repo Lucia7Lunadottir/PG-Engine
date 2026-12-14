@@ -12,7 +12,7 @@ internal sealed class UiListPopup
     public const int Rows = 12;
     private const float Row = 22, Pad = 4;
 
-    private string[] values = [], labels = [];
+    private string[] values = [], labels = [], icons = [];
     private int[] shown = [];
     private int first, hover = -1;
     private UiBox box;
@@ -25,6 +25,11 @@ internal sealed class UiListPopup
     /// <summary>Растёт при каждой перемене: страницу пора перерисовать.</summary>
     public int Revision { get; private set; }
 
+    private const float Icon = 16;
+
+    /// <summary>Место под значок слева от названия; ноль — у списка значков нет.</summary>
+    private float IconRoom => icons.Length > 0 ? Icon + 6 : 0;
+
     private bool Searching => values.Length > Rows;
     private float Head => Searching ? Row : 0;
 
@@ -33,6 +38,7 @@ internal sealed class UiListPopup
         Field = field;
         values = UiControls.Options(field);
         labels = UiControls.Labels(field);
+        icons = UiControls.Icons(field);
         Filter = "";
         Refilter();
         int now = Array.IndexOf(values, field.Get("value"));
@@ -124,7 +130,7 @@ internal sealed class UiListPopup
         var f = field.Box;
         float size = s.FontSize, wide = Math.Max(f.Width, 160);
         foreach (var i in shown.Skip(first).Take(Rows))
-            wide = Math.Max(wide, Width(labels[i], s, measure) + 3 * Pad + 16);
+            wide = Math.Max(wide, Width(labels[i], s, measure) + 3 * Pad + 16 + IconRoom);
         wide = Math.Min(wide, screen.X - 8);
         int rows = Math.Max(1, Math.Min(Rows, shown.Length));
         float high = 2 * Pad + Head + rows * Row;
@@ -156,7 +162,9 @@ internal sealed class UiListPopup
             if (i == hover) draws.Add(new UiDraw(line, inside, ink with { W = .14f }) { Radius = 3 });
             if (values[i] == current)
                 Text(draws, line with { X = line.X + 4, Width = 12 }, "✓", s, ink, inside);
-            Text(draws, line with { X = line.X + 18, Width = line.Width - 22 }, labels[i].Length == 0 ? "—" : labels[i], s, ink, inside);
+            if (icons.Length > 0 && icons[i].Length > 0)       // значок строки (вид объекта сцены)
+                draws.Add(new UiDraw(new UiBox(line.X + 18, line.Y + (Row - Icon) / 2, Icon, Icon), inside, Vector4.One) { Image = icons[i] });
+            Text(draws, line with { X = line.X + 18 + IconRoom, Width = line.Width - 22 - IconRoom }, labels[i].Length == 0 ? "—" : labels[i], s, ink, inside);
         }
         if (shown.Length > Rows)                        // где мы в длинном списке
         {

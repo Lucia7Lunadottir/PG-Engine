@@ -30,7 +30,7 @@ public static class EditorStyle
         input:focus, select:focus { border-color: var(--accent) }
         input, select { min-height: 27px }               /* пустое поле не схлопывается в полоску */
         input.pg-checkbox { flex-grow: 0; width: 16px; height: 16px; min-width: 0; min-height: 0; padding: 0; border-radius: 3px }
-        input.pg-checkbox:checked { background: var(--accent); border-color: var(--accent); color: var(--accent) }
+        input.pg-checkbox:checked { background: var(--accent); border-color: var(--accent); color: var(--field) }      /* галочка — тёмная на цвете акцента */
         .unity-help-box { background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 8px; color: var(--dim) }
         .unity-foldout { display: flex; flex-direction: column }
         .unity-foldout__toggle { background: transparent; color: var(--text); padding: 4px 0; justify-content: flex-start; text-align: left; font-weight: bold }

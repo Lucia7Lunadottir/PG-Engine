@@ -84,10 +84,26 @@ public sealed class ObjectField : BaseField<SceneObject?>, IDropTarget
             objects = [];
         }
         Field.Set("options", string.Join("\n", objects.Select(Shown).Prepend("—")));
+        Field.Set("labels", string.Join("\n", objects.Select(o => o.Name).Prepend("—")));        // в списке — имя и значок, без номера
+        Field.Set("icons", string.Join("\n", Icons().Prepend("")));
         SetValueWithoutNotify(chosen);
     }
 
     private static string Shown(SceneObject o) => $"{o.Name}  #{o.Id}";
+
+    /// <summary>Значки объектов — те же, что в «Иерархии»: по главному компоненту. Редактор без них — список без значков.</summary>
+    private IEnumerable<string> Icons()
+    {
+        try
+        {
+            var known = ExtensionHost.Current.Bridge.Call("entity_icons");
+            return [.. objects.Select(o => known.TryGetProperty(o.Id, out var file) ? file.GetString() ?? "" : "")];
+        }
+        catch (Exception e) when (e is EditorException or InvalidOperationException or NullReferenceException)
+        {
+            return objects.Select(_ => "");
+        }
+    }
 
     protected override SceneObject? Read() => objects.FirstOrDefault(o => Shown(o) == Field.Get("value"));
 

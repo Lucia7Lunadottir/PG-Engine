@@ -67,7 +67,7 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
         if (UiControls.IsCheck(e) && !s.OwnLook && UiControls.IsMixed(e))          // разные у выделенных — черта
             draws.Add(new UiDraw(box.Inside(new UiEdges(box.Height / 2 - 1, Tick, box.Height / 2 - 1, Tick)), a.Clip, Dim(s.Color, a.Opacity)) { Radius = 1 });
         else if (UiControls.IsCheck(e) && !s.OwnLook && e.Attributes.ContainsKey("checked"))
-            draws.Add(new UiDraw(box.Inside(new UiEdges(Tick, Tick, Tick, Tick)), a.Clip, Dim(s.Color, a.Opacity)) { Radius = 3 });
+            draws.Add(CheckMark(s, box, a));
         if (UiControls.IsRange(e) && !s.OwnLook) Range(e, box, a);
         var inside = s.Clips ? a with { Clip = a.Clip.Cut(box) } : a;
         if ((e.Children.Count == 0 || e.Rect is not null) && UiControls.Words(e).Length + (e.Focused ? 1 : 0) > 0)
@@ -192,6 +192,15 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
                 return size == usual.FontSize ? null : e.Style;
         }
         return usual with { FontSize = 6 };
+    }
+
+    /// <summary>Галочка в отмеченном поле: знак «✓» цветом текста поля, по середине квадрата.</summary>
+    private UiDraw CheckMark(UiStyle s, UiBox box, Around a)
+    {
+        float size = box.Height * .8f;
+        float wide = measure.Advance('✓', size, true, s.Font);
+        var place = new UiBox(box.X + (box.Width - wide) / 2, box.Y + (box.Height - size) / 2, wide, size);
+        return new UiDraw(place, a.Clip, Dim(s.Color, a.Opacity)) { Text = "✓", FontSize = size, Bold = true, Font = s.Font };
     }
 
     private void Line(UiBox box, string text, UiStyle s, Vector4 color, Around a)

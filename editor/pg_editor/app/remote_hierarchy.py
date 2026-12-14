@@ -13,6 +13,11 @@ class HierarchyCommands:
         return self.window.hierarchy.state()
 
     @command
+    def entity_icons(self):
+        """Icon files of scene objects by id — the same icons the Hierarchy shows (for object lists in C# windows)."""
+        return {i: self.window.hierarchy.icon(e) for i, e in self.doc.data["scene"].items()}
+
+    @command
     def hierarchy_select(self, ids, bone=""):
         """Select these objects, as clicking rows does; bone — a bone of the skeleton branch was clicked."""
         self.window.hierarchy.select(list(ids), str(bone or ""))

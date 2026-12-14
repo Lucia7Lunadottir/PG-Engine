@@ -31,6 +31,13 @@ internal static class UiControls
         return labels.Length == values.Length ? labels : values;
     }
 
+    /// <summary>Значки строк списка (файлы картинок), по одному на значение; пусто — список без значков.</summary>
+    public static string[] Icons(UiElement e)
+    {
+        var icons = e.Get("icons").Split('\n');
+        return icons.Length == Options(e).Length && e.Get("icons").Length > 0 ? icons : [];
+    }
+
     private static string LabelOf(UiElement e)
     {
         var value = e.Get("value");

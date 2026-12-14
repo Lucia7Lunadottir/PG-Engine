@@ -157,6 +157,42 @@ public sealed class UIElementsTests
     }
 
     [Fact]
+    public void CheckedToggleShowsACheckMark()
+    {
+        var (doc, root) = Page();
+        var move = new Toggle("Move");
+        root.Add(move);
+        Assert.DoesNotContain("✓", Texts(doc));                           // не отмечено — галочки нет
+        move.value = true;
+        Assert.Contains("✓", Texts(doc));
+    }
+
+    [Fact]
+    public void DropdownRowsShowNamesAndIcons()
+    {
+        var (doc, root) = Page();
+        var who = new DropdownField("To Object", ["—", "Camera  #e73", "Pony  #b35"], 0);
+        who.Node.Children.Last().Set("labels", "—\nCamera\nPony");        // в списке — имя, а не значение с номером
+        who.Node.Children.Last().Set("icons", "\n/icons/camera.png\n/icons/mesh.png");
+        root.Add(who);
+        doc.Draw(new(400, 600));
+        var box = who.Node.Children.Last().Box;
+        Click(doc, new Vector2(box.X + box.Width / 2, box.Y + box.Height / 2));
+        var draws = doc.Draw(new(400, 600));
+        Assert.Contains("Pony", Texts(doc));
+        Assert.DoesNotContain("Pony  #b35", Texts(doc));
+        var icons = draws.Where(d => d.Image.Length > 0).ToList();
+        Assert.Equal(["/icons/camera.png", "/icons/mesh.png"], icons.Select(d => d.Image));       // у «—» значка нет
+        var name = draws.First(d => d.Text == "Pony");
+        Assert.True(icons[1].Box.X + icons[1].Box.Width <= name.Box.X);    // значок — слева от имени, не под ним
+        doc.Key("Escape");
+        who.Node.Children.Last().Set("icons", "");                         // отрицательная проверка: значков не дали — их и нет
+        Click(doc, new Vector2(box.X + box.Width / 2, box.Y + box.Height / 2));
+        Assert.Contains("Pony", Texts(doc));
+        Assert.DoesNotContain(doc.Draw(new(400, 600)), d => d.Image.Length > 0);
+    }
+
+    [Fact]
     public void LongDropdownSearchesScrollsAndTakesKeys()
     {
         var (doc, root) = Page();
