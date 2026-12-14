@@ -10,7 +10,7 @@ from ..panels.extensions.widget_view import WidgetView
 
 BUILTIN = "builtin:"
 # встроенное окно на C# -> (название, рядом с какой панелью встать, показывать виджетами Qt или картинкой, которую разложил PG UI)
-BUILTINS = {"inspector": ("inspector.new", "inspector", True), "timeline": ("timeline.new", "timeline", False)}
+BUILTINS = {"inspector": ("inspector.new", "inspector", True), "timeline": ("panel.timeline", "animation", False)}
 
 
 class ExtensionWindows(QObject):
@@ -89,6 +89,10 @@ class ExtensionWindows(QObject):
                 if name == "inspector":
                     (dock if self.front_new else old).raise_()      # новые «Свойства» — главные; старые позади, на всякий случай
                 self.docks[view] = dock
+                if name == "timeline":                      # окно Timeline — только это, на C#
+                    self.window.docks["timeline"] = dock
+                    # вернулись на вкладку — показать Timeline выделенного объекта с Director
+                    dock.visibilityChanged.connect(lambda shown: shown and self.window.links.timelines.follow_selection())
             if view not in self.docks:
                 continue
             self.said.emit({"type": "open", "name": name, "view": view})

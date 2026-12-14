@@ -98,8 +98,5 @@ public class TimelineTests
         Assert.Equal(1f, TimelineMath.Weight([clip], 0, 2f), 4);
         // кривая с перелётом (OutBack) вес за единицу не выводит
         Assert.InRange(TimelineMath.Blend("OutBack", .7f), 0f, 1f);
-        var table = TimelineMath.BlendCurves(4);
-        Assert.Equal([0f, .25f, .5f, .75f, 1f], table["Linear"]);
-        Assert.Contains(TimelineMath.AutoCurve, table.Keys);
     }
 }

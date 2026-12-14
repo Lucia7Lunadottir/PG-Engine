@@ -1,7 +1,5 @@
 """Команды пульта для «Свойств» на новом интерфейсе (PG.Editor/Inspector): меню карточки, несколько полей разом,
 якоря, материалы на объекте, слой и теги. Правки — через документ, поэтому отменяются обычным Ctrl+Z."""
-import json
-
 from PyQt6.QtGui import QGuiApplication
 
 from ..core import component_ops, layers, prefabs, rects, schema, several
@@ -68,18 +66,6 @@ class InspectorCommands:
             model.set_text(value)
         else:
             raise RemoteError("what is style, attribute or text")
-
-    @command
-    def timeline_shown(self):
-        """Which timeline file the Timeline window shows now (opened from Project or the selected Director's): {path}; empty — none."""
-        path = self.window.timeline.path
-        return {"path": str(path) if path else ""}
-
-    @command
-    def timeline_preview(self, timeline, time, playing=False):
-        """Show this moment of a timeline (its file as JSON text) in the Scene and Game views, like dragging the playhead.
-        playing — the timeline is being played, not scrubbed: sounds are heard."""
-        self.window.links.timelines.preview(json.loads(timeline), float(time), bool(playing))
 
     @command
     def inspector_lock(self, on, view=None):

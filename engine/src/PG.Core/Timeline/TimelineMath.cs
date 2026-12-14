@@ -38,15 +38,6 @@ public static class TimelineMath
     public static float Blend(string curve, float x) =>
         curve.Length == 0 || curve == AutoCurve ? Smooth(x) : Math.Clamp(Easing.Apply(curve, x), 0, 1);
 
-    /// <summary>Кривые перехода таблицей — редактору, чтобы рисовать их на клипах: имя → значения в samples + 1 точках от 0 до 1.</summary>
-    public static Dictionary<string, float[]> BlendCurves(int samples = 32)
-    {
-        var all = new Dictionary<string, float[]>();
-        foreach (var name in Easing.Names.Prepend(AutoCurve))
-            all[name] = [.. Enumerable.Range(0, samples + 1).Select(n => MathF.Round(Blend(name, (float)n / samples), 4))];
-        return all;
-    }
-
     /// <summary>s(x) + s(1 - x) = 1: на перекрытии веса уходящего и приходящего в сумме всегда единица.</summary>
     private static float Smooth(float x)
     {

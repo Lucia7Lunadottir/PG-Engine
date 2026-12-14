@@ -48,20 +48,22 @@ def test_edit_mode_timeline_drives_one_world(live, tmp_path):     # noqa: F811
     values = schema.COMPONENT_PRESETS["ParticleSystem"]["fire"]
     doc.patch("x", "scene", torch, ["components", "ParticleSystem"], {**doc.data["scene"][torch]["components"]["ParticleSystem"], **values, "Rate": 400, "StartSize": 1.5})
     doc.patch("x", "scene", torch, ["components", "Transform", "Position"], [0, 1, 0])
-    (tmp_path / "Cut.pgtimeline").write_text(json.dumps({"format": 1, "length": 20, "tracks": [
+    cut = {"format": 1, "length": 20, "tracks": [
         {"id": "say", "type": "Text", "clips": [{"start": 0, "length": 20, "speaker": "Пони", "text": "Привет"}]},
         {"id": "fx", "type": "Particles", "target": torch, "clips": [{"start": 5, "length": 10}]},
-        {"id": "snd", "type": "Audio", "clips": [{"start": 0, "length": 20, "sound": "Tone.wav", "volume": .5}]}]}))
-    win.timeline.open(str(tmp_path / "Cut.pgtimeline"))
+        {"id": "snd", "type": "Audio", "clips": [{"start": 0, "length": 20, "sound": "Tone.wav", "volume": .5}]}]}
+    (tmp_path / "Cut.pgtimeline").write_text(json.dumps(cut))
+    timeline = win.links.timelines                                # то, чем окно Timeline (оно на C#) показывает момент в сцене
+    timeline.open(str(tmp_path / "Cut.pgtimeline"))
     heard = []
     win.engine.profile.connect(heard.append)
     win.engine.send(type="profile", on=True)
 
     def settle(time, frames=40):
-        win.timeline.scrub(time)
+        timeline.preview(cut, time)
         for _ in range(frames):
             pause(25)
-            win.timeline.scrub(time)
+            timeline.preview(cut, time)
     settle(1, 100)                                                # частицы, выпущенные до Timeline, догорают
     game, scene = win.game_view.image, win.viewport.image
     assert bottom_white(game) > 20 and bottom_white(scene) < bottom_white(game) / 4    # субтитры — UI: в Game, не в «Сцене»
@@ -71,9 +73,14 @@ def test_edit_mode_timeline_drives_one_world(live, tmp_path):     # noqa: F811
     assert fire(win.game_view.image) > 40, fire(win.game_view.image)       # клип идёт — огонь горит
     assert sky_on_top(win.viewport.image)                         # кадры двух окон не мешают друг другу
     assert not any(h.get("sounds") for h in heard[-3:])          # бегунок двигают руками — тихо
-    win.timeline.toggle()                                         # играть
-    wait(lambda: any(h.get("sounds", 0) >= 1 for h in heard[-5:]), 15000)
-    win.timeline.stop()
-    win.timeline.close_file()                                     # окно отпустило сцену: субтитров нет
+    clock = [8.0]
+
+    def playing():                                                # играть: бегунок идёт, окно шлёт момент за моментом
+        clock[0] += .03
+        timeline.preview(cut, clock[0], playing=True)
+        pause(25)
+        return any(h.get("sounds", 0) >= 1 for h in heard[-5:])
+    wait(playing, 15000)
+    timeline.close_file()                                         # окно отпустило сцену: субтитров нет
     pause(600)
     wait(lambda: bottom_white(win.game_view.image) < 10, 10000)

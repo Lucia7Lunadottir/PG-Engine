@@ -5,7 +5,7 @@ rotation, scale — с учётом Relative и родителя объекта.
 from PyQt6.QtGui import QMatrix4x4, QQuaternion, QVector3D
 
 from ..core import transforms as tf
-from ..core.anim.timeline_model import put
+from ..core.anim.tween_clip import put
 
 AXES = {"x": QVector3D(1, 0, 0), "y": QVector3D(0, 1, 0), "z": QVector3D(0, 0, 1)}
 

@@ -29,7 +29,7 @@ public sealed class TimelineWindow : EditorWindow
 
     public TimelineWindow()
     {
-        form = new ClipForm(() => doc, Saved);
+        form = new ClipForm(() => doc, Saved) { TweenHandles = TweenHandles };
     }
 
     /// <summary>«Свойства» выбранного клипа или дорожки — справа от ленты.</summary>
@@ -91,7 +91,7 @@ public sealed class TimelineWindow : EditorWindow
         "timeline.add_clip", "timeline.add_clip_tip", "timeline.add_track", "timeline.add_clip_here", "timeline.duplicate", "timeline.split",
         "timeline.clear_blend", "timeline.delete_clip", "timeline.add_override", "timeline.mute", "timeline.unmute", "timeline.lock",
         "timeline.unlock", "timeline.duplicate_track", "timeline.track_up", "timeline.track_down", "timeline.delete_track", "timeline.none",
-        "timeline.hint", "timeline.play", "timeline.stop",
+        "timeline.hint", "timeline.play", "timeline.stop", "timeline.tween_handles", "timeline.tween_handles_tip",
         .. TimelineDocument.Kinds.Select(kind => $"timeline.track_{kind.ToLowerInvariant()}"),
     ];
 
@@ -136,6 +136,37 @@ public sealed class TimelineWindow : EditorWindow
             return;                                     // редактор без этой команды: остаёмся на том, что открыто
         }
         if (wanted != path) Open(wanted);
+        else TakeOutsideEdits();
+    }
+
+    private string outsideKey = "";
+
+    /// <summary>
+    /// Открытый файл поправили не из этого окна — ручками конца Tween в «Сцене»: показать новое, прежнее оставить
+    /// шагом отмены (один шаг на всё движение ручки).
+    /// </summary>
+    private void TakeOutsideEdits()
+    {
+        if (path.Length == 0 || !File.Exists(path)) return;
+        string before = doc.Data.ToJsonString();
+        string key = EditMerge.Key($"timeline/outside/{path}");
+        doc.Reload(path, again: key == outsideKey);
+        if (doc.Data.ToJsonString() == before) return;
+        outsideKey = key;
+        strip.Show(doc);
+        form.Show(strip.Chosen.Track, strip.Chosen.Item);
+    }
+
+    /// <summary>Конец клипа Tween — ручками в «Сцене»: W — место, E — поворот, R — размер (false — ручки снова двигают объекты).</summary>
+    public void TweenHandles(int track, int item, bool on)
+    {
+        try
+        {
+            ExtensionHost.Current.Bridge.Call("timeline_tween_end", new() { ["track"] = track, ["item"] = item, ["on"] = on });
+        }
+        catch (EditorException)
+        {
+        }
     }
 
     /// <summary>Открыть файл .pgtimeline (пусто — закрыть).</summary>

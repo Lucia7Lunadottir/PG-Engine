@@ -97,10 +97,6 @@ switch (args)
         // узлы-конструкции «Логики» (PG.LogicGraph/Constructs: Branch, ForEach, события…) → для редактора; зовёт engine/build.sh
         File.WriteAllText(path, PG.LogicGraph.ConstructCatalog.Describe() + "\n");
         return 0;
-    case ["--blend-curves", var path]:
-        // кривые плавного перехода клипов Timeline таблицей (PG.Core/Timeline/TimelineMath.cs) → окно Timeline рисует их; зовёт engine/build.sh
-        File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(PG.Core.Timeline.TimelineMath.BlendCurves(), new System.Text.Json.JsonSerializerOptions { WriteIndented = false }) + "\n");
-        return 0;
     case ["--graph-nodes", var graph, var path]:
         // узлы Shader Graph и VFX Graph (PG.LogicGraph/Shader, PG.LogicGraph/Vfx) → для редактора; зовёт engine/build.sh
         File.WriteAllText(path, PG.LogicGraph.ConstructCatalog.Describe(graph) + "\n");

@@ -50,7 +50,34 @@ public sealed class TimelineDocument
         }
     }
 
-    public void Write(string path) => File.WriteAllText(path, Data.ToJsonString(Files));
+    /// <summary>Записать файл целиком и сразу: сначала рядом, потом подменой — никто не прочитает его наполовину записанным.</summary>
+    public void Write(string path)
+    {
+        string draft = path + ".saving";
+        File.WriteAllText(draft, Data.ToJsonString(Files));
+        File.Move(draft, path, overwrite: true);
+    }
+
+    /// <summary>
+    /// Файл поменяли снаружи окна (ручки конца Tween в «Сцене»): взять его содержимое, а прежнее оставить шагом отмены.
+    /// again — это продолжение той же правки (ручку всё ещё тянут): нового шага отмены не нужно.
+    /// </summary>
+    public void Reload(string path, bool again)
+    {
+        JsonObject? fresh;
+        try
+        {
+            fresh = JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return;                                     // файл в этот миг пишут: возьмём в следующий раз
+        }
+        if (fresh is null || fresh.ToJsonString() == Data.ToJsonString()) return;
+        if (!again) Remember();
+        Data = fresh;
+        if (Data["tracks"] is not JsonArray) Data["tracks"] = new JsonArray();
+    }
 
     private static readonly JsonSerializerOptions Files = new()
     {

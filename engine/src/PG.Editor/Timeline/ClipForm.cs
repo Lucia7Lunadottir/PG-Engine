@@ -31,6 +31,11 @@ public sealed class ClipForm : ScrollView
         var doc = document();
         string now = Shape(doc, track, item);
         if ((track, item) == shown && now == shape) return;
+        if (handles is { } held && held != (track, item))     // ушли с клипа, чей конец правили ручками
+        {
+            handles = null;
+            TweenHandles?.Invoke(held.Track, held.Item, false);
+        }
         (shown, shape) = ((track, item), now);
         Clear();
         if (Target(doc, track, item) is not { } target)
@@ -46,6 +51,29 @@ public sealed class ClipForm : ScrollView
             if (!field.Visible(name => Value(target, fields, name))) continue;
             Add(FieldMakers.For(field.Kind).Make(field, Slot(owner, track, item, field, fields)));
         }
+        bool tweenClip = TimelineDocument.KindOf(data) == "Tween" && !ReferenceEquals(target, data);
+        if (tweenClip) Add(HandlesToggle(track, item));
+    }
+
+    /// <summary>Просить ручки «Сцены» править конец клипа Tween: дорожка, клип, включить ли. Ставит окно.</summary>
+    public Action<int, int, bool>? TweenHandles { get; init; }
+
+    private (int Track, int Item)? handles;
+
+    /// <summary>Галочка «Конец — ручками в „Сцене“»; выбрали другой клип — ручки снова двигают объекты.</summary>
+    private Toggle HandlesToggle(int track, int item)
+    {
+        var toggle = new Toggle(EditorWords.Of("timeline.tween_handles"))
+        {
+            value = handles == (track, item),
+            tooltip = EditorWords.Of("timeline.tween_handles_tip"),
+        };
+        toggle.RegisterValueChangedCallback(e =>
+        {
+            handles = e.newValue ? (track, item) : null;
+            TweenHandles?.Invoke(track, item, e.newValue);
+        });
+        return toggle;
     }
 
     /// <summary>Выбранная запись: клип, ключ, сигнал или сама дорожка; null — ничего не выбрано.</summary>
