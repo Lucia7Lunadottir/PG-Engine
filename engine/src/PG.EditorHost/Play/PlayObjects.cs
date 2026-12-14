@@ -45,7 +45,8 @@ public sealed partial class PlayGame
             var (back, value) = switchedOff.Remove((id, component), out var kept) ? kept : (record.Off.GetValueOrDefault(component), null);
             if (back.ValueKind != JsonValueKind.Object) return;
             Replace(id, component, record with { Components = new Dictionary<string, JsonElement>(record.Components) { [component] = back } });
-            if (value is not null && world.Find(id) is { IsNull: false } entity) world.Give(entity, component, value);
+            if (value is not null && world.Find(id) is { IsNull: false } entity)
+                world.Give(entity, component, value);
         }
     }
 
@@ -90,7 +91,8 @@ public sealed partial class PlayGame
             if (Spawner.Get(order) is not { } copy) continue;
             if (copy.Simple) ShowSimple(copy, order);
             else ShowComplex(copy, order);
-            if (order.Velocity != default && world!.Find(order.Id) is { IsNull: false } root && root.HasComponent<Velocity>()) root.GetComponent<Velocity>().Linear = order.Velocity;
+            if (order.Velocity != default && world!.Find(order.Id) is { IsNull: false } root && root.HasComponent<Velocity>())
+                root.GetComponent<Velocity>().Linear = order.Velocity;
         }
     }
 

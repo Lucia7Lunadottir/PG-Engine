@@ -210,7 +210,8 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
             for (int s = 0; s < count; s++)
             {
                 result[c * count + s] = pieces[pick] + normals[c] * skin;
-                for (int i = 0; i < pieces.Count; i++) near[i] = MathF.Min(near[i], Vector3.DistanceSquared(pieces[i], pieces[pick]));
+                for (int i = 0; i < pieces.Count; i++)
+                    near[i] = MathF.Min(near[i], Vector3.DistanceSquared(pieces[i], pieces[pick]));
                 pick = Array.IndexOf(near, near.Max());
             }
         }

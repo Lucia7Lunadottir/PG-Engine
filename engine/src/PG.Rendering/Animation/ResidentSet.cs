@@ -85,7 +85,11 @@ public sealed class ResidentSet : IDisposable
     /// <summary>Копия сетки, которую Stride готовит, но сам не рисует: число треугольников и копий назовёт видеокарта.</summary>
     public static MeshDraw Indirect(MeshDraw from) => new()
     {
-        PrimitiveType = from.PrimitiveType, VertexBuffers = from.VertexBuffers, IndexBuffer = from.IndexBuffer, StartLocation = from.StartLocation, DrawCount = 0,
+        PrimitiveType = from.PrimitiveType,
+        VertexBuffers = from.VertexBuffers,
+        IndexBuffer = from.IndexBuffer,
+        StartLocation = from.StartLocation,
+        DrawCount = 0,
     };
 
     internal static Matrix PlaceOf(BatchedModel model)
@@ -126,7 +130,9 @@ public sealed class ResidentSet : IDisposable
             var m = System.Numerics.Matrix4x4.CreateScale(one.Scale) * System.Numerics.Matrix4x4.CreateFromQuaternion(one.Rotation) * System.Numerics.Matrix4x4.CreateTranslation(one.Position);
             data[i] = new InstanceData
             {
-                X = new(m.M11, m.M21, m.M31, m.M41), Y = new(m.M12, m.M22, m.M32, m.M42), Z = new(m.M13, m.M23, m.M33, m.M43),
+                X = new(m.M11, m.M21, m.M31, m.M41),
+                Y = new(m.M12, m.M22, m.M32, m.M42),
+                Z = new(m.M13, m.M23, m.M33, m.M43),
                 Mix = System.Numerics.Vector4.UnitX, Shapes = one.Data,
             };
             var scale = System.Numerics.Vector3.Abs(one.Scale);
@@ -185,7 +191,8 @@ public sealed class ResidentSet : IDisposable
     private void Surround(in BoundingBox box)
     {
         foreach (var component in components)
-            foreach (var mesh in component.Model.Meshes) (mesh.BoundingBox, mesh.BoundingSphere) = (box, BoundingSphere.FromBox(box));
+            foreach (var mesh in component.Model.Meshes)
+                (mesh.BoundingBox, mesh.BoundingSphere) = (box, BoundingSphere.FromBox(box));
     }
 
     /// <summary>Список копий в памяти видеокарты.</summary>
@@ -198,7 +205,8 @@ public sealed class ResidentSet : IDisposable
             all = Buffer.New<System.Numerics.Vector4>(device, data.Length * rows, BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Default);
             changed = true;
         }
-        if (changed) all.SetData(commands, (ReadOnlySpan<System.Numerics.Vector4>)System.Runtime.InteropServices.MemoryMarshal.Cast<InstanceData, System.Numerics.Vector4>(data.AsSpan(0, Count)));
+        if (changed)
+            all.SetData(commands, (ReadOnlySpan<System.Numerics.Vector4>)System.Runtime.InteropServices.MemoryMarshal.Cast<InstanceData, System.Numerics.Vector4>(data.AsSpan(0, Count)));
         changed = false;
         return all;
     }

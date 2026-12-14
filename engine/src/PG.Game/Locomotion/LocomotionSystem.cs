@@ -42,7 +42,8 @@ public sealed class LocomotionSystem : ISystem
         if (heavy && hero.HasComponent<JumpController>())
             hero.GetComponent<JumpController>().Update(input.Button("Jump"), body, t, ref movement, ref hero.GetComponent<GravityCharacter>(), ref controller, delta);
         else movement.Paused = false;
-        if (hero.HasComponent<DashController>()) hero.GetComponent<DashController>().Update(input.Button("Dash"), body, t, ref controller, delta);
+        if (hero.HasComponent<DashController>())
+            hero.GetComponent<DashController>().Update(input.Button("Dash"), body, t, ref controller, delta);
         if (heavy && hero.HasComponent<FlyController>())
             hero.GetComponent<FlyController>().Update(input, view.Yaw, body, ref t, ref movement, ref hero.GetComponent<GravityCharacter>(), ref controller, delta);
         movement.RunLimit = RunLimit(hero, physics, movement.MoveSpeed);
@@ -51,7 +52,8 @@ public sealed class LocomotionSystem : ISystem
         controller.Fly(delta);
         controller.Apply(physics, hero, body, ref t, delta);
         if (heavy) hero.GetComponent<GravityCharacter>().Bump(controller.Velocity.Y);
-        if (hero.HasComponent<MovementCameraFOV>()) hero.GetComponent<MovementCameraFOV>().Update(movement, delta);
+        if (hero.HasComponent<MovementCameraFOV>())
+            hero.GetComponent<MovementCameraFOV>().Update(movement, delta);
     }
 
     private static GroundSurface Under(Entity ground) =>

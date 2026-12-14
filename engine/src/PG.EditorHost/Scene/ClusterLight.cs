@@ -70,7 +70,8 @@ public sealed class ClusterLight(ProbeLight probes)
         {
             if (edited || building is null) Build(from, plan, eye, whole: true, edited || scene is null);
         }
-        else if (building is null && (!plan.SequenceEqual(shown) || start < filled) && since.Elapsed.TotalSeconds >= Pause) Build(from, plan, eye, whole: false, false);
+        else if (building is null && (!plan.SequenceEqual(shown) || start < filled) && since.Elapsed.TotalSeconds >= Pause)
+            Build(from, plan, eye, whole: false, false);
         // буфер точек завели заново (слои сдвинулись, сменили режим) — записанный свет пропал: записать снова (её 10.12: свет
         // появлялся, только когда щёлкнешь по объекту)
         if (solver is not null && written != probes.Generation) fresh = true;
@@ -163,8 +164,10 @@ public sealed class ClusterLight(ProbeLight probes)
         bool first = solver is null;
         if (first) (scene, solver, area, rows, built, shown) = (made, next, (low, high), ready, from, plan);
         Fill(ready, made, plan, eye, first, token);
-        if (Times) Console.Error.WriteLine($"cluster times: make {makeTime:F0} ms, links {linkTime:F0} ms, points {clock.Elapsed.TotalMilliseconds - makeTime - linkTime:F0} ms, clusters {made.Count}, triangles {from.Points.Length / 3}");
-        if (!first) (scene, solver, area, rows, built, shown, fresh) = (made, next, (low, high), ready, from, plan, true);
+        if (Times)
+            Console.Error.WriteLine($"cluster times: make {makeTime:F0} ms, links {linkTime:F0} ms, points {clock.Elapsed.TotalMilliseconds - makeTime - linkTime:F0} ms, clusters {made.Count}, triangles {from.Points.Length / 3}");
+        if (!first)
+            (scene, solver, area, rows, built, shown, fresh) = (made, next, (low, high), ready, from, plan, true);
     }
 
     /// <summary>Досчитать строки точек, ближние к камере первыми; show — каждую порцию сразу в свет.</summary>

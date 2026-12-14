@@ -27,7 +27,8 @@ public static class Scene
     public static SceneObject? Find(string name)
     {
         foreach (var e in Call("scene").EnumerateArray())
-            if (e.GetProperty("name").GetString() == name) return new SceneObject(e.GetProperty("id").GetString()!);
+            if (e.GetProperty("name").GetString() == name)
+                return new SceneObject(e.GetProperty("id").GetString()!);
         return null;
     }
 
@@ -179,7 +180,8 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
     /// <summary>merge — правки с одной меткой подряд редактор склеивает в одну отмену (тянут ползунок, печатают).</summary>
     internal void Set(string component, string field, object value, string? merge)
     {
-        if (merge is null) Call("set", ("component", component), ("field", field), ("value", Bridge.Plain(value)));
+        if (merge is null)
+            Call("set", ("component", component), ("field", field), ("value", Bridge.Plain(value)));
         else Call("set", ("component", component), ("field", field), ("value", Bridge.Plain(value)), ("merge", merge));
     }
 

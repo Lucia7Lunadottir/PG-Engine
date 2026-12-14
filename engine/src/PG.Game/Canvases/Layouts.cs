@@ -32,9 +32,20 @@ public record struct LayoutGroup : IComponent
         float gap = c.Float("Spacing", 0);
         return new LayoutGroup
         {
-            Kind = kind, Left = c.Float("Left", 0), Right = c.Float("Right", 0), Top = c.Float("Top", 0), Bottom = c.Float("Bottom", 0), Spacing = kind == GroupKind.Grid ? c.Vector2("Spacing", default) : new(gap),
-            Align = c.Enum("Align", ChildCorner.UpperLeft), ControlWidth = c.Bool("ControlWidth", false), ControlHeight = c.Bool("ControlHeight", false),
-            ExpandWidth = c.Bool("ExpandWidth", false), ExpandHeight = c.Bool("ExpandHeight", false), Reverse = c.Bool("Reverse", false), Cell = c.Vector2("Cell", new(100)), Columns = (int)c.Float("Columns", 0),
+            Kind = kind,
+            Left = c.Float("Left", 0),
+            Right = c.Float("Right", 0),
+            Top = c.Float("Top", 0),
+            Bottom = c.Float("Bottom", 0),
+            Spacing = kind == GroupKind.Grid ? c.Vector2("Spacing", default) : new(gap),
+            Align = c.Enum("Align", ChildCorner.UpperLeft),
+            ControlWidth = c.Bool("ControlWidth", false),
+            ControlHeight = c.Bool("ControlHeight", false),
+            ExpandWidth = c.Bool("ExpandWidth", false),
+            ExpandHeight = c.Bool("ExpandHeight", false),
+            Reverse = c.Bool("Reverse", false),
+            Cell = c.Vector2("Cell", new(100)),
+            Columns = (int)c.Float("Columns", 0),
         };
     }
 }
@@ -57,7 +68,11 @@ public record struct LayoutElement : IComponent
 
     internal static LayoutElement Read(ComponentReader c) => new()
     {
-        PreferredWidth = c.Float("PreferredWidth", -1), PreferredHeight = c.Float("PreferredHeight", -1), FlexibleWidth = c.Float("FlexibleWidth", -1), FlexibleHeight = c.Float("FlexibleHeight", -1), Ignore = c.Bool("Ignore", false),
+        PreferredWidth = c.Float("PreferredWidth", -1),
+        PreferredHeight = c.Float("PreferredHeight", -1),
+        FlexibleWidth = c.Float("FlexibleWidth", -1),
+        FlexibleHeight = c.Float("FlexibleHeight", -1),
+        Ignore = c.Bool("Ignore", false),
     };
 }
 

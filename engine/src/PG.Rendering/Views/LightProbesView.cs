@@ -31,7 +31,8 @@ public sealed class LightProbesView(ProbeLight light, LiveLight live, AssetLibra
             return;
         }
         var file = c.Text("Baked", "");
-        if (file.Length == 0 || assets.Folder is not { } folder || ProbeFile.Read(Path.Combine(folder, file)) is not { } baked) return;
+        if (file.Length == 0 || assets.Folder is not { } folder || ProbeFile.Read(Path.Combine(folder, file)) is not { } baked)
+            return;
         light.Show(baked.Grid, baked.Probes, Math.Max(0, c.Float("Power", 1)));
         (shown, Realtime) = (mark, null);
         live.Stop();

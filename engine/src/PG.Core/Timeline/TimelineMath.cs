@@ -22,8 +22,10 @@ public static class TimelineMath
     {
         var item = items[i];
         float blendIn = item.BlendIn, blendOut = item.BlendOut, weight = 1;
-        if (i > 0 && items[i - 1].End > item.Start) blendIn = Math.Max(blendIn, Math.Min(items[i - 1].End, item.End) - item.Start);
-        if (i + 1 < items.Count && items[i + 1].Start < item.End) blendOut = Math.Max(blendOut, item.End - Math.Max(items[i + 1].Start, item.Start));
+        if (i > 0 && items[i - 1].End > item.Start)
+            blendIn = Math.Max(blendIn, Math.Min(items[i - 1].End, item.End) - item.Start);
+        if (i + 1 < items.Count && items[i + 1].Start < item.End)
+            blendOut = Math.Max(blendOut, item.End - Math.Max(items[i + 1].Start, item.Start));
         if (blendIn > 0 && time < item.Start + blendIn) weight *= Smooth((time - item.Start) / blendIn);
         if (blendOut > 0 && time > item.End - blendOut) weight *= Smooth((item.End - time) / blendOut);
         return weight;

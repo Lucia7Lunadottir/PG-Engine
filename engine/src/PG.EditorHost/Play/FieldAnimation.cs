@@ -62,19 +62,22 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
             if (target == Active)
             {
                 bool on = value.X > .5f;
-                if (!last.TryGetValue((id, target), out var was) || was.X > .5f != on) Activated?.Invoke(id, on);
+                if (!last.TryGetValue((id, target), out var was) || was.X > .5f != on)
+                    Activated?.Invoke(id, on);
                 last[(id, target)] = value;
                 continue;
             }
             if (field == Enabled && !HasOwnField(record, component, field))
             {
                 bool on = value.X > .5f;
-                if (!last.TryGetValue((id, target), out var was) || was.X > .5f != on) Switched?.Invoke(id, component, on);
+                if (!last.TryGetValue((id, target), out var was) || was.X > .5f != on)
+                    Switched?.Invoke(id, component, on);
                 last[(id, target)] = value;
                 continue;
             }
             if (IsMaterial(record, component, field)) materials.Set(id, field, value);
-            else if (world is not null && world.SetField(world.Find(id) ?? default, component, field, value)) continue;
+            else if (world is not null && world.SetField(world.Find(id) ?? default, component, field, value))
+                continue;
             else if (!last.TryGetValue((id, target), out var old) || old != value || !ReferenceEquals(record, view.Records.All[id]))
             {
                 last[(id, target)] = value;
@@ -85,13 +88,15 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
         {
             var text = frames[Math.Clamp((int)(Math.Clamp(part, 0, 1) * (frames.Length - 1) + 1e-4f), 0, frames.Length - 1)];
             int dot = target.IndexOf('.');
-            if (dot <= 0 || lastText.TryGetValue((id, target), out var old) && old == text && ReferenceEquals(record, view.Records.All[id])) continue;
+            if (dot <= 0 || lastText.TryGetValue((id, target), out var old) && old == text && ReferenceEquals(record, view.Records.All[id]))
+                continue;
             lastText[(id, target)] = text;
             changed = PutText(changed ?? record, target[..dot], target[(dot + 1)..], text) ?? changed;
         }
         if (changed is null || ReferenceEquals(changed, record)) return;
         view.Change(id, changed);
-        foreach (var target in clip.Fields.Keys.Concat(clip.Texts.Keys)) Changed?.Invoke(target.Split('.')[0]);
+        foreach (var target in clip.Fields.Keys.Concat(clip.Texts.Keys))
+            Changed?.Invoke(target.Split('.')[0]);
     }
 
     private readonly Dictionary<(string Id, string Target), string> lastText = [];
@@ -120,7 +125,8 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
     /// <summary>Ребёнок по пути имён «Arm/Lamp»; null — такого нет. Им же клип двигает детей (ClipMotion).</summary>
     public string? Child(string id, string path)
     {
-        if (children.TryGetValue((id, path), out var known) && view.Records.All.ContainsKey(known)) return known;
+        if (children.TryGetValue((id, path), out var known) && view.Records.All.ContainsKey(known))
+            return known;
         string? now = id;
         foreach (var name in path.Split('/'))
         {
@@ -133,7 +139,8 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
     /// <summary>Строка — в поле компонента: выбор из списка, файл, ссылка.</summary>
     private static EntityRecord? PutText(EntityRecord record, string component, string field, string text)
     {
-        if (!record.Components.TryGetValue(component, out var json) || json.ValueKind != JsonValueKind.Object) return null;
+        if (!record.Components.TryGetValue(component, out var json) || json.ValueKind != JsonValueKind.Object)
+            return null;
         var node = JsonObject.Create(json)!;
         node[field] = text;
         return With(record, component, node);
@@ -157,7 +164,8 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
     /// <summary>Код игры надел другой материал: личные правки пропадают.</summary>
     public void SetMaterialFromCode(string id, string material)
     {
-        if (!view.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue(Mesh, out var json)) return;
+        if (!view.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue(Mesh, out var json))
+            return;
         before.TryAdd(id, record);
         fromCode.Remove(id);
         var node = JsonObject.Create(json)!;
@@ -220,7 +228,8 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
     /// <summary>Поле в том же виде, в каком оно лежит в сцене: число, галочка, цвет или три числа.</summary>
     private static EntityRecord? Put(EntityRecord record, string component, string field, Vector3 v, string kind = "")
     {
-        if (!record.Components.TryGetValue(component, out var json) || json.ValueKind != JsonValueKind.Object) return null;
+        if (!record.Components.TryGetValue(component, out var json) || json.ValueKind != JsonValueKind.Object)
+            return null;
         var node = JsonObject.Create(json)!;
         static int Byte(float x) => (int)MathF.Round(Math.Clamp(x, 0, 1) * 255);
         JsonNode? value = json.TryGetProperty(field, out var now) ? now.ValueKind switch

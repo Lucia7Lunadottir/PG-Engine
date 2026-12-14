@@ -64,7 +64,8 @@ public sealed class ClusterScene
         var normal = Vector3.Cross(p[triangle * 3 + 1] - p[triangle * 3], p[triangle * 3 + 2] - p[triangle * 3]);
         var (x, y, z, side) = Builder.Key(point, Side(normal), size);
         var unit = Vector3.Normalize(normal);
-        if (keys.TryGetValue((x, y, z, side), out var ids) && Choose(ids, point, unit, triangle) is var id and >= 0) return id;
+        if (keys.TryGetValue((x, y, z, side), out var ids) && Choose(ids, point, unit, triangle) is var id and >= 0)
+            return id;
         // кусок записан в клетку своей середины, а край его заходит в соседнюю: ищем рядом. Поперёк поверхности — ближние слои
         // первыми и не дальше Reach: наклонный кусок уходит на несколько слоёв, а параллельный пол за стеной — нет
         int axis = side / 2;
@@ -76,7 +77,8 @@ public sealed class ClusterScene
                     for (int v = -1; v <= 1; v++)
                     {
                         var shift = axis switch { 0 => (d * sign, u, v), 1 => (u, d * sign, v), _ => (u, v, d * sign) };
-                        if (keys.TryGetValue((x + shift.Item1, y + shift.Item2, z + shift.Item3, side), out ids) && Choose(ids, point, unit, triangle) is var near and >= 0) return near;
+                        if (keys.TryGetValue((x + shift.Item1, y + shift.Item2, z + shift.Item3, side), out ids) && Choose(ids, point, unit, triangle) is var near and >= 0)
+                            return near;
                     }
             }
         return -1;
@@ -100,7 +102,8 @@ public sealed class ClusterScene
                 var (dx, dy, dz) = axis switch { 0 => (d, a, b), 1 => (a, d, b), _ => (a, b, d) };
                 if (!keys.TryGetValue((x + dx, y + dy, z + dz, side), out var ids)) continue;
                 foreach (int other in ids)
-                    if (other != c && Builder.Sees(Tree, seeds[c], seeds[other], Normals[c])) found.Add(other);
+                    if (other != c && Builder.Sees(Tree, seeds[c], seeds[other], Normals[c]))
+                        found.Add(other);
             }
             result[c] = [.. found];
         });

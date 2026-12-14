@@ -25,8 +25,13 @@ public record struct RectTransform : IComponent
 
     internal static RectTransform Read(ComponentReader c) => new()
     {
-        AnchorMin = c.Vector2("AnchorMin", new(.5f)), AnchorMax = c.Vector2("AnchorMax", new(.5f)), Pivot = c.Vector2("Pivot", new(.5f)),
-        Position = c.Vector2("Position", default), Size = c.Vector2("Size", new(100)), Rotation = c.Float("Rotation", 0), Scale = c.Vector2("Scale", Vector2.One),
+        AnchorMin = c.Vector2("AnchorMin", new(.5f)),
+        AnchorMax = c.Vector2("AnchorMax", new(.5f)),
+        Pivot = c.Vector2("Pivot", new(.5f)),
+        Position = c.Vector2("Position", default),
+        Size = c.Vector2("Size", new(100)),
+        Rotation = c.Float("Rotation", 0),
+        Scale = c.Vector2("Scale", Vector2.One),
     };
 }
 
@@ -50,7 +55,10 @@ public record struct Canvas : IComponent
     internal static Canvas Read(ComponentReader c) => new()
     {
         FirstSelected = new(c.Text("FirstSelected", "")),
-        Reference = c.Vector2("Reference", new(1920, 1080)), Match = c.Float("Match", .5f), Order = (int)c.Float("Order", 0), OnBack = GameEvent.Read(c.Json("OnBack")),
+        Reference = c.Vector2("Reference", new(1920, 1080)),
+        Match = c.Float("Match", .5f),
+        Order = (int)c.Float("Order", 0),
+        OnBack = GameEvent.Read(c.Json("OnBack")),
     };
 
     /// <summary>Во сколько раз точка холста больше точки экрана.</summary>

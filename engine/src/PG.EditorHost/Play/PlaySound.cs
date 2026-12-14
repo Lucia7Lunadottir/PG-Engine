@@ -41,7 +41,8 @@ public sealed class PlaySound : IDisposable
 
     public void UseMixer(JsonElement groups)
     {
-        if (groups.ValueKind == JsonValueKind.Array && groups.GetArrayLength() > 0) player.Use(groups.EnumerateArray().Select(MixGroup.Read).ToList());
+        if (groups.ValueKind == JsonValueKind.Array && groups.GetArrayLength() > 0)
+            player.Use(groups.EnumerateArray().Select(MixGroup.Read).ToList());
     }
 
     public bool Muted { set => player.Muted = value; }
@@ -57,7 +58,8 @@ public sealed class PlaySound : IDisposable
         if (hero is { IsNull: false } h && h.HasComponent<PG.Transform>())
         {
             at = h.GetComponent<PG.Transform>().Position;
-            if (h.HasComponent<CharacterBody>()) at.Y += h.GetComponent<CharacterBody>().Feet + h.GetComponent<CharacterBody>().Height * .9f;
+            if (h.HasComponent<CharacterBody>())
+                at.Y += h.GetComponent<CharacterBody>().Feet + h.GetComponent<CharacterBody>().Height * .9f;
         }
         player.Step(new Listener(at, System.Numerics.Vector3.Normalize(new(eye.M11, eye.M12, eye.M13)), hero ?? default), delta, run);
         wait -= delta;

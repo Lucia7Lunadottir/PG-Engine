@@ -52,7 +52,8 @@ public sealed partial class PlayGame
 
     private static void With(JsonElement message, string part, Action<JsonElement> action)
     {
-        if (message.TryGetProperty(part, out var value) && value.ValueKind is JsonValueKind.Object or JsonValueKind.Array) action(value);
+        if (message.TryGetProperty(part, out var value) && value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+            action(value);
     }
 
     private void UsePrefabs(JsonElement prefabs) => Spawner.Use(prefabs);
@@ -83,7 +84,8 @@ public sealed partial class PlayGame
     {
         input.Hear(state);
         var c = new ComponentReader(state);
-        if (!float.IsNaN(c.Float("x", float.NaN))) ui?.Mouse(new System.Numerics.Vector2(c.Float("x", 0), c.Float("y", 0)), input.Holds("Mouse/Left"));
+        if (!float.IsNaN(c.Float("x", float.NaN)))
+            ui?.Mouse(new System.Numerics.Vector2(c.Float("x", 0), c.Float("y", 0)), input.Holds("Mouse/Left"));
         else ui?.Mouse(null, false);
         var keys = state.TryGetProperty("typed", out var typed) && typed.ValueKind == JsonValueKind.Array ? typed.EnumerateArray().Select(k => k.ToString()) : [];
         ui?.Keyboard(c.Float("wheel", 0), c.Text("text", ""), keys);

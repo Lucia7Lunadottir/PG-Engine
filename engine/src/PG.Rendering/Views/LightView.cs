@@ -91,7 +91,10 @@ public sealed class LightView : IComponentView
         angle = Math.Clamp(angle, 1f, 170f);
         var light = new LightSpot
         {
-            Color = color, Range = range, AngleOuter = angle, AngleInner = angle * (1f - Math.Clamp(softness, .01f, 1f)),
+            Color = color,
+            Range = range,
+            AngleOuter = angle,
+            AngleInner = angle * (1f - Math.Clamp(softness, .01f, 1f)),
         };
         light.Shadow.Enabled = shadows;
         light.Shadow.Size = LightShadowMapSize.Medium;

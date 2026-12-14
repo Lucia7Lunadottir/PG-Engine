@@ -20,7 +20,8 @@ public sealed record EntityRecord(
     {
         get
         {
-            if (pairs is null || !ReferenceEquals(pairsOf, Components)) (pairs, pairsOf) = ([.. Components], Components);
+            if (pairs is null || !ReferenceEquals(pairsOf, Components))
+                (pairs, pairsOf) = ([.. Components], Components);
             return pairs;
         }
     }
@@ -45,7 +46,8 @@ public sealed record EntityRecord(
         var switchedOff = new Dictionary<string, JsonElement>();
         if (json.TryGetProperty("off", out var off) && off.ValueKind == JsonValueKind.Array)
             foreach (var name in off.EnumerateArray())
-                if (name.ValueKind == JsonValueKind.String && components.Remove(name.GetString()!, out var kept)) switchedOff[name.GetString()!] = kept;
+                if (name.ValueKind == JsonValueKind.String && components.Remove(name.GetString()!, out var kept))
+                    switchedOff[name.GetString()!] = kept;
 
         string? parent = json.TryGetProperty("parent", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
         bool active = !json.TryGetProperty("active", out var a) || a.ValueKind != JsonValueKind.False;

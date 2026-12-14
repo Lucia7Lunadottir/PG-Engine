@@ -37,10 +37,12 @@ public static class ClipFiles
         var result = new Dictionary<string, float[]>();
         foreach (var node in file.LogicalNodes)
         {
-            if (node.Mesh is null || animation.FindMorphChannel(node)?.GetMorphSampler() is not { } sampler) continue;
+            if (node.Mesh is null || animation.FindMorphChannel(node)?.GetMorphSampler() is not { } sampler)
+                continue;
             var curve = sampler.CreateCurveSampler(true);
             var frames = Enumerable.Range(0, Clip.FramesIn(animation.Duration)).Select(i => curve.GetPoint(Clip.TimeOf(i, animation.Duration)).ToArray()).ToArray();
-            for (int n = 0; n < frames[0].Length; n++) result.TryAdd(MeshShape.NameOf(node.Mesh, n), frames.Select(f => f[n]).ToArray());
+            for (int n = 0; n < frames[0].Length; n++)
+                result.TryAdd(MeshShape.NameOf(node.Mesh, n), frames.Select(f => f[n]).ToArray());
         }
         return result;
     }

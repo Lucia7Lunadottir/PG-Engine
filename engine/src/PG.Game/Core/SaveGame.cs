@@ -88,7 +88,8 @@ public sealed partial class World
             var t = entity.GetComponent<Transform>();
             var parts = new JsonObject();
             foreach (var (name, about) in known)
-                if (Saved(about.Type) && Take(entity, name) is { } box && Fields(box) is { Count: > 0 } fields) parts[name] = fields;
+                if (Saved(about.Type) && Take(entity, name) is { } box && Fields(box) is { Count: > 0 } fields)
+                    parts[name] = fields;
             objects[id] = new JsonObject
             {
                 ["t"] = new JsonArray(t.Position.X, t.Position.Y, t.Position.Z, t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W, t.Scale.X, t.Scale.Y, t.Scale.Z),
@@ -138,7 +139,8 @@ public sealed partial class World
     private void Fill(object box, JsonObject values)
     {
         foreach (var field in box.GetType().GetFields(AllFields))
-            if (values[field.Name] is { } value && FromJson(value, field.FieldType) is { } read) field.SetValue(box, read);
+            if (values[field.Name] is { } value && FromJson(value, field.FieldType) is { } read)
+                field.SetValue(box, read);
     }
 
     private JsonNode? ToJson(object? value) => value switch

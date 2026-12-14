@@ -25,10 +25,12 @@ public sealed class GpuAnimationFeature : SubRenderFeature
     {
         var own = new GpuAnimationFeature();
         for (int i = 0; i < compositor.RenderFeatures.Count; i++)
-            if (compositor.RenderFeatures[i] is MeshRenderFeature usual) compositor.RenderFeatures[i] = Indirect(usual);
+            if (compositor.RenderFeatures[i] is MeshRenderFeature usual)
+                compositor.RenderFeatures[i] = Indirect(usual);
         foreach (var feature in compositor.RenderFeatures.OfType<MeshRenderFeature>())
         {
-            foreach (var skinning in feature.RenderFeatures.OfType<SkinningRenderFeature>()) skinning.MaxBones = 1;
+            foreach (var skinning in feature.RenderFeatures.OfType<SkinningRenderFeature>())
+                skinning.MaxBones = 1;
             feature.RenderFeatures.Add(own);
             feature.RenderFeatures.Add(new ProbeLightFeature(light, live));
             foreach (var selector in feature.RenderStageSelectors.OfType<MeshTransparentRenderStageSelector>())

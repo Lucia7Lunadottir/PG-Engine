@@ -45,6 +45,7 @@ public sealed class EffectTrackPlayer(World world) : TrackPlayer<EffectTrack>
 
     protected override void Stop(EffectTrack track, string director, string target)
     {
-        if (running.Remove(KeyOf(director, track), out int index) && index >= 0 && target.Length > 0) Halt(track, target);
+        if (running.Remove(KeyOf(director, track), out int index) && index >= 0 && target.Length > 0)
+            Halt(track, target);
     }
 }

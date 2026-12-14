@@ -23,7 +23,8 @@ internal sealed class CameraRig(CameraWorld world)
         var wanted = Place(c, home, follow, delta);
         position = wanted;
         var before = rotation;
-        if (started && c.Rotation == RotationControl.RotationComposer && c.Position == PositionControl.OrbitalFollow) CarryAim();
+        if (started && c.Rotation == RotationControl.RotationComposer && c.Position == PositionControl.OrbitalFollow)
+            CarryAim();
         rotation = Aim(c, home, follow, seen, delta);
         if (c.Position == PositionControl.PositionComposer && follow is { } framed)
         {
@@ -72,7 +73,8 @@ internal sealed class CameraRig(CameraWorld world)
         var look = world.Look * c.LookSpeed * Degrees;
         idle = look.LengthSquared() > 1e-8f ? 0 : idle + delta;
         yaw -= look.X;
-        if (c.RecenterWait >= 0 && idle > c.RecenterWait && follow is { } f) yaw += Turn(yaw, YawOf(f.Rotation)) * Part(delta, c.RecenterTime / 3);
+        if (c.RecenterWait >= 0 && idle > c.RecenterWait && follow is { } f)
+            yaw += Turn(yaw, YawOf(f.Rotation)) * Part(delta, c.RecenterTime / 3);
         pitch = Math.Clamp(pitch + look.Y, Math.Min(c.Tilt.X, c.Tilt.Y) * Degrees, Math.Max(c.Tilt.X, c.Tilt.Y) * Degrees);
     }
 
@@ -126,7 +128,8 @@ internal sealed class CameraRig(CameraWorld world)
 
     private Vector3 Orbit(VirtualCamera c)
     {
-        if (c.Orbit == OrbitStyle.Sphere) return Vector3.Transform(Vector3.UnitZ * c.Radius, Quaternion.CreateFromAxisAngle(Vector3.UnitX, pitch));
+        if (c.Orbit == OrbitStyle.Sphere)
+            return Vector3.Transform(Vector3.UnitZ * c.Radius, Quaternion.CreateFromAxisAngle(Vector3.UnitX, pitch));
         // наклон взгляда вниз — камера выше: три кольца соединены плавной кривой
         float low = Math.Min(c.Tilt.X, c.Tilt.Y) * Degrees, high = Math.Max(c.Tilt.X, c.Tilt.Y) * Degrees;
         float t = high > low ? (high - pitch) / (high - low) : .5f;      // 0 — нижнее кольцо, 1 — верхнее
@@ -162,7 +165,8 @@ internal sealed class CameraRig(CameraWorld world)
         var off = new Vector2(local.X, local.Y) - c.Screen * size;
         var slack = c.DeadZone * size / 2;
         var move = new Vector3(Beyond(off.X, slack.X), Beyond(off.Y, slack.Y), local.Z + c.Distance);
-        if (started) move *= new Vector3(Part(delta, c.Damping.X), Part(delta, c.Damping.Y), Part(delta, c.Damping.Z));
+        if (started)
+            move *= new Vector3(Part(delta, c.Damping.X), Part(delta, c.Damping.Y), Part(delta, c.Damping.Z));
         return position + Vector3.Transform(move, rotation);
     }
 
@@ -180,7 +184,8 @@ internal sealed class CameraRig(CameraWorld world)
             case RotationControl.SameAsTarget when follow is { } f:
                 return started ? Quaternion.Slerp(rotation, f.Rotation, Part(delta, c.AimDamping)) : f.Rotation;
         }
-        if (c.Position == PositionControl.ThirdPersonFollow && follow is not null) return YawPitch(yaw, pitch);
+        if (c.Position == PositionControl.ThirdPersonFollow && follow is not null)
+            return YawPitch(yaw, pitch);
         return home.Rotation;
     }
 
@@ -240,12 +245,14 @@ internal sealed class CameraRig(CameraWorld world)
     private void FrameGroup(VirtualCamera c, ref Vector3 eye, ref float lens, float delta)
     {
         var group = world.Groups.Contains(c.LookAt) ? c.LookAt : c.Follow;
-        if (c.Framing == GroupFraming.None || !world.Groups.Contains(group) || world.Target(group) is not { } middle) return;
+        if (c.Framing == GroupFraming.None || !world.Groups.Contains(group) || world.Target(group) is not { } middle)
+            return;
         float radius = world.GroupRadius(group);
         groupRadius = groupRadius <= 0 ? radius : groupRadius + (radius - groupRadius) * Part(delta, .4f);
         var way = eye - middle.Position;
         float distance = Math.Max(.1f, way.Length()), fit = groupRadius / c.FramingSize / Math.Min(1, world.Aspect);
-        if (c.Framing == GroupFraming.Zoom) lens = Math.Clamp(2 * MathF.Atan(fit / distance) / Degrees, 5, 120);
+        if (c.Framing == GroupFraming.Zoom)
+            lens = Math.Clamp(2 * MathF.Atan(fit / distance) / Degrees, 5, 120);
         else eye = middle.Position + way / distance * Math.Max(.5f, fit / MathF.Tan(lens * Degrees / 2));
     }
 

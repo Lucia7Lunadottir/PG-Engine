@@ -49,10 +49,12 @@ public sealed class UxmlReader
             switch (kind)
             {
                 case "Style":
-                    if (Attr(child, "src") is { Length: > 0 } src && file(UssReader.Clean(src)) is { } uss) UssReader.Read(uss, sheet);
+                    if (Attr(child, "src") is { Length: > 0 } src && file(UssReader.Clean(src)) is { } uss)
+                        UssReader.Read(uss, sheet);
                     continue;
                 case "Template":
-                    if (Attr(child, "name") is { Length: > 0 } name) templates[name] = UssReader.Clean(Attr(child, "src"));
+                    if (Attr(child, "name") is { Length: > 0 } name)
+                        templates[name] = UssReader.Clean(Attr(child, "src"));
                     continue;
                 case "Instance":
                     Instance(into, child, templates, depth);
@@ -105,11 +107,13 @@ public sealed class UxmlReader
     private static void Common(VisualElement e, XElement x)
     {
         e.name = Attr(x, "name");
-        foreach (var name in Attr(x, "class").Split(' ', StringSplitOptions.RemoveEmptyEntries)) e.AddToClassList(name);
+        foreach (var name in Attr(x, "class").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            e.AddToClassList(name);
         if (Attr(x, "tooltip") is { Length: > 0 } tip) e.tooltip = tip;
         if (Attr(x, "enabled") == "false") e.SetEnabled(false);
         if (Attr(x, "focusable") == "true") e.focusable = true;
-        foreach (var (property, value) in CssReader.Declarations(UssReader.Body(Attr(x, "style")))) e.style.Set(property, value);
+        foreach (var (property, value) in CssReader.Declarations(UssReader.Body(Attr(x, "style"))))
+            e.style.Set(property, value);
     }
 
     private static string Attr(XElement x, string name) => x.Attribute(name)?.Value ?? "";

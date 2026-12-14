@@ -26,14 +26,16 @@ public static class CssColor
             return hex.Length == 8 && uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint v)
                 ? new Vector4(v >> 24, v >> 16 & 255, v >> 8 & 255, v & 255) / 255 : null;
         }
-        if (!text.StartsWith("rgb", StringComparison.Ordinal) || text.IndexOf('(') is var open && open < 0) return null;
+        if (!text.StartsWith("rgb", StringComparison.Ordinal) || text.IndexOf('(') is var open && open < 0)
+            return null;
         var parts = text[(open + 1)..].TrimEnd(')').Split([',', ' ', '/'], StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 3) return null;
         var n = new float[4] { 0, 0, 0, 1 };
         for (int i = 0; i < Math.Min(4, parts.Length); i++)
         {
             bool part = parts[i].EndsWith('%');
-            if (!float.TryParse(parts[i].TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out float v)) return null;
+            if (!float.TryParse(parts[i].TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out float v))
+                return null;
             n[i] = Math.Clamp(part ? v / 100 : i < 3 ? v / 255 : v, 0, 1);
         }
         return new Vector4(n[0], n[1], n[2], n[3]);

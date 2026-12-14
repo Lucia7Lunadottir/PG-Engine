@@ -28,11 +28,13 @@ namespace PG.Generators
             var buttons = InputModel.From(type, name);          // OnJump() и подобные: кнопки как события
             if (!isPartial || type.ContainingType != null)
             {
-                if (methods.Count > 0 || buttons is not null) problems.Add(Diagnostic.Create(Problems.NotPartial, node.Identifier.GetLocation(), type.Name));
+                if (methods.Count > 0 || buttons is not null)
+                    problems.Add(Diagnostic.Create(Problems.NotPartial, node.Identifier.GetLocation(), type.Name));
                 return null;
             }
             var body = "";
-            if (!type.InstanceConstructors.Any(c => c.Parameters.Length == 0 && !c.IsImplicitlyDeclared)) body += $"        public {type.Name}() {{ }}\n";
+            if (!type.InstanceConstructors.Any(c => c.Parameters.Length == 0 && !c.IsImplicitlyDeclared))
+                body += $"        public {type.Name}() {{ }}\n";
             var systems = new List<SystemModel>();
             if (buttons is { } b)
             {

@@ -28,7 +28,8 @@ public sealed class TurnSystem : ISystem
                 continue;
             }
             var now = Moving(m);
-            if (m.AutoEnd && now.Count > 0 && now.All(u => u.GetComponent<TurnUnit>().ActionsLeft <= 0)) m.EndAsked = true;
+            if (m.AutoEnd && now.Count > 0 && now.All(u => u.GetComponent<TurnUnit>().ActionsLeft <= 0))
+                m.EndAsked = true;
             for (int skipped = 0; m.EndAsked && skipped <= Math.Max(1, m.Teams.Length) + All().Count; skipped++)    // пустые команды — мимо, но не по кругу
             {
                 m.EndAsked = false;

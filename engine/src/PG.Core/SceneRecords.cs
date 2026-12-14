@@ -15,7 +15,8 @@ public sealed class SceneRecords
     /// <summary>Все объекты с этим компонентом. Список помнится до следующей правки сцены: спрашивать можно каждый кадр.</summary>
     public IReadOnlyList<KeyValuePair<string, EntityRecord>> With(string component)
     {
-        if (!found.TryGetValue(component, out var list)) found[component] = list = records.Where(r => r.Value.Components.ContainsKey(component)).ToList();
+        if (!found.TryGetValue(component, out var list))
+            found[component] = list = records.Where(r => r.Value.Components.ContainsKey(component)).ToList();
         return list;
     }
 

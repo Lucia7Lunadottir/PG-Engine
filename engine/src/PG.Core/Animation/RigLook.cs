@@ -65,7 +65,8 @@ public sealed partial class Rig
                 var parent = RotationOf((nodes[j].Parent < 0 ? adjust : world[nodes[j].Parent]) * place);
                 posed[j].Rotation = Quaternion.Normalize(Quaternion.Inverse(parent) * spin * parent * posed[j].Rotation);
             }
-            if (Vector3.Distance(Vector3.Transform(Vector3.Zero, Worlds(posed)[end] * place), target) < 1e-4f) break;
+            if (Vector3.Distance(Vector3.Transform(Vector3.Zero, Worlds(posed)[end] * place), target) < 1e-4f)
+                break;
         }
         if (hint is { } pole && joints.Count >= 2) Bend(posed, place, end, joints, pole);
         return [.. joints.Select(j => (nodes[j].Name, Angles.Near(Angles.Of(Quaternion.Inverse(plain[j].Rotation) * posed[j].Rotation),

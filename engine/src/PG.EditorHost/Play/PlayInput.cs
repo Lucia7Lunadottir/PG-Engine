@@ -69,7 +69,8 @@ public sealed class PlayInput(Messages messages) : IDisposable
         wheel += c.Float("wheel", 0);
         if (!float.IsNaN(c.Float("x", float.NaN))) pointer = new Vector2(c.Float("x", .5f) * 2 - 1, 1 - c.Float("y", .5f) * 2);       // −1…1 от середины, вверх — плюс
         touching = c.Float("touch", touching ? 1 : 0) > .5f;
-        if (touching) (finger, swipe) = (new Vector2(c.Float("tx", .5f) * 2 - 1, 1 - c.Float("ty", .5f) * 2), swipe + new Vector2(c.Float("tdx", 0), -c.Float("tdy", 0)));
+        if (touching)
+            (finger, swipe) = (new Vector2(c.Float("tx", .5f) * 2 - 1, 1 - c.Float("ty", .5f) * 2), swipe + new Vector2(c.Float("tdx", 0), -c.Float("tdy", 0)));
         if (used || step != default) actions.Now.Device = DeviceKind.Keyboard;
     }
 

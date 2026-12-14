@@ -43,7 +43,8 @@ public sealed class AnimationTrackPlayer(World world, SceneAnimators animators, 
         animators.Override(id, layer.Clips.Count > 0 ? layer : null);
         if (heaviest.Clip is null) return;
         if (heaviest.Clip.Fields.Count > 0) fields.Apply(id, heaviest.Clip, heaviest.Part);
-        if (heaviest.Clip.Own is { Positions: not null } or { Rotations: not null } or { Scales: not null }) Move(id, layer);
+        if (heaviest.Clip.Own is { Positions: not null } or { Rotations: not null } or { Scales: not null })
+            Move(id, layer);
         if (heaviest.Clip.Children.Count > 0)
         {
             if (!carried.TryGetValue(key, out var moved)) carried[key] = moved = [];
@@ -64,8 +65,10 @@ public sealed class AnimationTrackPlayer(World world, SceneAnimators animators, 
             float at = part * (clip.Frames - 1);
             int low = (int)at, high = Math.Min(low + 1, clip.Frames - 1);
             float k = at - low;
-            if (clip.Own.Positions is { } p) (position, positions) = (position + Vector3.Lerp(p[low], p[high], k) * weight, positions + weight);
-            if (clip.Own.Scales is { } s) (scale, scales) = (scale + Vector3.Lerp(s[low], s[high], k) * weight, scales + weight);
+            if (clip.Own.Positions is { } p)
+                (position, positions) = (position + Vector3.Lerp(p[low], p[high], k) * weight, positions + weight);
+            if (clip.Own.Scales is { } s)
+                (scale, scales) = (scale + Vector3.Lerp(s[low], s[high], k) * weight, scales + weight);
             if (clip.Own.Rotations is { } r)
             {
                 var q = Quaternion.Slerp(r[low], r[high], k);

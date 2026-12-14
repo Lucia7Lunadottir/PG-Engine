@@ -40,7 +40,8 @@ public sealed class NavBaking(SceneView view, AssetLibrary assets, Messages mess
     /// <summary>Запечённая карта сцены; null — не запекали или файла нет.</summary>
     public static NavMap? Baked(SceneView view, string? folder)
     {
-        if (folder is null || view.Records.First(NavScene.Settings) is not { } c || c.Text(Field, "") is not { Length: > 0 } file) return null;
+        if (folder is null || view.Records.First(NavScene.Settings) is not { } c || c.Text(Field, "") is not { Length: > 0 } file)
+            return null;
         try
         {
             return NavMap.Load(Path.Combine(folder, file));

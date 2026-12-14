@@ -56,7 +56,8 @@ public sealed partial class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigB
     {
         var bound = Bind(clip);
         var result = new Matrix4x4[clip.Frames * bones.Count];
-        for (int frame = 0; frame < clip.Frames; frame++) Pose(bound, frame, result.AsSpan(frame * bones.Count, bones.Count));
+        for (int frame = 0; frame < clip.Frames; frame++)
+            Pose(bound, frame, result.AsSpan(frame * bones.Count, bones.Count));
         return result;
     }
 
@@ -116,8 +117,10 @@ public sealed partial class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigB
                 }
             for (int i = 0; i < locals.Length; i++)
             {
-                if (turned[i] > 1e-4f) locals[i].Rotation = Quaternion.Slerp(locals[i].Rotation, Quaternion.Normalize(turns[i]), Math.Min(1, turned[i]) * layer.Weight);
-                if (moved[i] > 1e-4f) locals[i].Position = Vector3.Lerp(locals[i].Position, moves[i] / moved[i], Math.Min(1, moved[i]) * layer.Weight);
+                if (turned[i] > 1e-4f)
+                    locals[i].Rotation = Quaternion.Slerp(locals[i].Rotation, Quaternion.Normalize(turns[i]), Math.Min(1, turned[i]) * layer.Weight);
+                if (moved[i] > 1e-4f)
+                    locals[i].Position = Vector3.Lerp(locals[i].Position, moves[i] / moved[i], Math.Min(1, moved[i]) * layer.Weight);
             }
         }
         Solve(locals, result, correct);
@@ -213,7 +216,8 @@ public sealed partial class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigB
     private Quaternion[]? Unity(int node, Quaternion[]? rotations, string parentPath, Dictionary<string, Quaternion[]> byPath)
     {
         int holder = Find(Split(parentPath).Name);
-        if (rotations is null || parentPath.Length == 0 || (holder >= 0 && nodes[holder].Joint)) return rotations;
+        if (rotations is null || parentPath.Length == 0 || (holder >= 0 && nodes[holder].Joint))
+            return rotations;
         var known = byPath.GetValueOrDefault(parentPath);
         var back = nodes[node].Parent < 0 ? Quaternion.Identity : Quaternion.Inverse(nodes[nodes[node].Parent].Rotation);
         var rest = nodes[node].Rotation;

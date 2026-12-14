@@ -31,7 +31,8 @@ public static class BlendTree
             float influence = Influence(all, n, at, directional);
             if (n == i) own = influence;
             sum += influence;
-            if (Vector2.DistanceSquared(all[n].Place, at) < Vector2.DistanceSquared(all[nearest].Place, at)) nearest = n;
+            if (Vector2.DistanceSquared(all[n].Place, at) < Vector2.DistanceSquared(all[nearest].Place, at))
+                nearest = n;
         }
         return sum > 1e-5f ? own / sum : i == nearest ? 1 : 0;
     }
@@ -47,7 +48,8 @@ public static class BlendTree
             var way = directional ? Polar(all[i].Place, all[j].Place, mean) : all[j].Place - all[i].Place;
             var mine = directional ? Polar(all[i].Place, at, mean) : at - all[i].Place;
             // у клипа в центре направления нет: сравнивается только скорость
-            if (directional && (all[i].Place == Vector2.Zero || all[j].Place == Vector2.Zero)) (way.Y, mine.Y) = (0, 0);
+            if (directional && (all[i].Place == Vector2.Zero || all[j].Place == Vector2.Zero))
+                (way.Y, mine.Y) = (0, 0);
             float size = way.LengthSquared();
             if (size > 1e-9f) result = Math.Min(result, 1 - Vector2.Dot(mine, way) / size);
         }

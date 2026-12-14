@@ -24,7 +24,8 @@ public sealed class SceneLook : PipelineProcessor
             Overlay(state);
             return;
         }
-        if (Now != SceneDraw.Wireframe || node.RenderStage == Gizmos || node.RenderStage.Name.Contains("Shadow")) return;
+        if (Now != SceneDraw.Wireframe || node.RenderStage == Gizmos || node.RenderStage.Name.Contains("Shadow"))
+            return;
         state.RasterizerState.FillMode = FillMode.Wireframe;
         state.RasterizerState.CullMode = CullMode.None;
     }

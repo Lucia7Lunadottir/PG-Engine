@@ -45,8 +45,25 @@ public record struct CanvasParts
 
     private static CanvasParts Empty => new()
     {
-        Control = "", Words = "", Hint = "", Options = "", Fill = "", Handle = "", Mark = "", Interactable = true, HoverScale = 1, SelectedScale = 1,
-        HoverSprite = "", SelectedSprite = "", PressedSprite = "", DisabledSprite = "", NavUp = "", NavDown = "", NavLeft = "", NavRight = "", FirstSelected = "",
+        Control = "",
+        Words = "",
+        Hint = "",
+        Options = "",
+        Fill = "",
+        Handle = "",
+        Mark = "",
+        Interactable = true,
+        HoverScale = 1,
+        SelectedScale = 1,
+        HoverSprite = "",
+        SelectedSprite = "",
+        PressedSprite = "",
+        DisabledSprite = "",
+        NavUp = "",
+        NavDown = "",
+        NavLeft = "",
+        NavRight = "",
+        FirstSelected = "",
     };
 
     /// <summary>Соседи кнопки и вкладки, «Назад» холста — из записи сцены: там ссылки на объекты лежат как id.</summary>
@@ -67,15 +84,25 @@ public record struct CanvasParts
         T? Part<T>(string name, Func<ComponentReader, T> read) where T : struct => Find(name) is { } c ? read(c) : null;
         var p = Empty with
         {
-            Active = record.Active, Rect = Part(nameof(RectTransform), RectTransform.Read) ?? RectTransform.Read(default), Group = Part(nameof(CanvasGroup), CanvasGroup.Read), Image = Part(nameof(PG.UI.Image), PG.UI.Image.Read),
-            Text = Part(nameof(PG.UI.Text), PG.UI.Text.Read), Shadow = Part(nameof(PG.UI.Shadow), PG.UI.Shadow.Read), Outline = Part(nameof(PG.UI.Outline), PG.UI.Outline.Read), Fitter = Part(nameof(ContentSizeFitter), ContentSizeFitter.Read),
-            Element = Part(nameof(LayoutElement), LayoutElement.Read), Mask = Find(nameof(PG.UI.Mask)) is not null, Scroll = Find(nameof(ScrollRect)) is not null,
+            Active = record.Active,
+            Rect = Part(nameof(RectTransform), RectTransform.Read) ?? RectTransform.Read(default),
+            Group = Part(nameof(CanvasGroup), CanvasGroup.Read),
+            Image = Part(nameof(PG.UI.Image), PG.UI.Image.Read),
+            Text = Part(nameof(PG.UI.Text), PG.UI.Text.Read),
+            Shadow = Part(nameof(PG.UI.Shadow), PG.UI.Shadow.Read),
+            Outline = Part(nameof(PG.UI.Outline), PG.UI.Outline.Read),
+            Fitter = Part(nameof(ContentSizeFitter), ContentSizeFitter.Read),
+            Element = Part(nameof(LayoutElement), LayoutElement.Read),
+            Mask = Find(nameof(PG.UI.Mask)) is not null,
+            Scroll = Find(nameof(ScrollRect)) is not null,
             Layout = Part(CanvasComponents.Horizontal, c => LayoutGroup.Read(c, GroupKind.Row)) ?? Part(CanvasComponents.Vertical, c => LayoutGroup.Read(c, GroupKind.Column)) ?? Part(CanvasComponents.Grid, c => LayoutGroup.Read(c, GroupKind.Grid)),
         };
         if (Part(nameof(LocalizeText), LocalizeText.Read) is { } words) p.Use(words);
         if (Part(CanvasComponents.Button, UiButton.Read) is { } button) p.Use(button);
-        if (Part(nameof(Slider), Slider.Read) is { } slider) p.Use(slider, Find(nameof(Slider))!.Value.Text("Fill", ""), Find(nameof(Slider))!.Value.Text("Handle", ""));
-        if (Part(nameof(Toggle), Toggle.Read) is { } toggle) p.Use(toggle, Find(nameof(Toggle))!.Value.Text("Mark", ""));
+        if (Part(nameof(Slider), Slider.Read) is { } slider)
+            p.Use(slider, Find(nameof(Slider))!.Value.Text("Fill", ""), Find(nameof(Slider))!.Value.Text("Handle", ""));
+        if (Part(nameof(Toggle), Toggle.Read) is { } toggle)
+            p.Use(toggle, Find(nameof(Toggle))!.Value.Text("Mark", ""));
         if (Part(nameof(InputField), InputField.Read) is { } input) p.Use(input);
         if (Part(nameof(Dropdown), Dropdown.Read) is { } list) p.Use(list);
         p.Links(record);
@@ -89,24 +116,38 @@ public record struct CanvasParts
         string Link(string component, string field) => record.Components.TryGetValue(component, out var json) ? new ComponentReader(json).Text(field, "") : "";
         var p = Empty with
         {
-            Active = e.Enabled, Rect = Part<RectTransform>(e) ?? default, Group = Part<CanvasGroup>(e), Image = Part<PG.UI.Image>(e), Text = Part<PG.UI.Text>(e), Shadow = Part<PG.UI.Shadow>(e), Outline = Part<PG.UI.Outline>(e),
-            Layout = Part<LayoutGroup>(e), Fitter = Part<ContentSizeFitter>(e), Element = Part<LayoutElement>(e), Mask = e.HasComponent<PG.UI.Mask>(), Scroll = e.HasComponent<ScrollRect>(),
+            Active = e.Enabled,
+            Rect = Part<RectTransform>(e) ?? default,
+            Group = Part<CanvasGroup>(e),
+            Image = Part<PG.UI.Image>(e),
+            Text = Part<PG.UI.Text>(e),
+            Shadow = Part<PG.UI.Shadow>(e),
+            Outline = Part<PG.UI.Outline>(e),
+            Layout = Part<LayoutGroup>(e),
+            Fitter = Part<ContentSizeFitter>(e),
+            Element = Part<LayoutElement>(e),
+            Mask = e.HasComponent<PG.UI.Mask>(),
+            Scroll = e.HasComponent<ScrollRect>(),
         };
         if (e.HasComponent<LocalizeText>()) p.Use(e.GetComponent<LocalizeText>());
-        if (e.HasComponent<LocalizeImage>() && p.Image is { } image) p.Image = image with { Sprite = Localization.FileFor(image.Sprite) };
+        if (e.HasComponent<LocalizeImage>() && p.Image is { } image)
+            p.Image = image with { Sprite = Localization.FileFor(image.Sprite) };
         if (e.HasComponent<UiButton>()) p.Use(e.GetComponent<UiButton>());
-        if (e.HasComponent<Slider>()) p.Use(e.GetComponent<Slider>(), Link(nameof(Slider), "Fill"), Link(nameof(Slider), "Handle"));
+        if (e.HasComponent<Slider>())
+            p.Use(e.GetComponent<Slider>(), Link(nameof(Slider), "Fill"), Link(nameof(Slider), "Handle"));
         if (e.HasComponent<Toggle>()) p.Use(e.GetComponent<Toggle>(), Link(nameof(Toggle), "Mark"));
         if (e.HasComponent<InputField>()) p.Use(e.GetComponent<InputField>());
         if (e.HasComponent<Dropdown>()) p.Use(e.GetComponent<Dropdown>());
-        if (e.HasComponent<LanguageList>() && Localization.Languages.Count > 0) (p.Options, p.Words) = (string.Join('\n', Localization.Languages.Select(Localization.NameOf)), Localization.NameOf(Localization.Language));
+        if (e.HasComponent<LanguageList>() && Localization.Languages.Count > 0)
+            (p.Options, p.Words) = (string.Join('\n', Localization.Languages.Select(Localization.NameOf)), Localization.NameOf(Localization.Language));
         p.Links(record);
         return p;
     }
 
     private void Use(in LocalizeText words)
     {
-        if (Text is { } text && words.Key is { Length: > 0 }) Text = text with { Value = Localization.Get(words.Key, text.Value) };
+        if (Text is { } text && words.Key is { Length: > 0 })
+            Text = text with { Value = Localization.Get(words.Key, text.Value) };
     }
 
     private void Use(in UiButton b)

@@ -93,7 +93,8 @@ public abstract class BaseField<T> : VisualElement, INotifyValueChanged<T>, IMix
             var now = Read();
             var before = last;
             last = now;
-            if (!EqualityComparer<T>.Default.Equals(before, now)) Send(new ChangeEvent<T> { previousValue = before, newValue = now });
+            if (!EqualityComparer<T>.Default.Equals(before, now))
+                Send(new ChangeEvent<T> { previousValue = before, newValue = now });
         };
     }
 

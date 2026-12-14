@@ -102,11 +102,13 @@ public sealed class BatchedModel : EntityComponent
         {
             int best = -1;
             for (int n = 0; n < all.Length; n++)
-                if (MathF.Abs(all[n]) > .001f && (best < 0 || MathF.Abs(all[n]) > MathF.Abs(all[best]))) best = n;
+                if (MathF.Abs(all[n]) > .001f && (best < 0 || MathF.Abs(all[n]) > MathF.Abs(all[best])))
+                    best = n;
             if (best < 0) break;
             (numbers[slot], weights[slot], all[best]) = (best, all[best], 0);
         }
-        if (numbers != pose.Shapes || weights != pose.Weights) (Pose.Shapes, Pose.Weights) = (numbers, weights);
+        if (numbers != pose.Shapes || weights != pose.Weights)
+            (Pose.Shapes, Pose.Weights) = (numbers, weights);
     }
 }
 
@@ -224,8 +226,10 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
         Settle();
         resident?.Refresh();
         int parts = (members.Count + Portion - 1) / Portion;
-        if (verdicts.Length < members.Count) verdicts = new Verdict[Math.Max(members.Count, verdicts.Length * 2)];
-        if (shares.Length < parts * batches.Length) shares = new Share[Math.Max(parts * batches.Length, shares.Length * 2)];
+        if (verdicts.Length < members.Count)
+            verdicts = new Verdict[Math.Max(members.Count, verdicts.Length * 2)];
+        if (shares.Length < parts * batches.Length)
+            shares = new Share[Math.Max(parts * batches.Length, shares.Length * 2)];
         Everyone(parts, judge ??= Judge);
         for (int n = 0; n < batches.Length; n++) Divide(n, parts);
         Everyone(parts, write ??= Write);
@@ -295,7 +299,8 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
             if (level < 0)
                 continue;                   // ниже последнего порога LOD — не рисуется, как Culled у LOD Group
             v.Look = model.Level = level;
-            if (shadows.Length > 0 && share >= ShadowFrom) v.Shadow = levels.Length + Math.Min(v.Look + ShadowSkip, shadows.Length - 1);
+            if (shadows.Length > 0 && share >= ShadowFrom)
+                v.Shadow = levels.Length + Math.Min(v.Look + ShadowSkip, shadows.Length - 1);
             Put(ref mine[v.Look], middle, size);
             if (v.Shadow >= 0) Put(ref mine[v.Shadow], middle, size);
         }
@@ -345,7 +350,9 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
     {
         return new InstanceData
         {
-            X = new(m.M11, m.M21, m.M31, m.M41), Y = new(m.M12, m.M22, m.M32, m.M42), Z = new(m.M13, m.M23, m.M33, m.M43),
+            X = new(m.M11, m.M21, m.M31, m.M41),
+            Y = new(m.M12, m.M22, m.M32, m.M42),
+            Z = new(m.M13, m.M23, m.M33, m.M43),
             Frames = pose.Frames, Mix = pose.FrameWeights,
             Shapes = pose.Shapes, Weights = full ? pose.Weights : default,
         };

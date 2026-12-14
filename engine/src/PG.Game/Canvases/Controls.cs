@@ -46,12 +46,24 @@ public struct UiButton : IComponent
         float scale = c.Float("HoverScale", 1);
         return new()
         {
-            Interactable = c.Bool("Interactable", true), Transition = c.Enum("Transition", ButtonTransition.ColorTint),
-            HoverColor = hover, SelectedColor = c.Color("SelectedColor", hover), PressedColor = c.Color("PressedColor", new(.65f)), DisabledColor = c.Color("DisabledColor", new(.5f)),
-            HoverScale = scale, SelectedScale = c.Float("SelectedScale", scale), FadeTime = c.Float("FadeTime", .1f),
-            HoverSprite = c.Text("HoverSprite", ""), SelectedSprite = c.Text("SelectedSprite", ""), PressedSprite = c.Text("PressedSprite", ""), DisabledSprite = c.Text("DisabledSprite", ""),
+            Interactable = c.Bool("Interactable", true),
+            Transition = c.Enum("Transition", ButtonTransition.ColorTint),
+            HoverColor = hover,
+            SelectedColor = c.Color("SelectedColor", hover),
+            PressedColor = c.Color("PressedColor", new(.65f)),
+            DisabledColor = c.Color("DisabledColor", new(.5f)),
+            HoverScale = scale,
+            SelectedScale = c.Float("SelectedScale", scale),
+            FadeTime = c.Float("FadeTime", .1f),
+            HoverSprite = c.Text("HoverSprite", ""),
+            SelectedSprite = c.Text("SelectedSprite", ""),
+            PressedSprite = c.Text("PressedSprite", ""),
+            DisabledSprite = c.Text("DisabledSprite", ""),
             HoverSound = c.Text("HoverSound", ""), ClickSound = c.Text("ClickSound", ""),
-            NavUp = new(c.Text("NavUp", "")), NavDown = new(c.Text("NavDown", "")), NavLeft = new(c.Text("NavLeft", "")), NavRight = new(c.Text("NavRight", "")),
+            NavUp = new(c.Text("NavUp", "")),
+            NavDown = new(c.Text("NavDown", "")),
+            NavLeft = new(c.Text("NavLeft", "")),
+            NavRight = new(c.Text("NavRight", "")),
             OnClick = GameEvent.Read(c.Json("OnClick")),
         };
     }
@@ -80,8 +92,16 @@ public struct Slider : IComponent
 
     internal static Slider Read(ComponentReader c) => new()
     {
-        Value = c.Float("Value", .5f), Min = c.Float("Min", 0), Max = c.Float("Max", 1), Whole = c.Bool("Whole", false), Interactable = c.Bool("Interactable", true),
-        FillId = c.Text("Fill", ""), HandleId = c.Text("Handle", ""), Fill = new ObjectLink(c.Text("Fill", "")), Handle = new ObjectLink(c.Text("Handle", "")), OnChange = GameEvent.Read(c.Json("OnChange")),
+        Value = c.Float("Value", .5f),
+        Min = c.Float("Min", 0),
+        Max = c.Float("Max", 1),
+        Whole = c.Bool("Whole", false),
+        Interactable = c.Bool("Interactable", true),
+        FillId = c.Text("Fill", ""),
+        HandleId = c.Text("Handle", ""),
+        Fill = new ObjectLink(c.Text("Fill", "")),
+        Handle = new ObjectLink(c.Text("Handle", "")),
+        OnChange = GameEvent.Read(c.Json("OnChange")),
     };
 }
 
@@ -96,7 +116,11 @@ public struct Toggle : IComponent
 
     internal static Toggle Read(ComponentReader c) => new()
     {
-        IsOn = c.Bool("IsOn", true), Interactable = c.Bool("Interactable", true), MarkId = c.Text("Mark", ""), Mark = new ObjectLink(c.Text("Mark", "")), OnChange = GameEvent.Read(c.Json("OnChange")),
+        IsOn = c.Bool("IsOn", true),
+        Interactable = c.Bool("Interactable", true),
+        MarkId = c.Text("Mark", ""),
+        Mark = new ObjectLink(c.Text("Mark", "")),
+        OnChange = GameEvent.Read(c.Json("OnChange")),
     };
 }
 
@@ -110,7 +134,12 @@ public struct InputField : IComponent
 
     internal static InputField Read(ComponentReader c) => new()
     {
-        Value = c.Text("Value", ""), Placeholder = c.Text("Placeholder", ""), MaxLength = (int)c.Float("MaxLength", 0), Password = c.Bool("Password", false), Interactable = c.Bool("Interactable", true), OnChange = GameEvent.Read(c.Json("OnChange")),
+        Value = c.Text("Value", ""),
+        Placeholder = c.Text("Placeholder", ""),
+        MaxLength = (int)c.Float("MaxLength", 0),
+        Password = c.Bool("Password", false),
+        Interactable = c.Bool("Interactable", true),
+        OnChange = GameEvent.Read(c.Json("OnChange")),
     };
 }
 
@@ -126,7 +155,10 @@ public struct Dropdown : IComponent
 
     internal static Dropdown Read(ComponentReader c) => new()
     {
-        Options = c.Text("Options", ""), Value = (int)c.Float("Value", 0), Interactable = c.Bool("Interactable", true), OnChange = GameEvent.Read(c.Json("OnChange")),
+        Options = c.Text("Options", ""),
+        Value = (int)c.Float("Value", 0),
+        Interactable = c.Bool("Interactable", true),
+        OnChange = GameEvent.Read(c.Json("OnChange")),
     };
 }
 

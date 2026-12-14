@@ -22,7 +22,8 @@ public readonly record struct ClipEvent(float Part, string Name)
     {
         if (to <= from) return;
         foreach (var e in all)
-            if (loop ? MathF.Ceiling(to - e.Part) > MathF.Ceiling(from - e.Part) : from <= e.Part && e.Part < to) result.Add(e.Name);
+            if (loop ? MathF.Ceiling(to - e.Part) > MathF.Ceiling(from - e.Part) : from <= e.Part && e.Part < to)
+                result.Add(e.Name);
     }
 }
 

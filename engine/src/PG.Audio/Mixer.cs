@@ -33,10 +33,20 @@ public sealed record MixGroup(string Name, string Parent)
         var c = new ComponentReader(json);
         return new MixGroup(c.Text("name", ""), c.Text("parent", Mixer.Master))
         {
-            Volume = Math.Clamp(c.Float("volume", 1), 0, 2), Mute = c.Bool("mute", false), Solo = c.Bool("solo", false), Lowpass = c.Float("lowpass", 0), Highpass = c.Float("highpass", 0),
-            Echo = Math.Clamp(c.Float("echo", 0), 0, 1), EchoTime = c.Float("echo_time", .35f), Chorus = Math.Clamp(c.Float("chorus", 0), 0, 1),
-            Reverb = Math.Clamp(c.Float("reverb", 0), 0, 1), RoomSize = Math.Clamp(c.Float("room_size", .5f), 0, 1), RoomDamp = Math.Clamp(c.Float("room_damp", .5f), 0, 1),
-            DuckBy = c.Text("duck_by", ""), DuckAmount = Math.Clamp(c.Float("duck_amount", .5f), 0, 1), Zones = c.Bool("zones", true),
+            Volume = Math.Clamp(c.Float("volume", 1), 0, 2),
+            Mute = c.Bool("mute", false),
+            Solo = c.Bool("solo", false),
+            Lowpass = c.Float("lowpass", 0),
+            Highpass = c.Float("highpass", 0),
+            Echo = Math.Clamp(c.Float("echo", 0), 0, 1),
+            EchoTime = c.Float("echo_time", .35f),
+            Chorus = Math.Clamp(c.Float("chorus", 0), 0, 1),
+            Reverb = Math.Clamp(c.Float("reverb", 0), 0, 1),
+            RoomSize = Math.Clamp(c.Float("room_size", .5f), 0, 1),
+            RoomDamp = Math.Clamp(c.Float("room_damp", .5f), 0, 1),
+            DuckBy = c.Text("duck_by", ""),
+            DuckAmount = Math.Clamp(c.Float("duck_amount", .5f), 0, 1),
+            Zones = c.Bool("zones", true),
         };
     }
 }
@@ -108,7 +118,8 @@ public sealed unsafe class Mixer
 
     public void Step(float delta)
     {
-        foreach (var b in buses.Values) b.Level = Math.Max(Native.pg_bus_peak(b.Number), b.Level - LevelFall * delta);
+        foreach (var b in buses.Values)
+            b.Level = Math.Max(Native.pg_bus_peak(b.Number), b.Level - LevelFall * delta);
         bool solo = buses.Values.Any(b => b.Group.Solo);
         foreach (var (name, b) in buses)
         {
@@ -120,8 +131,15 @@ public sealed unsafe class Mixer
             float reverb = g.Zones ? Math.Max(g.Reverb, Room.Reverb) : g.Reverb, low = g.Zones && Room.Lowpass > 0 ? g.Lowpass > 0 ? Math.Min(g.Lowpass, Room.Lowpass) : Room.Lowpass : g.Lowpass;
             var d = new Native.BusDesc
             {
-                Volume = quiet ? 0 : g.Volume * b.Player * b.Duck, Lowpass = low, Highpass = g.Highpass, Echo = g.Echo, EchoTime = g.EchoTime, Chorus = g.Chorus,
-                Reverb = reverb, Size = g.Zones && Room.Reverb > g.Reverb ? Room.Size : g.RoomSize, Damp = g.RoomDamp,
+                Volume = quiet ? 0 : g.Volume * b.Player * b.Duck,
+                Lowpass = low,
+                Highpass = g.Highpass,
+                Echo = g.Echo,
+                EchoTime = g.EchoTime,
+                Chorus = g.Chorus,
+                Reverb = reverb,
+                Size = g.Zones && Room.Reverb > g.Reverb ? Room.Size : g.RoomSize,
+                Damp = g.RoomDamp,
             };
             Native.pg_bus_set(b.Number, &d);
         }

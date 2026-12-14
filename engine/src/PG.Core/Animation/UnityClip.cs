@@ -32,7 +32,8 @@ public static class UnityClip
         var (curves, length, loop, others) = Parse(lines, events);
         curves.RemoveAll(c => c.Section == EditorEulers);          // их играет не Unity, а только её редактор
         if (curves.Count == 0 && others) return new Clip(name, Math.Max(length, 1f / Clip.Rate), loop, []) { FromUnity = true, Events = Parts(events, length) };       // двигает только материалы
-        if (curves.Count == 0) throw new InvalidDataException("no bone curves (a Humanoid clip or not a Unity text .anim)");
+        if (curves.Count == 0)
+            throw new InvalidDataException("no bone curves (a Humanoid clip or not a Unity text .anim)");
         length = LengthOf(curves, length);
         var shapes = curves.Where(c => c.Attribute.StartsWith(ShapePrefix, StringComparison.Ordinal) && c.Keys.Count > 0)
             .GroupBy(c => c.Attribute[ShapePrefix.Length..]).ToDictionary(g => g.Key, g => Sample(g, length, "m_FloatCurves", (_, v) => v[0] / 100f)!);
@@ -78,7 +79,8 @@ public static class UnityClip
             Key a = keys[i - 1], b = keys[i];
             float span = b.Time - a.Time, t = span > 1e-6f ? (time - a.Time) / span : 1f;
             var result = new float[a.Value.Length];
-            for (int n = 0; n < result.Length; n++) result[n] = Hermite(a.Value[n], a.Out[n] * span, b.Value[n], b.In[n] * span, t);
+            for (int n = 0; n < result.Length; n++)
+                result[n] = Hermite(a.Value[n], a.Out[n] * span, b.Value[n], b.In[n] * span, t);
             return result;
         }
         return keys[^1].Value;
@@ -111,9 +113,12 @@ public static class UnityClip
             }
             if (text.StartsWith("m_StopTime:", StringComparison.Ordinal)) length = Number(text);
             else if (text.StartsWith("m_LoopTime:", StringComparison.Ordinal)) loop = Number(text) > 0;
-            if (section == "m_Events" && text.StartsWith("- time:", StringComparison.Ordinal)) events.Add((Number(text), ""));
-            else if (section == "m_Events" && events.Count > 0 && text.StartsWith("functionName:", StringComparison.Ordinal)) events[^1] = (events[^1].Time, text[13..].Trim());
-            if (section is not (Rotations or Eulers or Positions or Scales or Floats or EditorEulers)) continue;
+            if (section == "m_Events" && text.StartsWith("- time:", StringComparison.Ordinal))
+                events.Add((Number(text), ""));
+            else if (section == "m_Events" && events.Count > 0 && text.StartsWith("functionName:", StringComparison.Ordinal))
+                events[^1] = (events[^1].Time, text[13..].Trim());
+            if (section is not (Rotations or Eulers or Positions or Scales or Floats or EditorEulers))
+                continue;
             if (text is "- curve:" or "curve:") curves.Add(curve = new Curve { Section = section });
             else if (curve is not null) path = ReadLine(curve, text);
         }
@@ -128,12 +133,18 @@ public static class UnityClip
     {
         text = text.TrimStart('-', ' ');
         int last = curve.Keys.Count - 1;
-        if (last < 0 && (text.StartsWith("value:", StringComparison.Ordinal) || text.Contains("Slope:", StringComparison.Ordinal))) return false;
-        if (text.StartsWith("time:", StringComparison.Ordinal)) curve.Keys.Add(new Key { Time = Number(text), Value = [], In = [], Out = [] });
-        else if (text.StartsWith("value:", StringComparison.Ordinal)) curve.Keys[last] = curve.Keys[last] with { Value = Numbers(text) };
-        else if (text.StartsWith("inSlope:", StringComparison.Ordinal)) curve.Keys[last] = curve.Keys[last] with { In = Numbers(text) };
-        else if (text.StartsWith("outSlope:", StringComparison.Ordinal)) curve.Keys[last] = curve.Keys[last] with { Out = Numbers(text) };
-        else if (text.StartsWith("m_RotationOrder:", StringComparison.Ordinal)) curve.Order = (int)Number(text);
+        if (last < 0 && (text.StartsWith("value:", StringComparison.Ordinal) || text.Contains("Slope:", StringComparison.Ordinal)))
+            return false;
+        if (text.StartsWith("time:", StringComparison.Ordinal))
+            curve.Keys.Add(new Key { Time = Number(text), Value = [], In = [], Out = [] });
+        else if (text.StartsWith("value:", StringComparison.Ordinal))
+            curve.Keys[last] = curve.Keys[last] with { Value = Numbers(text) };
+        else if (text.StartsWith("inSlope:", StringComparison.Ordinal))
+            curve.Keys[last] = curve.Keys[last] with { In = Numbers(text) };
+        else if (text.StartsWith("outSlope:", StringComparison.Ordinal))
+            curve.Keys[last] = curve.Keys[last] with { Out = Numbers(text) };
+        else if (text.StartsWith("m_RotationOrder:", StringComparison.Ordinal))
+            curve.Order = (int)Number(text);
         else if (text.StartsWith("attribute:", StringComparison.Ordinal)) curve.Attribute = text[10..].Trim().Trim('\'', '"');
         else if (text.StartsWith("path:", StringComparison.Ordinal))
         {

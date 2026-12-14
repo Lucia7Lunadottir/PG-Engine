@@ -32,7 +32,8 @@ public sealed class Impostors(GraphicsDevice device, Materials materials)
     public ImpostorJob For(LoadedModel file, MaterialLook?[] looks)
     {
         var key = (file, string.Join("|", looks.Select(l => l?.GetHashCode() ?? 0)));
-        if (!jobs.TryGetValue(key, out var job)) jobs[key] = job = new ImpostorJob(device, materials, file, looks);
+        if (!jobs.TryGetValue(key, out var job))
+            jobs[key] = job = new ImpostorJob(device, materials, file, looks);
         return job;
     }
 }
@@ -64,7 +65,8 @@ public sealed class ImpostorJob
     {
         get
         {
-            if (made is not null || !baking.IsCompletedSuccessfully || baking.Result is not { } atlas) return made;
+            if (made is not null || !baking.IsCompletedSuccessfully || baking.Result is not { } atlas)
+                return made;
             var colors = TextureLoader.FromPixels(device, atlas.Color, atlas.Size, atlas.Size);
             var normals = TextureLoader.FromPixels(device, atlas.Normal, atlas.Size, atlas.Size, linear: true);
             return made = new Impostor(Quad, materials.Create(Look(atlas, colors, normals)), atlas.Radius);

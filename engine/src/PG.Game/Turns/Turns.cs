@@ -32,7 +32,9 @@ public struct TurnManager : IComponent
         var teams = c.List("Teams", v => v.Text("Value", ""));
         return new()
         {
-            Teams = teams.Length > 0 ? teams : ["Player", "Enemy"], Order = c.Enum("Order", TurnOrder.Teams), AutoEnd = c.Bool("AutoEnd", false),
+            Teams = teams.Length > 0 ? teams : ["Player", "Enemy"],
+            Order = c.Enum("Order", TurnOrder.Teams),
+            AutoEnd = c.Bool("AutoEnd", false),
             OnTurnStart = GameEvent.Read(c.Json("OnTurnStart")),
         };
     }
@@ -52,7 +54,10 @@ public struct TurnUnit : IComponent
 
     internal static TurnUnit Read(ComponentReader c) => new()
     {
-        Team = c.Text("Team", "Player"), Initiative = c.Float("Initiative", 10), Actions = (int)c.Float("Actions", 1), Moves = (int)c.Float("Moves", 4),
+        Team = c.Text("Team", "Player"),
+        Initiative = c.Float("Initiative", 10),
+        Actions = (int)c.Float("Actions", 1),
+        Moves = (int)c.Float("Moves", 4),
     };
 }
 
@@ -95,7 +100,8 @@ public static class Turns
     public static void End() => World.Current?.Later(static () =>
     {
         if (World.Current is not { } world) return;
-        foreach (var e in world.Store.Query<TurnManager>().Entities) e.GetComponent<TurnManager>().EndAsked = true;
+        foreach (var e in world.Store.Query<TurnManager>().Entities)
+            e.GetComponent<TurnManager>().EndAsked = true;
     });
 
     public static int ActionsLeft(ObjectLink unit) => unit.Has<TurnUnit>() ? unit.Get<TurnUnit>().ActionsLeft : 0;

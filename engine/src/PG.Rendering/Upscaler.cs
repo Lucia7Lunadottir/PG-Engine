@@ -43,7 +43,8 @@ public sealed class Upscaler : SceneRendererBase
         using (context.SaveViewportAndRestore())
         {
             var full = context.ViewportState.Viewport0;
-            if (On) context.ViewportState = new ViewportState { Viewport0 = new Viewport(0, 0, Part(full.Width), Part(full.Height)) };
+            if (On)
+                context.ViewportState = new ViewportState { Viewport0 = new Viewport(0, 0, Part(full.Width), Part(full.Height)) };
             child.Collect(context);
         }
     }

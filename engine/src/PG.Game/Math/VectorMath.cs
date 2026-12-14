@@ -87,7 +87,8 @@ public static class VectorMath
             if (forward.LengthSquared() < 1e-12f) return Quaternion.Identity;
             var back = -Vector3.Normalize(forward);
             var side = Vector3.Cross(up, back);
-            if (side.LengthSquared() < 1e-12f) side = Vector3.Cross(MathF.Abs(back.Y) < .9f ? Vector3.UnitY : Vector3.UnitX, back);
+            if (side.LengthSquared() < 1e-12f)
+                side = Vector3.Cross(MathF.Abs(back.Y) < .9f ? Vector3.UnitY : Vector3.UnitX, back);
             side = Vector3.Normalize(side);
             var top = Vector3.Cross(back, side);
             var m = new Matrix4x4(side.X, side.Y, side.Z, 0, top.X, top.Y, top.Z, 0, back.X, back.Y, back.Z, 0, 0, 0, 0, 1);

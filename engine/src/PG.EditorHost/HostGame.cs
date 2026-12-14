@@ -221,7 +221,8 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
 
     private void UseSettings(JsonElement message)
     {
-        if (message.TryGetProperty("settings", out var given) && given.ValueKind == JsonValueKind.Object) settings = given.Clone();
+        if (message.TryGetProperty("settings", out var given) && given.ValueKind == JsonValueKind.Object)
+            settings = given.Clone();
         if (message.TryGetProperty("settings", out var all) && all.ValueKind == JsonValueKind.Object && all.TryGetProperty("Quality", out var values))
             drawing.Use(Quality.Read(new ComponentReader(values)));
         if (settings.ValueKind == JsonValueKind.Object) InputDefaults.Now = InputDefaults.Read(ProjectSettings("Input"));      // мёртвая зона, порог нажатия, время жестов

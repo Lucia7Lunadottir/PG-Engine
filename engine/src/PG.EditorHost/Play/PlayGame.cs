@@ -122,7 +122,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         renderer = preview ? null : new PlayRenderer(world, fields);
         animators = new SceneAnimators(world, SceneView, Assets, preview ? null : code, fields);
         animators.Failed += (name, e) => Messages.Send(new { type = "error", text = $"{name}: {e.Message}\n{UserLines(e)}" });
-        if (!preview) animators.Problem += (key, file) => Messages.Send(new { type = "error", key, text = file });
+        if (!preview)
+            animators.Problem += (key, file) => Messages.Send(new { type = "error", key, text = file });
         animators.Load();
         instances?.Clear();
         instances = new PlayInstances(world, Batches, Assets, name => Messages.Send(new { type = "error", key = "play.no_model", text = name }));
@@ -143,7 +144,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         timelines = preview ? null : new Timeline.PlayTimelines(world, SceneView, Assets, players);
         editTimeline = preview ? new Timeline.EditTimeline(world, players, Touch, PutBack) : null;
         cameras = new PlayCameras(world, SceneView, Camera) { Solo = solo };
-        if (!cameras.Any && !preview && !Characters.Any(world)) Messages.Send(new { type = "error", key = "play.no_camera" });
+        if (!cameras.Any && !preview && !Characters.Any(world))
+            Messages.Send(new { type = "error", key = "play.no_camera" });
         clock.Restart();
     }
 
@@ -253,7 +255,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         if (editor?.Prepare(Camera, request, sceneView) == true) Messages.Send(new { type = "again" });
         if (preview) previewSounds?.Step(wall);
         if (!sceneView) cameras?.Look(camera);
-        if (runs) tracks?.Step(Matrix.Invert(Camera.ViewMatrix).TranslationVector.ToNumerics(), delta, SceneView.Records.First("Terrain")?.Float("TracksFade", 0) ?? 0);
+        if (runs)
+            tracks?.Step(Matrix.Invert(Camera.ViewMatrix).TranslationVector.ToNumerics(), delta, SceneView.Records.First("Terrain")?.Float("TracksFade", 0) ?? 0);
         start = Profiler.Start();
         if (!splashing) sound?.Step(Camera.ViewMatrix, cameras?.Listener(), Math.Max(delta, 0), runs);       // у заставки свои колонки
         Profiler.End("sound", start);

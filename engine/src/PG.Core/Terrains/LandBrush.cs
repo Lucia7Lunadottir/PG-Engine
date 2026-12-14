@@ -33,7 +33,8 @@ public static class LandBrush
             int x = i % side, z = i / side;
             float sum = 0;
             for (int dz = -1; dz <= 1; dz++)
-                for (int dx = -1; dx <= 1; dx++) sum += old[Math.Clamp(z + dz, 0, side - 1) * side + Math.Clamp(x + dx, 0, side - 1)];
+                for (int dx = -1; dx <= 1; dx++)
+                    sum += old[Math.Clamp(z + dz, 0, side - 1) * side + Math.Clamp(x + dx, 0, side - 1)];
             heights[i] += (sum / 9 - heights[i]) * Math.Clamp(force * strength, 0, 1);
         });
     }

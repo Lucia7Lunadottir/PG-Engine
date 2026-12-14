@@ -27,7 +27,8 @@ public sealed class ShaderSources
             var loader = typeof(EffectCompiler).GetMethod("GetFileShaderLoader", Any)?.Invoke(real, null);
             manager = loader is null ? null : Get(loader, "SourceManager") as ShaderSourceManager;
         }
-        if (manager is null) Console.Error.WriteLine("PG: shader source manager not found, built-in shaders are used");
+        if (manager is null)
+            Console.Error.WriteLine("PG: shader source manager not found, built-in shaders are used");
     }
 
     /// <summary>Подключить все .sdsl, вшитые в PG.Rendering.</summary>
@@ -69,8 +70,10 @@ public sealed class ShaderSources
     {
         for (var type = from.GetType(); type is not null; type = type.BaseType)
         {
-            if (type.GetProperty(name, Any | BindingFlags.DeclaredOnly) is { } property) return property.GetValue(from);
-            if (type.GetField(name, Any | BindingFlags.DeclaredOnly) is { } field) return field.GetValue(from);
+            if (type.GetProperty(name, Any | BindingFlags.DeclaredOnly) is { } property)
+                return property.GetValue(from);
+            if (type.GetField(name, Any | BindingFlags.DeclaredOnly) is { } field)
+                return field.GetValue(from);
         }
         return null;
     }

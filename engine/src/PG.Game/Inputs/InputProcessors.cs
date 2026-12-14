@@ -46,7 +46,8 @@ internal sealed class InputProcessors
         var flip = new Vector2(c.Bool("invertX", false) ? -scale : scale, c.Bool("invertY", false) ? -scale : scale);
         if (flip != Vector2.One) steps.Add(v => v * new Vector4(flip, 1, 1));
         float low = c.Float("clampMin", float.NegativeInfinity), high = c.Float("clampMax", float.PositiveInfinity);
-        if (low > float.NegativeInfinity || high < float.PositiveInfinity) steps.Add(v => new Vector4(Vector2.Clamp(XY(v), new Vector2(low), new Vector2(high)), v.Z, v.W));
+        if (low > float.NegativeInfinity || high < float.PositiveInfinity)
+            steps.Add(v => new Vector4(Vector2.Clamp(XY(v), new Vector2(low), new Vector2(high)), v.Z, v.W));
         if (c.Bool("normalize", false)) steps.Add(Unit2);
     }
 

@@ -17,7 +17,8 @@ public sealed class PlaySpawner(Func<string?> folder, Messages messages)
         if (prefabs.ValueKind != JsonValueKind.Object) return;
         copies.Clear();         // префаб могли изменить
         lock (known)
-            foreach (var p in prefabs.EnumerateObject()) known[p.Name] = p.Value.ValueKind == JsonValueKind.Object ? p.Value.Clone() : null;
+            foreach (var p in prefabs.EnumerateObject())
+                known[p.Name] = p.Value.ValueKind == JsonValueKind.Object ? p.Value.Clone() : null;
     }
 
     /// <summary>Копия для этого заказа; в прошлый раз сделанная берётся готовой. null — префаба нет.</summary>
@@ -26,7 +27,8 @@ public sealed class PlaySpawner(Func<string?> folder, Messages messages)
         if (copies.TryGetValue(order.Id, out var ready)) return ready;
         if (Find(order.Prefab) is not { } prefab || PrefabCopy.Make(prefab, order.Id, order.Position) is not { } made)
         {
-            if (told.Add(order.Prefab)) messages.Send(new { type = "error", key = "prefab.bad", text = order.Prefab });
+            if (told.Add(order.Prefab))
+                messages.Send(new { type = "error", key = "prefab.bad", text = order.Prefab });
             return null;
         }
         var copy = new SpawnCopy(JsonSerializer.SerializeToElement(made), order.Id);

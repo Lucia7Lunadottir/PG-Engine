@@ -66,7 +66,8 @@ public sealed class InputActions
             {
                 var c = new ComponentReader(json);
                 var name = c.Text("name", "");
-                if (name.Length == 0 || !json.TryGetProperty("bindings", out var bindings) || bindings.ValueKind != JsonValueKind.Array) continue;
+                if (name.Length == 0 || !json.TryGetProperty("bindings", out var bindings) || bindings.ValueKind != JsonValueKind.Array)
+                    continue;
                 var read = bindings.EnumerateArray().Select(b => InputBinding.Read(b, path => Rebinds.Find(name, path))).OfType<InputBinding>().ToList();
                 var action = loaded[name] = new InputAction(c.Text("map", "Game"), InputGesture.Read(c, json), read, InputProcessors.Read(json), c.Bool("initial", false));
                 if (actions.TryGetValue(name, out var old)) action.Continue(old);
@@ -98,6 +99,7 @@ public sealed class InputActions
     {
         while (orders.TryDequeue(out var order)) order(this);
         bool listening = Rebinds.Listen();      // выбирают кнопку — игра на неё не отвечает
-        foreach (var action in actions.Values) action.Update(Now, !listening && maps.Contains(action.Map), delta);
+        foreach (var action in actions.Values)
+            action.Update(Now, !listening && maps.Contains(action.Map), delta);
     }
 }

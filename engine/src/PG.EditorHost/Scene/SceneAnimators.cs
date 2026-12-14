@@ -116,12 +116,14 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
                 if (layer > 0 && controller.Player.Weights[layer] < .5f) continue;
                 controller.Player.Samples(layer, playing);
                 foreach (var one in playing)
-                    if (one.Weight >= .5f && assets.Clip(one.Clip) is { Fields.Count: > 0 } moving) fields.Apply(actor.Id, moving, one.Part);
+                    if (one.Weight >= .5f && assets.Clip(one.Clip) is { Fields.Count: > 0 } moving)
+                        fields.Apply(actor.Id, moving, one.Part);
             }
             return;
         }
         var range = actor.Ranges[(int)actor.Activity];
-        if (actor.Clips[(int)actor.Activity] is { Fields.Count: > 0 } clip) fields.Apply(actor.Id, clip, (actor.Player.Frame - range.First) / Math.Max(1, range.Frames - 1));
+        if (actor.Clips[(int)actor.Activity] is { Fields.Count: > 0 } clip)
+            fields.Apply(actor.Id, clip, (actor.Player.Frame - range.First) / Math.Max(1, range.Frames - 1));
         if (actor.Clips[(int)actor.Activity] is { Children.Count: > 0 } carried)         // меч в руке, крыло, фонарь: дети в клипе
             ClipMotion.Children(carried, actor.Id, actor.Player.Frame - range.First, fields.Child, world.Find);
     }
@@ -131,7 +133,8 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     {
         if (takeovers.ContainsKey(actor.Id)) return;         // двигает Timeline
         Choose(actor, actor.Entity, delta);
-        if (actor.Settings.ClipFor(actor.Activity) is not { } name || assets.Clip(name) is not { } clip) return;
+        if (actor.Settings.ClipFor(actor.Activity) is not { } name || assets.Clip(name) is not { } clip)
+            return;
         bool action = actor.Activity >= Activity.Action1;
         var range = new ClipRange(0, clip.Frames, clip.Length, clip.Loop && !action);
         actor.Player.Play(range, 0, restart: action && actor.Player.Clip != range);
@@ -164,7 +167,8 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     /// </summary>
     public void Layer(string id, string slot, MixLayer? layer)
     {
-        if (!overs.TryGetValue(id, out var mine)) overs[id] = mine = new SortedDictionary<string, MixLayer>(StringComparer.Ordinal);
+        if (!overs.TryGetValue(id, out var mine))
+            overs[id] = mine = new SortedDictionary<string, MixLayer>(StringComparer.Ordinal);
         if (layer is null) mine.Remove(slot);
         else mine[slot] = layer;
         if (mine.Count == 0) overs.Remove(id);
@@ -199,7 +203,8 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         var over = Overs(actor.Id);
         if (takeovers.TryGetValue(actor.Id, out var layer))
         {
-            if (actor.Bones.Length != actor.Pose!.Bank.Bones) actor.Bones = new Matrix4x4[actor.Pose.Bank.Bones];
+            if (actor.Bones.Length != actor.Pose!.Bank.Bones)
+                actor.Bones = new Matrix4x4[actor.Pose.Bank.Bones];
             actor.Pose.Bank.Rig.Mix(over is null ? [layer] : [layer, .. over], actor.Bones, Correction(actor, delta));        // персонажи считаются в нескольких потоках: массив у каждого свой
             actor.Pose.ShowMixed(actor.Bones);
             return;
@@ -223,7 +228,8 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     private Action<BonePose>? Correction(Actor actor, float delta)
     {
         var goals = actor.Entity.GetComponent<Animator>().Parameters.Goals;
-        if (code is null || !goals.Any && !(actor.Entity.HasComponent<FootIK>() || actor.Entity.HasComponent<CharacterRig>()) && !rigging.Moves(actor.Entity)) return null;
+        if (code is null || !goals.Any && !(actor.Entity.HasComponent<FootIK>() || actor.Entity.HasComponent<CharacterRig>()) && !rigging.Moves(actor.Entity))
+            return null;
         frame = delta;
         return actor.Correct ??= pose =>
         {
@@ -239,7 +245,8 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         void Add(ClipRange range, float frame, float weight)
         {
             int i = Array.IndexOf(actor.Ranges, range);
-            if (i >= 0 && weight > 0 && actor.Clips[i] is { } clip) clips.Add((clip, (frame - range.First) / Math.Max(1, range.Frames - 1), weight));
+            if (i >= 0 && weight > 0 && actor.Clips[i] is { } clip)
+                clips.Add((clip, (frame - range.First) / Math.Max(1, range.Frames - 1), weight));
         }
         Add(p.Clip, p.Frame, 1 - p.Fade);
         Add(p.Before, p.FrameBefore, p.Fade);
@@ -294,7 +301,8 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     private static void Listen(Actor actor, Clip? clip)
     {
         actor.Said.Clear();
-        if (clip is not null) ClipEvent.Collect(clip.Events, actor.Player.Passed.From, actor.Player.Passed.To, actor.Player.Clip.Loop, actor.Said);
+        if (clip is not null)
+            ClipEvent.Collect(clip.Events, actor.Player.Passed.From, actor.Player.Passed.To, actor.Player.Clip.Loop, actor.Said);
     }
 
     /// <summary>Клипы сразу готовятся все, чтобы игра не вздрогнула на первом прыжке. Не подошли — сказать об этом.</summary>
@@ -312,7 +320,8 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
             else pose.Bank.Get(clip);
         }
         PrepareFaces(actor);
-        foreach (var activity in Enum.GetValues<Activity>()) actor.Clips[(int)activity] = actor.Settings.ClipFor(activity) is { } file ? assets.Clip(file) : null;
+        foreach (var activity in Enum.GetValues<Activity>())
+            actor.Clips[(int)activity] = actor.Settings.ClipFor(activity) is { } file ? assets.Clip(file) : null;
         foreach (var activity in Enum.GetValues<Activity>())
             actor.Ranges[(int)activity] = actor.Settings.ClipFor(activity) is { } name && assets.Clip(name) is { } clip
                 ? pose.Bank.Get(clip) with { Loop = clip.Loop && activity < Activity.Action1 }
@@ -326,7 +335,8 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
         {
             var list = actor.Faces[(int)activity];
             list.Clear();
-            if (actor.Settings.ClipFor(activity) is not { } name || assets.Clip(name) is not { } clip) continue;
+            if (actor.Settings.ClipFor(activity) is not { } name || assets.Clip(name) is not { } clip)
+                continue;
             for (int n = 0; n < names.Count; n++)
                 if (clip.Shapes.TryGetValue(names[n], out var frames)) list.Add((n, frames));
             actor.HasFaces |= list.Count > 0;

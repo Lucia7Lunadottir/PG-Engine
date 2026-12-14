@@ -61,7 +61,8 @@ namespace PG.Generators
             foreach (var found in structs.Concat(systems)) text.Append(found.Source).Append('\n');
             output.AddSource("GameCode.g.cs", text.ToString());
             var parts = string.Concat(structs.Select(s => s.Part));
-            if (parts.Length > 0) output.AddSource("GameParts.g.cs", "// Написано движком. Не править.\n#nullable enable\n" + parts);
+            if (parts.Length > 0)
+                output.AddSource("GameParts.g.cs", "// Написано движком. Не править.\n#nullable enable\n" + parts);
         }
     }
 }

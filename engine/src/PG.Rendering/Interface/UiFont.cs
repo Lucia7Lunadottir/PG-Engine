@@ -54,7 +54,8 @@ public sealed unsafe class UiFont(GraphicsDevice device)
         try
         {
             if (files(name, bold) is { Length: > 0 } bytes) made = CreateFont(bytes, 0);
-            else if (name.Contains("serif", StringComparison.OrdinalIgnoreCase) && !name.Contains("sans", StringComparison.OrdinalIgnoreCase)) made = Load(bold ? "NotoSerif-Bold.ttf" : "NotoSerif-Regular.ttf");
+            else if (name.Contains("serif", StringComparison.OrdinalIgnoreCase) && !name.Contains("sans", StringComparison.OrdinalIgnoreCase))
+                made = Load(bold ? "NotoSerif-Bold.ttf" : "NotoSerif-Regular.ttf");
         }
         catch (Exception e) when (e is IOException or IndexOutOfRangeException or ArgumentException or UnauthorizedAccessException)
         {
@@ -92,7 +93,8 @@ public sealed unsafe class UiFont(GraphicsDevice device)
         int x0, y0, x1, y1;
         stbtt_GetCodepointBitmapBox(font, letter, scale, scale, &x0, &y0, &x1, &y1);
         int w = x1 - x0, h = y1 - y0;
-        if (w <= 0 || h <= 0 || w > Side / 2 || h > Side / 2) return glyphs[(letter, size, bold, face)] = default;
+        if (w <= 0 || h <= 0 || w > Side / 2 || h > Side / 2)
+            return glyphs[(letter, size, bold, face)] = default;
         if (x + w + Space > Side) (x, y, row) = (Space, y + row + Space, 0);
         if (y + h + Space > Side) Clear();
         fixed (byte* to = &pixels[y * Side + x]) stbtt_MakeCodepointBitmap(font, to, w, h, Side, scale, scale, letter);

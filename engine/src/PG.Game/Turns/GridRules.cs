@@ -36,7 +36,8 @@ public static partial class Grid
         var blocked = new HashSet<Cell>();
         if (World.Current is not { } world) return blocked;
         foreach (var e in world.Store.Query<Transform, GridBlocker>().Entities)
-            if (!e.GetComponent<GridBlocker>().SeeThrough) blocked.Add(CellOf(e.GetComponent<Transform>().Position));
+            if (!e.GetComponent<GridBlocker>().SeeThrough)
+                blocked.Add(CellOf(e.GetComponent<Transform>().Position));
         return blocked;
     }
 
@@ -93,7 +94,8 @@ public static partial class Grid
         var seen = new List<Cell>();
         for (int y = Math.Max(0, from.Y - radius); y <= Math.Min(m.Height - 1, from.Y + radius); y++)
             for (int x = Math.Max(0, from.X - radius - 1); x <= Math.Min(m.Width - 1, from.X + radius + 1); x++)
-                if (new Cell(x, y) is var c && Distance(from, c) <= radius && CanSee(from, c, blocked)) seen.Add(c);
+                if (new Cell(x, y) is var c && Distance(from, c) <= radius && CanSee(from, c, blocked))
+                    seen.Add(c);
         return [.. seen];
     }
 

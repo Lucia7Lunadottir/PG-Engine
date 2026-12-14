@@ -93,7 +93,8 @@ public sealed class ControllerPlayer
         var around = other >= 0 ? Router.Around(all, all.States[other].Group) : [];
         var changed = Router.Around(all, all.States[state].Group).Where(g => !around.Contains(g));
         if (!enter) events.Add(new StateEvent(layer, state, -1, false, time));
-        foreach (int g in enter ? changed.Reverse() : changed) events.Add(new StateEvent(layer, state, g, enter, time));
+        foreach (int g in enter ? changed.Reverse() : changed)
+            events.Add(new StateEvent(layer, state, g, enter, time));
         if (enter) events.Add(new StateEvent(layer, state, -1, true, time));
     }
 
@@ -136,7 +137,8 @@ public sealed class ControllerPlayer
         for (int i = 1; i < state.Motions.Count; i++)
             if (Share(state, i) > Share(state, loudest)) loudest = i;
         var clip = state.Motions[loudest].Clip;
-        if (clip.Length > 0 && EventsOf(clip) is { Count: > 0 } all) ClipEvent.Collect(all, from, to, LoopOf(state), Said);
+        if (clip.Length > 0 && EventsOf(clip) is { Count: > 0 } all)
+            ClipEvent.Collect(all, from, to, LoopOf(state), Said);
     }
 
     private void Start(int index, Layer now, Transition t, int to)
@@ -212,7 +214,8 @@ public sealed class ControllerPlayer
     {
         var all = state.Motions;
         if (all.Count == 1) return 1;
-        if (state.Tree == TreeKind.Line) return BlendTree.Line(all, i, state.Blend >= 0 ? values[state.Blend] : all[0].Threshold);
+        if (state.Tree == TreeKind.Line)
+            return BlendTree.Line(all, i, state.Blend >= 0 ? values[state.Blend] : all[0].Threshold);
         var at = new Vector2(state.Blend >= 0 ? values[state.Blend] : 0, state.BlendY >= 0 ? values[state.BlendY] : 0);
         return BlendTree.Plane(all, i, at, state.Tree == TreeKind.Directional);
     }

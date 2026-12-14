@@ -22,7 +22,8 @@ public sealed record PaintRule(int Layer, float MinHeight, float MaxHeight, floa
     public float Weight(float height, float slope, float x, float z)
     {
         float k = Band(height, MinHeight, MaxHeight, Blend) * Band(slope, MinSlope, MaxSlope, Blend);
-        if (Noise > 0 && k > 0) k = Math.Clamp(k + (Smooth.Noise(x / NoiseScale, z / NoiseScale) - .5f) * 2 * Noise, 0, 1);
+        if (Noise > 0 && k > 0)
+            k = Math.Clamp(k + (Smooth.Noise(x / NoiseScale, z / NoiseScale) - .5f) * 2 * Noise, 0, 1);
         return k * Strength;
     }
 

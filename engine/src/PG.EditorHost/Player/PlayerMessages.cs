@@ -62,7 +62,8 @@ public sealed class PlayerMessages(PlayerSetup setup, PlayerWindow? window) : Me
     {
         var back = Game!.GraphicsDevice.Presenter.BackBuffer;
         var want = Wanted ?? (back.Width, back.Height);
-        if (size != want) (size, frame) = (want, JsonSerializer.SerializeToElement(new { type = "frame", width = want.Item1, height = want.Item2 }));
+        if (size != want)
+            (size, frame) = (want, JsonSerializer.SerializeToElement(new { type = "frame", width = want.Item1, height = want.Item2 }));
         return frame;
     }
 

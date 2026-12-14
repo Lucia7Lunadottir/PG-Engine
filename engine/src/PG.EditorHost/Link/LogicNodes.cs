@@ -26,7 +26,8 @@ public static class LogicNodes
         foreach (var type in game.GetTypes())
             foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
                 if (method.GetCustomAttribute<LogicNodeAttribute>() is { } mark)
-                    if (About(type, method, mark, out var why) is { } about) found[$"{type.Name}.{method.Name}"] = about;
+                    if (About(type, method, mark, out var why) is { } about)
+                        found[$"{type.Name}.{method.Name}"] = about;
                     else problems.Add($"{type.Name}.{method.Name}: {why}");
         return found;
     }

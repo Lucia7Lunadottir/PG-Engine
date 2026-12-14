@@ -126,7 +126,9 @@ public abstract class ParticlePart : IndirectPart, IDisposable
         {
             Draw = new MeshDraw
             {
-                PrimitiveType = PrimitiveType.TriangleList, VertexBuffers = [points, new(skin, SkinVertex.Layout, points.Count)], IndexBuffer = indices,
+                PrimitiveType = PrimitiveType.TriangleList,
+                VertexBuffers = [points, new(skin, SkinVertex.Layout, points.Count)],
+                IndexBuffer = indices,
                 DrawCount = 0,      // сколько рисовать, скажет видеокарта
             },
         };

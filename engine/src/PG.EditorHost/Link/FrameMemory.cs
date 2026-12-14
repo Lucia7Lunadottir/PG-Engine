@@ -30,7 +30,8 @@ public sealed unsafe class FrameMemory(string path) : IDisposable
         long offset = start + slot[lane] * size;
         if (rowPitch == rowBytes) StreamCopy((byte*)source, memory + offset, (long)rowBytes * rows);
         else
-            for (int y = 0; y < rows; y++) StreamCopy((byte*)source + (long)y * rowPitch, memory + offset + (long)y * rowBytes, rowBytes);
+            for (int y = 0; y < rows; y++)
+                StreamCopy((byte*)source + (long)y * rowPitch, memory + offset + (long)y * rowBytes, rowBytes);
         return offset;
     }
 
@@ -42,9 +43,11 @@ public sealed unsafe class FrameMemory(string path) : IDisposable
     {
         long i = 0;
         if (Avx2.IsSupported && (nint)from % 32 == 0)
-            for (; i + 32 <= count; i += 32) Vector256.Store(Avx2.LoadAlignedVector256NonTemporal(from + i), to + i);
+            for (; i + 32 <= count; i += 32)
+                Vector256.Store(Avx2.LoadAlignedVector256NonTemporal(from + i), to + i);
         else if (Sse41.IsSupported && (nint)from % 16 == 0)
-            for (; i + 16 <= count; i += 16) Vector128.Store(Sse41.LoadAlignedVector128NonTemporal(from + i), to + i);
+            for (; i + 16 <= count; i += 16)
+                Vector128.Store(Sse41.LoadAlignedVector128NonTemporal(from + i), to + i);
         Buffer.MemoryCopy(from + i, to + i, count - i, count - i);
     }
 

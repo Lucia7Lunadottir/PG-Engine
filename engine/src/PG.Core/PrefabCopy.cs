@@ -9,9 +9,11 @@ public static class PrefabCopy
     /// <summary>{id: запись}; корень получает rootId и встаёт в position. null, если префаб испорчен.</summary>
     public static JsonObject? Make(JsonElement prefab, string rootId, System.Numerics.Vector3 position)
     {
-        if (prefab.ValueKind != JsonValueKind.Object || !prefab.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Object) return null;
+        if (prefab.ValueKind != JsonValueKind.Object || !prefab.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Object)
+            return null;
         var root = new ComponentReader(prefab).Text("root", "");
-        if (!items.TryGetProperty(root, out var first) || first.ValueKind != JsonValueKind.Object) return null;
+        if (!items.TryGetProperty(root, out var first) || first.ValueKind != JsonValueKind.Object)
+            return null;
         var ids = items.EnumerateObject().Select((p, n) => (p.Name, n)).ToDictionary(p => p.Name, p => p.Name == root ? rootId : $"{rootId}.{p.n}");
         var result = new JsonObject();
         foreach (var item in items.EnumerateObject())

@@ -129,7 +129,8 @@ public sealed unsafe class PlayerWindow
     /// <summary>Значок окна.</summary>
     public void Show(byte[] icon)
     {
-        if (StbImageSharp.ImageResult.FromMemory(icon, StbImageSharp.ColorComponents.RedGreenBlueAlpha) is not { } image) return;
+        if (StbImageSharp.ImageResult.FromMemory(icon, StbImageSharp.ColorComponents.RedGreenBlueAlpha) is not { } image)
+            return;
         fixed (byte* pixels = image.Data)
         {
             var surface = Window.SDL.CreateRGBSurfaceFrom(pixels, image.Width, image.Height, 32, image.Width * 4, 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000);
@@ -145,7 +146,8 @@ public sealed unsafe class PlayerWindow
         if (!changed && states.Count == 0) return null;
         var all = new Dictionary<string, object> { ["type"] = "input", ["pressed"] = states.TryDequeue(out var state) ? state : held.ToArray(), ["dx"] = dx, ["dy"] = dy, ["wheel"] = wheel, ["text"] = text.ToString(), ["typed"] = typed.ToArray() };
         var size = window.ClientSize;
-        if (!caught && size.Width > 0 && size.Height > 0) (all["x"], all["y"]) = (mouse.X / size.Width, mouse.Y / size.Height);
+        if (!caught && size.Width > 0 && size.Height > 0)
+            (all["x"], all["y"]) = (mouse.X / size.Width, mouse.Y / size.Height);
         (all["touch"], all["tx"], all["ty"], all["tdx"], all["tdy"]) = (touch ? 1 : 0, finger.X, finger.Y, swipe.X * 2, swipe.Y * 2);
         (dx, dy, wheel, changed, swipe) = (0, 0, 0, states.Count > 0, (0, 0));
         text.Clear();

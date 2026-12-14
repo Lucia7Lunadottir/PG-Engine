@@ -88,7 +88,10 @@ public sealed record Controller(IReadOnlyList<Parameter> Parameters, IReadOnlyLi
             .OrderBy(m => m.Threshold).ToList();
         return new ControllerState(c.Text("name", ""), motions, motions.Count > 1 ? Find(c.Text("blend", "")) : -1, c.Float("speed", 1), Find(c.Text("speedParameter", "")))
         {
-            Scripts = ReadScripts(json), Group = group, Tree = Choice(c.Text("tree", ""), TreeKind.Line), BlendY = Find(c.Text("blendY", "")),
+            Scripts = ReadScripts(json),
+            Group = group,
+            Tree = Choice(c.Text("tree", ""), TreeKind.Line),
+            BlendY = Find(c.Text("blendY", "")),
         };
     }
 

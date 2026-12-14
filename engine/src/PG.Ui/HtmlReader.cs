@@ -49,7 +49,8 @@ public sealed class HtmlReader(string html, Func<string, string?> file)
             else Open(open);
         }
         for (int i = 1; i < open.Count; i++) open[i].Source = open[i].Source with { Close = html.Length, End = html.Length };      // забыли закрыть
-        if (root.Source.Close < 0) root.Source = new UiSource(0, Math.Max(0, root.Source.Open), html.Length, html.Length);
+        if (root.Source.Close < 0)
+            root.Source = new UiSource(0, Math.Max(0, root.Source.Open), html.Length, html.Length);
         UiPseudo.Add(root, sheet.Rules);
         return new UiPage(root, sheet.Rules) { Fonts = sheet.Fonts, Animations = sheet.Animations };
     }
@@ -96,8 +97,10 @@ public sealed class HtmlReader(string html, Func<string, string?> file)
     {
         if (tag is "body" or "html")
         {
-            if (open[0].Source.Close < 0) open[0].Source = new UiSource(0, Math.Max(0, open[0].Source.Open), start, html.Length);
-            for (int i = 1; i < open.Count; i++) open[i].Source = open[i].Source with { Close = start, End = start };
+            if (open[0].Source.Close < 0)
+                open[0].Source = new UiSource(0, Math.Max(0, open[0].Source.Open), start, html.Length);
+            for (int i = 1; i < open.Count; i++)
+                open[i].Source = open[i].Source with { Close = start, End = start };
             open.RemoveRange(1, open.Count - 1);
             return;
         }
@@ -141,13 +144,15 @@ public sealed class HtmlReader(string html, Func<string, string?> file)
             case "meta":
                 return;
             case "link":
-                if (element.Get("href") is { Length: > 0 } href && file(href) is { } css) CssReader.Read(css, sheet);
+                if (element.Get("href") is { Length: > 0 } href && file(href) is { } css)
+                    CssReader.Read(css, sheet);
                 return;
             case "br":
                 open[^1].Text += open[^1].Children.Count == 0 ? "\n" : "";
                 return;
         }
-        if (tag == "input") element.SetClass("pg-" + (element.Get("type") is { Length: > 0 } kind ? kind : "text"), true);
+        if (tag == "input")
+            element.SetClass("pg-" + (element.Get("type") is { Length: > 0 } kind ? kind : "text"), true);
         var parent = open[^1];
         if (tag == "option")            // варианты списка — не элементы, а его данные
         {
@@ -232,7 +237,8 @@ public sealed class HtmlReader(string html, Func<string, string?> file)
     {
         if (name == "id") to.Id = value;
         else if (name == "class")
-            foreach (var one in value.Split(' ', StringSplitOptions.RemoveEmptyEntries)) to.SetClass(one, true);
+            foreach (var one in value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                to.SetClass(one, true);
         else if (name == "style")
             foreach (var (property, text) in CssReader.Declarations(value)) to.Own[property] = text;
         else to.Set(name, value);

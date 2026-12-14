@@ -77,7 +77,8 @@ public struct FlyController : IHeroPart
         }
         var glide = input.Button(input.Has("Glide") ? "Glide" : "Jump");      // нет своего действия — та же кнопка, что прыжок, как в WWT
         if (!IsGliding && glide.Pressed) Enter(ref movement, ref gravity);
-        else if (IsGliding && glide.Released) Exit(ref movement, ref gravity, ref controller, body, t, keep: true);
+        else if (IsGliding && glide.Released)
+            Exit(ref movement, ref gravity, ref controller, body, t, keep: true);
         if (!IsGliding) return;
         var move = input.Vector("Move");
         Steering += (Math.Min(1, move.Length()) - Steering) * Math.Min(1, delta / .2f);        Steer(move.X, cameraYaw, body, ref t, delta);

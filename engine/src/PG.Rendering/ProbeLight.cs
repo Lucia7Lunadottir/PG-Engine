@@ -109,7 +109,8 @@ public sealed class ProbeLight(GraphicsDevice device)
         {
             // слои сдвинулись, но решётка та же — строки годятся: у каждой своя клетка, чужую шейдер не возьмёт. Выбрасывали — и в
             // полёте свет не доходил никогда, а считался без конца (12.12)
-            if (job.Layer >= layers.Length || job.Layer >= job.Plan.Length || !job.Plan[job.Layer].SameLattice(layers[job.Layer])) continue;
+            if (job.Layer >= layers.Length || job.Layer >= job.Plan.Length || !job.Plan[job.Layer].SameLattice(layers[job.Layer]))
+                continue;
             var into = Buffer;          // ещё нет — заводим сейчас: иначе первый свет пропал бы
             into.SetData(commands, (ReadOnlySpan<Vector4>)job.Rows, RowOf(job.Layer) * System.Runtime.CompilerServices.Unsafe.SizeOf<Vector4>());
             commands.ResourceBarrierTransition(into, BarrierLayout.ShaderResource);

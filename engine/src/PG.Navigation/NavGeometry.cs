@@ -31,7 +31,8 @@ public sealed class NavGeometry
     public void AddBox(Vector3 size, Func<Vector3, Vector3> place)
     {
         var corners = new Vector3[8];
-        for (int i = 0; i < 8; i++) corners[i] = new Vector3((i & 4) == 0 ? -.5f : .5f, (i & 2) == 0 ? -.5f : .5f, (i & 1) == 0 ? -.5f : .5f) * size;
+        for (int i = 0; i < 8; i++)
+            corners[i] = new Vector3((i & 4) == 0 ? -.5f : .5f, (i & 2) == 0 ? -.5f : .5f, (i & 1) == 0 ? -.5f : .5f) * size;
         Add(corners, BoxFaces, place);
     }
 

@@ -139,7 +139,8 @@ public sealed class ModelContents : VisualElement
         Group("model.materials", inside.GetProperty("materials").EnumerateArray().Select(m => (m[0].GetString()!, Path.GetFileName(m[1].GetString()!), m[1].GetString()!)));
         Group("model.clips", inside.GetProperty("clips").EnumerateArray().Select(c => (c.GetString()!, "", "")));
         Group("model.shapes", inside.GetProperty("shapes").EnumerateArray().Select(s => (s.GetString()!, "", "")));
-        if (inside.GetProperty("bones").GetInt32() is > 0 and var bones) Add(new Label($"{EditorWords.Of("model.bones")}: {bones}"));
+        if (inside.GetProperty("bones").GetInt32() is > 0 and var bones)
+            Add(new Label($"{EditorWords.Of("model.bones")}: {bones}"));
     }
 
     private void Group(string key, IEnumerable<(string Name, string About, string File)> items)
@@ -155,7 +156,8 @@ public sealed class ModelContents : VisualElement
             var title = new Label(name);
             title.style.flexGrow = 1;
             row.Add(title);
-            if (file.Length > 0) row.Add(new Button(() => ExtensionHost.Current.Bridge.Call("open_asset", new() { ["path"] = file })) { text = about });
+            if (file.Length > 0)
+                row.Add(new Button(() => ExtensionHost.Current.Bridge.Call("open_asset", new() { ["path"] = file })) { text = about });
             else if (about.Length > 0) row.Add(new Label(about));
             group.Add(row);
         }

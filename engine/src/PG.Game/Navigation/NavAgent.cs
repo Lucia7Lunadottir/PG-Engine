@@ -98,7 +98,8 @@ public static class NavComponents
             var agent = entity.HasComponent<NavAgent>() ? entity.GetComponent<NavAgent>() : default;        // поправили скорость — путь не сбивается
             agent.Read(values);
             entity.AddComponent(agent);
-            if (!entity.HasComponent<CharacterBody>()) entity.AddComponent(new CharacterBody { Feet = -.5f, Height = 1, Radius = .25f });
+            if (!entity.HasComponent<CharacterBody>())
+                entity.AddComponent(new CharacterBody { Feet = -.5f, Height = 1, Radius = .25f });
         }, entity => entity.RemoveComponent<NavAgent>()));
         code.AddComponent(nameof(NavObstacle), NavObstacle.Read);
         code.AddCall(nameof(NavAgent), "ResetPath", "", (entity, _) =>

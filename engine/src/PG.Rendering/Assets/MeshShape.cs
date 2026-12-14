@@ -168,7 +168,10 @@ public sealed class MeshShape
             else (sum, four[0].Weight) = (1, 1);
             result[i] = new SkinVertex
             {
-                Bone0 = Bone(four[0].Joint), Bone1 = Bone(four[1].Joint), Bone2 = Bone(four[2].Joint), Bone3 = Bone(four[3].Joint),
+                Bone0 = Bone(four[0].Joint),
+                Bone1 = Bone(four[1].Joint),
+                Bone2 = Bone(four[2].Joint),
+                Bone3 = Bone(four[3].Joint),
                 Weights = new Vector4(four[0].Weight, four[1].Weight, four[2].Weight, four[3].Weight) / sum,
             };
         }

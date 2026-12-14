@@ -95,7 +95,8 @@ public sealed class UiRenderer(GraphicsDevice device, EffectSystem effects, Func
         float radius = Math.Min(d.Radius * scale, Math.Min(w, h) / 2), soft = d.Soft * scale;
         var shape = new Shape(new Vector2(x + w / 2, y + h / 2), new Vector2(w, h) / 2, new Vector4(radius, d.Border * scale, found is null ? 0 : 1, soft), To(d.BorderColor), Cut(d.Clip));
         var color = To(d.Color);
-        if (soft > 0) Cell(null, shape, x - soft, y - soft, x + w + soft, y + h + soft, default, color, color, color, color);
+        if (soft > 0)
+            Cell(null, shape, x - soft, y - soft, x + w + soft, y + h + soft, default, color, color, color, color);
         else if (d.Gradient is { } g) Gradient(shape, g, d.Opacity, x, y, w, h);
         else if (found is not null && d.Slice > 0) Sliced(found, shape, d.Slice, x, y, w, h, color);
         else Cell(found, shape, x, y, x + w, y + h, To(d.Part), color, color, color, color);
@@ -140,7 +141,8 @@ public sealed class UiRenderer(GraphicsDevice device, EffectSystem effects, Func
         if (split && plain)         // ровный переход: полоска от цвета до цвета
         {
             bool back = g.Part(new System.Numerics.Vector2(0), new System.Numerics.Vector2(1)) > .5f;
-            foreach (float at in g.Stops.Select(s => back ? 1 - s.At : s.At).Where(a => a is > 0 and < 1).Order().Take(Mesh - 1)) to[++n] = at;
+            foreach (float at in g.Stops.Select(s => back ? 1 - s.At : s.At).Where(a => a is > 0 and < 1).Order().Take(Mesh - 1))
+                to[++n] = at;
         }
         else if (split)
             for (; n < Mesh - 1; n++) to[n + 1] = (n + 1f) / Mesh;
@@ -171,7 +173,8 @@ public sealed class UiRenderer(GraphicsDevice device, EffectSystem effects, Func
     /// <summary>Курсив: буква наклоняется вокруг строки.</summary>
     private void Lean(int first, float line)
     {
-        for (int i = first; i < count; i++) vertices[i].Place.X += (line - (1 - vertices[i].Place.Y) / 2 * screen.Y) * .2f / screen.X * 2;
+        for (int i = first; i < count; i++)
+            vertices[i].Place.X += (line - (1 - vertices[i].Place.Y) / 2 * screen.Y) * .2f / screen.X * 2;
     }
 
     /// <summary>Картинка не важна: рисуется вместе с предыдущими.</summary>
@@ -181,7 +184,8 @@ public sealed class UiRenderer(GraphicsDevice device, EffectSystem effects, Func
     {
         if (count + 6 > vertices.Length) Array.Resize(ref vertices, vertices.Length * 2);
         // у цветного прямоугольника картинки нет: ему подойдёт та, что уже выбрана
-        if (runs.Count == 0 || (image is not null && runs[^1].Picture is { } now && now != image)) runs.Add(new Run(image, count, 0));
+        if (runs.Count == 0 || (image is not null && runs[^1].Picture is { } now && now != image))
+            runs.Add(new Run(image, count, 0));
         else if (image is not null && runs[^1].Picture is null) runs[^1] = runs[^1] with { Picture = image };
         vertices[count] = Corner(shape, x0, y0, uv.X, uv.Y, a);
         vertices[count + 1] = Corner(shape, x1, y0, uv.Z, uv.Y, b);
@@ -195,8 +199,13 @@ public sealed class UiRenderer(GraphicsDevice device, EffectSystem effects, Func
 
     private Vertex Corner(in Shape s, float x, float y, float u, float v, in Vector4 color) => new()
     {
-        Place = new Vector4(x / screen.X * 2 - 1, 1 - y / screen.Y * 2, 0, 1), Uv = new Vector2(u, v), Color = color,
-        Form = new Vector4(x - s.Middle.X, y - s.Middle.Y, s.Half.X, s.Half.Y), Kind = s.Kind, Edge = s.Edge, Cut = s.Cut,
+        Place = new Vector4(x / screen.X * 2 - 1, 1 - y / screen.Y * 2, 0, 1),
+        Uv = new Vector2(u, v),
+        Color = color,
+        Form = new Vector4(x - s.Middle.X, y - s.Middle.Y, s.Half.X, s.Half.Y),
+        Kind = s.Kind,
+        Edge = s.Edge,
+        Cut = s.Cut,
     };
 
     /// <summary>Всё собрано: нарисовать.</summary>

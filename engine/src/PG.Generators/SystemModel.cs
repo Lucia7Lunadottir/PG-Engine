@@ -91,7 +91,8 @@ namespace PG.Generators
                     problems.Add(Diagnostic.Create(Problems.NoRef, p.Locations[0], p.Type.Name));
                     return null;
                 }
-                else if (isInput) arguments.Add($"in global::PG.InputValue<{p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}>.Current");
+                else if (isInput)
+                    arguments.Add($"in global::PG.InputValue<{p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}>.Current");
                 else
                 {
                     var full_ = p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);

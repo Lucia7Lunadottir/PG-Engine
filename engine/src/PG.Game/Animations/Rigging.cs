@@ -64,7 +64,8 @@ public sealed class Rigging(World world)
         Hold(owner, pose, place);              // и снова: рука, которая держит, могла дотянуться куда-то сама
         owner.Shapes.Clear();
         foreach (var part in owner.Parts)
-            if (!part.IsNull && part.HasComponent<SpringCollider>()) owner.Shapes.Add(RigComponents.ShapeOf(part.GetComponent<SpringCollider>(), pose, place, world.PlaceOf(part)));
+            if (!part.IsNull && part.HasComponent<SpringCollider>())
+                owner.Shapes.Add(RigComponents.ShapeOf(part.GetComponent<SpringCollider>(), pose, place, world.PlaceOf(part)));
         foreach (var part in owner.Parts)
             if (!part.IsNull && part.HasComponent<SpringBone>()) Swing(owner, part, pose, place, delta);
     }
@@ -75,7 +76,8 @@ public sealed class Rigging(World world)
         {
             var hint = two.Hint.Entity is { IsNull: false } elbow ? Vector3.Transform(world.PlaceOf(elbow).Translation, back) : (Vector3?)null;
             pose.Reach(two.Bone, Vector3.Transform(world.PlaceOf(target).Translation, back), two.Weight, hint);
-            if (two.Rotate && Matrix4x4.Decompose(world.PlaceOf(target) * back, out _, out var turn, out _)) pose.Face(two.Bone, turn, two.Weight);
+            if (two.Rotate && Matrix4x4.Decompose(world.PlaceOf(target) * back, out _, out var turn, out _))
+                pose.Face(two.Bone, turn, two.Weight);
         }
         if (part.HasComponent<ChainIK>() && part.GetComponent<ChainIK>() is var chain && chain.Target.Entity is { IsNull: false } far)
             pose.ReachChain(chain.Root, chain.Tip, Vector3.Transform(world.PlaceOf(far).Translation, back), chain.Weight);
@@ -105,13 +107,15 @@ public sealed class Rigging(World world)
     private static void Aim(in AimIK aim, BonePose pose, Vector3 point)
     {
         var bones = aim.Bones.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        foreach (var bone in bones) pose.Look(bone, point, -Vector3.UnitZ, aim.Weight / bones.Length, aim.Limit * MathF.PI / 180);
+        foreach (var bone in bones)
+            pose.Look(bone, point, -Vector3.UnitZ, aim.Weight / bones.Length, aim.Limit * MathF.PI / 180);
     }
 
     private void Swing(Owner owner, Entity part, BonePose pose, in Matrix4x4 place, float delta)
     {
         ref readonly var c = ref part.GetComponent<SpringBone>();
-        if (!owner.Springs.TryGetValue(part.Id, out var now) || now.Settings != c.Settings) owner.Springs[part.Id] = now = (c.Settings, new SpringChain(c.Settings));
+        if (!owner.Springs.TryGetValue(part.Id, out var now) || now.Settings != c.Settings)
+            owner.Springs[part.Id] = now = (c.Settings, new SpringChain(c.Settings));
         now.Chain.Step(pose, place, delta, owner.Shapes, c.EndObject.Entity is { IsNull: false } hook ? world.PlaceOf(hook).Translation : null);
     }
 }

@@ -90,7 +90,8 @@ public readonly struct ObjectLink
     /// </summary>
     public void Send(string face, string method, object? value = null)
     {
-        if (Entity is not { IsNull: false } e || World.Current is not { } world || world.Interfaces.GetValueOrDefault(face) is not { } list) return;
+        if (Entity is not { IsNull: false } e || World.Current is not { } world || world.Interfaces.GetValueOrDefault(face) is not { } list)
+            return;
         var argument = new EventArgument(value switch
         {
             null => default,
@@ -111,7 +112,8 @@ public readonly struct ObjectLink
     public void CallLater(string method, float seconds)
     {
         if (!Exists || !waiting.TryAdd((Entity.Id, method), 0)) return;
-        if (StartCoroutine(Later(this, method, seconds)) is null) waiting.TryRemove((Entity.Id, method), out _);
+        if (StartCoroutine(Later(this, method, seconds)) is null)
+            waiting.TryRemove((Entity.Id, method), out _);
     }
 
     private static System.Collections.IEnumerator Later(ObjectLink self, string method, float seconds)

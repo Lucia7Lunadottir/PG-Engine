@@ -143,10 +143,13 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
         foreach (var pass in material.Passes)
         {
             var scatter = look.Scatter.ToLinear();
-            if (look.Style == "Cloth") pass.Parameters.Set(PgClothLightKeys.PgFuzz, new Vector4(scatter.R, scatter.G, scatter.B, Math.Clamp(look.ScatterPower, 0, 1)));
-            if (look.Style == "Skin") pass.Parameters.Set(PgSkinLightKeys.PgScatter, new Vector4(scatter.R, scatter.G, scatter.B, Math.Clamp(look.ScatterPower, 0, 1)));
+            if (look.Style == "Cloth")
+                pass.Parameters.Set(PgClothLightKeys.PgFuzz, new Vector4(scatter.R, scatter.G, scatter.B, Math.Clamp(look.ScatterPower, 0, 1)));
+            if (look.Style == "Skin")
+                pass.Parameters.Set(PgSkinLightKeys.PgScatter, new Vector4(scatter.R, scatter.G, scatter.B, Math.Clamp(look.ScatterPower, 0, 1)));
             CharacterLooks.Fill(pass.Parameters, look);
-            if (look.Blend == "Cutout" || (look.Blend == "Opaque" && look.Opacity >= 1)) pass.Parameters.Set(PgMaterialKindKeys.PgSolid, look.Blend == "Cutout" ? 2f : 1f);
+            if (look.Blend == "Cutout" || (look.Blend == "Opaque" && look.Opacity >= 1))
+                pass.Parameters.Set(PgMaterialKindKeys.PgSolid, look.Blend == "Cutout" ? 2f : 1f);
             StencilProcessor.Mark(pass, look.Stencil, look.StencilBit);
         }
         looks.Add(material, look);
@@ -162,7 +165,8 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
                 // и ключ, добавленный позже, молча пропускает (её вода 11.12: снимок отражения так и не доходил)
                 foreach (var pass in material.Passes) Screened(pass.Parameters, null);
             }
-            foreach (var pass in material.Passes) look.Graph.Fill(pass.Parameters, device.GetSharedWhiteTexture());
+            foreach (var pass in material.Passes)
+                look.Graph.Fill(pass.Parameters, device.GetSharedWhiteTexture());
         }
         return material;
     }
@@ -184,7 +188,8 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
     public static System.Numerics.Vector3 Glow(MaterialLook look)
     {
         if (look.Style == "Unlit") return default;
-        if (look.Graph?.Has("Emission") == true) return new System.Numerics.Vector3(look.GraphGlow.R, look.GraphGlow.G, look.GraphGlow.B) * look.EmissionPower;
+        if (look.Graph?.Has("Emission") == true)
+            return new System.Numerics.Vector3(look.GraphGlow.R, look.GraphGlow.G, look.GraphGlow.B) * look.EmissionPower;
         var color = look.Emission.ToLinear();
         return new System.Numerics.Vector3(color.R, color.G, color.B) * Math.Max(0, look.EmissionPower);
     }
@@ -215,13 +220,15 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
                 Emissive = new MaterialEmissiveMapFeature(new ComputeColor(new Color4(look.OutlineColor, 1f))) { Intensity = new ComputeFloat(1) },
             },
         });
-        foreach (var pass in material.Passes) pass.Parameters.Set(PgOutlineKeys.PgOutlineWidth, new Vector4(look.Outline, 0, 0, 0));
+        foreach (var pass in material.Passes)
+            pass.Parameters.Set(PgOutlineKeys.PgOutlineWidth, new Vector4(look.Outline, 0, 0, 0));
         return material;
     }
 
     private static IComputeColor ColorOf(MaterialLook look)
     {
-        if (look.Graph is { } graph) return graph.Color("Color") ?? new ComputeColor(new Color4(look.Color, 1f));
+        if (look.Graph is { } graph)
+            return graph.Color("Color") ?? new ComputeColor(new Color4(look.Color, 1f));
         IComputeColor color = new ComputeColor(new Color4(look.Color, 1f));
         if (look.Texture is null) return color;
         return new ComputeBinaryColor(new ComputeTextureColor(look.Texture) { Scale = new Vector2(look.Tiling) }, color, BinaryOperator.Multiply);
@@ -238,10 +245,12 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
     private static MaterialAttributes Describe(MaterialLook look)
     {
         var parts = new MaterialAttributes { CullMode = look.TwoSided ? CullMode.None : CullMode.Back };
-        if (look.Style == "Unlit") parts.Emissive = new MaterialEmissiveMapFeature(ColorOf(look)) { Intensity = new ComputeFloat(1), UseAlpha = true };
+        if (look.Style == "Unlit")
+            parts.Emissive = new MaterialEmissiveMapFeature(ColorOf(look)) { Intensity = new ComputeFloat(1), UseAlpha = true };
         else Light(parts, look);
         parts.Displacement = look.Graph?.Offset;
-        if (look.Tessellation > 0) parts.Tessellation = new MaterialTessellationFlatFeature { TriangleSize = Math.Clamp(look.Tessellation, 2, 200) };
+        if (look.Tessellation > 0)
+            parts.Tessellation = new MaterialTessellationFlatFeature { TriangleSize = Math.Clamp(look.Tessellation, 2, 200) };
         Transparency(parts, look);
         return parts;
     }
@@ -260,10 +269,12 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
             parts.DiffuseModel = look.Style == "Skin" ? new OwnLight { Shader = "PgSkinLight" } : new MaterialDiffuseLambertModelFeature();
             parts.SpecularModel = new MaterialSpecularMicrofacetModelFeature { Environment = new MaterialSpecularMicrofacetEnvironmentGGXPolynomial() };      // таблицы Stride у нас нет, без неё отражения чёрные
         }
-        if (graph?.Color("Normal") is { } bump) parts.Surface = new MaterialNormalMapFeature(bump) { ScaleAndBias = true };
+        if (graph?.Color("Normal") is { } bump)
+            parts.Surface = new MaterialNormalMapFeature(bump) { ScaleAndBias = true };
         else if (look.Normal is { } normal)
             parts.Surface = new MaterialNormalMapFeature(Bump(normal, look)) { ScaleAndBias = true };
-        if (graph?.Color("Emission") is { } glow) parts.Emissive = new MaterialEmissiveMapFeature(glow) { Intensity = new ComputeFloat(look.EmissionPower) };
+        if (graph?.Color("Emission") is { } glow)
+            parts.Emissive = new MaterialEmissiveMapFeature(glow) { Intensity = new ComputeFloat(look.EmissionPower) };
         else if (look.EmissionPower > 0f)
             parts.Emissive = new MaterialEmissiveMapFeature(GlowOf(look)) { Intensity = new ComputeFloat(look.EmissionPower) };
     }
@@ -281,8 +292,11 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
     private static void Transparency(MaterialAttributes parts, MaterialLook look)
     {
         var alpha = look.Graph?.Number("Alpha") ?? new ComputeFloat(Math.Clamp(look.Opacity, 0f, 1f));
-        if (look.Blend == "Cutout") parts.Transparency = new MaterialTransparencyCutoffFeature { Alpha = new ComputeFloat(Math.Clamp(look.Cutoff, 0f, 1f)) };
-        else if (look.Blend == "Additive") parts.Transparency = new MaterialTransparencyAdditiveFeature { Alpha = alpha };
-        else if (look.Blend == "Transparent" || look.Opacity < 1f) parts.Transparency = new MaterialTransparencyBlendFeature { Alpha = alpha };
+        if (look.Blend == "Cutout")
+            parts.Transparency = new MaterialTransparencyCutoffFeature { Alpha = new ComputeFloat(Math.Clamp(look.Cutoff, 0f, 1f)) };
+        else if (look.Blend == "Additive")
+            parts.Transparency = new MaterialTransparencyAdditiveFeature { Alpha = alpha };
+        else if (look.Blend == "Transparent" || look.Opacity < 1f)
+            parts.Transparency = new MaterialTransparencyBlendFeature { Alpha = alpha };
     }
 }

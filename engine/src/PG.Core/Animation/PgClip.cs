@@ -86,7 +86,8 @@ public static class PgClip
     private static Vector3? Number(JsonElement v)
     {
         if (v.ValueKind == JsonValueKind.Number) return new Vector3(v.GetSingle());
-        if (v.ValueKind != JsonValueKind.Array || v.GetArrayLength() is not (2 or 3) || v.EnumerateArray().Any(n => n.ValueKind != JsonValueKind.Number)) return null;
+        if (v.ValueKind != JsonValueKind.Array || v.GetArrayLength() is not (2 or 3) || v.EnumerateArray().Any(n => n.ValueKind != JsonValueKind.Number))
+            return null;
         return new Vector3(v[0].GetSingle(), v[1].GetSingle(), v.GetArrayLength() == 3 ? v[2].GetSingle() : 0);
     }
 
@@ -97,9 +98,11 @@ public static class PgClip
         var result = new List<Key>();
         foreach (var key in all.EnumerateArray())
         {
-            if (key.ValueKind != JsonValueKind.Array || key.GetArrayLength() is not (2 or 3) || key[0].ValueKind != JsonValueKind.Number || Number(key[1]) is not { } value) continue;
+            if (key.ValueKind != JsonValueKind.Array || key.GetArrayLength() is not (2 or 3) || key[0].ValueKind != JsonValueKind.Number || Number(key[1]) is not { } value)
+                continue;
             var (mode, way, back) = ("", Vector3.Zero, Vector3.Zero);
-            if (key.GetArrayLength() == 3 && key[2].ValueKind == JsonValueKind.String) mode = key[2].GetString()!;
+            if (key.GetArrayLength() == 3 && key[2].ValueKind == JsonValueKind.String)
+                mode = key[2].GetString()!;
             else if (key.GetArrayLength() == 3 && key[2].ValueKind == JsonValueKind.Object)
             {
                 // "step": true — ступенька, но наклон входа в ключ остаётся (он нужен куску перед ключом)
@@ -111,7 +114,8 @@ public static class PgClip
         }
         result = [.. result.OrderBy(k => k.Time)];
         for (int n = 0; n < result.Count; n++)
-            if (result[n].Mode == "auto") result[n] = result[n] with { In = Auto(result, n), Out = Auto(result, n) };
+            if (result[n].Mode == "auto")
+                result[n] = result[n] with { In = Auto(result, n), Out = Auto(result, n) };
         return result;
     }
 

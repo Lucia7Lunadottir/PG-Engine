@@ -96,7 +96,8 @@ public static class PlayerRun
         }
         finally
         {
-            if (Directory.Exists(ProjectFolders.UserFolder)) Directory.Delete(ProjectFolders.UserFolder, true);
+            if (Directory.Exists(ProjectFolders.UserFolder))
+                Directory.Delete(ProjectFolders.UserFolder, true);
         }
     }
 

@@ -44,7 +44,8 @@ public static class EyeLight
                 if (at.X < 0 || at.Y < 0 || at.Z < 0 || at.X >= v.X || at.Y >= v.Y || at.Z >= v.Z) break;
                 int cell = (int)at.X + v.X * ((int)at.Y + v.Y * (int)at.Z);
                 if (v.Cells[cell] == 0) empty = true;
-                else if (empty) return (new Vector3(v.Cells[cell] & 255, v.Cells[cell] >> 8 & 255, v.Cells[cell] >> 16 & 255) / 255, ColorCells.Unpack(v.Glows[cell]));
+                else if (empty)
+                    return (new Vector3(v.Cells[cell] & 255, v.Cells[cell] >> 8 & 255, v.Cells[cell] >> 16 & 255) / 255, ColorCells.Unpack(v.Glows[cell]));
             }
         return null;
     }

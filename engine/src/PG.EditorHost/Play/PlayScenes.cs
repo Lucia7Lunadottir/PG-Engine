@@ -46,7 +46,8 @@ public sealed class PlayScenes(World world, SceneView view, AssetLibrary assets,
     {
         if (order.Action == SceneAction.Unload) Unload(order.Name);
         else if (order.Mode == LoadSceneMode.Additive && (loaded.ContainsKey(order.Name) || coming.Exists(c => c.Order.Name == order.Name))) Finish(order.Load);     // уже здесь
-        else if (order.Action == SceneAction.LoadAsync) coming.Add(new Coming(order, Task.Run(() => Read(order.Name))));
+        else if (order.Action == SceneAction.LoadAsync)
+            coming.Add(new Coming(order, Task.Run(() => Read(order.Name))));
         else if (Read(order.Name) is { } records) Show(order, records);
         else Fail(order);
     }
@@ -93,7 +94,8 @@ public sealed class PlayScenes(World world, SceneView view, AssetLibrary assets,
         var changed = new HashSet<string>();
         if (order.Mode == LoadSceneMode.Single)
         {
-            foreach (var id in view.Records.All.Keys.Where(id => !world.IsKept(id)).ToList()) Remove(id, changed);
+            foreach (var id in view.Records.All.Keys.Where(id => !world.IsKept(id)).ToList())
+                Remove(id, changed);
             loaded.Clear();
             names.Clear();
             LeftEditorScene = true;

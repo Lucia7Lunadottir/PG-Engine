@@ -31,7 +31,8 @@ public struct Transform : IComponent
 
     public void LookAt(Vector3 target, Vector3 up)
     {
-        if ((target - Position).LengthSquared() > 1e-12f) Rotation = Quaternion.LookRotation(target - Position, up);
+        if ((target - Position).LengthSquared() > 1e-12f)
+            Rotation = Quaternion.LookRotation(target - Position, up);
     }
 
     /// <summary>Повернуть на столько градусов вокруг своих осей.</summary>

@@ -49,13 +49,15 @@ public sealed class DataStore(IReadOnlyDictionary<string, Type> types)
 
     private static void Fill(GameData data, JsonElement json)
     {
-        if (json.ValueKind == JsonValueKind.Object && json.TryGetProperty("values", out var values)) ScriptFields.Fill(data, new ComponentReader(values));
+        if (json.ValueKind == JsonValueKind.Object && json.TryGetProperty("values", out var values))
+            ScriptFields.Fill(data, new ComponentReader(values));
     }
 
     /// <summary>Файл поправили в редакторе: меняется тот же экземпляр, игра видит новое сразу.</summary>
     public void Change(string path, JsonElement json)
     {
-        if (loaded.TryGetValue(path, out var old) && old is not null && types.GetValueOrDefault(new ComponentReader(json).Text("type", "")) == old.GetType()) Fill(old, json);
+        if (loaded.TryGetValue(path, out var old) && old is not null && types.GetValueOrDefault(new ComponentReader(json).Text("type", "")) == old.GetType())
+            Fill(old, json);
         else loaded[path] = Make(path, json);
     }
 }

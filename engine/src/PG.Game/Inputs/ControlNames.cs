@@ -16,7 +16,8 @@ public static class ControlNames
     public static string Of(string path, DeviceKind device)
     {
         var name = path[(path.IndexOf('/') + 1)..];
-        if (!path.StartsWith("Pad/", StringComparison.Ordinal)) return path switch { "Mouse/Left" => "LMB", "Mouse/Right" => "RMB", "Mouse/Middle" => "MMB", _ => name };
+        if (!path.StartsWith("Pad/", StringComparison.Ordinal))
+            return path switch { "Mouse/Left" => "LMB", "Mouse/Right" => "RMB", "Mouse/Middle" => "MMB", _ => name };
         return Pad.TryGetValue(name, out var names) ? names[device switch { DeviceKind.PlayStation => 1, DeviceKind.Nintendo => 2, _ => 0 }] : name;
     }
 }

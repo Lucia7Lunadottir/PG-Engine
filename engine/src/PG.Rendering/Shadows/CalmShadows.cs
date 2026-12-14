@@ -114,8 +114,10 @@ public sealed class CalmShadows(ShadowMapRenderer inner) : IShadowMapRenderer
     {
         if (map.ShaderData is not { } data || map.Light is not LightDirectional) return;
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-        if (data.GetType().GetField("DepthRange", Any)?.GetValue(data) is not Vector2[] range || data.GetType().GetField("TextureCoords", Any)?.GetValue(data) is not Vector4[] coords) return;
-        for (int i = 0; i < Math.Min(range.Length, coords.Length); i++) range[i] = new((coords[i].X + coords[i].Z) / 2, (coords[i].Y + coords[i].W) / 2);
+        if (data.GetType().GetField("DepthRange", Any)?.GetValue(data) is not Vector2[] range || data.GetType().GetField("TextureCoords", Any)?.GetValue(data) is not Vector4[] coords)
+            return;
+        for (int i = 0; i < Math.Min(range.Length, coords.Length); i++)
+            range[i] = new((coords[i].X + coords[i].Z) / 2, (coords[i].Y + coords[i].W) / 2);
     }
 
     /// <summary>Зовёт каждый, кто рисует; сама карта одна на кадр.</summary>

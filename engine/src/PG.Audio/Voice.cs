@@ -130,7 +130,8 @@ internal sealed unsafe class Voice : IDisposable
 
     public void Update(in Ears ears, float delta)
     {
-        if (Fade != FadeTo) Fade = FadeTime <= 0 ? FadeTo : Fade < FadeTo ? Math.Min(FadeTo, Fade + delta / FadeTime) : Math.Max(FadeTo, Fade - delta / FadeTime);
+        if (Fade != FadeTo)
+            Fade = FadeTime <= 0 ? FadeTo : Fade < FadeTo ? Math.Min(FadeTo, Fade + delta / FadeTime) : Math.Max(FadeTo, Fade - delta / FadeTime);
         var way = Position - ears.Position;
         float distance = way.Length(), aside = Spatial ? Aside(distance, Near) : 0, open = 1 - (1 - Open) * aside;
         Loudness = Volume * Fade * (Spatial ? Distance(distance, Near, Far, Rolloff) : 1) * (1 - WallLoss * (1 - open));

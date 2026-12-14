@@ -32,6 +32,7 @@ public sealed class ParticleLamps(ParticleView particles, GlowLamps lamps)
     /// <summary>Чтобы их свет ещё и отражался: для Plasma.</summary>
     public void AddTo(List<BakeLamp> to)
     {
-        foreach (var lamp in all) to.Add(new BakeLamp(lamp.Place, Vector3.Zero, lamp.Color, lamp.Range, -1, -1));
+        foreach (var lamp in all)
+            to.Add(new BakeLamp(lamp.Place, Vector3.Zero, lamp.Color, lamp.Range, -1, -1));
     }
 }

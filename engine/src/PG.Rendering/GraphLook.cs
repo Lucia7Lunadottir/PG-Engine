@@ -44,7 +44,8 @@ public sealed class GraphLook(ShaderGraph graph, Vector4[] values, Texture?[] pi
     public void Register(ShaderSources shaders)
     {
         foreach (var (port, body) in graph.Sources)
-            if (port == ShaderGraph.Offset) shaders.Add(Name(port), $"shader {Name(port)} : PgGraphVertex\n{{\n    override stage float3 PgOffset()\n    {{\n{body}    }}\n}};\n");
+            if (port == ShaderGraph.Offset)
+                shaders.Add(Name(port), $"shader {Name(port)} : PgGraphVertex\n{{\n    override stage float3 PgOffset()\n    {{\n{body}    }}\n}};\n");
             else shaders.Add(Name(port), $"shader {Name(port)} : {(UsesScreen(body) ? "PgScreen" : "PgGraph")}{(body.Contains("PgData", StringComparison.Ordinal) ? ", PgInstance" : "")}{(body.Contains("PgLayers(", StringComparison.Ordinal) ? ", PgTerrainLayers" : "")}\n{{\n    override float4 Compute()\n    {{\n{body}    }}\n}};\n");
     }
 
@@ -66,7 +67,8 @@ public sealed class GraphLook(ShaderGraph graph, Vector4[] values, Texture?[] pi
         var all = new Vector4[ShaderGraph.MostValues];
         values.CopyTo(all, 0);
         to.Set(PgGraphBaseKeys.PgValues, all);
-        for (int i = 0; i < Keys.Length; i++) to.Set(Keys[i], (i < pictures.Length ? pictures[i] : null) ?? white);
+        for (int i = 0; i < Keys.Length; i++)
+            to.Set(Keys[i], (i < pictures.Length ? pictures[i] : null) ?? white);
     }
 
     /// <summary>Свои числа для личного материала.</summary>

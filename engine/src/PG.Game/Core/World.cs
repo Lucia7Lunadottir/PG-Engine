@@ -124,7 +124,8 @@ public sealed partial class World : IDisposable
     internal void CallAll(Entity entity, string method)
     {
         foreach (var call in calls.Values)
-            if (call.Method == method) Call(new EventCall(new ObjectLink(entity), $"{call.Component}.{method}", default));
+            if (call.Method == method)
+                Call(new EventCall(new ObjectLink(entity), $"{call.Component}.{method}", default));
     }
 
     /// <summary>Кто какой интерфейс реализует (GameCode.Interfaces).</summary>
@@ -144,7 +145,8 @@ public sealed partial class World : IDisposable
                 if (n >= MostCalls) throw new InvalidOperationException("events call each other endlessly");
                 one.Listener?.Invoke();
                 if (one.Call is not { } call) continue;
-                if (!calls.TryGetValue(call.Method, out var known)) throw new MissingMethodException(call.Method);
+                if (!calls.TryGetValue(call.Method, out var known))
+                    throw new MissingMethodException(call.Method);
                 if (call.Object.Entity is { IsNull: false } entity) known.Run(entity, call.Argument);
             }
             catch (Exception e)
@@ -327,7 +329,8 @@ public sealed partial class World : IDisposable
     /// <summary>Вернуть объекту всё, как в сцене: редактор что-то показывал на нём (Timeline, клип).</summary>
     public void Reset(string id)
     {
-        if (!shown.TryGetValue(id, out var record) || !entities.TryGetValue(id, out var entity) || entity.IsNull) return;
+        if (!shown.TryGetValue(id, out var record) || !entities.TryGetValue(id, out var entity) || entity.IsNull)
+            return;
         foreach (var (name, values) in record.Pairs) PutComponent(entity, name, new ComponentReader(values));
     }
 
@@ -397,7 +400,8 @@ public sealed partial class World : IDisposable
     /// <summary>Анимация меняет поле компонента из кода. false — такого компонента или поля нет.</summary>
     public bool SetField(Entity entity, string component, string field, System.Numerics.Vector3 value)
     {
-        if (entity.IsNull || !known.TryGetValue(component, out var about) || about.Type.GetField(field) is not { } place) return false;
+        if (entity.IsNull || !known.TryGetValue(component, out var about) || about.Type.GetField(field) is not { } place)
+            return false;
         object? changed = place.FieldType switch
         {
             var t when t == typeof(float) => value.X, var t when t == typeof(int) => (int)MathF.Round(value.X), var t when t == typeof(bool) => value.X > .5f,

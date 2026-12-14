@@ -123,7 +123,8 @@ public sealed record LandSpline(SplineMode Mode, Vector3[] Points, bool Closed, 
     {
         bool inside = false;
         for (int i = 0, j = line.Length - 1; i < line.Length; j = i++)
-            if ((line[i].Z > p.Y) != (line[j].Z > p.Y) && p.X < (line[j].X - line[i].X) * (p.Y - line[i].Z) / (line[j].Z - line[i].Z) + line[i].X) inside = !inside;
+            if ((line[i].Z > p.Y) != (line[j].Z > p.Y) && p.X < (line[j].X - line[i].X) * (p.Y - line[i].Z) / (line[j].Z - line[i].Z) + line[i].X)
+                inside = !inside;
         return inside;
     }
 

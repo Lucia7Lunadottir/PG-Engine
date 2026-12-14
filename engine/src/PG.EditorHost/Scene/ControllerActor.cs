@@ -106,9 +106,11 @@ public sealed class ControllerActor
     public void Step(BatchedModel model, AnimatorParameters parameters, float delta, Action<BonePose>? correct, IReadOnlyList<MixLayer>? over = null)
     {
         player.Step(delta);
-        for (int i = 0; i < player.Controller.Parameters.Count; i++) parameters.Remember(player.Controller.Parameters[i].Name, player.Values[i]);
+        for (int i = 0; i < player.Controller.Parameters.Count; i++)
+            parameters.Remember(player.Controller.Parameters[i].Name, player.Values[i]);
         if (player.Controller.Layers.Count == 0) return;
-        if (player.StateOf(0) >= 0) parameters.State = player.Controller.Layers[0].States[player.StateOf(0)].Name;
+        if (player.StateOf(0) >= 0)
+            parameters.State = player.Controller.Layers[0].States[player.StateOf(0)].Name;
         Collect(model.Pose.Bank.Rig);
         if (over is { Count: > 0 }) mix.AddRange(over);
         if (correct is not null || mix.Count > 1 || mix[0].Clips.Count > OnCard) Mixed(model.Pose, correct);

@@ -114,7 +114,8 @@ public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion o
         occlusion.Keep(context, depth);
         screen.Keep(context, depth);
         fog.Draw(context, inputs[0], depth);
-        if (Shade(inner.AmbientOcclusion) is { } shade) shade.Parameters.Set(AmbientOcclusionRawAOShaderKeys.PgMist, Mist);
+        if (Shade(inner.AmbientOcclusion) is { } shade)
+            shade.Parameters.Set(AmbientOcclusionRawAOShaderKeys.PgMist, Mist);
         inner.Draw(context, output, inputs, depth, target);
         gizmos.Draw(context, target);
     }

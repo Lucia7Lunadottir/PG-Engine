@@ -140,7 +140,8 @@ public sealed class SoundPage : VisualElement
         on.SetValueWithoutNotify(Looping);
         start.SetValueWithoutNotify(loop.Start);
         end.SetValueWithoutNotify(loop.End);
-        foreach (var e in new VisualElement[] { start, end, seam }) e.style.display = Looping ? DisplayStyle.Flex : DisplayStyle.None;
+        foreach (var e in new VisualElement[] { start, end, seam })
+            e.style.display = Looping ? DisplayStyle.Flex : DisplayStyle.None;
         wave.Clear();
         for (int i = 0; i < peaks.Length; i++)
         {

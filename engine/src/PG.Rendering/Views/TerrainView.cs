@@ -57,7 +57,8 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
             model.Meshes.Add(land.Chunks[i].Mesh!);
         }
         // свой материал из Shader Graph (доли слоёв — узел TerrainLayers) или обычные четыре слоя
-        if (c.Text("Material", "") is { Length: > 0 } own && assets.Look(own) is { } look) model.Materials.Add(assets.Materials.Create(look));
+        if (c.Text("Material", "") is { Length: > 0 } own && assets.Look(own) is { } look)
+            model.Materials.Add(assets.Materials.Create(look));
         else
         {
             land.Material ??= new TerrainMaterial(device);
@@ -93,7 +94,8 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
         get
         {
             foreach (var (entity, land) in live)
-                if (land is { Grid: { } grid, Model.Entity: not null } && entity.InScene()) yield return (entity, grid, entity.Transform.WorldMatrix.TranslationVector);
+                if (land is { Grid: { } grid, Model.Entity: not null } && entity.InScene())
+                    yield return (entity, grid, entity.Transform.WorldMatrix.TranslationVector);
         }
     }
 
@@ -105,7 +107,8 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
     {
         float? best = null;
         foreach (var (_, grid, center) in All)
-            if (LandBrush.Height(grid.Heights, grid.Side, grid.Size, new(x - center.X, z - center.Z)) is { } h && !(best >= h + center.Y)) best = h + center.Y;
+            if (LandBrush.Height(grid.Heights, grid.Side, grid.Size, new(x - center.X, z - center.Z)) is { } h && !(best >= h + center.Y))
+                best = h + center.Y;
         return best;
     }
 
@@ -114,12 +117,14 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
     {
         (TerrainGrid Grid, Vector3 Center, float Height)? best = null;
         foreach (var (_, grid, center) in All)
-            if (LandBrush.Height(grid.Heights, grid.Side, grid.Size, new(x - center.X, z - center.Z)) is { } h && !(best?.Height >= h + center.Y)) best = (grid, center, h + center.Y);
+            if (LandBrush.Height(grid.Heights, grid.Side, grid.Size, new(x - center.X, z - center.Z)) is { } h && !(best?.Height >= h + center.Y))
+                best = (grid, center, h + center.Y);
         if (best is not { } b) return null;
         int ix = Math.Clamp((int)MathF.Round((x - b.Center.X + b.Grid.Size / 2) / b.Grid.Step), 0, b.Grid.Side - 1);
         int iz = Math.Clamp((int)MathF.Round((z - b.Center.Z + b.Grid.Size / 2) / b.Grid.Step), 0, b.Grid.Side - 1);
         var shares = new float[TerrainData.Layers];
-        for (int n = 0; n < shares.Length; n++) shares[n] = b.Grid.Weights[(iz * b.Grid.Side + ix) * TerrainData.Layers + n] / 255f;
+        for (int n = 0; n < shares.Length; n++)
+            shares[n] = b.Grid.Weights[(iz * b.Grid.Side + ix) * TerrainData.Layers + n] / 255f;
         return new LandSample(b.Height, PaintRule.SlopeAt(b.Grid.Heights, b.Grid.Side, b.Grid.Step, ix, iz), shares);
     }
 
@@ -159,7 +164,8 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
         foreach (var (_, other, at) in others)
         {
             int ox = x - (int)MathF.Round((at.X - center.X) / grid.Step), oz = z - (int)MathF.Round((at.Z - center.Z) / grid.Step);
-            if (ox >= 0 && oz >= 0 && ox <= cells && oz <= cells) return other.Heights[oz * grid.Side + ox] + at.Y - center.Y;
+            if (ox >= 0 && oz >= 0 && ox <= cells && oz <= cells)
+                return other.Heights[oz * grid.Side + ox] + at.Y - center.Y;
         }
         return null;
     }
@@ -182,7 +188,8 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
                 Version++;
                 continue;
             }
-            foreach (var chunk in land.Chunks) chunk.Choose(eye - entity.Transform.WorldMatrix.TranslationVector, pixels, land.Grid!.Step);
+            foreach (var chunk in land.Chunks)
+                chunk.Choose(eye - entity.Transform.WorldMatrix.TranslationVector, pixels, land.Grid!.Step);
         }
     }
 

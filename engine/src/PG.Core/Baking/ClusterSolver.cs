@@ -25,7 +25,8 @@ public sealed class ClusterSolver(ClusterScene scene, ClusterLinks links)
         Parallel.For(0, scene.Fine, new ParallelOptions { CancellationToken = stop }, c =>
         {
             var sum = Vector3.Zero;
-            for (int p = 0; p < ClusterScene.LightSamples; p++) sum += LampShine.Direct(scene.Tree, lamps, scene.LightPoints[c * ClusterScene.LightSamples + p], scene.Normals[c]);
+            for (int p = 0; p < ClusterScene.LightSamples; p++)
+                sum += LampShine.Direct(scene.Tree, lamps, scene.LightPoints[c * ClusterScene.LightSamples + p], scene.Normals[c]);
             direct[c] = sum / ClusterScene.LightSamples;
         });
         Array.Clear(light, 0, scene.SkyTop);           // каждый раз с нуля: свет зависит только от нынешних ламп, без хвоста прежних
@@ -69,7 +70,8 @@ public sealed class ClusterSolver(ClusterScene scene, ClusterLinks links)
     private static Vector3 Gather(ClusterLinks links, int row, Vector3[] light)
     {
         var sum = Vector3.Zero;
-        for (int k = links.Start[row]; k < links.Start[row + 1]; k++) sum += light[links.Target[k]] * links.Weight[k].W;
+        for (int k = links.Start[row]; k < links.Start[row + 1]; k++)
+            sum += light[links.Target[k]] * links.Weight[k].W;
         return sum;
     }
 

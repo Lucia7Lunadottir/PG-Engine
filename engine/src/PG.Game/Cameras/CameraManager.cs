@@ -33,7 +33,8 @@ internal sealed class ManagerState(CameraWorld world)
         };
         bool known = chosen is not null && children.Any(c => c.Id == chosen);
         // последовательность идёт по часам, остальные не мельтешат
-        if (known && wanted != chosen && manager.Mode != ManagerMode.Sequencer && since < manager.MinDuration) return chosen;
+        if (known && wanted != chosen && manager.Mode != ManagerMode.Sequencer && since < manager.MinDuration)
+            return chosen;
         if (wanted != chosen) since = 0;
         return chosen = wanted;
     }

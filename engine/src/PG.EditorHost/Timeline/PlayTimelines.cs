@@ -109,7 +109,8 @@ public sealed class PlayTimelines : ITimelineControl
     {
         var frame = new TrackFrame(d.Id, time, previous, playing, 0, track => Target(d, track));
         foreach (var track in d.Timeline.Tracks)
-            if (!track.Muted && players.FirstOrDefault(p => p.Fits(track)) is { } player) player.Play(track, frame);
+            if (!track.Muted && players.FirstOrDefault(p => p.Fits(track)) is { } player)
+                player.Play(track, frame);
     }
 
     /// <summary>Остановить: вернуть позы, спрятать субтитры, заглушить звук.</summary>

@@ -30,7 +30,8 @@ public sealed class RayTree
         this.points = points;
         order = Enumerable.Range(0, points.Length / 3).ToArray();
         var centers = new Vector3[order.Length];
-        for (int i = 0; i < centers.Length; i++) centers[i] = (points[i * 3] + points[i * 3 + 1] + points[i * 3 + 2]) / 3;
+        for (int i = 0; i < centers.Length; i++)
+            centers[i] = (points[i * 3] + points[i * 3 + 1] + points[i * 3 + 2]) / 3;
         keys = new float[order.Length];
         if (order.Length > 0) Build(0, order.Length, centers, 0);
         keys = [];

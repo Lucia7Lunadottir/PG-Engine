@@ -32,7 +32,8 @@ namespace PG.Generators
         /// <summary>Управление игры: GameInput, который пишет редактор; нет его — первое другое (у тестов движка — своё).</summary>
         private static INamedTypeSymbol? Input(IAssemblySymbol game)
         {
-            if (game.GetTypeByMetadataName("GameInput") is { } named && ComponentModel.IsInput(named)) return named;
+            if (game.GetTypeByMetadataName("GameInput") is { } named && ComponentModel.IsInput(named))
+                return named;
             return Walk(game.GlobalNamespace).FirstOrDefault(ComponentModel.IsInput);
         }
 

@@ -109,7 +109,8 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         bool moved = !Covers(cubes, plan) && clock.Elapsed.TotalSeconds - cubesAt > CubesPause;
         if ((edited || moved) && Interlocked.Exchange(ref building, 1) == 0) Build(scene, plan, settings);      // кубики — для лучей возле предметов
         Settle(movers.Count > 0 && live.Unsettled);
-        if (!alive && (changed is not null || clusters.Busy || building == 1 || !finished.IsEmpty || live.Unsettled)) messages.Send(new { type = "again", soon = true });
+        if (!alive && (changed is not null || clusters.Busy || building == 1 || !finished.IsEmpty || live.Unsettled))
+            messages.Send(new { type = "again", soon = true });
     }
 
     private double? lastMove;                               // когда предметы двигались в последний раз
@@ -172,7 +173,8 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
     {
         baking?.Cancel();
         var (id, file) = (request.Text("id", ""), request.Text("file", ""));
-        if (!request.Bool("on", true) || assets.Folder is not { } folder || !view.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue("LightProbes", out var json)) return;
+        if (!request.Bool("on", true) || assets.Folder is not { } folder || !view.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue("LightProbes", out var json))
+            return;
         var c = new ComponentReader(json);
         var grid = SceneBaker.GridOf(view.Find(id)!, c, MostBaked);
         float wanted = Math.Max(.1f, c.Float("Step", 1));

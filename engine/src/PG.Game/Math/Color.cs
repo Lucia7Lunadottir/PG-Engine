@@ -42,7 +42,8 @@ public struct Color : IEquatable<Color>
     public static Color Hex(string text)
     {
         var s = (text ?? "").TrimStart('#');
-        if (s.Length is not (6 or 8) || !uint.TryParse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint v)) return white;
+        if (s.Length is not (6 or 8) || !uint.TryParse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint v))
+            return white;
         if (s.Length == 6) v = v << 8 | 255;
         return new((v >> 24 & 255) / 255f, (v >> 16 & 255) / 255f, (v >> 8 & 255) / 255f, (v & 255) / 255f);
     }

@@ -198,7 +198,8 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     /// <summary>Поставить объект туда, где он стоит в сцене.</summary>
     public void PlaceBack(string id)
     {
-        if (entities.TryGetValue(id, out var entity) && Records.All.TryGetValue(id, out var record)) Place(entity, record);
+        if (entities.TryGetValue(id, out var entity) && Records.All.TryGetValue(id, out var record))
+            Place(entity, record);
     }
 
     private static void Place(Entity entity, EntityRecord record)
@@ -219,8 +220,10 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     {
         if (entities.GetValueOrDefault(id)?.Get<Animation.BatchedModel>() is { } batched)
             return new BoundingBox(batched.File.Min.ToStride(), batched.File.Max.ToStride());
-        if (entities.GetValueOrDefault(id)?.Get<ModelComponent>()?.Model is not { Meshes.Count: > 0 } model) return null;
-        if (model.BoundingBox.Maximum != model.BoundingBox.Minimum && model.BoundingBox.Maximum.X >= model.BoundingBox.Minimum.X) return model.BoundingBox;
+        if (entities.GetValueOrDefault(id)?.Get<ModelComponent>()?.Model is not { Meshes.Count: > 0 } model)
+            return null;
+        if (model.BoundingBox.Maximum != model.BoundingBox.Minimum && model.BoundingBox.Maximum.X >= model.BoundingBox.Minimum.X)
+            return model.BoundingBox;
         var box = model.Meshes[0].BoundingBox;
         foreach (var mesh in model.Meshes) box = BoundingBox.Merge(box, mesh.BoundingBox);
         return box;

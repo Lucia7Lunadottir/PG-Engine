@@ -62,7 +62,8 @@ public static class GraphicsChoice
         if (self is null) return null;
         var start = new ProcessStartInfo(self) { UseShellExecute = false };
         foreach (var arg in Environment.GetCommandLineArgs().Skip(1)) start.ArgumentList.Add(arg);
-        if (Path.GetFileNameWithoutExtension(self) == "dotnet") start.ArgumentList.Insert(0, Environment.GetCommandLineArgs()[0]);
+        if (Path.GetFileNameWithoutExtension(self) == "dotnet")
+            start.ArgumentList.Insert(0, Environment.GetCommandLineArgs()[0]);
         using var next = Process.Start(start);
         if (next is null) return null;
         next.WaitForExit();

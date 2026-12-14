@@ -61,7 +61,8 @@ public sealed class TerrainChunk(int left, int top) : IDisposable
                 High = Part(grid.Weights, gz * grid.Side + gx, TerrainData.PerField),
             };
         }
-        for (int level = 1; level < Levels; level++) errors[level] = Math.Max(errors[level - 1], Error(1 << level));
+        for (int level = 1; level < Levels; level++)
+            errors[level] = Math.Max(errors[level - 1], Error(1 << level));
         float skirt = errors[^1] + step;
         for (int edge = 0; edge < 4; edge++)
         for (int i = 0; i < Row; i++)

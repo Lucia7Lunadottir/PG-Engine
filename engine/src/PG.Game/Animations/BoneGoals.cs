@@ -43,7 +43,8 @@ public sealed class BoneGoals
     public void Apply(BonePose pose, Entity self, in Matrix4x4 place, IPhysics? physics, float delta)
     {
         if (!Matrix4x4.Invert(place, out var back)) return;
-        if (physics is not null && Grounding(self, pose) is { } foot) Stand(pose, foot, self, physics, place, back, delta);
+        if (physics is not null && Grounding(self, pose) is { } foot)
+            Stand(pose, foot, self, physics, place, back, delta);
         foreach (var (bone, goal) in goals)
         {
             var point = Vector3.Transform(goal.Point, back);
@@ -56,7 +57,8 @@ public sealed class BoneGoals
     public static FootIK? Grounding(Entity self, BonePose? pose = null)
     {
         if (self.HasComponent<FootIK>()) return self.GetComponent<FootIK>();
-        if (!self.HasComponent<CharacterRig>() || self.GetComponent<CharacterRig>() is not { FootIK: true } rig) return null;
+        if (!self.HasComponent<CharacterRig>() || self.GetComponent<CharacterRig>() is not { FootIK: true } rig)
+            return null;
         var kind = rig.Type is null or "" or PG.Core.Animation.RigMap.Auto ? pose?.Kind ?? PG.Core.Animation.RigMap.Generic : rig.Type;
         return new FootIK { Feet = string.Join(',', PG.Core.Animation.RigMap.Feet(kind)), Hips = "Hips", Weight = 1, Reach = rig.Reach };
     }
@@ -64,7 +66,8 @@ public sealed class BoneGoals
     private void Stand(BonePose pose, FootIK foot, Entity self, IPhysics physics, in Matrix4x4 place, in Matrix4x4 back, float delta)
     {
         if (string.IsNullOrEmpty(foot.Feet)) return;
-        if (feet.Text != foot.Feet) feet = (foot.Feet, foot.Feet.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+        if (feet.Text != foot.Feet)
+            feet = (foot.Feet, foot.Feet.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
         if (offsets.Length != feet.Names.Length) offsets = new float[feet.Names.Length];
         bool air = self.HasComponent<CharacterController>() && !self.GetComponent<CharacterController>().IsGrounded;
         float floor = place.Translation.Y, lowest = 0;
@@ -74,7 +77,8 @@ public sealed class BoneGoals
             if (!air && pose.Place(feet.Names[i]) is { } at)
             {
                 var from = Vector3.Transform(at, place) with { Y = floor + foot.Reach };
-                if (physics.Sweep(self, from, -2 * foot.Reach * Vector3.UnitY, 0) is { } hit) wanted = hit.Point.Y - floor;
+                if (physics.Sweep(self, from, -2 * foot.Reach * Vector3.UnitY, 0) is { } hit)
+                    wanted = hit.Point.Y - floor;
             }
             offsets[i] += (wanted - offsets[i]) * (1 - MathF.Exp(-delta / FootTime));
             lowest = Math.Min(lowest, offsets[i]);
@@ -83,7 +87,8 @@ public sealed class BoneGoals
         Span<Vector3> targets = stackalloc Vector3[feet.Names.Length];
         for (int i = 0; i < targets.Length; i++)
             targets[i] = Vector3.Transform(Vector3.Transform(pose.Place(feet.Names[i]) ?? default, place) + Vector3.UnitY * offsets[i], back);
-        if (!string.IsNullOrEmpty(foot.Hips)) pose.Move(foot.Hips, Vector3.TransformNormal(Vector3.UnitY * lowest * foot.Weight, back));
+        if (!string.IsNullOrEmpty(foot.Hips))
+            pose.Move(foot.Hips, Vector3.TransformNormal(Vector3.UnitY * lowest * foot.Weight, back));
         for (int i = 0; i < targets.Length; i++) pose.Reach(feet.Names[i], targets[i], foot.Weight);
     }
 }

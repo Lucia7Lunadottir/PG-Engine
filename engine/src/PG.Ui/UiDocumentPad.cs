@@ -50,7 +50,8 @@ public sealed partial class UiDocument
     /// </summary>
     public bool SwitchTab(int dir)
     {
-        if (Root.Everyone().FirstOrDefault(e => e.Attributes.ContainsKey("tabs") && Visible(e)) is not { } bar) return false;
+        if (Root.Everyone().FirstOrDefault(e => e.Attributes.ContainsKey("tabs") && Visible(e)) is not { } bar)
+            return false;
         var tabs = bar.Everyone().Where(e => e != bar && UiControls.CanFocus(e) && Visible(e)).ToList();
         if (tabs.Count == 0) return false;
         int now = tabs.FindIndex(t => t.HasClass("selected") || (focus.Now is { } f && Holds(t, f)));

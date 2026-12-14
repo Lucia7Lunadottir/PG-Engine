@@ -30,11 +30,14 @@ public sealed class TrackMap
     {
         if (!float.IsFinite(x) || !float.IsFinite(z)) return;
         int nowX = Knot(x), nowZ = Knot(z);
-        if (centerX == int.MinValue || Math.Abs((long)nowX - centerX) >= Side || Math.Abs((long)nowZ - centerZ) >= Side) Clear();
+        if (centerX == int.MinValue || Math.Abs((long)nowX - centerX) >= Side || Math.Abs((long)nowZ - centerZ) >= Side)
+            Clear();
         else
         {
-            for (int i = Math.Min(centerX, nowX); i < Math.Max(centerX, nowX); i++) ClearColumn(Wrap(i + Side / 2));
-            for (int i = Math.Min(centerZ, nowZ); i < Math.Max(centerZ, nowZ); i++) ClearRow(Wrap(i + Side / 2));
+            for (int i = Math.Min(centerX, nowX); i < Math.Max(centerX, nowX); i++)
+                ClearColumn(Wrap(i + Side / 2));
+            for (int i = Math.Min(centerZ, nowZ); i < Math.Max(centerZ, nowZ); i++)
+                ClearRow(Wrap(i + Side / 2));
         }
         (centerX, centerZ) = (nowX, nowZ);
         if (fade > 0) Fade(delta, fade);
@@ -45,7 +48,8 @@ public sealed class TrackMap
     {
         if (centerX == int.MinValue || !float.IsFinite(x) || !float.IsFinite(z)) return;
         int reach = (int)MathF.Ceiling(radius / Cell), cx = Knot(x), cz = Knot(z);
-        if (Math.Abs(cx - centerX) > Side / 2 - reach - 1 || Math.Abs(cz - centerZ) > Side / 2 - reach - 1) return;
+        if (Math.Abs(cx - centerX) > Side / 2 - reach - 1 || Math.Abs(cz - centerZ) > Side / 2 - reach - 1)
+            return;
         for (int dz = -reach; dz <= reach; dz++)
         {
             int row = Wrap(cz + dz);

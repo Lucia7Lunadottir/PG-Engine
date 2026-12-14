@@ -55,7 +55,8 @@ public sealed class Mirrors
     {
         (this.view, things, materials) = (view, new SmoothThings(view, assets), assets.Materials);
         var store = new SideStore(((Animation.DepthKeepingEffects)forward.PostEffects).Inner.Fog);
-        for (int i = 0; i < SoftPanes.Most; i++) panes.Add(MakePane(device, scene, new MirrorPass(device, scene, compositor, forward, store)));
+        for (int i = 0; i < SoftPanes.Most; i++)
+            panes.Add(MakePane(device, scene, new MirrorPass(device, scene, compositor, forward, store)));
         capture = new CapturePass(device, scene, compositor, forward, store);
         var late = new SideFeature();
         foreach (SidePass pass in (SidePass[])[capture, .. panes.Select(p => p.Pass)])
@@ -66,7 +67,8 @@ public sealed class Mirrors
             gizmos.Strangers.Add(pass.View);
             assets.Materials.Screen.Strangers.Add(pass.View);
         }
-        foreach (var feature in compositor.RenderFeatures.OfType<MeshRenderFeature>()) feature.RenderFeatures.Add(late);
+        foreach (var feature in compositor.RenderFeatures.OfType<MeshRenderFeature>())
+            feature.RenderFeatures.Add(late);
         reflections = ((Animation.DepthKeepingEffects)forward.PostEffects).Inner.LocalReflections;
     }
 
@@ -116,7 +118,8 @@ public sealed class Mirrors
         ShowWaters(faces);
         ShowSpots(on ? things.Round(camera, aspect, spots.Select(s => s.Id), Bold) : [], quality switch { "Full" => 512, "Half" => 320, _ => 192 });
         Cones = cones.Count > 0 ? [.. cones] : null;
-        if (reflections.Enabled && Combine is { } combine) soft.Tell(combine.Parameters, panes[0].Pass.Blank, camera.VerticalFieldOfView, panes[0].Pass.Width, panes[0].Pass.Height);
+        if (reflections.Enabled && Combine is { } combine)
+            soft.Tell(combine.Parameters, panes[0].Pass.Blank, camera.VerticalFieldOfView, panes[0].Pass.Width, panes[0].Pass.Height);
     }
 
     // --- плоские ------------------------------------------------------------------------------------
@@ -190,7 +193,8 @@ public sealed class Mirrors
     {
         for (int i = 0; i < spots.Length; i++)
         {
-            if (i >= wanted.Count || spots[i].Id != wanted[i].Id && !wanted.Any(w => w.Id == spots[i].Id)) spots[i].Id = "";
+            if (i >= wanted.Count || spots[i].Id != wanted[i].Id && !wanted.Any(w => w.Id == spots[i].Id))
+                spots[i].Id = "";
         }
         foreach (var (id, center, size) in wanted)
         {

@@ -61,7 +61,8 @@ public static class Prefs
             (file, values) = (path, []);
             try
             {
-                if (File.Exists(path)) values = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)) ?? [];
+                if (File.Exists(path))
+                    values = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)) ?? [];
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
             {

@@ -53,7 +53,8 @@ public sealed partial class NavMap
         mesh.Init(in plan, Corners);
         int added = 0;
         foreach (var tile in tiles)
-            if (DtNavMeshBuilder.CreateNavMeshData(tile) is { } data && mesh.AddTile(data, 0, 0, out _).Succeeded()) added++;
+            if (DtNavMeshBuilder.CreateNavMeshData(tile) is { } data && mesh.AddTile(data, 0, 0, out _).Succeeded())
+                added++;
         return added > 0 ? new NavMap(mesh, plan, tiles) : null;
     }
 
@@ -67,7 +68,8 @@ public sealed partial class NavMap
             verts = m.verts, vertCount = m.nverts, polys = m.polys, polyAreas = m.areas, polyFlags = m.flags, polyCount = m.npolys, nvp = m.nvp, walkableHeight = s.Height, walkableRadius = s.Radius, walkableClimb = s.Step,
             bmin = m.bmin, bmax = m.bmax, cs = cell, ch = high, buildBvTree = true, tileX = part.TileX, tileZ = part.TileZ,
         };
-        if (d is not null) (p.detailMeshes, p.detailVerts, p.detailVertsCount, p.detailTris, p.detailTriCount) = (d.meshes, d.verts, d.nverts, d.tris, d.ntris);
+        if (d is not null)
+            (p.detailMeshes, p.detailVerts, p.detailVertsCount, p.detailTris, p.detailTriCount) = (d.meshes, d.verts, d.nverts, d.tris, d.ntris);
         return p;
     }
 
@@ -111,7 +113,8 @@ public sealed partial class NavMap
             var (sin, cos) = MathF.SinCos(random.NextSingle() * MathF.Tau);
             float far = MathF.Sqrt(random.NextSingle()) * radius;
             var wish = start.At + new Vector3(cos * far, 0, sin * far);
-            if (Nearest(wish, 1) is not { } found || Vector3.Distance(found.At, start.At) > radius + 1) continue;
+            if (Nearest(wish, 1) is not { } found || Vector3.Distance(found.At, start.At) > radius + 1)
+                continue;
             query.Value!.FindPath(start.Place, found.Place, To(start.At), To(found.At), filter, polygons, out int count, MostPolygons);
             if (count > 0 && polygons[count - 1] == found.Place) return found.At;
         }
@@ -134,7 +137,8 @@ public sealed partial class NavMap
         Span<long> visited = stackalloc long[16];
         query.Value!.MoveAlongSurface(start.Place, To(start.At), To(to), filter, out var end, visited, out int count, visited.Length);
         var result = From(end);
-        if (count > 0 && query.Value.GetPolyHeight(visited[count - 1], end, out float y).Succeeded()) result.Y = y;
+        if (count > 0 && query.Value.GetPolyHeight(visited[count - 1], end, out float y).Succeeded())
+            result.Y = y;
         return result;
     }
 
@@ -150,7 +154,8 @@ public sealed partial class NavMap
             {
                 var poly = tile.data.polys[i];
                 Vector3 Corner(int n) => new(tile.data.verts[poly.verts[n] * 3], tile.data.verts[poly.verts[n] * 3 + 1], tile.data.verts[poly.verts[n] * 3 + 2]);
-                for (int n = 2; n < poly.vertCount; n++) result.AddRange([Corner(0), Corner(n - 1), Corner(n)]);
+                for (int n = 2; n < poly.vertCount; n++)
+                    result.AddRange([Corner(0), Corner(n - 1), Corner(n)]);
             }
         }
         return result;

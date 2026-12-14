@@ -27,8 +27,13 @@ public struct GridMap : IComponent
 
     internal static GridMap Read(ComponentReader c) => new()
     {
-        CellSize = Math.Max(.01f, c.Float("CellSize", 1)), Width = Math.Max(1, (int)c.Float("Width", 10)), Height = Math.Max(1, (int)c.Float("Height", 10)),
-        Shape = c.Enum("Shape", GridShape.Square), Diagonal = c.Bool("Diagonal", false), Marker = c.Text("Marker", ""), MarkerMaterial = c.Text("MarkerMaterial", ""),
+        CellSize = Math.Max(.01f, c.Float("CellSize", 1)),
+        Width = Math.Max(1, (int)c.Float("Width", 10)),
+        Height = Math.Max(1, (int)c.Float("Height", 10)),
+        Shape = c.Enum("Shape", GridShape.Square),
+        Diagonal = c.Bool("Diagonal", false),
+        Marker = c.Text("Marker", ""),
+        MarkerMaterial = c.Text("MarkerMaterial", ""),
         FogMaterial = c.Text("FogMaterial", ""),
     };
 }
@@ -115,7 +120,8 @@ public static partial class Grid
     {
         var taken = new HashSet<Cell>();
         if (World.Current is not { } world) return taken;
-        foreach (var e in world.Store.Query<Transform, GridBlocker>().Entities) taken.Add(CellOf(e.GetComponent<Transform>().Position));
+        foreach (var e in world.Store.Query<Transform, GridBlocker>().Entities)
+            taken.Add(CellOf(e.GetComponent<Transform>().Position));
         foreach (var e in world.Store.Query<Transform, TurnUnit>().Entities)
             if (e != except.Entity) taken.Add(CellOf(e.GetComponent<Transform>().Position));
         return taken;

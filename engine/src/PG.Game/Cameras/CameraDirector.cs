@@ -82,7 +82,8 @@ public sealed class CameraDirector(CameraWorld world)
 
     private VirtualCamera? Pick(float delta)
     {
-        if (Solo.Length > 0 && cameras.FirstOrDefault(c => c.Id == Solo && poses.ContainsKey(c.Id)) is { } alone) return alone with { Blend = BlendStyle.Cut };
+        if (Solo.Length > 0 && cameras.FirstOrDefault(c => c.Id == Solo && poses.ContainsKey(c.Id)) is { } alone)
+            return alone with { Blend = BlendStyle.Cut };
         VirtualCamera? best = null;
         int top = int.MinValue;
         void Offer(VirtualCamera? c, int priority)

@@ -22,7 +22,8 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
         var own = Mine(assets.Look(c.Text("Material", "")));      // материал объекта главнее материалов модели
         var name = c.Text("Model", "");
         bool shadows = c.Bool("CastShadows", true);
-        if (assets.Model(name) is { } file) ShowModel(entity, file, assets.Settings(name), own, new ComponentReader(c.Json("Materials")), shadows, Mine, c.Bool("Impostor", false));
+        if (assets.Model(name) is { } file)
+            ShowModel(entity, file, assets.Settings(name), own, new ComponentReader(c.Json("Materials")), shadows, Mine, c.Bool("Impostor", false));
         else ShowPrimitive(entity, c.Text("Mesh", "Cube"), own ?? Mine(Plain(c))!, shadows);
     }
 
@@ -66,7 +67,8 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
         }).ToArray();
         var component = new ModelComponent(levels[0]) { IsShadowCaster = shadows };
         entity.Add(component);
-        if (levels.Length > 1 || file.Lod.On) lods.Add(component, levels, (file.Max - file.Min).Length() / 2, file.Lod, file.Max - file.Min);
+        if (levels.Length > 1 || file.Lod.On)
+            lods.Add(component, levels, (file.Max - file.Min).Length() / 2, file.Lod, file.Max - file.Min);
     }
 
     private static MaterialLook Plain(ComponentReader c) => new()

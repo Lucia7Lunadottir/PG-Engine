@@ -17,7 +17,8 @@ public static class EditorWords
         if (missing.Length == 0) return;
         try
         {
-            foreach (var p in ExtensionHost.Current.Bridge.Call("translate", new() { ["keys"] = missing }).EnumerateObject()) known[p.Name] = p.Value.GetString() ?? p.Name;
+            foreach (var p in ExtensionHost.Current.Bridge.Call("translate", new() { ["keys"] = missing }).EnumerateObject())
+                known[p.Name] = p.Value.GetString() ?? p.Name;
         }
         catch (EditorException)
         {

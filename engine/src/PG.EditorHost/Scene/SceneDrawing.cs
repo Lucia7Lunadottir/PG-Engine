@@ -80,7 +80,8 @@ public sealed class SceneDrawing
         var forward = (ForwardRenderer)Compositor.SingleView;
         effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos, rays);
         forward.PostEffects = effects;
-        foreach (var feature in Compositor.RenderFeatures.OfType<IndirectMeshFeature>()) feature.Screen = assets.Materials.Screen;
+        foreach (var feature in Compositor.RenderFeatures.OfType<IndirectMeshFeature>())
+            feature.Screen = assets.Materials.Screen;
         shadows = Calm(Compositor);
         mirrors = new Mirrors(device, scene, View, assets, Compositor, forward, occlusion, shadows, gizmos);
         var post = new PostProcessingView(forward);
@@ -151,7 +152,8 @@ public sealed class SceneDrawing
         Quality.Now = quality;
         HideBehindWalls();
         Light.QualityChanged();
-        foreach (var component in (string[])["Light", "Grass", "ParticleSystem", "VisualEffect"]) View.Refresh(component);
+        foreach (var component in (string[])["Light", "Grass", "ParticleSystem", "VisualEffect"])
+            View.Refresh(component);
         View.ShowWorld();
     }
 
@@ -162,7 +164,8 @@ public sealed class SceneDrawing
     {
         CalmShadows? calm = null;
         foreach (var lighting in compositor.RenderFeatures.OfType<MeshRenderFeature>().SelectMany(f => f.RenderFeatures).OfType<ForwardLightingRenderFeature>())
-            if (lighting.ShadowMapRenderer is Stride.Rendering.Shadows.ShadowMapRenderer usual) lighting.ShadowMapRenderer = calm = new(usual);
+            if (lighting.ShadowMapRenderer is Stride.Rendering.Shadows.ShadowMapRenderer usual)
+                lighting.ShadowMapRenderer = calm = new(usual);
         return calm ?? throw new InvalidOperationException("no shadow renderer");
     }
 }

@@ -15,14 +15,19 @@ public static class Describer
         var result = new Dictionary<string, Dictionary<string, object>>();
         foreach (var component in code.Components)
             result[component.Name] = Fields(component.Type, component.Type.GetFields(BindingFlags.Public | BindingFlags.Instance));
-        foreach (var (name, type) in code.Behaviours) result[StatePrefix + name] = Fields(type, ScriptFields.Of(type));
-        foreach (var (name, type) in code.DataTypes) result[DataPrefix + name] = Fields(type, ScriptFields.Of(type));
+        foreach (var (name, type) in code.Behaviours)
+            result[StatePrefix + name] = Fields(type, ScriptFields.Of(type));
+        foreach (var (name, type) in code.DataTypes)
+            result[DataPrefix + name] = Fields(type, ScriptFields.Of(type));
         // PgLater_… и PgLoop_… — продолжения после Delay и круги циклов «Логики»: служебные, в «Что вызвать» их не показываем
-        foreach (var group in code.Calls.Values.Where(c => !c.Method.StartsWith("PgLater_", StringComparison.Ordinal) && !c.Method.StartsWith("PgLoop_", StringComparison.Ordinal)).GroupBy(c => c.Component)) result[CallPrefix + group.Key] = group.ToDictionary(c => c.Method, object (c) => c.Kind);
+        foreach (var group in code.Calls.Values.Where(c => !c.Method.StartsWith("PgLater_", StringComparison.Ordinal) && !c.Method.StartsWith("PgLoop_", StringComparison.Ordinal)).GroupBy(c => c.Component))
+            result[CallPrefix + group.Key] = group.ToDictionary(c => c.Method, object (c) => c.Kind);
         foreach (var (name, about) in LogicTypes.Describe(code.Source)) result[TypePrefix + name] = about;
         var problems = new List<string>();
-        foreach (var (name, about) in LogicNodes.Describe(code.Source, problems)) result[NodePrefix + name] = about;
-        if (problems.Count > 0) result[NodeProblems] = problems.Select((p, i) => (p, i)).ToDictionary(x => x.i.ToString(), object (x) => x.p);
+        foreach (var (name, about) in LogicNodes.Describe(code.Source, problems))
+            result[NodePrefix + name] = about;
+        if (problems.Count > 0)
+            result[NodeProblems] = problems.Select((p, i) => (p, i)).ToDictionary(x => x.i.ToString(), object (x) => x.p);
         return JsonSerializer.Serialize(result);
     }
 
@@ -32,8 +37,10 @@ public static class Describer
         var sample = Activator.CreateInstance(type)!;
         foreach (var field in list)
         {
-            if (field.IsInitOnly || field.GetCustomAttribute<HideInInspectorAttribute>() is not null || Field(field, field.GetValue(sample)) is not { } about) continue;
-            if (field.GetCustomAttribute<HeaderAttribute>() is { } header) fields[header.Text] = new Dictionary<string, object> { ["kind"] = "header", ["default"] = "" };
+            if (field.IsInitOnly || field.GetCustomAttribute<HideInInspectorAttribute>() is not null || Field(field, field.GetValue(sample)) is not { } about)
+                continue;
+            if (field.GetCustomAttribute<HeaderAttribute>() is { } header)
+                fields[header.Text] = new Dictionary<string, object> { ["kind"] = "header", ["default"] = "" };
             if (field.GetCustomAttribute<TooltipAttribute>() is { } tip) about["tip"] = tip.Text;
             fields[field.Name] = about;
         }
@@ -48,8 +55,10 @@ public static class Describer
                 ? new Dictionary<string, object>(About("file", value ?? "")) { ["options"] = asset.Extensions } : About("str", value ?? "");
         if (field.FieldType.IsArray && Element(field.FieldType.GetElementType()!) is { } item)      // массив — список строк с полем Value
             return new Dictionary<string, object>(About("list", Array.Empty<object>())) { ["item"] = new Dictionary<string, object> { ["Value"] = item } };
-        if (field.FieldType.IsEnum) return new Dictionary<string, object>(About("enum", value!.ToString()!)) { ["options"] = Enum.GetNames(field.FieldType) };
-        if (ScriptFields.IsDataLink(field.FieldType)) return new Dictionary<string, object>(About("file", "")) { ["options"] = new[] { "pgdata" } };
+        if (field.FieldType.IsEnum)
+            return new Dictionary<string, object>(About("enum", value!.ToString()!)) { ["options"] = Enum.GetNames(field.FieldType) };
+        if (ScriptFields.IsDataLink(field.FieldType))
+            return new Dictionary<string, object>(About("file", "")) { ["options"] = new[] { "pgdata" } };
         var about = value switch
         {
             float f => About("float", f),
@@ -62,7 +71,8 @@ public static class Describer
             PrefabLink => new Dictionary<string, object>(About("file", "")) { ["options"] = new[] { "pgprefab" } },
             _ => null,
         };
-        if (about is not null && field.GetCustomAttribute<RangeAttribute>() is { } range) (about["min"], about["max"], about["slider"]) = (range.Min, range.Max, true);
+        if (about is not null && field.GetCustomAttribute<RangeAttribute>() is { } range)
+            (about["min"], about["max"], about["slider"]) = (range.Min, range.Max, true);
         return about;
     }
 

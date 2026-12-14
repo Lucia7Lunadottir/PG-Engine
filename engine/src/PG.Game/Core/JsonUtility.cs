@@ -80,7 +80,8 @@ public static class JsonUtility
     /// <summary>Свои типы игры — по правилам Unity; Vector3, Color и прочее из .NET — как есть (поля X, Y, Z и r, g, b, a).</summary>
     private static void UnityRules(JsonTypeInfo info)
     {
-        if (info.Kind != JsonTypeInfoKind.Object || info.Type.Namespace?.StartsWith("System", StringComparison.Ordinal) == true) return;
+        if (info.Kind != JsonTypeInfoKind.Object || info.Type.Namespace?.StartsWith("System", StringComparison.Ordinal) == true)
+            return;
         info.Properties.Clear();
         foreach (var field in Fields(info.Type))
         {

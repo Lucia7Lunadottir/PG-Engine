@@ -26,9 +26,11 @@ public static class BodyReader
         var record = scene.All[id];
         if (!record.Components.ContainsKey("Transform")) return null;
         var place = World(scene, id, out bool hasParent);
-        if (record.Components.TryGetValue("Terrain", out var land)) return Land(new ComponentReader(land), place.Position);
+        if (record.Components.TryGetValue("Terrain", out var land))
+            return Land(new ComponentReader(land), place.Position);
         if (!hasParent && CharacterShape(scene, id, boxOf) is { } hero) return Character(hero, place);
-        if (!record.Components.TryGetValue("Collider", out var json) && !record.Components.ContainsKey("Door")) return null;
+        if (!record.Components.TryGetValue("Collider", out var json) && !record.Components.ContainsKey("Door"))
+            return null;
 
         var collider = new ComponentReader(json);
         // Fit = Custom — как Collider в Unity: Center и Size в метрах, а не доли габаритов модели (ствол дерева тоньше кроны)
@@ -66,7 +68,8 @@ public static class BodyReader
     private static BodySetup Free(SceneRecords scene, string id, BodySetup setup)
     {
         var parent = scene.All[id].Parent;
-        while (parent is not null && scene.All.TryGetValue(parent, out var record) && !record.Components.ContainsKey("Transform")) parent = record.Parent;
+        while (parent is not null && scene.All.TryGetValue(parent, out var record) && !record.Components.ContainsKey("Transform"))
+            parent = record.Parent;
         var home = parent is not null && scene.All.ContainsKey(parent) ? World(scene, parent, out _) : PG.Core.Transform.Identity;
         bool flat = home.Scale.X == 0 || home.Scale.Y == 0 || home.Scale.Z == 0;
         return setup with { Motion = Motion.Dynamic, Follows = true, Home = flat ? PG.Core.Transform.Identity : home };
@@ -91,8 +94,12 @@ public static class BodyReader
 
     private static BodySetup Character(CharacterBody hero, PG.Core.Transform place) => new()
     {
-        Shape = Shape.Capsule, Motion = Motion.Kinematic, Position = place.Position, Rotation = place.Rotation,
-        Size = new Vector3(hero.Radius * 2, hero.Height, hero.Radius * 2), Center = new Vector3(0, hero.Feet + hero.Height / 2, 0),
+        Shape = Shape.Capsule,
+        Motion = Motion.Kinematic,
+        Position = place.Position,
+        Rotation = place.Rotation,
+        Size = new Vector3(hero.Radius * 2, hero.Height, hero.Radius * 2),
+        Center = new Vector3(0, hero.Feet + hero.Height / 2, 0),
     };
 
     private static BodySetup Land(ComponentReader c, Vector3 center)

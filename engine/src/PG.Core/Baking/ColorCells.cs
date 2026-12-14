@@ -13,7 +13,8 @@ public sealed record ColorCells(Vector3 Start, int X, int Y, int Z, float Size, 
     /// <summary>Чистые черновики. Одни и те же: камера едет, кубики считают часто, а это десятки мегабайт мусора.</summary>
     private static (Vector3[], Vector3[], int[]) Draft(int size)
     {
-        if (draft.Counts is null || draft.Counts.Length < size) draft = (new Vector3[size], new Vector3[size], new int[size]);
+        if (draft.Counts is null || draft.Counts.Length < size)
+            draft = (new Vector3[size], new Vector3[size], new int[size]);
         Array.Clear(draft.Sums, 0, size);
         Array.Clear(draft.Shines, 0, size);
         Array.Clear(draft.Counts, 0, size);
@@ -32,7 +33,8 @@ public sealed record ColorCells(Vector3 Start, int X, int Y, int Z, float Size, 
         {
             Vector3 a = scene.Points[t * 3], b = scene.Points[t * 3 + 1], c = scene.Points[t * 3 + 2];
             var (near, far) = (Vector3.Min(a, Vector3.Min(b, c)), Vector3.Max(a, Vector3.Max(b, c)));
-            if (near.X > high.X || near.Y > high.Y || near.Z > high.Z || far.X < low.X || far.Y < low.Y || far.Z < low.Z) continue;
+            if (near.X > high.X || near.Y > high.Y || near.Z > high.Z || far.X < low.X || far.Y < low.Y || far.Z < low.Z)
+                continue;
             // кубик красят точки треугольника, взятые чаще, чем сами кубики; лежащие на самой границе сдвигаем внутрь поверхности
             var normal = Vector3.Cross(b - a, c - a);
             var inside = normal.LengthSquared() > 1e-12f ? Vector3.Normalize(normal) * cell * -.02f : Vector3.Zero;

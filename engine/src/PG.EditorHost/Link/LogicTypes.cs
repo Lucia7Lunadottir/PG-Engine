@@ -39,7 +39,8 @@ public static class LogicTypes
     {
         var fields = new List<Dictionary<string, string>>();
         foreach (var f in type.GetFields(BindingFlags.Public | BindingFlags.Instance).Where(f => !f.IsInitOnly))
-            if (Kind(f.FieldType, names) is { } kind) fields.Add(new() { ["Name"] = f.Name, ["Type"] = kind });
+            if (Kind(f.FieldType, names) is { } kind)
+                fields.Add(new() { ["Name"] = f.Name, ["Type"] = kind });
         return fields;
     }
 

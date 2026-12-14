@@ -27,7 +27,8 @@ public sealed class PlayRenderer : IRenderControl
         while (asked.TryDequeue(out var a))
             if (a.Id.Length == 0) continue;
             else if (a.Material is { } material) fields.SetMaterialFromCode(a.Id, material);
-            else if (a.Component is { } component) fields.SetFieldFromCode(a.Id, component, a.Field, a.Value, a.Kind);
+            else if (a.Component is { } component)
+                fields.SetFieldFromCode(a.Id, component, a.Field, a.Value, a.Kind);
             else fields.SetFromCode(a.Id, a.Field, a.Value);
     }
 }

@@ -39,7 +39,8 @@ public readonly struct ComponentReader(JsonElement json)
 
     public Vector2 Vector2(string name, Vector2 fallback)
     {
-        if (!Find(name, JsonValueKind.Array, out var v) || v.GetArrayLength() != 2 || v[0].ValueKind != JsonValueKind.Number || v[1].ValueKind != JsonValueKind.Number) return fallback;
+        if (!Find(name, JsonValueKind.Array, out var v) || v.GetArrayLength() != 2 || v[0].ValueKind != JsonValueKind.Number || v[1].ValueKind != JsonValueKind.Number)
+            return fallback;
         return new Vector2(v[0].GetSingle(), v[1].GetSingle());
     }
 

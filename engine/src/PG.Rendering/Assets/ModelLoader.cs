@@ -82,7 +82,8 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         var rigReader = RigReader.For(scene);
         foreach (var node in SharpGLTF.Schema2.Node.Flatten(scene))
             for (int p = 0; p < (node.Mesh?.Primitives.Count ?? 0); p++)
-                if (MeshShape.Read(node.Mesh!.Primitives[p], node, rigReader, adjust) is { } shape) shapes.Add(new(shape, node.Mesh.Primitives[p].Material, node.Name ?? "", p));
+                if (MeshShape.Read(node.Mesh!.Primitives[p], node, rigReader, adjust) is { } shape)
+                    shapes.Add(new(shape, node.Mesh.Primitives[p].Material, node.Name ?? "", p));
         if (shapes.Count == 0) throw new InvalidDataException("no triangles in the model");
 
         var rig = rigReader.Build(adjust);
@@ -127,7 +128,8 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
     /// <summary>Открыть .glb или .gltf; соседние файлы (.bin, картинки) берутся оттуда же.</summary>
     internal static ModelRoot Open(string path)
     {
-        if (!PG.Core.GameFiles.IsPacked(path)) return ModelRoot.Load(path, new ReadSettings { Validation = ValidationMode.TryFix });
+        if (!PG.Core.GameFiles.IsPacked(path))
+            return ModelRoot.Load(path, new ReadSettings { Validation = ValidationMode.TryFix });
         var folder = Path.GetDirectoryName(path)!;
         var reader = ReadContext.Create(name => new ArraySegment<byte>(PG.Core.GameFiles.ReadAllBytes(Path.Combine(folder, Uri.UnescapeDataString(name)))));
         reader.Validation = ValidationMode.TryFix;
@@ -204,7 +206,8 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         else (low, high) = ((min + max) / 2 - (max - min) / 2 * Reach, (min + max) / 2 + (max - min) / 2 * Reach);
         var box = new Stride.Core.Mathematics.BoundingBox(new(low.X, low.Y, low.Z), new(high.X, high.Y, high.Z));
         var streams = new List<VertexBufferBinding> { new(Buffer.Vertex.New(device, shape.Vertices), VertexPositionNormalTexture.Layout, shape.Vertices.Length) };
-        if (shape.Skin is { } skin) streams.Add(new(Buffer.Vertex.New(device, skin), SkinVertex.Layout, skin.Length));
+        if (shape.Skin is { } skin)
+            streams.Add(new(Buffer.Vertex.New(device, skin), SkinVertex.Layout, skin.Length));
         var simpler = simplify ? MeshSimplifier.Levels(shape.Vertices, shape.Indices, settings.LodLevels, settings.LodQuality, crowd: true) : [];
         return simpler.Prepend(shape.Indices).Select(level =>
         {
@@ -242,7 +245,8 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         if (source?.FindChannel("BaseColor") is { } color)
         {
             look = look with { Color = new(color.Color.X, color.Color.Y, color.Color.Z), Opacity = source.Alpha == AlphaMode.BLEND ? color.Color.W : 1f };
-            if (color.Texture?.PrimaryImage is { } image) look = look with { Texture = Read(image, textures) };
+            if (color.Texture?.PrimaryImage is { } image)
+                look = look with { Texture = Read(image, textures) };
         }
         if (source?.FindChannel("MetallicRoughness") is { } metal)
             look = look with { Metallic = metal.GetFactor("MetallicFactor"), Roughness = metal.GetFactor("RoughnessFactor") };

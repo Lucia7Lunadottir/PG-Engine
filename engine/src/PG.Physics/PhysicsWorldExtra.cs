@@ -22,7 +22,8 @@ public sealed unsafe partial class PhysicsWorld
         int side = (int)Math.Sqrt(heights.Length), across = (side - 2 + LandCells) / LandCells;
         var land = lands[entity.Id] = new Land(setup, position, side, heights.Min() - Deep, heights.Max() + Deep, [.. Enumerable.Range(0, across * across).Select(_ => NewPlace())]);
         byEntity[entity.Id] = land.Places[0];
-        for (int i = 0; i < land.Places.Length; i++) MakeTile(entity, land, heights, i % across, i / across, land.Places[i]);
+        for (int i = 0; i < land.Places.Length; i++)
+            MakeTile(entity, land, heights, i % across, i / across, land.Places[i]);
     }
 
     private void MakeTile(Entity entity, Land land, float[] heights, int tileX, int tileZ, int place)
@@ -33,7 +34,8 @@ public sealed unsafe partial class PhysicsWorld
         var desc = Describe(place, setup, land.Position, Quaternion.Identity);
         (desc.CountX, desc.CountZ, desc.Low, desc.High) = (x, z, land.Low, land.High);
         var part = new float[x * z];
-        for (int row = 0; row < z; row++) heights.AsSpan((top + row) * land.Side + left, x).CopyTo(part.AsSpan(row * x));
+        for (int row = 0; row < z; row++)
+            heights.AsSpan((top + row) * land.Side + left, x).CopyTo(part.AsSpan(row * x));
         fixed (float* list = part)
         {
             desc.Heights = list;
@@ -44,7 +46,8 @@ public sealed unsafe partial class PhysicsWorld
     /// <summary>Землю копают прямо в игре. Изменились точки с (x0, z0) по (x1, z1) включительно.</summary>
     public void Reshape(Entity entity, float[] heights, int x0, int z0, int x1, int z1)
     {
-        if (entity.IsNull || !lands.TryGetValue(entity.Id, out var land) || heights.Length != land.Side * land.Side) return;
+        if (entity.IsNull || !lands.TryGetValue(entity.Id, out var land) || heights.Length != land.Side * land.Side)
+            return;
         for (int z = z0; z <= z1; z++)
             foreach (float h in heights.AsSpan(z * land.Side + x0, x1 - x0 + 1))
                 if (h <= land.Low || h >= land.High)
@@ -95,7 +98,8 @@ public sealed unsafe partial class PhysicsWorld
                 foreach (int place in places) Forget(place);
         orphans.Clear();
         foreach (var (owner, land) in lands)
-            if (land.Places.Length > 0 && bodies[land.Places[0]] is { } first && Gone(first.Entity)) orphans.Add(owner);
+            if (land.Places.Length > 0 && bodies[land.Places[0]] is { } first && Gone(first.Entity))
+                orphans.Add(owner);
         foreach (int owner in orphans)
             if (lands.Remove(owner, out var land))
             {

@@ -191,8 +191,10 @@ public sealed class UiLayout(IUiMeasure measure, Vector2 screen)
         float left = s.Place.Left.In(of.X, screen), right = s.Place.Right.In(of.X, screen), top = s.Place.Top.In(of.Y, screen), bottom = s.Place.Bottom.In(of.Y, screen);
         var margin = s.Margin.In(of.X, screen);
         var size = Want(e, of.X, of);
-        if (s.Width.IsAuto && !float.IsNaN(left) && !float.IsNaN(right)) size.X = Math.Max(0, of.X - left - right - margin.Across);
-        if (s.Height.IsAuto && !float.IsNaN(top) && !float.IsNaN(bottom)) size.Y = Math.Max(0, of.Y - top - bottom - margin.Down);
+        if (s.Width.IsAuto && !float.IsNaN(left) && !float.IsNaN(right))
+            size.X = Math.Max(0, of.X - left - right - margin.Across);
+        if (s.Height.IsAuto && !float.IsNaN(top) && !float.IsNaN(bottom))
+            size.Y = Math.Max(0, of.Y - top - bottom - margin.Down);
         float x = !float.IsNaN(left) ? left + margin.Left : !float.IsNaN(right) ? of.X - right - margin.Right - size.X : margin.Left;
         float y = !float.IsNaN(top) ? top + margin.Top : !float.IsNaN(bottom) ? of.Y - bottom - margin.Bottom - size.Y : margin.Top;
         Place(e, new UiBox(parent.X + x, parent.Y + y, size.X, size.Y));
@@ -248,7 +250,8 @@ public sealed class UiLayout(IUiMeasure measure, Vector2 screen)
     {
         float sum = 0;
         for (int i = 0; i < text.Length; i++)
-            if ((sum += measure.Advance(text[i], e.Style.FontSize, e.Style.Bold, e.Style.Font) + e.Style.Spacing) > width) return i;
+            if ((sum += measure.Advance(text[i], e.Style.FontSize, e.Style.Bold, e.Style.Font) + e.Style.Spacing) > width)
+                return i;
         return text.Length;
     }
 }

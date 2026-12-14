@@ -24,7 +24,8 @@ internal sealed class AudioWalls(World world)
     public float Between(Entity source, Vector3 at, Vector3 ears, Entity self, float delta)
     {
         if (world.Physics is not { } physics) return 0;
-        if (!states.TryGetValue(source.Id, out var s)) states[source.Id] = s = new State { Wait = source.Id % 8 * Every / 8 };
+        if (!states.TryGetValue(source.Id, out var s))
+            states[source.Id] = s = new State { Wait = source.Id % 8 * Every / 8 };
         s.Wait -= delta;
         if (s.Wait <= 0 || s.Fresh)
         {

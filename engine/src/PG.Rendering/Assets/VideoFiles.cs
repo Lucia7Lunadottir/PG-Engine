@@ -166,7 +166,8 @@ public sealed class VideoStream : IDisposable
     {
         if (Probe(ffmpeg, path) is not { } about) return null;
         int width = about.Width, height = about.Height;
-        if (width > Widest) (width, height) = (Widest, Math.Max(2, (int)MathF.Round(height * (float)Widest / width / 2) * 2));
+        if (width > Widest)
+            (width, height) = (Widest, Math.Max(2, (int)MathF.Round(height * (float)Widest / width / 2) * 2));
         var texture = Texture.New2D(device, width, height, PixelFormat.R8G8B8A8_UNorm_SRgb, TextureFlags.ShaderResource);
         return new VideoStream(new FfmpegFrames(ffmpeg, path), width, height, about.Rate, about.Length, texture);
     }
@@ -190,7 +191,8 @@ public sealed class VideoStream : IDisposable
             if (run is null) return null;
             var lines = run.StandardOutput.ReadToEnd().Split('\n', StringSplitOptions.TrimEntries).Where(l => l.Contains('=')).ToDictionary(l => l[..l.IndexOf('=')], l => l[(l.IndexOf('=') + 1)..]);
             run.WaitForExit(5000);
-            if (!int.TryParse(lines.GetValueOrDefault("width"), out int w) || !int.TryParse(lines.GetValueOrDefault("height"), out int h) || w <= 0 || h <= 0) return null;
+            if (!int.TryParse(lines.GetValueOrDefault("width"), out int w) || !int.TryParse(lines.GetValueOrDefault("height"), out int h) || w <= 0 || h <= 0)
+                return null;
             var rate = lines.GetValueOrDefault("r_frame_rate", "30/1").Split('/');
             float fps = rate.Length == 2 && float.TryParse(rate[0], CultureInfo.InvariantCulture, out var a) && float.TryParse(rate[1], CultureInfo.InvariantCulture, out var b) && b > 0 ? a / b : 30;
             float.TryParse(lines.GetValueOrDefault("duration", "0"), CultureInfo.InvariantCulture, out var length);

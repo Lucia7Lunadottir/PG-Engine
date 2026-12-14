@@ -77,7 +77,8 @@ public sealed class SectionPage : VisualElement
         {
             var at = record;
             foreach (var step in path)
-                if (at.ValueKind != JsonValueKind.Object || !at.TryGetProperty(step, out at)) return f.Default;
+                if (at.ValueKind != JsonValueKind.Object || !at.TryGetProperty(step, out at))
+                    return f.Default;
             return at;
         },
         value => Write(path, value, null))

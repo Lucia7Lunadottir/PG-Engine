@@ -109,7 +109,8 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         blockBuffer = Fill(blockBuffer, made.Blocks);
         lookBuffer = Fill(lookBuffer, made.Looks);
         int numbers = lookBuffer.ElementCount / 2 * NumbersPerBox;
-        if (shineBuffer is null || shineBuffer.ElementCount != numbers) Freed.Swap(ref shineBuffer, Buffer.Structured.New(device, new uint[numbers], true));
+        if (shineBuffer is null || shineBuffer.ElementCount != numbers)
+            Freed.Swap(ref shineBuffer, Buffer.Structured.New(device, new uint[numbers], true));
         born = frame;
         changedCells = true;
     }
@@ -118,7 +119,8 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
 
     private Buffer Fill(Buffer? now, uint[] all)
     {
-        if (now is not null && now.ElementCount >= all.Length && now.ElementCount <= Math.Max(Least, all.Length * 4L)) pending.Add((now, all));
+        if (now is not null && now.ElementCount >= all.Length && now.ElementCount <= Math.Max(Least, all.Length * 4L))
+            pending.Add((now, all));
         else
         {
             var roomy = new uint[System.Numerics.BitOperations.RoundUpToPowerOf2((uint)Math.Max(Least, all.Length))];
@@ -233,7 +235,8 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
     /// <summary>Сколько точек слоя обновить за этот кадр: ближнему — половина.</summary>
     private int Share(int index)
     {
-        if (Quick) return light.Layers[index].Count / (light.Layers.Count == 1 ? QuickFrames : QuickFramesFar) + 1;
+        if (Quick)
+            return light.Layers[index].Count / (light.Layers.Count == 1 ? QuickFrames : QuickFramesFar) + 1;
         int all = Math.Max(perFrame, light.Layers.Count == 1 ? 0 : light.Layers.Sum(c => c.Count) / RoundFrames);
         return light.Layers.Count == 1 ? all : index == 0 ? all / 2 : all / 2 / (light.Layers.Count - 1);
     }
@@ -252,7 +255,8 @@ public sealed class LiveLight(GraphicsDevice device, ProbeLight light)
         for (int m = 0; m < movers.Count; m++)
         {
             var now = Bounds(movers[m].Place);
-            if (m < areasBefore.Count) now = (System.Numerics.Vector3.Min(now.Low, areasBefore[m].Low), System.Numerics.Vector3.Max(now.High, areasBefore[m].High));
+            if (m < areasBefore.Count)
+                now = (System.Numerics.Vector3.Min(now.Low, areasBefore[m].Low), System.Numerics.Vector3.Max(now.High, areasBefore[m].High));
             areas.Add(now);
         }
         var margin = new System.Numerics.Vector3(AreaMargin);

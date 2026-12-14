@@ -110,7 +110,8 @@ public sealed class PlayCanvases(World world, SceneView view, IUiMeasure measure
         else if (owner.HasComponent<Dropdown>())
         {
             ref var list = ref owner.GetComponent<Dropdown>();
-            if (owner.HasComponent<LanguageList>()) Localization.SetLanguage(Localization.Languages.FirstOrDefault(l => Localization.NameOf(l) == value) ?? "");
+            if (owner.HasComponent<LanguageList>())
+                Localization.SetLanguage(Localization.Languages.FirstOrDefault(l => Localization.NameOf(l) == value) ?? "");
             list.Value = Math.Max(0, Array.IndexOf(list.All, value));
             list.OnChange.Invoke(JsonSerializer.SerializeToElement(list.Value));
         }

@@ -21,7 +21,8 @@ public sealed class PlayPlacing
         {
             var all = places.Span;
             for (int i = 0; i < all.Length; i++)
-                if ((uint)entities[i] < (uint)shown.Length && shown[entities[i]] is { } one) Place(one, all[i]);
+                if ((uint)entities[i] < (uint)shown.Length && shown[entities[i]] is { } one)
+                    Place(one, all[i]);
         });
     }
 
@@ -30,7 +31,8 @@ public sealed class PlayPlacing
         if (version != (world.Version, view.Version)) Find();
         job.RunParallel();
         for (var all = world.Walk(); heroes > 0 && all.MoveNext();)
-            if (!all.Current.Value.IsNull && all.Current.Value.HasComponent<HeroView>()) Hide(all.Current.Value);
+            if (!all.Current.Value.IsNull && all.Current.Value.HasComponent<HeroView>())
+                Hide(all.Current.Value);
     }
 
     private int heroes;

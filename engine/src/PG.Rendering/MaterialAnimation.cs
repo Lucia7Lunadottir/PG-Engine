@@ -32,7 +32,8 @@ public sealed class MaterialAnimation
     {
         if (!all.TryGetValue(instance, out var list)) return;
         foreach (var own in list)
-            if (field.StartsWith("Values.", StringComparison.Ordinal)) own.Look.Graph?.Change(own.Material, own.Values, field[7..], v);
+            if (field.StartsWith("Values.", StringComparison.Ordinal))
+                own.Look.Graph?.Change(own.Material, own.Values, field[7..], v);
             else
                 foreach (var pass in own.Material.Passes) Set(pass.Parameters, field, v);
     }

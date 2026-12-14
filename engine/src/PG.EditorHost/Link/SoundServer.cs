@@ -28,7 +28,8 @@ public static class SoundServer
         using var listen = new ListenOnce(Environment.GetEnvironmentVariable("PG_SILENT") == "1");
         while (!lines.IsCompleted)
         {
-            if (lines.TryTake(out var line, listen.Playing ? Period : Timeout.Infinite)) Obey(line, listen, Say);
+            if (lines.TryTake(out var line, listen.Playing ? Period : Timeout.Infinite))
+                Obey(line, listen, Say);
             if (listen.Step(Period / 1000f) is { } at) Say(new { at });
         }
     }
@@ -43,6 +44,7 @@ public static class SoundServer
             say(new { look = file, length = found?.Length ?? 0, rate = found?.Rate ?? 0, channels = found?.Channels ?? 0, peaks = found?.Peaks ?? [] });
         }
         if (c.Bool("stop", false)) listen.Stop();
-        if (c.Text("play", "") is { Length: > 0 } play) listen.Play(play, c.Float("from", 0), c.Bool("loop", false) ? (c.Float("start", 0), c.Float("end", 0)) : null);
+        if (c.Text("play", "") is { Length: > 0 } play)
+            listen.Play(play, c.Float("from", 0), c.Bool("loop", false) ? (c.Float("start", 0), c.Float("end", 0)) : null);
     }
 }

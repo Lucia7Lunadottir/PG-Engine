@@ -34,7 +34,8 @@ public sealed class UiFonts(Func<string?> folder)
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (folder() is not { } home) return result;
         foreach (var path in GameFiles.All(home))
-            if (Path.GetExtension(path).ToLowerInvariant() is ".ttf" or ".otf") result.TryAdd(Path.GetFileNameWithoutExtension(path).Replace(" ", ""), path);
+            if (Path.GetExtension(path).ToLowerInvariant() is ".ttf" or ".otf")
+                result.TryAdd(Path.GetFileNameWithoutExtension(path).Replace(" ", ""), path);
         return result;
     }
 }

@@ -123,7 +123,8 @@ internal sealed class UiListPopup
         var s = field.Style;
         var f = field.Box;
         float size = s.FontSize, wide = Math.Max(f.Width, 160);
-        foreach (var i in shown.Skip(first).Take(Rows)) wide = Math.Max(wide, Width(labels[i], s, measure) + 3 * Pad + 16);
+        foreach (var i in shown.Skip(first).Take(Rows))
+            wide = Math.Max(wide, Width(labels[i], s, measure) + 3 * Pad + 16);
         wide = Math.Min(wide, screen.X - 8);
         int rows = Math.Max(1, Math.Min(Rows, shown.Length));
         float high = 2 * Pad + Head + rows * Row;
@@ -153,7 +154,8 @@ internal sealed class UiListPopup
             int i = shown[first + r];
             var line = new UiBox(x + Pad, y + Pad + Head + r * Row, wide - 2 * Pad, Row);
             if (i == hover) draws.Add(new UiDraw(line, inside, ink with { W = .14f }) { Radius = 3 });
-            if (values[i] == current) Text(draws, line with { X = line.X + 4, Width = 12 }, "✓", s, ink, inside);
+            if (values[i] == current)
+                Text(draws, line with { X = line.X + 4, Width = 12 }, "✓", s, ink, inside);
             Text(draws, line with { X = line.X + 18, Width = line.Width - 22 }, labels[i].Length == 0 ? "—" : labels[i], s, ink, inside);
         }
         if (shown.Length > Rows)                        // где мы в длинном списке

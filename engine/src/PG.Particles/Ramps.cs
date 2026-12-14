@@ -24,7 +24,8 @@ public sealed class Ramp
         var keys = new List<(float, float)>();
         if (json.ValueKind == JsonValueKind.Array)
             foreach (var key in json.EnumerateArray())
-                if (key.ValueKind == JsonValueKind.Array && key.GetArrayLength() == 2 && key.EnumerateArray().All(n => n.ValueKind == JsonValueKind.Number)) keys.Add((Math.Clamp(key[0].GetSingle(), 0, 1), key[1].GetSingle()));
+                if (key.ValueKind == JsonValueKind.Array && key.GetArrayLength() == 2 && key.EnumerateArray().All(n => n.ValueKind == JsonValueKind.Number))
+                    keys.Add((Math.Clamp(key[0].GetSingle(), 0, 1), key[1].GetSingle()));
         return keys.Count > 0 ? new Ramp([.. keys.OrderBy(k => k.Item1)]) : Flat;
     }
 
@@ -72,7 +73,8 @@ public sealed class Gradient
 
     private Gradient(List<(float Time, Vector4 Color)> keys, float glow)
     {
-        for (int i = 0; i < Ramp.Steps; i++) values[i] = At(keys, i / (Ramp.Steps - 1f)) * new Vector4(glow, glow, glow, 1);
+        for (int i = 0; i < Ramp.Steps; i++)
+            values[i] = At(keys, i / (Ramp.Steps - 1f)) * new Vector4(glow, glow, glow, 1);
     }
 
     public IReadOnlyList<Vector4> Values => values;
@@ -105,7 +107,8 @@ public sealed class Gradient
     {
         if (time <= keys[0].Time) return keys[0].Color;
         for (int n = 1; n < keys.Count; n++)
-            if (time <= keys[n].Time) return Vector4.Lerp(keys[n - 1].Color, keys[n].Color, keys[n].Time - keys[n - 1].Time is var span and > 1e-6f ? (time - keys[n - 1].Time) / span : 1);
+            if (time <= keys[n].Time)
+                return Vector4.Lerp(keys[n - 1].Color, keys[n].Color, keys[n].Time - keys[n - 1].Time is var span and > 1e-6f ? (time - keys[n - 1].Time) / span : 1);
         return keys[^1].Color;
     }
 }

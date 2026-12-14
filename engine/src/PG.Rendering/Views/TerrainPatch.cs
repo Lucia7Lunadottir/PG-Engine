@@ -70,7 +70,8 @@ internal sealed class TerrainPatch
         if (text == field.Text) return true;                    // строка та же (у новой земли краска вообще пустая)
         if (TerrainData.Bands(text) is not { } bands || bands.Length != field.Bands.Length) return false;
         for (int b = 0; b < bands.Length; b++)
-            if (bands[b] != field.Bands[b] && !Patch(bands[b], b, side, field, into, changed, across, plain)) return false;
+            if (bands[b] != field.Bands[b] && !Patch(bands[b], b, side, field, into, changed, across, plain))
+                return false;
         (field.Text, field.Bands) = (text, bands);
         return true;
     }
@@ -118,7 +119,8 @@ internal sealed class TerrainPatch
         if (field.Stride == field.PerPoint)
             return fresh.Slice(from + left * field.PerPoint, (right - left) * field.PerPoint).SequenceEqual(into.Slice((point + left) * field.Stride, (right - left) * field.PerPoint));
         for (int x = left; x < right; x++)
-            if (!fresh.Slice(from + x * field.PerPoint, field.PerPoint).SequenceEqual(into.Slice((point + x) * field.Stride + field.Offset, field.PerPoint))) return false;
+            if (!fresh.Slice(from + x * field.PerPoint, field.PerPoint).SequenceEqual(into.Slice((point + x) * field.Stride + field.Offset, field.PerPoint)))
+                return false;
         return true;
     }
 }

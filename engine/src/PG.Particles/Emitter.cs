@@ -113,12 +113,19 @@ public sealed class Emitter
         var (place, way) = Start();
         float speed = s.Speed * (1 - s.SpeedSpread * random.NextSingle());
         var velocity = way * speed;
-        if (!s.Local) (place, velocity) = (Vector3.Transform(place, at), Vector3.TransformNormal(velocity, at));
+        if (!s.Local)
+            (place, velocity) = (Vector3.Transform(place, at), Vector3.TransformNormal(velocity, at));
         int n = Count++;
         all[n] = new One
         {
-            Place = place + velocity * age, Velocity = velocity, Age = age, Life = s.Life * (1 - s.LifeSpread * random.NextSingle()), Size = s.Size * (1 - s.SizeSpread * random.NextSingle()),
-            Turn = s.RandomTurn ? random.NextSingle() * MathF.Tau : 0, Spin = random.Next(2) == 0 ? 1 : -1, Pick = Mix(born++),
+            Place = place + velocity * age,
+            Velocity = velocity,
+            Age = age,
+            Life = s.Life * (1 - s.LifeSpread * random.NextSingle()),
+            Size = s.Size * (1 - s.SizeSpread * random.NextSingle()),
+            Turn = s.RandomTurn ? random.NextSingle() * MathF.Tau : 0,
+            Spin = random.Next(2) == 0 ? 1 : -1,
+            Pick = Mix(born++),
         };
         if (s.Trails) trail.AsSpan(n * TrailPoints, TrailPoints).Fill(all[n].Place);
     }
@@ -204,9 +211,11 @@ public sealed class Emitter
         for (int i = Count - 1; i >= 0; i--)
         {
             if (all[i].Age < all[i].Life) continue;
-            if (s.OnDeath.Length > 0) dead.Add((s.Local ? Vector3.Transform(all[i].Place, last) : all[i].Place, all[i].Velocity));
+            if (s.OnDeath.Length > 0)
+                dead.Add((s.Local ? Vector3.Transform(all[i].Place, last) : all[i].Place, all[i].Velocity));
             all[i] = all[--Count];
-            if (s.Trails) trail.AsSpan(Count * TrailPoints, TrailPoints).CopyTo(trail.AsSpan(i * TrailPoints));
+            if (s.Trails)
+                trail.AsSpan(Count * TrailPoints, TrailPoints).CopyTo(trail.AsSpan(i * TrailPoints));
         }
     }
 
@@ -246,7 +255,8 @@ public sealed class Emitter
             ref var p = ref all[i];
             p.Age += delta;
             p.Velocity = (p.Velocity + down * delta) * slow;
-            if (s.SpeedLimit > 0 && p.Velocity.Length() is var speed && speed > s.SpeedLimit) p.Velocity *= s.SpeedLimit / speed;
+            if (s.SpeedLimit > 0 && p.Velocity.Length() is var speed && speed > s.SpeedLimit)
+                p.Velocity *= s.SpeedLimit / speed;
             var way = p.Velocity + wind;
             if (s.Turbulence != 0) way += Whirl(p.Place * s.TurbulenceScale, now) * s.Turbulence;
             p.Place += way * delta;
@@ -295,7 +305,8 @@ public sealed class Emitter
         if (way.Length() is var length && length < 1e-5f) return;
         // начинаем чуть позади: в этом кадре уже могла проскочить
         var from = place - now * delta;
-        if (hit(from, way + (place - from) + way / length * p.Size * .5f) is { } found) (p.Wall, p.WallPoint) = (found.Normal, found.Point);
+        if (hit(from, way + (place - from) + way / length * p.Size * .5f) is { } found)
+            (p.Wall, p.WallPoint) = (found.Normal, found.Point);
     }
 
     private bool Bounce(ref One p, ref Vector3 place, ref Vector3 velocity)

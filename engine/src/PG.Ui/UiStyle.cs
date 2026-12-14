@@ -25,7 +25,8 @@ public readonly record struct UiLength(float Value, UnitKind Kind)
         if (text == "auto") return Auto;
         int end = 0;
         while (end < text.Length && (char.IsAsciiDigit(text[end]) || text[end] is '.' or '-' or '+')) end++;
-        if (!float.TryParse(text[..end], NumberStyles.Float, CultureInfo.InvariantCulture, out float n) || !float.IsFinite(n)) return fallback;
+        if (!float.TryParse(text[..end], NumberStyles.Float, CultureInfo.InvariantCulture, out float n) || !float.IsFinite(n))
+            return fallback;
         return text[end..] switch
         {
             "%" => new(n, UnitKind.Percent), "vw" => new(n, UnitKind.ScreenWidth), "vh" => new(n, UnitKind.ScreenHeight),

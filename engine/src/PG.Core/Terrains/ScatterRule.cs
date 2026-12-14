@@ -44,7 +44,8 @@ public sealed record ScatterRule(Vector2 Area, float Density, float Spacing, int
                 // дрожание внутри клетки, но не ближе Spacing к соседям: от края клетки отступ в половину
                 float free = MathF.Max(0, cell - Spacing);
                 float x = -Area.X / 2 + ix * cell + Spacing / 2 + Random(ix, iz, 1) * free, z = -Area.Y / 2 + iz * cell + Spacing / 2 + Random(ix, iz, 2) * free;
-                if (MathF.Abs(x) > Area.X / 2 || MathF.Abs(z) > Area.Y / 2 || sample(center.X + x, center.Y + z) is not { } land || !Fits(land, Random(ix, iz, 3))) continue;
+                if (MathF.Abs(x) > Area.X / 2 || MathF.Abs(z) > Area.Y / 2 || sample(center.X + x, center.Y + z) is not { } land || !Fits(land, Random(ix, iz, 3)))
+                    continue;
                 float scale = MinScale + (MaxScale - MinScale) * Random(ix, iz, 4);
                 result.Add(new TreePlace(x, z, Turn ? Random(ix, iz, 5) * MathF.Tau : 0, scale));
             }
@@ -54,7 +55,8 @@ public sealed record ScatterRule(Vector2 Area, float Density, float Spacing, int
     /// <summary>Подходит ли земля. roll — случайное число: доля слоя работает как вероятность возле края слоя.</summary>
     public bool Fits(LandSample land, float roll)
     {
-        if (land.Height < MinHeight || land.Height > MaxHeight || land.Slope < MinSlope || land.Slope > MaxSlope) return false;
+        if (land.Height < MinHeight || land.Height > MaxHeight || land.Slope < MinSlope || land.Slope > MaxSlope)
+            return false;
         if (Layer == 0) return true;
         float share = Layer <= land.Layers.Length ? land.Layers[Layer - 1] : 0;
         return share >= LayerAmount && roll <= share;

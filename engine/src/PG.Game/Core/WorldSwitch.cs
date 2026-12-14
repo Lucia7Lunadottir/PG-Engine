@@ -17,7 +17,8 @@ public sealed partial class World
     /// <summary>Вернуть компоненту то, что взяли Take.</summary>
     public void Give(Entity entity, string component, object value)
     {
-        if (!entity.IsNull && known.TryGetValue(component, out var about) && value.GetType() == about.Type) Box(about.Type).Give(entity, value);
+        if (!entity.IsNull && known.TryGetValue(component, out var about) && value.GetType() == about.Type)
+            Box(about.Type).Give(entity, value);
     }
 
     private static (Func<Entity, object?> Take, Action<Entity, object> Give) Box(Type type)

@@ -30,7 +30,8 @@ public sealed class ScenePhysics(World world, SceneView view)
     /// <summary>Землю копнули в игре.</summary>
     public void Reshape(string id, float[] heights, PG.Core.Terrains.LandArea area)
     {
-        if (world.Find(id) is { } entity) physics.Reshape(entity, heights, area.X0, area.Z0, area.X1, area.Z1);
+        if (world.Find(id) is { } entity)
+            physics.Reshape(entity, heights, area.X0, area.Z0, area.X1, area.Z1);
     }
 
     /// <summary>Стволы леса.</summary>
@@ -72,7 +73,8 @@ public sealed class ScenePhysics(World world, SceneView view)
 
     private void Connect(string id)
     {
-        if (world.Find(id) is not { IsNull: false } entity || !view.Records.All.TryGetValue(id, out var record)) return;
+        if (world.Find(id) is not { IsNull: false } entity || !view.Records.All.TryGetValue(id, out var record))
+            return;
         if (BodyReader.Read(view.Records, id, BoxOf) is not { } body || JointReader.Read(record, body) is not { } joint)
         {
             physics.Disconnect(entity);
@@ -125,7 +127,8 @@ public sealed class ScenePhysics(World world, SceneView view)
     {
         if (view.Find(id)?.Get<PG.Rendering.Animation.BatchedModel>()?.File is { } file)
             return file.Solid.Value is { } own ? modelSolids.GetValue(file, _ => new SolidShape(own.Points, own.Indices)) : null;
-        if (!view.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue("MeshRenderer", out var json)) return null;
+        if (!view.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue("MeshRenderer", out var json))
+            return null;
         var name = new ComponentReader(json).Text("Mesh", "Cube");
         if (primitiveSolids.TryGetValue(name, out var known)) return known;
         var (points, indices) = Primitives.Solid(name);

@@ -117,8 +117,13 @@ public struct GroundTracks : IComponent
 
     public static void AddTo(GameCode code) => code.AddComponent("GroundTracks", c => new GroundTracks
     {
-        Radius = Math.Clamp(c.Float("Radius", .12f), .02f, 5), Depth = Math.Clamp(c.Float("Depth", 1), 0, 1), Legs = (int)Math.Clamp(c.Float("Legs", 4), 0, 4),
-        Step = Math.Max(.05f, c.Float("Step", .6f)), Width = Math.Max(0, c.Float("Width", .3f)), Length = Math.Max(0, c.Float("Length", .7f)), Reach = Math.Max(.01f, c.Float("Reach", .4f)),
+        Radius = Math.Clamp(c.Float("Radius", .12f), .02f, 5),
+        Depth = Math.Clamp(c.Float("Depth", 1), 0, 1),
+        Legs = (int)Math.Clamp(c.Float("Legs", 4), 0, 4),
+        Step = Math.Max(.05f, c.Float("Step", .6f)),
+        Width = Math.Max(0, c.Float("Width", .3f)),
+        Length = Math.Max(0, c.Float("Length", .7f)),
+        Reach = Math.Max(.01f, c.Float("Reach", .4f)),
     });
 
     /// <summary>Куда ступил на этом шаге. place — где он сейчас; stamp — поставить след.</summary>

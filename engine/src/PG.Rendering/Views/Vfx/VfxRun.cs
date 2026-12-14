@@ -88,7 +88,8 @@ public sealed class VfxRun : IDisposable
     private int Born(float delta, IReadOnlyList<Row> values)
     {
         var s = system.Spawn;
-        if (!Playing || delta <= 0 || s.Event.Length > 0 && !started || !s.Loop && time > s.Duration) return 0;
+        if (!Playing || delta <= 0 || s.Event.Length > 0 && !started || !s.Loop && time > s.Duration)
+            return 0;
         if (s.Burst > 0)
         {
             sinceBurst += delta;
@@ -143,7 +144,8 @@ public sealed class VfxRun : IDisposable
     public static void Register(VfxSystem system, ShaderSources shaders)
     {
         shaders.Add(NameOf(system), Program(NameOf(system), system.Body));
-        foreach (var output in system.Outputs) shaders.Add(VfxPart.NameOf(output), Program(VfxPart.NameOf(output), output.Body));
+        foreach (var output in system.Outputs)
+            shaders.Add(VfxPart.NameOf(output), Program(VfxPart.NameOf(output), output.Body));
     }
 
     private static string Program(string name, string body) => $"shader {name} : PgVfx\n{{\n    override void Compute()\n    {{\n{body}    }}\n}};\n";

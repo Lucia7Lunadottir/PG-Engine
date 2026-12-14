@@ -81,7 +81,8 @@ public sealed unsafe partial class AudioPlayer : IAudio, IDisposable
         if (!run) return;
         Hold(Paused);
         var now = Hear(listener, delta);
-        if (zones.Music(listener.Position) is { } zone && zone.Clip != playing && music is null) music = (zone.Clip, zone.Volume, zone.Fade);
+        if (zones.Music(listener.Position) is { } zone && zone.Clip != playing && music is null)
+            music = (zone.Clip, zone.Volume, zone.Fade);
         mixer!.Muted = Muted;
         mixer.Room = zones.Room(listener.Position);
         foreach (var (group, volume) in volumes) mixer.SetVolume(group, volume);
@@ -109,7 +110,8 @@ public sealed unsafe partial class AudioPlayer : IAudio, IDisposable
     /// <summary>Уши едут за слушателем плавно; перескочил далеко (другая сцена, катсцена) — сразу там.</summary>
     private Ears Hear(Listener l, float delta)
     {
-        if (ears is not { } before || Vector3.Distance(before.Position, l.Position) > Jump) ears = new Ears(l.Position, l.Right, default);
+        if (ears is not { } before || Vector3.Distance(before.Position, l.Position) > Jump)
+            ears = new Ears(l.Position, l.Right, default);
         else
         {
             var at = Vector3.Lerp(before.Position, l.Position, 1 - MathF.Exp(-delta / Follow));
@@ -212,7 +214,8 @@ public sealed unsafe partial class AudioPlayer : IAudio, IDisposable
         (voice.Position, voice.Volume, voice.Loop, voice.Spatial, voice.Near, voice.Far, voice.Doppler) = (at, Math.Max(0, s.Volume), s.Loop, s.Spatial, s.MinDistance, s.MaxDistance, s.Doppler);
         voice.Rolloff = s.Rolloff;
         if (s.RandomPitch == 0) voice.Pitch = s.Pitch;
-        if (s is { Spatial: true, Occlusion: > 0 } && voice.Playing) voice.Open = 1 - s.Occlusion * walls.Between(entity, at, listener.Position, self, delta);
+        if (s is { Spatial: true, Occlusion: > 0 } && voice.Playing)
+            voice.Open = 1 - s.Occlusion * walls.Between(entity, at, listener.Position, self, delta);
         else voice.Open = 1;
         voice.Update(listener, delta);
     }
@@ -245,7 +248,8 @@ public sealed unsafe partial class AudioPlayer : IAudio, IDisposable
             shots[weakest].Voice.Dispose();
             shots.RemoveAt(weakest);
         }
-        if (!kept.ContainsKey(order.Clip) && kept.Count < MostKept && Open(order.Clip, order.Group) is { } keeper) kept[order.Clip] = keeper;
+        if (!kept.ContainsKey(order.Clip) && kept.Count < MostKept && Open(order.Clip, order.Group) is { } keeper)
+            kept[order.Clip] = keeper;
         if (Open(order.Clip, order.Group) is not { } voice) return;
         (voice.Volume, voice.Pitch, voice.Spatial, voice.Position, voice.Near, voice.Far) = (order.Volume, order.Pitch, order.At is not null, order.At ?? default, order.MinDistance, order.MaxDistance);
         voice.Update(listener, 0);

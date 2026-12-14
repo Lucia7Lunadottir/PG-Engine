@@ -78,7 +78,8 @@ public sealed class LayerRow : VisualElement
                 var on = new Toggle(tag) { value = mine.Contains(tag), showMixedValue = all.Select(t => t.Tags.Contains(tag)).Distinct().Count() > 1 };
                 on.RegisterValueChangedCallback(e =>
                 {
-                    foreach (var t in all) t.Tags = [.. t.Tags.Where(x => x != tag), .. e.newValue ? new[] { tag } : []];
+                    foreach (var t in all)
+                        t.Tags = [.. t.Tags.Where(x => x != tag), .. e.newValue ? new[] { tag } : []];
                 });
                 list.Add(on);
             }

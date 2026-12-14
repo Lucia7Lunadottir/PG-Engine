@@ -22,10 +22,12 @@ public sealed class RigPreview(GraphicsDevice device, Scene scene, SceneView vie
     public void Update(IEnumerable<string> selected, bool visible)
     {
         var wanted = visible ? Collect(selected) : [];
-        if (wanted.Count == shown.Count && wanted.Zip(shown).All(p => p.First.Component == p.Second.Component && p.First.Points.SequenceEqual(p.Second.Points))) return;
+        if (wanted.Count == shown.Count && wanted.Zip(shown).All(p => p.First.Component == p.Second.Component && p.First.Points.SequenceEqual(p.Second.Points)))
+            return;
         foreach (var old in shown) old.Lines.Dispose();
         shown.Clear();
-        foreach (var (component, points) in wanted) shown.Add((component, points, new GizmoLines(device, scene, component == "SpringBone" ? blue : orange, points)));
+        foreach (var (component, points) in wanted)
+            shown.Add((component, points, new GizmoLines(device, scene, component == "SpringBone" ? blue : orange, points)));
     }
 
     private List<(string Component, List<Vector3> Points)> Collect(IEnumerable<string> selected)
@@ -33,9 +35,11 @@ public sealed class RigPreview(GraphicsDevice device, Scene scene, SceneView vie
         var result = new List<(string, List<Vector3>)>();
         foreach (var id in selected.SelectMany(id => view.Below(id).Prepend(id)).Distinct())
         {
-            if (!view.Records.All.TryGetValue(id, out var record) || !view.Records.IsActive(id) || ModelOf(id) is not { } model) continue;
+            if (!view.Records.All.TryGetValue(id, out var record) || !view.Records.IsActive(id) || ModelOf(id) is not { } model)
+                continue;
             foreach (var part in Parts)
-                if (record.Components.TryGetValue(part, out var json) && Draw(part, new ComponentReader(json), id, model) is { Count: > 0 } lines) result.Add((part, lines));
+                if (record.Components.TryGetValue(part, out var json) && Draw(part, new ComponentReader(json), id, model) is { Count: > 0 } lines)
+                    result.Add((part, lines));
         }
         return result;
     }
@@ -56,7 +60,8 @@ public sealed class RigPreview(GraphicsDevice device, Scene scene, SceneView vie
         var bank = model.Pose.Bank;
         bank.Rig.Mix([new MixLayer()], new Matrix4x4[bank.Bones], pose =>
         {
-            if (part == "SpringBone") lines.AddRange(new SpringChain(RigComponents.Read(c)).Lines(pose).Select(p => Vector3.Transform(p, place)));
+            if (part == "SpringBone")
+                lines.AddRange(new SpringChain(RigComponents.Read(c)).Lines(pose).Select(p => Vector3.Transform(p, place)));
             else lines.AddRange(Ball(RigComponents.ShapeOf(RigComponents.ReadCollider(c), pose, place, PlaceOf(id))));
         });
         return lines;

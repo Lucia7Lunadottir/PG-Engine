@@ -39,7 +39,8 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
         foreach (var (id, glow) in glowing)
         {
             if (emitters.Count >= GlowLamps.Most) break;
-            if (!view.Records.All.ContainsKey(id) || !view.Records.IsActive(id) || view.Find(id) is not { } entity || view.BoxOf(id) is not { } box) continue;
+            if (!view.Records.All.ContainsKey(id) || !view.Records.IsActive(id) || view.Find(id) is not { } entity || view.BoxOf(id) is not { } box)
+                continue;
             entity.Transform.UpdateWorldMatrix();
             var world = entity.Transform.WorldMatrix.ToNumerics();
             AddGlow(box, world, glow, lamps);
@@ -92,7 +93,8 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
     private Vector3 WholeGlow(ComponentReader c)
     {
         var (name, material) = (c.Text("Model", ""), c.Text("Material", ""));
-        if (assets.Model(name) is not { } file) return assets.Look(material) is { } own ? Materials.Glow(own) : default;
+        if (assets.Model(name) is not { } file)
+            return assets.Look(material) is { } own ? Materials.Glow(own) : default;
         var all = assets.MaterialsOf(name, file, material, new ComponentReader(c.Json("Materials"))).Select(assets.Materials.Glow).ToArray();
         return all.Length > 0 && all.All(g => g != Vector3.Zero) ? all.Aggregate(Vector3.Zero, (sum, g) => sum + g) / all.Length : default;
     }
@@ -103,7 +105,8 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
         var found = new List<(string Id, Vector3 Glow, float Power)>();
         foreach (var (id, record) in view.Records.With("MeshRenderer"))
         {
-            if (!view.Records.IsActive(id) || view.Find(id) is not { } entity || WholeGlow(new ComponentReader(record.Components["MeshRenderer"])) is var glow && glow == Vector3.Zero || view.BoxOf(id) is not { } box) continue;
+            if (!view.Records.IsActive(id) || view.Find(id) is not { } entity || WholeGlow(new ComponentReader(record.Components["MeshRenderer"])) is var glow && glow == Vector3.Zero || view.BoxOf(id) is not { } box)
+                continue;
             entity.Transform.UpdateWorldMatrix();
             var half = HalfOf(box, entity.Transform.WorldMatrix.ToNumerics());
             if (IsSmall(half)) found.Add((id, glow, Brightest(glow) * SizeOf(half) * SizeOf(half)));
@@ -122,7 +125,8 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
         var found = new List<(LightMover Mover, float Far)>();
         foreach (var (id, color, glow) in crowd)
         {
-            if (!view.Records.IsActive(id) || view.Find(id) is not { } entity || view.BoxOf(id) is not { } box) continue;
+            if (!view.Records.IsActive(id) || view.Find(id) is not { } entity || view.BoxOf(id) is not { } box)
+                continue;
             entity.Transform.UpdateWorldMatrix();
             var place = Matrix4x4.CreateScale(Vector3.Abs(box.Extent.ToNumerics())) * Matrix4x4.CreateTranslation(box.Center.ToNumerics()) * entity.Transform.WorldMatrix.ToNumerics();
             float far = Vector3.Distance(place.Translation, eye);
@@ -153,7 +157,8 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
                 var glows = looks.Select(assets.Materials.Glow).DefaultIfEmpty().ToArray();
                 crowd.Add((id, colors.Aggregate(Vector3.Add) / colors.Length, glows.Aggregate(Vector3.Add) / glows.Length));
             }
-            else if (assets.Look(material) is { } look) crowd.Add((id, assets.Materials.Average(look), Materials.Glow(look)));
+            else if (assets.Look(material) is { } look)
+                crowd.Add((id, assets.Materials.Average(look), Materials.Glow(look)));
             else crowd.Add((id, Linear(c.Color("Color", Vector3.One)), Vector3.Zero));
         }
     }
@@ -173,11 +178,15 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
             if (!view.Records.IsActive(id) || view.Find(id) is not { } entity) continue;
             entity.Transform.UpdateWorldMatrix();
             var world = entity.Transform.WorldMatrix.ToNumerics();
-            if (record.Components.TryGetValue("Sky", out var above)) sky = SkyOf(new ComponentReader(above), assets.Find);
-            if (record.Components.TryGetValue("Light", out var lamp)) lamps.Add(LampOf(new ComponentReader(lamp), world));
-            if (record.Components.TryGetValue("Terrain", out var land) && lands.GridOf(entity) is { } grid) AddLand(grid, new ComponentReader(land), world, to);
+            if (record.Components.TryGetValue("Sky", out var above))
+                sky = SkyOf(new ComponentReader(above), assets.Find);
+            if (record.Components.TryGetValue("Light", out var lamp))
+                lamps.Add(LampOf(new ComponentReader(lamp), world));
+            if (record.Components.TryGetValue("Terrain", out var land) && lands.GridOf(entity) is { } grid)
+                AddLand(grid, new ComponentReader(land), world, to);
             if (!record.Components.TryGetValue("MeshRenderer", out var mesh)) continue;
-            if (!lit.Contains(id) && !Moving.Any(record.Components.ContainsKey)) AddMesh(new ComponentReader(mesh), world, to);
+            if (!lit.Contains(id) && !Moving.Any(record.Components.ContainsKey))
+                AddMesh(new ComponentReader(mesh), world, to);
         }
         return new BakeScene([.. to.Points], [.. to.Colors], lamps, sky, [.. to.Glows]);
     }
@@ -246,7 +255,8 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
         int side = grid.Side;
         float step = grid.Size / (side - 1);
         var shape = new Vector3[side * side];
-        for (int i = 0; i < shape.Length; i++) shape[i] = new Vector3(i % side * step - grid.Size / 2, grid.Heights[i], i / side * step - grid.Size / 2);
+        for (int i = 0; i < shape.Length; i++)
+            shape[i] = new Vector3(i % side * step - grid.Size / 2, grid.Heights[i], i / side * step - grid.Size / 2);
         var indices = new List<int>();
         for (int y = 0; y + TerrainSkip < side; y += TerrainSkip)
             for (int x = 0; x + TerrainSkip < side; x += TerrainSkip)

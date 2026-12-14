@@ -43,7 +43,8 @@ public sealed class ObjectField : BaseField<SceneObject?>, IDropTarget
     {
         var ping = new Button(() =>
         {
-            if (what() is { } w) ExtensionHost.Current.Bridge.Call("point_at", new() { ["scope"] = w.Scope, ["key"] = w.Key });
+            if (what() is { } w)
+                ExtensionHost.Current.Bridge.Call("point_at", new() { ["scope"] = w.Scope, ["key"] = w.Key });
         }) { text = "◎", tooltip = Inspector.EditorWords.Of("inspector.point") };
         ping.AddToClassList("pg-ping");
         return ping;
@@ -107,7 +108,8 @@ public sealed class AssetField : BaseField<string>, IDropTarget
         {
             var relative = Path.GetRelativePath(folder, file).Replace('\\', '/');
             if (relative.StartsWith("..") || Path.IsPathRooted(relative)) continue;
-            if (extensions.Length > 0 && !extensions.Any(e => relative.EndsWith("." + e.TrimStart('.'), StringComparison.OrdinalIgnoreCase))) continue;
+            if (extensions.Length > 0 && !extensions.Any(e => relative.EndsWith("." + e.TrimStart('.'), StringComparison.OrdinalIgnoreCase)))
+                continue;
             value = relative;
             return true;
         }

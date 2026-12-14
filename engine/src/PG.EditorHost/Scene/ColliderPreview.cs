@@ -38,7 +38,8 @@ public sealed class ColliderPreview(GraphicsDevice device, Scene scene, SceneVie
         foreach (var id in selected.SelectMany(id => view.Below(id).Prepend(id)).Distinct())
         {
             if (result.Count >= Most) break;
-            if (view.Records.All.ContainsKey(id) && view.Records.IsActive(id) && BodyReader.Read(view.Records, id, i => ScenePhysics.BoxOf(view, i)) is { Shape: not Shape.Land } body) result[id] = body;
+            if (view.Records.All.ContainsKey(id) && view.Records.IsActive(id) && BodyReader.Read(view.Records, id, i => ScenePhysics.BoxOf(view, i)) is { Shape: not Shape.Land } body)
+                result[id] = body;
         }
         return result;
     }

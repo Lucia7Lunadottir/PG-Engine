@@ -63,7 +63,8 @@ internal static class UiControls
     {
         if (list.Tag != "select" || text.Length == 0) return;
         list.Set(OptionsKey, list.Get(OptionsKey) is { Length: > 0 } before ? before + "\n" + text : text);
-        if (list.Get("value").Length == 0 || option.Attributes.ContainsKey("selected")) list.Set("value", text);
+        if (list.Get("value").Length == 0 || option.Attributes.ContainsKey("selected"))
+            list.Set("value", text);
     }
 
     private static float Number(UiElement e, string name, float usual) =>

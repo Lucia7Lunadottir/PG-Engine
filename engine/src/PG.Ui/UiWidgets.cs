@@ -26,7 +26,8 @@ public static class UiWidgets
         var attributes = Wanted.Where(e.Attributes.ContainsKey).ToDictionary(a => a, a => e.Attributes[a]);
         if (attributes.Count > 0) node["a"] = attributes;
         if (e.Own.TryGetValue("display", out var display) && display == "none") node["h"] = true;
-        if (e.Own.TryGetValue("flex-direction", out var way) && way.StartsWith("row", StringComparison.Ordinal)) node["r"] = true;
+        if (e.Own.TryGetValue("flex-direction", out var way) && way.StartsWith("row", StringComparison.Ordinal))
+            node["r"] = true;
         if (e.Children.Count > 0) node["n"] = e.Children.Select(Tree).ToArray();
         return node;
     }

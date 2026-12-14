@@ -47,7 +47,8 @@ public sealed class Profiler
     /// <summary>Готовое время части, мс: так приходят замеры видеокарты — с опозданием на пару кадров, уже посчитанные.</summary>
     public void Add(string name, double milliseconds)
     {
-        if (On) CollectionsMarshal.GetValueRefOrAddDefault(parts, name, out _).Frame += (long)(milliseconds * Stopwatch.Frequency / 1000.0);
+        if (On)
+            CollectionsMarshal.GetValueRefOrAddDefault(parts, name, out _).Frame += (long)(milliseconds * Stopwatch.Frequency / 1000.0);
     }
 
     /// <summary>Кадр готов.</summary>

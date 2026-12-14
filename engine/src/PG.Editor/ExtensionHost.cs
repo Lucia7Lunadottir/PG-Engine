@@ -63,7 +63,8 @@ public sealed class ExtensionHost
         {
             foreach (var method in type.GetMethods(Any))
                 if (method.GetCustomAttribute<MenuItemAttribute>() is { } item) menus[item.Path] = method;
-            if (type.GetCustomAttribute<CustomEditorAttribute>() is { } editor && typeof(ComponentEditor).IsAssignableFrom(type)) editors[editor.Component] = type;
+            if (type.GetCustomAttribute<CustomEditorAttribute>() is { } editor && typeof(ComponentEditor).IsAssignableFrom(type))
+                editors[editor.Component] = type;
         }
     }
 
@@ -115,7 +116,8 @@ public sealed class ExtensionHost
         {
             case "menu":
                 if (!menus.TryGetValue(Text("path"), out var method)) return;
-                if (method.GetParameters().Length > 0) throw new InvalidOperationException($"{method.Name}: у метода с [MenuItem] не должно быть параметров");
+                if (method.GetParameters().Length > 0)
+                    throw new InvalidOperationException($"{method.Name}: у метода с [MenuItem] не должно быть параметров");
                 method.Invoke(null, null);
                 break;
             case "inspect":
@@ -149,7 +151,8 @@ public sealed class ExtensionHost
                 break;
             case "selection":
                 Selection.Changed();
-                foreach (var v in views.Values.ToArray()) Safely(() => (v.Owner as EditorWindow)?.OnSelectionChange());
+                foreach (var v in views.Values.ToArray())
+                    Safely(() => (v.Owner as EditorWindow)?.OnSelectionChange());
                 break;
             case "changed":
                 Scene.Changed();
@@ -194,7 +197,8 @@ public sealed class ExtensionHost
                 view.Size = new Vector2(Number("width"), Number("height"));
                 break;
             case "theme":                               // цвета темы редактора: переменные CSS окна
-                foreach (var color in m.GetProperty("colors").EnumerateObject()) view.Document.Root.SetStyle("--" + color.Name, color.Value.GetString() ?? "");
+                foreach (var color in m.GetProperty("colors").EnumerateObject())
+                    view.Document.Root.SetStyle("--" + color.Name, color.Value.GetString() ?? "");
                 break;
             case "mouse":
                 view.Document.Mouse(at, m.GetProperty("held").GetBoolean());

@@ -52,7 +52,8 @@ public struct GravityCharacter : IHeroPart
     public void AddHorizontalImpulse(Vector3 impulse)
     {
         boost += impulse with { Y = 0 };
-        if (MaxHorizontalBoost > 0 && boost.Length() > MaxHorizontalBoost) boost = Vector3.Normalize(boost) * MaxHorizontalBoost;
+        if (MaxHorizontalBoost > 0 && boost.Length() > MaxHorizontalBoost)
+            boost = Vector3.Normalize(boost) * MaxHorizontalBoost;
     }
 
     internal void Update(ref CharacterController controller, float delta)

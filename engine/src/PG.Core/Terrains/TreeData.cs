@@ -21,7 +21,8 @@ public static class TreeData
             using var raw = new MemoryStream();
             var part = new byte[65536];
             // читается до предела рассыпки: её, поменянную кодом игры, сохранение хранит так же, как лес
-            for (int n; (n = zip.Read(part)) > 0 && raw.Length < ScatterRule.Most * Marshal.SizeOf<TreePlace>();) raw.Write(part, 0, n);
+            for (int n; (n = zip.Read(part)) > 0 && raw.Length < ScatterRule.Most * Marshal.SizeOf<TreePlace>();)
+                raw.Write(part, 0, n);
             var bytes = raw.ToArray();
             int size = Marshal.SizeOf<TreePlace>();
             return [.. MemoryMarshal.Cast<byte, TreePlace>(bytes.AsSpan(0, bytes.Length / size * size)).ToArray().Where(t => float.IsFinite(t.X + t.Z + t.Turn + t.Scale))];

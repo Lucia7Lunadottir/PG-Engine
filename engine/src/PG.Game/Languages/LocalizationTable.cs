@@ -16,7 +16,8 @@ public sealed class LocalizationTable
         int end = text.IndexOfAny(['\r', '\n']);
         bool tabs = (end < 0 ? text : text[..end]).Contains('\t');
         var lines = Split(text.TrimStart('﻿'), tabs ? '\t' : ',');
-        if (lines.Count == 0 || !lines[0][0].Trim().Equals(KeyHeader, StringComparison.OrdinalIgnoreCase)) return null;
+        if (lines.Count == 0 || !lines[0][0].Trim().Equals(KeyHeader, StringComparison.OrdinalIgnoreCase))
+            return null;
         var table = new LocalizationTable();
         table.Languages.AddRange(lines[0].Skip(1).Select(l => l.Trim()));
         foreach (var line in lines.Skip(1).Where(l => l[0].Trim().Length > 0))

@@ -46,7 +46,8 @@ public static partial class Grid
             foreach (var n in Neighbors(c))
             {
                 float next = at + costs.GetValueOrDefault(n, 1);
-                if (taken.Contains(n) || next > budget + 1e-4f || spent.TryGetValue(n, out float known) && known <= next) continue;
+                if (taken.Contains(n) || next > budget + 1e-4f || spent.TryGetValue(n, out float known) && known <= next)
+                    continue;
                 (spent[n], came[n]) = (next, c);
                 wave.Enqueue(n, next);
             }

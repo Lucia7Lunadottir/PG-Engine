@@ -12,7 +12,11 @@ public static class CameraComponents
                 entity => entity.RemoveComponent<CameraControl>()));
         code.Add(new GameComponent(nameof(ImpulseSource), typeof(ImpulseSource), (entity, c) => entity.AddComponent(new ImpulseSource
         {
-            Force = c.Float("Force", 1), Radius = c.Float("Radius", 30), Duration = c.Float("Duration", .5f), OnTouch = c.Bool("OnTouch", true), OnStart = c.Bool("OnStart", false),
+            Force = c.Float("Force", 1),
+            Radius = c.Float("Radius", 30),
+            Duration = c.Float("Duration", .5f),
+            OnTouch = c.Bool("OnTouch", true),
+            OnStart = c.Bool("OnStart", false),
         }), entity => entity.RemoveComponent<ImpulseSource>()));
         code.AddSystem<ImpulseSystem>();
     }
@@ -38,7 +42,8 @@ public sealed class ImpulseSystem : ISystem
             ref var s = ref entity.GetComponent<ImpulseSource>();
             bool fire = (s.OnStart && !s.Done) || (s.OnTouch && entity.HasComponent<Touched>());
             s.Done = true;
-            if (fire) CameraImpulse.At(entity.GetComponent<Transform>().Position, s.Force, s.Radius, s.Duration);
+            if (fire)
+                CameraImpulse.At(entity.GetComponent<Transform>().Position, s.Force, s.Radius, s.Duration);
         }
     }
 }

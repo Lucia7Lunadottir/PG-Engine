@@ -30,7 +30,8 @@ public sealed class GizmoLayer(GraphicsDevice device)
         compositor.RenderStages.Add(stage);
         foreach (var feature in compositor.RenderFeatures.OfType<MeshRenderFeature>())
         {
-            foreach (var usual in feature.RenderStageSelectors.OfType<MeshTransparentRenderStageSelector>()) usual.RenderGroup &= ~Mask;
+            foreach (var usual in feature.RenderStageSelectors.OfType<MeshTransparentRenderStageSelector>())
+                usual.RenderGroup &= ~Mask;
             feature.RenderStageSelectors.Add(new SimpleGroupToRenderStageSelector { EffectName = "StrideForwardShadingEffect", RenderGroup = Mask, RenderStage = stage });
             feature.PipelineProcessors.Add(new Look { Stage = stage });
             feature.PipelineProcessors.Add(new SceneLook { Gizmos = stage });    // каркас в «Сцене»: всё, кроме слоя гизмо
@@ -68,7 +69,8 @@ public sealed class GizmoLayer(GraphicsDevice device)
         if (next is { } fresh) (depthFormat, samples, next) = (fresh.Format, fresh.Samples, null);
         stage.Output = new RenderOutputDescription(Colors, depthFormat, samples);
         stage.OutputValidator.Validate(ref stage.Output);
-        if (!context.RenderView.RenderStages.Any(s => s.Index == stage.Index)) context.RenderView.RenderStages.Add(stage);
+        if (!context.RenderView.RenderStages.Any(s => s.Index == stage.Index))
+            context.RenderView.RenderStages.Add(stage);
     }
 
     /// <summary>Кадр готов и лежит в target.</summary>
@@ -109,7 +111,8 @@ public sealed class GizmoLayer(GraphicsDevice device)
         var (format, count) = (depthFormat, samples);
         if (sceneDepth is { } found)
         {
-            if (format == found.Format && count == found.MultisampleCount && found.Width == target.Width && found.Height == target.Height) return found;
+            if (format == found.Format && count == found.MultisampleCount && found.Width == target.Width && found.Height == target.Height)
+                return found;
             next = (found.Format, found.MultisampleCount);
         }
         if (blank is null || blank.Width != target.Width || blank.Height != target.Height || blank.Format != format || blank.MultisampleCount != count)
@@ -132,7 +135,8 @@ public sealed class GizmoLayer(GraphicsDevice device)
 
         public override void Process(RenderNodeReference reference, ref RenderNode node, RenderObject item, PipelineStateDescription state)
         {
-            if (node.RenderStage != Stage || item is not RenderMesh { MaterialPass: { HasTransparency: true } pass }) return;
+            if (node.RenderStage != Stage || item is not RenderMesh { MaterialPass: { HasTransparency: true } pass })
+                return;
             state.BlendState = pass.BlendState ?? BlendStates.AlphaBlend;
             state.DepthStencilState.DepthBufferWriteEnable = false;
         }

@@ -49,7 +49,8 @@ public sealed class UiGradient(bool radial, float angle, Vector2 center, (float 
         foreach (var part in parts)
         {
             var words = CssWords.Split(part, ' ');
-            if (words.Count > 0 && CssColor.Parse(words[0]) is { } color) stops.Add((words.Count > 1 ? Percent(words[1]) : float.NaN, color));
+            if (words.Count > 0 && CssColor.Parse(words[0]) is { } color)
+                stops.Add((words.Count > 1 ? Percent(words[1]) : float.NaN, color));
             else if (radial) center = CenterOf(words);
             else angle = AngleOf(part);
         }

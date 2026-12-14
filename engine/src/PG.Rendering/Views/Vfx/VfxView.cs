@@ -32,7 +32,8 @@ public sealed class VfxView(GraphicsDevice device, Scene scene, AssetLibrary ass
 
     public void Show(Entity entity, ComponentReader c)
     {
-        if (Quality.Now.Particles <= 0 || assets.Vfx.Find(c.Text("Graph", "")) is not { Systems.Count: > 0 } graph) return;
+        if (Quality.Now.Particles <= 0 || assets.Vfx.Find(c.Text("Graph", "")) is not { Systems.Count: > 0 } graph)
+            return;
         var mark = new VfxMark(new VfxEffect(device, scene, graph, new ComponentReader(c.Json("Values")), new LandHeights(device, lands), Make), c.Bool("PlayOnAwake", true));
         entity.Add(mark);
         live.Add(mark);

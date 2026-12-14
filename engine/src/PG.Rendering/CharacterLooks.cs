@@ -77,14 +77,23 @@ public static class CharacterLooks
         var eye = new EyeLook();
         return (new HairLook
         {
-            ShineColor = color("HairShineColor", Vector(hair.ShineColor)), Shine = number("HairShine", hair.Shine), Shift = number("HairShift", hair.Shift),
-            Sharpness = number("HairSharpness", hair.Sharpness), SecondColor = color("HairSecondColor", Vector(hair.SecondColor)), SecondShine = number("HairSecondShine", hair.SecondShine),
-            SecondShift = number("HairSecondShift", hair.SecondShift), SecondSharpness = number("HairSecondSharpness", hair.SecondSharpness),
-            Backlight = Math.Max(0, number("HairBacklight", hair.Backlight)), AlongU = text("HairStrands", "V") == "U",
+            ShineColor = color("HairShineColor", Vector(hair.ShineColor)),
+            Shine = number("HairShine", hair.Shine),
+            Shift = number("HairShift", hair.Shift),
+            Sharpness = number("HairSharpness", hair.Sharpness),
+            SecondColor = color("HairSecondColor", Vector(hair.SecondColor)),
+            SecondShine = number("HairSecondShine", hair.SecondShine),
+            SecondShift = number("HairSecondShift", hair.SecondShift),
+            SecondSharpness = number("HairSecondSharpness", hair.SecondSharpness),
+            Backlight = Math.Max(0, number("HairBacklight", hair.Backlight)),
+            AlongU = text("HairStrands", "V") == "U",
         }, new EyeLook
         {
-            IrisCenter = new(number("IrisCenterU", eye.IrisCenter.X), number("IrisCenterV", eye.IrisCenter.Y)), IrisSize = Math.Max(.001f, number("IrisSize", eye.IrisSize)),
-            IrisDepth = Math.Max(0, number("IrisDepth", eye.IrisDepth)), LimbalRing = Math.Clamp(number("LimbalRing", eye.LimbalRing), 0, 1), Shine = Math.Max(0, number("EyeShine", eye.Shine)),
+            IrisCenter = new(number("IrisCenterU", eye.IrisCenter.X), number("IrisCenterV", eye.IrisCenter.Y)),
+            IrisSize = Math.Max(.001f, number("IrisSize", eye.IrisSize)),
+            IrisDepth = Math.Max(0, number("IrisDepth", eye.IrisDepth)),
+            LimbalRing = Math.Clamp(number("LimbalRing", eye.LimbalRing), 0, 1),
+            Shine = Math.Max(0, number("EyeShine", eye.Shine)),
         });
     }
 
@@ -95,7 +104,8 @@ public static class CharacterLooks
     {
         if (look.Style is not ("Hair" or "Eye")) return false;
         parts.DiffuseModel = new OwnLight { Shader = look.Style == "Hair" ? "PgHairLight" : "PgEyeLight" };
-        if (look.Style == "Eye" && look.Texture is not null && look.Graph is null) parts.Diffuse = new MaterialDiffuseMapFeature(new ComputeShaderClassColor { MixinReference = "PgEyeColor" });
+        if (look.Style == "Eye" && look.Texture is not null && look.Graph is null)
+            parts.Diffuse = new MaterialDiffuseMapFeature(new ComputeShaderClassColor { MixinReference = "PgEyeColor" });
         return true;
     }
 

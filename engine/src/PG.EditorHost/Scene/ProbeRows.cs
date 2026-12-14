@@ -30,16 +30,19 @@ public sealed class ProbeRows
                     for (int x = 0; x < c.X; x++)
                     {
                         var (cx, cy, cz) = (c.FirstX + x, c.FirstY + y, c.FirstZ + z);
-                        if (!known.ContainsKey((layer, cx, cy, cz))) all.Add(new Cell(layer, cx, cy, cz, c.Origin + new Vector3(cx, cy, cz) * c.Step));
+                        if (!known.ContainsKey((layer, cx, cy, cz)))
+                            all.Add(new Cell(layer, cx, cy, cz, c.Origin + new Vector3(cx, cy, cz) * c.Step));
                     }
         }
         all.Sort((a, b) => Vector3.DistanceSquared(a.Place, eye).CompareTo(Vector3.DistanceSquared(b.Place, eye)));
-        for (int i = 0; i < all.Count; i += portion) yield return all.GetRange(i, Math.Min(portion, all.Count - i));
+        for (int i = 0; i < all.Count; i += portion)
+            yield return all.GetRange(i, Math.Min(portion, all.Count - i));
     }
 
     public void Add(List<Cell> cells, ClusterLinks batch)
     {
-        for (int i = 0; i < cells.Count; i++) known[(cells[i].Layer, cells[i].X, cells[i].Y, cells[i].Z)] = (batch, i);
+        for (int i = 0; i < cells.Count; i++)
+            known[(cells[i].Layer, cells[i].X, cells[i].Y, cells[i].Z)] = (batch, i);
     }
 
     /// <summary>
@@ -66,7 +69,8 @@ public sealed class ProbeRows
             found[slot] = (solver.Point(at.Batch, at.Row), at.Batch.Inside[at.Row], free.Item1, free.Item2);
             float key = at.Batch.Inside[at.Row] ? .25f : 999 + Math.Min(at.Batch.Open[at.Row], .998f) * .5f;
             rows[slot * 4 + 3] = new Vector4(cx, cy, cz, key);
-            if (at.Batch.Free.Length > at.Row) (seen[slot * 2], seen[slot * 2 + 1]) = (new Vector4(free.Item1, 1), new Vector4(free.Item2, 1));
+            if (at.Batch.Free.Length > at.Row)
+                (seen[slot * 2], seen[slot * 2 + 1]) = (new Vector4(free.Item1, 1), new Vector4(free.Item2, 1));
         });
         for (int pass = 0; pass < Denoise.Passes; pass++)          // шумоподавитель: два прохода — пятна у прожектора уходят (её 10.12)
         {
@@ -75,7 +79,8 @@ public sealed class ProbeRows
             (found, spare) = (next, now);
         }
         for (int slot = 0; slot < c.Count; slot++)
-            if (found[slot] is { } p) (rows[slot * 4], rows[slot * 4 + 1], rows[slot * 4 + 2]) = (p.Light.R, p.Light.G, p.Light.B);
+            if (found[slot] is { } p)
+                (rows[slot * 4], rows[slot * 4 + 1], rows[slot * 4 + 2]) = (p.Light.R, p.Light.G, p.Light.B);
         return rows;
     }
 
@@ -100,7 +105,8 @@ public sealed class ProbeRows
         if (known.Count <= plan.Sum(c => c.Count) * Remember) return;
         foreach (var (layer, x, y, z) in known.Keys)
         {
-            if (layer < plan.Length && Near(x, plan[layer].FirstX, plan[layer].X) && Near(y, plan[layer].FirstY, plan[layer].Y) && Near(z, plan[layer].FirstZ, plan[layer].Z)) continue;
+            if (layer < plan.Length && Near(x, plan[layer].FirstX, plan[layer].X) && Near(y, plan[layer].FirstY, plan[layer].Y) && Near(z, plan[layer].FirstZ, plan[layer].Z))
+                continue;
             known.TryRemove((layer, x, y, z), out _);
         }
     }
@@ -114,7 +120,8 @@ public sealed class ProbeRows
         return ProbeDenoise.Mix(mine, (plus, minus), c.Step, self, (axis, sign) =>
         {
             var (nx, ny, nz) = (cx + (axis == 0 ? sign : 0), cy + (axis == 1 ? sign : 0), cz + (axis == 2 ? sign : 0));
-            if (nx < c.FirstX || ny < c.FirstY || nz < c.FirstZ || nx >= c.FirstX + c.X || ny >= c.FirstY + c.Y || nz >= c.FirstZ + c.Z) return null;
+            if (nx < c.FirstX || ny < c.FirstY || nz < c.FirstZ || nx >= c.FirstX + c.X || ny >= c.FirstY + c.Y || nz >= c.FirstZ + c.Z)
+                return null;
             return found[Mod(nx, c.X) + c.X * (Mod(ny, c.Y) + c.Y * Mod(nz, c.Z))] is { Inside: false } other ? other.Light : null;
         });
     }

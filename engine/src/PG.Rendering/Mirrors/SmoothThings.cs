@@ -32,7 +32,8 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
         Find();
         var now = new HashCode();
         foreach (var component in (string[])["VolumetricFog", "Sky", "Light", "LightProbes"])
-            foreach (var (_, record) in view.Records.With(component)) now.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(record));
+            foreach (var (_, record) in view.Records.With(component))
+                now.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(record));
         foreach (var (id, record) in view.Records.With("MeshRenderer"))
         {
             now.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(record));        // записи не меняются, а заменяются: новая — значит, что-то поправили
@@ -68,7 +69,8 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
                 bool mirror = flat && look.Graph is null && look.Roughness <= Glass && look.Metallic >= Metal;
                 walls.Add(new Wall(id, shape == "Plane" && !model, shape == "Plane" ? new(10, 0, 10) : Vector3.One, look.Color.ToLinear(), !mirror, mirror ? 1 : look.Metallic * (1 - look.Roughness), model));
             }
-            if (!flat && look.Graph is null && look.Roughness <= Smooth && look.Metallic >= HalfMetal) others.Add(id);
+            if (!flat && look.Graph is null && look.Roughness <= Smooth && look.Metallic >= HalfMetal)
+                others.Add(id);
         }
         foreach (var (id, record) in view.Records.With("Water"))           // вода (её 11.12): отражает берег и героя
             if (new ComponentReader(record.Components["Water"]).Float("Reflect", 1) > 0)
@@ -98,7 +100,8 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
             for (int axis = 0; axis < 3; axis++)
                 for (int side = -1; side <= 1; side += 2)
                     if (only < 0 || axis == only && (side == 1 || !wall.OnlyTop))
-                        if (FaceOf(shape, m, axis, side, eye) is { } face && cone.Sees(face.Point, (face.Along.Length() + face.Up.Length()) / 2, out _)) found.Add(face);
+                        if (FaceOf(shape, m, axis, side, eye) is { } face && cone.Sees(face.Point, (face.Along.Length() + face.Up.Length()) / 2, out _))
+                            found.Add(face);
         }
         const float Tiny = .004f;       // узкий край стены картинки не стоит
         return [.. found.Where(f => f.Worth > Tiny).OrderByDescending(f => f.Worth).Take(most)];
@@ -147,7 +150,8 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
             Vector3.TransformCoordinate(in middle, in entity.Transform.WorldMatrix, out var center);
             var scale = entity.Transform.Scale;
             float size = (box?.Extent.Length() ?? .5f) * Math.Max(MathF.Abs(scale.X), Math.Max(MathF.Abs(scale.Y), MathF.Abs(scale.Z)));
-            if (cone.Sees(center, size, out float part)) found.Add((id, center, size, part * (now.Contains(id) ? bold : 1)));
+            if (cone.Sees(center, size, out float part))
+                found.Add((id, center, size, part * (now.Contains(id) ? bold : 1)));
         }
         return [.. found.OrderByDescending(f => f.Worth).Take(2).Select(f => (f.Id, f.Center, f.Size))];
     }

@@ -50,7 +50,8 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
         }
         int place = byEntity[entity.Id] = NewPlace();
         Make(place, entity, setup, Describe(place, setup, position, rotation));
-        if (setup.Motion == Motion.Dynamic && !entity.HasComponent<Velocity>()) entity.AddComponent(new Velocity());
+        if (setup.Motion == Motion.Dynamic && !entity.HasComponent<Velocity>())
+            entity.AddComponent(new Velocity());
     }
 
     private int NewPlace()
@@ -64,11 +65,20 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
     {
         var desc = new Native.BodyDesc
         {
-            Motion = (int)setup.Motion, Shape = (int)setup.Shape, Sensor = setup.Sensor ? 1 : 0, LockRotation = setup.LockRotation ? 1 : 0,
-            User = place, Position = position + setup.Offset, Rotation = Quaternion.Normalize(rotation),
+            Motion = (int)setup.Motion,
+            Shape = (int)setup.Shape,
+            Sensor = setup.Sensor ? 1 : 0,
+            LockRotation = setup.LockRotation ? 1 : 0,
+            User = place,
+            Position = position + setup.Offset,
+            Rotation = Quaternion.Normalize(rotation),
             // совсем плоское тело проваливается, слишком лёгкое — дрожит
-            Size = setup.Shape == Shape.Land ? setup.Size : Vector3.Max(Vector3.Abs(setup.Size), new Vector3(.02f)), Center = setup.Center,
-            Mass = Math.Max(.001f, setup.Mass), Friction = Math.Max(0f, setup.Friction), Bounce = Math.Clamp(setup.Bounce, 0f, 1f), Gravity = setup.Gravity,
+            Size = setup.Shape == Shape.Land ? setup.Size : Vector3.Max(Vector3.Abs(setup.Size), new Vector3(.02f)),
+            Center = setup.Center,
+            Mass = Math.Max(.001f, setup.Mass),
+            Friction = Math.Max(0f, setup.Friction),
+            Bounce = Math.Clamp(setup.Bounce, 0f, 1f),
+            Gravity = setup.Gravity,
             Layer = setup.Layer, CollidesWith = setup.CollidesWith,
         };
         if (setup.Solid is not { } solid) return desc;
@@ -282,7 +292,8 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
             if (bodies[i] is not { Motion: Motion.Dynamic } body || body.Entity.IsNull) continue;
             ref var t = ref body.Entity.GetComponent<Transform>();
             (t.Position, t.Rotation) = (body.Position, body.Rotation);
-            if (body.Entity.HasComponent<Velocity>()) body.Entity.GetComponent<Velocity>().Linear = body.Velocity;
+            if (body.Entity.HasComponent<Velocity>())
+                body.Entity.GetComponent<Velocity>().Linear = body.Velocity;
         }
     }
 

@@ -20,6 +20,7 @@ public sealed class MovementEnableBehaviour : StateMachineBehaviour
 
     private static void Hold(Animator animator)
     {
-        if (animator.Object.Has<Movement>()) animator.Object.Entity.GetComponent<Movement>().HoldCombatState();
+        if (animator.Object.Has<Movement>())
+            animator.Object.Entity.GetComponent<Movement>().HoldCombatState();
     }
 }

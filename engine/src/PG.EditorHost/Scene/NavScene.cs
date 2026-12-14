@@ -19,8 +19,10 @@ public static class NavScene
         var result = new NavGeometry();
         foreach (var (id, record) in view.Records.All)
         {
-            if (!view.Records.IsActive(id) || !(record.Components.ContainsKey("Collider") || record.Components.ContainsKey("Terrain")) || record.Components.ContainsKey("Door") || Characters.Bodies.Any(record.Components.ContainsKey)) continue;
-            if (BodyReader.Read(view.Records, id, i => ScenePhysics.BoxOf(view, i)) is { Motion: Motion.Static, Sensor: false } body) Add(result, body.Shape == Shape.Land && dug?.Invoke(id) is { } heights ? body with { Heights = heights } : body);
+            if (!view.Records.IsActive(id) || !(record.Components.ContainsKey("Collider") || record.Components.ContainsKey("Terrain")) || record.Components.ContainsKey("Door") || Characters.Bodies.Any(record.Components.ContainsKey))
+                continue;
+            if (BodyReader.Read(view.Records, id, i => ScenePhysics.BoxOf(view, i)) is { Motion: Motion.Static, Sensor: false } body)
+                Add(result, body.Shape == Shape.Land && dug?.Invoke(id) is { } heights ? body with { Heights = heights } : body);
         }
         return result;
     }

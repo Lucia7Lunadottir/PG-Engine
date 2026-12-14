@@ -31,8 +31,16 @@ public record struct Image : IComponent
 
     internal static Image Read(ComponentReader c) => new()
     {
-        Sprite = c.Text("Sprite", ""), Color = c.Color("Color", Vector3.One), Alpha = c.Float("Alpha", 1), Type = c.Enum("Type", ImageType.Simple), Border = c.Float("Border", 16),
-        FillFrom = c.Enum("FillFrom", ImageFill.Left), FillAmount = c.Float("FillAmount", 1), PreserveAspect = c.Bool("PreserveAspect", false), Radius = c.Float("Radius", 0), BlocksClicks = c.Bool("BlocksClicks", true),
+        Sprite = c.Text("Sprite", ""),
+        Color = c.Color("Color", Vector3.One),
+        Alpha = c.Float("Alpha", 1),
+        Type = c.Enum("Type", ImageType.Simple),
+        Border = c.Float("Border", 16),
+        FillFrom = c.Enum("FillFrom", ImageFill.Left),
+        FillAmount = c.Float("FillAmount", 1),
+        PreserveAspect = c.Bool("PreserveAspect", false),
+        Radius = c.Float("Radius", 0),
+        BlocksClicks = c.Bool("BlocksClicks", true),
     };
 }
 
@@ -58,8 +66,17 @@ public record struct Text : IComponent
 
     internal static Text Read(ComponentReader c) => new()
     {
-        Value = c.Text("Value", ""), Font = c.Text("Font", ""), FontSize = c.Float("FontSize", 32), Color = c.Color("Color", Vector3.One), Alpha = c.Float("Alpha", 1), Align = c.Enum("Align", TextSide.Center),
-        Vertical = c.Enum("Vertical", TextHeight.Middle), Bold = c.Bool("Bold", false), Italic = c.Bool("Italic", false), Wrap = c.Bool("Wrap", true), BestFit = c.Bool("BestFit", false),
+        Value = c.Text("Value", ""),
+        Font = c.Text("Font", ""),
+        FontSize = c.Float("FontSize", 32),
+        Color = c.Color("Color", Vector3.One),
+        Alpha = c.Float("Alpha", 1),
+        Align = c.Enum("Align", TextSide.Center),
+        Vertical = c.Enum("Vertical", TextHeight.Middle),
+        Bold = c.Bool("Bold", false),
+        Italic = c.Bool("Italic", false),
+        Wrap = c.Bool("Wrap", true),
+        BestFit = c.Bool("BestFit", false),
         Spacing = c.Float("Spacing", 0), LineHeight = c.Float("LineHeight", 1.2f),
     };
 }

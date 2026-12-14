@@ -84,8 +84,10 @@ public static class Physics
     private static bool Cast(Vector3 from, float radius, Vector3 direction, out RayHit hit, float distance, ObjectLink ignore, ulong layers)
     {
         hit = default;
-        if (World.Current?.Physics is not { } physics || direction.LengthSquared() < 1e-12f || !(distance > 0)) return false;
-        if (physics.Sweep(ignore.Entity, from, Vector3.Normalize(direction) * distance, Math.Max(0, radius), layers) is not { } found) return false;
+        if (World.Current?.Physics is not { } physics || direction.LengthSquared() < 1e-12f || !(distance > 0))
+            return false;
+        if (physics.Sweep(ignore.Entity, from, Vector3.Normalize(direction) * distance, Math.Max(0, radius), layers) is not { } found)
+            return false;
         hit = new RayHit(new ObjectLink(found.Entity), found.Point, found.Normal, found.Fraction * distance);
         return true;
     }

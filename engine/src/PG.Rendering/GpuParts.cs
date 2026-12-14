@@ -16,7 +16,10 @@ public sealed class GpuParts
     public const string Prefix = "gpu/";
 
     public static readonly ProfilingKey Plasma = new("PG.Plasma"), Grass = new("PG.Grass"), Particles = new("PG.Particles"), Vfx = new("PG.Vfx"),
-        Occlusion = new("PG.Occlusion"), Culling = new("PG.Culling"), Mirrors = new("PG.Mirrors"), Upscale = new("PG.Upscale"),
+        Occlusion = new("PG.Occlusion"),
+        Culling = new("PG.Culling"),
+        Mirrors = new("PG.Mirrors"),
+        Upscale = new("PG.Upscale"),
         Gizmos = new("PG.Gizmos"), FogRays = new("PG.FogRays");
 
     /// <summary>
@@ -77,8 +80,10 @@ public sealed class GpuParts
         while (events.TryRead(out var e))
         {
             if (!e.IsGPUEvent() || e.Type != ProfilingMessageType.End) continue;
-            if (Shown.TryGetValue(e.Key.Name, out var name)) add(Prefix + name, e.ElapsedTime.TotalMilliseconds);
-            else if (e.Key.Name.StartsWith(Nested, StringComparison.Ordinal)) add(Prefix + e.Key.Name[Nested.Length..], e.ElapsedTime.TotalMilliseconds);
+            if (Shown.TryGetValue(e.Key.Name, out var name))
+                add(Prefix + name, e.ElapsedTime.TotalMilliseconds);
+            else if (e.Key.Name.StartsWith(Nested, StringComparison.Ordinal))
+                add(Prefix + e.Key.Name[Nested.Length..], e.ElapsedTime.TotalMilliseconds);
         }
     }
 }

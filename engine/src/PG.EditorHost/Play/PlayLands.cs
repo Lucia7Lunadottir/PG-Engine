@@ -40,7 +40,8 @@ public sealed class PlayLands : ILands
         get
         {
             foreach (var (id, _) in View.Records.With("Trees").Concat(View.Records.With("Scatter")))
-                if (View.Records.IsActive(id) && View.Find(id) is { } entity && entity.Get<TreeMark>() is { } mark) yield return (id, entity, mark);
+                if (View.Records.IsActive(id) && View.Find(id) is { } entity && entity.Get<TreeMark>() is { } mark)
+                    yield return (id, entity, mark);
         }
     }
 

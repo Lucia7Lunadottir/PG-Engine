@@ -118,7 +118,8 @@ public sealed class AssetLibrary
                 usedMaterials.Add(new ComponentReader(mesh).Text("Material", ""));
                 if (new ComponentReader(mesh).Json("Materials") is { ValueKind: JsonValueKind.Object } slots)
                     foreach (var slot in slots.EnumerateObject())
-                        if (slot.Value.ValueKind == JsonValueKind.String) usedMaterials.Add(slot.Value.GetString()!);
+                        if (slot.Value.ValueKind == JsonValueKind.String)
+                            usedMaterials.Add(slot.Value.GetString()!);
             }
             if (record.Components.TryGetValue("VisualEffect", out var effect) && Vfx.Find(new ComponentReader(effect).Text("Graph", "")) is { } vfx)
                 foreach (var output in vfx.Systems.SelectMany(s => s.Outputs))
@@ -131,14 +132,16 @@ public sealed class AssetLibrary
                 usedModels.Add(new ComponentReader(trees).Text("Model", ""));
                 usedMaterials.Add(new ComponentReader(trees).Text("Material", ""));
             }
-            if (record.Components.TryGetValue("Image", out var image)) usedPictures.Add(new ComponentReader(image).Text("Sprite", ""));
+            if (record.Components.TryGetValue("Image", out var image))
+                usedPictures.Add(new ComponentReader(image).Text("Sprite", ""));
             if (record.Components.TryGetValue("ParticleSystem", out var dust))
             {
                 usedPictures.Add(new ComponentReader(dust).Text("Texture", ""));
                 usedModels.Add(new ComponentReader(dust).Text("Model", ""));
             }
             if (record.Components.TryGetValue("Terrain", out var land))
-                for (int i = 1; i <= TerrainData.Layers; i++) usedPictures.Add(new ComponentReader(land).Text($"Texture{i}", ""));
+                for (int i = 1; i <= TerrainData.Layers; i++)
+                    usedPictures.Add(new ComponentReader(land).Text($"Texture{i}", ""));
         }
         foreach (var (model, material) in inCode)
         {
@@ -236,7 +239,8 @@ public sealed class AssetLibrary
     {
         if (slots.Text(part.MaterialName, "") is { Length: > 0 } own && Look(own) is { } look) return look;
         // слот по узлу модели: так приходят материалы из префабов Unity — по частям, а у ствола своего материала в файле может и не быть
-        if (part.Node.Length > 0 && slots.Text(part.Node, "") is { Length: > 0 } byNode && Look(byNode) is { } nodeLook) return nodeLook;
+        if (part.Node.Length > 0 && slots.Text(part.Node, "") is { Length: > 0 } byNode && Look(byNode) is { } nodeLook)
+            return nodeLook;
         if (common is not null) return common;
         // настройки модели: по имени материала, а у детали без материала — по узлу («Достать материалы», её 12.12)
         return settings.Materials.TryGetValue(part.MaterialName, out var link) || part.Node.Length > 0 && settings.Materials.TryGetValue(part.Node, out link) ? Look(link) : null;

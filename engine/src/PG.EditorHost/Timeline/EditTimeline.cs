@@ -36,8 +36,10 @@ public sealed class EditTimeline(World world, IReadOnlyList<ITrackPlayer> player
         var frame = new TrackFrame("edit", time, last, playing, 0, Target);
         foreach (var track in timeline.Tracks)
         {
-            if (track.Muted || track is SignalTrack || players.FirstOrDefault(p => p.Fits(track)) is not { } player) continue;
-            if (now.Add(Target(track)) && !touched.Contains(Target(track)) && Target(track).Length > 0) touch(Target(track));
+            if (track.Muted || track is SignalTrack || players.FirstOrDefault(p => p.Fits(track)) is not { } player)
+                continue;
+            if (now.Add(Target(track)) && !touched.Contains(Target(track)) && Target(track).Length > 0)
+                touch(Target(track));
             player.Play(track, frame);
         }
         Forget(shown, timeline);

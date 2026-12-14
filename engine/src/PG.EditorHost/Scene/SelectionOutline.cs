@@ -24,7 +24,8 @@ public sealed class SelectionOutline
         for (int a = 0; a < 8; a++)
             for (int bit = 1; bit < 8; bit <<= 1)
                 if ((a & bit) == 0)
-                    foreach (int c in new[] { a, a | bit }) lines.Add(new(corners[c], Vector3.UnitY, Vector2.Zero));
+                    foreach (int c in new[] { a, a | bit })
+                        lines.Add(new(corners[c], Vector3.UnitY, Vector2.Zero));
         var box = new BoundingBox(new Vector3(-.5f), new Vector3(.5f));
         model = new Model
         {

@@ -108,7 +108,8 @@ public sealed class SpringChain(SpringSettings s)
         var skip = Names(s.Exclude).Select(pose.Find).Where(n => n >= 0).ToHashSet();
         if (s.End.Length > 0) BuildTied(pose);
         else
-            foreach (var root in Names(s.Bones).Select(pose.Find).Where(n => n >= 0)) BuildTree(pose, root, skip);
+            foreach (var root in Names(s.Bones).Select(pose.Find).Where(n => n >= 0))
+                BuildTree(pose, root, skip);
         (heads, tails, tips, speeds, turns) = (new Vector3[links.Count], new Vector3[links.Count], new Vector3[links.Count], new Vector3[links.Count], new Quaternion[links.Count]);
         (dirs, lastDirs, shown) = (new Vector3[links.Count], new Vector3[links.Count], new Vector3[links.Count]);
         prevTips = new Vector3[links.Count];
@@ -138,7 +139,8 @@ public sealed class SpringChain(SpringSettings s)
         for (; at >= 0 && at != root; at = pose.ParentOf(at)) way.Insert(0, at);
         if (root < 0 || at != root || way.Count == 0) return;
         way.Insert(0, root);
-        for (int i = 0; i + 1 < way.Count; i++) links.Add(new Link(way[i], way[i + 1], i - 1, (float)i / Math.Max(1, way.Count - 2)));
+        for (int i = 0; i + 1 < way.Count; i++)
+            links.Add(new Link(way[i], way[i + 1], i - 1, (float)i / Math.Max(1, way.Count - 2)));
     }
 
     /// <summary>У последней кости ребёнка нет: продолжаем туда же, куда шла предыдущая.</summary>
@@ -214,7 +216,8 @@ public sealed class SpringChain(SpringSettings s)
     {
         if (MathF.Acos(Math.Clamp(Vector3.Dot(rest, way), -1, 1)) <= s.AngleLimit) return way;
         var axis = Vector3.Cross(rest, way);
-        if (axis.LengthSquared() < 1e-10f) axis = Vector3.Cross(rest, MathF.Abs(rest.Y) < .9f ? Vector3.UnitY : Vector3.UnitX);
+        if (axis.LengthSquared() < 1e-10f)
+            axis = Vector3.Cross(rest, MathF.Abs(rest.Y) < .9f ? Vector3.UnitY : Vector3.UnitX);
         return Vector3.Transform(rest, Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), s.AngleLimit));
     }
 
@@ -232,7 +235,8 @@ public sealed class SpringChain(SpringSettings s)
         for (int n = 0; n < Tightening; n++)
         {
             tips[last] = hook;
-            for (int i = last; i > 0; i--) tips[i - 1] = tips[i] + Unit(tips[i - 1] - tips[i], -Vector3.UnitY) * Length(i);
+            for (int i = last; i > 0; i--)
+                tips[i - 1] = tips[i] + Unit(tips[i - 1] - tips[i], -Vector3.UnitY) * Length(i);
             for (int i = 0; i <= last; i++)
             {
                 var from = i == 0 ? heads[0] : tips[i - 1];
@@ -253,7 +257,8 @@ public sealed class SpringChain(SpringSettings s)
             var along = shape.To - shape.From;
             float length = along.LengthSquared(), part = length < 1e-10f ? 0 : Math.Clamp(Vector3.Dot(point - shape.From, along) / length, 0, 1), room = shape.Radius + own;
             var near = shape.From + along * part;
-            if ((point - near).LengthSquared() < room * room) point = near + Unit(point - near, Vector3.UnitY) * room;
+            if ((point - near).LengthSquared() < room * room)
+                point = near + Unit(point - near, Vector3.UnitY) * room;
         }
         return point;
     }

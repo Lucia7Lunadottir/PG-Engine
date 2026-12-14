@@ -20,7 +20,8 @@ public static class TextureLoader
     public static Texture Load(GraphicsDevice device, ReadOnlySpan<byte> file, bool linear = false)
     {
         var image = ImageResult.FromMemory(file.ToArray(), ColorComponents.RedGreenBlueAlpha);
-        if (image.Width > MaxSize || image.Height > MaxSize) throw new InvalidDataException($"image is larger than {MaxSize} pixels");
+        if (image.Width > MaxSize || image.Height > MaxSize)
+            throw new InvalidDataException($"image is larger than {MaxSize} pixels");
         return FromPixels(device, image.Data, image.Width, image.Height, linear);
     }
 

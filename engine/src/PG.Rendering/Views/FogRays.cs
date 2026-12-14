@@ -51,7 +51,8 @@ public sealed class FogRays
         compositor.RenderStages.Add(stage);
         foreach (var feature in compositor.RenderFeatures.OfType<MeshRenderFeature>())
         {
-            foreach (var usual in feature.RenderStageSelectors.OfType<MeshTransparentRenderStageSelector>()) usual.RenderGroup &= ~Mask;
+            foreach (var usual in feature.RenderStageSelectors.OfType<MeshTransparentRenderStageSelector>())
+                usual.RenderGroup &= ~Mask;
             feature.RenderStageSelectors.Add(new SimpleGroupToRenderStageSelector { EffectName = "StrideForwardShadingEffect", RenderGroup = Mask, RenderStage = stage });
             feature.PipelineProcessors.Add(new Look { Stage = stage });
             feature.RenderFeatures.Add(new Shader(stage));
@@ -76,7 +77,8 @@ public sealed class FogRays
     {
         stage.Output = new RenderOutputDescription(Fine, PixelFormat.None, MultisampleCount.None);
         stage.OutputValidator.Validate(ref stage.Output);
-        if (!context.RenderView.RenderStages.Any(s => s.Index == stage.Index)) context.RenderView.RenderStages.Add(stage);
+        if (!context.RenderView.RenderStages.Any(s => s.Index == stage.Index))
+            context.RenderView.RenderStages.Add(stage);
     }
 
     /// <summary>Кадр нарисован и лежит в color, его глубина — в depth.</summary>
@@ -113,7 +115,8 @@ public sealed class FogRays
         int width = Math.Max(1, color.ViewWidth / Smaller), height = Math.Max(1, color.ViewHeight / Smaller);
         if (rays is null || rays.Width != width || rays.Height != height)
             Freed.Swap(ref rays, Texture.New2D(device, width, height, Fine, TextureFlags.RenderTarget | TextureFlags.ShaderResource));
-        if (depths is not null && depths.Width == depth.Width && depths.Height == depth.Height && depths.Format == depth.Format) return true;
+        if (depths is not null && depths.Width == depth.Width && depths.Height == depth.Height && depths.Format == depth.Format)
+            return true;
         Freed.Swap(ref depths, Texture.New2D(device, depth.Width, depth.Height, depth.Format, TextureFlags.DepthStencil | TextureFlags.ShaderResource));
         foreach (var pass in material!.Passes) pass.Parameters.Set(PgFogRaysKeys.PgFogDepth, depths);
         return false;
@@ -130,7 +133,8 @@ public sealed class FogRays
                 CullMode = CullMode.None,                   // камера внутри
             },
         });
-        foreach (var pass in material.Passes) pass.Parameters.Set(PgFogRaysKeys.PgFogDepth, depths ?? device.GetSharedWhiteTexture());
+        foreach (var pass in material.Passes)
+            pass.Parameters.Set(PgFogRaysKeys.PgFogDepth, depths ?? device.GetSharedWhiteTexture());
         var model = new Model { primitives.Get("Sphere") };
         model.Materials.Add(material);
         return new Entity("FogRays") { new ModelComponent(model) { IsShadowCaster = false, RenderGroup = Group } };

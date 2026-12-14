@@ -39,7 +39,8 @@ public sealed class MovingPictures(GraphicsDevice device, Func<string, string?> 
         Film? made = null;
         try
         {
-            if (find(name) is { } path && PG.Core.GameFiles.Exists(path)) made = Read(PG.Core.GameFiles.ReadAllBytes(path));
+            if (find(name) is { } path && PG.Core.GameFiles.Exists(path))
+                made = Read(PG.Core.GameFiles.ReadAllBytes(path));
         }
         catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
         {
@@ -52,7 +53,8 @@ public sealed class MovingPictures(GraphicsDevice device, Func<string, string?> 
     public Texture? Picture(string name)
     {
         int cut = name.LastIndexOf('#');
-        if (cut < 0 || !int.TryParse(name.AsSpan(cut + 1), out int frame) || Get(name[..cut]) is not { } film) return null;
+        if (cut < 0 || !int.TryParse(name.AsSpan(cut + 1), out int frame) || Get(name[..cut]) is not { } film)
+            return null;
         return film.Frames[Math.Clamp(frame, 0, film.Frames.Length - 1)];
     }
 

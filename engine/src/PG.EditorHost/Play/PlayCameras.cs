@@ -25,7 +25,9 @@ public sealed class PlayCameras
         eyes = new CameraWorld(PlaceOf)
         {
             Widen = id => world.Find(id) is { } target ? Characters.FieldOfViewShift(target) : 0,
-            Children = ChildrenOf, Size = SizeOf, Sweep = SweepFrom,
+            Children = ChildrenOf,
+            Size = SizeOf,
+            Sweep = SweepFrom,
             NameOf = id => view.Records.All.TryGetValue(id, out var r) ? r.Name : "",
             StateOf = id => world.Find(id) is { IsNull: false } e && e.HasComponent<Animator>() ? e.GetComponent<Animator>().State : "",
             IsClosed = id => view.Records.All.TryGetValue(id, out var r) && r.Components.TryGetValue("CameraPath", out var rail) && new ComponentReader(rail).Bool("Closed", false),
@@ -128,7 +130,8 @@ public sealed class PlayCameras
         for (int i = 0; i < list.Count; i++)
         {
             var id = list[i].Key;
-            if (world.Find(id) is not { IsNull: false } entity || !entity.HasComponent<CameraControl>()) continue;
+            if (world.Find(id) is not { IsNull: false } entity || !entity.HasComponent<CameraControl>())
+                continue;
             ref var control = ref entity.GetComponent<CameraControl>();
             bool live = id == now?.Id;
             (control.JustStarted, control.IsLive) = (live && !control.IsLive, live);

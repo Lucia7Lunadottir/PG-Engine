@@ -222,7 +222,8 @@ public sealed partial class UiDocument
 
     private void Pull(UiElement slider, Vector2 at)
     {
-        if (!slider.Disabled && UiControls.SetPart(slider, (at.X - slider.Box.X - 9) / Math.Max(1, slider.Box.Width - 18))) Tell(slider);
+        if (!slider.Disabled && UiControls.SetPart(slider, (at.X - slider.Box.X - 9) / Math.Max(1, slider.Box.Width - 18)))
+            Tell(slider);
     }
 
     private void Release(UiElement? now)
@@ -285,7 +286,8 @@ public sealed partial class UiDocument
             Tell(e);
         }
         else if (UiControls.DropsDown(e)) popup.Show(e);
-        else if (UiControls.IsList(e)) Turn(e, mouse.X < e.Box.X + e.Box.Width / 2 && over is not null ? -1 : 1);
+        else if (UiControls.IsList(e))
+            Turn(e, mouse.X < e.Box.X + e.Box.Width / 2 && over is not null ? -1 : 1);
     }
 
     private bool Turn(UiElement e, int way)

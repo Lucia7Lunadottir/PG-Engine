@@ -25,7 +25,9 @@ public sealed class DepthPrepass : ForwardRenderer
         var from = (ForwardRenderer)compositor.SingleView;
         var own = new DepthPrepass
         {
-            Clear = from.Clear, OpaqueRenderStage = from.OpaqueRenderStage, TransparentRenderStage = from.TransparentRenderStage,
+            Clear = from.Clear,
+            OpaqueRenderStage = from.OpaqueRenderStage,
+            TransparentRenderStage = from.TransparentRenderStage,
             PostEffects = from.PostEffects, MSAALevel = from.MSAALevel,
         };
         foreach (var shadow in from.ShadowMapRenderStages) own.ShadowMapRenderStages.Add(shadow);
@@ -104,7 +106,8 @@ public sealed class DepthPrepass : ForwardRenderer
 
         public override void Process(RenderNodeReference reference, ref RenderNode node, RenderObject item, PipelineStateDescription state)
         {
-            if (node.RenderStage == Depth) (state.RasterizerState.DepthBias, state.RasterizerState.SlopeScaleDepthBias) = (Bias, Slope);
+            if (node.RenderStage == Depth)
+                (state.RasterizerState.DepthBias, state.RasterizerState.SlopeScaleDepthBias) = (Bias, Slope);
             else if (node.RenderStage == Opaque && state.DepthStencilState.DepthBufferFunction == CompareFunction.Less)
                 state.DepthStencilState.DepthBufferFunction = CompareFunction.LessEqual;
         }

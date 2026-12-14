@@ -142,7 +142,10 @@ public static class Animators
         code.AddCall("Object", "LoadScene", "str", static (_, a) => Scenes.Load(a.Text));
         code.Add(new GameComponent("FootIK", typeof(FootIK), (entity, c) => entity.AddComponent(new FootIK
         {
-            Feet = c.Text("Feet", ""), Hips = c.Text("Hips", ""), Weight = Math.Clamp(c.Float("Weight", 1), 0, 1), Reach = Math.Max(.01f, c.Float("Reach", .4f)),
+            Feet = c.Text("Feet", ""),
+            Hips = c.Text("Hips", ""),
+            Weight = Math.Clamp(c.Float("Weight", 1), 0, 1),
+            Reach = Math.Max(.01f, c.Float("Reach", .4f)),
         }), entity => entity.RemoveComponent<FootIK>()));
     }
 }

@@ -40,7 +40,8 @@ internal static class UnityEulerKeys
         {
             var d = Value(keys, Clip.TimeOf(i, length)) * (MathF.PI / 180);
             var q = UnityClip.Turn(Quaternion.CreateFromYawPitchRoll(d.Y, d.X, d.Z));         // углы Unity (Z, X, Y) и её зеркало
-            if (MathF.Abs(Quaternion.Dot(Quaternion.Normalize(q), Quaternion.Normalize(played[i]))) < MathF.Cos(.25f * MathF.PI / 180)) return false;
+            if (MathF.Abs(Quaternion.Dot(Quaternion.Normalize(q), Quaternion.Normalize(played[i]))) < MathF.Cos(.25f * MathF.PI / 180))
+                return false;
         }
         return true;
     }

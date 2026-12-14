@@ -14,7 +14,8 @@ public sealed class TweenTrackPlayer(World world) : TrackPlayer<TweenTrack>
     protected override void Play(TweenTrack track, in TrackFrame frame)
     {
         string id = frame.Target(track), key = KeyOf(frame.Director, track);
-        if (id.Length == 0 || world.Find(id) is not { IsNull: false } entity || !entity.HasComponent<Transform>()) return;
+        if (id.Length == 0 || world.Find(id) is not { IsNull: false } entity || !entity.HasComponent<Transform>())
+            return;
         ref var t = ref entity.GetComponent<Transform>();
         float time = frame.Time;
         int index = LastStarted(track, time);

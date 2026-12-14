@@ -97,7 +97,8 @@ internal sealed class Coroutines(Action<string, Exception> failed)
     {
         if (r.Handle.Done || r.Handle.Owner.IsNull) return false;
         if ((r.Wait -= delta) > 0 || (r.RealWait -= unscaled) > 0) return true;
-        if (r.Until is WaitUntil until && !until.Ready() || r.Until is WaitWhile busy && busy.Busy() || r.Until is Coroutine other && !other.Done) return true;
+        if (r.Until is WaitUntil until && !until.Ready() || r.Until is WaitWhile busy && busy.Busy() || r.Until is Coroutine other && !other.Done)
+            return true;
         r.Until = null;
         try
         {

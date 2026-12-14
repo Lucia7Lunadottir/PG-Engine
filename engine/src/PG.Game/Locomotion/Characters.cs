@@ -54,7 +54,8 @@ public static class Characters
     {
         Put(entity, values, new Movement { FirstPerson = first });
         Put(entity, values, new HeroView { FirstPerson = first });
-        if (!entity.HasComponent<CharacterBody>()) entity.AddComponent(new CharacterBody { Feet = -.5f, Height = 1, Radius = .25f });
+        if (!entity.HasComponent<CharacterBody>())
+            entity.AddComponent(new CharacterBody { Feet = -.5f, Height = 1, Radius = .25f });
         Need<CharacterController>(entity);
         Need<GravityCharacter>(entity);
     }, entity =>
@@ -87,7 +88,8 @@ public static class Characters
     /// <summary>Откуда смотрит игрок, если виртуальных камер нет; null, если персонажа нет.</summary>
     public static HeroCamera? Camera(World world, float delta)
     {
-        if (!views.TryGetValue(world, out var query)) views.Add(world, query = world.Store.Query<HeroView, CharacterBody, Transform>());
+        if (!views.TryGetValue(world, out var query))
+            views.Add(world, query = world.Store.Query<HeroView, CharacterBody, Transform>());
         foreach (var entity in query.Entities)
         {
             var pose = entity.GetComponent<HeroView>().Pose(world.Physics, entity, entity.GetComponent<CharacterBody>(), entity.GetComponent<Transform>(), delta);

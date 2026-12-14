@@ -21,6 +21,7 @@ public sealed class OnTop : PipelineProcessor
 
     public override void Process(RenderNodeReference reference, ref RenderNode node, RenderObject item, PipelineStateDescription state)
     {
-        if (item is RenderMesh { MaterialPass: { } pass } && Marked.TryGetValue(pass, out _)) state.DepthStencilState = DepthStencilStates.None;
+        if (item is RenderMesh { MaterialPass: { } pass } && Marked.TryGetValue(pass, out _))
+            state.DepthStencilState = DepthStencilStates.None;
     }
 }

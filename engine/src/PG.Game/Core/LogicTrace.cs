@@ -95,7 +95,8 @@ public static class LogicTrace
     private static string Pairs(object?[] pairs)
     {
         var values = new List<string>();
-        for (int i = 0; i + 1 < pairs.Length; i += 2) values.Add($"{pairs[i]}={Show(pairs[i + 1])}".Replace(";", ",").Replace("|", "/"));
+        for (int i = 0; i + 1 < pairs.Length; i += 2)
+            values.Add($"{pairs[i]}={Show(pairs[i + 1])}".Replace(";", ",").Replace("|", "/"));
         return string.Join(";", values);
     }
 

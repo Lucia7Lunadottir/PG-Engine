@@ -21,7 +21,8 @@ internal sealed class LayerReader(Controller controller, JsonElement json)
             states.Add(controller.ReadState(value, groupIds.GetValueOrDefault(new ComponentReader(value).Text("group", ""))));
         }
         groups[0].Start = Find(c.Text("default", "")) ?? FirstIn(0);
-        foreach (var (id, value) in Items("groups")) groups[groupIds[id]].Start = Find(new ComponentReader(value).Text("default", "")) ?? FirstIn(groupIds[id]);
+        foreach (var (id, value) in Items("groups"))
+            groups[groupIds[id]].Start = Find(new ComponentReader(value).Text("default", "")) ?? FirstIn(groupIds[id]);
         var any = ReadTransitions();
         var mask = json.ValueKind == JsonValueKind.Object && json.TryGetProperty("mask", out var m) && m.ValueKind == JsonValueKind.Array
             ? m.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToHashSet() : null;
@@ -64,7 +65,8 @@ internal sealed class LayerReader(Controller controller, JsonElement json)
                 t.TryGetProperty("exitTime", out var e) && e.ValueKind == JsonValueKind.Number ? e.GetSingle() : null,
                 Math.Max(0, r.Float("duration", .25f)), r.Bool("fixed", true), r.Float("offset", 0));
             if (from == AnyState) any.Add(transition);
-            else if (from.StartsWith(EntryPrefix, StringComparison.Ordinal) && groupIds.TryGetValue(from[EntryPrefix.Length..], out int g)) entry[g].Add(transition);
+            else if (from.StartsWith(EntryPrefix, StringComparison.Ordinal) && groupIds.TryGetValue(from[EntryPrefix.Length..], out int g))
+                entry[g].Add(transition);
             else if (stateIds.TryGetValue(from, out int s)) fromState[s].Add(transition);
             else if (from.Length > 0 && groupIds.TryGetValue(from, out g)) fromGroup[g].Add(transition);
         }

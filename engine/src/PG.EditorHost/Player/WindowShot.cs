@@ -10,7 +10,8 @@ public static class WindowShot
 
     public static void Take(CommandList commands, Texture picture)
     {
-        if (++shown != At || Environment.GetEnvironmentVariable("PG_SHOT") is not { Length: > 0 } file) return;
+        if (++shown != At || Environment.GetEnvironmentVariable("PG_SHOT") is not { Length: > 0 } file)
+            return;
         using var copy = picture.ToStaging();
         commands.Copy(picture, copy);
         File.WriteAllBytes($"{file}.{picture.Width}x{picture.Height}.{picture.Format}", copy.GetData<byte>(commands));

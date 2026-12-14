@@ -63,7 +63,8 @@ public static unsafe class BodyLines
 
     private static void Barrel(List<Vector3> lines, Vector3 center, Vector3 half)
     {
-        foreach (float side in (float[])[1, -1]) Arc(lines, center + Vector3.UnitY * half.Y * side, Vector3.UnitX * half.X, Vector3.UnitZ * half.Z, 1);
+        foreach (float side in (float[])[1, -1])
+            Arc(lines, center + Vector3.UnitY * half.Y * side, Vector3.UnitX * half.X, Vector3.UnitZ * half.Z, 1);
         Sides(lines, center, half.X, half.Z, half.Y);
     }
 
@@ -83,7 +84,8 @@ public static unsafe class BodyLines
         for (int i = 0; i < end; i++)
         {
             Vector3 a = solid.Points[solid.Indices[i]], b = solid.Points[solid.Indices[i % 3 == 2 ? i - 2 : i + 1]];
-            if (!seen.Contains((b, a)) && seen.Add((a, b))) lines.AddRange([a * body.SolidScale, b * body.SolidScale]);
+            if (!seen.Contains((b, a)) && seen.Add((a, b)))
+                lines.AddRange([a * body.SolidScale, b * body.SolidScale]);
         }
         return true;
     }

@@ -61,7 +61,11 @@ public static class JointReader
         float open = Math.Clamp(c.Float("OpenAngle", 110), 1, 175) * Degrees;
         return new JointSetup
         {
-            Kind = JointKind.Hinge, Anchor = body.Center + edge, Axis = Vector3.UnitY, Limited = true, IgnoresWalls = true,
+            Kind = JointKind.Hinge,
+            Anchor = body.Center + edge,
+            Axis = Vector3.UnitY,
+            Limited = true,
+            IgnoresWalls = true,
             Low = c.Bool("BothWays", true) ? -open : 0, High = open,
             Hertz = Math.Max(0, c.Float("CloseForce", .7f)), Friction = Math.Max(0, c.Float("Friction", .3f)),
         };
@@ -73,11 +77,19 @@ public static class JointReader
         float unit = kind == JointKind.Hinge ? Degrees : 1, a = c.Float("Min", -45) * unit, b = c.Float("Max", 45) * unit;
         return new JointSetup
         {
-            Kind = kind, Connected = c.Text("Connected", ""), Anchor = c.Vector("Anchor", Vector3.Zero), ConnectedAnchor = c.Vector("ConnectedAnchor", Vector3.Zero),
+            Kind = kind,
+            Connected = c.Text("Connected", ""),
+            Anchor = c.Vector("Anchor", Vector3.Zero),
+            ConnectedAnchor = c.Vector("ConnectedAnchor", Vector3.Zero),
             Axis = c.Text("Axis", "Y") switch { "X" => Vector3.UnitX, "Z" => Vector3.UnitZ, _ => Vector3.UnitY },
-            Limited = c.Bool("UseLimits", false), Low = Math.Min(a, b), High = Math.Max(a, b),
-            Hertz = Math.Max(0, c.Float("Spring", kind == JointKind.Spring ? 2 : 0)), Damping = Math.Max(0, c.Float("Damping", .3f)),
-            Friction = Math.Max(0, c.Float("Friction", 0)), Length = Math.Max(0, c.Float("Length", 0)), BreakForce = Math.Max(0, c.Float("BreakForce", 0)),
+            Limited = c.Bool("UseLimits", false),
+            Low = Math.Min(a, b),
+            High = Math.Max(a, b),
+            Hertz = Math.Max(0, c.Float("Spring", kind == JointKind.Spring ? 2 : 0)),
+            Damping = Math.Max(0, c.Float("Damping", .3f)),
+            Friction = Math.Max(0, c.Float("Friction", 0)),
+            Length = Math.Max(0, c.Float("Length", 0)),
+            BreakForce = Math.Max(0, c.Float("BreakForce", 0)),
         };
     }
 }
@@ -91,7 +103,8 @@ public sealed unsafe partial class PhysicsWorld
     public void Connect(Entity entity, JointSetup setup, Entity other)
     {
         Disconnect(entity);
-        if (!byEntity.TryGetValue(entity.Id, out int index) || bodies[index] is not { Motion: Motion.Dynamic } body) return;
+        if (!byEntity.TryGetValue(entity.Id, out int index) || bodies[index] is not { Motion: Motion.Dynamic } body)
+            return;
         var held = !other.IsNull && byEntity.TryGetValue(other.Id, out int second) ? bodies[second] : null;
         if (!other.IsNull && held is null) return;
         var (at, turn) = PoseOf(body);
@@ -103,19 +116,27 @@ public sealed unsafe partial class PhysicsWorld
         var back = Quaternion.Inverse(heldTurn);
         var desc = new Native.JointDesc
         {
-            Kind = (int)setup.Kind, User = entity.Id, A = held?.Id ?? 0, B = body.Id,
-            AnchorA = Vector3.Transform(hook - heldAt, back), RotationA = Quaternion.Normalize(back * turn * frame),
+            Kind = (int)setup.Kind,
+            User = entity.Id,
+            A = held?.Id ?? 0,
+            B = body.Id,
+            AnchorA = Vector3.Transform(hook - heldAt, back),
+            RotationA = Quaternion.Normalize(back * turn * frame),
             AnchorB = setup.Anchor, RotationB = frame,
             Limited = setup.Limited ? 1 : 0,
             Low = setup.Kind == JointKind.Hinge ? Math.Max(setup.Low, -ReleaseLimit) : setup.Low,
             High = setup.Kind == JointKind.Hinge ? Math.Min(setup.High, ReleaseLimit) : setup.High,
-            Hertz = setup.Hertz, Damping = setup.Damping, Friction = setup.Friction,
-            Length = setup.Length > 0 ? setup.Length : Math.Max(.05f, Vector3.Distance(hook, point)), Force = setup.BreakForce,
+            Hertz = setup.Hertz,
+            Damping = setup.Damping,
+            Friction = setup.Friction,
+            Length = setup.Length > 0 ? setup.Length : Math.Max(.05f, Vector3.Distance(hook, point)),
+            Force = setup.BreakForce,
         };
         joints[entity.Id] = Native.pg_joint_create(world, &desc);
         if (!setup.IgnoresWalls) return;
         foreach (var wall in Inside(point, 2 * Vector3.Distance(Vector3.Zero, setup.Anchor) + 1, ulong.MaxValue))
-            if (wall != entity && byEntity.TryGetValue(wall.Id, out int w) && bodies[w] is { Motion: Motion.Static } still) Native.pg_ignore(world, still.Id, body.Id);
+            if (wall != entity && byEntity.TryGetValue(wall.Id, out int w) && bodies[w] is { Motion: Motion.Static } still)
+                Native.pg_ignore(world, still.Id, body.Id);
     }
 
     public void Disconnect(Entity entity)

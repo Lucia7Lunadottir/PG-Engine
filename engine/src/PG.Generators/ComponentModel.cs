@@ -46,17 +46,20 @@ namespace PG.Generators
             var result = "";
             foreach (var m in type.GetMembers().OfType<IMethodSymbol>())
             {
-                if (m.IsStatic || !m.ReturnsVoid || m.IsGenericMethod || m.MethodKind != MethodKind.Ordinary || m.DeclaredAccessibility != Accessibility.Public || SystemModel.Calls.ContainsKey(m.Name)) continue;
+                if (m.IsStatic || !m.ReturnsVoid || m.IsGenericMethod || m.MethodKind != MethodKind.Ordinary || m.DeclaredAccessibility != Accessibility.Public || SystemModel.Calls.ContainsKey(m.Name))
+                    continue;
                 if (type.GetMembers(m.Name).Length > 1) continue;       // у двух одноимённых не понять, какой выбрали
                 var (kind, words, fits) = ("", new List<string>(), true);
                 foreach (var p in m.Parameters)
                 {
                     var name = p.Type.ToDisplayString();
-                    if (name == "PG.ObjectLink" && p.Name == "self") words.Add("new global::PG.ObjectLink(e)");
+                    if (name == "PG.ObjectLink" && p.Name == "self")
+                        words.Add("new global::PG.ObjectLink(e)");
                     else if (kind == "" && p.RefKind == RefKind.None && Arguments.TryGetValue(name, out var argument)) { kind = argument.Kind; words.Add(argument.Read); }
                     else fits = false;
                 }
-                if (fits) result += $"        code.AddCall(\"{type.Name}\", \"{m.Name}\", \"{kind}\", static (e, a) => {{ if (e.HasComponent<{fullName}>()) e.GetComponent<{fullName}>().{m.Name}({string.Join(", ", words)}); }});\n";
+                if (fits)
+                    result += $"        code.AddCall(\"{type.Name}\", \"{m.Name}\", \"{kind}\", static (e, a) => {{ if (e.HasComponent<{fullName}>()) e.GetComponent<{fullName}>().{m.Name}({string.Join(", ", words)}); }});\n";
             }
             return result;
         }
@@ -83,25 +86,34 @@ namespace PG.Generators
             var body = "";
             foreach (var field in type.GetMembers().OfType<IFieldSymbol>())
             {
-                if (field.IsStatic || field.IsConst || field.IsReadOnly || field.DeclaredAccessibility != Accessibility.Public) continue;
+                if (field.IsStatic || field.IsConst || field.IsReadOnly || field.DeclaredAccessibility != Accessibility.Public)
+                    continue;
                 var kind = field.Type.ToDisplayString();
-                if (field.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "PG.HideInInspectorAttribute")) continue;
-                if (kind is "string" or "string?") body += $"        c.{field.Name} = r.Text(\"{field.Name}\", c.{field.Name} ?? \"\");\n";
-                else if (kind == "PG.ObjectLink") body += $"        c.{field.Name} = new global::PG.ObjectLink(r.Text(\"{field.Name}\", \"\"));\n";
+                if (field.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "PG.HideInInspectorAttribute"))
+                    continue;
+                if (kind is "string" or "string?")
+                    body += $"        c.{field.Name} = r.Text(\"{field.Name}\", c.{field.Name} ?? \"\");\n";
+                else if (kind == "PG.ObjectLink")
+                    body += $"        c.{field.Name} = new global::PG.ObjectLink(r.Text(\"{field.Name}\", \"\"));\n";
                 else if (kind.StartsWith("PG.DataLink<", System.StringComparison.Ordinal))
                     body += $"        c.{field.Name} = new {field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}(r.Text(\"{field.Name}\", \"\"));\n";
                 else if (field.Type is IArrayTypeSymbol array && Elements.TryGetValue(array.ElementType.ToDisplayString(), out var element))
                     body += $"        c.{field.Name} = r.List(\"{field.Name}\", static v => {element});\n";
-                else if (kind == "PG.GameEvent") body += $"        c.{field.Name} = global::PG.GameEvent.Read(r.Json(\"{field.Name}\"));\n";
-                else if (kind == "PG.PrefabLink") body += $"        c.{field.Name} = new global::PG.PrefabLink(r.Text(\"{field.Name}\", \"\"));\n";
+                else if (kind == "PG.GameEvent")
+                    body += $"        c.{field.Name} = global::PG.GameEvent.Read(r.Json(\"{field.Name}\"));\n";
+                else if (kind == "PG.PrefabLink")
+                    body += $"        c.{field.Name} = new global::PG.PrefabLink(r.Text(\"{field.Name}\", \"\"));\n";
                 else if (field.Type.TypeKind == TypeKind.Enum)
                 {
                     var type_ = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                     body += $"        if (global::System.Enum.TryParse<{type_}>(r.Text(\"{field.Name}\", \"\"), out var v_{field.Name})) c.{field.Name} = v_{field.Name};\n";
                 }
-                else if (kind == "PG.Color") body += $"        c.{field.Name} = new global::PG.Color(r.Color(\"{field.Name}\", c.{field.Name}.RGB), c.{field.Name}.a);\n";
-                else if (kind == "int") body += $"        c.{field.Name} = (int)r.Float(\"{field.Name}\", c.{field.Name});\n";
-                else if (Readers.TryGetValue(kind, out var reader)) body += $"        c.{field.Name} = r.{reader}(\"{field.Name}\", c.{field.Name});\n";
+                else if (kind == "PG.Color")
+                    body += $"        c.{field.Name} = new global::PG.Color(r.Color(\"{field.Name}\", c.{field.Name}.RGB), c.{field.Name}.a);\n";
+                else if (kind == "int")
+                    body += $"        c.{field.Name} = (int)r.Float(\"{field.Name}\", c.{field.Name});\n";
+                else if (Readers.TryGetValue(kind, out var reader))
+                    body += $"        c.{field.Name} = r.{reader}(\"{field.Name}\", c.{field.Name});\n";
                 else problems.Add(Diagnostic.Create(Problems.BadField, field.Locations[0], field.Name));
             }
             var full = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);

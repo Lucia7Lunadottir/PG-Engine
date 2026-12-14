@@ -56,7 +56,8 @@ public sealed class CpuParticles : IParticles
         {
             var table = Table(rows.Length);
             Orders.SetData(context.CommandList, (ReadOnlySpan<uint>)[(uint)Corners, (uint)count, 0, 0, 0]);
-            if (count > 0) table.SetData(context.CommandList, System.Runtime.InteropServices.MemoryMarshal.Cast<ParticleRows, System.Numerics.Vector4>(rows.AsSpan(0, count)));
+            if (count > 0)
+                table.SetData(context.CommandList, System.Runtime.InteropServices.MemoryMarshal.Cast<ParticleRows, System.Numerics.Vector4>(rows.AsSpan(0, count)));
             context.CommandList.ResourceBarrierTransition(Orders, BarrierLayout.IndirectArgument);
             context.CommandList.ResourceBarrierTransition(table, BarrierLayout.ShaderResource);
         }
@@ -74,7 +75,8 @@ public sealed class CpuParticles : IParticles
         (this.hit, this.eye, sorted, hidden) = (hit, eye, !look.Additive, look.Look == ParticleShape.None);
         Emitter = new Emitter(look);
         main = new Part(device, scene, style, mesh, material);
-        if (look.Trails) trails = new Part(device, scene, ParticleStyle.Trail, ParticlePart.Square(device), ParticlePart.Paint(device, look.Additive, null, ParticleStyle.Trail));
+        if (look.Trails)
+            trails = new Part(device, scene, ParticleStyle.Trail, ParticlePart.Square(device), ParticlePart.Paint(device, look.Additive, null, ParticleStyle.Trail));
     }
 
     public Emitter Emitter { get; }

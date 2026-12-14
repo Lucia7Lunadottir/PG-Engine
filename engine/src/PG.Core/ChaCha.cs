@@ -30,7 +30,8 @@ public static class ChaCha
                 Mix(now, 2, 7, 8, 13);
                 Mix(now, 3, 4, 9, 14);
             }
-            for (int i = 0; i < 16; i++) BinaryPrimitives.WriteUInt32LittleEndian(stream[(i * 4)..], now[i] + start[i]);
+            for (int i = 0; i < 16; i++)
+                BinaryPrimitives.WriteUInt32LittleEndian(stream[(i * 4)..], now[i] + start[i]);
             var part = data.Slice(at, Math.Min(Block, data.Length - at));
             for (int i = 0; i < part.Length; i++) part[i] ^= stream[i];
         }

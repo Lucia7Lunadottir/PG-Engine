@@ -43,7 +43,8 @@ internal abstract class GraphCode
             if (bends.Contains(to.Node) || source.Node.Length == 0) Wires.Remove(to);
             else Wires[to] = source;
         }
-        foreach (var n in Nodes.Where(n => Kind(n.Value) is "Reroute" or "Comment").Select(n => n.Key).ToList()) Nodes.Remove(n);
+        foreach (var n in Nodes.Where(n => Kind(n.Value) is "Reroute" or "Comment").Select(n => n.Key).ToList())
+            Nodes.Remove(n);
     }
 
     protected Dictionary<string, JsonElement> Nodes { get; } = [];

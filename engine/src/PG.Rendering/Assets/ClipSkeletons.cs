@@ -20,7 +20,8 @@ public sealed class ClipSkeletons(ProjectFiles files, Func<string, ModelSettings
         if (bones.Count == 0) return clip;
         var (best, most) = (default(Rig), 0);
         foreach (var rig in All().Values)
-            if (rig.Nodes.Count(n => bones.Contains(n.Name)) is var found && found > most) (best, most) = (rig, found);
+            if (rig.Nodes.Count(n => bones.Contains(n.Name)) is var found && found > most)
+                (best, most) = (rig, found);
         return best is not null && most * 2 >= bones.Count ? clip with { Source = best } : clip;          // хотя бы половина костей клипа — её
     }
 
@@ -34,11 +35,13 @@ public sealed class ClipSkeletons(ProjectFiles files, Func<string, ModelSettings
         foreach (var path in GameFiles.All(root).Where(p => Models.Contains(Path.GetExtension(p).ToLowerInvariant())))
         {
             var name = Path.GetRelativePath(root, path).Replace('\\', '/');
-            if (name.StartsWith("Library/", StringComparison.Ordinal) || name.StartsWith(".pg/", StringComparison.Ordinal)) continue;
+            if (name.StartsWith("Library/", StringComparison.Ordinal) || name.StartsWith(".pg/", StringComparison.Ordinal))
+                continue;
             try
             {
                 var file = ModelLoader.Open(path);
-                if (file.LogicalSkins.Count == 0 || (file.DefaultScene ?? file.LogicalScenes.FirstOrDefault()) is not { } scene) continue;
+                if (file.LogicalSkins.Count == 0 || (file.DefaultScene ?? file.LogicalScenes.FirstOrDefault()) is not { } scene)
+                    continue;
                 var rig = RigReader.For(scene).Build(System.Numerics.Matrix4x4.Identity);
                 if (settings(name).Chains is { Count: > 0 } chains) rig.Map = RigMap.Guess(rig.Nodes, chains);
                 skeletons[name] = rig;

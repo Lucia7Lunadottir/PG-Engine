@@ -18,7 +18,9 @@ public struct GroundSurface : IComponent
 
     internal static GroundSurface Read(ComponentReader c) => new()
     {
-        SpeedMultiplier = c.Float("SpeedMultiplier", 1), SlideFriction = c.Float("SlideFriction", 1.5f), SlideForce = c.Float("SlideForce", 20),
+        SpeedMultiplier = c.Float("SpeedMultiplier", 1),
+        SlideFriction = c.Float("SlideFriction", 1.5f),
+        SlideForce = c.Float("SlideForce", 20),
     };
 }
 

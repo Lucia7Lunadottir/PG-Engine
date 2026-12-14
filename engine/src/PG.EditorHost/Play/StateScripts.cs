@@ -17,8 +17,10 @@ public sealed class StateScripts
         for (int l = 0; l < player.Controller.Layers.Count; l++)
         {
             var layer = player.Controller.Layers[l];
-            for (int s = 0; s < layer.States.Count; s++) Make(states, (l, s), layer.States[s].Scripts, known, missing);
-            for (int g = 0; g < layer.Groups.Count; g++) Make(groups, (l, g), layer.Groups[g].Scripts, known, missing);
+            for (int s = 0; s < layer.States.Count; s++)
+                Make(states, (l, s), layer.States[s].Scripts, known, missing);
+            for (int g = 0; g < layer.Groups.Count; g++)
+                Make(groups, (l, g), layer.Groups[g].Scripts, known, missing);
             for (int s = 0; s < layer.States.Count; s++) Inherit(l, s, layer);
         }
         player.Remember = Any;
@@ -86,7 +88,8 @@ public sealed class StateScripts
 
     private void Update(Animator animator, int layer, int state, float time)
     {
-        if (state >= 0 && states.ContainsKey((layer, state))) Call(states, layer, state, b => b.OnStateUpdate(animator, Info(layer, state, time), layer));
+        if (state >= 0 && states.ContainsKey((layer, state)))
+            Call(states, layer, state, b => b.OnStateUpdate(animator, Info(layer, state, time), layer));
     }
 
     private AnimatorStateInfo Info(int layer, int state, float time)

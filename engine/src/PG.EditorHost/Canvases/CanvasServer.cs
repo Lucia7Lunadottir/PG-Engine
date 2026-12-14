@@ -17,7 +17,8 @@ public static class CanvasServer
         scene.Apply(request.GetProperty("entities"));
         var children = scene.All.Where(r => r.Value.Parent is not null && r.Value.Components.ContainsKey(nameof(RectTransform))).GroupBy(r => r.Value.Parent!)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.OrderBy(r => r.Value.Order).Select(r => r.Key).ToList());
-        if (request.TryGetProperty("words", out var words)) Localization.Use(words.EnumerateObject().ToDictionary(w => w.Name, w => w.Value.ToString()));
+        if (request.TryGetProperty("words", out var words))
+            Localization.Use(words.EnumerateObject().ToDictionary(w => w.Name, w => w.Value.ToString()));
         var tree = new CanvasTree(root, _ => 1, ruler);
         tree.Build(id => children.GetValueOrDefault(id, []), id => CanvasParts.Read(scene.All[id]), id => scene.All[id].Name);
         tree.Sync(id => scene.All.TryGetValue(id, out var r) ? CanvasParts.Read(r) : default);

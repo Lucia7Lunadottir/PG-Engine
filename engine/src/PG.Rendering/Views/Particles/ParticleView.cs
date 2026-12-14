@@ -78,7 +78,8 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
             else
             {
                 if (!mark.Shown) Begin(mark);
-                if (mark.Look.Shape == EmitterShape.Mesh && mark.Field is CpuParticles { Emitter.Surface: null } cpu) cpu.Emitter.Surface = Surface(entity, mark.Look);
+                if (mark.Look.Shape == EmitterShape.Mesh && mark.Field is CpuParticles { Emitter.Surface: null } cpu)
+                    cpu.Emitter.Surface = Surface(entity, mark.Look);
                 entity.Transform.UpdateWorldMatrix();
                 mark.Field.Step(entity.Transform.WorldMatrix, delta);
                 Breed(mark);
@@ -109,7 +110,8 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
     /// <summary>Частицы исчезли: на их месте появляются другие.</summary>
     private void Breed(ParticleMark mark)
     {
-        if (mark.Field is not CpuParticles { Emitter.Dead.Count: > 0 } cpu || EmitterOf(Find(mark.Look.OnDeath)) is not { } child || child == cpu.Emitter) return;
+        if (mark.Field is not CpuParticles { Emitter.Dead.Count: > 0 } cpu || EmitterOf(Find(mark.Look.OnDeath)) is not { } child || child == cpu.Emitter)
+            return;
         foreach (var (place, _) in cpu.Emitter.Dead) child.Emit(mark.Look.OnDeathCount, place);
     }
 
@@ -117,6 +119,7 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
     public void Lights(List<(System.Numerics.Vector3 Place, System.Numerics.Vector3 Color, float Range)> into)
     {
         foreach (var mark in live)
-            if (mark.Shown && mark.Look.Light > 0 && mark.Entity is { } entity) mark.Field.Lights(entity.Transform.WorldMatrix, into);
+            if (mark.Shown && mark.Look.Light > 0 && mark.Entity is { } entity)
+                mark.Field.Lights(entity.Transform.WorldMatrix, into);
     }
 }

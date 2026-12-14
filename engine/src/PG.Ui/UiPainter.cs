@@ -38,7 +38,8 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
 
     public void Paint(UiElement root, float zoom)
     {
-        if (!root.Style.Hidden) Paint(root, new Around(new UiBox(0, 0, screen.X * zoom, screen.Y * zoom), 1, zoom, default));
+        if (!root.Style.Hidden)
+            Paint(root, new Around(new UiBox(0, 0, screen.X * zoom, screen.Y * zoom), 1, zoom, default));
     }
 
     private static Vector4 Dim(Vector4 color, float opacity) => color with { W = color.W * opacity };
@@ -69,7 +70,8 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
             draws.Add(new UiDraw(box.Inside(new UiEdges(Tick, Tick, Tick, Tick)), a.Clip, Dim(s.Color, a.Opacity)) { Radius = 3 });
         if (UiControls.IsRange(e) && !s.OwnLook) Range(e, box, a);
         var inside = s.Clips ? a with { Clip = a.Clip.Cut(box) } : a;
-        if ((e.Children.Count == 0 || e.Rect is not null) && UiControls.Words(e).Length + (e.Focused ? 1 : 0) > 0) Words(e, inside);
+        if ((e.Children.Count == 0 || e.Rect is not null) && UiControls.Words(e).Length + (e.Focused ? 1 : 0) > 0)
+            Words(e, inside);
         if (UiControls.DropsDown(e) && !s.OwnLook)     // стрелка раскрывающегося списка у правого края
             Line(new UiBox(e.Box.X + e.Box.Width - s.FontSize - 6, e.Box.Y + (e.Box.Height - s.FontSize) / 2, s.FontSize, s.FontSize), "▾", s, Dim(s.Color, a.Opacity * .7f), inside);
         if (a.Turn is not null)
@@ -128,7 +130,8 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
     {
         float Number(string name, float usual) => float.TryParse(e.Get(name), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : usual;
         float part = Math.Clamp(Number("value", 0) / Math.Max(1e-6f, Number("max", 1)), 0, 1);
-        if (part > 0) draws.Add(new UiDraw(box with { Width = box.Width * part }, a.Clip, Dim(e.Style.Color, a.Opacity)) { Radius = Math.Min(e.Style.Radius * a.Scale, box.Width * part / 2) });
+        if (part > 0)
+            draws.Add(new UiDraw(box with { Width = box.Width * part }, a.Clip, Dim(e.Style.Color, a.Opacity)) { Radius = Math.Min(e.Style.Radius * a.Scale, box.Width * part / 2) });
     }
 
     private void Range(UiElement e, UiBox box, Around a)
@@ -185,7 +188,8 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
         {
             e.Style = usual with { FontSize = size };
             var lines = layout.Lines(e, inner.Width);
-            if (lines.Count * size * usual.LineHeight <= inner.Height + .5f && lines.All(l => layout.Wide(e, l) <= inner.Width + .5f)) return size == usual.FontSize ? null : e.Style;
+            if (lines.Count * size * usual.LineHeight <= inner.Height + .5f && lines.All(l => layout.Wide(e, l) <= inner.Width + .5f))
+                return size == usual.FontSize ? null : e.Style;
         }
         return usual with { FontSize = 6 };
     }

@@ -28,7 +28,8 @@ public sealed class StencilProcessor : PipelineProcessor
 
     public override void Process(RenderNodeReference reference, ref RenderNode node, RenderObject item, PipelineStateDescription state)
     {
-        if (item is not RenderMesh { MaterialPass: { } pass } || !Rules.TryGetValue(pass, out var rule) || node.RenderStage?.Name == "ShadowMapCaster") return;
+        if (item is not RenderMesh { MaterialPass: { } pass } || !Rules.TryGetValue(pass, out var rule) || node.RenderStage?.Name == "ShadowMapCaster")
+            return;
         bool write = rule.Mode == "Write";
         var compare = write ? CompareFunction.Always : rule.Mode == "Inside" ? CompareFunction.Equal : CompareFunction.NotEqual;
         ref var d = ref state.DepthStencilState;

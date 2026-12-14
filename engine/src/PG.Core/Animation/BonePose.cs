@@ -82,7 +82,8 @@ public sealed class BonePose(IReadOnlyList<RigNode> nodes, Func<string, int> fin
         var lengths = points.Skip(1).Select((p, i) => (p - points[i]).Length()).ToArray();
         target = Vector3.Lerp(points[^1], target, Math.Min(1, weight));
         Bend(points, lengths, target);
-        for (int i = 0; i + 1 < way.Count; i++) Turn(way[i], Rotations.Between(world[way[i + 1]].Translation - world[way[i]].Translation, points[i + 1] - points[i]));
+        for (int i = 0; i + 1 < way.Count; i++)
+            Turn(way[i], Rotations.Between(world[way[i + 1]].Translation - world[way[i]].Translation, points[i + 1] - points[i]));
     }
 
     private List<int> Way(int root, int tip)
@@ -104,9 +105,11 @@ public sealed class BonePose(IReadOnlyList<RigNode> nodes, Func<string, int> fin
         for (int n = 0; n < Rounds && (points[^1] - target).Length() > Close; n++)
         {
             points[^1] = target;
-            for (int i = points.Length - 2; i >= 0; i--) points[i] = points[i + 1] + Toward(points[i + 1], points[i]) * lengths[i];
+            for (int i = points.Length - 2; i >= 0; i--)
+                points[i] = points[i + 1] + Toward(points[i + 1], points[i]) * lengths[i];
             points[0] = start;
-            for (int i = 1; i < points.Length; i++) points[i] = points[i - 1] + Toward(points[i - 1], points[i]) * lengths[i - 1];
+            for (int i = 1; i < points.Length; i++)
+                points[i] = points[i - 1] + Toward(points[i - 1], points[i]) * lengths[i - 1];
         }
 
         static Vector3 Toward(Vector3 from, Vector3 to) => (to - from).Length() is var far && far > 1e-6f ? (to - from) / far : Vector3.UnitY;

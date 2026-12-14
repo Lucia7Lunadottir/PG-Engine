@@ -86,7 +86,8 @@ public sealed class Navigator : INavigation, IDisposable
         if (building is not { IsCompleted: true } done) return;
         building = null;
         if (done.IsCompletedSuccessfully) map = done.Result;
-        else if (done.Exception is { } e && done.IsFaulted) Console.Error.WriteLine($"navigation: {e.InnerException?.Message}");
+        else if (done.Exception is { } e && done.IsFaulted)
+            Console.Error.WriteLine($"navigation: {e.InnerException?.Message}");
     }
 
     // --- кадр ------------------------------------------------------------------------------------------------
@@ -139,7 +140,8 @@ public sealed class Navigator : INavigation, IDisposable
             if (a.HasGoal) a.ResetPath();
             return;
         }
-        if (a.HasGoal && Vector3.Distance(target, a.Destination) < FarGoal && (a.HasPath || Vector3.Distance(feet, target) <= a.StoppingDistance + FarGoal)) return;
+        if (a.HasGoal && Vector3.Distance(target, a.Destination) < FarGoal && (a.HasPath || Vector3.Distance(feet, target) <= a.StoppingDistance + FarGoal))
+            return;
         if (a.HasGoal && a.Wait > 0) return;
         a.SetDestination(target);
     }
@@ -152,11 +154,13 @@ public sealed class Navigator : INavigation, IDisposable
         wanting.Clear();
         // очередь идёт по кругу: каждый раз начинаем с того, на ком остановились
         for (int i = 0; i < count; i++)
-            if (walkers[(i + turn) % count].Agent is { Asked: true, Wait: <= 0 }) wanting.Add((i + turn) % count);
+            if (walkers[(i + turn) % count].Agent is { Asked: true, Wait: <= 0 })
+                wanting.Add((i + turn) % count);
         for (int done = 0; done < wanting.Count; done += PathsAtOnce)
         {
             turn = wanting[done];
-            if (done > 0 && System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds > PathTime) return;
+            if (done > 0 && System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds > PathTime)
+                return;
             Find(now, done, Math.Min(PathsAtOnce, wanting.Count - done));
         }
     }
@@ -230,7 +234,8 @@ public sealed class Navigator : INavigation, IDisposable
     {
         ref var a = ref w.Agent;
         var (points, feet) = (w.Way.Points, w.Feet);
-        while (w.Way.Now < points.Count - 1 && Flat(points[w.Way.Now] - feet).Length() < Math.Max(.25f, a.Radius * .8f)) w.Way.Now++;
+        while (w.Way.Now < points.Count - 1 && Flat(points[w.Way.Now] - feet).Length() < Math.Max(.25f, a.Radius * .8f))
+            w.Way.Now++;
         var way = Flat(points[w.Way.Now] - feet);
         float left = way.Length(), near = left;
         for (int i = w.Way.Now + 1; i < points.Count; i++) left += Vector3.Distance(points[i - 1], points[i]);
@@ -268,7 +273,8 @@ public sealed class Navigator : INavigation, IDisposable
                     float power = (far - distance) / (far - close * .5f);
                     result += push * power * w.Agent.Speed * (distance < close ? 1.6f : .5f);
                     float facing = Vector3.Dot(ahead, -push);
-                    if (facing > .3f) result += new Vector3(-ahead.Z, 0, ahead.X) * (facing * power * w.Agent.Speed * .8f);
+                    if (facing > .3f)
+                        result += new Vector3(-ahead.Z, 0, ahead.X) * (facing * power * w.Agent.Speed * .8f);
                 }
             }
         return result;
@@ -279,7 +285,8 @@ public sealed class Navigator : INavigation, IDisposable
     /// <summary>Карта знает высоту с точностью до клетки; точнее скажет физика.</summary>
     private float Ground(in Walker w)
     {
-        if (world.Physics?.Sweep(w.Entity, w.Next + Vector3.UnitY * Look, -2 * Look * Vector3.UnitY, 0) is not { } hit || hit.Entity.IsNull || !world.IsStill(hit.Entity)) return w.Next.Y;
+        if (world.Physics?.Sweep(w.Entity, w.Next + Vector3.UnitY * Look, -2 * Look * Vector3.UnitY, 0) is not { } hit || hit.Entity.IsNull || !world.IsStill(hit.Entity))
+            return w.Next.Y;
         return hit.Point.Y;
     }
 
@@ -296,7 +303,8 @@ public sealed class Navigator : INavigation, IDisposable
     private void Forget()
     {
         if (ways.Count <= count + 64) return;
-        foreach (var id in ways.Where(p => p.Value.Seen != frame).Select(p => p.Key).ToList()) ways.Remove(id);
+        foreach (var id in ways.Where(p => p.Value.Seen != frame).Select(p => p.Key).ToList())
+            ways.Remove(id);
     }
 
     // --- вопросы из кода ------------------------------------------------------------------------------------------

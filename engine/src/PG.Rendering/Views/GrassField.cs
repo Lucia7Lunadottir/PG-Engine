@@ -150,7 +150,8 @@ public sealed class GrassField : IndirectPart, IDisposable
             Add(root * 1.3f + side * .4f + Vector3.UnitY * tall * .5f, tall * .5f);
             Add(root * 2f + Vector3.UnitY * tall, tall);
             // вторая сторона — отдельные треугольники: на обороте Stride переворачивает свет, и травинка темнеет
-            foreach (int i in (ReadOnlySpan<int>)[0, 2, 1, 1, 2, 3, 2, 4, 3, 0, 1, 2, 1, 3, 2, 2, 3, 4]) indices.Add(first + i);
+            foreach (int i in (ReadOnlySpan<int>)[0, 2, 1, 1, 2, 3, 2, 4, 3, 0, 1, 2, 1, 3, 2, 2, 3, 4])
+                indices.Add(first + i);
         }
         var skin = new SkinVertex[vertices.Count];
         var mesh = new Mesh

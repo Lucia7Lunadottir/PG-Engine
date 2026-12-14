@@ -28,7 +28,8 @@ public static class ClipMotion
     {
         foreach (var (path, track) in clip.Children)
         {
-            if (childOf(id, path) is not { } child || find(child) is not { IsNull: false } entity || !entity.HasComponent<Transform>()) continue;
+            if (childOf(id, path) is not { } child || find(child) is not { IsNull: false } entity || !entity.HasComponent<Transform>())
+                continue;
             Place(track, ref entity.GetComponent<Transform>(), frame);
             moved?.Add(child);
         }

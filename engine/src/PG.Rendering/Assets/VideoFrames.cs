@@ -104,10 +104,12 @@ public sealed class PackedVideo
     /// <summary>null — не .pgvideo или файл испорчен.</summary>
     public static PackedVideo? Read(byte[] data)
     {
-        if (data.Length < 20 || data[0] != 'P' || data[1] != 'G' || data[2] != 'V' || data[3] != '1') return null;
+        if (data.Length < 20 || data[0] != 'P' || data[1] != 'G' || data[2] != 'V' || data[3] != '1')
+            return null;
         int width = BitConverter.ToInt32(data, 4), height = BitConverter.ToInt32(data, 8), count = BitConverter.ToInt32(data, 16);
         float rate = BitConverter.ToSingle(data, 12);
-        if (width <= 0 || height <= 0 || rate <= 0 || count <= 0 || 20 + (count + 1) * 8L > data.Length) return null;
+        if (width <= 0 || height <= 0 || rate <= 0 || count <= 0 || 20 + (count + 1) * 8L > data.Length)
+            return null;
         var starts = new long[count + 1];
         for (int i = 0; i <= count; i++) starts[i] = BitConverter.ToInt64(data, 20 + i * 8);
         if (starts[^1] > data.Length || starts.Zip(starts.Skip(1)).Any(p => p.Second < p.First)) return null;

@@ -44,7 +44,8 @@ public sealed class CssSelector
             int start = kind is '.' or '#' or ':' ? i + 1 : i, end = start;
             while (end < word.Length && word[end] is not ('.' or '#' or ':')) end++;
             var name = word[start..end];
-            if (name.Length == 0 || !name.All(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '*')) return null;
+            if (name.Length == 0 || !name.All(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '*'))
+                return null;
             if (kind == '.') classes.Add(name);
             else if (kind == '#') id = name;
             else if (kind == ':') states.Add(name);
@@ -74,7 +75,8 @@ public sealed class CssSelector
 
     private static bool Matches(UiElement e, CssPart p, bool states)
     {
-        if ((p.Tag.Length > 0 && p.Tag != e.Tag && !(p.Tag is "root" or "html" && e.Parent is null)) || (p.Id.Length > 0 && p.Id != e.Id)) return false;
+        if ((p.Tag.Length > 0 && p.Tag != e.Tag && !(p.Tag is "root" or "html" && e.Parent is null)) || (p.Id.Length > 0 && p.Id != e.Id))
+            return false;
         foreach (var name in p.Classes)
             if (!e.HasClass(name)) return false;
         if (!states) return true;
@@ -118,13 +120,15 @@ public static class CssReader
         foreach (var (head, body) in Blocks(css))
         {
             if (head.StartsWith("@font-face", StringComparison.OrdinalIgnoreCase)) Font(body, into);
-            else if (head.Contains("keyframes", StringComparison.OrdinalIgnoreCase) && head[0] == '@') into.Animations[head.Split(' ', StringSplitOptions.RemoveEmptyEntries)[^1]] = Frames(body);
+            else if (head.Contains("keyframes", StringComparison.OrdinalIgnoreCase) && head[0] == '@')
+                into.Animations[head.Split(' ', StringSplitOptions.RemoveEmptyEntries)[^1]] = Frames(body);
             else if (head.StartsWith('@')) continue;        // @media: пока не умеем
             else
             {
                 var inside = Declarations(body);
                 foreach (var one in head.Split(','))
-                    if (CssSelector.Parse(one.Trim()) is { } selector) into.Rules.Add(new CssRule(selector, inside, into.Rules.Count));
+                    if (CssSelector.Parse(one.Trim()) is { } selector)
+                        into.Rules.Add(new CssRule(selector, inside, into.Rules.Count));
             }
         }
     }
@@ -193,7 +197,8 @@ public static class CssReader
             int colon = one.IndexOf(':');
             if (colon <= 0) continue;
             string name = one[..colon].Trim(), value = one[(colon + 1)..].Replace("!important", "", StringComparison.OrdinalIgnoreCase).Trim();
-            if (name.Length > 0 && value.Length > 0) result.Add((name.StartsWith("--", StringComparison.Ordinal) ? name : name.ToLowerInvariant(), value));
+            if (name.Length > 0 && value.Length > 0)
+                result.Add((name.StartsWith("--", StringComparison.Ordinal) ? name : name.ToLowerInvariant(), value));
         }
         return result;
     }

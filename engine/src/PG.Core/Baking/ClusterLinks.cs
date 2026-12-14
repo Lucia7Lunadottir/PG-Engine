@@ -110,7 +110,8 @@ public sealed class ClusterLinks
             return;
         }
         var p = s.Scene.Points;
-        if (Vector3.Dot(Vector3.Cross(p[hit.Triangle * 3 + 1] - p[hit.Triangle * 3], p[hit.Triangle * 3 + 2] - p[hit.Triangle * 3]), way) > 0) backs++;
+        if (Vector3.Dot(Vector3.Cross(p[hit.Triangle * 3 + 1] - p[hit.Triangle * 3], p[hit.Triangle * 3 + 2] - p[hit.Triangle * 3]), way) > 0)
+            backs++;
         else if (s.At(from + way * hit.Distance, hit.Triangle) is var c and >= 0) Add(found, c, weight);
     }
 

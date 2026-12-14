@@ -44,7 +44,8 @@ public sealed class GamePack
         {
             using var json = JsonDocument.Parse(list);
             uint number = 0;
-            foreach (var e in json.RootElement.EnumerateArray()) pack.entries[e[0].GetString()!] = new Entry(e[1].GetInt64(), e[2].GetInt32(), e[3].GetInt32(), ++number);
+            foreach (var e in json.RootElement.EnumerateArray())
+                pack.entries[e[0].GetString()!] = new Entry(e[1].GetInt64(), e[2].GetInt32(), e[3].GetInt32(), ++number);
         }
         catch (JsonException)
         {

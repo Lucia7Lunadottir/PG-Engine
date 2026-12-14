@@ -67,7 +67,8 @@ public sealed class MaterialsField : VisualElement
     private void Load()
     {
         var now = Read();
-        foreach (var (name, (field, baseFile)) in slots) field.SetValueWithoutNotify(now.GetValueOrDefault(name, baseFile));
+        foreach (var (name, (field, baseFile)) in slots)
+            field.SetValueWithoutNotify(now.GetValueOrDefault(name, baseFile));
     }
 
     private void Write(string name, string file)

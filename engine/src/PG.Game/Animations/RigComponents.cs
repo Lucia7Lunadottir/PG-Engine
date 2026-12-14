@@ -99,7 +99,9 @@ public static class RigComponents
         code.AddComponent("ChainIK", c => new ChainIK { Root = c.Text("Root", ""), Tip = c.Text("Tip", ""), Target = new ObjectLink(c.Text("Target", "")), Weight = Part(c) });
         code.AddComponent("BoneAttach", c => new BoneAttach
         {
-            Owner = new ObjectLink(c.Text("Owner", "")), Bone = c.Text("Bone", ""), Offset = c.Vector("Offset", Vector3.Zero),
+            Owner = new ObjectLink(c.Text("Owner", "")),
+            Bone = c.Text("Bone", ""),
+            Offset = c.Vector("Offset", Vector3.Zero),
             Turn = Degrees(c.Vector("Rotation", Vector3.Zero)),
         });
         code.AddComponent("AimIK", c => new AimIK { Bones = c.Text("Bones", ""), Target = new ObjectLink(c.Text("Target", "")), Weight = Part(c), Limit = Math.Clamp(c.Float("Limit", 70), 0, 180) });

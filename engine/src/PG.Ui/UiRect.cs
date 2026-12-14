@@ -47,7 +47,8 @@ internal sealed class RectLayout(UiLayout texts, IUiMeasure measure)
         e.Box = box;
         if (e.Rect is { Group: not UiGroup.None } group) Line(e, group);
         foreach (var child in e.Children)
-            if (child.Rect is { } r && !(e.Rect is { Group: not UiGroup.None } && Flows(child))) Place(child, r.In(box, SizeOf(child, new Vector2(box.Width, box.Height))));
+            if (child.Rect is { } r && !(e.Rect is { Group: not UiGroup.None } && Flows(child)))
+                Place(child, r.In(box, SizeOf(child, new Vector2(box.Width, box.Height))));
         if (!e.Style.Scrolls) return;
         e.Room = Math.Max(0, e.Children.Where(c => !c.Style.Hidden).Select(c => c.Box.Bottom).DefaultIfEmpty(box.Y).Max() - box.Bottom);
         e.ScrollTo(e.Scroll);
@@ -103,7 +104,8 @@ internal sealed class RectLayout(UiLayout texts, IUiMeasure measure)
     private Vector2 Child(UiElement child, UiRect group, float width)
     {
         var own = child.Rect!.SizeIn(Vector2.Zero);
-        if (!group.ControlWidth && !group.ControlHeight && !child.Rect.FitWidth && !child.Rect.FitHeight) return own;
+        if (!group.ControlWidth && !group.ControlHeight && !child.Rect.FitWidth && !child.Rect.FitHeight)
+            return own;
         var want = Want(child, group.ControlWidth ? width : own.X);
         return new(group.ControlWidth || child.Rect.FitWidth ? want.X : own.X, group.ControlHeight || child.Rect.FitHeight ? want.Y : own.Y);
     }

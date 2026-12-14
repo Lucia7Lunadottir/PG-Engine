@@ -50,8 +50,10 @@ public sealed unsafe class Joysticks : IDisposable
     private static void Read(SDL_Joystick* stick, InputSnapshot now)
     {
         int buttons = Math.Min(SDL_GetNumJoystickButtons(stick), MostButtons), axes = Math.Min(SDL_GetNumJoystickAxes(stick), MostAxes);
-        for (int b = 0; b < buttons; b++) now.Set($"Joy/Button{b + 1}", SDL_GetJoystickButton(stick, b) ? 1f : 0f);
-        for (int a = 0; a < axes; a++) now.Set($"Joy/Axis{a + 1}", Math.Clamp(SDL_GetJoystickAxis(stick, a) / AxisMax, -1f, 1f));
+        for (int b = 0; b < buttons; b++)
+            now.Set($"Joy/Button{b + 1}", SDL_GetJoystickButton(stick, b) ? 1f : 0f);
+        for (int a = 0; a < axes; a++)
+            now.Set($"Joy/Axis{a + 1}", Math.Clamp(SDL_GetJoystickAxis(stick, a) / AxisMax, -1f, 1f));
         if (SDL_GetNumJoystickHats(stick) > 0)
         {
             int hat = SDL_GetJoystickHat(stick, 0);
