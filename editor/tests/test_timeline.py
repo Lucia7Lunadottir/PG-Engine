@@ -152,3 +152,36 @@ def test_timeline_clip_moves_children_of_its_object(game, tmp_path):     # noqa:
     assert any(.5 < x < 3.5 for x in xs), xs                              # ехал, а не прыгнул
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_logic_nodes_play_a_timeline(game, tmp_path):     # noqa: F811
+    """Её 12.12: «Timeline я не смогла запустить через ноды» — узлов не было. PlayTimeline без провода к Target — этот же объект."""
+    win, doc = game, game.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Watch.cs").write_text(WATCH)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    box = presets.create(doc, "cube")
+    win.inspector.add_component("Watch")
+    (tmp_path / "Cut.pgtimeline").write_text(json.dumps(cut(box)))
+    win.inspector.add_component("Director")
+    doc.patch("x", "scene", box, ["components", "Director", "Timeline"], "Cut.pgtimeline")
+    doc.patch("x", "scene", box, ["components", "Director", "PlayOnAwake"], False)          # сам не начинает
+    graph = {"s": {"type": "OnStart", "x": 0, "y": 0, "values": {}}, "p": {"type": "PlayTimeline", "x": 0, "y": 0, "values": {}},
+             "l": {"type": "Log", "x": 0, "y": 0, "values": {}}, "len": {"type": "TimelineLength", "x": 0, "y": 0, "values": {}},
+             "1": {"type": "link", "from": ["s", "Do"], "to": ["p", "Do"]}, "2": {"type": "link", "from": ["p", "Then"], "to": ["l", "Do"]},
+             "3": {"type": "link", "from": ["len", "Length"], "to": ["l", "Text"]}}
+    (tmp_path / "Starter.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Starter.pglogic")
+    page = win.links.logic.page
+    page.button.click()
+    wait(lambda: "Starter" in page.status.text(), 90000)
+    doc.select("scene", [box])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Starter")
+    play(win)
+    wait(lambda: any(t.startswith("AT 200") for _l, t in win.lines), 30000)
+    late = next(t for _l, t in win.lines if t.startswith("AT 200"))
+    assert float(late.split()[2]) > 4.5 and late.split()[3] == "True", late     # запустила «Логика», куб приехал
+    assert not errors(win), errors(win)

@@ -2661,5 +2661,107 @@
     "tip": "какую структуру прочитать (свои типы)"
    }
   }
+ },
+ "PlayTimeline": {
+  "category": "Timeline",
+  "in": {
+   "Do": "flow",
+   "Target": "object"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "$Target.Director.Play();"
+ },
+ "PauseTimeline": {
+  "category": "Timeline",
+  "in": {
+   "Do": "flow",
+   "Target": "object"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "$Target.Director.Pause();"
+ },
+ "StopTimeline": {
+  "category": "Timeline",
+  "in": {
+   "Do": "flow",
+   "Target": "object"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "$Target.Director.Stop();"
+ },
+ "SetTimelineTime": {
+  "category": "Timeline",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Time": "float"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "{ var director = $Target.Director; director.Time = $Time; }",
+  "fields": {
+   "Time": {
+    "kind": "float",
+    "default": 0,
+    "min": 0
+   }
+  }
+ },
+ "SetTimelineSpeed": {
+  "category": "Timeline",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Speed": "float"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "{ var director = $Target.Director; director.Speed = $Speed; }",
+  "fields": {
+   "Speed": {
+    "kind": "float",
+    "default": 1,
+    "min": -10,
+    "max": 10
+   }
+  }
+ },
+ "TimelineTime": {
+  "category": "Timeline",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Time": "float"
+  },
+  "expr": "$Target.Director.Time"
+ },
+ "TimelineLength": {
+  "category": "Timeline",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Length": "float"
+  },
+  "expr": "$Target.Director.Length"
+ },
+ "TimelinePlaying": {
+  "category": "Timeline",
+  "in": {
+   "Target": "object"
+  },
+  "out": {
+   "Result": "bool"
+  },
+  "expr": "$Target.Director.IsPlaying"
  }
 }

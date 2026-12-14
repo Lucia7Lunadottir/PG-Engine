@@ -1477,5 +1477,13 @@
  "tip.timeline_override": "Поверх другой анимации: основной дорожки Timeline или своей анимации объекта (как Override Track в Unity)",
  "tip.timeline_mask": "Какие кости двигает — вместе со всеми, кто ниже: выбрала плечо — двигается вся рука. Пусто — все",
  "timeline.tween_handles": "Конец — ручками в «Сцене»",
- "timeline.tween_handles_tip": "Ручки W (место), E (поворот), R (размер) встают в конечную точку клипа и правят её. Объект-цель не нужен"
+ "timeline.tween_handles_tip": "Ручки W (место), E (поворот), R (размер) встают в конечную точку клипа и правят её. Объект-цель не нужен",
+ "node.PlayTimeline": "запустить Timeline объекта (компонент Director): с начала или дальше после паузы. Target без провода — этот же объект",
+ "node.PauseTimeline": "Timeline на паузу",
+ "node.StopTimeline": "остановить Timeline и вернуть в начало",
+ "node.SetTimelineTime": "перемотать Timeline на секунду Time",
+ "node.SetTimelineSpeed": "скорость Timeline: 1 — обычно, 2 — вдвое быстрее, меньше нуля — назад",
+ "node.TimelineTime": "где сейчас Timeline, секунд",
+ "node.TimelineLength": "длина Timeline, секунд",
+ "node.TimelinePlaying": "идёт ли Timeline"
 }

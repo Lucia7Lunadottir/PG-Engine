@@ -220,6 +220,16 @@
 - Кнопка: у её `On Click` в «Свойствах» **＋ Что вызвать** → объект с логикой → твой `Method`. У HTML-кнопки
   `onclick="Имя"` зовёт метод логики на том же объекте.
 
+## Timeline
+
+Объекту нужен компонент `Director` с файлом `.pgtimeline` (`TIMELINE.md`). Чтобы Timeline начинал не сам, а когда велит
+логика, сними у `Director` галочку `PlayOnAwake`.
+
+Узлы группы **Timeline**: `PlayTimeline` (с начала или дальше после паузы), `PauseTimeline`, `StopTimeline` (и в начало),
+`SetTimelineTime` (перемотать), `SetTimelineSpeed`, `TimelineTime`, `TimelineLength`, `TimelinePlaying` (идёт ли).
+Вход `Target` без провода — этот же объект; Timeline другого объекта — подключи переменную `Object` с ним.
+Пример катсцены по кнопке: `OnTriggerEnter → PlayTimeline(Cutscene)`.
+
 ## Навигация и анимация
 
 - **Navigation** (объекту нужен `NavAgent`, сцене — запечённая карта, docs/NAVIGATION.md): `MoveTo` (как
