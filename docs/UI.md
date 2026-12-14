@@ -96,6 +96,7 @@ public partial struct MainMenu : IComponent
 | Правая кнопка | `ContextClickEvent`: время показать меню. Получает элемент под мышью и его родители: `clip.RegisterCallback<ContextClickEvent>(e => ShowMenu(e.position));` |
 | Колесо | `WheelEvent`: `delta` — щелчки (вверх — больше нуля). Кто слушает колесо, тот его забирает: страница под ним не прокручивается |
 | Клавиши | `KeyDownEvent`: `key` — имя (`Delete`, `Left`, `Enter`) или буква (`s`). Получает ближайший к мыши элемент, который слушает клавиши. Пока печатают в поле ввода — не приходит |
+| Поле ввода | `field.Focus()` — печатать сразу, без щелчка; `FocusOutEvent` — из поля ушли: `cancelled` — нажали Escape, иначе Enter или щелчок мимо |
 | Ctrl, Shift, Alt | у событий мыши, колеса и клавиш: `e.ctrlKey`, `e.shiftKey`, `e.altKey` |
 | Список | `DropdownField` раскрывается по щелчку (больше 12 строк — с поиском), подписи — `formatListItemCallback`; `<select>` из HTML-страницы листается ‹ › как на геймпаде |
 | Поля | `value`, `SetValueWithoutNotify`, `label`, `SetEnabled(false)` |

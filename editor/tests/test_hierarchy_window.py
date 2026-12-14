@@ -134,3 +134,38 @@ def test_typing_in_search_does_not_trigger_editor_shortcuts(game):     # noqa: F
     pause(300)
     assert len(win.doc.data["scene"]) == count                    # Delete в поле — не удаление объекта
     assert not errors(win), errors(win)
+
+
+@built
+def test_skeleton_branch_and_pointing(game):     # noqa: F811
+    """Ветка «Скелет» под выделенной моделью: сначала свёрнута, стрелка раскрывает кости, щелчок по кости выбирает её.
+    На объект указали из «Свойств» — папка над ним раскрывается, чтобы его было видно."""
+    win = game
+    view = opened(win)
+    folder = scene_ops.create_folder(win.doc, "Лес")
+    hidden = presets.create(win.doc, "tree", folder)
+    win.doc.patch("x", "scene", hidden, ["name"], "Ёлка")
+    hero = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", hero, ["name"], "Hero")
+    win.doc.select("scene", [hero])
+    wait(lambda: "Hero" in texts(view) and "Ёлка" in texts(view), 20000)
+    chosen = []
+    win.hierarchy.bone_chosen.connect(chosen.append)
+    win.hierarchy.show_bones(hero, [{"name": "Root", "parent": -1}, {"name": "Arm", "parent": 0}], "")
+    wait(lambda: "Скелет" in texts(view), 20000)
+    assert "Arm" not in texts(view)                               # костей бывает сотня: ветка сначала свёрнута
+    box = next(d["box"] for d in view.picture.draws if d.get("text") == "Скелет")
+    click(view, (box[0] - 10, box[1] + box[3] / 2))               # стрелка слева от надписи
+    wait(lambda: "Root" in texts(view) and "Arm" in texts(view), 20000)
+    click(view, place_of(view, "Arm"))
+    wait(lambda: chosen and chosen[-1] == "Arm", 20000)
+    assert win.doc.selection["scene"] == [hero]                   # кость — не объект: выделена её модель
+    # свернули папку — Ёлки не видно; указали на неё — папка раскрылась
+    box = next(d["box"] for d in view.picture.draws if d.get("text") == "Лес")
+    click(view, (box[0] - 28, box[1] + box[3] / 2))               # стрелка папки: левее значка
+    wait(lambda: "Ёлка" not in texts(view), 20000)
+    win.hierarchy.point(hidden)
+    wait(lambda: "Ёлка" in texts(view), 20000)
+    assert win.hierarchy.state()["pointed"] == hidden
+    wait(lambda: win.hierarchy.state()["pointed"] == "", 5000)    # подсветка гаснет сама
+    assert not errors(win), errors(win)
