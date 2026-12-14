@@ -176,6 +176,9 @@ public sealed partial class TerrainCard : ICustomCard
                 picture.Node.SetStyle("background-color", Text(n, "Color") is { Length: > 0 } color ? color : "#808080");
                 if (Text(n, "Texture") is { Length: > 0 } texture) picture.Add(new Image { source = texture });
                 swatch.Add(picture);
+                swatch.Node.Set("type", "swatch");     // редактору (виджеты Qt): плитка с цветом и картинкой слоя
+                swatch.Node.Set("value", Text(n, "Color") is { Length: > 0 } tint ? tint : "#808080");
+                swatch.Node.Set("src", Text(n, "Texture"));
                 swatch.Add(new Label(W("terrain.layer", n)));
                 grid.Add(swatch);
             }

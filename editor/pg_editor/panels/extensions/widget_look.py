@@ -151,6 +151,8 @@ def kind(node):
     """Какой виджет нужен элементу."""
     tag = node["t"]
     a = node.get("a", {})
+    if "pg-swatch" in _classes(node) and a.get("type") == "swatch":
+        return "swatch"                     # слой Terrain: плитка с цветом и картинкой
     if "pg-wave" in _classes(node) and a.get("type") == "wave":
         return "wave"                       # волна звука: виджет старых «Свойств»
     if "pg-anchor-button" in _classes(node) and a.get("type") == "anchors":

@@ -4,8 +4,9 @@
 import json
 from pathlib import Path
 
-from PyQt6.QtCore import QFileInfo, QSize, pyqtSignal
-from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PyQt6.QtCore import QFileInfo, QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QIcon, QPixmap
+from PyQt6.QtWidgets import QLabel, QToolButton, QVBoxLayout, QWidget
 
 from ...core.schema import Field
 from ...widgets.anchor_button import AnchorButton
@@ -13,6 +14,7 @@ from ..inspector.sound_view import Wave
 from ...widgets.fields import EDITORS
 from ...widgets.thumbnails import Thumbnails
 from .widget_kinds import Kind, Made
+from .widget_look import _text
 
 BALL = QSize(36, 36)
 
@@ -106,6 +108,39 @@ class Waves(Kind):
         wave.update()
 
 
+class Swatch(Kind):
+    """Слой Terrain в палитре: плитка цвета слоя (или его картинка) и подпись; выбранный — нажат."""
+    SIZE = QSize(44, 44)
+
+    def make(self, name, tell, view):
+        button = QToolButton()
+        button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        button.setIconSize(self.SIZE)
+        button.setCheckable(True)
+        button.clicked.connect(lambda _=False: tell("press"))
+        made = Made(name, button)
+        made.view = view
+        made.pictures = Thumbnails(button)
+        made.pictures.ready.connect(lambda _path: self._paint(made))
+        made.color, made.src = "#808080", ""
+        return made
+
+    def show(self, made, node, a):
+        made.widget.setText(_text(node))
+        made.widget.setChecked("pg-swatch-on" in node.get("c", ()))
+        made.color, made.src = a.get("value", "") or "#808080", a.get("src", "")
+        self._paint(made)
+
+    def _paint(self, made):
+        project = getattr(getattr(made.view, "context", None), "project", None)
+        icon = made.pictures.icon(QFileInfo(str(Path(project) / made.src))) if project and made.src else None
+        if icon is None:                        # картинки нет или ещё не готова — цвет слоя
+            tile = QPixmap(self.SIZE)
+            tile.fill(QColor(made.color))
+            icon = QIcon(tile)
+        made.widget.setIcon(icon)
+
+
 class Ball(Kind):
     """Шарик материала: картинку рисует движок (Thumbnails), как в старых «Свойствах»."""
     def make(self, name, tell, view):
@@ -132,4 +167,4 @@ class Ball(Kind):
             made.widget.setPixmap(icon.pixmap(BALL))
 
 
-REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball(), "ramp": Points(), "gradient": Points(), "anchors": Anchors(), "wave": Waves()}
+REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball(), "ramp": Points(), "gradient": Points(), "anchors": Anchors(), "wave": Waves(), "swatch": Swatch()}

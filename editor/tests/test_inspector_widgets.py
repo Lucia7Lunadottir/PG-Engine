@@ -181,3 +181,30 @@ def test_sound_wave_is_shown_right_here(game):                   # noqa: F811
     wait(lambda: wave().loop is not None and abs(wave().loop[1] - .6) < 1e-3, 20000)
     assert not any(m.kind == "drawn" and m.widget.isVisible() for m in view.made.values())
     assert not errors(win), errors(win)
+
+
+@built
+def test_terrain_layers_are_tiles_with_their_color(game):       # noqa: F811
+    """Палитра Terrain — плитки с цветом (или картинкой) слоя, выбранная нажата; щелчок выбирает слой."""
+    from PyQt6.QtWidgets import QToolButton
+    win = game
+    view = view_of(win)
+    tools = []
+    win.inspector.tool_wanted.disconnect()
+    win.inspector.tool_wanted.connect(lambda name, values: tools.append((name, dict(values))))
+    ground = presets.create(win.doc, "terrain")
+    win.doc.select("scene", [ground])
+    wait(lambda: view.widget_of("Рисование") is not None, 20000)
+    view.widget_of("Рисование").click()
+    brushes = lambda: next((m.widget for m in view.made.values() if m.kind == "select" and m.widget.findText("Краска (слои)") >= 0), None)   # noqa: E731
+    wait(lambda: brushes() is not None, 20000)
+    brushes().activated.emit(brushes().findText("Краска (слои)"))
+    tiles = lambda: [m for m in view.made.values() if m.kind == "swatch" and m.widget.isVisibleTo(view)]      # noqa: E731
+    wait(lambda: len(tiles()) >= 2, 20000)
+    assert all(isinstance(m.widget, QToolButton) and not m.widget.icon().isNull() for m in tiles())
+    assert [m.widget.isChecked() for m in tiles()].count(True) == 1
+    second = next(m for m in tiles() if m.widget.text() == "Слой 2")
+    second.widget.click()
+    wait(lambda: tools and tools[-1][1].get("Layer") == 2, 20000)
+    wait(lambda: next(m for m in tiles() if m.widget.text() == "Слой 2").widget.isChecked(), 20000)
+    assert not errors(win), errors(win)
