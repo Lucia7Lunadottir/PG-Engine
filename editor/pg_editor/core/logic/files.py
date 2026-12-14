@@ -1,5 +1,5 @@
 """Графы «Логика» (Blueprint) на диске: *.pglogic. Рядом при сохранении пишется собранный компонент C#
-(Scripts/Logic/Имя.cs, core/logic/code.py): после Ctrl+B его можно повесить на объект, как любой скрипт."""
+(Scripts/Logic/Имя.cs, engine/logic_compiler.py): после Ctrl+B его можно повесить на объект, как любой скрипт."""
 from pathlib import Path
 
 from ..assets import graph_files
@@ -9,7 +9,7 @@ from ..assets.graph_files import by_file, with_file
 from . import interfaces as logic_interfaces
 from . import ports as logic_ports
 from . import types as logic_types
-from .code import LogicCompiler
+from .names import name_of
 
 SUFFIX = ".pglogic"
 SECTION = "logic"
@@ -43,7 +43,7 @@ def save(path, nodes):
 
 def code_path(project, key):
     """Куда пишется собранный C# для графа key («Logic/Door.pglogic» → Scripts/Logic/Door.cs)."""
-    return Path(project) / FOLDER / f"{LogicCompiler({}, Path(key).stem).name}.cs"
+    return Path(project) / FOLDER / f"{name_of(Path(key).stem)}.cs"
 
 
 def orphans(project):
@@ -68,27 +68,9 @@ def namesakes(project, key, any_key=False):
                   and code_path(project, p.relative_to(project).as_posix()) == mine)
 
 
-def compile_to(project, key, nodes):
-    """Собрать граф в C# рядом со скриптами. Возвращает (путь, что не так)."""
-    logic_interfaces.compile_all(project)
-    logic_types.compile_all(project)
-    compiler = LogicCompiler(nodes, Path(key).stem, logic_interfaces.all_in(project))
-    logic_ports.remember(compiler.name, nodes)
-    path = code_path(project, key)
-    text = compiler.code(key)
-    if twins := namesakes(project, key):
-        # два графа — один компонент: файл одного затирал бы файл другого (её 12.12: пустой InterfaceLogic в корне
-        # стёр полный из Logic/, и Interact стал пустым). Ничего не пишем, пока у них одинаковые имена.
-        return path, [*compiler.problems, f"то же имя у {', '.join(twins)}: компонент один, графов два — переименуй один, C# не записан"]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if not path.exists() or path.read_text(encoding="utf-8") != text:
-        path.write_text(text, encoding="utf-8")
-    return path, compiler.problems
-
-
 def learn(key, nodes):
     """«Логика» полей объекту не отдаёт (её поля — у собранного компонента), но её методы нужны узлу CallOn других графов."""
-    return logic_ports.remember(LogicCompiler({}, Path(key).stem).name, nodes)
+    return logic_ports.remember(name_of(Path(key).stem), nodes)
 
 
 def forget():

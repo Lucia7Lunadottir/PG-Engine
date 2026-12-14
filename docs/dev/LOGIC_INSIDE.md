@@ -12,15 +12,26 @@
    граф → `Scripts/Logic/Имя.cs`, интерфейсы → `Scripts/Logic/IИмя.cs`.
 3. Потом обычная сборка скриптов (Ctrl+B): генератор делает из этого компонент, как из написанного руками.
 
-## Сборщик: три файла
+## Сборщик — на C# (её решение 14.12)
+
+Проект `engine/src/PG.LogicGraph`, без Stride: только текст. Редактор держит один процесс движка `PG.EditorHost --logic`
+и шлёт ему граф строкой JSON (`editor/pg_editor/engine/logic_compiler.py`), обратно — код C# и что не так.
 
 | Файл | Роль |
 |---|---|
-| `core/logic/code.py` — `LogicGraph` | провода, значения (`expr`, `input`), порядок действий (`chain`, `step`), особые узлы: `Branch`, циклы, `Delay`, `Call`, `SendMessage` |
-| `core/logic/component.py` — `ComponentWriter` | из чего состоит компонент: поля-переменные, `Start`, `Update`, касания, свои методы, продолжения после `Delay`, отметки для подсветки |
-| `core/logic/interfaces.py` | файлы `.pginterface` и C#-интерфейсы из них |
+| `Graph.cs` | провода, отметки «узел сработал», точки остановки |
+| `GraphValues.cs`, `GraphInputs.cs` | значения: выражение выхода, шаблон узла ($Порт, %Поле, @), вход по проводу с переводом типа |
+| `GraphFlow.cs` | порядок действий: `Branch`, циклы, `Sequence`, ожидания |
+| `GraphCalls.cs` | `Delay`/`Walk`, `Merge`, `Return`, `Call`, `CallOn`, `SendMessage` |
+| `GraphWaits.cs` | цикл с ожиданием внутри — «по шагам» |
+| `ComponentWriter.cs`, `ComponentMethods.cs`, `ComponentFile.cs` | компонент: поля-переменные, `Start`, `Update`, касания, свои методы, продолжения, файл |
+| `Ports.cs`, `Project.cs` | кружки узлов; что сборщик знает о проекте (типы, интерфейсы, методы других графов) |
+| `editor/pg_editor/core/logic/interfaces.py` | файлы `.pginterface` и C#-интерфейсы из них |
 
-Метод берёт у движка только то, что встречается в его теле (`ComponentWriter._params`): `self`, `transform`,
+Переезд сверен: 129 графов (тесты редактора и её проект) дают тот же C# до символа, что прежний сборщик на Python —
+`engine/tests/PG.LogicGraph.Tests` (образцы в `Corpus/`).
+
+Метод берёт у движка только то, что встречается в его теле (`ComponentWriter.Params`): `self`, `transform`,
 `time`, `input`. Это не украшение, а скорость — см. «Генератор», раздел про `Update`.
 
 ## Кружки, которые зависят от настроек
@@ -65,7 +76,7 @@
 
 Если узел меняет форму кода (новый блок, новый метод, свой параметр), шаблона мало:
 
-- **блок вокруг продолжения** (как циклы) — `LOOPS` в `core/logic/code.py`: заголовок блока, тело из выхода `Body`, после — `Completed`;
+- **блок вокруг продолжения** (как циклы) — `LoopHeads` в `engine/src/PG.LogicGraph/GraphFlow.cs`: заголовок блока, тело из выхода `Body`, после — `Completed`;
 - **своя ветка в `LogicGraph._step`** — `Branch`, `Delay`, `Call`, `SendMessage`;
 - **новый вид события или метода** — `ComponentWriter` (`start`, `update`, `contacts`, `methods`).
 
@@ -81,7 +92,8 @@
 
 ## Проверка
 
-- `tests/test_logic_code.py` — граф → C#, без движка, за доли секунды.
+- `tests/test_logic_code.py` — граф → C# (сборщик на C#, без игры), за доли секунды; `engine/tests/PG.LogicGraph.Tests` —
+  тот же C#, что раньше, на образцах.
 - `tests/test_logic.py` — сборка и игра: касания, массивы, интерфейсы, Delay, сцены, подсветка.
 - `engine/tests/PG.Game.Tests/LogicSpeedTests.cs` — сгенерированный код не медленнее написанного руками.
   Поменяла то, что генерирует `ComponentWriter`, — обнови образец `BenchLogicTurn` в этом тесте.

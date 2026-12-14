@@ -11,7 +11,8 @@ from ..core.logic import files as logic_files
 from ..core.logic import interfaces as logic_interfaces
 from ..core.logic import rename as logic_rename
 from ..core.logic import types as logic_types
-from ..core.logic.code import LogicCompiler, name_of
+from ..core.logic.names import name_of
+from ..engine.logic_compiler import compile_to
 from ..kit import call, tr
 from ..panels.console.panel import log
 from ..engine import console_lines
@@ -57,7 +58,7 @@ class LogicActions(GraphActions):
             return
         nodes = self.files.by_file(self.doc.data[self.files.SECTION])
         for key in self.opened:
-            path, problems = logic_files.compile_to(self.project, key, nodes.get(key, {}))
+            path, problems = compile_to(self.project, key, nodes.get(key, {}))
             for problem in problems:
                 log.warning(f"{key}: {problem}")
             log.info(str(tr("logic.compiled")).format(path.relative_to(self.project).as_posix()))
@@ -154,6 +155,6 @@ class LogicLink(QObject):
             return
         self.waiting.stop()
         key = self.page.editor.file
-        name = LogicCompiler({}, Path(key).stem).name if key else ""
+        name = name_of(Path(key).stem) if key else ""
         known = name in schema.COMPONENTS
         self.page.tell(str(tr("logic.built")).format(name, name) if known else str(tr("logic.not_built")))

@@ -1,5 +1,6 @@
 """«Логика» (Blueprint, её 10.12): граф собирается в обычный компонент C#."""
-from pg_editor.core.logic.code import LogicCompiler, literal, name_of
+from pg_editor.core.logic.names import name_of
+from pg_editor.engine.logic_compiler import LogicCompiler, compile_to
 
 
 def node(kind, **values):
@@ -11,9 +12,14 @@ def wire(a, out, b, port):
 
 
 def test_literals_and_names():
-    assert (literal("float", 2), literal("bool", True), literal("vec3", [1, 0, -2.5]), literal("color", "#ff8800")) == \
-        ("2f", "true", "new Vector3(1f, 0f, -2.5f)", 'Color.Hex("#ff8800")')
-    assert literal("str", 'a "b"') == '"a \\"b\\""'
+    """Значения полей в C#: число, галочка, вектор, цвет, текст с кавычками (сборщик на C#, engine/src/PG.LogicGraph)."""
+    graph = {"a": node("Variable", Name="Speed", Type="float", Float=2), "b": node("Variable", Name="On", Type="bool", Bool=True),
+             "c": node("Variable", Name="Up", Type="Vector3", Vector=[1, 0, -2.5]), "d": node("Variable", Name="Tint", Type="Color", Color="#ff8800"),
+             "e": node("Variable", Name="Say", Type="Text", Text='a "b"')}
+    code = LogicCompiler(graph, "Values").code()
+    assert "public float Speed = 2f;" in code and "public bool On = true;" in code
+    assert "public Vector3 Up = new Vector3(1f, 0f, -2.5f);" in code and 'public Color Tint = Color.Hex("#ff8800");' in code
+    assert 'public string Say = "a \\"b\\"";' in code
     assert (name_of("Door 2"), name_of("3d")) == ("Door2", "Logic3d")
 
 
@@ -184,7 +190,7 @@ def test_variable_type_list_has_maps_and_own_types(tmp_path):
     assert {"float", "Object[]", "Text→float", "State"} <= set(listed)
     assert logic_types.known["State"]["values"] == ["Idle", "Runrun"]           # имена — чистые, без повторов
     assert "public enum State" in (tmp_path / "Scripts/Logic/State.cs").read_text()
-    from pg_editor.core.logic.code import LogicCompiler
+    from pg_editor.engine.logic_compiler import LogicCompiler
     code = LogicCompiler({"m": node("Variable", Name="Scores", Type="Text→Object"), "e": node("Variable", Name="Mode", Type="State")}, "T").code()
     assert "public System.Collections.Generic.Dictionary<string, ObjectLink> Scores = new();" in code
     assert "public State Mode;" in code
@@ -192,7 +198,7 @@ def test_variable_type_list_has_maps_and_own_types(tmp_path):
 
 def test_one_field_per_variable_value_from_changed_node():
     """Переменная в двух узлах — одно поле; значение — у узла, где его поменяли, в каком бы порядке ни шли узлы."""
-    from pg_editor.core.logic.code import LogicCompiler
+    from pg_editor.engine.logic_compiler import LogicCompiler
     for first, second in (("a", "b"), ("b", "a")):
         nodes = {first: node("Variable", Name="Coins", Type="float", Float=0), second: node("Variable", Name="Coins", Type="float")}
         code = LogicCompiler(nodes, "T").code()
@@ -216,10 +222,10 @@ def test_wires_to_not_yet_known_ports_survive_reading():
 
 def test_wires_convert_types_like_blueprint():
     """Её 12.12: «конвертации нет вообще». Число, галочка, вектор, объект — в текст; галочка ↔ число; текст — в число.
-    Правила соединения (schema) и перевод в C# (CONVERT) — одни и те же пары; Shader Graph это не задевает."""
+    Правила соединения (schema) и перевод в C# (сборщик, conversions) — одни и те же пары; Shader Graph это не задевает."""
     from pg_editor.core import schema
-    from pg_editor.core.logic.code import CONVERT, LogicCompiler
-    assert schema.CONVERTIBLE <= set(CONVERT)
+    from pg_editor.engine.logic_compiler import LogicCompiler, conversions
+    assert schema.CONVERTIBLE <= conversions()
     assert schema.compatible("float", "string") and schema.compatible("bool", "float") and not schema.compatible("string", "vector3")
     assert not schema.compatible("vec3", "texture") and not schema.compatible("float", "texture")         # шейдеры — как были
     graph = {"s": node("OnStart"), "far": node("Distance"), "num": node("ToNumber"), "flag": node("Bool", Value=True),
@@ -237,7 +243,7 @@ def test_wires_convert_types_like_blueprint():
 
 def test_names_with_spaces_are_the_same_in_every_place():
     """Её 12.12: переменная «Target Distance» — поле TargetDistance, и читается, и пишется так же; текст в кавычках — как есть."""
-    from pg_editor.core.logic.code import LogicCompiler
+    from pg_editor.engine.logic_compiler import LogicCompiler
     graph = {"v": node("Variable", Name="Target Distance", Type="float", Float=2), "c": node("Compare", Op="<"), "b": node("Branch"),
              "u": node("OnUpdate"), "set": node("SetVariable", Name="Target Distance", Value=3), "go": node("LoadScene", Scene="Level 2"),
              "1": wire("v", "Value", "c", "B"), "2": wire("c", "Result", "b", "If"), "3": wire("u", "Do", "b", "Do"), "4": wire("b", "True", "set", "Do"),
@@ -258,10 +264,10 @@ def test_her_interface_try(tmp_path):
     empty = {"i": node("Implements", Interface="IInteractable")}
     for key, nodes in (("Logic/InterfaceLogic.pglogic", full), ("InterfaceLogic.pglogic", empty)):
         logic_files.save(tmp_path / key, nodes)
-    path, problems = logic_files.compile_to(tmp_path, "Logic/InterfaceLogic.pglogic", full)
+    path, problems = compile_to(tmp_path, "Logic/InterfaceLogic.pglogic", full)
     assert any("InterfaceLogic.pglogic" in p and "переименуй" in p for p in problems) and not path.exists()
     (tmp_path / "InterfaceLogic.pglogic").rename(tmp_path / "Other.pglogic")             # переименовала — пишется
-    path, problems = logic_files.compile_to(tmp_path, "Logic/InterfaceLogic.pglogic", full)
+    path, problems = compile_to(tmp_path, "Logic/InterfaceLogic.pglogic", full)
     assert not problems and 'global::PG.Logic.ActionsNodes.Log("Привет");' in path.read_text()
     test = {"t": node("OnTriggerEnter"), "d": node("DoesImplementInterface", Interface="IInteractable"), "b": node("Branch"),
             "l": node("Log", Text="Привет!"), "1": wire("t", "Other", "d", "Target"), "2": wire("d", "Result", "b", "If"),

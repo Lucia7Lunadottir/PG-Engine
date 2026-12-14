@@ -1,6 +1,6 @@
 """Её 12.12: дописала узел в logic_nodes.json — редактор не запускался, и было непонятно почему."""
 from pg_editor.core import data_check
-from pg_editor.core.logic.code import LogicCompiler
+from pg_editor.engine.logic_compiler import LogicCompiler
 
 
 def test_shipped_data_files_are_fine():

@@ -6,6 +6,7 @@ from PyQt6.QtCore import QObject, QTimer
 
 from ..core import component_rename
 from ..core.logic import files as logic_files
+from ..engine.logic_compiler import compile_to
 from ..kit import tr
 from ..panels.console.panel import log
 
@@ -29,7 +30,7 @@ class ComponentRenames(QObject):
             component_rename.rename_declaration(project / new_key, old, new)
         else:
             self._drop_old_code(project, old_key)
-            logic_files.compile_to(project, new_key, logic_files.load(project / new_key))      # новый C# — сразу, даже если граф закрыт
+            compile_to(project, new_key, logic_files.load(project / new_key))      # новый C# — сразу, даже если граф закрыт
         doc = self.window.doc
         for section in ("scene", "logic", "clips"):
             items = doc.data[section]

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import files as logic_files
 from . import interfaces as faces
-from .code import name_of
+from .names import name_of
 
 USES = ("Implements", "SendMessage", "DoesImplementInterface")
 

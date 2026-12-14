@@ -24,6 +24,9 @@ public sealed partial class Graph
         [("object", "vector3")] = "{0}.Position",
     };
 
+    /// <summary>Какие пары типов провод переводит сам: [[что пришло, что нужно]].</summary>
+    public static string[][] Conversions() => [.. Convert.Keys.Select(k => new[] { k.Item1, k.Item2 })];
+
     /// <summary>Значение поля узла → текст C#.</summary>
     public static string Literal(string kind, JsonNode? value)
     {

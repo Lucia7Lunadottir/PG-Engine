@@ -570,7 +570,7 @@ def test_frames_and_reroutes_in_the_graph(project, tmp_path):        # noqa: F81
 def test_collapse_selection_into_a_method(project, tmp_path, monkeypatch):        # noqa: F811
     """Её 11.12 (пункт 3): выделенное — в свой метод: Call на его месте, значение снаружи — параметр, одна отмена."""
     from PyQt6.QtWidgets import QInputDialog
-    from pg_editor.core.logic.code import LogicCompiler
+    from pg_editor.engine.logic_compiler import LogicCompiler
     win, page = project, project.links.logic.page
     graph = {"s": node("OnStart"), "a": node("Log"), "b": node("Turn"), "c": node("Log", Text="after"),
              "me": node("Self"), "door": node("Variable", Name="Door", Type="Object"), "d": node("Distance"),
@@ -878,7 +878,7 @@ def test_rename_own_type_and_enum_value_follows_everywhere(project, tmp_path, mo
     assert of["EnumValue"]["Value"] == "Furious"
     win.doc.undo.undo()                                               # отмена — значение назад
     assert next(v for v in win.doc.data["logic"].values() if v.get("type") == "EnumValue")["values"]["Value"] == "Angry"
-    from pg_editor.core.logic.code import LogicCompiler
+    from pg_editor.engine.logic_compiler import LogicCompiler
     code = LogicCompiler({k: v for k, v in win.doc.data["logic"].items() if v.get("file") == "Open.pglogic"}, "Open").code()
     assert "public Feeling Cheer(ObjectLink self, Feeling arg_Was)" in code
 
@@ -1166,7 +1166,7 @@ def test_graph_with_a_removed_project_node_still_opens(tmp_path):
     (tmp_path / "Old.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     nodes = logic_files.load(tmp_path / "Old.pglogic")
     assert nodes["g"]["type"] == "Bank.Gone" and {"1", "2"} <= set(nodes)
-    from pg_editor.core.logic.code import LogicCompiler
+    from pg_editor.engine.logic_compiler import LogicCompiler
     c = LogicCompiler(nodes, "Old")
     c.code()
     assert any("Bank.Gone" in p and "LogicNode" in p for p in c.problems)
@@ -1325,7 +1325,7 @@ public partial struct InterfaceTest : IComponent
 @built
 def test_deleted_graph_does_not_block_the_build(game, tmp_path):        # noqa: F811
     """Её 12.12: удалила граф InterfaceTest — его сломанный C# остался, и скрипты больше не собирались вовсе."""
-    from pg_editor.core.logic import code as logic_code
+    from pg_editor.engine import logic_compiler as logic_code
     win = game
     (tmp_path / "Scripts/Logic").mkdir(parents=True, exist_ok=True)
     (tmp_path / "Scripts/Logic/InterfaceTest.cs").write_text(ORPHAN)

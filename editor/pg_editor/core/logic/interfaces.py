@@ -9,7 +9,7 @@
 import json
 from pathlib import Path
 
-from .code import name_of
+from .names import name_of
 
 SUFFIX = ".pginterface"
 FOLDER = "Logic"

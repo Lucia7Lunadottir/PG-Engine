@@ -13,6 +13,7 @@ using Stride.Games;
 // PG.EditorHost --pack                          — зашифровать файлы игры для сборки
 // PG.EditorHost --gamepads                      — следить за геймпадами
 // PG.EditorHost --pganim <файл .anim> <.pganim>  — перевести клип Unity в свой, чтобы его править
+// PG.EditorHost --logic                       — собирать графы «Логики» в C# (строка JSON на граф)
 // Разговор — через stdin и stdout, журнал — в stderr. См. docs/PROTOCOL.md.
 var answers = Console.Out;
 Console.SetOut(Console.Error);      // Console.WriteLine игры и библиотек не должен попасть в разговор
@@ -89,6 +90,9 @@ switch (args)
         var naming = new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase, WriteIndented = true };
         File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(new { devices = PG.InputControls.Devices }, naming) + "\n");
         return 0;
+    case ["--logic"]:
+        // сборщик графов «Логики»: строка JSON на граф → строка с кодом C# (PG.LogicGraph); держит редактор
+        return PG.EditorHost.LogicServer.Run(Console.In, answers);
     case ["--components", var path]:
         // встроенные компоненты (struct с [AddComponentMenu]) → поля «Свойств» для редактора; зовёт engine/build.sh
         var fieldProblems = new List<string>();

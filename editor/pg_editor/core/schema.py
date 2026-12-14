@@ -112,7 +112,7 @@ COMPONENT_NEEDS = _load("generated/component_needs.json")      # что доба
 # встроенные компоненты: struct с [AddComponentMenu] в engine/src (PG.Game/Components — те, что движок читает по именам)
 COMPONENTS = {name: _fields(raw) for name, raw in _load("generated/components.json").items()}
 COMPONENT_GROUPS = _load("generated/component_groups.json")      # группа в «Добавить компонент»: [AddComponentMenu("render")]
-# «Логика» (Blueprint): узлы-конструкции и ещё не перенесённые — logic_nodes.json (с шаблонами кода, core/logic/code.py);
+# «Логика» (Blueprint): узлы-конструкции и ещё не перенесённые — logic_nodes.json (с шаблонами кода; сборщик — engine/src/PG.LogicGraph);
 # перенесённые на C# — методы с [LogicNode] в движке, описание пишет сборка движка (core/logic/builtin_nodes.py)
 LOGIC_SPECS = {**_load("logic_nodes.json"), **builtin_nodes.load()}
 # настройки файлов, как Import Settings: вид ассета → поля (описаны на C#: struct с [ImportSettings], core/asset_kinds.py)

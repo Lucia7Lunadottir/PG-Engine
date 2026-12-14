@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import QCheckBox, QInputDialog, QLabel, QListWidget, QListW
 
 from ...core.logic import interface_rename
 from ...core.logic import interfaces as faces
-from ...core.logic.code import name_of
+from ...core.logic.names import name_of
 from ...core.schema import Field
 from ...kit import call, tr
 from ...panels.project.file_ops import free_path

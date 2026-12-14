@@ -408,10 +408,9 @@ public static partial class ObjectsNodes
 |---|---|
 | узлы на C# | `engine/src/PG.Game/Logic/Nodes/` (описание для редактора — `engine/src/PG.EditorHost/Link/BuiltinNodes.cs`) |
 | ещё не перенесённые узлы | `editor/pg_editor/data/logic_nodes.json` |
-| граф → выражения | `editor/pg_editor/core/logic/code.py` |
-| из чего компонент: поля, Update, касания, методы | `editor/pg_editor/core/logic/component.py` |
+| сборщик графа → C# | `engine/src/PG.LogicGraph/` (на C#, её решение 14.12) |
 | интерфейсы: файл и C# | `editor/pg_editor/core/logic/interfaces.py`, панель — `panels/logic/interfaces.py` |
 | в движке | `ObjectLink.Send`/`Implements`, `GameCode.AddInterface` (генератор) |
-| граф → C# | `editor/pg_editor/core/logic/code.py` |
+| разговор редактора со сборщиком | `editor/pg_editor/engine/logic_compiler.py` |
 | файлы `.pglogic`, куда пишется C# | `editor/pg_editor/core/logic/files.py` |
 | вкладка | `editor/pg_editor/app/logic.py`, `editor/pg_editor/panels/logic/` (тот же редактор графов, что у шейдеров) |

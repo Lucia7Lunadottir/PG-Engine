@@ -5,7 +5,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
-from pg_editor.core.logic.code import LogicCompiler, literal
+from pg_editor.engine.logic_compiler import LogicCompiler
 from pg_editor.widgets.text_box import TextBox
 from test_logic import node
 from test_prefabs import project  # noqa: F401
@@ -51,6 +51,5 @@ def test_log_node_text_takes_several_lines_and_compiles(project, tmp_path):     
     editor = next(e for p, e in win.inspector.editors if p[-1] == "Text")
     _type_lines(editor)
     assert items[log]["values"]["Text"] == "First\nSecond"
-    assert literal("str", "Первая\nВторая") == '"Первая\\nВторая"'          # в C# — \n, а не перенос внутри кавычек
     graph = {"s": node("OnStart"), "l": node("Log", Text="Первая\nВторая"), "1": {"type": "link", "from": ["s", "Do"], "to": ["l", "Do"]}}
     assert 'global::PG.Logic.ActionsNodes.Log("Первая\\nВторая");' in LogicCompiler(graph, "Say").code()
