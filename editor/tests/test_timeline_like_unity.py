@@ -157,3 +157,36 @@ def test_blend_curve_table_matches_the_engine(tmp_path):
     assert done.returncode == 0, done.stderr
     assert json.loads(fresh.read_text()) == json.loads(ops.CURVE_TABLE.read_text()), "кривые перехода поменялись: пересобери движок"
     assert built is not None
+
+
+def test_selecting_a_director_shows_its_timeline(win, tmp_path):
+    """Её 14.12: «Странно, что выделить Director не показывает Timeline». Выделили объект с Director — окно Timeline
+    (если оно на виду) открывает его файл; объект без Director окно не трогает."""
+    from pg_editor.core import component_ops
+    win.workspace.make_project(tmp_path)
+    for name in ("Intro", "Outro"):
+        (tmp_path / f"{name}.pgtimeline").write_text(json.dumps({"format": 1, "length": 3, "tracks": []}))
+    first, second, plain = (presets.create(win.doc, "empty") for _ in range(3))
+    for item, file in ((first, "Intro.pgtimeline"), (second, "Outro.pgtimeline")):
+        component_ops.add(win.doc, [item], "Director")
+        win.doc.patch("x", "scene", item, ["components", "Director", "Timeline"], file)
+    win.doc.select("scene", [])
+    panel, link = win.timeline, win.links.timelines
+    win.show()
+    win.docks["timeline"].show()
+    win.docks["timeline"].raise_()
+    QApplication.processEvents()
+    assert panel.isVisible() and panel.path is None
+    win.doc.select("scene", [first])
+    assert panel.path == tmp_path / "Intro.pgtimeline" and link.director == first
+    win.doc.select("scene", [plain])                              # обычный объект: Timeline остаётся открытым
+    assert panel.path == tmp_path / "Intro.pgtimeline"
+    win.doc.select("scene", [second])
+    assert panel.path == tmp_path / "Outro.pgtimeline" and link.director == second
+    win.docks["animation"].raise_()                               # вкладка «Анимация» закрыла окно Timeline — выделение его не трогает
+    QApplication.processEvents()
+    win.doc.select("scene", [first])
+    assert panel.path == tmp_path / "Outro.pgtimeline"
+    win.docks["timeline"].raise_()                                # вернулись на вкладку — показывает Timeline выделенного
+    QApplication.processEvents()
+    assert panel.path == tmp_path / "Intro.pgtimeline"

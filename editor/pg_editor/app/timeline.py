@@ -26,6 +26,9 @@ class TimelineLink(QObject):
         window.files.open_timeline.connect(self.open)
         window.files.timeline_requested.connect(self.new)
         window.workspace.project_opened.connect(self._project)
+        self.director = ""                      # объект с Director, чей Timeline открыт выделением: на нём играет предпросмотр
+        window.doc.selected.connect(lambda section: section == "scene" and self.follow_selection())
+        dock.visibilityChanged.connect(lambda shown: shown and self.follow_selection())
         self.panel.preview.connect(self._preview)
         self.panel.tween_handles.connect(self._tween_handles)
 
@@ -33,7 +36,26 @@ class TimelineLink(QObject):
         self.panel.project = Path(folder)
         self.panel.close_file()
 
+    def follow_selection(self):
+        """Выделили объект с Director — окно Timeline показывает его Timeline, как в Unity (её 14.12). Только пока окно
+        на виду: открытый Timeline сразу показывает в сцене свой момент, а с закрытой вкладкой это было бы неожиданно."""
+        chosen = self.window.doc.selection.get("scene") or []
+        project = self.window.workspace.project
+        on_screen = self.panel.isVisible() and not self.panel.visibleRegion().isEmpty()     # вкладка, закрытая соседней, тоже «visible»
+        if len(chosen) != 1 or not project or not on_screen:
+            return
+        entity = self.window.doc.data["scene"].get(chosen[0], {})
+        file = entity.get("components", {}).get("Director", {}).get("Timeline", "")
+        path = Path(project) / file if file else None
+        if path is None or not path.is_file():
+            return
+        self.director = chosen[0]
+        if self.panel.path != path:
+            self.panel.project = Path(project)
+            self.panel.open(path)
+
     def open(self, path):
+        self.director = ""                      # открыли файл из «Проекта»: предпросмотр — на выделенном объекте
         self.panel.project = Path(self.window.workspace.project or Path(path).parent)
         self.panel.open(path)
         self.window.docks["timeline"].show()
@@ -63,6 +85,8 @@ class TimelineLink(QObject):
             engine.send(type="timeline")
         else:
             chosen = self.window.doc.selection.get("scene") or [""]
-            engine.send(type="timeline", timeline=data, time=time, director=chosen[0], playing=self.panel.playing)
+            # дорожки без своего объекта играют на объекте Director: том, чей Timeline открыт, иначе на выделенном
+            director = self.director if self.director in self.window.doc.data["scene"] else chosen[0]
+            engine.send(type="timeline", timeline=data, time=time, director=director, playing=self.panel.playing)
         self.window.viewport.refresh()
         self.window.game_view.wake()            # тот же мир: окно Game тоже показывает этот момент
