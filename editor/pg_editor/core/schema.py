@@ -73,6 +73,8 @@ def _field(name, spec):
     """Одна запись JSON → Field. У списка (kind list) поля строки тоже превращаются в Field."""
     if "item" in spec:              # список: у строки свои поля
         spec = {**spec, "item": _fields(spec["item"])}
+    if asset_kinds.is_asset(spec["kind"]):      # ссылка на ассет (Field.Asset в C#): выбор файлов этого вида
+        spec = {**spec, **asset_kinds.field(spec["kind"])}
     return Field(name, **spec)
 
 

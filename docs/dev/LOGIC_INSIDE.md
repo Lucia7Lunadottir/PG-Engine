@@ -65,7 +65,7 @@ public static partial class Animation
 ```
 
 Число с пределами — `Field.Float(1) with { Min = 0, Max = 3600 }`, выбор из списка редактора —
-`Field.Choice("Speed") with { Source = "variables" }`. После сборки движка редактор видит узел сам.
+`Field.Choice("Speed") with { Source = "variables" }`, файл проекта — только ссылкой: `Field.Asset("Texture")` (не текстом). После сборки движка редактор видит узел сам.
 
 | Ключ | Что |
 |---|---|

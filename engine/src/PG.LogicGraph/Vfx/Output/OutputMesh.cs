@@ -8,7 +8,7 @@ public static partial class OutputNodes
         In = { ["Particles"] = "particles", ["Color"] = "vec3", ["Alpha"] = "float", ["Size"] = "float" },
         Fields =
         {
-            ["Model"] = Field.File("") with { Options = ["glb", "gltf"] },
+            ["Model"] = Field.Asset("Model"),
             ["Blend"] = Field.Enum("Additive") with { Options = ["Additive", "Transparent"] },
             ["Glow"] = Field.Float(1) with { Min = 0 },
         },

@@ -99,8 +99,9 @@ public sealed record Field(string Kind, object? Default)
 
     public static Field Hidden(object? value) => new("hidden", value);
 
-    /// <summary>Файл проекта; Options — какие расширения подходят.</summary>
-    public static Field File(string value) => new("file", value);
+    /// <summary>Ссылка на ассет (её правило 14.12: ассеты — ссылками, не текстом): Asset("Texture") — выбор картинки
+    /// проекта, как поле TextureLink. Какие файлы подходят, редактор берёт у самой ссылки (PG.Game/Core/Assets).</summary>
+    public static Field Asset(string kind) => new("asset:" + kind, "");
 
     /// <summary>Переход цветов: точки [где 0..1, цвет, прозрачность].</summary>
     public static Field Gradient(params object[][] points) => new("gradient", points);

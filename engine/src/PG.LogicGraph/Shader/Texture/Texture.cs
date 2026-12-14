@@ -9,7 +9,7 @@ public static partial class TextureNodes
         Fields =
         {
             ["Name"] = Field.Text(""),
-            ["File"] = Field.File("") with { Options = ["png", "jpg", "jpeg", "bmp", "tga"] },
+            ["File"] = Field.Asset("Texture"),
         },
     };
 }

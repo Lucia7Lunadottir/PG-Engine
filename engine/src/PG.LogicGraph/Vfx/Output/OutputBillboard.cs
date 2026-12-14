@@ -8,7 +8,7 @@ public static partial class OutputNodes
         In = { ["Particles"] = "particles", ["Color"] = "vec3", ["Alpha"] = "float", ["Size"] = "float" },
         Fields =
         {
-            ["Texture"] = Field.File("") with { Options = ["png", "jpg", "jpeg", "bmp", "tga"] },
+            ["Texture"] = Field.Asset("Texture"),
             ["Blend"] = Field.Enum("Additive") with { Options = ["Additive", "Transparent"] },
             ["Glow"] = Field.Float(1) with { Min = 0 },
             ["Facing"] = Field.Enum("Camera") with { Options = ["Camera", "Horizontal"] },

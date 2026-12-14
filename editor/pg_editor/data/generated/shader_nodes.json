@@ -1051,15 +1051,8 @@
         "default": ""
       },
       "File": {
-        "kind": "file",
-        "default": "",
-        "options": [
-          "png",
-          "jpg",
-          "jpeg",
-          "bmp",
-          "tga"
-        ]
+        "kind": "asset:Texture",
+        "default": ""
       }
     }
   },

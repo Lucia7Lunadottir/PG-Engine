@@ -718,15 +718,8 @@
     },
     "fields": {
       "Texture": {
-        "kind": "file",
-        "default": "",
-        "options": [
-          "png",
-          "jpg",
-          "jpeg",
-          "bmp",
-          "tga"
-        ]
+        "kind": "asset:Texture",
+        "default": ""
       },
       "Blend": {
         "kind": "enum",
@@ -766,12 +759,8 @@
     },
     "fields": {
       "Model": {
-        "kind": "file",
-        "default": "",
-        "options": [
-          "glb",
-          "gltf"
-        ]
+        "kind": "asset:Model",
+        "default": ""
       },
       "Blend": {
         "kind": "enum",
