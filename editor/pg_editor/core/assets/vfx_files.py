@@ -8,12 +8,19 @@ SUFFIX = ".pgvfx"
 SECTION = "vfx"
 FORMAT = 1
 NAMED = {"Float": ("Value", "float"), "Vector3": ("Value", "vec3"), "Color": ("Color", "color")}
-CHAIN = (("Spawn", 0), ("Initialize", 1), ("Update", 2), ("OutputBillboard", 3))
+CHAIN = ("Spawn", "Initialize", "Update", "OutputBillboard")
 STEP = 260.0
+GAP = 70.0          # между блоками цепочки по вертикали
+
+
+def _height(node_type):
+    """Примерная высота узла на поле: заголовок и строка на каждый кружок сбоку (поток частиц — сверху и снизу)."""
+    side = [kind for kind in (*node_type.inputs.values(), *node_type.outputs.values()) if kind != "particles"]
+    return 34 + 26 * max(1, len(side)) + 10
 
 
 def starter():
-    """С чего начинается новый эффект: огонёк, который уже видно."""
+    """С чего начинается новый эффект: огонёк, который уже видно. Блоки — столбиком сверху вниз, значения — слева."""
     types = schema.GRAPHS[SECTION]
     nodes = {}
     chain = []
@@ -25,15 +32,20 @@ def starter():
 
     def wire(source, out, target, inp):
         nodes[new_id()] = {"type": "link", "from": [source, out], "to": [target, inp]}
-    for kind, n in CHAIN:
-        chain.append(put(kind, n * STEP, 0.0))
+    y = 0.0
+    tops = []
+    for n, kind in enumerate(CHAIN):
+        chain.append(put(kind, 0.0, y))
+        tops.append(y)
         if n:
             wire(chain[n - 1], "Particles", chain[n], "Particles")
-    cone = put("Cone", STEP * .2, 300.0, Radius=.3)
-    speed = put("RandomVelocity", STEP * .2, 460.0)
-    whirl = put("Turbulence", STEP * 1.3, 300.0)
-    colors = put("Gradient", STEP * 2.3, 300.0)
-    shrink = put("Curve", STEP * 2.3, 460.0, Points=[[0.0, .3], [1.0, .05]])
+        y += _height(types[kind]) + GAP
+    left = -STEP - 40
+    cone = put("Cone", left, tops[1], Radius=.3)
+    speed = put("RandomVelocity", left, tops[1] + _height(types["Cone"]) + 30)          # столбцом под Cone: провода не прячутся за узлами
+    whirl = put("Turbulence", left, tops[2])
+    colors = put("Gradient", left, tops[3])
+    shrink = put("Curve", left, tops[3] + _height(types["Gradient"]) + 30, Points=[[0.0, .3], [1.0, .05]])
     wire(cone, "Position", chain[1], "Position")
     wire(speed, "Velocity", chain[1], "Velocity")
     wire(whirl, "Force", chain[2], "Force")

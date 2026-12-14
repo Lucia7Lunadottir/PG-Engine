@@ -8,7 +8,7 @@ from ...core.logic import ports as logic_ports
 from ...core.document import new_id
 from ...kit import call, tr
 from ..shared.canvas import SectionView
-from .items import COLORS, LinkItem, NodeItem, curve
+from .items import COLORS, DOWN, LinkItem, NodeItem, curve
 from .node_search import NodeSearch, fitting
 from .previews import PreviewButton, Previews
 
@@ -167,10 +167,11 @@ class GraphView(SectionView):
         """Провод тянется за мышью."""
         super().mouseMoveEvent(e)
         if self.wire:
-            node, (_n, _k, is_input, at) = self.wire_from
+            node, (_n, kind, is_input, at) = self.wire_from
             a = node.mapToScene(at)
             b = self.mapToScene(e.position().toPoint())
-            self.wire.setPath(curve(b, a) if is_input else curve(a, b))
+            down = kind in DOWN
+            self.wire.setPath(curve(b, a, down) if is_input else curve(a, b, down))
 
     def mouseReleaseEvent(self, e):
         """Отпустили провод: над подходящим кружком — соединить, над пустым местом — поиск узлов, которые к нему подойдут."""

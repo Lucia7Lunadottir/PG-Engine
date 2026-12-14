@@ -240,3 +240,22 @@ def test_new_file_opens_edits_and_saves(game, tmp_path):         # noqa: F811
     editor = next(e for p, e in win.inspector.editors if p == ("components", "VisualEffect", "Values", "Power"))
     editor.edited.emit(5.0)
     assert win.doc.data["scene"][item]["components"]["VisualEffect"]["Values"] == {"Power": 5.0}
+
+
+def test_blocks_flow_top_to_bottom():
+    """Её 14.12: блоки VFX — столбиком, как в VFX Graph: поток частиц входит сверху, выходит снизу; значения — сбоку."""
+    from pg_editor.core.document import Document
+    from pg_editor.panels.graph.items import WIDTH
+    from pg_editor.panels.graph.panel import GraphEditor
+    doc = Document()
+    doc.data["vfx"] = files.starter()
+    editor = GraphEditor(doc, "vfx")
+    editor.view.sync()
+    nodes = {n.kind: n for n in editor.view.nodes().values()}
+    update = nodes["Update"]
+    ports = {(name, is_input): at for name, _kind, is_input, at in update.ports()}
+    assert ports["Particles", True] == QPointF(WIDTH / 2, 0)
+    assert ports["Particles", False].y() == update.height and ports["Particles", True].x() == ports["Particles", False].x()
+    assert ports["Force", True].x() == 0                     # значение — слева, как было
+    chain = [nodes[k] for k in files.CHAIN]
+    assert all(a.y() + a.height < b.y() and a.x() == b.x() for a, b in zip(chain, chain[1:]))

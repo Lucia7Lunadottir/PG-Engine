@@ -19,14 +19,25 @@ HEAD = 34
 ROW = 26
 RADIUS = 6
 PICTURE = 120
+# поток частиц VFX идёт сверху вниз, как стопка блоков: вход — кружок над узлом, выход — под ним (её 14.12)
+DOWN = ("particles",)
 
 
-def curve(a, b):
-    """Провод: плавная кривая от выхода a ко входу b (изгиб тем сильнее, чем дальше узлы по горизонтали)."""
+def curve(a, b, down=False):
+    """Провод: плавная кривая от выхода a ко входу b (изгиб тем сильнее, чем дальше узлы). down — сверху вниз."""
     path = QPainterPath(a)
+    if down:
+        bend = max(40.0, abs(b.y() - a.y()) / 2)
+        path.cubicTo(a + QPointF(0, bend), b - QPointF(0, bend), b)
+        return path
     bend = max(40.0, abs(b.x() - a.x()) / 2)
     path.cubicTo(a + QPointF(bend, 0), b - QPointF(bend, 0), b)
     return path
+
+
+def rows(*sides):
+    """Сколько строк с кружками сбоку: поток частиц сверху и снизу строк не занимает."""
+    return sum(1 for side in sides for kind in side.values() if kind not in DOWN)
 
 
 class NodeItem(QGraphicsItem):
@@ -40,7 +51,7 @@ class NodeItem(QGraphicsItem):
         self.type = schema.GRAPHS[view.section][self.kind]
         self.setToolTip(meaning(self.kind))
         self.inputs, self.outputs = logic_ports.ports(view.section, data, view.doc.data[view.section])
-        self.plain = HEAD + ROW * max(1, len(self.inputs) + len(self.outputs)) + 10      # высота без превью
+        self.plain = HEAD + ROW * max(1, rows(self.inputs, self.outputs)) + 10      # высота без превью
         self.height = self.plain
         self.picture = None
         self.title = self.kind
@@ -62,7 +73,7 @@ class NodeItem(QGraphicsItem):
         if (ports, notes) != ((self.inputs, self.outputs), self.notes):     # больше параметров или методов — выше узел
             self.prepareGeometryChange()
             (self.inputs, self.outputs), self.notes = ports, notes
-            plain = HEAD + ROW * max(1, len(self.inputs) + len(self.outputs) + len(self.notes)) + 10
+            plain = HEAD + ROW * max(1, rows(self.inputs, self.outputs) + len(self.notes)) + 10
             self.height += plain - self.plain
             self.plain = plain
         values = data.get("values", {})
@@ -77,20 +88,27 @@ class NodeItem(QGraphicsItem):
         if height != self.height:
             self.prepareGeometryChange()
             self.height = height
+            self.view.refresh_links(self.item_id)            # кружок потока под узлом сдвинулся вниз
         self.picture = image
         self.update()
 
     def boundingRect(self):
         """Прямоугольник, внутри которого узел рисует себя (Qt спрашивает, что перерисовывать). С запасом на кружки."""
-        return QRectF(-RADIUS - 2, -2, WIDTH + 2 * RADIUS + 4, self.height + 4)
+        return QRectF(-RADIUS - 2, -RADIUS - 2, WIDTH + 2 * RADIUS + 4, self.height + 2 * RADIUS + 4)
 
     def ports(self):
-        """(имя, тип, это_вход, точка) для каждого порта."""
+        """(имя, тип, это_вход, точка) для каждого порта. Поток частиц — над узлом и под ним, остальное — по бокам."""
         y = HEAD + ROW / 2 + 4
         for name, kind in self.outputs.items():
+            if kind in DOWN:
+                yield name, kind, False, QPointF(WIDTH / 2, self.height)
+                continue
             yield name, kind, False, QPointF(WIDTH, y)
             y += ROW
         for name, kind in self.inputs.items():
+            if kind in DOWN:
+                yield name, kind, True, QPointF(WIDTH / 2, 0)
+                continue
             yield name, kind, True, QPointF(0, y)
             y += ROW
 
@@ -142,11 +160,12 @@ class NodeItem(QGraphicsItem):
         p.setFont(font)
         for name, kind, is_input, at in self.ports():
             p.setPen(qt.theme_color("text"))
+            if kind in DOWN:                    # поток сверху/снизу: подпись не нужна, кружок по центру края
+                self._dot(p, kind, at)
+                continue
             side = Qt.AlignmentFlag.AlignLeft if is_input else Qt.AlignmentFlag.AlignRight
             p.drawText(QRectF(14, at.y() - ROW / 2, WIDTH - 28, ROW), side | Qt.AlignmentFlag.AlignVCenter, name)
-            p.setPen(QPen(qt.theme_color("crust"), 1.5))
-            p.setBrush(QColor(COLORS.get(kind, ASSET if kind.startswith("asset:") else COLORS["any"])))
-            p.drawEllipse(at, RADIUS, RADIUS)
+            self._dot(p, kind, at)
         self._notes(p)
         if self.picture:
             place = QRectF((WIDTH - PICTURE) / 2, self.plain, PICTURE, PICTURE)
@@ -155,9 +174,16 @@ class NodeItem(QGraphicsItem):
             p.drawImage(place, self.picture)
         self._debug(p)
 
+    @staticmethod
+    def _dot(p, kind, at):
+        """Кружок порта цвета его типа."""
+        p.setPen(QPen(qt.theme_color("crust"), 1.5))
+        p.setBrush(QColor(COLORS.get(kind, ASSET if kind.startswith("asset:") else COLORS["any"])))
+        p.drawEllipse(at, RADIUS, RADIUS)
+
     def _notes(self, p):
         """Методы интерфейса: нарисованный — галочкой, ненарисованный — подсказкой, что поставить."""
-        y = HEAD + 4 + ROW * (len(self.inputs) + len(self.outputs))
+        y = HEAD + 4 + ROW * rows(self.inputs, self.outputs)
         for method, drawn in self.notes:
             p.setPen(qt.theme_color("green" if drawn else "yellow"))
             text = p.fontMetrics().elidedText(tr("logic.promise_drawn" if drawn else "logic.promise_missing").format(method),
@@ -231,7 +257,7 @@ class LinkItem(QGraphicsPathItem):
         if whole:
             kind = nodes[a].outputs[out]
             self.color = QColor(COLORS.get(kind, ASSET if kind.startswith("asset:") else COLORS["any"]))
-            self.setPath(curve(nodes[a].port_point(out, False), nodes[b].port_point(inp, True)))
+            self.setPath(curve(nodes[a].port_point(out, False), nodes[b].port_point(inp, True), kind in DOWN))
 
     def shape(self):
         """Область, по которой щелчок попадает в провод: полоса 14 точек вдоль линии, а не тонкая линия."""
