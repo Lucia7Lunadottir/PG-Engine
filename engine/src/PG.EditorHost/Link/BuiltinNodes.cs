@@ -95,10 +95,12 @@ public static class BuiltinNodes
         {
             ["name"] = name,
             ["kind"] = kinds.Length == 1 ? kinds[0] : "any",
-            ["field"] = kinds[0],                       // поле на самом узле, пока провод не подведён — первой перегрузки
+            ["field"] = kinds[0] == "any" ? "Text" : kinds[0],      // поле на узле, пока провода нет: первой перегрузки; «любое» — текст
         };
         if (main.HasDefaultValue && main.DefaultValue is { } value and (float or int or bool or string))
             port["default"] = value;
+        if (main.GetCustomAttribute<TextAreaAttribute>() is not null)
+            port["lines"] = true;
         if (main.GetCustomAttribute<DefaultAttribute>() is { } given)
             port["default"] = given.Value;
         if (main.GetCustomAttribute<ChoiceAttribute>() is { } choice)

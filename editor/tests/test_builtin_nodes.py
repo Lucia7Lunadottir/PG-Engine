@@ -75,3 +75,34 @@ def test_csharp_math_nodes_run_in_game(game, tmp_path):         # noqa: F811
     assert "False" in heard, heard                                   # 4 × 2,5 = 10 ≥ 10 → True → Not → False
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_every_csharp_node_builds_into_a_game(game, tmp_path):        # noqa: F811
+    """Каждый узел из каталога — в одном графе со значениями по умолчанию: игра должна собраться. Так ни один перенесённый
+    узел не останется без проверки компилятором (Files, Timeline, UI… — не во всех тестах есть свой граф)."""
+    from test_play import build
+    win = game
+    graph = {"s": node("OnStart")}
+    last = ("s", "Do")
+    for n, (name, spec) in enumerate(sorted(schema.LOGIC_SPECS.items())):
+        if not spec.get("builtin"):
+            continue
+        key = f"n{n}"
+        graph[key] = node(name)
+        if "Do" in spec["in"]:                                         # действие — в цепочку от OnStart
+            graph[f"w{n}"] = wire(last[0], last[1], key, "Do")
+            last = (key, "Then")
+        else:                                                          # значение — в Log, а Log — в цепочку
+            out = next(iter(spec["out"]))
+            graph[f"l{n}"] = node("Log")
+            graph[f"v{n}"] = wire(key, out, f"l{n}", "Text")
+            graph[f"w{n}"] = wire(last[0], last[1], f"l{n}", "Do")
+            last = (f"l{n}", "Then")
+    (tmp_path / "Everything.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Everything.pglogic")
+    page = win.links.logic.page
+    page.button.click()
+    wait(lambda: "Everything" in page.status.text() or errors(win), 120000)
+    assert not errors(win), errors(win)
+    assert (tmp_path / "Scripts/Logic/Everything.cs").exists()

@@ -60,6 +60,8 @@ def _field(param):
     """Поле узла для входа: вид и значение по умолчанию; [Choice(...)] — выпадающий список."""
     kind, default = FIELD[param["field"]]
     field = {"kind": kind, "default": param.get("default", default)}
+    if param.get("lines"):
+        field["lines"] = True                          # [TextArea]: поле в несколько строк
     if "options" in param:
         field = {"kind": "enum", "default": param.get("default", param["options"][0]), "options": param["options"]}
     return field

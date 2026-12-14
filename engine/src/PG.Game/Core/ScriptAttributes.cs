@@ -76,3 +76,6 @@ public sealed class ChoiceAttribute(params string[] options) : Attribute
     public string[] Options => options;
 }
 
+/// <summary>Строка в несколько строк — большое поле ввода, как [TextArea] в Unity (надпись, сообщение, а не имя).</summary>
+[AttributeUsage(AttributeTargets.Parameter | AttributeTargets.Field)]
+public sealed class TextAreaAttribute : Attribute;

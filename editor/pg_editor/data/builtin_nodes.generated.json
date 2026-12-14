@@ -39,6 +39,27 @@
     "returns": "bool",
     "out": "Result"
   },
+  "AppendFile": {
+    "call": "global::PG.Logic.FilesNodes.AppendFile",
+    "category": "Files",
+    "tip": "Дописать текст в конец файла (AppendAllText).",
+    "params": [
+      {
+        "name": "Path",
+        "kind": "Text",
+        "field": "Text",
+        "default": "notes.txt"
+      },
+      {
+        "name": "Text",
+        "kind": "Text",
+        "field": "Text",
+        "default": ""
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
   "Compare": {
     "call": "global::PG.Logic.MathNodes.Compare",
     "category": "Math",
@@ -71,6 +92,44 @@
       }
     ],
     "returns": "bool",
+    "out": "Result"
+  },
+  "CurrentScene": {
+    "call": "global::PG.Logic.ScenesNodes.CurrentScene",
+    "category": "Scenes",
+    "tip": "Какая сцена сейчас.",
+    "params": [],
+    "returns": "Text",
+    "out": "Value"
+  },
+  "CursorFree": {
+    "call": "global::PG.Logic.UINodes.CursorFree",
+    "category": "UI",
+    "tip": "Показать курсор (меню).",
+    "params": [
+      {
+        "name": "Free",
+        "kind": "bool",
+        "field": "bool",
+        "default": true
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
+  "DeleteFile": {
+    "call": "global::PG.Logic.FilesNodes.DeleteFile",
+    "category": "Files",
+    "tip": "Удалить файл.",
+    "params": [
+      {
+        "name": "Path",
+        "kind": "Text",
+        "field": "Text",
+        "default": "notes.txt"
+      }
+    ],
+    "returns": "none",
     "out": "Result"
   },
   "Destroy": {
@@ -136,6 +195,21 @@
         "name": "Target",
         "kind": "Object",
         "field": "Object"
+      }
+    ],
+    "returns": "bool",
+    "out": "Result"
+  },
+  "FileExists": {
+    "call": "global::PG.Logic.FilesNodes.FileExists",
+    "category": "Files",
+    "tip": "Есть ли файл.",
+    "params": [
+      {
+        "name": "Path",
+        "kind": "Text",
+        "field": "Text",
+        "default": "notes.txt"
       }
     ],
     "returns": "bool",
@@ -252,6 +326,34 @@
     "returns": "bool",
     "out": "Result"
   },
+  "PauseTimeline": {
+    "call": "global::PG.Logic.TimelineNodes.PauseTimeline",
+    "category": "Timeline",
+    "tip": "Timeline на паузу.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
+  "PlayTimeline": {
+    "call": "global::PG.Logic.TimelineNodes.PlayTimeline",
+    "category": "Timeline",
+    "tip": "Запустить Timeline объекта (компонент Director): с начала или дальше после паузы. Target без провода — этот же объект.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
   "PointerObject": {
     "call": "global::PG.Logic.ObjectsNodes.PointerObject",
     "category": "Objects",
@@ -259,6 +361,52 @@
     "params": [],
     "returns": "Object",
     "out": "Value"
+  },
+  "QuitGame": {
+    "call": "global::PG.Logic.ScenesNodes.QuitGame",
+    "category": "Scenes",
+    "tip": "Выйти из игры.",
+    "params": [],
+    "returns": "none",
+    "out": "Result"
+  },
+  "ReadFile": {
+    "call": "global::PG.Logic.FilesNodes.ReadFile",
+    "category": "Files",
+    "tip": "Текст файла (ReadAllText); нет файла — пусто.",
+    "params": [
+      {
+        "name": "Path",
+        "kind": "Text",
+        "field": "Text",
+        "default": "notes.txt"
+      }
+    ],
+    "returns": "Text",
+    "out": "Text"
+  },
+  "RestartScene": {
+    "call": "global::PG.Logic.ScenesNodes.RestartScene",
+    "category": "Scenes",
+    "tip": "Начать сцену заново.",
+    "params": [],
+    "returns": "none",
+    "out": "Result"
+  },
+  "SaveGame": {
+    "call": "global::PG.Logic.ScenesNodes.SaveGame",
+    "category": "Scenes",
+    "tip": "Сохранить игру: места объектов, их поля, ходы.",
+    "params": [
+      {
+        "name": "Slot",
+        "kind": "Text",
+        "field": "Text",
+        "default": "save"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
   },
   "SetActive": {
     "call": "global::PG.Logic.ObjectsNodes.SetActive",
@@ -274,6 +422,26 @@
         "name": "On",
         "kind": "bool",
         "field": "bool"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
+  "SetFill": {
+    "call": "global::PG.Logic.UINodes.SetFill",
+    "category": "UI",
+    "tip": "Картинка холста: заполнение (полоса здоровья).",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      },
+      {
+        "name": "Amount",
+        "kind": "float",
+        "field": "float",
+        "default": 1
       }
     ],
     "returns": "none",
@@ -318,6 +486,87 @@
     "returns": "none",
     "out": "Result"
   },
+  "SetSlider": {
+    "call": "global::PG.Logic.UINodes.SetSlider",
+    "category": "UI",
+    "tip": "Ползунок: значение.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      },
+      {
+        "name": "Value",
+        "kind": "float",
+        "field": "float",
+        "default": 0
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
+  "SetTimelineSpeed": {
+    "call": "global::PG.Logic.TimelineNodes.SetTimelineSpeed",
+    "category": "Timeline",
+    "tip": "Скорость Timeline: 1 — обычно, 2 — вдвое быстрее, меньше нуля — назад.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      },
+      {
+        "name": "Speed",
+        "kind": "float",
+        "field": "float",
+        "default": 1
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
+  "SetTimelineTime": {
+    "call": "global::PG.Logic.TimelineNodes.SetTimelineTime",
+    "category": "Timeline",
+    "tip": "Перемотать Timeline на секунду Time.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      },
+      {
+        "name": "Time",
+        "kind": "float",
+        "field": "float",
+        "default": 0
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
+  "SetUiText": {
+    "call": "global::PG.Logic.UINodes.SetUiText",
+    "category": "UI",
+    "tip": "Поменять надпись Text на холсте. Можно подвести что угодно — число, вектор: станет текстом.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      },
+      {
+        "name": "Text",
+        "kind": "any",
+        "field": "Text",
+        "lines": true,
+        "default": "Привет"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
   "Sin": {
     "call": "global::PG.Logic.MathNodes.Sin",
     "category": "Math",
@@ -330,6 +579,34 @@
       }
     ],
     "returns": "float",
+    "out": "Result"
+  },
+  "SliderValue": {
+    "call": "global::PG.Logic.UINodes.SliderValue",
+    "category": "UI",
+    "tip": "Ползунок: прочитать значение.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "float",
+    "out": "Value"
+  },
+  "StopTimeline": {
+    "call": "global::PG.Logic.TimelineNodes.StopTimeline",
+    "category": "Timeline",
+    "tip": "Остановить Timeline и вернуть в начало.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "none",
     "out": "Result"
   },
   "Subtract": {
@@ -349,6 +626,69 @@
       }
     ],
     "returns": "any",
+    "out": "Result"
+  },
+  "TimelineLength": {
+    "call": "global::PG.Logic.TimelineNodes.TimelineLength",
+    "category": "Timeline",
+    "tip": "Длина Timeline, секунд.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "float",
+    "out": "Length"
+  },
+  "TimelinePlaying": {
+    "call": "global::PG.Logic.TimelineNodes.TimelinePlaying",
+    "category": "Timeline",
+    "tip": "Идёт ли Timeline.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "bool",
+    "out": "Result"
+  },
+  "TimelineTime": {
+    "call": "global::PG.Logic.TimelineNodes.TimelineTime",
+    "category": "Timeline",
+    "tip": "Где сейчас Timeline, секунд.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "float",
+    "out": "Time"
+  },
+  "WriteFile": {
+    "call": "global::PG.Logic.FilesNodes.WriteFile",
+    "category": "Files",
+    "tip": "Записать текст в файл (WriteAllText), файл в папке игры.",
+    "params": [
+      {
+        "name": "Path",
+        "kind": "Text",
+        "field": "Text",
+        "default": "notes.txt"
+      },
+      {
+        "name": "Text",
+        "kind": "Text",
+        "field": "Text",
+        "default": ""
+      }
+    ],
+    "returns": "none",
     "out": "Result"
   }
 }

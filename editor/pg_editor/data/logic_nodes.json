@@ -1043,73 +1043,6 @@
    }
   }
  },
- "SetUiText": {
-  "category": "UI",
-  "in": {
-   "Do": "flow",
-   "Target": "object",
-   "Text": "any"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "{ var text = $Target.Get<PG.UI.Text>(); text.Value = ($Text).ToString(); $Target.Set(text); }",
-  "fields": {
-   "Text": {
-    "kind": "str",
-    "default": "Привет",
-    "lines": true
-   }
-  }
- },
- "SetFill": {
-  "category": "UI",
-  "in": {
-   "Do": "flow",
-   "Target": "object",
-   "Amount": "float"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "{ var image = $Target.Get<PG.UI.Image>(); image.FillAmount = Math.Clamp($Amount, 0f, 1f); $Target.Set(image); }",
-  "fields": {
-   "Amount": {
-    "kind": "float",
-    "default": 1,
-    "min": 0,
-    "max": 1
-   }
-  }
- },
- "SetSlider": {
-  "category": "UI",
-  "in": {
-   "Do": "flow",
-   "Target": "object",
-   "Value": "float"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "{ var slider = $Target.Get<PG.UI.Slider>(); slider.Value = $Value; $Target.Set(slider); }",
-  "fields": {
-   "Value": {
-    "kind": "float",
-    "default": 0
-   }
-  }
- },
- "SliderValue": {
-  "category": "UI",
-  "in": {
-   "Target": "object"
-  },
-  "out": {
-   "Value": "float"
-  },
-  "expr": "$Target.Get<PG.UI.Slider>().Value"
- },
  "PageText": {
   "category": "UI",
   "in": {
@@ -1169,23 +1102,6 @@
     "default": ".menu"
    },
    "Show": {
-    "kind": "bool",
-    "default": true
-   }
-  }
- },
- "CursorFree": {
-  "category": "UI",
-  "in": {
-   "Do": "flow",
-   "Free": "bool"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "Ui.CursorFree = $Free;",
-  "fields": {
-   "Free": {
     "kind": "bool",
     "default": true
    }
@@ -1530,30 +1446,6 @@
     "tip": "сцена проекта"
    }
   }
- },
- "RestartScene": {
-  "category": "Scenes",
-  "in": {
-   "Do": "flow"
-  },
-  "out": {},
-  "code": "Scenes.Restart();"
- },
- "QuitGame": {
-  "category": "Scenes",
-  "in": {
-   "Do": "flow"
-  },
-  "out": {},
-  "code": "Application.Quit();"
- },
- "CurrentScene": {
-  "category": "Scenes",
-  "in": {},
-  "out": {
-   "Value": "string"
-  },
-  "expr": "(Scenes.Loaded.Count > 0 ? Scenes.Loaded[0] : \"\")"
  },
  "Return": {
   "category": "Flow",
@@ -2110,23 +2002,6 @@
    }
   }
  },
- "SaveGame": {
-  "category": "Scenes",
-  "in": {
-   "Do": "flow"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "SaveGame.Save($Slot);",
-  "fields": {
-   "Slot": {
-    "kind": "str",
-    "default": "save",
-    "tip": "имя сохранения: несколько слотов — разные имена"
-   }
-  }
- },
  "LoadGame": {
   "category": "Scenes",
   "in": {
@@ -2229,106 +2104,6 @@
    }
   }
  },
- "WriteFile": {
-  "category": "Files",
-  "in": {
-   "Do": "flow",
-   "Path": "string",
-   "Text": "string"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "Files.WriteAllText(($Path).ToString(), ($Text).ToString());",
-  "fields": {
-   "Path": {
-    "kind": "str",
-    "default": "notes.txt",
-    "tip": "путь внутри папки игры (Files/): «notes.txt», «day/1.txt»"
-   },
-   "Text": {
-    "kind": "str",
-    "default": "",
-    "lines": true
-   }
-  }
- },
- "AppendFile": {
-  "category": "Files",
-  "in": {
-   "Do": "flow",
-   "Path": "string",
-   "Text": "string"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "Files.AppendAllText(($Path).ToString(), ($Text).ToString());",
-  "fields": {
-   "Path": {
-    "kind": "str",
-    "default": "notes.txt",
-    "tip": "путь внутри папки игры (Files/): «notes.txt», «day/1.txt»"
-   },
-   "Text": {
-    "kind": "str",
-    "default": "",
-    "lines": true
-   }
-  }
- },
- "ReadFile": {
-  "category": "Files",
-  "in": {
-   "Path": "string"
-  },
-  "out": {
-   "Text": "string"
-  },
-  "expr": "Files.ReadAllText(($Path).ToString())",
-  "fields": {
-   "Path": {
-    "kind": "str",
-    "default": "notes.txt",
-    "tip": "путь внутри папки игры (Files/): «notes.txt», «day/1.txt»"
-   }
-  }
- },
- "FileExists": {
-  "category": "Files",
-  "in": {
-   "Path": "string"
-  },
-  "out": {
-   "Result": "bool"
-  },
-  "expr": "Files.Exists(($Path).ToString())",
-  "fields": {
-   "Path": {
-    "kind": "str",
-    "default": "notes.txt",
-    "tip": "путь внутри папки игры (Files/): «notes.txt», «day/1.txt»"
-   }
-  }
- },
- "DeleteFile": {
-  "category": "Files",
-  "in": {
-   "Do": "flow",
-   "Path": "string"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "Files.Delete(($Path).ToString());",
-  "fields": {
-   "Path": {
-    "kind": "str",
-    "default": "notes.txt",
-    "tip": "путь внутри папки игры (Files/): «notes.txt», «day/1.txt»"
-   }
-  }
- },
  "ListFiles": {
   "category": "Files",
   "in": {
@@ -2381,107 +2156,5 @@
     "tip": "какую структуру прочитать (свои типы)"
    }
   }
- },
- "PlayTimeline": {
-  "category": "Timeline",
-  "in": {
-   "Do": "flow",
-   "Target": "object"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "$Target.Director.Play();"
- },
- "PauseTimeline": {
-  "category": "Timeline",
-  "in": {
-   "Do": "flow",
-   "Target": "object"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "$Target.Director.Pause();"
- },
- "StopTimeline": {
-  "category": "Timeline",
-  "in": {
-   "Do": "flow",
-   "Target": "object"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "$Target.Director.Stop();"
- },
- "SetTimelineTime": {
-  "category": "Timeline",
-  "in": {
-   "Do": "flow",
-   "Target": "object",
-   "Time": "float"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "{ var director = $Target.Director; director.Time = $Time; }",
-  "fields": {
-   "Time": {
-    "kind": "float",
-    "default": 0,
-    "min": 0
-   }
-  }
- },
- "SetTimelineSpeed": {
-  "category": "Timeline",
-  "in": {
-   "Do": "flow",
-   "Target": "object",
-   "Speed": "float"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "{ var director = $Target.Director; director.Speed = $Speed; }",
-  "fields": {
-   "Speed": {
-    "kind": "float",
-    "default": 1,
-    "min": -10,
-    "max": 10
-   }
-  }
- },
- "TimelineTime": {
-  "category": "Timeline",
-  "in": {
-   "Target": "object"
-  },
-  "out": {
-   "Time": "float"
-  },
-  "expr": "$Target.Director.Time"
- },
- "TimelineLength": {
-  "category": "Timeline",
-  "in": {
-   "Target": "object"
-  },
-  "out": {
-   "Length": "float"
-  },
-  "expr": "$Target.Director.Length"
- },
- "TimelinePlaying": {
-  "category": "Timeline",
-  "in": {
-   "Target": "object"
-  },
-  "out": {
-   "Result": "bool"
-  },
-  "expr": "$Target.Director.IsPlaying"
  }
 }
