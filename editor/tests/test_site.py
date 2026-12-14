@@ -21,4 +21,4 @@ def test_site_builds_without_broken_links(tmp_path):
     assert not (tmp_path / "status.html").exists()                        # внутренние записки на сайт не идут
     page = (tmp_path / "editor/panels-inspector-model_contents.html").read_text(encoding="utf-8")       # Editor API из кода редактора
     assert 'id="ModelMaterials._slot"' in page and "doc.qt.io/qt-6/qwidget.html" in page
-    assert 'href="panels-inspector-panel.html"' in page                   # «где вызывают»: model_page — в panels/inspector/panel.py
+    assert 'href="panels-inspector-page_parts.html"' in page               # «где вызывают»: model_page — в panels/inspector/page_parts.py

@@ -461,4 +461,4 @@ public partial struct Blinker : IComponent
 - Нельзя внутри `Update` свободно ходить по всем объектам сцены, как в Unity.
   Для этого — поля `ObjectLink`, `ObjectLink.Find` и события.
 
-Это записано в `ROADMAP.md`.
+Это записано в `plan/ROADMAP.md`.

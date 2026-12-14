@@ -6,7 +6,7 @@ namespace PG;
 /// <summary>Игровой мир: объекты, их компоненты и системы.</summary>
 public sealed partial class World : IDisposable
 {
-    /// <summary>Больше шести потоков не ускоряют, а все шестнадцать замедляют (замер 07.12.2026, docs/PLAN.md).</summary>
+    /// <summary>Больше шести потоков не ускоряют, а все шестнадцать замедляют (замер 07.12.2026, docs/plan/PLAN.md).</summary>
     private const int MaxThreads = 6;
 
     private readonly ParallelJobRunner threads = new(Math.Clamp(Environment.ProcessorCount / 2, 1, MaxThreads));

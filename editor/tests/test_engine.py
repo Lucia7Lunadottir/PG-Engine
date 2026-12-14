@@ -223,7 +223,7 @@ def test_many_requests_collapse_to_last(tmp_path):
 
 @built
 def test_vulnerable_image_library_is_not_shipped():
-    """ImageSharp исключён из движка нарочно: docs/PLAN.md."""
+    """ImageSharp исключён из движка нарочно: docs/plan/PLAN.md."""
     assert not list(process.HOST.parent.glob("SixLabors*"))
     assert "SixLabors" not in process.HOST.with_suffix(".deps.json").read_text()
 
