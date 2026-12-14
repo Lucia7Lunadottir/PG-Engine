@@ -10,21 +10,29 @@ namespace PG.LogicGraph;
 /// </summary>
 public static class ConstructCatalog
 {
+    /// <summary>Какой граф: logic — PG.LogicGraph/Constructs, shader — PG.LogicGraph/Shader, vfx — PG.LogicGraph/Vfx.</summary>
+    public static readonly Dictionary<string, string> Graphs = new()
+    {
+        ["logic"] = "PG.LogicGraph.Constructs",
+        ["shader"] = "PG.LogicGraph.Shader",
+        ["vfx"] = "PG.LogicGraph.Vfx",
+    };
+
     /// <summary>Имя узла → конструкция, по имени.</summary>
-    public static SortedDictionary<string, Construct> All()
+    public static SortedDictionary<string, Construct> All(string graph = "logic")
     {
         var found = new SortedDictionary<string, Construct>(StringComparer.Ordinal);
-        foreach (var type in typeof(Construct).Assembly.GetTypes().Where(t => t.Namespace == "PG.LogicGraph.Constructs"))
+        foreach (var type in typeof(Construct).Assembly.GetTypes().Where(t => t.Namespace == Graphs[graph]))
             foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static))
                 if (field.GetValue(null) is Construct construct)
                     found[field.Name] = construct;
         return found;
     }
 
-    public static string Describe()
+    public static string Describe(string graph = "logic")
     {
         var all = new JsonObject();
-        foreach (var (name, construct) in All())
+        foreach (var (name, construct) in All(graph))
             all[name] = Spec(construct);
         return all.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
     }

@@ -51,7 +51,8 @@ class Field:
 @dataclass(frozen=True)
 class NodeType:
     """Вид узла графа (Shader Graph, VFX Graph, «Логика»): порты входа и выхода с типами и поля на самом узле.
-    Шейдеры и VFX — из data/shader_nodes.json, vfx_nodes.json; «Логика» — с C# (generated/logic_constructs.json и builtin_nodes.json)."""
+    Все описаны на C# и выписаны сборкой: шейдеры и VFX — PG.LogicGraph/Shader и /Vfx (generated/shader_nodes.json, vfx_nodes.json),
+    «Логика» — generated/logic_constructs.json и builtin_nodes.json."""
     name: str
     category: str
     inputs: dict              # имя порта -> тип
@@ -117,7 +118,8 @@ COMPONENT_GROUPS = _load("generated/component_groups.json")      # группа 
 LOGIC_SPECS = {**_load("generated/logic_constructs.json"), **builtin_nodes.load()}
 # настройки файлов, как Import Settings: вид ассета → поля (описаны на C#: struct с [ImportSettings], core/asset_kinds.py)
 IMPORTS = {kind: _fields(about["settings"]) for kind, about in asset_kinds.KINDS.items() if "settings" in about}
-GRAPHS = {"shader": _nodes("shader_nodes.json"), "vfx": _nodes("vfx_nodes.json"), "logic": _node_types(LOGIC_SPECS)}
+# узлы Shader Graph и VFX Graph — engine/src/PG.LogicGraph/Shader и /Vfx, по файлу на узел (её решение 14.12: всё на C#)
+GRAPHS = {"shader": _nodes("generated/shader_nodes.json"), "vfx": _nodes("generated/vfx_nodes.json"), "logic": _node_types(LOGIC_SPECS)}
 
 
 def label(name):
@@ -237,7 +239,7 @@ def set_project_components(raw):
 def reload_builtin():
     """
     Движок пересобран (app/engine_watch.py): перечитать описания, которые пишет сборка, — встроенные компоненты
-    и узлы «Логики». Так новое поле struct видно в «Свойствах» без перезапуска редактора. Компоненты проекта остаются.
+    и узлы графов. Так новое поле struct видно в «Свойствах» без перезапуска редактора. Компоненты проекта остаются.
     """
     project = {name: fields for name, fields in COMPONENTS.items() if name not in _BUILT_IN}
     builtin = {name: _fields(raw) for name, raw in _load("generated/components.json").items()}
@@ -254,6 +256,9 @@ def reload_builtin():
     LOGIC_SPECS.update(builtin_nodes.load())
     _reload_pages()
     GRAPHS["logic"].update(_node_types(LOGIC_SPECS))
+    for graph in ("shader", "vfx"):
+        GRAPHS[graph].clear()
+        GRAPHS[graph].update(_nodes(f"generated/{graph}_nodes.json"))
 
 
 def _reload_pages():

@@ -31,6 +31,25 @@ def test_moved_nodes_come_from_csharp_and_keep_their_names():
     assert "global::PG.Logic.MathNodes.Not(false)" in code
 
 
+def test_graph_nodes_match_the_engine(tmp_path):
+    """Узлы Shader Graph и VFX в редакторе = PG.LogicGraph/Shader и /Vfx. Поменяла узел и не пересобрала — тест скажет."""
+    for graph in ("shader", "vfx"):
+        fresh = tmp_path / f"{graph}.json"
+        done = subprocess.run(["dotnet", str(HOST), "--graph-nodes", graph, str(fresh)], capture_output=True, text=True, timeout=120)
+        assert done.returncode == 0, done.stderr
+        shipped = builtin_nodes.CATALOG.parent / f"{graph}_nodes.json"
+        assert json.loads(fresh.read_text()) == json.loads(shipped.read_text()), f"узлы {graph} поменялись: пересобери движок"
+        assert set(json.loads(fresh.read_text())) == set(schema.GRAPHS[graph])
+
+
+def test_is_active_node():
+    graph = {"u": {"type": "OnUpdate", "x": 0, "y": 0, "values": {}}, "a": {"type": "IsActive", "x": 0, "y": 0, "values": {}},
+             "b": {"type": "Branch", "x": 0, "y": 0, "values": {}},
+             "1": {"type": "link", "from": ["u", "Do"], "to": ["b", "Do"]}, "2": {"type": "link", "from": ["a", "Result"], "to": ["b", "If"]}}
+    c = LogicCompiler(graph, "Watch")
+    assert "if (global::PG.Logic.ObjectsNodes.IsActive(self))" in c.code() and not c.problems
+
+
 @built
 def test_catalog_matches_the_engine(tmp_path):
     """Каталог в репозитории = то, что описывает движок. Поменяла узел и не пересобрала — тест скажет."""

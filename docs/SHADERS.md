@@ -216,7 +216,7 @@ Vertex
 | материал | `engine/src/PG.Rendering/Materials.cs` |
 | слоты материалов | `editor/pg_editor/core/assets/mesh_materials.py`, в движке `AssetLibrary.PartLook` |
 | превью нод | `editor/pg_editor/core/assets/graph_preview.py` |
-| узлы в редакторе | `editor/pg_editor/data/shader_nodes.json` |
+| узлы в редакторе | `engine/src/PG.LogicGraph/Shader/<Раздел>/<Узел>.cs` — по файлу на узел |
 
 
 ## Настройки картинки

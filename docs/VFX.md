@@ -66,10 +66,10 @@ Vfx.Stop(Fire);
 
 | Что | Файл |
 |---|---|
-| узлы: имена, входы, поля | `editor/pg_editor/data/vfx_nodes.json` |
+| узлы: имена, входы, поля | `engine/src/PG.LogicGraph/Vfx/<Раздел>/<Узел>.cs` — по файлу на узел |
 | перевод узлов в программу видеокарты | `engine/src/PG.Core/Graphs/VfxWriter.cs` |
 | общая математика с Shader Graph | `engine/src/PG.Core/Graphs/GraphCode.cs` |
 | запуск на видеокарте | `engine/src/PG.Rendering/Views/Vfx` |
 | готовые функции шейдера | `engine/src/PG.Rendering/Shaders/PgVfx.sdsl.txt` |
 
-**Добавить свой узел:** строка в `vfx_nodes.json`, строка в `VfxWriter.Node` и перевод `node.Имя` в `locales`. Проверит его тест `test_every_node_compiles`.
+**Добавить свой узел:** файл `PG.LogicGraph/Vfx/<Раздел>/<Узел>.cs` (образец — любой соседний), строка в `VfxWriter.Node` и перевод `node.Имя` в `locales`. Проверит его тест `test_every_node_compiles`.

@@ -97,6 +97,10 @@ switch (args)
         // узлы-конструкции «Логики» (PG.LogicGraph/Constructs: Branch, ForEach, события…) → для редактора; зовёт engine/build.sh
         File.WriteAllText(path, PG.LogicGraph.ConstructCatalog.Describe() + "\n");
         return 0;
+    case ["--graph-nodes", var graph, var path]:
+        // узлы Shader Graph и VFX Graph (PG.LogicGraph/Shader, PG.LogicGraph/Vfx) → для редактора; зовёт engine/build.sh
+        File.WriteAllText(path, PG.LogicGraph.ConstructCatalog.Describe(graph) + "\n");
+        return 0;
     case ["--components", var path]:
         // встроенные компоненты (struct с [AddComponentMenu]) → поля «Свойств» для редактора; зовёт engine/build.sh
         var fieldProblems = new List<string>();

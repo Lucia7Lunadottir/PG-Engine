@@ -3,7 +3,8 @@ namespace PG.LogicGraph;
 /// <summary>
 /// Узел-конструкция «Логики» — то, что не обычный метод: ветвление, цикл, событие, переменная, ожидание (её решение 14.12:
 /// узлы на C#, без JSON). Обычные узлы — методы с [LogicNode] в PG.Game/Logic/Nodes; конструкции — поля Construct в
-/// PG.LogicGraph/Constructs, по файлу на узел. Имя узла — имя поля.
+/// PG.LogicGraph/Constructs, по файлу на узел. Имя узла — имя поля. Тем же видом описаны узлы Shader Graph
+/// (PG.LogicGraph/Shader) и VFX Graph (PG.LogicGraph/Vfx): у них только кружки, поля и раздел.
 /// <para>
 /// In и Out — кружки: «flow» — белый провод порядка действий, остальное — тип значения. Fields — поля на самом узле.
 /// Code — строка действия, Expr — выражение значения: $Порт — значение входа, %Поле — текст поля, @ — номер узла.
@@ -97,4 +98,13 @@ public sealed record Field(string Kind, object? Default)
     public static Field List() => new("list", Array.Empty<object>());
 
     public static Field Hidden(object? value) => new("hidden", value);
+
+    /// <summary>Файл проекта; Options — какие расширения подходят.</summary>
+    public static Field File(string value) => new("file", value);
+
+    /// <summary>Переход цветов: точки [где 0..1, цвет, прозрачность].</summary>
+    public static Field Gradient(params object[][] points) => new("gradient", points);
+
+    /// <summary>Кривая: точки [где 0..1, значение].</summary>
+    public static Field Ramp(params object[][] points) => new("ramp", points);
 }
