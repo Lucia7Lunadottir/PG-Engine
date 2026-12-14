@@ -235,3 +235,53 @@ def test_play_on_awake_is_shown_for_gpu_too():
     gpu = {"Simulation": "GPU"}
     assert schema.visible(fields["PlayOnAwake"], gpu)
     assert not schema.visible(fields["Trails"], gpu) and schema.visible(fields["Trails"], {"Simulation": "CPU"})      # следы на GPU пока не умеют — спрятаны честно
+
+
+@built
+@pytest.mark.parametrize("simulation", ["CPU", "GPU"])
+@pytest.mark.parametrize("director_plays", [False, True])
+def test_particles_under_a_timeline_track_follow_play_on_awake(game, tmp_path, simulation, director_plays):       # noqa: F811
+    """Её 15.12: «Play On Awake не работает при запуске». Её сцена: частицы — цель дорожки Particles в Timeline.
+    Director не начал (его Play On Awake снят) — частицы со снятой галочкой молчат. Director идёт — частицы идут только
+    внутри клипа дорожки."""
+    import json
+    win, doc = game, game.doc
+    for i in [i for i, e in doc.data["scene"].items() if e["name"] == "Pony"]:
+        doc.edit("x", "scene", {i: None})
+    item = presets.create(doc, "particles")
+    doc.patch("x", "scene", item, ["components", "ParticleSystem"], {**doc.data["scene"][item]["components"]["ParticleSystem"], **RED, "PlayOnAwake": False, "Lifetime": 1, "LifetimeSpread": 0, "Simulation": simulation})
+    doc.patch("x", "scene", item, ["components", "Transform", "Position"], [0.0, 2.0, 0.0])
+    (tmp_path / "Start.pgtimeline").write_text(json.dumps({"format": 1, "length": 0, "tracks": [
+        {"id": "p", "type": "Particles", "target": item, "clips": [{"start": 1.5, "length": 2}]}]}))
+    holder = presets.create(doc, "empty")
+    win.inspector.add_component("Director")
+    doc.patch("x", "scene", holder, ["components", "Director"], {**doc.data["scene"][holder]["components"]["Director"], "Timeline": "Start.pgtimeline", "PlayOnAwake": director_plays})
+    play(win)
+    pause(1000)                                                   # до клипа: в любом случае пусто
+    assert reds(win.game_view.image) == 0
+    if director_plays:
+        wait(lambda: reds(win.game_view.image) > 20, 15000)       # клип начался — частицы пошли
+        wait(lambda: reds(win.game_view.image) == 0, 15000)       # клип кончился — долетели и стихли
+    else:
+        pause(3000)
+        assert reds(win.game_view.image) == 0                     # Timeline не запущен: галочка снята — молчат
+    assert not errors(win), errors(win)
+
+
+@built
+@pytest.mark.parametrize("simulation", ["CPU", "GPU"])
+def test_in_the_editor_scene_play_on_awake_off_plays_only_while_selected(real, tmp_path, simulation):      # noqa: F811
+    """Её 15.12: «запуск программы запускает частицы, а не PlayMode». В «Сцене» редактора источник со снятой Play On Awake
+    молчит; выделила его — играет (чтобы настраивать), сняла выделение — стихает. С галочкой — играет всегда
+    (test_seen_and_gone)."""
+    scene(real, tmp_path, Simulation=simulation, PlayOnAwake=False, Lifetime=1, LifetimeSpread=0)
+    shoot(real, OrbitCamera())
+    pause(700)
+    assert reds(shoot(real, OrbitCamera(), 12)) == 0              # программа запустилась — частицы молчат
+    real.doc.select("scene", ["p"])
+    pause(700)
+    assert reds(shoot(real, OrbitCamera(), 12)) > 40              # выделена — играет
+    real.doc.select("scene", [])
+    wait(lambda: reds(shoot(real, OrbitCamera(), 3)) == 0, 20000)       # те, что летели, долетают (живут секунду) — и снова тихо
+    real.doc.select("scene", ["p"])                               # выделила ещё раз — снова играет
+    wait(lambda: reds(shoot(real, OrbitCamera(), 3)) > 40, 20000)

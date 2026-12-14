@@ -35,6 +35,8 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     protected SceneView SceneView => drawing.View;
     protected ModelBatches Batches => drawing.Batches;
     protected ParticleView ParticleSystems => drawing.Particles;
+
+    protected VfxView Effects => drawing.Effects;
     protected SceneDrawing Drawing => drawing;
     protected CameraComponent Camera { get; } = new() { NearClipPlane = .1f, FarClipPlane = 3000f, UseCustomViewMatrix = true };
 

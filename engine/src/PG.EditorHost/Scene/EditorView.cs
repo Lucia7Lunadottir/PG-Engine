@@ -39,6 +39,21 @@ public sealed class EditorView(GraphicsDevice device, Scene scene, SceneView vie
         outline?.Select(selected);
     }
 
+    /// <summary>
+    /// Выделен ли в редакторе этот объект или кто-то из его родителей. По этому частицы без Play On Awake показывают себя
+    /// в «Сцене»: выделила — играют, сняла выделение — стихают (как предпросмотр Particle System при выделении).
+    /// </summary>
+    public bool Chosen(Entity entity)
+    {
+        foreach (var id in selected)
+        {
+            if (view.Find(id) is not { } picked) continue;
+            for (var now = entity.Transform; now is not null; now = now.Parent)
+                if (now.Entity == picked) return true;
+        }
+        return false;
+    }
+
     public void SceneChanged(IEnumerable<string> ids)
     {
         foreach (var id in ids) fields.Forget(id);

@@ -18,6 +18,9 @@ public sealed class ParticleMark : ActivableEntityComponent
     [DataMemberIgnore] internal IParticles Field { get; } = null!;
     [DataMemberIgnore] internal ParticleSettings Look { get; } = null!;
     [DataMemberIgnore] internal bool Shown;
+
+    /// <summary>В редакторе: источник без Play On Awake сейчас играет, потому что выделен.</summary>
+    [DataMemberIgnore] internal bool Previewed;
 }
 
 /// <summary>Компонент ParticleSystem.</summary>
@@ -27,8 +30,14 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
 
     public string Component => "ParticleSystem";
 
-    /// <summary>Игра идёт: кому не велено, тот сам не начинает.</summary>
+    /// <summary>Игра идёт, а не режим редактирования.</summary>
     public bool InGame { get; set; }
+
+    /// <summary>
+    /// Режим редактирования: выделен ли объект (или его родитель). Источник без Play On Awake сам не начинает ни в игре,
+    /// ни в «Сцене» редактора (её 15.12: «запуск программы запускает частицы»); в «Сцене» он играет, пока выделен.
+    /// </summary>
+    public Func<Entity, bool> Chosen { get; set; } = static _ => false;
 
     /// <summary>Где камера: прозрачные сортируются по расстоянию до неё.</summary>
     public System.Numerics.Vector3 Eye { get; set; }
@@ -81,6 +90,7 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
             else
             {
                 if (!mark.Shown) Begin(mark);
+                Preview(mark, entity);
                 if (mark.Look.Shape == EmitterShape.Mesh && mark.Field is CpuParticles { Emitter.Surface: null } cpu)
                     cpu.Emitter.Surface = Surface(entity, mark.Look);
                 entity.Transform.UpdateWorldMatrix();
@@ -107,7 +117,19 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
     private void Begin(ParticleMark mark)
     {
         mark.Field.Restart();
-        if (InGame && !mark.Look.PlayOnAwake) mark.Field.Stop();        // и у тех, что считает видеокарта (её 15.12)
+        if (!mark.Look.PlayOnAwake) mark.Field.Stop();      // не велено начинать самому: ни в игре, ни в «Сцене» редактора
+        mark.Previewed = false;
+    }
+
+    /// <summary>В «Сцене» редактора источник без Play On Awake играет, пока его объект выделен: так его видно и настраивают.</summary>
+    private void Preview(ParticleMark mark, Entity entity)
+    {
+        if (InGame || mark.Look.PlayOnAwake) return;
+        bool chosen = Chosen(entity);
+        if (chosen == mark.Previewed) return;
+        mark.Previewed = chosen;
+        if (chosen) mark.Field.Play();
+        else mark.Field.Stop();
     }
 
     /// <summary>Частицы исчезли: на их месте появляются другие.</summary>

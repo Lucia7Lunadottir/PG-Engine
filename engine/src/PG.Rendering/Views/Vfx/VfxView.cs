@@ -17,6 +17,9 @@ public sealed class VfxMark : ActivableEntityComponent
 
     [DataMemberIgnore] public VfxEffect Effect { get; } = null!;
     [DataMemberIgnore] internal bool Awake;
+
+    /// <summary>В редакторе: эффект без Play On Awake сейчас играет, потому что выделен.</summary>
+    [DataMemberIgnore] internal bool Previewed;
     [DataMemberIgnore] internal bool Shown;
 }
 
@@ -27,8 +30,11 @@ public sealed class VfxView(GraphicsDevice device, Scene scene, AssetLibrary ass
 
     public string Component => "VisualEffect";
 
-    /// <summary>Игра идёт: кому не велено, тот сам не начинает.</summary>
+    /// <summary>Игра идёт, а не режим редактирования.</summary>
     public bool InGame { get; set; }
+
+    /// <summary>Режим редактирования: выделен ли объект (или его родитель). Эффект без Play On Awake играет в «Сцене», только пока выделен.</summary>
+    public Func<Entity, bool> Chosen { get; set; } = static _ => false;
 
     public void Show(Entity entity, ComponentReader c)
     {
@@ -67,7 +73,14 @@ public sealed class VfxView(GraphicsDevice device, Scene scene, AssetLibrary ass
             if (shown && !mark.Shown)
             {
                 mark.Effect.Restart();
-                if (InGame && !mark.Awake) mark.Effect.Stop();
+                if (!mark.Awake) mark.Effect.Stop();        // не велено начинать самому: ни в игре, ни в «Сцене» редактора
+                mark.Previewed = false;
+            }
+            if (shown && !InGame && !mark.Awake && Chosen(entity) != mark.Previewed)
+            {
+                mark.Previewed = !mark.Previewed;
+                if (mark.Previewed) mark.Effect.Play();
+                else mark.Effect.Stop();
             }
             if (shown)
             {

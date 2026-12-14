@@ -47,6 +47,8 @@ public sealed partial class PlayGame
         editorFields = new FieldAnimation(SceneView, Assets.Materials.Animated, null);
         editor = new EditorView(GraphicsDevice, Scene, SceneView, Assets, editorFields, id => { if (animators is not null) animators.Held = id; }, id => world?.Find(id), PutBack);
         editor.Listen(to);
+        ParticleSystems.Chosen = editor.Chosen;         // в режиме редактирования частицы без Play On Awake играют, только пока выделены
+        Effects.Chosen = editor.Chosen;
         to.On("timeline", m => editTimeline?.Show(m));
     }
 
