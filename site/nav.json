@@ -117,6 +117,7 @@
    "Редактор",
    [
     "EDITOR",
+    "dev/PYQT",
     "dev/EDITOR_INSIDE",
     "dev/LOGIC_INSIDE"
    ]

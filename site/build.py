@@ -1,7 +1,7 @@
 """Собрать сайт документации: python3 site/build.py → site/out/index.html (открыть в браузере или выложить папку).
 
 Три раздела, как у docs.unity: «Руководство» и «Разработка движка» — из docs/*.md (что куда — site/nav.json),
-«Scripting API» — из комментариев /// в engine/src. Внутренние записки (STATUS, PLAN, WORKING…) на сайт не идут:
+«Scripting API» — из комментариев /// в engine/src, «Editor API» — из кода редактора (pgdocs/editor_code.py). Внутренние записки (STATUS, PLAN, WORKING…) на сайт не идут:
 их нет в nav.json. Новая страница = файл в docs + строка в nav.json."""
 import html
 import json
@@ -16,19 +16,15 @@ from pygments.lexers import CSharpLexer
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from pgdocs.api import ApiReader, grouped  # noqa: E402
+from pgdocs.editor_code import EditorCode  # noqa: E402
+from pgdocs.editor_pages import EditorPages  # noqa: E402
 from pgdocs.manual import Manual  # noqa: E402
-from pgdocs.page import PageWriter, menu_html  # noqa: E402
+from pgdocs.page import PageWriter, inline, menu_html  # noqa: E402
 
 ROOT = HERE.parent
 SIGN = HtmlFormatter(nowrap=True)
 SECTIONS = ("start", "manual", "dev")           # разделы из docs (nav.json); API — отдельно
 HOMES = {"start": ("С нуля", "start/begin.html"), "manual": ("Руководство", "index.html"), "dev": ("Разработка движка", "dev.html")}
-
-
-def inline(text):
-    """Текст комментария: `код` — моноширинным."""
-    parts = html.escape(text).split("`")
-    return "".join(f"<code>{p}</code>" if i % 2 else p for i, p in enumerate(parts))
 
 
 class Site:
@@ -51,6 +47,7 @@ class Site:
         self._home()
         self._dev_home()
         self._api()
+        EditorPages(self.writer, self.search, EditorCode(ROOT / "editor/pg_editor")).write()
         # скрипт, а не .json: открытый с диска сайт (file://) браузер не пускает читать файлы через fetch
         (self.out / "assets/search.js").write_text("window.PG_SEARCH = " + json.dumps(self.search, ensure_ascii=False) + ";\n", encoding="utf-8")
         missing = [k for s in SECTIONS for _g, items in self.nav[s] for k in items if k not in self.manual.pages]

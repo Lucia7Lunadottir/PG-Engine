@@ -2,7 +2,14 @@
 справа «На этой странице». Стиль — тёмная тема abyss с сайта Psyche Games (assets/docs.css)."""
 import html
 
-TABS = (("start", "С нуля", "start/begin.html"), ("manual", "Руководство", "index.html"), ("api", "Scripting API", "api/index.html"), ("dev", "Разработка движка", "dev.html"))
+TABS = (("start", "С нуля", "start/begin.html"), ("manual", "Руководство", "index.html"), ("api", "Scripting API", "api/index.html"),
+        ("editor", "Editor API", "editor/index.html"), ("dev", "Разработка движка", "dev.html"))
+
+
+def inline(text):
+    """Текст комментария: `код` — моноширинным."""
+    parts = html.escape(text).split("`")
+    return "".join(f"<code>{p}</code>" if i % 2 else p for i, p in enumerate(parts))
 
 
 class PageWriter:
