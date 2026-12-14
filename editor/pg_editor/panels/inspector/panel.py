@@ -21,10 +21,8 @@ from .script_page import script_page
 from .sources import SOURCES
 from .layer_row import LayerRow
 from .material_cards import MaterialCards
-from .model_contents import model_page
-from .page_parts import add_component_button, page_note
+from .page_parts import add_component_button, file_extras, page_note
 from .prefab_bar import PrefabBar
-from .rig_card import RigSummary
 from .sound_view import SoundView
 
 class InspectorPanel(QScrollArea):
@@ -127,8 +125,8 @@ class InspectorPanel(QScrollArea):
         return (self.section, tuple(self.ids), tuple(cards))
 
     def _model_extras(self, column):
-        """У модели: её материалы, что внутри и что движок нашёл в скелете (как сопоставление костей у Avatar)."""
-        for widget in (*model_page(self.doc, self.project, self.item_id, self.file_wanted.emit), RigSummary(self.item_id)):
+        """У модели: её материалы, что внутри и скелет (как сопоставление костей у Avatar); у картинки — превью."""
+        for widget in file_extras(self.section, self.doc, self.project, self.item_id, self.file_wanted.emit):
             column.addWidget(widget)
 
     def _build(self, items, groups, header):
@@ -158,7 +156,7 @@ class InspectorPanel(QScrollArea):
         if header and not any(item["folder"] for item in items):
             column.addSpacing(14)
             column.addWidget(add_component_button(self._add_menu), 0, Qt.AlignmentFlag.AlignHCenter)
-        if self.section == "models" and self.ids and self.project:
+        if self.section in ("models", "textures") and self.ids and self.project:
             self._model_extras(column)
         column.addStretch()
         self._replace_page(page)

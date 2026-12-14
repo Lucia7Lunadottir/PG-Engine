@@ -754,3 +754,38 @@ def test_material_balls_in_new_inspector(game):                 # noqa: F811
     win.doc.patch("x", "materials", "Red.pgmat", ["Color"], "#0000ff")      # как правка в карточке
     wait(lambda: balls() and all(QColor(QImage(b).pixel(48, 60)).blue() > 150 for b in balls()), 20000)
     assert not errors(win), errors(win)
+
+
+def wide_picture(path):
+    """Картинка 1024 × 512 с прозрачной половиной: для превью в «Свойствах»."""
+    from PyQt6.QtGui import QColor, QImage
+    image = QImage(1024, 512, QImage.Format.Format_ARGB32)
+    image.fill(QColor(255, 0, 0, 255))
+    for y in range(512):
+        for x in range(512, 1024, 8):
+            image.setPixelColor(x, y, QColor(0, 0, 0, 0))
+    path.parent.mkdir(exist_ok=True)
+    image.save(str(path))
+    return path
+
+
+@built
+def test_texture_shows_its_preview(game):         # noqa: F811
+    """Её 14.12: «у текстур нет превью» — в обоих «Свойствах» картинка и её размер; MaxSize меньше — видно, какой она будет в игре."""
+    from pg_editor.panels.inspector.texture_preview import TexturePreview
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 1400)
+    dock.show()
+    picture = wide_picture(Path(win.workspace.project) / "Textures/wide.png")
+    win.assets.open_settings(picture)
+    old = win.inspector.findChild(TexturePreview)
+    assert old is not None and not old.picture.pixmap().isNull() and old.picture.pixmap().width() == 256
+    assert old.about.text().startswith("1024 × 512") and "alpha" in old.about.text()
+    wait(lambda: any(x.startswith("1024 × 512") for x in texts(win)), 30000)
+    win.doc.patch("x", "textures", "Textures/wide.png", ["MaxSize"], "256")
+    assert win.inspector.findChild(TexturePreview).about.text().endswith("→ 256 × 128")
+    wait(lambda: any(x.endswith("→ 256 × 128") for x in texts(win)), 30000)              # и в «Свойствах» на C#
+    assert not errors(win), errors(win)

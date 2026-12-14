@@ -58,6 +58,7 @@ public sealed class SectionPage : VisualElement
             Add(card);
         }
         if (section == "models" && ids.Length == 1) Add(new ModelContents(ids[0]));
+        if (section == "textures" && ids.Length == 1) Add(new TexturePreview(ids[0]));
     }
 
     private void Load()

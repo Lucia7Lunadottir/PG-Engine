@@ -1,7 +1,12 @@
-"""Готовые куски страницы «Свойств»: строка-подсказка сверху и кнопка «Добавить компонент» внизу."""
+"""Готовые куски страницы «Свойств»: строка-подсказка сверху, кнопка «Добавить компонент» внизу, то, что под настройками файла."""
+from pathlib import Path
+
 from PyQt6.QtWidgets import QLabel, QPushButton
 
 from ...kit import call, tr
+from .model_contents import model_page
+from .rig_card import RigSummary
+from .texture_preview import TexturePreview
 
 
 def page_note(ids, section):
@@ -30,3 +35,10 @@ def add_component_button(open_menu):
     call(add.setText, tr("inspector.add_component"))
     add.clicked.connect(lambda: open_menu(add))
     return add
+
+
+def file_extras(section, doc, project, key, open_file):
+    """Что показать под настройками файла: у модели — материалы, что внутри и скелет; у картинки — превью."""
+    if section == "textures":
+        return (TexturePreview(doc, Path(project) / key, key),)
+    return (*model_page(doc, project, key, open_file), RigSummary(key))

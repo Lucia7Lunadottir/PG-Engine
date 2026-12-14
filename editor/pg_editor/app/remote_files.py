@@ -2,7 +2,7 @@
 Звук играет тот же плеер редактора, что и у старых «Свойств»: послушать можно только одно сразу."""
 from pathlib import Path
 
-from ..core.assets import glb, mesh_materials
+from ..core.assets import glb, mesh_materials, texture_info
 from .remote_base import RemoteError, command
 
 
@@ -11,6 +11,15 @@ class FileCommands:
         if not Path(path).is_file():
             raise RemoteError(f"no file {path}")
         return str(path)
+
+    @command
+    def texture_info(self, id):
+        """A texture of the project for the preview: width, height and one line «1024 × 512 · 340 KB · alpha · → 256 × 128»."""
+        found = texture_info.info(Path(self.window.workspace.project or ".") / id)
+        if found is None:
+            raise RemoteError(f"not a picture: {id}")
+        size = int(self.doc.data["textures"].get(id, {}).get("MaxSize", 8192) or 8192)
+        return {"width": found["width"], "height": found["height"], "line": texture_info.line(found, size)}
 
     @command
     def open_script(self, path):
