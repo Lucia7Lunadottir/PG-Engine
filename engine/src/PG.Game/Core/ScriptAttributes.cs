@@ -33,8 +33,8 @@ public sealed class SerializeFieldAttribute : Attribute;
 [AttributeUsage(AttributeTargets.Field)]
 public sealed class HideInInspectorAttribute : Attribute;
 
-/// <summary>Строка — это файл проекта с таким расширением: <c>[Asset("glb")] public string Model;</c></summary>
-[AttributeUsage(AttributeTargets.Field)]
+/// <summary>Строка — это файл проекта с таким расширением: <c>[Asset("glb")] public string Model;</c>, у узла «Логики» — параметр.</summary>
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Parameter)]
 public sealed class AssetAttribute(params string[] extensions) : Attribute
 {
     public string[] Extensions => extensions;

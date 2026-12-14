@@ -1494,5 +1494,6 @@
  "pony.not_found": "Pony Creator not found: put it next to PG Engine (folder \"Pony Creator\") or set PG_PONY_CREATOR",
  "node.CallComponent": "call component method",
  "node.CallComponentWith": "call component method with a value",
- "profiler.garbage_types": "Garbage by type, KB: {0}"
+ "profiler.garbage_types": "Garbage by type, KB: {0}",
+ "search_popup.placeholder": "Search"
 }

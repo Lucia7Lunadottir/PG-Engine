@@ -13,6 +13,9 @@ public interface ITimelineControl
     float TimeOf(string id);
     float LengthOf(string id);
     bool IsPlaying(string id);
+
+    /// <summary>Сменить Timeline у Director: файл проекта .pgtimeline; прежний отпускается, время — с нуля.</summary>
+    void Use(string id, string timeline);
 }
 
 /// <summary>
@@ -32,6 +35,13 @@ public sealed class DirectorLink
 
     /// <summary>Играть: с начала, если Timeline стоял, или дальше, если был на паузе.</summary>
     public void Play() => Control?.Play(id);
+
+    /// <summary>Поставить другой Timeline (файл .pgtimeline) и играть его с начала: <c>self.Director.Play("Intro.pgtimeline")</c>.</summary>
+    public void Play(string timeline)
+    {
+        Control?.Use(id, timeline);
+        Control?.Play(id);
+    }
 
     public void Pause() => Control?.Pause(id);
 

@@ -105,6 +105,8 @@ public static class BuiltinNodes
             port["default"] = given.Value;
         if (main.GetCustomAttribute<ChoiceAttribute>() is { } choice)
             port["options"] = choice.Options;
+        if (main.GetCustomAttribute<AssetAttribute>() is { } asset)
+            port["asset"] = asset.Extensions;           // файл проекта: поле на узле — выбор файла
         return port;
     }
 

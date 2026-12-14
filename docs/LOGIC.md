@@ -239,7 +239,7 @@ public partial struct Door : IComponent
 Объекту нужен компонент `Director` с файлом `.pgtimeline` (`TIMELINE.md`). Чтобы Timeline начинал не сам, а когда велит
 логика, сними у `Director` галочку `PlayOnAwake`.
 
-Узлы группы **Timeline**: `PlayTimeline` (с начала или дальше после паузы), `PauseTimeline`, `StopTimeline` (и в начало),
+Узлы группы **Timeline**: `PlayTimeline` (с начала или дальше после паузы; в поле `Timeline` можно выбрать другой файл `.pgtimeline` — Director переключится на него и сыграет с начала, в коде — `self.Director.Play("Intro.pgtimeline")`), `PauseTimeline`, `StopTimeline` (и в начало),
 `SetTimelineTime` (перемотать), `SetTimelineSpeed`, `TimelineTime`, `TimelineLength`, `TimelinePlaying` (идёт ли).
 Вход `Target` без провода — этот же объект; Timeline другого объекта — подключи переменную `Object` с ним.
 Пример катсцены по кнопке: `OnTriggerEnter → PlayTimeline(Cutscene)`.

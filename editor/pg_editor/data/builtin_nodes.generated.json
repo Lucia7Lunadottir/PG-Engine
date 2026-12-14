@@ -615,12 +615,21 @@
   "PlayTimeline": {
     "call": "global::PG.Logic.TimelineNodes.PlayTimeline",
     "category": "Timeline",
-    "tip": "Запустить Timeline объекта (компонент Director): с начала или дальше после паузы. Target без провода — этот же объект.",
+    "tip": "Запустить Timeline объекта (компонент Director): с начала или дальше после паузы. Target без провода — этот же объект. Timeline — другой файл .pgtimeline: Director переключится на него и сыграет с начала; пусто — свой Timeline.",
     "params": [
       {
         "name": "Target",
         "kind": "Object",
         "field": "Object"
+      },
+      {
+        "name": "Timeline",
+        "kind": "Text",
+        "field": "Text",
+        "default": "",
+        "asset": [
+          "pgtimeline"
+        ]
       }
     ],
     "returns": "none",

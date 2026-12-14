@@ -291,7 +291,7 @@ def test_variable_of_a_component_type_is_an_object_with_it():
              "1": wire("s", "Do", "play", "Do"), "2": wire("scene", "Value", "play", "Target")}
     code = LogicCompiler(graph, "Story").code()
     assert '[OnlyWith("Director")] public ObjectLink Cutscene;' in code
-    assert "global::PG.Logic.TimelineNodes.PlayTimeline(Cutscene);" in code
+    assert 'global::PG.Logic.TimelineNodes.PlayTimeline(Cutscene, "");' in code             # Timeline пусто — свой у Director
     assert {"Director", "Light", "AudioSource"} <= set(logic_choices.SOURCES["types"]()) and "Transform" not in logic_ports.component_objects()
     plain = LogicCompiler({**graph, "scene": node("Variable", Name="Cutscene", Type="Object")}, "Story").code()
     assert "OnlyWith" not in plain                          # просто Object — любой объект, как раньше

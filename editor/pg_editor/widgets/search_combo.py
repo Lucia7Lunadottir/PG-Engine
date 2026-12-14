@@ -1,7 +1,10 @@
 """Выпадающий список с поиском: печатаешь — остаются строки, где есть эти буквы (в любом месте названия).
-Для длинных списков: шейдеры, клипы, файлы. Выбор — сигнал picked(номер строки), как activated у обычного списка."""
+Стрелка открывает окно со строкой «Поиск» сверху (search_popup.py), а не простой список.
+Для длинных списков: типы, шейдеры, клипы, файлы. Выбор — сигнал picked(номер строки), как activated у обычного списка."""
 from PyQt6.QtCore import QSortFilterProxyModel, Qt, pyqtSignal
 from PyQt6.QtWidgets import QComboBox, QCompleter
+
+from .search_popup import SearchPopup
 
 
 class SearchCombo(QComboBox):
@@ -20,6 +23,13 @@ class SearchCombo(QComboBox):
         self.setCompleter(finder)
         self.activated.connect(self.picked)
         self.lineEdit().editingFinished.connect(self._back)
+
+    def showPopup(self):
+        """Вместо простого списка — окно с поиском."""
+        names = [self.itemText(i) for i in range(self.count())]
+        self.popup = SearchPopup(self, names, self.currentText())
+        self.popup.chosen.connect(self._found)
+        self.popup.show_under(self)
 
     def _found(self, text):
         index = self.findText(text)

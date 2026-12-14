@@ -185,3 +185,38 @@ def test_logic_nodes_play_a_timeline(game, tmp_path):     # noqa: F811
     late = next(t for _l, t in win.lines if t.startswith("AT 200"))
     assert float(late.split()[2]) > 4.5 and late.split()[3] == "True", late     # запустила «Логика», куб приехал
     assert not errors(win), errors(win)
+
+
+@built
+def test_play_timeline_node_puts_another_timeline(game, tmp_path):     # noqa: F811
+    """Её 14.12: «для PlayTimeline возможность поставить другой Timeline». У Director свой Quiet (пустой),
+    узел ставит Cut: в игре играет Cut — куб едет вверх, сигнал звучит."""
+    win, doc = game, game.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Watch.cs").write_text(WATCH)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    box = presets.create(doc, "cube")
+    win.inspector.add_component("Watch")
+    (tmp_path / "Cut.pgtimeline").write_text(json.dumps(cut(box)))
+    (tmp_path / "Quiet.pgtimeline").write_text(json.dumps({"format": 1, "length": 30, "tracks": []}))
+    win.inspector.add_component("Director")
+    doc.patch("x", "scene", box, ["components", "Director", "Timeline"], "Quiet.pgtimeline")
+    doc.patch("x", "scene", box, ["components", "Director", "PlayOnAwake"], False)
+    graph = {"s": {"type": "OnStart", "x": 0, "y": 0, "values": {}},
+             "p": {"type": "PlayTimeline", "x": 0, "y": 0, "values": {"Timeline": "Cut.pgtimeline"}},
+             "1": {"type": "link", "from": ["s", "Do"], "to": ["p", "Do"]}}
+    (tmp_path / "Switcher.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Switcher.pglogic")
+    page = win.links.logic.page
+    page.button.click()
+    wait(lambda: "Switcher" in page.status.text(), 90000)
+    doc.select("scene", [box])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Switcher")
+    play(win)
+    wait(lambda: any(t.startswith("AT 200") for _l, t in win.lines), 30000)
+    late = next(t for _l, t in win.lines if t.startswith("AT 200"))
+    assert float(late.split()[2]) > 4.5, late                          # Cut двигает куб, Quiet — нет
+    assert any(t.strip() == "SIGNAL dong" for _l, t in win.lines)
+    assert not errors(win), errors(win)

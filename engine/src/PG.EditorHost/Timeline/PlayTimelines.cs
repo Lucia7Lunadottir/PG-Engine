@@ -18,7 +18,7 @@ public sealed class PlayTimelines : ITimelineControl
     private sealed class Director(string id, TimelineFile timeline, ComponentReader settings)
     {
         public readonly string Id = id;
-        public readonly TimelineFile Timeline = timeline;
+        public TimelineFile Timeline = timeline;
         public readonly string Wrap = settings.Text("Wrap", "Hold");
         public readonly Dictionary<string, string> Bindings = ReadBindings(settings.Json("Bindings"));
         public float Time, Previous, Speed = settings.Float("Speed", 1);
@@ -32,7 +32,7 @@ public sealed class PlayTimelines : ITimelineControl
     private readonly IReadOnlyList<ITrackPlayer> players;
     private readonly Dictionary<string, Director> directors = [];
     private readonly Dictionary<string, TimelineFile> files = [];
-    private readonly ConcurrentQueue<(string Id, string Command, float Value)> asked = new();
+    private readonly ConcurrentQueue<(string Id, string Command, float Value, string Text)> asked = new();
     private readonly ConcurrentDictionary<string, (float Time, float Length, bool Playing)> told = new();
 
     public PlayTimelines(World world, SceneView view, AssetLibrary assets, IReadOnlyList<ITrackPlayer> players)
@@ -42,11 +42,12 @@ public sealed class PlayTimelines : ITimelineControl
     }
 
     // --- для кода игры (из любого потока) -----------------------------------------------------------
-    public void Play(string id) => asked.Enqueue((id, "play", 0));
-    public void Pause(string id) => asked.Enqueue((id, "pause", 0));
-    public void Stop(string id) => asked.Enqueue((id, "stop", 0));
-    public void Seek(string id, float seconds) => asked.Enqueue((id, "seek", seconds));
-    public void SetSpeed(string id, float speed) => asked.Enqueue((id, "speed", speed));
+    public void Play(string id) => asked.Enqueue((id, "play", 0, ""));
+    public void Pause(string id) => asked.Enqueue((id, "pause", 0, ""));
+    public void Stop(string id) => asked.Enqueue((id, "stop", 0, ""));
+    public void Seek(string id, float seconds) => asked.Enqueue((id, "seek", seconds, ""));
+    public void SetSpeed(string id, float speed) => asked.Enqueue((id, "speed", speed, ""));
+    public void Use(string id, string timeline) => asked.Enqueue((id, "use", 0, timeline));
     public float TimeOf(string id) => told.TryGetValue(id, out var t) ? t.Time : 0;
     public float LengthOf(string id) => told.TryGetValue(id, out var t) ? t.Length : 0;
     public bool IsPlaying(string id) => told.TryGetValue(id, out var t) && t.Playing;
@@ -56,7 +57,13 @@ public sealed class PlayTimelines : ITimelineControl
     {
         Follow();
         while (asked.TryDequeue(out var a))
-            if (directors.TryGetValue(a.Id, out var d)) Obey(d, a.Command, a.Value);
+            if (directors.TryGetValue(a.Id, out var d))
+            {
+                if (a.Command == "use")
+                    Swap(d, a.Text);
+                else
+                    Obey(d, a.Command, a.Value);
+            }
         foreach (var d in directors.Values)
         {
             if (d.AutoPlay && !d.Started) Obey(d, "play", 0);
@@ -111,6 +118,14 @@ public sealed class PlayTimelines : ITimelineControl
         foreach (var track in d.Timeline.Tracks)
             if (!track.Muted && players.FirstOrDefault(p => p.Fits(track)) is { } player)
                 player.Play(track, frame);
+    }
+
+    /// <summary>Другой Timeline: прежний отпустить (позы, звук, субтитры), новый — с нуля. Нет файла — пустой.</summary>
+    private void Swap(Director d, string timeline)
+    {
+        Release(d);
+        d.Timeline = Load(timeline);
+        d.AutoPlay = false;
     }
 
     /// <summary>Остановить: вернуть позы, спрятать субтитры, заглушить звук.</summary>

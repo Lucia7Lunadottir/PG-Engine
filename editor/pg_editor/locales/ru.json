@@ -1494,5 +1494,6 @@
  "pony.not_found": "Pony Creator не найден: положи его рядом с PG Engine (папка «Pony Creator») или укажи папку в PG_PONY_CREATOR",
  "node.CallComponent": "вызвать метод компонента",
  "node.CallComponentWith": "вызвать метод компонента со значением",
- "profiler.garbage_types": "Кто сорит, КБ: {0}"
+ "profiler.garbage_types": "Кто сорит, КБ: {0}",
+ "search_popup.placeholder": "Поиск"
 }
