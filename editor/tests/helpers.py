@@ -20,3 +20,17 @@ def drag(widget, a, b, button=LEFT, steps=5):
 
 def pony(win):
     return next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+
+
+def rows(win):
+    """Строки «Иерархии» (окно — на C#): то, что редактор отдаёт ему командой hierarchy. {id: строка}."""
+    return {row["id"]: row for row in win.hierarchy.state()["rows"]}
+
+
+def entity_mime(ids):
+    """То, что несёт перетаскивание объектов из «Иерархии»: их id."""
+    from PyQt6.QtCore import QMimeData
+    from pg_editor.core.mime import ENTITY
+    data = QMimeData()
+    data.setData(ENTITY, ",".join(ids).encode())
+    return data

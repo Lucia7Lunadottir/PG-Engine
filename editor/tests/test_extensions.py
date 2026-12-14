@@ -1,7 +1,7 @@
 """Расширения редактора на C#: от файла до кнопки."""
 import pytest
 
-from helpers import pony
+from helpers import pony, rows
 from pg_editor.engine import extensions as ext
 from pg_editor.panels.extensions.view import ExtensionView
 from test_engine import built, wait
@@ -247,10 +247,10 @@ def test_many_edits_are_told_once(win):
     made = [presets.create(win.doc, "cube") for _ in range(50)]
     assert told == []
     win.doc.release()
-    assert told == [50] and win.doc.selection["scene"] == [made[-1]] and made[0] in win.hierarchy.items
+    assert told == [50] and win.doc.selection["scene"] == [made[-1]] and made[0] in rows(win)
     for _ in range(50):
         win.doc.undo.undo()
-    assert made[0] not in win.hierarchy.items
+    assert made[0] not in rows(win)
 
 
 def test_window_follows_the_equestria_theme(win):

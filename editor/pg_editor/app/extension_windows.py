@@ -11,6 +11,7 @@ from ..panels.extensions.widget_view import WidgetView
 BUILTIN = "builtin:"
 # встроенное окно на C# -> (название, рядом с какой панелью встать, показывать виджетами Qt или картинкой, которую разложил PG UI)
 BUILTINS = {"inspector": ("inspector.new", "inspector", True), "timeline": ("panel.timeline", "animation", False)}
+INSIDE = {"hierarchy": "hierarchy"}     # встроенное окно на C#, которое встаёт внутрь готовой панели редактора (картинкой PG UI)
 
 
 class ExtensionWindows(QObject):
@@ -83,7 +84,8 @@ class ExtensionWindows(QObject):
                 dock = QDockWidget(str(tr(title)), self.window)
                 dock.setObjectName(view)
                 dock.setWidget(self._new_widget_view(view) if as_widgets and self.widgets else self._new_view(view))
-                self.views[view].own_keys = name == "timeline"          # у Timeline своя отмена: Ctrl+Z — ему
+                if name == "timeline":                      # у Timeline своя отмена: Ctrl+Z — ему
+                    self.views[view].keys.own = True
                 self.window.addDockWidget(self.window.dockWidgetArea(old), dock)
                 self.window.tabifyDockWidget(old, dock)
                 if name == "inspector":
@@ -95,6 +97,12 @@ class ExtensionWindows(QObject):
                     dock.visibilityChanged.connect(lambda shown: shown and self.window.links.timelines.follow_selection())
             if view not in self.docks:
                 continue
+            self.said.emit({"type": "open", "name": name, "view": view})
+            self.views[view].start()
+        for name, panel in INSIDE.items():
+            view = f"{BUILTIN}{name}"
+            if view not in self.views:
+                getattr(self.window, panel).take(self._new_view(view))
             self.said.emit({"type": "open", "name": name, "view": view})
             self.views[view].start()
         for view in self.pins:              # процесс окон перезапустился: «Ещё одни „Свойства“» открыть заново, замок тот же
@@ -201,6 +209,7 @@ class ExtensionWindows(QObject):
     def update(self, message):
         view = self.views.get(message["view"])
         if isinstance(view, ExtensionView):
+            view.keys.typing = bool(message.get("typing"))        # в окне печатают: буквы — ему, а не клавишам редактора
             view.show_draws(message["draws"])
             if message["view"] in self.docks:
                 self.docks[message["view"]].setWindowTitle(message["title"])

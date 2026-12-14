@@ -1,0 +1,64 @@
+"""Команды пульта для окна «Иерархия» (оно на C#: engine/src/PG.Editor/Hierarchy/HierarchyWindow.cs): что в сцене,
+выделить, переименовать, перенести, меню. Сами дела делают app/hierarchy.py и документ — поэтому всё отменяется Ctrl+Z."""
+from .. import commands
+from ..core import presets, scene_ops
+from ..kit import tr
+from .remote_base import RemoteError, command, edit
+
+
+class HierarchyCommands:
+    @command
+    def hierarchy(self):
+        """What the Hierarchy shows: rows (id, name, parent, working, folder, prefab, icon), selection, the skeleton of the selected model, the pointed object."""
+        return self.window.hierarchy.state()
+
+    @command
+    def hierarchy_select(self, ids, bone=""):
+        """Select these objects, as clicking rows does; bone — a bone of the skeleton branch was clicked."""
+        self.window.hierarchy.select(list(ids), str(bone or ""))
+
+    @command
+    def hierarchy_focus(self):
+        """Show the selected object where it is edited (double click on a row)."""
+        self.window.hierarchy.focus_requested.emit()
+
+    @edit
+    def hierarchy_rename(self, id, name):
+        """Rename an object."""
+        self._entity(id)
+        if str(name).strip():
+            self.doc.patch("edit.rename", "scene", id, ["name"], str(name).strip())
+
+    @edit
+    def hierarchy_drop(self, ids, target, place):
+        """Move objects in the tree: into the target, above or below it (target empty — to the scene root). One undo."""
+        if place not in ("into", "above", "below"):
+            raise RemoteError("place is into, above or below")
+        moved = [i for i in ids if i in self.doc.data["scene"]]
+        scene_ops.reparent(self.doc, moved, target or None, place)
+
+    @command
+    def hierarchy_drag(self, ids):
+        """Rows were dragged out of the Hierarchy: the editor carries them on (to a reference field, to Project)."""
+        self.window.hierarchy.carry(list(ids))
+
+    @command
+    def hierarchy_menu(self, id=""):
+        """What the context menu offers for the object under the mouse (empty — for the scene): presets by group and editor commands."""
+        create = [{"title": str(tr(f"group.{group}")), "items": [{"preset": name, "title": str(tr(f"preset.{name}"))} for name in names]}
+                  for group, names in presets.GROUPS.items()]
+        offered = [c for c in commands.ORGANIZE + commands.PREFAB + commands.EDIT if id or not c.needs_selection]
+        return {"create": create, "commands": [{"key": c.key, "title": str(tr(c.key))} for c in offered]}
+
+    @edit
+    def hierarchy_run(self, key):
+        """Run an editor command by its key (folder.new, edit.duplicate, prefab.apply…), as its menu item does."""
+        found = next((c for c in commands.ORGANIZE + commands.PREFAB + commands.EDIT if c.key == key), None)
+        if found is None:
+            raise RemoteError(f"no command {key!r}")
+        self.window.hierarchy.command.emit(found)
+
+    @command
+    def hierarchy_prefab(self):
+        """Make a prefab of the selected object."""
+        self.window.hierarchy.prefab_requested.emit()

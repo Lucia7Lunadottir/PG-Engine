@@ -10,15 +10,16 @@ from pg_editor.core import presets, scene_ops as so, schema
 from pg_editor.core.document import validate
 from pg_editor.panels.inspector.terrain_card import LAYER_FIELD
 from pg_editor.scene.tools import TOOLS
-from helpers import drag, pony
+from helpers import drag, pony, rows
+from pg_editor.app.remote_commands import RemoteCommands
 
 
 def test_create_undo_redo(win):
     n = len(win.doc.data["scene"])
     item = presets.create(win.doc, "crowd")
-    assert len(win.doc.data["scene"]) == n + 1 and item in win.hierarchy.items
+    assert len(win.doc.data["scene"]) == n + 1 and item in rows(win)
     win.doc.undo.undo()
-    assert len(win.doc.data["scene"]) == n and item not in win.hierarchy.items and win.doc.selection["scene"] == []
+    assert len(win.doc.data["scene"]) == n and item not in rows(win) and win.doc.selection["scene"] == []
     win.doc.undo.redo()
     assert item in win.doc.data["scene"]
 
@@ -130,8 +131,7 @@ def test_validate_repairs_cycles_and_missing_fields():
 
 def test_rename_in_tree_and_delete_key(win):
     i = pony(win)
-    win.hierarchy.items[i].setText(0, "Twilight")
-    QApplication.processEvents()
+    RemoteCommands(win).hierarchy_rename(i, "Twilight")           # то, что делает окно «Иерархия», когда имя поправили в строке
     assert win.doc.data["scene"][i]["name"] == "Twilight"
 
 
@@ -185,7 +185,7 @@ def test_switched_off_object_and_its_children_are_grey(win):
     """Выключили объект — бледные и он, и всё внутри него; включили — снова обычные."""
     parent, child, other = (presets.create(win.doc, "cube") for _ in range(3))
     win.doc.patch("x", "scene", child, ["parent"], parent)
-    alpha = lambda i: win.hierarchy.items[i].foreground(0).color().alphaF() if win.hierarchy.items[i].foreground(0).style() != Qt.BrushStyle.NoBrush else 1.0   # noqa: E731
+    alpha = lambda i: 1.0 if rows(win)[i]["working"] else .45     # noqa: E731 — неработающую строку окно рисует бледной (hr-off)
     assert alpha(parent) == alpha(child) == 1.0
     win.doc.patch("x", "scene", parent, ["active"], False)
     QApplication.processEvents()
@@ -196,19 +196,6 @@ def test_switched_off_object_and_its_children_are_grey(win):
     assert alpha(parent) == alpha(child) == 1.0
 
 
-def test_selected_switched_off_object_stays_dim(win):
-    """Выделение не перекрывает бледность: выделенный выключенный текст темнее выделенного включённого."""
-    from PyQt6.QtGui import QColor
-    off, on = presets.create(win.doc, "cube"), presets.create(win.doc, "cube")
-    win.doc.patch("x", "scene", off, ["active"], False)
-    win.resize(1400, 900)
-    win.show()
+# Выделенный выключенный объект остаётся бледным: бледность — своя у строки (класс hr-off), выделение её не перекрывает.
+# Как строка рисуется — engine/src/PG.Editor/Hierarchy/HierarchyRowView.cs.
 
-    def brightest(item_id):
-        win.doc.select("scene", [item_id])
-        QApplication.processEvents()
-        tree = win.hierarchy.tree
-        rect = tree.visualItemRect(win.hierarchy.items[item_id])
-        image = tree.viewport().grab(rect).toImage()
-        return max(QColor(image.pixel(x, y)).lightness() for x in range(image.width()) for y in range(image.height()))
-    assert brightest(off) < brightest(on) - 25

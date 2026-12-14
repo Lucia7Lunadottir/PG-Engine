@@ -331,6 +331,7 @@
  "folder.name": "Folder",
  "folder.ungroup": "Ungroup Folder",
  "hierarchy.search": "Search",
+ "hierarchy.waiting": "The Hierarchy appears once the editor's C# windows start. If it does not within a few seconds, the engine is not built: start the editor with start.sh.",
  "preset.tree": "Tree",
  "bake.start": "Bake lighting",
  "bake.no_project": "Open a project and save the scene first.",

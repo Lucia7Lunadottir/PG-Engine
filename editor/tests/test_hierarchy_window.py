@@ -1,0 +1,136 @@
+"""Окно «Иерархия» — на C# (engine/src/PG.Editor/Hierarchy). Здесь — оно в редакторе: показывает сцену, щелчок выделяет,
+F2 переименовывает, перетаскивание переносит, меню создаёт. Само дерево и список проверяют тесты на C#:
+engine/tests/PG.Editor.Tests/HierarchyTreeTests.cs и HierarchyListTests.cs."""
+import os
+
+from pg_editor.core import presets, scene_ops
+from test_engine import built, wait
+from test_play import errors, game, pause  # noqa: F401
+
+VIEW = "builtin:hierarchy"
+ROW = 24                    # высота строки: HierarchyList.RowHeight
+
+
+def opened(win):
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    view = win.extensions.windows.views[VIEW]
+    wait(lambda: any(d.get("text") == "Camera" for d in view.picture.draws), 30000)
+    return view
+
+
+def texts(view):
+    return [d["text"] for d in view.picture.draws if d.get("text")]
+
+
+def place_of(view, name):
+    """Середина строки с таким именем."""
+    box = next(d["box"] for d in view.picture.draws if d.get("text") == name)
+    return box[0] + 30, box[1] + box[3] / 2
+
+
+def click(view, at, **keys):
+    view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": True, **keys})
+    view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": False, **keys})
+
+
+@built
+def test_hierarchy_shows_the_scene_and_selects(game):     # noqa: F811
+    win = game
+    view = opened(win)
+    folder = scene_ops.create_folder(win.doc, "Лес")
+    tree = presets.create(win.doc, "tree", folder)
+    win.doc.patch("x", "scene", tree, ["name"], "Ёлка")
+    lamp = presets.create(win.doc, "lamp")
+    win.doc.select("scene", [])
+    wait(lambda: "Ёлка" in texts(view) and "Лес" in texts(view), 20000)
+    assert texts(view).index("Лес") < texts(view).index("Ёлка")           # ребёнок — под своей папкой
+    if os.environ.get("PG_SHOT"):
+        win.resize(1300, 800)
+        win.show()
+        pause(500)
+        win.docks["hierarchy"].grab().save(os.environ["PG_SHOT"])
+    click(view, place_of(view, "Ёлка"))
+    wait(lambda: win.doc.selection["scene"] == [tree], 20000)
+    click(view, place_of(view, "Lamp"), ctrl=True)                        # Ctrl — добавить к выделенному
+    wait(lambda: set(win.doc.selection["scene"]) == {tree, lamp}, 20000)
+    win.doc.select("scene", [lamp])                                       # выделили в сцене — окно показывает
+    wait(lambda: win.hierarchy.state()["selection"] == [lamp], 20000)
+    assert not errors(win), errors(win)
+
+
+@built
+def test_rename_drag_and_menu(game):     # noqa: F811
+    win = game
+    view = opened(win)
+    folder = scene_ops.create_folder(win.doc, "Лес")
+    lamp = presets.create(win.doc, "lamp")
+    win.doc.select("scene", [])
+    wait(lambda: "Лес" in texts(view) and "Lamp" in texts(view), 20000)
+    # F2 — переименовать: печатают сразу, Enter принимает; одна отмена возвращает имя
+    click(view, place_of(view, "Lamp"))
+    wait(lambda: win.doc.selection["scene"] == [lamp], 20000)
+    count = win.doc.undo.count()
+    view.said.emit({"type": "key", "key": "F2"})
+    pause(300)
+    view.said.emit({"type": "text", "text": "2"})
+    view.said.emit({"type": "key", "key": "Enter"})
+    wait(lambda: win.doc.data["scene"][lamp]["name"] == "Lamp2", 20000)
+    assert win.doc.undo.count() == count + 1
+    wait(lambda: "Lamp2" in texts(view), 20000)
+    wait(lambda: not win.extensions.busy, 20000)
+    pause(300)
+    # перетащили лампу на папку — она внутри; Ctrl+Z возвращает
+    a, b = place_of(view, "Lamp2"), place_of(view, "Лес")
+    view.said.emit({"type": "mouse", "x": a[0], "y": a[1], "held": True})
+    view.said.emit({"type": "mouse", "x": b[0], "y": b[1], "held": True})
+    view.said.emit({"type": "mouse", "x": b[0], "y": b[1], "held": False})
+    wait(lambda: win.doc.data["scene"][lamp]["parent"] == folder, 20000)
+    wait(lambda: not win.extensions.busy, 20000)
+    assert win.doc.undo.count() == count + 2                      # перенос — свой шаг отмены, не вместе с именем
+    win.doc.undo.undo()
+    assert not win.doc.data["scene"][lamp]["parent"] and win.doc.data["scene"][lamp]["name"] == "Lamp2"
+    # унесли строку за край окна — дальше её несёт редактор (в поле «Свойств», в «Проект»)
+    wait(lambda: "Lamp2" in texts(view), 20000)
+    a = place_of(view, "Lamp2")
+    view.said.emit({"type": "mouse", "x": a[0], "y": a[1], "held": True})
+    view.said.emit({"type": "mouse", "x": a[0] + 900, "y": a[1], "held": True})
+    wait(lambda: getattr(view, "carried", None) == [lamp], 20000)
+    # правая кнопка по объекту: «Создать», префаб, переименовать и команды редактора
+    wait(lambda: not win.extensions.busy, 20000)
+    a = place_of(view, "Лес")
+    view.said.emit({"type": "context", "x": a[0], "y": a[1]})
+    wait(lambda: any(t.startswith("Создать") for t in texts(view)) and "Переименовать" in texts(view), 20000)
+    assert "Удалить" in texts(view) and "Дублировать" in texts(view)
+    assert not errors(win), errors(win)
+
+
+@built
+def test_typing_in_search_does_not_trigger_editor_shortcuts(game):     # noqa: F811
+    """Печатают в поиске «Иерархии»: W, E, R — буквы поиска, а не инструменты сцены; Delete стирает букву, а не объект.
+    Поиск оставляет подходящие объекты и их родителей."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+    from PyQt6.QtWidgets import QApplication
+    win = game
+    view = opened(win)
+    folder = scene_ops.create_folder(win.doc, "Лес")
+    tree = presets.create(win.doc, "tree", folder)
+    win.doc.select("scene", [tree])
+    win.resize(1300, 800)
+    win.show()
+    win.activateWindow()
+    win.scene_page.use("move")
+    count = len(win.doc.data["scene"])
+    click(view, (40, 20))                                         # поле поиска — в левом верхнем углу окна
+    wait(lambda: view.keys.typing, 20000)                         # окно сказало: в нём печатают
+    view.setFocus()
+    QApplication.processEvents()
+    for key in (Qt.Key.Key_T, Qt.Key.Key_R, Qt.Key.Key_E, Qt.Key.Key_E):
+        QTest.keyClick(view, key)
+    wait(lambda: "Tree" in texts(view) and "Лес" in texts(view) and "Camera" not in texts(view), 20000)
+    assert win.viewport.tool.name == "move"                       # R и E не переключили инструмент
+    QTest.keyClick(view, Qt.Key.Key_Backspace)
+    QTest.keyClick(view, Qt.Key.Key_Delete)
+    pause(300)
+    assert len(win.doc.data["scene"]) == count                    # Delete в поле — не удаление объекта
+    assert not errors(win), errors(win)

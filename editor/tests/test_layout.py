@@ -53,7 +53,7 @@ def test_commands(win, keys, monkeypatch):
 
 
 def test_typing_russian_stays_typing(win, keys):
-    box = win.hierarchy.search
+    box = win.files.search
     for key in (TS, U, K):
         keys(box, key)
     assert box.text() == "цук" and win.viewport.tool.name == "move"

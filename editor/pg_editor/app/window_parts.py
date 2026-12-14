@@ -15,7 +15,7 @@ from ..panels.animation.panel import AnimationPanel
 from ..panels.animator.panel import AnimatorPanel
 from ..panels.console.panel import ConsolePanel
 from ..panels.graph.panel import GraphEditor
-from ..panels.hierarchy.panel import HierarchyPanel
+from .hierarchy import HierarchyLink
 from ..panels.input.panel import InputEditor
 from ..panels.inspector.panel import InspectorPanel
 from ..panels.interface.panel import InterfacePage
@@ -33,7 +33,7 @@ BOTTOM = Qt.DockWidgetArea.BottomDockWidgetArea
 
 # панель: имя (оно же ключ перевода panel.<имя> и имя для сохранения раскладки), поле окна, край
 DOCKS = (
-    ("hierarchy", "hierarchy", LEFT),
+    ("hierarchy", "hierarchy_host", LEFT),
     ("inspector", "properties", RIGHT),
     ("project", "files", BOTTOM),
     ("console", "console", BOTTOM),
@@ -90,7 +90,8 @@ def build_docks(window):
 
 def _make_panels(window):
     """Сами панели. «Свойства» — стопка из двух страниц: свойства объекта и стили страницы интерфейса."""
-    window.hierarchy = HierarchyPanel(window.doc)
+    window.hierarchy = HierarchyLink(window)         # само окно «Иерархия» — на C#; здесь его место в окне редактора
+    window.hierarchy_host = window.hierarchy.host
     window.inspector = InspectorPanel(window.doc)
     window.properties = QStackedWidget()
     window.scene_page.references = window.inspector     # полю Hint у «Двигать» нужен выбор объекта, как в «Свойствах»

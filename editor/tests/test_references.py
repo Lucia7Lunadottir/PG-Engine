@@ -9,6 +9,7 @@ from pg_editor.core.mime import ENTITY
 from pg_editor.widgets.picker import ITEM, ObjectPicker
 from test_play import errors, game                               # noqa: F401
 from test_tools import place
+from helpers import entity_mime
 
 
 def names(picker):
@@ -85,7 +86,7 @@ def test_reference_is_chosen_in_window_and_cleared(camera):
 
 
 def test_object_is_dropped_into_reference(camera):
-    mime = camera.hierarchy.tree.mimeData([camera.hierarchy.items[camera.hero]])
+    mime = entity_mime([camera.hero])
     assert drop(field(camera, "Follow"), mime).dropAction() == Qt.DropAction.CopyAction
     assert camera.doc.data["scene"][camera.vcam]["components"]["VirtualCamera"]["Follow"] == camera.hero
     assert camera.hero in camera.doc.data["scene"]
@@ -102,20 +103,8 @@ def test_wrong_things_are_not_accepted(camera):
 
 
 # --- «Свойства» не убегают ---------------------------------------------------------------------------
-def test_press_does_not_select_until_release(camera):
-    tree, item = camera.hierarchy.tree, camera.hierarchy.items[camera.hero]
-    at = tree.visualItemRect(item).center()
-    QTest.mousePress(tree.viewport(), Qt.MouseButton.LeftButton, pos=at)
-    assert camera.doc.selection["scene"] == [camera.vcam]        # тянем камеру — её «Свойства» на месте
-    QTest.mouseRelease(tree.viewport(), Qt.MouseButton.LeftButton, pos=at)
-    assert camera.doc.selection["scene"] == [camera.hero]
-
-
-def test_ctrl_and_shift_still_select_many(camera):
-    tree = camera.hierarchy.tree
-    for item, mods in ((camera.hero, Qt.KeyboardModifier.NoModifier), (camera.vcam, Qt.KeyboardModifier.ControlModifier)):
-        QTest.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, mods, tree.visualItemRect(camera.hierarchy.items[item]).center())
-    assert set(camera.doc.selection["scene"]) == {camera.hero, camera.vcam}
+# Щелчок выделяет, когда кнопку отпустили (иначе перетаскивание в поле успело бы переключить «Свойства»), Ctrl и Shift
+# выделяют несколько — это поведение списка «Иерархии» на C#: engine/tests/PG.Editor.Tests/HierarchyListTests.cs.
 
 
 def test_locked_inspector_stays(camera):

@@ -5,18 +5,16 @@
 import weakref
 
 from PyQt6 import sip
-from PyQt6.QtCore import QElapsedTimer, QRectF, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QPainter
-from PyQt6.QtWidgets import QWidget
+from PyQt6.QtCore import QElapsedTimer, QMimeData, QRectF, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QDrag, QPainter
+from PyQt6.QtWidgets import QApplication, QWidget
 
 from ...core.mime import ENTITY, entity_ids
+from .view_keys import WindowKeys, held_keys
 from ...kit import qt
 from ..page_designer.picture import PagePicture
 
 # клавиши, которые поле ввода понимает без буквы
-KEYS = {Qt.Key.Key_Left: "Left", Qt.Key.Key_Right: "Right", Qt.Key.Key_Home: "Home", Qt.Key.Key_End: "End", Qt.Key.Key_Backspace: "Backspace",
-        Qt.Key.Key_Delete: "Delete", Qt.Key.Key_Return: "Enter", Qt.Key.Key_Enter: "Enter", Qt.Key.Key_Escape: "Escape",
-        Qt.Key.Key_Up: "Up", Qt.Key.Key_Down: "Down"}
 # переменные CSS окна (PG.Editor/EditorStyle.cs) -> цвета темы редактора
 THEME = {"text": "text", "dim": "subtext", "field": "crust", "button": "mantle", "accent": "accent", "back": "base"}
 # после мыши ещё немного кадров: плавные переходы (:hover, transition)
@@ -35,6 +33,7 @@ class ExtensionView(QWidget):
         super().__init__()
         self.fit = fit
         self.picture = PagePicture()
+        self.keys = WindowKeys()        # какие клавиши окно берёт себе (view_keys.py)
         self.held = False
         self.sent = None
         self.setMouseTracking(True)
@@ -101,15 +100,8 @@ class ExtensionView(QWidget):
     def _mouse(self, event, held):
         """Сказать, где мышь и нажата ли левая кнопка; потом ещё немного «тикать» — анимации наведения."""
         at = event.position()
-        self.said.emit({"type": "mouse", "x": at.x(), "y": at.y(), "held": held, **self._keys(event)})
+        self.said.emit({"type": "mouse", "x": at.x(), "y": at.y(), "held": held, **held_keys(event)})
         self._settle()
-
-    @staticmethod
-    def _keys(event):
-        """Зажатые Ctrl, Shift, Alt — окну на C#: события мыши, колеса и клавиш знают о них (ctrlKey, shiftKey, altKey)."""
-        held = event.modifiers()
-        mods = Qt.KeyboardModifier
-        return {"ctrl": bool(held & mods.ControlModifier), "shift": bool(held & mods.ShiftModifier), "alt": bool(held & mods.AltModifier)}
 
     def _settle(self):
         """После действия посылать tick ещё SETTLE_MS: интерфейс доиграет переходы и успокоится."""
@@ -118,6 +110,18 @@ class ExtensionView(QWidget):
             self.ticks.start()
 
     always = False                  # окно просит такты без остановки (animate): оно что-то играет
+
+    def carry_entities(self, ids):
+        """Окно на C# («Иерархия») просит унести объекты в другое окно редактора: обычное перетаскивание Qt с их id.
+        Когда его отпустят, окну говорим «кнопку отпустили» — само оно этого уже не увидит."""
+        self.carried = list(ids)
+        if QApplication.platformName() != "offscreen":      # без экрана (тесты) нести некуда: только запомнить
+            drag = QDrag(self)
+            data = QMimeData()
+            data.setData(ENTITY, ",".join(ids).encode())
+            drag.setMimeData(data)
+            drag.exec(Qt.DropAction.CopyAction | Qt.DropAction.MoveAction, Qt.DropAction.CopyAction)
+        self.said.emit({"type": "mouse", "x": -1, "y": -1, "held": False})
 
     def animate(self, on):
         """Окно само что-то играет (Timeline на «играть»): слать ему такты без остановки; False — снова только после действий."""
@@ -143,7 +147,7 @@ class ExtensionView(QWidget):
             self._mouse(event, True)
         elif event.button() == Qt.MouseButton.RightButton:      # правая кнопка — элементу под мышью (ContextClickEvent): его меню
             at = event.position()
-            self.said.emit({"type": "context", "x": at.x(), "y": at.y(), **self._keys(event)})
+            self.said.emit({"type": "context", "x": at.x(), "y": at.y(), **held_keys(event)})
             self._settle()
 
     def mouseReleaseEvent(self, event):
@@ -159,7 +163,7 @@ class ExtensionView(QWidget):
     def wheelEvent(self, event):
         """Колесо — расширению (прокрутка его списков)."""
         at = event.position()
-        self.said.emit({"type": "wheel", "x": at.x(), "y": at.y(), "notches": event.angleDelta().y() / 120, **self._keys(event)})
+        self.said.emit({"type": "wheel", "x": at.x(), "y": at.y(), "notches": event.angleDelta().y() / 120, **held_keys(event)})
         self._settle()
 
     def dragEnterEvent(self, event):
@@ -181,28 +185,14 @@ class ExtensionView(QWidget):
 
     def event(self, event):
         """Окно со своей отменой (Timeline): Ctrl+Z, Ctrl+Shift+Z, Ctrl+D и пробел — ему, а не меню редактора."""
-        if self.own_keys and event.type() == event.Type.ShortcutOverride and self._own_key(event) is not None:
+        if event.type() == event.Type.ShortcutOverride and self.keys.takes(event):
             event.accept()
             return True
         return super().event(event)
 
-    own_keys = False                # окно само слушает Ctrl+Z, Ctrl+D и пробел (ставит тот, кто создал окно)
-
-    @staticmethod
-    def _own_key(event):
-        """Клавиша, которую окно со своей отменой берёт себе: её имя для окна или None."""
-        ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
-        if event.key() == Qt.Key.Key_Space:
-            return "Space"
-        return {Qt.Key.Key_Z: "z", Qt.Key.Key_D: "d"}.get(event.key()) if ctrl else None
-
     def keyPressEvent(self, event):
-        """Клавиши: особые (стрелки, Enter…) — по имени, буквы — текстом."""
-        if self.own_keys and (own := self._own_key(event)) is not None:
-            self.said.emit({"type": "key", "key": own, **self._keys(event)})
-        elif event.key() in KEYS:
-            self.said.emit({"type": "key", "key": KEYS[event.key()], **self._keys(event)})
-        elif event.text() and event.text().isprintable():
-            self.said.emit({"type": "text", "text": event.text(), **self._keys(event)})
+        """Клавиши — окну: что именно сказать, решает WindowKeys."""
+        if (message := self.keys.message(event)) is not None:
+            self.said.emit(message)
         else:
             super().keyPressEvent(event)

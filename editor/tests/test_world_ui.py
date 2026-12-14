@@ -7,6 +7,7 @@ from pg_editor.core.mime import ENTITY
 from pg_editor.kit import tr
 from test_prefabs import project  # noqa: F401
 from test_tools import place
+from helpers import entity_mime
 
 
 def shown(win):
@@ -70,9 +71,9 @@ def test_drag_object_to_project_makes_prefab(project):          # noqa: F811
     win = project
     cube = place(win, "cube", 0, .5, 0)
     win.doc.select("scene", [cube])
-    mime = win.hierarchy.tree.mimeData([win.hierarchy.items[cube]])
+    mime = entity_mime([cube])
     assert mime.hasFormat(ENTITY)
-    drop = QDropEvent(QPointF(5, 5), win.hierarchy.tree.supportedDropActions(), mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    drop = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction | Qt.DropAction.MoveAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
     assert win.files.drops.eventFilter(win.files.tiles.viewport(), drop)
     assert drop.dropAction() != Qt.DropAction.MoveAction         # иначе дерево удалило бы объект
     QApplication.processEvents()

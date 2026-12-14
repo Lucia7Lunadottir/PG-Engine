@@ -32,12 +32,12 @@ def test_bone_is_chosen_turned_and_keyed(live, tmp_path, pole):      # noqa: F81
     _model(win, tmp_path, pole)
     skeleton, vp = win.bones.skeleton, win.viewport
     bone = skeleton.joints()[0]["name"]
-    assert bone in win.hierarchy.bones.items                     # ветка «Скелет» под моделью
+    assert bone in [b["name"] for b in win.hierarchy.bones["names"]]       # ветка «Скелет» под моделью
     vp.use("select")
     at = vp.context.projector().point(QVector3D(*skeleton.find(bone)["at"]))
     QTest.mouseClick(vp, Qt.MouseButton.LeftButton, pos=at.toPoint())
     assert skeleton.bone == bone and win.animation.target == ("Turn", bone)
-    assert [i.data(0, Qt.ItemDataRole.UserRole + 2) for i in win.hierarchy.tree.selectedItems() if i.data(0, Qt.ItemDataRole.UserRole + 2)] == [bone]
+    assert win.hierarchy.bones["chosen"] == bone                  # и в «Иерархии» выбрана она
     vp.use("rotate")
     tool = vp.tool
     ring = next(h for h in tool.all_handles() if h.name == "z")

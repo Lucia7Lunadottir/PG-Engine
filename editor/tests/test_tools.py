@@ -187,10 +187,10 @@ def test_tool_shortcuts_do_not_steal_typing(win):
     win.viewport.setFocus()
     QTest.keyClick(win.viewport, Qt.Key.Key_E)
     assert win.viewport.tool.name == "rotate"
-    win.hierarchy.search.setFocus()
-    QTest.keyClicks(win.hierarchy.search, "wr")
-    assert win.hierarchy.search.text() == "wr" and win.viewport.tool.name == "rotate"
-    win.hierarchy.search.clear()
+    win.files.search.setFocus()                                   # печатают в поле поиска — инструмент не переключается
+    QTest.keyClicks(win.files.search, "wr")
+    assert win.files.search.text() == "wr" and win.viewport.tool.name == "rotate"
+    win.files.search.clear()
 
 
 def test_measure_freezes_after_release(win):
@@ -285,11 +285,5 @@ def test_copy_paste_cut(win):
     assert len(win.doc.data["scene"]) == n
 
 
-def test_search_shows_parents(win):
-    folder = so.create_folder(win.doc, "Лес")
-    tree = place(win, "tree", 0, 0, 0, parent=folder)
-    win.hierarchy.search.setText("TREE")
-    hidden = {i: item.isHidden() for i, item in win.hierarchy.items.items()}
-    assert not hidden[tree] and not hidden[folder] and hidden[pony(win)]
-    win.hierarchy.search.clear()
-    assert not any(item.isHidden() for item in win.hierarchy.items.values())
+# Поиск в «Иерархии» оставляет подходящие объекты и их родителей — это дерево окна на C#:
+# engine/tests/PG.Editor.Tests/HierarchyTreeTests.cs (SearchKeepsMatchesAndTheirParents).

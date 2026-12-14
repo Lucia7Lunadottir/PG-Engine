@@ -3,7 +3,7 @@ import pytest
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtTest import QTest
 
-from helpers import LEFT, drag
+from helpers import LEFT, drag, rows
 from pg_editor.core import scene_ops as so
 from test_snap import ctrl_drag
 from test_tools import at, grab, place, screen, transform
@@ -48,15 +48,13 @@ def test_selecting_in_scene_reveals_in_tree(win):
     folder = so.create_folder(win.doc, "F", [cube])
     for n in range(60):
         place(win, "cube", 20 + n, 0, 0)
-    win.hierarchy.items[folder].setExpanded(False)
     win.doc.select("scene", [])
     win.scene_page.use("select")
     win.viewport.camera.target = at(win, cube)
     QTest.mouseClick(win.viewport, LEFT, pos=screen(win, at(win, cube)).toPoint())
     assert win.doc.selection["scene"] == [cube]
-    item = win.hierarchy.items[cube]
-    assert item.parent().isExpanded() and item.isSelected()
-    assert win.hierarchy.tree.viewport().rect().intersects(win.hierarchy.tree.visualItemRect(item))
+    assert win.hierarchy.state()["selection"] == [cube] and rows(win)[cube]["parent"] == folder
+    # раскрыть папку и прокрутить к объекту — дело окна на C#: HierarchyTreeTests.RowsAreShownByParentsAndFoldersFold
 
 
 def test_box_selects_while_dragging(win):
