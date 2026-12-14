@@ -19,9 +19,24 @@ public sealed class TimelineWindow : EditorWindow
     private readonly TimelineStrip strip = new();
     private readonly Label title = new();
     private readonly FloatField clock = new();
+    private readonly ClipForm form;
+    private readonly Button play = new();
+    private readonly System.Diagnostics.Stopwatch since = new();
     private TimelineDocument doc = new();
     private string path = "";
     private PopupMenu? menu;
+    private bool playing;
+
+    public TimelineWindow()
+    {
+        form = new ClipForm(() => doc, Saved);
+    }
+
+    /// <summary>«Свойства» выбранного клипа или дорожки — справа от ленты.</summary>
+    public ClipForm Form => form;
+
+    /// <summary>Идёт ли проигрывание (кнопка «играть», пробел).</summary>
+    public bool Playing => playing;
 
     /// <summary>Открытый файл (пусто — ничего не открыто).</summary>
     public string Path => path;
@@ -41,10 +56,20 @@ public sealed class TimelineWindow : EditorWindow
         var root = rootVisualElement;
         root.AddToClassList("tl-window");
         root.Add(Bar());
-        root.Add(strip);
+        var body = new VisualElement();             // лента и «Свойства» рядом, оба — на всю высоту окна
+        body.style.flexDirection = FlexDirection.Row;
+        body.style.alignItems = Align.Stretch;
+        body.AddToClassList("tl-body");
+        body.Add(strip);
+        body.Add(form);
+        root.Add(body);
         strip.NameOf = id => id.Length > 0 ? new SceneObject(id).Name : "";
         strip.Scrubbed += time => ShowTime(time);
-        strip.Picked += (track, item) => strip.Chosen = (track, item);
+        strip.Picked += (track, item) =>
+        {
+            strip.Chosen = (track, item);
+            form.Show(track, item);
+        };
         strip.AddWanted += AddItem;
         strip.RemoveWanted += Remove;
         strip.DragStarted += () => doc.Remember();          // всё перетаскивание — один шаг отмены
@@ -66,6 +91,7 @@ public sealed class TimelineWindow : EditorWindow
         "timeline.add_clip", "timeline.add_clip_tip", "timeline.add_track", "timeline.add_clip_here", "timeline.duplicate", "timeline.split",
         "timeline.clear_blend", "timeline.delete_clip", "timeline.add_override", "timeline.mute", "timeline.unmute", "timeline.lock",
         "timeline.unlock", "timeline.duplicate_track", "timeline.track_up", "timeline.track_down", "timeline.delete_track", "timeline.none",
+        "timeline.hint", "timeline.play", "timeline.stop",
         .. TimelineDocument.Kinds.Select(kind => $"timeline.track_{kind.ToLowerInvariant()}"),
     ];
 
@@ -82,7 +108,13 @@ public sealed class TimelineWindow : EditorWindow
             text = EditorWords.Of("timeline.add_clip"),
             tooltip = EditorWords.Of("timeline.add_clip_tip"),
         };
+        play.clicked += TogglePlay;
+        play.text = "▶";
+        play.tooltip = EditorWords.Of("timeline.play");
+        var stop = new Button(Stop) { text = "■", tooltip = EditorWords.Of("timeline.stop") };
         bar.Add(title);
+        bar.Add(play);
+        bar.Add(stop);
         bar.Add(clock);
         bar.Add(clip);
         return bar;
@@ -114,7 +146,39 @@ public sealed class TimelineWindow : EditorWindow
         title.text = file.Length > 0 ? System.IO.Path.GetFileNameWithoutExtension(file) : EditorWords.Of("timeline.none");
         strip.Chosen = (-1, -1);
         strip.Show(doc);
+        form.Show(-1, -1);
+        Stop();
+    }
+
+    // --- проигрывание --------------------------------------------------------------------------------
+
+    /// <summary>Играть или пауза (кнопка ▶, пробел). Сцена и окно Game показывают то же, что будет в игре.</summary>
+    public void TogglePlay()
+    {
+        if (path.Length == 0) return;
+        playing = !playing;
+        play.text = playing ? "❚❚" : "▶";
+        since.Restart();
+        KeepUpdating(playing);
+        Preview();
+    }
+
+    /// <summary>Стоп: бегунок в начало.</summary>
+    public void Stop()
+    {
+        if (playing) KeepUpdating(false);
+        playing = false;
+        play.text = "▶";
         ShowTime(0);
+    }
+
+    /// <summary>Такт окна: пока играет, бегунок идёт по настоящим секундам; дошёл до конца — снова с начала.</summary>
+    public override void Update()
+    {
+        if (!playing) return;
+        double time = strip.Time + since.Elapsed.TotalSeconds;
+        since.Restart();
+        ShowTime(time > doc.Length ? 0 : time);
     }
 
     /// <summary>Правка сделана: записать файл, перерисовать ленту, показать момент в сцене.</summary>
@@ -122,6 +186,7 @@ public sealed class TimelineWindow : EditorWindow
     {
         if (path.Length > 0) doc.Write(path);
         strip.Show(doc);
+        form.Show(strip.Chosen.Track, strip.Chosen.Item);
         Preview();
     }
 
@@ -138,7 +203,7 @@ public sealed class TimelineWindow : EditorWindow
         if (path.Length == 0) return;
         try
         {
-            ExtensionHost.Current.Bridge.Call("timeline_preview", new() { ["timeline"] = doc.Data.ToJsonString(), ["time"] = strip.Time });
+            ExtensionHost.Current.Bridge.Call("timeline_preview", new() { ["timeline"] = doc.Data.ToJsonString(), ["time"] = strip.Time, ["playing"] = playing });
         }
         catch (EditorException)
         {
@@ -238,16 +303,18 @@ public sealed class TimelineWindow : EditorWindow
         built.Show(rootVisualElement, at);
     }
 
-    /// <summary>S — разрезать по бегунку, D — дублировать, Z — отмена (с Shift — вернуть). Delete слушает сама лента.</summary>
+    /// <summary>
+    /// S — разрезать по бегунку, Ctrl+D — дублировать, Ctrl+Z — отмена, Ctrl+Shift+Z — вернуть, пробел — играть.
+    /// Delete слушает сама лента.
+    /// </summary>
     private void Keys(KeyDownEvent e)
     {
         var (track, item) = strip.Chosen;
-        switch (e.key.ToLower(CultureInfo.InvariantCulture))
-        {
-            case "s" or "ы": Split(track, item); break;
-            case "d" or "в": Duplicate(track, item); break;
-            case "z" or "я" when e.shiftKey: Redo(); break;
-            case "z" or "я": Undo(); break;
-        }
+        string key = e.key.ToLower(CultureInfo.InvariantCulture);
+        if (key == "space") TogglePlay();
+        else if (key is "s" or "ы" && !e.ctrlKey) Split(track, item);
+        else if (key == "d" && e.ctrlKey) Duplicate(track, item);
+        else if (key == "z" && e.ctrlKey && e.shiftKey) Redo();
+        else if (key == "z" && e.ctrlKey) Undo();
     }
 }

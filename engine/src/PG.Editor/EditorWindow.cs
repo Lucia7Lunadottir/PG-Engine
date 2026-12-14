@@ -23,6 +23,15 @@ public abstract class EditorWindow
     /// <summary>В сцене что-то изменилось.</summary>
     public virtual void OnHierarchyChange() { }
 
+    /// <summary>
+    /// Такт окна: около тридцати раз в секунду, пока окно само что-то играет (см. <see cref="KeepUpdating"/>),
+    /// и ещё недолго после каждого действия мыши и клавиш.
+    /// </summary>
+    public virtual void Update() { }
+
+    /// <summary>Просить такты без остановки (true) — окно что-то играет, как Timeline; false — снова только после действий.</summary>
+    protected void KeepUpdating(bool on) => ExtensionHost.Current.Bridge.Send(new { type = "animate", view = ViewName, on });
+
     /// <summary>Окно закрыли.</summary>
     public virtual void OnDestroy() { }
 

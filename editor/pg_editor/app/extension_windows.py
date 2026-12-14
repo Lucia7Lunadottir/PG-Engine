@@ -83,6 +83,7 @@ class ExtensionWindows(QObject):
                 dock = QDockWidget(str(tr(title)), self.window)
                 dock.setObjectName(view)
                 dock.setWidget(self._new_widget_view(view) if as_widgets and self.widgets else self._new_view(view))
+                self.views[view].own_keys = name == "timeline"          # у Timeline своя отмена: Ctrl+Z — ему
                 self.window.addDockWidget(self.window.dockWidgetArea(old), dock)
                 self.window.tabifyDockWidget(old, dock)
                 if name == "inspector":

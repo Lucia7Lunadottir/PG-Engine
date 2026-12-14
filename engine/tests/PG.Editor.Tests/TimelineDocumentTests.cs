@@ -147,4 +147,36 @@ public sealed class TimelineDocumentTests
             File.Delete(path);
         }
     }
+
+    [Fact]
+    public void ClipFieldsFollowTheTrackKind()
+    {
+        var animation = ClipFields.Of("Animation").Select(f => f.Name).ToList();
+        Assert.Equal(["start", "length", "clip", "offset", "speed", "loop", "blendIn", "blendInCurve", "blendOut", "blendOutCurve"], animation);
+        Assert.Contains("OutCubic", ClipFields.Of("Animation").First(f => f.Name == "blendInCurve").Options);
+        Assert.Equal(["time", "value", "ease"], ClipFields.Of("Property").Select(f => f.Name));
+        Assert.Equal(["start", "length", "timeline", "offset"], ClipFields.Of("Timeline").Select(f => f.Name));
+        Assert.DoesNotContain("target", ClipFields.OfTrack("Signal").Select(f => f.Name));         // у сигналов объект — у каждого свой
+        Assert.Contains("mask", ClipFields.OfTrack("Animation").Select(f => f.Name));
+    }
+
+    [Fact]
+    public void TweenKeepsWhereToInsideTo()
+    {
+        // у Tween «куда» лежит внутри to, а галочки move, turn, resize говорят, есть ли там место, поворот, размер
+        var fields = ClipFields.Of("Tween");
+        var clip = ClipDefaults.New("Tween", 1);
+        Assert.True(ClipFields.Get(clip, "move")!.GetValue<bool>());
+        Assert.False(ClipFields.Get(clip, "turn")!.GetValue<bool>());
+        ClipFields.Put(clip, "turn", true, fields);
+        Assert.Equal("[0,0,0]", clip["to"]!["rotation"]!.ToJsonString());
+        ClipFields.Put(clip, "position", new JsonArray(0.0, 5.0, 0.0), fields);
+        Assert.Equal(5, clip["to"]!["position"]![1]!.GetValue<double>());
+        ClipFields.Put(clip, "move", false, fields);
+        Assert.Null(clip["to"]!["position"]);
+        ClipFields.Put(clip, "toObject", "gate", fields);
+        Assert.Equal("gate", clip["toObject"]!.GetValue<string>());
+        ClipFields.Put(clip, "toObject", "", fields);
+        Assert.Null(clip["toObject"]);                                     // нет объекта — нет и поля
+    }
 }

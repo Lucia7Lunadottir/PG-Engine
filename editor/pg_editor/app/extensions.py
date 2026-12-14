@@ -153,6 +153,7 @@ class Extensions(QObject):
     # --- оттуда -----------------------------------------------------------------------------------
     def _heard(self, message):
         handler = {"hello": self._hello, "call": self._call, "draws": self.windows.update, "widgets": self.windows.update_widgets, "show": self.windows.show, "hide": lambda m: self.windows.close_dock(m["view"]),
+                   "animate": lambda m: m["view"] in self.windows.views and self.windows.views[m["view"]].animate(m.get("on")),
                    "done": lambda _m: self._done(), "error": lambda m: log.error(m["text"]), "log": lambda m: log.info(m["text"])}.get(message.get("type"))
         if handler:
             handler(message)

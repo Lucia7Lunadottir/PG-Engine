@@ -229,6 +229,9 @@ public sealed class ExtensionHost
             case "key":
                 view.Document.Key(m.GetProperty("key").GetString() ?? "");
                 break;
+            case "tick":                                // такт: окно, которое что-то играет, двигает своё время
+                (view.Owner as EditorWindow)?.Update();
+                break;
         }
     }
 

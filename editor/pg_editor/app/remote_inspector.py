@@ -76,9 +76,10 @@ class InspectorCommands:
         return {"path": str(path) if path else ""}
 
     @command
-    def timeline_preview(self, timeline, time):
-        """Show this moment of a timeline (its file as JSON text) in the Scene and Game views, like dragging the playhead."""
-        self.window.links.timelines.preview(json.loads(timeline), float(time))
+    def timeline_preview(self, timeline, time, playing=False):
+        """Show this moment of a timeline (its file as JSON text) in the Scene and Game views, like dragging the playhead.
+        playing — the timeline is being played, not scrubbed: sounds are heard."""
+        self.window.links.timelines.preview(json.loads(timeline), float(time), bool(playing))
 
     @command
     def inspector_lock(self, on, view=None):

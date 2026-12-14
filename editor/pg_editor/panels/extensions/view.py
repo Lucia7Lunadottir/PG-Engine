@@ -117,9 +117,17 @@ class ExtensionView(QWidget):
         if not self.ticks.isActive():
             self.ticks.start()
 
+    always = False                  # окно просит такты без остановки (animate): оно что-то играет
+
+    def animate(self, on):
+        """Окно само что-то играет (Timeline на «играть»): слать ему такты без остановки; False — снова только после действий."""
+        self.always = bool(on)
+        if on and not self.ticks.isActive():
+            self.ticks.start()
+
     def _tick(self):
         """Такт: пока не успокоилось — tick расширению, потом таймер стоп."""
-        if self.since.elapsed() > SETTLE_MS:
+        if self.since.elapsed() > SETTLE_MS and not self.always:
             self.ticks.stop()
         else:
             self.said.emit({"type": "tick"})
@@ -171,9 +179,28 @@ class ExtensionView(QWidget):
         self.said.emit({"type": "drop", "x": at.x(), "y": at.y(), "entities": entity_ids(mime) if mime.hasFormat(ENTITY) else [], "files": files})
         event.acceptProposedAction()
 
+    def event(self, event):
+        """Окно со своей отменой (Timeline): Ctrl+Z, Ctrl+Shift+Z, Ctrl+D и пробел — ему, а не меню редактора."""
+        if self.own_keys and event.type() == event.Type.ShortcutOverride and self._own_key(event) is not None:
+            event.accept()
+            return True
+        return super().event(event)
+
+    own_keys = False                # окно само слушает Ctrl+Z, Ctrl+D и пробел (ставит тот, кто создал окно)
+
+    @staticmethod
+    def _own_key(event):
+        """Клавиша, которую окно со своей отменой берёт себе: её имя для окна или None."""
+        ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+        if event.key() == Qt.Key.Key_Space:
+            return "Space"
+        return {Qt.Key.Key_Z: "z", Qt.Key.Key_D: "d"}.get(event.key()) if ctrl else None
+
     def keyPressEvent(self, event):
         """Клавиши: особые (стрелки, Enter…) — по имени, буквы — текстом."""
-        if event.key() in KEYS:
+        if self.own_keys and (own := self._own_key(event)) is not None:
+            self.said.emit({"type": "key", "key": own, **self._keys(event)})
+        elif event.key() in KEYS:
             self.said.emit({"type": "key", "key": KEYS[event.key()], **self._keys(event)})
         elif event.text() and event.text().isprintable():
             self.said.emit({"type": "text", "text": event.text(), **self._keys(event)})

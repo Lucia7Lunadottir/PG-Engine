@@ -77,11 +77,11 @@ class TimelineLink(QObject):
             self.window.doc, lambda: panel.model, *chosen, changed=lambda: (panel.save(), panel._show(), self.window.viewport.update()))
         self.window.viewport.update()
 
-    def preview(self, data, time):
+    def preview(self, data, time, playing=False):
         """Показать момент Timeline в сцене: просит окно Timeline на C# (команда timeline_preview)."""
-        self._preview(data, time)
+        self._preview(data, time, playing)
 
-    def _preview(self, data, time):
+    def _preview(self, data, time, playing=None):
         engine = self.window.engine
         if not engine:
             return
@@ -92,6 +92,7 @@ class TimelineLink(QObject):
             chosen = self.window.doc.selection.get("scene") or [""]
             # дорожки без своего объекта играют на объекте Director: том, чей Timeline открыт, иначе на выделенном
             director = self.director if self.director in self.window.doc.data["scene"] else chosen[0]
-            engine.send(type="timeline", timeline=data, time=time, director=director, playing=self.panel.playing)
+            now_playing = self.panel.playing if playing is None else playing
+            engine.send(type="timeline", timeline=data, time=time, director=director, playing=now_playing)
         self.window.viewport.refresh()
         self.window.game_view.wake()            # тот же мир: окно Game тоже показывает этот момент

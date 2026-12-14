@@ -241,3 +241,23 @@ def test_csharp_timeline_window_shows_the_same_file(game, tmp_path):     # noqa:
             return []
     wait(lambda: len(clips()) == 2, 20000)
     assert sorted(c["start"] for c in clips()) == [0, 3]
+    # Ctrl+Z — окну Timeline (у него своя отмена), а не меню редактора
+    view.said.emit({"type": "mouse", "x": NAMES + 200, "y": y, "held": False})
+    view.said.emit({"type": "key", "key": "z", "ctrl": True})
+    wait(lambda: len(clips()) == 1, 20000)
+    assert view.own_keys
+    # щелчок по клипу Run (дорожка «Тело») — справа его «Свойства»; правка поля пишется в файл
+    run_at = (NAMES + 4.2 * 80, bar - 2 + RULER + ROW / 2)
+    view.said.emit({"type": "mouse", "x": run_at[0], "y": run_at[1], "held": True})
+    view.said.emit({"type": "mouse", "x": run_at[0], "y": run_at[1], "held": False})
+    wait(lambda: "Speed" in texts() and "Loop" in texts() and "Blend In Curve" in texts(), 20000)
+    pause(300)
+    if os.environ.get("PG_SHOT"):
+        dock.grab().save(os.environ["PG_SHOT"].replace(".png", "_form.png"))
+    # пробел — играть: бегунок пошёл (секунда на полоске растёт), ещё пробел — пауза
+    clock = lambda: next((float(t.replace(",", ".")) for t in texts() if t.replace(",", ".").replace(".", "").isdigit() and "." in t.replace(",", ".")), 0.0)   # noqa: E731
+    view.said.emit({"type": "key", "key": "Space"})
+    wait(lambda: view.always, 20000)
+    wait(lambda: clock() > 0.2, 20000)
+    view.said.emit({"type": "key", "key": "Space"})
+    wait(lambda: not view.always, 20000)

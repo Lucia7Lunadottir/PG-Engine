@@ -92,7 +92,7 @@ public static partial class Schema
     /// <summary>WalkSpeed -> Walk Speed; anchor_x -> Anchor X (как schema.label в редакторе).</summary>
     public static string Label(string name) => name == name.ToLowerInvariant()
         ? string.Join(' ', name.Split('_').Select(w => w.Length > 0 ? char.ToUpperInvariant(w[0]) + w[1..] : w))
-        : Words().Replace(name, " ");
+        : Words().Replace(char.ToUpperInvariant(name[0]) + name[1..], " ");      // blendIn → Blend In
 
     [GeneratedRegex("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")]
     private static partial Regex Words();

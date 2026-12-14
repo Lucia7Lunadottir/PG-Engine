@@ -98,6 +98,8 @@ public static class EditorStyle
         .pg-menu-line { height: 1px; background: var(--line); margin: 4px 2px }
         .tl-window { display: flex; flex-direction: column; height: 100%; position: relative }
         .tl-bar { gap: 8px; padding: 4px 8px }
+        .tl-body { flex-grow: 1; min-height: 0 }
+        .tl-form { width: 300px; flex-shrink: 0; padding: 6px 8px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px }
         .tl-title { font-weight: bold; min-width: 120px }
         .tl-clock { max-width: 90px }
         /* лента окна Timeline (PG.Editor/Timeline/StripPainter.cs): всё стоит точно по месту, мышь ловит сама лента */
