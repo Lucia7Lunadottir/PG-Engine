@@ -3,7 +3,8 @@
 import json
 from pathlib import Path
 
-from pg_editor.core import logic_files, presets, schema
+from pg_editor.core import presets, schema
+from pg_editor.core.logic import files as logic_files
 from test_engine import built, wait
 from test_play import errors, game, pause, play                  # noqa: F401
 from test_prefabs import project  # noqa: F401
@@ -144,7 +145,8 @@ def test_array_field_and_loop_in_game(game, tmp_path):        # noqa: F811
 @built
 def test_interface_message_and_ui_text_in_game(game, tmp_path):        # noqa: F811
     """Интерфейс в игре: зона шлёт Interact тому, кто вошёл; ответит только реализующий. Текст холста меняется из логики."""
-    from pg_editor.core import logic_interfaces, presets
+    from pg_editor.core import presets
+    from pg_editor.core.logic import interfaces as logic_interfaces
     win = game
     page = win.links.logic.page
     pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
@@ -410,7 +412,7 @@ def test_build_error_points_to_the_node(game, tmp_path):        # noqa: F811
     assert "Nope" in items[bad].problem and not items[log_node].problem
     errors_now = [x for _l, x in win.lines if "Broken.cs:" in x]
     assert errors_now, win.lines[-10:]
-    from pg_editor.core import logic_errors
+    from pg_editor.core.logic import errors as logic_errors
     file, line, _text = logic_errors.parse(errors_now[0])
     win.tabs.setCurrentIndex(0)
     win.doc.select("logic", [])
@@ -429,7 +431,7 @@ def test_build_error_points_to_the_node(game, tmp_path):        # noqa: F811
 def test_names_are_chosen_from_lists_and_follow_renames(project, tmp_path):        # noqa: F811
     """Её 11.12 («Логика» до production, пункт 2): переменные, методы, компоненты — из списка; переименовала — ссылки следом,
     опечатка видна красной рамкой сразу, а не ошибкой C#."""
-    from pg_editor.core import logic_choices
+    from pg_editor.core.logic import choices as logic_choices
     from pg_editor.widgets.choice_field import ChoiceEditor
     win, page = project, project.links.logic.page
     graph = {"v": node("Variable", Name="Speed"), "a": node("Variable", Name="Doors", Type="Object[]"), "m": node("Method", Name="Open"),
@@ -466,7 +468,7 @@ def test_component_field_searches(project, tmp_path):        # noqa: F811
     """Её 12.12: «HasComponent не имеет поиска, чисто Dropdown». Интерфейс проверяет DoesImplementInterface, а не HasComponent."""
     from PyQt6.QtCore import Qt
     from PyQt6.QtTest import QTest
-    from pg_editor.core import logic_interfaces
+    from pg_editor.core.logic import interfaces as logic_interfaces
     from pg_editor.widgets.choice_field import ChoiceEditor
     win, page = project, project.links.logic.page
     logic_interfaces.save(tmp_path / "Logic/IUse.pginterface", [{"Name": "Interact", "Takes": "none"}])
@@ -495,7 +497,8 @@ def test_rename_interface_and_its_methods(project, tmp_path, monkeypatch, caplog
     """Её 11.12: переименование интерфейса и его методов — ссылки следом: в открытом графе (Ctrl+Z) и в графе на диске;
     свой C#-скрипт с этим именем не трогаем, а называем в «Консоли»."""
     from PyQt6.QtWidgets import QApplication, QInputDialog
-    from pg_editor.core import logic_files, logic_interfaces
+    from pg_editor.core.logic import files as logic_files
+    from pg_editor.core.logic import interfaces as logic_interfaces
     win, page = project, project.links.logic.page
     logic_interfaces.save(tmp_path / "Logic/IUse.pginterface", [{"Name": "Interact", "Takes": "none"}, {"Name": "Hit", "Takes": "float"}])
     logic_interfaces.compile_all(tmp_path)
@@ -567,7 +570,7 @@ def test_frames_and_reroutes_in_the_graph(project, tmp_path):        # noqa: F81
 def test_collapse_selection_into_a_method(project, tmp_path, monkeypatch):        # noqa: F811
     """Её 11.12 (пункт 3): выделенное — в свой метод: Call на его месте, значение снаружи — параметр, одна отмена."""
     from PyQt6.QtWidgets import QInputDialog
-    from pg_editor.core.logic_code import LogicCompiler
+    from pg_editor.core.logic.code import LogicCompiler
     win, page = project, project.links.logic.page
     graph = {"s": node("OnStart"), "a": node("Log"), "b": node("Turn"), "c": node("Log", Text="after"),
              "me": node("Self"), "door": node("Variable", Name="Door", Type="Object"), "d": node("Distance"),
@@ -736,7 +739,7 @@ def test_call_method_of_other_objects_logic(game, tmp_path):        # noqa: F811
 def test_own_types_enum_struct_map(game, tmp_path):        # noqa: F811
     """Её 11.12 (пункт 6): своё перечисление, структура и словарь в одном графе — собирается и работает в игре;
     перечисление в «Свойствах» объекта — список. Типы делаются на панели «Свои типы» справа от графа."""
-    from pg_editor.core import logic_types
+    from pg_editor.core.logic import types as logic_types
     win = game
     page = win.links.logic.page
     root = win.workspace.project
@@ -845,7 +848,8 @@ def test_while_and_break_with_delay_and_long_loop(game, tmp_path):        # noqa
 def test_rename_own_type_and_enum_value_follows_everywhere(project, tmp_path, monkeypatch):     # noqa: F811
     """Переименовала тип на панели «Свои типы»: переменные, Make, параметры методов в открытом графе (Ctrl+Z), закрытый граф
     на диске и поле другой структуры — следом; значение перечисления — в EnumValue. Метод со своим типом собирается."""
-    from pg_editor.core import logic_files, logic_types
+    from pg_editor.core.logic import files as logic_files
+    from pg_editor.core.logic import types as logic_types
     win = project
     page = win.links.logic.page
     logic_types.save(tmp_path / "Logic/Mood.pgtype", {"kind": "enum", "values": ["Calm", "Angry"]})
@@ -874,7 +878,7 @@ def test_rename_own_type_and_enum_value_follows_everywhere(project, tmp_path, mo
     assert of["EnumValue"]["Value"] == "Furious"
     win.doc.undo.undo()                                               # отмена — значение назад
     assert next(v for v in win.doc.data["logic"].values() if v.get("type") == "EnumValue")["values"]["Value"] == "Angry"
-    from pg_editor.core.logic_code import LogicCompiler
+    from pg_editor.core.logic.code import LogicCompiler
     code = LogicCompiler({k: v for k, v in win.doc.data["logic"].items() if v.get("file") == "Open.pglogic"}, "Open").code()
     assert "public Feeling Cheer(ObjectLink self, Feeling arg_Was)" in code
 
@@ -1046,7 +1050,7 @@ def test_node_search_finds_by_english_words_and_category(win):
 
 def test_old_does_implement_node_opens_under_new_name(tmp_path):
     """Её 12.12: DoesImplement → DoesImplementInterface. Её старые графы открываются, провода целы."""
-    from pg_editor.core import logic_files
+    from pg_editor.core.logic import files as logic_files
     graph = {"d": node("DoesImplement", Interface="IUse"), "b": node("Branch"), "1": wire("d", "Result", "b", "If")}
     (tmp_path / "Old.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     nodes = logic_files.load(tmp_path / "Old.pglogic")
@@ -1056,7 +1060,7 @@ def test_old_does_implement_node_opens_under_new_name(tmp_path):
 def test_implements_node_shows_interface_and_its_methods(project, tmp_path):        # noqa: F811
     """Её 12.12: «как реализовать интерфейс, если Implements не имеет ни одного порта и названия»: на узле — имя интерфейса
     и его методы; нарисованный узлом Method — галочкой, ненарисованный — подсказкой."""
-    from pg_editor.core import logic_interfaces
+    from pg_editor.core.logic import interfaces as logic_interfaces
     from pg_editor.panels.graph.items import NodeItem
     win, page = project, project.links.logic.page
     logic_interfaces.save(tmp_path / "Logic/IDamageable.pginterface", [{"Name": "TakeDamage", "Takes": "float"}, {"Name": "Heal", "Takes": "float"}])
@@ -1157,12 +1161,12 @@ def test_project_nodes_from_csharp_in_game(game, tmp_path):        # noqa: F811
 
 def test_graph_with_a_removed_project_node_still_opens(tmp_path):
     """Метод [LogicNode] удалили — граф открывается, узел-пустышка держит провода, сборка говорит, чего нет."""
-    from pg_editor.core import logic_files
+    from pg_editor.core.logic import files as logic_files
     graph = {"s": node("OnStart"), "g": node("Bank.Gone"), "l": node("Log"), "1": wire("s", "Do", "g", "Do"), "2": wire("g", "Then", "l", "Do")}
     (tmp_path / "Old.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     nodes = logic_files.load(tmp_path / "Old.pglogic")
     assert nodes["g"]["type"] == "Bank.Gone" and {"1", "2"} <= set(nodes)
-    from pg_editor.core.logic_code import LogicCompiler
+    from pg_editor.core.logic.code import LogicCompiler
     c = LogicCompiler(nodes, "Old")
     c.code()
     assert any("Bank.Gone" in p and "LogicNode" in p for p in c.problems)
@@ -1205,7 +1209,7 @@ def test_file_nodes_in_game(game, tmp_path):        # noqa: F811
 @built
 def test_json_with_files_in_game(game, tmp_path):        # noqa: F811
     """Её 12.12: «а JsonUtility можем?» — структура → ToJson → файл → ReadFile → FromJson → поле обратно."""
-    from pg_editor.core import logic_types
+    from pg_editor.core.logic import types as logic_types
     win = game
     page = win.links.logic.page
     logic_types.save(tmp_path / "Logic/Stats.pgtype", {"kind": "struct", "fields": [{"Name": "Health", "Type": "float"}, {"Name": "Name", "Type": "Text"}]})
@@ -1237,7 +1241,7 @@ def test_json_with_files_in_game(game, tmp_path):        # noqa: F811
 
 def test_empty_choice_says_where_to_make_it(project, tmp_path):        # noqa: F811
     """Её 12.12: «Make — список ничего не показывает»: своих структур не было, а поле молчало."""
-    from pg_editor.core import logic_types
+    from pg_editor.core.logic import types as logic_types
     from pg_editor.widgets.choice_field import ChoiceEditor
     win, page = project, project.links.logic.page
     logic_types.all_in(tmp_path)
@@ -1277,7 +1281,7 @@ namespace Game.Data
 def test_struct_and_enum_from_scripts_in_logic(game, tmp_path):        # noqa: F811
     """Её 12.12: «а я что, другие штуки из кода не смогу использовать?» — public struct и enum из скриптов проекта
     стоят в списках типов «Логики» рядом со «Своими типами»: Make, Split, EnumValue, ToJson."""
-    from pg_editor.core import logic_types
+    from pg_editor.core.logic import types as logic_types
     win = game
     (tmp_path / "Scripts").mkdir(exist_ok=True)
     (tmp_path / "Scripts/Pony.cs").write_text(PONY)
@@ -1321,7 +1325,7 @@ public partial struct InterfaceTest : IComponent
 @built
 def test_deleted_graph_does_not_block_the_build(game, tmp_path):        # noqa: F811
     """Её 12.12: удалила граф InterfaceTest — его сломанный C# остался, и скрипты больше не собирались вовсе."""
-    from pg_editor.core import logic_code
+    from pg_editor.core.logic import code as logic_code
     win = game
     (tmp_path / "Scripts/Logic").mkdir(parents=True, exist_ok=True)
     (tmp_path / "Scripts/Logic/InterfaceTest.cs").write_text(ORPHAN)
@@ -1340,7 +1344,7 @@ def test_deleted_graph_does_not_block_the_build(game, tmp_path):        # noqa: 
 def test_deleting_a_graph_in_project_removes_its_code(project, tmp_path, monkeypatch):        # noqa: F811
     """Удалила граф в «Проекте»: вкладка его больше не держит и не пересобирает, собранный C# — в корзину следом."""
     from PyQt6.QtCore import QFile
-    from pg_editor.core import logic_files
+    from pg_editor.core.logic import files as logic_files
     win = project
     trashed = []
     monkeypatch.setattr(QFile, "moveToTrash", lambda path: (trashed.append(path), Path(path).unlink(), (True, ""))[2])
@@ -1402,7 +1406,7 @@ def test_dropdowns_take_the_chosen_item(project, tmp_path):        # noqa: F811
 def test_call_methods_of_a_project_component(game, tmp_path):        # noqa: F811
     """Её 13.12: в «Логике» нельзя выбрать тип объекта, чтобы вызвать его методы. Узлы CallComponent и CallComponentWith:
     компонент — из списка своих компонентов с открытыми методами, метод — из его методов (без значения или с одним)."""
-    from pg_editor.core import logic_choices
+    from pg_editor.core.logic import choices as logic_choices
     from test_play import build
     win = game
     (tmp_path / "Scripts").mkdir(exist_ok=True)

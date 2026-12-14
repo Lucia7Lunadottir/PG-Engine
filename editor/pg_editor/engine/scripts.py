@@ -7,7 +7,9 @@ from xml.sax.saxutils import escape
 
 from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, pyqtSignal
 
-from ..core import build_settings, layers, layout, logic_files, project_nodes, schema
+from ..core import build_settings, layers, layout, schema
+from ..core.logic import files as logic_files
+from ..core.logic import project_nodes
 from ..kit import tr
 from .process import HOST
 

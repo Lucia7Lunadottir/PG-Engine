@@ -2,13 +2,15 @@
 
 Сверху — типы проекта, «＋ Перечисление» и «＋ Структура». Выбрала строку — ниже её значения (перечисление) или поля
 с типами (структура), тем же списком, что в «Свойствах». Правка сразу пишет файл и его C#. Что такое тип и какие у него
-узлы — core/logic_types.py; переменную такого типа выбирают в её поле Type."""
+узлы — core/logic/types.py; переменную такого типа выбирают в её поле Type."""
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
-from ...core import interface_rename, logic_types as types, type_rename
+from ...core.logic import interface_rename
+from ...core.logic import types
+from ...core.logic import type_rename
 from ...core.schema import Field
 from ...kit import call, tr
 from ...panels.project.file_ops import free_path
@@ -135,7 +137,7 @@ class TypesPanel(QWidget):
         self.changed.emit()
 
     def rename(self):
-        """Переименовать тип: файл, его C#, поля других структур и все узлы, которые его называют (core/type_rename.py)."""
+        """Переименовать тип: файл, его C#, поля других структур и все узлы, которые его называют (core/logic/type_rename.py)."""
         path = self.chosen()
         root = self.project()
         if path is None or not root:

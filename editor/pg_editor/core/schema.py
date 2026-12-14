@@ -2,7 +2,7 @@
 
 Встроенные компоненты описаны на C# — struct с [AddComponentMenu] в движке (её решение 14.12); сборка движка
 пишет их поля в data/components.generated.json, этот файл руками не правят. Узлы «Логики» — тоже на C#
-(core/builtin_nodes.py). Остальное (узлы шейдеров и VFX, настройки проекта) пока в data/*.json.
+(core/logic/builtin_nodes.py). Остальное (узлы шейдеров и VFX, настройки проекта) пока в data/*.json.
 """
 from copy import deepcopy
 from dataclasses import dataclass
@@ -11,7 +11,8 @@ import re
 
 from pathlib import Path
 
-from . import asset_kinds, builtin_nodes
+from . import asset_kinds
+from .logic import builtin_nodes
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,7 +42,7 @@ class Field:
     locked: bool = False      # видно, но менять нельзя
     keep: bool = False        # …но заполненное показывать всегда: иначе его было бы не убрать
     item: tuple = ()          # у списка (kind list): поля одной строки
-    source: str = ""          # у выбора (kind choice): откуда список — core/logic_choices.py
+    source: str = ""          # у выбора (kind choice): откуда список — core/logic/choices.py
     lines: bool = False       # у текста (kind str): можно в несколько строк — надпись, сообщение, а не имя
     do: str = ""              # у кнопки (kind button): какую команду редактора выполнить (app/remote_*.py), id объекта — ей
     link: str = ""            # у файла на узле «Логики»: ссылка C#, в которую он завернётся (global::PG.TimelineLink)
@@ -80,7 +81,7 @@ def _fields(raw):
 
 
 def fields_of(raw):
-    """Поля из описания в JSON (для узлов, пришедших из кода проекта: core/project_nodes.py)."""
+    """Поля из описания в JSON (для узлов, пришедших из кода проекта: core/logic/project_nodes.py)."""
     return _fields(raw)
 
 
@@ -109,8 +110,8 @@ COMPONENT_NEEDS = _load("component_needs.json")          # что добавля
 # встроенные компоненты: struct с [AddComponentMenu] в engine/src (PG.Game/Components — те, что движок читает по именам)
 COMPONENTS = {name: _fields(raw) for name, raw in _load("components.generated.json").items()}
 COMPONENT_GROUPS = _load("component_groups.generated.json")      # группа в «Добавить компонент»: [AddComponentMenu("render")]
-# «Логика» (Blueprint): узлы-конструкции и ещё не перенесённые — logic_nodes.json (с шаблонами кода, core/logic_code.py);
-# перенесённые на C# — методы с [LogicNode] в движке, описание пишет сборка движка (core/builtin_nodes.py)
+# «Логика» (Blueprint): узлы-конструкции и ещё не перенесённые — logic_nodes.json (с шаблонами кода, core/logic/code.py);
+# перенесённые на C# — методы с [LogicNode] в движке, описание пишет сборка движка (core/logic/builtin_nodes.py)
 LOGIC_SPECS = {**_load("logic_nodes.json"), **builtin_nodes.load()}
 # настройки файлов, как Import Settings: вид ассета → поля (описаны на C#: struct с [ImportSettings], core/asset_kinds.py)
 IMPORTS = {kind: _fields(about["settings"]) for kind, about in asset_kinds.KINDS.items() if "settings" in about}
@@ -220,9 +221,9 @@ def set_project_components(raw):
     DATA.update(data)
     BEHAVIOURS.clear()
     BEHAVIOURS.update(states)
-    from . import project_nodes                     # методы [LogicNode] — узлы «Логики» этого проекта
+    from .logic import project_nodes                     # методы [LogicNode] — узлы «Логики» этого проекта
     project_nodes.use(raw)
-    from . import logic_types                       # public struct и enum проекта — в списках типов «Логики»
+    from .logic import types as logic_types                       # public struct и enum проекта — в списках типов «Логики»
     logic_types.use_code(raw)
 
 

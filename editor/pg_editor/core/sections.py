@@ -5,7 +5,8 @@
 from abc import ABC, abstractmethod
 from copy import deepcopy
 
-from . import logic_ports, migrations, schema
+from . import migrations, schema
+from .logic import ports as logic_ports
 
 
 class Section(ABC):
@@ -173,7 +174,7 @@ class GraphSection(ShiftedSection):
         """Узел «Логики», которого нет (метод [LogicNode] удалили или проект ещё не собран): пустышка, а не испорченный граф."""
         if self.section != "logic":
             return
-        from . import project_nodes
+        from .logic import project_nodes
         links = [v for v in items.values() if v["type"] == "link"]
         for i, v in items.items():
             if v["type"] != "link" and v["type"] not in self.types:

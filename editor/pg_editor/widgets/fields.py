@@ -279,5 +279,5 @@ EDITORS = {
     "ramp": RampEditor,             # кривая
     "gradient": GradientEditor,
     "list": ListEditor,             # список строк со своими полями
-    "choice": ChoiceEditor,         # выбор из списка, который считается на лету (core/logic_choices.py)
+    "choice": ChoiceEditor,         # выбор из списка, который считается на лету (core/logic/choices.py)
 }

@@ -2,14 +2,15 @@
 
 Сверху — интерфейсы проекта и «＋ Интерфейс». Выбрала строку — ниже его методы: имя и какое одно значение принимает
 (тот же список, что в «Свойствах»: ＋, стрелки, крестик). Галочка «Этот граф реализует» ставит в граф узел Implements
-(Ctrl+Z работает), снятая — убирает его. Что такое интерфейс и как его вызывать — core/logic_interfaces.py."""
+(Ctrl+Z работает), снятая — убирает его. Что такое интерфейс и как его вызывать — core/logic/interfaces.py."""
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QInputDialog, QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
-from ...core import interface_rename, logic_interfaces as faces
-from ...core.logic_code import name_of
+from ...core.logic import interface_rename
+from ...core.logic import interfaces as faces
+from ...core.logic.code import name_of
 from ...core.schema import Field
 from ...kit import call, tr
 from ...panels.project.file_ops import free_path
@@ -68,7 +69,7 @@ class InterfacesPanel(QWidget):
         self.list.blockSignals(True)
         self.list.clear()
         root = self.project()
-        faces.all_in(root)                              # обещанные методы узнают свои кружки (core/logic_ports.py)
+        faces.all_in(root)                              # обещанные методы узнают свои кружки (core/logic/ports.py)
         for path in sorted(Path(root).rglob(f"*{faces.SUFFIX}")) if root else ():
             row = QListWidgetItem(path.stem)
             row.setData(PATH, str(path))
@@ -125,7 +126,7 @@ class InterfacesPanel(QWidget):
         self.changed.emit()
 
     def rename(self):
-        """Переименовать интерфейс: файл, его C#, и все узлы, которые его называют (core/interface_rename.py)."""
+        """Переименовать интерфейс: файл, его C#, и все узлы, которые его называют (core/logic/interface_rename.py)."""
         path = self.chosen()
         root = self.project()
         if path is None or not root:

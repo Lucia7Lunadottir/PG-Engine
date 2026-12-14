@@ -6,8 +6,9 @@
 Свои C#-скрипты не трогаем: в них имя только называем (find_in_scripts) — там его меняет человек."""
 from pathlib import Path
 
-from . import logic_files, logic_interfaces as faces
-from .logic_code import name_of
+from . import files as logic_files
+from . import interfaces as faces
+from .code import name_of
 
 USES = ("Implements", "SendMessage", "DoesImplementInterface")
 

@@ -5,8 +5,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from pg_editor.core import builtin_nodes, schema
-from pg_editor.core.logic_code import LogicCompiler
+from pg_editor.core import schema
+from pg_editor.core.logic import builtin_nodes
+from pg_editor.core.logic.code import LogicCompiler
 from test_engine import built, wait
 from test_logic_code import node, wire
 from test_play import errors, game, pause, play  # noqa: F401

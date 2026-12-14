@@ -6,7 +6,7 @@ using Xunit.Abstractions;
 
 namespace PG.Game.Tests;
 
-// Что собирает «Логика» для OnUpdate → Turn (editor/pg_editor/core/logic_component.py) — слово в слово.
+// Что собирает «Логика» для OnUpdate → Turn (editor/pg_editor/core/logic/component.py) — слово в слово.
 public partial struct BenchLogicTurn : IComponent
 {
     private const string PgGraph = "Bench";

@@ -4,7 +4,8 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, QTimer
 
-from ..core import component_rename, logic_files
+from ..core import component_rename
+from ..core.logic import files as logic_files
 from ..kit import tr
 from ..panels.console.panel import log
 

@@ -1,6 +1,7 @@
 """Ассеты — ссылками, не текстом (её правило 14.12): TimelineLink, SceneLink, AudioClipLink, VideoLink, PrefabLink —
 один вид (IAssetLink). Поле скрипта — выбор файла, вызов из события — выбор файла, в «Логике» — тип переменной и вход узла."""
-from pg_editor.core import asset_kinds, logic_choices, schema
+from pg_editor.core import asset_kinds, schema
+from pg_editor.core.logic import choices as logic_choices
 from pg_editor.widgets.event_field import argument_field
 from test_engine import built, wait
 from test_play import errors, game  # noqa: F401

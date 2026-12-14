@@ -5,7 +5,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
-from pg_editor.core.logic_code import LogicCompiler, literal
+from pg_editor.core.logic.code import LogicCompiler, literal
 from pg_editor.widgets.text_box import TextBox
 from test_logic import node
 from test_prefabs import project  # noqa: F401

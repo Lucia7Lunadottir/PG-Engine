@@ -6,8 +6,10 @@
 в списке после сборки, а пока его имя набирают рукой."""
 from pathlib import Path
 
-from . import asset_kinds, logic_ports, logic_types, schema
-from .logic_interfaces import known as interfaces
+from .. import asset_kinds, schema
+from . import ports as logic_ports
+from . import types as logic_types
+from .interfaces import known as interfaces
 
 ARRAYS = ("float[]", "bool[]", "Text[]", "Vector3[]", "Object[]")
 
@@ -47,7 +49,7 @@ def _methods(component, kind):
 
 
 def _foreign():
-    from .logic_ports import foreign
+    from .ports import foreign
     return foreign
 
 

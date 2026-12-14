@@ -20,7 +20,13 @@ public static class ShaderCache
     public static string Platform => $"{(OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsAndroid() ? "android" : "linux")}-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}-{Graphics}";
 
     /// <summary>Общий запас: новый проект не собирает шейдеры движка заново.</summary>
-    private static string Shared => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "pg-engine", "Shaders", Platform);
+    private static string Shared => Path.Combine(UserData, "pg-engine", "Shaders", Platform);
+
+    /// <summary>
+    /// Папка данных пользователя (~/.local/share). Без HOME (бывает в тестах) она пустая, и кэш появлялся рядом, в текущей
+    /// папке (editor/pg-engine/Shaders, 14.12) — тогда во временную папку системы.
+    /// </summary>
+    private static string UserData => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) is { Length: > 0 } home ? home : Path.GetTempPath();
 
     /// <summary>Откуда взять готовые; у собранной игры — из её же папки.</summary>
     public static string? Stock { get; set; }

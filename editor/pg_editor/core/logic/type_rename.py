@@ -5,7 +5,7 @@
 файлах. Свои C#-скрипты не трогаем — find_in_scripts в interface_rename называет их, правит человек."""
 from pathlib import Path
 
-from . import logic_types as types
+from . import types
 
 TYPED = ("Variable", "EnumValue", "Make", "Split")
 

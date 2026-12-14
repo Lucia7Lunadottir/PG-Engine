@@ -1,12 +1,17 @@
 """Вкладка «Логика» (Blueprint, её 10.12: «редактор графов не готов»): тот же редактор графов, что у шейдеров и VFX,
-файлы .pglogic, а при сохранении каждый открытый граф собирается в компонент C# (core/logic_files.py, logic_code.py)."""
+файлы .pglogic, а при сохранении каждый открытый граф собирается в компонент C# (core/logic/files.py, code.py)."""
 from pathlib import Path
 
 from PyQt6.QtCore import QFile, QObject, QTimer
 from PyQt6.QtWidgets import QInputDialog
 
-from ..core import logic_collapse, logic_files, logic_interfaces, logic_rename, logic_types, schema
-from ..core.logic_code import LogicCompiler, name_of
+from ..core import schema
+from ..core.logic import collapse as logic_collapse
+from ..core.logic import files as logic_files
+from ..core.logic import interfaces as logic_interfaces
+from ..core.logic import rename as logic_rename
+from ..core.logic import types as logic_types
+from ..core.logic.code import LogicCompiler, name_of
 from ..kit import call, tr
 from ..panels.console.panel import log
 from ..engine import console_lines
@@ -100,7 +105,7 @@ class LogicLink(QObject):
         self.waiting.start()
 
     def collapse(self):
-        """Выделенное — в свой метод (core/logic_collapse.py): спросить имя, сделать одной правкой или сказать, почему нельзя."""
+        """Выделенное — в свой метод (core/logic/collapse.py): спросить имя, сделать одной правкой или сказать, почему нельзя."""
         doc = self.window.doc
         name, ok = QInputDialog.getText(self.page, str(tr("logic.collapse")), str(tr("logic.collapse_ask")), text="Method")
         if not ok or not name.strip():
@@ -112,7 +117,7 @@ class LogicLink(QObject):
         self.page.tell(str(tr("logic.collapsed")).format(name.strip()))
 
     def _renamed(self, section, _ids):
-        """Переменную или метод переименовали — узлы со старым именем следом (core/logic_rename.py)."""
+        """Переменную или метод переименовали — узлы со старым именем следом (core/logic/rename.py)."""
         if section != "logic":
             return
         items = self.window.doc.data["logic"]

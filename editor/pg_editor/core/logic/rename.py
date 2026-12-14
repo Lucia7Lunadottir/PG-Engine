@@ -1,7 +1,7 @@
 """Переименовала переменную или метод — узлы, которые ссылались на старое имя, переименовываются следом (её 11.12,
 «Логика» до production, пункт 2). Какие поля — ссылки, знает data/logic_nodes.json: "kind": "choice" с source
 variables… или methods. Только в том же файле графа: у другого графа свои переменные."""
-from . import schema
+from .. import schema
 
 NAMED = {"Variable": "variables", "Method": "methods"}       # чьё имя ищем → какие ссылки на него бывают
 

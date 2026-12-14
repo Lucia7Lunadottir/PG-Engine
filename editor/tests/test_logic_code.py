@@ -1,5 +1,5 @@
 """«Логика» (Blueprint, её 10.12): граф собирается в обычный компонент C#."""
-from pg_editor.core.logic_code import LogicCompiler, literal, name_of
+from pg_editor.core.logic.code import LogicCompiler, literal, name_of
 
 
 def node(kind, **values):
@@ -114,7 +114,7 @@ def test_loops_and_arrays():
 
 def test_interface_methods_and_send():
     """Её 10.12: интерфейсы «как C#»: логика обещает IInteractable, вызывающий шлёт Interact любому объекту."""
-    from pg_editor.core import logic_interfaces
+    from pg_editor.core.logic import interfaces as logic_interfaces
     faces = {"IInteractable": [{"Name": "Interact", "Takes": "none"}, {"Name": "Hit", "Takes": "float"}]}
     door = {"i": node("Implements", Interface="IInteractable"), "m": node("Method", Name="Interact", Takes="bool"), "l": node("Log"),
             "1": wire("m", "Do", "l", "Do")}
@@ -172,7 +172,8 @@ def test_comment_is_invisible_and_reroute_passes_through():
 
 def test_variable_type_list_has_maps_and_own_types(tmp_path):
     """Поле Type переменной: обычные типы, словари «Text→…» и свои типы проекта; enum — кодом C#, словарь — new()."""
-    from pg_editor.core import logic_choices, logic_types
+    from pg_editor.core.logic import choices as logic_choices
+    from pg_editor.core.logic import types as logic_types
 
     class Doc:
         data = {"logic": {"v": {"type": "Variable", "file": "A.pglogic", "values": {"Name": "Mode", "Type": "State"}}}}
@@ -183,7 +184,7 @@ def test_variable_type_list_has_maps_and_own_types(tmp_path):
     assert {"float", "Object[]", "Text→float", "State"} <= set(listed)
     assert logic_types.known["State"]["values"] == ["Idle", "Runrun"]           # имена — чистые, без повторов
     assert "public enum State" in (tmp_path / "Scripts/Logic/State.cs").read_text()
-    from pg_editor.core.logic_code import LogicCompiler
+    from pg_editor.core.logic.code import LogicCompiler
     code = LogicCompiler({"m": node("Variable", Name="Scores", Type="Text→Object"), "e": node("Variable", Name="Mode", Type="State")}, "T").code()
     assert "public System.Collections.Generic.Dictionary<string, ObjectLink> Scores = new();" in code
     assert "public State Mode;" in code
@@ -191,7 +192,7 @@ def test_variable_type_list_has_maps_and_own_types(tmp_path):
 
 def test_one_field_per_variable_value_from_changed_node():
     """Переменная в двух узлах — одно поле; значение — у узла, где его поменяли, в каком бы порядке ни шли узлы."""
-    from pg_editor.core.logic_code import LogicCompiler
+    from pg_editor.core.logic.code import LogicCompiler
     for first, second in (("a", "b"), ("b", "a")):
         nodes = {first: node("Variable", Name="Coins", Type="float", Float=0), second: node("Variable", Name="Coins", Type="float")}
         code = LogicCompiler(nodes, "T").code()
@@ -201,7 +202,7 @@ def test_one_field_per_variable_value_from_changed_node():
 def test_wires_to_not_yet_known_ports_survive_reading():
     """Провода к кружкам, которые станут известны позже (метод чужой логики у CallOn, поля структуры у Make и Split),
     при чтении графа не выбрасываются: иначе бой из test_logic_battle бил с силой 0 и печатал «осталось 0»."""
-    from pg_editor.core import logic_ports
+    from pg_editor.core.logic import ports as logic_ports
     from pg_editor.core.sections import SECTIONS
     logic_ports.foreign.pop("Nobody", None)
     items = {"p": node("Float"), "c": node("CallOn", Logic="Nobody", Method="Hit"), "m": node("Make", Type="Unknown"),
@@ -217,7 +218,7 @@ def test_wires_convert_types_like_blueprint():
     """Её 12.12: «конвертации нет вообще». Число, галочка, вектор, объект — в текст; галочка ↔ число; текст — в число.
     Правила соединения (schema) и перевод в C# (CONVERT) — одни и те же пары; Shader Graph это не задевает."""
     from pg_editor.core import schema
-    from pg_editor.core.logic_code import CONVERT, LogicCompiler
+    from pg_editor.core.logic.code import CONVERT, LogicCompiler
     assert schema.CONVERTIBLE <= set(CONVERT)
     assert schema.compatible("float", "string") and schema.compatible("bool", "float") and not schema.compatible("string", "vector3")
     assert not schema.compatible("vec3", "texture") and not schema.compatible("float", "texture")         # шейдеры — как были
@@ -236,7 +237,7 @@ def test_wires_convert_types_like_blueprint():
 
 def test_names_with_spaces_are_the_same_in_every_place():
     """Её 12.12: переменная «Target Distance» — поле TargetDistance, и читается, и пишется так же; текст в кавычках — как есть."""
-    from pg_editor.core.logic_code import LogicCompiler
+    from pg_editor.core.logic.code import LogicCompiler
     graph = {"v": node("Variable", Name="Target Distance", Type="float", Float=2), "c": node("Compare", Op="<"), "b": node("Branch"),
              "u": node("OnUpdate"), "set": node("SetVariable", Name="Target Distance", Value=3), "go": node("LoadScene", Scene="Level 2"),
              "1": wire("v", "Value", "c", "B"), "2": wire("c", "Result", "b", "If"), "3": wire("u", "Do", "b", "Do"), "4": wire("b", "True", "set", "Do"),
@@ -249,7 +250,8 @@ def test_names_with_spaces_are_the_same_in_every_place():
 def test_her_interface_try(tmp_path):
     """Её 12.12: «реализовать интерфейс и вызвать лог при проверке у другого объекта — не сработало». Две причины:
     два графа InterfaceLogic (в корне и в Logic/) писали один C#, пустой затирал полный; у Branch не было провода Do."""
-    from pg_editor.core import logic_files, logic_interfaces
+    from pg_editor.core.logic import files as logic_files
+    from pg_editor.core.logic import interfaces as logic_interfaces
     logic_interfaces.save(tmp_path / "Logic/IInteractable.pginterface", [{"Name": "Interact", "Takes": "none"}])
     full = {"i": node("Implements", Interface="IInteractable"), "m": node("Method", Name="Interact"), "l": node("Log", Text="Привет"),
             "1": wire("m", "Do", "l", "Do")}
@@ -286,7 +288,8 @@ def test_merge_code():
 
 def test_variable_of_a_component_type_is_an_object_with_it():
     """Её 14.12: «нужен тип объекта» — переменная типа Director: объект с компонентом Director, провод — как у Object."""
-    from pg_editor.core import logic_choices, logic_ports
+    from pg_editor.core.logic import choices as logic_choices
+    from pg_editor.core.logic import ports as logic_ports
     graph = {"s": node("OnStart"), "scene": node("Variable", Name="Cutscene", Type="Director"), "play": node("PlayTimeline"),
              "1": wire("s", "Do", "play", "Do"), "2": wire("scene", "Value", "play", "Target")}
     code = LogicCompiler(graph, "Story").code()

@@ -12,7 +12,7 @@ import re
 from .assets.asset_meta import LINKING
 from .assets.script_files import DECLARED
 from .document import write_file
-from .logic_names import name_of
+from .logic.names import name_of
 
 FILES = (*LINKING, ".pganim", ".pglogic")           # где бывают имена компонентов
 NAMED_BY = ("Component", "Logic")                   # поля узлов «Логики», где имя компонента — значение целиком

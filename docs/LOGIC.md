@@ -151,7 +151,7 @@ public partial struct Door : IComponent
 ошибка; **двойной щелчок** по ней открывает граф на этом узле (а не сгенерированный `.cs`). Перед каждой сборкой
 скриптов графы собираются в C# заново, следующая удачная сборка снимает красные рамки.
 
-Как устроено: сборщик ставит в конце строк метку `// @узел`, ошибка по строке находит ближайшую (`core/logic_errors.py`,
+Как устроено: сборщик ставит в конце строк метку `// @узел`, ошибка по строке находит ближайшую (`core/logic/errors.py`,
 `app/logic_problems.py`).
 
 ## Отладка: точка остановки
@@ -408,10 +408,10 @@ public static partial class ObjectsNodes
 |---|---|
 | узлы на C# | `engine/src/PG.Game/Logic/Nodes/` (описание для редактора — `engine/src/PG.EditorHost/Link/BuiltinNodes.cs`) |
 | ещё не перенесённые узлы | `editor/pg_editor/data/logic_nodes.json` |
-| граф → выражения | `editor/pg_editor/core/logic_code.py` |
-| из чего компонент: поля, Update, касания, методы | `editor/pg_editor/core/logic_component.py` |
-| интерфейсы: файл и C# | `editor/pg_editor/core/logic_interfaces.py`, панель — `panels/logic/interfaces.py` |
+| граф → выражения | `editor/pg_editor/core/logic/code.py` |
+| из чего компонент: поля, Update, касания, методы | `editor/pg_editor/core/logic/component.py` |
+| интерфейсы: файл и C# | `editor/pg_editor/core/logic/interfaces.py`, панель — `panels/logic/interfaces.py` |
 | в движке | `ObjectLink.Send`/`Implements`, `GameCode.AddInterface` (генератор) |
-| граф → C# | `editor/pg_editor/core/logic_code.py` |
-| файлы `.pglogic`, куда пишется C# | `editor/pg_editor/core/logic_files.py` |
+| граф → C# | `editor/pg_editor/core/logic/code.py` |
+| файлы `.pglogic`, куда пишется C# | `editor/pg_editor/core/logic/files.py` |
 | вкладка | `editor/pg_editor/app/logic.py`, `editor/pg_editor/panels/logic/` (тот же редактор графов, что у шейдеров) |

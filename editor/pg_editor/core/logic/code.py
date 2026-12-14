@@ -4,14 +4,15 @@
 Узлы описаны в data/logic_nodes.json. Белые провода (flow) — порядок действий, цветные — значения.
 В шаблоне узла: $Порт — значение входа (провод или число из поля узла), %Поле — текст поля как есть.
 У узла с несколькими выходами-значениями (касание: Other, Point) — свой текст на каждый выход: "outs".
-Здесь — значения и порядок действий; из чего состоит весь компонент — logic_component.py."""
+Здесь — значения и порядок действий; из чего состоит весь компонент — component.py."""
 import re
 
-from . import logic_ports, schema
-from .logic_calls import CALLS, Calls
-from .logic_checks import Checks, unwired
-from .logic_names import later_name, name_of, safe  # noqa: F401  (их берут отсюда и другие модули)
-from .logic_waits import WaitingLoops
+from .. import schema
+from . import ports as logic_ports
+from .calls import CALLS, Calls
+from .checks import Checks, unwired
+from .names import later_name, name_of, safe  # noqa: F401  (их берут отсюда и другие модули)
+from .waits import WaitingLoops
 
 FLOW = "flow"
 # циклы: заголовок; While с предохранителем — бесконечный цикл не повесит игру
@@ -105,7 +106,7 @@ class LogicGraph(Calls, WaitingLoops, Checks):
         return self.specs.get(self.kind(node), {})
 
     def ports(self, node):
-        """(входы, выходы) — у метода и вызова зависят от параметров (core/logic_ports.py)."""
+        """(входы, выходы) — у метода и вызова зависят от параметров (core/logic/ports.py)."""
         return logic_ports.ports("logic", self.nodes[node], self.nodes)
 
     # --- провода ----------------------------------------------------------------------------
@@ -135,7 +136,7 @@ class LogicGraph(Calls, WaitingLoops, Checks):
         if (missing := self._typeless(node)) is not None:
             return missing
         if self.kind(node) == "Make":                   # своя структура из полей (logic_types)
-            from .logic_types import clean, members
+            from .types import clean, members
             ints = {name for name, kind in members(self.nodes[node].get("values", {}).get("Type", "")) if kind == "int"}
             value = lambda p: f"(int)({self.input(node, p, (*seen, node))})" if p in ints else self.input(node, p, (*seen, node))     # noqa: E731
             parts = ", ".join(f"{p} = {value(p)}" for p in self.ports(node)[0] if self.into(node, p))
@@ -282,7 +283,7 @@ class LogicCompiler:
 
     def __init__(self, nodes, name, faces=None):
         """faces — интерфейсы проекта (logic_interfaces.all_in): имя → методы."""
-        from .logic_component import ComponentWriter
+        from .component import ComponentWriter
         self.graph = LogicGraph(nodes)
         self.name = name_of(name)
         self.graph.owner = self.name

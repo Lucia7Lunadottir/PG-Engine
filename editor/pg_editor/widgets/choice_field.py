@@ -1,6 +1,6 @@
-"""Поле-выбор с подсказками: список из графа, проекта или компонентов, но писать своё можно (core/logic_choices.py).
+"""Поле-выбор с подсказками: список из графа, проекта или компонентов, но писать своё можно (core/logic/choices.py).
 Значения, которого нет в списке, поле подчёркивает красным: опечатка видна сразу, а не ошибкой C# после сборки."""
-from ..core import logic_choices
+from ..core.logic import choices as logic_choices
 from ..kit import qt, tr
 from .fields import FieldEditor
 from .search_combo import SearchCombo

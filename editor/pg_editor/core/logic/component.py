@@ -3,11 +3,13 @@
 public, поэтому их можно выбрать в событии другого объекта — «＋ Что вызвать» (docs/EVENTS.md)."""
 import re
 
-from . import schema
-from .logic_code import later_name, literal, name_of
-from .logic_waits import loop_name
-from . import asset_kinds, logic_ports, logic_types
-from .logic_interfaces import head
+from .. import schema
+from .code import later_name, literal, name_of
+from .waits import loop_name
+from .. import asset_kinds
+from . import ports as logic_ports
+from . import types as logic_types
+from .interfaces import head
 
 # тип переменной → (тип C#, вид значения, где в узле значение); у объекта и события значения нет — их задают в «Свойствах»
 TYPES = {"float": ("float", "float", "Float"), "bool": ("bool", "bool", "Bool"), "Vector3": ("Vector3", "vec3", "Vector"),

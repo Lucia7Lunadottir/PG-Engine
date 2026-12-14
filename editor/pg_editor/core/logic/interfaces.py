@@ -9,7 +9,7 @@
 import json
 from pathlib import Path
 
-from .logic_code import name_of
+from .code import name_of
 
 SUFFIX = ".pginterface"
 FOLDER = "Logic"
@@ -42,7 +42,7 @@ def save(path, methods):
 
 
 # Последние прочитанные интерфейсы проекта: по ним узел Method, обещанный интерфейсу, знает свои кружки
-# (core/logic_ports.py). Обновляется при каждом all_in — открыли проект, поправили интерфейс, собрали логику.
+# (core/logic/ports.py). Обновляется при каждом all_in — открыли проект, поправили интерфейс, собрали логику.
 known = {}
 
 

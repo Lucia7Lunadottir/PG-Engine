@@ -54,7 +54,7 @@ def test_reroutes_and_comment_change_nothing(real, tmp_path):     # noqa: F811
             "note": node("Comment", Text="цвет"), "1": wire("c", "RGB", "r1", "In"), "2": wire("r1", "Out", "r2", "In"), "3": wire("r2", "Out", "s", "Color")}
     graph(tmp_path, bent)
     assert is_red(show(real, tmp_path, Material="G.pgmat"), CENTRE)
-    from pg_editor.core import logic_ports
+    from pg_editor.core.logic import ports as logic_ports
     assert logic_ports.ports("shader", bent["r2"], bent) == ({"In": "vec3"}, {"Out": "vec3"}) or \
         logic_ports.ports("shader", bent["r2"], bent)[1]["Out"] == schema.GRAPHS["shader"]["Color"].outputs["RGB"]
 

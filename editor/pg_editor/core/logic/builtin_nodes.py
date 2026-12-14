@@ -12,9 +12,9 @@
 import json
 from pathlib import Path
 
-from . import asset_kinds
+from .. import asset_kinds
 
-CATALOG = Path(__file__).resolve().parents[1] / "data" / "builtin_nodes.generated.json"
+CATALOG = Path(__file__).resolve().parents[2] / "data" / "builtin_nodes.generated.json"
 
 # тип «Логики» → тип кружка на узле
 PORT = {"float": "float", "int": "float", "bool": "bool", "Text": "string", "Vector3": "vector3",

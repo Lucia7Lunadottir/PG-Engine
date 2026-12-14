@@ -2,12 +2,13 @@
 
 Перед каждой сборкой скриптов все графы пересобираются в C#: номера узлов в метках «// @узел» совпадают с открытыми.
 Сборка сказала «Scripts/Logic/Door.cs:12 …» — узел краснеет, текст ошибки — в его подсказке. Двойной щелчок по такой
-ошибке в «Консоли» открывает граф на этом узле, а не сгенерированный .cs. Метки ставит сборщик, ищет — core/logic_errors.py."""
+ошибке в «Консоли» открывает граф на этом узле, а не сгенерированный .cs. Метки ставит сборщик, ищет — core/logic/errors.py."""
 from pathlib import Path
 
 from PyQt6.QtCore import QObject
 
-from ..core import layout, logic_errors
+from ..core import layout
+from ..core.logic import errors as logic_errors
 
 
 class LogicProblems(QObject):

@@ -4,7 +4,8 @@ from PyQt6.QtGui import QColor, QPainterPath, QPainterPathStroker, QPen
 from PyQt6.QtWidgets import QGraphicsItem, QGraphicsPathItem
 
 from ...core import schema
-from ...core import logic_interfaces, logic_ports
+from ...core.logic import interfaces as logic_interfaces
+from ...core.logic import ports as logic_ports
 from ...kit import qt, tr
 from .node_search import meaning
 

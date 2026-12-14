@@ -1,5 +1,5 @@
 """Проверки графа «Логики» при сборке: то, что раньше молча не работало или ломало C# всего проекта (её 12.12).
-Примесь к LogicGraph (logic_code.py) и проверка после сборки компонента."""
+Примесь к LogicGraph (code.py) и проверка после сборки компонента."""
 
 
 class Checks:
@@ -9,7 +9,7 @@ class Checks:
         field = self.spec(node).get("fields", {}).get("Type", {})
         if field.get("source") not in ("structs", "enums"):
             return None
-        from .logic_types import known
+        from .types import known
         chosen = self.nodes[node].get("values", {}).get("Type", "")
         if chosen in known:
             return None

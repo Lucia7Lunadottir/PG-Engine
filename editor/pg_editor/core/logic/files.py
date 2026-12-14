@@ -1,13 +1,15 @@
 """Графы «Логика» (Blueprint) на диске: *.pglogic. Рядом при сохранении пишется собранный компонент C#
-(Scripts/Logic/Имя.cs, core/logic_code.py): после Ctrl+B его можно повесить на объект, как любой скрипт."""
+(Scripts/Logic/Имя.cs, core/logic/code.py): после Ctrl+B его можно повесить на объект, как любой скрипт."""
 from pathlib import Path
 
-from .assets import graph_files
-from . import schema
-from .document import new_id
-from .assets.graph_files import by_file, with_file
-from . import logic_interfaces, logic_ports, logic_types
-from .logic_code import LogicCompiler
+from ..assets import graph_files
+from .. import schema
+from ..document import new_id
+from ..assets.graph_files import by_file, with_file
+from . import interfaces as logic_interfaces
+from . import ports as logic_ports
+from . import types as logic_types
+from .code import LogicCompiler
 
 SUFFIX = ".pglogic"
 SECTION = "logic"
@@ -46,7 +48,7 @@ def code_path(project, key):
 
 def orphans(project):
     """Собранные C# «Логики», чьих графов больше нет: [(путь .cs, граф из заголовка)]."""
-    from .logic_errors import source_of
+    from .errors import source_of
     found = []
     for path in sorted((Path(project) / FOLDER).glob("*.cs")):
         try:

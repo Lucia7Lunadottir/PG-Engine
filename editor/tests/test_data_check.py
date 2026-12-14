@@ -1,6 +1,6 @@
 """Её 12.12: дописала узел в logic_nodes.json — редактор не запускался, и было непонятно почему."""
 from pg_editor.core import data_check
-from pg_editor.core.logic_code import LogicCompiler
+from pg_editor.core.logic.code import LogicCompiler
 
 
 def test_shipped_data_files_are_fine():
@@ -23,4 +23,4 @@ def test_is_active_node():
              "b": {"type": "Branch", "x": 0, "y": 0, "values": {}},
              "1": {"type": "link", "from": ["u", "Do"], "to": ["b", "Do"]}, "2": {"type": "link", "from": ["a", "Result"], "to": ["b", "If"]}}
     c = LogicCompiler(graph, "Watch")
-    assert "if (self.Active)" in c.code() and not c.problems
+    assert "if (global::PG.Logic.ObjectsNodes.IsActive(self))" in c.code() and not c.problems

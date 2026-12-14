@@ -3,7 +3,7 @@
 Обычно порты узла — из его типа (data/logic_nodes.json). Но у своего метода столько выходов, сколько у него параметров,
 а у вызова — столько входов, сколько параметров у вызываемого метода, и выход Result, если метод что-то возвращает.
 Все, кто рисует порты, соединяет провода и собирает код, спрашивают здесь: ports(раздел, узел, все записи раздела)."""
-from . import asset_kinds, schema
+from .. import asset_kinds, schema
 
 # тип параметра или результата (как у переменных «Логики») → тип порта
 PORT = {"float": "float", "bool": "bool", "Text": "string", "Vector3": "vector3", "Color": "color", "Object": "object",
@@ -23,7 +23,7 @@ def is_component_object(kind):
     Это объект сцены с таким компонентом. В C# — ObjectLink с [OnlyWith("Director")], в «Свойствах» выбор
     показывает только такие объекты, провод — как у Object. Свой тип проекта с тем же именем главнее.
     """
-    from . import logic_types
+    from . import types as logic_types
     plain = kind in PORT or kind in ("Event", "Prefab", "Transform")      # Text — и тип текста, и компонент UI: тут текст
     return kind in schema.COMPONENTS and not plain and kind not in logic_types.known
 
@@ -46,7 +46,7 @@ def csharp(kind):
     """Тип C# параметра или результата: обычный, словарь «Text→…», свой тип проекта (logic_types); незнакомый — float."""
     if kind in CSHARP:
         return CSHARP[kind]
-    from . import logic_types
+    from . import types as logic_types
     if kind in logic_types.MAPS:
         return f"System.Collections.Generic.Dictionary<string, {logic_types.csharp(logic_types.MAPS[kind])}>"
     return logic_types.clean(kind) if kind in logic_types.known else "float"
@@ -82,7 +82,7 @@ def remember(component, nodes):
 
 def promised(method, items):
     """Параметры метода, которые обещает интерфейс (узел Implements в том же графе); None — не обещан."""
-    from .logic_interfaces import known
+    from .interfaces import known
     name = method.get("values", {}).get("Name", "")
     file = method.get("file", "")
     for v in (items or {}).values():
@@ -130,7 +130,7 @@ def ports(section, data, items=None):
         inputs = {"Do": "flow", "Target": "object", **{name: PORT.get(t, "any") for name, t in args}}
         outputs = {"Then": "flow", **({"Result": PORT.get(result, "any")} if result != "none" else {})}
     elif data["type"] in ("Make", "Split"):            # своя структура: кружок на каждое её поле (logic_types)
-        from .logic_types import members
+        from .types import members
         own = {name: "float" if t == "int" else PORT.get(t, "any") for name, t in members(values.get("Type", ""))}
         inputs, outputs = (own, {"Value": "any"}) if data["type"] == "Make" else ({"Value": "any"}, own)
     elif data["type"] == "Call":

@@ -7,9 +7,10 @@
 
 Нельзя (возвращается ключ перевода, ничего не меняется): в выделенное входит или из него выходит больше одного белого
 провода, внутри событие (OnStart…), значение из выделенного нужно снаружи."""
-from . import logic_ports, schema
-from .document import new_id
-from .logic_code import name_of
+from .. import schema
+from . import ports as logic_ports
+from ..document import new_id
+from .code import name_of
 
 TYPE_OF = {"float": "float", "bool": "bool", "string": "Text", "vector3": "Vector3", "color": "Color", "object": "Object", "array": "Object[]"}
 

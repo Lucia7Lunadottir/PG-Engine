@@ -1,7 +1,7 @@
 """Узлы-вызовы «Логики»: свой метод (Call), метод логики другого объекта (CallOn), интерфейс (SendMessage), Return,
-ожидания (Delay, Walk). Примесь к LogicGraph (logic_code.py): там порядок действий, здесь — что пишет каждый такой узел."""
-from . import logic_ports
-from .logic_names import later_name, name_of, safe
+ожидания (Delay, Walk). Примесь к LogicGraph (code.py): там порядок действий, здесь — что пишет каждый такой узел."""
+from . import ports as logic_ports
+from .names import later_name, name_of, safe
 
 
 MERGE_INPUTS = ("A", "B", "C", "D")
