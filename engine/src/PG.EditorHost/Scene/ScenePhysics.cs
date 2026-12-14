@@ -115,9 +115,21 @@ public sealed class ScenePhysics(World world, SceneView view)
 
     private ModelBox? BoxOf(string id) => BoxOf(view, id);
 
-    internal static ModelBox? BoxOf(SceneView view, string id) => view.BoxOf(id) is { } box
-        ? new ModelBox(new(box.Center.X, box.Center.Y, box.Center.Z), new(box.Extent.X * 2, box.Extent.Y * 2, box.Extent.Z * 2)) { Solid = () => SolidOf(view, id) }
-        : null;
+    internal static ModelBox? BoxOf(SceneView view, string id)
+    {
+        // меш из кода: габариты — из самого меша; нарисованного объекта в этот момент ещё может не быть
+        if (RuntimeMeshOf(view, id) is { } made)
+            return new ModelBox((made.Min + made.Max) / 2, made.Max - made.Min) { Solid = () => SolidOf(view, id) };
+        return view.BoxOf(id) is { } box
+            ? new ModelBox(new(box.Center.X, box.Center.Y, box.Center.Z), new(box.Extent.X * 2, box.Extent.Y * 2, box.Extent.Z * 2)) { Solid = () => SolidOf(view, id) }
+            : null;
+    }
+
+    /// <summary>Меш, который объекту дал код игры (MeshData), или null.</summary>
+    private static PG.Core.Meshes.RuntimeMesh? RuntimeMeshOf(SceneView view, string id) =>
+        view.Records.All.TryGetValue(id, out var record) && record.Components.TryGetValue("MeshRenderer", out var shown)
+            ? PG.Core.Meshes.RuntimeMeshes.Get(new ComponentReader(shown).Text("Mesh", ""))
+            : null;
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, SolidShape> modelSolids = [];
     private static readonly Dictionary<string, SolidShape> primitiveSolids = [];
@@ -125,6 +137,9 @@ public sealed class ScenePhysics(World world, SceneView view)
     /// <summary>Форма модели. Одинаковым моделям — одна и та же, чтобы физика готовила её один раз.</summary>
     private static SolidShape? SolidOf(SceneView view, string id)
     {
+        // меш из кода (MeshData): у каждого объекта свой, и он мог только что смениться — берём по записи, а не по тому, что нарисовано
+        if (RuntimeMeshOf(view, id) is { } made)
+            return new SolidShape(made.Positions, made.Indices);
         if (view.Find(id)?.Get<PG.Rendering.Animation.BatchedModel>()?.File is { } file)
             return file.Solid.Value is { } own ? modelSolids.GetValue(file, _ => new SolidShape(own.Points, own.Indices)) : null;
         if (!view.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue("MeshRenderer", out var json))

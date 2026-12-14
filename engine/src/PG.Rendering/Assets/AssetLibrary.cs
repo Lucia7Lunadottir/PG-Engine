@@ -278,7 +278,27 @@ public sealed class AssetLibrary
 
     private readonly Dictionary<string, LoadedModel> primitives = [];
     /// <summary>Готовая форма: куб, капсула. Живёт, пока живёт движок: их всего девять.</summary>
-    public LoadedModel Primitive(string name) => primitives.TryGetValue(name, out var known) ? known : primitives[name] = loader.Primitive(name);
+    public LoadedModel Primitive(string name)
+    {
+        if (primitives.TryGetValue(name, out var known)) return known;
+        if (PG.Core.Meshes.RuntimeMeshes.Get(name) is not { } made) return primitives[name] = loader.Primitive(name);
+        ForgetOldRuntimeMeshes();
+        return primitives[name] = loader.Runtime(name, made);
+    }
+
+    /// <summary>Меши из кода, которые объект уже заменил новыми: вернуть видеопамять. Сразу удалять нельзя — пачка этого кадра ещё рисует.</summary>
+    private void ForgetOldRuntimeMeshes()
+    {
+        foreach (var model in retired) model.Dispose();
+        retired.Clear();
+        foreach (var name in primitives.Keys.Where(k => PG.Core.Meshes.RuntimeMeshes.Is(k) && !PG.Core.Meshes.RuntimeMeshes.Has(k)).ToList())
+        {
+            retired.Add(primitives[name]);
+            primitives.Remove(name);
+        }
+    }
+
+    private readonly List<LoadedModel> retired = [];
 
     public MaterialLook? Look(string name)
     {

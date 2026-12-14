@@ -10,6 +10,9 @@ public interface IRenderControl
 
     void SetMaterial(string id, string material);
 
+    /// <summary>Меш из кода (MeshData): объект рисует его вместо готовой формы или модели.</summary>
+    void SetMesh(string id, PG.Core.Meshes.RuntimeMesh mesh);
+
     /// <summary>Поле компонента сцены: «Light», «Intensity». kind — что это: number, color или bool.</summary>
     void SetField(string id, string component, string field, Vector3 value, string kind);
 }
@@ -69,6 +72,16 @@ public sealed class MeshRendererLink
 
     /// <summary>Надеть другой материал (ассет .pgmat): <c>self.MeshRenderer.SetMaterial(Gold);</c>. Личные правки при этом пропадают.</summary>
     public void SetMaterial(MaterialAssetLink material) => Renderer.SetMaterial(owner, material);
+
+    /// <summary>
+    /// Меш из кода: <c>self.MeshRenderer.SetMesh(mesh);</c>. Объект рисует его вместо готовой формы или модели; у объекта без
+    /// MeshRenderer он появится. Поправила вершины — зови снова. Ошибку в данных (номер вершины за краем) назовёт сразу.
+    /// </summary>
+    public void SetMesh(MeshData mesh)
+    {
+        ArgumentNullException.ThrowIfNull(mesh);
+        World.Current?.Renderer?.SetMesh(owner.Id, mesh.Build());
+    }
 }
 
 /// <summary>

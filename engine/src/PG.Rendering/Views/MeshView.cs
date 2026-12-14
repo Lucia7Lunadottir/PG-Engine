@@ -38,7 +38,8 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
             return;
         }
         var model = new Model();
-        Add(model, primitives.Get(shape), material);
+        // меш из кода (MeshData) — у библиотеки; готовая форма — у Primitives
+        Add(model, PG.Core.Meshes.RuntimeMeshes.Is(shape) ? assets.Primitive(shape).Parts[0].Levels[0] : primitives.Get(shape), material);
         entity.Add(new ModelComponent(model) { IsShadowCaster = shadows });
     }
 

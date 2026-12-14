@@ -131,6 +131,23 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
             Pieces = new(() => [shape]) };
     }
 
+    /// <summary>Меш из кода игры (MeshData) — тем же путём, что готовые формы: рисуется пачкой, по нему же считает физика.</summary>
+    public LoadedModel Runtime(string name, PG.Core.Meshes.RuntimeMesh mesh)
+    {
+        var vertices = new Stride.Graphics.VertexPositionNormalTexture[mesh.Positions.Length];
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            var (p, n, uv) = (mesh.Positions[i], mesh.Normals[i], mesh.Uvs[i]);
+            vertices[i] = new(new(p.X, p.Y, p.Z), new(n.X, n.Y, n.Z), new(uv.X, uv.Y));
+        }
+        var shape = MeshShape.Of(vertices, mesh.Indices).OnOneBone();
+        var rig = new PG.Core.Animation.Rig([new PG.Core.Animation.RigNode(name, -1, Vector3.Zero, Quaternion.Identity, Vector3.One, false)], [new PG.Core.Animation.RigBone(0, Matrix4x4.Identity)], Matrix4x4.Identity);
+        var settings = new ModelSettings { LodLevels = 0 };         // форму задал код: упрощать её движок не берётся
+        var part = new ModelPart(Build(shape, settings, mesh.Min, mesh.Max), materials.Create(new MaterialLook()), name, null);
+        return new LoadedModel([part], mesh.Min, mesh.Max, new PoseBank(device, rig)) { Name = name,
+            Solid = new(() => (mesh.Positions, mesh.Indices, [mesh.Indices.Length])), Pieces = new(() => [shape]) };
+    }
+
     /// <summary>Открыть .glb или .gltf; соседние файлы (.bin, картинки) берутся оттуда же.</summary>
     internal static ModelRoot Open(string path)
     {

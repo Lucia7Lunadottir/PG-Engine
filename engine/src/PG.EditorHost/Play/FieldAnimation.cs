@@ -20,6 +20,9 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
     /// <summary>Поле такого компонента изменилось.</summary>
     public event Action<string>? Changed;
 
+    /// <summary>У объекта (id) новый меш из кода: физике пора пересобрать его тело.</summary>
+    public event Action<string>? MeshChanged;
+
     /// <summary>Дорожка «Object.Active»: объект включили или выключили. Только в игре: в редакторе включение — правка сцены.</summary>
     public event Action<string, bool>? Activated;
 
@@ -173,6 +176,19 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
         node.Remove(MeshView.Instance);
         node.Remove(MeshView.AnimatedFields);
         view.Change(id, With(record, Mesh, node));
+    }
+
+    /// <summary>Код игры дал объекту свой меш (MeshData): в поле Mesh — его ключ, модель из файла снимается. Нет MeshRenderer — появится.</summary>
+    public void SetMeshFromCode(string id, string key)
+    {
+        if (!view.Records.All.TryGetValue(id, out var record)) return;
+        before.TryAdd(id, record);
+        var node = record.Components.TryGetValue(Mesh, out var json) ? JsonObject.Create(json)! : new JsonObject { ["Color"] = "#ffffff" };
+        node["Mesh"] = key;
+        node["Model"] = "";
+        view.Change(id, With(record, Mesh, node));
+        Changed?.Invoke(Mesh);
+        MeshChanged?.Invoke(id);
     }
 
     /// <summary>Код игры меняет поле компонента сцены (self.Light.Intensity). kind — на случай, если в сцене поля ещё нет.</summary>
