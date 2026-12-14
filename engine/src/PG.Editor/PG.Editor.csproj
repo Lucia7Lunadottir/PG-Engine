@@ -6,5 +6,7 @@
   <ItemGroup>
     <!-- элементы окон — те же, что в игре: PG.UIElements -->
     <ProjectReference Include="../PG.Ui/PG.Ui.csproj" />
+    <!-- окно Timeline считает переходы клипов теми же формулами, что игра: PG.Core/Timeline -->
+    <ProjectReference Include="../PG.Core/PG.Core.csproj" />
   </ItemGroup>
 </Project>
