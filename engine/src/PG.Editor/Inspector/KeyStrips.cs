@@ -20,11 +20,15 @@ public abstract class KeyStrip<TKey> : VisualElement
     private bool dragging;
     private string shown = "";
 
-    protected KeyStrip(string label, FieldSlot slot)
+    protected KeyStrip(string kind, string label, FieldSlot slot)
     {
         this.slot = slot;
         style.flexDirection = FlexDirection.Column;
         AddToClassList("pg-strip-field");
+        // редактору (виджеты Qt): какое это поле, подпись и точки — он покажет свой редактор кривой и вернёт точки сюда
+        Node.Set("type", kind);
+        Node.Set("title", label);
+        Node.Changed += Edited;
         Add(new Label(label));
         strip.AddToClassList("pg-strip");
         strip.RegisterCallback<PointerDownEvent>(e => Down(e.localPosition));
@@ -59,6 +63,24 @@ public abstract class KeyStrip<TKey> : VisualElement
         shown = value.GetRawText();
         keys = Read(value);
         chosen = Math.Clamp(chosen, 0, Math.Max(0, keys.Count - 1));
+        Node.Set("value", shown);
+        Redraw();
+    }
+
+    /// <summary>Точки поменяли в редакторе (виджет Qt).</summary>
+    private void Edited(string text)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(text);
+            keys = Read(json.RootElement);
+        }
+        catch (JsonException)
+        {
+            return;
+        }
+        chosen = Math.Clamp(chosen, 0, Math.Max(0, keys.Count - 1));
+        slot.Continue(keys.Select(Plain).ToList());         // редактор шлёт точки на каждом движении мыши: одна отмена на движение
         Redraw();
     }
 
@@ -141,7 +163,7 @@ public abstract class KeyStrip<TKey> : VisualElement
 }
 
 /// <summary>Кривая (ramp): [[время, значение]]. Сглаживание — как в движке (editor/pg_editor/core/ramps.py).</summary>
-public sealed class RampField(string label, FieldSlot slot) : KeyStrip<(float Time, float Value)>(label, slot)
+public sealed class RampField(string label, FieldSlot slot) : KeyStrip<(float Time, float Value)>("ramp", label, slot)
 {
     private const int Columns = 48;
 
@@ -223,7 +245,7 @@ public sealed class RampField(string label, FieldSlot slot) : KeyStrip<(float Ti
 }
 
 /// <summary>Градиент (цвет по жизни частицы): [[время, "#цвет", прозрачность]]. Полоска — сам градиент, точки — под ней.</summary>
-public sealed class GradientField(string label, FieldSlot slot) : KeyStrip<(float Time, string Color, float Alpha)>(label, slot)
+public sealed class GradientField(string label, FieldSlot slot) : KeyStrip<(float Time, string Color, float Alpha)>("gradient", label, slot)
 {
     protected override float TimeOf((float Time, string Color, float Alpha) key) => key.Time;
 

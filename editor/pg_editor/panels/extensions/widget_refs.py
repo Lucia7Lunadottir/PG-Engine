@@ -1,10 +1,11 @@
 """Ссылки в новых «Свойствах» — редакторами старых (её 10.12: «нет превью материалов, нет панели поиска»): файл с шариком
 материала или картинкой, «Нет (файл)», ⊙ — окно выбора с поиском, перетаскивание из «Проекта»; объект сцены — так же.
 И шарик-превью в заголовке карточки материала. Им нужен «context» старых «Свойств» (документ, папка проекта)."""
+import json
 from pathlib import Path
 
 from PyQt6.QtCore import QFileInfo, QSize
-from PyQt6.QtWidgets import QLabel, QWidget
+from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from ...core.schema import Field
 from ...widgets.fields import EDITORS
@@ -33,6 +34,32 @@ class Reference(Kind):
         made.editor.set_value(a.get("value", "") or "")
 
 
+class Points(Kind):
+    """Кривая и градиент: редактор старых «Свойств» (точки тянутся мышью, окно побольше). Точки — JSON в value элемента;
+    правка уходит обратно целым списком, одна отмена."""
+    def make(self, name, tell, view):
+        box = QWidget()
+        column = QVBoxLayout(box)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(4)
+        made = Made(name, box)
+        made.title = QLabel()
+        made.editor = EDITORS[name](Field("value", name, []))
+        made.editor.attach(getattr(view, "context", None))
+        made.editor.edited.connect(lambda keys: tell("set", value=json.dumps(keys)))
+        column.addWidget(made.title)
+        column.addWidget(made.editor)
+        return made
+
+    def show(self, made, node, a):
+        made.title.setText(a.get("title", ""))
+        try:
+            keys = json.loads(a.get("value", "") or "[]")
+        except ValueError:
+            return
+        made.editor.set_value(keys)
+
+
 class Ball(Kind):
     """Шарик материала: картинку рисует движок (Thumbnails), как в старых «Свойствах»."""
     def make(self, name, tell, view):
@@ -59,4 +86,4 @@ class Ball(Kind):
             made.widget.setPixmap(icon.pixmap(BALL))
 
 
-REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball()}
+REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball(), "ramp": Points(), "gradient": Points()}

@@ -71,7 +71,9 @@ def test_kinds_of_elements():
     assert kind({"t": "input", "a": {"type": "checkbox"}}) == "check"
     assert kind({"t": "select"}) == "select" and kind({"t": "p", "x": "a"}) == "label"
     assert kind({"t": "div", "c": ["unity-base-field"], "n": [{"t": "p"}]}) == "row"
-    assert kind({"t": "div", "c": ["pg-strip"], "n": [{"t": "div"}]}) == "drawn"           # кривая: пока в старых «Свойствах»
+    assert kind({"t": "div", "c": ["pg-strip-field"], "a": {"type": "ramp"}, "n": [{"t": "div"}]}) == "ramp"
+    assert kind({"t": "div", "c": ["pg-strip-field"], "a": {"type": "gradient"}, "n": [{"t": "div"}]}) == "gradient"
+    assert kind({"t": "div", "c": ["pg-wave"], "n": [{"t": "div"}]}) == "drawn"
 
 
 @built
@@ -108,3 +110,29 @@ def test_links_and_material_balls_use_the_old_editors():
     head = shaped["n"][1]["n"][0]
     assert kind(head["n"][0]) == "ball" and head["n"][0]["a"]["title"] == "Red.pgmat"
     assert _component("Mesh Renderer") == "MeshRenderer" and _component("Что-то") is None
+
+
+@built
+def test_curves_and_gradients_are_edited_right_here(game):      # noqa: F811
+    """Её 14.12 (переезд «Свойств»): кривая и градиент частиц — редакторами старых «Свойств» прямо в новых, без перехода."""
+    win = game
+    view = view_of(win)
+    sparks = presets.create(win.doc, "particles")
+    win.doc.select("scene", [sparks])
+    part = lambda: win.doc.data["scene"][sparks]["components"]["ParticleSystem"]       # noqa: E731
+    made = lambda name: next((m for m in view.made.values() if m.kind in ("ramp", "gradient") and m.title.text() == name), None)  # noqa: E731
+    wait(lambda: made("Size Over Life") is not None and made("Colors") is not None, 20000)
+    size = made("Size Over Life")
+    assert isinstance(size.editor, EDITORS["ramp"]) and size.editor.strip.keys == part()["SizeOverLife"]
+    count = win.doc.undo.count()
+    size.editor.edited.emit([[0.0, 0.5], [0.5, 1.0], [1.0, 0.0]])
+    size.editor.edited.emit([[0.0, 0.5], [0.6, 0.9], [1.0, 0.0]])        # тянут точку: два шага одного движения
+    wait(lambda: part()["SizeOverLife"] == [[0.0, 0.5], [0.6, 0.9], [1.0, 0.0]], 20000)
+    assert win.doc.undo.count() == count + 1
+    colors = made("Colors")
+    keys = [[0.0, "#ff0000", 1.0], [1.0, "#0000ff", 0.0]]
+    colors.editor.edited.emit(keys)
+    wait(lambda: part()["Colors"] == keys, 20000)
+    win.doc.patch("x", "scene", sparks, ["components", "ParticleSystem", "SizeOverLife"], [[0.0, 1.0], [1.0, 1.0]])
+    wait(lambda: made("Size Over Life").editor.strip.keys == [[0.0, 1.0], [1.0, 1.0]], 20000)       # правка снаружи видна
+    assert not errors(win), errors(win)
