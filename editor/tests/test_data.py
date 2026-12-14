@@ -54,8 +54,8 @@ def test_whole_path_and_live_edit(game, tmp_path):               # noqa: F811
     assert win.inspector.section == "data" and win.inspector.ids == [second] and win.inspector.cards
     win.doc.patch("x", "data", second, ["values", "Health"], 99.0)
     win.assets.open_settings(tmp_path / first)
-    win.inspector._patch([first], ("values", "Stronger"), second)
-    win.inspector._patch([first], ("values", "Mood"), "Calm")
+    win.inspector.edits.patch([first], ("values", "Stronger"), second)
+    win.inspector.edits.patch([first], ("values", "Mood"), "Calm")
     win.doc.select("scene", [pony(win)])
     win.inspector.show_section("scene")
     win.inspector.add_component("Enemy")

@@ -59,4 +59,4 @@ class MaterialCards(QWidget):
         if record is not None:
             if isinstance(value, dict) and isinstance(several.at(record, path), dict):
                 value = {**several.at(record, path), **value}        # несколько полей разом: остальные значения записи остаются
-            self.doc.edit(f"change {path[-1] if path else key}", SECTION, {key: replaced(record, path, value)}, self.inspector.merge_key((key, path)))
+            self.doc.edit(f"change {path[-1] if path else key}", SECTION, {key: replaced(record, path, value)}, self.inspector.edits.merge_key((key, path)))

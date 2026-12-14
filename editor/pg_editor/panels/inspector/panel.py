@@ -1,34 +1,38 @@
-"""Свойства выделенного. Выделено несколько — правка меняет все сразу."""
+"""«Свойства» (Inspector) выделенного, половина «данные → экран»: что выделено → какие карточки и поля показать.
+
+Половина «экран → данные» (поле поменяли — записать) — inspector_edits.py. Выделено несколько — правка меняет все сразу.
+Какие поля у раздела (объект сцены, материал, модель…) — sources.py; карточка компонента — component_card.py.
+"""
 from pathlib import Path
-import time
 
 from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
-from ...core import component_ops as ops, schema, several
-from ...core.document import replaced
+from ...core import component_ops as ops, schema
 from ...kit import call, tr
 from ...widgets.component_icons import entity_icon
 from ...widgets.icons import set_icon
 from .add_component import AddComponentPopup
-from . import heightmap_files
 from .cards import CARDS
 from .component_card import ComponentCard
+from .inspector_edits import InspectorEdits
 from .missing_card import card_for
 from .script_page import script_page
 from .sources import SOURCES
 from .layer_row import LayerRow
 from .material_cards import MaterialCards
 from .model_contents import model_page
+from .page_parts import add_component_button, page_note
 from .prefab_bar import PrefabBar
 from .rig_card import RigSummary
 from .sound_view import SoundView
 
-MERGE_TIME = .8                 # секунд: правки одного поля подряд (колесо, перетаскивание) — одна отмена
-
-
 class InspectorPanel(QScrollArea):
+    """
+    Окно «Свойства». QScrollArea — прокрутка: внутри одна страница (QWidget), её целиком строят заново,
+    когда меняется ЧТО показано (другой объект, добавили компонент), и только обновляют значения, когда
+    поменялись сами значения (тащат объект стрелкой).
+    """
     code_wanted = pyqtSignal(str)
     script_wanted = pyqtSignal(str)     # открыть скрипт в редакторе кода
     layers_wanted = pyqtSignal()        # настроить слои и теги
@@ -39,14 +43,21 @@ class InspectorPanel(QScrollArea):
 
     def __init__(self, doc):
         super().__init__()
-        self.doc, self.section, self.ids, self.project = doc, "scene", [], None
-        self.materials, self.material_folds = None, {}      # материалы выделенного объекта; какие свёрнуты
+        self.doc = doc
+        self.section = "scene"              # какой раздел документа показан: scene, materials, models…
+        self.ids = []                       # какие записи показаны (выделенные или закреплённые)
+        self.project = None                 # папка проекта
+        self.materials = None               # карточки материалов выделенного объекта (material_cards.py)
+        self.material_folds = {}            # какие из них свёрнуты
         self.point_at = None                # показать, на что указывает ссылка: (где искать, ключ)
         self.extensions = None              # расширения на C#: рисуют своё под полями компонента
         self.folded_headers = set()         # свёрнутые разделы компонентов
         self.locked = None                  # (раздел, [объекты]), если закрепили
         self.showing = ("section",)         # что показано: ("section",), ("script", путь), ("sound", путь, петля)
-        self.signature, self.cards, self.folded, self.merge = None, [], set(), (None, 0.0, 0)
+        self.signature = None               # что сейчас построено; не поменялось — только обновить значения
+        self.cards = []                     # карточки компонентов на странице
+        self.folded = set()                 # свёрнутые карточки
+        self.edits = InspectorEdits(self)   # «экран → данные»: inspector_edits.py
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         doc.selected.connect(lambda s: s == self.section and self.refresh())
@@ -57,17 +68,21 @@ class InspectorPanel(QScrollArea):
 
     @property
     def item_id(self):
+        """Последний выделенный: его значения показаны в полях (как в Unity при выделении нескольких)."""
         return self.ids[-1] if self.ids else None
 
     @property
     def editors(self):
+        """Все поля на странице: [(путь, редактор)] — для тестов и пульта pgctl."""
         return [pair for card in self.cards for pair in card.editors]
 
     @property
     def rows(self):
+        """Все строки формы: (форма, редактор, Field, путь карточки)."""
         return [(card.form, editor, editor.field, card.group.path) for card in self.cards for _path, editor in card.editors]
 
     def show_section(self, section):
+        """Показать раздел документа (щёлкнули в «Иерархии» — scene, в «Проекте» по материалу — materials)."""
         if self.locked:
             return
         self.section = section
@@ -77,13 +92,16 @@ class InspectorPanel(QScrollArea):
 
     # --- данные -> экран -----------------------------------------------------------
     def refresh(self):
+        """Привести «Свойства» к документу. Набор карточек и полей поменялся — построить страницу заново
+        (_build), иначе только показать новые значения в готовых полях: так не мигает и не сбивает фокус."""
         records = self.doc.data[self.section]
-        self.ids = [i for i in (self.locked[1] if self.locked else self.doc.selection[self.section]) if i in records]
+        wanted = self.locked[1] if self.locked else self.doc.selection[self.section]
+        self.ids = [i for i in wanted if i in records]
         items = [records[i] for i in self.ids]
         source = SOURCES[self.section]
         groups = list(source.groups(items)) if items else []
         header = bool(items) and source.entity_header
-        signature = (self.section, tuple(self.ids), tuple((g.title, tuple((f.name, str(f.default), f.locked) for f in g.fields)) for g in groups))
+        signature = self._signature(groups)
         if signature != self.signature:
             self.signature = signature
             self._build(items, groups, header)
@@ -100,28 +118,33 @@ class InspectorPanel(QScrollArea):
             self.layer_row.show_item(items[-1])
             self.prefab.refresh()
 
+    def _signature(self, groups):
+        """Отпечаток того, ЧТО показано: раздел, записи и для каждой карточки — её поля."""
+        cards = []
+        for group in groups:
+            fields = tuple((f.name, str(f.default), f.locked) for f in group.fields)
+            cards.append((group.title, fields))
+        return (self.section, tuple(self.ids), tuple(cards))
+
     def _model_extras(self, column):
         """У модели: её материалы, что внутри и что движок нашёл в скелете (как сопоставление костей у Avatar)."""
         for widget in (*model_page(self.doc, self.project, self.item_id, self.file_wanted.emit), RigSummary(self.item_id)):
             column.addWidget(widget)
 
     def _build(self, items, groups, header):
-        self.cards, page = [], QWidget()
+        """Построить страницу заново: подсказка, шапка объекта (галочка, имя, слой), карточки компонентов,
+        материалы, кнопка «Добавить компонент». Старую страницу Qt удалит чуть позже (deleteLater)."""
+        self.cards = []
+        page = QWidget()
         page.setObjectName("inspectorPage")
         column = QVBoxLayout(page)
         column.setContentsMargins(0, 0, 0, 12)
         column.setSpacing(0)
-        if note := self._note():
+        note = page_note(self.ids, self.section)
+        if note:
             column.addWidget(note)
         if header:
-            column.addLayout(self._header())
-            self.layer_row, ids = LayerRow(self.project), list(self.ids)
-            self.layer_row.edited.connect(lambda what, value: self._patch(ids, (what,), value))
-            self.layer_row.settings_wanted.connect(self.layers_wanted)
-            if not any(item["folder"] for item in items):
-                column.addWidget(self.layer_row)
-            self.prefab = PrefabBar(self.doc, self.item_id)
-            column.addWidget(self.prefab)
+            self._build_header(column, items)
         elif self.ids:
             row = QHBoxLayout()
             row.addStretch()
@@ -134,57 +157,56 @@ class InspectorPanel(QScrollArea):
             column.addWidget(self.materials)
         if header and not any(item["folder"] for item in items):
             column.addSpacing(14)
-            column.addWidget(self._add_button(), 0, Qt.AlignmentFlag.AlignHCenter)
+            column.addWidget(add_component_button(self._add_menu), 0, Qt.AlignmentFlag.AlignHCenter)
         if self.section == "models" and self.ids and self.project:
             self._model_extras(column)
         column.addStretch()
+        self._replace_page(page)
+
+    def _build_header(self, column, items):
+        """Шапка объекта сцены: галочка и имя, строка «Слой / Теги», полоска префаба."""
+        column.addLayout(self._header())
+        self.layer_row = LayerRow(self.project)
+        ids = list(self.ids)
+        self.layer_row.edited.connect(lambda what, value: self.edits.patch(ids, (what,), value))
+        self.layer_row.settings_wanted.connect(self.layers_wanted)
+        if not any(item["folder"] for item in items):        # у папки нет слоя
+            column.addWidget(self.layer_row)
+        self.prefab = PrefabBar(self.doc, self.item_id)
+        column.addWidget(self.prefab)
+
+    def _replace_page(self, page):
+        """Поставить новую страницу. Старую — спрятать и удалить не сразу: сигнал мог прийти от виджета внутри неё."""
         old = self.takeWidget()
         self.setWidget(page)
         if old:
             old.hide()
-            old.deleteLater()      # не сразу: сигнал мог прийти от виджета внутри неё
-
-    def _add_button(self):
-        add = QPushButton()
-        add.setObjectName("addComponent")
-        call(add.setText, tr("inspector.add_component"))
-        add.clicked.connect(lambda: self._add_menu(add))
-        return add
-
-    def _note(self):
-        """Строка сверху: ничего не выделено, выделено несколько или имя файла."""
-        note = QLabel()
-        note.setWordWrap(True)
-        note.setContentsMargins(14, 12, 14, 8)
-        note.setObjectName("hint")
-        if not self.ids:
-            call(note.setText, tr("inspector.empty"))
-        elif len(self.ids) > 1:
-            note.setObjectName("cardTitle")
-            call(note.setText, tr("inspector.many", len(self.ids)))
-        elif self.section in ("materials", "models", "data"):
-            note.setText(self.item_id)
-        else:
-            return None
-        return note
+            old.deleteLater()
 
     def _header(self):
+        """Шапка объекта: значок, галочка «включён», имя, замок. Правки — через edits.patch, с Ctrl+Z."""
         row = QHBoxLayout()
         row.setContentsMargins(12, 10, 12, 10)
         row.setSpacing(8)
         picture = QLabel()
         picture.setPixmap(entity_icon(self.doc.data["scene"][self.item_id]).pixmap(QSize(28, 28)))
         row.addWidget(picture)
-        self.active, self.name = QCheckBox(), QLineEdit()
+        self.active = QCheckBox()
+        self.name = QLineEdit()
         call(self.active.setToolTip, tr("inspector.active"))
         ids = list(self.ids)
-        self.active.clicked.connect(lambda on: self._patch(ids, ("active",), on))
-        self.name.editingFinished.connect(
-            lambda box=self.name: box.isModified() and box.text().strip() and self._patch(ids, ("name",), box.text().strip()))
+        self.active.clicked.connect(lambda on: self.edits.patch(ids, ("active",), on))
+        self.name.editingFinished.connect(lambda: self._rename(ids))
         row.addWidget(self.active)
         row.addWidget(self.name, 1)
         row.addWidget(self._lock())
         return row
+
+    def _rename(self, ids):
+        """Имя дописали (Enter или ушли из поля). Пустое и нетронутое не записываем."""
+        text = self.name.text().strip()
+        if self.name.isModified() and text:
+            self.edits.patch(ids, ("name",), text)
 
     def _lock(self):
         """Замок: «Свойства» не переключаются, что бы ни выделили."""
@@ -217,53 +239,47 @@ class InspectorPanel(QScrollArea):
         return view
 
     def lock(self, on):
+        """Закрепить «Свойства» на том, что показано сейчас (замок), или отпустить."""
         self.locked = (self.section, list(self.ids)) if on and self.ids else None
         self.signature = None
         self.refresh()
         self.showing_changed.emit()
 
     def _card(self, group):
-        card, ids = card_for(group, CARDS.get(group.title, ComponentCard))(group, self, group.title in self.folded), list(self.ids)
+        """Карточка одного компонента. Свой класс карточки у Terrain и других — в cards.py (CARDS),
+        у остальных ComponentCard. Её сигналы подключаются к правкам документа."""
+        card_class = card_for(group, CARDS.get(group.title, ComponentCard))
+        card = card_class(group, self, group.title in self.folded)
+        ids = list(self.ids)
         if hasattr(card, "tool_wanted"):            # карточка с инструментами сцены (Terrain)
             card.tool_wanted.connect(self.tool_wanted)
-        card.edited.connect(lambda path, value: self._patch(ids, path, value))
-        card.ready_set.connect(lambda path, values: self._apply_set(ids, path, values))
-        card.action.connect(lambda what, name: self._component_action(ids, what, name))
+        card.edited.connect(lambda path, value: self.edits.patch(ids, path, value))
+        card.ready_set.connect(lambda path, values: self.edits.apply_set(ids, path, values))
+        card.action.connect(lambda what, name: self.edits.component_action(ids, what, name))
         card.switched.connect(lambda name, on: ops.switch(self.doc, ids, name, on))
         card.code_wanted.connect(self.code_wanted)
-        card.folded.connect(lambda name, on: (self.folded.add if on else self.folded.discard)(name))
+        card.folded.connect(self._remember_fold)
         self.cards.append(card)
-        if self.extensions and len(ids) == 1 and group.path[:1] == ("components",) and (view := self.extensions.inspector_view(group.title, ids[0])):
-            card.body.layout().addWidget(view)
+        self._add_extension_view(card, group, ids)
         return card
 
-    # --- экран -> данные ------------------------------------------------------------
-    def merge_key(self, what):
-        """Одинаковый ключ у правок одного и того же, идущих подряд."""
-        last, when, number = self.merge
-        now = time.monotonic()
-        if what != last or now - when > MERGE_TIME:
-            number += 1
-        self.merge = (what, now, number)
-        return ("field", number)
+    def _remember_fold(self, name, on):
+        """Карточку свернули или развернули: запомнить, чтобы после перестройки она была такой же."""
+        if on:
+            self.folded.add(name)
+        else:
+            self.folded.discard(name)
 
-    def _patch(self, ids, path, value):
-        records = self.doc.data[self.section]
-        ids = [i for i in ids if i in records]
-        if not ids:
+    def _add_extension_view(self, card, group, ids):
+        """Расширение на C# (EXTENSIONS.md) рисует своё под полями компонента — только у одного выделенного."""
+        if not self.extensions or len(ids) != 1 or group.path[:1] != ("components",):
             return
-        old, changes = several.at(records[ids[-1]], path), {}
-        for i in ids:
-            own = several.at(records[i], path)
-            changes[i] = replaced(records[i], path, several.only_changed(old, value, own) if several.is_vector(own) and several.is_vector(old) and len(own) == len(old) == len(value) else several.plain(value))
-        single = isinstance(value, list) and all(isinstance(v, dict) for v in value)       # список событий: каждая правка — своя отмена
-        self.doc.edit(f"change {path[-1]}", self.section, changes, None if single else self.merge_key((tuple(ids), path)))
-
-    def _apply_set(self, ids, path, values):
-        records = self.doc.data[self.section]
-        self.doc.edit("change", self.section, {i: replaced(records[i], path, {**several.at(records[i], path), **values}) for i in ids if i in records}, self.merge_key((tuple(ids), path, tuple(values))))
+        view = self.extensions.inspector_view(group.title, ids[0])
+        if view:
+            card.body.layout().addWidget(view)
 
     def _add_menu(self, button):
+        """Список компонентов под кнопкой «Добавить». Уже есть у всех выделенных — помечен, щелчок показывает его."""
         scene = self.doc.data["scene"]
         owned = [n for n in schema.COMPONENTS if all(n in scene[i]["components"] for i in self.ids)]
         popup = AddComponentPopup(self, [n for n in schema.COMPONENTS if n != "Transform"], owned)
@@ -280,21 +296,5 @@ class InspectorPanel(QScrollArea):
             QTimer.singleShot(0, lambda: self.verticalScrollBar().setValue(card.y()))
 
     def add_component(self, name):
+        """Добавить компонент всем выделенным (с тем, что ему нужно: component_needs.json)."""
         ops.add(self.doc, self.ids, name)
-
-    def _component_action(self, ids, what, name):
-        ids = [i for i in ids if i in self.doc.data["scene"]]
-        clipboard = QGuiApplication.clipboard()
-        if what in ("remove", "reset"):
-            getattr(ops, what)(self.doc, ids, name)
-        elif what in ("up", "down"):
-            ops.move(self.doc, ids, name, -1 if what == "up" else 1)
-        elif what == "copy":
-            clipboard.setText(ops.to_text(self.doc.data["scene"][ids[-1]], name))
-        elif what == "paste" and (values := ops.from_text(clipboard.text(), name)):
-            ops.write(self.doc, ids, name, values)
-        elif what.startswith("do:") and ids:
-            self.command_wanted.emit(what[3:], ids[-1])
-        elif what in heightmap_files.ACTIONS and ids:
-            heightmap_files.ACTIONS[what](self, self.doc, ids)
-

@@ -242,9 +242,9 @@ def test_heightmap_round_trip_through_the_menu(win, tmp_path, monkeypatch, name)
     card = next(c for c in win.inspector.cards if c.group.title == "Terrain")
     from pg_editor.kit import tr as text
     assert {str(text("component.heightmap_import")), str(text("component.heightmap_export"))} <= {a.text() for a in card.build_menu().actions()}
-    win.inspector._component_action([land], "heightmap_export", "Terrain")
+    win.inspector.edits.component_action([land], "heightmap_export", "Terrain")
     win.doc.patch("x", "scene", land, ["components", "Terrain", "Heights"], "")
-    win.inspector._component_action([land], "heightmap_import", "Terrain")
+    win.inspector.edits.component_action([land], "heightmap_import", "Terrain")
     back = tr.heights_of(win.doc.data["scene"][land]["components"]["Terrain"]["Heights"])
     if name.endswith(".png"):
         assert told[-1] == pytest.approx((float(shape.min()), float(shape.max())), abs=1e-3)     # PNG сам помнит диапазон
@@ -264,7 +264,7 @@ def test_broken_heightmap_is_refused(win, tmp_path, monkeypatch):
     warned = []
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (str(bad), ""))
     monkeypatch.setattr(QMessageBox, "warning", lambda *a: warned.append(a[2]))
-    win.inspector._component_action([land], "heightmap_import", "Terrain")
+    win.inspector.edits.component_action([land], "heightmap_import", "Terrain")
     assert warned and win.doc.data["scene"][land]["components"]["Terrain"]["Heights"] == ""
 
 
