@@ -1,6 +1,10 @@
-"""Редакторы значений для инспектора. Новый вид поля = новый класс + запись в EDITORS.
+"""Редакторы значений для «Свойств»: число, галочка, вектор, цвет, список… Новый вид поля = новый класс + запись в EDITORS.
 
-У каждого редактора одинаковый интерфейс: set_value(value) и сигнал edited(value).
+У каждого редактора одинаковый интерфейс (как PropertyField в UI Toolkit):
+    set_value(value)   — показать значение из документа (сигнал при этом НЕ отправляется);
+    edited(value)      — сигнал: человек поменял значение; «Свойства» запишут его через doc.patch.
+
+Как поле попадает в «Свойства»: data/components.json → schema.Field → EDITORS[field.kind](field) → строка формы.
 """
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QWidget
@@ -27,7 +31,11 @@ _Combo = SafeCombo         # прокрутка панели колесом не
 
 
 class FieldEditor(QWidget):
-    edited = pyqtSignal(object)
+    """
+    Общий предок всех полей. Сам ничего не показывает: собирает строку (QHBoxLayout) и зовёт build()
+    наследника — так в C# делают abstract-метод. Наследник кладёт свои виджеты в self.row.
+    """
+    edited = pyqtSignal(object)         # новое значение; object — любой тип: число, список, строка
 
     def __init__(self, field):
         super().__init__()
@@ -38,12 +46,14 @@ class FieldEditor(QWidget):
         self.build()
 
     def build(self):
+        """Создать виджеты поля и положить в self.row. Обязателен у наследника (abstract)."""
         raise NotImplementedError
 
     def attach(self, context):
         """Редактор поставили в «Свойства»: context знает документ (doc) и папку проекта (project)."""
 
     def set_value(self, value):
+        """Показать значение, не отправляя edited. Обязателен у наследника."""
         raise NotImplementedError
 
     def show_mixed(self, values):
@@ -55,19 +65,27 @@ class FieldEditor(QWidget):
 
 
 class FloatEditor(FieldEditor):
-    box_type = FloatBox
+    """Число: окошко (тянуть подпись мышью — как в Unity) и, если задано slider или диапазон 0…1, ползунок."""
+    box_type = FloatBox                 # IntEditor подменяет на IntBox — остальное общее
 
     def build(self):
         self.box = self.box_type(self.field.min, self.field.max)
         self.box.valueChanged.connect(self._changed)
         self.box.forced.connect(self._changed)
-        self.slider = SafeSlider(Qt.Orientation.Horizontal) if self.field.slider or (self.field.min, self.field.max) == (0, 1) else None
-        if self.slider:
+        self.slider = None
+        if self.field.slider or (self.field.min, self.field.max) == (0, 1):
+            self.slider = SafeSlider(Qt.Orientation.Horizontal)
             self.slider.setRange(0, SLIDER_STEPS)
-            self.slider.valueChanged.connect(lambda v: self.box.setValue(self.box.kind(self.field.min + (self.field.max - self.field.min) * v / SLIDER_STEPS)))
+            self.slider.valueChanged.connect(self._slider_moved)
             self.row.addWidget(self.slider, 2)
         self.swatch = self._ramp()
         self.row.addWidget(self.box, 1)
+
+    def _slider_moved(self, step):
+        """Ползунок целый, от 0 до SLIDER_STEPS: перевести шаг в число поля и показать в окошке."""
+        share = step / SLIDER_STEPS
+        number = self.field.min + (self.field.max - self.field.min) * share
+        self.box.setValue(self.box.kind(number))
 
     def _ramp(self):
         """Температура света: под ползунком — какого цвета свет при каждом значении, рядом — цвет сейчас (её просьба 10.12)."""
@@ -82,22 +100,27 @@ class FloatEditor(FieldEditor):
         return swatch
 
     def _show_swatch(self, value):
+        """Квадратик цвета света рядом с температурой (только у поля с ramp «kelvin»)."""
         if self.swatch is not None:
             self.swatch.setStyleSheet(f"background: {kelvin.hex_color(value)}; border: 1px solid #333; border-radius: 4px;")
             self.swatch.setToolTip(f"{round(value)} K")
 
     def _changed(self, value):
+        """Число поменяли в окошке или ползунком: подвинуть ползунок и сказать «Свойствам»."""
         self._place_slider(value)
         self.edited.emit(value)
 
     def _place_slider(self, value):
+        """Поставить ползунок под число. blockSignals — чтобы ползунок не прислал это же число обратно."""
         self._show_swatch(value)
         if self.slider:
+            width = (self.field.max - self.field.min) or 1
             self.slider.blockSignals(True)
-            self.slider.setValue(round((value - self.field.min) / ((self.field.max - self.field.min) or 1) * SLIDER_STEPS))
+            self.slider.setValue(round((value - self.field.min) / width * SLIDER_STEPS))
             self.slider.blockSignals(False)
 
     def label(self):
+        """Подпись, которую можно тянуть мышью влево-вправо — число меняется (как в Unity)."""
         return DragLabel(schema.label(self.field.name), self.box)
 
     def set_value(self, value):
@@ -108,19 +131,23 @@ class FloatEditor(FieldEditor):
         self._place_slider(value)
 
     def show_mixed(self, values):
+        """У выделенных объектов числа разные — показать «—»."""
         if any(v != values[-1] for v in values):
             self.box.show_mixed()
 
 
 class IntEditor(FloatEditor):
+    """Целое число: то же, что FloatEditor, только окошко без дробей."""
     box_type = IntBox
 
 
 class Vec3Editor(FieldEditor):
+    """Вектор X Y Z: три окошка с цветными подписями осей, каждую подпись можно тянуть мышью."""
     axes = "XYZ"
 
     def build(self):
-        self.value, self.boxes = [0] * len(self.axes), []
+        self.value = [0] * len(self.axes)          # всё значение: при правке одной оси отправляется целиком
+        self.boxes = []
         for i, axis in enumerate(self.axes):
             box = FloatBox(self.field.min, self.field.max)
             box.setDecimals(3)
@@ -135,11 +162,13 @@ class Vec3Editor(FieldEditor):
             self.boxes.append(box)
 
     def _edit(self, index, number, forced=False):
-        # остальные оси берём из данных: поле показывает их округлёнными
+        """Поменяли одну ось. Остальные оси берём из данных, а не из окошек: окошки показывают их округлёнными.
+        forced — ввели число руками при нескольких выделенных: только эта ось у всех (several.Forced)."""
         self.value[index] = number
         self.edited.emit(several.Forced(self.value, index) if forced else list(self.value))
 
     def set_value(self, value):
+        """Показать вектор: по числу в каждое окошко, без сигналов."""
         self.value = list(value)
         for box, number in zip(self.boxes, value):
             box.blockSignals(True)
@@ -148,16 +177,20 @@ class Vec3Editor(FieldEditor):
             box.mixed = False
 
     def show_mixed(self, values):
+        """«—» только у той оси, что у выделенных разная."""
         for axis, box in enumerate(self.boxes):         # «—» только у той оси, что разная
             if any(len(v) > axis and v[axis] != values[-1][axis] for v in values if isinstance(v, list)):
                 box.show_mixed()
 
 
 class Vec2Editor(Vec3Editor):
+    """Вектор X Y: то же, что Vec3Editor, с двумя осями."""
     axes = "XY"
 
 
 class BoolEditor(FieldEditor):
+    """Галочка."""
+
     def build(self):
         self.box = QCheckBox()
         self.box.clicked.connect(self.edited.emit)
@@ -165,10 +198,13 @@ class BoolEditor(FieldEditor):
         self.row.addStretch()
 
     def set_value(self, value):
+        """Поставить или снять галочку (setChecked сигнал clicked не шлёт — только нажатие мышью)."""
         self.box.setChecked(value)
 
 
 class StrEditor(FieldEditor):
+    """Текст. Значение уходит, когда закончили ввод (Enter или ушли из поля), а не на каждую букву."""
+
     def build(self):
         self.box = TextBox() if self.field.lines else QLineEdit()        # lines — текст, а не имя: можно в несколько строк
         self.box.editingFinished.connect(self._finish)
@@ -176,17 +212,21 @@ class StrEditor(FieldEditor):
         self.old = ""
 
     def _finish(self):
+        """Ввод закончен: отправить, если текст правда другой (иначе вышла бы пустая правка в Ctrl+Z)."""
         if self.box.text() != self.old:
             self.old = self.box.text()
             self.edited.emit(self.old)
 
     def set_value(self, value):
+        """Показать текст. Пока человек печатает в этом поле, тот же текст не перезаписываем: прыгнул бы курсор."""
         if value != self.old or not self.box.hasFocus():
             self.old = value
             self.box.setText(value)
 
 
 class EnumEditor(FieldEditor):
+    """Выпадающий список вариантов (options в JSON). Колесо мыши над ним не меняет выбор, пока не щёлкнули."""
+
     def build(self):
         self.box = _Combo()
         self.box.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -195,21 +235,49 @@ class EnumEditor(FieldEditor):
         self.row.addWidget(self.box)
 
     def set_value(self, value):
+        """Выбрать вариант по тексту."""
         self.box.setCurrentIndex(self.box.findText(value))
 
 
 class ColorEditor(FieldEditor):
+    """Цвет: кнопка-образец, по щелчку — окно выбора цвета (widgets/color.py)."""
+
     def build(self):
         self.button = ColorButton()
-        self.button.edited.connect(lambda color: self.edited.emit(color))
+        self.button.edited.connect(self.edited.emit)
         self.row.addWidget(self.button)
 
     def set_value(self, value):
+        """Покрасить кнопку в цвет «#rrggbb»."""
         self.button.show_color(value)
 
 
 from .list_field import ListEditor
 from .choice_field import ChoiceEditor
 
-EDITORS = {"float": FloatEditor, "int": IntEditor, "vec3": Vec3Editor, "vec2": Vec2Editor, "bool": BoolEditor,
-           "str": StrEditor, "enum": EnumEditor, "color": ColorEditor, "file": FileEditor, "clip": ClipEditor, "shapes": ShapesEditor, "bone": BoneEditor, "bones": BonesEditor, "entity": EntityEditor, "event": EventEditor, "sound": SoundEditor, "audio_group": GroupEditor, "text_key": TextKeyEditor, "materials": MaterialSlots, "ramp": RampEditor, "gradient": GradientEditor, "list": ListEditor, "choice": ChoiceEditor}
+# kind поля в JSON → класс редактора. Новый вид поля: класс выше (или в своём файле) + строка здесь.
+EDITORS = {
+    "float": FloatEditor,
+    "int": IntEditor,
+    "vec3": Vec3Editor,
+    "vec2": Vec2Editor,
+    "bool": BoolEditor,
+    "str": StrEditor,
+    "enum": EnumEditor,
+    "color": ColorEditor,
+    "file": FileEditor,             # файл проекта: картинка, модель, материал (reference_fields.py)
+    "clip": ClipEditor,             # клип анимации модели
+    "shapes": ShapesEditor,         # мимика (blend shapes)
+    "bone": BoneEditor,
+    "bones": BonesEditor,
+    "entity": EntityEditor,         # ссылка на объект сцены
+    "event": EventEditor,           # событие, как UnityEvent
+    "sound": SoundEditor,
+    "audio_group": GroupEditor,     # группа микшера
+    "text_key": TextKeyEditor,      # ключ таблицы языков
+    "materials": MaterialSlots,     # слоты материалов Mesh Renderer
+    "ramp": RampEditor,             # кривая
+    "gradient": GradientEditor,
+    "list": ListEditor,             # список строк со своими полями
+    "choice": ChoiceEditor,         # выбор из списка, который считается на лету (core/logic_choices.py)
+}
