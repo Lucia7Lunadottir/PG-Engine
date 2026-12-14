@@ -338,3 +338,33 @@ def test_timeline_override_track(game, tmp_path, pole, mask, bends):           #
     else:
         assert max(widths) - min(widths) <= 8, widths
     assert not errors(win), errors(win)
+
+
+@blender
+@built
+def test_timeline_clip_blends_from_the_animators_own_animation(game, tmp_path, pole):           # noqa: F811
+    """Её 14.12: «Blend Out и Blend In работают не в анимацию Animator, а в default позу модели». Пока клип дорожки Timeline
+    появляется (Blend In), под ним — своя анимация объекта: столб продолжает гнуться, а не замирает в позе покоя."""
+    import json
+    win = game
+    shutil.copy(pole, tmp_path / "Models/Pole.glb")
+    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+        win.doc.edit("x", "scene", {item: None})
+    win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
+    item = win.doc.selection["scene"][0]
+    win.inspector.add_component("Animator")
+    win.doc.patch("x", "scene", item, ["components", "Animator", "Idle"], "Models/Pole.glb#Bend")      # своя анимация: гнётся
+    # клип Timeline — тот же файл, но стоит на первом кадре (speed 0); появляется очень долго: в первые секунды его вес — почти ноль
+    (tmp_path / "Still.pgtimeline").write_text(json.dumps({"format": 1, "length": 120, "tracks": [
+        {"id": "main", "type": "Animation", "target": item,
+         "clips": [{"start": 0, "length": 120, "clip": "Models/Pole.glb#Bend", "speed": 0, "loop": False, "blendIn": 120}]}]}))
+    win.inspector.add_component("Director")
+    win.doc.patch("x", "scene", item, ["components", "Director", "Timeline"], "Still.pgtimeline")
+    play(win)
+    wait(lambda: red_width(win.game_view.image) > 0)
+    widths = []
+    for _ in range(14):
+        pause(150)
+        widths.append(red_width(win.game_view.image))
+    assert max(widths) > min(widths) * 1.5, widths                  # гнётся своей анимацией; было — стоял в позе покоя
+    assert not errors(win), errors(win)

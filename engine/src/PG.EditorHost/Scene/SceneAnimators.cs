@@ -198,10 +198,19 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     /// <summary>Чью позу сейчас показывает окно «Анимация»: её аниматор не трогает. Пусто — ничью.</summary>
     public string Held { get; set; } = "";
 
+    /// <summary>С такого суммарного веса клипы дорожки Timeline ведут персонажа целиком: своя анимация под ними уже не видна.</summary>
+    private const float WholeWeight = .999f;
+
     private void Play(Actor actor, float delta)
     {
         var over = Overs(actor.Id);
-        if (takeovers.TryGetValue(actor.Id, out var layer))
+        if (takeovers.TryGetValue(actor.Id, out var layer) && layer.Clips.Sum(c => c.Weight) < WholeWeight)
+        {
+            // клип Timeline появляется или уходит (Blend In, Blend Out): под ним — своя анимация объекта, а не поза покоя
+            // модели (её 14.12: «Blend работает не в анимацию Animator, а в default позу»). Timeline — слоем поверх неё.
+            over = over is null ? [layer] : [layer, .. over];
+        }
+        else if (layer is not null)
         {
             if (actor.Bones.Length != actor.Pose!.Bank.Bones)
                 actor.Bones = new Matrix4x4[actor.Pose.Bank.Bones];
