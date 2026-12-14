@@ -166,23 +166,80 @@ public sealed record ParticleSettings
         float life = Math.Clamp(c.Float("Lifetime", 2), .01f, LongestLife);
         return new ParticleSettings
         {
-            Gpu = gpu, Rate = burst ? 0 : Math.Clamp(c.Float("Rate", 50) * amount, 0, most), RateOverDistance = Math.Clamp(c.Float("RateOverDistance", 0) * amount, 0, 1000), Burst = burst ? (int)Math.Clamp(MathF.Ceiling(c.Float("Count", 50) * amount), 0, most) : 0,
-            PlayOnAwake = c.Bool("PlayOnAwake", true), Loop = c.Bool("Loop", true), Prewarm = c.Bool("Prewarm", false), Duration = Math.Max(.05f, c.Float("Duration", 2)), Delay = Math.Max(0, c.Float("Delay", 0)), Max = (int)Math.Clamp(c.Float("MaxParticles", 1000), 1, most),
-            Life = life, LifeSpread = Math.Clamp(c.Float("LifetimeSpread", .3f), 0, .95f), Speed = c.Float("Speed", 2), SpeedSpread = Math.Clamp(c.Float("SpeedSpread", .3f), 0, 1),
-            Size = Math.Max(0, c.Float("StartSize", .2f)), SizeSpread = Math.Clamp(c.Float("SizeSpread", .3f), 0, .95f), RandomTurn = c.Bool("RandomRotation", true),
-            Shape = c.Enum("Shape", EmitterShape.Cone), MeshFrom = c.Text("MeshFrom", "Self"), MeshModel = c.Text("MeshModel", ""), Radius = Math.Max(0, c.Float("Radius", .2f)), Angle = Math.Clamp(c.Float("Angle", 25), 0, 180) * MathF.PI / 180, Local = c.Text("Space", "World") == "Local",
-            Gravity = c.Float("Gravity", 0), Drag = Math.Max(0, c.Float("Drag", 0)), Wind = c.Vector("Wind", Vector3.Zero), Orbit = c.Float("Orbit", 0) * MathF.PI / 180, Turbulence = c.Float("Turbulence", 0),
-            TurbulenceScale = Math.Max(.01f, c.Float("TurbulenceScale", 1)), SpeedLimit = Math.Max(0, c.Float("SpeedLimit", 0)),
-            Colors = Gradient.Read(c.Json("Colors"), Math.Max(0, c.Float("Glow", 1))), Sizes = Ramp.Read(c.Json("SizeOverLife")), Spin = c.Float("Spin", 0) * MathF.PI / 180,
-            Collides = c.Bool("Collision", false), Bounce = Math.Clamp(c.Float("Bounce", .4f), 0, 1), Friction = Math.Clamp(c.Float("Friction", .2f), 0, 1), LifeLoss = Math.Clamp(c.Float("LifeLoss", 0), 0, 1),
-            Trails = c.Bool("Trails", false), TrailTime = Math.Clamp(c.Float("TrailTime", .4f), .02f, 10), TrailWidth = Math.Max(0, c.Float("TrailWidth", .5f)),
-            OnDeath = c.Text("OnDeath", ""), OnDeathCount = (int)Math.Clamp(c.Float("OnDeathCount", 10), 0, 1000),
-            Look = c.Enum("Render", ParticleShape.Billboard), Stretch = c.Float("Stretch", .1f), TilesX = (int)Math.Clamp(c.Float("TilesX", 1), 1, 64), TilesY = (int)Math.Clamp(c.Float("TilesY", 1), 1, 64), Cycles = Math.Max(0, c.Float("Cycles", 1)),
-            Texture = c.Text("Texture", ""), Model = c.Text("Model", ""), Additive = c.Text("Blend", "Additive") == "Additive",
+            Gpu = gpu,
+            Rate = burst ? 0 : Math.Clamp(c.Float("Rate", 50) * amount, 0, most),
+            RateOverDistance = Math.Clamp(c.Float("RateOverDistance", 0) * amount, 0, 1000),
+            Burst = burst ? (int)Math.Clamp(MathF.Ceiling(c.Float("Count", 50) * amount), 0, most) : 0,
+
+            PlayOnAwake = c.Bool("PlayOnAwake", true),
+            Loop = c.Bool("Loop", true),
+            Prewarm = c.Bool("Prewarm", false),
+            Duration = Math.Max(.05f, c.Float("Duration", 2)),
+            Delay = Math.Max(0, c.Float("Delay", 0)),
+            Max = (int)Math.Clamp(c.Float("MaxParticles", 1000), 1, most),
+
+            Life = life,
+            LifeSpread = Math.Clamp(c.Float("LifetimeSpread", .3f), 0, .95f),
+            Speed = c.Float("Speed", 2),
+            SpeedSpread = Math.Clamp(c.Float("SpeedSpread", .3f), 0, 1),
+
+            Size = Math.Max(0, c.Float("StartSize", .2f)),
+            SizeSpread = Math.Clamp(c.Float("SizeSpread", .3f), 0, .95f),
+            RandomTurn = c.Bool("RandomRotation", true),
+
+            Shape = c.Enum("Shape", EmitterShape.Cone),
+            MeshFrom = c.Text("MeshFrom", "Self"),
+            MeshModel = c.Text("MeshModel", ""),
+            Radius = Math.Max(0, c.Float("Radius", .2f)),
+            Angle = Math.Clamp(c.Float("Angle", 25), 0, 180) * MathF.PI / 180,
+            Local = c.Text("Space", "World") == "Local",
+
+            Gravity = c.Float("Gravity", 0),
+            Drag = Math.Max(0, c.Float("Drag", 0)),
+            Wind = c.Vector("Wind", Vector3.Zero),
+            Orbit = c.Float("Orbit", 0) * MathF.PI / 180,
+            Turbulence = c.Float("Turbulence", 0),
+
+            TurbulenceScale = Math.Max(.01f, c.Float("TurbulenceScale", 1)),
+            SpeedLimit = Math.Max(0, c.Float("SpeedLimit", 0)),
+
+            Colors = Gradient.Read(c.Json("Colors"), Math.Max(0, c.Float("Glow", 1))),
+            Sizes = Ramp.Read(c.Json("SizeOverLife")),
+            Spin = c.Float("Spin", 0) * MathF.PI / 180,
+
+            Collides = c.Bool("Collision", false),
+            Bounce = Math.Clamp(c.Float("Bounce", .4f), 0, 1),
+            Friction = Math.Clamp(c.Float("Friction", .2f), 0, 1),
+            LifeLoss = Math.Clamp(c.Float("LifeLoss", 0), 0, 1),
+
+            Trails = c.Bool("Trails", false),
+            TrailTime = Math.Clamp(c.Float("TrailTime", .4f), .02f, 10),
+            TrailWidth = Math.Max(0, c.Float("TrailWidth", .5f)),
+
+            OnDeath = c.Text("OnDeath", ""),
+            OnDeathCount = (int)Math.Clamp(c.Float("OnDeathCount", 10), 0, 1000),
+
+            Look = c.Enum("Render", ParticleShape.Billboard),
+            Stretch = c.Float("Stretch", .1f),
+            TilesX = (int)Math.Clamp(c.Float("TilesX", 1), 1, 64),
+            TilesY = (int)Math.Clamp(c.Float("TilesY", 1), 1, 64),
+            Cycles = Math.Max(0, c.Float("Cycles", 1)),
+
+            Texture = c.Text("Texture", ""),
+            Model = c.Text("Model", ""),
+            Additive = c.Text("Blend", "Additive") == "Additive",
+
             Light = c.Bool("CastLight", false) ? Math.Max(0, c.Float("LightPower", 1)) : 0,
-            LightRatio = Math.Clamp(c.Float("LightRatio", 1), 0, 1), LightsMax = (int)Math.Clamp(c.Float("LightsMax", 8), 1, 64),
-            LightRange = Math.Max(.05f, c.Float("LightRange", 2)), LightTint = c.Text("LightColorFrom", "Particle") == "Particle",
-            LightColor = Linear(c.Color("LightColor", Vector3.One)), LightCurve = Ramp.Read(c.Json("LightOverLife")), LightBySize = c.Bool("LightSizeRange", false),
+
+            LightRatio = Math.Clamp(c.Float("LightRatio", 1), 0, 1),
+            LightsMax = (int)Math.Clamp(c.Float("LightsMax", 8), 1, 64),
+
+            LightRange = Math.Max(.05f, c.Float("LightRange", 2)),
+            LightTint = c.Text("LightColorFrom", "Particle") == "Particle",
+
+            LightColor = Linear(c.Color("LightColor", Vector3.One)),
+            LightCurve = Ramp.Read(c.Json("LightOverLife")),
+            LightBySize = c.Bool("LightSizeRange", false),
         };
     }
 }
