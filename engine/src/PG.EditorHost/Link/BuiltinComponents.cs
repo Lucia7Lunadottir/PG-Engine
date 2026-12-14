@@ -33,6 +33,22 @@ public static class BuiltinComponents
         return JsonSerializer.Serialize(pages, options);
     }
 
+    /// <summary>Готовые наборы значений ([ComponentPreset]): {компонент: {набор: {поле: значение}}}, по порядку в файле.</summary>
+    public static string Presets()
+    {
+        var presets = new Dictionary<string, Dictionary<string, object>>();
+        foreach (var type in typeof(ComponentPresetAttribute).Assembly.GetTypes())
+            foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static).OrderBy(f => f.MetadataToken))
+                if (field.GetCustomAttribute<ComponentPresetAttribute>() is { } mark && field.GetValue(null) is { } values)
+                {
+                    if (!presets.TryGetValue(mark.Component, out var known))
+                        presets[mark.Component] = known = [];
+                    known[mark.Name] = values;
+                }
+        var options = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        return JsonSerializer.Serialize(presets, options);
+    }
+
     /// <summary>Что добавляется вместе с компонентом ([RequireComponent]): {компонент: [нужные]}.</summary>
     public static string Needs()
     {

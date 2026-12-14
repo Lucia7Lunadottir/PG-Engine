@@ -119,3 +119,14 @@ def test_needs_and_meshes_come_from_the_engine(tmp_path):
         assert json.loads(fresh.read_text()) == known, f"{flag}: пересобери движок (engine/build.sh)"
     assert "CharacterController" in schema.COMPONENT_NEEDS["ThirdPersonMovement"]
     assert schema.MESHES["Plane"] == (10, 0.01, 10)
+
+
+@built
+def test_presets_come_from_csharp(tmp_path):
+    """Готовые наборы («Закат», «Огонь») — поля [ComponentPreset] в PG.Game/Components/Presets; описание = то, что пишет движок."""
+    fresh = tmp_path / "presets.json"
+    done = subprocess.run(["dotnet", str(HOST), "--presets", str(fresh)], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(fresh.read_text()) == schema.COMPONENT_PRESETS, "наборы поменялись: пересобери движок (engine/build.sh)"
+    assert list(schema.COMPONENT_PRESETS["Sky"]) == ["day", "sunset", "night", "magic"]
+    assert schema.COMPONENT_PRESETS["ParticleSystem"]["fire"]["SizeOverLife"][0] == [0, 0.5]

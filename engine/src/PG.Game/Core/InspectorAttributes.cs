@@ -130,3 +130,15 @@ public sealed class RequireComponentAttribute(params string[] components) : Attr
 {
     public string[] Components => components;
 }
+
+/// <summary>
+/// Готовый набор значений компонента — кнопка над его полями в «Свойствах» («Закат», «Огонь»):
+/// <c>[ComponentPreset("Sky", "sunset")] public static readonly Dictionary&lt;string, object&gt; Sunset = new() { ["Intensity"] = 0.8f };</c>
+/// Подпись кнопки — перевод «preset.имя» (Sky → sunset).
+/// </summary>
+[AttributeUsage(AttributeTargets.Field)]
+public sealed class ComponentPresetAttribute(string component, string name) : Attribute
+{
+    public string Component => component;
+    public string Name => name;
+}

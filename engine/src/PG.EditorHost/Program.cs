@@ -80,6 +80,10 @@ switch (args)
         var meshes = PG.Rendering.Primitives.Names.ToDictionary(n => n, n => new[] { PG.Rendering.Primitives.SizeOf(n).X, PG.Rendering.Primitives.SizeOf(n).Y, PG.Rendering.Primitives.SizeOf(n).Z });
         File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(meshes) + "\n");
         return 0;
+    case ["--presets", var path]:
+        // готовые наборы значений компонентов ([ComponentPreset]) → кнопки в «Свойствах»; зовёт engine/build.sh
+        File.WriteAllText(path, PG.EditorHost.BuiltinComponents.Presets() + "\n");
+        return 0;
     case ["--components", var path]:
         // встроенные компоненты (struct с [AddComponentMenu]) → поля «Свойств» для редактора; зовёт engine/build.sh
         var fieldProblems = new List<string>();

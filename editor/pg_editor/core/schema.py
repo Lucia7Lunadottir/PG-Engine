@@ -107,7 +107,7 @@ PAGES = _load("generated/settings.json")
 MATERIAL = _fields(PAGES["material"])
 MODEL = _fields(PAGES["model"])
 SETTINGS = {page.removeprefix("project/"): _fields(raw) for page, raw in PAGES.items() if page.startswith("project/")}      # настройки проекта: страница -> поля
-COMPONENT_PRESETS = _load("component_presets.json")      # готовые наборы значений: кнопки в «Свойствах»
+COMPONENT_PRESETS = _load("generated/component_presets.json")      # готовые наборы: [ComponentPreset] в PG.Game/Components/Presets
 COMPONENT_NEEDS = _load("generated/component_needs.json")      # что добавляется вместе с компонентом: [RequireComponent]
 # встроенные компоненты: struct с [AddComponentMenu] в engine/src (PG.Game/Components — те, что движок читает по именам)
 COMPONENTS = {name: _fields(raw) for name, raw in _load("generated/components.json").items()}
