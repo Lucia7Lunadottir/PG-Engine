@@ -300,3 +300,33 @@ def test_scripts_broken_note_like_the_old_properties(game):      # noqa: F811
     finally:
         schema.SCRIPTS["broken"] = False
         schema.set_project_components({})
+
+
+@built
+def test_material_shader_is_one_searchable_list(game):          # noqa: F811
+    """Шейдер материала — одним списком с поиском: встроенные и шейдеры проекта вместе, как в старых «Свойствах»."""
+    from pathlib import Path
+    from pg_editor.widgets.search_combo import SearchCombo
+    win = game
+    view = view_of(win)
+    home = Path(win.workspace.project)
+    (home / "Red.pgmat").write_text('{"Color": "#ff0000"}')
+    (home / "Glow.pgshader").write_text("{}")
+    cube = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Red.pgmat")
+    win.doc.select("scene", [cube])
+    red = lambda: win.doc.data["materials"]["Red.pgmat"]          # noqa: E731
+    box = lambda: view.widget_of("Shader", "search_select")       # noqa: E731
+    wait(lambda: box() is not None and box().count() > 3, 20000)
+    assert isinstance(box(), SearchCombo) and view.widget_of("Style") is None      # Style — строка того же списка
+    names = [box().itemText(i) for i in range(box().count())]
+    assert "Lit  (встроенный)" in names and "Toon  (встроенный)" in names and "Glow" in names
+    assert box().currentText() == "Lit  (встроенный)"
+    box().picked.emit(names.index("Glow"))
+    wait(lambda: red().get("Shader") == "Glow.pgshader", 20000)
+    count = win.doc.undo.count()
+    box().picked.emit(names.index("Toon  (встроенный)"))
+    wait(lambda: red().get("Shader") == "" and red().get("Style") == "Toon", 20000)
+    assert win.doc.undo.count() == count + 1                     # два поля — одна отмена
+    wait(lambda: box().currentText() == "Toon  (встроенный)", 20000)
+    assert not errors(win), errors(win)

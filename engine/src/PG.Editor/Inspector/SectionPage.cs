@@ -42,9 +42,19 @@ public sealed class SectionPage : VisualElement
             var card = new Foldout { text = group.GetProperty("title").GetString() ?? "" };
             card.AddToClassList("pg-card");
             VisualElement into = card;
-            foreach (var f in group.GetProperty("fields").EnumerateArray().Select(Schema.Parse))
+            var fields = group.GetProperty("fields").EnumerateArray().Select(Schema.Parse).ToList();
+            var styles = fields.FirstOrDefault(f => f.Name == "Style");
+            bool oneList = section == "materials" && styles is not null && fields.Any(f => f.Name == "Shader");     // шейдер — одним списком
+            foreach (var f in fields)
             {
                 if (f.Kind == "hidden") continue;
+                if (oneList && f.Name == "Style") continue;                 // он — строка того же списка
+                if (oneList && f.Name == "Shader")
+                {
+                    string Text(string name) => Slot(owner, [.. path, name], fields.First(x => x.Name == name)).Read() is { ValueKind: JsonValueKind.String } text ? text.GetString()! : "";
+                    into.Add(new ShaderField(styles!.Options, Text, (name, value, merge) => Write([.. path, name], value, merge)));
+                    continue;
+                }
                 if (f.Kind == "header")
                 {
                     var part = new Foldout { text = Schema.Label(f.Name) };

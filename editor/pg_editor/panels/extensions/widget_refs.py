@@ -16,7 +16,8 @@ from ...widgets.anchor_button import AnchorButton
 from ..inspector.sound_view import Wave
 from ...widgets.fields import EDITORS
 from ...widgets.thumbnails import Thumbnails
-from .widget_kinds import Kind, Made
+from ...widgets.search_combo import SearchCombo
+from .widget_kinds import Kind, Made, Select
 from .widget_look import _text
 
 BALL = QSize(36, 36)
@@ -192,6 +193,14 @@ class CardMenu(Kind):
         made.items = a.get("options", "").split("\n") if a.get("options") else []
 
 
+class SearchSelect(Select):
+    """Список с поиском: печатаешь — остаются подходящие строки; стрелка открывает окно с поиском."""
+    def make(self, name, tell, view):
+        box = SearchCombo()
+        box.picked.connect(lambda i: tell("set", value=box.itemData(i)))
+        return Made(name, box)
+
+
 class Ball(Kind):
     """Шарик материала: картинку рисует движок (Thumbnails), как в старых «Свойствах»."""
     def make(self, name, tell, view):
@@ -218,4 +227,4 @@ class Ball(Kind):
             made.widget.setPixmap(icon.pixmap(BALL))
 
 
-REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball(), "ramp": Points(), "gradient": Points(), "anchors": Anchors(), "wave": Waves(), "swatch": Swatch(), "add_component": AddComponent(), "menu": CardMenu()}
+REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball(), "ramp": Points(), "gradient": Points(), "anchors": Anchors(), "wave": Waves(), "swatch": Swatch(), "add_component": AddComponent(), "menu": CardMenu(), "search_select": SearchSelect()}

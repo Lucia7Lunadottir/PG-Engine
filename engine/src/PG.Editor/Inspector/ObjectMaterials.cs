@@ -73,10 +73,16 @@ public sealed class ObjectMaterials : VisualElement
                 into = section;
             }
             var fields = group.GetProperty("fields").EnumerateArray().Select(Schema.Parse).ToList();
+            var styles = fields.FirstOrDefault(f => f.Name == "Style");
+            bool oneList = styles is not null && fields.Any(f => f.Name == "Shader");     // шейдер — одним списком (ShaderField)
             foreach (var f in fields)
             {
                 if (f.Kind is "hidden" or "header") continue;
-                var element = FieldMakers.For(f.Kind).Make(f, Slot(key, [.. path, f.Name], f));
+                if (oneList && f.Name == "Style") continue;                 // он — строка того же списка
+                VisualElement element = oneList && f.Name == "Shader"
+                    ? new ShaderField(styles!.Options, name => Text(Slot(key, [.. path, name], fields.First(x => x.Name == name))),
+                        (name, value, merge) => Write(key, [.. path, name], value, merge))
+                    : FieldMakers.For(f.Kind).Make(f, Slot(key, [.. path, f.Name], f));
                 rows.Add((element, f, key, path, fields));
                 into.Add(element);
             }
@@ -120,6 +126,8 @@ public sealed class ObjectMaterials : VisualElement
     {
         Continue = value => Write(key, path, value, EditMerge.Key($"material/{key}/{string.Join('/', path)}")),
     };
+
+    private static string Text(FieldSlot slot) => slot.Read() is { ValueKind: JsonValueKind.String } text ? text.GetString()! : "";
 
     private static void Write(string key, string[] path, object? value, string? merge)
     {
