@@ -16,7 +16,7 @@ def page_note(ids, section):
     elif len(ids) > 1:
         note.setObjectName("cardTitle")
         call(note.setText, tr("inspector.many", len(ids)))
-    elif section in ("materials", "models", "data"):
+    elif section in ("materials", "models", "textures", "data"):
         note.setText(ids[-1])
     else:
         return None

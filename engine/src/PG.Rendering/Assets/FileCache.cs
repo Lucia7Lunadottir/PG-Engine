@@ -37,6 +37,9 @@ public sealed class FileCache<T>(ProjectFiles files, Func<string, string, T?> lo
 
     public void Forget(string name) => loaded.Remove(name);
 
+    /// <summary>Уже загруженное, не загружая заново; null — ещё не загружали.</summary>
+    public T? Peek(string name) => loaded.TryGetValue(name, out var known) ? known.Value : null;
+
     public void Clear() => loaded.Clear();
 
     /// <summary>Забыть файлы, которые изменились на диске. true, если такие были.</summary>

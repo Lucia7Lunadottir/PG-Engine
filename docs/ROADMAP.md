@@ -303,8 +303,8 @@
   (как fileID в Unity), а не имя: одинаковые имена материалов в одной модели больше не сливаются.
 - [x] Ссылки на модели и текстуры (`ModelLink`, `TextureLink`), а с ними `FontLink`, `VfxLink`, `AnimatorControllerLink`,
   `UiPageLink`: все поля-файлы встроенных компонентов — ассеты.
-- [ ] Настройки текстур, как Texture Import Settings: вид, макс. размер, фильтр, повтор; сжатие по платформам —
-  вместе с Android.
+- [x] Настройки текстур, как Texture Import Settings: вид, макс. размер, фильтр, повтор (`docs/SHADERS.md`).
+- [ ] Сжатие текстур по платформам (BC на ПК, ASTC на Android и Quest) — вместе с Android.
 
 ## Этап 5. Остальные платформы
 - [ ] Steam: Steamworks (достижения, облако), загрузка — её SteamPipe GUI

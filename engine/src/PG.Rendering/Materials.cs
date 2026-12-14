@@ -231,7 +231,7 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
             return graph.Color("Color") ?? new ComputeColor(new Color4(look.Color, 1f));
         IComputeColor color = new ComputeColor(new Color4(look.Color, 1f));
         if (look.Texture is null) return color;
-        return new ComputeBinaryColor(new ComputeTextureColor(look.Texture) { Scale = new Vector2(look.Tiling) }, color, BinaryOperator.Multiply);
+        return new ComputeBinaryColor(Sampled(look.Texture, look.Tiling), color, BinaryOperator.Multiply);
     }
 
     /// <summary>Свечение: цвет Emission, а с картинкой — картинка × цвет (её 12.12: «для Emission не хватает текстуры»).</summary>
@@ -239,7 +239,7 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
     {
         IComputeColor color = new ComputeColor(new Color4(look.Emission, 1f));
         return look.EmissionMap is null ? color
-            : new ComputeBinaryColor(new ComputeTextureColor(look.EmissionMap) { Scale = new Vector2(look.Tiling) }, color, BinaryOperator.Multiply);
+            : new ComputeBinaryColor(Sampled(look.EmissionMap, look.Tiling), color, BinaryOperator.Multiply);
     }
 
     private static MaterialAttributes Describe(MaterialLook look)
@@ -280,10 +280,23 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
     }
 
     /// <summary>Слабее — ближе к ровной поверхности (0.5, 0.5, 1).</summary>
+    /// <summary>Картинка в материале — с фильтром и повтором из её настроек (пиксель-арт, небо без шва).</summary>
+    private static ComputeTextureColor Sampled(Texture texture, float tiling)
+    {
+        var settings = Assets.TextureLoader.SettingsOf(texture);
+        return new ComputeTextureColor(texture)
+        {
+            Scale = new Vector2(tiling),
+            Filtering = settings.Filtering,
+            AddressModeU = settings.Address,
+            AddressModeV = settings.Address,
+        };
+    }
+
     private static IComputeColor Bump(Texture normal, MaterialLook look)
     {
         float k = Math.Clamp(look.NormalStrength, 0, 1);
-        var picture = new ComputeTextureColor(normal) { Scale = new Vector2(look.Tiling) };
+        var picture = Sampled(normal, look.Tiling);
         if (k >= 1) return picture;
         var flat = new ComputeFloat4(new Vector4(.5f, .5f, 1, 1) * (1 - k));
         return new ComputeBinaryColor(new ComputeBinaryColor(picture, new ComputeFloat4(new Vector4(k)), BinaryOperator.Multiply), flat, BinaryOperator.Add);

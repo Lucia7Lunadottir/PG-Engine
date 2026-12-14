@@ -74,10 +74,16 @@ class ModelSource(Source):
         yield Group("Model", (), schema.MODEL, None)
 
 
+class TextureSource(Source):
+    """Настройки картинки: вид, размер, фильтр, повтор (поля — TextureImport на C#)."""
+    def groups(self, items):
+        yield Group("Texture", (), schema.IMPORTS.get("asset:Texture", ()), None)
+
+
 class DataSource(Source):
     def groups(self, items):
         if len({item["type"] for item in items}) == 1:
             yield Group(items[-1]["type"], ("values",), schema.DATA.get(items[-1]["type"], ()), None)
 
 
-SOURCES = {"mixer": NoSource(), "texts": NoSource(), "pages": NoSource(), "data": DataSource(), "controllers": NoSource(), "models": ModelSource(), "input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "shader": GraphSource("shader"), "vfx": GraphSource("vfx"), "logic": GraphSource("logic")}
+SOURCES = {"mixer": NoSource(), "texts": NoSource(), "pages": NoSource(), "data": DataSource(), "controllers": NoSource(), "models": ModelSource(), "textures": TextureSource(), "input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "shader": GraphSource("shader"), "vfx": GraphSource("vfx"), "logic": GraphSource("logic")}

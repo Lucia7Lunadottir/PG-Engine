@@ -23,3 +23,13 @@ public sealed class AssetFilesAttribute(params string[] extensions) : Attribute
 {
     public string[] Extensions => extensions;
 }
+
+/// <summary>
+/// Настройки файлов этого вида в «Свойствах» (как Import Settings в Unity): struct с полями и атрибутами,
+/// <c>[ImportSettings(typeof(TextureImport))]</c>. Хранятся в паспорте файла .meta («import»).
+/// </summary>
+[AttributeUsage(AttributeTargets.Struct)]
+public sealed class ImportSettingsAttribute(Type fields) : Attribute
+{
+    public Type Fields => fields;
+}

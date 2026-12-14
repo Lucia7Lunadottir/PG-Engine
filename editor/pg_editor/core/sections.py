@@ -227,6 +227,10 @@ class ModelSection(MaterialSection):
     """Открытые настройки моделей: у каждой свой файл .pgmodel."""
 
 
+class TextureSection(MaterialSection):
+    """Открытые настройки картинок (как Texture Import Settings): живут в паспорте .meta картинки."""
+
+
 class ClipSection(MaterialSection):
     """Открытые анимации: у каждой свой файл .pganim."""
 
@@ -269,6 +273,7 @@ SECTIONS = {
     "controllers": ControllerSection(),
     "clips": ClipSection(),
     "models": ModelSection(),
+    "textures": TextureSection(),
     "input": InputSection(),
     "materials": MaterialSection(),
     "scene": SceneSection(),

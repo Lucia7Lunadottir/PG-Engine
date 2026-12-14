@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 
 namespace PG.EditorHost;
@@ -17,7 +18,12 @@ public static class Assets
     {
         var found = new SortedDictionary<string, object>(StringComparer.Ordinal);
         foreach (var type in typeof(IAssetLink).Assembly.GetTypes().Where(t => ScriptFields.IsAssetLink(t) && !t.IsGenericType))
-            found[KindOf(type)] = new Dictionary<string, object> { ["link"] = $"global::{type.FullName}", ["files"] = ScriptFields.FilesOf(type) };
+        {
+            var about = new Dictionary<string, object> { ["link"] = $"global::{type.FullName}", ["files"] = ScriptFields.FilesOf(type) };
+            if (type.GetCustomAttribute<ImportSettingsAttribute>() is { } import)
+                about["settings"] = BuiltinComponents.Fields(import.Fields, []);        // настройки файла в «Свойствах»
+            found[KindOf(type)] = about;
+        }
         return JsonSerializer.Serialize(found, new JsonSerializerOptions { WriteIndented = true });
     }
 }

@@ -22,7 +22,8 @@ public sealed class AssetCommands(AssetLibrary assets, SceneView view, SceneDraw
             Edit(m, "materials", assets.Edit);
         });
         commands.On("models", m => Edit(m, "models", assets.EditModel));
-        foreach (var look in (string[])["shaders", "materials", "models"]) commands.On(look, _ => Repaint());
+        commands.On("textures", m => Edit(m, "textures", assets.EditTexture));
+        foreach (var look in (string[])["shaders", "materials", "models", "textures"]) commands.On(look, _ => Repaint());
         commands.On("clips", m => Edit(m, "clips", assets.EditClip));
         commands.On("controllers", m => Edit(m, "controllers", assets.EditController));
         commands.On("clip", m => Tell(new ComponentReader(m)));

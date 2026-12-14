@@ -34,8 +34,8 @@ public sealed class AssetLibrary
         this.device = device;
         loader = new ModelLoader(device, materials);
         Materials = materials;
-        textures = new(files, (_, path) => TextureLoader.Load(device, GameFiles.ReadAllBytes(path)));
-        maps = new(files, (_, path) => TextureLoader.Load(device, GameFiles.ReadAllBytes(path), linear: true));
+        textures = new(files, (name, path) => TextureLoader.Load(device, GameFiles.ReadAllBytes(path), settings: TextureSettingsOf(name)));
+        maps = new(files, (name, path) => TextureLoader.Load(device, GameFiles.ReadAllBytes(path), linear: true, settings: TextureSettingsOf(name)));
         graphs = new GraphFiles(files);
         Vfx = new VfxFiles(files, materials.Shaders);
         skeletons = new ClipSkeletons(files, Settings);
@@ -78,6 +78,27 @@ public sealed class AssetLibrary
         editedClips.Clear();
         controllerFiles.Clear();
         editedControllers.Clear();
+    }
+
+    private readonly Dictionary<string, TextureSettings> editedTextures = [];
+
+    /// <summary>Настройки картинки правят в редакторе: она перечитывается с ними, материалы с ней пересобираются.</summary>
+    public void EditTexture(string name, JsonElement values)
+    {
+        editedTextures[name] = TextureSettings.Read(values);
+        var old = new[] { textures.Peek(name), maps.Peek(name) }.OfType<Texture>().ToHashSet();
+        textures.Forget(name);
+        maps.Forget(name);
+        Materials.Forget(old);
+    }
+
+    /// <summary>Настройки картинки: правка в редакторе, иначе паспорт .meta («import»), иначе обычные.</summary>
+    public TextureSettings TextureSettingsOf(string name)
+    {
+        if (editedTextures.TryGetValue(name, out var now)) return now;
+        if (modelFiles.Get(name + ".meta") is { } meta && meta.RootElement.ValueKind == JsonValueKind.Object && meta.RootElement.TryGetProperty("import", out var values))
+            return TextureSettings.Read(values);
+        return new TextureSettings();
     }
 
     /// <summary>Настройки модели правят в редакторе.</summary>

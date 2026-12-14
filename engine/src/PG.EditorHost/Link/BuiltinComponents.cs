@@ -27,8 +27,8 @@ public static class BuiltinComponents
         typeof(AddComponentMenuAttribute).Assembly.GetTypes()
             .Where(t => t.IsValueType && t.GetCustomAttribute<AddComponentMenuAttribute>() is not null);
 
-    /// <summary>Поля одного struct по порядку; заголовок [Header] — отдельная строка перед своим полем.</summary>
-    private static Dictionary<string, object> Fields(Type type, List<string> problems)
+    /// <summary>Поля одного struct по порядку; заголовок [Header] — отдельная строка перед своим полем. Так же — настройки файлов (Assets).</summary>
+    internal static Dictionary<string, object> Fields(Type type, List<string> problems)
     {
         var fields = new Dictionary<string, object>();
         foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Instance))

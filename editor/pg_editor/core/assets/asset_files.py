@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from . import data_files, model_import
+from . import asset_meta, data_files, model_import
 from .. import schema
 from ..document import write_file
 
@@ -39,6 +39,13 @@ class MaterialFiles:
             doc.data["models"][key] = model_import.read_settings(path)
         return key
 
+    def open_texture(self, doc, path):
+        """Показать документу настройки картинки (из её паспорта .meta). Возвращает её имя."""
+        key = self.key(path)
+        if key not in doc.data["textures"]:
+            doc.data["textures"][key] = schema.fill(asset_meta.read(path).get("import", {}), schema.IMPORTS.get("asset:Texture", ()))
+        return key
+
     def open_data(self, doc, path):
         """Показать документу файл данных. Возвращает его имя."""
         key = self.key(path)
@@ -54,3 +61,5 @@ class MaterialFiles:
                 write_file(self.project / key, values)
             for key, values in doc.data["models"].items():
                 model_import.write_settings(self.project / key, values)
+            for key, values in doc.data["textures"].items():
+                asset_meta.write(self.project / key, **{"import": values})

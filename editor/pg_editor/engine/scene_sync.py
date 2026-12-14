@@ -13,7 +13,7 @@ def whole(doc, project):
     data = doc.data
     found = land_splines.splines(data["scene"])
     entities = {i: land_splines.with_splines(data["scene"], i, e, found) for i, e in data["scene"].items()} if found else data["scene"]
-    return {"scene": Path(doc.path).stem if doc.path else "", "actions": ordered(data["input"]), "entities": entities, "materials": data["materials"], "models": data["models"],
+    return {"scene": Path(doc.path).stem if doc.path else "", "actions": ordered(data["input"]), "entities": entities, "materials": data["materials"], "models": data["models"], "textures": data["textures"],
             "clips": data["clips"], "controllers": data["controllers"], "language": doc.language, "mixer": audio_mixer.as_list(data["mixer"]), "settings": project_settings.load(project),
             "shaders": graph_files.by_file(data["shader"]), "vfx": graph_files.by_file(data["vfx"]), "prefabs": data["prefabs"], "data": data["data"], "layers": layers.load(project)}
 
@@ -85,6 +85,8 @@ class SceneSync(EngineProcess):
             self.send(type="prefabs", data={i: v for i, v in items.items() if v})
         elif section == "models":
             self.send(type="models", models={i: v for i, v in items.items() if v})
+        elif section == "textures":
+            self.send(type="textures", textures={i: v for i, v in items.items() if v})
         elif section == "controllers":
             self.send(type="controllers", controllers={i: v for i, v in items.items() if v})
         elif section == "clips":

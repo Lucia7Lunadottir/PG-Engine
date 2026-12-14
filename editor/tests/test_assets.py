@@ -42,6 +42,75 @@ def show(engine, folder, **mesh):
 CENTRE = QPointF(200, 150)
 
 
+def checker(path):
+    """Шахматка 2×2, красная и синяя: растянутая на куб, она показывает, сглажена картинка или по пикселям."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    cells = ((255, 0, 0), (0, 0, 255))
+    rows = b"".join(b"\0" + bytes(cells[(x + y) % 2]) + bytes(cells[(x + y + 1) % 2]) for x, y in ((0, 0), (1, 0)))
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0))
+                     + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def mixed(image):
+    """Сколько точек — яркая смесь красного и синего (сглаженный край клеток); пол и небо не в счёт."""
+    found = 0
+    for x in range(0, image.width(), 2):
+        for y in range(0, image.height(), 2):
+            c = QColor(image.pixel(x, y))
+            found += c.red() > 70 and c.blue() > 70 and c.green() < 0.5 * min(c.red(), c.blue())
+    return found
+
+
+def switches(image, y=165):
+    """Сколько раз по строке кадра красное сменяется синим и обратно: плитка по кругу даёт больше клеток, край — меньше."""
+    colors = []
+    for x in range(image.width()):
+        c = QColor(image.pixel(x, y))
+        if max(c.red(), c.blue()) > 70 and c.green() < 60:
+            colors.append("r" if c.red() > c.blue() else "b")
+    return sum(a != b for a, b in zip(colors, colors[1:]))
+
+
+def close():
+    """Камера вплотную к кубу: клетки картинки крупные, видно, как сглажен их край."""
+    camera = OrbitCamera()
+    camera.distance = 3.5
+    return camera
+
+
+@built
+def test_texture_settings_pixel_filter_and_meta(real, tmp_path):        # noqa: F811
+    """Её 14.12, настройки картинок как Texture Import Settings: Filter = Pixel — клетки без смешанного края,
+    правка видна сразу; сохранили — настройки в паспорте .meta картинки, при открытии читаются оттуда."""
+    from pg_editor.core.assets.asset_files import MaterialFiles
+    checker(tmp_path / "Textures/check.png")
+    values = {**schema.defaults(schema.MATERIAL), "Texture": "Textures/check.png"}
+    (tmp_path / "Check.pgmat").write_text(json.dumps(values))
+    show(real, tmp_path, Material="Check.pgmat")
+    first = shoot(real, close(), 2)
+    smooth = mixed(first)
+    files = MaterialFiles()
+    files.open_project(tmp_path)
+    key = files.open_texture(real.doc, tmp_path / "Textures/check.png")
+    assert real.doc.data["textures"][key] == {"Type": "Default", "MaxSize": "8192", "Filter": "Smooth", "Wrap": "Repeat"}
+    real.doc.patch("x", "textures", key, ["Filter"], "Pixel")
+    second = shoot(real, close(), 2)
+    pixel = mixed(second)
+    assert smooth > 40 and pixel * 5 < smooth, (smooth, pixel)
+    real.doc.data["materials"]["Check.pgmat"] = values
+    real.doc.patch("x", "materials", "Check.pgmat", ["Tiling"], 2)          # картинка дважды по стороне
+    repeat = switches(shoot(real, close(), 2))
+    real.doc.patch("x", "textures", key, ["Wrap"], "Clamp")                 # за краем — тянется край, а не новая плитка
+    clamp = switches(shoot(real, close(), 2))
+    assert repeat > clamp, (repeat, clamp)
+    files.save(real.doc)
+    assert json.loads((tmp_path / "Textures/check.png.meta").read_text())["import"]["Filter"] == "Pixel"
+    real.doc.data["textures"].clear()
+    assert real.doc.data["textures"].get(files.open_texture(real.doc, tmp_path / "Textures/check.png"), {})["Filter"] == "Pixel"
+
+
 @built
 def test_texture_and_material_on_object(real, tmp_path):        # noqa: F811
     png(tmp_path / "Textures/red.png", (255, 0, 0))

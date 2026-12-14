@@ -217,3 +217,19 @@ Vertex
 | слоты материалов | `editor/pg_editor/core/assets/mesh_materials.py`, в движке `AssetLibrary.PartLook` |
 | превью нод | `editor/pg_editor/core/assets/graph_preview.py` |
 | узлы в редакторе | `editor/pg_editor/data/shader_nodes.json` |
+
+
+## Настройки картинки
+
+Как Texture Import Settings в Unity: выдели картинку в «Проекте» — в «Свойствах» её настройки. Правка видна сразу,
+при сохранении записывается в паспорт картинки (`.png.meta`).
+
+| Настройка | Что делает |
+|---|---|
+| Type | `Default` — цвет; `NormalMap` — карта нормалей (данные, без поправки цвета); `UI` — интерфейс, без уменьшенных копий |
+| MaxSize | больше этого по стороне не будет: крупная картинка грузится уменьшенной копией (телефону и шлему 4K не нужен) |
+| Filter | `Smooth` — сглаженная; `Pixel` — по пикселям, для пиксель-арта |
+| Wrap | `Repeat` — плиткой по кругу (земля, стены); `Clamp` — край тянется (небо, интерфейс); `Mirror` — плиткой с отражением |
+
+Поля описаны на C# (`engine/src/PG.Game/Core/Assets/TextureImport.cs`, у `TextureLink` — `[ImportSettings]`), движок
+читает их в `PG.Rendering/Assets/TextureSettings.cs`. Сжатие под платформы (BC, ASTC) — следующим шагом, вместе с Android.

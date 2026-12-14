@@ -20,7 +20,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
 {
     private const int MaxSize = 4096, ProfileEvery = 12;
     /// <summary>Из чего состоит сообщение reset, по порядку: каждая часть — то же, что отдельное сообщение.</summary>
-    private static readonly string[] Parts = ["shaders", "vfx", "materials", "models", "clips", "controllers", "actions", "prefabs", "mixer"];
+    private static readonly string[] Parts = ["shaders", "vfx", "materials", "models", "textures", "clips", "controllers", "actions", "prefabs", "mixer"];
 
     private readonly Commands commands = new();
     private readonly FrameSender? sender = memory is null ? null : new FrameSender(memory, messages);

@@ -132,6 +132,8 @@ class AssetActions(QObject):
             return "data", self.files.open_data(self.doc, path)
         if suffix in MODELS:
             return "models", self.files.open_model(self.doc, path)
+        if suffix in TEXTURES:
+            return "textures", self.files.open_texture(self.doc, path)
         return None
 
     def material_for(self, texture):

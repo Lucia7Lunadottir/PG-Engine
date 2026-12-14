@@ -2,6 +2,16 @@
 
 Обновлено: 14.12.2026
 
+## 14.12, ночь — материалы, модели, текстуры — ассеты; настройки картинок
+
+- `MaterialAssetLink` (`SetMaterial(Gold)`), `TextureLink`, `ModelLink`, `FontLink`, `VfxLink`, `AnimatorControllerLink`,
+  `UiPageLink`: все поля-файлы встроенных компонентов — ассеты (`7992339`, `fabe1ed`).
+- Слоты материалов модели — по номеру `#n` (как fileID), не по имени: одинаковые имена в .glb больше не сливаются;
+  записи по имени читаются и переводятся на номера при первой правке (`mesh_materials.keyed`).
+- Настройки картинок (Type, MaxSize, Filter, Wrap): раздел документа `textures`, паспорт `.meta` «import», движок —
+  `TextureSettings` (загрузка) и `Materials.Sampled` (фильтр, повтор). Поля — `TextureImport` на C#, `[ImportSettings]`.
+  Не сделано: сжатие BC/ASTC (вместе с Android); Filter/Wrap пока только в материалах, не в картинках интерфейса (Canvas).
+
 ## 14.12, ночь — ассеты ссылками, не текстом (её правило: «у нас ассеты есть!», «меняй всё»)
 
 - Один вид ассетов, как .asset в Unity: `IAssetLink` + `[AssetFiles(...)]` (`engine/src/PG.Game/Core/Assets`):

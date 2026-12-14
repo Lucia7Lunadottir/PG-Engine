@@ -11,7 +11,7 @@ import re
 
 from pathlib import Path
 
-from . import builtin_nodes
+from . import asset_kinds, builtin_nodes
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -111,6 +111,8 @@ COMPONENTS = {name: _fields(raw) for name, raw in _load("components.generated.js
 # «Логика» (Blueprint): узлы-конструкции и ещё не перенесённые — logic_nodes.json (с шаблонами кода, core/logic_code.py);
 # перенесённые на C# — методы с [LogicNode] в движке, описание пишет сборка движка (core/builtin_nodes.py)
 LOGIC_SPECS = {**_load("logic_nodes.json"), **builtin_nodes.load()}
+# настройки файлов, как Import Settings: вид ассета → поля (описаны на C#: struct с [ImportSettings], core/asset_kinds.py)
+IMPORTS = {kind: _fields(about["settings"]) for kind, about in asset_kinds.KINDS.items() if "settings" in about}
 GRAPHS = {"shader": _nodes("shader_nodes.json"), "vfx": _nodes("vfx_nodes.json"), "logic": _node_types(LOGIC_SPECS)}
 
 

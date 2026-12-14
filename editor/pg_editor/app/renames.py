@@ -10,7 +10,7 @@ from ..core.assets.asset_index import AssetIndex
 from ..kit import tr
 from ..panels.console.panel import log
 
-SECTIONS = ("data", "materials", "models", "clips", "controllers", "pages")     # разделы документа, где ключ — путь к файлу
+SECTIONS = ("data", "materials", "models", "textures", "clips", "controllers", "pages")     # разделы документа, где ключ — путь к файлу
 
 
 class Renames(QObject):
