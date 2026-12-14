@@ -498,3 +498,27 @@ def test_extract_materials_from_a_model(real, tmp_path, bare_trunk_glb):        
     trunk = tmp_path / "Materials/Tree/Trunk.pgmat"
     trunk.write_text(json.dumps({**json.loads(trunk.read_text()), "Color": "#ff0000"}))      # поправила материал ствола
     assert is_red(show(real, tmp_path, Model="Models/Tree.glb"), CENTRE)                    # и ствол стал красным
+
+
+@blender
+@built
+def test_model_material_is_shared_by_all_its_objects(real, tmp_path, bare_trunk_glb):        # noqa: F811
+    """Её 12.12: «встроить материал, как в Unity, чтобы был единый материал в слотах у разных моделей» (Remap Materials)."""
+    from pg_editor.core.assets import model_import
+    from pg_editor.panels.inspector.model_contents import ModelMaterials
+    from pg_editor.widgets.reference_fields import FileEditor
+    (tmp_path / "Models").mkdir()
+    shutil.copy(bare_trunk_glb, tmp_path / "Models/Tree.glb")
+    real.doc.data["models"]["Models/Tree.glb"] = model_import.read_settings(tmp_path / "Models/Tree.glb")
+    (tmp_path / "Red.pgmat").write_text(json.dumps({**schema.defaults(schema.MATERIAL), "Color": "#ff0000"}))
+    page = ModelMaterials(real.doc, tmp_path, "Models/Tree.glb")
+    trunk = [e for e in page.findChildren(FileEditor)][1]                   # строки: Needles, Trunk
+    trunk.edited.emit("Red.pgmat")
+    assert real.doc.data["models"]["Models/Tree.glb"]["Materials"]["Trunk"] == "Red.pgmat"
+    models = real.doc.data["models"]
+    item = presets.make(real.doc, "cube")
+    item["components"]["Transform"]["Position"] = [0, 1, 0]
+    item["components"]["MeshRenderer"].update(Model="Models/Tree.glb")
+    real.project = str(tmp_path)
+    real.doc.reset({"scene": {"a": item, "s": presets.make(real.doc, "sky")}, "models": models})
+    assert is_red(shoot(real, OrbitCamera()), CENTRE)                        # ствол — материалом модели

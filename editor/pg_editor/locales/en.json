@@ -1487,5 +1487,7 @@
  "node.TimelineLength": "Timeline length, seconds",
  "node.TimelinePlaying": "is the Timeline playing",
  "model.extract": "Extract materials",
- "model.extract_tip": "Like Extract Materials: the model's own materials become .pgmat files you can see and edit. Already linked ones are kept"
+ "model.extract_tip": "Like Extract Materials: the model's own materials become .pgmat files you can see and edit. Already linked ones are kept",
+ "model.remap": "Model materials — for every object using it",
+ "model.remap_tip": "Like Remap Materials: a material here is used by every object with this model. An object's own slot wins"
 }

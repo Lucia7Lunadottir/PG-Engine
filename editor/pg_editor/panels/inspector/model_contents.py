@@ -2,10 +2,14 @@
 from pathlib import Path
 
 from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtWidgets import QPushButton, QTreeWidget, QTreeWidgetItem
+from types import SimpleNamespace
+
+from PyQt6.QtWidgets import QFormLayout, QLabel, QPushButton, QTreeWidget, QTreeWidgetItem, QWidget
 
 from ...core.assets import glb, model_import
+from ...core.schema import Field
 from ...kit import call, tr
+from ...widgets.reference_fields import FileEditor
 from ...widgets.icons import picture
 
 FILE = Qt.ItemDataRole.UserRole
@@ -63,3 +67,41 @@ class ExtractMaterials(QPushButton):
             self.setToolTip(str(error))
             return
         self.doc.patch("model.extract", "models", self.key, ["Materials"], model_import.read_settings(model)["Materials"])
+
+
+class ModelMaterials(QWidget):
+    """
+    Общий материал модели, как Remap Materials в Unity (её 12.12: «встроить материал, чтобы был единый материал в слотах
+    у разных моделей»): у каждого материала модели — свой файл .pgmat, и все объекты с этой моделью рисуются им.
+    Свой слот у объекта (MeshRenderer → Материалы) всё равно главнее.
+    """
+
+    def __init__(self, doc, project, key):
+        super().__init__()
+        self.doc, self.key = doc, key
+        rows = QFormLayout(self)
+        rows.setContentsMargins(0, 0, 0, 0)
+        title = QLabel()
+        call(title.setText, tr("model.remap"))
+        call(title.setToolTip, tr("model.remap_tip"))
+        rows.addRow(title)
+        try:
+            inside = glb.contents(Path(project) / key)
+        except (OSError, ValueError):
+            return
+        links = doc.data["models"][key]["Materials"]
+        context = SimpleNamespace(doc=doc, project=project, item_id="", section="models", command_items=lambda: [])
+        for name in [*inside["materials"], *inside["bare"]]:
+            editor = FileEditor(Field(name, "file", "", options=("pgmat",)))
+            editor.attach(context)
+            editor.set_value(links.get(name, ""))
+            editor.edited.connect(lambda value, n=name: self._link(n, value))
+            rows.addRow(QLabel(name), editor)
+
+    def _link(self, name, value):
+        links = {**self.doc.data["models"][self.key]["Materials"]}
+        if value:
+            links[name] = value
+        else:
+            links.pop(name, None)
+        self.doc.patch("model.remap", "models", self.key, ["Materials"], links)
