@@ -2,6 +2,21 @@
 
 Обновлено: 14.12.2026
 
+## 14.12, ночь — ассеты ссылками, не текстом (её правило: «у нас ассеты есть!», «меняй всё»)
+
+- Один вид ассетов, как .asset в Unity: `IAssetLink` + `[AssetFiles(...)]` (`engine/src/PG.Game/Core/Assets`):
+  `PrefabLink`, `TimelineLink`, `SceneLink`, `AudioClipLink`, `VideoLink`, `DataLink<T>`. Чтение из сцены, «Свойства»,
+  генератор, события и «Логика» узнают любую ссылку по интерфейсу; виды для редактора — `assets.generated.json`
+  (`--assets`, build.sh; `core/asset_kinds.py`).
+- API без строк-путей: `Scenes.Load/LoadAsync/Unload(SceneLink)`, `Audio.Play/PlayMusic(AudioClipLink)`,
+  `AudioSource.Clip` и `MusicZone.Clip` — `AudioClipLink`, `AudioSource.Play(AudioClipLink)`, `Video.Play(VideoLink)`,
+  `Director.Play(TimelineLink)`. События LoadScene / PlayVideo / PlayClip и методы скриптов с параметром-ассетом —
+  выбор файла (и в новом C#-окне «Свойств»). Узлы LoadScene, AddScene, UnloadScene — на C#, вход `Scene`.
+  Переменные «Логики» типов Timeline, Scene, AudioClip, Video, Prefab.
+- Осталось строками осознанно: группы микшера ("Music", "Effects") — имена, а не файлы; пути файлов сохранений (`Files.*`)
+  — файлы на диске игрока, а не ассеты проекта; описания встроенных компонентов в `PG.Game/Components` (поля
+  `string` + `[Asset]`) — их читает только редактор, движок берёт значения из сцены по именам.
+
 ## 14.12, ночь — переезд на C#: компоненты (её «да»: «его тоже хуй настроишь»)
 
 - `editor/pg_editor/data/components.json` удалён. Все 88 встроенных компонентов — struct с `[AddComponentMenu]`,
