@@ -7,6 +7,7 @@ namespace PG.Components;
 /// Движок читает этот компонент из сцены по именам полей (своей struct с [AddComponentMenu] у него пока нет).
 /// </summary>
 [AddComponentMenu("hero")]
+[RequireComponent("CharacterController", "GravityCharacter", "JumpController", "DashController", "MovementCameraFOV")]
 public struct ThirdPersonMovement
 {
     [Header("Move")]

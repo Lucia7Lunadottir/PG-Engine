@@ -33,6 +33,16 @@ public static class BuiltinComponents
         return JsonSerializer.Serialize(pages, options);
     }
 
+    /// <summary>Что добавляется вместе с компонентом ([RequireComponent]): {компонент: [нужные]}.</summary>
+    public static string Needs()
+    {
+        var needs = new SortedDictionary<string, string[]>(StringComparer.Ordinal);
+        foreach (var type in Marked())
+            if (type.GetCustomAttribute<RequireComponentAttribute>() is { } require)
+                needs[type.Name] = require.Components;
+        return JsonSerializer.Serialize(needs, new JsonSerializerOptions { WriteIndented = true });
+    }
+
     /// <summary>Группы меню «Добавить компонент»: {компонент: группа из [AddComponentMenu("…")]}, без группы — не пишется.</summary>
     public static string Groups()
     {

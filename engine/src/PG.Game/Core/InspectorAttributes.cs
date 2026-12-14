@@ -120,3 +120,13 @@ public sealed class SettingsPageAttribute(string page) : Attribute
 {
     public string Page => page;
 }
+
+/// <summary>
+/// Без этих компонентов этот не работает: добавляешь его — редактор добавит и их, как RequireComponent в Unity.
+/// <c>[RequireComponent("CharacterController", "GravityCharacter")]</c>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Struct)]
+public sealed class RequireComponentAttribute(params string[] components) : Attribute
+{
+    public string[] Components => components;
+}

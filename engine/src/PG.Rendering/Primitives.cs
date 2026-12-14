@@ -7,7 +7,7 @@ using Stride.Rendering;
 
 namespace PG.Rendering;
 
-/// <summary>Готовые формы. Размеры — в editor/pg_editor/data/meshes.json, они должны совпадать.</summary>
+/// <summary>Готовые формы. Их имена и размеры редактор узнаёт отсюда же (сборка: --meshes → data/generated/meshes.json).</summary>
 public sealed class Primitives(GraphicsDevice device)
 {
     private readonly Dictionary<string, Mesh> cache = [];
@@ -67,6 +67,16 @@ public sealed class Primitives(GraphicsDevice device)
 
     /// <summary>Клеток сетки воды на сторону: 96 × 96 — 18 тысяч треугольников, волна длиной от метра видна на плоскости до 30 м.</summary>
     public const int WaterCells = 96;
+
+    /// <summary>Все готовые формы по порядку — как в списке Mesh у MeshRenderer.</summary>
+    public static readonly string[] Names = ["Cube", "Sphere", "Capsule", "Cylinder", "Cone", "Torus", "Plane", "Water", "Pony", "Tree"];
+
+    /// <summary>Размер формы в метрах (ширина, высота, глубина): по нему редактор выделяет её и ставит на землю.</summary>
+    public static System.Numerics.Vector3 SizeOf(string name)
+    {
+        var size = sizes.GetValueOrDefault(name, Vector3.One);
+        return new System.Numerics.Vector3(size.X, size.Y, size.Z);
+    }
 
     private static readonly Dictionary<string, Vector3> sizes = new()
     {

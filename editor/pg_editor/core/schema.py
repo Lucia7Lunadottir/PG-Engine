@@ -101,14 +101,14 @@ def _node_types(specs):
     return nodes
 
 
-MESHES = {name: tuple(size) for name, size in _load("meshes.json").items()}
+MESHES = {name: tuple(size) for name, size in _load("generated/meshes.json").items()}     # готовые формы: PG.Rendering/Primitives.cs
 # страницы настроек — struct с [SettingsPage] в engine/src/PG.Game/Settings (её 14.12: всё на C#); описание пишет сборка
 PAGES = _load("generated/settings.json")
 MATERIAL = _fields(PAGES["material"])
 MODEL = _fields(PAGES["model"])
 SETTINGS = {page.removeprefix("project/"): _fields(raw) for page, raw in PAGES.items() if page.startswith("project/")}      # настройки проекта: страница -> поля
 COMPONENT_PRESETS = _load("component_presets.json")      # готовые наборы значений: кнопки в «Свойствах»
-COMPONENT_NEEDS = _load("component_needs.json")          # что добавляется вместе с компонентом
+COMPONENT_NEEDS = _load("generated/component_needs.json")      # что добавляется вместе с компонентом: [RequireComponent]
 # встроенные компоненты: struct с [AddComponentMenu] в engine/src (PG.Game/Components — те, что движок читает по именам)
 COMPONENTS = {name: _fields(raw) for name, raw in _load("generated/components.json").items()}
 COMPONENT_GROUPS = _load("generated/component_groups.json")      # группа в «Добавить компонент»: [AddComponentMenu("render")]
@@ -248,6 +248,8 @@ def reload_builtin():
     _BUILT_IN.update(builtin)
     COMPONENT_GROUPS.clear()
     COMPONENT_GROUPS.update(_load("generated/component_groups.json"))
+    COMPONENT_NEEDS.clear()
+    COMPONENT_NEEDS.update(_load("generated/component_needs.json"))
     LOGIC_SPECS.update(builtin_nodes.load())
     GRAPHS["logic"].update(_node_types(LOGIC_SPECS))
 

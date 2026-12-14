@@ -107,3 +107,15 @@ def test_settings_pages_come_from_csharp(tmp_path):
     assert set(schema.SETTINGS) == {"Game", "Splash", "Quality", "Input"}
     fur = next(f for f in schema.MATERIAL if f.name == "Fur")
     assert fur.kind == "header" and fur.when == {"Shader": [""], "Style": ["Fur"]}
+
+
+@built
+def test_needs_and_meshes_come_from_the_engine(tmp_path):
+    """[RequireComponent] у struct — что добавляется вместе с компонентом; готовые формы и размеры — из Primitives.cs."""
+    for flag, known in (("--needs", schema.COMPONENT_NEEDS), ("--meshes", {k: list(v) for k, v in schema.MESHES.items()})):
+        fresh = tmp_path / "out.json"
+        done = subprocess.run(["dotnet", str(HOST), flag, str(fresh)], capture_output=True, text=True, timeout=120)
+        assert done.returncode == 0, done.stderr
+        assert json.loads(fresh.read_text()) == known, f"{flag}: пересобери движок (engine/build.sh)"
+    assert "CharacterController" in schema.COMPONENT_NEEDS["ThirdPersonMovement"]
+    assert schema.MESHES["Plane"] == (10, 0.01, 10)

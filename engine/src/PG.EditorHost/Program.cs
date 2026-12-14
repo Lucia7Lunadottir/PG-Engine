@@ -71,6 +71,15 @@ switch (args)
         foreach (var problem in pageProblems)
             Console.Error.WriteLine($"[SettingsPage] {problem}");
         return pageProblems.Count == 0 ? 0 : 1;
+    case ["--needs", var path]:
+        // что добавляется вместе с компонентом ([RequireComponent]) → для редактора; зовёт engine/build.sh
+        File.WriteAllText(path, PG.EditorHost.BuiltinComponents.Needs() + "\n");
+        return 0;
+    case ["--meshes", var path]:
+        // готовые формы и их размеры (PG.Rendering/Primitives.cs) → для редактора; зовёт engine/build.sh
+        var meshes = PG.Rendering.Primitives.Names.ToDictionary(n => n, n => new[] { PG.Rendering.Primitives.SizeOf(n).X, PG.Rendering.Primitives.SizeOf(n).Y, PG.Rendering.Primitives.SizeOf(n).Z });
+        File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(meshes) + "\n");
+        return 0;
     case ["--components", var path]:
         // встроенные компоненты (struct с [AddComponentMenu]) → поля «Свойств» для редактора; зовёт engine/build.sh
         var fieldProblems = new List<string>();

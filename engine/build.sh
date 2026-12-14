@@ -19,3 +19,6 @@ dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --asset
 dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --groups ../editor/pg_editor/data/generated/component_groups.json
 # страницы настроек ([SettingsPage]: материал, модель, проект) → поля «Свойств»; руками не править
 dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --settings ../editor/pg_editor/data/generated/settings.json
+# что добавляется вместе с компонентом ([RequireComponent]) и готовые формы с размерами → для редактора; руками не править
+dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --needs ../editor/pg_editor/data/generated/component_needs.json
+dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --meshes ../editor/pg_editor/data/generated/meshes.json
