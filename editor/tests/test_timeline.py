@@ -259,3 +259,58 @@ def test_script_plays_a_timeline_asset_field(game, tmp_path):     # noqa: F811
     late = next(t for _l, t in win.lines if t.startswith("AT 200"))
     assert float(late.split()[2]) > 4.5, late
     assert not errors(win), errors(win)
+
+
+WALK_AFTER = """
+public partial struct WalkAfter : IComponent
+{
+    bool started;
+    bool ended;
+    int after;
+
+    void Update(ObjectLink self, ref Transform transform)
+    {
+        if (self.Director.IsPlaying)
+        {
+            started = true;
+            return;
+        }
+        if (!started) return;                       // Timeline ещё не начался
+        if (!ended)
+        {
+            ended = true;
+            Console.WriteLine($"ENDED {transform.Position.Y:0.0}".Replace(',', '.'));
+        }
+        transform.Position.X += 0.1f;               // «игрок пошёл»: после конца Timeline объектом снова управляет код
+        after++;
+        if (after == 30) Console.WriteLine($"WALKED {transform.Position.X:0.0} {transform.Position.Y:0.0}".Replace(',', '.'));
+    }
+}
+"""
+
+
+@built
+def test_object_is_free_after_the_timeline_ends(game, tmp_path):     # noqa: F811
+    """Её 14.12: «Timeline блокирует движение персонажа после конца». Director без настроек: доиграл — отпустил объект,
+    объект остаётся там, куда его привёл Timeline, и снова слушается кода."""
+    win, doc = game, game.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/WalkAfter.cs").write_text(WALK_AFTER)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    box = presets.create(doc, "cube")
+    win.inspector.add_component("WalkAfter")
+    short = {"format": 1, "length": 1, "tracks": [
+        {"id": "move", "type": "Tween", "target": box, "clips": [{"start": 0, "length": .5, "to": {"position": [0, 5, 0]}}]}]}
+    (tmp_path / "Short.pgtimeline").write_text(json.dumps(short))
+    win.inspector.add_component("Director")
+    doc.patch("x", "scene", box, ["components", "Director", "Timeline"], "Short.pgtimeline")
+    assert "Wrap" not in doc.data["scene"][box]["components"]["Director"] or doc.data["scene"][box]["components"]["Director"]["Wrap"] == "None"
+    play(win)
+    wait(lambda: any(t.startswith("WALKED") for _l, t in win.lines), 30000)
+    said = [t for _l, t in win.lines]
+    ended = next(t for t in said if t.startswith("ENDED"))
+    walked = next(t for t in said if t.startswith("WALKED"))
+    assert float(ended.split()[1]) > 4.5, ended                          # остался там, куда привёл Timeline
+    assert float(walked.split()[1]) > 2.5 and float(walked.split()[2]) > 4.5, walked     # пошёл сам; назад не отбросило
+    assert not errors(win), errors(win)

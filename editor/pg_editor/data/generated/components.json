@@ -785,11 +785,11 @@
     },
     "Wrap": {
       "kind": "enum",
-      "default": "Hold",
+      "default": "None",
       "options": [
+        "None",
         "Hold",
-        "Loop",
-        "None"
+        "Loop"
       ]
     },
     "Speed": {

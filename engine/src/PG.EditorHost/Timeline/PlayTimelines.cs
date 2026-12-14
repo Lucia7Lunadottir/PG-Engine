@@ -9,7 +9,7 @@ namespace PG.EditorHost.Timeline;
 
 /// <summary>
 /// Все Director идущей игры: время, команды из кода (self.Director.Play()), раздача кадра дорожкам.
-/// Wrap: Hold — в конце стоит на последнем кадре, Loop — по кругу, None — в конце останавливается и всё отпускает.
+/// Wrap: None (по умолчанию) — в конце останавливается и всё отпускает, Hold — стоит на последнем кадре, Loop — по кругу.
 /// </summary>
 public sealed class PlayTimelines : ITimelineControl
 {
@@ -19,7 +19,7 @@ public sealed class PlayTimelines : ITimelineControl
     {
         public readonly string Id = id;
         public TimelineFile Timeline = timeline;
-        public readonly string Wrap = settings.Text("Wrap", "Hold");
+        public readonly string Wrap = settings.Text("Wrap", "None");
         public readonly Dictionary<string, string> Bindings = ReadBindings(settings.Json("Bindings"));
         public float Time, Previous, Speed = settings.Float("Speed", 1);
         public bool Playing, Started, AutoPlay = settings.Bool("PlayOnAwake", true);

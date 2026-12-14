@@ -14,7 +14,12 @@ public struct Director
     [Default(true)]
     public bool PlayOnAwake;
 
-    [Choice("Hold", "Loop", "None")]
+    /// <summary>
+    /// Что в конце: None — доиграл и отпустил (объекты остаются, где оказались, и снова слушаются игры), Hold — держит
+    /// последний кадр, пока не остановят, Loop — по кругу. None — по умолчанию (её 14.12: Hold не давал персонажу двигаться).
+    /// </summary>
+    [Choice("None", "Hold", "Loop")]
+    [Default("None")]
     public string Wrap;
 
     [Default(1f)]
