@@ -28,8 +28,10 @@ def _particles(old):
     """До 08.12.2026 у частиц было два цвета и два размера вместо градиента и кривой."""
     if "Colors" in old or "StartColor" not in old:
         return old
-    start, end = old["StartColor"], old.get("EndColor", "#ff330d")
-    first, last = float(old.get("StartOpacity", 1)), float(old.get("EndOpacity", .5))
+    start = old["StartColor"]
+    end = old.get("EndColor", "#ff330d")
+    first = float(old.get("StartOpacity", 1))
+    last = float(old.get("EndOpacity", .5))
     size = float(old.get("StartSize", .2))
     count = float(old.get("Count", 50)) if old.get("Emission") == "Burst" else float(old.get("Rate", 50)) * float(old.get("Lifetime", 2))
     gone = ("StartColor", "EndColor", "StartOpacity", "EndOpacity", "EndSize")
@@ -77,7 +79,9 @@ def _hero_parts(name, old):
     def number(key, default):
         return float(old.get(key, default))
 
-    gravity, coyote, wide = number("Gravity", 20), number("CoyoteTime", .15), number("FieldOfView", 60)
+    gravity = number("Gravity", 20)
+    coyote = number("CoyoteTime", .15)
+    wide = number("FieldOfView", 60)
     # прежняя высота прыжка: пока идёт CoyoteTime, тяжесть ещё не действует
     power = round((gravity * gravity * coyote * coyote + 2 * gravity * number("JumpHeight", 1.2)) ** .5 - gravity * coyote, 3)
     hero = {"MoveSpeed": number("WalkSpeed", 3), "RunSpeed": number("RunSpeed", 6)}

@@ -4,7 +4,9 @@ from .. import schema
 from ..document import new_id
 from .graph_files import by_file, with_file
 
-SUFFIX, SECTION, FORMAT = ".pgvfx", "vfx", 1
+SUFFIX = ".pgvfx"
+SECTION = "vfx"
+FORMAT = 1
 NAMED = {"Float": ("Value", "float"), "Vector3": ("Value", "vec3"), "Color": ("Color", "color")}
 CHAIN = (("Spawn", 0), ("Initialize", 1), ("Update", 2), ("OutputBillboard", 3))
 STEP = 260.0
@@ -12,7 +14,9 @@ STEP = 260.0
 
 def starter():
     """С чего начинается новый эффект: огонёк, который уже видно."""
-    types, nodes, chain = schema.GRAPHS[SECTION], {}, []
+    types = schema.GRAPHS[SECTION]
+    nodes = {}
+    chain = []
 
     def put(kind, x, y, **values):
         item = new_id()
@@ -25,8 +29,11 @@ def starter():
         chain.append(put(kind, n * STEP, 0.0))
         if n:
             wire(chain[n - 1], "Particles", chain[n], "Particles")
-    cone, speed = put("Cone", STEP * .2, 300.0, Radius=.3), put("RandomVelocity", STEP * .2, 460.0)
-    whirl, colors, shrink = put("Turbulence", STEP * 1.3, 300.0), put("Gradient", STEP * 2.3, 300.0), put("Curve", STEP * 2.3, 460.0, Points=[[0.0, .3], [1.0, .05]])
+    cone = put("Cone", STEP * .2, 300.0, Radius=.3)
+    speed = put("RandomVelocity", STEP * .2, 460.0)
+    whirl = put("Turbulence", STEP * 1.3, 300.0)
+    colors = put("Gradient", STEP * 2.3, 300.0)
+    shrink = put("Curve", STEP * 2.3, 460.0, Points=[[0.0, .3], [1.0, .05]])
     wire(cone, "Position", chain[1], "Position")
     wire(speed, "Velocity", chain[1], "Velocity")
     wire(whirl, "Force", chain[2], "Force")

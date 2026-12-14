@@ -43,14 +43,17 @@ class ConsolePanel(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.list, self.details, self.search = QListWidget(), QPlainTextEdit(), QLineEdit()
+        self.list = QListWidget()
+        self.details = QPlainTextEdit()
+        self.search = QLineEdit()
         self.details.setReadOnly(True)
         self.list.setIconSize(QSize(18, 18))
         self.list.setUniformItemSizes(True)
         self.list.setAlternatingRowColors(True)
         self.list.currentItemChanged.connect(lambda item, _old: self.details.setPlainText(item.data(TEXT) if item else ""))
         self.list.itemDoubleClicked.connect(self._open)
-        self.counts, self.filters = Counter(), {}
+        self.counts = Counter()
+        self.filters = {}
         split = QSplitter(Qt.Orientation.Vertical)
         split.addWidget(self.list)
         split.addWidget(self.details)
@@ -70,7 +73,8 @@ class ConsolePanel(QWidget):
     def _bar(self):
         row = QHBoxLayout()
         row.setContentsMargins(8, 5, 8, 5)
-        clear, self.collapse = QToolButton(), QToolButton()
+        clear = QToolButton()
+        self.collapse = QToolButton()
         call(clear.setText, tr("console.clear"))
         clear.clicked.connect(self.clear)
         call(self.collapse.setText, tr("console.collapse"))

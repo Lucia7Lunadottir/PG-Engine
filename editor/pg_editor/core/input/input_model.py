@@ -7,7 +7,8 @@ from . import input_bindings
 from .. import layout
 from ..document import write_file
 
-FILE, FORMAT = "Input.pginput", 1
+FILE = "Input.pginput"
+FORMAT = 1
 TYPES = {"Button": ("ButtonControl", "Button"), "Axis": ("float", "Axis"), "Vector2": ("Vector2", "Vector"),
          "Vector3": ("Vector3", "Vector3"), "Quaternion": ("Quaternion", "Rotation"), "Integer": ("int", "Integer")}   # тип -> (тип C#, чтение)
 GESTURES = {"Press": None, "Hold": .4, "Tap": .2, "MultiTap": .3}     # жест -> сколько секунд
@@ -86,7 +87,8 @@ def ordered(items):
 
 def csharp(items):
     """struct GameInput: по нему UniPy Studio подсказывает действия, а опечатку ловит компилятор."""
-    fields, reads = [], []
+    fields = []
+    reads = []
     for action in ordered(items):
         name = action["name"]
         if valid_name(name, ()):
@@ -130,7 +132,8 @@ class InputFiles:
             self.write_code(items)
 
     def write_code(self, items):
-        path, text = layout.library(self.project) / "GameInput.g.cs", csharp(items)
+        path = layout.library(self.project) / "GameInput.g.cs"
+        text = csharp(items)
         path.parent.mkdir(exist_ok=True)
         if not path.exists() or path.read_text(encoding="utf-8") != text:       # лишняя запись — лишняя пересборка
             path.write_text(text, encoding="utf-8")

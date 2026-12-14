@@ -13,7 +13,11 @@ SUFFIXES = (".wav", ".mp3", ".ogg", ".flac")
 class SoundActions(QObject):
     def __init__(self, window):
         super().__init__(window)
-        self.window, self.doc, self.link, self.view, self.playing = window, window.doc, SoundLink(), None, ""
+        self.window = window
+        self.doc = window.doc
+        self.link = SoundLink()
+        self.view = None
+        self.playing = ""
         window.inspector.listen = self.listen
         self.link.at.connect(self._at)
         self.link.looked.connect(lambda answer: self.view and self.view.show_look(answer))

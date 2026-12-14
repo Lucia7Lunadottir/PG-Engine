@@ -6,8 +6,10 @@ from .space import parts
 
 class GroupMove:
     def __init__(self, view, merge):
-        self.view, self.merge = view, merge
-        keys, chosen = view.keys, view.selection
+        self.view = view
+        self.merge = merge
+        keys = view.keys
+        chosen = view.selection
         self.start = {t: next(k[1] for k in keys if abs(k[0] - t) < 1e-4) for t in chosen.times()}
         self.now = {t: t for t in self.start}
         others = [k[0] for k in keys if not chosen.has_key(k[0])]
@@ -21,7 +23,8 @@ class GroupMove:
         dt = min(max(dt, -self.left), self.right)
         order = sorted(self.start, reverse=dt > 0)          # вправо — с последнего, чтобы ключи не сливались по дороге
         for t in order:
-            value, moved = self.start[t], round(t + dt, 4)
+            value = self.start[t]
+            moved = round(t + dt, 4)
             values = list(parts(value))
             for part in self.view.selection.parts_at(t) if not isinstance(value, str) else ():     # строки только по времени
                 values[part] = round(values[part] + dv, 4)

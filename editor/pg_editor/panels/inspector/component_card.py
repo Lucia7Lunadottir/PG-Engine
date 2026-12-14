@@ -21,7 +21,10 @@ class FieldsHeader(QPushButton):
 
     def __init__(self, field, folded):
         super().__init__()
-        self.field, self.folded, self.rows, self.key = field, folded, [], ""
+        self.field = field
+        self.folded = folded
+        self.rows = []
+        self.key = ""
         self.setObjectName("fieldsTitle")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.clicked.connect(self._flip)
@@ -47,7 +50,9 @@ class ComponentCard(QFrame):
 
     def __init__(self, group, context, folded):
         super().__init__()
-        self.group, self.editors, self.values = group, [], {}
+        self.group = group
+        self.editors = []
+        self.values = {}
         self.setObjectName("card")
         box = QVBoxLayout(self)
         box.setContentsMargins(0, 0, 0, 0)
@@ -71,7 +76,9 @@ class ComponentCard(QFrame):
         row = QHBoxLayout(head)
         row.setContentsMargins(6, 3, 6, 3)
         row.setSpacing(6)
-        self.arrow, picture, self.switch = QToolButton(), QLabel(), QCheckBox()
+        self.arrow = QToolButton()
+        picture = QLabel()
+        self.switch = QCheckBox()
         self.arrow.clicked.connect(self._toggle)
         picture.setPixmap(component_icon(self.group.title).pixmap(QSize(18, 18)))
         call(self.switch.setToolTip, tr("component.switch"))
@@ -97,7 +104,8 @@ class ComponentCard(QFrame):
             self._toggle()
 
     def build_menu(self):
-        menu, name = QMenu(self), self.group.title
+        menu = QMenu(self)
+        name = self.group.title
         for what, line in ACTIONS:
             if what in ("up", "down", "remove") and not self.group.removable:
                 continue
@@ -118,7 +126,8 @@ class ComponentCard(QFrame):
 
     def _ready(self, ready):
         """Кнопки готовых наборов значений: «День», «Закат»…"""
-        grid, columns = QGridLayout(), 3 if len(ready) > 4 else 4
+        grid = QGridLayout()
+        columns = 3 if len(ready) > 4 else 4
         grid.setSpacing(6)
         for n, (name, values) in enumerate(ready.items()):
             button = QPushButton()
@@ -129,7 +138,9 @@ class ComponentCard(QFrame):
         return grid
 
     def _fields(self, context):
-        self.form, self.headers, self.buttons = QFormLayout(), [], []
+        self.form = QFormLayout()
+        self.headers = []
+        self.buttons = []
         self.form.setVerticalSpacing(4)
         self.form.setHorizontalSpacing(8)
         self.form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
@@ -178,7 +189,8 @@ class ComponentCard(QFrame):
 
     def _script_row(self):
         """Первая строка — сам скрипт, щелчок открывает код."""
-        button, label = QPushButton(), QLabel("Script")
+        button = QPushButton()
+        label = QLabel("Script")
         button.setObjectName("reference")
         button.setText(f"{self.group.title}.cs")
         button.setIcon(component_icon(self.group.title))

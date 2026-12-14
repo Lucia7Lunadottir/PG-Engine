@@ -19,7 +19,8 @@ class KeyPicker(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         call(self.setWindowTitle, tr("texts.pick"))
         self.resize(520, 480)
-        self.search, self.list = QLineEdit(), QListWidget()
+        self.search = QLineEdit()
+        self.list = QListWidget()
         call(self.search.setPlaceholderText, tr("texts.search"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda _t: self._fill(""))
@@ -33,7 +34,8 @@ class KeyPicker(QDialog):
         self.search.setFocus()
 
     def _fill(self, current):
-        wanted, text = self.search.text().strip().lower(), self.search.text().strip()
+        wanted = self.search.text().strip().lower()
+        text = self.search.text().strip()
         self.list.clear()
         found = [(k, v) for k, v in self.words.items() if wanted in k.lower() or wanted in v.lower()]
         for key, value in found[:SHOWN]:
@@ -63,13 +65,18 @@ class TextKeyEditor(QWidget):
 
     def __init__(self, field):
         super().__init__()
-        self.field, self.context, self.value, self.picker = field, None, "", None
-        self.button, self.about = QPushButton(), QLabel()
+        self.field = field
+        self.context = None
+        self.value = ""
+        self.picker = None
+        self.button = QPushButton()
+        self.about = QLabel()
         self.button.setObjectName("reference")
         self.button.clicked.connect(lambda _=False: self.pick())
         self.about.setObjectName("hint")
         self.about.setWordWrap(True)
-        row, column = QHBoxLayout(), QVBoxLayout(self)
+        row = QHBoxLayout()
+        column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         row.addWidget(self.button, 1)
         column.addLayout(row)
@@ -86,7 +93,8 @@ class TextKeyEditor(QWidget):
         return {row[0]: "" for t in tables.values() for row in t["rows"]} | texts.words(tables, self.context.doc.language if self.context else "")
 
     def set_value(self, value):
-        self.value, words = value, self._words()
+        self.value = value
+        words = self._words()
         self.button.setText(value or str(tr("texts.pick")))
         self.about.setText(words.get(value, "") or str(tr("texts.lost" if value not in words else "texts.untranslated")) if value else "")
         self.about.setVisible(bool(value))

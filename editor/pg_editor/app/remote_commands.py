@@ -29,7 +29,9 @@ def describe():
 
 class RemoteCommands(EditCommands, InspectorCommands, TerrainCommands, FileCommands, PictureCommands, BakeCommands, PlayCommands):
     def __init__(self, window):
-        self.window, self.doc, self.history = window, window.doc, []
+        self.window = window
+        self.doc = window.doc
+        self.history = []
         window.console.written.connect(lambda level, text: self.history.append({"level": level, "text": text}))
 
     def run(self, name, arguments):
@@ -97,7 +99,8 @@ class RemoteCommands(EditCommands, InspectorCommands, TerrainCommands, FileComma
     def materials_of(self, id):
         """Materials the entity uses, read into the document: [{key, title, groups: [{title, path, fields}]}] — to edit them right on the object."""
         item = self.doc.data["scene"].get(id)
-        mesh, project = (item or {"components": {}})["components"].get("MeshRenderer"), self.window.workspace.project
+        mesh = (item or {"components": {}})["components"].get("MeshRenderer")
+        project = self.window.workspace.project
         result = []
         for key in mesh_materials.used(self.doc, project, mesh) if mesh and project else ():
             try:

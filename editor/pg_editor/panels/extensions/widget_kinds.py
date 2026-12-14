@@ -14,7 +14,11 @@ from ...widgets.safe_slider import SafeSlider
 class Made:
     """Виджет одного элемента: вид, сам виджет, раскладка детей (у контейнеров), последние дети и элемент."""
     def __init__(self, kind_, widget, layout=None):
-        self.kind, self.widget, self.layout, self.children, self.node = kind_, widget, layout, [], {}
+        self.kind = kind_
+        self.widget = widget
+        self.layout = layout
+        self.children = []
+        self.node = {}
 
 
 class Kind:
@@ -72,7 +76,8 @@ class Button(Kind):
         return made
 
     def show(self, made, node, a):
-        text, w = _text(node), made.widget
+        text = _text(node)
+        w = made.widget
         if w.text() == text:
             return
         w.setText(text)
@@ -202,7 +207,8 @@ class Vector(Kind):
         made = Made(name, editor)
 
         def edited(values):
-            keys, before = made.node["a"]["keys"].split(","), _numbers(made.node["a"]["value"])
+            keys = made.node["a"]["keys"].split(",")
+            before = _numbers(made.node["a"]["value"])
             for key, value, old in zip(keys, values, before):
                 if abs(value - old) > 1e-9:
                     tell("set", key=key, value=f"{value:g}")
@@ -229,7 +235,8 @@ class FloatSlider(Kind):
         layout = QHBoxLayout(holder)
         layout.setContentsMargins(0, 0, 0, 0)
         made = Made(name, holder)
-        made.tell, made.editor = tell, None
+        made.tell = tell
+        made.editor = None
         return made
 
     def show(self, made, node, a):

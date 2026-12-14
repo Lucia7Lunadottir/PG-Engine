@@ -17,7 +17,9 @@ BALL = QSize(36, 36)
 class Reference(Kind):
     def make(self, name, tell, view):
         made = Made(name, QWidget())
-        made.tell, made.view, made.editor = tell, view, None
+        made.tell = tell
+        made.view = view
+        made.editor = None
         return made
 
     def show(self, made, node, a):
@@ -37,7 +39,9 @@ class Ball(Kind):
         label = QLabel()
         label.setFixedSize(BALL)
         made = Made(name, label)
-        made.view, made.pictures, made.key = view, Thumbnails(label), ""
+        made.view = view
+        made.pictures = Thumbnails(label)
+        made.key = ""
         made.pictures.ready.connect(lambda _path: self._paint(made))
         return made
 

@@ -12,7 +12,9 @@ from ..panels.console.panel import log
 class ControlsActions(QObject):
     def __init__(self, doc, workspace, editor):
         super().__init__(workspace)
-        self.doc, self.files, self.watch = doc, InputFiles(), GamepadWatch()
+        self.doc = doc
+        self.files = InputFiles()
+        self.watch = GamepadWatch()
         workspace.project_opened.connect(self.files.open_project)
         workspace.project_opened.connect(lambda folder: use_input_settings(project_settings.load(folder)))
         workspace.saving.connect(lambda: self.files.save(doc.data["input"]))

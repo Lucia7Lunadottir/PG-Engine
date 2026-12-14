@@ -4,7 +4,9 @@
 import numpy as np
 from PyQt6.QtGui import QColor, QImage, QPixmap
 
-PURPLE, WHITE, GOLD = (130, 67, 199), (255, 255, 255), (255, 209, 0)
+PURPLE = (130, 67, 199)
+WHITE = (255, 255, 255)
+GOLD = (255, 209, 0)
 _BASIS = np.array([PURPLE, WHITE, GOLD], dtype=np.float64).T / 255         # столбцы — три цвета лого
 _UNMIX = np.linalg.inv(_BASIS)
 
@@ -12,7 +14,8 @@ _UNMIX = np.linalg.inv(_BASIS)
 def main_colour(theme):
     """Цвет лого и свечения: главный цвет темы. Он почти как золотая звезда (Sunset Shimmer) — второй, иначе звезду не видно.
     Второй цвет у тем случайный (у Canterlot розовый при зелёной теме), поэтому он — только запасной (её 10.12)."""
-    first, second = QColor(theme.get("accent", "#8243c7")), QColor(theme.get("accent2", "#8243c7"))
+    first = QColor(theme.get("accent", "#8243c7"))
+    second = QColor(theme.get("accent2", "#8243c7"))
     gold = QColor(*GOLD)
     near = abs(first.hueF() - gold.hueF()) < .03 and first.saturationF() > .5
     return second if near else first
@@ -21,7 +24,8 @@ def main_colour(theme):
 def recoloured(pixmap, color):
     """Тот же рисунок, только фиолетовое — цветом color (QColor или «#rrggbb»)."""
     image = pixmap.toImage().convertToFormat(QImage.Format.Format_RGBA8888)
-    width, height = image.width(), image.height()
+    width = image.width()
+    height = image.height()
     raw = np.frombuffer(image.constBits().asstring(image.sizeInBytes()), dtype=np.uint8).reshape(height, image.bytesPerLine())
     pixels = raw[:, :width * 4].reshape(height, width, 4).astype(np.float64)
     parts = np.clip(pixels[..., :3] / 255 @ _UNMIX.T, 0, None)                # доли фиолетового, белого, золотого

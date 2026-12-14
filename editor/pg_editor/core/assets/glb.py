@@ -3,7 +3,8 @@ from dataclasses import dataclass, field
 import json
 import struct
 
-JSON_CHUNK, BIN_CHUNK = 0x4E4F534A, 0x004E4942
+JSON_CHUNK = 0x4E4F534A
+BIN_CHUNK = 0x004E4942
 SUFFIX = {"image/png": ".png", "image/jpeg": ".jpg"}
 
 
@@ -32,7 +33,8 @@ def _chunks(data):
     magic, _version, size = struct.unpack_from("<III", data)
     if magic != 0x46546C67 or size > len(data):
         raise ValueError("not a .glb file")
-    at, result = 12, {}
+    at = 12
+    result = {}
     while at + 8 <= size:
         length, kind = struct.unpack_from("<II", data, at)
         result.setdefault(kind, data[at + 8:at + 8 + length])
@@ -110,7 +112,8 @@ def contents(path):
 
 def bones(path):
     """[(кость, родитель или None)], родитель всегда раньше."""
-    tree, result = _tree(path), []
+    tree = _tree(path)
+    result = []
     try:
         nodes = tree.get("nodes", [])
         joints = {j for skin in tree.get("skins", []) for j in skin["joints"]}
@@ -136,7 +139,8 @@ def animations(path):
 
 def _material(tree, number, material):
     look = material.get("pbrMetallicRoughness", {})
-    color, glow = look.get("baseColorFactor", [1, 1, 1, 1]), material.get("emissiveFactor", [0, 0, 0])
+    color = look.get("baseColorFactor", [1, 1, 1, 1])
+    glow = material.get("emissiveFactor", [0, 0, 0])
     values = {"Color": _hex(color[:3]), "Metallic": float(look.get("metallicFactor", 1)), "Roughness": float(look.get("roughnessFactor", 1)),
               "Opacity": float(color[3]) if material.get("alphaMode") == "BLEND" else 1.0}
     if any(glow):

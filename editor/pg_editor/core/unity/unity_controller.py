@@ -12,7 +12,12 @@ from . import unity_mask
 DOCUMENT = re.compile(r"^--- !u!(\d+) &(-?\d+).*\n", re.M)
 KINDS = {"1": "Float", "3": "Int", "4": "Bool", "9": "Trigger"}
 MODES = {"1": "If", "2": "IfNot", "3": "Greater", "4": "Less", "6": "Equals", "7": "NotEqual"}
-STATE, TRANSITION, MACHINE, ENTRY, TREE, CONTROLLER = "1102", "1101", "1107", "1109", "206", "91"
+STATE = "1102"
+TRANSITION = "1101"
+MACHINE = "1107"
+ENTRY = "1109"
+TREE = "206"
+CONTROLLER = "91"
 SCRIPT = "114"
 TREE_KINDS = {"0": "Line", "1": "Directional", "2": "Directional", "3": "Cartesian"}
 DEPTH = 8                       # вложенность автоматов и деревьев
@@ -75,7 +80,11 @@ class _Reader:
     def __init__(self, text, clips, masks):
         parts = DOCUMENT.split(text)
         self.docs = {parts[n + 1]: (parts[n], parts[n + 2]) for n in range(1, len(parts) - 2, 3)}
-        self.masks, self.clips, self.missing, self.lost, self.root = masks, clips, set(), set(), "0"
+        self.masks = masks
+        self.clips = clips
+        self.missing = set()
+        self.lost = set()
+        self.root = "0"
 
     def _text(self, i, kind):
         found = self.docs.get(i)
@@ -185,7 +194,8 @@ class _Reader:
         text = self._text(i, TRANSITION) or self._text(i, ENTRY)
         if not text or _field(text, "m_Mute") == "1":
             return
-        end, machine = _ref(text, "m_DstState")[0], _ref(text, "m_DstStateMachine")[0]
+        end = _ref(text, "m_DstState")[0]
+        machine = _ref(text, "m_DstStateMachine")[0]
         if not self._text(end, STATE):
             end = _ref(self._text(machine, MACHINE), "m_DefaultState")[0] if machine == self.root else machine if self._text(machine, MACHINE) else groups.EXIT
         conditions = [{"parameter": _field(item, "m_ConditionEvent"), "mode": MODES.get(_field(item, "m_ConditionMode"), "If"), "value": _number(item, "m_EventTreshold")}

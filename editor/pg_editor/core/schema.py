@@ -175,7 +175,9 @@ BUILT_IN_CALLS = {"Object": {"Destroy": "", "LoadScene": "str", "SetLanguage": "
                   "NavAgent": {"ResetPath": ""}, "ParticleSystem": {"Play": "", "Stop": "", "Emit": "int"},
                   "AudioSource": {"Play": "", "Stop": "", "Pause": "", "UnPause": "", "PlayClip": "str"}}
 CALLS = dict(BUILT_IN_CALLS)
-_STATE, _DATA, _CALLS = "state:", "data:", "calls:"
+_STATE = "state:"
+_DATA = "data:"
+_CALLS = "calls:"
 _BUILT_IN = frozenset(COMPONENTS)
 
 

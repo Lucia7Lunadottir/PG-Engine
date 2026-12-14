@@ -12,7 +12,9 @@ class KeyButton(QPushButton):
     def __init__(self, value="", escape_cancels=False):
         """escape_cancels — Escape отменяет выбор, а не назначается (для «вместе с»: держать Escape как модификатор незачем)."""
         super().__init__()
-        self.value, self.listening, self.escape_cancels = value, False, escape_cancels
+        self.value = value
+        self.listening = False
+        self.escape_cancels = escape_cancels
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._show()
 

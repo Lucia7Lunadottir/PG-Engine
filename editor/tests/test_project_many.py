@@ -30,7 +30,7 @@ def test_ctrl_click_selects_many_and_edits_them_together(project, tmp_path):   #
     QTest.mouseClick(panel.tiles.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier, panel.tiles.visualRect(blue).center())
     assert sorted(many[-1]) == sorted(str(tmp_path / n) for n in ("Red.pgmat", "Blue.pgmat"))
     assert win.inspector.section == "materials" and sorted(win.inspector.ids) == ["Blue.pgmat", "Red.pgmat"]
-    win.inspector._patch(list(win.inspector.ids), ("Color",), "#00ff00")          # одно поле — у обоих
+    win.inspector.edits.patch(list(win.inspector.ids), ("Color",), "#00ff00")          # одно поле — у обоих
     win.workspace.save()
     assert {json.loads((tmp_path / f"{n}.pgmat").read_text())["Color"] for n in ("Red", "Blue")} == {"#00ff00"}
 

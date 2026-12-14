@@ -12,7 +12,8 @@ class ColorButton(QPushButton):
 
     def __init__(self):
         super().__init__()
-        self.value, self.picker = "#ffffff", None
+        self.value = "#ffffff"
+        self.picker = None
         self.clicked.connect(lambda: self.open())
 
     def open(self):
@@ -39,7 +40,8 @@ class ColorButton(QPushButton):
             self.picker.show_color(value)
 
     def contextMenuEvent(self, e):
-        menu, clipboard = QMenu(self), QGuiApplication.clipboard()
+        menu = QMenu(self)
+        clipboard = QGuiApplication.clipboard()
         menu.addAction(str(tr("color.copy")), lambda: clipboard.setText(self.value))
         paste = menu.addAction(str(tr("color.paste")), lambda: self.paste(clipboard.text()))
         paste.setEnabled(QColor(clipboard.text().strip()).isValid())

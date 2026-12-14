@@ -25,9 +25,16 @@ class InputEditor(QWidget):
 
     def __init__(self, doc):
         super().__init__()
-        self.doc, self.map, self.where, self.pressed = doc, model.FIRST_MAP, (None, None, None), set()
-        self.maps, self.tree, self.pads = MapList(), ActionTree(), QLabel()
-        self.action_props, self.binding_props, self.props = ActionProps(), BindingProps(), QStackedWidget()
+        self.doc = doc
+        self.map = model.FIRST_MAP
+        self.where = (None, None, None)
+        self.pressed = set()
+        self.maps = MapList()
+        self.tree = ActionTree()
+        self.pads = QLabel()
+        self.action_props = ActionProps()
+        self.binding_props = BindingProps()
+        self.props = QStackedWidget()
         self._layout()
         self.maps.chosen.connect(self._use_map)
         self.maps.added.connect(self.add)
@@ -57,7 +64,9 @@ class InputEditor(QWidget):
         self.pads.setWordWrap(True)
         first.addWidget(self.pads)
         body.addLayout(first, 2)
-        middle, head, add = QVBoxLayout(), QHBoxLayout(), QToolButton()
+        middle = QVBoxLayout()
+        head = QHBoxLayout()
+        add = QToolButton()
         add.setText("＋")
         call(add.setToolTip, tr("input.add"))
         add.clicked.connect(lambda _=False: self.add())
@@ -69,7 +78,8 @@ class InputEditor(QWidget):
         body.addLayout(self._properties(), 4)
 
     def _properties(self):
-        column, scroll = QVBoxLayout(), QScrollArea()
+        column = QVBoxLayout()
+        scroll = QScrollArea()
         self.props_title = _title("input.properties")
         for page in (self.action_props, self.binding_props, QWidget()):
             holder = QWidget()
@@ -87,7 +97,8 @@ class InputEditor(QWidget):
 
     # --- данные -> экран --------------------------------------------------------
     def refresh(self):
-        items, names = self.doc.data["input"], model.maps(self.doc.data["input"])
+        items = self.doc.data["input"]
+        names = model.maps(self.doc.data["input"])
         action_id, number, part = self.where
         if action_id in items:
             self.map = model.map_of(items[action_id])            # отменили правку — показать её набор
@@ -159,7 +170,8 @@ class InputEditor(QWidget):
             call(self.action_props.name.setToolTip, tr("input.bad_name"))
 
     def _use_map(self, name):
-        self.map, self.where = name, (None, None, None)
+        self.map = name
+        self.where = (None, None, None)
         self.refresh()
 
     def _rename_map(self, old, new):
@@ -183,7 +195,8 @@ class InputEditor(QWidget):
 
     def add(self, to_map=""):
         """Новое действие; набор появляется вместе с первым своим действием."""
-        taken, number = {a["name"] for a in self.doc.data["input"].values()}, 1
+        taken = {a["name"] for a in self.doc.data["input"].values()}
+        number = 1
         while f"Action{number}" in taken:
             number += 1
         item_id = new_id()

@@ -28,7 +28,8 @@ class _Box(SearchCombo):
 
 class ChoiceEditor(FieldEditor):
     def build(self):
-        self.context, self.value = None, ""
+        self.context = None
+        self.value = ""
         self.box = _Box(self._fill)
         self.box.textActivated.connect(self._chosen)
         self.box.picked.connect(lambda i: self._chosen(self.box.itemText(i)))

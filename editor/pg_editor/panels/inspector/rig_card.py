@@ -11,7 +11,8 @@ class RigSummary(QLabel):
     """Сводка скелета модели в её настройках; обновится, когда движок расскажет."""
     def __init__(self, model, chosen="Auto"):
         super().__init__()
-        self.model, self.chosen = model, chosen
+        self.model = model
+        self.chosen = chosen
         self.setObjectName("hint")
         self.setWordWrap(True)
         rigs.known.learned.connect(self._learned)
@@ -29,14 +30,16 @@ class RigSummary(QLabel):
 class RigCard(ComponentCard):
     def __init__(self, group, context, folded):
         super().__init__(group, context, folded)
-        self.context, self.summary = context, QLabel()
+        self.context = context
+        self.summary = QLabel()
         self.summary.setObjectName("hint")
         self.summary.setWordWrap(True)
         self.body.layout().insertWidget(0, self.summary)
         rigs.known.learned.connect(self._learned)
 
     def _model(self):
-        ids, scene = getattr(self.context, "ids", []), self.context.doc.data["scene"]
+        ids = getattr(self.context, "ids", [])
+        scene = self.context.doc.data["scene"]
         return rigs.model_of(scene, ids[-1]) if ids and ids[-1] in scene else None
 
     def show_values(self, item):

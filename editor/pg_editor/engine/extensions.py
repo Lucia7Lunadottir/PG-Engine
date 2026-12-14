@@ -97,7 +97,8 @@ def write_project(project, host=HOST):
     (project / "Editor").mkdir(exist_ok=True)
     if not (project / "Editor/Editor.csproj").exists():
         (project / "Editor/Editor.csproj").write_text(layout.rewritten(PROJECT) if layout.is_new(project) else PROJECT, encoding="utf-8")
-    text, path = ENGINE.format(folder=escape(str(Path(host).parent), {'"': "&quot;"})), layout.library(project) / "Editor.props"
+    text = ENGINE.format(folder=escape(str(Path(host).parent), {'"': "&quot;"}))
+    path = layout.library(project) / "Editor.props"
     if not path.exists() or path.read_text(encoding="utf-8") != text:
         path.write_text(text, encoding="utf-8")
 
@@ -130,7 +131,8 @@ class ExtensionBuilder(ScriptBuilder):
         self.project = Path(project)
         try:
             write_project(self.project, self.host)
-            self.print, mark = fingerprint(self.project, self.host), layout.library(self.project) / "editor-built"
+            self.print = fingerprint(self.project, self.host)
+            mark = layout.library(self.project) / "editor-built"
             if dll(self.project).exists() and mark.exists() and mark.read_text() == self.print:
                 return self.built.emit()
         except OSError as error:

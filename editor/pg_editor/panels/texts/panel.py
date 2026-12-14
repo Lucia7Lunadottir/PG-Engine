@@ -14,8 +14,12 @@ class TextsPanel(QWidget):
 
     def __init__(self, doc):
         super().__init__()
-        self.doc, self.model, self.row = doc, TextsModel(doc), None
-        self.list, self.side, self.status = QTableView(), RowEditor(), QLabel()
+        self.doc = doc
+        self.model = TextsModel(doc)
+        self.row = None
+        self.list = QTableView()
+        self.side = RowEditor()
+        self.status = QLabel()
         self._setup_list()
         split = QSplitter()
         split.addWidget(self.list)
@@ -49,7 +53,11 @@ class TextsPanel(QWidget):
         head.customContextMenuRequested.connect(self._language_menu)
 
     def _bar(self):
-        bar, self.tables, self.search, self.filter, self.preview = QHBoxLayout(), QComboBox(), QLineEdit(), QComboBox(), QComboBox()
+        bar = QHBoxLayout()
+        self.tables = QComboBox()
+        self.search = QLineEdit()
+        self.filter = QComboBox()
+        self.preview = QComboBox()
         bar.setContentsMargins(10, 8, 10, 0)
         bar.setSpacing(8)
         for box, width in ((self.tables, 170), (self.search, 160), (self.filter, 130), (self.preview, 130)):
@@ -82,13 +90,15 @@ class TextsPanel(QWidget):
 
     # --- что показано ------------------------------------------------------------------
     def open(self, file):
-        self.model.file, self.row = file, None
+        self.model.file = file
+        self.row = None
         self.refresh()
 
     def refresh(self):
         tables = self.doc.data["texts"]
         if self.model.file not in tables:
-            self.model.file, self.row = next(iter(tables), ""), None
+            self.model.file = next(iter(tables), "")
+            self.row = None
         if [self.tables.itemData(i) for i in range(self.tables.count())] != list(tables):
             self.tables.clear()
             for file in tables:
@@ -192,6 +202,7 @@ class TextsPanel(QWidget):
     def _language_menu(self, at):
         column = self.list.horizontalHeader().logicalIndexAt(at)
         if column > 0:
-            name, menu = self.model.table["languages"][column - 1], QMenu(self)
+            name = self.model.table["languages"][column - 1]
+            menu = QMenu(self)
             menu.addAction(f"{tr('texts.remove_language')} {name}").triggered.connect(lambda: self._edit(texts.without_language(self.model.table, name)))
             menu.popup(self.list.horizontalHeader().mapToGlobal(at))

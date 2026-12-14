@@ -33,7 +33,10 @@ def needed(host=HOST, engine=ENGINE):
 
 def build(splash, start, end, script=ENGINE / "build.sh", host=HOST):
     """Полоса идёт от start до end. Возвращает ошибку или пустую строку."""
-    process, loop, timer, seconds = QProcess(), QEventLoop(), QTimer(), [0.0]
+    process = QProcess()
+    loop = QEventLoop()
+    timer = QTimer()
+    seconds = [0.0]
     process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
     process.finished.connect(lambda *_: loop.quit())
     process.errorOccurred.connect(lambda _error: loop.quit())

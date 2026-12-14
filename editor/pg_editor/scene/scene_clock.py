@@ -14,8 +14,10 @@ class SceneClock(QObject):
 
     def __init__(self, viewport, engine):
         super().__init__(viewport)
-        self.viewport, self.engine = viewport, engine
-        self.always, self.paused = False, False
+        self.viewport = viewport
+        self.engine = engine
+        self.always = False
+        self.paused = False
         self.timer = QTimer(self, singleShot=True, interval=FRAME_MS)
         self.timer.timeout.connect(self._next)
         if engine:

@@ -9,6 +9,10 @@ from . import logic_ports, migrations, schema
 
 
 class Section(ABC):
+    """
+    Общий предок разделов. ABC — «абстрактный класс» (как abstract class в C#): методы с @abstractmethod
+    наследник обязан написать сам, иначе Python не даст создать объект.
+    """
     in_scene_file = True        # хранить ли раздел внутри файла сцены
 
     def saved(self, items):
@@ -29,8 +33,12 @@ class Section(ABC):
 
 
 class SceneSection(Section):
+    """Объекты сцены: удаляются и копируются вместе с детьми; из файла чинится всё, что могло испортиться."""
+
     def with_dependents(self, items, ids):
-        result, grew = set(ids), True
+        """ids и все их дети, внуки… — до тех пор, пока находятся новые."""
+        result = set(ids)
+        grew = True
         while grew:
             more = {i for i, e in items.items() if e["parent"] in result} - result
             result |= more
@@ -38,6 +46,7 @@ class SceneSection(Section):
         return result
 
     def clone(self, items, ids, make_id):
+        """Копии вместе с детьми; у копий-детей родитель — копия, а не оригинал."""
         mapping = {i: make_id() for i in self.with_dependents(items, ids) if i in items}
         copies = {new: deepcopy(items[old]) for old, new in mapping.items()}
         for item in copies.values():
@@ -45,35 +54,62 @@ class SceneSection(Section):
         return copies, mapping
 
     def repair(self, items):
+        """Объекты из файла: недостающее — по умолчанию, испорченное — убрать, старые поля — в новый вид."""
         for item in items.values():
-            for key, default in (("parent", None), ("active", True), ("order", 0), ("folder", False)):
-                item.setdefault(key, default)
-            item["name"] = str(item["name"])
-            source = item.get("source")
-            if source is not None and not (isinstance(source, dict) and all(
-                    isinstance(source.get(k), str) for k in ("prefab", "id"))):
-                del item["source"]
-            if not isinstance(item.get("layer", ""), str):
-                del item["layer"]
-            if "tags" in item and not (isinstance(item["tags"], list) and all(isinstance(t, str) for t in item["tags"])):
-                del item["tags"]
+            self._fill_basics(item)
+            self._drop_bad_links(item)
             migrations.split_hero(item)
-            components = item["components"]
-            off = item.pop("off", None)
-            if isinstance(off, list) and (off := sorted(n for n in off if isinstance(n, str) and n in components and n != "Transform")):
-                item["off"] = off
-            if not item["folder"]:
-                components.setdefault("Transform", {})
-            for name, fields in schema.COMPONENTS.items():
-                if name in components:          # неизвестные компоненты сохраняем как есть
-                    components[name] = schema.fill(migrations.upgrade(name, components[name]), fields)
+            self._repair_switched_off(item)
+            self._repair_components(item)
         for start, item in items.items():
             self._break_bad_parent(items, start, item)
 
     @staticmethod
+    def _fill_basics(item):
+        """Родитель, включён, порядок, папка — если в файле их нет; имя — всегда строкой."""
+        for key, default in (("parent", None), ("active", True), ("order", 0), ("folder", False)):
+            item.setdefault(key, default)
+        item["name"] = str(item["name"])
+
+    @staticmethod
+    def _drop_bad_links(item):
+        """Связь с префабом, слой и теги неверного вида — убрать (объект останется, без них)."""
+        source = item.get("source")
+        good_source = isinstance(source, dict) and all(isinstance(source.get(k), str) for k in ("prefab", "id"))
+        if source is not None and not good_source:
+            del item["source"]
+        if not isinstance(item.get("layer", ""), str):
+            del item["layer"]
+        tags = item.get("tags")
+        if "tags" in item and not (isinstance(tags, list) and all(isinstance(t, str) for t in tags)):
+            del item["tags"]
+
+    @staticmethod
+    def _repair_switched_off(item):
+        """Список выключенных компонентов: только те, что у объекта есть, без Transform, по алфавиту."""
+        off = item.pop("off", None)
+        if not isinstance(off, list):
+            return
+        components = item["components"]
+        kept = sorted(n for n in off if isinstance(n, str) and n in components and n != "Transform")
+        if kept:
+            item["off"] = kept
+
+    @staticmethod
+    def _repair_components(item):
+        """Transform у каждого объекта (кроме папки); известные компоненты — в новый вид и с полями по умолчанию."""
+        components = item["components"]
+        if not item["folder"]:
+            components.setdefault("Transform", {})
+        for name, fields in schema.COMPONENTS.items():
+            if name in components:          # неизвестные компоненты сохраняем как есть
+                components[name] = schema.fill(migrations.upgrade(name, components[name]), fields)
+
+    @staticmethod
     def _break_bad_parent(items, start, item):
         """Потерянный родитель или круг: объект становится корневым."""
-        seen, parent = {start}, item["parent"]
+        seen = {start}
+        parent = item["parent"]
         while parent is not None:
             if parent not in items or parent in seen:
                 item["parent"] = None
@@ -87,6 +123,7 @@ class ShiftedSection(Section):
     SHIFT = 24
 
     def clone(self, items, ids, make_id):
+        """Копии на SHIFT точек правее и ниже, чтобы не легли ровно поверх."""
         mapping = {i: make_id() for i in ids}
         copies = {new: deepcopy(items[old]) for old, new in mapping.items()}
         for item in copies.values():
@@ -96,8 +133,11 @@ class ShiftedSection(Section):
 
 
 class GraphSection(ShiftedSection):
+    """Узлы и провода графа (Shader Graph, VFX Graph, «Логика»). Провод — тоже запись: type "link", from и to."""
+
     def __init__(self, node_types, section=""):
-        self.types, self.section = node_types, section
+        self.types = node_types
+        self.section = section
 
     def saved(self, items):                     # графы из своих файлов живут в этих файлах
         return {i: v for i, v in items.items() if not v.get("file")}
@@ -107,6 +147,7 @@ class GraphSection(ShiftedSection):
         return ids | {i for i, v in items.items() if v["type"] == "link" and {v["from"][0], v["to"][0]} & ids}
 
     def clone(self, items, ids, make_id):
+        """Копии узлов и проводов между ними (провод к нескопированному узлу не копируется)."""
         copies, mapping = super().clone(items, [i for i in ids if items[i]["type"] != "link"], make_id)
         for item in items.values():
             if item["type"] == "link" and item["from"][0] in mapping and item["to"][0] in mapping:
@@ -115,12 +156,15 @@ class GraphSection(ShiftedSection):
         return copies, mapping
 
     def repair(self, items):
+        """Граф из файла: переименованные узлы — под новым именем, значения полей — по описанию узла,
+        провода к пропавшим узлам или портам — убрать."""
         for item in items.values():
             item["type"] = migrations.RENAMED_NODES.get(item["type"], item["type"])
         self._keep_unknown(items)
         for item in items.values():
             if item["type"] != "link":
-                item["x"], item["y"] = float(item["x"]), float(item["y"])
+                item["x"] = float(item["x"])
+                item["y"] = float(item["y"])
                 item["values"] = schema.fill(item.get("values"), self.types[item["type"]].fields)
         for i in [i for i, v in items.items() if v["type"] == "link" and not self._link_ok(items, v)]:
             del items[i]
@@ -136,7 +180,9 @@ class GraphSection(ShiftedSection):
                 project_nodes.stale(v["type"], {l["to"][1] for l in links if l["to"][0] == i}, {l["from"][1] for l in links if l["from"][0] == i})
 
     def _link_ok(self, items, link):
-        (a, out), (b, inp) = link["from"], link["to"]
+        """Провод цел: оба узла есть, и такие кружки у них есть."""
+        a, out = link["from"]
+        b, inp = link["to"]
         if a not in items or b not in items:
             return False
         # кружки параметров метода зависят от других узлов и файлов интерфейсов, которые могли ещё не прочитать:
@@ -152,9 +198,11 @@ class PrefabSection(Section):
     scene = SceneSection()
 
     def clone(self, items, ids, make_id):
+        """Образцы префабов не копируют: копируют объекты сцены, ссылающиеся на них."""
         return {}, {}
 
     def repair(self, items):
+        """У каждого образца — ровно один корень, и это не папка. Иначе файл испорчен (ValueError)."""
         for prefab in items.values():
             self.scene.repair(prefab["items"])
             roots = [i for i, v in prefab["items"].items() if v["parent"] is None]
@@ -167,9 +215,11 @@ class MaterialSection(Section):
     in_scene_file = False
 
     def clone(self, items, ids, make_id):
+        """Не копируются: материал копируют файлом в «Проекте»."""
         return {}, {}
 
     def repair(self, items):
+        """Из файла сцены не читаются: открытые материалы читаются из своих файлов."""
         items.clear()
 
 
@@ -202,10 +252,26 @@ class InputSection(Section):
     in_scene_file = False
 
     def clone(self, items, ids, make_id):
+        """Не копируется."""
         return {}, {}
 
     def repair(self, items):
+        """Из файла сцены не читается: у управления свой файл."""
         items.clear()
 
 
-SECTIONS = {"mixer": InputSection(), "texts": TextSection(), "data": DataSection(), "pages": PageSection(), "controllers": ControllerSection(), "clips": ClipSection(), "models": ModelSection(), "input": InputSection(), "materials": MaterialSection(), "scene": SceneSection(), "prefabs": PrefabSection(), **{name: GraphSection(types, name) for name, types in schema.GRAPHS.items()}}
+# имя раздела документа → его правила. Новый раздел: класс выше + строка здесь
+SECTIONS = {
+    "mixer": InputSection(),            # микшер звука: один на проект, свой файл
+    "texts": TextSection(),
+    "data": DataSection(),
+    "pages": PageSection(),
+    "controllers": ControllerSection(),
+    "clips": ClipSection(),
+    "models": ModelSection(),
+    "input": InputSection(),
+    "materials": MaterialSection(),
+    "scene": SceneSection(),
+    "prefabs": PrefabSection(),
+    **{name: GraphSection(types, name) for name, types in schema.GRAPHS.items()},     # shader, vfx, logic
+}

@@ -9,7 +9,9 @@ from .color import ColorButton
 from .curve_keys import CurveWindow, KeyNumbers
 from .safe_slider import SafeSlider
 
-EDGE, GRAB = 9, 11              # поле по краям; как близко надо попасть мышью
+# поле по краям; как близко надо попасть мышью
+EDGE = 9
+GRAB = 11
 
 
 class _Keys(QWidget):
@@ -21,20 +23,26 @@ class _Keys(QWidget):
         super().__init__()
         self.setFixedHeight(height)
         self.setMinimumWidth(80)
-        self.keys, self.chosen, self.dragging = [], 0, False
+        self.keys = []
+        self.chosen = 0
+        self.dragging = False
         call(self.setToolTip, tr("ramp.hint"))
 
     def show_keys(self, keys):
+        """Показать точки (из данных), не отправляя правку. Выбранная точка — та же, если ещё есть."""
         self.keys, self.chosen = keys, min(self.chosen, len(keys) - 1)
         self.update()
 
     def x_of(self, time):
+        """Время 0…1 → x в полосе (с отступом EDGE по краям)."""
         return EDGE + time * (self.width() - 2 * EDGE)
 
     def time_at(self, x):
+        """x в полосе → время 0…1."""
         return min(1.0, max(0.0, (x - EDGE) / max(1, self.width() - 2 * EDGE)))
 
     def point(self, n):
+        """Где на полосе нарисована точка номер n. Пишет наследник."""
         raise NotImplementedError
 
     def made(self, at):
@@ -42,14 +50,17 @@ class _Keys(QWidget):
         raise NotImplementedError
 
     def dragged(self, n, at):
+        """Точки после того, как точку n протащили в at: (точки, какая выбрана). Пишет наследник."""
         raise NotImplementedError
 
     def near(self, at):
+        """Номер точки рядом с at (не дальше GRAB точек экрана) или −1."""
         close = [(QPointF(self.point(n) - at).manhattanLength(), n) for n in range(len(self.keys))]
         found = min(close, default=(GRAB + 1, -1))
         return found[1] if found[0] <= GRAB else -1
 
     def _set(self, result):
+        """Принять новые точки и выбранную, перерисовать и отправить edited."""
         keys, self.chosen = result
         if keys != self.keys:
             self.keys = keys
@@ -58,55 +69,70 @@ class _Keys(QWidget):
         self.update()
 
     def mousePressEvent(self, e):
+        """Нажали: рядом с точкой — выбрать её и начать тянуть; правая кнопка по точке — убрать (последнюю не убирает)."""
         n = self.near(e.position())
         if n < 0:
             return
         if e.button() == Qt.MouseButton.RightButton:
             return self._set(ramps.remove(self.keys, n))
-        self.chosen, self.dragging = n, True
+        self.chosen = n
+        self.dragging = True
         self.chosen_changed.emit()
         self.update()
 
     def mouseMoveEvent(self, e):
+        """Тянут точку."""
         if self.dragging:
             self._set(self.dragged(self.chosen, e.position()))
 
     def mouseReleaseEvent(self, e):
+        """Отпустили — больше не тянем."""
         self.dragging = False
 
     def mouseDoubleClickEvent(self, e):
+        """Двойной щелчок по пустому месту — новая точка там."""
         if self.near(e.position()) < 0:
             self._set(ramps.put(self.keys, self.made(e.position())))
 
 
 class CurveStrip(_Keys):
+    """Полоса кривой: время слева направо, значение снизу вверх (как AnimationCurve в инспекторе Unity)."""
     def __init__(self, height=96):
         super().__init__(height)
-        self.top, self.low = 1.0, 0.0
+        self.top = 1.0
+        self.low = 0.0
 
     def show_keys(self, keys):
+        """Показать точки; высота полосы — от min(0, точек) до max(1, точек); пока тянут, она не меняется."""
         super().show_keys(keys)
         if not self.dragging:               # пока тянут, сетка стоит на месте
             values = [k[1] for k in keys]
-            self.top, self.low = max(1.0, *values), min(0.0, *values)
+            self.top = max(1.0, *values)
+            self.low = min(0.0, *values)
             self.update()
 
     def y_of(self, value):
+        """Значение → y в полосе (больше — выше)."""
         return EDGE + (self.top - value) / (self.top - self.low) * (self.height() - 2 * EDGE)
 
     def value_at(self, y):
+        """y в полосе → значение."""
         return self.top - (y - EDGE) / (self.height() - 2 * EDGE) * (self.top - self.low)
 
     def point(self, n):
+        """Где нарисована точка n."""
         return QPointF(self.x_of(self.keys[n][0]), self.y_of(self.keys[n][1]))
 
     def made(self, at):
+        """Новая точка там, где дважды щёлкнули: [время, значение]."""
         return [round(self.time_at(at.x()), 4), round(self.value_at(at.y()), 4)]
 
     def dragged(self, n, at):
+        """Точку n протащили в at: новое время и значение (не ниже нуля, если кривая неотрицательная)."""
         return ramps.move(self.keys, n, self.time_at(at.x()), max(0.0 if self.low >= 0 else -1e6, self.value_at(at.y())))
 
     def paintEvent(self, _e):
+        """Нарисовать сетку, кривую и точки (выбранная — ярче)."""
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setPen(QPen(qt.theme_color("surface1"), 1))
@@ -131,27 +157,33 @@ class CurveStrip(_Keys):
 
 
 class ColorStrip(_Keys):
+    """Полоса градиента: цвета слева направо, точки-ручки под полосой (как Gradient в Unity)."""
     BAR = 26
 
     def __init__(self):
         super().__init__(self.BAR + 20)
 
     def point(self, n):
+        """Ручка точки n — под полосой цвета."""
         return QPointF(self.x_of(self.keys[n][0]), self.BAR + 9)
 
     def near(self, at):
+        """Ручка рядом по горизонтали (высота не важна)."""
         close = [(abs(self.point(n).x() - at.x()), n) for n in range(len(self.keys))]
         found = min(close, default=(GRAB + 1, -1))
         return found[1] if found[0] <= GRAB - 3 else -1
 
     def made(self, at):
+        """Новая точка: цвет — тот, что уже был в этом месте градиента."""
         time = round(self.time_at(at.x()), 4)
         return [time, *ramps.color_at(self.keys, time)]
 
     def dragged(self, n, at):
+        """Точку двигают только по времени."""
         return ramps.move(self.keys, n, self.time_at(at.x()))
 
     def paintEvent(self, _e):
+        """Нарисовать градиент в шашечках (видна прозрачность) и ручки."""
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         bar = QRectF(EDGE, 1, self.width() - 2 * EDGE, self.BAR)
@@ -173,7 +205,8 @@ class ColorStrip(_Keys):
 class RampEditor(QWidget):
     """Кривая: полоска, под ней числа выбранной точки и «Развернуть»."""
     edited = pyqtSignal(object)
-    strip_type, clean = CurveStrip, staticmethod(ramps.clean)
+    strip_type = CurveStrip
+    clean = staticmethod(ramps.clean)
 
     def __init__(self, field):
         super().__init__()
@@ -195,12 +228,15 @@ class RampEditor(QWidget):
         wide.show()
 
     def attach(self, context):
+        """Контекст «Свойств» кривой не нужен."""
         pass
 
     def label(self):
+        """Подпись поля слева."""
         return QLabel(schema.label(self.field.name))
 
     def set_value(self, value):
+        """Показать точки из данных (испорченные — по умолчанию)."""
         self.strip.show_keys(self.clean(value))
         if hasattr(self, "numbers"):
             self.numbers.show_chosen()
@@ -208,11 +244,14 @@ class RampEditor(QWidget):
 
 class GradientEditor(RampEditor):
     """Цвет по жизни: под полоской — цвет и прозрачность выбранной точки."""
-    strip_type, clean = ColorStrip, staticmethod(ramps.clean_colors)
+    strip_type = ColorStrip
+    clean = staticmethod(ramps.clean_colors)
 
     def __init__(self, field):
         super().__init__(field)
-        self.color, self.opacity, row = ColorButton(), SafeSlider(Qt.Orientation.Horizontal), QHBoxLayout()
+        self.color = ColorButton()
+        self.opacity = SafeSlider(Qt.Orientation.Horizontal)
+        row = QHBoxLayout()
         self.opacity.setRange(0, 100)
         call(self.opacity.setToolTip, tr("ramp.opacity"))
         self.color.edited.connect(lambda value: self._change(1, value))
@@ -223,10 +262,12 @@ class GradientEditor(RampEditor):
         self.column.addLayout(row)
 
     def set_value(self, value):
+        """Показать градиент и цвет выбранной точки."""
         super().set_value(value)
         self._show_chosen()
 
     def _show_chosen(self):
+        """Кнопка цвета под полосой — цвет выбранной точки."""
         if self.strip.keys:
             _time, color, opacity = self.strip.keys[self.strip.chosen]
             self.color.show_color(color)
@@ -235,6 +276,8 @@ class GradientEditor(RampEditor):
             self.opacity.blockSignals(False)
 
     def _change(self, part, value):
-        n, keys = self.strip.chosen, self.strip.keys
+        """Выбрали цвет кнопкой — поменять цвет выбранной точки."""
+        n = self.strip.chosen
+        keys = self.strip.keys
         key = [*keys[n][:part], value, *keys[n][part + 1:]]
         self.strip._set(([*keys[:n], key, *keys[n + 1:]], n))

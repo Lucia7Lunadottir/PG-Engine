@@ -27,7 +27,8 @@ def _slope(keys, n):
         return 0.0
     if n in (0, len(keys) - 1):
         return between(max(0, n - 1))
-    before, after = between(n - 1), between(n)
+    before = between(n - 1)
+    after = between(n)
     most = 3 * min(abs(before), abs(after))
     return 0.0 if before * after <= 0 else max(-most, min(most, (before + after) / 2))
 

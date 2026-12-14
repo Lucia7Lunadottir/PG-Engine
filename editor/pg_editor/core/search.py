@@ -7,7 +7,11 @@ from pathlib import Path
 
 from .anim import clips
 
-SCENE, ASSET, COMMAND, ALL = "scene", "asset", "command", "all"      # ALL — искать сразу везде
+# ALL — искать сразу везде
+SCENE = "scene"
+ASSET = "asset"
+COMMAND = "command"
+ALL = "all"
 # тип файла -> расширения
 FILE_TYPES = {"model": ("glb", "gltf"), "material": ("pgmat",), "texture": ("png", "jpg", "jpeg", "bmp", "tga"), "clip": ("anim", "pganim"),
               "controller": ("pgcontroller", "controller"), "prefab": ("pgprefab",), "scene": ("pgscene",), "script": ("cs",),
@@ -33,7 +37,8 @@ def scene_items(doc):
     for item_id, entity in doc.ordered("scene"):
         if entity["folder"]:
             continue
-        chain, parent = [], entity["parent"]
+        chain = []
+        parent = entity["parent"]
         while parent in scene and len(chain) < 50:
             chain.insert(0, scene[parent]["name"])
             parent = scene[parent]["parent"]
@@ -57,7 +62,9 @@ def asset_items(project):
 
 def rank(item, query):
     """Насколько подходит: меньше — лучше; None — не подходит."""
-    name, text, score = item.name.casefold(), f"{item.name} {item.place} {item.key if item.where == ASSET else ''}".casefold(), 0
+    name = item.name.casefold()
+    text = f"{item.name} {item.place} {item.key if item.where == ASSET else ''}".casefold()
+    score = 0
     for word in query.casefold().split():
         if word.startswith("t:"):
             if not any(t.casefold().startswith(word[2:]) for t in item.types):

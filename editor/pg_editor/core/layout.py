@@ -8,7 +8,10 @@ import os
 from pathlib import Path
 import re
 
-ASSETS, SETTINGS, LIBRARY, OLD_LIBRARY = "Assets", "ProjectSettings", "Library", ".pg"
+ASSETS = "Assets"
+SETTINGS = "ProjectSettings"
+LIBRARY = "Library"
+OLD_LIBRARY = ".pg"
 MARK = f"{SETTINGS}/Project.pgproject"          # отличает наш проект от проекта Unity: у него такие же папки
 STAYS = ("Game.csproj", "Game.slnx")            # остаётся в корне
 TO_SETTINGS = ("Input.pginput", "Layers.pglayers")

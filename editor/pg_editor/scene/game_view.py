@@ -34,14 +34,25 @@ def mouse_place(view):
 
 
 class GameView(QWidget):
+    """Вкладка «Игра». Кадры присылает движок (session.frame), окно их только показывает; клавиши и мышь,
+    пока игра идёт, уходят в игру сообщением input — как Game View в Unity."""
     section = "scene"
     visibility = pyqtSignal()
 
     def __init__(self):
         super().__init__()
-        self.session, self.playing, self.image, self.fps, self.count, self.busy_until = None, False, None, 0, 0, 0.0
+        self.session = None
+        self.playing = False
+        self.image = None
+        self.fps = 0
+        self.count = 0
+        self.busy_until = 0.0
         self.owed = 0                   # сколько кадров ещё надо показать после правки
-        self.pressed, self.mouse, self.over_ui, self.cursor_free, self.hero = set(), None, False, False, None
+        self.pressed = set()
+        self.mouse = None
+        self.over_ui = False
+        self.cursor_free = False
+        self.hero = None
         self.screen_size, self.grab_mouse = None, MouseGrab(self)
         self.camera_shown = lambda: None        # настройки выделенной виртуальной камеры
         self.wants_mouse = lambda: False        # есть ли в игре герой, который смотрит мышью
@@ -75,9 +86,13 @@ class GameView(QWidget):
             self.over_ui = self.cursor_free = False
             self.hero = None
         keep = session is not None and not playing
-        self.session, self.playing, self.fps, self.count = session, playing and session is not None, 0, 0
+        self.session = session
+        self.playing = playing and session is not None
+        self.fps = 0
+        self.count = 0
         self.image = self.image if keep else None       # при остановке картинка не мигает чёрным
-        self.pressed, self.mouse = set(), None
+        self.pressed = set()
+        self.mouse = None
         self.monitor.use(session if self.playing else None)
         self.mute.use(session if self.playing else None)
         self.grab_mouse.stop()
@@ -114,6 +129,7 @@ class GameView(QWidget):
         self.owed = FRESH
 
     def _ask(self):
+        """Попросить у движка следующий кадр: пока игра идёт, или недавно что-то поменялось, или кадр задолжали."""
         if not self.session or self.session.waiting or not self.isVisible():
             return
         if (self.playing or self.owed > 0 or time.monotonic() < self.busy_until) and self.pace.elapsed() >= 1000 // MAX_FPS:
@@ -123,6 +139,7 @@ class GameView(QWidget):
             self.session.request(width=w, height=h)
 
     def _show(self, image):
+        """Пришёл кадр: показать и пересчитать FPS в углу."""
         self.image = image
         self.owed -= 1
         self.count += 1
@@ -134,15 +151,18 @@ class GameView(QWidget):
 
     # --- управление игрой -----------------------------------------------------------
     def _send(self, **extra):
+        """Сказать игре, что нажато сейчас и где мышь (только пока игра идёт)."""
         if self.playing:
             self.session.send(type="input", pressed=sorted(self.pressed), **mouse_place(self), **extra)
 
     def _press(self, name, down):
+        """Клавиша или кнопка мыши нажата или отпущена — запомнить и сказать игре."""
         if name and self.playing:
             (self.pressed.add if down else self.pressed.discard)(name)
             self._send()
 
     def event(self, e):
+        """Пока игра идёт, клавиши — игре, а не меню редактора; F5 и сочетания с Ctrl остаются редактору."""
         # клавиши достаются игре; F5 и сочетания с Ctrl — редактору
         if e.type() == QEvent.Type.ShortcutOverride and self.playing and e.key() != Qt.Key.Key_F5 \
                 and not e.modifiers() & Qt.KeyboardModifier.ControlModifier:
@@ -151,12 +171,15 @@ class GameView(QWidget):
         return super().event(e)
 
     def focusNextPrevChild(self, forward):
+        """Tab, пока игра идёт, — клавиша игры, а не переход к следующему полю."""
         return False if self.playing else super().focusNextPrevChild(forward)   # Tab — тоже клавиша игры
 
     def owns_keys(self):
+        """Забирает ли окно клавиши себе (пока игра идёт)."""
         return self.playing
 
     def keyPressEvent(self, e):
+        """Клавиша нажата: Escape отпускает пойманную мышь; остальное — игре (повторы при зажатой клавише не считаются)."""
         if e.key() == Qt.Key.Key_Escape:
             self.grab_mouse.stop()
             self.update()
@@ -169,13 +192,16 @@ class GameView(QWidget):
             self._send(text=e.text())
 
     def keyReleaseEvent(self, e):
+        """Клавиша отпущена — игре."""
         if not e.isAutoRepeat():
             self._press(key_name(e), False)
 
     def _cursor(self, message):
         """Игра рассказала: мышь над кнопкой или открыто меню."""
         was = self.cursor_free
-        self.over_ui, self.cursor_free, self.hero = message["over"], message["free"], message.get("hero")
+        self.over_ui = message["over"]
+        self.cursor_free = message["free"]
+        self.hero = message.get("hero")
         if self.cursor_free:
             self.grab_mouse.stop()
         elif was and self.hero and self.hasFocus():
@@ -183,6 +209,7 @@ class GameView(QWidget):
         self.update()
 
     def mousePressEvent(self, e):
+        """Щёлкнули в окно игры: фокус сюда; если герой смотрит мышью — поймать мышь, как в собранной игре."""
         self.mouse = e.position()
         self.setFocus()
         # есть ли герой, который смотрит мышью: игра знает точно (могла сменить сцену); пока не сказала — по сцене в редакторе
@@ -193,21 +220,26 @@ class GameView(QWidget):
         self._press(button_name(e), True)
 
     def mouseReleaseEvent(self, e):
+        """Кнопка мыши отпущена — игре."""
         self._press(button_name(e), False)
 
     def mouseMoveEvent(self, e):
+        """Мышь двигается: сдвиг — игре (у пойманной мыши — сдвиг, а не место)."""
         old, self.mouse = self.mouse, e.position()
         d = self.grab_mouse.moved(e.position()) if self.grab_mouse.active else e.position() - (old or e.position())
         self._send(dx=d.x(), dy=d.y())
 
     def leaveEvent(self, _e):
+        """Мышь ушла из окна — игре: мыши над ней больше нет."""
         self.mouse = None
         self._send()
 
     def wheelEvent(self, e):
+        """Колесо — игре."""
         self._send(wheel=e.angleDelta().y() / 120)
 
     def focusOutEvent(self, e):
+        """Ушли из окна — отпустить мышь и все клавиши, чтобы ничего не залипло."""
         self.grab_mouse.stop()
         self.pressed.clear()            # ушли из окна — ничего не залипло
         self._send()
@@ -215,18 +247,22 @@ class GameView(QWidget):
 
     # --- окно ---------------------------------------------------------------------------
     def showEvent(self, e):
+        """Окно показали — сказать: когда игра стоит, включится вид из камеры (app/play.py, _update_preview)."""
         super().showEvent(e)
         self.visibility.emit()
 
     def hideEvent(self, e):
+        """Окно спрятали — сказать: вид из камеры выключится, он нужен, только пока его видно."""
         super().hideEvent(e)
         self.visibility.emit()
 
     def resizeEvent(self, e):
+        """Поменялся размер — попросить кадр нового размера."""
         super().resizeEvent(e)
         self.wake()
 
     def paintEvent(self, _event):
+        """Нарисовать кадр игры (или подсказку, пока кадра нет) и FPS."""
         p = QPainter(self)
         if not self.image:
             p.fillRect(self.rect(), qt.theme_color("crust"))

@@ -25,9 +25,13 @@ class EngineWatch(QObject):
     def __init__(self, window, folder=None, calm=CALM, settle=SETTLE, sources=None):
         """folder — папка сборки; sources — исходники движка (собирать самим, если они новее); у настоящей сборки — engine/."""
         super().__init__(window)
-        self.window, self.folder, self.calm, self.settle = window, Path(folder or HOST.parent), calm, settle
+        self.window = window
+        self.folder = Path(folder or HOST.parent)
+        self.calm = calm
+        self.settle = settle
         self.sources = sources if folder else engine_build.ENGINE
-        self.seen, self.last = stamp(self.folder), None
+        self.seen = stamp(self.folder)
+        self.last = None
         self.clock = QElapsedTimer()
         self.again = QTimer(self)
         self.again.setSingleShot(True)

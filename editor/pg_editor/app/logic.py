@@ -19,7 +19,8 @@ from .logic_problems import LogicProblems
 
 
 class LogicActions(GraphActions):
-    files, words = logic_files, "logic"
+    files = logic_files
+    words = "logic"
 
     def _opened(self, folder):
         logic_interfaces.all_in(folder)         # сначала интерфейсы: обещанные методы по ним знают свои кружки

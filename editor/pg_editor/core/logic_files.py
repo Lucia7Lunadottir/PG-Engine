@@ -9,19 +9,23 @@ from .assets.graph_files import by_file, with_file
 from . import logic_interfaces, logic_ports, logic_types
 from .logic_code import LogicCompiler
 
-SUFFIX, SECTION, FORMAT = ".pglogic", "logic", 1
+SUFFIX = ".pglogic"
+SECTION = "logic"
+FORMAT = 1
 FOLDER = "Scripts/Logic"
 
 
 def starter():
     """С чего начинается новая логика: каждый кадр поворачивать объект — сразу видно, что работает."""
-    types, nodes = schema.GRAPHS[SECTION], {}
+    types = schema.GRAPHS[SECTION]
+    nodes = {}
 
     def put(kind, x, y, **values):
         item = new_id()
         nodes[item] = {"type": kind, "x": x, "y": y, "values": {**schema.defaults(types[kind].fields), **values}}
         return item
-    update, turn = put("OnUpdate", 0.0, 0.0), put("Turn", 260.0, 0.0)
+    update = put("OnUpdate", 0.0, 0.0)
+    turn = put("Turn", 260.0, 0.0)
     nodes[new_id()] = {"type": "link", "from": [update, "Do"], "to": [turn, "Do"]}
     return nodes
 

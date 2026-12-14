@@ -9,14 +9,17 @@ ZERO = QVector3D(0, 0, 0)
 
 
 def vector(values):
+    """Список [x, y, z] из записи → QVector3D (вектор Qt, как Vector3)."""
     return QVector3D(*map(float, values))
 
 
 def numbers(v):
+    """QVector3D → список [x, y, z], округлённый до 5 знаков (так пишется в файл сцены)."""
     return [round(n, 5) for n in (v.x(), v.y(), v.z())]
 
 
 def euler(q):
+    """Поворот (QQuaternion) → углы Эйлера [x, y, z] в градусах."""
     return numbers(q.toEulerAngles())
 
 
@@ -31,6 +34,7 @@ def _chain(scene, item_id):
 
 
 def world_matrix(scene, item_id):
+    """Матрица объекта в мире: Transform всех родителей и его собственный (как localToWorldMatrix)."""
     m = QMatrix4x4()
     for t in _chain(scene, item_id):
         m.translate(vector(t["Position"]))
@@ -40,6 +44,7 @@ def world_matrix(scene, item_id):
 
 
 def world_rotation(scene, item_id):
+    """Поворот объекта в мире: повороты всех родителей и его собственный."""
     q = QQuaternion()
     for t in _chain(scene, item_id):
         q = q * QQuaternion.fromEulerAngles(vector(t["Rotation"]))
@@ -47,10 +52,12 @@ def world_rotation(scene, item_id):
 
 
 def origin(scene, item_id):
+    """Где объект в мире (его точка 0, 0, 0)."""
     return world_matrix(scene, item_id).map(ZERO)
 
 
 def visible(scene, item_id):
+    """Включён ли объект и все его родители (выключенного родителя не видно со всеми детьми)."""
     while item_id in scene:
         if not scene[item_id]["active"]:
             return False
@@ -85,7 +92,8 @@ def rotated(scene, item, turn):
 def with_parent(scene, item_id, parent):
     """Копия записи с новым родителем; на экране объект остаётся на месте."""
     result = deepcopy(scene[item_id])
-    old, new = world_matrix(scene, result["parent"]), world_matrix(scene, parent)
+    old = world_matrix(scene, result["parent"])
+    new = world_matrix(scene, parent)
     result["parent"] = parent
     inverse, ok = new.inverted()
     t = result["components"].get("Transform")

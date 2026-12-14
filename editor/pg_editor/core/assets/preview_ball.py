@@ -33,7 +33,8 @@ class Ball:
     """Шар, на который смотрим прямо: его нормали и свет на нём."""
 
     def __init__(self, uv):
-        x, y = uv[..., 0] * 2 - 1, 1 - uv[..., 1] * 2
+        x = uv[..., 0] * 2 - 1
+        y = 1 - uv[..., 1] * 2
         self.inside = (x * x + y * y <= 1)[..., None]
         self.normal = np.stack([x, y, np.sqrt(np.clip(1 - x * x - y * y, 0, 1))], 2)
 

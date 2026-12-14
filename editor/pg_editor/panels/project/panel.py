@@ -1,34 +1,50 @@
-"""Файлы проекта: плиткой или списком, с сортировкой."""
+"""«Проект» (Project): файлы плиткой или списком, с сортировкой и поиском.
+
+Как собраны виды и полоска сверху — panel_parts.py; копировать, вставить, удалить — file_ops.py;
+перетаскивание — drops.py; «Создать…» — new_menu.py. Здесь — открыть, переименовать, перейти в папку.
+Что делает двойной щелчок по файлу, решает OPENS: сигнал панели, а кто его обработает — app/window_wiring.py.
+"""
 from pathlib import Path
 
 from PyQt6 import sip
 from PyQt6.QtCore import QSize, Qt, QTimer, QUrl, pyqtSignal
-from PyQt6.QtGui import QAction, QDesktopServices
-from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QSlider, QSplitter, QStackedWidget,
-                             QToolButton, QTreeView, QVBoxLayout, QWidget)
+from PyQt6.QtGui import QDesktopServices
+from PyQt6.QtWidgets import QLabel, QMenu, QSplitter, QStackedWidget, QTreeView, QVBoxLayout, QWidget
 
 from ...kit import call, tr
 from ...widgets.file_icons import FileIcons
-from ...widgets.icons import on_theme, set_icon
+from ...widgets.icons import on_theme
 from ...widgets.thumbnails import Thumbnails
-from .drop_mark import DropMark, MarkingDelegate
-from .drops import ProjectDrops
-from .file_ops import FileOps, free_path
+from .file_ops import free_path
 from .new_menu import fill_new
-from .selection import FileSelection
 from .tree import FolderTree, ProjectModel
-from .views import RenameDelegate, TileView
-
-SORTS = {"name": (0, Qt.SortOrder.AscendingOrder), "type": (2, Qt.SortOrder.AscendingOrder),
-         "date": (3, Qt.SortOrder.DescendingOrder)}
-
+from .panel_parts import SORTS, build_bar, setup_views
+from .views import TileView
 
 SERVICE = (".meta", ".pgmodel")
 CONVERTIBLE = (".blend", ".fbx", ".obj", ".pony")       # превращает в .glb Blender, а .pony — Pony Creator
 # двойной щелчок по файлу: какой сигнал ProjectPanel сработает
-OPENS = {".pgscene": "open_scene", ".pgtimeline": "open_timeline", ".pgprefab": "place_prefab", ".pgshader": "open_shader", ".pgvfx": "open_vfx", ".pglogic": "open_logic", ".prefab": "open_unity", ".cs": "open_script", ".pgsl": "open_script", **dict.fromkeys((".pgmat", ".pgdata"), "picked"),
-         **dict.fromkeys((".glb", ".gltf"), "place_model"), **dict.fromkeys(CONVERTIBLE, "convert_requested"), ".pony": "pony_requested", **dict.fromkeys((".pgcontroller", ".controller"), "open_controller"),
-         **dict.fromkeys((".html", ".htm"), "open_page")}
+OPENS = {
+    ".pgscene": "open_scene",
+    ".pgtimeline": "open_timeline",
+    ".pgprefab": "place_prefab",
+    ".pgshader": "open_shader",
+    ".pgvfx": "open_vfx",
+    ".pglogic": "open_logic",
+    ".prefab": "open_unity",
+    ".cs": "open_script",
+    ".pgsl": "open_script",
+    ".pgmat": "picked",
+    ".pgdata": "picked",
+    ".glb": "place_model",
+    ".gltf": "place_model",
+    **dict.fromkeys(CONVERTIBLE, "convert_requested"),
+    ".pony": "pony_requested",             # не запекать молча, а открыть в Pony Creator
+    ".pgcontroller": "open_controller",
+    ".controller": "open_controller",
+    ".html": "open_page",
+    ".htm": "open_page",
+}
 
 
 class ProjectPanel(QWidget):
@@ -45,12 +61,16 @@ class ProjectPanel(QWidget):
     open_page = pyqtSignal(str)
     shader_requested = pyqtSignal(str)
     vfx_requested = pyqtSignal(str)
-    logic_requested, open_logic = pyqtSignal(str), pyqtSignal(str)        # «Логика» (Blueprint): app/logic.py
+    # «Логика» (Blueprint): app/logic.py
+    logic_requested = pyqtSignal(str)
+    open_logic = pyqtSignal(str)
     picked = pyqtSignal(str)                    # щёлкнули по файлу
     deleted = pyqtSignal(str)                   # удалили файл (полный путь): app/logic.py убирает собранный C# графа
     picked_many = pyqtSignal(list)              # выделили несколько файлов (Ctrl, Shift): править вместе
     files_dropped = pyqtSignal(list, str)       # файлы снаружи, в какую папку
-    place_model, pony_requested = pyqtSignal(str), pyqtSignal(str)       # .pony — в окне Pony Creator: app/pony_watch.py
+    # .pony — в окне Pony Creator: app/pony_watch.py
+    place_model = pyqtSignal(str)
+    pony_requested = pyqtSignal(str)
     convert_requested = pyqtSignal(str)
     material_requested = pyqtSignal(str)
     data_requested = pyqtSignal(str, str)       # в какой папке, какого класса
@@ -71,18 +91,26 @@ class ProjectPanel(QWidget):
         self._icons()
         on_theme(self, lambda me: me._icons())
         self.model.setReadOnly(False)           # переименование по F2
-        self.tree, self.tiles, self.empty = QTreeView(), TileView(), QLabel()
-        self.views, self.stack = QStackedWidget(), QStackedWidget()
+        self.tree = QTreeView()
+        self.tiles = TileView()
+        self.empty = QLabel()
+        self.views = QStackedWidget()
+        self.stack = QStackedWidget()
         self.empty.setObjectName("hint")
         self.empty.setWordWrap(True)
         self.empty.setMargin(16)
         call(self.empty.setText, tr("project.none"))
-        self._setup_views()
+        setup_views(self)
+        self._assemble()
+        self.tiles_action.setChecked(True)
+
+    def _assemble(self):
+        """Сложить окно: полоска сверху, слева папки, справа файлы; без проекта — подсказка вместо всего."""
         page = QWidget()
         column = QVBoxLayout(page)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
-        column.addLayout(self._bar())
+        column.addLayout(build_bar(self))
         self.split = QSplitter()
         self.split.addWidget(self.folders)
         self.split.addWidget(self.views)
@@ -94,7 +122,6 @@ class ProjectPanel(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(self.stack)
-        self.tiles_action.setChecked(True)
 
     def folder_of(self, view):
         """Куда вставлять: в плитках — открытая папка, в дереве — выделенная папка или папка выделенного файла."""
@@ -122,73 +149,6 @@ class ProjectPanel(QWidget):
     def _icons(self):
         self.icons = FileIcons(self.thumbnails)                # храним сами: модель её не держит
         self.model.setIconProvider(self.icons)
-
-    def _setup_views(self):
-        self.tree.setHeaderHidden(True)
-        self.tree.setModel(self.model)
-        for column in (1, 2, 3):
-            self.tree.hideColumn(column)
-        self.tiles.setModel(self.model)
-        self.resize_tiles(56)
-        mark = DropMark(self)
-        self.drops, self.selection = ProjectDrops(self, mark), FileSelection(self)
-        self.drops.watch(self.folders)          # и на папку слева можно бросить
-        self.folders.setItemDelegate(MarkingDelegate(self.folders, mark))
-        self.drops.files.connect(lambda paths, place: self.files_dropped.emit(paths, str(self._folder_at(*place))))
-        self.drops.entities.connect(self.entity_dropped)
-        self.ops = FileOps(self)                # копировать, вырезать, вставить, удалить, переложить мышью
-        self.ops.failed.connect(self.failed)
-        self.ops.deleted.connect(self.deleted)
-        self.drops.inside.connect(lambda paths, place: self.ops.move(paths, self._folder_at(*place)))
-        for view in (self.tree, self.tiles):
-            view.setEditTriggers(QAbstractItemView.EditTrigger.EditKeyPressed)
-            view.setDragEnabled(True)           # префаб можно перетащить в сцену
-            view.setDragDropMode(QAbstractItemView.DragDropMode.DragOnly)
-            view.setDefaultDropAction(Qt.DropAction.CopyAction)
-            self.drops.watch(view)              # а объект из дерева сцены — сюда: станет префабом
-            self.ops.attach(view)
-            view.setItemDelegate(RenameDelegate(view, mark))
-            self.selection.attach(view)
-            view.itemDelegate().finished.connect(self._named)
-            view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-            view.customContextMenuRequested.connect(lambda pos, v=view: self._menu(v, pos))
-            view.doubleClicked.connect(lambda index, v=view: self._open(v, index))
-            self.views.addWidget(view)
-
-    def _bar(self):
-        row = QHBoxLayout()
-        row.setContentsMargins(8, 4, 8, 4)
-        row.setSpacing(8)
-        self.up, self.where, self.sort, self.search, size = QToolButton(), QLabel(), QComboBox(), QLineEdit(), QSlider(Qt.Orientation.Horizontal)
-        self.search.setClearButtonEnabled(True)
-        self.search.setMaximumWidth(240)
-        call(self.search.setPlaceholderText, tr("hierarchy.search"))
-        self.search.textChanged.connect(self._find)
-        size.setRange(32, 96)
-        size.setValue(56)
-        size.setFixedWidth(90)
-        size.valueChanged.connect(self.resize_tiles)
-        set_icon(self.up, "up")
-        call(self.up.setToolTip, tr("project.up"))
-        self.up.clicked.connect(lambda: self.enter(self.folder.parent))
-        for name in SORTS:
-            call(self.sort.addItem, tr(f"project.sort_{name}"), name)
-        call(self.sort.setToolTip, tr("project.sort"))
-        self.sort.activated.connect(lambda i: self._sort(self.sort.itemData(i)))
-        self.tiles_action = QAction(self, checkable=True)
-        set_icon(self.tiles_action, "grid")
-        call(self.tiles_action.setToolTip, tr("project.tiles"))
-        self.tiles_action.toggled.connect(self._show_tiles)
-        tiles = QToolButton()
-        tiles.setObjectName("tool")
-        tiles.setDefaultAction(self.tiles_action)
-        row.addWidget(self.up)
-        row.addWidget(self.where, 1)
-        row.addWidget(self.search)
-        row.addWidget(self.sort)
-        row.addWidget(tiles)
-        row.addWidget(size)
-        return row
 
     def resize_tiles(self, size):
         self.tiles.setIconSize(QSize(size, size))
@@ -252,7 +212,8 @@ class ProjectPanel(QWidget):
     def rename(self, path):
         """Файл только что создан: показать его и сразу дать назвать."""
         self.point(path)
-        self.fresh, view = str(Path(path).resolve()), self.views.currentWidget()
+        self.fresh = str(Path(path).resolve())
+        view = self.views.currentWidget()
         view.setFocus()
         QTimer.singleShot(0, lambda: sip.isdeleted(self) or view.edit(self.model.index(self.fresh or "")))     # панель могли закрыть
 
@@ -287,7 +248,8 @@ class ProjectPanel(QWidget):
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def _menu(self, view, pos):
-        index, folder = view.indexAt(pos), self._folder_at(view, pos)
+        index = view.indexAt(pos)
+        folder = self._folder_at(view, pos)
         path = Path(self.model.filePath(index)) if index.isValid() else folder
         menu = QMenu(self)
         fill_new(menu, self, folder)

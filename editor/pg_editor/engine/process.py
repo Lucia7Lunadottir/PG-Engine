@@ -41,9 +41,17 @@ class EngineProcess(QObject):
 
     def __init__(self, host=HOST, program="dotnet", arguments=()):
         super().__init__()
-        self.host, self.program, self.arguments = Path(host), program, list(arguments)
-        self.process, self.alive, self.waiting, self.closing, self.reloading = None, False, False, False, False
-        self.wanted, self.asked = {}, "scene"           # кадры, которых ждут: канал (scene, game) -> вид; чей кадр сейчас рисуется
+        self.host = Path(host)
+        self.program = program
+        self.arguments = list(arguments)
+        self.process = None
+        self.alive = False
+        self.waiting = False
+        self.closing = False
+        self.reloading = False
+        # кадры, которых ждут: канал (scene, game) -> вид; чей кадр сейчас рисуется
+        self.wanted = {}
+        self.asked = "scene"
         # XDG_RUNTIME_DIR — в памяти и закрыта от других пользователей
         self.folder = tempfile.TemporaryDirectory(prefix="pg-engine-", dir=os.environ.get("XDG_RUNTIME_DIR"))
         self.memory = Path(self.folder.name) / "frame"
@@ -64,7 +72,8 @@ class EngineProcess(QObject):
         """Попросить движок закончить; если завис — остановить свой же процесс."""
         if self.closing:
             return
-        self.closing, self.alive = True, False
+        self.closing = True
+        self.alive = False
         if self.process and self.process.state() != QProcess.ProcessState.NotRunning:
             self.process.closeWriteChannel()
             if not self.process.waitForFinished(STOP_TIMEOUT):
@@ -76,7 +85,9 @@ class EngineProcess(QObject):
         """Движок пересобрали: тот же процесс заново, с новыми файлами; папка кадров и всё, что о нём знает редактор, остаются."""
         if self.closing:
             return
-        self.reloading, self.alive, self.waiting = True, False, False
+        self.reloading = True
+        self.alive = False
+        self.waiting = False
         if self.process and self.process.state() != QProcess.ProcessState.NotRunning:
             self.process.closeWriteChannel()
             if not self.process.waitForFinished(STOP_TIMEOUT):
@@ -109,7 +120,8 @@ class EngineProcess(QObject):
         if self.waiting:
             self.wanted[channel] = view
             return
-        self.waiting, self.asked = True, channel
+        self.waiting = True
+        self.asked = channel
         self.wanted.pop(channel, None)
         self.send(type="frame", view=channel, **view)
 
@@ -141,7 +153,8 @@ class EngineProcess(QObject):
 
     def _on_frame(self, message):
         image = self.reader.read(message["width"], message["height"], message.get("offset", 0))
-        self.waiting, served = False, self.asked
+        self.waiting = False
+        served = self.asked
         if image is not None:
             (self.game_frame if served == "game" else self.frame).emit(image)
         for channel in sorted(self.wanted, key=lambda c: c == served):      # по очереди: сначала тот, кого не рисовали

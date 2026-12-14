@@ -23,7 +23,9 @@ class WidgetView(QScrollArea):
     def __init__(self):
         super().__init__()
         self.setWidgetResizable(True)
-        self.made, self.top, self.shown = {}, None, []
+        self.made = {}
+        self.top = None
+        self.shown = []
         self.context = None                 # старые «Свойства»: документ и папка проекта для ссылок (ставит ExtensionWindows)
         self.setStyleSheet(style_sheet())
         view = self
@@ -47,7 +49,8 @@ class WidgetView(QScrollArea):
 
     # --- дерево -> виджеты --------------------------------------------------------------------------------
     def show_tree(self, tree):
-        seen, self.shown = set(), []
+        seen = set()
+        self.shown = []
         top = self._build(reshape(tree), seen)
         if top is not self.top:
             if self.top is not None:
@@ -63,7 +66,8 @@ class WidgetView(QScrollArea):
                 gone.widget.deleteLater()
 
     def _build(self, node, seen):
-        key, want = node["k"], kind(node)
+        key = node["k"]
+        want = kind(node)
         seen.add(key)
         made = self.made.get(key)
         if made is None or made.kind != want or sip.isdeleted(made.widget):
@@ -91,7 +95,8 @@ class WidgetView(QScrollArea):
         return made.widget
 
     def _arrange(self, made, node, children):
-        classes, layout = set(node.get("c", ())), made.layout
+        classes = set(node.get("c", ()))
+        layout = made.layout
         if "pg-card-title" in classes:              # шапка карточки: имя тянется, «⋮» справа; поля — с отступом, как у старых
             names = [i for i, c in enumerate(node.get("n", ())) if "pg-card-name" in c.get("c", ())]
             layout.setStretch(names[0] if names else 0, 1)

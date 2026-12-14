@@ -14,7 +14,11 @@ from ..document import new_id
 from .unity_yaml import Library, documents, link, number, vector
 
 SUFFIX = ".prefab"
-OBJECT, PLACE, SYSTEM, RENDERER, RECT = "1", "4", "198", "199", "224"
+OBJECT = "1"
+PLACE = "4"
+SYSTEM = "198"
+RENDERER = "199"
+RECT = "224"
 KNOWN = {OBJECT, PLACE, SYSTEM, RENDERER, RECT}
 PLAIN = (".png", ".jpg", ".jpeg", ".tga", ".bmp")
 JET = QQuaternion.fromAxisAndAngle(1, 0, 0, -90)            # наша струя вверх -> вперёд, как в Unity
@@ -47,7 +51,10 @@ class Look:
     """Материал частиц: картинка, цвет, как накладывается. Картинка копируется в проект."""
 
     def __init__(self, library, project, lost):
-        self.library, self.project, self.lost, self.known = library, Path(project), lost, {}
+        self.library = library
+        self.project = Path(project)
+        self.lost = lost
+        self.known = {}
 
     def of(self, renderer):
         materials = renderer.get("m_Materials")
@@ -70,7 +77,9 @@ class Look:
 
         def table(name):
             return {k: v for item in props.get(name) or () if isinstance(item, dict) for k, v in item.items()}
-        pictures, floats, tints = table("m_TexEnvs"), table("m_Floats"), table("m_Colors")
+        pictures = table("m_TexEnvs")
+        floats = table("m_Floats")
+        tints = table("m_Colors")
         texture = next((g for n in ("_BaseMap", "_MainTex", "_MainTexture", "_BaseColorMap", "_Texture", *pictures) if (g := link((pictures.get(n) or {}).get("m_Texture") if isinstance(pictures.get(n), dict) else None)[1])), "")
         tint = next((vector(tints[n], "rgba", 1.0) for n in ("_BaseColor", "_TintColor", "_Color") if n in tints), usual["Tint"])
         source = self.library.find(texture) if texture else None
@@ -112,16 +121,21 @@ class Look:
 
 class Converter:
     def __init__(self, path, project):
-        self.path, self.lost = Path(path), set()
+        self.path = Path(path)
+        self.lost = set()
         self.records = documents(self.path.read_text(encoding="utf-8", errors="replace"))
-        self.look, self.items, self.ids, self.systems = Look(Library.around(path), project, self.lost), {}, {}, {}
+        self.look = Look(Library.around(path), project, self.lost)
+        self.items = {}
+        self.ids = {}
+        self.systems = {}
 
     def _of(self, kind):
         return {i: raw for i, (k, raw) in self.records.items() if k == kind and isinstance(raw, dict)}
 
     def run(self):
         """(наш префаб, что потеряно). ValueError — частиц в файле нет."""
-        objects, places = self._of(OBJECT), {**self._of(PLACE), **self._of(RECT)}
+        objects = self._of(OBJECT)
+        places = {**self._of(PLACE), **self._of(RECT)}
         owner = {i: link(raw.get("m_GameObject"))[0] for i, raw in places.items()}
         systems = {link(raw.get("m_GameObject"))[0]: (i, raw) for i, raw in self._of(SYSTEM).items()}
         renderers = {link(raw.get("m_GameObject"))[0]: raw for raw in self._of(RENDERER).values()}
@@ -168,7 +182,8 @@ class Converter:
 
     def _scale(self, item, whole):
         """Во сколько раз Unity увеличивала частицы: размер самого объекта или вместе с родителями."""
-        scale, depth = 1.0, 0
+        scale = 1.0
+        depth = 0
         while item in self.items and depth < 64:
             scale *= max(abs(n) for n in self.items[item]["components"]["Transform"]["Scale"])
             item, depth = (self.items[item]["parent"] if whole else None), depth + 1

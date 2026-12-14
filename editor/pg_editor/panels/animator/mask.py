@@ -5,7 +5,8 @@ from PyQt6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QLabel, QTreeW
 from ...kit import call, tr
 from ...widgets.framed import framed
 
-ON, OFF = Qt.CheckState.Checked, Qt.CheckState.Unchecked
+ON = Qt.CheckState.Checked
+OFF = Qt.CheckState.Unchecked
 
 
 class MaskDialog(QDialog):
@@ -15,7 +16,9 @@ class MaskDialog(QDialog):
         super().__init__(parent)
         call(self.setWindowTitle, tr("animator.mask"))
         self.resize(420, 600)
-        self.every, self.tree, self.items = QCheckBox(), framed(QTreeWidget()), {}
+        self.every = QCheckBox()
+        self.tree = framed(QTreeWidget())
+        self.items = {}
         call(self.every.setText, tr("animator.mask_all"))
         self.every.setChecked(mask is None)
         self.tree.setHeaderHidden(True)
@@ -29,7 +32,8 @@ class MaskDialog(QDialog):
         self.tree.itemChanged.connect(self._changed)
         self.every.toggled.connect(lambda on: self.tree.setEnabled(not on))
         self.tree.setEnabled(mask is not None)
-        hint, buttons = QLabel(), QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        hint = QLabel()
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         call(hint.setText, tr("animator.mask_hint" if bones else "animator.mask_no_model"))
         hint.setWordWrap(True)
         hint.setObjectName("hint")

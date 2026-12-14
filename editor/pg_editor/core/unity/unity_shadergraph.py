@@ -8,7 +8,9 @@ import json
 from pathlib import Path
 import re
 
-BOTH_FACES, TRANSPARENT = 0, 1          # RenderFace.Both и SurfaceType.Transparent в URP
+# RenderFace.Both и SurfaceType.Transparent в URP
+BOTH_FACES = 0
+TRANSPARENT = 1
 
 
 @dataclass(frozen=True)

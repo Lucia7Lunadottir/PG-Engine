@@ -12,7 +12,8 @@ from .view import InterfaceView
 
 SCREENS = (("Full HD", 1920, 1080), ("Steam Deck", 1280, 800), ("Android", 2400, 1080), ("4:3", 1440, 1080))
 SIDES = (("left", "⇤"), ("center_x", "↔"), ("right", "⇥"), ("top", "⤒"), ("center_y", "↕"), ("bottom", "⤓"))
-CANVAS, PAGE = "canvas:", "page:"
+CANVAS = "canvas:"
+PAGE = "page:"
 
 
 class InterfacePage(QWidget):
@@ -22,8 +23,11 @@ class InterfacePage(QWidget):
 
     def __init__(self, doc):
         super().__init__()
-        self.doc, self.files, self.current = doc, [], ""
-        self.model, self.pages = CanvasModel(doc), PageDesigner(doc)
+        self.doc = doc
+        self.files = []
+        self.current = ""
+        self.model = CanvasModel(doc)
+        self.pages = PageDesigner(doc)
         self.view = InterfaceView(self.model)
         self.stack = QStackedWidget()
         self.stack.addWidget(self._canvas())
@@ -40,7 +44,8 @@ class InterfacePage(QWidget):
 
     # --- что открыто ------------------------------------------------------------------
     def _top(self):
-        row, add = QHBoxLayout(), QToolButton()
+        row = QHBoxLayout()
+        add = QToolButton()
         row.setContentsMargins(12, 10, 12, 6)
         row.setSpacing(8)
         self.what = QComboBox()
@@ -76,7 +81,8 @@ class InterfacePage(QWidget):
 
     def show_pages(self, files, current):
         """Какие страницы есть в проекте и какая открыта."""
-        self.files, self.current = files, current
+        self.files = files
+        self.current = current
         self._fill()
         self.stack.setCurrentIndex(1 if current else 0)
 

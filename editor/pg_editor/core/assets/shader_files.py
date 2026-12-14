@@ -6,13 +6,16 @@ from .. import schema
 from ..document import new_id
 from .graph_files import by_file, with_file
 
-SUFFIX, SECTION, FORMAT = ".pgshader", "shader", 2
+SUFFIX = ".pgshader"
+SECTION = "shader"
+FORMAT = 2
 NAMED = {"Float": ("Value", "float"), "Color": ("Color", "color"), "Texture": ("File", "file")}
 
 
 def starter():
     """С чего начинается новый шейдер: цвет, подключённый к поверхности."""
-    surface, color = new_id(), new_id()
+    surface = new_id()
+    color = new_id()
     types = schema.GRAPHS[SECTION]
     return {color: {"type": "Color", "x": -320.0, "y": 0.0, "values": {**schema.defaults(types["Color"].fields), "Name": "Color"}},
             surface: {"type": "Surface", "x": 0.0, "y": 0.0, "values": schema.defaults(types["Surface"].fields)},

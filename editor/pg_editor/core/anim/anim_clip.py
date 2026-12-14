@@ -157,7 +157,8 @@ def slopes(keys, n):
 def curve(keys, n, time, smooth=True):
     """Значение между ключами n и n + 1."""
     (a, va, *more), (b, vb, *_) = keys[n], keys[n + 1]
-    t, mode = (time - a) / (b - a) if b > a else 1.0, more[0] if more else ""
+    t = (time - a) / (b - a) if b > a else 1.0
+    mode = more[0] if more else ""
     if mode == "step" or isinstance(mode, dict) and mode.get("step") or isinstance(va, str) or isinstance(vb, str):         # выбор из списка, файл: плавно не бывает
         return vb if t >= 1 else va
     if mode == "linear" or mode == "" and not smooth:

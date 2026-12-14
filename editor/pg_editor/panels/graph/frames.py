@@ -10,14 +10,17 @@ from PyQt6.QtGui import QColor, QPen
 from ...kit import qt
 from .items import NodeItem
 
-CORNER, DOT = 18, 8
+CORNER = 18
+DOT = 8
 
 
 class FrameItem(NodeItem):
     def __init__(self, view, item_id, data):
         super().__init__(view, item_id, data)
         self.setZValue(-2)
-        self.resizing, self.carried, self.size = False, [], (400.0, 240.0)
+        self.resizing = False
+        self.carried = []
+        self.size = (400.0, 240.0)
         self._read(data)
 
     def _read(self, data):
@@ -26,7 +29,8 @@ class FrameItem(NodeItem):
         if size != self.size:
             self.prepareGeometryChange()
             self.size = size
-        self.text, self.color = str(values.get("Text", "")), QColor(values.get("Color", "#8aadf4"))
+        self.text = str(values.get("Text", ""))
+        self.color = QColor(values.get("Color", "#8aadf4"))
 
     def load(self, data):
         super().load(data)

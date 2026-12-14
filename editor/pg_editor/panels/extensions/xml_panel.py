@@ -12,7 +12,10 @@ class XmlPanel(QScrollArea):
 
     def __init__(self, doc):
         super().__init__()
-        self.doc, self.project, self.bound = doc, None, []      # bound: [(компонент, редактор, строка)]
+        # bound: [(компонент, редактор, строка)]
+        self.doc = doc
+        self.project = None
+        self.bound = []
         self.setWidgetResizable(True)
         doc.selected.connect(lambda s: s == "scene" and self.refresh())
         doc.changed.connect(lambda s, _ids: s == "scene" and self.refresh())
@@ -62,7 +65,8 @@ class XmlPanel(QScrollArea):
         return box
 
     def _foldout(self, node):
-        outer, head = QWidget(), QToolButton()
+        outer = QWidget()
+        head = QToolButton()
         column = QVBoxLayout(outer)
         column.setContentsMargins(0, 0, 0, 0)
         body = self._box(node)
@@ -94,11 +98,13 @@ class XmlPanel(QScrollArea):
 
     def _field(self, node):
         """Поле компонента выделенного объекта: то же, что в «Свойствах»."""
-        component, name = node.values["component"], node.values["name"]
+        component = node.values["component"]
+        name = node.values["name"]
         spec = next((f for f in schema.COMPONENTS.get(component, ()) if f.name == name and f.kind in EDITORS), None)
         if spec is None:
             return QLabel(f"⚠  нет поля {component}.{name}")
-        editor, line = EDITORS[spec.kind](spec), QWidget()
+        editor = EDITORS[spec.kind](spec)
+        line = QWidget()
         editor.attach(self)
         editor.edited.connect(lambda value: self._write(component, name, value))
         row = QHBoxLayout(line)

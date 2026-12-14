@@ -49,7 +49,8 @@ class TerrainDrawer(Drawer):
         depths = np.stack([depth[c] for c in corners], 2).reshape(-1, 4)
         colors = colors.reshape(-1, 3)
         view = p.viewport()
-        low, high = quads.min(1), quads.max(1)
+        low = quads.min(1)
+        high = quads.max(1)
         with np.errstate(invalid="ignore"):
             seen = ((depths < -NEAR).all(1) & (high[:, 0] > 0) & (high[:, 1] > 0)
                     & (low[:, 0] < view.width()) & (low[:, 1] < view.height()))

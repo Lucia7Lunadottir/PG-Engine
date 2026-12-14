@@ -20,7 +20,9 @@ class MyPanels(QObject):
 
     def __init__(self, window):
         super().__init__(window)
-        self.window, self.docks, self.folder = window, {}, None
+        self.window = window
+        self.docks = {}
+        self.folder = None
         self.commands = RemoteCommands(window)
         self.watch, self.later = QFileSystemWatcher(self), QTimer(self)
         self.later.setSingleShot(True)
@@ -51,7 +53,8 @@ class MyPanels(QObject):
 
     def _show(self, path):
         dock = self.docks.get(path) or self._make(path)
-        panel, style = dock.widget(), path.with_suffix(".qss")
+        panel = dock.widget()
+        style = path.with_suffix(".qss")
         try:
             node = pf.parse(path.read_text(encoding="utf-8"))
             dock.setWindowTitle(node.values.get("title", path.stem))
@@ -60,7 +63,8 @@ class MyPanels(QObject):
             panel.show_error(str(error))
 
     def _make(self, path):
-        dock, panel = QDockWidget(path.stem), XmlPanel(self.window.doc)
+        dock = QDockWidget(path.stem)
+        panel = XmlPanel(self.window.doc)
         dock.setObjectName(f"my:{path.stem}")
         panel.project = self.folder.parent
         panel.run.connect(self.run)

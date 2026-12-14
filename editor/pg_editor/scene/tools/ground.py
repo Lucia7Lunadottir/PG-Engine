@@ -45,14 +45,16 @@ class GroundDragTool(Tool):
 
 class ZoneTool(GroundDragTool):
     """Нарисовать на земле прямоугольник: зона света или темноты."""
-    name, shortcut = "zone", "Z"
+    name = "zone"
+    shortcut = "Z"
     options = (Field("Mode", "enum", "Light", options=("Light", "Darkness")),
                Field("Height", "float", 4.0, min=.1, max=1000))
     MIN = .2
 
     def release(self, pos):
         super().release(pos)
-        a, b = self.a, self.b
+        a = self.a
+        b = self.b
         self.cancel()
         if a is None or abs(a.x() - b.x()) < self.MIN or abs(a.z() - b.z()) < self.MIN:
             return
@@ -65,13 +67,15 @@ class ZoneTool(GroundDragTool):
 
     def paint(self, p):
         if self.a is not None:
-            a, b = self.a, self.b
+            a = self.a
+            b = self.b
             self.line(p, self.ctx.draped([a, QVector3D(b.x(), 0, a.z()), b, QVector3D(a.x(), 0, b.z()), a]), qt.theme_color("accent"))
 
 
 class MeasureTool(GroundDragTool):
     """Линейка: расстояние по земле в метрах."""
-    name, shortcut = "measure", "M"
+    name = "measure"
+    shortcut = "M"
 
     def paint(self, p):
         if self.a is None:
@@ -83,7 +87,8 @@ class MeasureTool(GroundDragTool):
 
 class BrushTool(Tool):
     """Рассыпать копии выделенного: лес, камни, цветы. Весь мазок — одна отмена."""
-    name, shortcut = "brush", "B"
+    name = "brush"
+    shortcut = "B"
     options = (Field("Radius", "float", 4.0, min=.1, max=200), Field("Spacing", "float", 1.5, min=.1, max=100),
                Field("RandomScale", "float", .3, min=0, max=.9))
     TRIES = 12
@@ -91,7 +96,10 @@ class BrushTool(Tool):
     def __init__(self, context, rng=None):
         super().__init__(context)
         self.rng = rng or random.Random()
-        self.cursor, self.sample, self.folder, self.placed = None, None, None, []
+        self.cursor = None
+        self.sample = None
+        self.folder = None
+        self.placed = []
 
     def press(self, pos, additive):
         ids = scene_ops.movable(self.ctx.doc, self.ctx.doc.selection["scene"])
@@ -99,7 +107,9 @@ class BrushTool(Tool):
             hit = self.ctx.pick(pos)
             self.ctx.doc.select("scene", [hit] if hit else [])
             return
-        self.sample, self.folder, self.placed = ids[-1], None, []
+        self.sample = ids[-1]
+        self.folder = None
+        self.placed = []
         self.move(pos)
 
     def move(self, pos):
@@ -107,7 +117,8 @@ class BrushTool(Tool):
         if self.sample is None or self.cursor is None:
             return
         for _ in range(self.TRIES):
-            angle, r = self.rng.uniform(0, math.tau), self.values["Radius"] * math.sqrt(self.rng.random())
+            angle = self.rng.uniform(0, math.tau)
+            r = self.values["Radius"] * math.sqrt(self.rng.random())
             point = self.ctx.on_ground(self.cursor.x() + math.cos(angle) * r, self.cursor.z() + math.sin(angle) * r)
             if all((point - other).length() >= self.values["Spacing"] for other in self.placed):
                 self._place(point)

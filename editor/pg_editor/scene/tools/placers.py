@@ -21,7 +21,8 @@ class PlanePlacer(Placer):
     """Двигать параллельно экрану; с привязкой — по клеткам."""
 
     def place(self, ctx, drag, item, now):
-        projector, snap = ctx.projector(), ctx.snap
+        projector = ctx.projector()
+        snap = ctx.snap
         forward = -projector.view.row(2).toVector3D()
         k = QVector3D.dotProduct(drag.center - projector.eye, forward) / projector.focal
         d = (now - drag.start) * k
@@ -39,7 +40,8 @@ class SurfacePlacer(Placer):
         land = ctx.ground(now, snap=False)
         point, normal = (hit.point, hit.normal) if hit else (land, UP)
         if hit and land is not None and (land - projector.eye).length() < (hit.point - projector.eye).length() - .02:
-            point, normal = land, UP
+            point = land
+            normal = UP
         if point is None:
             return None
         anchor = list(drag.before)[-1]

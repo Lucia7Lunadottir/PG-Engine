@@ -13,7 +13,9 @@ TYPED = ("Variable", "EnumValue", "Make", "Split")
 def type_rule(old, new):
     """Правило: узел → новые значения или None."""
     def rule(node, _siblings):
-        values, kind, changed = node.get("values", {}), node.get("type"), {}
+        values = node.get("values", {})
+        kind = node.get("type")
+        changed = {}
         if kind in TYPED and values.get("Type") == old:
             changed["Type"] = new
         if kind == "Method":

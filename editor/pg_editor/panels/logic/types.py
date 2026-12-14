@@ -33,10 +33,14 @@ class TypesPanel(QWidget):
     def __init__(self, doc, project):
         """doc — документ (открытые графы правятся в нём, Ctrl+Z); project — функция: папка открытого проекта или None."""
         super().__init__()
-        self.doc, self.project, self.editor = doc, project, None
+        self.doc = doc
+        self.project = project
+        self.editor = None
         self.column = QVBoxLayout(self)
         self.column.setContentsMargins(10, 10, 10, 10)
-        title, self.list, buttons = QLabel(), framed(QListWidget()), QHBoxLayout()
+        title = QLabel()
+        self.list = framed(QListWidget())
+        buttons = QHBoxLayout()
         title.setObjectName("cardTitle")
         call(title.setText, tr("logic.types"))
         for key, kind in (("logic.add_enum", "enum"), ("logic.add_struct", "struct")):
@@ -65,7 +69,8 @@ class TypesPanel(QWidget):
         return Path(item.data(PATH)) if item else None
 
     def refresh(self):
-        keep, root = self.chosen(), self.project()
+        keep = self.chosen()
+        root = self.project()
         self.list.blockSignals(True)
         self.list.clear()
         types.all_in(root)
@@ -131,7 +136,8 @@ class TypesPanel(QWidget):
 
     def rename(self):
         """Переименовать тип: файл, его C#, поля других структур и все узлы, которые его называют (core/type_rename.py)."""
-        path, root = self.chosen(), self.project()
+        path = self.chosen()
+        root = self.project()
         if path is None or not root:
             return
         name, ok = QInputDialog.getText(self, str(tr("logic.rename_type")), str(tr("logic.type_ask")), text=path.stem)

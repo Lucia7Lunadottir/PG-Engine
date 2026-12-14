@@ -5,7 +5,8 @@ from PyQt6.QtWidgets import QFrame, QGridLayout, QLabel
 
 from ...kit import call, tr
 
-ROWS, COLUMNS = ("shaders", "variants"), ("total", "passed", "left")
+ROWS = ("shaders", "variants")
+COLUMNS = ("total", "passed", "left")
 
 
 class ShaderTable(QFrame):

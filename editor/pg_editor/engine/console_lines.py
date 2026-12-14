@@ -3,7 +3,9 @@
 import logging
 
 log = logging.getLogger("pg")
-WARNING, ERROR = "[Warning] ", "[Error] "       # так помечает строки engine/src/PG.Game/Core/Debug.cs
+# так помечает строки engine/src/PG.Game/Core/Debug.cs
+WARNING = "[Warning] "
+ERROR = "[Error] "
 TRACE = "[Logic] "                              # что сработало в «Логике» (LogicTrace.cs): не в консоль, а подсветке
 traced = []                                     # кто слушает: функция(граф, [узлы])
 STOP = "[LogicStop] "                           # «Логика» дошла до точки остановки (LogicTrace.Stop): граф|узел|вход=значение;…|провод=значение;…

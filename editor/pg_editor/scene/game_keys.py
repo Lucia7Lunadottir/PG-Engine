@@ -23,7 +23,9 @@ class GameKeys(QObject):
 
     def __init__(self, view):
         super().__init__(view)
-        self.view, self.engaged, self.told = view, False, set()
+        self.view = view
+        self.engaged = False
+        self.told = set()
         QApplication.instance().installEventFilter(self)
 
     def _inside(self, widget):

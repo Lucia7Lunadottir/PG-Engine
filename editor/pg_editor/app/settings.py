@@ -16,7 +16,8 @@ def use_input_settings(values):
 class SettingsActions(QObject):
     def __init__(self, window):
         super().__init__(window)
-        self.window, self.shown = window, None
+        self.window = window
+        self.shown = None
 
     def open(self, page=""):
         """page — какую страницу сразу показать."""
@@ -41,7 +42,8 @@ class SettingsActions(QObject):
     # --- окна прямо на страницах «Настроек» (её просьба 10.12: показывать, а не кнопку «Открыть») ---------------
     def _input(self):
         """Та же «Управление», что во вкладке: обе правят один документ. Геймпад слышен и здесь — для «Слушать»."""
-        editor, watch = InputEditor(self.window.doc), self.window.controls.watch
+        editor = InputEditor(self.window.doc)
+        watch = self.window.controls.watch
         watch.changed.connect(editor.show_gamepads)
         editor.shown.connect(lambda on: watch.start() if on else watch.stop())
         return editor

@@ -32,9 +32,12 @@ class TerrainCard(ComponentCard):
     def _fields(self, context):
         self.context = context
         settings = self._settings_page(context)
-        outer, bar, group = QVBoxLayout(), QHBoxLayout(), QButtonGroup(self)
+        outer = QVBoxLayout()
+        bar = QHBoxLayout()
+        group = QButtonGroup(self)
         outer.setSpacing(10)
-        self.pages, self.tab_buttons = [], {}
+        self.pages = []
+        self.tab_buttons = {}
         self.paint = PaintPage(context)
         self.paint.tool_changed.connect(lambda values: self.tool_wanted.emit("terrain", values))
         self.paint.edited.connect(lambda name, value: self.edited.emit((*self.group.path, name), value))
@@ -63,7 +66,8 @@ class TerrainCard(ComponentCard):
 
     def _settings_page(self, context):
         """Обычные поля Terrain и карта высот, как Terrain Settings."""
-        settings, inside = QWidget(), QVBoxLayout()
+        settings = QWidget()
+        inside = QVBoxLayout()
         inside.setContentsMargins(0, 0, 0, 0)
         inside.addLayout(super()._fields(context))
         files = QHBoxLayout()
@@ -110,7 +114,8 @@ class TerrainCard(ComponentCard):
 
     def _trees_page(self):
         page = QWidget()
-        column, form = QVBoxLayout(page), QFormLayout()
+        column = QVBoxLayout(page)
+        form = QFormLayout()
         column.setContentsMargins(0, 0, 0, 0)
         column.addWidget(self._help("terrain.help.trees"))
         for field in TREE_FIELDS:

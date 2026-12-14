@@ -10,7 +10,8 @@ STEP = 0.12                 # насколько гаснет за тик тай
 class GraphFlash(QObject):
     def __init__(self, view):
         super().__init__(view)
-        self.view, self.lit = view, set()
+        self.view = view
+        self.lit = set()
         self.timer = QTimer(self, interval=50)
         self.timer.timeout.connect(self._fade)
 

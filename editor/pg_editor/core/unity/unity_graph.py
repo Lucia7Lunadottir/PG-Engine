@@ -14,9 +14,14 @@ from .unity_yaml import parse
 
 MASK = 0x7FFFFFFFFFFFFFFF
 HEADER = re.compile(r"^--- !u!(\d+) &(-?\d+)([^\n]*)\n[^\n]*\n", re.M)
-INSTANCE, OBJECT, PLACE, RECT = "1001", "1", "4", "224"
+INSTANCE = "1001"
+OBJECT = "1"
+PLACE = "4"
+RECT = "224"
 MODEL = "model"                                 # не вид Unity: объект — вставленная модель (FBX), в data["guid"] её файл
-MODEL_OBJECT, MODEL_PLACE = 919132149155446097, -8679921383154817045      # так Unity нумерует корень модели
+# так Unity нумерует корень модели
+MODEL_OBJECT = 919132149155446097
+MODEL_PLACE = -8679921383154817045
 
 
 @dataclass
@@ -86,7 +91,8 @@ def ref(value):
 
 def set_path(data, path, value):
     """Правка Unity: «m_LocalPosition.x», «m_Materials.Array.data[1]», «m_Children.Array.size»."""
-    parts, at = path.split("."), data
+    parts = path.split(".")
+    at = data
     for n, part in enumerate(parts):
         last = n == len(parts) - 1
         if part == "Array":
@@ -122,7 +128,8 @@ class Loader:
     """Читает файлы проекта Unity. find(guid) -> путь; один и тот же префаб раскрывается один раз."""
 
     def __init__(self, find):
-        self.find, self.cache = find, {}
+        self.find = find
+        self.cache = {}
 
     def load(self, path, guid=""):
         key = str(path)
@@ -132,7 +139,10 @@ class Loader:
         return self.cache[key]
 
     def _read(self, path, guid):
-        nodes, instances, stubs, indexes = {}, [], [], {}
+        nodes = {}
+        instances = []
+        stubs = []
+        indexes = {}
         for kind, number, stripped, data in _records(path.read_text(encoding="utf-8", errors="replace")):
             if kind == INSTANCE:
                 instances.append((number, data))
@@ -153,7 +163,8 @@ class Loader:
         """Номер заглушки -> номер раскрытого объекта."""
         alias = {}
         for kind, number, data in stubs:
-            source, index = data.get("m_CorrespondingSourceObject") or {}, indexes.get(ref(data.get("m_PrefabInstance"))) or {}
+            source = data.get("m_CorrespondingSourceObject") or {}
+            index = indexes.get(ref(data.get("m_PrefabInstance"))) or {}
             found = index.get((source.get("guid", ""), _int(source.get("fileID"))))
             if found is None and index.get("model") is not None:        # часть модели (кость): пока — сама модель
                 found = index["model"][0 if kind == OBJECT else 1]

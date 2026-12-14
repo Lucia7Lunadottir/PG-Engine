@@ -38,8 +38,11 @@ class GameBuilder(QObject):
 
     def __init__(self, engine=ENGINE, cache=None):
         super().__init__()
-        self.engine, self.cache = Path(engine), Path(cache or QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericCacheLocation)) / "pg-engine/player"
-        self.process, self.busy, self.said = None, False, []
+        self.engine = Path(engine)
+        self.cache = Path(cache or QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericCacheLocation)) / "pg-engine/player"
+        self.process = None
+        self.busy = False
+        self.said = []
         self._copied.connect(self._files_done)
         self._part.connect(lambda part: self._tell("files", part))
 
@@ -47,7 +50,11 @@ class GameBuilder(QObject):
         """start — первое сообщение игре. Скрипты к этому времени уже собраны."""
         if self.busy:
             return
-        self.busy, self.project, self.values, self.start, self.said = True, Path(project), dict(values), start, []
+        self.busy = True
+        self.project = Path(project)
+        self.values = dict(values)
+        self.start = start
+        self.said = []
         self.place = settings.place(values)
         self.draft = self.place.with_name(f".{self.place.name}.building")        # точка впереди: такую папку заводим только мы
         if not settings.is_ours(self.place):
@@ -92,7 +99,8 @@ class GameBuilder(QObject):
             return self._bundle()
         self.api = self.waiting.pop(0)
         self._tell("engine", (len(self.apis) - len(self.waiting) - 1) / len(self.apis))
-        self.print, folder = fingerprint(self.engine), self.cache / self.flavour_of(self.api)
+        self.print = fingerprint(self.engine)
+        folder = self.cache / self.flavour_of(self.api)
         mark = self.cache / f"{self.flavour_of(self.api)}.print"
         if mark.exists() and mark.read_text() == self.print and folder.is_dir():
             return self._pack_engine()

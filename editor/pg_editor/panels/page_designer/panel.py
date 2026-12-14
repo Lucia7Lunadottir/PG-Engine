@@ -13,7 +13,9 @@ class PageDesigner(QWidget):
     def __init__(self, doc):
         super().__init__()
         self.model = PageModel(doc)
-        self.view, self.tree, self.styles = PageView(self.model), PageTree(self.model), StyleForm(self.model)
+        self.view = PageView(self.model)
+        self.tree = PageTree(self.model)
+        self.styles = StyleForm(self.model)
         split = QSplitter(Qt.Orientation.Horizontal)
         for widget in (self.tree, self.view):
             split.addWidget(widget)

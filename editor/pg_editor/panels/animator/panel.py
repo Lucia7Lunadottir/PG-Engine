@@ -19,11 +19,23 @@ class AnimatorPanel(QWidget):
 
     def __init__(self, doc):
         super().__init__()
-        self.doc, self.project, self.key, self.layer, self.kind, self.ids = doc, None, "", 0, "", []
-        self.graph, self.lists, self.side, self.combo, self.note = AnimatorGraph(), AnimatorLists(), AnimatorSide(), QComboBox(), QLabel()
-        self.side.context, self.path, self.path_shown = self, QHBoxLayout(), None
+        self.doc = doc
+        self.project = None
+        self.key = ""
+        self.layer = 0
+        self.kind = ""
+        self.ids = []
+        self.graph = AnimatorGraph()
+        self.lists = AnimatorLists()
+        self.side = AnimatorSide()
+        self.combo = QComboBox()
+        self.note = QLabel()
+        self.side.context = self
+        self.path = QHBoxLayout()
+        self.path_shown = None
         split = QSplitter()
-        middle, middle_column = QWidget(), QVBoxLayout()
+        middle = QWidget()
+        middle_column = QVBoxLayout()
         middle.setLayout(middle_column)
         middle_column.setContentsMargins(0, 0, 0, 0)
         middle_column.addLayout(self.path)
@@ -47,7 +59,8 @@ class AnimatorPanel(QWidget):
         self.refresh()
 
     def _bar(self):
-        row, new = QHBoxLayout(), QPushButton()
+        row = QHBoxLayout()
+        new = QPushButton()
         row.setContentsMargins(8, 5, 8, 5)
         self.combo.setMinimumWidth(240)
         self.combo.activated.connect(lambda i: self.open_wanted.emit(self.combo.itemData(i)))
@@ -80,7 +93,11 @@ class AnimatorPanel(QWidget):
         self.combo.setCurrentIndex(max(0, self.combo.findData(self.key)))
 
     def open(self, key):
-        self.key, self.layer, self.kind, self.ids, self.graph.group = key, 0, "", [], ""
+        self.key = key
+        self.layer = 0
+        self.kind = ""
+        self.ids = []
+        self.graph.group = ""
         self.combo.setCurrentIndex(max(0, self.combo.findData(key)))
         self.refresh()
         self.graph.fit()
@@ -117,12 +134,16 @@ class AnimatorPanel(QWidget):
         self.path.addStretch()
 
     def _choose_layer(self, number):
-        self.layer, self.kind, self.ids, self.graph.group = number, "", [], ""
+        self.layer = number
+        self.kind = ""
+        self.ids = []
+        self.graph.group = ""
         self.refresh()
         self.graph.fit()
 
     def _pick(self, kind, ids):
-        self.kind, self.ids = kind, [i for i in ids if i != ctl.ANY]
+        self.kind = kind
+        self.ids = [i for i in ids if i != ctl.ANY]
         controller = self.controller
         self.side.show_item(controller, controller["layers"][self.layer] if controller else None, kind if self.ids else "", self.ids)
 

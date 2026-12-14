@@ -6,7 +6,9 @@
 from . import controller as ctl
 from ..document import new_id
 
-EXIT, UP, ENTRY = "exit", "up", "entry:"
+EXIT = "exit"
+UP = "up"
+ENTRY = "entry:"
 DEPTH = 32
 
 
@@ -55,7 +57,8 @@ def ends(one, t, current):
 def known(one, t):
     """Оба конца стрелки существуют."""
     places = one["states"].keys() | one["groups"].keys()
-    start, end = t.get("from"), t.get("to")
+    start = t.get("from")
+    end = t.get("to")
     begins = start in places or start == ctl.ANY or (isinstance(start, str) and start.startswith(ENTRY) and (start == ENTRY or start[len(ENTRY):] in one["groups"]))
     return begins and (end in places or (end == EXIT and start in places))
 
@@ -101,7 +104,8 @@ def set_default(one, where, key):
 def gather(one, keys, current, name):
     """Сложить в новую группу. Возвращает слой и id группы."""
     items = [one["states"].get(k) or one["groups"][k] for k in keys]
-    x, y = min(i["x"] for i in items), min(i["y"] for i in items)
+    x = min(i["x"] for i in items)
+    y = min(i["y"] for i in items)
     start = one["groups"][current]["default"] if current else one["default"]
     one, i = add(one, group(name, x, y, current))
     for key in keys:
@@ -113,7 +117,8 @@ def gather(one, keys, current, name):
 
 def dissolve(one, i):
     """Разобрать группу: всё, что внутри, — наружу. Стрелки к группе ведут теперь к её первому состоянию."""
-    gone, parent = one["groups"][i], home(one, i)
+    gone = one["groups"][i]
+    parent = home(one, i)
     for key in [k for k in (*one["states"], *one["groups"]) if home(one, k) == i]:
         one = put_into(one, key, parent)
     start = gone["default"]

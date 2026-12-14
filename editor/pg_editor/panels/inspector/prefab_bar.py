@@ -9,7 +9,9 @@ from ...kit import call, tr
 class PrefabBar(QFrame):
     def __init__(self, doc, item_id):
         super().__init__()
-        self.doc, self.item_id, self.buttons = doc, item_id, []
+        self.doc = doc
+        self.item_id = item_id
+        self.buttons = []
         self.setObjectName("card")
         self.title = QLabel()
         self.title.setObjectName("cardTitle")

@@ -27,10 +27,15 @@ class InterfacesPanel(QWidget):
     def __init__(self, doc, editor, project):
         """project — функция: папка открытого проекта или None."""
         super().__init__()
-        self.doc, self.editor, self.project = doc, editor, project
+        self.doc = doc
+        self.editor = editor
+        self.project = project
         column = QVBoxLayout(self)
         column.setContentsMargins(10, 10, 10, 10)
-        title, self.list, add, rename = QLabel(), framed(QListWidget()), QPushButton(), QPushButton()
+        title = QLabel()
+        self.list = framed(QListWidget())
+        add = QPushButton()
+        rename = QPushButton()
         title.setObjectName("cardTitle")
         call(title.setText, tr("logic.interfaces"))
         call(add.setText, tr("logic.add_interface"))
@@ -40,7 +45,8 @@ class InterfacesPanel(QWidget):
         self.list.itemDoubleClicked.connect(lambda _item: self.rename())
         self.list.setMaximumHeight(120)
         self.list.currentItemChanged.connect(lambda *_: self.show_methods())
-        self.methods, self.uses = ListEditor(METHODS), QCheckBox()
+        self.methods = ListEditor(METHODS)
+        self.uses = QCheckBox()
         self.methods.edited.connect(self.write)
         call(self.uses.setText, tr("logic.implements"))
         self.uses.clicked.connect(self.toggle)
@@ -120,7 +126,8 @@ class InterfacesPanel(QWidget):
 
     def rename(self):
         """Переименовать интерфейс: файл, его C#, и все узлы, которые его называют (core/interface_rename.py)."""
-        path, root = self.chosen(), self.project()
+        path = self.chosen()
+        root = self.project()
         if path is None or not root:
             return
         name, ok = QInputDialog.getText(self, str(tr("logic.rename_interface")), str(tr("logic.interface_ask")), text=path.stem)
@@ -138,7 +145,8 @@ class InterfacesPanel(QWidget):
 
     def _follow(self, rule):
         """Ссылки — в открытых графах правкой документа (Ctrl+Z), в остальных — в их файлах."""
-        items, root = self.doc.data["logic"], self.project()
+        items = self.doc.data["logic"]
+        root = self.project()
         faces.all_in(root)
         if changes := interface_rename.changes_in(items, rule):
             self.doc.edit("logic.rename", "logic", changes)

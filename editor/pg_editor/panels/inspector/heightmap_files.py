@@ -16,7 +16,8 @@ class RangeDialog(QDialog):
         super().__init__(parent)
         call(self.setWindowTitle, tr("heightmap.range"))
         form = QFormLayout(self)
-        self.low, self.high = QDoubleSpinBox(), QDoubleSpinBox()
+        self.low = QDoubleSpinBox()
+        self.high = QDoubleSpinBox()
         for box, value, key in ((self.low, low, "heightmap.low"), (self.high, high, "heightmap.high")):
             box.setRange(-10000, 10000)
             box.setDecimals(4)                  # столько же, сколько PNG помнит: обратный импорт точный
@@ -52,7 +53,8 @@ def import_heightmap(parent, doc, ids):
 
 def apply(doc, ids, path, low, high):
     """Одна отмена на все выбранные земли."""
-    scene, changes = doc.data["scene"], {}
+    scene = doc.data["scene"]
+    changes = {}
     for item_id in ids:
         values = scene[item_id]["components"].get("Terrain")
         if values is None:

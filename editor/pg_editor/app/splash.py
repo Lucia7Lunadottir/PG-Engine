@@ -10,7 +10,9 @@ from ..kit import ROOT, tr
 from .logo_colors import main_colour, recoloured
 
 LOGO = ROOT.parents[1] / "Logo.png"
-WIDTH, HEIGHT, EDGE = 680, 400, 18
+WIDTH = 680
+HEIGHT = 400
+EDGE = 18
 # роль цвета на заставке -> (цвет темы, запасной без темы)
 ROLES = {"dark": ("crust", "#1b0f33"), "deep": ("surface0", "#2f1a5c"), "glow": ("accent2", "#8244c5"), "bar": ("accent", "#ffd000"),
          "title": ("text", "#ffffff"), "words": ("subtext", "#dcc8ff")}
@@ -36,7 +38,12 @@ class Splash(QWidget):
         self.theme = theme
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedSize(WIDTH, HEIGHT)
-        self.part, self.shown, self.text, self.logo, self.window_, self.ready = 0.0, 0.0, "", QPixmap(str(LOGO)), None, False
+        self.part = 0.0
+        self.shown = 0.0
+        self.text = ""
+        self.logo = QPixmap(str(LOGO))
+        self.window_ = None
+        self.ready = False
         if theme:
             main = main_colour(theme)
             self.logo = recoloured(self.logo, main)                     # шестиугольник лого — главным цветом темы
@@ -51,7 +58,8 @@ class Splash(QWidget):
 
     def step(self, part, key):
         """Дошли до этой доли; key — что делаем дальше."""
-        self.part, self.text = part, str(tr(key))
+        self.part = part
+        self.text = str(tr(key))
         self.shown = max(self.shown, part - .12)        # пока идёт тяжёлая работа, таймер молчит
         self.repaint()
         QApplication.processEvents()
@@ -65,7 +73,8 @@ class Splash(QWidget):
     # --- когда открыть окно --------------------------------------------------------------
     def wait_for(self, window):
         """Показать окно, когда движок готов или его не будет вовсе."""
-        self.window_, engine = window, window.engine
+        self.window_ = window
+        engine = window.engine
         if engine is None or engine.alive or not engine.host.exists():
             return self.finish()
         engine.ready.connect(lambda _device: self.finish())
@@ -106,7 +115,8 @@ class Splash(QWidget):
         size = 46
         for row in range(-1, 8):                # соты справа, к краю заметнее
             for column in range(6, 11):
-                x, y = (column + (row % 2) / 2) * size * math.sqrt(3), row * size * 1.5
+                x = (column + (row % 2) / 2) * size * math.sqrt(3)
+                y = row * size * 1.5
                 fade = max(0.0, (x - WIDTH * .55) / (WIDTH * .45))
                 p.setPen(QPen(self._alpha("bar", int(60 * fade)), 1.5))
                 p.setBrush(self._alpha("glow", int(34 * fade)) if (row * 5 + column * 3) % 4 == 0 else Qt.BrushStyle.NoBrush)

@@ -6,7 +6,8 @@ from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLin
 from ..core import field_choices, schema
 from ..kit import call, tr
 
-ON, OFF = Qt.CheckState.Checked, Qt.CheckState.Unchecked
+ON = Qt.CheckState.Checked
+OFF = Qt.CheckState.Unchecked
 
 
 def split(text):
@@ -22,8 +23,11 @@ class BonePicker(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         call(self.setWindowTitle, tr("bones.pick"))
         self.resize(420, 600)
-        self.several, self.items, now = several, {}, split(value)
-        self.search, self.tree = QLineEdit(), QTreeWidget()
+        self.several = several
+        self.items = {}
+        now = split(value)
+        self.search = QLineEdit()
+        self.tree = QTreeWidget()
         call(self.search.setPlaceholderText, tr("hierarchy.search"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._filter)
@@ -71,8 +75,12 @@ class BoneEditor(QWidget):
 
     def __init__(self, field):
         super().__init__()
-        self.field, self.context, self.value, self.picker = field, None, "", None
-        self.line, self.button = QLineEdit(), QPushButton("…")
+        self.field = field
+        self.context = None
+        self.value = ""
+        self.picker = None
+        self.line = QLineEdit()
+        self.button = QPushButton("…")
         self.button.setFixedWidth(32)
         self.line.editingFinished.connect(self._typed)
         self.button.clicked.connect(lambda _=False: self.pick())

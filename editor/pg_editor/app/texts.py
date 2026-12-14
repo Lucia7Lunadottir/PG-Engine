@@ -10,13 +10,19 @@ from ..kit import tr
 from ..panels.project.panel import free_path
 
 log = logging.getLogger("pg")
-FOLDER, LIVE = "Localization", 400          # через сколько мс правка видна в идущей игре
+# через сколько мс правка видна в идущей игре
+FOLDER = "Localization"
+LIVE = 400
 
 
 class TextActions(QObject):
     def __init__(self, window):
         super().__init__(window)
-        self.window, self.doc, self.workspace, self.panel, self.loaded = window, window.doc, window.workspace, window.texts, {}
+        self.window = window
+        self.doc = window.doc
+        self.workspace = window.workspace
+        self.panel = window.texts
+        self.loaded = {}
         self.timer = QTimer(self, singleShot=True, interval=LIVE)
         self.timer.timeout.connect(self._to_game)
         window.inspector.create_text = self.create

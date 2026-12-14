@@ -34,7 +34,8 @@ def planted(values, x, z, radius, gap, count, rng):
     for _ in range(count * 4):
         if len(fresh) >= count or len(old) + len(fresh) >= MOST:
             break
-        far, turn = radius * math.sqrt(rng.random()), rng.random() * math.tau
+        far = radius * math.sqrt(rng.random())
+        turn = rng.random() * math.tau
         at = x + far * math.cos(turn), z + far * math.sin(turn)
         if all(math.dist(at, other) >= gap for other in near):
             near.append(at)

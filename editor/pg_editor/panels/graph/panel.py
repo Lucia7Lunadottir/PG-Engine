@@ -11,22 +11,31 @@ from .items import COLORS, LinkItem, NodeItem, curve
 from .node_search import NodeSearch, fitting
 from .previews import PreviewButton, Previews
 
+
 class GraphView(SectionView):
+    """Поле графа: узлы и провода — QGraphicsItem на QGraphicsScene (как GraphView в UI Toolkit).
+    Общее с другими полями (выделение, перетаскивание, удаление) — в SectionView (panels/shared/canvas.py)."""
     break_wanted = pyqtSignal(list)     # F9 на выделенных узлах: точка остановки (app/logic_debugger.py)
 
     def __init__(self, doc, section):
         super().__init__(doc, section)
-        self.wire, self.wire_from, self.file = None, None, ""      # file — какой файл показан; пусто — граф внутри сцены
+        # file — какой файл показан; пусто — граф внутри сцены
+        self.wire = None
+        self.wire_from = None
+        self.file = ""
         self.setSceneRect(-5000, -5000, 10000, 10000)
         self.sync()
 
     def shows(self, record):
+        """Показывать ли запись: только узлы и провода того файла, что открыт."""
         return record.get("file", "") == self.file
 
     def _mark(self):
+        """Метка «из какого файла» для новых узлов и проводов."""
         return {"file": self.file} if self.file else {}
 
     def make_item(self, item_id, data):
+        """Нарисовать запись: провод, рамку-комментарий, точку перегиба или обычный узел."""
         from .frames import FrameItem, RerouteItem
         if data["type"] == "link":
             return LinkItem(self, item_id, data)
@@ -34,14 +43,17 @@ class GraphView(SectionView):
         return kind(self, item_id, data)
 
     def nodes(self):
+        """Узлы на поле (без проводов): {id: NodeItem}."""
         return {i: n for i, n in self.items_by_id.items() if isinstance(n, NodeItem)}
 
     def refresh_links(self, node_id):
+        """Узел сдвинули — перерисовать провода, которые к нему идут."""
         for item in self.items_by_id.values():
             if isinstance(item, LinkItem) and node_id in (item.ends["from"][0], item.ends["to"][0]):
                 item.load(item.ends)
 
     def commit_positions(self):
+        """Узлы перетащили мышью — записать их новые места в документ (одна отмена на всё)."""
         changes = {}
         for item_id, node in self.nodes().items():
             data = self.doc.data[self.section].get(item_id)
@@ -51,6 +63,7 @@ class GraphView(SectionView):
 
     # --- узлы ---------------------------------------------------------------
     def add(self, kind, pos):
+        """Новый узел kind в точке pos, со значениями по умолчанию; сразу выделен. Возвращает его id."""
         item_id = new_id()
         self.doc.edit("edit.create", self.section, {item_id: {
             "type": kind, "x": pos.x(), "y": pos.y(),
@@ -67,6 +80,7 @@ class GraphView(SectionView):
         return popup
 
     def _put(self, name, pos, port):
+        """Узел из поиска: поставить, а если поиск открыли, отпустив провод, — сразу подключить первый подходящий кружок."""
         new = self.add(name, pos)
         if not port:
             return
@@ -78,9 +92,11 @@ class GraphView(SectionView):
                 return
 
     def contextMenuEvent(self, e):
+        """Правая кнопка по полю — поиск узлов."""
         self.node_menu(e.globalPos(), self.mapToScene(e.pos()))
 
     def keyPressEvent(self, e):
+        """F9 — точка остановки («Логика»), C — рамка вокруг выделенного, пробел — поиск узлов."""
         if e.key() == Qt.Key.Key_F9 and self.section == "logic":
             self.break_wanted.emit([i.item_id for i in self.scene().selectedItems() if isinstance(i, NodeItem)])
             return
@@ -109,7 +125,8 @@ class GraphView(SectionView):
     # --- провода --------------------------------------------------------------
     def connect_ports(self, source, output, target, inp):
         """Соединить выход с входом. False — так соединять нельзя."""
-        items, types = self.doc.data[self.section], schema.GRAPHS[self.section]
+        items = self.doc.data[self.section]
+        types = schema.GRAPHS[self.section]
         kinds = (logic_ports.ports(self.section, items[source], items)[1].get(output), logic_ports.ports(self.section, items[target], items)[0].get(inp))
         if None in kinds:
             return False
@@ -126,7 +143,8 @@ class GraphView(SectionView):
     def _reaches(self, start, goal):
         """Можно ли по проводам дойти от start до goal (иначе получится круг)."""
         links = [v for v in self.doc.data[self.section].values() if v["type"] == "link"]
-        queue, seen = [start], set()
+        queue = [start]
+        seen = set()
         while queue:
             node = queue.pop()
             if node == goal:
@@ -137,6 +155,7 @@ class GraphView(SectionView):
         return False
 
     def start_wire(self, node, port):
+        """Потянули из кружка узла: рисовать провод за мышью, пока не отпустят."""
         self.wire_from = (node, port)
         self.wire = QGraphicsPathItem()
         self.wire.setPen(QPen(QColor(COLORS[port[1]]), 2.5))
@@ -144,18 +163,23 @@ class GraphView(SectionView):
         self.scene().addItem(self.wire)
 
     def mouseMoveEvent(self, e):
+        """Провод тянется за мышью."""
         super().mouseMoveEvent(e)
         if self.wire:
             node, (_n, _k, is_input, at) = self.wire_from
-            a, b = node.mapToScene(at), self.mapToScene(e.position().toPoint())
+            a = node.mapToScene(at)
+            b = self.mapToScene(e.position().toPoint())
             self.wire.setPath(curve(b, a) if is_input else curve(a, b))
 
     def mouseReleaseEvent(self, e):
+        """Отпустили провод: над подходящим кружком — соединить, над пустым местом — поиск узлов, которые к нему подойдут."""
         super().mouseReleaseEvent(e)
         if not self.wire or e.button() != Qt.MouseButton.LeftButton:
             return
         self.scene().removeItem(self.wire)
-        (node, port), self.wire, self.wire_from = self.wire_from, None, None
+        node, port = self.wire_from
+        self.wire = None
+        self.wire_from = None
         pos = self.mapToScene(e.position().toPoint())
         for other_id, other in self.nodes().items():
             hit = other.port_at(other.mapFromScene(pos))
@@ -168,11 +192,13 @@ class GraphView(SectionView):
 
 
 class GraphEditor(QWidget):
+    """Вкладка «Shader Graph» или «VFX Graph»: полоска сверху (кнопка «Добавить», имя файла, подсказка, превью) и поле графа."""
     opened = pyqtSignal(str)            # показали граф из файла (панель переменных «Логики» обновляется)
 
     def __init__(self, doc, section):
         super().__init__()
-        self.section, self.file = section, ""
+        self.section = section
+        self.file = ""
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)

@@ -23,7 +23,11 @@ class MaterialSlots(QWidget):
 
     def __init__(self, field):
         super().__init__()
-        self.field, self.context, self.value, self.slots, self.names = field, None, {}, {}, []
+        self.field = field
+        self.context = None
+        self.value = {}
+        self.slots = {}
+        self.names = []
         self.column = QVBoxLayout(self)
         self.column.setContentsMargins(0, 0, 0, 0)
         self.column.setSpacing(3)
@@ -54,9 +58,11 @@ class MaterialSlots(QWidget):
             widget = self.column.takeAt(0).widget()
             widget.hide()
             widget.deleteLater()
-        self.names, self.slots = names, {}
+        self.names = names
+        self.slots = {}
         for name in names:
-            editor, title = _Slot(Field(name, "file", "", options=("pgmat",))), QLabel(name)
+            editor = _Slot(Field(name, "file", "", options=("pgmat",)))
+            title = QLabel(name)
             editor.attach(self.context)
             editor.edited.connect(lambda file, n=name: self._edit(n, file))
             self.slots[name] = editor

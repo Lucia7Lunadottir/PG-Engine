@@ -88,7 +88,8 @@ def names(old_path, new_path):
     if old_path.suffix != new_path.suffix or old_path.stem == new_path.stem:
         return None
     if new_path.suffix == ".pglogic":
-        old, new = name_of(old_path.stem), name_of(new_path.stem)
+        old = name_of(old_path.stem)
+        new = name_of(new_path.stem)
         return (old, new) if old != new else None
     if new_path.suffix == ".cs" and script_component(new_path, old_path.stem) and re.fullmatch(r"[A-Za-z_]\w*", new_path.stem):
         return old_path.stem, new_path.stem

@@ -5,14 +5,22 @@ from PyQt6.QtGui import QColor
 from ...core import texts
 from ...kit import tr
 
-ALL, MISSING, REPEATED = "all", "missing", "repeated"
-UNTRANSLATED, TWICE = QColor(255, 150, 30, 55), QColor(240, 80, 80, 90)
+ALL = "all"
+MISSING = "missing"
+REPEATED = "repeated"
+UNTRANSLATED = QColor(255, 150, 30, 55)
+TWICE = QColor(240, 80, 80, 90)
 
 
 class TextsModel(QAbstractTableModel):
     def __init__(self, doc):
         super().__init__()
-        self.doc, self.file, self.filter, self.search, self.shown, self.twice = doc, "", ALL, "", [], set()
+        self.doc = doc
+        self.file = ""
+        self.filter = ALL
+        self.search = ""
+        self.shown = []
+        self.twice = set()
 
     @property
     def tables(self):

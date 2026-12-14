@@ -1,0 +1,115 @@
+"""
+Из чего собрано главное окно: вкладки в середине («Сцена», «Игра», «Интерфейс»…) и панели по краям
+(«Иерархия», «Свойства», «Проект», «Консоль»…).
+
+Функции получают главное окно (window) и кладут созданное в его поля: window.inspector, window.files…
+Дальше эти поля знают все остальные части (window_wiring.py подключает их сигналы).
+
+Новая панель — EDITOR.md, «Урок 4»: создать в build_docks, добавить строку в DOCKS и имя в TABBED.
+"""
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QDockWidget, QStackedWidget, QTabWidget
+
+from ..kit import call, tr
+from ..panels.animation.panel import AnimationPanel
+from ..panels.animator.panel import AnimatorPanel
+from ..panels.console.panel import ConsolePanel
+from ..panels.graph.panel import GraphEditor
+from ..panels.hierarchy.panel import HierarchyPanel
+from ..panels.input.panel import InputEditor
+from ..panels.inspector.panel import InspectorPanel
+from ..panels.interface.panel import InterfacePage
+from ..panels.mixer.panel import MixerPanel
+from ..panels.profiler.panel import ProfilerPanel
+from ..panels.project.panel import ProjectPanel
+from ..panels.texts.panel import TextsPanel
+from ..scene.game_view import GameView
+from ..scene.page import ScenePage
+from .game_dock import GamePlace
+
+LEFT = Qt.DockWidgetArea.LeftDockWidgetArea
+RIGHT = Qt.DockWidgetArea.RightDockWidgetArea
+BOTTOM = Qt.DockWidgetArea.BottomDockWidgetArea
+
+# панель: имя (оно же ключ перевода panel.<имя> и имя для сохранения раскладки), поле окна, край
+DOCKS = (
+    ("hierarchy", "hierarchy", LEFT),
+    ("inspector", "properties", RIGHT),
+    ("project", "files", BOTTOM),
+    ("console", "console", BOTTOM),
+    ("animation", "animation", BOTTOM),
+    ("profiler", "profiler", BOTTOM),
+    ("mixer", "mixer", BOTTOM),
+    ("texts", "texts", BOTTOM),
+)
+TABBED = ("project", "console", "animation", "profiler", "mixer", "texts")      # нижние: вкладками друг над другом
+
+
+def build_tabs(window):
+    """Вкладки в середине окна. QTabWidget — как TabView: страницы и полоска заголовков."""
+    window.tabs = QTabWidget()
+    window.tabs.setDocumentMode(True)
+    window.tabs.tabBar().setDrawBase(False)
+    window.scene_page = ScenePage(window.doc, window.engine)
+    window.viewport = window.scene_page.viewport
+    window.game_view = GameView()
+    window.input_editor = InputEditor(window.doc)
+    window.animator = AnimatorPanel(window.doc)
+    window.ui_page = InterfacePage(window.doc)
+    window.shader_page = GraphEditor(window.doc, "shader")
+    window.vfx_page = GraphEditor(window.doc, "vfx")
+    pages = (
+        (window.scene_page, "tab.scene"),
+        (window.game_view, "tab.game"),
+        (window.ui_page, "tab.ui"),
+        (window.input_editor, "tab.input"),
+        (window.shader_page, "tab.shader"),
+        (window.vfx_page, "tab.vfx"),
+        (window.animator, "tab.animator"),
+    )
+    for page, key in pages:
+        call(window.tabs.addTab, page, tr(key))
+    window.setCentralWidget(window.tabs)
+
+
+def build_docks(window):
+    """Панели по краям. QDockWidget — окно-панель, которое можно таскать и ставить вкладкой (как EditorWindow)."""
+    _make_panels(window)
+    window.docks = {}
+    for name, attribute, area in DOCKS:
+        dock = QDockWidget()
+        dock.setObjectName(name)                    # по нему Qt запоминает раскладку между запусками
+        call(dock.setWindowTitle, tr(f"panel.{name}"))
+        dock.setWidget(getattr(window, attribute))
+        window.addDockWidget(area, dock)
+        window.docks[name] = dock
+    _arrange(window)
+    window.game_place = GamePlace(window)
+    window.default_layout = window.saveState()      # «Окно → Сбросить раскладку» вернёт это
+
+
+def _make_panels(window):
+    """Сами панели. «Свойства» — стопка из двух страниц: свойства объекта и стили страницы интерфейса."""
+    window.hierarchy = HierarchyPanel(window.doc)
+    window.inspector = InspectorPanel(window.doc)
+    window.properties = QStackedWidget()
+    window.scene_page.references = window.inspector     # полю Hint у «Двигать» нужен выбор объекта, как в «Свойствах»
+    window.properties.addWidget(window.inspector)
+    window.properties.addWidget(window.ui_page.pages.styles)
+    window.files = ProjectPanel()
+    window.console = ConsolePanel()
+    window.animation = AnimationPanel(window.doc)
+    window.profiler = ProfilerPanel()
+    window.mixer = MixerPanel(window.doc)
+    window.texts = TextsPanel(window.doc)
+
+
+def _arrange(window):
+    """Начальная раскладка: нижние панели вкладками, видна «Проект», ширины и высота как у Unity."""
+    window.setCorner(Qt.Corner.BottomRightCorner, RIGHT)
+    for left, right in zip(TABBED, TABBED[1:]):
+        window.tabifyDockWidget(window.docks[left], window.docks[right])
+    window.docks["project"].raise_()
+    sides = [window.docks["hierarchy"], window.docks["inspector"]]
+    window.resizeDocks(sides, [270, 380], Qt.Orientation.Horizontal)
+    window.resizeDocks([window.docks["project"]], [190], Qt.Orientation.Vertical)

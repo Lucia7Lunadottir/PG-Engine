@@ -18,7 +18,9 @@ class ListRow(QFrame):
         super().__init__()
         from .fields import EDITORS
         self.setObjectName("card")
-        self.fields, self.values, self.editors = fields, values, {}
+        self.fields = fields
+        self.values = values
+        self.editors = {}
         column = QVBoxLayout(self)
         column.setContentsMargins(8, 6, 8, 8)
         head = QHBoxLayout()
@@ -54,7 +56,11 @@ class ListEditor(QWidget):
 
     def __init__(self, field):
         super().__init__()
-        self.field, self.context, self.value, self.rows, self.shape = field, None, [], [], None
+        self.field = field
+        self.context = None
+        self.value = []
+        self.rows = []
+        self.shape = None
         self.column = QVBoxLayout(self)
         self.column.setContentsMargins(0, 0, 0, 0)
         self.column.setSpacing(6)

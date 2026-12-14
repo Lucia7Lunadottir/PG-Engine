@@ -32,7 +32,9 @@ CONTACTS = ("OnTriggerEnter", "OnTriggerStay", "OnTriggerExit", "OnCollisionEnte
 
 class ComponentWriter:
     def __init__(self, graph, name, faces):
-        self.graph, self.name, self.faces = graph, name, faces
+        self.graph = graph
+        self.name = name
+        self.faces = faces
 
     def implemented(self):
         """Интерфейсы, которые обещает логика (узлы Implements); незнакомый — ошибка, а не сломанная сборка."""
@@ -70,10 +72,12 @@ class ComponentWriter:
         """Переменные — поля компонента: видны в «Свойствах» объекта; объект туда перетаскивают, событию — «＋ Что вызвать».
         Одна переменная в нескольких узлах — одно поле; начальное значение — у того узла, где его поменяли (не по
         умолчанию): узлы-«геттеры» той же переменной несут значение по умолчанию и не должны его перебивать."""
-        spec, chosen = schema.LOGIC_SPECS["Variable"]["fields"], {}
+        spec = schema.LOGIC_SPECS["Variable"]["fields"]
+        chosen = {}
         for node in sorted(i for i in self.graph.nodes if self.graph.spec(i).get("variable")):
             v = self.graph.nodes[node].get("values", {})
-            name, kind = name_of(v.get("Name", "Value")), v.get("Type", "float")
+            name = name_of(v.get("Name", "Value"))
+            kind = v.get("Type", "float")
             if name in chosen and chosen[name][1].get("Type", "float") != kind:
                 self.graph.problems.append(f"Variable {name}: в двух узлах разные типы")
             slot = variable_type(kind)[2]
@@ -93,7 +97,8 @@ class ComponentWriter:
 
     # --- методы -----------------------------------------------------------------------------------
     def update(self):
-        body, g = [], self.graph
+        body = []
+        g = self.graph
         for node in self._events("update"):
             body += self._run(node, "Do", 2)
         for node in self._events("button"):
@@ -123,7 +128,9 @@ class ComponentWriter:
     def methods(self):
         """Свои методы: public — их видно в событиях других объектов (если значение одно). Параметров сколько угодно,
         результат — по узлу Return. Место объекта берётся в начале и кладётся обратно в finally: и после return тоже."""
-        lines, seen, promised = [], set(), self.promised()
+        lines = []
+        seen = set()
+        promised = self.promised()
         for node in self._events("method"):
             v = self.graph.nodes[node].get("values", {})
             name = name_of(v.get("Name", "Method"))
@@ -146,7 +153,8 @@ class ComponentWriter:
 
     def _waiting(self):
         """Продолжения после Delay и Walk и круги циклов по шагам (logic_waits). Каждое может добавить новые — до конца."""
-        lines, done = [], (0, 0)
+        lines = []
+        done = (0, 0)
         while done != (len(self.graph.later), len(self.graph.loops)):
             later, loops = done
             done = (len(self.graph.later), len(self.graph.loops))
@@ -173,10 +181,12 @@ class ComponentWriter:
 
     def _method(self, node, name, promised):
         v = self.graph.nodes[node].get("values", {})
-        args, result = logic_ports.params(v), logic_ports.returns(v)
+        args = logic_ports.params(v)
+        result = logic_ports.returns(v)
         if name in promised:                            # интерфейс решает, что метод принимает
             takes = promised[name]
-            args, result = ([("Value", takes)] if takes != "none" else []), "none"
+            args = [("Value", takes)] if takes != "none" else []
+            result = "none"
         signature = ", ".join(["ObjectLink self", *(f"{logic_ports.csharp(t)} arg_{name_of(a)}" for a, t in args)])
         kind = logic_ports.csharp(result) if result != "none" else "void"
         self.graph.returning = kind != "void"

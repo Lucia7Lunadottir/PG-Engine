@@ -48,7 +48,8 @@ def _button(action):
 
 def scene_buttons(page, options):
     """[сетка, гизмо, список галочек] для полосы над сценой."""
-    grid, everything = _switch(page, options, "grid"), _switch(page, options, "all", "G")
+    grid = _switch(page, options, "grid")
+    everything = _switch(page, options, "all", "G")
     for action, icon, key in ((grid, "grid", "gizmos.grid"), (everything, "gizmos", "gizmos.all")):
         set_icon(action, icon)
         call(action.setToolTip, tr(key))
@@ -56,7 +57,8 @@ def scene_buttons(page, options):
 
 
 def _list_button(page, options):
-    button, menu = QToolButton(), StayingMenu(page)
+    button = QToolButton()
+    menu = StayingMenu(page)
     button.setObjectName("tool")
     button.setArrowType(Qt.ArrowType.DownArrow)
     button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)

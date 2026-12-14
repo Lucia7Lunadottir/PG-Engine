@@ -26,7 +26,8 @@ def socket_path():
 class Remote(QObject):
     def __init__(self, window, path=None):
         super().__init__(window)
-        self.commands, self.path = RemoteCommands(window), path or socket_path()
+        self.commands = RemoteCommands(window)
+        self.path = path or socket_path()
         self.server = QLocalServer(self)
         self.server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
         self.server.newConnection.connect(self._accept)
@@ -55,7 +56,8 @@ class Remote(QObject):
     def _answer(self, line):
         try:
             request = json.loads(line)
-            name, arguments = request["do"], request.get("with", {})
+            name = request["do"]
+            arguments = request.get("with", {})
             if name == "help":
                 return {"ok": True, "result": describe()}
             result = self.commands.run(name, dict(arguments))

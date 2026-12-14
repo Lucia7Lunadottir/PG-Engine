@@ -8,7 +8,8 @@ from . import layout, project_settings
 from .document import write_file
 
 FILE = "Build.pgbuild"
-LINUX, WINDOWS = "linux-x64", "win-x64"
+LINUX = "linux-x64"
+WINDOWS = "win-x64"
 TARGETS = (LINUX, WINDOWS)
 TITLES = {LINUX: "Linux", WINDOWS: "Windows"}
 SIZES = ((1280, 720), (1280, 800), (1920, 1080), (2560, 1440), (3840, 2160))
@@ -24,7 +25,9 @@ GRAPHICS = {LINUX: ("Vulkan",), WINDOWS: ("Vulkan", "Direct3D11", "Direct3D12")}
 AUTO_GRAPHICS = {LINUX: ("Vulkan",), WINDOWS: ("Direct3D11", "Direct3D12", "Vulkan")}
 ALL_GRAPHICS = ("Vulkan", "Direct3D11", "Direct3D12", "OpenGL")
 DEFAULTS = {**GAME, **PROFILE}
-EDITOR, SYSTEM = "PG_EDITOR", {LINUX: "PG_LINUX", WINDOWS: "PG_WINDOWS"}    # эти Defines движок ставит сам
+# эти Defines движок ставит сам
+EDITOR = "PG_EDITOR"
+SYSTEM = {LINUX: "PG_LINUX", WINDOWS: "PG_WINDOWS"}
 # это нужно, чтобы делать игру, а не чтобы играть
 SOURCES = (".cs", ".blend", ".blend1", ".psd", ".kra", ".xcf", ".pgpanel", ".csproj", ".slnx")
 WORKSHOP = ("Scripts", "Editor")
@@ -88,7 +91,8 @@ def load(project):
 
 def free_title(title, taken):
     """«Демо», «Демо 2»…: у каждого профиля своя папка сборки, поэтому названия разные."""
-    number, result = 2, title
+    number = 2
+    result = title
     while result in taken:
         result, number = f"{title} {number}", number + 1
     return result

@@ -35,7 +35,8 @@ class AddComponentPopup(QFrame):
         super().__init__(parent, Qt.WindowType.Popup)
         self.setObjectName("popup")
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.search, self.tree = QLineEdit(), QTreeWidget()
+        self.search = QLineEdit()
+        self.tree = QTreeWidget()
         self.search.setPlaceholderText(str(tr("hierarchy.search")))
         self.search.textChanged.connect(self._filter)
         self.search.installEventFilter(self)
@@ -72,7 +73,8 @@ class AddComponentPopup(QFrame):
     def _filter(self, text):
         text = text.strip().casefold()
         for i in range(self.tree.topLevelItemCount()):
-            top, shown = self.tree.topLevelItem(i), 0
+            top = self.tree.topLevelItem(i)
+            shown = 0
             for k in range(top.childCount()):
                 leaf = top.child(k)
                 fits = text in f"{leaf.text(0)} {leaf.data(0, NAME)} {leaf.data(0, WORDS) or ''}".casefold()

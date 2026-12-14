@@ -15,7 +15,10 @@ SECTION = "materials"
 class MaterialCards(QWidget):
     def __init__(self, inspector):
         super().__init__()
-        self.inspector, self.doc, self.signature, self.cards = inspector, inspector.doc, None, []
+        self.inspector = inspector
+        self.doc = inspector.doc
+        self.signature = None
+        self.cards = []
         self.column = QVBoxLayout(self)
         self.column.setContentsMargins(0, 0, 0, 0)
         self.column.setSpacing(0)
@@ -32,7 +35,9 @@ class MaterialCards(QWidget):
 
     def _keys(self, item):
         """Материалы объекта, прочитанные в документ."""
-        mesh, assets, project = item["components"].get("MeshRenderer"), getattr(self.inspector, "assets", None), self.inspector.project
+        mesh = item["components"].get("MeshRenderer")
+        assets = getattr(self.inspector, "assets", None)
+        project = self.inspector.project
         result = []
         for key in mesh_materials.used(self.doc, project, mesh) if mesh and assets else ():
             try:
@@ -46,7 +51,8 @@ class MaterialCards(QWidget):
             widget = self.column.takeAt(0).widget()
             widget.hide()
             widget.deleteLater()
-        self.cards, folds = [], self.inspector.material_folds
+        self.cards = []
+        folds = self.inspector.material_folds
         for key, found in groups.items():
             card = MaterialCard(key, found, self.inspector, folds.get(key, len(groups) > 1))     # один открыт сразу, несколько — свёрнуты
             card.edited.connect(lambda path, value, k=key: self._edit(k, path, value))

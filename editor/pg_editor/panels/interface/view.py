@@ -11,7 +11,10 @@ from ..shared.canvas import CanvasView
 from .snapping import snap
 
 HANDLES = [(x, y) for x in (0, .5, 1) for y in (0, .5, 1) if (x, y) != (.5, .5)]
-GRIP, START, REACH, LEAST = 10, 4, 7, 2
+GRIP = 10
+START = 4
+REACH = 7
+LEAST = 2
 PICTURES = (".png", ".jpg", ".jpeg", ".bmp", ".tga")
 
 
@@ -20,7 +23,14 @@ class InterfaceView(CanvasView):
 
     def __init__(self, model):
         super().__init__()
-        self.model, self.press, self.pulled, self.start, self.moved, self.band, self.guides, self.drags = model, None, None, {}, False, None, [], 0
+        self.model = model
+        self.press = None
+        self.pulled = None
+        self.start = {}
+        self.moved = False
+        self.band = None
+        self.guides = []
+        self.drags = 0
         self.setDragMode(QGraphicsView.DragMode.NoDrag)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAcceptDrops(True)
@@ -91,7 +101,8 @@ class InterfaceView(CanvasView):
         if e.button() != Qt.MouseButton.LeftButton or self.model.canvas is None:
             return super().mousePressEvent(e)
         self.setFocus()
-        at, chosen = self.mapToScene(e.position().toPoint()), self.model.chosen
+        at = self.mapToScene(e.position().toPoint())
+        chosen = self.model.chosen
         one = self.model.boxes[chosen[0]] if len(chosen) == 1 and chosen[0] not in self.model.placed else None
         self.pulled = next((h for h in HANDLES if one and self._handle(one, *h).contains(at)), None)
         self.moved, self.band, self.drags = False, None, self.drags + 1
@@ -130,7 +141,8 @@ class InterfaceView(CanvasView):
         return [self.model.parent_box(first), *(b for i, b in self.model.boxes.items() if i in self.model.visible and i in self.model.scene and self.model.scene[i]["parent"] == parent and i not in self.start)]
 
     def _move(self, way, modifiers):
-        x, y = way.x(), way.y()
+        x = way.x()
+        y = way.y()
         box = next(iter(self.start.values()))
         self.guides = []
         if not modifiers & Qt.KeyboardModifier.ControlModifier:
@@ -141,7 +153,10 @@ class InterfaceView(CanvasView):
     def _stretch(self, way, modifiers):
         i, (x, y, w, h) = next(iter(self.start.items()))
         hx, hy = self.pulled
-        left, top, right, bottom = x, y, x + w, y + h
+        left = x
+        top = y
+        right = x + w
+        bottom = y + h
         if hx == 0:
             left = min(left + way.x(), right - LEAST)
         elif hx == 1:

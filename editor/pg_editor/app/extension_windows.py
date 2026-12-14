@@ -18,7 +18,13 @@ class ExtensionWindows(QObject):
 
     def __init__(self, window):
         super().__init__(window)
-        self.window, self.doc, self.editors, self.menus, self.docks, self.views, self.number = window, window.doc, set(), [], {}, {}, 0
+        self.window = window
+        self.doc = window.doc
+        self.editors = set()
+        self.menus = []
+        self.docks = {}
+        self.views = {}
+        self.number = 0
         window.inspector.extensions = self
         self.front_new = False              # новые «Свойства» пока позади старых: кривые и градиенты правятся только там
         self.widgets = True                 # встроенные окна — настоящими виджетами Qt; False — картинкой, как окна расширений
@@ -49,7 +55,8 @@ class ExtensionWindows(QObject):
 
     def _add_menu(self, path, shortcut):
         *parents, name = [part for part in path.split("/") if part] or ["?"]
-        where, key = self.window.menuBar(), ""
+        where = self.window.menuBar()
+        key = ""
         for title in parents or [str(tr("ext.menu"))]:
             key += f"/{title}"
             menu = next((m for m in self.menus if m.key == key), None)

@@ -1,5 +1,6 @@
 """Элементы интерфейса на холсте: якоря и рамки. Ось Y у RectTransform вверх, а рамка (x, y, ширина, высота) — от левого верхнего угла."""
-RECT, CANVAS = "RectTransform", "Canvas"
+RECT = "RectTransform"
+CANVAS = "Canvas"
 # якорь по имени: (от, до) в долях родителя
 ACROSS = {"Left": (0.0, 0.0), "Center": (.5, .5), "Right": (1.0, 1.0), "Stretch": (0.0, 1.0)}
 DOWN = {"Top": (1.0, 1.0), "Center": (.5, .5), "Bottom": (0.0, 0.0), "Stretch": (0.0, 1.0)}
@@ -16,7 +17,8 @@ def edges(rect, parent):
 def box(rect, parent):
     left, right, top, bottom = edges(rect, parent)
     (px, py), (mx, my) = rect["Pivot"], rect["Position"]
-    w, h = max(0.0, right - left + rect["Size"][0]), max(0.0, bottom - top + rect["Size"][1])
+    w = max(0.0, right - left + rect["Size"][0])
+    h = max(0.0, bottom - top + rect["Size"][1])
     return left + (right - left) * px + mx - px * w, bottom + (top - bottom) * py - my - (1 - py) * h, w, h
 
 
@@ -69,7 +71,8 @@ def inside(scene, canvas):
     children = {}
     for i, e in scene.items():
         children.setdefault(e["parent"], []).append(i)
-    result, queue = {}, [canvas]
+    result = {}
+    queue = [canvas]
     while queue:
         i = queue.pop()
         result[i] = scene[i]

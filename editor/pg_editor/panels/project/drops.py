@@ -15,7 +15,9 @@ class ProjectDrops(QObject):
 
     def __init__(self, panel, mark):
         super().__init__(panel)
-        self.panel, self.mark = panel, mark         # mark — рамка папки под мышью (drop_mark.py)
+        # mark — рамка папки под мышью (drop_mark.py)
+        self.panel = panel
+        self.mark = mark
 
     def watch(self, view):
         view.viewport().setAcceptDrops(True)
@@ -55,7 +57,8 @@ class ProjectDrops(QObject):
 
     def _is_own(self, event):
         """Файлы и папки из самой этой панели."""
-        root, paths = self.panel.root, [Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()]
+        root = self.panel.root
+        paths = [Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()]
         return bool(root and paths) and all(p.is_relative_to(root) for p in paths)
 
     @staticmethod
@@ -65,5 +68,6 @@ class ProjectDrops(QObject):
 
     def _is_foreign(self, event):
         """Файлы из проводника, а не из самой этой панели."""
-        root, paths = self.panel.root, [Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()]
+        root = self.panel.root
+        paths = [Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()]
         return bool(root and paths) and not any(p.is_relative_to(root) for p in paths)

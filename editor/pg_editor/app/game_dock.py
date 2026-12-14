@@ -10,7 +10,9 @@ SIZE = (480, 280)
 
 class GamePlace:
     def __init__(self, window):
-        self.window, self.view, self.tabs = window, window.game_view, window.tabs
+        self.window = window
+        self.view = window.game_view
+        self.tabs = window.tabs
         self.dock = QDockWidget()
         self.dock.setObjectName("game")
         self.dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetMovable | QDockWidget.DockWidgetFeature.DockWidgetFloatable)

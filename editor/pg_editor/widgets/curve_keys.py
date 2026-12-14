@@ -18,7 +18,8 @@ class KeyNumbers(QWidget):
         self.strip, row = strip, QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
-        self.time, self.value = FloatBox(0, 1), FloatBox(-1e6, 1e6)
+        self.time = FloatBox(0, 1)
+        self.value = FloatBox(-1e6, 1e6)
         self.time.setSingleStep(.01)
         for key, box in (("ramp.time", self.time), ("ramp.value", self.value)):
             row.addWidget(DragLabel(str(tr(key)), box))
@@ -42,7 +43,8 @@ class KeyNumbers(QWidget):
             box.blockSignals(False)
 
     def _move(self, time=None, value=None):
-        n, keys = self.strip.chosen, self.strip.keys
+        n = self.strip.chosen
+        keys = self.strip.keys
         if keys:
             self.strip._set(ramps.move(keys, n, keys[n][0] if time is None else time, value))
             self.show_chosen()                  # время могло упереться в соседей

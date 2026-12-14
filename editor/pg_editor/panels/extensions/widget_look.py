@@ -55,7 +55,8 @@ def reshape(tree):
 
 
 def _reshape(node):
-    classes, children = _classes(node), [_reshape(c) for c in node.get("n", ())]
+    classes = _classes(node)
+    children = [_reshape(c) for c in node.get("n", ())]
     if classes & {"unity-vector3-field", "unity-vector2-field"}:
         children = _vector(node, children)
     elif "unity-slider" in classes:
@@ -148,7 +149,8 @@ def _classes(node):
 
 def kind(node):
     """Какой виджет нужен элементу."""
-    tag, a = node["t"], node.get("a", {})
+    tag = node["t"]
+    a = node.get("a", {})
     if _classes(node) & DRAWN:
         return "drawn"
     if "pg-ball" in _classes(node):

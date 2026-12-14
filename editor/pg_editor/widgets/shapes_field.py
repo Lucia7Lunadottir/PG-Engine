@@ -12,7 +12,11 @@ class ShapesEditor(QWidget):
 
     def __init__(self, field):
         super().__init__()
-        self.field, self.context, self.value, self.sliders, self.source = field, None, {}, {}, None
+        self.field = field
+        self.context = None
+        self.value = {}
+        self.sliders = {}
+        self.source = None
         self.grid = QGridLayout(self)
         self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setVerticalSpacing(4)

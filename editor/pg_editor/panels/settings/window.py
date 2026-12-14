@@ -17,19 +17,25 @@ class SettingsWindow(QDialog):
 
     def __init__(self, doc, project, parent=None):
         super().__init__(parent)
-        self.doc, self.project, self.values = doc, project, project_settings.load(project)
-        self.page, self.editors = None, {}
+        self.doc = doc
+        self.project = project
+        self.values = project_settings.load(project)
+        self.page = None
+        self.editors = {}
         self.makers = {}                # имя страницы EMBED -> что на ней показать (окно целиком); дают снаружи
         call(self.setWindowTitle, tr("settings.title"))
         self.resize(860, 560)
-        self.search, self.list, self.body = QLineEdit(), QTreeWidget(), QScrollArea()
+        self.search = QLineEdit()
+        self.list = QTreeWidget()
+        self.body = QScrollArea()
         call(self.search.setPlaceholderText, tr("settings.search"))
         self.search.textChanged.connect(self._filter)
         self.list.setHeaderHidden(True)
         self.list.setFixedWidth(250)
         self.list.currentItemChanged.connect(lambda item, _old: item and item.data(0, PAGE) and self.show_page(item.data(0, PAGE)))
         self.body.setWidgetResizable(True)
-        column, row = QVBoxLayout(self), QHBoxLayout()
+        column = QVBoxLayout(self)
+        row = QHBoxLayout()
         column.addWidget(self.search)
         row.addWidget(self.list)
         row.addWidget(self.body, 1)
@@ -91,7 +97,9 @@ class SettingsWindow(QDialog):
     def _rebuild(self):
         if not self.page:
             return
-        inside, column, self.editors = QWidget(), QVBoxLayout(), {}
+        inside = QWidget()
+        column = QVBoxLayout()
+        self.editors = {}
         inside.setObjectName("inspectorPage")
         inside.setLayout(column)
         column.setContentsMargins(18, 14, 18, 14)

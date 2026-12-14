@@ -9,7 +9,8 @@ from ...kit import call, qt, tr
 from ...widgets.combos import choice, number
 from ...widgets.reference_fields import ClipEditor
 
-DOT, EDGE = 6, 18
+DOT = 6
+EDGE = 18
 
 
 class TreeField(QWidget):
@@ -18,7 +19,8 @@ class TreeField(QWidget):
 
     def __init__(self, places):
         super().__init__()
-        self.places, self.held = [tuple(p) for p in places], -1
+        self.places = [tuple(p) for p in places]
+        self.held = -1
         self.reach = max([1.0, *(abs(v) for p in self.places for v in p)])
         self.setFixedHeight(200)
 
@@ -53,8 +55,10 @@ class TreeField(QWidget):
     def mouseMoveEvent(self, e):
         if self.held < 0:
             return
-        at, limit = e.position(), self.reach * 1.2
-        x, y = (at.x() - self.width() / 2) / self._scale(), (self.height() / 2 - at.y()) / self._scale()
+        at = e.position()
+        limit = self.reach * 1.2
+        x = (at.x() - self.width() / 2) / self._scale()
+        y = (self.height() / 2 - at.y()) / self._scale()
         self.places[self.held] = tuple(round(max(-limit, min(limit, v)), 2) for v in (x, y))
         self.update()
 
@@ -70,7 +74,9 @@ class MotionBox(QWidget):
 
     def __init__(self, data, parameters, context):
         super().__init__()
-        self.data, self.motions, self.context = data, data["motions"], context
+        self.data = data
+        self.motions = data["motions"]
+        self.context = context
         self.plane = data["tree"] != ctl.TREES[0] and len(self.motions) > 1
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
@@ -96,7 +102,8 @@ class MotionBox(QWidget):
         return label
 
     def _tree(self, parameters):
-        form, options = QFormLayout(), ["", *parameters]
+        form = QFormLayout()
+        options = ["", *parameters]
         kind = choice([tr(f"animator.tree_{k}") for k in ctl.TREES], tr(f"animator.tree_{self.data['tree']}"), lambda _text: self.edited.emit({"tree": ctl.TREES[kind.currentIndex()]}))
         form.addRow(self._label("animator.tree_kind"), kind)
         for key, name in (("animator.parameter_x", "blend"), ("animator.parameter_y", "blendY")) if self.plane else (("animator.parameter", "blend"),):
@@ -111,7 +118,9 @@ class MotionBox(QWidget):
         self.edited.emit({"motions": [*self.motions, ctl.motion(threshold=top + 1)]})
 
     def _motion(self, n):
-        motion, box, row = self.motions[n], QVBoxLayout(), QHBoxLayout()
+        motion = self.motions[n]
+        box = QVBoxLayout()
+        row = QHBoxLayout()
         clip = ClipEditor(Field("Clip", "clip", ""))
         clip.attach(self.context)
         clip.set_value(motion["clip"])

@@ -9,7 +9,8 @@ import subprocess
 from ..core import build_settings as settings, video_pack
 from . import windows_icon
 
-EXE, HOST = "PG.EditorHost", b"PG.EditorHost.dll"
+EXE = "PG.EditorHost"
+HOST = b"PG.EditorHost.dll"
 ROOM = 1024                     # столько места под имя оставил сам .NET
 USELESS = (".pdb", ".xml", ".dbg")
 EXTRA = ("createdump", "libmscordbi.so", "libmscordaccore.so", "PG.Generators.dll")        # для отладки и для редактора
@@ -54,7 +55,13 @@ class Packer:
 
     def __init__(self, player, host, project, values, start, code, out, tell):
         """player — упакованный движок; host — движок редактора, он умеет шифровать; out — пустая папка; tell(доля) — сколько готово."""
-        self.player, self.host, self.project, self.values, self.start, self.out, self.tell = Path(player), Path(host), Path(project), values, start, Path(out), tell
+        self.player = Path(player)
+        self.host = Path(host)
+        self.project = Path(project)
+        self.values = values
+        self.start = start
+        self.out = Path(out)
+        self.tell = tell
         self.code = Path(code) if code and Path(code).exists() else None
         self.icon = self.project / values["icon"] if values["icon"] and (self.project / values["icon"]).is_file() else None
         self.windows = values["target"] == settings.WINDOWS
@@ -100,7 +107,8 @@ class Packer:
 
     def _hide(self, game, about):
         """Всё в один зашифрованный файл. Ключ у каждой сборки свой."""
-        key, extra = new_key(), [("Game.json", about), *([("Game.dll", self.code)] if self.code else []), *([("Icon.png", self.icon)] if self.icon else [])]
+        key = new_key()
+        extra = [("Game.json", about), *([("Game.dll", self.code)] if self.code else []), *([("Icon.png", self.icon)] if self.icon else [])]
         order = {"key": key.hex(), "out": str(self.out / "Data/Game.pgpack"), "files": [[name, str(p)] for name, p in (*extra, *game)]}
         done = subprocess.run(["dotnet", str(self.host), "--pack"], input=json.dumps(order) + "\n", text=True, capture_output=True)
         if done.returncode != 0:

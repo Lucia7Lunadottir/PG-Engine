@@ -9,7 +9,9 @@ from ...kit import call, tr
 from ..icons import set_icon
 from .parts import Channel, Dropper, HueStrip, ShadeField, Swatch, hsv
 
-PALETTE, COLUMNS, MOST = "colors/palette", 10, 30
+PALETTE = "colors/palette"
+COLUMNS = 10
+MOST = 30
 START = ("#ffffff", "#808080", "#000000", "#e53935", "#fb8c00", "#fdd835", "#43a047", "#1e88e5", "#8e24aa", "#ec407a")
 
 
@@ -19,10 +21,17 @@ class ColorPicker(QDialog):
     def __init__(self, color, parent=None):
         super().__init__(parent, Qt.WindowType.Tool)
         self.settings = QSettings("PG Engine", "Editor")
-        self.before, self.h, self.s, self.v = QColor(color), 0.0, 0.0, 1.0
+        self.before = QColor(color)
+        self.h = 0.0
+        self.s = 0.0
+        self.v = 1.0
         call(self.setWindowTitle, tr("color.title"))
         self.setFixedWidth(320)
-        self.field, self.strip, self.hex, self.old, self.new = ShadeField(), HueStrip(), QLineEdit(), QToolButton(), QLabel()
+        self.field = ShadeField()
+        self.strip = HueStrip()
+        self.hex = QLineEdit()
+        self.old = QToolButton()
+        self.new = QLabel()
         self.field.moved.connect(lambda x, y: self._set(s=x, v=1 - y))
         self.strip.moved.connect(lambda x, _y: self._set(h=min(x, .9999)))
         self.hex.editingFinished.connect(lambda: self.hex.isModified() and self.take(self.hex.text()))
@@ -40,7 +49,8 @@ class ColorPicker(QDialog):
     # --- из чего состоит --------------------------------------------------------------
     def _top(self):
         """Было, стало, пипетка, код цвета."""
-        row, drop = QHBoxLayout(), QToolButton()
+        row = QHBoxLayout()
+        drop = QToolButton()
         call(self.old.setToolTip, tr("color.before"))
         self.old.setStyleSheet(f"QToolButton {{ background: {self.before.name()}; border-radius: 4px; }}")
         self.old.clicked.connect(lambda: self.take(self.before.name()))
@@ -81,7 +91,8 @@ class ColorPicker(QDialog):
         if not color.isValid() or color.name() == self.color.name() and self.hex.text():
             return
         h, s, v = colorsys.rgb_to_hsv(color.redF(), color.greenF(), color.blueF())
-        self.s, self.v = s, v
+        self.s = s
+        self.v = v
         if s > 0 and v > 0:
             self.h = h
         self._refresh()
@@ -132,7 +143,8 @@ class ColorPicker(QDialog):
             old = self.palette_grid.takeAt(0).widget()
             old.hide()
             old.deleteLater()           # не сразу: сигнал мог прийти от этого квадратика
-        colors, add = self.colors(), QToolButton()
+        colors = self.colors()
+        add = QToolButton()
         for n, color in enumerate(colors):
             swatch = Swatch(color)
             swatch.taken.connect(self.take)

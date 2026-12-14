@@ -38,7 +38,8 @@ def _levels(path):
     except ValueError:
         pass
     image = image.convertToFormat(QImage.Format.Format_Grayscale16)
-    width, height = image.width(), image.height()
+    width = image.width()
+    height = image.height()
     rows = np.frombuffer(image.constBits().asstring(image.sizeInBytes()), "<u2").reshape(height, image.bytesPerLine() // 2)[:, :width]
     return np.flipud(rows) / 65535.0, known
 
@@ -54,7 +55,8 @@ def read(path, side, low, high):
     square = levels
     if levels.shape[0] != levels.shape[1]:
         n = max(levels.shape)
-        ys, xs = np.linspace(0, levels.shape[0] - 1, n), np.linspace(0, levels.shape[1] - 1, n)
+        ys = np.linspace(0, levels.shape[0] - 1, n)
+        xs = np.linspace(0, levels.shape[1] - 1, n)
         square = np.array([np.interp(xs, np.arange(levels.shape[1]), row) for row in levels])
         square = np.array([np.interp(ys, np.arange(levels.shape[0]), col) for col in square.T]).T
     fitted = terrain._fit(square[..., None].astype("<f4"), side)[..., 0]
@@ -65,7 +67,8 @@ def write(path, heights):
     """Записать высоты; возвращает (low, high) — какие метры стали чёрным и белым."""
     path = Path(path)
     heights = np.asarray(heights, float)
-    low, high = float(heights.min()), float(heights.max())
+    low = float(heights.min())
+    high = float(heights.max())
     span = high - low if high > low else 1.0
     levels = np.rint((heights - low) / span * 65535).astype("<u2")
     if path.suffix.lower() in (".raw", ".r16"):

@@ -12,7 +12,8 @@ def paint(p, area, values):
     def zone(x, y):
         size = QPointF(x * area.width() / 2, y * area.height() / 2)
         return QRectF(middle - size, middle + size)
-    soft, dead = zone(values["SoftZoneX"], values["SoftZoneY"]), zone(values["DeadZoneX"], values["DeadZoneY"])
+    soft = zone(values["SoftZoneX"], values["SoftZoneY"])
+    dead = zone(values["DeadZoneX"], values["DeadZoneY"])
     p.setBrush(Qt.BrushStyle.NoBrush)
     p.setPen(QPen(QColor(80, 160, 255, 170), 1.5, Qt.PenStyle.DashLine))
     p.drawRect(soft)

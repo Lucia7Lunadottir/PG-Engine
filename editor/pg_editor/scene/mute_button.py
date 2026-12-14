@@ -10,7 +10,8 @@ KEY = "game/muted"
 class MuteButton(QToolButton):
     def __init__(self, view):
         super().__init__(view)
-        self.session, self.settings = None, QSettings("PG Engine", "Editor")
+        self.session = None
+        self.settings = QSettings("PG Engine", "Editor")
         self.setCheckable(True)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         call(self.setToolTip, tr("play.mute"))

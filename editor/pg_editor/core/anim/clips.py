@@ -3,7 +3,8 @@ from pathlib import Path
 
 from ..assets import glb
 
-ANIM, MODEL = (".anim", ".pganim"), ".glb"
+ANIM = (".anim", ".pganim")
+MODEL = ".glb"
 _known = {}                     # файл -> (время, названия клипов): модели большие, читаем один раз
 
 

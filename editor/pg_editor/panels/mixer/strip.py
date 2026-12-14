@@ -29,7 +29,8 @@ class Meter(QWidget):
         self.update()
 
     def paintEvent(self, _event):
-        p, h = QPainter(self), self.height()
+        p = QPainter(self)
+        h = self.height()
         p.fillRect(self.rect(), qt.theme_color("crust"))
         # 60 децибел на всю высоту: так видно и тихое
         part = max(0.0, min(1.0, 1 + 20 * math.log10(max(self.level, 1e-4)) / 60))
@@ -45,7 +46,9 @@ class Knob(SafeSlider):
 
     def __init__(self, low, high, usual):
         super().__init__(Qt.Orientation.Horizontal)
-        self.low, self.high, self.usual = low, high, usual
+        self.low = low
+        self.high = high
+        self.usual = usual
         self.setRange(0, STEPS)
         self.valueChanged.connect(lambda v: self.turned.emit(self._value(v)))
 
@@ -73,17 +76,22 @@ class Knob(SafeSlider):
 class Strip(QFrame):
     def __init__(self, doc, name):
         super().__init__()
-        self.doc, self.name, self.knobs = doc, name, {}
+        self.doc = doc
+        self.name = name
+        self.knobs = {}
         self.setObjectName("card")
         self.setFixedWidth(190)
-        title, self.number = QLabel(name), QLabel()
+        title = QLabel(name)
+        self.number = QLabel()
         title.setObjectName("cardTitle")
-        self.fader, self.meter = SafeSlider(Qt.Orientation.Vertical), Meter()
+        self.fader = SafeSlider(Qt.Orientation.Vertical)
+        self.meter = Meter()
         self.fader.setRange(0, 1500)
         self.fader.setMinimumHeight(90)
         self.fader.valueChanged.connect(lambda v: self._change({"volume": v / 1000}, "volume"))
         self.fader.mouseDoubleClickEvent = lambda _e: self._change({"volume": 1.0})
-        self.mute, self.solo = self._switch("M", "mute"), self._switch("S", "solo")
+        self.mute = self._switch("M", "mute")
+        self.solo = self._switch("S", "solo")
         self.more = QToolButton()
         self.more.setText("＋")
         call(self.more.setToolTip, tr("mixer.effect"))
@@ -91,7 +99,9 @@ class Strip(QFrame):
         self._lay_out(title)
 
     def _lay_out(self, title):
-        head, side, middle = QHBoxLayout(), QVBoxLayout(), QHBoxLayout()
+        head = QHBoxLayout()
+        side = QVBoxLayout()
+        middle = QHBoxLayout()
         head.addWidget(title, 1)
         head.addWidget(self.more)
         side.addWidget(self.number)
@@ -150,9 +160,11 @@ class Strip(QFrame):
             old = self.effects.takeAt(0).widget()
             old.hide()
             old.deleteLater()
-        self.knobs, row = {}, 0
+        self.knobs = {}
+        row = 0
         for effect in shown:
-            label, off = QLabel(), QToolButton()
+            label = QLabel()
+            off = QToolButton()
             call(label.setText, tr(f"mixer.{effect}"))
             off.setText("×")
             off.clicked.connect(lambda _=False, e=effect: self.turn(e, False))
@@ -186,7 +198,8 @@ class Strip(QFrame):
         self._change({f: usual for f, _l, _h, usual in fields} if on else {fields[0][0]: 0.0})
 
     def build_menu(self):
-        menu, g = QMenu(self), self.group
+        menu = QMenu(self)
+        g = self.group
         for effect in mix.EFFECTS:
             action = menu.addAction(str(tr(f"mixer.{effect}")), lambda e=effect: self.turn(e, not mix.is_on(self.group, e)))
             action.setCheckable(True)

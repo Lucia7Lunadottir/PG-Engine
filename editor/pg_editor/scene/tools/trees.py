@@ -15,7 +15,8 @@ _stroke = itertools.count(1)
 
 
 class TreeTool(Tool):
-    name, shortcut = "trees", "Shift+T"
+    name = "trees"
+    shortcut = "Shift+T"
     options = (Field("Radius", "float", 6.0, min=.5, max=500), Field("Gap", "float", 2.5, min=.1, max=100), Field("Count", "int", 5, min=1, max=200))
 
     def __init__(self, context):
@@ -30,7 +31,9 @@ class TreeTool(Tool):
         return next(iter(chosen or found), None)
 
     def press(self, pos, additive):
-        self.target_id, self.cutting, self.last = self._choose(), additive, None
+        self.target_id = self._choose()
+        self.cutting = additive
+        self.last = None
         if self.target_id is None:
             return
         self.ctx.doc.select("scene", [self.target_id])
@@ -45,8 +48,10 @@ class TreeTool(Tool):
             return              # мышь почти не сдвинулась: в том же месте не сажаем
         self.last = self.cursor
         item = self.ctx.doc.copy("scene", self.target_id)
-        parts, center = item["components"], tf.origin(self.ctx.scene, self.target_id)
-        x, z = self.cursor.x() - center.x(), self.cursor.z() - center.z()
+        parts = item["components"]
+        center = tf.origin(self.ctx.scene, self.target_id)
+        x = self.cursor.x() - center.x()
+        z = self.cursor.z() - center.z()
         new = trees.cleared(parts["Trees"], x, z, self.values["Radius"]) if self.cutting else trees.planted(parts["Trees"], x, z, self.values["Radius"], self.values["Gap"], self.values["Count"], self.rng)
         if new is not parts["Trees"]:
             parts["Trees"] = new

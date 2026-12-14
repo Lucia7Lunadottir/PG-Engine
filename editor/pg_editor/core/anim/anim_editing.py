@@ -4,7 +4,8 @@ from . import anim_clip as ac
 
 class ClipEditing:
     def __init__(self, doc):
-        self.doc, self.key = doc, ""
+        self.doc = doc
+        self.key = ""
 
     @property
     def clip(self):

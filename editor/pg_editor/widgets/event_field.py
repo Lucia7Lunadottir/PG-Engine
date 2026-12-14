@@ -23,9 +23,14 @@ class EventRow(QFrame):
         super().__init__()
         # не сверху: fields.py сам знает про этот файл
         from .fields import EDITORS
-        self.record, self.context, self.method = record, context, QComboBox()
+        self.record = record
+        self.context = context
+        self.method = QComboBox()
         self.setObjectName("card")
-        column, top, bottom, remove = QVBoxLayout(self), QHBoxLayout(), QHBoxLayout(), QToolButton()
+        column = QVBoxLayout(self)
+        top = QHBoxLayout()
+        bottom = QHBoxLayout()
+        remove = QToolButton()
         column.setContentsMargins(6, 6, 6, 6)
         self.target = EntityEditor(schema.Field("Object", "entity", ""))
         self.target.attach(context)
@@ -62,7 +67,11 @@ class EventEditor(QWidget):
 
     def __init__(self, field):
         super().__init__()
-        self.field, self.context, self.value, self.rows, self.shown = field, None, [], [], None
+        self.field = field
+        self.context = None
+        self.value = []
+        self.rows = []
+        self.shown = None
         self.column, add = QVBoxLayout(self), QPushButton()
         self.column.setContentsMargins(0, 0, 0, 0)
         self.column.setSpacing(6)

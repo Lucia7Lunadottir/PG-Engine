@@ -18,7 +18,8 @@ PASSPORT = asset_meta.SUFFIX
 
 def free_path(folder, name, suffix=""):
     """Имя, которого ещё нет: «Папка», «Папка 2», «Папка 3»…"""
-    path, number = Path(folder) / f"{name}{suffix}", 2
+    path = Path(folder) / f"{name}{suffix}"
+    number = 2
     while path.exists():
         path, number = Path(folder) / f"{name} {number}{suffix}", number + 1
     return path
@@ -29,7 +30,8 @@ class _Keys(QObject):
 
     def __init__(self, view, keys, parent):
         super().__init__(parent)
-        self.view, self.keys = view, keys
+        self.view = view
+        self.keys = keys
 
     def eventFilter(self, watched, event):
         if event.type() not in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) or watched is not self.view or self.view.state() == self.view.State.EditingState:
@@ -50,11 +52,13 @@ class FileOps(QObject):
 
     def __init__(self, panel):
         super().__init__(panel)
-        self.panel, self.cut_paths = panel, []
+        self.panel = panel
+        self.cut_paths = []
 
     # --- что выделено ----------------------------------------------------------------
     def selected(self, view):
-        model, seen = self.panel.model, {}
+        model = self.panel.model
+        seen = {}
         # строки, а не клетки: Ctrl+A выделяет все столбцы модели, а вид отдаёт только видимые (у плиток — ни одного из первого)
         for i in view.selectionModel().selection().indexes():
             seen.setdefault(model.filePath(i.siblingAtColumn(0)), None)
@@ -74,7 +78,8 @@ class FileOps(QObject):
     def select_all(self, view):
         """Все строки папки — целиком, со всеми столбцами: выбор переживает пересортировку модели, когда она дочитывает папку."""
         from PyQt6.QtCore import QItemSelection, QItemSelectionModel
-        model, root = self.panel.model, view.rootIndex()
+        model = self.panel.model
+        root = view.rootIndex()
         rows = model.rowCount(root)
         if rows:
             whole = QItemSelection(model.index(0, 0, root), model.index(rows - 1, model.columnCount(root) - 1, root))

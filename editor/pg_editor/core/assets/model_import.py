@@ -49,7 +49,8 @@ def read_settings(model):
 def import_model(project, model):
     """Достать из модели материалы и картинки. Возвращает, что создано. ValueError, если модель испорчена."""
     project, model, made = Path(project), Path(model), []
-    content, settings = glb.read(model), read_settings(model)
+    content = glb.read(model)
+    settings = read_settings(model)
     for material in content.materials:
         linked = settings["Materials"].get(material.name)
         if linked and (project / linked).exists():

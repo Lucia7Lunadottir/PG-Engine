@@ -30,9 +30,11 @@ class ActionProps(QWidget):
         self.action = None
         self.column = QVBoxLayout(self)
         self.column.setContentsMargins(0, 0, 0, 0)
-        self.main, self.name = Section("input.section_action"), QLineEdit()
+        self.main = Section("input.section_action")
+        self.name = QLineEdit()
         self.name.editingFinished.connect(lambda: self.renamed.emit(self.name.text()))
-        self.kind, self.control = _combo(kinds.ACTION_TYPES, "input.action_", "Value"), _combo(kinds.CONTROL_TYPES, "input.control_", "Vector2")
+        self.kind = _combo(kinds.ACTION_TYPES, "input.action_", "Value")
+        self.control = _combo(kinds.CONTROL_TYPES, "input.control_", "Vector2")
         for row, name in enumerate(kinds.CONTROL_TYPES):
             if kinds.CONTROL_TYPES[name] is None:               # Bone, Eyes, Pose — устройства VR, их пока нет
                 self.control.model().item(row).setEnabled(False)
@@ -85,10 +87,14 @@ class PathField(QWidget):
 
     def __init__(self, path, action_type):
         super().__init__()
-        self.path, self.action_type, self.picker = path, action_type, None
+        self.path = path
+        self.action_type = action_type
+        self.picker = None
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
-        self.button, self.text, self.typing = QPushButton(f"{path_title(path)}  ▾"), QLineEdit(path), QToolButton()
+        self.button = QPushButton(f"{path_title(path)}  ▾")
+        self.text = QLineEdit(path)
+        self.typing = QToolButton()
         self.button.clicked.connect(lambda _=False: self.choose())
         for wide in (self.button, self.text):                   # длинный путь не распирает колонку: ширина — по ней
             wide.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
@@ -123,7 +129,9 @@ class BindingProps(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.binding, self.part, self.path_button = None, None, None
+        self.binding = None
+        self.part = None
+        self.path_button = None
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         self.main = Section("input.section_binding")
@@ -143,7 +151,9 @@ class BindingProps(QWidget):
 
     def show_binding(self, binding, part, action_type):
         """part — ключ части составного (up, with…) или None: само назначение."""
-        self.binding, self.part, self.path_button = binding, part, None
+        self.binding = binding
+        self.part = part
+        self.path_button = None
         while self.rows.rowCount():
             self.rows.removeRow(0)
         kind = kinds.kind_of(binding)

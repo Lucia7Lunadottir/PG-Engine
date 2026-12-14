@@ -8,8 +8,13 @@ from PyQt6.QtGui import QColor, QPen, QVector3D
 from ..core.transforms import ZERO
 from .drawers import Drawer, circle
 
-X, Y, Z = QVector3D(1, 0, 0), QVector3D(0, 1, 0), QVector3D(0, 0, 1)
-SUN_RADIUS, SUN_LENGTH, CAMERA_LENGTH, SHORT = .45, 1.6, 2.2, 1.0
+X = QVector3D(1, 0, 0)
+Y = QVector3D(0, 1, 0)
+Z = QVector3D(0, 0, 1)
+SUN_RADIUS = .45
+SUN_LENGTH = 1.6
+CAMERA_LENGTH = 2.2
+SHORT = 1.0
 
 
 class Pose:
@@ -28,7 +33,8 @@ class Pencil:
     """Рисует линии мира на экране."""
 
     def __init__(self, painter, projector, color, width):
-        self.p, self.projector = painter, projector
+        self.p = painter
+        self.projector = projector
         painter.setPen(QPen(color, width))
 
     def path(self, *points):
@@ -74,7 +80,8 @@ class SpotGizmo(LightGizmo):
         inner = outer * (1 - values["Softness"])
         for half in (outer, inner) if selected else (outer,):
             # край конуса лежит на сфере дальности, поэтому широкий конус не убегает в бесконечность
-            center, radius = pose.at(length * math.cos(half)), length * math.sin(half)
+            center = pose.at(length * math.cos(half))
+            radius = length * math.sin(half)
             ring = circle(center, radius, pose.right, pose.up, 36)
             pencil.path(*ring)
             if half == outer:

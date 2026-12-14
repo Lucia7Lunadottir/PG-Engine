@@ -16,31 +16,47 @@ SNIPPETS = {
 
 
 class PageModel(QObject):
+    """Данные открытой страницы интерфейса (вкладка «Интерфейс»). Текст HTML — в документе (раздел pages),
+    расположение элементов считает движок: wanted просит пересчитать, laid() принимает ответ."""
     wanted = pyqtSignal(str)            # разложи эту страницу
     shown = pyqtSignal()                # пришла раскладка
     picked = pyqtSignal()               # выделили другое
 
     def __init__(self, doc):
         super().__init__()
-        self.doc, self.file, self.elements, self.draws, self.selected, self.goal = doc, "", [], [], None, None
+        self.doc = doc
+        self.file = ""
+        self.elements = []
+        self.draws = []
+        self.selected = None
+        self.goal = None
         doc.changed.connect(lambda section, ids: section == "pages" and self.file in ids and self.refresh())
 
     @property
     def html(self):
+        """Текст HTML открытой страницы."""
         return self.doc.data["pages"].get(self.file, {}).get("html", "")
 
     def open(self, file):
-        self.file, self.elements, self.draws, self.selected, self.goal = file, [], [], None, None
+        """Открыть страницу (путь в проекте): забыть прежнюю раскладку и выделение, попросить новую."""
+        self.file = file
+        self.elements = []
+        self.draws = []
+        self.selected = None
+        self.goal = None
         self.refresh()
         self.shown.emit()
 
     def refresh(self):
+        """Попросить движок разложить страницу заново (сигнал wanted с текстом HTML)."""
         if self.file in self.doc.data["pages"]:
             self.wanted.emit(self.html)
 
     def laid(self, answer):
+        """Движок ответил: где какой элемент и как рисуется. Выделение остаётся на том же элементе, если он есть."""
         old = self.element
-        self.elements, self.draws = answer["elements"], answer["draws"]
+        self.elements = answer["elements"]
+        self.draws = answer["draws"]
         start = self.goal if self.goal is not None else old["source"][0] if old else None
         self.goal = None
         self.selected = next((i for i, e in enumerate(self.elements) if i and e["source"][0] == start), None) if start is not None else None
@@ -49,6 +65,7 @@ class PageModel(QObject):
 
     @property
     def element(self):
+        """Выделенный элемент (его место в тексте, рамка, стили) или None."""
         return self.elements[self.selected] if self.selected is not None and self.selected < len(self.elements) else None
 
     def real(self, index):
@@ -58,13 +75,16 @@ class PageModel(QObject):
         return index if index > 0 else None
 
     def select(self, index):
+        """Выделить элемент по номеру (None — снять выделение)."""
         self.selected = self.real(index) if index else None
         self.picked.emit()
 
     def parent_box(self, element):
+        """Рамка родителя элемента — от неё считаются проценты и отступы."""
         return self.elements[max(0, element["parent"])]["box"]
 
     def siblings(self, index):
+        """Элементы с тем же родителем, написанные в HTML (не созданные движком сами)."""
         parent = self.elements[index]["parent"]
         return [i for i, e in enumerate(self.elements) if e["parent"] == parent and e["source"][0] >= 0 and i != index]
 
@@ -77,6 +97,7 @@ class PageModel(QObject):
         return None
 
     def _visible(self, index):
+        """Виден ли элемент: ни он, ни его родители не спрятаны."""
         while index > 0:
             if self.elements[index]["hidden"]:
                 return False
@@ -91,18 +112,22 @@ class PageModel(QObject):
             self.doc.edit("page.edit", "pages", {self.file: {"html": html}}, merge=merge)
 
     def set_style(self, values, merge=None):
+        """Поменять стили выделенного (style="…" в тексте HTML), с Ctrl+Z."""
         if self.element:
             self.write(html_edit.style(self.html, self.element, values), merge=merge)
 
     def set_attribute(self, name, value):
+        """Поменять атрибут выделенного (пусто — убрать атрибут)."""
         if self.element:
             self.write(html_edit.attribute(self.html, self.element["source"], name, value or None))
 
     def set_text(self, value):
+        """Поменять текст внутри выделенного."""
         if self.element:
             self.write(html_edit.words(self.html, self.element, value))
 
     def has_children(self, index):
+        """Есть ли у элемента дети, написанные в HTML."""
         return any(e["parent"] == index and e["source"][0] >= 0 for e in self.elements)
 
     def is_bare(self, index):
@@ -118,6 +143,7 @@ class PageModel(QObject):
         return e is not None and e["tag"] not in (*html_edit.ALONE, "select") and not any(c["parent"] == self.selected and c["tag"] != "span" for c in self.elements) and not self.has_children(self.selected)
 
     def remove(self):
+        """Удалить выделенный элемент из текста."""
         if self.element:
             html = html_edit.remove(self.html, self.element)
             self.selected = None
@@ -127,10 +153,12 @@ class PageModel(QObject):
         """Новый элемент — внутрь выделенного блока, а рядом с кнопкой или текстом — после них."""
         if not self.elements:
             return
-        target, where = self.elements[0], "into"
+        target = self.elements[0]
+        where = "into"
         if self.element:
             box = self.element["tag"] == "div" and not (self.element["text"] and not self.has_children(self.selected))
-            target, where = self.element, "into" if box else "below"
+            target = self.element
+            where = "into" if box else "below"
         self.write(*html_edit.insert(self.html, target, where, SNIPPETS[kind]))
 
     def wrap(self):
@@ -140,6 +168,7 @@ class PageModel(QObject):
             self.write(self.html[:start] + "<div>" + self.html[start:end] + "</div>" + self.html[end:], start)
 
     def duplicate(self):
+        """Копия выделенного элемента сразу после него."""
         if self.element:
             start, _open, _close, end = self.element["source"]
             self.write(*html_edit.insert(self.html, self.element, "below", self.html[start:end]))

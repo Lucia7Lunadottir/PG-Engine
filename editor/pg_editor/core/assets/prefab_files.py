@@ -6,7 +6,9 @@ from .. import prefabs
 from ..document import write_file
 from ..sections import SECTIONS
 
-SUFFIX, FOLDER, FORMAT = ".pgprefab", "Prefabs", 1
+SUFFIX = ".pgprefab"
+FOLDER = "Prefabs"
+FORMAT = 1
 
 
 def parse(text):
@@ -25,10 +27,12 @@ def parse(text):
 
 class PrefabFiles:
     def __init__(self):
-        self.project, self.on_disk = None, {}
+        self.project = None
+        self.on_disk = {}
 
     def open_project(self, folder):
-        self.project, self.on_disk = Path(folder), {}
+        self.project = Path(folder)
+        self.on_disk = {}
 
     def key(self, path):
         """Имя префаба внутри проекта: Prefabs/Tree.pgprefab."""
@@ -36,7 +40,8 @@ class PrefabFiles:
 
     def free_key(self, name, taken):
         safe = "".join(c for c in name if c.isalnum() or c in " -_").strip() or "Prefab"
-        number, key = 1, f"{FOLDER}/{safe}{SUFFIX}"
+        number = 1
+        key = f"{FOLDER}/{safe}{SUFFIX}"
         while key in taken or (self.project / key).exists():
             number += 1
             key = f"{FOLDER}/{safe} {number}{SUFFIX}"

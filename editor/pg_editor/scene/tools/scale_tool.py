@@ -9,7 +9,8 @@ from .spaces import SPACES
 
 
 class ScaleTool(HandleTool):
-    name, shortcut = "scale", "R"
+    name = "scale"
+    shortcut = "R"
     GAP = .25
 
     def bone_kind(self):

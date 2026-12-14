@@ -15,7 +15,8 @@ class FieldMenu(QObject):
     def __init__(self, editor, label, read):
         """read() — нынешнее значение поля."""
         super().__init__(editor)
-        self.editor, self.read = editor, read
+        self.editor = editor
+        self.read = read
         for widget in (label, editor, *editor.findChildren(QWidget)):
             if not isinstance(widget, TYPING) and not isinstance(widget.parent(), QAbstractSpinBox):
                 widget.installEventFilter(self)
@@ -27,7 +28,8 @@ class FieldMenu(QObject):
         return True
 
     def menu(self):
-        menu, field = QMenu(self.editor), self.editor.field
+        menu = QMenu(self.editor)
+        field = self.editor.field
         value = field_text.from_text(QGuiApplication.clipboard().text(), field)
         menu.addAction(str(tr("field.copy")), lambda: QGuiApplication.clipboard().setText(field_text.to_text(self.read())))
         menu.addAction(str(tr("field.paste")), lambda: self.editor.edited.emit(value)).setEnabled(value is not None)

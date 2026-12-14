@@ -55,7 +55,9 @@ class AssetIndex:
 
     def moves(self):
         """Что переложили с прошлого раза: [(прежний путь, новый)] от папки проекта. Указатель обновляется."""
-        known, now, loose = self._known(), {}, {}
+        known = self._known()
+        now = {}
+        loose = {}
         for path, inside in files(self.project):
             guid = guid_of(path)
             if guid is None:

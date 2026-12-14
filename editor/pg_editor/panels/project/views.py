@@ -52,7 +52,8 @@ class RenameDelegate(MarkingDelegate):
         QTimer.singleShot(0, lambda: sip.isdeleted(editor) or editor.setSelection(0, length))       # Qt выделяет всё уже после нас
 
     def setModelData(self, editor, model, index):
-        old, new = Path(model.fileName(index)), editor.text().strip()
+        old = Path(model.fileName(index))
+        new = editor.text().strip()
         if not new or "/" in new:
             return
         if not model.isDir(index) and old.suffix and Path(new).suffix.lower() != old.suffix.lower():

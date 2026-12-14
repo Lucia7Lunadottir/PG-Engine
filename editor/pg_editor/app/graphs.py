@@ -1,7 +1,7 @@
 """Связывает вкладки графов с их файлами: «Шейдеры» — .pgshader, «VFX» — .pgvfx."""
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QGuiApplication
 
 from ..core.assets import asset_meta, shader_code, shader_files, vfx_files
@@ -18,7 +18,11 @@ class GraphActions(QObject):
     def __init__(self, doc, workspace, editor, show):
         """show() — переключиться на вкладку."""
         super().__init__(workspace)
-        self.doc, self.workspace, self.editor, self.show, self.opened = doc, workspace, editor, show, set()
+        self.doc = doc
+        self.workspace = workspace
+        self.editor = editor
+        self.show = show
+        self.opened = set()
         workspace.project_opened.connect(self._opened)
         workspace.saving.connect(self._save)
         doc.changed.connect(lambda section, _ids: section == self.files.SECTION and self._learn())
@@ -115,11 +119,19 @@ class GraphActions(QObject):
 
 class ShaderActions(GraphActions):
     """Ещё и шейдеры кодом (.pgsl): их правят в другой программе, поэтому поля перечитываются, когда возвращаешься в редактор."""
-    files, words = shader_files, "shader"
+    files = shader_files
+    words = "shader"
 
     def __init__(self, doc, workspace, editor, show):
         super().__init__(doc, workspace, editor, show)
-        QGuiApplication.instance().applicationStateChanged.connect(lambda state: state == Qt.ApplicationState.ApplicationActive and self.learn_code())
+        # методом, не лямбдой: приложение живёт дольше окна (лямбда звала бы удалённый объект)
+        QGuiApplication.instance().applicationStateChanged.connect(self._woke)
+
+    @pyqtSlot(Qt.ApplicationState)
+    def _woke(self, state):
+        """Вернулась в редактор — перечитать поля шейдеров кодом: их могли поправить в другой программе."""
+        if state == Qt.ApplicationState.ApplicationActive:
+            self.learn_code()
 
     def _opened(self, folder):
         super()._opened(folder)
@@ -135,4 +147,5 @@ class ShaderActions(GraphActions):
 
 
 class VfxActions(GraphActions):
-    files, words = vfx_files, "vfx"
+    files = vfx_files
+    words = "vfx"

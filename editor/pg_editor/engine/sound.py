@@ -12,7 +12,9 @@ class SoundLink(QObject):
 
     def __init__(self, host=HOST, program="dotnet"):
         super().__init__()
-        self.host, self.program, self.process = host, program, None
+        self.host = host
+        self.program = program
+        self.process = None
 
     def send(self, **message):
         if not self.host.exists():

@@ -19,9 +19,11 @@ def attribute(text, source, name, value):
     if is_words(source):
         if value is None:
             return text
-        start, end = source[0], source[3]
+        start = source[0]
+        end = source[3]
         return attribute(f"{text[:start]}<span>{text[start:end]}</span>{text[end:]}", [start, start + 6, 0, 0], name, value)
-    start, end = source[0], source[1]
+    start = source[0]
+    end = source[1]
     tag = text[start:end]
     new = "" if value is None else f' {name}="{entities.escape(value, quote=True)}"'
     head = re.match(r"<[\w:-]+", tag).end()

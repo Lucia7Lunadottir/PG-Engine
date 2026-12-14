@@ -11,7 +11,10 @@ from pathlib import Path
 
 from .logic_code import name_of
 
-SUFFIX, FOLDER, CODE_FOLDER, FORMAT = ".pginterface", "Logic", "Scripts/Logic", 1
+SUFFIX = ".pginterface"
+FOLDER = "Logic"
+CODE_FOLDER = "Scripts/Logic"
+FORMAT = 1
 TAKES = ("none", "float", "bool", "Text", "Object")
 CSHARP = {"none": "", "float": "float", "bool": "bool", "Text": "string", "Object": "ObjectLink"}
 

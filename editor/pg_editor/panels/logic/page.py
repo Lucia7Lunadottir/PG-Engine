@@ -25,14 +25,16 @@ class LogicPage(QWidget):
         self.interfaces = InterfacesPanel(doc, self.editor, project)
         self.types = TypesPanel(doc, project)
         self.editor.opened.connect(lambda _key: self.types.refresh())
-        self.status, how = QLabel(), QLabel()
+        self.status = QLabel()
+        how = QLabel()
         self.status.setObjectName("hint")
         self.editor.opened.connect(lambda key: self.tell("" if key else str(tr("logic.no_file"))))
         how.setObjectName("hint")
         how.setWordWrap(True)
         how.setContentsMargins(12, 4, 12, 0)
         call(how.setText, tr("logic.how"))
-        body, column = QHBoxLayout(), QVBoxLayout(self)
+        body = QHBoxLayout()
+        column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.addLayout(self._bar())
         column.addWidget(how)
@@ -61,7 +63,8 @@ class LogicPage(QWidget):
 
     def _side(self):
         """Справа: переменные, под ними интерфейсы — с прокруткой."""
-        side, holder = QScrollArea(), QWidget()
+        side = QScrollArea()
+        holder = QWidget()
         stack = QVBoxLayout(holder)
         stack.setContentsMargins(0, 0, 0, 0)
         stack.addWidget(self.variables)

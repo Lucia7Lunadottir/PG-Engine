@@ -22,7 +22,9 @@ def title(element):
 class PageTree(QTreeWidget):
     def __init__(self, model):
         super().__init__()
-        self.model_, self.busy, self.rows = model, False, {}
+        self.model_ = model
+        self.busy = False
+        self.rows = {}
         self.setHeaderHidden(True)
         self.setIndentation(16)
         self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
@@ -77,7 +79,8 @@ class PageTree(QTreeWidget):
             self.model_.select(chosen[0].data(0, INDEX))
 
     def dropEvent(self, event):
-        row, chosen = self.itemAt(event.position().toPoint()), self.selectedItems()
+        row = self.itemAt(event.position().toPoint())
+        chosen = self.selectedItems()
         place = {Drop.AboveItem: "above", Drop.BelowItem: "below"}.get(self.dropIndicatorPosition(), "into")
         event.setDropAction(Qt.DropAction.IgnoreAction)
         event.accept()

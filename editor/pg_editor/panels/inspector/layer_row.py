@@ -14,7 +14,9 @@ class LayerRow(QWidget):
 
     def __init__(self, project):
         super().__init__()
-        self.project, self.value, self.mine = project, layers.USUAL, []
+        self.project = project
+        self.value = layers.USUAL
+        self.mine = []
         row, self.box, self.tags = QHBoxLayout(self), QComboBox(), QPushButton()
         row.setContentsMargins(12, 0, 12, 10)
         row.setSpacing(8)
@@ -28,7 +30,8 @@ class LayerRow(QWidget):
         self.tags.clicked.connect(self._menu)
 
     def show_item(self, item):
-        self.value, self.mine = item.get("layer", layers.USUAL), list(item.get("tags", ()))
+        self.value = item.get("layer", layers.USUAL)
+        self.mine = list(item.get("tags", ()))
         data = layers.load(self.project)
         self.box.clear()
         for name in dict.fromkeys([*layers.all_layers(data), self.value]):

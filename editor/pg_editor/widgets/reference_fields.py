@@ -19,15 +19,20 @@ from .thumbnails import MATERIALS, PICTURES, Thumbnails
 class ReferenceEditor(QWidget):
     """Кнопка с названием, кружок поиска и крестик. Что можно выбрать, решает наследник."""
     edited = pyqtSignal(object)
-    scope, kind = search.ASSET, "picker.kind_file"
+    scope = search.ASSET
+    kind = "picker.kind_file"
 
     def __init__(self, field):
         super().__init__()
-        self.field, self.context, self.value, self.picker = field, None, "", None
+        self.field = field
+        self.context = None
+        self.value = ""
+        self.picker = None
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
-        self.button, find = QPushButton(), QToolButton()
+        self.button = QPushButton()
+        find = QToolButton()
         self.button.setObjectName("reference")
         self.button.setAcceptDrops(True)
         self.button.installEventFilter(self)
@@ -43,12 +48,15 @@ class ReferenceEditor(QWidget):
         row.addWidget(find)
 
     def label(self):
+        """Подпись поля слева."""
         return QLabel(schema.label(self.field.name))
 
     def attach(self, context):
+        """«Свойства» дают поле: документ (doc), папку проекта (project), как показать ссылку (point_at)."""
         self.context = context
 
     def set_value(self, value):
+        """Показать ссылку: имя того, на что она указывает, или серое «Нет (файл)»."""
         self.value = value
         self.button.setIcon(QIcon())
         self.button.setText(self.title() if value else f"{tr('picker.none')} ({tr(self.kind)})")
@@ -58,6 +66,7 @@ class ReferenceEditor(QWidget):
 
     # --- отвечает наследник -------------------------------------------------------------
     def title(self):
+        """Что написать на кнопке, когда ссылка не пустая."""
         raise NotImplementedError
 
     def allows(self, found):
@@ -78,12 +87,15 @@ class ReferenceEditor(QWidget):
             self.search()
 
     def search(self):
+        """Окно поиска (кружок справа): выбрали — edited с ключом, «Нет» — с пустой строкой."""
         if self.context:
             self.picker = ObjectPicker(self.window(), self.context, (self.scope,), self.allows, self.value)
             self.picker.chosen.connect(lambda found: self.edited.emit(found.key if found else ""))
             self.picker.show()
 
     def eventFilter(self, watched, event):
+        """Клавиши и перетаскивание над кнопкой ссылки: Delete очищает, брошенный подходящий файл или объект — ставится.
+        Фильтр событий — подсмотреть события кнопки, не делая свой класс кнопки (как RegisterCallback на чужой элемент)."""
         if event.type() == QEvent.Type.KeyPress and event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             if self.value:
                 self.edited.emit("")            # Delete очищает ссылку
@@ -92,7 +104,8 @@ class ReferenceEditor(QWidget):
             event.accept()                      # иначе Delete удалил бы объект сцены
             return True
         if event.type() in (QEvent.Type.DragEnter, QEvent.Type.DragMove, QEvent.Type.Drop) and self.context:
-            value, outside = self.dropped(event.mimeData()), self.foreign(event.mimeData())
+            value = self.dropped(event.mimeData())
+            outside = self.foreign(event.mimeData())
             event.setDropAction(Qt.DropAction.CopyAction)       # исходное остаётся на месте
             event.setAccepted(value is not None or outside is not None)
             if event.type() == QEvent.Type.Drop:
@@ -107,9 +120,13 @@ class ReferenceEditor(QWidget):
         return None
 
     def _bring(self, path):
+        """Файл бросили снаружи проекта: скопировать в проект и вернуть его путь внутри проекта (или None)."""
         assets = getattr(self.context, "assets", None)
         copy = assets.bring(path) if assets else None
-        return Path(copy).resolve().relative_to(Path(self.context.project).resolve()).as_posix() if copy else None
+        if not copy:
+            return None
+        project = Path(self.context.project).resolve()
+        return Path(copy).resolve().relative_to(project).as_posix()
 
     def file_from(self, mime):
         """Первый брошенный файл внутри проекта."""
@@ -123,9 +140,11 @@ class ReferenceEditor(QWidget):
 
 class EntityEditor(ReferenceEditor):
     """Другой объект сцены. options — какие компоненты у него должны быть."""
-    scope, kind = search.SCENE, "picker.kind_entity"
+    scope = search.SCENE
+    kind = "picker.kind_entity"
 
     def title(self):
+        """Имя объекта со значком; объект удалили — «потеряно»."""
         entity = self.context.doc.data["scene"].get(self.value) if self.context else None
         if entity is None:
             return str(tr("picker.lost"))
@@ -133,19 +152,26 @@ class EntityEditor(ReferenceEditor):
         return entity["name"]
 
     def allows(self, found):
+        """В поиске — только объекты с нужными компонентами."""
         return all(name in found.types for name in self.field.options)
 
     def dropped(self, mime):
+        """Объект, перетащенный из «Иерархии»: не папка и с нужными компонентами."""
+        if not mime.hasFormat(ENTITY):
+            return None
         scene = self.context.doc.data["scene"]
-        for item in entity_ids(mime) if mime.hasFormat(ENTITY) else ():
-            if item in scene and not scene[item]["folder"] and all(n in scene[item]["components"] for n in self.field.options):
+        for item in entity_ids(mime):
+            if item not in scene or scene[item]["folder"]:
+                continue
+            if all(n in scene[item]["components"] for n in self.field.options):
                 return item
         return None
 
 
 class FileEditor(ReferenceEditor):
     """Файл проекта. options — расширения. У картинок и материалов видно, что там."""
-    SMALL, LARGE = QSize(15, 15), QSize(44, 44)
+    SMALL = QSize(15, 15)
+    LARGE = QSize(44, 44)
 
     def __init__(self, field):
         super().__init__(field)
@@ -155,8 +181,9 @@ class FileEditor(ReferenceEditor):
             self.pictures.ready.connect(lambda _path: self.set_value(self.value))
 
     def set_value(self, value):
+        """Имя файла, а у картинки или материала — ещё и миниатюра (тогда поле выше, подсказка — картинкой)."""
         super().set_value(value)
-        path = Path(self.context.project) / value if value and self.pictures and self.context and self.context.project else None
+        path = self._file(value)
         icon = self.pictures.icon(QFileInfo(str(path))) if path and path.is_file() else None
         self.button.setIconSize(self.LARGE if icon else self.SMALL)
         self.button.setProperty("large", bool(icon))
@@ -166,18 +193,38 @@ class FileEditor(ReferenceEditor):
             if path.suffix[1:].lower() in PICTURES:
                 self.button.setToolTip(f'<img src="{escape(path.as_uri())}" width="256"><br>{escape(value)}')
 
+    def _file(self, value):
+        """Полный путь файла, если для него нужна миниатюра и проект открыт; иначе None."""
+        if not value or not self.pictures or not self.context or not self.context.project:
+            return None
+        return Path(self.context.project) / value
+
+    def _fits(self, path):
+        """Расширение файла — из разрешённых полем (options: ["png", "jpg"])."""
+        return path.suffix[1:].lower() in self.field.options
+
     def title(self):
+        """Имя файла без папок."""
         return Path(self.value).name
 
     def allows(self, found):
-        return Path(found.key).suffix[1:].lower() in self.field.options and "#" not in found.key
+        """В поиске — файлы нужных расширений (не части внутри модели: у них в ключе «#»)."""
+        return self._fits(Path(found.key)) and "#" not in found.key
 
     def dropped(self, mime):
+        """Файл из «Проекта» нужного расширения."""
         path, key = self.file_from(mime)
-        return key if path and path.suffix[1:].lower() in self.field.options else None
+        return key if path and self._fits(path) else None
 
     def foreign(self, mime):
-        return next((Path(u.toLocalFile()) for u in mime.urls() if Path(u.toLocalFile()).is_file() and Path(u.toLocalFile()).suffix[1:].lower() in self.field.options), None) if self.context.project else None
+        """Файл нужного расширения, брошенный из файлового менеджера (не из проекта): его скопируют к себе."""
+        if not self.context.project:
+            return None
+        for url in mime.urls():
+            path = Path(url.toLocalFile())
+            if path.is_file() and self._fits(path):
+                return path
+        return None
 
 
 class ClipEditor(ReferenceEditor):
@@ -185,12 +232,15 @@ class ClipEditor(ReferenceEditor):
     kind = "picker.kind_clip"
 
     def title(self):
+        """Имя клипа (у клипа внутри модели — «модель: клип»)."""
         return clips.title(self.value)
 
     def allows(self, found):
+        """В поиске — только клипы."""
         return "clip" in found.types
 
     def dropped(self, mime):
+        """Брошенный файл с анимациями: первый клип в нём."""
         path, _key = self.file_from(mime)
         found = clips.in_file(Path(self.context.project).resolve(), path) if path else []
         return found[0] if found else None

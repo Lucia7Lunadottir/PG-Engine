@@ -55,7 +55,8 @@ def remember(component, nodes):
 def promised(method, items):
     """Параметры метода, которые обещает интерфейс (узел Implements в том же графе); None — не обещан."""
     from .logic_interfaces import known
-    name, file = method.get("values", {}).get("Name", ""), method.get("file", "")
+    name = method.get("values", {}).get("Name", "")
+    file = method.get("file", "")
     for v in (items or {}).values():
         if v.get("type") == "Implements" and v.get("file", "") == file:
             face = known.get(v.get("values", {}).get("Interface", ""), [])
@@ -66,7 +67,8 @@ def promised(method, items):
 
 def method_of(call, items):
     """Узел Method, который зовёт узел Call: с тем же именем, в том же файле графа."""
-    name, file = call.get("values", {}).get("Name", ""), call.get("file", "")
+    name = call.get("values", {}).get("Name", "")
+    file = call.get("file", "")
     return next((v for v in (items or {}).values() if v.get("type") == "Method" and v.get("file", "") == file
                  and v.get("values", {}).get("Name", "") == name), None)
 
@@ -79,13 +81,15 @@ def _ids(items, data):
 def ports(section, data, items=None):
     """(входы, выходы) узла: {имя: тип порта}."""
     kind = schema.GRAPHS[section][data["type"]]
-    inputs, outputs = dict(kind.inputs), dict(kind.outputs)
+    inputs = dict(kind.inputs)
+    outputs = dict(kind.outputs)
     if data["type"] == "Reroute":                       # перегиб — тип того, что пришло во вход (в любом графе)
         came = next((v["from"] for v in (items or {}).values() if v.get("type") == "link" and v.get("to", [None])[0] in _ids(items, data)
                      and v["to"][1] == "In"), None)
         if came and came[0] in (items or {}):
             kind = ports(section, items[came[0]], items)[1].get(came[1], "wire")
-            inputs, outputs = {"In": kind}, {"Out": kind}
+            inputs = {"In": kind}
+            outputs = {"Out": kind}
         return inputs, outputs
     if section != "logic":
         return inputs, outputs

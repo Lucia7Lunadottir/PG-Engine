@@ -65,10 +65,12 @@ class Section(QWidget):
 
     def __init__(self, title, with_plus=False):
         super().__init__()
-        column, head = QVBoxLayout(self), QHBoxLayout()
+        column = QVBoxLayout(self)
+        head = QHBoxLayout()
         column.setContentsMargins(0, 4, 0, 4)
         column.setSpacing(6)
-        self.fold, self.add = QToolButton(), QToolButton()
+        self.fold = QToolButton()
+        self.add = QToolButton()
         self.fold.setStyleSheet(HEADER)    # заголовок раздела — плоский, слева, во всю ширину (её 10.12: «кривое»)
         self.fold.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.fold.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
@@ -107,7 +109,8 @@ class StackList(Section):
 
     def __init__(self, title, prefix):
         super().__init__(title, with_plus=True)
-        self.prefix, self.choices = prefix, ()
+        self.prefix = prefix
+        self.choices = ()
         self.plus.connect(self._menu)
         self.empty = QLabel()
         self.empty.setObjectName("hint")
@@ -129,7 +132,9 @@ class StackList(Section):
         self.empty.setVisible(not items)
 
     def _card(self, index, item, count):
-        card, column, head = QFrame(), QVBoxLayout(), QHBoxLayout()
+        card = QFrame()
+        column = QVBoxLayout()
+        head = QHBoxLayout()
         card.setObjectName("bindingRow")
         card.setLayout(column)
         title = QLabel()

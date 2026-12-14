@@ -12,7 +12,9 @@ class GamepadWatch(QObject):
 
     def __init__(self, host=HOST, program="dotnet"):
         super().__init__()
-        self.host, self.program, self.process = host, program, None
+        self.host = host
+        self.program = program
+        self.process = None
 
     def start(self):
         if self.process is None and self.host.exists():

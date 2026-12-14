@@ -16,7 +16,10 @@ import tempfile
 from pathlib import Path
 
 SUFFIXES = (".mp4", ".webm", ".mkv", ".mov", ".avi", ".ogv", ".m4v")
-WIDEST, FASTEST, QUALITY = 1280, 30, 4          # как в движке: шире 1280 не нужно; JPEG -q 4 — почти без потерь на глаз
+# как в движке: шире 1280 не нужно; JPEG -q 4 — почти без потерь на глаз
+WIDEST = 1280
+FASTEST = 30
+QUALITY = 4
 VERSION = 1                                     # поменялся способ перевода — кэш не годится
 
 
@@ -49,11 +52,13 @@ def probe(path, ffprobe):
 
 def pack(source, cache):
     """Перевести ролик; (путь .pgvideo, путь .ogg или None). Готовое из кэша — сразу."""
-    ffmpeg, ffprobe = tool("ffmpeg"), tool("ffprobe")
+    ffmpeg = tool("ffmpeg")
+    ffprobe = tool("ffprobe")
     if not ffmpeg or not ffprobe:
         raise ValueError("build.video_no_ffmpeg")
     digest = hashlib.sha1(Path(source).read_bytes() + f"|{VERSION}|{WIDEST}|{FASTEST}|{QUALITY}".encode()).hexdigest()
-    done, sound = Path(cache) / f"{digest}.pgvideo", Path(cache) / f"{digest}.ogg"
+    done = Path(cache) / f"{digest}.pgvideo"
+    sound = Path(cache) / f"{digest}.ogg"
     if done.exists():
         return done, sound if sound.exists() else None
     Path(cache).mkdir(parents=True, exist_ok=True)
@@ -75,7 +80,8 @@ def pack(source, cache):
 
 def _file(width, height, rate, frames):
     head = 20 + (len(frames) + 1) * 8
-    starts, at = [], head
+    starts = []
+    at = head
     for frame in frames:
         starts.append(at)
         at += len(frame)

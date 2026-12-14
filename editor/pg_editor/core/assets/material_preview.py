@@ -28,7 +28,8 @@ def ball(values, path, size=96):
     """Шарик материала по его значениям; path — файл .pgmat (от него ищется папка проекта: пути в материале — от неё).
     Шейдер кодом (.pgsl) не нарисовать — шарик его цвета; испорченный граф — тоже по цвету, а не пусто."""
     path = Path(path)
-    nodes, shader = None, values.get("Shader", "")
+    nodes = None
+    shader = values.get("Shader", "")
     home = next((p for p in path.parents if any(values.get(k) and (p / values[k]).is_file() for k in ("Shader", "Texture", "NormalMap"))), path.parent)
     if shader and (home / shader).is_file() and not shader.lower().endswith(".pgsl"):
         try:

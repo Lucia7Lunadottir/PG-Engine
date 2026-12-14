@@ -54,7 +54,9 @@ class ExtractMaterials(QPushButton):
 
     def __init__(self, doc, project, key):
         super().__init__()
-        self.doc, self.project, self.key = doc, Path(project), key
+        self.doc = doc
+        self.project = Path(project)
+        self.key = key
         call(self.setText, tr("model.extract"))
         call(self.setToolTip, tr("model.extract_tip"))
         self.clicked.connect(self._extract)

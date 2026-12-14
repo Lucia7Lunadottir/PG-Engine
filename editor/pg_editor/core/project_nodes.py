@@ -8,7 +8,8 @@
 его проводам, а сборка пишет в «Консоль», что метода нет. Провода не теряются, пока метод не вернут."""
 from . import schema
 
-PREFIX, PROBLEMS = "node:", "nodeproblems:"
+PREFIX = "node:"
+PROBLEMS = "nodeproblems:"
 PORT = {"float": "float", "int": "float", "bool": "bool", "Text": "string", "Vector3": "vector3", "Color": "color", "Object": "object"}
 FIELD = {"float": {"kind": "float", "default": 0}, "int": {"kind": "int", "default": 0}, "bool": {"kind": "bool", "default": False},
          "Text": {"kind": "str", "default": ""}, "Vector3": {"kind": "vec3", "default": [0, 0, 0]}, "Color": {"kind": "color", "default": "#ffffff"}}
@@ -22,7 +23,8 @@ def port(kind):
 
 def spec_of(about):
     """Описание метода → узел в том же виде, что в logic_nodes.json."""
-    params, returns = [tuple(p) for p in about["params"]], about["returns"]
+    params = [tuple(p) for p in about["params"]]
+    returns = about["returns"]
     args = ", ".join(f"(int)(${name})" if kind == "int" else f"${name}" for name, kind in params)
     call = f"{about['call']}({args})"
     ins = {name: port(kind) for name, kind in params}

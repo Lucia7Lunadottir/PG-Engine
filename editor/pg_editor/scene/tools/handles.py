@@ -22,15 +22,18 @@ _gesture = itertools.count(1)
 
 @dataclass
 class Handle:
+    """Одна ручка на экране: стрелка оси, квадрат плоскости, круг поворота — набор отрезков одного цвета."""
     name: str
     color: str
     lines: list             # отрезки на экране [(QPointF, QPointF)]
     tip: bool = True
 
     def distance(self, pos):
+        """Сколько точек экрана от мыши до ручки (до ближайшего её отрезка)."""
         return min((_to_segment(pos, a, b) for a, b in self.lines), default=1e9)
 
     def draw(self, p, active):
+        """Нарисовать ручку; взятая (active) — светлее и толще."""
         color = QColor(self.color)
         p.setPen(QPen(color.lighter(140) if active else color, 5 if active else 3))
         for a, b in self.lines:
@@ -41,6 +44,7 @@ class Handle:
 
 
 def _to_segment(p, a, b):
+    """Расстояние от точки p до отрезка ab на экране."""
     d = b - a
     length2 = QPointF.dotProduct(d, d)
     t = max(0.0, min(1.0, QPointF.dotProduct(p - a, d) / length2)) if length2 else 0.0
@@ -49,6 +53,8 @@ def _to_segment(p, a, b):
 
 
 class HandleTool(Tool):
+    """Общее у «Двигать», «Вращать», «Растягивать»: ручки вокруг выделенного; мимо ручек — обычный выбор (SelectTool).
+    Наследник говорит, какие ручки (handles) и что значит «потянули» (changed)."""
     GRAB = 10
 
     def __init__(self, context):
@@ -59,6 +65,7 @@ class HandleTool(Tool):
     # --- что рисуют и делают наследники ---
     @abstractmethod
     def handles(self):
+        """Ручки инструмента на экране. Пишет наследник."""
         ...
 
     @abstractmethod
@@ -71,6 +78,7 @@ class HandleTool(Tool):
     BONE_KIND = None                # что гизмо делает с костью: "Turn" — вращать, "Place" — двигать; None — с костями не работает
 
     def bone_kind(self):
+        """Что делает инструмент с выбранной костью (None — кости не трогает)."""
         return self.BONE_KIND
 
     def bone_change(self, start, now):
@@ -79,12 +87,14 @@ class HandleTool(Tool):
 
     # --- общее ---
     def pivot(self):
+        """Где стоят ручки: у выбранной кости, иначе у последнего выделенного объекта."""
         if (bone := self._bone()) is not None:
             return bone.at(bone.bone)
         ids = self.ids()
         return tf.origin(self.ctx.scene, ids[-1]) if ids else None
 
     def ids(self):
+        """Что двигать: выделенные без детей уже выделенных родителей, а вместо папки — её содержимое (scene_ops.movable)."""
         return scene_ops.movable(self.ctx.doc, [i for i in self.ctx.doc.selection["scene"] if i in self.ctx.scene])
 
     def directions(self):
@@ -94,9 +104,11 @@ class HandleTool(Tool):
         return self.ctx.space.axes(self.ctx.scene, self.ids()[-1])
 
     def _bone(self):
+        """Выбранная кость, если инструмент с костями работает."""
         return self.ctx.bone() if self.bone_kind() else None
 
     def length(self):
+        """Длина ручек в мире: тем больше, чем дальше камера, — на экране они одного размера."""
         return max(.3, (self.pivot() - self.ctx.camera.position()).length() * .14)
 
     def all_handles(self):
@@ -104,24 +116,32 @@ class HandleTool(Tool):
         return self.handles() if self.ctx.gizmos.shows("handles") and self.pivot() is not None else []
 
     def handle_at(self, pos):
+        """Ручка под мышью (ближе GRAB точек) или None."""
         best = min(self.all_handles(), key=lambda h: h.distance(pos), default=None)
         return best if best and best.distance(pos) < self.GRAB else None
 
     def press(self, pos, additive):
+        """Нажали: на ручку — начать тянуть, запомнив объекты как были; мимо — выбор."""
         handle = self.handle_at(pos)
         if handle is None:
             return self.selector.press(pos, additive)
         self.drag = handle
-        self.start, self.merge = pos, (self.name, next(_gesture))
+        self.start = pos
+        self.merge = (self.name, next(_gesture))
         if (bone := self._bone()) is not None:          # кость: ключ запишет окно «Анимация», объект стоит
-            self.before, self.center, self.reach, self.axes = {}, self.pivot(), self.length(), self.directions()
+            self.before = {}
+            self.center = self.pivot()
+            self.reach = self.length()
+            self.axes = self.directions()
             return bone.begin(self.bone_kind())
         self.before = {i: self.ctx.scene[i] for i in self.ids()}
-        self.center, self.reach = self.pivot(), self.length()
+        self.center = self.pivot()
+        self.reach = self.length()
         self.axes = self.directions()           # запоминаем: при вращении свои оси поедут вместе с объектом
         self.began()
 
     def move(self, pos):
+        """Тянут ручку: каждый объект (или кость) — по changed от начального положения; правка склеивается в одну отмену."""
         if self.drag is None:
             return self.selector.move(pos)
         if (bone := self._bone()) is not None:
@@ -132,15 +152,18 @@ class HandleTool(Tool):
         self.ctx.doc.edit("edit.move", "scene", {i: v for i, v in changes.items() if v}, self.merge)
 
     def release(self, pos):
+        """Отпустили — тянуть закончили."""
         if self.drag is None:
             self.selector.release(pos)
         self.drag = None
 
     def cancel(self):
+        """Инструмент сменили посреди перетаскивания — бросить."""
         self.drag = None
         self.selector.cancel()
 
     def paint(self, p):
+        """Рамка выбора и ручки поверх кадра."""
         self.selector.paint(p)
         for handle in self.all_handles():
             handle.draw(p, bool(self.drag) and self.drag.name == handle.name)
@@ -158,7 +181,9 @@ class HandleTool(Tool):
 
     def axis_handles(self, directions, gap=.25):
         """Ручки-отрезки; у самого центра пусто, чтобы щелчок там выбирал объект."""
-        projector, center, length = self.ctx.projector(), self.pivot(), self.length()
+        projector = self.ctx.projector()
+        center = self.pivot()
+        length = self.length()
         for name, direction in directions.items():
             ends = projector.point(center + direction * (length * gap)), projector.point(center + direction * length)
             if all(ends) and (ends[1] - ends[0]).manhattanLength() > 8:     # ось не смотрит прямо в камеру
@@ -166,7 +191,8 @@ class HandleTool(Tool):
 
 
 class MoveTool(HandleTool):
-    name, shortcut = "move", "W"
+    name = "move"
+    shortcut = "W"
     GAP = .25
     BONE_KIND = "Place"
     # Auto IK, как в Blender (её 10.12): тянешь кость — поворачиваются Chain её родителей, а не сдвигается она сама
@@ -174,6 +200,7 @@ class MoveTool(HandleTool):
     options = (Field("AutoIK", "bool", False), Field("Chain", "int", 2, min=1, max=12), Field("Hint", "entity", ""))
 
     def bone_kind(self):
+        """Кость двигают: с AutoIK — тянут конец цепочки (Reach), без — саму кость (Place)."""
         return "Reach" if self.values.get("AutoIK") else "Place"
 
     def bone_change(self, start, now):
@@ -187,6 +214,7 @@ class MoveTool(HandleTool):
         return {"shift": [shift.x(), shift.y(), shift.z()]}
 
     def handles(self):
+        """Стрелки осей, квадраты плоскостей и кружок в середине (свободно, по привязке)."""
         result = [*self.axis_handles(self.directions(), self.GAP), *self.squares()]
         if hub := self.ctx.projector().point(self.pivot()):
             result.append(Handle("free", "#e8dcf4", [(hub - QPointF(7, 0), hub + QPointF(7, 0)),
@@ -194,11 +222,13 @@ class MoveTool(HandleTool):
         return result
 
     def began(self):
+        """Начали тянуть: запомнить, где «верх» объекта и его углы (для привязки к поверхностям)."""
         anchor = list(self.before)[-1]
         self.up = tf.world_rotation(self.ctx.scene, anchor).rotatedVector(UP)
         self.corners = picking.corners(self.ctx.scene, anchor) if shapes.of(self.ctx.scene[anchor]) else [self.center]
 
     def changed(self, item, start, now):
+        """Объект после сдвига: по оси, по плоскости или свободно — тогда по выбранной привязке (PLACERS)."""
         if self.drag.name == "free":
             snap = self.ctx.snap
             return PLACERS[snap.target if snap.active else "grid"].place(self.ctx, self, item, now)
@@ -223,10 +253,12 @@ class MoveTool(HandleTool):
 
 
 class RotateTool(HandleTool):
-    name, shortcut = "rotate", "E"
+    name = "rotate"
+    shortcut = "E"
     BONE_KIND = "Turn"
 
     def bone_change(self, start, now):
+        """Поворот кости: ось ручки и угол, на который провели мышь вокруг центра."""
         if (angle := self._angle(start, now)) is None:
             return None
         axis = self.axes[self.drag.name]
@@ -243,16 +275,20 @@ class RotateTool(HandleTool):
         return self.ctx.space.angle(self.ctx.snap, (angle + 180) % 360 - 180)
 
     def handles(self):
+        """Три круга — повороты вокруг X, Y, Z."""
         x, y, z = self.directions().values()
-        projector, center = self.ctx.projector(), self.pivot()
+        projector = self.ctx.projector()
+        center = self.pivot()
         return [Handle(n, COLORS[n], projector.polyline(circle(center, self.length(), *plane)), tip=False)
                 for n, plane in (("x", (y, z)), ("y", (z, x)), ("z", (x, y)))]
 
     def changed(self, item, start, now):
+        """Объект после поворота вокруг оси взятой ручки (с шагом привязки угла)."""
         if (turn := self._angle(start, now)) is None:
             return None
         return tf.rotated(self.ctx.scene, item, QQuaternion.fromAxisAndAngle(self.axes[self.drag.name], turn))
 
 
 def _angle(center, p):
+    """Угол точки p вокруг center на экране (в радианах)."""
     return math.atan2(center.y() - p.y(), p.x() - center.x())

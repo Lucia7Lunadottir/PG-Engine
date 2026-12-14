@@ -4,7 +4,8 @@ from PyQt6.QtCore import QObject, pyqtSignal
 
 
 KINDS = ("Pony", "Humanoid", "Quadruped", "Bird", "Generic")
-BODY, FOUR = ("Spine", "Neck", "Head"), ("LeftArm", "RightArm", "LeftLeg", "RightLeg")
+BODY = ("Spine", "Neck", "Head")
+FOUR = ("LeftArm", "RightArm", "LeftLeg", "RightLeg")
 NEEDS = {"Pony": (*BODY, "Tail", *FOUR), "Quadruped": (*BODY, "Tail", *FOUR), "Humanoid": (*BODY, *FOUR),
          "Bird": (*BODY, "LeftWing", "RightWing", "LeftLeg", "RightLeg"), "Generic": ()}      # как RigMap.Needs в движке
 
@@ -13,7 +14,8 @@ class _Known(QObject):
     learned = pyqtSignal(str)       # модель, про скелет которой стало известно
 
 
-known, _rigs = _Known(), {}
+known = _Known()
+_rigs = {}
 ask = None                          # ask(модель) — попросить движок рассказать о скелете; ставит AssetActions
 
 

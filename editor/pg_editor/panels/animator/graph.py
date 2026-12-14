@@ -12,20 +12,29 @@ GAP = 60
 
 
 class AnimatorGraph(CanvasView):
+    """Граф слоя контроллера (как окно Animator в Unity). Сам правок не пишет: новый слой отдаёт сигналом edited,
+    окно «Аниматор» кладёт его в контроллер. group — какая группа открыта ("" — слой целиком)."""
     picked = pyqtSignal(str, list)          # "state", "group", "transition" или "" и их id
     edited = pyqtSignal(object)             # новый слой
     entered = pyqtSignal()                  # открыли другую группу
 
     def __init__(self):
         super().__init__()
-        self.layer, self.states, self.arrows, self.busy, self.wire, self.group = None, {}, {}, False, None, ""
+        self.layer = None
+        self.states = {}
+        self.arrows = {}
+        self.busy = False
+        self.wire = None
+        self.group = ""
         self.setSceneRect(-8000, -8000, 16000, 16000)
         self.setMouseTracking(True)
         self.scene().selectionChanged.connect(self._selected)
 
     # --- данные -> холст --------------------------------------------------------------
     def show_layer(self, layer):
-        self.busy, self.layer = True, layer
+        """Показать слой: состояния и группы открытой группы, стрелки между ними. Старые плашки переиспользуются."""
+        self.busy = True
+        self.layer = layer
         if not layer or self.group not in layer["groups"]:
             self.group = ""
         inside = {k: v for kind in ("states", "groups") for k, v in layer[kind].items() if groups.home(layer, k) == self.group} if layer else {}
@@ -42,6 +51,7 @@ class AnimatorGraph(CanvasView):
         self.place_arrows()
 
     def _item(self, key):
+        """Плашка состояния или группы по ключу: есть — та же, нет — новая на поле."""
         if key not in self.states:
             self.states[key] = StateItem(self, key)
             self.scene().addItem(self.states[key])
@@ -69,12 +79,14 @@ class AnimatorGraph(CanvasView):
             self.scene().removeItem(item)
         for arrow in self.arrows.values():
             self.scene().removeItem(arrow)
-        self.states, self.arrows = {}, {}
+        self.states = {}
+        self.arrows = {}
         self.show_layer(self.layer)
         self.fit()
         self.entered.emit()
 
     def _arrows(self, transitions):
+        """Стрелки слоя: несколько переходов между одной парой — одна стрелка (у неё список ids)."""
         found = {}
         for t in transitions:
             if (pair := groups.ends(self.layer, t, self.group)) and pair[0] in self.states and pair[1] in self.states:
@@ -88,6 +100,7 @@ class AnimatorGraph(CanvasView):
             self.arrows[pair].ids = ids
 
     def place_arrows(self):
+        """Плашку сдвинули — перерисовать стрелки."""
         if not self.busy:
             for arrow in self.arrows.values():
                 arrow.place()
@@ -112,7 +125,8 @@ class AnimatorGraph(CanvasView):
         def key(n):
             i = order[n] if 0 <= n < len(order) else None
             return groups.shown(self.layer, i, self.group) if i and self.layer and i in self.layer["states"] else None
-        now, then = key(state), key(next_state)
+        now = key(state)
+        then = key(next_state)
         for name, item in self.states.items():
             item.live = progress if name == now and then in (None, now) else 1 - progress if name == now else progress if name == then else None
             item.update()
@@ -122,6 +136,7 @@ class AnimatorGraph(CanvasView):
 
     # --- действия человека -------------------------------------------------------------------
     def _selected(self):
+        """Выделение на поле → сигнал picked: что показать в «Свойствах» (состояние, группа или переход)."""
         items = self.scene().selectedItems()
         if not items:
             return self.picked.emit("", [])
@@ -135,6 +150,7 @@ class AnimatorGraph(CanvasView):
         return [i.key for i in self.scene().selectedItems() if isinstance(i, StateItem) and i.key not in FIXED]
 
     def commit_positions(self):
+        """Плашки перетащили — записать их новые места в слой (одной правкой)."""
         layer = self.layer
         for key, item in self.states.items():
             data = layer["states"].get(key) or layer["groups"].get(key)
@@ -144,10 +160,12 @@ class AnimatorGraph(CanvasView):
             self.edited.emit(layer)
 
     def add_state(self, at, clip=""):
+        """Новое состояние в точке at; если бросили клип — с ним и его именем."""
         name = clip.rsplit("/", 1)[-1].rsplit("#", 1)[-1].rsplit(".", 1)[0] if clip else str(tr("animator.state"))
         self.edited.emit(ctl.add_state(self.layer, {**ctl.state(name, at.x(), at.y(), clip), "group": self.group})[0])
 
     def add_group(self, at):
+        """Новая группа состояний (State Machine внутри слоя) в точке at."""
         self.edited.emit(groups.add(self.layer, groups.group(str(tr("animator.group")), at.x(), at.y(), self.group))[0])
 
     def gather(self):
@@ -156,6 +174,7 @@ class AnimatorGraph(CanvasView):
             self.edited.emit(groups.gather(self.layer, keys, self.group, str(tr("animator.group")))[0])
 
     def remove_selected(self):
+        """Delete: убрать выделенные переходы, состояния и группы."""
         layer = self.layer
         for item in self.scene().selectedItems():
             if isinstance(item, ArrowItem):
@@ -168,6 +187,7 @@ class AnimatorGraph(CanvasView):
         self.edited.emit(layer)
 
     def keyPressEvent(self, e):
+        """Delete — убрать выделенное, F — показать всё."""
         if e.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and self.layer:
             self.remove_selected()
         elif e.key() == Qt.Key.Key_F:
@@ -176,18 +196,24 @@ class AnimatorGraph(CanvasView):
             super().keyPressEvent(e)
 
     def event(self, e):
+        """Delete и F здесь — графу, а не меню редактора."""
         if e.type() == e.Type.ShortcutOverride and e.key() in (Qt.Key.Key_Delete, Qt.Key.Key_F):
             e.accept()
             return True
         return super().event(e)
 
     def state_at(self, pos):
+        """Плашка состояния под точкой окна или None."""
         return next((i for i in self.items(pos) if isinstance(i, StateItem)), None)
 
     def contextMenuEvent(self, e):
+        """Правая кнопка: по пустому месту — новое состояние или группа; по плашке — переход, «по умолчанию», у группы —
+        открыть или распустить; у выделенного — собрать в группу и удалить."""
         if not self.layer:
             return
-        menu, item, at = QMenu(self), self.state_at(e.pos()), self.mapToScene(e.pos())
+        menu = QMenu(self)
+        item = self.state_at(e.pos())
+        at = self.mapToScene(e.pos())
         if item is None:
             menu.addAction(str(tr("animator.new_state")), lambda: self.add_state(at))
             menu.addAction(str(tr("animator.new_group")), lambda: self.add_group(at))
@@ -210,6 +236,7 @@ class AnimatorGraph(CanvasView):
         self.viewport().setCursor(Qt.CursorShape.CrossCursor)
 
     def mousePressEvent(self, e):
+        """Если тянем новый переход — щелчок по плашке его заканчивает (connect_to); иначе обычное выделение."""
         if self.wire is not None:
             start, self.wire = self.wire, None
             self.viewport().unsetCursor()
@@ -230,7 +257,9 @@ class AnimatorGraph(CanvasView):
             self.edited.emit(ctl.connect(self.layer, begin, end)[0])
 
     def _ask_outside(self, start, at):
-        menu, layer = QMenu(self), self.layer
+        """Переход в состояние снаружи открытой группы: меню со списком таких состояний."""
+        menu = QMenu(self)
+        layer = self.layer
         for key in [k for k in (*layer["states"], *layer["groups"]) if groups.shown(layer, k, self.group) == groups.UP and k not in groups.chain(layer, self.group)]:
             path = [layer["groups"][g]["name"] for g in groups.chain(layer, groups.home(layer, key))[1:]]
             name = (layer["states"].get(key) or layer["groups"][key])["name"]

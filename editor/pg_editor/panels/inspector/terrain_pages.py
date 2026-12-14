@@ -56,7 +56,11 @@ class PaintPage(QWidget):
 
     def __init__(self, context):
         super().__init__()
-        self.context, self.values, self.swatches, self.layer_editors, self.labels = context, {}, [], {}, {}
+        self.context = context
+        self.values = {}
+        self.swatches = []
+        self.layer_editors = {}
+        self.labels = {}
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(8)
@@ -90,7 +94,8 @@ class PaintPage(QWidget):
     def _layer_buttons(self):
         """Добавить слой и убрать выбранный, как Add Layer / Remove Layer."""
         row = QGridLayout()
-        self.add_layer, self.remove_layer = QPushButton(), QPushButton()
+        self.add_layer = QPushButton()
+        self.remove_layer = QPushButton()
         call(self.add_layer.setText, tr("terrain.layer_add"))
         call(self.remove_layer.setText, tr("terrain.layer_remove"))
         self.add_layer.clicked.connect(lambda: self.replaced.emit(terrain_layers.added(self.values)))
@@ -119,7 +124,8 @@ class PaintPage(QWidget):
         return form
 
     def _shapes(self):
-        row, group = QWidget(), QButtonGroup(self)
+        row = QWidget()
+        group = QButtonGroup(self)
         line = QGridLayout(row)
         line.setContentsMargins(0, 0, 0, 0)
         for n, shape in enumerate(terrain.SHAPES):

@@ -5,7 +5,10 @@ from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QVector3D
 
 KEYS = {"Key/W": (0, 0, 1), "Key/S": (0, 0, -1), "Key/A": (-1, 0, 0), "Key/D": (1, 0, 0), "Key/Q": (0, -1, 0), "Key/E": (0, 1, 0)}
-SPEED, FAST, GROWTH = 6.0, 4.0, .6         # метров в секунду; с Shift; разгон, если держать долго
+# метров в секунду; с Shift; разгон, если держать долго
+SPEED = 6.0
+FAST = 4.0
+GROWTH = .6
 
 
 class FlyMode(QObject):
@@ -14,7 +17,8 @@ class FlyMode(QObject):
     def __init__(self, camera, parent=None):
         super().__init__(parent)
         self.camera, self.held, self.timer, self.last, self.since = camera, set(), QTimer(self), 0.0, 0.0
-        self.fast, self.active = False, False
+        self.fast = False
+        self.active = False
         self.timer.setInterval(8)
         self.timer.timeout.connect(self._tick)
 

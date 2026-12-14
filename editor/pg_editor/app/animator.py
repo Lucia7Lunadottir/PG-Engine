@@ -19,7 +19,11 @@ UNITY = ".controller"
 class AnimatorActions(QObject):
     def __init__(self, window):
         super().__init__(window)
-        self.window, self.doc, self.workspace, self.panel, self.watched = window, window.doc, window.workspace, window.animator, None
+        self.window = window
+        self.doc = window.doc
+        self.workspace = window.workspace
+        self.panel = window.animator
+        self.watched = None
         self.workspace.project_opened.connect(self._opened)
         self.workspace.saving.connect(self._save)
         self.panel.new_wanted.connect(self.new)

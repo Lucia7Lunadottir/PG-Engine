@@ -11,7 +11,8 @@ from PyQt6.QtWidgets import QAbstractItemView
 class FileSelection(QObject):
     def __init__(self, panel):
         super().__init__(panel)
-        self.panel, self.shown = panel, []
+        self.panel = panel
+        self.shown = []
 
     def attach(self, view):
         view.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)

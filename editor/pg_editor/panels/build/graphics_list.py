@@ -16,10 +16,13 @@ class GraphicsList(QWidget):
     def __init__(self):
         super().__init__()
         self.target = settings.LINUX
-        column, row = QVBoxLayout(self), QHBoxLayout()
+        column = QVBoxLayout(self)
+        row = QHBoxLayout()
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(6)
-        self.auto, self.apis, self.hint = QCheckBox(), framed(QListWidget()), QLabel()
+        self.auto = QCheckBox()
+        self.apis = framed(QListWidget())
+        self.hint = QLabel()
         call(self.auto.setText, tr("build.graphics_auto"))
         self.auto.toggled.connect(lambda _on: self._tell())
         self.apis.setMaximumHeight(96)

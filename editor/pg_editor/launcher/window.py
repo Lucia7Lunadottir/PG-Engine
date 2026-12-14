@@ -18,10 +18,14 @@ class Launcher(QDialog):
     def __init__(self, projects=None, theme=None):
         super().__init__()
         self.projects = projects or ProjectList()
-        self.chosen, self.fresh = None, False          # папка проекта; fresh — шаблон нового проекта или False
+        # папка проекта; fresh — шаблон нового проекта или False
+        self.chosen = None
+        self.fresh = False
         call(self.setWindowTitle, tr("launcher.title"))
         self.resize(1040, 640)
-        self.list, self.maker, self.pages = ProjectsPage(self.projects), NewProjectPage(), QStackedWidget()
+        self.list = ProjectsPage(self.projects)
+        self.maker = NewProjectPage()
+        self.pages = QStackedWidget()
         for page in (self.list, self.maker):
             self.pages.addWidget(page)
         row = QHBoxLayout(self)
@@ -72,7 +76,9 @@ class Launcher(QDialog):
     @staticmethod
     def _logo(theme):
         """Значок редактора в цвете темы (как заставка и значок окна) и название."""
-        row, picture, name = QHBoxLayout(), QLabel(), QLabel("PG Engine")
+        row = QHBoxLayout()
+        picture = QLabel()
+        name = QLabel("PG Engine")
         row.setSpacing(10)
         if theme is not None:
             from ..app.splash import app_icon
@@ -98,7 +104,8 @@ class Launcher(QDialog):
             return
         if fresh:
             Path(folder).mkdir(parents=True, exist_ok=True)
-        self.chosen, self.fresh = str(folder), fresh
+        self.chosen = str(folder)
+        self.fresh = fresh
         self.projects.touch(folder)
         self.accept()
 

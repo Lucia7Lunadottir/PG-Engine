@@ -26,23 +26,29 @@ def corners(scene, item_id):
 
 def _box(start, direction, size):
     """(доля луча, нормаль) для коробки в её собственных координатах."""
-    near, far, normal = -math.inf, math.inf, None
+    near = -math.inf
+    far = math.inf
+    normal = None
     for i in range(3):
-        half, o, d = size[i] / 2, start[i], direction[i]
+        half = size[i] / 2
+        o = start[i]
+        d = direction[i]
         if abs(d) < 1e-9:
             if abs(o) > half:
                 return None
             continue
         a, b = sorted(((-half - o) / d, (half - o) / d))
         if a > near:
-            near, normal = a, QVector3D(*(-math.copysign(1, d) if k == i else 0 for k in range(3)))
+            near = a
+            normal = QVector3D(*(-math.copysign(1, d) if k == i else 0 for k in range(3)))
         far = min(far, b)
     return (near, normal) if normal is not None and 0 < near <= far else None
 
 
 def _sphere(start, direction, size):
     radius = size[0] / 2
-    a, b = QVector3D.dotProduct(direction, direction), QVector3D.dotProduct(start, direction)
+    a = QVector3D.dotProduct(direction, direction)
+    b = QVector3D.dotProduct(start, direction)
     inside = b * b - a * (QVector3D.dotProduct(start, start) - radius * radius)
     if a < 1e-12 or inside < 0:
         return None

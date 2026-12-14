@@ -16,7 +16,11 @@ class TweenEnd:
 
     def __init__(self, doc, model, track, item, changed):
         """model() — открытый Timeline (TimelineModel), track и item — номер дорожки и клипа, changed() — сохранить и показать."""
-        self.doc, self.model, self.track, self.item, self.changed = doc, model, track, item, changed
+        self.doc = doc
+        self.model = model
+        self.track = track
+        self.item = item
+        self.changed = changed
         self.start = None
 
     # --- что это за клип ---

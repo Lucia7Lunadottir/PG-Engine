@@ -12,6 +12,7 @@ BUILT_IN = {"10202": "Cube", "10207": "Sphere", "10208": "Capsule", "10206": "Cy
 
 
 def color(value, names="rgba"):
+    """Цвет Unity {r, g, b, a} → «#rrggbb» (прозрачность отбрасывается, каналы — в пределах 0…1)."""
     r, g, b, _a = vector(value, names, 1.0)
     return QColor.fromRgbF(*(min(max(c, 0.0), 1.0) for c in (r, g, b))).name()
 
@@ -27,6 +28,7 @@ class Part(ABC):
 
 
 class CameraPart(Part):
+    """Camera (вид 20): угол обзора, ближняя и дальняя граница."""
     kinds = ("20",)
 
     def put(self, ctx, parts, data):
@@ -34,6 +36,7 @@ class CameraPart(Part):
 
 
 class LightPart(Part):
+    """Light (вид 108): вид света, цвет, сила, дальность, угол прожектора, тени."""
     kinds = ("108",)
     TYPES = {"0": "Spot", "1": "Directional", "2": "Point"}
 
@@ -48,6 +51,7 @@ class LightPart(Part):
 
 
 class AudioPart(Part):
+    """AudioSource (вид 82): звук (файл переносится в проект), громкость, петля, 3D и кривая затухания."""
     kinds = ("82",)
 
     def put(self, ctx, parts, data):
@@ -108,6 +112,7 @@ class MeshPart(Part):
 
 
 class ParticlesPart(Part):
+    """ParticleSystem (вид 198) вместе с его ParticleSystemRenderer (199) — particles.py; чего нет у нас — в «потерянное»."""
     kinds = ("198",)
 
     def put(self, ctx, parts, data):
@@ -133,6 +138,7 @@ class FogPart(Part):
 
 
 class VirtualCameraPart(Part):
+    """CinemachineCamera (скрипт) → VirtualCamera: приоритет и объектив."""
     scripts = ("CinemachineCamera",)
 
     def put(self, ctx, parts, data):
@@ -157,9 +163,12 @@ class ColliderPart(Part):
         if number(data.get("m_Enabled"), 1) < .5 or "Collider" in parts:
             return
         cx, cy, cz = vector(data.get("m_Center"))
-        radius, height, axis = number(data.get("m_Radius"), .5), number(data.get("m_Height"), 1), int(number(data.get("m_Direction"), 1))
+        radius = number(data.get("m_Radius"), .5)
+        height = number(data.get("m_Height"), 1)
+        axis = int(number(data.get("m_Direction"), 1))
         if "m_Size" in data:
-            shape, size = "Box", list(vector(data.get("m_Size"), default=1.0))
+            shape = "Box"
+            size = list(vector(data.get("m_Size"), default=1.0))
         elif "m_Height" in data:
             size = [2 * radius, 2 * radius, 2 * radius]
             size[axis] = max(height, 2 * radius)

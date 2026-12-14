@@ -11,7 +11,9 @@ EARTH = 9.81
 MOST = 20_000
 SHAPES = {0: "Sphere", 1: "Sphere", 2: "Hemisphere", 3: "Hemisphere", 4: "Cone", 5: "Box", 7: "Cone", 8: "Cone", 9: "Cone", 10: "Circle", 11: "Circle", 12: "Edge", 15: "Box", 16: "Box", 17: "Circle", 18: "Box"}
 RENDERS = {1: "Stretched", 2: "Horizontal", 4: "Mesh"}
-CURVE, TWO_CURVES, TWO_NUMBERS = 1, 2, 3
+CURVE = 1
+TWO_CURVES = 2
+TWO_NUMBERS = 3
 
 
 class Value:
@@ -19,7 +21,8 @@ class Value:
 
     def __init__(self, raw):
         self.raw = raw if isinstance(raw, dict) else {}
-        self.kind, self.scalar = int(number(self.raw.get("minMaxState"))), number(self.raw.get("scalar"))
+        self.kind = int(number(self.raw.get("minMaxState")))
+        self.scalar = number(self.raw.get("scalar"))
 
     def keys(self):
         curve = self.raw.get("maxCurve")
@@ -30,7 +33,8 @@ class Value:
     def range(self):
         """(меньшее по модулю, большее по модулю)."""
         if self.kind == TWO_NUMBERS:
-            low, high = number(self.raw.get("minScalar")), self.scalar
+            low = number(self.raw.get("minScalar"))
+            high = self.scalar
         elif self.kind in (CURVE, TWO_CURVES) and (keys := self.keys()):
             high = low = self.scalar * max((v for _t, v in keys), key=abs)
         else:
@@ -99,7 +103,8 @@ def seen(c):
 def colors(start, over, tint=(1.0, 1.0, 1.0, 1.0)):
     """(наш градиент, яркость). start — цвет при рождении, over — градиент по жизни или None, tint — цвет материала, в количестве света."""
     rgb, alpha = over or ([(0.0, [1.0, 1.0, 1.0])], [(0.0, 1.0)])
-    born, solid = start[0][0][1], start[1][0][1]
+    born = start[0][0][1]
+    solid = start[1][0][1]
     result = []
     for time in sorted({0.0, 1.0, *(t for t, _v in rgb), *(t for t, _v in alpha)}):
         color = _mixed(rgb, time, lambda a, b, k: [x + (y - x) * k for x, y in zip(a, b)])
@@ -114,7 +119,8 @@ def _emission(raw, result, lost):
     if not _on(module):
         result["Rate"] = 0.0
         return
-    rate, bursts = Value(module.get("rateOverTime")), [b for b in module.get("m_Bursts") or () if isinstance(b, dict)]
+    rate = Value(module.get("rateOverTime"))
+    bursts = [b for b in module.get("m_Bursts") or () if isinstance(b, dict)]
     result["RateOverDistance"] = max(0.0, Value(module.get("rateOverDistance")).top)
     count = sum(Value(b.get("countCurve")).top * max(1.0, number(b.get("cycleCount"), 1)) for b in bursts)
     if rate.top > 0 or not bursts:
@@ -143,7 +149,8 @@ def _shape(raw, result, lost):
     if not _on(module):
         result.update(Shape="Cone", Radius=0.0, Angle=0.0)
         return [0.0] * 3, [0.0] * 3
-    kind, scale = int(number(module.get("type"))), [abs(n) for n in vector(module.get("m_Scale"), default=1.0)]
+    kind = int(number(module.get("type")))
+    scale = [abs(n) for n in vector(module.get("m_Scale"), default=1.0)]
     if kind not in SHAPES:
         lost.add("mesh shape")
     radius = module.get("radius")

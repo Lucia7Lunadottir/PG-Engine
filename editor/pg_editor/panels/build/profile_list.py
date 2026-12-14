@@ -15,7 +15,9 @@ class ProfileList(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.list, self.add, self.remove = framed(QListWidget()), QPushButton(), QPushButton()
+        self.list = framed(QListWidget())
+        self.add = QPushButton()
+        self.remove = QPushButton()
         self.list.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
         self.list.currentRowChanged.connect(lambda row: row >= 0 and self.chosen.emit(row))
         self.list.itemChanged.connect(lambda item: self.renamed.emit(self.list.row(item), item.text().strip()))
@@ -23,7 +25,8 @@ class ProfileList(QWidget):
             call(button.setText, tr(key))
         self.add.clicked.connect(lambda: self.added.emit())
         self.remove.clicked.connect(lambda: self.removed.emit())
-        column, row = QVBoxLayout(self), QHBoxLayout()
+        column = QVBoxLayout(self)
+        row = QHBoxLayout()
         column.setContentsMargins(0, 0, 0, 0)
         column.addWidget(self.list, 1)
         row.addWidget(self.add)

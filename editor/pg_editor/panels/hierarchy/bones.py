@@ -10,10 +10,16 @@ BONE = Qt.ItemDataRole.UserRole + 2         # имя кости у строки 
 
 class BoneBranch:
     def __init__(self):
-        self.entity, self.bones, self.chosen, self.items, self.open = None, [], None, {}, False
+        self.entity = None
+        self.bones = []
+        self.chosen = None
+        self.items = {}
+        self.open = False
 
     def show(self, entity, bones, chosen):
-        self.entity, self.bones, self.chosen = entity, bones, chosen
+        self.entity = entity
+        self.bones = bones
+        self.chosen = chosen
 
     def attach(self, items):
         """После перестройки дерева: ветка — последним ребёнком строки модели. items — {id объекта: строка}."""

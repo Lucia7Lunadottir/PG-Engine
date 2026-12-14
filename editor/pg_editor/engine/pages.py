@@ -11,7 +11,11 @@ class PageLink(QObject):
 
     def __init__(self, host=HOST, program="dotnet"):
         super().__init__()
-        self.host, self.program, self.process, self.busy, self.wanted = host, program, None, False, None
+        self.host = host
+        self.program = program
+        self.process = None
+        self.busy = False
+        self.wanted = None
 
     def ask(self, **page):
         """Пока считается прошлая, помним только последнюю просьбу."""
@@ -25,7 +29,8 @@ class PageLink(QObject):
             self.process.readyReadStandardOutput.connect(self._read)
             self.process.finished.connect(self._gone)
             self.process.start(self.program, [str(self.host), "--pages"])
-        self.busy, self.wanted = True, None
+        self.busy = True
+        self.wanted = None
         self.process.write(json.dumps(page).encode() + b"\n")
 
     def _read(self):
@@ -42,7 +47,8 @@ class PageLink(QObject):
 
     def _gone(self, *_):
         """Упал — в следующий раз запустим снова."""
-        self.process, self.busy = None, False
+        self.process = None
+        self.busy = False
 
     def stop(self):
         if self.process:

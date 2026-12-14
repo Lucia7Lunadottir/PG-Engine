@@ -15,7 +15,9 @@ def _store():
 
 class Project:
     def __init__(self, path, opened, starred=False):
-        self.path, self.opened, self.starred = Path(path), float(opened), bool(starred)
+        self.path = Path(path)
+        self.opened = float(opened)
+        self.starred = bool(starred)
 
     @property
     def name(self):

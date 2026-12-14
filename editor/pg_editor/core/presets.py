@@ -7,10 +7,12 @@ HEROES = {"ThirdPersonMovement", "FirstPersonMovement"}
 
 
 def _primitive(mesh):
+    """Готовая фигура меню «Создать»: сетка и подходящий коллайдер (шар — Sphere, остальное — Box)."""
     return mesh, {"MeshRenderer": {"Mesh": mesh}, "Collider": {"Shape": {"Sphere": "Sphere", "Capsule": "Capsule", "Cylinder": "Cylinder"}.get(mesh, "Box")}}
 
 
 def _hero(movement):
+    """Герой с выбранным способом движения и всем, что ему нужно."""
     return "Hero", {"MeshRenderer": {"Mesh": "Pony"}, movement: {}, **{name: {} for name in schema.COMPONENT_NEEDS[movement]}}
 
 
@@ -74,11 +76,13 @@ PRESETS = {name: preset for group in GROUPS.values() for name, preset in group.i
 
 
 def _record(doc, name, parent, components, folder=False):
+    """Пустая запись объекта сцены: имя, родитель, включён, в конце списка."""
     return {"name": name, "parent": parent, "active": True, "folder": folder,
             "order": doc.next_order("scene"), "components": components}
 
 
 def make(doc, preset, parent=None):
+    """Запись объекта по готовому образцу (PRESETS) — ещё не в сцене. Поля компонентов — по умолчанию плюс образец."""
     name, parts = PRESETS[preset]
     return _record(doc, name, parent, {
         c: {**schema.defaults(schema.COMPONENTS[c]), **values} for c, values in {"Transform": {}, **parts}.items()})
@@ -90,6 +94,7 @@ def make_folder(doc, name, parent=None):
 
 
 def add(doc, record):
+    """Положить запись в сцену (одна отмена) и выделить. Возвращает id."""
     item_id = new_id()
     doc.edit("edit.create", "scene", {item_id: record})
     doc.select("scene", [item_id])
@@ -106,11 +111,13 @@ CHILDREN = {"vcam_rail": [("empty", f"Point {n + 1}", [n * 4 - 6, 3, 8 - abs(n *
 
 
 def create(doc, preset, parent=None):
+    """Пункт меню «Создать»: объект, элемент интерфейса или образец с детьми (CHILDREN) — одной отменой."""
     if preset in ui_presets.ELEMENTS:
         return ui_presets.create(doc, preset, parent)
     if preset not in CHILDREN:
         return add(doc, make(doc, preset, parent))
-    root, records = new_id(), {}
+    root = new_id()
+    records = {}
     records[root] = make(doc, preset, parent)
     for n, (child, name, place) in enumerate(CHILDREN[preset], 1):
         item = make(doc, child, root)

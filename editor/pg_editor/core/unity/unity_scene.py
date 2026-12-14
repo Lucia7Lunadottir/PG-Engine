@@ -25,7 +25,12 @@ class Context:
     """Что видит перевод одного компонента: файлы, потерянное и соседей по объекту."""
 
     def __init__(self, converter):
-        self.converter, self.lost, self.neighbors, self.nodes, self.fonts, self.borders = converter, Counter(), {}, [], {}, {}
+        self.converter = converter
+        self.lost = Counter()
+        self.neighbors = {}
+        self.nodes = []
+        self.fonts = {}
+        self.borders = {}
         self.materials = Materials(converter.files, converter.bringer, converter.project)
         self.look = Look(converter.files, converter.project, set())
         self.lost_names = self.look.lost
@@ -73,11 +78,14 @@ class Context:
 
 class Converter:
     def __init__(self, scene_path, files, project, convert=None):
-        self.path, self.files, self.project = scene_path, files, Path(project)
+        self.path = scene_path
+        self.files = files
+        self.project = Path(project)
         self.bringer = Bringer(files, project, convert)
         self.ctx = Context(self)
         self.nodes = Loader(files.find).load(scene_path, "scene")
-        self.scripts, self.ids = {}, {}
+        self.scripts = {}
+        self.ids = {}
 
     def run(self):
         """({id: запись нашей сцены}, Counter потерянного)."""
@@ -87,7 +95,9 @@ class Converter:
         for i, node in self.nodes.items():
             if "m_GameObject" in node.data and node.kind not in (PLACE, RECT):
                 parts.setdefault(ref(node.data["m_GameObject"]), []).append(node)
-        items, ids, order = {}, self.ids, self._ordered(places)
+        items = {}
+        ids = self.ids
+        order = self._ordered(places)
         for place in order:                     # номера раздаются заранее: ссылки бывают и на тех, кто ниже
             own = ref(places[place].data.get("m_GameObject"))
             if own in objects:
@@ -110,7 +120,8 @@ class Converter:
         """Пороги LODGroup — моделям этого объекта и его детей (у префаба WWT модель часто у ребёнка)."""
         for components, edges in self.ctx.lod_groups:
             root = next((i for i, item in items.items() if item["components"] is components), None)
-            family, grew = {root}, True
+            family = {root}
+            grew = True
             while grew:
                 more = {i for i, item in items.items() if item["parent"] in family} - family
                 family, grew = family | more, bool(more)
@@ -126,7 +137,8 @@ class Converter:
         for father, kids in children.items():
             listed = [ref(c) for c in (places[father].data.get("m_Children") or [])] if father in places else []
             kids.sort(key=lambda k: listed.index(k) if k in listed else len(listed))
-        result, stack = [], list(reversed([i for i in children.get(0, [])]))
+        result = []
+        stack = list(reversed([i for i in children.get(0, [])]))
         while stack:
             i = stack.pop()
             result.append(i)
@@ -141,7 +153,8 @@ class Converter:
         components = {"Transform": {"Position": [x, y, -z], "Rotation": tf.euler(rotation), "Scale": vector(data.get("m_LocalScale"), default=1.0)}}
         if place.kind == RECT:
             components["RectTransform"] = rect(data)
-        self.ctx.neighbors, self.ctx.nodes = {n.kind: n.data for n in nodes}, nodes
+        self.ctx.neighbors = {n.kind: n.data for n in nodes}
+        self.ctx.nodes = nodes
         for node in nodes:
             self._component(node, components)
         for name, values in components.items():

@@ -35,12 +35,16 @@ def color(values, opacity=1.0):
 class PagePicture(QGraphicsItem):
     def __init__(self):
         super().__init__()
-        self.draws, self.area, self.pictures = [], QRectF(0, 0, 1280, 800), {}
-        self.tints, self.tinted = {}, None
+        self.draws = []
+        self.area = QRectF(0, 0, 1280, 800)
+        self.pictures = {}
+        self.tints = {}
+        self.tinted = None
 
     def show_page(self, draws, w, h):
         self.prepareGeometryChange()
-        self.draws, self.area = draws, QRectF(0, 0, w, h)
+        self.draws = draws
+        self.area = QRectF(0, 0, w, h)
         self.update()
 
     def boundingRect(self):
@@ -69,7 +73,8 @@ class PagePicture(QGraphicsItem):
         return path
 
     def _box(self, p, d):
-        box, half = QRectF(*d["box"]), d["border"] / 2
+        box = QRectF(*d["box"])
+        half = d["border"] / 2
         shape = self._shape(box, d["radius"])
         if d["image"]:
             p.setClipPath(shape, Qt.ClipOperation.IntersectClip)
@@ -77,7 +82,8 @@ class PagePicture(QGraphicsItem):
             self.pictures[d["image"]] = picture
             p.setOpacity(d["color"][3])
             u0, v0, u1, v1 = d["part"]
-            w, h = picture.width(), picture.height()
+            w = picture.width()
+            h = picture.height()
             self._tinted(p, picture, d["color"])
             if d["slice"]:
                 self._sliced(p, box, self.tinted, d["slice"])
@@ -107,10 +113,15 @@ class PagePicture(QGraphicsItem):
     @staticmethod
     def _sliced(p, box, picture, border):
         """Углы не растягиваются: девять кусков."""
-        w, h = picture.width(), picture.height()
-        b, bx, by = min(border, w / 2, h / 2), min(border, box.width() / 2), min(border, box.height() / 2)
-        xs, ys = (box.left(), box.left() + bx, box.right() - bx, box.right()), (box.top(), box.top() + by, box.bottom() - by, box.bottom())
-        us, vs = (0, b, w - b, w), (0, b, h - b, h)
+        w = picture.width()
+        h = picture.height()
+        b = min(border, w / 2, h / 2)
+        bx = min(border, box.width() / 2)
+        by = min(border, box.height() / 2)
+        xs = (box.left(), box.left() + bx, box.right() - bx, box.right())
+        ys = (box.top(), box.top() + by, box.bottom() - by, box.bottom())
+        us = (0, b, w - b, w)
+        vs = (0, b, h - b, h)
         for j in range(3):
             for i in range(3):
                 p.drawPixmap(QRectF(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j]), picture, QRectF(us[i], vs[j], us[i + 1] - us[i], vs[j + 1] - vs[j]))
@@ -120,7 +131,8 @@ class PagePicture(QGraphicsItem):
         g = d["gradient"]
         if g["radial"]:
             cx, cy = g["center"]
-            rx, ry = max(cx, 1 - cx) * math.sqrt(2) * box.width(), max(cy, 1 - cy) * math.sqrt(2) * box.height()
+            rx = max(cx, 1 - cx) * math.sqrt(2) * box.width()
+            ry = max(cy, 1 - cy) * math.sqrt(2) * box.height()
             fill = QRadialGradient(QPointF(0, 0), 1)
         else:
             a = math.radians(g["angle"])
@@ -136,7 +148,8 @@ class PagePicture(QGraphicsItem):
         return brush
 
     def _shadow(self, p, d):
-        box, soft = QRectF(*d["box"]), d["soft"]
+        box = QRectF(*d["box"])
+        soft = d["soft"]
         for n in range(SHADOW_STEPS):
             grow = soft * (1 - 2 * (n + .5) / SHADOW_STEPS)
             p.fillPath(self._shape(box.adjusted(-grow, -grow, grow, grow), d["radius"] + max(0, grow)), color(d["color"], 1 / SHADOW_STEPS))

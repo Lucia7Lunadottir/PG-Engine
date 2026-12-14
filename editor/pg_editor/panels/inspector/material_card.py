@@ -19,13 +19,18 @@ class MaterialCard(QFrame):
     def __init__(self, key, groups, inspector, closed):
         """key — файл материала; groups — группы его полей."""
         super().__init__()
-        self.key, self.inspector, self.fields = key, inspector, []
+        self.key = key
+        self.inspector = inspector
+        self.fields = []
         self.setObjectName("card")
-        self.arrow, self.ball, self.body = QToolButton(), QLabel(), QWidget()
+        self.arrow = QToolButton()
+        self.ball = QLabel()
+        self.body = QWidget()
         self.arrow.clicked.connect(self._toggle)
         self.pictures = Thumbnails(self)
         self.pictures.ready.connect(lambda _path: self._show_ball())
-        column, inside = QVBoxLayout(self), QVBoxLayout(self.body)
+        column = QVBoxLayout(self)
+        inside = QVBoxLayout(self.body)
         for layout in (column, inside):
             layout.setContentsMargins(0, 0, 0, 0)
             layout.setSpacing(0)
@@ -44,7 +49,9 @@ class MaterialCard(QFrame):
         self._show_ball()
 
     def _head(self):
-        head, row, title = QWidget(), QHBoxLayout(), QLabel(str(tr("materials.one", Path(self.key).stem)))
+        head = QWidget()
+        row = QHBoxLayout()
+        title = QLabel(str(tr("materials.one", Path(self.key).stem)))
         head.setObjectName("cardHead")
         head.setLayout(row)
         head.setToolTip(self.key)

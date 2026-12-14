@@ -5,7 +5,11 @@
   2D              {"kind": "keys", "up", "down", "left", "right"}
   с модификатором {"kind": "control", "path", "with"[, "with2"], "composite": "mod1" | "mod2"}
 """
-PLAIN, AXIS, VECTOR, MOD1, MOD2 = "plain", "axis", "vector", "mod1", "mod2"
+PLAIN = "plain"
+AXIS = "axis"
+VECTOR = "vector"
+MOD1 = "mod1"
+MOD2 = "mod2"
 COMPOSITES = (VECTOR, AXIS, MOD1, MOD2)
 SIDES = ("up", "down", "left", "right")
 
@@ -139,7 +143,8 @@ def upgraded_action(action):
     """Старый жест (interaction, time, count) — в список interactions; назначения — с новым списком обработки."""
     action = {**action, "bindings": [upgraded_binding(b) for b in action.get("bindings", [])]}
     name = action.pop("interaction", None)
-    time, count = action.pop("time", None), action.pop("count", None)
+    time = action.pop("time", None)
+    count = action.pop("count", None)
     if name and name in INTERACTIONS:
         item = {"name": name, **INTERACTIONS[name]}
         if time is not None:

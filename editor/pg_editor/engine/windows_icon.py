@@ -38,7 +38,8 @@ def ico(picture):
     image = QImage(str(picture))
     if image.isNull():
         return None
-    square, buffer = image.scaled(SIDE, SIDE, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation), QBuffer()
+    square = image.scaled(SIDE, SIDE, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    buffer = QBuffer()
     buffer.open(QIODevice.OpenModeFlag.WriteOnly)
     square.convertToFormat(QImage.Format.Format_ARGB32).save(buffer, "PNG")
     data = bytes(buffer.data())

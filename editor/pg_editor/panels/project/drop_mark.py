@@ -12,20 +12,23 @@ from ...kit import qt
 class DropMark(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.view, self.index = None, QPersistentModelIndex()
+        self.view = None
+        self.index = QPersistentModelIndex()
 
     def show(self, view, index):
         """Мышь над этой строкой вида; не папка — ничего не обводим."""
         target = QPersistentModelIndex(index) if index.isValid() and view.model().isDir(index) else QPersistentModelIndex()
         if (view, target) != (self.view, self.index):
             self.clear()
-            self.view, self.index = view, target
+            self.view = view
+            self.index = target
             view.viewport().update()
 
     def clear(self):
         if self.view is not None:
             self.view.viewport().update()
-        self.view, self.index = None, QPersistentModelIndex()
+        self.view = None
+        self.index = QPersistentModelIndex()
 
     def marks(self, view, index):
         return view is self.view and self.index.isValid() and QPersistentModelIndex(index) == self.index
@@ -36,7 +39,8 @@ class MarkingDelegate(QStyledItemDelegate):
 
     def __init__(self, view, mark):
         super().__init__(view)
-        self.view, self.mark = view, mark
+        self.view = view
+        self.mark = mark
 
     def paint(self, painter, option, index):
         super().paint(painter, option, index)

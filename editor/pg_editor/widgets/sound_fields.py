@@ -33,7 +33,9 @@ class GroupEditor(QWidget):
 
     def __init__(self, field):
         super().__init__()
-        self.field, self.context, self.box = field, None, _Box()
+        self.field = field
+        self.context = None
+        self.box = _Box()
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(self.box)

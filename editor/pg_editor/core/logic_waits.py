@@ -49,7 +49,8 @@ class WaitingLoops:
 
     def stepwise(self, node, pad):
         """Начало цикла по шагам: поля, первый круг. Сами круги — метод (loop_body)."""
-        tag, kind = loop_name(node)[7:], self.kind(node)
+        tag = loop_name(node)[7:]
+        kind = self.kind(node)
         if kind == "While":
             start = []
         elif kind == "ForEach":
@@ -86,7 +87,8 @@ class WaitingLoops:
     def loop_body(self, node, tail):
         """Строки метода одного круга: кончились (или Break) — Completed и хвост того, где цикл стоит; иначе — тело, в конце —
         снова круг. Много кругов подряд без ожидания — следующий через кадр."""
-        tag, kind = loop_name(node)[7:], self.kind(node)
+        tag = loop_name(node)[7:]
+        kind = self.kind(node)
         over = {"ForEach": f"pgAt_{tag} >= pgItems_{tag}.Length", "ForLoop": f"pgAt_{tag} > pgEnd_{tag}"}.get(kind) or f"!({self.input(node, 'If')})"
         self.tails.append(tail)
         finish = self.chain(node, "Completed", 3)

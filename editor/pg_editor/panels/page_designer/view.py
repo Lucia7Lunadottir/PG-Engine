@@ -8,7 +8,8 @@ from ..shared.canvas import CanvasView
 from .picture import PagePicture
 
 HANDLES = [(x, y) for x in (0, .5, 1) for y in (0, .5, 1) if (x, y) != (.5, .5)]
-GRIP, START = 10, 4
+GRIP = 10
+START = 4
 LEAST = 4
 
 
@@ -19,7 +20,13 @@ def pixels(value):
 class PageView(CanvasView):
     def __init__(self, model):
         super().__init__()
-        self.model, self.screen_size, self.pulled, self.press, self.moved, self.ghost, self.drop = model, (1280, 800), None, None, False, None, None
+        self.model = model
+        self.screen_size = (1280, 800)
+        self.pulled = None
+        self.press = None
+        self.moved = False
+        self.ghost = None
+        self.drop = None
         self.setDragMode(QGraphicsView.DragMode.NoDrag)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.picture = PagePicture()
@@ -90,7 +97,8 @@ class PageView(CanvasView):
         if e.button() != Qt.MouseButton.LeftButton:
             return super().mousePressEvent(e)
         self.setFocus()
-        at, box = self.mapToScene(e.position().toPoint()), self.box()
+        at = self.mapToScene(e.position().toPoint())
+        box = self.box()
         self.pulled = next((h for h in HANDLES if box and self._handle(box, *h).contains(at)), None)
         if not self.pulled:
             found = self.model.at(at.x(), at.y())
@@ -98,7 +106,8 @@ class PageView(CanvasView):
             inside = box is not None and box.contains(at) and e.modifiers() & Qt.KeyboardModifier.AltModifier
             if not inside and found != self.model.selected:
                 self.model.select(found)
-        self.press, self.moved = (at, self.box()), False
+        self.press = (at, self.box())
+        self.moved = False
 
     def mouseMoveEvent(self, e):
         if self.press is None or self.press[1] is None:
@@ -131,7 +140,9 @@ class PageView(CanvasView):
     def mouseReleaseEvent(self, e):
         if e.button() != Qt.MouseButton.LeftButton:
             return super().mouseReleaseEvent(e)
-        box, drop, pulled = self.ghost, self.drop, self.pulled
+        box = self.ghost
+        drop = self.drop
+        pulled = self.pulled
         self.press = self.ghost = self.drop = self.pulled = None
         if self.moved and box is not None and self.model.element:
             self.moved = False
@@ -147,8 +158,10 @@ class PageView(CanvasView):
         """Новое место свободного элемента: держится за те же края, что и раньше."""
         element = self.model.element
         x, y, w, h = self.model.parent_box(element)
-        said, values = element["css"], {}
-        far_x, far_y = "right" in said and "left" not in said, "bottom" in said and "top" not in said
+        said = element["css"]
+        values = {}
+        far_x = "right" in said and "left" not in said
+        far_y = "bottom" in said and "top" not in said
         values["right" if far_x else "left"] = pixels(x + w - box.right() if far_x else box.left() - x)
         values["bottom" if far_y else "top"] = pixels(y + h - box.bottom() if far_y else box.top() - y)
         return values

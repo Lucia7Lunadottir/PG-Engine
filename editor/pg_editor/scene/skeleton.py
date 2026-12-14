@@ -21,7 +21,10 @@ class Skeleton(QObject):
 
     def __init__(self):
         super().__init__()
-        self.entity, self.bones, self.bone, self.gesture = None, [], None, ""
+        self.entity = None
+        self.bones = []
+        self.bone = None
+        self.gesture = ""
         self.wanted = lambda: True          # показывать ли сейчас (app/bone_actions.py: пока открыто окно «Анимация»)
 
     def shown_for(self, selection):
@@ -41,7 +44,9 @@ class Skeleton(QObject):
     def follow(self, entity):
         """Выделили другой объект: его кости придут от движка, выбранной кости пока нет."""
         if entity != self.entity:
-            self.entity, self.bones, self.bone = entity, [], None
+            self.entity = entity
+            self.bones = []
+            self.bone = None
             self.changed.emit()
 
     def choose(self, name):
@@ -88,11 +93,13 @@ class Skeleton(QObject):
 
     def pick(self, projector, pos):
         """Кость под мышью или None."""
-        best, distance = None, PICK
+        best = None
+        distance = PICK
         for bone in self.joints():
             at = projector.point(QVector3D(*bone["at"]))
             if at is not None and (d := (at - pos).manhattanLength()) < distance:
-                best, distance = bone["name"], d
+                best = bone["name"]
+                distance = d
         return best
 
     def paint(self, p, projector):

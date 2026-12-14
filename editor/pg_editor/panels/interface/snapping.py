@@ -10,7 +10,8 @@ def _lines(boxes, axis):
 
 def snap(box, others, reach):
     """(сдвиг по x, сдвиг по y, направляющие). Направляющая — (ось, где)."""
-    shift, guides = [0.0, 0.0], []
+    shift = [0.0, 0.0]
+    guides = []
     for axis in (0, 1):
         best = None
         for mine in (box[axis], box[axis] + box[2 + axis] / 2, box[axis] + box[2 + axis]):

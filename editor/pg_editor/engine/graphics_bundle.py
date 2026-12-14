@@ -9,7 +9,8 @@ import json
 from pathlib import Path
 import shutil
 
-FOLDER, ORDER = "graphics", "order.txt"
+FOLDER = "graphics"
+ORDER = "order.txt"
 OWN = (".deps.json", ".runtimeconfig.json")             # описание программы у всех копий своё, но остаётся одно — главного API
 # у копий разные, но остаются в корне от главного API: база ресурсов Stride (data/) отличается только именем файла, содержимое
 # то же (проверено 10.12 на Direct3D 11 и Vulkan); главная сборка отличается только своими номерами, а подменить её нельзя —

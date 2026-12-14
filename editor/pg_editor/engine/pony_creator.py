@@ -48,7 +48,8 @@ def stale(source):
 def convert_now(source, timeout=300):
     """Без окна и сразу. Готовый .glb рядом или None."""
     source = Path(source)
-    target, draft = source.with_suffix(".glb"), source.with_name(f".{source.stem}.new.glb")
+    target = source.with_suffix(".glb")
+    draft = source.with_name(f".{source.stem}.new.glb")
     if not stale(source):
         return target
     if (run := command(source, draft)) is None:

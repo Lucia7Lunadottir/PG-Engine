@@ -13,7 +13,9 @@ class FrameImage(QImage):
 
 class FrameReader:
     def __init__(self, path):
-        self.path, self.memory, self.address = path, None, 0
+        self.path = path
+        self.memory = None
+        self.address = 0
 
     def read(self, width, height, offset):
         """None, если кадра в памяти нет."""
@@ -26,7 +28,8 @@ class FrameReader:
                 return None
             if len(memory) < end:
                 return None
-            self.memory, self.address = memory, ctypes.addressof(ctypes.c_char.from_buffer(memory))
+            self.memory = memory
+            self.address = ctypes.addressof(ctypes.c_char.from_buffer(memory))
         image = FrameImage(sip.voidptr(self.address + offset), width, height, width * 4, QImage.Format.Format_RGBX8888)
         image.memory = self.memory
         return image

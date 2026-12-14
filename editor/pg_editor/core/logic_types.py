@@ -11,7 +11,10 @@ import json
 import re
 from pathlib import Path
 
-SUFFIX, FOLDER, CODE_FOLDER, FORMAT = ".pgtype", "Logic", "Scripts/Logic", 1
+SUFFIX = ".pgtype"
+FOLDER = "Logic"
+CODE_FOLDER = "Scripts/Logic"
+FORMAT = 1
 KINDS = ("enum", "struct")
 # какие поля бывают у структуры (и перечисления проекта — тоже)
 MEMBER_TYPES = ("float", "bool", "Text", "Vector3", "Color", "Object")
@@ -55,7 +58,8 @@ def save(path, data):
 # Последние прочитанные типы проекта: по ним узлы Make/Break знают свои кружки, а сборщик — тип C# переменной.
 # Вместе: «Свои типы» (.pgtype) и структуры/перечисления из C#-скриптов проекта (from_code, после сборки скриптов).
 known = {}
-_files, _code = {}, {}
+_files = {}
+_code = {}
 
 
 def all_in(project):

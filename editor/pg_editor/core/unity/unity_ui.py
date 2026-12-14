@@ -74,9 +74,11 @@ class ImagePart(Part):
         color, alpha = rgba(data.get("m_Color"))
         file_id, guid = link(data.get("m_Sprite") or data.get("m_Texture"))
         kind = self.TYPES.get(int(number(data.get("m_Type"))), "Simple")
-        radius, sprite = 0.0, ""
+        radius = 0.0
+        sprite = ""
         if guid == BUILT_IN:
-            radius, sprite = ROUNDED.get(file_id, 0.0), ctx.drawn(DRAWN[file_id]) if file_id in DRAWN else ""
+            radius = ROUNDED.get(file_id, 0.0)
+            sprite = ctx.drawn(DRAWN[file_id]) if file_id in DRAWN else ""
             kind = "Simple" if file_id not in DRAWN else kind
         else:
             if guid and file_id != WHOLE_SPRITE and "m_Sprite" in data:
@@ -105,7 +107,8 @@ class TextPart(Part):
             return
         color, alpha = rgba(data.get("m_fontColor"))
         style = int(number(data.get("m_fontStyle")))
-        across, down = int(number(data.get("m_HorizontalAlignment"), 1)), int(number(data.get("m_VerticalAlignment"), 256))
+        across = int(number(data.get("m_HorizontalAlignment"), 1))
+        down = int(number(data.get("m_VerticalAlignment"), 256))
         wrap = number(data.get("m_TextWrappingMode", data.get("m_enableWordWrapping")), 1) > .5
         parts["Text"] = {"Value": str(data.get("m_text") or ""), "Font": ctx.font(link(data.get("m_fontAsset"))[1]), "FontSize": number(data.get("m_fontSize"), 36),
                          "Color": color, "Alpha": alpha, "Align": self.ACROSS.get(across, "Left"), "Vertical": self.DOWN.get(down, "Top"),
@@ -155,11 +158,13 @@ class LayoutPart(Part):
 
 
 class RowPart(LayoutPart):
-    scripts, component = ("HorizontalLayoutGroup",), "HorizontalLayoutGroup"
+    scripts = ("HorizontalLayoutGroup",)
+    component = "HorizontalLayoutGroup"
 
 
 class ColumnPart(LayoutPart):
-    scripts, component = ("VerticalLayoutGroup",), "VerticalLayoutGroup"
+    scripts = ("VerticalLayoutGroup",)
+    component = "VerticalLayoutGroup"
 
 
 class ElementPart(Part):

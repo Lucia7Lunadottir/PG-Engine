@@ -24,7 +24,9 @@ class LookExtras:
     """look — значения материала (как в .pgmat, с запасными), read(путь) — картинка по развёртке шарика или None."""
 
     def __init__(self, look, ball, read):
-        self.look, self.ball, self.read = look, ball, read
+        self.look = look
+        self.ball = ball
+        self.read = read
 
     def apply(self, color, alpha):
         if self.look.get("Style") == "Fur" and float(self.look.get("FurLength", 0)) > 0:
@@ -34,7 +36,8 @@ class LookExtras:
         return color, alpha
 
     def _fur(self, color, alpha):
-        look, r = self.look, self.ball.radius
+        look = self.look
+        r = self.ball.radius
         cells = int(np.clip(np.sqrt(float(look["FurDensity"])) * 2, 12, 64))           # гуще мех — мельче волоски
         strand = _noise(color.shape[:2], cells)
         length = np.clip(float(look["FurLength"]) * 1.5, .03, .25)                    # метры → доля шарика

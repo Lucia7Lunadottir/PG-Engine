@@ -11,7 +11,8 @@ from PyQt6.QtGui import QImage
 from .. import schema
 from .preview_ball import Ball, grown, linear, to_image
 
-SIZE, DEEPEST = 64, 64
+SIZE = 64
+DEEPEST = 64
 PLAIN = {"Float", "Vector2", "Time", "InstanceData", "SceneDepth", "SampleVAT", "Comment", "Reroute"}     # смотреть не на что
 BLANK = (0.0, 0.0, 0.0)
 
@@ -34,7 +35,9 @@ def _noise(p):
 
 
 def _fractal(p, detail, roughness, contrast):
-    total, weight, power = 0, 0, 1
+    total = 0
+    weight = 0
+    power = 1
     for _ in range(int(min(8, max(1, float(np.mean(detail)))))):
         total, weight = total + _noise(p) * power, weight + power
         power, p = power * roughness, p * 2 + 17.3
@@ -42,7 +45,8 @@ def _fractal(p, detail, roughness, contrast):
 
 
 def _voronoi(p, randomness):
-    i, near = np.floor(p), 8.0
+    i = np.floor(p)
+    near = 8.0
     for y in (-1, 0, 1):
         for x in (-1, 0, 1):
             cell = i + (x, y)
@@ -78,8 +82,13 @@ class GraphPreview:
         """nodes — записи одного графа; own — что материал поменял у узлов с именем."""
         self.nodes = {i: v for i, v in nodes.items() if v["type"] != "link"}
         self.wires = {tuple(v["to"]): tuple(v["from"]) for v in nodes.values() if v["type"] == "link"}
-        self.project, self.textures, self.size, self.time, self.own = project, textures or Textures(), size, time, own or {}
-        self.made, self.open = {}, set()
+        self.project = project
+        self.textures = textures or Textures()
+        self.size = size
+        self.time = time
+        self.own = own or {}
+        self.made = {}
+        self.open = set()
         across = (np.arange(size) + .5) / size
         self.uv = np.stack(np.meshgrid(across, across), 2)
         self.ball = Ball(self.uv)

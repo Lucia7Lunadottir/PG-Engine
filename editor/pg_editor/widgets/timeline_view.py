@@ -7,11 +7,18 @@ from PyQt6.QtWidgets import QWidget
 from ..core.anim.timeline_model import COLORS, SPOTS
 from ..kit import qt
 
-RULER, ROW, NAMES, GRIP, KEY, SNAP = 26, 30, 170, 6, 6, 8
+RULER = 26
+ROW = 30
+NAMES = 170
+GRIP = 6
+KEY = 6
+SNAP = 8
 STEPS = (.05, .1, .25, .5, 1, 2, 5, 10, 30, 60)
 
 
 class TimelineView(QWidget):
+    """Лента Timeline — рисует сама (paintEvent), правок не делает: говорит сигналами, что сделали мышью,
+    а записывает окно Timeline (panels/timeline/panel.py) в TimelineModel."""
     scrubbed = pyqtSignal(float)
     picked = pyqtSignal(int, int)               # дорожка, точка (-1 — сама дорожка)
     add_wanted = pyqtSignal(int, float)         # двойной щелчок по пустому месту дорожки
@@ -22,29 +29,39 @@ class TimelineView(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.model, self.time, self.scale, self.shift = None, 0.0, 80.0, 0.0     # точек на секунду, с какой секунды видно
-        self.chosen, self.drag = (-1, -1), None
+        # точек на секунду, с какой секунды видно
+        self.model = None
+        self.time = 0.0
+        self.scale = 80.0
+        self.shift = 0.0
+        self.chosen = (-1, -1)
+        self.drag = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
         self.setMinimumHeight(RULER + ROW * 3)
 
     def show_model(self, model):
+        """Показать этот Timeline (TimelineModel); высота — по числу дорожек."""
         self.model = model
         self.setMinimumHeight(RULER + ROW * max(3, len(model.tracks) + 1))
         self.update()
 
     def show_time(self, time):
+        """Поставить бегунок на эту секунду."""
         self.time = time
         self.update()
 
     # --- время и место -------------------------------------------------------------------------
     def x_of(self, time):
+        """Секунда → x на ленте (слева место под имена дорожек NAMES)."""
         return NAMES + (time - self.shift) * self.scale
 
     def time_at(self, x):
+        """x на ленте → секунда (не меньше нуля)."""
         return max(0.0, self.shift + (x - NAMES) / self.scale)
 
     def row_at(self, y):
+        """Номер дорожки под y или −1 (линейка, пусто под дорожками)."""
         row = int((y - RULER) // ROW)
         return row if y >= RULER and self.model and 0 <= row < len(self.model.tracks) else -1
 
@@ -60,6 +77,7 @@ class TimelineView(QWidget):
 
     @staticmethod
     def span(item):
+        """Начало и конец точки дорожки: у клипа — start и start + length, у ключа и сигнала — одна секунда."""
         start = item.get("start", item.get("time", 0))
         return start, start + item.get("length", 0)
 
@@ -71,7 +89,8 @@ class TimelineView(QWidget):
         track = self.model.tracks[row]
         for i, item in reversed(list(enumerate(self.model.spots(track)))):
             start, end = self.span(item)
-            a, b = self.x_of(start), self.x_of(end)
+            a = self.x_of(start)
+            b = self.x_of(end)
             if track["type"] in SPOTS:
                 if abs(pos.x() - a) <= KEY + 3:
                     return row, i, "body"
@@ -81,6 +100,7 @@ class TimelineView(QWidget):
 
     # --- мышь и клавиши ------------------------------------------------------------------------
     def mousePressEvent(self, e):
+        """Нажали: на линейке — перемотка, на клипе — выбрать и начать тянуть (за край — растягивать)."""
         if e.button() != Qt.MouseButton.LeftButton or not self.model:
             return
         pos = e.position()
@@ -99,6 +119,7 @@ class TimelineView(QWidget):
         self.update()
 
     def mouseMoveEvent(self, e):
+        """Без кнопки — курсор «⇔» над краем клипа; с кнопкой — тянуть то, что начали."""
         pos = e.position()
         if not e.buttons() & Qt.MouseButton.LeftButton or not self.drag:
             part = self.hit(pos)[2] if self.model else ""
@@ -119,16 +140,19 @@ class TimelineView(QWidget):
         self.update()
 
     def mouseReleaseEvent(self, _e):
+        """Отпустили: закончили тянуть клип — сигнал dropped (окно запишет шаг отмены)."""
         if self.drag and self.drag[0] != "time":
             self.dropped.emit()
         self.drag = None
 
     def mouseDoubleClickEvent(self, e):
+        """Двойной щелчок по пустому месту дорожки — новый клип, ключ или сигнал в эту секунду."""
         row, item, _part = self.hit(e.position())
         if row >= 0 and item < 0 and e.position().x() >= NAMES:
             self.add_wanted.emit(row, self.snapped(self.time_at(e.position().x()), (-1, -1)))
 
     def wheelEvent(self, e):
+        """Колесо — прокрутка по времени, с Ctrl — масштаб вокруг курсора."""
         steps = e.angleDelta().y() / 120
         if e.modifiers() & Qt.KeyboardModifier.ControlModifier:
             anchor = self.time_at(e.position().x())
@@ -139,6 +163,7 @@ class TimelineView(QWidget):
         self.update()
 
     def keyPressEvent(self, e):
+        """Delete — удалить выбранный клип."""
         if e.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and self.chosen[0] >= 0:
             self.remove_wanted.emit(*self.chosen)
             self.chosen = (-1, -1)
@@ -146,6 +171,7 @@ class TimelineView(QWidget):
             super().keyPressEvent(e)
 
     def event(self, e):
+        """Delete здесь удаляет клип, а не объект сцены: забираем клавишу раньше меню редактора."""
         # Delete удаляет клип, а не объект сцены
         if e.type() == e.Type.ShortcutOverride and e.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             e.accept()
@@ -154,6 +180,7 @@ class TimelineView(QWidget):
 
     # --- рисование -----------------------------------------------------------------------------
     def paintEvent(self, _event):
+        """Нарисовать: фон, линейку, дорожки с клипами, бегунок."""
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.fillRect(self.rect(), qt.theme_color("base"))
@@ -172,6 +199,7 @@ class TimelineView(QWidget):
             p.drawPolygon(QPolygonF([QPointF(x - 6, 0), QPointF(x + 6, 0), QPointF(x, 9)]))
 
     def _ruler(self, p):
+        """Линейка секунд: шаг меток подбирается под масштаб (не чаще 60 точек экрана)."""
         step = next((s for s in STEPS if s * self.scale >= 60), STEPS[-1])
         n = int(self.shift / step)
         while (x := self.x_of(n * step)) < self.width():
@@ -187,7 +215,9 @@ class TimelineView(QWidget):
             p.drawLine(QPointF(end, RULER), QPointF(end, self.height()))
 
     def _track(self, p, row, track):
-        top, color = RULER + ROW * row, QColor(COLORS.get(track["type"], "#888888"))
+        """Одна дорожка: полоса, имя слева цветом её вида, все её точки."""
+        top = RULER + ROW * row
+        color = QColor(COLORS.get(track["type"], "#888888"))
         if row == self.chosen[0]:
             p.fillRect(QRectF(0, top, self.width(), ROW), qt.theme_color("surface0"))
         p.setPen(qt.theme_color("crust"))
@@ -201,8 +231,11 @@ class TimelineView(QWidget):
         p.setClipping(False)
 
     def _item(self, p, top, track, item, color, chosen):
+        """Одна точка дорожки: клип — плашка с именем, ключ — ромбик, сигнал — флажок."""
         start, end = self.span(item)
-        a, b, mid = self.x_of(start), self.x_of(end), top + ROW / 2
+        a = self.x_of(start)
+        b = self.x_of(end)
+        mid = top + ROW / 2
         if track["type"] in SPOTS:
             p.setPen(QPen(qt.theme_color("text"), 1.5) if chosen else Qt.PenStyle.NoPen)
             p.setBrush(color)
@@ -226,5 +259,6 @@ class TimelineView(QWidget):
 
     @staticmethod
     def label(track, item):
+        """Подпись на клипе: имя анимации, звука, текст или событие; нет — вид дорожки."""
         name = item.get("clip") or item.get("sound") or item.get("text") or item.get("event") or ""
         return name.rsplit("/", 1)[-1] or track["type"]

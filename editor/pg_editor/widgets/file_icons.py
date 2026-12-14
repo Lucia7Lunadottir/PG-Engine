@@ -18,7 +18,8 @@ COLORS = {"folder": "#d9a94a", "script": "#6cbf6c", "scene": "#5c9ded", "prefab"
 class FileIcons(QFileIconProvider):
     def __init__(self, thumbnails=None):
         super().__init__()
-        self.cache, self.thumbnails = {}, thumbnails
+        self.cache = {}
+        self.thumbnails = thumbnails
 
     def icon(self, info):
         if not isinstance(info, QFileInfo):     # Qt спрашивает ещё и про «Компьютер», «Корзину»…

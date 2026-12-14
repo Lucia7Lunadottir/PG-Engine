@@ -19,17 +19,24 @@ KEYS = {Qt.Key.Key_Left: "Left", Qt.Key.Key_Right: "Right", Qt.Key.Key_Home: "Ho
         Qt.Key.Key_Up: "Up", Qt.Key.Key_Down: "Down"}
 # переменные CSS окна (PG.Editor/EditorStyle.cs) -> цвета темы редактора
 THEME = {"text": "text", "dim": "subtext", "field": "crust", "button": "mantle", "accent": "accent", "back": "base"}
-TICK_MS, SETTLE_MS = 33, 400     # после мыши ещё немного кадров: плавные переходы (:hover, transition)
+# после мыши ещё немного кадров: плавные переходы (:hover, transition)
+TICK_MS = 33
+SETTLE_MS = 400
 FIT_HEIGHT = 1600               # дополнение в «Свойствах» раскладывается в высокое окно и берёт свою высоту по содержимому
 
 
 class ExtensionView(QWidget):
+    """Окно одного расширения. Всё, что делают мышью и клавишами, уходит сигналом said (сообщения процессу
+    расширений), а картинку он присылает списком рисования — show_draws."""
     said = pyqtSignal(dict)             # сообщение процессу расширений, без имени окна: его добавит хозяин
 
     def __init__(self, fit=False):
         """fit — высота по содержимому (в «Свойствах»), иначе — всё окно."""
         super().__init__()
-        self.fit, self.picture, self.held, self.sent = fit, PagePicture(), False, None
+        self.fit = fit
+        self.picture = PagePicture()
+        self.held = False
+        self.sent = None
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAcceptDrops(True)       # объект из иерархии, файл из «Проекта» — прямо в поле
@@ -47,6 +54,7 @@ class ExtensionView(QWidget):
 
     # --- что прислали --------------------------------------------------------------------------------
     def show_draws(self, draws):
+        """Пришёл список рисования: показать; у окна «по содержимому» (fit) — подогнать высоту."""
         w, h = self._size()
         self.picture.show_page(draws, w, h)
         if self.fit:
@@ -66,6 +74,7 @@ class ExtensionView(QWidget):
 
     # --- рисовать ------------------------------------------------------------------------------------
     def paintEvent(self, _event):
+        """Нарисовать картинку окна по списку (тем же рисовальщиком, что вкладка «Интерфейс»)."""
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setClipRect(QRectF(self.rect()))
@@ -73,69 +82,85 @@ class ExtensionView(QWidget):
         p.end()
 
     def _size(self):
+        """Размер, о котором говорим расширению: у окна «по содержимому» высота постоянная FIT_HEIGHT."""
         return self.width(), (FIT_HEIGHT if self.fit else self.height())
 
     def _tell_size(self):
+        """Сказать расширению новый размер (только если поменялся)."""
         w, h = self._size()
         if (w, h) != self.sent and w > 0:
             self.sent = (w, h)
             self.said.emit({"type": "size", "width": w, "height": h})
 
     def resizeEvent(self, event):
+        """Окно поменяло размер — сказать расширению."""
         super().resizeEvent(event)
         self._tell_size()
 
     # --- мышь и клавиши ------------------------------------------------------------------------------
     def _mouse(self, event, held):
+        """Сказать, где мышь и нажата ли левая кнопка; потом ещё немного «тикать» — анимации наведения."""
         at = event.position()
         self.said.emit({"type": "mouse", "x": at.x(), "y": at.y(), "held": held})
         self._settle()
 
     def _settle(self):
+        """После действия посылать tick ещё SETTLE_MS: интерфейс доиграет переходы и успокоится."""
         self.since.restart()
         if not self.ticks.isActive():
             self.ticks.start()
 
     def _tick(self):
+        """Такт: пока не успокоилось — tick расширению, потом таймер стоп."""
         if self.since.elapsed() > SETTLE_MS:
             self.ticks.stop()
         else:
             self.said.emit({"type": "tick"})
 
     def mouseMoveEvent(self, event):
+        """Мышь двигается — расширению."""
         self._mouse(event, bool(event.buttons() & Qt.MouseButton.LeftButton))
 
     def mousePressEvent(self, event):
+        """Нажали — фокус сюда (клавиши тоже ему), левая кнопка — расширению."""
         self.setFocus()
         if event.button() == Qt.MouseButton.LeftButton:
             self._mouse(event, True)
 
     def mouseReleaseEvent(self, event):
+        """Отпустили левую — расширению."""
         if event.button() == Qt.MouseButton.LeftButton:
             self._mouse(event, False)
 
     def leaveEvent(self, _event):
+        """Мышь ушла из окна — расширению (наведение снимается)."""
         self.said.emit({"type": "leave"})
         self._settle()
 
     def wheelEvent(self, event):
+        """Колесо — расширению (прокрутка его списков)."""
         at = event.position()
         self.said.emit({"type": "wheel", "x": at.x(), "y": at.y(), "notches": event.angleDelta().y() / 120})
 
     def dragEnterEvent(self, event):
+        """Над окном тащат объект сцены или файлы — принять."""
         if event.mimeData().hasFormat(ENTITY) or event.mimeData().hasUrls():
             event.acceptProposedAction()
 
     def dragMoveEvent(self, event):
+        """Так же, пока тащат над окном."""
         self.dragEnterEvent(event)
 
     def dropEvent(self, event):
-        mime, at = event.mimeData(), event.position()
+        """Бросили: объекты и файлы — расширению, с местом, куда бросили."""
+        mime = event.mimeData()
+        at = event.position()
         files = [u.toLocalFile() for u in mime.urls() if u.isLocalFile()]
         self.said.emit({"type": "drop", "x": at.x(), "y": at.y(), "entities": entity_ids(mime) if mime.hasFormat(ENTITY) else [], "files": files})
         event.acceptProposedAction()
 
     def keyPressEvent(self, event):
+        """Клавиши: особые (стрелки, Enter…) — по имени, буквы — текстом."""
         if event.key() in KEYS:
             self.said.emit({"type": "key", "key": KEYS[event.key()]})
         elif event.text() and event.text().isprintable():

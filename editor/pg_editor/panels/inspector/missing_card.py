@@ -10,7 +10,8 @@ from .component_card import ComponentCard
 
 class MissingCard(ComponentCard):
     def _fields(self, context):
-        self.form, self.headers = QFormLayout(), []
+        self.form = QFormLayout()
+        self.headers = []
         project = getattr(context, "project", None)
         file = script_files.last_file(project, self.group.title) if project else f"Scripts/{self.group.title}.cs"
         note = QLabel()

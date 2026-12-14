@@ -53,7 +53,8 @@ class CurvePainter:
             p.drawText(rect, Qt.AlignmentFlag.AlignCenter, "XYZ"[part])
 
     def _grid(self, p):
-        v, step = self.view, 10.0 ** -3
+        v = self.view
+        step = 10.0 ** -3
         while (v.high - v.low) / step > 6:
             step *= 2 if f"{step:e}"[0] in "15" else 2.5
         value = int(v.low / step) * step
@@ -67,7 +68,8 @@ class CurvePainter:
 
     def _line(self, p, part, color):
         v = self.view
-        keys, path = v.keys, QPainterPath(QPointF(v.x_of(0), v.y_of(parts(v.keys[0][1])[part])))
+        keys = v.keys
+        path = QPainterPath(QPointF(v.x_of(0), v.y_of(parts(v.keys[0][1])[part])))
         path.lineTo(v.point(0, part))
         for n in range(len(keys) - 1):
             steps = max(8, int((v.x_of(keys[n + 1][0]) - v.x_of(keys[n][0])) / 5))
@@ -87,7 +89,8 @@ class CurvePainter:
 
     def _key(self, p, n, key, part, color):
         v = self.view
-        active, at = v.chosen is not None and abs(key[0] - v.chosen) < 1e-4, v.point(n, part)
+        active = v.chosen is not None and abs(key[0] - v.chosen) < 1e-4
+        at = v.point(n, part)
         if active and len(key) > 2 and isinstance(key[2], dict):
             p.setPen(QPen(qt.theme_color("subtext"), 1))
             for side in (-1, 1):

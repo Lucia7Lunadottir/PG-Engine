@@ -18,7 +18,9 @@ class MaterialShaderCard(ComponentCard):
             return                                      # он — строка того же списка
         if field.name != "Shader":
             return super()._field(field, context)
-        self.context, self.shader = context, SearchCombo()          # шейдеров бывает много: печатаешь — список сужается
+        # шейдеров бывает много: печатаешь — список сужается
+        self.context = context
+        self.shader = SearchCombo()
         self.shader.picked.connect(self._chosen)
         label = QLabel(schema.label("Shader"))
         label.setFixedWidth(LABEL_WIDTH)
@@ -38,7 +40,8 @@ class MaterialShaderCard(ComponentCard):
 
     def show_values(self, item):
         super().show_values(item)
-        files, now = self._files(), self.values.get("Shader", "")
+        files = self._files()
+        now = self.values.get("Shader", "")
         self.shader.blockSignals(True)
         self.shader.clear()
         for style in self._styles():

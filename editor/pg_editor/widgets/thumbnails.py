@@ -32,7 +32,8 @@ class _Signals(QObject):
 class _Job(QRunnable):
     def __init__(self, path, signals):
         super().__init__()
-        self.path, self.signals = path, signals
+        self.path = path
+        self.signals = signals
 
     def run(self):
         try:
@@ -56,7 +57,8 @@ class Thumbnails(QObject):
         """QIcon или None, пока картинка не готова."""
         if info.suffix().lower() not in PICTURES | MATERIALS:
             return None
-        path, stamp = info.filePath(), info.lastModified().toMSecsSinceEpoch()
+        path = info.filePath()
+        stamp = info.lastModified().toMSecsSinceEpoch()
         old = self.known.get(path)
         if old is None or old[0] != stamp:
             self.known[path] = stamp, old[1] if old else None

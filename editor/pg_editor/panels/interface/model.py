@@ -13,7 +13,15 @@ class CanvasModel(QObject):
 
     def __init__(self, doc):
         super().__init__()
-        self.doc, self.canvas, self.boxes, self.draws, self.visible, self.placed, self.screen, self.known, self.words = doc, None, {}, [], set(), set(), (1920, 1080), None, {}
+        self.doc = doc
+        self.canvas = None
+        self.boxes = {}
+        self.draws = []
+        self.visible = set()
+        self.placed = set()
+        self.screen = (1920, 1080)
+        self.known = None
+        self.words = {}
         doc.changed.connect(lambda section, ids: section == "scene" and self._changed(ids))
         doc.selected.connect(lambda section: section == "scene" and self._selected())
         doc.loaded.connect(self.refresh)
@@ -47,7 +55,9 @@ class CanvasModel(QObject):
     def refresh(self):
         found = rects.canvases(self.scene)
         if self.canvas not in found:
-            self.canvas, self.boxes, self.draws = next(iter(found), None), {}, []
+            self.canvas = next(iter(found), None)
+            self.boxes = {}
+            self.draws = []
         names = [(i, self.scene[i]["name"]) for i in found]
         if names != self.known:
             self.known = names
@@ -71,7 +81,10 @@ class CanvasModel(QObject):
 
     def laid(self, answer):
         if answer["canvas"] == self.canvas:
-            self.boxes, self.draws, self.visible, self.placed = answer["boxes"], answer["draws"], set(answer["shown"]), set(answer["placed"])
+            self.boxes = answer["boxes"]
+            self.draws = answer["draws"]
+            self.visible = set(answer["shown"])
+            self.placed = set(answer["placed"])
             self.shown.emit()
 
     # --- что где --------------------------------------------------------------------------
@@ -111,7 +124,8 @@ class CanvasModel(QObject):
         around = self.parent_box(ids[0])
         if len(ids) > 1:
             all_ = [self.boxes[i] for i in ids]
-            x, y = min(b[0] for b in all_), min(b[1] for b in all_)
+            x = min(b[0] for b in all_)
+            y = min(b[1] for b in all_)
             around = (x, y, max(b[0] + b[2] for b in all_) - x, max(b[1] + b[3] for b in all_) - y)
         result = {}
         for i in ids:

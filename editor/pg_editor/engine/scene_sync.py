@@ -21,7 +21,10 @@ def whole(doc, project):
 class SceneSync(EngineProcess):
     def __init__(self, doc, project=None, host=HOST, program="dotnet", arguments=()):
         super().__init__(host, program, arguments)
-        self.doc, self.project, self.pending, self.clips = doc, project, set(), set()
+        self.doc = doc
+        self.project = project
+        self.pending = set()
+        self.clips = set()
         doc.changed.connect(self._changed)
         doc.loaded.connect(self._reset)
 

@@ -11,13 +11,17 @@ def _length(p):
 
 class MouseGrab:
     def __init__(self, widget, warp=QCursor.setPos):
-        self.widget, self.warp, self.active = widget, warp, False
+        self.widget = widget
+        self.warp = warp
+        self.active = False
         self.last = self.target = None          # где мышь была; куда её просили перенести
         self.waited = 0
 
     def start(self):
         if not self.active:
-            self.active, self.last, self.target = True, None, None
+            self.active = True
+            self.last = None
+            self.target = None
             self.widget.setCursor(Qt.CursorShape.BlankCursor)
 
     def stop(self):
@@ -43,5 +47,6 @@ class MouseGrab:
     def _recenter(self, pos):
         middle = QPointF(self.widget.rect().center())
         if self.target is None and _length(pos - middle) > min(self.widget.width(), self.widget.height()) / 4:
-            self.target, self.waited = middle, 0
+            self.target = middle
+            self.waited = 0
             self.warp(self.widget.mapToGlobal(middle.toPoint()))

@@ -4,7 +4,9 @@ from dataclasses import dataclass
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QColor, QPen, QPolygonF, QVector3D
 
-NEAR, FAR = .32, .58            # где на длине стрелок стоит квадрат
+# где на длине стрелок стоит квадрат
+NEAR = .32
+FAR = .58
 PLANES = {"xy": "z", "yz": "x", "xz": "y"}      # квадрат -> ось, которая на него смотрит
 
 

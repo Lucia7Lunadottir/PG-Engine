@@ -9,7 +9,9 @@ from ..kit import call, tr
 class InputMonitor(QToolButton):
     def __init__(self, view):
         super().__init__(view)
-        self.view, self.session, self.state = view, None, {}
+        self.view = view
+        self.session = None
+        self.state = {}
         self.setText("🎮")
         self.setCheckable(True)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -18,7 +20,8 @@ class InputMonitor(QToolButton):
 
     def use(self, session):
         """Игра запустилась; None — остановилась."""
-        self.session, self.state = session, {}
+        self.session = session
+        self.state = {}
         self._ask()
 
     def _ask(self):

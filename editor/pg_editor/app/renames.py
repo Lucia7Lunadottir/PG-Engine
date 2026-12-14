@@ -18,12 +18,20 @@ class Renames(QObject):
 
     def __init__(self, doc, workspace, files):
         super().__init__(workspace)
-        self.doc, self.workspace = doc, workspace
+        self.doc = doc
+        self.workspace = workspace
         files.model.fileRenamed.connect(self._renamed)
         files.ops.moved.connect(lambda old, new: self.moved(Path(old), Path(new)))     # переложили в «Проекте»: мышью или вырезать-вставить
         workspace.project_opened.connect(lambda _folder: self.check())
-        # вернулась в редактор (например, из файлового менеджера) — посмотреть, что переложили без него
-        QGuiApplication.instance().applicationStateChanged.connect(lambda state: state == Qt.ApplicationState.ApplicationActive and self.check())
+        # вернулась в редактор (например, из файлового менеджера) — посмотреть, что переложили без него.
+        # Методом, не лямбдой: приложение живёт дольше окна, и связь с методом Qt разорвёт сам, когда окно удалят
+        QGuiApplication.instance().applicationStateChanged.connect(self._woke)
+
+    @pyqtSlot(Qt.ApplicationState)
+    def _woke(self, state):
+        """Приложение снова активно — проверить, не переложили ли файлы снаружи."""
+        if state == Qt.ApplicationState.ApplicationActive:
+            self.check()
 
     def check(self):
         """Файлы, переложенные не в редакторе: ссылки на них исправить так же, как при переименовании."""
@@ -45,7 +53,8 @@ class Renames(QObject):
             paper = Path(f"{old}{suffix}")
             if paper.exists() and not Path(f"{new}{suffix}").exists():
                 paper.rename(f"{new}{suffix}")
-        a, b = old.relative_to(project).as_posix(), new.relative_to(project).as_posix()
+        a = old.relative_to(project).as_posix()
+        b = new.relative_to(project).as_posix()
         relink(self.doc, project, a, b, after=lambda: self.moved_file.emit(a, b))
 
 

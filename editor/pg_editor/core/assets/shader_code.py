@@ -45,7 +45,8 @@ def block(text, name):
     found = re.search(rf"(?<![\w.]){name}\s*\{{", clean)
     if not found:
         return None
-    depth, start = 0, found.end() - 1
+    depth = 0
+    start = found.end() - 1
     for i in range(start, len(clean)):
         depth += {"{": 1, "}": -1}.get(clean[i], 0)
         if depth == 0:
@@ -60,7 +61,9 @@ def properties(text):
         m = re.fullmatch(r"\s*(Float|Color|Texture|Normal)\s+([A-Za-z_]\w*)\s*(?:=\s*(.+?))?\s*", line)
         if not m or m.group(2) in fields:
             continue
-        kind, name, value = m.group(1), m.group(2), (m.group(3) or "").strip().strip('"')
+        kind = m.group(1)
+        name = m.group(2)
+        value = (m.group(3) or "").strip().strip('"')
         if kind == "Float":
             try:
                 number = float(value.rstrip("f") or 0)
@@ -88,7 +91,8 @@ def options(text):
 
 def surface(text):
     """Настройки поверхности, как у графа: значения из Options; то, что задаёт код, — заперто."""
-    given, code = options(text), block(text, "Surface") or ""
+    given = options(text)
+    code = block(text, "Surface") or ""
     made = {name for name in OUTPUTS if re.search(rf"(?<![\w.]){name}\s*[-+*/]?=(?!=)", code)}
     return tuple(replace(f, default=given.get(f.name, f.default), locked=f.name in made) for f in schema.GRAPHS["shader"]["Surface"].fields)
 
@@ -104,7 +108,8 @@ def learn(project, key):
 
 def new(folder, name="Shader"):
     """Новый файл с заготовкой; None — не удалось."""
-    path, number = Path(folder) / f"{name}{SUFFIX}", 1
+    path = Path(folder) / f"{name}{SUFFIX}"
+    number = 1
     while path.exists():
         number += 1
         path = Path(folder) / f"{name}{number}{SUFFIX}"

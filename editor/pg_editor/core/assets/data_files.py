@@ -5,7 +5,8 @@ from pathlib import Path
 from .. import schema
 from ..document import write_file
 
-SUFFIX, FORMAT = ".pgdata", 1
+SUFFIX = ".pgdata"
+FORMAT = 1
 
 
 def make(kind):

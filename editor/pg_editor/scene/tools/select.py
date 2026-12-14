@@ -7,7 +7,8 @@ from .base import Tool
 
 class SelectTool(Tool):
     """Щелчок выбирает, рамка выбирает несколько."""
-    name, shortcut = "select", "Q"
+    name = "select"
+    shortcut = "Q"
 
     def __init__(self, context):
         super().__init__(context)
@@ -15,7 +16,8 @@ class SelectTool(Tool):
         self.kept = []
 
     def press(self, pos, additive):
-        self.start, self.now = pos, pos
+        self.start = pos
+        self.now = pos
         self.kept = list(self.ctx.doc.selection["scene"]) if additive else []
 
     def move(self, pos):

@@ -8,7 +8,10 @@ import re
 from . import layout
 from .document import write_file
 
-FILE, CODE, USUAL, MOST = "Layers.pglayers", "GameLayers.g.cs", "Default", 60
+FILE = "Layers.pglayers"
+CODE = "GameLayers.g.cs"
+USUAL = "Default"
+MOST = 60
 
 
 def empty():
@@ -60,7 +63,8 @@ def csharp(data):
 
 
 def write_code(project):
-    path, text = layout.library(project) / CODE, csharp(load(project))
+    path = layout.library(project) / CODE
+    text = csharp(load(project))
     path.parent.mkdir(exist_ok=True)
     if not path.exists() or path.read_text(encoding="utf-8") != text:       # лишняя запись — лишняя пересборка
         path.write_text(text, encoding="utf-8")

@@ -4,7 +4,9 @@ from PyQt6.QtGui import QColor, QFont, QPen, QVector3D
 
 from ..kit import qt
 
-ARM, MARGIN, BALL = 34, 58, 10
+ARM = 34
+MARGIN = 58
+BALL = 10
 # ось -> (направление, цвет, (поворот, наклон) камеры)
 AXES = {"x": (QVector3D(1, 0, 0), "#f0616d", (90.0, 0.0)), "y": (QVector3D(0, 1, 0), "#7bd88f", (0.0, 89.0)),
         "z": (QVector3D(0, 0, 1), "#5ca8ff", (0.0, 0.0)), "-x": (QVector3D(-1, 0, 0), "#f0616d", (-90.0, 0.0)),
@@ -17,7 +19,8 @@ class ViewCube:
 
     def _balls(self, width):
         """[(глубина, ось, точка)], дальние первыми."""
-        view, center = self.camera.matrix(), QPointF(width - MARGIN, MARGIN)
+        view = self.camera.matrix()
+        center = QPointF(width - MARGIN, MARGIN)
         result = []
         for name, (way, _color, _look) in AXES.items():
             v = view.mapVector(way)

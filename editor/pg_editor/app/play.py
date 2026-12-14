@@ -22,9 +22,13 @@ class PlayController(QObject):
     def __init__(self, doc, workspace, view, preview=False):
         """preview — движок «Сцены»: пока игра стоит, окно Game показывает его мир из игровой камеры."""
         super().__init__(workspace)
-        self.doc, self.workspace, self.view = doc, workspace, view
-        self.session, self.play_after_build = None, False
-        self.preview, self.preview_allowed = None, preview
+        self.doc = doc
+        self.workspace = workspace
+        self.view = view
+        self.session = None
+        self.play_after_build = False
+        self.preview = None
+        self.preview_allowed = preview
         view.visibility.connect(self._update_preview)
         view.camera_shown = self._selected_camera
         doc.selected.connect(lambda _s: (view.update(), self._solo()))

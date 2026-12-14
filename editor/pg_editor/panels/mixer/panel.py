@@ -10,8 +10,11 @@ from .strip import Strip
 class MixerPanel(QWidget):
     def __init__(self, doc):
         super().__init__()
-        self.doc, self.session, self.strips = doc, None, {}
-        page, self.row = QWidget(), QHBoxLayout()
+        self.doc = doc
+        self.session = None
+        self.strips = {}
+        page = QWidget()
+        self.row = QHBoxLayout()
         add = QPushButton()
         call(add.setText, tr("mixer.new"))
         add.clicked.connect(self._new)

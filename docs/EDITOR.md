@@ -113,9 +113,10 @@ class MyPanel(QWidget):
         self.count.setText(tr("my.count").format(len(self.doc.data["scene"])))
 ```
 
-2. Поставить в окно: `app/main_window.py`, функция `_build_docks`. Создать (`self.my = MyPanel(self.doc)`),
-   добавить строку `("my", self.my, BOTTOM)` в список панелей и `"my"` в `row` — тогда она встанет вкладкой рядом
-   с «Проектом». `LEFT`, `RIGHT` — к «Иерархии» или «Свойствам».
+2. Поставить в окно: `app/window_parts.py`. В `_make_panels` создать: `window.my = MyPanel(window.doc)`.
+   В список `DOCKS` добавить строку `("my", "my", BOTTOM)` (имя панели, поле окна, край), а в `TABBED` — `"my"`:
+   тогда она встанет вкладкой рядом с «Проектом». `LEFT`, `RIGHT` — к «Иерархии» или «Свойствам».
+   Сигналы панели подключить — в `app/window_wiring.py`, рядом с похожими.
 
 3. Название и строки — в `locales/ru.json` и `en.json`: `"panel.my": "Моя"`, `"my.count": "Объектов: {}"`.
    В меню «Вид» панель появится сама.
@@ -138,7 +139,7 @@ class MyPanel(QWidget):
 | окно «Игра» | `scene/game_view.py` |
 | что происходит при перетаскивании файла | `app/assets.py` |
 | иконки | `widgets/icons/*.svg` |
-| панели снизу и по бокам | `app/main_window.py`, `_build_docks`; сами панели — `panels/*/panel.py` |
+| панели снизу и по бокам | `app/window_parts.py` (какие и где), `app/window_wiring.py` (что куда подключено); сами панели — `panels/*/panel.py` |
 
 ## Если сломалось
 

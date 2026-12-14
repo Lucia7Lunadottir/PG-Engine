@@ -9,7 +9,8 @@ from ...widgets.code_view import CodeView
 
 def script_page(path, wanted):
     """wanted(путь) — открыть скрипт в редакторе кода."""
-    page, button = QWidget(), QPushButton()
+    page = QWidget()
+    button = QPushButton()
     page.setObjectName("inspectorPage")
     column = QVBoxLayout(page)
     title = QLabel(Path(path).name)

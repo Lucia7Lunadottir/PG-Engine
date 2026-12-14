@@ -18,7 +18,8 @@ from ..panels.console.panel import log
 from ..panels.project.panel import CONVERTIBLE, free_path
 from . import unity
 
-MODELS, TEXTURES = (".glb", ".gltf"), (".png", ".jpg", ".jpeg", ".bmp", ".tga")
+MODELS = (".glb", ".gltf")
+TEXTURES = (".png", ".jpg", ".jpeg", ".bmp", ".tga")
 # куда кладём файл, брошенный снаружи
 HOMES = {**dict.fromkeys(MODELS + CONVERTIBLE, "Models"), **dict.fromkeys(TEXTURES, "Textures"), SUFFIX: "Materials",
          **dict.fromkeys((".wav", ".ogg", ".mp3", ".flac"), "Audio"), ".cs": "Scripts", ".anim": "Animations"}
@@ -31,8 +32,12 @@ class AssetActions(QObject):
 
     def __init__(self, doc, workspace, viewport):
         super().__init__(workspace)
-        self.doc, self.workspace, self.viewport = doc, workspace, viewport
-        self.files, self.converter, self.place_at = MaterialFiles(), ModelConverter(), None
+        self.doc = doc
+        self.workspace = workspace
+        self.viewport = viewport
+        self.files = MaterialFiles()
+        self.converter = ModelConverter()
+        self.place_at = None
         workspace.project_opened.connect(self._project_opened)
         workspace.saving.connect(lambda: self.files.save(doc))
         self.converter.done.connect(self._converted)
@@ -179,7 +184,8 @@ class AssetActions(QObject):
         path = Path(path)
         if not model_import.imported(path):
             self._import(path)
-        item, settings = presets.make(self.doc, "model"), model_import.read_settings(path)
+        item = presets.make(self.doc, "model")
+        settings = model_import.read_settings(path)
         item["name"] = path.stem
         item["components"]["MeshRenderer"]["Model"] = self.files.key(path)
         item["components"]["Transform"]["Position"] = [round(n, 3) for n in (point.x(), point.y(), point.z())]

@@ -24,8 +24,11 @@ def weight(folder):
 class BuildActions(QObject):
     def __init__(self, window):
         super().__init__(window)
-        self.window, self.shown, self.run_after = window, None, False
-        self.builder, self.scripts = GameBuilder(), scripts.ScriptBuilder()
+        self.window = window
+        self.shown = None
+        self.run_after = False
+        self.builder = GameBuilder()
+        self.scripts = scripts.ScriptBuilder()
         self.builder.step.connect(lambda key, part: self.shown and self.shown.show_step(key, part))
         self.builder.shaders.connect(lambda counts: self.shown and self.shown.show_shaders(counts))
         self.builder.finished.connect(self._finished)
@@ -78,7 +81,8 @@ class BuildActions(QObject):
         self.workspace.finish_typing()
         if not self.window.doc.undo.isClean() and not self.workspace.save():
             return                              # в сборку едет то, что на диске
-        self.values, self.run_after = dict(self.shown.values), run
+        self.values = dict(self.shown.values)
+        self.run_after = run
         self._save(self.shown.profiles, self.shown.active)
         self.shown.show_step("scripts", 0)
         if scripts.has_scripts(self.workspace.project):

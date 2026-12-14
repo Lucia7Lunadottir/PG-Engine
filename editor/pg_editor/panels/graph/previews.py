@@ -8,15 +8,21 @@ from ...core.assets import graph_preview
 from ...kit import call, tr
 
 KEY = "graph/previews"
-SOON, TICK = 60, 100                    # мс: после правки; между кадрами, если в графе есть время
+# мс: после правки; между кадрами, если в графе есть время
+SOON = 60
+TICK = 100
 MOVING = {"Time", "Tiling"}
 
 
 class Previews(QObject):
     def __init__(self, view):
         super().__init__(view)
-        self.view, self.project, self.textures, self.settings = view, None, graph_preview.Textures(), QSettings("PG Engine", "Editor")
-        self.on, self.born = self.settings.value(KEY, True, type=bool), monotonic()
+        self.view = view
+        self.project = None
+        self.textures = graph_preview.Textures()
+        self.settings = QSettings("PG Engine", "Editor")
+        self.on = self.settings.value(KEY, True, type=bool)
+        self.born = monotonic()
         self.later = QTimer(self)
         self.later.setSingleShot(True)
         self.later.timeout.connect(self.refresh)

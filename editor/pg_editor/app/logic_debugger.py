@@ -15,7 +15,12 @@ from ..kit import tr
 class LogicDebugger(QObject):
     def __init__(self, window, actions, page):
         super().__init__(window)
-        self.window, self.actions, self.page, self.breaks, self.sent_to, self.stopped_at = window, actions, page, {}, None, None
+        self.window = window
+        self.actions = actions
+        self.page = page
+        self.breaks = {}
+        self.sent_to = None
+        self.stopped_at = None
         page.editor.view.break_wanted.connect(self.toggle)
         page.editor.opened.connect(lambda _key: self._show())
         window.play.changed.connect(self._play_changed)
@@ -64,7 +69,8 @@ class LogicDebugger(QObject):
     def _stopped(self, graph, node, values, wires=None):
         """Игра встала на точке: пауза в редакторе, граф на узле, значения у входов и на проводах (переменные и их математика).
         Строку из «Консоли» слышат все окна: отвечает то, где игра идёт и где есть этот граф."""
-        play, project = self.window.play, self.window.workspace.project
+        play = self.window.play
+        project = self.window.workspace.project
         if play.session is None or not project or not (Path(project) / graph).is_file():
             return
         play.session.paused = True

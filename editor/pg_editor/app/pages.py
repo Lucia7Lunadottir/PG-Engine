@@ -32,7 +32,11 @@ class PageActions(QObject):
     def __init__(self, doc, workspace, designer, show):
         """show() — переключиться на вкладку."""
         super().__init__(workspace)
-        self.doc, self.workspace, self.designer, self.show, self.link = doc, workspace, designer, show, PageLink()
+        self.doc = doc
+        self.workspace = workspace
+        self.designer = designer
+        self.show = show
+        self.link = PageLink()
         self.canvas_link = PageLink()
         self.canvas_link.laid.connect(designer.model.laid)
         self.loaded = {}                # что было в файле, когда его прочитали
@@ -75,7 +79,8 @@ class PageActions(QObject):
         path, picture = Path(path).resolve(), QImage(str(path))
         if not path.is_relative_to(self.project) or picture.isNull():
             return
-        w, h = float(picture.width()), float(picture.height())
+        w = float(picture.width())
+        h = float(picture.height())
         item = ui_presets.create(self.doc, "ui_image", values={"Image": {"Sprite": path.relative_to(self.project).as_posix()}, "RectTransform": {"Size": [w, h]}})
         model = self.designer.model
         rect = rects.placed(self.doc.data["scene"][item]["components"]["RectTransform"], (x - w / 2, y - h / 2, w, h), model.parent_box(item))

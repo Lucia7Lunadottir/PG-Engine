@@ -35,13 +35,17 @@ class ProjectsPage(QWidget):
     def __init__(self, projects):
         super().__init__()
         self.projects = projects
-        self.search, self.view, self.empty = QLineEdit(), ProjectView(), QLabel()
-        page, head = QVBoxLayout(self), QHBoxLayout()
+        self.search = QLineEdit()
+        self.view = ProjectView()
+        self.empty = QLabel()
+        page = QVBoxLayout(self)
+        head = QHBoxLayout()
         page.setContentsMargins(28, 24, 28, 24)
         page.setSpacing(16)
         head.addWidget(_title("launcher.projects"))
         head.addStretch()
-        add, new = _button("launcher.add"), _button("launcher.new", "primary")
+        add = _button("launcher.add")
+        new = _button("launcher.new", "primary")
         add.clicked.connect(self.add)
         new.clicked.connect(self.new_wanted.emit)
         head.addWidget(add)
@@ -77,7 +81,8 @@ class ProjectsPage(QWidget):
             self.open_wanted.emit(folder)
 
     def _menu(self, project, at):
-        menu, path = QMenu(self), str(project.path)
+        menu = QMenu(self)
+        path = str(project.path)
         for key, action, able in (("launcher.open", lambda: self.open_wanted.emit(path), project.exists),
                                   ("launcher.star" if not project.starred else "launcher.unstar", lambda: (self.projects.star(path), self.fill()), True),
                                   ("launcher.show", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(path)), project.exists),
@@ -94,7 +99,8 @@ class NewProjectPage(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.template, self.cards = "3d", {}
+        self.template = "3d"
+        self.cards = {}
         page = QVBoxLayout(self)
         page.setContentsMargins(28, 24, 28, 24)
         page.setSpacing(16)
@@ -141,9 +147,12 @@ class NewProjectPage(QWidget):
             card.setChecked(key == name)
 
     def _form(self):
-        column, form = QVBoxLayout(), QFormLayout()
+        column = QVBoxLayout()
+        form = QFormLayout()
         form.setVerticalSpacing(12)
-        self.name, self.place, browse = QLineEdit("My Game"), QLineEdit(str(_documents())), QToolButton()
+        self.name = QLineEdit("My Game")
+        self.place = QLineEdit(str(_documents()))
+        browse = QToolButton()
         browse.setText("…")
         self.place.setCursorPosition(0)             # длинный путь — видно начало
         browse.clicked.connect(self._browse)
@@ -154,7 +163,8 @@ class NewProjectPage(QWidget):
             label = QLabel()
             call(label.setText, tr(key))
             form.addRow(label, field)
-        self.hint, self.create = QLabel(), _button("launcher.create", "primary")
+        self.hint = QLabel()
+        self.create = _button("launcher.create", "primary")
         self.hint.setObjectName("hint")
         self.hint.setWordWrap(True)
         for field in (self.name, self.place):
@@ -172,7 +182,8 @@ class NewProjectPage(QWidget):
 
     def _check(self):
         """Куда ляжет проект; такая папка уже есть и не пустая — не создавать поверх."""
-        name, folder = self.name.text().strip(), self.folder()
+        name = self.name.text().strip()
+        folder = self.folder()
         busy = folder.exists() and any(folder.iterdir()) if name else False
         self.create.setEnabled(bool(name) and bool(self.place.text().strip()) and not busy)
         call(self.hint.setText, tr("launcher.busy") if busy else str(tr("launcher.will_be")).format(path=folder))

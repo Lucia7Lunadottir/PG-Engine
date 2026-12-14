@@ -8,7 +8,10 @@ from PyQt6.QtWidgets import QGraphicsItem
 from ...core.anim import controller as ctl, controller_groups as groups
 from ...kit import qt
 
-WIDTH, HEIGHT, SIDE = 180, 42, 7        # SIDE — на сколько расходятся встречные стрелки
+# SIDE — на сколько расходятся встречные стрелки
+WIDTH = 180
+HEIGHT = 42
+SIDE = 7
 # плашки, которые есть всегда: надпись, цвет
 FIXED = {groups.ENTRY: ("Entry", "#4f9e4a"), ctl.ANY: ("Any State", "#45a89a"), groups.EXIT: ("Exit", "#b04a4a"), groups.UP: ("↑", "#6b6b80")}
 
@@ -16,7 +19,12 @@ FIXED = {groups.ENTRY: ("Entry", "#4f9e4a"), ctl.ANY: ("Any State", "#45a89a"), 
 class StateItem(QGraphicsItem):
     def __init__(self, view, key):
         super().__init__()
-        self.view, self.key, self.data, self.first, self.live, self.group = view, key, {"name": ""}, False, None, False
+        self.view = view
+        self.key = key
+        self.data = {"name": ""}
+        self.first = False
+        self.live = None
+        self.group = False
         flags = QGraphicsItem.GraphicsItemFlag
         self.setFlags(flags.ItemIsMovable | flags.ItemIsSelectable | flags.ItemSendsGeometryChanges)
 
@@ -27,7 +35,9 @@ class StateItem(QGraphicsItem):
         return self.pos() + QPointF(WIDTH / 2, HEIGHT / 2)
 
     def show(self, data, first, group):
-        self.data, self.first, self.group = data, first, group
+        self.data = data
+        self.first = first
+        self.group = group
         self.setToolTip(data["name"])
         self.update()
 
@@ -69,17 +79,25 @@ class ArrowItem(QGraphicsItem):
 
     def __init__(self, view, start, end):
         super().__init__()
-        self.view, self.start, self.end, self.ids, self.a, self.b, self.live = view, start, end, [], QPointF(), QPointF(), None
+        self.view = view
+        self.start = start
+        self.end = end
+        self.ids = []
+        self.a = QPointF()
+        self.b = QPointF()
+        self.live = None
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
         self.setZValue(-1)
 
     def place(self):
-        a, b = self.view.states[self.start].middle(), self.view.states[self.end].middle()
+        a = self.view.states[self.start].middle()
+        b = self.view.states[self.end].middle()
         way = b - a
         length = math.hypot(way.x(), way.y())
         side = QPointF(-way.y(), way.x()) / length * SIDE if length > 1 else QPointF(0, -HEIGHT)
         self.prepareGeometryChange()
-        self.a, self.b = a + side, b + side
+        self.a = a + side
+        self.b = b + side
 
     def _line(self):
         path = QPainterPath(self.a)

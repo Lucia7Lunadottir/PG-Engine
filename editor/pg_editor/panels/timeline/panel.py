@@ -23,8 +23,14 @@ class TimelinePanel(QWidget):
 
     def __init__(self, doc):
         super().__init__()
-        self.doc, self.project, self.path, self.model = doc, None, None, None
-        self.time, self.playing, self.last, self.chosen = 0.0, False, 0.0, (-1, -1)
+        self.doc = doc
+        self.project = None
+        self.path = None
+        self.model = None
+        self.time = 0.0
+        self.playing = False
+        self.last = 0.0
+        self.chosen = (-1, -1)
         self.handles_on = None                  # клип Tween, чей конец сейчас правят ручками «Сцены»
         self.timer = QTimer(self)
         self.timer.setInterval(16)
@@ -95,7 +101,9 @@ class TimelinePanel(QWidget):
     # --- файл ------------------------------------------------------------------------------------
     def open(self, path):
         self.stop()
-        self.path, self.model, self.chosen = Path(path), TimelineModel.read(Path(path)), (-1, -1)
+        self.path = Path(path)
+        self.model = TimelineModel.read(Path(path))
+        self.chosen = (-1, -1)
         self.title.setText(self.path.stem)
         self.view.show_model(self.model)
         self._show_form()

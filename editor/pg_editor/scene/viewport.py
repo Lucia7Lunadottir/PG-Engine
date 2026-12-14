@@ -26,12 +26,19 @@ FULL_SKETCH = {"Terrain": TerrainDrawer(), **SKETCH, **GIZMOS}
 
 
 class Viewport(QWidget):
+    """Окно «Сцена»: картинку рисует движок (присылает кадрами), поверх — значки, стрелки и подсказки (QPainter).
+    Мышь и клавиши уходят камере (правая и средняя кнопки, колесо, полёт WASD) или текущему инструменту (левая)."""
     file_dropped = pyqtSignal(str, object, object)      # путь, точка земли или None, место на экране
 
     def __init__(self, doc, engine=None):
+        """doc — документ, engine — связь с движком (None — без движка: рисуется только набросок)."""
         super().__init__()
-        self.doc, self.camera = doc, OrbitCamera()
-        self.engine, self.image, self.version, self.requested = engine, None, 0, None
+        self.doc = doc
+        self.camera = OrbitCamera()
+        self.engine = engine
+        self.image = None
+        self.version = 0
+        self.requested = None
         self.draw = "Shaded"                          # как рисовать: DRAW_MODES
         self.gizmos = GizmoOptions(self)
         self.gizmos.changed.connect(self.update)
@@ -40,7 +47,9 @@ class Viewport(QWidget):
         self.cube, self.fly = ViewCube(self.camera), FlyMode(self.camera, self)
         self.fly.moved.connect(self.update)
         self.owns_keys = lambda: self.fly.active     # LayoutKeys: пока летим, клавиши — полёту
-        self.tool, self.button, self.last = self.tools["move"], None, None
+        self.tool = self.tools["move"]
+        self.button = None
+        self.last = None
         self.setMinimumSize(320, 240)
         self.setMouseTracking(True)
         self.setAcceptDrops(True)
@@ -55,11 +64,13 @@ class Viewport(QWidget):
             engine.lost.connect(lambda _reason: self._show_frame(None))
 
     def _reset(self):
+        """Открыли другую сцену: бросить начатое действие инструмента, перерисовать."""
         self.tool.cancel()
         self._scene_changed()
 
     # --- картинка движка --------------------------------------------------------
     def _scene_changed(self):
+        """Сцена поменялась: version растёт — при следующей перерисовке попросим у движка новый кадр."""
         self.version += 1
         self.update()
 
@@ -68,6 +79,7 @@ class Viewport(QWidget):
         self._scene_changed()
 
     def _show_frame(self, image):
+        """Движок прислал кадр (QImage) или потерялся (None — тогда рисуется набросок)."""
         self.image = image
         self.update()
 
@@ -75,7 +87,9 @@ class Viewport(QWidget):
         """Попросить новый кадр, если с прошлого раза что-то изменилось."""
         if not self.engine:
             return
-        eye, target, scale = self.camera.position(), self.camera.target, self.devicePixelRatioF()
+        eye = self.camera.position()
+        target = self.camera.target
+        scale = self.devicePixelRatioF()
         view = {"eye": [eye.x(), eye.y(), eye.z()], "target": [target.x(), target.y(), target.z()], "fov": 60,
                 "width": round(self.width() * scale), "height": round(self.height() * scale),
                 "draw": self.draw, **{name: self.gizmos.shows(name) for name in ("grid", "outline", "colliders", "navigation")}}
@@ -84,27 +98,33 @@ class Viewport(QWidget):
             self.engine.request(**view)
 
     def use(self, name):
+        """Взять инструмент по имени (move, rotate, scale, terrain…)."""
         self.tool.cancel()
         self.tool = self.tools[name]
         self.update()
 
     def look_from(self, name):
+        """Встать камерой с готовой стороны (щелчок по кубику видов): top, front, left…"""
         self.camera.look_from(name)
         self.update()
 
     def focus_selection(self):
+        """F или двойной щелчок в «Иерархии»: камера смотрит на выделенный объект."""
         chosen = self.doc.selection["scene"]
         if chosen and not self.doc.data["scene"][chosen[-1]]["folder"]:
-            self.camera.target, self.camera.distance = tf.origin(self.doc.data["scene"], chosen[-1]), 6.0
+            self.camera.target = tf.origin(self.doc.data["scene"], chosen[-1])
+            self.camera.distance = 6.0
             self.update()
 
     # --- мышь ---------------------------------------------------------------
     def mousePressEvent(self, e):
+        """Нажата кнопка: левая — инструменту (или кубику видов), правая — полёт, средняя — сдвиг камеры."""
         if self.button is not None:             # вторая кнопка посреди действия не мешает первой
             return
         if e.button() == Qt.MouseButton.LeftButton and self.gizmos.shows("axes") and self.cube.press(e.position(), self.width()):
             return self.update()
-        self.button, self.last = e.button(), e.position()
+        self.button = e.button()
+        self.last = e.position()
         self._watch_ctrl(e)
         if e.button() == Qt.MouseButton.RightButton:
             self.fly.start()
@@ -114,9 +134,11 @@ class Viewport(QWidget):
         self.update()
 
     def _watch_ctrl(self, e):
+        """Зажат Ctrl — привязка на это время наоборот."""
         self.context.snap.held = bool(e.modifiers() & Qt.KeyboardModifier.ControlModifier)
 
     def mouseMoveEvent(self, e):
+        """Мышь двигается: с правой кнопкой — смотреть (Alt — вращать вокруг цели), со средней — сдвиг, без — инструменту."""
         self._watch_ctrl(e)
         if self.button in (Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton):
             d, self.last = e.position() - self.last, e.position()
@@ -129,6 +151,7 @@ class Viewport(QWidget):
         self.update()
 
     def mouseReleaseEvent(self, e):
+        """Отпустили ту же кнопку, что нажали: закончить действие инструмента или полёт."""
         if e.button() != self.button:
             return
         if e.button() == Qt.MouseButton.LeftButton:
@@ -138,6 +161,7 @@ class Viewport(QWidget):
         self.update()
 
     def event(self, e):
+        """Пока летим, W, E и другие буквы — полёт, а не смена инструмента: забираем их до меню."""
         # пока летим, W и E — это полёт, а не смена инструмента
         if e.type() == QEvent.Type.ShortcutOverride and self.fly.active and key_name(e):
             e.accept()
@@ -145,27 +169,33 @@ class Viewport(QWidget):
         return super().event(e)
 
     def keyPressEvent(self, e):
+        """Клавиша нажата: сначала полёту (WASD), остальное — как обычно."""
         if not self.fly.key(key_name(e), True, e.modifiers()):
             super().keyPressEvent(e)
 
     def keyReleaseEvent(self, e):
+        """Клавиша отпущена (повторы при зажатой клавише не считаются)."""
         if not e.isAutoRepeat() and not self.fly.key(key_name(e), False, e.modifiers()):
             super().keyReleaseEvent(e)
 
     def focusOutEvent(self, e):
+        """Ушли из окна — полёт останавливается, иначе камера улетела бы сама."""
         self.fly.stop()
         super().focusOutEvent(e)
 
     def wheelEvent(self, e):
+        """Колесо — приблизить или отдалить камеру."""
         self.camera.zoom(e.angleDelta().y() / 120)
         self.update()
 
     # --- файлы, брошенные из панели проекта ---
     def dragEnterEvent(self, e):
+        """Над окном тащат файлы — принять."""
         if e.mimeData().hasUrls():
             e.acceptProposedAction()
 
     def dropEvent(self, e):
+        """Бросили файлы: каждый — сигналом file_dropped с точкой земли под курсором (app/assets.py решит, что делать)."""
         for url in e.mimeData().urls():
             if url.isLocalFile():
                 self.file_dropped.emit(url.toLocalFile(), self.context.ground(e.position()), e.position())
@@ -174,6 +204,8 @@ class Viewport(QWidget):
 
     # --- рисование --------------------------------------------------------------
     def paintEvent(self, _event):
+        """Перерисовка (Qt зовёт сам после update()): попросить кадр, нарисовать кадр или набросок, потом значки,
+        имена, кости, инструмент, кубик видов и подсказку."""
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         self._request_frame()
@@ -202,6 +234,7 @@ class Viewport(QWidget):
             self._hint(p)
 
     def _hint(self, p):
+        """Подсказка внизу слева: что делает инструмент и как двигать камеру."""
         text = f"{tr(f'tool.{self.tool.name}.hint')}\n{tr('viewport.hint')}"
         flags = Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap
         area = self.rect().adjusted(24, 10, -24, -22)
@@ -214,6 +247,7 @@ class Viewport(QWidget):
         p.drawText(area, flags, text)
 
     def _entity(self, p, projector, item_id, entity, drawers):
+        """Значки одного объекта (свет, камера…) — каждый своим рисовальщиком; выделенный — цветом акцента."""
         matrix = tf.world_matrix(self.doc.data["scene"], item_id)
         highlight = qt.theme_color("accent") if item_id in self.doc.selection["scene"] else None
         for name, drawer in drawers.items():
@@ -231,11 +265,13 @@ class Viewport(QWidget):
             p.drawText(at + QPointF(14, -14), self.doc.data["scene"][chosen[-1]]["name"] + more)
 
     def _grid(self, p, projector):
+        """Сетка на земле для наброска без движка: шаг растёт с расстоянием камеры (1, 10, 100 м)."""
         step = 10 ** max(0, math.floor(math.log10(max(1, self.camera.distance / 8))))
         cx, cz = (round(v / step) * step for v in (self.camera.target.x(), self.camera.target.z()))
         reach = GRID_LINES * step
         for i in range(-GRID_LINES, GRID_LINES + 1):
-            x, z = cx + i * step, cz + i * step
+            x = cx + i * step
+            z = cz + i * step
             for value, a, b in ((x, (x, cz - reach), (x, cz + reach)), (z, (cx - reach, z), (cx + reach, z))):
                 if line := projector.segment(QVector3D(a[0], 0, a[1]), QVector3D(b[0], 0, b[1])):
                     p.setPen(qt.theme_color("surface2" if value == 0 else "surface0"))

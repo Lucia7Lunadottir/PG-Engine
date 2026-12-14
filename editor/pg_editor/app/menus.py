@@ -67,7 +67,8 @@ class Menus:
             self._action(menu, command.key, lambda c=command: self.window.run(c), command.shortcut)
 
     def _file(self):
-        menu, work = self._menu("menu.file"), self.window.workspace
+        menu = self._menu("menu.file")
+        work = self.window.workspace
         self._action(menu, "file.new_project", work.new_project, "Ctrl+Shift+N")
         self._action(menu, "file.open_project", work.open_project, "Ctrl+O")
         menu.addSeparator()
@@ -79,7 +80,8 @@ class Menus:
         self._action(menu, "file.quit", self.window.close, "Ctrl+Q")
 
     def _edit(self):
-        menu, stack = self._menu("menu.edit"), self.window.doc.undo
+        menu = self._menu("menu.edit")
+        stack = self.window.doc.undo
         self.undo = self._action(menu, "edit.undo", stack.undo, "Ctrl+Z")
         self.redo = self._action(menu, "edit.redo", stack.redo, "Ctrl+Y")
         for action, signal in ((self.undo, stack.canUndoChanged), (self.redo, stack.canRedoChanged)):
@@ -110,7 +112,8 @@ class Menus:
         menu.addSeparator()
         self.themes = self._menu("view.theme", menu)
         self.themes.aboutToShow.connect(self._fill_themes)
-        languages, group = self._menu("view.language", menu), QActionGroup(self.window)
+        languages = self._menu("view.language", menu)
+        group = QActionGroup(self.window)
         for code in kit.catalog.languages:
             action = QAction(kit.catalog.language_name(code), self.window, checkable=True)
             action.setChecked(code == kit.catalog.lang)
@@ -140,7 +143,8 @@ class Menus:
             keys = action.shortcut().toString()
             call(action.setToolTip, live_i18n.format_text("<b>{}</b>&nbsp;&nbsp;({})", tr(f"{'file' if name == 'save' else 'edit'}.{name}"), keys))
             bar.addAction(action)
-        create, play = QToolButton(), QToolButton()
+        create = QToolButton()
+        play = QToolButton()
         play.setObjectName("play")
         play.setDefaultAction(self.play)
         set_icon(create, "plus")
@@ -166,7 +170,9 @@ class Menus:
 
     def _middle(self, bar, play):
         """Игра — ровно посередине: справа столько же места, сколько слева занимают кнопки."""
-        left, right, balance = QWidget(), QWidget(), QWidget()
+        left = QWidget()
+        right = QWidget()
+        balance = QWidget()
         for space in (left, right):
             space.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         bar.addWidget(left)

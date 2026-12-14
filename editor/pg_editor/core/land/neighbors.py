@@ -17,7 +17,8 @@ def side_of(a, b):
     """С какой стороны от a стоит b; None — не соседи."""
     if abs(a.size - b.size) > CLOSE * a.size or a.cells != b.cells or abs(a.center.y() - b.center.y()) > 1e-3:
         return None
-    x, z = (b.center.x() - a.center.x()) / a.size, (b.center.z() - a.center.z()) / a.size
+    x = (b.center.x() - a.center.x()) / a.size
+    z = (b.center.z() - a.center.z()) / a.size
     side = round(x), round(z)
     return side if side in EDGES and abs(x - side[0]) < CLOSE and abs(z - side[1]) < CLOSE else None
 
@@ -40,7 +41,8 @@ def made(scene, sample, place):
     values = {**old["components"]["Terrain"], "Heights": "", "Paint": "", "Paint2": ""}
     side = terrain.side_of(values)
     center = type(tf.origin(scene, sample))(*place)
-    new, heights = terrain.Terrain(values, center), np.zeros((side, side))
+    new = terrain.Terrain(values, center)
+    heights = np.zeros((side, side))
     ramp = np.clip(1 - np.linspace(0, 1, side) / BLEND, 0, 1) ** 2
     weight = np.zeros((side, side))
     for t in _lands(scene).values():
@@ -61,7 +63,8 @@ def made(scene, sample, place):
 def welded(scene, changed):
     """Изменённые ландшафты {id: значения} — с краями, общими с соседями. Соседи могут добавиться в ответ."""
     lands = {i: terrain.Terrain(changed.get(i, e["components"]["Terrain"]), tf.origin(scene, i)) for i, e in scene.items() if "Terrain" in e["components"] and tf.visible(scene, i)}
-    heights, touched = {i: t.heights for i, t in lands.items()}, set()
+    heights = {i: t.heights for i, t in lands.items()}
+    touched = set()
     for i in changed:
         for other, t in lands.items():
             where = side_of(lands[i], t) if other != i else None

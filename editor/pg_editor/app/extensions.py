@@ -23,13 +23,21 @@ HUNG = 10000                    # мс: столько молчания счит
 class Extensions(QObject):
     def __init__(self, window):
         super().__init__(window)
-        self.window, self.doc, self.workspace = window, window.doc, window.workspace
-        self.process, self.macro, self.busy, self.later, self.mine = None, False, 0, [], False
+        self.window = window
+        self.doc = window.doc
+        self.workspace = window.workspace
+        self.process = None
+        self.macro = False
+        self.busy = 0
+        self.later = []
+        self.mine = False
         self.windows = ExtensionWindows(window)
         self.engine_watch = EngineWatch(window)         # движок пересобрали — перезапустить и окна на C#, и «Сцену»
         self.windows.said.connect(lambda message: self._say(**message))
         self.windows.menu_chosen.connect(self.run_menu)
-        self.commands, self.builder, self.settings = RemoteCommands(window), ext.ExtensionBuilder(), QSettings("PG Engine", "Editor")
+        self.commands = RemoteCommands(window)
+        self.builder = ext.ExtensionBuilder()
+        self.settings = QSettings("PG Engine", "Editor")
         self.builder.problem.connect(lambda bad, text: (log.error if bad else log.warning)(text))
         self.builder.built.connect(self._built)
         self.builder.failed.connect(lambda: log.error(str(tr("ext.failed"))))

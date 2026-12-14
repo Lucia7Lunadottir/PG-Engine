@@ -11,10 +11,14 @@ VIEWS = {"perspective": (35.0, 25.0), "top": (0.0, 89.0), "front": (0.0, 0.0), "
 
 class OrbitCamera:
     def __init__(self):
-        self.target, self.yaw, self.pitch, self.distance = QVector3D(0, 1, 0), 35.0, 25.0, 12.0
+        self.target = QVector3D(0, 1, 0)
+        self.yaw = 35.0
+        self.pitch = 25.0
+        self.distance = 12.0
 
     def position(self):
-        yaw, pitch = math.radians(self.yaw), math.radians(self.pitch)
+        yaw = math.radians(self.yaw)
+        pitch = math.radians(self.pitch)
         return self.target + QVector3D(math.sin(yaw) * math.cos(pitch), math.sin(pitch),
                                        math.cos(yaw) * math.cos(pitch)) * self.distance
 
@@ -43,8 +47,10 @@ class Projector:
     """Снимок камеры для окна заданного размера."""
 
     def __init__(self, camera, width, height):
-        self.eye, self.view = camera.position(), camera.matrix()
-        self.width, self.height = width, height
+        self.eye = camera.position()
+        self.view = camera.matrix()
+        self.width = width
+        self.height = height
         self.focal = max(1, height) / 2 / HALF_FOV
 
     def _flat(self, v):

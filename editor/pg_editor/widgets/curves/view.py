@@ -47,7 +47,8 @@ class CurveView(CurveSpace):
     # --- мышь ----------------------------------------------------------------------------------------
     def mousePressEvent(self, e):
         self.setFocus()
-        at, found = e.position(), self._find(e.position())
+        at = e.position()
+        found = self._find(e.position())
         if e.button() == Qt.MouseButton.LeftButton and self._channel(at):
             return
         if e.button() == Qt.MouseButton.RightButton:
@@ -56,7 +57,8 @@ class CurveView(CurveSpace):
                 self.menu().exec(e.globalPosition().toPoint())
             return
         if e.button() == Qt.MouseButton.MiddleButton:
-            self.held, self.view_fixed = ("pan", at, self.start, self.low, self.high), True
+            self.held = ("pan", at, self.start, self.low, self.high)
+            self.view_fixed = True
             return
         self.drags += 1
         shift = bool(e.modifiers() & Qt.KeyboardModifier.ShiftModifier)
@@ -94,7 +96,8 @@ class CurveView(CurveSpace):
         if self.held is None:
             self.setCursor(Qt.CursorShape.SizeAllCursor if self._find(e.position()) else Qt.CursorShape.ArrowCursor)
             return
-        at, kind = e.position(), self.held[0]
+        at = e.position()
+        kind = self.held[0]
         if kind == "scrub":
             self._scrub_or_box(at)
         elif kind == "box":
@@ -111,7 +114,8 @@ class CurveView(CurveSpace):
     def _scrub_or_box(self, at):
         start = self.held[1]
         if (at - start).manhattanLength() > BOX_FROM and start.y() > 22:      # потянула по пустому месту — рамка
-            self.held, self.box = ("box", start), QRectF(start, at).normalized()
+            self.held = ("box", start)
+            self.box = QRectF(start, at).normalized()
         else:
             self.scrubbed.emit(self.time_at(at.x()))
 
@@ -145,7 +149,8 @@ class CurveView(CurveSpace):
             self.selection.moved(self.held[2].now)
         elif self.held and self.held[0] == "box" and self.box is not None:
             self._select_box(bool(e.modifiers() & Qt.KeyboardModifier.ShiftModifier))
-        self.held, self.box = None, None
+        self.held = None
+        self.box = None
         if not self.view_fixed:
             self.fit()
         self.update()

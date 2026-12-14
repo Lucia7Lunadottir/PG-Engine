@@ -16,7 +16,8 @@ _stroke = itertools.count(1)
 
 
 class TerrainTool(Tool):
-    name, shortcut = "terrain", "T"
+    name = "terrain"
+    shortcut = "T"
     options = (Field("Brush", "enum", "Raise", options=(*terrain.BRUSHES, NEIGHBOR)),
                Field("Radius", "float", 8.0, min=.5, max=500), Field("Strength", "float", .3, min=.01, max=10),
                Field("Layer", "int", 2, min=1, max=terrain.LAYERS), Field("Shape", "enum", "Soft", options=tuple(terrain.SHAPES)),
@@ -44,7 +45,8 @@ class TerrainTool(Tool):
         self.ctx.doc.select("scene", [self.target_id])
         brush = self.values["Brush"]
         self.brush = INVERSE.get(brush, brush) if additive else brush
-        self.level, self.merge = point.y(), ("terrain", next(_stroke))
+        self.level = point.y()
+        self.merge = ("terrain", next(_stroke))
         if brush == "SetHeight":            # как Set Height: высота от низа земли, а не та, где нажали
             self.level = ground.terrains(self.ctx.scene)[self.target_id].center.y() + self.values["Height"]
         self.move(pos)
@@ -53,7 +55,8 @@ class TerrainTool(Tool):
         self.cursor = self.ctx.ground(pos, snap=False)
         if self.cursor is None or self.target_id not in self.ctx.scene:
             return
-        radius, changed = self.values["Radius"], {}
+        radius = self.values["Radius"]
+        changed = {}
         lands = ground.terrains(self.ctx.scene)
         for i, land in lands.items():           # у края кисть задевает и соседа
             own = i == self.target_id or self.target_id in lands and neighbors.side_of(lands[self.target_id], land)

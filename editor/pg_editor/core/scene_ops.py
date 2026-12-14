@@ -11,6 +11,7 @@ AXES = {"x": QVector3D(1, 0, 0), "y": QVector3D(0, 1, 0), "z": QVector3D(0, 0, 1
 
 
 def descendants(doc, ids):
+    """Объекты ids и все их дети, внуки…"""
     return SECTIONS["scene"].with_dependents(doc.data["scene"], ids)
 
 
@@ -21,6 +22,7 @@ def roots(doc, ids):
 
 
 def _parents(doc, item_id):
+    """Родитель, дед… объекта — снизу вверх."""
     scene = doc.data["scene"]
     while (item_id := scene[item_id]["parent"]) in scene:
         yield item_id
@@ -28,7 +30,9 @@ def _parents(doc, item_id):
 
 def movable(doc, ids):
     """Что на самом деле двигать: вместо папки — её содержимое."""
-    scene, result, queue = doc.data["scene"], [], roots(doc, ids)
+    scene = doc.data["scene"]
+    result = []
+    queue = roots(doc, ids)
     while queue:
         i = queue.pop(0)
         if scene[i]["folder"]:
@@ -82,6 +86,7 @@ def ungroup(doc, ids):
 
 
 def toggle_active(doc, ids):
+    """Включить или выключить объекты (если хоть один выключен — включить все)."""
     scene = doc.data["scene"]
     value = not all(scene[i]["active"] for i in ids)
     doc.edit("edit.active", "scene", {i: {**doc.copy("scene", i), "active": value} for i in ids})
@@ -89,6 +94,7 @@ def toggle_active(doc, ids):
 
 # --- расстановка ----------------------------------------------------------------
 def _shift_each(doc, shifts):
+    """Сдвинуть каждый объект на свой вектор — одной отменой."""
     scene = doc.data["scene"]
     changes = {i: tf.moved(scene, scene[i], shift) for i, shift in shifts.items()}
     doc.edit("edit.move", "scene", {i: v for i, v in changes.items() if v})
@@ -115,6 +121,7 @@ def distribute(doc, ids, axis):
 
 
 def drop_to_ground(doc, ids):
+    """Опустить объекты на землю (End в Unity): низ объекта — на высоту земли под ним."""
     scene = doc.data["scene"]
     shifts = {}
     for i in movable(doc, ids):
@@ -126,6 +133,7 @@ def drop_to_ground(doc, ids):
 
 # --- буфер обмена -----------------------------------------------------------------
 def to_text(doc, section, ids):
+    """Объекты с детьми текстом для буфера обмена (Ctrl+C), чтобы вставить в другую сцену."""
     keep = SECTIONS[section].with_dependents(doc.data[section], ids)
     items = {i: v for i, v in doc.data[section].items() if i in keep}
     return json.dumps({"pg-engine": section, "items": items, "ids": list(ids)}, ensure_ascii=False)
@@ -137,7 +145,8 @@ def paste_text(doc, section, text):
         raw = json.loads(text)
         if raw["pg-engine"] != section:
             return False
-        items, ids = raw["items"], [i for i in raw["ids"] if i in raw["items"]]
+        items = raw["items"]
+        ids = [i for i in raw["ids"] if i in raw["items"]]
         SECTIONS[section].repair(items)
     except (ValueError, KeyError, TypeError, AttributeError):
         return False

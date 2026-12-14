@@ -26,7 +26,8 @@ class CanvasView(QGraphicsView):
             return
         p.setPen(qt.theme_color("surface1"))
         g = self.GRID
-        x0, y0 = int(rect.left() // g) * g, int(rect.top() // g) * g
+        x0 = int(rect.left() // g) * g
+        y0 = int(rect.top() // g) * g
         p.drawPoints([QPointF(x, y) for x in range(x0, int(rect.right()) + g, g)
                       for y in range(y0, int(rect.bottom()) + g, g)])
 
@@ -63,7 +64,10 @@ class SectionView(CanvasView):
 
     def __init__(self, doc, section):
         super().__init__()
-        self.doc, self.section, self.busy, self.items_by_id = doc, section, False, {}
+        self.doc = doc
+        self.section = section
+        self.busy = False
+        self.items_by_id = {}
         self.scene().selectionChanged.connect(self._picked)
         doc.changed.connect(lambda s, _ids: s == section and self.sync())
         doc.selected.connect(lambda s: s == section and self._show_selection())

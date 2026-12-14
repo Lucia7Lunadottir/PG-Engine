@@ -26,7 +26,11 @@ class Combo(QComboBox):
 class StyleForm(QScrollArea):
     def __init__(self, model):
         super().__init__()
-        self.model, self.busy, self.lines, self.colors, self.choices = model, False, {}, {}, {}
+        self.model = model
+        self.busy = False
+        self.lines = {}
+        self.colors = {}
+        self.choices = {}
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         page = QWidget()
@@ -34,7 +38,8 @@ class StyleForm(QScrollArea):
         column = QVBoxLayout(page)
         column.setContentsMargins(12, 8, 12, 12)
         column.setSpacing(8)
-        self.name, self.text = QLabel(), QLineEdit()
+        self.name = QLabel()
+        self.text = QLineEdit()
         self.name.setObjectName("cardTitle")
         column.addWidget(self.name)
         column.addLayout(self._main())
@@ -94,7 +99,8 @@ class StyleForm(QScrollArea):
         box.editingFinished.connect(lambda: box.isModified() and self.model.set_style({name: box.text().strip()}))
         if not colored:
             return box
-        both, button = QWidget(), ColorButton()
+        both = QWidget()
+        button = ColorButton()
         self.colors[name] = button
         button.setFixedWidth(84)
         button.edited.connect(lambda value: self.model.set_style({name: value}, merge=("page color", name)))

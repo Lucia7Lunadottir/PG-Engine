@@ -68,7 +68,8 @@ def children(doc, item_id):
 
 def child_id(doc, item_id, path):
     """Ребёнок по пути имён; None — такого нет."""
-    now, scene = item_id, doc.data["scene"]
+    now = item_id
+    scene = doc.data["scene"]
     for name in path.split("/") if path else ():
         now = next((i for i, v in scene.items() if v.get("parent") == now and v["name"] == name), None)
         if now is None:

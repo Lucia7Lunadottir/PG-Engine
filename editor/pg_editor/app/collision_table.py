@@ -51,7 +51,9 @@ class CollisionTable(QTableWidget):
                           self.horizontalHeader().sizeHint().height() + self.verticalHeader().length() + frame)
 
     def _cell(self, a, b, on):
-        cell, row, box = QWidget(), QHBoxLayout(), QCheckBox()
+        cell = QWidget()
+        row = QHBoxLayout()
+        box = QCheckBox()
         row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(box, 0, Qt.AlignmentFlag.AlignCenter)
         cell.setLayout(row)

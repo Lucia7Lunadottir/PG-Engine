@@ -13,7 +13,10 @@ from ..core import layout, logic_errors
 class LogicProblems(QObject):
     def __init__(self, window, actions, editor):
         super().__init__(window)
-        self.window, self.actions, self.editor, self.marked = window, actions, editor, {}
+        self.window = window
+        self.actions = actions
+        self.editor = editor
+        self.marked = {}
         window.play.building_soon.connect(self._before)
         window.play.builder.problem.connect(self._problem)
 
@@ -35,7 +38,8 @@ class LogicProblems(QObject):
         if not path.is_file():
             return None
         text = path.read_text(encoding="utf-8", errors="replace")
-        key, node = logic_errors.source_of(text), logic_errors.node_at(text, line)
+        key = logic_errors.source_of(text)
+        node = logic_errors.node_at(text, line)
         return (key, node) if key else None
 
     def _problem(self, bad, message):

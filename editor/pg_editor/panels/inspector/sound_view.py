@@ -9,7 +9,10 @@ from ...kit import call, qt, tr
 from ...widgets.icons import set_icon
 from ...widgets.number_box import FloatBox
 
-NEAR, BEFORE, LONGEST = 8, 3.0, 36000.0         # точек до метки; за сколько секунд до стыка начинать слушать
+# точек до метки; за сколько секунд до стыка начинать слушать
+NEAR = 8
+BEFORE = 3.0
+LONGEST = 36000.0
 
 
 class Wave(QWidget):
@@ -18,7 +21,10 @@ class Wave(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.peaks, self.part, self.loop, self.grab = [], 0.0, None, None
+        self.peaks = []
+        self.part = 0.0
+        self.loop = None
+        self.grab = None
         self.setMinimumHeight(110)
         self.setMouseTracking(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -45,11 +51,16 @@ class Wave(QWidget):
         self.grab = None
 
     def paintEvent(self, _event):
-        p, w, h = QPainter(self), self.width(), self.height()
+        p = QPainter(self)
+        w = self.width()
+        h = self.height()
         p.fillRect(self.rect(), qt.theme_color("crust"))
-        color, pale, step = qt.theme_color("accent"), qt.theme_color("subtext"), w / max(1, len(self.peaks))
+        color = qt.theme_color("accent")
+        pale = qt.theme_color("subtext")
+        step = w / max(1, len(self.peaks))
         for n, peak in enumerate(self.peaks):
-            high, inside = max(1.0, peak * h * .95), not self.loop or self.loop[0] <= n / len(self.peaks) <= self.loop[1]
+            high = max(1.0, peak * h * .95)
+            inside = not self.loop or self.loop[0] <= n / len(self.peaks) <= self.loop[1]
             p.fillRect(QRectF(n * step, (h - high) / 2, max(1.0, step * .8), high), color if inside else pale)
         for n, at in enumerate(self.loop or ()):
             p.setPen(QPen(qt.theme_color("text"), 2))
@@ -67,9 +78,15 @@ class SoundView(QWidget):
 
     def __init__(self, path, loop=(0.0, 0.0)):
         super().__init__()
-        self.path, self.length, self.playing, self.loop = str(path), 0.0, False, loop
+        self.path = str(path)
+        self.length = 0.0
+        self.playing = False
+        self.loop = loop
         self.setObjectName("inspectorPage")
-        title, self.about, self.button, self.wave = QLabel(Path(path).name), QLabel(), QToolButton(), Wave()
+        title = QLabel(Path(path).name)
+        self.about = QLabel()
+        self.button = QToolButton()
+        self.wave = Wave()
         title.setObjectName("cardTitle")
         self.about.setObjectName("hint")
         call(self.button.setToolTip, tr("sound.listen"))
@@ -90,8 +107,11 @@ class SoundView(QWidget):
         self.show_at(-1.0)
 
     def _loop_form(self):
-        form, self.on, self.seam = QFormLayout(), QCheckBox(), QPushButton()
-        self.start, self.end = FloatBox(0, LONGEST), FloatBox(0, LONGEST)
+        form = QFormLayout()
+        self.on = QCheckBox()
+        self.seam = QPushButton()
+        self.start = FloatBox(0, LONGEST)
+        self.end = FloatBox(0, LONGEST)
         call(self.on.setText, tr("sound.loop"))
         call(self.seam.setText, tr("sound.seam"))
         self.on.clicked.connect(lambda on: self._set_loop(0.0, self.length) if on else self._set_loop(0.0, 0.0))
@@ -139,7 +159,8 @@ class SoundView(QWidget):
     def show_look(self, answer):
         if answer["look"] != self.path:
             return
-        self.length, self.wave.peaks = answer["length"], answer["peaks"]
+        self.length = answer["length"]
+        self.wave.peaks = answer["peaks"]
         minutes, seconds = divmod(self.length, 60)
         self.about.setText(f"{int(minutes)}:{seconds:05.2f}   {answer['rate'] // 1000} kHz   {answer['channels']} ch" if self.length else str(tr("sound.bad")))
         self.on.setEnabled(self.length > 0)

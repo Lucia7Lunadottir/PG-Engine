@@ -60,7 +60,8 @@ class Calls:
         """Метод логики другого объекта: сразу, с результатом. Компонент берётся, зовётся и кладётся обратно — его поля
         меняются по-настоящему. Нет у объекта этой логики — пропускаем, результат пустой."""
         v = self.nodes[node].get("values", {})
-        comp, method = name_of(v.get("Logic", "") or "Logic"), name_of(v.get("Method", "") or "Method")
+        comp = name_of(v.get("Logic", "") or "Logic")
+        method = name_of(v.get("Method", "") or "Method")
         found = logic_ports.foreign.get(v.get("Logic", ""), {}).get(v.get("Method", ""))
         if found is None:
             self.problems.append(f"CallOn {comp}.{method}: нет такой логики или метода")

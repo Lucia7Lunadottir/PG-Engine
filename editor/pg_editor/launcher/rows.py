@@ -12,7 +12,11 @@ from PyQt6.QtWidgets import QListView, QStyle, QStyledItemDelegate
 from ..kit import qt, tr
 
 PROJECT = Qt.ItemDataRole.UserRole
-HEIGHT, PAD, AVATAR, STAR, MORE = 68, 14, 40, 28, 36
+HEIGHT = 68
+PAD = 14
+AVATAR = 40
+STAR = 28
+MORE = 36
 
 
 def ago(stamp, now=None):
@@ -66,10 +70,13 @@ class RowPainter(QStyledItemDelegate):
         return QSize(option.rect.width(), HEIGHT)
 
     def paint(self, p, option, index):
-        project, rect, base = index.data(PROJECT), option.rect.adjusted(2, 3, -2, -3), QFont(option.font)
+        project = index.data(PROJECT)
+        rect = option.rect.adjusted(2, 3, -2, -3)
+        base = QFont(option.font)
         p.save()
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        hover, chosen = option.state & QStyle.StateFlag.State_MouseOver, option.state & QStyle.StateFlag.State_Selected
+        hover = option.state & QStyle.StateFlag.State_MouseOver
+        chosen = option.state & QStyle.StateFlag.State_Selected
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(qt.theme_color("accent", 60) if chosen else qt.theme_color("surface0", 200 if hover else 110))
         p.drawRoundedRect(QRectF(rect), 10, 10)
@@ -112,7 +119,8 @@ class RowPainter(QStyledItemDelegate):
 
     @staticmethod
     def _text(p, box, project, alpha, base):
-        title, path = _font(base, base.pointSizeF() + 1.5, bold=True), QFont(base)
+        title = _font(base, base.pointSizeF() + 1.5, bold=True)
+        path = QFont(base)
         half = box.height() // 2
         p.setFont(title)
         p.setPen(qt.theme_color("text", alpha))

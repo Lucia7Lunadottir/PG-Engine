@@ -15,9 +15,17 @@ from ..scene.skeleton import Skeleton
 class BoneActions(QObject):
     def __init__(self, window):
         super().__init__(window)
-        self.window, self.doc, self.panel, self.engine = window, window.doc, window.animation, window.engine
-        self.skeleton, self.start, self.ready, self.tries = Skeleton(), {}, False, 0
-        self.waiting, self.asking = None, False             # перетаскивание кости: следующая просьба и ждём ли ответа
+        self.window = window
+        self.doc = window.doc
+        self.panel = window.animation
+        self.engine = window.engine
+        self.skeleton = Skeleton()
+        self.start = {}
+        self.ready = False
+        self.tries = 0
+        # перетаскивание кости: следующая просьба и ждём ли ответа
+        self.waiting = None
+        self.asking = False
         self.retry = QTimer(self)               # свой таймер: закрыли окно — он уходит вместе с ним
         self.retry.setSingleShot(True)
         self.retry.setInterval(400)

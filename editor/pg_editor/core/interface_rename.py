@@ -25,7 +25,8 @@ def interface_rule(old, new):
 def method_rule(face, old, new):
     """Правило для переименования метода face.old → face.new."""
     def rule(node, siblings):
-        values, kind = node.get("values", {}), node.get("type")
+        values = node.get("values", {})
+        kind = node.get("type")
         if kind == "SendMessage" and values.get("Interface") == face and values.get("Method") == old:
             return {**values, "Method": new}
         promised = any(s.get("type") == "Implements" and s.get("values", {}).get("Interface") == face for s in siblings)
@@ -58,7 +59,8 @@ def rewrite_files(project, opened, rule):
             nodes = logic_files.load(path)
         except (OSError, ValueError):
             continue
-        siblings, touched = list(nodes.values()), False
+        siblings = list(nodes.values())
+        touched = False
         for i, v in nodes.items():
             if v.get("type") != "link" and (values := rule(v, siblings)) is not None:
                 nodes[i], touched = {**v, "values": values}, True

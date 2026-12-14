@@ -14,8 +14,11 @@ class AnimatorLists(QTabWidget):
 
     def __init__(self):
         super().__init__()
-        self.controller, self.shape, self.boxes = None, None, {}
-        self.layers, self.page = QListWidget(), QScrollArea()
+        self.controller = None
+        self.shape = None
+        self.boxes = {}
+        self.layers = QListWidget()
+        self.page = QScrollArea()
         self.page.setWidgetResizable(True)
         self.layers.currentRowChanged.connect(lambda row: row >= 0 and self.layer_chosen.emit(row))
         self.mask = self._button("", lambda: self.mask_wanted.emit(self.layers.currentRow()))
@@ -32,7 +35,8 @@ class AnimatorLists(QTabWidget):
         return button
 
     def _layer_page(self):
-        page, row = QWidget(), QHBoxLayout()
+        page = QWidget()
+        row = QHBoxLayout()
         column = QVBoxLayout(page)
         label = QLabel()
         call(label.setText, tr("animator.weight"))
@@ -45,7 +49,8 @@ class AnimatorLists(QTabWidget):
 
     def _parameter_page(self):
         page = QWidget()
-        column, add = QVBoxLayout(page), QToolButton()
+        column = QVBoxLayout(page)
+        add = QToolButton()
         add.setText("+")
         add.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(add)
@@ -79,7 +84,8 @@ class AnimatorLists(QTabWidget):
             self._build_parameters()
 
     def _build_parameters(self):
-        page, self.boxes = QWidget(), {}
+        page = QWidget()
+        self.boxes = {}
         page.setObjectName("inspectorPage")
         column = QVBoxLayout(page)
         column.setContentsMargins(4, 4, 4, 4)
@@ -93,7 +99,8 @@ class AnimatorLists(QTabWidget):
             old.deleteLater()
 
     def _parameter(self, p):
-        row, name = QHBoxLayout(), QLineEdit(p["name"])
+        row = QHBoxLayout()
+        name = QLineEdit(p["name"])
         name.editingFinished.connect(lambda: name.isModified() and self.edited.emit(ctl.rename_parameter(self.controller, p["name"], name.text().strip())))
         if p["type"] in ("Bool", "Trigger"):
             value = QCheckBox()

@@ -35,13 +35,16 @@ class Instance:
     """Одна копия префаба в сцене."""
 
     def __init__(self, doc, root):
-        self.doc, self.root = doc, root
+        self.doc = doc
+        self.root = root
         self.path = doc.data["scene"][root]["source"]["prefab"]
         self.prefab = doc.data["prefabs"][self.path]
 
     def members(self):
         """{id в образце: id в сцене} и [добавленные вручную объекты]."""
-        scene, known, extra = self.doc.data["scene"], {}, []
+        scene = self.doc.data["scene"]
+        known = {}
+        extra = []
         for i in SECTIONS["scene"].with_dependents(scene, [self.root]):
             source = scene[i].get("source") or {}
             inner = source.get("id") if source.get("prefab") == self.path else None
@@ -64,13 +67,15 @@ class Instance:
 
     def is_modified(self):
         known, extra = self.members()
-        items, scene = self.prefab["items"], self.doc.data["scene"]
+        items = self.prefab["items"]
+        scene = self.doc.data["scene"]
         return bool(extra) or set(known) != set(items) or any(
             self.comparable(p, scene[i]) != self.comparable(p, items[p]) for p, i in known.items())
 
     def changes_for(self, new):
         """Правки сцены, переводящие эту копию с нынешнего образца на new."""
-        scene, old = self.doc.data["scene"], self.prefab["items"]
+        scene = self.doc.data["scene"]
+        old = self.prefab["items"]
         known, _extra = self.members()
         deleted_here = set(old) - set(known)
         ids = {**known, **{p: new_id() for p in new["items"] if p not in known and p not in deleted_here}}
@@ -189,7 +194,8 @@ def apply(doc, item_id):
         raise PrefabError("prefab.nested")
     ids = {i: inner for inner, i in known.items()} | {i: new_id() for i in extra}
     content = _snapshot(scene, instance.root, ids)
-    old_root, new_root = instance.prefab["items"][instance.prefab["root"]], content["items"][content["root"]]
+    old_root = instance.prefab["items"][instance.prefab["root"]]
+    new_root = content["items"][content["root"]]
     new_root["name"], new_root["order"] = old_root["name"], old_root["order"]
     for key in PLACE:
         new_root["components"]["Transform"][key] = deepcopy(old_root["components"]["Transform"][key])

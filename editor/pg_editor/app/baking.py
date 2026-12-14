@@ -17,7 +17,10 @@ class Baking(QObject):
     def __init__(self, doc, workspace, engine, status):
         """status(текст) — строка внизу окна."""
         super().__init__(workspace)
-        self.doc, self.workspace, self.engine, self.status = doc, workspace, engine, status
+        self.doc = doc
+        self.workspace = workspace
+        self.engine = engine
+        self.status = status
         if engine:
             getattr(engine, self.message).connect(self._told)
 
@@ -64,11 +67,21 @@ class Baking(QObject):
 
 
 class BakeActions(Baking):
-    component, preset, message, folder, suffix, words = "LightProbes", "light_probes", "bake", "Lighting", "pglight", "bake"
+    component = "LightProbes"
+    preset = "light_probes"
+    message = "bake"
+    folder = "Lighting"
+    suffix = "pglight"
+    words = "bake"
 
 
 class NavBakeActions(Baking):
-    component, preset, message, folder, suffix, words = "NavMesh", "nav_mesh", "bake_nav", "Navigation", "pgnav", "bake_nav"
+    component = "NavMesh"
+    preset = "nav_mesh"
+    message = "bake_nav"
+    folder = "Navigation"
+    suffix = "pgnav"
+    words = "bake_nav"
 
     def shown(self, own):
         return {}

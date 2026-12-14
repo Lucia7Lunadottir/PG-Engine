@@ -15,7 +15,8 @@ class NameList(QWidget):
     def __init__(self, title, hint):
         super().__init__()
         column, buttons, self.list = QVBoxLayout(self), QHBoxLayout(), framed(QListWidget())
-        head, about = QLabel(), QLabel()
+        head = QLabel()
+        about = QLabel()
         head.setObjectName("cardTitle")
         about.setObjectName("hint")
         about.setWordWrap(True)
@@ -58,13 +59,17 @@ class LayersWindow(QDialog):
 
     def __init__(self, project, parent=None):
         super().__init__(parent)
-        self.project, self.data = project, layers.load(project)
+        self.project = project
+        self.data = layers.load(project)
         call(self.setWindowTitle, tr("layers.title"))
         self.resize(980, 560)
-        self.layer_list, self.tag_list = NameList("layers.layers", "layers.layers_hint"), NameList("layers.tags", "layers.tags_hint")
-        self.table, self.page = CollisionTable(), QWidget()
+        self.layer_list = NameList("layers.layers", "layers.layers_hint")
+        self.tag_list = NameList("layers.tags", "layers.tags_hint")
+        self.table = CollisionTable()
+        self.page = QWidget()
         self.table.toggled.connect(lambda a, b, on: self.use(layers.set_collides(self.data, a, b, on)))
-        column, title = QVBoxLayout(self.page), QLabel()
+        column = QVBoxLayout(self.page)
+        title = QLabel()
         title.setObjectName("cardTitle")
         call(title.setText, tr("layers.matrix"))
         column.addWidget(title)

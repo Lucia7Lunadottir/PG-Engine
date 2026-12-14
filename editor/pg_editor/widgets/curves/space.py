@@ -5,7 +5,12 @@ from PyQt6.QtWidgets import QWidget
 from ...core.anim import anim_clip as ac
 from .selection import KeySelection
 
-LEFT, EDGE, TOP, KEY, ARM = 54, 16, 22, 6, 46       # TOP — полоса времени сверху; ARM — длина ручки в точках
+# TOP — полоса времени сверху; ARM — длина ручки в точках
+LEFT = 54
+EDGE = 16
+TOP = 22
+KEY = 6
+ARM = 46
 COLORS = ("#e5626e", "#6fbf73", "#5c9ded")
 
 
@@ -18,10 +23,21 @@ class CurveSpace(QWidget):
     def __init__(self, edit):
         """edit — ClipEditing: он пишет в документ."""
         super().__init__()
-        self.edit, self.target, self.length, self.time = edit, None, 1.0, 0.0
-        self.low, self.high, self.start, self.span = -1.0, 1.0, 0.0, 1.0
-        self.chosen, self.held, self.view_fixed = None, None, False         # chosen — время ключа, с которым работают усики и меню
-        self.selection, self.hidden = KeySelection(), set()                   # hidden — выключенные составляющие (0 X, 1 Y, 2 Z)
+        self.edit = edit
+        self.target = None
+        self.length = 1.0
+        self.time = 0.0
+        self.low = -1.0
+        self.high = 1.0
+        self.start = 0.0
+        self.span = 1.0
+        # chosen — время ключа, с которым работают усики и меню
+        self.chosen = None
+        self.held = None
+        self.view_fixed = False
+        # hidden — выключенные составляющие (0 X, 1 Y, 2 Z)
+        self.selection = KeySelection()
+        self.hidden = set()
 
     # --- показать ------------------------------------------------------------------------
     @property
@@ -36,7 +52,9 @@ class CurveSpace(QWidget):
 
     def show_track(self, target, length):
         if target != self.target:
-            self.target, self.chosen, self.view_fixed = target, None, False
+            self.target = target
+            self.chosen = None
+            self.view_fixed = False
             self.selection.clear()
         self.length = max(.01, length)
         if self.held is None:                   # пока ключи тянут, их время в выделении ещё прежнее
@@ -53,20 +71,24 @@ class CurveSpace(QWidget):
 
     def fit(self):
         """Показать кривую целиком: весь клип по времени, все видимые составляющие по значению."""
-        self.start, self.span = 0.0, self.length
+        self.start = 0.0
+        self.span = self.length
         shown = self.visible() or [0]
         values = [parts(k[1])[p] for k in self.keys for p in shown]
         values += [parts(ac.curve(self.keys, n, self._between(n, s / 8), self._smooth()))[p]
                    for n in range(len(self.keys) - 1) for s in range(9) for p in shown]
-        low, high = min(values, default=-1.0), max(values, default=1.0)
+        low = min(values, default=-1.0)
+        high = max(values, default=1.0)
         room = max((high - low) * .15, .1)
-        self.low, self.high = low - room, high + room
+        self.low = low - room
+        self.high = high + room
 
     def _smooth(self):
         return self.edit.clip["smooth"] if self.edit.clip else True
 
     def _between(self, n, part):
-        a, b = self.keys[n][0], self.keys[n + 1][0]
+        a = self.keys[n][0]
+        b = self.keys[n + 1][0]
         return a + (b - a) * part
 
     # --- место <-> время и значение ---------------------------------------------------------
@@ -91,7 +113,8 @@ class CurveSpace(QWidget):
 
     def zoom_time(self, around, k):
         """Колесо с Ctrl: время крупнее или мельче вокруг этого места."""
-        middle, old = self.start + (around - LEFT - EDGE) / self._width() * self.span, self.span
+        middle = self.start + (around - LEFT - EDGE) / self._width() * self.span
+        old = self.span
         self.span = min(self.length, max(self.length / 200, old * k))
         self.start = min(max(0.0, middle - (middle - self.start) * self.span / old), self.length - self.span)
 
@@ -100,7 +123,8 @@ class CurveSpace(QWidget):
         h = max(1, self.height() - TOP - 8)
         self.start = min(max(0.0, start - shift_x / self._width() * self.span), self.length - self.span)
         dv = shift_y / h * (high - low)
-        self.low, self.high = low + dv, high + dv
+        self.low = low + dv
+        self.high = high + dv
 
     def point(self, n, part):
         return QPointF(self.x_of(self.keys[n][0]), self.y_of(parts(self.keys[n][1])[part]))

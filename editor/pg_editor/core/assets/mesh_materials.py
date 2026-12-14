@@ -19,7 +19,8 @@ def slots(doc, project, mesh):
         return []
     names, links = _model(Path(project) / model)
     links = doc.data["models"].get(model, {}).get("Materials", links)       # настройки модели правят прямо сейчас
-    own, common = mesh.get("Materials") or {}, mesh.get("Material", "")
+    own = mesh.get("Materials") or {}
+    common = mesh.get("Material", "")
     result = []
     for name in names:
         base = common or links.get(name, "")

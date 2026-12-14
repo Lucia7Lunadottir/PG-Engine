@@ -12,7 +12,8 @@ class RowEditor(QScrollArea):
         super().__init__()
         self.setWidgetResizable(True)
         self.setMinimumWidth(260)
-        self.boxes, self.languages = [], None
+        self.boxes = []
+        self.languages = None
 
     def show_row(self, languages, row):
         """row — (ключ, переводы…) или None."""
@@ -27,7 +28,8 @@ class RowEditor(QScrollArea):
                 box.blockSignals(False)
 
     def _build(self, names):
-        page, self.boxes = QWidget(), []
+        page = QWidget()
+        self.boxes = []
         column = QVBoxLayout(page)
         column.setContentsMargins(14, 10, 14, 10)
         column.setSpacing(6)

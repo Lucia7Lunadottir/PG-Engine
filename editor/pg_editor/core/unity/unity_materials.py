@@ -21,7 +21,10 @@ def _hex(value):
 
 class Materials:
     def __init__(self, files, bringer, project):
-        self.files, self.bringer, self.project, self.done = files, bringer, Path(project), {}
+        self.files = files
+        self.bringer = bringer
+        self.project = Path(project)
+        self.done = {}
 
     def make(self, guid):
         """Путь .pgmat внутри проекта; "" — материала нет или он не читается."""
@@ -39,7 +42,8 @@ class Materials:
         importer = next((v for v in raw.values() if isinstance(v, dict)), {}) if isinstance(raw, dict) else {}
         result = {}
         for pair in importer.get("externalObjects") or []:
-            first, second = pair.get("first") or {}, pair.get("second")
+            first = pair.get("first") or {}
+            second = pair.get("second")
             if isinstance(first, dict) and "Material" in str(first.get("type")) and (made := self.make(link(second)[1])):
                 result[str(first.get("name"))] = made
         return result
@@ -61,7 +65,9 @@ class Materials:
 
     def _values(self, raw):
         props = raw.get("m_SavedProperties") if isinstance(raw.get("m_SavedProperties"), dict) else {}
-        pictures, floats, colors = _table(props, "m_TexEnvs"), _table(props, "m_Floats"), _table(props, "m_Colors")
+        pictures = _table(props, "m_TexEnvs")
+        floats = _table(props, "m_Floats")
+        colors = _table(props, "m_Colors")
 
         def picture(*names):
             for n in names:

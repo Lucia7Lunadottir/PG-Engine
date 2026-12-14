@@ -270,7 +270,7 @@ public partial struct ScoreKeeper : IComponent
 
 **Свои файлы** — как `File` в C#, только всегда внутри папки игрока (как `Application.persistentDataPath`):
 
-```csharp
+```cs
 Files.WriteAllText("notes/day1.txt", "Нашла ключ");     // папки создаются сами
 Files.AppendAllText("log.txt", "ещё строка\n");
 string text = Files.ReadAllText("notes/day1.txt");     // нет файла — пустой текст
@@ -284,7 +284,7 @@ string[] names = Files.List("notes");                  // имена файло�
 
 **JSON** — как `JsonUtility` в Unity: вместе с `Files` это свои файлы данных игры.
 
-```csharp
+```cs
 public struct Stats { public string Name; public float Health; [SerializeField] private int secret; }
 
 string text = JsonUtility.ToJson(stats, true);           // true — с отступами, удобно читать глазами

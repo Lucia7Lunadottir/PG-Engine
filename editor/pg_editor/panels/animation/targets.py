@@ -29,7 +29,10 @@ class AnimTargets(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.tree, self.value, self.note, self.shape = QTreeWidget(), QStackedWidget(), QLabel(), None
+        self.tree = QTreeWidget()
+        self.value = QStackedWidget()
+        self.note = QLabel()
+        self.shape = None
         self.tree.setHeaderHidden(True)
         self.tree.currentItemChanged.connect(lambda item, _old: self.picked.emit(item.data(0, TARGET) if item else None))
         self.vector = EDITORS["vec3"](Field("value", "vec3", [0, 0, 0]))
@@ -41,7 +44,8 @@ class AnimTargets(QWidget):
         for editor in (self.vector, self.number):
             editor.edited.connect(self.edited)
         self.value.setMaximumHeight(64)
-        self.field, self.field_editor = None, None
+        self.field = None
+        self.field_editor = None
         column = QVBoxLayout(self)
         column.setContentsMargins(6, 6, 6, 6)
         column.addWidget(self.tree, 1)
@@ -85,7 +89,8 @@ class AnimTargets(QWidget):
             if self.field_editor:
                 self.value.removeWidget(self.field_editor)
                 self.field_editor.deleteLater()
-            self.field, self.field_editor = field, EDITORS[field.kind](field)
+            self.field = field
+            self.field_editor = EDITORS[field.kind](field)
             self.field_editor.edited.connect(lambda value, f=field: self.edited.emit(anim_fields.to_key(value, f)))
             self.value.addWidget(self.field_editor)
         self.field_editor.set_value(anim_fields.from_key(field, key))

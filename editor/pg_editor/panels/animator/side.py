@@ -16,11 +16,18 @@ class AnimatorSide(QScrollArea):
     def __init__(self):
         super().__init__()
         self.setWidgetResizable(True)
-        self.context, self.controller, self.layer, self.kind, self.ids, self.shape = None, None, None, "", [], None
+        self.context = None
+        self.controller = None
+        self.layer = None
+        self.kind = ""
+        self.ids = []
+        self.shape = None
 
     def show_item(self, controller, layer, kind, ids):
         """Перестраивается, только если изменилось само устройство: иначе поле теряло бы ввод."""
-        self.controller, self.layer, self.kind = controller, layer, kind
+        self.controller = controller
+        self.layer = layer
+        self.kind = kind
         self.ids = [i for i in ids if (i in layer[f"{kind}s"] if kind in ("state", "group") else ctl.find_transition(layer, i))] if layer else []
         shape = (kind, tuple(self.ids), repr([self._data(i) for i in self.ids]), repr(controller["parameters"] if controller else None), tuple(schema.BEHAVIOURS.items()))
         if shape != self.shape:
@@ -69,7 +76,8 @@ class AnimatorSide(QScrollArea):
         self.edited.emit(ctl.set_state(self.layer, i, **values))
 
     def _state(self, column, i):
-        data, form = self.layer["states"][i], QFormLayout()
+        data = self.layer["states"][i]
+        form = QFormLayout()
         name = QLineEdit(data["name"])
         name.editingFinished.connect(lambda: name.isModified() and name.text().strip() and self._set_state(i, name=name.text().strip()))
         self._row(form, "animator.name", name)
@@ -87,7 +95,9 @@ class AnimatorSide(QScrollArea):
         column.addWidget(box)
 
     def _group(self, column, i):
-        data, form, name = self.layer["groups"][i], QFormLayout(), QLineEdit(self.layer["groups"][i]["name"])
+        data = self.layer["groups"][i]
+        form = QFormLayout()
+        name = QLineEdit(self.layer["groups"][i]["name"])
         name.editingFinished.connect(lambda: name.isModified() and name.text().strip() and self.edited.emit(groups.change(self.layer, i, name=name.text().strip())))
         self._row(form, "animator.name", name)
         column.addLayout(form)
@@ -98,7 +108,8 @@ class AnimatorSide(QScrollArea):
         self.edited.emit(ctl.set_transition(self.layer, i, **values))
 
     def _transition(self, column, i):
-        t, form = ctl.find_transition(self.layer, i), QFormLayout()
+        t = ctl.find_transition(self.layer, i)
+        form = QFormLayout()
         names = {ctl.ANY: "Any State", groups.EXIT: "Exit", **{k: s["name"] for kind in ("states", "groups") for k, s in self.layer[kind].items()}}
         title = QLabel(f"{names.get(t['from'], 'Entry')}  →  {names[t['to']]}")
         title.setObjectName("cardTitle")
@@ -132,7 +143,8 @@ class AnimatorSide(QScrollArea):
         self._row(form, "animator.fixed", fixed)
 
     def _condition(self, i, t, n):
-        condition, row = t["conditions"][n], QHBoxLayout()
+        condition = t["conditions"][n]
+        row = QHBoxLayout()
 
         def change(**values):
             self._set(i, conditions=[{**c, **values} if k == n else c for k, c in enumerate(t["conditions"])])

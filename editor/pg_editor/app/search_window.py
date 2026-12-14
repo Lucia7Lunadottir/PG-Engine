@@ -13,7 +13,11 @@ from ..widgets.picker import ObjectPicker
 class SearchActions(QObject):
     def __init__(self, window):
         super().__init__(window)
-        self.window, self.doc, self.picker, self.extra, self.actions = window, window.doc, None, [], {}
+        self.window = window
+        self.doc = window.doc
+        self.picker = None
+        self.extra = []
+        self.actions = {}
 
     @property
     def project(self):
@@ -27,7 +31,9 @@ class SearchActions(QObject):
 
     def command_items(self):
         """Вкладки, панели и все пункты меню."""
-        self.actions, items, window = {}, [], self.window
+        self.actions = {}
+        items = []
+        window = self.window
 
         def put(name, place, run):
             key = f"{place}/{name}"
@@ -63,8 +69,11 @@ class SearchActions(QObject):
 
     def new_inspector(self):
         """Ещё одни «Свойства», сразу закреплённые на выделенном: удобно перетаскивать объекты в ссылки."""
-        panel, dock = InspectorPanel(self.doc), QDockWidget()
-        panel.project, panel.point_at, panel.assets = self.project, self.window.references.point_at, self.window.assets
+        panel = InspectorPanel(self.doc)
+        dock = QDockWidget()
+        panel.project = self.project
+        panel.point_at = self.window.references.point_at
+        panel.assets = self.window.assets
         panel.show_section(self.window.section)
         panel.lock(True)
         self.window.workspace.project_opened.connect(lambda folder: setattr(panel, "project", folder))

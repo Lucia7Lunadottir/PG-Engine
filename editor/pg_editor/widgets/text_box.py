@@ -6,7 +6,8 @@ from PyQt6 import sip
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QPlainTextEdit
 
-FEWEST, MOST = 2, 8
+FEWEST = 2
+MOST = 8
 
 
 class TextBox(QPlainTextEdit):

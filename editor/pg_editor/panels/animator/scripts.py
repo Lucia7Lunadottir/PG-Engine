@@ -59,7 +59,9 @@ class StateScriptList(QWidget):
         self.edited.emit([{**s, "values": {**s.get("values", {}), name: value}} if n == number else s for n, s in enumerate(self.scripts)])
 
     def _card(self, number, script):
-        card, head, form = QFrame(), QHBoxLayout(), QFormLayout()
+        card = QFrame()
+        head = QHBoxLayout()
+        form = QFormLayout()
         card.setObjectName("card")
         column = QVBoxLayout(card)
         remove = QToolButton()

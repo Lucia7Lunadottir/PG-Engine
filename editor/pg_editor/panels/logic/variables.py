@@ -15,10 +15,13 @@ ID = Qt.ItemDataRole.UserRole
 class VariablesPanel(QWidget):
     def __init__(self, doc, editor):
         super().__init__()
-        self.doc, self.editor = doc, editor
+        self.doc = doc
+        self.editor = editor
         column = QVBoxLayout(self)
         column.setContentsMargins(10, 10, 10, 10)
-        title, self.list, add = QLabel(), framed(QListWidget()), QPushButton()
+        title = QLabel()
+        self.list = framed(QListWidget())
+        add = QPushButton()
         title.setObjectName("cardTitle")
         call(title.setText, tr("logic.variables"))
         call(add.setText, tr("logic.add_variable"))

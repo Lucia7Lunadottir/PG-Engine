@@ -11,11 +11,15 @@ FAR = 100000
 
 class RectCard(ComponentCard):
     def _fields(self, context):
-        self.context, self.boxes, self.names = context, [], []
-        self.form, self.headers = QFormLayout(), []
+        self.context = context
+        self.boxes = []
+        self.names = []
+        self.form = QFormLayout()
+        self.headers = []
         self.form.setVerticalSpacing(4)
         self.form.setHorizontalSpacing(8)
-        top, grid = QWidget(), QGridLayout()
+        top = QWidget()
+        grid = QGridLayout()
         row = QHBoxLayout(top)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(10)
@@ -71,8 +75,11 @@ class RectCard(ComponentCard):
 
     # --- правка ----------------------------------------------------------------------------
     def _number(self, n, value):
-        r, stretched = self.values, self._stretched(self.values)
-        position, size, axis = list(r["Position"]), list(r["Size"]), n % 2
+        r = self.values
+        stretched = self._stretched(self.values)
+        position = list(r["Position"])
+        size = list(r["Size"])
+        axis = n % 2
         if not stretched[axis]:
             # одна ось одного поля: у других выделенных остальное своё (её 11.12: правка двух кнопок давала обеим одно место и размер)
             name, vector = ("Position", position) if n < 2 else ("Size", size)

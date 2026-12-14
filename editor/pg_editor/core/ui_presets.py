@@ -4,7 +4,8 @@ from copy import deepcopy
 from . import rects, schema
 from .document import new_id
 
-ACCENT, DARK = "#5b3d91", "#1c1826"
+ACCENT = "#5b3d91"
+DARK = "#1c1826"
 
 
 def _rect(w, h, **values):
@@ -64,7 +65,8 @@ def _records(doc, spec, parent, order):
 def free_name(doc, name, parent):
     """Button, Button 2, Button 3…: по имени элемент ищут из кода."""
     taken = {e["name"] for e in doc.data["scene"].values() if e["parent"] == parent}
-    result, n = name, 2
+    result = name
+    n = 2
     while result in taken:
         result, n = f"{name} {n}", n + 1
     return result
@@ -72,7 +74,8 @@ def free_name(doc, name, parent):
 
 def create(doc, preset, parent=None, values=None):
     """Создать элемент в parent или в выделенном; холста нет — сначала он. Одна отмена на всё."""
-    scene, changes = doc.data["scene"], {}
+    scene = doc.data["scene"]
+    changes = {}
     if preset != "canvas":
         chosen = parent or (doc.selection["scene"][-1] if doc.selection["scene"] else None)
         parent = chosen if chosen in scene and rects.canvas_of(scene, chosen) else next(iter(rects.canvases(scene)), None)

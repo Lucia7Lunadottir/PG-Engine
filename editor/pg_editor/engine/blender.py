@@ -28,7 +28,8 @@ bpy.ops.export_scene.gltf(filepath=target, export_format="GLB", export_apply=Tru
 def convert_now(source, timeout=600):
     """Без окна и сразу: для переводчика сцен Unity. Готовый .glb рядом или None — Blender нет или не вышло."""
     program, source = shutil.which("blender"), Path(source)
-    target, draft = source.with_suffix(".glb"), source.with_name(f".{source.stem}.new.glb")
+    target = source.with_suffix(".glb")
+    draft = source.with_name(f".{source.stem}.new.glb")
     if target.exists() and target.stat().st_mtime >= source.stat().st_mtime:
         return target
     if not program:

@@ -93,7 +93,8 @@ def editor_defines(project):
 
 def write_project(project, host=HOST, defines=None):
     """Файлы, по которым C# и UniPy Studio понимают код игры. Существующий Game.csproj не трогаем. defines — None: как в редакторе."""
-    home, library = layout.root(project), layout.library(project)
+    home = layout.root(project)
+    library = layout.library(project)
     library.mkdir(exist_ok=True)
     layers.write_code(project)
     for name, text in (("Game.csproj", layout.rewritten(PROJECT) if layout.is_new(project) else PROJECT), ("Game.slnx", SOLUTION)):
@@ -147,7 +148,10 @@ class ScriptBuilder(QObject):
 
     def __init__(self, host=HOST):
         super().__init__()
-        self.host, self.process, self.project, self.print = Path(host), None, None, ""
+        self.host = Path(host)
+        self.process = None
+        self.project = None
+        self.print = ""
 
     @property
     def busy(self):

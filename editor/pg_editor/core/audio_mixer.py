@@ -4,7 +4,9 @@ import json
 from . import layout
 from .document import write_file
 
-FILE, MASTER, USUAL = "Audio.pgmixer", "Master", "Effects"
+FILE = "Audio.pgmixer"
+MASTER = "Master"
+USUAL = "Effects"
 DEFAULTS = {"parent": MASTER, "volume": 1.0, "mute": False, "solo": False, "lowpass": 0.0, "highpass": 0.0, "echo": 0.0, "echo_time": .35, "chorus": 0.0,
             "reverb": 0.0, "room_size": .5, "room_damp": .5, "duck_by": "", "duck_amount": .5, "zones": True}
 # эффект -> его ручки: (поле, от, до, значение при включении)
@@ -73,7 +75,9 @@ def is_on(group, effect):
 
 def add(doc, name):
     """Новая группа; имя, если занято, получает номер."""
-    groups, free, n = doc.data["mixer"], name, 2
+    groups = doc.data["mixer"]
+    free = name
+    n = 2
     while free in groups:
         free, n = f"{name} {n}", n + 1
     doc.edit("mixer.add", "mixer", {free: _group(doc.next_order("mixer"))})

@@ -13,7 +13,9 @@ from ..panels.console.panel import log
 class PonyWatch(QObject):
     def __init__(self, workspace, assets):
         super().__init__(workspace)
-        self.workspace, self.assets, self.waiting = workspace, assets, []
+        self.workspace = workspace
+        self.assets = assets
+        self.waiting = []
         workspace.project_opened.connect(lambda _folder: self.check())
         assets.converter.done.connect(lambda _path: self._next())
         assets.converter.failed.connect(lambda _key: self._next())

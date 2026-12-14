@@ -20,7 +20,11 @@ log = logging.getLogger("pg")
 class AnimationActions(QObject):
     def __init__(self, doc, workspace, panel, viewport, engine):
         super().__init__(workspace)
-        self.doc, self.workspace, self.panel, self.viewport, self.engine = doc, workspace, panel, viewport, engine
+        self.doc = doc
+        self.workspace = workspace
+        self.panel = panel
+        self.viewport = viewport
+        self.engine = engine
         workspace.project_opened.connect(self._opened)
         workspace.saving.connect(self._save)
         panel.new_wanted.connect(self.new)
@@ -60,7 +64,8 @@ class AnimationActions(QObject):
             write_file(path, ac.empty())
         except OSError as error:
             return self.workspace.error("file.save_failed", error)
-        key, item = path.relative_to(self.workspace.project).as_posix(), self.panel.item
+        key = path.relative_to(self.workspace.project).as_posix()
+        item = self.panel.item
         if item:
             component_ops.add(self.doc, [item], "Animator")
             if not self.doc.data["scene"][item]["components"]["Animator"]["Idle"]:
@@ -89,7 +94,8 @@ class AnimationActions(QObject):
 
     def key_field(self, section, path, value):
         """В «Свойствах» над полем нажали I: запомнить его значение в этот момент времени."""
-        target, item = anim_fields.target_of(section, path), self.doc.data["scene"].get(self.panel.item)
+        target = anim_fields.target_of(section, path)
+        item = self.doc.data["scene"].get(self.panel.item)
         field = anim_fields.find(self.doc, self.workspace.project, item, target[1]) if target and item and target[0] == "Field" else None
         if target and target[0] == "Field" and field is None:
             return self.window_says("anim.no_field")

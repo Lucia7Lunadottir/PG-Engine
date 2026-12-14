@@ -12,11 +12,14 @@ CLIP_KIND = "pg-component"
 
 
 def is_on(item, name):
+    """Включён ли компонент name у объекта (галочка у заголовка карточки)."""
     return name not in item.get("off", ())
 
 
 def switch(doc, ids, name, on):
-    scene, changes = doc.data["scene"], {}
+    """Включить или выключить компонент у объектов (галочка карточки). Transform и другие из NEVER_OFF не выключаются."""
+    scene = doc.data["scene"]
+    changes = {}
     for i in ids:
         if i in scene and name in scene[i]["components"] and name not in NEVER_OFF:
             off = [n for n in scene[i].get("off", ()) if n != name] + ([] if on else [name])
@@ -25,6 +28,7 @@ def switch(doc, ids, name, on):
 
 
 def add(doc, ids, name):
+    """Добавить компонент объектам, у которых его ещё нет, — вместе с тем, что ему нужно (component_needs.json)."""
     scene = doc.data["scene"]
     doc.edit("add component", "scene", {
         i: replaced(scene[i], ("components",), {**scene[i]["components"], **_with_needs(name, scene[i]["components"])})
@@ -38,6 +42,7 @@ def _with_needs(name, owned):
 
 
 def remove(doc, ids, name):
+    """Убрать компонент у объектов (пункт «Убрать компонент» в меню карточки)."""
     switch_off = {i: doc.data["scene"][i] for i in ids if i in doc.data["scene"]}
     changes = {}
     for i, item in switch_off.items():
@@ -55,12 +60,14 @@ def write(doc, ids, name, values):
 
 
 def reset(doc, ids, name):
+    """Вернуть все поля компонента к значениям по умолчанию (как Reset в Unity)."""
     write(doc, ids, name, schema.defaults([f for f in schema.COMPONENTS[name] if f.kind != "hidden"]))
 
 
 def move(doc, ids, name, step):
     """Выше или ниже в списке; Transform всегда первый."""
-    scene, changes = doc.data["scene"], {}
+    scene = doc.data["scene"]
+    changes = {}
     for i in ids:
         names = list(scene[i]["components"])
         at = names.index(name)
@@ -73,6 +80,7 @@ def move(doc, ids, name, step):
 
 
 def to_text(item, name):
+    """Компонент текстом для буфера обмена (Copy Component)."""
     return json.dumps({CLIP_KIND: name, "values": item["components"][name]})
 
 

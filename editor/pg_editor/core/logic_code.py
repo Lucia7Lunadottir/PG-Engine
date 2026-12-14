@@ -53,10 +53,16 @@ class LogicGraph(Calls, WaitingLoops, Checks):
         self.links = [n for n in nodes.values() if n.get("type") == "link"]
         self.wire_ids = {i: n for i, n in nodes.items() if n.get("type") == "link"}       # провода с номерами: подписи при остановке
         self.specs = schema.LOGIC_SPECS
-        self.owner, self.later = "Logic", []          # имя компонента; узлы Delay — их продолжения станут методами
+        # имя компонента; узлы Delay — их продолжения станут методами
+        self.owner = "Logic"
+        self.later = []
         self.traced = []                              # узлы с галочкой «сработал» (LogicTrace: подсветка в редакторе)
         self.returning = False                        # сейчас собирается метод с результатом: Return отдаёт значение
-        self.tails, self.loops, self.stepped, self.fields_extra = [], [], set(), {}     # циклы по шагам (logic_waits)
+        # циклы по шагам (logic_waits)
+        self.tails = []
+        self.loops = []
+        self.stepped = set()
+        self.fields_extra = {}
 
     def hit(self, node, pad):
         """Строка «узел сработал»: одна запись в массив, в кадре почти ничего не стоит."""
@@ -74,7 +80,8 @@ class LogicGraph(Calls, WaitingLoops, Checks):
         """Провода-значения, которые можно посчитать в любой миг (переменные и математика над ними): {номер: выражение}.
         Им не нужны ни объект, ни его место, ни время — поэтому и самим методам игры ничего лишнего не передаётся."""
         if getattr(self, "_wires", None) is None:
-            self._wires, problems = {}, list(self.problems)
+            self._wires = {}
+            problems = list(self.problems)
             for wire, v in self.wire_ids.items():
                 if v["from"][0] in self.nodes and self.ports(v["from"][0])[1].get(v["from"][1]) not in (None, "flow"):
                     text = self.expr(*v["from"])
@@ -150,14 +157,16 @@ class LogicGraph(Calls, WaitingLoops, Checks):
     def _field_text(values, m):
         """%Поле: в кавычках — текст как есть; в коде — имя C#, очищенное так же, как у объявления (её 12.12: переменная
         «Target Distance» объявлялась TargetDistance, а читалась «Target Distance» — C# не собирался)."""
-        value, quoted = values.get(m.group(1), ""), m.string[:m.start()].count('"') % 2 == 1
+        value = values.get(m.group(1), "")
+        quoted = m.string[:m.start()].count('"') % 2 == 1
         if quoted or not isinstance(value, str) or not value or m.group(1) == "Op":
             return str(value)
         return name_of(value)
 
     def input(self, node, port, seen=()):
         """Значение входа: по проводу или из поля узла; объект во вход-место — его место (.Position)."""
-        source, spec = self.into(node, port), self.spec(node)
+        source = self.into(node, port)
+        spec = self.spec(node)
         wanted = self.ports(node)[0].get(port)
         if source:
             text = self.expr(*source, seen)
@@ -210,7 +219,8 @@ class LogicGraph(Calls, WaitingLoops, Checks):
     # --- порядок действий --------------------------------------------------------------------
     def chain(self, node, port, depth, seen=()):
         """Строки кода всего, что идёт после выхода port узла node."""
-        lines, targets = [], self.out(node, port)
+        lines = []
+        targets = self.out(node, port)
         for target, came in self.out_to(node, port):
             if target not in seen:
                 lines += self.step(target, depth, (*seen, target), came)
@@ -233,7 +243,8 @@ class LogicGraph(Calls, WaitingLoops, Checks):
         return [self.hit(node, INDENT * depth), *self._step(node, depth, seen)]
 
     def _step(self, node, depth, seen):
-        kind, pad = self.kind(node), INDENT * depth
+        kind = self.kind(node)
+        pad = INDENT * depth
         if self.spec(node).get("missing"):              # метод [LogicNode] удалили: узел-пустышка (project_nodes.stale)
             self.problems.append(f"{kind}: такого метода с [LogicNode] больше нет в скриптах проекта")
             return []
@@ -273,7 +284,8 @@ class LogicCompiler:
     def __init__(self, nodes, name, faces=None):
         """faces — интерфейсы проекта (logic_interfaces.all_in): имя → методы."""
         from .logic_component import ComponentWriter
-        self.graph, self.name = LogicGraph(nodes), name_of(name)
+        self.graph = LogicGraph(nodes)
+        self.name = name_of(name)
         self.graph.owner = self.name
         self.writer = ComponentWriter(self.graph, self.name, faces or {})
 

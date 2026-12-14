@@ -24,8 +24,11 @@ class ControlPicker(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         call(self.setWindowTitle, tr("input.pick_title"))
         self.resize(620, 640)
-        self.action_type, self.heard = action_type, []
-        self.search, self.tree, self.listen = QLineEdit(), QTreeWidget(), QPushButton(checkable=True)
+        self.action_type = action_type
+        self.heard = []
+        self.search = QLineEdit()
+        self.tree = QTreeWidget()
+        self.listen = QPushButton(checkable=True)
         call(self.search.setPlaceholderText, tr("input.pick_search"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._filter)

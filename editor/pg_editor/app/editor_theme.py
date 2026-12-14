@@ -8,13 +8,16 @@ BACKGROUNDS = ("crust", "mantle", "base", "surface0", "surface1", "surface2")
 
 def lifted(theme):
     """Каждый фон — не темнее того же фона Catppuccin Mocha: подмешиваем цвет текста той же темы, пока не догонит."""
-    result, mocha = dict(theme), kit_themes.fallback_colors()
+    result = dict(theme)
+    mocha = kit_themes.fallback_colors()
     if not palette.is_dark(theme.get("base", "#000000")):
         return result                   # светлая тема — светлая и так
     for role in BACKGROUNDS:
         if role not in theme or role not in mocha:
             continue
-        wanted, color, step = palette.luminance(mocha[role]), theme[role], 0
+        wanted = palette.luminance(mocha[role])
+        color = theme[role]
+        step = 0
         while palette.luminance(color) < wanted and step < 40:
             step += 1
             color = palette.mix(theme[role], theme["text"], step * .01)

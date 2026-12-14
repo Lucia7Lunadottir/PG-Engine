@@ -29,7 +29,8 @@ def _quoted(body):
 def _joined(lines):
     """Unity переносит длинное значение на следующие строки, глубже отступом: склеить обратно.
     В кавычках перенос — пробел, пустая строка — перевод строки, как в YAML."""
-    result, n = [], 0
+    result = []
+    n = 0
     while n < len(lines):
         line = lines[n]
         indent = len(line) - len(line.lstrip(" "))
@@ -87,7 +88,8 @@ def parse(text):
         return mapping(at, indent)
 
     def mapping(at, indent):
-        result, first = {}, True
+        result = {}
+        first = True
         while at < len(rows) and rows[at][0] == indent and (first or not rows[at][1]) and rows[at][2] is not None:
             _i, _item, key, value = rows[at]
             at, first = at + 1, False
@@ -105,7 +107,8 @@ def parse(text):
 
 def documents(text, kinds=()):
     """{номер: (вид, запись)}; kinds — только эти виды, остальные не разбираются."""
-    marks, result = list(DOCUMENT.finditer(text)), {}
+    marks = list(DOCUMENT.finditer(text))
+    result = {}
     for n, mark in enumerate(marks):
         if not kinds or mark[1] in kinds:
             end = marks[n + 1].start() if n + 1 < len(marks) else len(text)

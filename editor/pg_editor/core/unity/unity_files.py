@@ -62,7 +62,10 @@ class Bringer:
     """Копирует нужные сцене файлы в наш проект, каждый один раз. Ответ — путь внутри проекта, как его пишут в сцене."""
 
     def __init__(self, files, project, convert=None):
-        self.files, self.project, self.convert, self.done = files, Path(project), convert, {}
+        self.files = files
+        self.project = Path(project)
+        self.convert = convert
+        self.done = {}
 
     def bring_file(self, source):
         """Файл по пути, а не по номеру: таблицы языков ищутся по содержимому."""

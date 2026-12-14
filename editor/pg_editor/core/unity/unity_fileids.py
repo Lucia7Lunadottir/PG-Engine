@@ -11,7 +11,11 @@ from pathlib import Path
 import struct
 
 _M = (1 << 64) - 1
-_P1, _P2, _P3, _P4, _P5 = 11400714785074694791, 14029467366897019727, 1609587929392839161, 9650029242287828579, 2870177450012600261
+_P1 = 11400714785074694791
+_P2 = 14029467366897019727
+_P3 = 1609587929392839161
+_P4 = 9650029242287828579
+_P5 = 2870177450012600261
 RENDERERS = ("MeshRenderer", "SkinnedMeshRenderer")
 
 
@@ -29,7 +33,8 @@ def _word(data, at, size):
 
 def xxh64(data, seed=0):
     """XXH64 — как у Unity (UNITY_XXH64)."""
-    n, i = len(data), 0
+    n = len(data)
+    i = 0
     if n >= 32:
         v = [(seed + _P1 + _P2) & _M, (seed + _P2) & _M, seed, (seed - _P1) & _M]
         while i + 32 <= n:

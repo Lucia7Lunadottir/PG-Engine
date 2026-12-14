@@ -3,7 +3,11 @@ from dataclasses import dataclass
 
 from ...core import schema
 
-PROJECT, SCENE, LINK, EMBED = "project", "scene", "link", "embed"      # embed — окно целиком прямо на странице
+# embed — окно целиком прямо на странице
+PROJECT = "project"
+SCENE = "scene"
+LINK = "link"
+EMBED = "embed"
 
 
 @dataclass(frozen=True)

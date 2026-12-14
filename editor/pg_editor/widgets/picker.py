@@ -22,7 +22,10 @@ class ObjectPicker(QDialog):
     def __init__(self, parent, context, scopes=(search.SCENE, search.ASSET), allow=None, current="", empty=True):
         """context знает doc и project; allow(Found) — что вообще можно выбрать; empty — есть ли строка «Нет»."""
         super().__init__(parent)
-        self.context, self.allow, self.current, self.empty = context, allow, current, empty
+        self.context = context
+        self.allow = allow
+        self.current = current
+        self.empty = empty
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         call(self.setWindowTitle, tr("picker.title"))
         self.resize(620, 560)
@@ -30,7 +33,9 @@ class ObjectPicker(QDialog):
         self.thumbnails.ready.connect(self._thumbnail)
         self.everything = {scope: self._load(scope) for scope in scopes}
         self.scope = next((s for s in scopes if any(f.key == current for f in self.everything[s])), scopes[0]) if current else scopes[0]
-        self.search, self.list, self.about = QLineEdit(), QListWidget(), QLabel()
+        self.search = QLineEdit()
+        self.list = QListWidget()
+        self.about = QLabel()
         self.search.installEventFilter(self)
         column = QVBoxLayout(self)
         column.addWidget(self.search)
@@ -75,7 +80,8 @@ class ObjectPicker(QDialog):
             self.tabs.addButton(button)
             button.setHidden(len(scopes) < 2)
             row.addWidget(button)
-        self.kinds, self.size = QComboBox(), QSlider(Qt.Orientation.Horizontal)
+        self.kinds = QComboBox()
+        self.size = QSlider(Qt.Orientation.Horizontal)
         self.kinds.activated.connect(lambda _i: self.fill())
         self.size.setRange(16, 96)
         self.size.setValue(22)
@@ -108,7 +114,8 @@ class ObjectPicker(QDialog):
 
     # --- список ------------------------------------------------------------------------
     def fill(self):
-        kind, items = self.kinds.currentData(), self.everything[self.scope]
+        kind = self.kinds.currentData()
+        items = self.everything[self.scope]
         if kind:
             items = [f for f in items if kind in f.types]
         self.list.clear()

@@ -120,7 +120,8 @@ class ProbesDrawer(Drawer):
     COLOR = "#f0c94a"
 
     def draw(self, p, projector, matrix, values, highlight):
-        size, color = vector(values["Size"]), QColor(highlight or self.COLOR)
+        size = vector(values["Size"])
+        color = QColor(highlight or self.COLOR)
         fill = QColor(self.COLOR)
         fill.setAlpha(12)
         shape = QMatrix4x4(matrix)

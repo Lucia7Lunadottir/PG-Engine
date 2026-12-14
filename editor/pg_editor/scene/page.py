@@ -22,7 +22,8 @@ ICON = QSize(20, 20)
 def _scrolling(row):
     """Строка инструментов в полосе с прокруткой вбок: иначе «Сцену» нельзя было сделать уже всей строки (её 10.12:
     «ширина не меняется у SceneView» — после кнопок времени строка требовала 1491 точку)."""
-    inside, area = QWidget(), QScrollArea()
+    inside = QWidget()
+    area = QScrollArea()
     inside.setLayout(row)
     area.setWidget(inside)
     area.setWidgetResizable(True)

@@ -14,7 +14,10 @@ def curve(points):
         return list(points)
     result = []
     for i in range(len(points) - 1):
-        a, b, c, d = points[max(0, i - 1)], points[i], points[i + 1], points[min(len(points) - 1, i + 2)]
+        a = points[max(0, i - 1)]
+        b = points[i]
+        c = points[i + 1]
+        d = points[min(len(points) - 1, i + 2)]
         for n in range(STEPS):
             t = n / STEPS
             result.append((b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * (t * t) + (b * 3 - a - c * 3 + d) * (t * t * t)) * .5)
@@ -39,7 +42,8 @@ def paint(p, projector, doc, hidden=frozenset()):
         if not tf.visible(scene, item_id):
             continue
         if "CameraPath" in parts and "CameraPath" not in hidden:
-            points, color = points_of(doc, item_id), COLOR
+            points = points_of(doc, item_id)
+            color = COLOR
         elif "TerrainSpline" in parts and "TerrainSpline" not in hidden:
             values = parts["TerrainSpline"]
             points = [QVector3D(tf.origin(scene, i)) for i, e in doc.ordered("scene") if e["parent"] == item_id and not e["folder"]]
