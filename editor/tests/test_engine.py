@@ -483,3 +483,23 @@ def test_wide_view_of_dense_grass_loses_no_side(real):
     left, right = grass(range(0, 300, 3), near), grass(range(600, 900, 3), near)
     assert left > 2000 and right > 2000, (left, right)
 
+
+
+@built
+def test_far_grass_is_the_simple_level_and_still_covers(real):
+    """Её 14.12: «у травы нет LOD». Дальше 30 % дальности пучок — две травинки вместо пяти (GrassMeshes.Far), и дальние
+    пучки шире, чтобы поле вдали не лысело. Трава есть и вблизи, и вдали; вдали — не реже половины ближней."""
+    from PyQt6.QtGui import QVector3D
+    real.doc.reset(scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("terrain", [0] * 3, [0] * 3, [1] * 3)))
+    real.doc.patch("x", "scene", "1", ["components", "Terrain", "Size"], 400.0)
+    red = {"Layer": 0, "Density": 20, "Height": .8, "Width": .1, "Distance": 60, "Wind": 0, "BottomColor": "#ff0000", "TopColor": "#ff0000"}
+    real.doc.patch("x", "scene", "1", ["components", "Grass"], red)
+    camera = OrbitCamera()
+    camera.target, camera.yaw, camera.pitch, camera.distance = QVector3D(0, 0, 0), 0.0, 35.0, 30.0     # сверху наискось: видно до дальней границы
+    image = shoot(real, camera, 4, w=400, h=300)
+
+    def share(ys):
+        hits = sum((c := QColor(image.pixel(x, y))).red() > 60 and c.red() > 2 * max(c.green(), c.blue()) for x in range(0, 400, 4) for y in ys)
+        return hits / (100 * len(ys))
+    near, far = share(range(240, 300, 4)), share(range(60, 110, 4))       # низ кадра — у камеры, верх — дальше 18 м
+    assert near > .5 and far > near / 2, (near, far)

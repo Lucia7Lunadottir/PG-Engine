@@ -11,6 +11,7 @@ shader PgGrass : PgSight
     stage float4 Land;      // середина земли; w — её размер
     stage float4 Grid;      // точек земли по стороне, слой краски (меньше нуля — любой), сколько пучков влезает, искать ли спрятанных
     stage float4 Look;      // высота, ширина, время, ветер
+    stage float4 Lod;       // до какой доли дальности пучок подробный; с какого пучка в Blades начинаются дальние
 
     stage StructuredBuffer<float> Heights;
     stage StructuredBuffer<uint> Paint;
@@ -92,15 +93,21 @@ shader PgGrass : PgSight
         float wave = sin(Look.z * 1.7f + at.x * 0.35f + at.y * 0.2f) + 0.5f * sin(Look.z * 3.3f + at.x * 0.9f - at.y * 0.7f);
         float2 lean = float2(0.8f, 0.6f) * Look.w * tall * (0.25f + 0.25f * wave) + (float2(Random(seed), Random(seed)) - 0.5f) * tall * 0.4f;
 
+        // LOD: дальше Lod.x от дальности — во второй список, его рисует пучок из двух травинок (GrassMeshes.Far).
+        // Вдали пучков реже (away²) — выжившие шире, чтобы трава не лысела: площадь та же, пучков меньше
+        uint far = away >= Lod.x ? 1u : 0u;
+        float widen = far > 0 ? min(1.0f / sqrt(max(1 - away * away, 0.05f)), 2.5f) : 1;
+        uint counter = far * 5u + 1u;               // сколько копий рисовать: второе число каждого приказа
         uint place = 0;
-        InterlockedAdd(Orders[1], 1, place);
+        InterlockedAdd(Orders[counter], 1, place);
         if (place >= (uint)(Grid.z + 0.5f))
         {
             uint before = 0;
-            InterlockedMin(Orders[1], (uint)(Grid.z + 0.5f), before);
+            InterlockedMin(Orders[counter], (uint)(Grid.z + 0.5f), before);
             return;
         }
-        Blades[place * 2].V = float4(root, Random(seed) * 6.2831853f);
-        Blades[place * 2 + 1].V = float4(lean, tall, Look.y * (0.7f + 0.6f * Random(seed)));
+        uint row = (far * (uint)(Lod.y + 0.5f) + place) * 2;
+        Blades[row].V = float4(root, Random(seed) * 6.2831853f);
+        Blades[row + 1].V = float4(lean, tall, Look.y * widen * (0.7f + 0.6f * Random(seed)));
     }
 };

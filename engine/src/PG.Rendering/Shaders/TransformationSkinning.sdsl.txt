@@ -119,11 +119,12 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         }
     }
 
-    // Пучок травы: место, поворот и наклон от ветра посчитал PgGrass.
+    // Пучок травы: место, поворот и наклон от ветра посчитал PgGrass. PgResident.y — с какого пучка список (у дальних — не с нуля).
     void Grass()
     {
-        float4 a = PgInstances[streams.InstanceID * 2].V;
-        float4 b = PgInstances[streams.InstanceID * 2 + 1].V;
+        uint tuft = streams.InstanceID + (uint)(PgResident.y + 0.5f);
+        float4 a = PgInstances[tuft * 2].V;
+        float4 b = PgInstances[tuft * 2 + 1].V;
         float s = sin(a.w);
         float c = cos(a.w);
         float3 p = streams.Position.xyz;

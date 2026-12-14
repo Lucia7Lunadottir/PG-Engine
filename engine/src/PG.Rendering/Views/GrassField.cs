@@ -20,6 +20,7 @@ public static class PgGrassKeys
     public static readonly ValueParameterKey<Vector4> Land = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Grid = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> Look = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Lod = ParameterKeys.NewValue<Vector4>();
     public static readonly ObjectParameterKey<Buffer> Heights = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Paint = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Blades = ParameterKeys.NewObject<Buffer>();
@@ -35,27 +36,48 @@ public sealed record GrassLook(int Layer, float Density, float Height, float Wid
         c.Color("BottomColor", new(.16f, .29f, .12f)).ToColor(), c.Color("TopColor", new(.56f, .76f, .31f)).ToColor());
 }
 
-/// <summary>Трава на одной земле. В памяти её нет: каждый кадр видеокарта растит пучки вокруг камеры заново, всегда на тех же местах.</summary>
+/// <summary>
+/// Трава на одной земле. В памяти её нет: каждый кадр видеокарта растит пучки вокруг камеры заново, всегда на тех же местах.
+/// Два уровня подробности (GrassMeshes): ближе <see cref="NearShare"/> от дальности — пучок из 5 травинок, дальше — из 2.
+/// Шейдер PgGrass кладёт пучки в два списка; ближний рисует этот объект, дальний — <see cref="GrassFarPart"/>.
+/// </summary>
 public sealed class GrassField : IndirectPart, IDisposable
 {
-    // Пучков на кадр: полмиллиона (16 МБ). Было 131 тысяча — у широкого кадра на густую траву (её: Density 30, Distance 100, бег — FOV
-    // шире) не хватало, а раскладываются пучки от дальнего угла поля: пропадала трава у самой камеры (её 11.12).
-    private const int MostCells = 1024, GroupSize = 8, MostTufts = 1 << 19, Blades = 5;
+    private const int MostCells = 1024;
+    private const int GroupSize = 8;
+    // Пучков на кадр в каждом списке: полмиллиона (16 МБ). Было 131 тысяча — у широкого кадра на густую траву (её: Density 30,
+    // Distance 100, бег — FOV шире) не хватало, а раскладываются пучки от дальнего угла поля: пропадала трава у камеры (её 11.12).
+    private const int MostTufts = 1 << 19;
+
+    /// <summary>Доля дальности, до которой пучки подробные (её 14.12: «у травы нет LOD»).</summary>
+    public const float NearShare = .3f;
+
+    /// <summary>С какого пучка в списке начинаются дальние (ближние — с нулевого).</summary>
+    public const int FarStart = MostTufts;
+
+    /// <summary>Где в буфере приказов приказ дальнего уровня: сразу за ближним (5 чисел по 4 байта).</summary>
+    public const int FarOrder = ResidentView.OrderSize * 4;
 
     private sealed class Seen(GraphicsDevice device)
     {
-        public readonly Buffer Tufts = Buffer.New<System.Numerics.Vector4>(device, MostTufts * 2, BufferFlags.UnorderedAccess | BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Default);
-        public readonly Buffer Orders = Buffer.New(device, ResidentView.OrderSize * 4, 4, BufferFlags.ArgumentBuffer | BufferFlags.UnorderedAccess | BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Default);
+        // ближние пучки — с нулевого, дальние — с FarStart; у каждого пучка две строки
+        public readonly Buffer Tufts = Buffer.New<System.Numerics.Vector4>(device, MostTufts * 4, BufferFlags.UnorderedAccess | BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Default);
+        // два приказа «нарисуй столько-то пучков»: ближний и дальний
+        public readonly Buffer Orders = Buffer.New(device, ResidentView.OrderSize * 4 * 2, 4, BufferFlags.ArgumentBuffer | BufferFlags.UnorderedAccess | BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Default);
         public long Frame = -1;
     }
 
     private readonly GraphicsDevice device;
     private readonly GrassLook look;
     private readonly Entity entity;
+    private readonly Entity farEntity;
     private readonly ModelComponent component;
+    private readonly ModelComponent farComponent;
     private readonly Mesh mesh;
+    private readonly Mesh farMesh;
     private readonly Texture gradient;
     private readonly int indices;
+    private readonly int farIndices;
     private readonly Dictionary<RenderView, Seen> views = [];
     private ComputeEffectShader? shader;
     private TerrainGrid? grid, uploaded;
@@ -64,29 +86,57 @@ public sealed class GrassField : IndirectPart, IDisposable
 
     public GrassField(GraphicsDevice device, Scene scene, GrassLook look)
     {
-        (this.device, this.look) = (device, look);
-        (mesh, indices) = Tuft(device);
+        this.device = device;
+        this.look = look;
+        (mesh, indices) = GrassMeshes.Near(device);
+        (farMesh, farIndices) = GrassMeshes.Far(device);
         gradient = Gradient(device, look);
-        var model = new Model { mesh };
-        model.Materials.Add(Paintwork(device, gradient));
-        component = new ModelComponent(model) { IsShadowCaster = false, Enabled = false };
+        var paint = Paintwork(device, gradient);
+        component = Component(mesh, paint);
+        farComponent = Component(farMesh, paint);
         GpuAnimationFeature.Attach(component, this);
+        GpuAnimationFeature.Attach(farComponent, new GrassFarPart(this));
         entity = new Entity("Grass") { component };
+        farEntity = new Entity("Grass far") { farComponent };
         scene.Entities.Add(entity);
+        scene.Entities.Add(farEntity);
+    }
+
+    private static ModelComponent Component(Mesh mesh, Material paint)
+    {
+        var model = new Model { mesh };
+        model.Materials.Add(paint);
+        return new ModelComponent(model) { IsShadowCaster = false, Enabled = false };
     }
 
     /// <summary>Перед кадром: на какой земле растём; null — её нет.</summary>
     public void Place(TerrainGrid? land, Vector3 at)
     {
-        if (component.Enabled != land is not null) component.Enabled = land is not null;
-        if (land is null || (land == grid && at == center)) return;
-        (grid, center) = (land, at);
+        bool grows = land is not null;
+        if (component.Enabled != grows)
+        {
+            component.Enabled = grows;
+            farComponent.Enabled = grows;
+        }
+        if (land is null || (land == grid && at == center))
+            return;
+        grid = land;
+        center = at;
         float half = land.Size / 2;
-        var box = new BoundingBox(at + new Vector3(-half, land.Heights.Min() - 1, -half), at + new Vector3(half, land.Heights.Max() + look.Height * 2 + 1, half));
-        (mesh.BoundingBox, mesh.BoundingSphere) = (box, BoundingSphere.FromBox(box));
+        var low = at + new Vector3(-half, land.Heights.Min() - 1, -half);
+        var high = at + new Vector3(half, land.Heights.Max() + look.Height * 2 + 1, half);
+        var box = new BoundingBox(low, high);
+        foreach (var each in (ReadOnlySpan<Mesh>)[mesh, farMesh])
+        {
+            each.BoundingBox = box;
+            each.BoundingSphere = BoundingSphere.FromBox(box);
+        }
     }
 
     public override (Buffer, int) Order(RenderView view, Mesh _) => (views[view].Orders, 0);
+
+    /// <summary>Буфер приказов этого взгляда — дальнему уровню (GrassFarPart).</summary>
+    internal Buffer OrdersOf(RenderView view) => views[view].Orders;
 
     public override IndirectBinding Prepare(RenderDrawContext context, RenderView view, ResidentCulling culling)
     {
@@ -100,7 +150,7 @@ public sealed class GrassField : IndirectPart, IDisposable
         seen.Frame = culling.Frame;
         var commands = context.CommandList;
         Upload(grid!);
-        seen.Orders.SetData(commands, (ReadOnlySpan<uint>)[(uint)indices, 0, 0, 0, 0]);
+        seen.Orders.SetData(commands, (ReadOnlySpan<uint>)[(uint)indices, 0, 0, 0, 0, (uint)farIndices, 0, 0, 0, 0]);
         shader ??= new ComputeEffectShader(context.RenderContext) { ShaderSourceName = "PgGrass", ThreadNumbers = new Int3(GroupSize, GroupSize, 1) };
         var eye = Matrix.Invert(view.View).TranslationVector;
         float step = Math.Max(1 / MathF.Sqrt(look.Density), 2 * look.Distance / MostCells);
@@ -112,6 +162,7 @@ public sealed class GrassField : IndirectPart, IDisposable
         to.Set(PgGrassKeys.Land, new Vector4(center, grid!.Size));
         to.Set(PgGrassKeys.Grid, new Vector4(grid.Side, look.Layer - 1, MostTufts, culling.HidesFrom(view) ? 1 : 0));
         to.Set(PgGrassKeys.Look, new Vector4(look.Height, look.Width, (float)(context.RenderContext.Time.Total.TotalSeconds % 3600), look.Wind));
+        to.Set(PgGrassKeys.Lod, new Vector4(NearShare, FarStart, 0, 0));
         to.Set(PgGrassKeys.Heights, heights!);
         to.Set(PgGrassKeys.Paint, paint!);
         to.Set(PgGrassKeys.Blades, seen.Tufts);
@@ -130,42 +181,6 @@ public sealed class GrassField : IndirectPart, IDisposable
         paint?.Dispose();
         heights = Buffer.Structured.New(device, land.Heights);
         paint = Buffer.Structured.New(device, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(land.Weights).ToArray());     // два числа на точку: слои 1–4 и 5–8
-    }
-
-    /// <summary>Пучок: несколько травинок веером. Высота 1, толщина травинки 1; настоящие размеры знает шейдер.</summary>
-    private static (Mesh, int) Tuft(GraphicsDevice device)
-    {
-        var vertices = new List<VertexPositionNormalTexture>();
-        var indices = new List<int>();
-        for (int n = 0; n < Blades; n++)
-        {
-            float angle = n * 2.4f, tall = 1 - n * .11f;
-            var (sin, cos) = MathF.SinCos(angle);
-            Vector3 side = new(cos, 0, sin), root = new Vector3(-sin, 0, cos) * (n == 0 ? 0 : 1.6f + n * .35f);
-            int first = vertices.Count;
-            void Add(Vector3 at, float up) => vertices.Add(new(at, Vector3.UnitY, new Vector2(.5f, 1 - up)));
-            Add(root - side * .5f, 0);
-            Add(root + side * .5f, 0);
-            Add(root * 1.3f - side * .4f + Vector3.UnitY * tall * .5f, tall * .5f);
-            Add(root * 1.3f + side * .4f + Vector3.UnitY * tall * .5f, tall * .5f);
-            Add(root * 2f + Vector3.UnitY * tall, tall);
-            // вторая сторона — отдельные треугольники: на обороте Stride переворачивает свет, и травинка темнеет
-            foreach (int i in (ReadOnlySpan<int>)[0, 2, 1, 1, 2, 3, 2, 4, 3, 0, 1, 2, 1, 3, 2, 2, 3, 4])
-                indices.Add(first + i);
-        }
-        var skin = new SkinVertex[vertices.Count];
-        var mesh = new Mesh
-        {
-            Draw = new MeshDraw
-            {
-                PrimitiveType = PrimitiveType.TriangleList,
-                VertexBuffers = [new(Buffer.Vertex.New(device, vertices.ToArray()), VertexPositionNormalTexture.Layout, vertices.Count), new(Buffer.Vertex.New(device, skin), SkinVertex.Layout, skin.Length)],
-                IndexBuffer = new IndexBufferBinding(Buffer.Index.New(device, indices.ToArray()), true, indices.Count),
-                DrawCount = 0,      // сколько рисовать, скажет видеокарта
-            },
-        };
-        ModelLoader.UseSkin(mesh);
-        return (mesh, indices.Count);
     }
 
     /// <summary>От корня к кончику.</summary>
@@ -191,6 +206,7 @@ public sealed class GrassField : IndirectPart, IDisposable
     public void Dispose()
     {
         entity.Scene = null;
+        farEntity.Scene = null;
         gradient.Dispose();
         heights?.Dispose();
         paint?.Dispose();
@@ -200,4 +216,19 @@ public sealed class GrassField : IndirectPart, IDisposable
             seen.Orders.Dispose();
         }
     }
+}
+
+/// <summary>
+/// Дальний уровень травы: рисует дальний список пучков, который вырастил <see cref="GrassField"/>. Своей работы нет —
+/// просит поле вырастить траву (если в этом кадре ещё не росла) и читает тот же буфер, начиная с пучка FarStart.
+/// </summary>
+public sealed class GrassFarPart(GrassField field) : IndirectPart
+{
+    public override IndirectBinding Prepare(RenderDrawContext context, RenderView view, ResidentCulling culling)
+    {
+        var near = field.Prepare(context, view, culling);
+        return near with { Resident = new Vector4(2, GrassField.FarStart, 0, 0) };      // y — с какого пучка читать
+    }
+
+    public override (Buffer, int) Order(RenderView view, Mesh _) => (field.OrdersOf(view), GrassField.FarOrder);
 }
