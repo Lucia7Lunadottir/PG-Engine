@@ -9,7 +9,8 @@ from ..panels.extensions.widget_view import WidgetView
 
 
 BUILTIN = "builtin:"
-BUILTINS = {"inspector": "inspector.new"}      # встроенное окно -> его название
+# встроенное окно на C# -> (название, рядом с какой панелью встать, показывать виджетами Qt или картинкой, которую разложил PG UI)
+BUILTINS = {"inspector": ("inspector.new", "inspector", True), "timeline": ("timeline.new", "timeline", False)}
 
 
 class ExtensionWindows(QObject):
@@ -75,16 +76,20 @@ class ExtensionWindows(QObject):
     # --- встроенные окна на новом интерфейсе ---------------------------------------------------------------
     def open_builtins(self):
         """«Свойства (новые)»: вкладка рядом со старыми. Живёт, пока открыт редактор; процесс окон перезапустился — окно то же."""
-        for name, title in BUILTINS.items():
+        for name, (title, beside, as_widgets) in BUILTINS.items():
             view = f"{BUILTIN}{name}"
-            if view not in self.docks:
+            if view not in self.docks and beside in self.window.docks:
+                old = self.window.docks[beside]
                 dock = QDockWidget(str(tr(title)), self.window)
                 dock.setObjectName(view)
-                dock.setWidget(self._new_widget_view(view) if self.widgets else self._new_view(view))
-                self.window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
-                self.window.tabifyDockWidget(self.window.docks["inspector"], dock)
-                (dock if self.front_new else self.window.docks["inspector"]).raise_()      # новые «Свойства» — главные; старые позади, на всякий случай
+                dock.setWidget(self._new_widget_view(view) if as_widgets and self.widgets else self._new_view(view))
+                self.window.addDockWidget(self.window.dockWidgetArea(old), dock)
+                self.window.tabifyDockWidget(old, dock)
+                if name == "inspector":
+                    (dock if self.front_new else old).raise_()      # новые «Свойства» — главные; старые позади, на всякий случай
                 self.docks[view] = dock
+            if view not in self.docks:
+                continue
             self.said.emit({"type": "open", "name": name, "view": view})
             self.views[view].start()
         for view in self.pins:              # процесс окон перезапустился: «Ещё одни „Свойства“» открыть заново, замок тот же

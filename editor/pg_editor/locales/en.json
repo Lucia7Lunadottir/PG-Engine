@@ -58,6 +58,7 @@
  "timeline.track_vfx": "VFX",
  "timeline.track_activation": "Activation",
  "timeline.track_signal": "Signals",
+ "timeline.new": "Timeline (new)",
  "timeline.track_timeline": "Nested Timeline",
  "tip.timeline_nested": "The Timeline played inside this one while the clip lasts. Empty: the one set in the Director of the track's object.",
  "timeline.add_clip": "+ Clip",

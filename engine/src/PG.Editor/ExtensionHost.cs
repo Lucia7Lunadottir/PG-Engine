@@ -49,7 +49,11 @@ public sealed class ExtensionHost
     private readonly IExtensionPainter painter;
 
     /// <summary>Встроенные окна редактора на новом интерфейсе: открывает сам редактор по имени ("open").</summary>
-    private static readonly Dictionary<string, Type> builtins = new() { ["inspector"] = typeof(Inspector.InspectorWindow) };
+    private static readonly Dictionary<string, Type> builtins = new()
+    {
+        ["inspector"] = typeof(Inspector.InspectorWindow),
+        ["timeline"] = typeof(Timeline.TimelineWindow),
+    };
 
     /// <summary>extensions — сборка расширений проекта; null — их нет, работают только встроенные окна.</summary>
     public ExtensionHost(Assembly? extensions, Bridge bridge, string folder, IExtensionPainter painter)

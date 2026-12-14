@@ -10,6 +10,7 @@ from pg_editor.core import presets
 from pg_editor.core.anim import timeline_ops as ops
 from pg_editor.core.anim.timeline_model import TimelineModel
 from pg_editor.widgets.timeline_view import NAMES, ROW, RULER
+from test_play import game  # noqa: F401
 
 
 def press(view, point):
@@ -190,3 +191,53 @@ def test_selecting_a_director_shows_its_timeline(win, tmp_path):
     win.docks["timeline"].raise_()                                # вернулись на вкладку — показывает Timeline выделенного
     QApplication.processEvents()
     assert panel.path == tmp_path / "Intro.pgtimeline"
+
+
+def test_csharp_timeline_window_shows_the_same_file(game, tmp_path):     # noqa: F811
+    """Переезд окна Timeline на C# (её 14.12: «планировали уйти в C# полностью»): вкладка «Timeline (новый)» — лента,
+    которую разложил PG UI. Показывает тот же файл, что открыт; щелчок по «＋» в шапке дорожки ставит клип — файл на диске меняется."""
+    import os
+    from test_engine import wait
+    from test_play import pause
+    win = game
+    view_name = "builtin:timeline"
+    wait(lambda: view_name in win.extensions.windows.docks, 30000)
+    box = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", box, ["name"], "Pony")
+    path = tmp_path / "Cut.pgtimeline"
+    path.write_text(json.dumps({"format": 1, "length": 12, "tracks": [
+        {"id": "a", "type": "Animation", "name": "Тело", "target": box, "clips": [
+            {"start": 0.5, "length": 3, "clip": "Hero.glb#Walk", "blendIn": 0.9, "blendInCurve": "OutBounce"},
+            {"start": 2.6, "length": 3.2, "clip": "Hero.glb#Run"},
+            {"start": 6.5, "length": 2.5, "clip": "Hero.glb#Jump", "blendOut": 1.2, "blendOutCurve": "Linear"}]},
+        {"id": "o", "type": "Animation", "name": "Override", "target": box, "override": True, "clips": [{"start": 3, "length": 2, "clip": "Hero.glb#Wave", "blendIn": .4, "blendOut": .4}]},
+        {"id": "s", "type": "Audio", "name": "Музыка", "muted": True, "clips": [{"start": 0, "length": 9, "sound": "Sounds/Theme.ogg"}]},
+        {"id": "t", "type": "Tween", "name": "Полёт", "target": box, "locked": True, "clips": [{"start": 4, "length": 3, "to": {"position": [0, 5, 0]}}]},
+        {"id": "p", "type": "Property", "name": "Свет", "field": "Light.Intensity", "keys": [{"time": 1, "value": [1, 0, 0]}, {"time": 5, "value": [4, 0, 0]}]},
+        {"id": "g", "type": "Signal", "name": "Сигналы", "signals": [{"time": 2, "method": "Door.Open"}]}]}))
+    win.links.timelines.open(str(path))
+    dock = win.extensions.windows.docks[view_name]
+    dock.setFloating(True)
+    dock.resize(1500, 420)
+    dock.show()
+    view = win.extensions.windows.views[view_name]
+    texts = lambda: [d["text"] for d in view.picture.draws if d.get("text")]       # noqa: E731
+    wait(lambda: "Hero.glb#Run" in texts() and "Pony" in texts() and "Музыка" in texts(), 30000)
+    pause(400)
+    if os.environ.get("PG_SHOT"):
+        dock.grab().save(os.environ["PG_SHOT"])
+    assert "Cut" in texts()                                       # имя файла на полоске
+    # «＋» в шапке второй дорожки (Override): клип встаёт на бегунок, в начало
+    from pg_editor.widgets.timeline_view import NAMES, ROW, RULER
+    bar = min(d["box"][1] for d in view.picture.draws if d.get("text") == "1")      # верх ленты: отметка «1» линейки (ноль есть и в поле времени)
+    x, y = NAMES - 10 - 2 * 22 - 8, bar - 2 + RULER + ROW * 1 + ROW / 2
+    view.said.emit({"type": "mouse", "x": x, "y": y, "held": True})
+    view.said.emit({"type": "mouse", "x": x, "y": y, "held": False})
+    def clips():
+        """Клипы второй дорожки в файле; файл в этот миг пишут — пусто."""
+        try:
+            return json.loads(path.read_text())["tracks"][1]["clips"]
+        except ValueError:
+            return []
+    wait(lambda: len(clips()) == 2, 20000)
+    assert sorted(c["start"] for c in clips()) == [0, 3]

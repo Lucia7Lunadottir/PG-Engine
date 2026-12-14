@@ -30,6 +30,7 @@ class TimelineLink(QObject):
         window.doc.selected.connect(lambda section: section == "scene" and self.follow_selection())
         dock.visibilityChanged.connect(lambda shown: shown and self.follow_selection())
         self.panel.preview.connect(self._preview)
+        self.panel.opened.connect(lambda: window.extensions.note_selection())      # окну Timeline на C# — показать тот же файл
         self.panel.tween_handles.connect(self._tween_handles)
 
     def _project(self, folder):
@@ -75,6 +76,10 @@ class TimelineLink(QObject):
         context.tween = None if chosen is None or panel.model is None else TweenEnd(
             self.window.doc, lambda: panel.model, *chosen, changed=lambda: (panel.save(), panel._show(), self.window.viewport.update()))
         self.window.viewport.update()
+
+    def preview(self, data, time):
+        """Показать момент Timeline в сцене: просит окно Timeline на C# (команда timeline_preview)."""
+        self._preview(data, time)
 
     def _preview(self, data, time):
         engine = self.window.engine

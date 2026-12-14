@@ -91,6 +91,52 @@ public static class EditorStyle
         .pg-anchor-icon { position: relative; width: 100%; height: 100%; border: 1px solid var(--dim); pointer-events: none }
         .pg-anchor-inner { position: absolute; background: var(--accent); pointer-events: none }
         .pg-anchor-custom { opacity: .4 }
+        /* меню по правой кнопке (PG.Editor/PopupMenu.cs) */
+        .pg-menu-back { position: absolute; left: 0; top: 0; width: 100%; height: 100% }
+        .pg-menu { position: absolute; display: flex; flex-direction: column; background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 4px; min-width: 200px }
+        .pg-menu-item { background: transparent; border-radius: 4px; padding: 5px 10px; justify-content: flex-start; text-align: left }
+        .pg-menu-line { height: 1px; background: var(--line); margin: 4px 2px }
+        .tl-window { display: flex; flex-direction: column; height: 100%; position: relative }
+        .tl-bar { gap: 8px; padding: 4px 8px }
+        .tl-title { font-weight: bold; min-width: 120px }
+        .tl-clock { max-width: 90px }
+        /* лента окна Timeline (PG.Editor/Timeline/StripPainter.cs): всё стоит точно по месту, мышь ловит сама лента */
+        .tl-strip { position: relative; overflow: hidden; flex-grow: 1; min-height: 140px; background: var(--back) }
+        .tl-shape { position: absolute; pointer-events: none }
+        .tl-text { white-space: nowrap; overflow: hidden; font-size: 12px; margin: 0 }
+        .tl-name { color: var(--text) }
+        .tl-dim { color: var(--dim) }
+        .tl-center { text-align: center }
+        .tl-ruler, .tl-header-back { background: var(--field) }
+        .tl-tick { background: var(--dim); opacity: .6 }
+        .tl-after { background: var(--field); opacity: .55 }
+        .tl-playhead { background: var(--text) }
+        .tl-playhead-top { border-radius: 0 0 6px 6px }
+        .tl-button { background: var(--button); border-radius: 4px }
+        .tl-sign { background: var(--text) }
+        .tl-off { background: #ed8796 }
+        .tl-header { background: var(--button); border-radius: 5px; opacity: .6 }
+        .tl-header-on { opacity: 1 }
+        .tl-header-chosen { border: 1px solid var(--accent) }
+        .tl-kind { border-radius: 2px }
+        .tl-bound { background: var(--field); border: 1px solid var(--line); border-radius: 4px }
+        .tl-eye { border: 1.5px solid var(--dim); border-radius: 8px }
+        .tl-eye-off { border-color: #ed8796 }
+        .tl-dot { border-radius: 2px }
+        .tl-lock { background: var(--dim); opacity: .45 }
+        .tl-lock-on { background: var(--accent) }
+        .tl-lock-bow { border-radius: 4px 4px 0 0 }
+        .tl-lock-body { border-radius: 2px }
+        .tl-lane-on { background: var(--line); opacity: .5 }
+        .tl-lane-line { background: var(--field) }
+        .tl-clip { background: var(--dim); opacity: .38; border-radius: 3px }
+        .tl-clip-on { background: var(--dim); opacity: .7 }
+        .tl-muted { opacity: .5 }
+        .tl-clip-frame { border: 1px solid var(--field); border-radius: 3px }
+        .tl-clip-frame-on { border: 2px solid var(--text); border-radius: 3px }
+        .tl-fade { background: var(--field); opacity: .6 }
+        .tl-curve { background: var(--text) }
+        .tl-key-frame { background: var(--text) }
         .pg-strip { height: 56px; position: relative; background: var(--field); border: 1px solid var(--line); border-radius: 4px; overflow: hidden }
         .pg-ramp-bar, .pg-key, .pg-key-chosen, .pg-stop, .pg-stop-chosen { pointer-events: none }   /* мышь ловит сама полоска: точки во время перетаскивания перерисовываются */
         .pg-ramp-bar { position: absolute; bottom: 0; background: var(--accent); opacity: .35 }

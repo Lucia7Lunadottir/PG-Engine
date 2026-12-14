@@ -20,6 +20,7 @@ from .menus import TimelineMenus
 
 
 class TimelinePanel(QWidget):
+    opened = pyqtSignal()                       # открыли или закрыли файл: окно Timeline на C# покажет тот же
     preview = pyqtSignal(object, float)         # что показать в сцене (данные файла; None — вернуть сцену) и секунда
     tween_handles = pyqtSignal(object)          # конец клипа Tween — ручками в «Сцене»: (дорожка, клип) или None
 
@@ -120,6 +121,7 @@ class TimelinePanel(QWidget):
         self.view.show_model(self.model)
         self._show_form()
         self._show()
+        self.opened.emit()
 
     def close_file(self):
         self.stop()
