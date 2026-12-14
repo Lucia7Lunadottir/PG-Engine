@@ -3,12 +3,18 @@ using System.Text.Json;
 
 namespace PG.Core.Timeline;
 
-/// <summary>Кусок дорожки: с какой секунды и сколько длится. BlendIn и BlendOut — плавное появление и уход; перекрытие с соседом смешивает их само.</summary>
+/// <summary>
+/// Кусок дорожки: с какой секунды и сколько длится. BlendIn и BlendOut — плавное появление и уход; перекрытие с соседом смешивает их само.
+/// BlendInCurve и BlendOutCurve — по какой кривой растёт и падает вес клипа: пусто или Auto — плавно (на перекрытии веса двух
+/// клипов в сумме дают единицу), иначе имя кривой из <see cref="Easing"/> (Linear, OutCubic…).
+/// </summary>
 public abstract record TimelineItem(float Start, float Length)
 {
     public float End => Start + Length;
     public float BlendIn { get; init; }
     public float BlendOut { get; init; }
+    public string BlendInCurve { get; init; } = "";
+    public string BlendOutCurve { get; init; } = "";
 
     internal static (float Start, float Length, float In, float Out) Times(ComponentReader c) =>
         (Math.Max(0, c.Float("start", 0)), Math.Max(.001f, c.Float("length", 1)), Math.Max(0, c.Float("blendIn", 0)), Math.Max(0, c.Float("blendOut", 0)));

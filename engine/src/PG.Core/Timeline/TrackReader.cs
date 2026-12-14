@@ -44,8 +44,9 @@ internal static class TrackReader
 
     private static T Item<T>(JsonElement json, Func<float, float, T> make) where T : TimelineItem
     {
-        var (start, length, blendIn, blendOut) = TimelineItem.Times(new ComponentReader(json));
-        return make(start, length) with { BlendIn = blendIn, BlendOut = blendOut };
+        var c = new ComponentReader(json);
+        var (start, length, blendIn, blendOut) = TimelineItem.Times(c);
+        return make(start, length) with { BlendIn = blendIn, BlendOut = blendOut, BlendInCurve = c.Text("blendInCurve", ""), BlendOutCurve = c.Text("blendOutCurve", "") };
     }
 
     private static AnimationItem Animation(JsonElement j)

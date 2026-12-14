@@ -125,3 +125,35 @@ def test_window_draws_without_errors(win, tmp_path):
     assert view.name_of(box) == "Cube"                            # в шапке дорожки — имя её объекта
     image = view.grab().toImage()
     assert image.width() > NAMES and image.pixelColor(NAMES + 5, RULER + 5) != image.pixelColor(NAMES // 2, RULER + ROW // 2)
+
+
+def test_clip_has_its_own_blend_curves(win, tmp_path):
+    """«Override кривые»: у клипа своя кривая появления и ухода вместо плавной движка; лента рисует именно её."""
+    from pg_editor.core.anim.timeline_model import item_fields
+    panel, view, path, _box = opened(win, tmp_path)
+    panel.add_track("Animation")
+    panel.actions.add_item(0, 1.0)
+    fields = {f.name: f for f in item_fields("Animation")}
+    assert fields["blendInCurve"].default == "Auto" and "OutCubic" in fields["blendInCurve"].options
+    panel._edit(0, 0, "blendIn", 1.0)
+    clip = panel.model.tracks[0]["clips"][0]
+    assert abs(view.curve_of(clip, "blendInCurve")(.25) - .15625) < 1e-3      # плавная движка: 3x² − 2x³
+    panel._edit(0, 0, "blendInCurve", "Linear")
+    assert json.loads(path.read_text())["tracks"][0]["clips"][0]["blendInCurve"] == "Linear"
+    assert abs(view.curve_of(clip, "blendInCurve")(.25) - .25) < 1e-3
+    assert abs(view.curve_of(clip, "blendOutCurve")(.5) - .5) < 1e-3           # у ухода своей нет — плавная
+    view.grab()                                                                # рисуется без ошибок
+
+
+def test_blend_curve_table_matches_the_engine(tmp_path):
+    """Таблица кривых в редакторе — та, что считает движок. Поменяли кривые и не пересобрали — тест скажет."""
+    import subprocess
+    from pg_editor.engine import process
+    from test_engine import built
+    if not process.HOST.exists():
+        return
+    fresh = tmp_path / "curves.json"
+    done = subprocess.run(["dotnet", str(process.HOST), "--blend-curves", str(fresh)], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(fresh.read_text()) == json.loads(ops.CURVE_TABLE.read_text()), "кривые перехода поменялись: пересобери движок"
+    assert built is not None

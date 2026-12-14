@@ -15,7 +15,10 @@ COLORS = {"Animation": "#45b8ac", "Audio": "#e8925a", "Text": "#e6e0d0", "Tween"
 NEEDS = {"Particles": ("ParticleSystem",), "Vfx": ("VisualEffect",)}         # какие компоненты нужны объекту дорожки
 SPOTS = {"Property": "keys", "Signal": "signals"}                           # где лежат её точки; у остальных — clips
 
-_BLEND = (Field("blendIn", "float", 0.0, 0, 60), Field("blendOut", "float", 0.0, 0, 60))
+# кривые перехода: Auto — плавная движка, остальные — по имени (значения — data/generated/blend_curves.json, пишет сборка движка)
+CURVES = ("Auto", *EASES)
+_BLEND = (Field("blendIn", "float", 0.0, 0, 60), Field("blendInCurve", "enum", "Auto", options=CURVES),
+          Field("blendOut", "float", 0.0, 0, 60), Field("blendOutCurve", "enum", "Auto", options=CURVES))
 # поля клипа в «Свойствах», по виду дорожки (Field: имя, вид, по умолчанию, min, max)
 CLIP_FIELDS = {
     "Animation": (

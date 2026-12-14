@@ -6,7 +6,8 @@ from PyQt6.QtGui import QPainter
 from PyQt6.QtWidgets import QWidget
 
 from ..core.anim.timeline_model import SPOTS
-from .timeline_paint import KEY, TimelinePainter, smooth
+from ..core.anim import timeline_ops as ops
+from .timeline_paint import KEY, TimelinePainter
 
 RULER = 28                  # высота линейки
 ROW = 34                    # высота дорожки
@@ -87,9 +88,10 @@ class TimelineView(QWidget):
         return QRectF(8, 3, RULER - 6, RULER - 6)
 
     @staticmethod
-    def curve_of(_item, _side):
-        """Кривая плавного перехода клипа (доля времени → вес 0…1)."""
-        return smooth
+    def curve_of(item, side):
+        """Кривая плавного перехода клипа (доля времени → вес 0…1): своя (blendInCurve, blendOutCurve) или плавная."""
+        name = item.get(side) or "Auto"
+        return lambda part: ops.blend_weight(name, part)
 
     def locked(self, row):
         """Дорожка под замком: её клипы не двигаются и не удаляются."""

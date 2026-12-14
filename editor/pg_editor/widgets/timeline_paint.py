@@ -16,12 +16,6 @@ KEY = 6
 CURVE_POINTS = 12           # из скольких отрезков рисуется кривая перехода
 
 
-def smooth(x):
-    """Кривая перехода по умолчанию — как у движка (TimelineMath.Smooth): плавно в начале и в конце."""
-    x = min(1.0, max(0.0, x))
-    return x * x * (3 - 2 * x)
-
-
 def clip_label(track, item):
     """Подпись на клипе: имя анимации, звука, вложенного Timeline, текст или событие; нет — вид дорожки."""
     name = item.get("clip") or item.get("sound") or item.get("timeline") or item.get("text") or item.get("event") or ""

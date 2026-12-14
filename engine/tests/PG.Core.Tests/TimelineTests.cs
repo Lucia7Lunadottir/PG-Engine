@@ -85,4 +85,21 @@ public class TimelineTests
 
     [Fact]
     public void BackOvershoots() => Assert.True(Easing.Names.Contains("OutBack") && Easing.Apply("OutBack", .7f) > 1);
+
+    [Fact]
+    public void BlendCurveOfTheClipShapesItsWeight()
+    {
+        // свой переход: линейное появление за секунду и резкий уход (OutCubic) — вес идёт по этим кривым, а не по плавной
+        var clip = new AnimationItem(0, 4, "walk", 0, 1, true) { BlendIn = 1, BlendOut = 1, BlendInCurve = "Linear", BlendOutCurve = "OutCubic" };
+        var auto = clip with { BlendInCurve = "", BlendOutCurve = TimelineMath.AutoCurve };
+        Assert.Equal(.25f, TimelineMath.Weight([clip], 0, .25f), 4);
+        Assert.Equal(.15625f, TimelineMath.Weight([auto], 0, .25f), 4);                    // плавная: 3x² − 2x³
+        Assert.Equal(Easing.Apply("OutCubic", .25f), TimelineMath.Weight([clip], 0, 3.75f), 4);
+        Assert.Equal(1f, TimelineMath.Weight([clip], 0, 2f), 4);
+        // кривая с перелётом (OutBack) вес за единицу не выводит
+        Assert.InRange(TimelineMath.Blend("OutBack", .7f), 0f, 1f);
+        var table = TimelineMath.BlendCurves(4);
+        Assert.Equal([0f, .25f, .5f, .75f, 1f], table["Linear"]);
+        Assert.Contains(TimelineMath.AutoCurve, table.Keys);
+    }
 }

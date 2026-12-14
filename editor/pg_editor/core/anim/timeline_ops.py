@@ -2,10 +2,14 @@
 И расчёт плавных переходов (Blend) для рисования — тот же, что у движка (engine/src/PG.Core/Timeline/TimelineMath.cs).
 Каждое действие — один шаг отмены (model.remember())."""
 import copy
+import json
 import uuid
+from functools import lru_cache
+from pathlib import Path
 
 from .timeline_model import SPOTS
 
+CURVE_TABLE = Path(__file__).resolve().parents[2] / "data" / "generated" / "blend_curves.json"
 SPLIT_GAP = .05             # ближе к краю клип не режем: вышел бы кусок короче самого короткого клипа
 
 
@@ -108,3 +112,23 @@ def blends(track):
                 fade_out = max(fade_out, end - max(after.get("start", 0), start))
         found[i] = (fade_in, fade_out)
     return found
+
+
+@lru_cache(maxsize=1)
+def _curves():
+    """Кривые перехода таблицей: их считает движок (TimelineMath.BlendCurves), сборка пишет в data/generated."""
+    try:
+        return json.loads(CURVE_TABLE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def blend_weight(curve, part):
+    """Вес клипа на доле part его перехода (0…1) по кривой curve — те же числа, что у движка. Нет таблицы — плавная."""
+    part = min(1.0, max(0.0, part))
+    table = _curves().get(curve or "Auto")
+    if not table:
+        return part * part * (3 - 2 * part)
+    at = part * (len(table) - 1)
+    low = min(int(at), len(table) - 2)
+    return table[low] + (table[low + 1] - table[low]) * (at - low)

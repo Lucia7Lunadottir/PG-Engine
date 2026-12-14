@@ -26,9 +26,25 @@ public static class TimelineMath
             blendIn = Math.Max(blendIn, Math.Min(items[i - 1].End, item.End) - item.Start);
         if (i + 1 < items.Count && items[i + 1].Start < item.End)
             blendOut = Math.Max(blendOut, item.End - Math.Max(items[i + 1].Start, item.Start));
-        if (blendIn > 0 && time < item.Start + blendIn) weight *= Smooth((time - item.Start) / blendIn);
-        if (blendOut > 0 && time > item.End - blendOut) weight *= Smooth((item.End - time) / blendOut);
+        if (blendIn > 0 && time < item.Start + blendIn) weight *= Blend(item.BlendInCurve, (time - item.Start) / blendIn);
+        if (blendOut > 0 && time > item.End - blendOut) weight *= Blend(item.BlendOutCurve, (item.End - time) / blendOut);
         return weight;
+    }
+
+    /// <summary>Кривая перехода «без своей»: так её зовут в файле и в «Свойствах» клипа.</summary>
+    public const string AutoCurve = "Auto";
+
+    /// <summary>Вес клипа на доле x его перехода (0 — край клипа, 1 — переход кончился) по кривой curve. Всегда от 0 до 1.</summary>
+    public static float Blend(string curve, float x) =>
+        curve.Length == 0 || curve == AutoCurve ? Smooth(x) : Math.Clamp(Easing.Apply(curve, x), 0, 1);
+
+    /// <summary>Кривые перехода таблицей — редактору, чтобы рисовать их на клипах: имя → значения в samples + 1 точках от 0 до 1.</summary>
+    public static Dictionary<string, float[]> BlendCurves(int samples = 32)
+    {
+        var all = new Dictionary<string, float[]>();
+        foreach (var name in Easing.Names.Prepend(AutoCurve))
+            all[name] = [.. Enumerable.Range(0, samples + 1).Select(n => MathF.Round(Blend(name, (float)n / samples), 4))];
+        return all;
     }
 
     /// <summary>s(x) + s(1 - x) = 1: на перекрытии веса уходящего и приходящего в сумме всегда единица.</summary>
