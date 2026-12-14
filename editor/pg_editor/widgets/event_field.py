@@ -2,11 +2,23 @@
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout, QWidget
 
-from ..core import schema
+from ..core import asset_kinds, schema
 from ..kit import call, tr
 from .reference_fields import EntityEditor
 
 START = {"": None, "float": 0.0, "int": 0, "bool": False, "str": "", "entity": ""}
+
+
+def start(kind):
+    """Значение, с которого начинается поле: ассет (asset:Scene…) — пустой путь, как у файла."""
+    return "" if asset_kinds.is_asset(kind) else START.get(kind)
+
+
+def argument_field(kind):
+    """Поле значения для вызова: ассет — выбор файла его расширений (её правило 14.12: ассеты не текстом)."""
+    if asset_kinds.is_asset(kind):
+        return schema.Field("Value", "file", "", options=tuple(asset_kinds.KINDS[kind]["files"]))
+    return schema.Field("Value", kind, START[kind])
 
 
 def calls_for(entity):
@@ -48,10 +60,11 @@ class EventRow(QFrame):
         self.method.activated.connect(self._pick)
         bottom.addWidget(self.method, 1)
         kind = self.known.get(record["call"], "")
-        self.argument = EDITORS[kind](schema.Field("Value", kind, START[kind])) if kind in EDITORS else None
+        field = argument_field(kind) if kind in EDITORS or asset_kinds.is_asset(kind) else None
+        self.argument = EDITORS[field.kind](field) if field else None
         if self.argument:
             self.argument.attach(context)
-            self.argument.set_value(record["value"] if type(record["value"]) is type(START[kind]) else START[kind])
+            self.argument.set_value(record["value"] if type(record["value"]) is type(start(kind)) else start(kind))
             self.argument.edited.connect(lambda v: self.edited.emit({**self.record, "value": v}))
             bottom.addWidget(self.argument, 1)
         column.addLayout(top)
@@ -59,7 +72,7 @@ class EventRow(QFrame):
 
     def _pick(self, index):
         name = self.method.itemText(index) if index else ""
-        self.edited.emit({**self.record, "call": name, "value": START[self.known.get(name, "")]})
+        self.edited.emit({**self.record, "call": name, "value": start(self.known.get(name, ""))})
 
 
 class EventEditor(QWidget):
@@ -98,7 +111,7 @@ class EventEditor(QWidget):
         if shape == self.shown:
             for row, record in zip(self.rows, self.value):
                 row.record = record
-                if row.argument and type(record["value"]) is type(START[row.argument.field.kind]):
+                if row.argument and type(record["value"]) is type(row.argument.field.default):
                     row.argument.set_value(record["value"])
             return
         self.shown = shape

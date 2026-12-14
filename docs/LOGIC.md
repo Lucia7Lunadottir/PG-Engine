@@ -28,7 +28,7 @@
 |---|---|
 | `float`, `bool`, `Vector3`, `Color`, `Text` | число, да/нет, три числа, цвет, текст |
 | `Object` | **другой объект сцены**. В «Свойствах» объекта с логикой у поля — выбор объекта, можно перетащить из «Иерархии» |
-| `Timeline` | **ассет Timeline** (файл `.pgtimeline`): в «Свойствах» объекта — выбор файла; подводится к входу `Timeline` у PlayTimeline. В C# — `TimelineLink` |
+| `Timeline`, `Scene`, `AudioClip`, `Video`, `Prefab` | **ассет** — файл проекта (не путь текстом): в «Свойствах» объекта — выбор файла; подводится к входу-ассету того же вида (`Timeline` у PlayTimeline, `Scene` у LoadScene). В C# — `TimelineLink`, `SceneLink`, `AudioClipLink`, `VideoLink`, `PrefabLink` |
 | `Director`, `Light`, `Animator`… (имя компонента) | объект **с этим компонентом**, как поле `PlayableDirector` в скрипте. Выбор в «Свойствах» показывает только такие объекты. Провод — как у `Object`: подходит к `Target` у PlayTimeline и любому входу-объекту. В C# — `[OnlyWith("Director")] public ObjectLink Cutscene;`, в коде — `Cutscene.Director.Play()` |
 
 ## Перевод типов

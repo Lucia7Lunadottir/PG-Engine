@@ -128,7 +128,7 @@ public sealed class ExtensionHost
                 break;
             case "schema":
                 Inspector.Schema.Read(m.GetProperty("components"), m.TryGetProperty("groups", out var groups) ? groups : null,
-                    m.TryGetProperty("calls", out var calls) ? calls : null);
+                    m.TryGetProperty("calls", out var calls) ? calls : null, m.TryGetProperty("assets", out var assets) ? assets : null);
                 break;
             case "size" or "mouse" or "leave" or "wheel" or "text" or "key" or "tick" or "theme" or "drop":
                 if (views.TryGetValue(Text("view"), out var view)) Input(view, m);

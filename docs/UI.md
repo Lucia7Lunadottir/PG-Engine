@@ -63,13 +63,15 @@ using PG.UIElements;
 
 public partial struct MainMenu : IComponent
 {
+    public SceneLink First;                                 // первая сцена игры: в «Свойствах» — выбор файла
     bool built;
 
     void Update()
     {
         if (built || ObjectLink.Find("Menu").UIDocument.rootVisualElement is not { } root) return;
         built = true;
-        var play = new Button(StartGame) { name = "play", text = "Играть" };
+        var first = First;                                  // struct нельзя унести в обработчик — берём копию поля
+        var play = new Button(() => Scenes.Load(first)) { name = "play", text = "Играть" };
         play.style.width = 300;
         play.style.backgroundColor = Color.red;
         play.AddToClassList("menu-button");                 // стиль из CSS/USS страницы
@@ -80,8 +82,6 @@ public partial struct MainMenu : IComponent
         volume.RegisterValueChangedCallback(e => Audio.Volume = e.newValue);
         root.Add(volume);
     }
-
-    static void StartGame() => Scenes.Load("Level1");
 }
 ```
 
@@ -132,7 +132,9 @@ public partial struct MainMenu : IComponent
 ```csharp
 public partial struct Menu : IComponent
 {
-    public void Play() => Scenes.Load("Level1");
+    public SceneLink First;                                 // в «Свойствах» — выбор сцены
+
+    public void Play() => Scenes.Load(First);
     public void Buy(int price) { }
 }
 ```

@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QSettings, QTimer
 from PyQt6.QtWidgets import QMessageBox
 
-from ..core import schema
+from ..core import asset_kinds, schema
 from ..engine import extensions as ext
 from ..kit import tr
 from ..panels.console.panel import log
@@ -156,7 +156,8 @@ class Extensions(QObject):
 
     def send_schema(self):
         groups = {name: [group_of(name), str(tr(f"component.group_{group_of(name)}"))] for name in schema.COMPONENTS}
-        self._say(type="schema", components=schema.plain(), groups=groups, calls=schema.CALLS)      # через _say: на всё, что сказали, процесс отвечает «готово»
+        assets = {kind: about["files"] for kind, about in asset_kinds.KINDS.items()}       # ассеты в событиях — выбор файла
+        self._say(type="schema", components=schema.plain(), groups=groups, calls=schema.CALLS, assets=assets)      # через _say: на всё, что сказали, процесс отвечает «готово»
 
     def _done(self):
         self.busy = max(0, self.busy - 1)

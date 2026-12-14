@@ -243,7 +243,7 @@ def test_names_with_spaces_are_the_same_in_every_place():
              "5": wire("set", "Then", "go", "Do")}
     code = LogicCompiler(graph, "T").code()
     assert "public float TargetDistance = 2f;" in code and ", \"<\", TargetDistance)" in code and "TargetDistance = 3f;" in code
-    assert "Target Distance" not in code.replace("// Собрано", "") and 'Scenes.Load("Level 2")' in code
+    assert "Target Distance" not in code.replace("// Собрано", "") and 'ScenesNodes.LoadScene(new global::PG.SceneLink("Level 2"))' in code
 
 
 def test_her_interface_try(tmp_path):
@@ -304,4 +304,4 @@ def test_timeline_is_an_asset_link_not_text():
              "q": node("PlayTimeline"), "1": wire("s", "Do", "p", "Do"), "2": wire("p", "Then", "q", "Do"), "3": wire("v", "Value", "q", "Timeline")}
     code = LogicCompiler(graph, "Story").code()
     assert 'PlayTimeline(self, new global::PG.TimelineLink("Cut.pgtimeline"));' in code
-    assert "public TimelineLink Intro;" in code and "PlayTimeline(self, Intro);" in code
+    assert "TimelineLink Intro;" in code and "PlayTimeline(self, Intro);" in code

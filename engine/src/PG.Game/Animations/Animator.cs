@@ -139,7 +139,7 @@ public static class Animators
         code.AddCall(Name, "SetTrigger", "str", static (e, a) => { if (e.HasComponent<Animator>()) e.GetComponent<Animator>().SetTrigger(a.Text); });
         code.AddCall(Name, "Play", "int", static (e, a) => { if (e.HasComponent<Animator>()) e.GetComponent<Animator>().Play(a.Int); });
         code.AddCall("Object", "Destroy", "", static (e, _) => World.Current?.Destroy(e));
-        code.AddCall("Object", "LoadScene", "str", static (_, a) => Scenes.Load(a.Text));
+        code.AddCall("Object", "LoadScene", "asset:Scene", static (_, a) => Scenes.Load(new SceneLink(a.Text)));
         code.Add(new GameComponent("FootIK", typeof(FootIK), (entity, c) => entity.AddComponent(new FootIK
         {
             Feet = c.Text("Feet", ""),

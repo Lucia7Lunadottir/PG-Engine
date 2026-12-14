@@ -221,10 +221,11 @@ public partial struct Booster : IComponent
 public partial struct Bell : IComponent
 {
     public ObjectLink Sparks;                                   // объект с ParticleSystem
+    public AudioClipLink Ring;                                  // звук: в «Свойствах» — выбор файла
 
     void OnCollisionEnter(Contact contact)
     {
-        Audio.Play("Audio/bell.wav", contact.Point);            // один раз, в этом месте
+        Audio.Play(Ring, contact.Point);                        // один раз, в этом месте
         if (Sparks.Exists)
             Particles.Emit(Sparks, 20, contact.Point);
     }
@@ -241,7 +242,8 @@ public partial struct PonyMood : IComponent
 }
 ```
 
-Музыка: `Audio.PlayMusic("Audio/theme.ogg")`. Громкость группы:
+Музыка: `Audio.PlayMusic(Theme)`, где `public AudioClipLink Theme;`. Файлы проекта — всегда ассетами (`AudioClipLink`,
+`SceneLink`, `VideoLink`, `TimelineLink`, `PrefabLink`), не путём строкой. Громкость группы:
 `Audio.SetVolume("Music", .5f)`. Подробнее — `SOUND.md`, `ANIMATION.md`, `PARTICLES.md`.
 
 
@@ -252,6 +254,7 @@ public partial struct ScoreKeeper : IComponent
 {
     public int Score;
     public ObjectLink Cutscene;                                 // объект с компонентом Director
+    public SceneLink Next;                                      // следующая сцена: в «Свойствах» — выбор файла
 
     void OnTriggerEnter(Contact contact)
     {
@@ -261,7 +264,7 @@ public partial struct ScoreKeeper : IComponent
         if (Score == 10 && Cutscene.Exists)
             Cutscene.Director.Play();
         if (Score == 20)
-            Scenes.Load("Level2");                              // файл Scenes/Level2.pgscene
+            Scenes.Load(Next);
     }
 }
 ```

@@ -204,7 +204,6 @@
      "Object",
      "Event",
      "Prefab",
-     "Timeline",
      "float[]",
      "bool[]",
      "Text[]",
@@ -1230,58 +1229,6 @@
     "default": "Enemy",
     "source": "variables:Prefab",
     "tip": "переменная типа Prefab этого графа"
-   }
-  }
- },
- "LoadScene": {
-  "category": "Scenes",
-  "in": {
-   "Do": "flow"
-  },
-  "out": {},
-  "code": "Scenes.Load(\"%Scene\");",
-  "fields": {
-   "Scene": {
-    "kind": "choice",
-    "default": "Level1",
-    "source": "scenes",
-    "tip": "сцена проекта"
-   }
-  }
- },
- "AddScene": {
-  "category": "Scenes",
-  "in": {
-   "Do": "flow"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "Scenes.Load(\"%Scene\", LoadSceneMode.Additive);",
-  "fields": {
-   "Scene": {
-    "kind": "choice",
-    "default": "Level1",
-    "source": "scenes",
-    "tip": "сцена проекта"
-   }
-  }
- },
- "UnloadScene": {
-  "category": "Scenes",
-  "in": {
-   "Do": "flow"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "Scenes.Unload(\"%Scene\");",
-  "fields": {
-   "Scene": {
-    "kind": "choice",
-    "default": "Level1",
-    "source": "scenes",
-    "tip": "сцена проекта"
    }
   }
  },

@@ -11,7 +11,8 @@ from .node_search import meaning
 COLORS = {"any": "#b7bdf8", "wire": "#b7bdf8", "float": "#8bd5ca", "vec2": "#a6da95", "vec3": "#eed49f", "vec4": "#f5a97f",
           "texture": "#c6a0f6", "particles": "#ed8796",
           # «Логика»: белый провод — порядок действий, как в Unreal; остальные — значения
-          "flow": "#f4f4f4", "bool": "#ed8796", "vector3": "#eed49f", "color": "#f5bde6", "string": "#f0c6c6", "object": "#7dc4e4", "array": "#8aadf4", "timeline": "#a6da95"}
+          "flow": "#f4f4f4", "bool": "#ed8796", "vector3": "#eed49f", "color": "#f5bde6", "string": "#f0c6c6", "object": "#7dc4e4", "array": "#8aadf4"}
+ASSET = "#a6da95"           # ассеты (Timeline, Scene, AudioClip…): кружки одного цвета
 WIDTH = 190
 HEAD = 34
 ROW = 26
@@ -143,7 +144,7 @@ class NodeItem(QGraphicsItem):
             side = Qt.AlignmentFlag.AlignLeft if is_input else Qt.AlignmentFlag.AlignRight
             p.drawText(QRectF(14, at.y() - ROW / 2, WIDTH - 28, ROW), side | Qt.AlignmentFlag.AlignVCenter, name)
             p.setPen(QPen(qt.theme_color("crust"), 1.5))
-            p.setBrush(QColor(COLORS[kind]))
+            p.setBrush(QColor(COLORS.get(kind, ASSET if kind.startswith("asset:") else COLORS["any"])))
             p.drawEllipse(at, RADIUS, RADIUS)
         self._notes(p)
         if self.picture:
@@ -227,7 +228,8 @@ class LinkItem(QGraphicsPathItem):
         whole = a in nodes and b in nodes and out in nodes[a].outputs and inp in nodes[b].inputs
         self.setVisible(whole)                          # у метода убрали параметр, а провод к нему был: не рисуем
         if whole:
-            self.color = QColor(COLORS.get(nodes[a].outputs[out], COLORS["any"]))
+            kind = nodes[a].outputs[out]
+            self.color = QColor(COLORS.get(kind, ASSET if kind.startswith("asset:") else COLORS["any"]))
             self.setPath(curve(nodes[a].port_point(out, False), nodes[b].port_point(inp, True)))
 
     def shape(self):

@@ -6,13 +6,13 @@ import re
 from . import schema
 from .logic_code import later_name, literal, name_of
 from .logic_waits import loop_name
-from . import logic_ports, logic_types
+from . import asset_kinds, logic_ports, logic_types
 from .logic_interfaces import head
 
 # тип переменной → (тип C#, вид значения, где в узле значение); у объекта и события значения нет — их задают в «Свойствах»
 TYPES = {"float": ("float", "float", "Float"), "bool": ("bool", "bool", "Bool"), "Vector3": ("Vector3", "vec3", "Vector"),
          "Color": ("Color", "color", "Color"), "Text": ("string", "str", "Text"), "Object": ("ObjectLink", None, None),
-         "Event": ("GameEvent", None, None), "Prefab": ("PrefabLink", None, None), "Timeline": ("TimelineLink", None, None), "float[]": ("float[]", "array", None), "bool[]": ("bool[]", "array", None),
+         "Event": ("GameEvent", None, None), "Prefab": ("PrefabLink", None, None), "float[]": ("float[]", "array", None), "bool[]": ("bool[]", "array", None),
          "Text[]": ("string[]", "array", None), "Vector3[]": ("Vector3[]", "array", None), "Object[]": ("ObjectLink[]", "array", None)}
 
 
@@ -20,6 +20,8 @@ def variable_type(kind):
     """Тип переменной → (тип C#, вид значения, где в узле значение). Свои типы и словари — из logic_types."""
     if kind in TYPES:
         return TYPES[kind]
+    if asset_kinds.by_name(kind):                        # ассет (Timeline, Scene…): поле-ссылка, в «Свойствах» — выбор файла
+        return (asset_kinds.link(asset_kinds.by_name(kind)), None, None)
     if logic_ports.is_component_object(kind):           # объект с этим компонентом
         return TYPES["Object"]
     if kind in logic_types.MAPS:

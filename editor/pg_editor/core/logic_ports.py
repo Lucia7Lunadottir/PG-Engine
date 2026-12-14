@@ -3,14 +3,17 @@
 Обычно порты узла — из его типа (data/logic_nodes.json). Но у своего метода столько выходов, сколько у него параметров,
 а у вызова — столько входов, сколько параметров у вызываемого метода, и выход Result, если метод что-то возвращает.
 Все, кто рисует порты, соединяет провода и собирает код, спрашивают здесь: ports(раздел, узел, все записи раздела)."""
-from . import schema
+from . import asset_kinds, schema
 
 # тип параметра или результата (как у переменных «Логики») → тип порта
-PORT = {"float": "float", "bool": "bool", "Text": "string", "Vector3": "vector3", "Color": "color", "Object": "object", "Timeline": "timeline",
+PORT = {"float": "float", "bool": "bool", "Text": "string", "Vector3": "vector3", "Color": "color", "Object": "object",
         "float[]": "array", "bool[]": "array", "Text[]": "array", "Vector3[]": "array", "Object[]": "array"}
 # → тип C#
-CSHARP = {"float": "float", "bool": "bool", "Text": "string", "Vector3": "Vector3", "Color": "Color", "Object": "ObjectLink", "Timeline": "TimelineLink",
+CSHARP = {"float": "float", "bool": "bool", "Text": "string", "Vector3": "Vector3", "Color": "Color", "Object": "ObjectLink",
           "float[]": "float[]", "bool[]": "bool[]", "Text[]": "string[]", "Vector3[]": "Vector3[]", "Object[]": "ObjectLink[]"}
+# ассеты: Timeline → кружок asset:Timeline, в C# — TimelineLink (виды — из сборки движка, core/asset_kinds.py)
+PORT.update({kind.removeprefix(asset_kinds.PREFIX): kind for kind in asset_kinds.KINDS})
+CSHARP.update({kind.removeprefix(asset_kinds.PREFIX): asset_kinds.link(kind) for kind in asset_kinds.KINDS})
 TYPES = tuple(PORT)
 
 

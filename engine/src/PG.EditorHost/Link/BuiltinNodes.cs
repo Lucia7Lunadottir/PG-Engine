@@ -119,7 +119,7 @@ public static class BuiltinNodes
         _ when type == typeof(System.Numerics.Vector3) => "Vector3",
         _ when type == typeof(Color) => "Color",
         _ when type == typeof(ObjectLink) => "Object",
-        _ when type == typeof(TimelineLink) => "Timeline",
+        _ when ScriptFields.IsAssetLink(type) && !type.IsGenericType => Assets.KindOf(type),      // asset:Timeline, asset:Scene…
         _ when type == typeof(object) => "any",            // что угодно: «строка + число»
         { IsArray: true } when Kind(type.GetElementType()!) is { } item and not ("none" or "any") => item + "[]",
         _ => null,

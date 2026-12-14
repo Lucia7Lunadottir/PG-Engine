@@ -36,22 +36,22 @@ public interface IAudio : ITimedSounds
 }
 
 /// <summary>
-/// Звук из кода. <c>Audio.Play("Audio/hit.wav", transform.Position)</c>, <c>Audio.PlayMusic("Audio/battle.mp3")</c>,
-/// <c>Audio.SetVolume("Music", 0.5f)</c>.
+/// Звук из кода. Звуки — ассеты: поле <c>public AudioClipLink Hit;</c> в скрипте, файл выбирается в «Свойствах».
+/// <c>Audio.Play(Hit, transform.Position)</c>, <c>Audio.PlayMusic(Battle)</c>, <c>Audio.SetVolume("Music", 0.5f)</c>.
 /// </summary>
 public static class Audio
 {
     private static IAudio? Now => World.Current?.Sound;
 
     /// <summary>Сыграть один раз в этом месте. Звать можно из любой системы.</summary>
-    public static void Play(string clip, Vector3 at, float volume = 1, float pitch = 1, string group = "Effects", float minDistance = 1, float maxDistance = 30) =>
-        Now?.Play(new SoundOrder(clip, at, volume, pitch, group, minDistance, maxDistance));
+    public static void Play(AudioClipLink clip, Vector3 at, float volume = 1, float pitch = 1, string group = "Effects", float minDistance = 1, float maxDistance = 30) =>
+        Now?.Play(new SoundOrder(clip.Path, at, volume, pitch, group, minDistance, maxDistance));
 
     /// <summary>Сыграть один раз, одинаково слышно везде: кнопка, награда.</summary>
-    public static void Play(string clip, float volume = 1, float pitch = 1, string group = "UI") => Now?.Play(new SoundOrder(clip, null, volume, pitch, group, 1, 30));
+    public static void Play(AudioClipLink clip, float volume = 1, float pitch = 1, string group = "UI") => Now?.Play(new SoundOrder(clip.Path, null, volume, pitch, group, 1, 30));
 
     /// <summary>Музыка: играет по кругу, прежняя плавно уходит. Та же самая заново не начинается.</summary>
-    public static void PlayMusic(string clip, float volume = 1, float fade = 2) => Now?.Music(clip, volume, fade);
+    public static void PlayMusic(AudioClipLink clip, float volume = 1, float fade = 2) => Now?.Music(clip.Path, volume, fade);
 
     public static void StopMusic(float fade = 2) => Now?.Music("", 0, fade);
 
@@ -88,7 +88,7 @@ public static class AudioComponents
         Call(code, "Stop", (ref AudioSource s, EventArgument _) => s.Stop());
         Call(code, "Pause", (ref AudioSource s, EventArgument _) => s.Pause());
         Call(code, "UnPause", (ref AudioSource s, EventArgument _) => s.UnPause());
-        Call(code, "PlayClip", (ref AudioSource s, EventArgument a) => s.Play(a.Text), "str");
+        Call(code, "PlayClip", (ref AudioSource s, EventArgument a) => s.Play(new AudioClipLink(a.Text)), "asset:AudioClip");
     }
 
     private delegate void Change(ref AudioSource source, EventArgument argument);

@@ -497,7 +497,7 @@ GO = """
 public partial struct GoMenu : IComponent
 {
     public int Frames;
-    void Update() { if (++Frames == 40) Scenes.Load("Menu"); }
+    void Update() { if (++Frames == 40) Scenes.Load(new SceneLink("Menu")); }
 }
 """
 
@@ -505,7 +505,7 @@ BACK = """
 public partial struct PlayAgain : IComponent
 {
     public int Frames;
-    void Update() { if (++Frames == 40) { Ui.CursorFree = false; Scenes.Load("Game"); } }
+    void Update() { if (++Frames == 40) { Ui.CursorFree = false; Scenes.Load(new SceneLink("Game")); } }
 }
 """
 

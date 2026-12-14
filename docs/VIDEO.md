@@ -26,8 +26,10 @@
 ## Ролик на весь экран
 
 ```csharp
-Video.Play("Videos/intro.mp4");          // со звуком; любая клавиша или кнопка пропускает
-Video.Play("Videos/ending.mp4", false);  // не пропускается
+public VideoLink Intro, Ending;          // в «Свойствах» — выбор ролика
+
+Video.Play(Intro);                       // со звуком; любая клавиша или кнопка пропускает
+Video.Play(Ending, false);               // не пропускается
 if (Video.Playing) { }                    // ещё идёт
 Video.Stop();
 ```

@@ -199,14 +199,14 @@ public sealed class AudioTests : IDisposable
     [Fact]
     public void OneShotsFromCode()
     {
-        Audio.Play("short.wav");
+        Audio.Play(new AudioClipLink("short.wav"));
         Assert.True(Loud(.05f) > .1f);
         Loud(.5f);
         Assert.Equal(0, player.Playing);
-        Audio.Play("short.wav", new Vector3(500, 0, 0));        // не слышно — и не тратим
+        Audio.Play(new AudioClipLink("short.wav"), new Vector3(500, 0, 0));        // не слышно — и не тратим
         Hear(.02f);
         Assert.Equal(0, player.Playing);
-        for (int i = 0; i < 500; i++) Audio.Play("tone.wav", volume: .01f);
+        for (int i = 0; i < 500; i++) Audio.Play(new AudioClipLink("tone.wav"), volume: .01f);
         Hear(.02f);
         Assert.True(player.Playing <= 64);
     }
@@ -214,7 +214,7 @@ public sealed class AudioTests : IDisposable
     [Fact]
     public void ManyVoicesDoNotCrackle()
     {
-        for (int i = 0; i < 60; i++) Audio.Play("tone.wav");
+        for (int i = 0; i < 60; i++) Audio.Play(new AudioClipLink("tone.wav"));
         Hear(.3f);
         Assert.All(player.Device!.Heard, v => Assert.InRange(v, -1.001f, 1.001f));
     }
@@ -222,12 +222,12 @@ public sealed class AudioTests : IDisposable
     [Fact]
     public void MusicCrossfadesAndIsNotRestarted()
     {
-        Audio.PlayMusic("tone.wav", fade: .5f);
+        Audio.PlayMusic(new AudioClipLink("tone.wav"), fade: .5f);
         float start = Loud(.05f), full = Loud(1);
         Assert.True(start < full * .5f);
-        Audio.PlayMusic("tone.wav");
+        Audio.PlayMusic(new AudioClipLink("tone.wav"));
         Assert.True(Loud(.05f) > full * .8f);
-        Audio.PlayMusic("low.wav", fade: .4f);
+        Audio.PlayMusic(new AudioClipLink("low.wav"), fade: .4f);
         Loud(1);
         Assert.Equal(1, player.Playing);
         Audio.StopMusic(.2f);
@@ -356,7 +356,7 @@ public sealed class AudioTests : IDisposable
         Loud();
         Audio.Paused = true;
         Assert.True(Loud() < .01f);
-        Audio.Play("tone.wav");
+        Audio.Play(new AudioClipLink("tone.wav"));
         Assert.True(Loud() > .1f);
         Audio.Paused = false;
         Assert.True(Source("a").Time > 0);
@@ -372,7 +372,7 @@ public sealed class AudioTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "bad.wav"), "это не звук");
         Put("a", "\"AudioSource\":{\"Clip\":\"none.wav\"}");
         Put("b", "\"AudioSource\":{\"Clip\":\"bad.wav\"}");
-        for (int i = 0; i < 5; i++) Audio.Play("none.wav");
+        for (int i = 0; i < 5; i++) Audio.Play(new AudioClipLink("none.wav"));
         Hear(1);
         Assert.Equal(["bad.wav", "none.wav"], missing.Order());
     }

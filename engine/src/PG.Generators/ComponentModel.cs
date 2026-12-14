@@ -56,6 +56,12 @@ namespace PG.Generators
                     if (name == "PG.ObjectLink" && p.Name == "self")
                         words.Add("new global::PG.ObjectLink(e)");
                     else if (kind == "" && p.RefKind == RefKind.None && Arguments.TryGetValue(name, out var argument)) { kind = argument.Kind; words.Add(argument.Read); }
+                    else if (kind == "" && p.RefKind == RefKind.None && p.Type is INamedTypeSymbol { IsGenericType: false } asset
+                             && asset.AllInterfaces.Any(i => i.ToDisplayString() == "PG.IAssetLink"))
+                    {
+                        kind = "asset:" + asset.Name.Replace("Link", "");           // ассет: в событии — выбор файла (как Assets.KindOf)
+                        words.Add($"new {asset.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}(a.Text)");
+                    }
                     else fits = false;
                 }
                 if (fits)
@@ -95,16 +101,12 @@ namespace PG.Generators
                     body += $"        c.{field.Name} = r.Text(\"{field.Name}\", c.{field.Name} ?? \"\");\n";
                 else if (kind == "PG.ObjectLink")
                     body += $"        c.{field.Name} = new global::PG.ObjectLink(r.Text(\"{field.Name}\", \"\"));\n";
-                else if (kind.StartsWith("PG.DataLink<", System.StringComparison.Ordinal))
-                    body += $"        c.{field.Name} = new {field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}(r.Text(\"{field.Name}\", \"\"));\n";
                 else if (field.Type is IArrayTypeSymbol array && Elements.TryGetValue(array.ElementType.ToDisplayString(), out var element))
                     body += $"        c.{field.Name} = r.List(\"{field.Name}\", static v => {element});\n";
                 else if (kind == "PG.GameEvent")
                     body += $"        c.{field.Name} = global::PG.GameEvent.Read(r.Json(\"{field.Name}\"));\n";
-                else if (kind == "PG.PrefabLink")
-                    body += $"        c.{field.Name} = new global::PG.PrefabLink(r.Text(\"{field.Name}\", \"\"));\n";
-                else if (kind == "PG.TimelineLink")
-                    body += $"        c.{field.Name} = new global::PG.TimelineLink(r.Text(\"{field.Name}\", \"\"));\n";
+                else if (field.Type.AllInterfaces.Any(i => i.ToDisplayString() == "PG.IAssetLink"))      // любой ассет: путь к файлу
+                    body += $"        c.{field.Name} = new {field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}(r.Text(\"{field.Name}\", \"\"));\n";
                 else if (field.Type.TypeKind == TypeKind.Enum)
                 {
                     var type_ = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);

@@ -74,7 +74,7 @@ public sealed class PlayCanvases(World world, SceneView view, IUiMeasure measure
         var owner = Owner(tree, e);
         if (owner.IsNull || !owner.HasComponent<UiButton>()) return;
         var button = owner.GetComponent<UiButton>();
-        if ((hover ? button.HoverSound : button.ClickSound) is { Length: > 0 } clip) Audio.Play(clip);
+        if ((hover ? button.HoverSound : button.ClickSound) is { Length: > 0 } clip) Audio.Play(new AudioClipLink(clip));
     }
 
     /// <summary>«Назад» на холсте: Canvas.OnBack у объекта холста.</summary>

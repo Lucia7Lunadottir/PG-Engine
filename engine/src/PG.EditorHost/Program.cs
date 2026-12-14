@@ -56,6 +56,10 @@ switch (args)
         foreach (var problem in nodeProblems)
             Console.Error.WriteLine($"[LogicNode] {problem}");
         return nodeProblems.Count == 0 ? 0 : 1;
+    case ["--assets", var path]:
+        // виды ассетов (struct с IAssetLink) → для «Логики» и событий редактора; зовёт engine/build.sh
+        File.WriteAllText(path, PG.EditorHost.Assets.Describe() + "\n");
+        return 0;
     case ["--components", var path]:
         // встроенные компоненты (struct с [AddComponentMenu]) → поля «Свойств» для редактора; зовёт engine/build.sh
         var fieldProblems = new List<string>();

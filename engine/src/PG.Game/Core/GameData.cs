@@ -15,9 +15,12 @@ public abstract class GameData
 }
 
 /// <summary>Ссылка на файл .pgdata. В «Свойствах» — поле, куда его перетаскивают. В коде: <c>Stats.Value.Health</c>.</summary>
-public readonly struct DataLink<T>(string path) where T : GameData, new()
+[AssetFiles("pgdata")]
+public readonly struct DataLink<T>(string path) : IAssetLink where T : GameData, new()
 {
     private static readonly T Empty = new();
+
+    public string Path => path ?? "";
 
     /// <summary>Файл выбран и подходит.</summary>
     public bool Exists => World.Current?.Data.Find(path) is T;

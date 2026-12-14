@@ -3,10 +3,13 @@ using System.Numerics;
 namespace PG;
 
 /// <summary>Префаб. В «Свойствах» — поле, куда перетаскивают файл .pgprefab. В коде: <c>Enemy.Instantiate(place)</c>.</summary>
-public readonly struct PrefabLink(string path)
+[AssetFiles("pgprefab")]
+public readonly struct PrefabLink(string path) : IAssetLink
 {
+    public string Path => path ?? "";
+
     /// <summary>Файл выбран.</summary>
-    public bool Exists => path is { Length: > 0 };
+    public bool Exists => Path.Length > 0;
 
     /// <summary>Поставить копию в мир. Появится в конце кадра; ссылкой можно пользоваться сразу, она оживёт вместе с копией.</summary>
     public ObjectLink Instantiate(Vector3 position) => Instantiate(position, null, default);

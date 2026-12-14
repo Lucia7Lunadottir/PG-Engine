@@ -25,27 +25,27 @@ public sealed class SceneLoad
     public bool AllowSceneActivation { get; set; } = true;
 }
 
-/// <summary>Переход между сценами: <c>Scenes.Load("Level2");</c> Имя — название файла без .pgscene.</summary>
+/// <summary>Переход между сценами: <c>Scenes.Load(Next);</c>, где <c>public SceneLink Next;</c> — поле скрипта с выбранной сценой.</summary>
 public static class Scenes
 {
     /// <summary>Загрузить в конце кадра. Игра на это время остановится.</summary>
-    public static void Load(string name, LoadSceneMode mode = LoadSceneMode.Single) => Ask(new SceneOrder(name, mode, SceneAction.Load, null));
+    public static void Load(SceneLink scene, LoadSceneMode mode = LoadSceneMode.Single) => Ask(new SceneOrder(scene.Name, mode, SceneAction.Load, null));
 
     /// <summary>Загрузить, не останавливая игру.</summary>
-    public static SceneLoad LoadAsync(string name, LoadSceneMode mode = LoadSceneMode.Single)
+    public static SceneLoad LoadAsync(SceneLink scene, LoadSceneMode mode = LoadSceneMode.Single)
     {
         var load = new SceneLoad();
-        Ask(new SceneOrder(name, mode, SceneAction.LoadAsync, load));
+        Ask(new SceneOrder(scene.Name, mode, SceneAction.LoadAsync, load));
         return load;
     }
 
     /// <summary>Убрать сцену, добавленную через Additive.</summary>
-    public static void Unload(string name) => Ask(new SceneOrder(name, LoadSceneMode.Additive, SceneAction.Unload, null));
+    public static void Unload(SceneLink scene) => Ask(new SceneOrder(scene.Name, LoadSceneMode.Additive, SceneAction.Unload, null));
 
     /// <summary>Загрузить нынешнюю сцену заново: «начать сначала».</summary>
     public static void Restart()
     {
-        if (World.Current is { LoadedScenes: [var first, ..] }) Load(first);
+        if (World.Current is { LoadedScenes: [var first, ..] }) Load(new SceneLink(first));
     }
 
     /// <summary>Какие сцены сейчас в игре. Первая — главная.</summary>

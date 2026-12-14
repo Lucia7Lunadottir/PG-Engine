@@ -32,6 +32,20 @@
     "returns": "any",
     "out": "Result"
   },
+  "AddScene": {
+    "call": "global::PG.Logic.ScenesNodes.AddScene",
+    "category": "Scenes",
+    "tip": "Добавить сцену к нынешней (Additive): обе в игре сразу. Scene — сцена проекта (ассет, файл .pgscene).",
+    "params": [
+      {
+        "name": "Scene",
+        "kind": "asset:Scene",
+        "field": "asset:Scene"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
   "And": {
     "call": "global::PG.Logic.MathNodes.And",
     "category": "Math",
@@ -429,6 +443,20 @@
     "returns": "Text[]",
     "out": "Names"
   },
+  "LoadScene": {
+    "call": "global::PG.Logic.ScenesNodes.LoadScene",
+    "category": "Scenes",
+    "tip": "Перейти на другую сцену: нынешняя уходит целиком. Scene — сцена проекта (ассет, файл .pgscene).",
+    "params": [
+      {
+        "name": "Scene",
+        "kind": "asset:Scene",
+        "field": "asset:Scene"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
   "Log": {
     "call": "global::PG.Logic.ActionsNodes.Log",
     "category": "Actions",
@@ -624,8 +652,8 @@
       },
       {
         "name": "Timeline",
-        "kind": "Timeline",
-        "field": "Timeline"
+        "kind": "asset:Timeline",
+        "field": "asset:Timeline"
       }
     ],
     "returns": "none",
@@ -1108,6 +1136,20 @@
     ],
     "returns": "float",
     "out": "Value"
+  },
+  "UnloadScene": {
+    "call": "global::PG.Logic.ScenesNodes.UnloadScene",
+    "category": "Scenes",
+    "tip": "Убрать сцену, добавленную через AddScene. Scene — сцена проекта (ассет, файл .pgscene).",
+    "params": [
+      {
+        "name": "Scene",
+        "kind": "asset:Scene",
+        "field": "asset:Scene"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
   },
   "Vector3": {
     "call": "global::PG.Logic.ValuesNodes.Vector3",

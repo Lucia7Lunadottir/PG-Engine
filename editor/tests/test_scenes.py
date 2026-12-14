@@ -21,17 +21,17 @@ public partial struct Traveler : IComponent
         Step++;
         switch (Step)
         {
-            case 5: Say("start"); self.DontDestroyOnLoad(); Scenes.Load("Extra", LoadSceneMode.Additive); break;
-            case 10: Say("added"); Scenes.Load("Extra", LoadSceneMode.Additive); Scenes.Load("Нет такой"); break;
-            case 15: Say("again"); Scenes.Unload("Extra"); break;
-            case 20: Say("removed"); Coming = Scenes.LoadAsync("Level2"); Coming!.AllowSceneActivation = false; break;
+            case 5: Say("start"); self.DontDestroyOnLoad(); Scenes.Load(new SceneLink("Extra"), LoadSceneMode.Additive); break;
+            case 10: Say("added"); Scenes.Load(new SceneLink("Extra"), LoadSceneMode.Additive); Scenes.Load(new SceneLink("Нет такой")); break;
+            case 15: Say("again"); Scenes.Unload(new SceneLink("Extra")); break;
+            case 20: Say("removed"); Coming = Scenes.LoadAsync(new SceneLink("Level2")); Coming!.AllowSceneActivation = false; break;
             case 60: Say($"waiting {Coming!.IsDone} {Coming!.Progress > .85f}"); Coming!.AllowSceneActivation = true; break;
             case 70: Say($"second {Coming!.IsDone} {Coming!.Failed}"); Scenes.Restart(); break;
-            case 80: Say("restarted"); Scenes.Load("Main"); break;
+            case 80: Say("restarted"); Scenes.Load(new SceneLink("Main")); break;
             case 90: Say("home"); break;
             case 500: Say("end"); break;
         }
-        if (Step is > 100 and < 480 && Step % 8 == 0) Scenes.Load(++Next % 2 == 0 ? "Main" : "Level2");      // туда-сюда много раз
+        if (Step is > 100 and < 480 && Step % 8 == 0) Scenes.Load(new SceneLink(++Next % 2 == 0 ? "Main" : "Level2"));      // туда-сюда много раз
     }
 }
 """

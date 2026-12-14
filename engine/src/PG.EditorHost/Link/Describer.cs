@@ -57,8 +57,8 @@ public static class Describer
             return new Dictionary<string, object>(About("list", Array.Empty<object>())) { ["item"] = new Dictionary<string, object> { ["Value"] = item } };
         if (field.FieldType.IsEnum)
             return new Dictionary<string, object>(About("enum", value!.ToString()!)) { ["options"] = Enum.GetNames(field.FieldType) };
-        if (ScriptFields.IsDataLink(field.FieldType))
-            return new Dictionary<string, object>(About("file", "")) { ["options"] = new[] { "pgdata" } };
+        if (ScriptFields.IsAssetLink(field.FieldType))          // любой ассет — выбор файла подходящих расширений
+            return new Dictionary<string, object>(About("file", "")) { ["options"] = ScriptFields.FilesOf(field.FieldType) };
         var about = value switch
         {
             float f => About("float", f),
@@ -68,8 +68,6 @@ public static class Describer
             PG.Color c => About("color", c.ToHex()),
             ObjectLink => About("entity", ""),
             GameEvent => About("event", Array.Empty<object>()),
-            PrefabLink => new Dictionary<string, object>(About("file", "")) { ["options"] = new[] { "pgprefab" } },
-            TimelineLink => new Dictionary<string, object>(About("file", "")) { ["options"] = new[] { "pgtimeline" } },
             _ => null,
         };
         if (about is not null && field.GetCustomAttribute<RangeAttribute>() is { } range)

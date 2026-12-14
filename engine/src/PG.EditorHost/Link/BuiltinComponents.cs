@@ -97,6 +97,7 @@ public static class BuiltinComponents
             _ when type == typeof(Color) => "color",
             _ when type == typeof(ObjectLink) => "entity",
             _ when type == typeof(GameEvent) => "event",
+            _ when ScriptFields.IsAssetLink(type) => "file",
             { IsEnum: true } => "enum",
             { IsArray: true } => "list",
             _ => null,
@@ -138,7 +139,7 @@ public static class BuiltinComponents
         : type == typeof(string) ? ""
         : new Dictionary<string, object>();
 
-    /// <summary>Варианты: [Choice], расширения файлов [Asset], нужные компоненты [OnlyWith] или имена enum.</summary>
+    /// <summary>Варианты: [Choice], расширения файлов [Asset], нужные компоненты [OnlyWith], имена enum или файлы ассета.</summary>
     private static string[]? OptionsOf(FieldInfo field, string kind)
     {
         if (field.GetCustomAttribute<ChoiceAttribute>() is { } choice)
@@ -149,6 +150,8 @@ public static class BuiltinComponents
             return with.Components;
         if (kind == "enum" && field.FieldType.IsEnum)
             return Enum.GetNames(field.FieldType);
+        if (ScriptFields.IsAssetLink(field.FieldType))
+            return ScriptFields.FilesOf(field.FieldType);
         return null;
     }
 

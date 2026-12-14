@@ -13,7 +13,7 @@ public struct AudioSource : IComponent
     [Kind("sound")]
     [Asset("wav", "mp3", "ogg", "flac", "mp4", "webm", "mkv", "mov", "ogv")]
     [Tooltip("звук; можно и ролик — тогда его звук: телевизор звучит в 3D от себя, а картинку ролика даёт материал")]
-    public string Clip;
+    public AudioClipLink Clip;
 
     /// <summary>Группа микшера: Effects, Music, Voice, UI.</summary>
     [Kind("audio_group")]
@@ -85,7 +85,8 @@ public struct AudioSource : IComponent
     /// <summary>С начала.</summary>
     public void Play() => (Wish, SeekTo) = (Ask.Play, 0);
 
-    public void Play(string clip)
+    /// <summary>Поставить другой звук и играть с начала: <c>sound.Play(Hit);</c></summary>
+    public void Play(AudioClipLink clip)
     {
         Clip = clip;
         Play();
@@ -112,7 +113,7 @@ public struct AudioSource : IComponent
 
     internal void Read(ComponentReader c)
     {
-        Clip = c.Text("Clip", "");
+        Clip = new AudioClipLink(c.Text("Clip", ""));
         Group = c.Text("Group", "Effects");
         Volume = c.Float("Volume", 1);
         Pitch = c.Float("Pitch", 1);
@@ -134,7 +135,7 @@ public struct MusicZone : IComponent
 {
     [Kind("sound")]
     [Asset("wav", "mp3", "ogg", "flac")]
-    public string Clip;
+    public AudioClipLink Clip;
     [Default(1f)]
     [Min(0f)]
     [Max(1f)]
@@ -145,7 +146,7 @@ public struct MusicZone : IComponent
     [Max(30f)]
     public float Fade;
 
-    internal static MusicZone Read(ComponentReader c) => new() { Clip = c.Text("Clip", ""), Volume = c.Float("Volume", 1), Fade = c.Float("Fade", 2) };
+    internal static MusicZone Read(ComponentReader c) => new() { Clip = new AudioClipLink(c.Text("Clip", "")), Volume = c.Float("Volume", 1), Fade = c.Float("Fade", 2) };
 }
 
 /// <summary>Зона с эхом: пещера, зал, под водой. Размер — Scale объекта; Blend — на сколько метров снаружи она чувствуется.</summary>

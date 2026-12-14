@@ -27,6 +27,10 @@ public static partial class Schema
     private static Dictionary<string, IReadOnlyList<SchemaField>> components = [];
     private static Dictionary<string, (string Key, string Title)> groups = [];
     private static Dictionary<string, Dictionary<string, string>> calls = [];
+    private static Dictionary<string, string[]> assets = [];
+
+    /// <summary>Какие файлы подходят ассету: asset:Scene → pgscene (её правило 14.12: ассеты — ссылками, не текстом).</summary>
+    public static string[] FilesOf(string assetKind) => assets.GetValueOrDefault(assetKind, []);
 
     /// <summary>
     /// Что событие может вызвать у объекта: «Door.Open» → что нужно методу ("" — ничего, "float", "str"…).
@@ -49,11 +53,14 @@ public static partial class Schema
         components = [];
         groups = [];
         calls = [];
+        assets = [];
         changed = null;                                 // окна прошлого процесса окон больше не слушают
     }
 
-    internal static void Read(JsonElement all, JsonElement? grouped = null, JsonElement? methods = null)
+    internal static void Read(JsonElement all, JsonElement? grouped = null, JsonElement? methods = null, JsonElement? kinds = null)
     {
+        if (kinds is { ValueKind: JsonValueKind.Object } k)
+            assets = k.EnumerateObject().ToDictionary(a => a.Name, a => a.Value.EnumerateArray().Select(x => x.GetString() ?? "").ToArray());
         if (methods is { ValueKind: JsonValueKind.Object } m)
             calls = m.EnumerateObject().ToDictionary(c => c.Name, c => c.Value.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? ""));
         if (grouped is { ValueKind: JsonValueKind.Object } g)

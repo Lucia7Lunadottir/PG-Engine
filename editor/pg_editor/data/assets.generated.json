@@ -1,0 +1,39 @@
+{
+  "asset:AudioClip": {
+    "link": "global::PG.AudioClipLink",
+    "files": [
+      "wav",
+      "mp3",
+      "ogg",
+      "flac"
+    ]
+  },
+  "asset:Prefab": {
+    "link": "global::PG.PrefabLink",
+    "files": [
+      "pgprefab"
+    ]
+  },
+  "asset:Scene": {
+    "link": "global::PG.SceneLink",
+    "files": [
+      "pgscene"
+    ]
+  },
+  "asset:Timeline": {
+    "link": "global::PG.TimelineLink",
+    "files": [
+      "pgtimeline"
+    ]
+  },
+  "asset:Video": {
+    "link": "global::PG.VideoLink",
+    "files": [
+      "mp4",
+      "webm",
+      "mkv",
+      "mov",
+      "ogv"
+    ]
+  }
+}

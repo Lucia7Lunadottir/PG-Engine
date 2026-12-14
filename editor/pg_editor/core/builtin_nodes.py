@@ -12,15 +12,14 @@
 import json
 from pathlib import Path
 
+from . import asset_kinds
+
 CATALOG = Path(__file__).resolve().parents[1] / "data" / "builtin_nodes.generated.json"
 
 # тип «Логики» → тип кружка на узле
 PORT = {"float": "float", "int": "float", "bool": "bool", "Text": "string", "Vector3": "vector3",
-        "Color": "color", "Object": "object", "Timeline": "timeline", "any": "any"}
-
-# ассеты (её правило 14.12: файлы — ссылками, не текстом): тип «Логики» → (расширение файла, ссылка C#).
-# На узле — выбор файла, в код идёт new TimelineLink("…"); провод от переменной того же типа — как есть.
-ASSETS = {"Timeline": ("pgtimeline", "global::PG.TimelineLink")}
+        "Color": "color", "Object": "object", "any": "any"}
+# ассеты (asset:Timeline…, core/asset_kinds.py): кружок того же вида, поле — выбор файла, в код — ссылкой
 
 # тип «Логики» → поле на узле, пока провод не подведён (значение по умолчанию — если в C# его нет)
 FIELD = {"float": ("float", 0), "int": ("int", 0), "bool": ("bool", False), "Text": ("str", ""),
@@ -44,7 +43,7 @@ def spec_of(about):
         "category": about["category"] or "Math",
         "tip": about.get("tip", ""),
         "builtin": True,
-        "fields": {p["name"]: _field(p) for p in params if p["field"] in FIELD or p["field"] in ASSETS},
+        "fields": {p["name"]: _field(p) for p in params if p["field"] in FIELD or asset_kinds.is_asset(p["field"])},
     }
     call = f"{about['call']}({', '.join(_argument(p) for p in params)})"
     if about["returns"] == "none":
@@ -54,8 +53,10 @@ def spec_of(about):
 
 
 def port(kind):
-    """Тип «Логики» → кружок: массивы (Text[], Vector3[]…) — кружок array."""
-    return "array" if kind.endswith("[]") else PORT.get(kind, "any")
+    """Тип «Логики» → кружок: массивы (Text[], Vector3[]…) — кружок array, ассет — свой (asset:Timeline)."""
+    if kind.endswith("[]"):
+        return "array"
+    return kind if asset_kinds.is_asset(kind) else PORT.get(kind, "any")
 
 
 def _argument(param):
@@ -67,9 +68,8 @@ def _argument(param):
 
 def _field(param):
     """Поле узла для входа: вид и значение по умолчанию; [Choice(...)] — выпадающий список; ассет — выбор файла."""
-    if param["field"] in ASSETS:
-        extension, link = ASSETS[param["field"]]
-        return {"kind": "file", "default": "", "options": [extension], "link": link}
+    if asset_kinds.is_asset(param["field"]):
+        return asset_kinds.field(param["field"])
     kind, default = FIELD[param["field"]]
     field = {"kind": kind, "default": param.get("default", default)}
     if param.get("lines"):

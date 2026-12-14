@@ -141,7 +141,7 @@ def test_sound_plays_in_game_and_mixer_hears_it(game, tmp_path): # noqa: F811
     win = game
     make_wave(tmp_path / "Audio/a.wav")
     (tmp_path / "Scripts").mkdir(exist_ok=True)
-    (tmp_path / "Scripts/S6.cs").write_text('public partial struct S6 : IComponent { int n; void Update(ref AudioSource s) { if (++n == 60) { Audio.Play("Audio/a.wav"); Console.WriteLine($"PLAY {s.IsPlaying} {s.Time > 0}"); } } }')
+    (tmp_path / "Scripts/S6.cs").write_text('public partial struct S6 : IComponent { int n; void Update(ref AudioSource s) { if (++n == 60) { Audio.Play(new AudioClipLink("Audio/a.wav")); Console.WriteLine($"PLAY {s.IsPlaying} {s.Time > 0}"); } } }')
     win.play.build()
     wait(lambda: not win.play.building, 60000)
     assert not errors(win), errors(win)

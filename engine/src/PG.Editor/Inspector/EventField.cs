@@ -109,6 +109,7 @@ public sealed class EventField : VisualElement
             "bool" => Bound(new Toggle(), v.ValueKind == JsonValueKind.True, x => x, n, call),
             "str" => Bound(new TextField(), v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "", x => x, n, call),
             "entity" => Bound(new ObjectField(), v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } id ? new SceneObject(id) : null, x => x?.Id ?? "", n, call),
+            _ when kind.StartsWith("asset:", StringComparison.Ordinal) => Bound(new AssetField("", Schema.FilesOf(kind)), v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "", x => x, n, call),
             _ => null,
         };
         if (made is not null) made.style.flexGrow = 1;
@@ -128,6 +129,7 @@ public sealed class EventField : VisualElement
         "int" => 0,
         "bool" => false,
         "str" or "entity" => "",
+        _ when kind.StartsWith("asset:", StringComparison.Ordinal) => "",           // ассет — путь к файлу, пусто — не выбран
         _ => null,
     });
 

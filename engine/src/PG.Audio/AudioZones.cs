@@ -24,7 +24,7 @@ internal sealed class AudioZones(World world, Func<string, Matrix4x4?> where)
     public MusicZone? Music(Vector3 at)
     {
         foreach (var zone in music.Entities)
-            if (!string.IsNullOrEmpty(zone.GetComponent<MusicZone>().Clip) && Away(zone, at) <= 0)
+            if (zone.GetComponent<MusicZone>().Clip.Exists && Away(zone, at) <= 0)
                 return zone.GetComponent<MusicZone>();
         return null;
     }

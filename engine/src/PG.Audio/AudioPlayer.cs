@@ -81,8 +81,8 @@ public sealed unsafe partial class AudioPlayer : IAudio, IDisposable
         if (!run) return;
         Hold(Paused);
         var now = Hear(listener, delta);
-        if (zones.Music(listener.Position) is { } zone && zone.Clip != playing && music is null)
-            music = (zone.Clip, zone.Volume, zone.Fade);
+        if (zones.Music(listener.Position) is { } zone && zone.Clip.Path != playing && music is null)
+            music = (zone.Clip.Path, zone.Volume, zone.Fade);
         mixer!.Muted = Muted;
         mixer.Room = zones.Room(listener.Position);
         foreach (var (group, volume) in volumes) mixer.SetVolume(group, volume);
@@ -156,7 +156,7 @@ public sealed unsafe partial class AudioPlayer : IAudio, IDisposable
         foreach (var entity in sources.Entities)
         {
             ref var s = ref entity.GetComponent<AudioSource>();
-            var clip = s.Clip ?? "";
+            var clip = s.Clip.Path;
             var group = string.IsNullOrEmpty(s.Group) ? Mixer.Usual : s.Group;
             bool known = owned.TryGetValue(entity.Id, out var o) && o.Owner == entity;
             if (!known || o.Clip != clip || o.Group != group)

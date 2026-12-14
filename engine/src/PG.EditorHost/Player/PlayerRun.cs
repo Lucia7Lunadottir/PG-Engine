@@ -75,7 +75,7 @@ public static class PlayerRun
                 (frame, scene) = (0, scene + 1);
                 if (scene >= setup.Scenes.Count) return false;
                 Console.Error.WriteLine($"scene: {setup.Scenes[scene]}");
-                Scenes.Load(setup.Scenes[scene]);
+                Scenes.Load(new SceneLink(setup.Scenes[scene]));
                 return true;
             };
             try

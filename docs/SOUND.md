@@ -25,14 +25,18 @@
 
 ## Из кода
 
+Звук — ассет: поле `AudioClipLink` в скрипте, файл выбирается в «Свойствах» (не путь строкой).
+
 ```csharp
-Audio.Play("Audio/hit.wav", transform.Position);        // один раз, в этом месте
-Audio.Play("Audio/click.wav");                          // один раз, слышно везде
-Audio.PlayMusic("Audio/battle.mp3");                    // прежняя плавно уйдёт
+public AudioClipLink Hit, Click, Battle;                // в «Свойствах» — выбор файла wav, mp3, ogg, flac
+
+Audio.Play(Hit, transform.Position);                    // один раз, в этом месте
+Audio.Play(Click);                                      // один раз, слышно везде
+Audio.PlayMusic(Battle);                                // прежняя плавно уйдёт
 Audio.SetVolume("Music", 0.5f);                         // ползунок в настройках
 Audio.Paused = true;                                    // замрёт всё, кроме группы UI
 
-void Update(ref AudioSource sound) { if (!sound.IsPlaying) sound.Play(); }
+void Update(ref AudioSource sound) { if (!sound.IsPlaying) sound.Play(); }      // sound.Play(Hit) — другой звук
 ```
 
 Из событий (`On Click`): `AudioSource.Play`, `Stop`, `Pause`, `PlayClip`.

@@ -54,7 +54,7 @@ def test_video_play_from_code_covers_the_screen(game, tmp_path):     # noqa: F81
     (scripts / "Intro.cs").write_text("""using PG;
 public partial struct Intro : IComponent
 {
-    void Start() => Video.Play("intro.mp4");
+    void Start() => Video.Play(new VideoLink("intro.mp4"));
 }
 """, encoding="utf-8")
     build(win)
