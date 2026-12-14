@@ -330,3 +330,32 @@ def test_material_shader_is_one_searchable_list(game):          # noqa: F811
     assert win.doc.undo.count() == count + 1                     # два поля — одна отмена
     wait(lambda: box().currentText() == "Toon  (встроенный)", 20000)
     assert not errors(win), errors(win)
+
+
+@built
+def test_another_inspector_is_new_and_keeps_its_own_lock(game):  # noqa: F811
+    """«Ещё одни „Свойства“» — тоже новые: закреплены на выделенном, главное окно идёт за выделением дальше."""
+    win = game
+    main = view_of(win)
+    lamp, cube = presets.create(win.doc, "lamp"), presets.create(win.doc, "cube")
+    win.doc.select("scene", [lamp])
+    wait(lambda: "Light" in main.texts(), 20000)
+    assert win.search.new_inspector() is None                    # старое окно не создаётся
+    name = next(v for v in win.extensions.windows.pins)
+    extra = win.extensions.windows.views[name]
+    assert isinstance(extra, WidgetView) and extra is not main
+    wait(lambda: "Light" in extra.texts(), 20000)
+    win.doc.select("scene", [cube])
+    wait(lambda: "Collider" in main.texts() and "Light" not in main.texts(), 20000)
+    pause(500)
+    assert "Light" in extra.texts() and "Collider" not in extra.texts()        # своё окно осталось на лампе
+    field = extra.widget_of("Intensity", "float")
+    field.edited.emit(3.5)                                       # правка из закреплённого окна идёт лампе
+    wait(lambda: win.doc.data["scene"][lamp]["components"]["Light"]["Intensity"] == 3.5, 20000)
+    lock = next(m.widget for m in extra.made.values() if m.kind == "button" and m.widget.text() == "🔒")
+    lock.click()                                                 # отпустили замок — идёт за выделением
+    wait(lambda: "Collider" in extra.texts(), 20000)
+    assert win.inspector.locked is None                          # замок главного окна не трогали
+    win.extensions.windows.docks[name].close()
+    wait(lambda: name not in win.extensions.windows.pins, 20000)
+    assert not errors(win), errors(win)

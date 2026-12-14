@@ -25,8 +25,9 @@ class ExtensionWindows(QObject):
         self.docks = {}
         self.views = {}
         self.number = 0
+        self.pins = {}                      # «Ещё одни „Свойства“»: вид -> (раздел, id записей), на чём закреплено; None — идёт за выделением
         window.inspector.extensions = self
-        self.front_new = False              # новые «Свойства» пока позади старых: кривые и градиенты правятся только там
+        self.front_new = True               # новые «Свойства» — впереди (14.12: кривые, якоря, волна, стили — уже в них); старые — соседней вкладкой
         self.widgets = True                 # встроенные окна — настоящими виджетами Qt; False — картинкой, как окна расширений
 
     @property
@@ -86,6 +87,36 @@ class ExtensionWindows(QObject):
                 self.docks[view] = dock
             self.said.emit({"type": "open", "name": name, "view": view})
             self.views[view].start()
+        for view in self.pins:              # процесс окон перезапустился: «Ещё одни „Свойства“» открыть заново, замок тот же
+            self.said.emit({"type": "open", "name": "inspector", "view": view})
+            self.views[view].start()
+
+    def another_inspector(self):
+        """«Ещё одни „Свойства“» на новом интерфейсе: сразу закреплены на выделенном — удобно перетаскивать объекты в ссылки.
+        Возвращает имя вида или None, если новых «Свойств» нет (процесс окон не запущен)."""
+        if f"{BUILTIN}inspector" not in self.docks:
+            return None
+        self.number += 1
+        view = f"{BUILTIN}inspector#{self.number}"
+        dock = QDockWidget(str(tr("panel.inspector")), self.window)
+        dock.setObjectName(view)
+        dock.setWidget(self._new_widget_view(view))
+        dock.closed = lambda: self._closed(view)
+        dock.installEventFilter(self)
+        self.window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+        self.docks[view] = dock
+        self.pins[view] = None
+        self.pin(view, True)
+        self.said.emit({"type": "open", "name": "inspector", "view": view})
+        self.views[view].start()
+        return view
+
+    def pin(self, view, on):
+        """Замок своего окна «Свойств»: закрепить на том, что выделено сейчас, или отпустить."""
+        section = self.window.inspector.section
+        ids = list(self.doc.selection[section])
+        self.pins[view] = (section, ids) if on and ids else None
+        self.window.extensions.note_selection()
 
     def inspector_dock(self):
         """Вкладка «Свойств», которую показывать: новые, если процесс окон их открыл, иначе старые."""
@@ -149,6 +180,7 @@ class ExtensionWindows(QObject):
             self.said.emit({"type": "close", "view": name})
 
     def close_dock(self, name):
+        self.pins.pop(name, None)
         self.views.pop(name, None)
         dock = self.docks.pop(name, None)
         if dock:

@@ -21,7 +21,12 @@ public sealed class InspectorWindow : EditorWindow
         Rebuild();
     }
 
-    public override void OnSelectionChange() => Rebuild();
+    /// <summary>Своё закреплённое окно («Ещё одни „Свойства“») не перестраивается, пока показывает то же: в нём могут печатать.</summary>
+    public override void OnSelectionChange()
+    {
+        bool extra = ViewName.Contains('#');
+        if (!extra || Shape() != shape) Rebuild();
+    }
 
     /// <summary>Сцена поменялась: значения поля перечитали сами (Bindings); здесь — состав компонентов и «показывать, когда».</summary>
     public override void OnHierarchyChange()
@@ -33,11 +38,11 @@ public sealed class InspectorWindow : EditorWindow
     public override void OnDestroy() => Schema.changed -= Rebuild;
 
     /// <summary>Что показывают старые «Свойства»: тот же раздел, тот же файл. Редактор без этой команды (тесты) — выделенное в сцене.</summary>
-    private static JsonElement? Inspected()
+    private JsonElement? Inspected()
     {
         try
         {
-            var what = ExtensionHost.Current.Bridge.Call("inspected");
+            var what = ExtensionHost.Current.Bridge.Call("inspected", new() { ["view"] = ViewName });
             return what.ValueKind == JsonValueKind.Object ? what.Clone() : null;
         }
         catch (EditorException)
@@ -113,7 +118,7 @@ public sealed class InspectorWindow : EditorWindow
         if (ScriptsBroken(what) && mine)                // как в старых «Свойствах»: ошибка сборки — в «Консоли»
             root.Add(new HelpBox(EditorWords.Of("inspector.scripts_stale"), HelpBoxMessageType.Warning));
         bool locked = what is { } w && w.TryGetProperty("locked", out var l) && l.ValueKind == JsonValueKind.True;
-        root.Add(Head(targets, locked));
+        root.Add(Head(targets, locked, ViewName));
         if (targets.Any(t => t.IsFolder)) return;      // папка: только имя, как у старых «Свойств»
         root.Add(new LayerRow(targets));
         if (targets.Count == 1) root.Add(new PrefabBar(shown));
@@ -124,14 +129,14 @@ public sealed class InspectorWindow : EditorWindow
     }
 
     /// <summary>Замок: «Свойства» не переключаются, что бы ни выделили. Тот же замок, что у старых.</summary>
-    internal static Button LockButton(bool locked)
+    internal static Button LockButton(bool locked, string view)
     {
         Button? button = null;
         button = new Button(() =>
         {
             locked = !locked;
             button!.text = locked ? "🔒" : "🔓";
-            ExtensionHost.Current.Bridge.Call("inspector_lock", new() { ["on"] = locked });
+            ExtensionHost.Current.Bridge.Call("inspector_lock", new() { ["on"] = locked, ["view"] = view });
         }) { text = locked ? "🔒" : "🔓", tooltip = EditorWords.Of("inspector.lock") };
         button.AddToClassList("pg-lock");
         return button;
@@ -146,7 +151,7 @@ public sealed class InspectorWindow : EditorWindow
     }
 
     /// <summary>Галочка «включён» и имя вверху «Свойств». Несколько выделенных — «—», где разное; правка — всем.</summary>
-    private static VisualElement Head(IReadOnlyList<SceneObject> all, bool locked)
+    private static VisualElement Head(IReadOnlyList<SceneObject> all, bool locked, string view)
     {
         var target = all[^1];
         var row = new Row();
@@ -158,7 +163,7 @@ public sealed class InspectorWindow : EditorWindow
         name.RegisterValueChangedCallback(e => { foreach (var t in all) t.Name = e.newValue; });
         row.Add(on);
         row.Add(name);
-        row.Add(LockButton(locked));
+        row.Add(LockButton(locked, view));
         void Load()                                     // переименовали или выключили в другом месте
         {
             on.SetValueWithoutNotify(target.Active);

@@ -68,7 +68,10 @@ class SearchActions(QObject):
         self.window.assets.open_settings(path)
 
     def new_inspector(self):
-        """Ещё одни «Свойства», сразу закреплённые на выделенном: удобно перетаскивать объекты в ссылки."""
+        """Ещё одни «Свойства», сразу закреплённые на выделенном: удобно перетаскивать объекты в ссылки.
+        Новые «Свойства» (на C#), если они открыты; иначе — старые."""
+        if self.window.extensions.windows.another_inspector():
+            return None
         panel = InspectorPanel(self.doc)
         dock = QDockWidget()
         panel.project = self.project

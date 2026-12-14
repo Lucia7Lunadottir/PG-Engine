@@ -8,6 +8,9 @@ public abstract class EditorWindow
     /// <summary>Сюда складывают элементы окна.</summary>
     public VisualElement rootVisualElement { get; } = new();
 
+    /// <summary>Имя вида этого окна у редактора ("builtin:inspector", "builtin:inspector#2"): окон одного типа бывает несколько.</summary>
+    internal string ViewName { get; set; } = "";
+
     /// <summary>Заголовок окна.</summary>
     public string titleContent { get; set; } = "";
 

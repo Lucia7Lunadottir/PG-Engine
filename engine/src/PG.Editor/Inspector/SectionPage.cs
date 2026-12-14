@@ -31,7 +31,8 @@ public sealed class SectionPage : VisualElement
         title.AddToClassList("pg-group");
         title.style.flexGrow = 1;
         head.Add(title);
-        head.Add(InspectorWindow.LockButton(what.TryGetProperty("locked", out var l) && l.ValueKind == JsonValueKind.True));
+        string view = what.TryGetProperty("view", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
+        head.Add(InspectorWindow.LockButton(what.TryGetProperty("locked", out var l) && l.ValueKind == JsonValueKind.True, view));
         Add(head);
         Bindings.Watch(this, Load);                     // первым: поля ниже читают уже свежую запись
         Load();

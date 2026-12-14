@@ -13,24 +13,33 @@ class InspectorCommands:
     """Нужны _entity и _checked из EditCommands: оба — части одного пульта (RemoteCommands)."""
 
     @command
-    def inspected(self):
-        """What the Inspector shows now: scene objects, records of another section (material, model, data…), a script or a sound file."""
-        if getattr(self.window, "page_styles", False):
-            return {"kind": "page", "element": self._page_element()}
+    def inspected(self, view=None):
+        """What the Inspector shows now: scene objects, records of another section (material, model, data…), a script or a sound file.
+        view — which Inspector window asks: an extra one (Another Inspector) keeps its own lock."""
         panel = self.window.inspector
-        kind = panel.showing[0]
-        if kind == "script":
-            return {"kind": "script", "path": panel.showing[1]}
-        if kind == "sound":
-            return {"kind": "sound", "path": panel.showing[1], "loop": panel.showing[2]}
-        section = panel.section
-        records = self.doc.data[section]
-        ids = [i for i in (panel.locked[1] if panel.locked else self.doc.selection[section]) if i in records]
+        pinned = self.window.extensions.windows.pins.get(view)
+        if pinned:                                  # «Ещё одни „Свойства“» закреплены на своём: не идут за выделением
+            section, locked = pinned[0], True
+            records = self.doc.data[section]
+            ids = [i for i in pinned[1] if i in records]
+        else:
+            if getattr(self.window, "page_styles", False):
+                return {"kind": "page", "element": self._page_element()}
+            kind = panel.showing[0]
+            if kind == "script":
+                return {"kind": "script", "path": panel.showing[1]}
+            if kind == "sound":
+                return {"kind": "sound", "path": panel.showing[1], "loop": panel.showing[2]}
+            section = panel.section
+            records = self.doc.data[section]
+            extra = view in self.window.extensions.windows.pins         # своё окно без замка идёт за выделением
+            locked = panel.locked is not None and not extra
+            ids = [i for i in (panel.locked[1] if locked else self.doc.selection[section]) if i in records]
         if section == "scene":
             # scripts_broken: скрипты проекта не собрались — плашка «поля могут быть старыми», как в старых «Свойствах»
-            return {"kind": "scene", "ids": ids, "locked": panel.locked is not None, "scripts_broken": bool(schema.SCRIPTS["broken"])}
+            return {"kind": "scene", "ids": ids, "locked": locked, "scripts_broken": bool(schema.SCRIPTS["broken"])}
         groups = SOURCES[section].groups([records[i] for i in ids]) if ids else ()
-        return {"kind": "section", "section": section, "ids": ids, "locked": panel.locked is not None,
+        return {"kind": "section", "section": section, "ids": ids, "locked": locked, "view": view or "",
                 "groups": [{"title": g.title, "path": list(g.path), "fields": schema.plain({g.title: g.fields})[g.title]} for g in groups]}
 
     def _page_element(self):
@@ -59,9 +68,14 @@ class InspectorCommands:
             raise RemoteError("what is style, attribute or text")
 
     @command
-    def inspector_lock(self, on):
-        """Lock the Inspector on what it shows now (the lock button): selecting something else no longer changes it."""
-        self.window.inspector.lock(bool(on))
+    def inspector_lock(self, on, view=None):
+        """Lock the Inspector on what it shows now (the lock button): selecting something else no longer changes it.
+        view — which Inspector window: an extra one has its own lock."""
+        windows = self.window.extensions.windows
+        if view in windows.pins:
+            windows.pin(view, bool(on))
+        else:
+            self.window.inspector.lock(bool(on))
 
     @command
     def prefab_state(self, id):

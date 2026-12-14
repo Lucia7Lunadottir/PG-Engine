@@ -261,6 +261,7 @@ public sealed class ExtensionHost
     {
         if (!builtins.TryGetValue(name, out var type) || views.ContainsKey(view)) return;
         var window = (EditorWindow)Activator.CreateInstance(type)!;
+        window.ViewName = view;                         // «Ещё одни „Свойства“» — то же окно под другим именем, со своим замком
         views[view] = new View(window.rootVisualElement, window, painter);
         Build(views[view], window.CreateGUI);
     }
