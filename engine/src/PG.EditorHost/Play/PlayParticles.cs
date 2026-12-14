@@ -24,13 +24,9 @@ public sealed class PlayParticles : IParticleControl
 
     private Emitter? Of(string id) => ParticleView.EmitterOf(view.Find(id));
 
-    public void Play(string id)
-    {
-        if (Of(id) is { } emitter) emitter.Play();
-        else if (view.Find(id) is { } entity) ParticleView.Restart(entity);
-    }
+    public void Play(string id) => ParticleView.Play(view.Find(id));
 
-    public void Stop(string id) => Of(id)?.Stop();
+    public void Stop(string id) => ParticleView.Stop(view.Find(id));
 
     public void Emit(string id, int count, Vector3? at)
     {

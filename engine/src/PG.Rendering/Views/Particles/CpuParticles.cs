@@ -13,6 +13,12 @@ public interface IParticles : IDisposable
 
     void Restart();
 
+    /// <summary>Запустить сначала.</summary>
+    void Play();
+
+    /// <summary>Новых не рождать; те, что есть, долетят.</summary>
+    void Stop();
+
     void Hide();
 
     void Step(in Matrix at, float delta);
@@ -84,6 +90,10 @@ public sealed class CpuParticles : IParticles
     public bool Over => Emitter.Over;
 
     public void Restart() => Emitter.Restart();
+
+    public void Play() => Emitter.Play();
+
+    public void Stop() => Emitter.Stop();
 
     public void Hide()
     {

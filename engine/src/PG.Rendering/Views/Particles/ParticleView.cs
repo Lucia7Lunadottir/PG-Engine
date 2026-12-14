@@ -55,8 +55,11 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
     /// <summary>Источник объекта; null — нет или его считает видеокарта.</summary>
     public static Emitter? EmitterOf(Entity? entity) => entity?.Get<ParticleMark>()?.Field is CpuParticles cpu ? cpu.Emitter : null;
 
-    /// <summary>Запустить сначала: частицы на видеокарте умеют только это.</summary>
-    public static void Restart(Entity entity) => entity.Get<ParticleMark>()?.Field.Restart();
+    /// <summary>Запустить сначала: и те, что считает процессор, и те, что видеокарта.</summary>
+    public static void Play(Entity? entity) => entity?.Get<ParticleMark>()?.Field.Play();
+
+    /// <summary>Новых не рождать; те, что есть, долетят.</summary>
+    public static void Stop(Entity? entity) => entity?.Get<ParticleMark>()?.Field.Stop();
 
     /// <summary>Все частицы сцены — сначала: кнопка «Заново» над «Сценой».</summary>
     public void RestartAll() => live.ForEach(mark => mark.Field.Restart());
@@ -104,7 +107,7 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
     private void Begin(ParticleMark mark)
     {
         mark.Field.Restart();
-        if (InGame && !mark.Look.PlayOnAwake && mark.Field is CpuParticles cpu) cpu.Emitter.Stop();
+        if (InGame && !mark.Look.PlayOnAwake) mark.Field.Stop();        // и у тех, что считает видеокарта (её 15.12)
     }
 
     /// <summary>Частицы исчезли: на их месте появляются другие.</summary>

@@ -190,3 +190,39 @@ def test_old_particles_are_upgraded():
     new = migrations.upgrade("ParticleSystem", {"StartColor": "#ff0000", "EndColor": "#0000ff", "StartSize": .2, "EndSize": .4, "Rate": 5000, "Lifetime": 2})
     assert new["Simulation"] == "GPU" and new["SizeOverLife"][-1] == [1.0, 2.0] and new["Colors"][1][1] == "#ff0000" and "StartColor" not in new
     assert migrations.upgrade("ParticleSystem", new) == new
+
+
+@built
+@pytest.mark.parametrize("simulation", ["CPU", "GPU"])
+def test_play_on_awake_off_waits_for_play_and_stop_lets_them_fade(game, simulation):       # noqa: F811
+    """Её 15.12: «самое главное, чего нет у частиц на GPU, — галочки Play On Awake». Галочка была, но движок слушал её
+    только у частиц на процессоре; Play и Stop из кода на GPU тоже не работали. Теперь одинаково: снята — ждёт Play,
+    Stop — новых нет, старые долетают."""
+    win, doc = game, game.doc
+    for i in [i for i, e in doc.data["scene"].items() if e["name"] == "Pony"]:
+        doc.edit("x", "scene", {i: None})
+    item = presets.create(doc, "particles")
+    doc.patch("x", "scene", item, ["components", "ParticleSystem"], {**doc.data["scene"][item]["components"]["ParticleSystem"], **RED, "PlayOnAwake": False, "Lifetime": 1, "LifetimeSpread": 0, "Simulation": simulation})
+    doc.patch("x", "scene", item, ["components", "Transform", "Position"], [0.0, 2.0, 0.0])
+    (win.script.parent).mkdir(exist_ok=True)
+    (win.script.parent / "Fire.cs").write_text("""public partial struct Fire : IComponent { public ObjectLink Sparks; int n;
+        void Update(in Transform t) { n++; if (n == 120) Particles.Play(Sparks); if (n == 260) Particles.Stop(Sparks);
+        if (n == 100 || n == 250 || n == 262 || n == 420) Console.WriteLine("AT " + n); } }""")
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    cube = presets.create(doc, "cube")
+    doc.patch("x", "scene", cube, ["components", "Transform", "Position"], [0.0, -50.0, 0.0])
+    win.inspector.add_component("Fire")
+    doc.patch("x", "scene", cube, ["components", "Fire", "Sparks"], item)
+    play(win)
+    at = lambda n: any(x == f"AT {n}" for _l, x in win.lines)     # noqa: E731
+    wait(lambda: at(100), 20000)
+    assert reds(win.game_view.image) == 0                         # галочка снята: сами не начали
+    wait(lambda: at(250), 30000)
+    assert reds(win.game_view.image) > 20                         # Play — пошли
+    wait(lambda: at(262), 30000)
+    pause(60)
+    assert reds(win.game_view.image) > 20                         # Stop: те, что летели, ещё летят
+    wait(lambda: at(420), 30000)
+    wait(lambda: reds(win.game_view.image) == 0, 15000)           # а новых нет: долетели и кончились
+    assert not errors(win), errors(win)
