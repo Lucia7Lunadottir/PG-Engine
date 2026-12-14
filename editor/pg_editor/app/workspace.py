@@ -17,19 +17,27 @@ FOLDERS = ("Scenes", "Prefabs", "Materials", "Scripts", "Models", "Textures", "A
 
 
 class Workspace(QObject):
-    project_opened = pyqtSignal(str)
+    """
+    Открытый проект и его сцена: пункты меню «Файл» (новая, открыть, сохранить, проект) и префабы.
+    Здесь же окна с вопросами и ошибками — поэтому слой app, а не core: core окон не показывает.
+    """
+    project_opened = pyqtSignal(str)    # папка проекта: панели перечитывают файлы
     saving = pyqtSignal()               # сцену сейчас запишут: записать и всё остальное
 
     def __init__(self, doc, window):
         super().__init__(window)
-        self.doc, self.window, self.project = doc, window, None
+        self.doc = doc
+        self.window = window            # главное окно: родитель для диалогов
+        self.project = None             # папка Assets открытого проекта (строка) или None
         self.prefabs = PrefabFiles()
 
     def error(self, key, error):
+        """Ошибка, после которой нужно решение (не сохранилось, не открылось): в «Консоль» и окном."""
         log.error("%s %s", tr(key), error)
         QMessageBox.warning(self.window, "PG Engine", f"{tr(key)}\n\n{error}")
 
     def explain(self, key):
+        """Подсказка окном: почему действие не сделано (например, «сначала выдели объект»)."""
         QMessageBox.information(self.window, "PG Engine", str(tr(key)))
 
     @staticmethod
@@ -53,14 +61,17 @@ class Workspace(QObject):
 
     # --- сцена ----------------------------------------------------------------
     def new_scene(self):
+        """Файл → Новая сцена: камера, свет и небо. Сначала спросит про несохранённое."""
         if self.can_discard():
             self.doc.reset(presets.starter(self.doc))
 
     def open_scene(self, path):
+        """Открыть .pgscene (двойной щелчок в «Проекте»), спросив про несохранённое."""
         if self.can_discard():
             self.load(path)
 
     def load(self, path):
+        """Открыть сцену без вопросов. False — файл не прочитался, открытая сцена осталась как была."""
         try:
             self.doc.load(path)
         except (OSError, ValueError) as error:
@@ -72,9 +83,13 @@ class Workspace(QObject):
         return True
 
     def save(self):
-        return self.save_to(self.doc.path) if self.doc.path else self.save_as()
+        """Ctrl+S: в тот же файл, а новую сцену — через «Сохранить как». False — не сохранилось."""
+        if self.doc.path:
+            return self.save_to(self.doc.path)
+        return self.save_as()
 
     def save_as(self):
+        """Спросить имя файла и сохранить. Чужой существующий файл без вопроса не заменяет."""
         start = str(Path(self.project or Path.home()) / "Scene.pgscene")
         path, _ = QFileDialog.getSaveFileName(self.window, str(tr("file.save_as")), start, SCENE_FILTER)
         if path and not path.endswith(".pgscene"):
@@ -85,6 +100,7 @@ class Workspace(QObject):
         return bool(path) and self.save_to(path)
 
     def save_to(self, path):
+        """Сохранить сцену, префабы и всё, что слушает saving (материалы, графы), в этот файл."""
         self.finish_typing()
         try:
             self.prefabs.save(self.doc)
@@ -98,11 +114,13 @@ class Workspace(QObject):
 
     # --- проект ---------------------------------------------------------------
     def new_project(self):
+        """Файл → Новый проект: выбрать папку, создать Assets/ProjectSettings и первую сцену."""
         folder = QFileDialog.getExistingDirectory(self.window, str(tr("file.new_project")))
         if folder and self.can_discard():
             self.make_project(folder, like_unity=True)
 
     def open_project(self):
+        """Файл → Открыть проект: выбрать папку и показать её."""
         folder = QFileDialog.getExistingDirectory(self.window, str(tr("file.open_project")))
         if folder and self.can_discard():
             self.show_project(folder)
@@ -123,6 +141,7 @@ class Workspace(QObject):
         self.show_project(folder)
 
     def show_project(self, folder):
+        """Сделать папку открытым проектом: префабы, файл для подсказок в редакторе кода, сцена Main."""
         folder = layout.content(folder)         # окно выбора папки KDE дописывает черту на конце, Path её убирает
         self.project = str(folder)
         self.prefabs.open_project(folder)
@@ -150,6 +169,7 @@ class Workspace(QObject):
 
     # --- префабы --------------------------------------------------------------
     def create_prefab(self):
+        """Сделать префаб из выделенного объекта (последнего, если выделено несколько) — файл в Prefabs."""
         chosen = self.doc.selection["scene"]
         if not chosen:
             return self.explain("prefab.select")
@@ -166,6 +186,7 @@ class Workspace(QObject):
         log.info("%s %s", tr("prefab.created"), key)
 
     def place_prefab(self, path, point):
+        """Поставить префаб из файла в сцену в точку point (куда бросили мышью)."""
         if not path.endswith(SUFFIX) or point is None or not self.project:
             return
         try:
@@ -178,6 +199,7 @@ class Workspace(QObject):
 
     # --- скрипты --------------------------------------------------------------
     def ask_script(self, folder):
+        """«Создать → Скрипт»: спросить имя и сделать файл."""
         name, ok = QInputDialog.getText(self.window, str(tr("scripts.new")), str(tr("scripts.name")), text="Mover")
         if ok:
             self.new_script(folder, name)

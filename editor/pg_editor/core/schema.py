@@ -15,6 +15,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @dataclass(frozen=True)
 class Field:
+    """
+    Одно поле в «Свойствах»: из строки data/components.json вида
+        "Range": {"kind": "float", "default": 10, "min": 0}
+    получается Field(name="Range", kind="float", default=10, min=0).
+
+    @dataclass — Python сам пишет конструктор по списку полей (как record в C#),
+    frozen=True — поля после создания не меняются (как init-only свойства).
+    """
     name: str
     kind: str                 # float, int, bool, str, vec3, color, enum, header (заголовок), hidden (не показывать)
     default: object
@@ -36,6 +44,8 @@ class Field:
 
 @dataclass(frozen=True)
 class NodeType:
+    """Вид узла графа (Shader Graph, VFX Graph, «Логика»): порты входа и выхода с типами и поля на самом узле.
+    Читается из data/shader_nodes.json, vfx_nodes.json, logic_nodes.json."""
     name: str
     category: str
     inputs: dict              # имя порта -> тип
@@ -48,16 +58,19 @@ STATELESS = ("header", "button")     # поля без значения: заг�
 
 
 def _load(name):
+    """Прочитать data/<name> как JSON."""
     return json.loads((ROOT / "data" / name).read_text(encoding="utf-8"))
 
 
 def _field(name, spec):
+    """Одна запись JSON → Field. У списка (kind list) поля строки тоже превращаются в Field."""
     if "item" in spec:              # список: у строки свои поля
         spec = {**spec, "item": _fields(spec["item"])}
     return Field(name, **spec)
 
 
 def _fields(raw):
+    """{имя: описание} из JSON → кортеж Field в том же порядке (порядок полей в «Свойствах»)."""
     return tuple(_field(name, spec) for name, spec in raw.items())
 
 
@@ -67,9 +80,14 @@ def fields_of(raw):
 
 
 def _nodes(filename):
-    return {name: NodeType(name, spec["category"], spec.get("in", {}), spec.get("out", {}),
-                           _fields(spec.get("fields", {})), spec.get("look", ""))
-            for name, spec in _load(filename).items()}
+    """Файл узлов графа → {имя узла: NodeType}."""
+    nodes = {}
+    for name, spec in _load(filename).items():
+        inputs = spec.get("in", {})
+        outputs = spec.get("out", {})
+        fields = _fields(spec.get("fields", {}))
+        nodes[name] = NodeType(name, spec["category"], inputs, outputs, fields, spec.get("look", ""))
+    return nodes
 
 
 MESHES = {name: tuple(size) for name, size in _load("meshes.json").items()}
@@ -100,6 +118,7 @@ def visible(field, values):
 
 
 def defaults(fields):
+    """Значения по умолчанию всех полей: так выглядит только что добавленный компонент."""
     return {f.name: deepcopy(f.default) for f in fields if f.kind not in STATELESS}
 
 
@@ -115,12 +134,19 @@ def compatible(source, target):
         return True
     if "flow" in (source, target):                      # порядок действий (белый провод «Логики») — только к такому же
         return source == target
-    if source == "object" and target == "vector3" or (source, target) in CONVERTIBLE:      # объект туда, где нужно место; перевод типа
+    if source == "object" and target == "vector3":     # объект туда, где нужно место: берётся его Position
         return True
-    return source == target or ("any" in (source, target) and not {source, target} & {"texture", "particles"}) or (source == "float" and target in ("vec2", "vec3", "vec4", "vector3"))
+    if (source, target) in CONVERTIBLE:                 # перевод типа на проводе
+        return True
+    if source == target:
+        return True
+    if "any" in (source, target):                       # «any» подстраивается, кроме текстур и частиц
+        return not {source, target} & {"texture", "particles"}
+    return source == "float" and target in ("vec2", "vec3", "vec4", "vector3")      # число растягивается на вектор
 
 
 def valid(value, field):
+    """Подходит ли значение из файла к полю (тип, длина вектора). Нет — fill() поставит значение по умолчанию."""
     number = isinstance(value, (int, float)) and not isinstance(value, bool)
     if field.kind in ("vec2", "vec3"):
         return isinstance(value, list) and len(value) == int(field.kind[-1]) and all(
