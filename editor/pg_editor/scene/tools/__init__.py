@@ -1,6 +1,7 @@
 """Все инструменты окна сцены. Новый инструмент = класс + место в этом списке."""
 from .ground import BrushTool, MeasureTool, ZoneTool
-from .handles import MoveTool, RotateTool, ScaleTool
+from .handles import MoveTool, RotateTool
+from .scale_tool import ScaleTool
 from .select import SelectTool
 from .terrain import TerrainTool
 from .trees import TreeTool

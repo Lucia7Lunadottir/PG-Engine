@@ -98,3 +98,45 @@ def test_clip_fields_show_what_is_saved(win, tmp_path):
     click(view, QMouseEvent.Type.MouseButtonRelease, middle + view.scale, y)
     assert panel.model.tracks[0]["clips"][0]["start"] == 2.0 and panel.model.tracks[0]["clips"][0]["clip"] == "Anims/Walk.anim"
     assert _form(panel)["Start"].box.value() == 2.0 and _form(panel)["Clip"].value == "Anims/Walk.anim"
+
+
+def test_tween_end_is_set_with_scene_handles(win, tmp_path):
+    """Её 12.12: «у Tween нет гизмо на сцене для позиции, поворота и размера, а для конечной точки требуется объект»."""
+    from PyQt6.QtWidgets import QToolButton
+    from pg_editor.scene.tools import MoveTool
+    win.workspace.make_project(tmp_path)
+    holder = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", holder, ["components", "Transform", "Position"], [10.0, 0.0, 0.0])      # родитель сдвинут
+    box = presets.create(win.doc, "cube")
+    win.doc.edit("x", "scene", {box: {**win.doc.copy("scene", box), "parent": holder}})
+    win.doc.select("scene", [box])
+    win.files.timeline_requested.emit(str(tmp_path))
+    panel, view = win.timeline, win.timeline.view
+    panel.add_track("Tween")
+    view.resize(900, 200)
+    y, x = RULER + ROW / 2, NAMES + 1.0 * view.scale
+    QApplication.sendEvent(view, QMouseEvent(QMouseEvent.Type.MouseButtonDblClick, QPointF(x, y), QPointF(x, y), Qt.MouseButton.LeftButton,
+                                             Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+    button = next(b for b in panel.form_host.widget().findChildren(QToolButton) if b.isCheckable())
+    button.setChecked(True)                                           # «Конец — ручками в «Сцене»»
+    end = win.viewport.context.bone()
+    assert end is not None and end.at().x() == 10.0 and end.at().y() == 1.0      # конец клипа (0,1,0) в мире родителя
+    tool = MoveTool(win.viewport.context)
+    assert tool.pivot() == end.at()                                    # ручки стоят в конце клипа
+    end.begin("Place")
+    end.drag("Place", {"shift": [0.0, 0.0, 3.0]})
+    clip = panel.model.tracks[0]["clips"][0]
+    assert clip["to"]["position"] == [0.0, 1.0, 3.0] and not clip.get("toObject")
+    end.begin("Turn")
+    end.drag("Turn", {"axis": [0.0, 1.0, 0.0], "angle": 90.0})
+    assert clip["turn"] if "turn" in clip else "rotation" in clip["to"]
+    assert round(clip["to"]["rotation"][1]) == 90
+    end.begin("Size")
+    end.drag("Size", {"factor": [2.0, 1.0, 1.0]})
+    assert clip["to"]["scale"] == [2.0, 1.0, 1.0]
+    panel.undo()
+    assert "scale" not in panel.model.tracks[0]["clips"][0]["to"]       # растяжение — одной отменой
+    button = next(b for b in panel.form_host.widget().findChildren(QToolButton) if b.isCheckable())
+    assert button.isChecked()                                          # форма пересобралась, а ручки всё ещё включены
+    button.setChecked(False)
+    assert win.viewport.context.bone() is None                         # выключили — ручки снова у объекта

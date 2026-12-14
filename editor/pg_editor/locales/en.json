@@ -1475,5 +1475,7 @@
  "node.IsActive": "is the object on — like activeSelf",
  "ramp.expand": "Expand",
  "tip.timeline_override": "On top of another animation: the base Timeline track or the object's own animation (like an Override Track)",
- "tip.timeline_mask": "Which bones it moves, with everything below them; empty — all"
+ "tip.timeline_mask": "Which bones it moves, with everything below them; empty — all",
+ "timeline.tween_handles": "End point — handles in Scene",
+ "timeline.tween_handles_tip": "W (move), E (rotate), R (scale) handles sit at the clip's end point and edit it. No target object needed"
 }

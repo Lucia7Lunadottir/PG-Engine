@@ -47,6 +47,7 @@ class ToolContext:
     snap: Snap = field(default_factory=Snap)
     space_name: str = "global"
     skeleton: object = None                 # кости выделенной модели (scene/skeleton.py): их тоже выбирают и крутят
+    tween: object = None                    # конец клипа Tween (scene/tween_end.py): ручки правят его, пока включено в Timeline
 
     @property
     def space(self):
@@ -58,6 +59,8 @@ class ToolContext:
 
     def bone(self):
         """Выбранная кость выделенной модели — тогда гизмо крутит её, а не объект. None — нет."""
+        if self.tween is not None and self.tween.at() is not None:
+            return self.tween
         s = self.skeleton
         return s if s is not None and s.bone and s.entity in self.doc.selection["scene"] and s.at(s.bone) is not None else None
 

@@ -27,6 +27,7 @@ class TimelineLink(QObject):
         window.files.timeline_requested.connect(self.new)
         window.workspace.project_opened.connect(self._project)
         self.panel.preview.connect(self._preview)
+        self.panel.tween_handles.connect(self._tween_handles)
 
     def _project(self, folder):
         self.panel.project = Path(folder)
@@ -43,6 +44,14 @@ class TimelineLink(QObject):
         TimelineModel().write(path)
         self.window.files.rename(str(path))
         self.open(str(path))
+
+    def _tween_handles(self, chosen):
+        """Конец клипа Tween — цель ручек «Сцены» (scene/tween_end.py); None — ручки снова двигают объекты."""
+        from ..scene.tween_end import TweenEnd
+        panel, context = self.panel, self.window.viewport.context
+        context.tween = None if chosen is None or panel.model is None else TweenEnd(
+            self.window.doc, lambda: panel.model, *chosen, changed=lambda: (panel._save(), panel._show(), self.window.viewport.update()))
+        self.window.viewport.update()
 
     def _preview(self, data, time):
         engine = self.window.engine

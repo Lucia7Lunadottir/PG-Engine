@@ -256,35 +256,3 @@ class RotateTool(HandleTool):
 
 def _angle(center, p):
     return math.atan2(center.y() - p.y(), p.x() - center.x())
-
-
-class ScaleTool(HandleTool):
-    name, shortcut = "scale", "R"
-    GAP = .25
-
-    def directions(self):
-        """Растягивать можно только по осям самого объекта, режим тут не влияет."""
-        return SPACES["local"].axes(self.ctx.scene, self.ids()[-1])
-
-    def handles(self):
-        result = [*self.axis_handles(self.directions(), self.GAP), *self.squares()]
-        if hub := self.ctx.projector().point(self.pivot()):
-            result.append(Handle("all", "#e8dcf4", [(hub + QPointF(-26, 26), hub + QPointF(-62, 62))]))
-        return result
-
-    def changed(self, item, start, now):
-        result = {**item, "components": {**item["components"]}}
-        t = result["components"]["Transform"] = {**item["components"]["Transform"]}
-        stretch = self._outward(start, now) if self.drag.name in PLANES else self.along(start, now)
-        factor = self.ctx.snap.apply(max(.01, 1 + stretch), self.ctx.snap.scale) or self.ctx.snap.scale
-        t["Scale"] = [round(v * factor, 5) if self.drag.name == "all" or n in self.drag.name else v
-                      for n, v in zip("xyz", t["Scale"])]
-        return result
-
-    def _outward(self, start, now):
-        """На сколько курсор отодвинулся от середины объекта, в долях исходного расстояния."""
-        hub = self.ctx.projector().point(self.center)
-        if hub is None:
-            return 0.0
-        before = math.hypot(start.x() - hub.x(), start.y() - hub.y())
-        return math.hypot(now.x() - hub.x(), now.y() - hub.y()) / max(before, 1.0) - 1

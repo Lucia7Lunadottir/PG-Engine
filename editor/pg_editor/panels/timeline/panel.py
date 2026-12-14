@@ -19,11 +19,13 @@ from ...widgets.timeline_view import TimelineView
 
 class TimelinePanel(QWidget):
     preview = pyqtSignal(object, float)         # что показать в сцене (данные файла; None — вернуть сцену) и секунда
+    tween_handles = pyqtSignal(object)          # конец клипа Tween — ручками в «Сцене»: (дорожка, клип) или None
 
     def __init__(self, doc):
         super().__init__()
         self.doc, self.project, self.path, self.model = doc, None, None, None
         self.time, self.playing, self.last, self.chosen = 0.0, False, 0.0, (-1, -1)
+        self.handles_on = None                  # клип Tween, чей конец сейчас правят ручками «Сцены»
         self.timer = QTimer(self)
         self.timer.setInterval(16)
         self.timer.timeout.connect(self._tick)
@@ -102,6 +104,9 @@ class TimelinePanel(QWidget):
     def close_file(self):
         self.stop()
         self.path = self.model = None
+        if self.handles_on is not None:
+            self.handles_on = None
+            self.tween_handles.emit(None)
         self.title.setText("")
         self.view.show_model(TimelineModel())
         self.preview.emit(None, 0.0)
@@ -185,6 +190,9 @@ class TimelinePanel(QWidget):
         self._changed()
 
     def _picked(self, track, item):
+        if (track, item) != self.chosen and self.handles_on is not None:
+            self.handles_on = None
+            self.tween_handles.emit(None)        # другой клип — ручки конца прежнего убрать
         self.chosen = (track, item)
         self._show_form()
 
@@ -214,7 +222,23 @@ class TimelinePanel(QWidget):
             if field.tip:                       # подсказка: ключ перевода (tip.…) или готовый текст
                 label.setToolTip(str(tr(field.tip)) if field.tip.startswith("tip.") else field.tip)
             form.addRow(label, editor)
+        if data["type"] == "Tween" and target is not data:
+            form.addRow(self._end_button(track, item))
         self.form_host.setWidget(holder)
+
+    def _end_button(self, track, item):
+        """Конец клипа ручками в «Сцене» (W — место, E — поворот, R — размер), без объекта-цели."""
+        button = QToolButton()
+        button.setCheckable(True)
+        button.setChecked(self.handles_on == (track, item))     # форма пересобирается (отмена, правка) — кнопка помнит
+        call(button.setText, tr("timeline.tween_handles"))
+        call(button.setToolTip, tr("timeline.tween_handles_tip"))
+        button.toggled.connect(lambda on: self._handles(track, item, on))
+        return button
+
+    def _handles(self, track, item, on):
+        self.handles_on = (track, item) if on else None
+        self.tween_handles.emit(self.handles_on)
 
     def _edit(self, track, item, name, value, editor=None):
         if item < 0:
