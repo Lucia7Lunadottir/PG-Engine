@@ -71,41 +71,61 @@ class ExtractMaterials(QPushButton):
 
 class ModelMaterials(QWidget):
     """
-    Общий материал модели, как Remap Materials в Unity (её 12.12: «встроить материал, чтобы был единый материал в слотах
-    у разных моделей»): у каждого материала модели — свой файл .pgmat, и все объекты с этой моделью рисуются им.
-    Свой слот у объекта (MeshRenderer → Материалы) всё равно главнее.
+    Общий материал модели, как Remap Materials в Unity (её 12.12: «встроить материал, чтобы был единый материал
+    в слотах у разных моделей»): у каждого материала модели — свой файл .pgmat, и все объекты с этой моделью
+    рисуются им. Свой слот у объекта (Mesh Renderer → Материалы) всё равно главнее.
+
+    Разобран построчно в docs/dev/PYQT.md, «Разбор настоящего файла».
     """
 
     def __init__(self, doc, project, key):
         super().__init__()
-        self.doc, self.key = doc, key
-        rows = QFormLayout(self)
-        rows.setContentsMargins(0, 0, 0, 0)
+        self.doc = doc
+        self.project = project
+        self.key = key
+        self.rows = QFormLayout(self)
+        self.rows.setContentsMargins(0, 0, 0, 0)
+        self.rows.addRow(self._title())
+        for name in self._parts_of_model():
+            self.rows.addRow(QLabel(name), self._slot(name))
+
+    def _title(self):
+        """Заголовок с подсказкой. call() перепишет текст сам, когда сменят язык редактора."""
         title = QLabel()
         call(title.setText, tr("model.remap"))
         call(title.setToolTip, tr("model.remap_tip"))
-        rows.addRow(title)
+        return title
+
+    def _parts_of_model(self):
+        """Имена материалов в файле модели и деталей без материала. Файл испорчен — пустой список."""
         try:
-            inside = glb.contents(Path(project) / key)
+            inside = glb.contents(Path(self.project) / self.key)
         except (OSError, ValueError):
-            return
-        links = doc.data["models"][key]["Materials"]
-        context = SimpleNamespace(doc=doc, project=project, item_id="", section="models", command_items=lambda: [])
-        for name in [*inside["materials"], *inside["bare"]]:
-            editor = FileEditor(Field(name, "file", "", options=("pgmat",)))
-            editor.attach(context)
-            editor.set_value(links.get(name, ""))
-            editor.edited.connect(lambda value, n=name: self._link(n, value))
-            rows.addRow(QLabel(name), editor)
+            return []
+        return inside["materials"] + inside["bare"]
+
+    def _slot(self, name):
+        """Поле «файл .pgmat» для одного материала модели — то же, что в «Свойствах» компонентов."""
+        field = Field(name, "file", "", options=("pgmat",))
+        editor = FileEditor(field)
+        editor.attach(self._context())
+        links = self.doc.data["models"][self.key]["Materials"]
+        editor.set_value(links.get(name, ""))
+        editor.edited.connect(lambda value, material=name: self._link(material, value))
+        return editor
+
+    def _context(self):
+        """Что поле файла спрашивает у «Свойств»: документ и папку проекта (для поиска и картинок)."""
+        return SimpleNamespace(doc=self.doc, project=self.project, item_id="", section="models", command_items=lambda: [])
 
     def _link(self, name, value):
-        links = {**self.doc.data["models"][self.key]["Materials"]}
+        """Выбрали файл (или очистили крестиком) — записать в настройки модели через doc.patch, с Ctrl+Z."""
+        links = dict(self.doc.data["models"][self.key]["Materials"])
         if value:
             links[name] = value
         else:
             links.pop(name, None)
         self.doc.patch("model.remap", "models", self.key, ["Materials"], links)
-
 
 def model_page(doc, project, key, open_file):
     """Виджеты «Свойств» модели под её настройками: материалы для всех объектов, «Достать материалы», что внутри."""
