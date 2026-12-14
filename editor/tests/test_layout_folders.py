@@ -15,7 +15,7 @@ from test_play import build, errors, game, pause, play          # noqa: F401
 
 def old_project(win, folder):
     win.workspace.make_project(folder)
-    win.input_editor.add()
+    win.input.add()
     (folder / "Models/Deep").mkdir()
     (folder / "Models/Deep/a.txt").write_text("модель")
     (folder / "Scripts/Mover.cs").write_text(scripts.script_text("Mover"))

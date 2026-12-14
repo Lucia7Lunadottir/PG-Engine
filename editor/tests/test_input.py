@@ -10,12 +10,13 @@ from pg_editor.app.main_window import MainWindow
 from pg_editor.core.input import input_model as model
 from pg_editor.engine.link import EngineLink
 from pg_editor.core.input import input_bindings as kinds
-from pg_editor.panels.input.tree import binding_title
+from pg_editor.app.input_shown import binding_title
+from pg_editor.app.remote_base import RemoteError
 from pg_editor.widgets.keys import key_name
 from test_engine import built, wait
 from test_play import build, errors, game, give_mover, pause, play, pony_pixel  # noqa: F401
 from test_prefabs import project  # noqa: F401
-from helpers import pony
+from helpers import pony, run
 
 NONE = Qt.KeyboardModifier.NoModifier
 
@@ -40,7 +41,7 @@ def test_default_file_and_code(project, tmp_path):              # noqa: F811
     assert [a["name"] for a in model.ordered(win.doc.data["input"])][:3] == ["Move", "Look", "Jump"]
     code = (tmp_path / ".pg/GameInput.g.cs").read_text()
     assert "public Vector2 Move;" in code and "public ButtonControl Jump;" in code
-    win.input_editor.add()
+    win.input.add()
     assert win.isWindowModified()
     win.workspace.save()
     saved = json.loads((tmp_path / model.FILE).read_text())
@@ -67,51 +68,45 @@ def test_names_become_csharp_words():
     assert "Прыжок" not in model.csharp({"a": {"name": "Прыжок", "type": "Button", "order": 0, "bindings": []}})
 
 
-# --- вкладка --------------------------------------------------------------------------------
-def choose(win, name):
-    editor = win.input_editor
-    row = next(editor.tree.topLevelItem(i) for i in range(editor.tree.topLevelItemCount()) if editor.tree.topLevelItem(i).text(0) == name)
-    editor.tree.setCurrentItem(row)
-    return editor
+# --- вкладка (само окно — на C#: engine/src/PG.Editor/InputActions; здесь — то, что редактор ему отдаёт и что по его просьбе делает) ---
+def choose(win, name, binding=None, part=None):
+    """Выбрать действие по имени, его назначение (номер) или часть составного — как щелчком в дереве окна."""
+    action = next(i for i, a in win.doc.data["input"].items() if a["name"] == name)
+    run(win, "input_choose", action=action, binding=-1 if binding is None else binding, part=part or "")
+    return win.input
 
 
 def current(win):
-    return win.doc.data["input"][win.input_editor.current]
+    return win.doc.data["input"][win.input.current]
 
 
-def binding_row(editor, action, number, part=None):
-    """Выделить назначение (или его часть) в дереве, как щелчком."""
-    top = next(editor.tree.topLevelItem(i) for i in range(editor.tree.topLevelItemCount()) if editor.tree.topLevelItem(i).text(0) == action)
-    row = top.child(number)
-    if part is not None:
-        row = next(row.child(i) for i in range(row.childCount()) if row.child(i).data(0, Qt.ItemDataRole.UserRole)[2] == part)
-    editor.tree.setCurrentItem(row)
-    return editor.binding_props
+def props(win):
+    """Свойства выбранного, как их получает окно."""
+    return win.input.state()["props"]
 
 
 def test_editor_add_rename_bind_undo(project):                   # noqa: F811
     win = project
-    win.tabs.setCurrentWidget(win.input_editor)
-    editor = choose(win, "Jump")
-    assert editor.props.currentIndex() == 0 and editor.action_props.name.text() == "Jump"
-    props = binding_row(editor, "Jump", 0)
-    assert editor.props.currentIndex() == 1
-    props.path_button.choose()                                   # путь: окно со всеми устройствами
-    props.path_button.picker._pick("Key/J")
+    win.tabs.setCurrentWidget(win.input.host)
+    link = choose(win, "Jump")
+    assert props(win)["kind"] == "action" and props(win)["name"] == "Jump"
+    choose(win, "Jump", 0)
+    assert props(win)["kind"] == "binding"
+    run(win, "input_path", path="Key/J")                         # путь: выбрали в окне со всеми устройствами
     assert current(win)["bindings"][0]["path"] == "Key/J"
-    props = binding_row(editor, "Jump", 1)
-    props.path_button.choose()
-    props.path_button.picker.listen.setChecked(True)             # «Слушать»: кнопка на геймпаде
-    editor.show_gamepads([{"name": "DualSense", "kind": "PlayStation"}], ["Pad/North"])
-    assert "DualSense" in editor.pads.text()      # сразу: пока ждём, настоящий наблюдатель геймпадов может сказать «нет»
+    choose(win, "Jump", 1)
+    run(win, "input_listen", on=True)                            # «Слушать»: кнопка на геймпаде
+    link.show_gamepads([{"name": "DualSense", "kind": "PlayStation"}], ["Pad/North"])
+    assert "DualSense" in link.state()["pads"]    # сразу: пока ждём, настоящий наблюдатель геймпадов может сказать «нет»
     wait(lambda: current(win)["bindings"][1]["path"] == "Pad/North", 3000)
-    editor.tree.remove_wanted.emit((editor.current, 0, None))
+    assert not link.state()["listening"]                         # услышали — больше не слушаем
+    run(win, "input_remove", action=link.current, binding=0)
     assert len(current(win)["bindings"]) == 1
-    editor = choose(win, "Jump")
-    editor.action_props.renamed.emit("Hop")
+    choose(win, "Jump")
+    assert run(win, "input_rename", name="Hop")
     assert current(win)["name"] == "Hop"
-    editor.action_props.renamed.emit("Move")                     # такое уже есть
-    assert current(win)["name"] == "Hop" and editor.action_props.name.text() == "Hop"
+    assert not run(win, "input_rename", name="Move")             # такое уже есть
+    assert current(win)["name"] == "Hop" and props(win)["name"] == "Hop"
     for _ in range(4):
         win.doc.undo.undo()
     assert current(win)["name"] == "Jump" and current(win)["bindings"][0]["path"] == "Key/Space"
@@ -145,10 +140,10 @@ def test_binding_kinds_parts_and_conversion():
 def test_editor_delete_last_action(project):                     # noqa: F811
     win = project
     for _ in range(len(win.doc.data["input"])):
-        win.input_editor.remove()
-    assert win.doc.data["input"] == {} and win.input_editor.props.currentIndex() == 2      # свойств нет — нечего показать
-    win.input_editor.remove()
-    win.input_editor.add()
+        win.input.remove()
+    assert win.doc.data["input"] == {} and props(win) is None    # свойств нет — нечего показать
+    win.input.remove()
+    win.input.add()
     assert current(win)["name"] == "Action1"
 
 
@@ -156,7 +151,7 @@ def test_delete_key_on_input_tab_does_not_touch_scene(project):  # noqa: F811
     from pg_editor import commands
     win = project
     win.doc.select("scene", [pony(win)])
-    win.tabs.setCurrentWidget(win.input_editor)
+    win.tabs.setCurrentWidget(win.input.host)
     win.run(next(c for c in commands.EDIT if c.key == "edit.delete"))
     assert pony(win) in win.doc.data["scene"]
 
@@ -275,84 +270,87 @@ def test_game_beside_scene(live):
 
 
 # --- наборы, жесты, подробности ---------------------------------------------------------------------
-def test_maps(project, tmp_path, monkeypatch):                   # noqa: F811
-    from PyQt6.QtWidgets import QInputDialog
-    win, editor = project, project.input_editor
-    count = editor.tree.topLevelItemCount()
-    for bad in ("меню", "Game", ""):
-        monkeypatch.setattr(QInputDialog, "getText", lambda *a, n=bad, **k: (n, True))
-        editor.maps._add()
+def test_maps(project, tmp_path):                                # noqa: F811
+    win, link = project, project.input
+    count = len(link.state()["actions"])
+    for bad in ("меню", "Game", ""):                             # имя набора станет словом в C#; повторять нельзя
+        assert not run(win, "input_add_map", name=bad)
     assert model.maps(win.doc.data["input"]) == ["Game"]
-    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Menu", True))
-    editor.maps._add()
-    assert model.maps(win.doc.data["input"]) == ["Game", "Menu"] and editor.tree.topLevelItemCount() == 1 and editor.map == "Menu"
-    editor.add()
-    assert editor.tree.topLevelItemCount() == 2
-    editor.maps.chosen.emit("Game")
-    assert editor.tree.topLevelItemCount() == count
-    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("World", True))
-    editor.maps._rename()
+    assert run(win, "input_add_map", name="Menu")
+    assert link.state()["maps"] == ["Game", "Menu"] and len(link.state()["actions"]) == 1 and link.map == "Menu"
+    run(win, "input_add")
+    assert len(link.state()["actions"]) == 2
+    run(win, "input_map", name="Game")
+    assert len(link.state()["actions"]) == count
+    assert run(win, "input_rename_map", old="Game", new="World") and not run(win, "input_rename_map", old="World", new="Menu")
     assert model.maps(win.doc.data["input"]) == ["World", "Menu"]
     win.workspace.save()
     assert 'public const string Menu = "Menu";' in (tmp_path / ".pg/GameInput.g.cs").read_text()
     win.doc.undo.undo()
-    editor.maps.chosen.emit("Menu")
-    editor.remove()
-    editor.remove()
-    assert editor.map == "Game" and editor.tree.topLevelItemCount() == count      # пустой набор пропал
+    run(win, "input_map", name="Menu")
+    link.remove()
+    link.remove()
+    assert link.map == "Game" and len(link.state()["actions"]) == count        # пустой набор пропал
 
 
 def test_interactions(project):                                  # noqa: F811
-    editor = choose(project, "Interact")
-    stack = editor.action_props.interactions
-    stack.added.emit("Hold")
-    assert current(project)["interactions"] == [{"name": "Hold", "duration": 0.0, "pressPoint": 0.0}]
-    stack.changed.emit(0, "duration", 1.5)
-    stack.added.emit("Press")
-    stack.changed.emit(1, "behavior", "ReleaseOnly")
-    stack.moved.emit(1, -1)
-    assert [(i["name"], i.get("behavior"), i.get("duration")) for i in current(project)["interactions"]] == [("Press", "ReleaseOnly", None), ("Hold", None, 1.5)]
-    stack.removed.emit(0)
-    stack.removed.emit(0)
-    assert "interactions" not in current(project)
-    props = editor.action_props
-    assert props.rows.isRowVisible(props.initial) and not props.rows.isRowVisible(props.control)       # у кнопки — проверка при включении
-    props.initial.setChecked(True)
-    assert current(project)["initial"] is True
-    props.kind.setCurrentIndex(props.kind.findData("Value"))
-    props.control.setCurrentIndex(props.control.findData("Stick"))
-    props.kind.activated.emit(0)
-    assert (current(project)["type"], current(project)["control"]) == ("Vector2", "Stick")
-    assert props.rows.isRowVisible(props.control) and not props.rows.isRowVisible(props.initial)
-    assert not props.control.model().item(props.control.findData("Pose")).isEnabled()               # VR — устройств пока нет
-    assert len(kinds.CONTROL_TYPES) == 20                                                          # все Control Type Input System
-    props.control.setCurrentIndex(props.control.findData("Quaternion"))
-    props.control.activated.emit(0)
-    assert current(project)["type"] == "Quaternion" and "public Quaternion Interact;" in model.csharp(project.doc.data["input"])
-    assert set(props.processors.choices) == set()                                                  # у поворота обработки нет
-    props.control.setCurrentIndex(props.control.findData("Vector3"))
-    props.control.activated.emit(0)
-    assert current(project)["type"] == "Vector3" and "ScaleVector3" in props.processors.choices
+    win = project
+    choose(win, "Interact")
+    run(win, "input_stack_add", list="interactions", name="Hold")
+    assert current(win)["interactions"] == [{"name": "Hold", "duration": 0.0, "pressPoint": 0.0}]
+    shown = props(win)["interactions"]["items"][0]
+    assert shown["title"] == "Держать" and [(f["key"], f["kind"]) for f in shown["fields"]] == [("duration", "float"), ("pressPoint", "float")]
+    assert shown["fields"][0]["hint"]                            # 0 — из «Настроек проекта»: поле это подсказывает
+    run(win, "input_stack_change", list="interactions", index=0, key="duration", value=1.5)
+    run(win, "input_stack_add", list="interactions", name="Press")
+    run(win, "input_stack_change", list="interactions", index=1, key="behavior", value="ReleaseOnly")
+    run(win, "input_stack_move", list="interactions", index=1, step=-1)
+    assert [(i["name"], i.get("behavior"), i.get("duration")) for i in current(win)["interactions"]] == [("Press", "ReleaseOnly", None), ("Hold", None, 1.5)]
+    assert props(win)["interactions"]["items"][0]["fields"][0]["kind"] == "choice"
+    run(win, "input_stack_remove", list="interactions", index=0)
+    run(win, "input_stack_remove", list="interactions", index=0)
+    assert "interactions" not in current(win)
+    assert props(win)["show_initial"] and not props(win)["show_control"]       # у кнопки — проверка при включении
+    run(win, "input_initial", on=True)
+    assert current(win)["initial"] is True
+    run(win, "input_types", action_type="Value", control_type="Stick")
+    assert (current(win)["type"], current(win)["control"]) == ("Vector2", "Stick")
+    assert props(win)["show_control"] and not props(win)["show_initial"]
+    assert next(c for c in props(win)["control_types"] if c[0] == "Pose")[2] is False      # VR — устройств пока нет
+    with pytest.raises(RemoteError):
+        run(win, "input_types", action_type="Value", control_type="Pose")
+    assert len(kinds.CONTROL_TYPES) == 20                                                 # все Control Type Input System
+    run(win, "input_types", action_type="Value", control_type="Quaternion")
+    assert current(win)["type"] == "Quaternion" and "public Quaternion Interact;" in model.csharp(win.doc.data["input"])
+    assert props(win)["processors"]["choices"] == []                                      # у поворота обработки нет
+    run(win, "input_types", action_type="Value", control_type="Vector3")
+    assert current(win)["type"] == "Vector3" and "ScaleVector3" in [c[0] for c in props(win)["processors"]["choices"]]
 
 
 def test_processors_and_modifiers(project):                       # noqa: F811
-    editor = choose(project, "Look")
-    props = binding_row(editor, "Look", 1)
-    props.processors.added.emit("StickDeadzone")
-    assert current(project)["bindings"][1]["processors"][-1] == {"name": "StickDeadzone", "min": 0.0, "max": 0.0}
-    props.processors.changed.emit(0, "min", .3)
-    assert current(project)["bindings"][1]["processors"][0]["min"] == .3
-    props.processors.removed.emit(0)
-    assert "processors" not in current(project)["bindings"][1]
-    assert set(props.processors.choices) == {"InvertVector2", "NormalizeVector2", "ScaleVector2", "StickDeadzone"}       # только для Vector2
-    editor = choose(project, "Move")
-    editor.choose(editor.current, 0)                              # WASD: составное — вид и Mode
-    assert editor.binding_props.rows.rowCount() == 2
-    editor = choose(project, "Jump")
-    editor.add_binding(editor.current, kinds.MOD1)                # «＋» → «С модификатором»: сразу выделен модификатор
-    assert editor.where[2] == "with" and editor.props.currentIndex() == 1
-    editor.binding_props.path_button.picked.emit("Key/Shift")
-    assert current(project)["bindings"][-1]["with"] == "Key/Shift"
+    win = project
+    choose(win, "Look", 1)
+    run(win, "input_stack_add", list="processors", name="StickDeadzone")
+    assert current(win)["bindings"][1]["processors"][-1] == {"name": "StickDeadzone", "min": 0.0, "max": 0.0}
+    run(win, "input_stack_change", list="processors", index=0, key="min", value=.3)
+    assert current(win)["bindings"][1]["processors"][0]["min"] == .3
+    run(win, "input_stack_remove", list="processors", index=0)
+    assert "processors" not in current(win)["bindings"][1]
+    assert {c[0] for c in props(win)["processors"]["choices"]} == {"InvertVector2", "NormalizeVector2", "ScaleVector2", "StickDeadzone"}       # только для Vector2
+    choose(win, "Move", 0)                                        # WASD: составное — вид и Mode
+    whole = props(win)["composite"]
+    assert whole["type"] == kinds.VECTOR and [f["key"] for f in whole["params"]] == ["mode"] and props(win)["path"] is None
+    run(win, "input_param", key="mode", value="Analog")
+    assert current(win)["bindings"][0]["mode"] == "Analog"
+    run(win, "input_composite", kind=kinds.MOD1)                  # сменили вид — пути остались
+    assert kinds.kind_of(current(win)["bindings"][0]) == kinds.MOD1 and current(win)["bindings"][0]["path"] == "Key/W"
+    link = choose(win, "Jump")
+    run(win, "input_bind", action=link.current, kind=kinds.MOD1)  # «＋» → «С модификатором»: сразу выделен модификатор
+    assert link.where[2] == "with" and props(win)["kind"] == "binding" and props(win)["part"]["value"] == "with"
+    run(win, "input_path", path="Key/Shift")
+    assert current(win)["bindings"][-1]["with"] == "Key/Shift"
+    run(win, "input_part", part="path")                           # сменили часть: пути двух частей поменялись местами
+    assert (current(win)["bindings"][-1]["with"], current(win)["bindings"][-1]["path"]) == ("", "Key/Shift")
 
 
 @built
@@ -392,66 +390,71 @@ def test_quick_tap_rebind_and_monitor(game):                     # noqa: F811
 def test_three_columns_maps_actions_bindings(project):          # noqa: F811
     """Наборы — действия с назначениями и их частями веточками — свойства выбранного (её снимки 10.12)."""
     win = project
-    editor = choose(win, "Jump")
-    jump = editor.tree.currentItem()
-    assert jump.child(0).text(0) == "Space [Клавиатура]" and editor.tree.itemWidget(jump, 1) is not None      # «＋» у действия
-    move = next(editor.tree.topLevelItem(i) for i in range(editor.tree.topLevelItemCount()) if editor.tree.topLevelItem(i).text(0) == "Move")
-    wasd = move.child(0)
-    assert wasd.text(0) == "WASD" and [wasd.child(i).text(0) for i in range(4)] == ["Вверх: W [Клавиатура]", "Вниз: S [Клавиатура]",
-                                                                                   "Влево: A [Клавиатура]", "Вправо: D [Клавиатура]"]
-    editor.tree.setCurrentItem(wasd.child(0))
-    assert editor.binding_props.path_button is not None and editor.binding_props.processors.isHidden()
-    editor.tree.setCurrentItem(wasd)
-    assert editor.props.currentIndex() == 1 and editor.binding_props.rows.rowCount() == 2        # вид составного
-    editor.add_binding(editor.current, kinds.VECTOR)
-    assert len(current(win)["bindings"]) == 5 and editor.maps.names() == ["Game"]
+    link = choose(win, "Jump")
+    rows = {a["name"]: a for a in link.state()["actions"]}
+    assert rows["Jump"]["bindings"][0]["title"] == "Space [Клавиатура]"
+    assert [k[0] for k in rows["Jump"]["kinds"]] == [kinds.PLAIN, kinds.MOD1, kinds.MOD2]          # что добавляет «＋» у кнопки
+    wasd = rows["Move"]["bindings"][0]
+    assert wasd["title"] == "WASD" and [p[1] for p in wasd["parts"]] == ["Вверх: W [Клавиатура]", "Вниз: S [Клавиатура]",
+                                                                         "Влево: A [Клавиатура]", "Вправо: D [Клавиатура]"]
+    choose(win, "Move", 0, "up")
+    assert props(win)["path"]["value"] == "Key/W" and props(win)["processors"] is None            # у части составного обработки нет
+    choose(win, "Move", 0)
+    assert props(win)["kind"] == "binding" and props(win)["composite"] is not None                # вид составного
+    run(win, "input_bind", action=link.current, kind=kinds.VECTOR)
+    assert len(current(win)["bindings"]) == 5 and link.state()["maps"] == ["Game"]
 
 
 # --- любое устройство (её слова 10.12: «не поддерживает все типы устройств») -----------------------------------
+def pressed(qt_key, scan=0):
+    return QKeyEvent(QEvent.Type.KeyPress, int(qt_key), NONE, scan, 0, 0)
+
+
+def clicked(button):
+    from PyQt6.QtCore import QPointF
+    from PyQt6.QtGui import QMouseEvent
+    return QMouseEvent(QEvent.Type.MouseButtonPress, QPointF(5, 5), QPointF(5, 5), button, button, NONE)
+
+
 def test_any_device_from_the_tree_by_search_and_by_listening(project):        # noqa: F811
-    from PyQt6.QtWidgets import QApplication
     win = project
-    win.tabs.setCurrentWidget(win.input_editor)
-    editor = choose(win, "Jump")
-    editor.add_binding(editor.current, kinds.PLAIN)
-    button = editor.binding_props.path_button
-    button.choose()
-    picker = button.picker
-    picker.search.setText("L4")                                  # задняя кнопка Steam Deck
-    found = [it for it in picker.tree.findItems("Pad/LeftPaddle1", Qt.MatchFlag.MatchRecursive, 1) if not it.isHidden()]
-    assert found
-    picker.tree.itemActivated.emit(found[0], 0)
+    win.tabs.setCurrentWidget(win.input.host)
+    link = choose(win, "Jump")
+    run(win, "input_bind", action=link.current, kind=kinds.PLAIN)
+    devices = run(win, "input_devices")                          # дерево окна «Чем вызывать действие»; поиск по нему — в самом окне
+    titles = {c[0]: c[1] for d in devices for g in d["groups"] for c in g["controls"]}
+    assert "L4" in titles["Pad/LeftPaddle1"]                     # задняя кнопка Steam Deck
+    sticks = next(g for d in devices for g in d["groups"] if "Pad/LeftStick" in [c[0] for c in g["controls"]])
+    assert not sticks["fits"]                                    # стик для кнопки не подходит
+    run(win, "input_path", path="Pad/LeftPaddle1")
     assert current(win)["bindings"][-1]["path"] == "Pad/LeftPaddle1"
-    button = editor.binding_props.path_button
-    assert "L4" in button.button.text() and button.text.text() == "Pad/LeftPaddle1"        # и списком, и текстом по «T»
-    button.typing.setChecked(True)
-    button.text.setText("Key/F14")
-    button.text.editingFinished.emit()
+    assert "L4" in props(win)["path"]["title"] and props(win)["path"]["value"] == "Pad/LeftPaddle1"        # и списком, и текстом по «T»
+    run(win, "input_path", path="Key/F14")
     assert current(win)["bindings"][-1]["path"] == "Key/F14"
-    button = editor.binding_props.path_button
-    button.choose()                                              # «Слушать»: клавиша
-    button.picker.listen.setChecked(True)
-    key(button.picker, Qt.Key.Key_F13, True)
-    QApplication.processEvents()
-    assert current(win)["bindings"][-1]["path"] == "Key/F13"
-    editor = choose(win, "Move")                                 # «Слушать»: стик — для стика выбирается сам стик, а не его ось
-    editor.add_binding(editor.current, kinds.PLAIN)
-    editor.binding_props.path_button.choose()
-    editor.binding_props.path_button.picker.listen.setChecked(True)
-    editor.show_gamepads([{"name": "Steam Deck", "kind": "SteamDeck"}], ["Pad/RightStickX", "Pad/RightStick"])
+    run(win, "input_listen", on=True)                            # «Слушать»: клавиша — её ловит редактор, по месту на клавиатуре
+    assert link.listener.pressed(pressed(0x0426, 25))                    # «Ц» в русской раскладке — та же клавиша W
+    assert current(win)["bindings"][-1]["path"] == "Key/W" and not link.listening
+    run(win, "input_listen", on=True)                            # кнопка мыши: правая — редактору, левая — окну (ею выключают «Слушать»)
+    assert not link.listener.pressed(clicked(Qt.MouseButton.LeftButton)) and link.listening
+    assert link.listener.pressed(clicked(Qt.MouseButton.RightButton))
+    assert current(win)["bindings"][-1]["path"] == "Mouse/Right"
+    link = choose(win, "Move")                                   # «Слушать»: стик — для стика выбирается сам стик, а не его ось
+    run(win, "input_bind", action=link.current, kind=kinds.PLAIN)
+    run(win, "input_listen", on=True)
+    link.show_gamepads([{"name": "Steam Deck", "kind": "SteamDeck"}], ["Pad/RightStickX", "Pad/RightStick"])
     wait(lambda: current(win)["bindings"][-1]["path"] == "Pad/RightStick", 3000)
 
 
-def test_escape_stops_listening_but_can_be_chosen_for_pause(win):
+def test_escape_stops_listening_but_can_be_chosen_for_pause(project):        # noqa: F811
     """Её 10.12: WASD перестали двигать — Escape, которым отменяли выбор, записался модификатором. Теперь Escape при
     «Слушать» только отменяет его, а для Pause Escape выбирают в списке."""
-    from pg_editor.panels.input.picker import ControlPicker
-    picked = []
-    picker = ControlPicker(win, "Button", "")
-    picker.chosen.connect(picked.append)
-    picker.listen.setChecked(True)
-    QTest.keyClick(picker, Qt.Key.Key_Escape)
-    assert picked == [] and not picker.listen.isChecked()
-    found = picker.tree.findItems("Key/Escape", Qt.MatchFlag.MatchRecursive, 1)
-    picker.tree.itemActivated.emit(found[0], 0)
-    assert picked == ["Key/Escape"]
+    win = project
+    link = choose(win, "Jump", 0)
+    run(win, "input_listen", on=True)
+    assert link.listener.pressed(pressed(Qt.Key.Key_Escape, 9))
+    assert current(win)["bindings"][0]["path"] == "Key/Space" and not link.listening
+    run(win, "input_path", path="Key/Escape")
+    assert current(win)["bindings"][0]["path"] == "Key/Escape"
+    choose(win, "Jump")                                          # выбрано действие, а не назначение: слушать нечему
+    run(win, "input_listen", on=True)
+    assert not link.listening

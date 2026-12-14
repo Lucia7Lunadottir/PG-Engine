@@ -111,6 +111,9 @@ class ExtensionView(QWidget):
             self.ticks.start()
 
     always = False                  # окно просит такты без остановки (animate): оно что-то играет
+    # «Слушать» в окне «Управление»: следующую клавишу или кнопку мыши забирает редактор. capture(событие) -> True — взял.
+    # Клавишу надо узнать по её месту на клавиатуре (widgets/keys.py), а окно на C# получает только букву.
+    capture = None
 
     def carry_entities(self, ids):
         """Окно на C# («Иерархия») просит унести объекты в другое окно редактора: обычное перетаскивание Qt с их id.
@@ -145,6 +148,8 @@ class ExtensionView(QWidget):
     def mousePressEvent(self, event):
         """Нажали — фокус сюда (клавиши тоже ему), левая кнопка — расширению."""
         self.setFocus()
+        if self.capture is not None and self.capture(event):
+            return
         if event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton):
             self._mouse(event, True, event.button() == Qt.MouseButton.MiddleButton)
         elif event.button() == Qt.MouseButton.RightButton:      # правая кнопка — элементу под мышью (ContextClickEvent): его меню
@@ -187,13 +192,15 @@ class ExtensionView(QWidget):
 
     def event(self, event):
         """Окно со своей отменой (Timeline): Ctrl+Z, Ctrl+Shift+Z, Ctrl+D и пробел — ему, а не меню редактора."""
-        if event.type() == event.Type.ShortcutOverride and self.keys.takes(event):
+        if event.type() == event.Type.ShortcutOverride and (self.capture is not None or self.keys.takes(event)):
             event.accept()
             return True
         return super().event(event)
 
     def keyPressEvent(self, event):
         """Клавиши — окну: что именно сказать, решает WindowKeys."""
+        if self.capture is not None and self.capture(event):
+            return
         if (message := self.keys.message(event)) is not None:
             self.said.emit(message)
         else:

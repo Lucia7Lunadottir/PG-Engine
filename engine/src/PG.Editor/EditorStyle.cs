@@ -142,6 +142,54 @@ public static class EditorStyle
         .tx-side-name { margin: 8px 0 0 0; color: var(--dim) }
         .tx-words input { white-space: normal }
         .tx-status { position: absolute; left: 20px; bottom: 8px; margin: 0; color: var(--dim) }
+        .in-window { height: 100%; position: relative }
+        .in-column { position: absolute; top: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 8px }      /* точные края: колонки прокручиваются сами, а не растягивают окно */
+        .in-maps { left: 14px; width: 20% }
+        .in-actions { left: 23%; width: 37% }
+        .in-props { left: 62%; right: 14px }
+        .in-title { flex-grow: 1; margin: 0; font-weight: bold; font-size: 15px }
+        .in-small { background: transparent; padding: 2px 8px; flex-grow: 0; flex-shrink: 0 }
+        .in-small:hover { background: var(--line) }
+        .in-map-list { display: flex; flex-direction: column; gap: 2px; flex-grow: 1; background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 4px }
+        .in-map { background: transparent; justify-content: flex-start; text-align: left; padding: 5px 8px }
+        .in-map:hover { background: var(--line) }
+        .in-on, .in-on:hover { background: var(--accent) }
+        .in-on, .in-on p { color: var(--field) }
+        .in-form-title { margin: 0; font-weight: bold }
+        .in-hint { margin: 0; color: var(--dim); white-space: normal }
+        .in-bad { margin: 0; color: #f0a050; white-space: normal }
+        .in-tree { flex-grow: 1; min-height: 0; position: relative; background: var(--field); border: 1px solid var(--line); border-radius: 4px }
+        .in-tree-scroll { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; flex-direction: column; padding: 4px 0 }
+        .in-tree-row { height: 28px; flex-shrink: 0; padding-right: 6px }
+        .in-tree-row:hover { background: var(--line) }
+        .in-tree-text { flex-grow: 1; margin: 0; white-space: nowrap; overflow: hidden }
+        .in-action .in-tree-text { font-weight: bold }
+        .in-props-scroll { flex-grow: 1; min-height: 0; display: flex; flex-direction: column }
+        .in-form { display: flex; flex-direction: column; gap: 8px; padding-right: 8px }
+        .in-section { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 6px }
+        .in-section-title { flex-grow: 1; margin: 0; font-weight: bold }
+        .in-row { gap: 12px; min-height: 30px }
+        .in-caption { width: 135px; flex-shrink: 0; margin: 0; white-space: normal }
+        .in-row .unity-dropdown-field, .in-row .unity-float-field, .in-row .unity-integer-field, .in-row .unity-text-field { flex-grow: 1; min-width: 60px }
+        .in-stack { display: flex; flex-direction: column; gap: 6px }
+        .in-params { display: flex; flex-direction: column; gap: 8px }
+        .in-card { display: flex; flex-direction: column; gap: 6px; background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px }
+        .in-card-title { flex-grow: 1; margin: 0 }
+        .in-path { flex-grow: 1; min-width: 60px; gap: 6px; align-items: center }
+        .in-path-button { flex-grow: 1; min-width: 60px; justify-content: flex-start; text-align: left; white-space: nowrap; overflow: hidden }
+        .in-path-text { flex-grow: 1; min-width: 60px }
+        .in-picker-back { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: #00000070; pointer-events: auto; overflow: hidden }
+        .in-picker { position: absolute; left: 20%; right: 20%; top: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--back); border: 1px solid var(--line); border-radius: 8px; pointer-events: auto; overflow: hidden }
+        .in-listen { justify-content: center }
+        .in-listening, .in-listening:hover { background: var(--accent) }
+        .in-picker-list { flex-grow: 1; min-height: 0; display: flex; flex-direction: column; background: var(--field); border: 1px solid var(--line); border-radius: 4px }
+        .in-pick-row { height: 26px; flex-shrink: 0; padding-right: 10px; gap: 12px }
+        .in-pick-row:hover { background: var(--line) }
+        .in-pick-row p { margin: 0 }
+        .in-pick-fold p { font-weight: bold }
+        .in-pick-off { opacity: .4 }
+        .in-pick-name { white-space: nowrap }
+        .in-pick-path { flex-grow: 1; text-align: right; color: var(--dim); white-space: nowrap }
 
         /* окно «Микшер» (PG.Editor/Mixer) */
         .mx-window { display: flex; flex-direction: column; height: 100%; position: relative }

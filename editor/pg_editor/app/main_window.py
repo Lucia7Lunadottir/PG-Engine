@@ -83,7 +83,7 @@ class MainWindow(QMainWindow):
         self.pages = PageActions(self.doc, self.workspace, self.ui_page, lambda: self.tabs.setCurrentWidget(self.ui_page))
         self.baking = BakeActions(self.doc, self.workspace, self.engine, self.statusBar().showMessage)
         self.nav_baking = NavBakeActions(self.doc, self.workspace, self.engine, self.statusBar().showMessage)
-        self.controls = ControlsActions(self.doc, self.workspace, self.input_editor)
+        self.controls = ControlsActions(self.doc, self.workspace, self.input)
         self.panels = MyPanels(self)
         self.renames = Renames(self.doc, self.workspace, self.files)
         self.script_watch = ScriptWatch(self)

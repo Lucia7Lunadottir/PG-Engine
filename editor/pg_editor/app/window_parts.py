@@ -16,7 +16,7 @@ from ..panels.animator.panel import AnimatorPanel
 from .console import ConsoleLink
 from ..panels.graph.panel import GraphEditor
 from .hierarchy import HierarchyLink
-from ..panels.input.panel import InputEditor
+from .input_link import InputLink
 from ..panels.inspector.panel import InspectorPanel
 from ..panels.interface.panel import InterfacePage
 from .mixer_link import MixerLink
@@ -53,7 +53,7 @@ def build_tabs(window):
     window.scene_page = ScenePage(window.doc, window.engine)
     window.viewport = window.scene_page.viewport
     window.game_view = GameView()
-    window.input_editor = InputEditor(window.doc)
+    window.input = InputLink(window.doc)             # само окно «Управление» — на C#; здесь выбранное, правки и место во вкладке
     window.animator = AnimatorPanel(window.doc)
     window.ui_page = InterfacePage(window.doc)
     window.shader_page = GraphEditor(window.doc, "shader")
@@ -62,7 +62,7 @@ def build_tabs(window):
         (window.scene_page, "tab.scene"),
         (window.game_view, "tab.game"),
         (window.ui_page, "tab.ui"),
-        (window.input_editor, "tab.input"),
+        (window.input.host, "tab.input"),
         (window.shader_page, "tab.shader"),
         (window.vfx_page, "tab.vfx"),
         (window.animator, "tab.animator"),

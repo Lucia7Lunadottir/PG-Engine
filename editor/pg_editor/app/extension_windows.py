@@ -4,6 +4,7 @@ from PyQt6.QtGui import QAction, QKeySequence
 from PyQt6.QtWidgets import QDialog, QDockWidget, QMenu, QVBoxLayout
 
 from ..kit import tr
+from .embedded_views import EmbeddedViews
 from ..panels.extensions.view import ExtensionView
 from ..panels.extensions.widget_view import WidgetView
 
@@ -11,7 +12,7 @@ from ..panels.extensions.widget_view import WidgetView
 BUILTIN = "builtin:"
 # встроенное окно на C# -> (название, рядом с какой панелью встать, показывать виджетами Qt или картинкой, которую разложил PG UI)
 BUILTINS = {"inspector": ("inspector.new", "inspector", True), "timeline": ("panel.timeline", "animation", False)}
-INSIDE = {"hierarchy": "hierarchy", "console": "console", "animation": "animation", "profiler": "profiler", "mixer": "mixer", "texts": "texts"}
+INSIDE = {"hierarchy": "hierarchy", "console": "console", "animation": "animation", "profiler": "profiler", "mixer": "mixer", "texts": "texts", "input": "input"}
 # встроенное окно на C#, которое открывается отдельным окном по просьбе (меню «Сборка»): имя -> (название, ширина, высота)
 DIALOGS = {"build": ("build.title", 900, 720)}
 # клавиши, которые в окне значат своё и редактору не идут: иначе Delete на ключе удалял бы объект сцены (буквы — и в русской раскладке)
@@ -30,6 +31,7 @@ class ExtensionWindows(QObject):
         self.menus = []
         self.docks = {}
         self.dialogs = {}                   # отдельные окна на C#: имя -> QDialog
+        self.embedded = EmbeddedViews(self)  # ещё один вид встроенного окна на чужой странице: «Управление» в «Настройках»
         self.views = {}
         self.number = 0
         self.pins = {}                      # «Ещё одни „Свойства“»: вид -> (раздел, id записей), на чём закреплено; None — идёт за выделением
@@ -109,16 +111,18 @@ class ExtensionWindows(QObject):
         for name, panel in INSIDE.items():
             view = f"{BUILTIN}{name}"
             if view not in self.views:
-                getattr(self.window, panel).host.take(self._new_view(view))
-                if name in WANTED:
-                    self.views[view].keys.wanted = frozenset(WANTED[name])
+                getattr(self.window, panel).host.take(self.new_view(view, name))
             self.said.emit({"type": "open", "name": name, "view": view})
             self.views[view].start()
-        for name in self.dialogs:           # и отдельные окна, которые уже открывали
-            self.said.emit({"type": "open", "name": name, "view": f"{BUILTIN}{name}"})
-            self.views[f"{BUILTIN}{name}"].start()
-        for view in self.pins:              # процесс окон перезапустился: «Ещё одни „Свойства“» открыть заново, замок тот же
-            self.said.emit({"type": "open", "name": "inspector", "view": view})
+        self._reopen_extra()
+
+    def _reopen_extra(self):
+        """Процесс окон перезапустился: открыть заново и то, что открывали по просьбе."""
+        extra = {f"{BUILTIN}{name}": name for name in self.dialogs}         # отдельные окна («Сборка игры»)
+        extra |= self.embedded.names                                        # виды на чужих страницах («Управление» в «Настройках»)
+        extra |= {view: "inspector" for view in self.pins}                  # «Ещё одни „Свойства“»: замок тот же
+        for view, name in extra.items():
+            self.said.emit({"type": "open", "name": name, "view": view})
             self.views[view].start()
 
     def open_dialog(self, name):
@@ -138,6 +142,13 @@ class ExtensionWindows(QObject):
         self.dialogs[name].show()
         self.dialogs[name].raise_()
         return self.views[view]
+
+    def new_view(self, view, name):
+        """Вид картинкой для встроенного окна name — со своими клавишами, если они у окна есть (WANTED)."""
+        made = self._new_view(view)
+        if name in WANTED:
+            made.keys.wanted = frozenset(WANTED[name])
+        return made
 
     def another_inspector(self):
         """«Ещё одни „Свойства“» на новом интерфейсе: сразу закреплены на выделенном — удобно перетаскивать объекты в ссылки.

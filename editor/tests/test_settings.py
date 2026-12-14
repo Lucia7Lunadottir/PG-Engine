@@ -74,16 +74,18 @@ def test_input_and_layers_are_shown_on_their_pages(opened):
     """Её 10.12: страницы в «Настройках» не должны прятать окно за кнопкой «Открыть»."""
     from PyQt6.QtWidgets import QPushButton
     from pg_editor.app.layers_window import LayersWindow
-    from pg_editor.panels.input.panel import InputEditor
+    from pg_editor.app.input_link import InputPlace
     win, window = opened
-    for name, kind in (("input", InputEditor), ("layers", LayersWindow)):
+    for name, kind in (("input", InputPlace), ("layers", LayersWindow)):
         window.choose(name)
         inside = window.body.widget()
         assert inside.findChildren(kind) and not [b for b in inside.findChildren(QPushButton) if b.text() == "Открыть"]
     window.choose("input")
-    editor = window.body.widget().findChildren(InputEditor)[0]
-    editor.add()                                                 # правка на странице — та же, что во вкладке
-    assert editor.current in win.doc.data["input"] and win.input_editor.tree.topLevelItemCount() == editor.tree.topLevelItemCount()
+    place = window.body.widget().findChildren(InputPlace)[0]
+    assert place in win.input.places and place is not win.input.host      # страница — ещё одно место того же окна «Управление»
+    assert win.extensions.windows.embedded.names                       # и ещё один его вид на C#
+    win.input.add()                                              # правка — та же, что во вкладке: документ один
+    assert win.input.current in win.doc.data["input"]
     window.choose("Input")
     window.editors["PressPoint"].edited.emit(.7)
     assert project_settings.load(win.workspace.project)["Input"]["PressPoint"] == .7

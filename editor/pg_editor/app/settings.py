@@ -2,7 +2,6 @@
 from PyQt6.QtCore import QObject, Qt
 
 from ..core import project_settings
-from ..panels.input.panel import InputEditor
 from ..panels.settings import SettingsWindow
 from ..scene.game_keys import GameKeys
 from .layers_window import LayersWindow
@@ -41,12 +40,11 @@ class SettingsActions(QObject):
 
     # --- окна прямо на страницах «Настроек» (её просьба 10.12: показывать, а не кнопку «Открыть») ---------------
     def _input(self):
-        """Та же «Управление», что во вкладке: обе правят один документ. Геймпад слышен и здесь — для «Слушать»."""
-        editor = InputEditor(self.window.doc)
-        watch = self.window.controls.watch
-        watch.changed.connect(editor.show_gamepads)
-        editor.shown.connect(lambda on: watch.start() if on else watch.stop())
-        return editor
+        """Та же «Управление», что во вкладке (окно на C#, ещё один его вид): оба показывают одно и правят один документ.
+        Геймпад слышен и здесь — для «Слушать»: место говорит связке, что его открыли."""
+        place = self.window.input.place()
+        self.window.extensions.windows.embedded.add("input", place)
+        return place
 
     def _layers(self):
         layers = LayersWindow(self.window.workspace.project)
@@ -68,7 +66,7 @@ class SettingsActions(QObject):
 
     def _go(self, name):
         window = self.window
-        pages = {"ui": window.ui_page, "input": window.input_editor, "shader": window.shader_page, "animator": window.animator}
+        pages = {"ui": window.ui_page, "input": window.input.host, "shader": window.shader_page, "animator": window.animator}
         if name in pages:
             window.tabs.setCurrentWidget(pages[name])
         elif name == "build":

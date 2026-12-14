@@ -59,6 +59,7 @@ public sealed class ExtensionHost
         ["profiler"] = typeof(Profiling.ProfilerWindow),
         ["mixer"] = typeof(Mixer.MixerWindow),
         ["texts"] = typeof(Texts.TextsWindow),
+        ["input"] = typeof(InputActions.InputWindow),
         ["build"] = typeof(Building.BuildWindow),
     };
 
