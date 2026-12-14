@@ -157,8 +157,10 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
                 finished.Enqueue(() =>
                 {
                     if (baked.Realtime is null) return;
+                    var old = cells;
                     (cubes, cells) = (plan, made);
                     live.Show(made, boxes, rays, each, lag);
+                    foreach (var replaced in old) replaced.Release();       // прежние кубики никто больше не читает: массивы — следующей раскладке
                 });
             }
             finally

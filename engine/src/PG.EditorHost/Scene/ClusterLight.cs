@@ -127,7 +127,7 @@ public sealed class ClusterLight(ProbeLight probes)
             {
                 if (whole)
                 {
-                    Remake(from, plan, eye, token);
+                    Remake(from, plan, eye, hurry: changed, token);
                     return;
                 }
                 shown = plan;
@@ -148,17 +148,22 @@ public sealed class ClusterLight(ProbeLight probes)
     /// <summary>
     /// Кластеры заново. Прежнего света нет (первый раз) — показываем сразу, порциями от камеры; есть — новое заменит его целиком,
     /// только когда готово: до тех пор горит прежний свет, без вспышки пустых точек.
+    /// hurry — сцену поправили или света ещё нет: считаем на всех ядрах. Иначе камера просто улетела далеко, прежний свет
+    /// ещё годится: занимаем четверть ядер, как для точек, — кадр важнее (её профайлер 16.12: «трава и Terrain лагают»).
     /// </summary>
-    private void Remake(BakeScene from, Cascade[] plan, Vector3 eye, CancellationToken token)
+    private void Remake(BakeScene from, Cascade[] plan, Vector3 eye, bool hurry, CancellationToken token)
     {
+        int threads = hurry ? -1 : ProbeRows.Threads.MaxDegreeOfParallelism;
         var far = plan[^1];
         var spare = far.Size * Room + new Vector3(far.Step * 2);
         var low = plan.Select(c => c.Start).Aggregate(Vector3.Min) - spare;
         var high = plan.Select(c => c.Start + c.Size).Aggregate(Vector3.Max) + spare;
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        var made = ClusterScene.Make(from, low, high, Math.Max(Smallest, plan[0].Step * PerStep));
+        float size = Math.Max(Smallest, plan[0].Step * PerStep);
+        var made = ClusterScene.Make(from, low, high, size, threads);
         var makeTime = clock.Elapsed.TotalMilliseconds;
-        var next = new ClusterSolver(made, ClusterLinks.Between(made, LinkRays, token));
+        var links = ClusterLinks.Between(made, LinkRays, token, threads);
+        var next = new ClusterSolver(made, links);
         var linkTime = clock.Elapsed.TotalMilliseconds - makeTime;
         var ready = new ProbeRows();
         bool first = solver is null;

@@ -50,7 +50,7 @@ public sealed record ColorCells(Vector3 Start, int X, int Y, int Z, float Size, 
                     counts[cellAt]++;
                 }
         }
-        var (cells, glows) = (new uint[total], new uint[total]);
+        var (cells, glows) = (CellArrays.Take(total), CellArrays.Take(total));
         for (int i = 0; i < total; i++)
         {
             if (counts[i] == 0) continue;
@@ -59,6 +59,16 @@ public sealed record ColorCells(Vector3 Start, int X, int Y, int Z, float Size, 
             glows[i] = Pack(shines[i] / counts[i]);
         }
         return new ColorCells(low, x, y, z, cell, cells, glows);
+    }
+
+    /// <summary>
+    /// Кубики больше не нужны (их заменили новые): массивы вернутся в запас и достанутся следующей раскладке.
+    /// После этого читать Cells и Glows нельзя.
+    /// </summary>
+    public void Release()
+    {
+        CellArrays.Give(Cells);
+        CellArrays.Give(Glows);
     }
 
     private const int Middle = 128;

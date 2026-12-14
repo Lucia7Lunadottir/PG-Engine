@@ -6,7 +6,35 @@ namespace PG.Core.Baking;
 public readonly record struct BakeLamp(Vector3 Place, Vector3 Way, Vector3 Color, float Range, float CosOuter, float CosInner);
 
 /// <summary>Сцена для запекания: по три точки, одному цвету и одному свечению на треугольник. Glows пусто — ничего не светится.</summary>
-public sealed record BakeScene(Vector3[] Points, Vector3[] Colors, IReadOnlyList<BakeLamp> Lamps, Func<Vector3, Vector3> Sky, Vector3[]? Glows = null);
+public sealed record BakeScene(Vector3[] Points, Vector3[] Colors, IReadOnlyList<BakeLamp> Lamps, Func<Vector3, Vector3> Sky, Vector3[]? Glows = null)
+{
+    /// <summary>
+    /// Дерево лучей по треугольникам сцены. Строится один раз, при первом обращении: камера едет, таблица кластеров живого света
+    /// строится заново, а геометрия та же (её профайлер 16.12: дерево на 526 тысяч треугольников строилось при каждой
+    /// пересборке — почти секунда на всех ядрах). Из любого потока.
+    /// </summary>
+    public RayTree Tree => SceneTrees.Of(Points);
+}
+
+/// <summary>
+/// Деревья лучей по наборам точек. Дерево живёт, пока жив массив точек: копия сцены с теми же точками (`with { Lamps = … }`)
+/// получает то же дерево, с другими — своё. Сцену забыли — сборщик мусора уберёт и дерево.
+/// </summary>
+internal static class SceneTrees
+{
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Vector3[], RayTree> Known = [];
+
+    public static RayTree Of(Vector3[] points)
+    {
+        lock (Known)                    // двое спросили разом — строит один, второй ждёт готовое
+        {
+            if (Known.TryGetValue(points, out var tree)) return tree;
+            tree = new RayTree(points);
+            Known.Add(points, tree);
+            return tree;
+        }
+    }
+}
 
 /// <summary>Сетка световых точек: первая, сколько по осям, шаг в метрах.</summary>
 public readonly record struct ProbeGrid(Vector3 Start, int X, int Y, int Z, float Step)
@@ -36,7 +64,7 @@ public sealed class LightBaker(BakeScene scene)
     /// <summary>Шумоподавитель: сколько проходов (0 — выключен) и вес самой точки (<see cref="ProbeDenoise.SelfWeight"/>).</summary>
     public (int Passes, float Self) Denoise { get; init; } = (2, 2);
 
-    private readonly RayTree tree = new(scene.Points);
+    private readonly RayTree tree = scene.Tree;
 
     /// <summary>rays — лучей из точки, bounces — сколько раз свет отскакивает. progress — готовая доля; из любого потока.</summary>
     public Probe[] Bake(ProbeGrid grid, int rays, int bounces, Action<float>? progress = null, CancellationToken stop = default)

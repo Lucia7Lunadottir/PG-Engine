@@ -24,6 +24,10 @@ public sealed class ClusterSolver(ClusterScene scene, ClusterLinks links)
     /// <summary>Пересчитать: лампы и три цвета неба (верх, горизонт, низ — как ProbeLight.Sky).</summary>
     public void Solve(IReadOnlyList<BakeLamp> lamps, Vector3 top, Vector3 horizon, Vector3 ground, CancellationToken stop = default)
     {
+        // те же лампы, то же небо — свет кластеров тот же. Камера летит, и пересчёт зовут на каждую порцию новых точек сетки:
+        // им нужен готовый свет кластеров, а не лучи теней из каждого кластера заново, на всех ядрах (её профайлер 16.12)
+        var asked = (top, horizon, ground, Denoise);
+        if (solved == asked && lamps.SequenceEqual(solvedLamps)) return;
         Parallel.For(0, scene.Fine, new ParallelOptions { CancellationToken = stop }, c =>
         {
             var sum = Vector3.Zero;
@@ -40,7 +44,11 @@ public sealed class ClusterSolver(ClusterScene scene, ClusterLinks links)
             Parents();
         }
         Smooth(next);
+        (solved, solvedLamps) = (asked, [.. lamps]);
     }
+
+    private (Vector3 Top, Vector3 Horizon, Vector3 Ground, float Denoise)? solved;      // для чего свет уже посчитан
+    private BakeLamp[] solvedLamps = [];
 
     /// <summary>
     /// Шумоподавитель кластеров (её 10.12: пятна у прожектора): свет кластера — вместе с соседями на той же поверхности, которых

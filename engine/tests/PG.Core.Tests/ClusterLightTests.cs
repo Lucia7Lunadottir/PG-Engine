@@ -121,4 +121,60 @@ public sealed class ClusterLightTests(ITestOutputHelper output)
         if (roofed) Assert.True(light < .01f, $"в закрытую комнату протекает {light}");
         else Assert.True(light > .3f, $"без потолка внутри темно: {light}");
     }
+
+    /// <summary>
+    /// Её профайлер 16.12 («трава и Terrain лагают»): камера едет, таблица кластеров строится заново, и каждый раз заново
+    /// строилось дерево лучей по всем треугольникам сцены. Геометрия та же — дерево одно.
+    /// </summary>
+    [Fact]
+    public void The_ray_tree_is_built_once_for_a_scene()
+    {
+        var scene = Spot(1);
+        var first = ClusterScene.Make(scene, new Vector3(-6), new Vector3(6), .75f);
+        var second = ClusterScene.Make(scene, new Vector3(-3), new Vector3(6), .75f, threads: 2);
+        Assert.Same(first.Tree, second.Tree);
+        Assert.Same(first.Tree, (scene with { Lamps = [] }).Tree);              // лампы дереву безразличны
+        var moved = scene with { Points = [.. scene.Points.Select(p => p + Vector3.UnitX)] };
+        Assert.NotSame(first.Tree, moved.Tree);                                  // другие точки — другое дерево
+        Assert.Same(first.Tree, scene.Tree);                                     // и прежняя сцена своё не потеряла
+    }
+
+    /// <summary>Пересборка на части ядер (камера улетела, кадр важнее) даёт ту же таблицу, что на всех.</summary>
+    [Fact]
+    public void Fewer_threads_give_the_same_table()
+    {
+        var scene = Spot(1);
+        var all = ClusterScene.Make(scene, new Vector3(-6), new Vector3(6), .75f);
+        var few = ClusterScene.Make(scene, new Vector3(-6), new Vector3(6), .75f, threads: 2);
+        Assert.Equal(all.Points, few.Points);
+        Assert.Equal(all.Parent, few.Parent);
+        var (wide, narrow) = (ClusterLinks.Between(all, 128), ClusterLinks.Between(few, 128, threads: 2));
+        Assert.Equal(wide.Target, narrow.Target);
+        Assert.Equal(wide.Weight, narrow.Weight);
+    }
+
+    /// <summary>
+    /// Те же лампы и небо — свет не считается заново (в полёте пересчёт зовут на каждую порцию новых точек), но перемену
+    /// ламп, неба или шумоподавителя он не пропускает.
+    /// </summary>
+    [Fact]
+    public void Solving_again_follows_every_change()
+    {
+        var scene = Spot(1);
+        var (solver, _) = Clusters(scene);
+        solver.Solve(scene.Lamps, Vector3.Zero, Vector3.Zero, Vector3.Zero);
+        Vector3[] first = [.. solver.Light];
+        solver.Solve(scene.Lamps, Vector3.Zero, Vector3.Zero, Vector3.Zero);
+        Assert.Equal(first, solver.Light);
+        solver.Solve(scene.Lamps, Vector3.One, Vector3.Zero, Vector3.Zero);
+        Assert.NotEqual(first, solver.Light);                                    // небо
+        solver.Solve(scene.Lamps, Vector3.Zero, Vector3.Zero, Vector3.Zero);
+        Assert.Equal(first, solver.Light);
+        solver.Solve(Spot(10).Lamps, Vector3.Zero, Vector3.Zero, Vector3.Zero);
+        Assert.NotEqual(first, solver.Light);                                    // лампы
+        solver.Solve(scene.Lamps, Vector3.Zero, Vector3.Zero, Vector3.Zero);
+        solver.Denoise = 0;
+        solver.Solve(scene.Lamps, Vector3.Zero, Vector3.Zero, Vector3.Zero);
+        Assert.NotEqual(first, solver.Light);                                    // шумоподавитель
+    }
 }

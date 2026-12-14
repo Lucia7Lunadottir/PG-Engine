@@ -8,6 +8,12 @@ namespace PG.Core.Baking;
 /// </summary>
 internal sealed class Builder(BakeScene scene, float fine, float coarse)
 {
+    /// <summary>
+    /// Кусок поверхности в кластере: его середина, треугольник, площадь и нормаль. У крупного кластера кусок — его мелкий
+    /// кластер: Middle — первый кусок мелкого, Triangle — номер мелкого.
+    /// </summary>
+    internal readonly record struct Bit(Vector3 Middle, int Triangle, float Area, Vector3 Normal);
+
     private const int Deepest = 14;
 
     internal sealed class Part
@@ -15,8 +21,12 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
         public Vector3 Normal, Color, Glow;
         public float Area;
         public int Parent;
-        public readonly List<Vector3> Pieces = [];       // середины кусков: из них выбираются точки для ламп
-        public readonly List<(int Triangle, float Area, Vector3 Normal)> Bits = [];     // откуда кусок: его треугольник, площадь, нормаль
+        // один список на кластер, а не два (середины отдельно): таблицу строят заново, пока камера летит, и каждый список
+        // — мусор, из-за которого кадр ждёт сборщика (её профайлер 16.12)
+        public readonly List<Bit> Bits = [];
+
+        /// <summary>Первый кусок: из него проверяют, видит ли кластер другой кусок.</summary>
+        public Vector3 Seed => Bits[0].Middle;
     }
 
     private const float Lift = .05f;               // луч «вижу ли тот кусок» идёт чуть над поверхностью
@@ -56,8 +66,7 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
         if (Vector3.Clamp(middle, low, high) != middle) return;
         float area = Vector3.Cross(b - a, c - a).Length() / 2;
         var part = Fine[Find(FineKeys, Fine, Key(middle, side, fine))];
-        part.Pieces.Add(middle);
-        part.Bits.Add((t, area, normal));
+        part.Bits.Add(new Bit(middle, t, area, normal));
     }
 
     /// <summary>
@@ -87,24 +96,26 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
     /// сторона, одна высота. Делим куски клетки на группы, которые видят друг друга; стена между ними — разные кластеры, и свет
     /// улицы в комнату не попадает. Крупные «родители» делятся так же — по первым кускам своих кластеров.
     /// </summary>
-    public void Separate(RayTree tree)
+    public void Separate(RayTree tree, ParallelOptions cores)
     {
         // клетки друг от друга не зависят: каждая делится на своём ядре (её 10.12: 3,8 с из 9 пересборки на одном ядре);
         // порядок клеток тот же, что был, — номера кластеров не зависят от того, какое ядро закончило первым
         var cells = FineKeys.ToArray();
-        var split = new List<Part>[cells.Length];
-        Parallel.For(0, cells.Length, n => split[n] = Split(tree, Fine[cells[n].Value]));
+        var split = new Part[cells.Length][];
+        Parallel.For(0, cells.Length, cores, n => split[n] = Split(tree, Fine[cells[n].Value]));
         var (fineParts, groups) = (new List<Part>(), new Dictionary<(int, int, int, int), int[]>());
         for (int n = 0; n < cells.Length; n++)
         {
-            groups[cells[n].Key] = [.. Enumerable.Range(fineParts.Count, split[n].Count)];
+            var ids = new int[split[n].Length];
+            for (int k = 0; k < ids.Length; k++) ids[k] = fineParts.Count + k;
+            groups[cells[n].Key] = ids;
             fineParts.AddRange(split[n]);
         }
         Groups = groups;
         Fine.Clear();
         Fine.AddRange(fineParts);
         Coarse.Clear();
-        Parents(tree);
+        Parents(tree, cores);
     }
 
     /// <summary>
@@ -112,32 +123,59 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
     /// кусок пола у стены бывает виден из обеих групп (внутри и снаружи), и другой порядок проверки (пробовали 10.12 ради
     /// скорости) склеивал их — свет улицы протекал в её комнату.
     /// </summary>
-    private List<Part> Split(RayTree tree, Part old)
+    private Part[] Split(RayTree tree, Part old)
     {
-        var made = new List<Part>();
-        for (int i = 0; i < old.Pieces.Count; i++)
+        // обычная клетка — без стены внутри: все куски видят первый, группа одна, и это сама клетка — ничего не копируем
+        if (Whole(tree, old))
         {
-            var (t, area, normal) = old.Bits[i];
-            var home = made.Find(p => Sees(tree, p.Pieces[0], old.Pieces[i], normal));
-            if (home is null) made.Add(home = new Part());
-            home.Normal += normal * area;
-            home.Color += scene.Colors[t] * area;
-            if (scene.Glows is { } glows) home.Glow += glows[t] * area;
-            home.Area += area;
-            home.Pieces.Add(old.Pieces[i]);
-            home.Bits.Add(old.Bits[i]);
+            foreach (var bit in old.Bits) Weigh(old, bit);
+            return [old];
         }
-        return made;
+        var made = new List<Part>();
+        foreach (var bit in old.Bits)
+        {
+            var home = FirstSeeing(tree, made, bit.Middle, bit.Normal);
+            if (home is null) made.Add(home = new Part());
+            Weigh(home, bit);
+            home.Bits.Add(bit);
+        }
+        return [.. made];
+    }
+
+    /// <summary>Все куски клетки видят её первый кусок: делить нечего.</summary>
+    private static bool Whole(RayTree tree, Part part)
+    {
+        var seed = part.Seed;
+        foreach (var bit in part.Bits)
+            if (!Sees(tree, seed, bit.Middle, bit.Normal)) return false;
+        return true;
+    }
+
+    /// <summary>Первая группа, из первого куска которой видно это место; ни одной — null.</summary>
+    private static Part? FirstSeeing(RayTree tree, List<Part> groups, Vector3 place, Vector3 normal)
+    {
+        foreach (var group in groups)
+            if (Sees(tree, group.Seed, place, normal)) return group;
+        return null;
+    }
+
+    /// <summary>Кусок добавляет кластеру свою долю нормали, цвета, свечения и площади.</summary>
+    private void Weigh(Part home, Bit bit)
+    {
+        home.Normal += bit.Normal * bit.Area;
+        home.Color += scene.Colors[bit.Triangle] * bit.Area;
+        if (scene.Glows is { } glows) home.Glow += glows[bit.Triangle] * bit.Area;
+        home.Area += bit.Area;
     }
 
     /// <summary>Крупные кластеры: клетки крупнее, каждая — на своём ядре; номера — по порядку клеток, как без ядер.</summary>
-    private void Parents(RayTree tree)
+    private void Parents(RayTree tree, ParallelOptions cores)
     {
         var cells = new Dictionary<(int, int, int, int), List<int>>();
         var order = new List<List<int>>();
         for (int i = 0; i < Fine.Count; i++)
         {
-            var key = Key(Fine[i].Pieces[0], ClusterScene.Side(Fine[i].Bits[0].Normal), coarse);
+            var key = Key(Fine[i].Seed, ClusterScene.Side(Fine[i].Bits[0].Normal), coarse);
             if (!cells.TryGetValue(key, out var list))
             {
                 cells[key] = list = [];
@@ -146,12 +184,12 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
             list.Add(i);
         }
         var made = new List<Part>[order.Count];
-        Parallel.For(0, order.Count, n => made[n] = Gather(tree, order[n]));
+        Parallel.For(0, order.Count, cores, n => made[n] = Gather(tree, order[n]));
         for (int n = 0; n < order.Count; n++)
         {
-            foreach (var part in made[n])
-                foreach (int child in part.Bits.Select(b => b.Triangle))       // в Bits крупного — номера его мелких
-                    Fine[child].Parent = Coarse.Count + made[n].IndexOf(part);
+            for (int k = 0; k < made[n].Count; k++)
+                foreach (var child in made[n][k].Bits)                         // в Bits крупного — номера его мелких
+                    Fine[child.Triangle].Parent = Coarse.Count + k;
             Coarse.AddRange(made[n]);
         }
     }
@@ -162,15 +200,11 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
         var result = new List<Part>();
         foreach (int i in children)
         {
-            var (seed, normal) = (Fine[i].Pieces[0], Fine[i].Bits[0].Normal);
-            var home = result.Find(c => Sees(tree, c.Pieces[0], seed, normal));        // первый видимый, как в Split
-            if (home is null)
-            {
-                result.Add(home = new Part());
-                home.Pieces.Add(seed);
-            }
+            var (seed, normal) = (Fine[i].Seed, Fine[i].Bits[0].Normal);
+            var home = FirstSeeing(tree, result, seed, normal);                // первый видимый, как в Split
+            if (home is null) result.Add(home = new Part());
             home.Area += Fine[i].Area;
-            home.Bits.Add((i, 0, normal));
+            home.Bits.Add(new Bit(seed, i, 0, normal));
         }
         return result;
     }
@@ -201,18 +235,24 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
     public Vector3[] Spread(Vector3[] normals, float skin, int count)
     {
         var result = new Vector3[Fine.Count * count];
+        float[] near = [];                          // до ближайшей выбранной точки; один на все кластеры, а не свой у каждого
         for (int c = 0; c < Fine.Count; c++)
         {
-            var pieces = Fine[c].Pieces;
-            var near = new float[pieces.Count];
-            Array.Fill(near, float.MaxValue);
+            var pieces = Fine[c].Bits;
+            if (near.Length < pieces.Count) near = new float[pieces.Count * 2];
+            Array.Fill(near, float.MaxValue, 0, pieces.Count);
             int pick = 0;
             for (int s = 0; s < count; s++)
             {
-                result[c * count + s] = pieces[pick] + normals[c] * skin;
+                var chosen = pieces[pick].Middle;
+                result[c * count + s] = chosen + normals[c] * skin;
+                int farthest = 0;
                 for (int i = 0; i < pieces.Count; i++)
-                    near[i] = MathF.Min(near[i], Vector3.DistanceSquared(pieces[i], pieces[pick]));
-                pick = Array.IndexOf(near, near.Max());
+                {
+                    near[i] = MathF.Min(near[i], Vector3.DistanceSquared(pieces[i].Middle, chosen));
+                    if (near[i] > near[farthest]) farthest = i;         // первая из самых дальних
+                }
+                pick = farthest;
             }
         }
         return result;
@@ -224,9 +264,9 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
         var result = new Vector3[Fine.Count * ClusterScene.Samples];
         for (int c = 0; c < Fine.Count; c++)
         {
-            var pieces = Fine[c].Pieces;
+            var pieces = Fine[c].Bits;
             for (int s = 0; s < ClusterScene.Samples; s++)
-                result[c * ClusterScene.Samples + s] = pieces[s * pieces.Count / ClusterScene.Samples] + normals[c] * skin;
+                result[c * ClusterScene.Samples + s] = pieces[s * pieces.Count / ClusterScene.Samples].Middle + normals[c] * skin;
         }
         return result;
     }

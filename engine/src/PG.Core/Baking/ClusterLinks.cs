@@ -39,12 +39,12 @@ public sealed class ClusterLinks
         (Open, Inside) = (open, inside);
     }
 
-    /// <summary>Свет, приходящий на каждый мелкий кластер: лучи полусферой из его точек, вес — косинус.</summary>
-    public static ClusterLinks Between(ClusterScene s, int rays, CancellationToken stop = default)
+    /// <summary>Свет, приходящий на каждый мелкий кластер: лучи полусферой из его точек, вес — косинус. threads — сколько ядер занять; −1 — все.</summary>
+    public static ClusterLinks Between(ClusterScene s, int rays, CancellationToken stop = default, int threads = -1)
     {
         var rows = new (int, Vector4)[s.Fine][];
         var (open, inside) = (new float[s.Fine], new bool[s.Fine]);
-        Parallel.For(0, s.Fine, new ParallelOptions { CancellationToken = stop }, c =>
+        Parallel.For(0, s.Fine, new ParallelOptions { CancellationToken = stop, MaxDegreeOfParallelism = threads }, c =>
         {
             // черновик — свой у потока и один и тот же: таблицу строят заново каждый раз, когда камера уходит далеко, и словарь
             // на каждый кластер давал мегабайты мусора (её профайлер 15.12: Entry, Int32[], Dictionary)

@@ -40,15 +40,20 @@ public sealed class ClusterScene
     private readonly HashSet<long> owns;           // (кластер, треугольник): из каких треугольников сложен кластер
     private readonly float size;
 
-    private ClusterScene(BakeScene scene, RayTree tree, Builder made)
+    private ClusterScene(BakeScene scene, RayTree tree, Builder made, ParallelOptions cores)
     {
         (Scene, Tree, Fine, Coarse, keys, size) = (scene, tree, made.Fine.Count, made.Coarse.Count, made.Groups, made.Size);
-        seeds = [.. made.Fine.Select(p => p.Pieces[0])];
-        owns = [.. made.Fine.SelectMany((p, id) => p.Bits.Select(b => Own(id, b.Triangle)))];
+        seeds = new Vector3[Fine];
+        owns = new HashSet<long>(made.Fine.Sum(p => p.Bits.Count));      // сразу нужного размера: не растёт по дороге, не сорит
+        for (int id = 0; id < Fine; id++)
+        {
+            seeds[id] = made.Fine[id].Seed;
+            foreach (var bit in made.Fine[id].Bits) owns.Add(Own(id, bit.Triangle));
+        }
         Normals = made.Normals();
         (Albedo, Glow, Area, Parent, Points) = (made.Albedo(), made.Glow(), made.Areas(), made.Parents(), made.Points(Normals, Skin));
         LightPoints = made.Spread(Normals, Skin, LightSamples);
-        Neighbours = FindNeighbours(made);
+        Neighbours = FindNeighbours(cores);
     }
 
     private static long Own(int cluster, int triangle) => (long)cluster << 32 | (uint)triangle;
@@ -86,17 +91,20 @@ public sealed class ClusterScene
 
     private static readonly (int, int, int)[] Around = [.. from a in new[] { -1, 0, 1 } from b in new[] { -1, 0, 1 } from d in new[] { -1, 0, 1 } select (a, b, d)];
 
-    private int[][] FindNeighbours(Builder made)
+    [ThreadStatic] private static List<int>? nearDraft;
+
+    private int[][] FindNeighbours(ParallelOptions cores)
     {
         var where = new (int, int, int, int)[Fine];
         foreach (var (key, ids) in keys)
             foreach (int id in ids) where[id] = key;
         var result = new int[Fine][];
-        Parallel.For(0, Fine, c =>
+        Parallel.For(0, Fine, cores, c =>
         {
             var (x, y, z, side) = where[c];
             int axis = side / 2;
-            var found = new List<int>();
+            var found = nearDraft ??= [];           // черновик — свой у потока и один и тот же, а не список на кластер
+            found.Clear();
             foreach (var (a, b, d) in Around)
             {
                 var (dx, dy, dz) = axis switch { 0 => (d, a, b), 1 => (a, d, b), _ => (a, b, d) };
@@ -123,14 +131,19 @@ public sealed class ClusterScene
         return -1;
     }
 
-    /// <summary>Кластеры треугольников, лежащих в коробке low…high. size — сторона мелкого кластера.</summary>
-    public static ClusterScene Make(BakeScene scene, Vector3 low, Vector3 high, float size)
+    /// <summary>
+    /// Кластеры треугольников, лежащих в коробке low…high. size — сторона мелкого кластера.
+    /// threads — сколько ядер занять; −1 — все (сцену поправили, ждать некогда). Камера просто улетела далеко — прежний свет
+    /// ещё горит, и пересборка не должна отбирать ядра у кадра (её профайлер 16.12).
+    /// </summary>
+    public static ClusterScene Make(BakeScene scene, Vector3 low, Vector3 high, float size, int threads = -1)
     {
+        var cores = new ParallelOptions { MaxDegreeOfParallelism = threads };
         var made = new Builder(scene, size, size * Coarser);
         for (int t = 0; t < scene.Points.Length / 3; t++) made.Add(t, low, high);
-        var tree = new RayTree(scene.Points);
-        made.Separate(tree);                        // клетка шире стены: куски по разные стороны — разные кластеры
-        return new ClusterScene(scene, tree, made);
+        var tree = scene.Tree;                      // одно на сцену: при пересборке таблицы оно уже готово
+        made.Separate(tree, cores);                        // клетка шире стены: куски по разные стороны — разные кластеры
+        return new ClusterScene(scene, tree, made, cores);
     }
 
     /// <summary>Куда смотрит треугольник: одна из шести сторон. Стена и пол рядом — разные кластеры.</summary>

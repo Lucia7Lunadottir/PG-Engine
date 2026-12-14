@@ -33,4 +33,25 @@ public sealed class ClusterLinksGarbageTests
         }
         Assert.True(garbage < table * 2, $"мусора {garbage / 1024} КБ при таблице {table / 1024} КБ на {s.Fine} кластеров");
     }
+
+    /// <summary>
+    /// Кубики сцены раскладывают заново каждые полсекунды полёта. Прежние отдали (Release) — новая раскладка того же размера
+    /// берёт их массивы, а не заводит свои, и старого цвета в них нет.
+    /// </summary>
+    [Fact]
+    public void ReleasedCubesAreUsedAgainAndClean()
+    {
+        var scene = ClusterLightTests.Spot(1);
+        var first = ColorCells.Make(scene, new Vector3(-6), new Vector3(12), .5f);
+        uint[] colors = [.. first.Cells];
+        var (cells, glows) = (first.Cells, first.Glows);
+        first.Release();
+        var empty = scene with { Points = [.. scene.Points.Select(p => p + new Vector3(100))] };       // та же коробка, но сцена мимо неё
+        var second = ColorCells.Make(empty, new Vector3(-6), new Vector3(12), .5f);
+        Assert.True(ReferenceEquals(second.Cells, cells) || ReferenceEquals(second.Cells, glows), "массив взят новый, а не из запаса");
+        Assert.All(second.Cells, c => Assert.Equal(0u, c));
+        second.Release();
+        var third = ColorCells.Make(scene, new Vector3(-6), new Vector3(12), .5f);
+        Assert.Equal(colors, third.Cells);
+    }
 }
