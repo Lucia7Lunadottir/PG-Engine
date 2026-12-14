@@ -60,6 +60,7 @@ class Extensions(QObject):
         self.doc.changed.connect(lambda section, _ids: section in ("scene", "materials", window.inspector.section) and self._note("changed"))
         window.inspector.showing_changed.connect(lambda: self._note("selection"))
         window.console.changed.connect(lambda: self._note("changed"))          # новое сообщение — окну «Консоль»
+        window.animation.changed.connect(lambda: self._note("changed"))        # клип, бегунок, выбранная дорожка — окну «Анимация»
         # страница интерфейса в режиме стилей: выделили другой элемент или поправили HTML
         window.ui_page.pages.model.picked.connect(lambda: getattr(window, "page_styles", False) and self._note("selection"))
         self.doc.changed.connect(lambda section, _ids: section == "pages" and getattr(window, "page_styles", False) and self._note("changed"))

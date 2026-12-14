@@ -1,4 +1,5 @@
 """Иконки в цветах темы: widgets/icons/*.svg рисуются линией, цвет подставляется здесь."""
+from pathlib import Path
 import weakref
 
 from PyQt6 import sip
@@ -36,6 +37,19 @@ def icon(name, role="text"):
 def picture(name, role="text"):
     """Значок, который выглядит одинаково всегда: и в раскрытой строке дерева, и в выделенной."""
     return QIcon(_pixmap(name, role if role.startswith("#") else qt.theme_color(role).name()))
+
+
+FILES = Path.home() / ".cache/pg-engine/icons"
+
+
+def file(name, role="text"):
+    """Значок файлом-картинкой в цвете темы — окнам на C# (они показывают картинки по пути). Рисуется один раз на цвет."""
+    color = role if role.startswith("#") else qt.theme_color(role).name()
+    path = FILES / f"{name}-{color.lstrip('#')}.png"
+    if not path.exists():
+        FILES.mkdir(parents=True, exist_ok=True)
+        _pixmap(name, color).save(str(path))
+    return str(path)
 
 
 def on_theme(widget, act):

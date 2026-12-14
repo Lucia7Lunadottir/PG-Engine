@@ -15,11 +15,19 @@ def held_keys(event):
 
 class WindowKeys:
     """own — окно само слушает Ctrl+Z, Ctrl+D и пробел (у Timeline своя отмена); typing — в окне сейчас печатают
-    в поле ввода (поиск, переименование): об этом говорит само окно с каждой картинкой."""
+    в поле ввода (поиск, переименование): об этом говорит само окно с каждой картинкой; wanted — клавиши, которые
+    в этом окне значат своё («Delete» — удалить ключ, а не объект сцены; «f» — показать кривую целиком)."""
 
     def __init__(self):
         self.own = False
         self.typing = False
+        self.wanted = frozenset()
+
+    def wants(self, event):
+        """Клавиша из wanted, без Ctrl и Alt: окно берёт её себе вместо клавиши редактора."""
+        held = event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier)
+        name = KEYS.get(event.key()) or event.text().lower()
+        return not held and name in self.wanted
 
     @staticmethod
     def own_key(event):
@@ -37,7 +45,7 @@ class WindowKeys:
 
     def takes(self, event):
         """Забрать ли клавишу у меню редактора (ShortcutOverride)."""
-        return (self.own and self.own_key(event) is not None) or self.typed_here(event)
+        return (self.own and self.own_key(event) is not None) or self.typed_here(event) or self.wants(event)
 
     def message(self, event):
         """Что сказать окну о нажатой клавише: особые (стрелки, Enter…) — по имени, буквы — текстом; None — клавиша не для окна."""

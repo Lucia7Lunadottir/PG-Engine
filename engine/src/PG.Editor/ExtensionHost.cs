@@ -55,6 +55,7 @@ public sealed class ExtensionHost
         ["timeline"] = typeof(Timeline.TimelineWindow),
         ["hierarchy"] = typeof(Hierarchy.HierarchyWindow),
         ["console"] = typeof(ConsolePanel.ConsoleWindow),
+        ["animation"] = typeof(Animation.AnimationWindow),
     };
 
     /// <summary>extensions — сборка расширений проекта; null — их нет, работают только встроенные окна.</summary>
@@ -198,7 +199,7 @@ public sealed class ExtensionHost
         float Number(string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : 0;
         var at = new Vector2(Number("x"), Number("y"));
         bool Held(string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
-        view.Document.Modifiers(Held("ctrl"), Held("shift"), Held("alt"));
+        view.Document.Modifiers(Held("ctrl"), Held("shift"), Held("alt"), Held("middle"));
         switch (m.GetProperty("type").GetString())
         {
             case "context":                             // правая кнопка: элементу под мышью — ContextClickEvent

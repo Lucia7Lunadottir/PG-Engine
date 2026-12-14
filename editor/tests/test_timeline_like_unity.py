@@ -64,7 +64,7 @@ def test_timeline_window_edits_the_open_file(game, tmp_path):     # noqa: F811
     view.said.emit({"type": "mouse", "x": NAMES + 200, "y": y, "held": False})
     view.said.emit({"type": "key", "key": "z", "ctrl": True})
     wait(lambda: len(clips()) == 1, 20000)
-    assert view.keys.own
+    assert view.keys.own and "Delete" in view.keys.wanted          # Delete — удалить клип, а не объект сцены
     # щелчок по клипу Run (дорожка «Тело») — справа его «Свойства»; правка поля пишется в файл
     run_at = (NAMES + 4.2 * 80, bar - 2 + RULER + ROW / 2)
     view.said.emit({"type": "mouse", "x": run_at[0], "y": run_at[1], "held": True})

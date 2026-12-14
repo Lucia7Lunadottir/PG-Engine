@@ -1,12 +1,11 @@
-"""Окно «Анимация»."""
+"""Окно «Анимация»: клип, его ключи и кривые через документ редактора. Само окно — на C# (engine/src/PG.Editor/Animation):
+его мышь и рисование проверяют тесты на C# (CurveViewTests, AnimationPartsTests), окно в редакторе — test_animation_window.py."""
 import json
 
 import pytest
-from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QVector3D
-from PyQt6.QtTest import QTest
 
-from helpers import drag
+from helpers import run
 from pg_editor.core.anim import anim_clip as ac
 from test_animation import blender, pole, red_width              # noqa: F401
 from test_assets import real, shoot                              # noqa: F401
@@ -64,10 +63,10 @@ def test_keys_edit_undo_and_save(door, tmp_path):
     panel = door.animation
     panel.add_key()
     panel.seek(1.0)
-    panel._pick(("Position", ""))
-    panel.targets.vector.edited.emit([4.0, .5, 0.0])
+    panel.pick(("Position", ""))
+    run(door, "anim_set", value=[4.0, .5, 0.0])                   # число в поле значения под деревом
     assert [k[0] for k in ac.find(panel.own, "Position", "")["keys"]] == [0, 1]
-    assert panel.lane.rows[0] == ("Position", [0, 1])
+    assert panel.state()["rows"][0] == {"title": "Position", "keys": [0, 1]}
     door.workspace.save_to(str(tmp_path / "Scenes/Main.pgscene"))
     assert ac.load(tmp_path / panel.clip) == panel.own
     door.doc.undo.undo()
@@ -77,10 +76,9 @@ def test_keys_edit_undo_and_save(door, tmp_path):
 def keyed(panel, values=((0, 0.0), (.5, 4.0), (1.0, 0.0))):
     for time, x in values:
         panel.edit.set_value(("Position", ""), time, [x, .5, 0.0])
-    panel._pick(("Position", ""))
+    panel.pick(("Position", ""))
     panel.refresh()
-    panel.curves.resize(700, 260)
-    return panel.curves
+    return panel
 
 
 @pytest.mark.parametrize("mode,quarter", [("", 2.0), ("linear", 2.0), ("step", 0.0), ({"in": [0, 0, 0], "out": [16, 0, 0]}, 3.0)])
@@ -101,38 +99,35 @@ def test_auto_curve_does_not_overshoot(door):
     assert max(values) < 5.6 and values == sorted(values)
 
 
-def test_curve_key_and_arm_are_dragged(door, tmp_path):
-    panel = door.animation
-    curves = keyed(panel)
-    panel.curvy.setChecked(True)
-    start, count = curves.point(1, 0), door.doc.undo.count()
-    drag(curves, start, start + QPointF(60, -30))
+def test_curve_keys_are_dragged_and_arms_turned_by_commands(door, tmp_path):
+    """То, о чём просит поле кривых окна: перенос ключа — одна отмена на всё движение, свои наклоны, удалить, новый ключ."""
+    panel = keyed(door.animation)
+    count = door.doc.undo.count()
+    run(door, "anim_curve_drag", moves=[[.5, .52, [4.1, .5, 0.0]]], merge="g1")
+    run(door, "anim_curve_drag", moves=[[.52, .55, [4.3, .5, 0.0]]], merge="g1")       # то же движение мыши
     key = ac.find(panel.own, "Position", "")["keys"][1]
-    assert key[0] > .52 and key[1][0] > 4.2 and key[1][1] == .5 and door.doc.undo.count() == count + 1
-    curves.set_mode("free")
-    curves.view_fixed = True
-    arm = curves.arm(1, 0, 1)
-    drag(curves, arm, arm + QPointF(0, -60))
-    key = ac.find(panel.own, "Position", "")["keys"][1]
-    assert key[2]["out"][0] > 3 and key[2]["in"] == key[2]["out"]
-    assert len(curves.menu().actions()) == 5
-    panel.grab()
+    assert key[:2] == [.55, [4.3, .5, 0.0]] and door.doc.undo.count() == count + 1
+    run(door, "anim_curve_mode", times=[.55], mode={"in": [4, 0, 0], "out": [4, 0, 0]}, merge="m1")
+    assert ac.find(panel.own, "Position", "")["keys"][1][2] == {"in": [4, 0, 0], "out": [4, 0, 0]}
+    assert panel.state()["keys"][1][2]["out"] == [4, 0, 0]       # окно получает ключи вместе с видом кривой
     door.workspace.saving.emit()
     assert ac.load(tmp_path / panel.clip) == panel.own           # и читается обратно
-    QTest.keyClick(curves, Qt.Key.Key_Delete)
+    run(door, "anim_curve_drop", times=[.55])
     assert len(ac.find(panel.own, "Position", "")["keys"]) == 2
-    QTest.mouseDClick(curves, Qt.MouseButton.LeftButton, pos=QPointF(curves.x_of(.5), 20).toPoint())
-    assert len(ac.find(panel.own, "Position", "")["keys"]) == 3
+    run(door, "anim_curve_add", time=.5)
+    keys = ac.find(panel.own, "Position", "")["keys"]
+    assert len(keys) == 3 and keys[1][0] == .5
+    panel.pick(None)
+    with pytest.raises(ValueError):                              # дорожка не выбрана: править нечего
+        run(door, "anim_curve_drop", times=[.5])
 
 
-def test_clip_is_chosen_with_search(door):
+def test_clip_is_chosen_from_the_list(door):
     panel = door.animation
-    panel.chooser.search()
-    picker = panel.chooser.picker
-    assert [f.key for f in picker.everything["asset"]] == [panel.clip]
-    picker.close()
-    panel.chooser.edited.emit("")
+    assert [panel.clip, "Анимация"] in run(door, "anim_clips")
+    run(door, "anim_open", clip="")
     assert panel.clip == "" and panel.own is None
+    assert panel.state()["value"] == {"note": "Выберите анимацию сверху или создайте новую кнопкой «+»"}
 
 
 @built
@@ -161,10 +156,13 @@ def test_event_is_a_track(door):
     panel = door.animation
     panel.seek(.5)
     panel.edit.set_value(("Event", "Step"), panel.time, 0.0)
-    assert ac.find(panel.own, "Event", "Step")["keys"] == [[.5, 0.0]] and panel.lane.rows == [("⚑ Step", [.5])]
-    panel.lane.row_picked.emit(0)
-    panel.lane.key_removed.emit(0, .5)
+    assert ac.find(panel.own, "Event", "Step")["keys"] == [[.5, 0.0]] and panel.state()["rows"] == [{"title": "⚑ Step", "keys": [.5]}]
+    run(door, "anim_pick", row=0)
+    assert panel.target == ("Event", "Step") and panel.state()["keys"] == []        # у события кривой нет
+    run(door, "anim_remove_key", row=0, time=.5)
     assert panel.own["tracks"] == []
+    run(door, "anim_add_event", name=" Jump ")                   # кнопка с флажком: имя события
+    assert ac.find(panel.own, "Event", "Jump")["keys"] == [[.5, 0.0]]
 
 
 @built
@@ -190,17 +188,14 @@ public partial struct Ears : IComponent
     assert not errors(door), errors(door)
 
 
-def test_timeline_mouse(door):
-    panel, lane = door.animation, door.animation.lane
+def test_lane_commands_move_and_remove_keys(door):
+    """То, о чём просит лента ключей окна: перенести ключ (бегунок идёт за ним), перемотать, удалить."""
+    panel = door.animation
     panel.add_key()
-    lane.resize(700, 200)
-    drag(lane, QPointF(lane.x_of(0), lane.y_of(0)), QPointF(lane.x_of(.5), lane.y_of(0)))
-    assert abs(ac.find(panel.own, "Position", "")["keys"][0][0] - .5) < .02
-    QTest.mouseClick(lane, Qt.MouseButton.LeftButton, pos=QPointF(lane.x_of(.25), 10).toPoint())
-    assert abs(panel.time - .25) < .01
-    at = ac.find(panel.own, "Position", "")["keys"][0][0]
-    QTest.mouseClick(lane, Qt.MouseButton.LeftButton, pos=QPointF(lane.x_of(at), lane.y_of(0)).toPoint())
-    QTest.keyClick(lane, Qt.Key.Key_Delete)
+    run(door, "anim_move_key", row=0, old=0, new=.5)
+    assert ac.find(panel.own, "Position", "")["keys"][0][0] == .5 and panel.time == .5
+    assert run(door, "anim_seek", time=.25) == {"time": .25, "playing": False}
+    run(door, "anim_remove_key", row=0, time=.5)
     assert ac.find(panel.own, "Position", "") is None and door.door in door.doc.data["scene"]
 
 
@@ -216,8 +211,8 @@ def test_object_moves_in_game(door, tmp_path, model):
         win.doc.edit("x", "scene", {item: None})
     panel.add_key()
     panel.seek(1.0)
-    panel._pick(("Scale", ""))
-    panel.targets.vector.edited.emit([6.0, 1.0, 1.0])
+    panel.pick(("Scale", ""))
+    panel.set_value([6.0, 1.0, 1.0])
     play(win)
     wait(lambda: red_width(win.game_view.image) > 0)
     widths = []
@@ -231,8 +226,10 @@ def test_object_moves_in_game(door, tmp_path, model):
 def test_deleted_object_and_empty_selection_are_fine(door):
     panel = door.animation
     panel.toggle()
+    assert panel.playing
     door.doc.delete("x", "scene", [door.door])
-    panel._tick()
+    assert not panel.playing                                     # объекта нет — играть некому
+    panel.seek(.5)
     panel.add_key()
     panel.open("")
     panel.open("Animations/Нет такой.anim")
@@ -301,9 +298,9 @@ def test_unity_clip_is_converted_to_own_and_links_follow(door, tmp_path):
     (tmp_path / "Animations/Pony.pgcontroller").write_text(json.dumps({"layers": [{"states": [{"name": "Walk", "clip": "Animations/Walk.anim"}]}]}))
     door.doc.patch("x", "scene", door.door, ["components", "Animator", "Idle"], "Animations/Walk.anim")
     panel.open("Animations/Walk.anim")
-    assert not panel.own and not panel.change.isHidden() and "Править" in panel.targets.note.text()
+    assert not panel.own and panel.state()["convertible"] and "Править" in panel.state()["value"]["note"]
     new = door.clips.convert("Animations/Walk.anim")
-    assert new == "Animations/Walk.pganim" and panel.clip == new and panel.own and panel.change.isHidden()
+    assert new == "Animations/Walk.pganim" and panel.clip == new and panel.own and not panel.state()["convertible"]
     clip = ac.load(tmp_path / new)
     assert clip["from"] == "unity" and [(t["kind"], t["target"]) for t in clip["tracks"]] == [("BoneRotation", "Armature/Bone")]
     assert ac.sample(clip, "BoneRotation", "Armature/Bone", 1) == [0, -90, 0]            # Unity зеркальна по X
@@ -315,7 +312,7 @@ def test_unity_clip_is_converted_to_own_and_links_follow(door, tmp_path):
 
 def test_bone_tracks_have_their_own_rows():
     """Сдвиг кости и поза из .anim — свои строки с подписью, а не ещё одна «Head»."""
-    from pg_editor.panels.animation.targets import row_title
+    from pg_editor.app.animation_rows import row_title
     assert row_title({"kind": "Turn", "target": "Head"}) == "Head"
     assert row_title({"kind": "Place", "target": "Head"}) == "Head · Сдвиг"
     assert row_title({"kind": "BonePosition", "target": "Armature/Hips"}) == "Hips · Место"
@@ -323,20 +320,15 @@ def test_bone_tracks_have_their_own_rows():
     assert ac.curve(stepped, 0, .5) == [0, 0, 0]                 # ступенька из .anim: наклон не мешает
 
 
-def test_ctrl_z_in_a_number_field_undoes_the_key_and_shows_the_pose(door):
-    """Её 10.12: «Ctrl-Z не работает в анимации»: число в поле оставалось в фокусе и забирало Ctrl+Z себе,
-    а отмена не показывала позу заново."""
-    from PyQt6.QtWidgets import QAbstractSpinBox, QApplication
+def test_undo_of_a_value_shows_the_pose_again(door):
+    """Её 10.12: «Ctrl-Z не работает в анимации» — отмена не показывала позу заново."""
     panel = door.animation
-    door.show()
-    panel._pick(("Turn", "Head"))
-    panel.targets.vector.edited.emit([0, 30, 0])
+    panel.pick(("Turn", "Head"))
+    run(door, "anim_set", value=[0, 30, 0])
+    assert ac.find(panel.own, "Turn", "Head")
     previews = []
     panel.preview.connect(lambda *a: previews.append(a))
-    box = panel.targets.vector.findChildren(QAbstractSpinBox)[0]
-    box.setFocus()
-    QApplication.processEvents()
-    QTest.keyClick(box, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    door.doc.undo.undo()
     assert not ac.find(panel.own, "Turn", "Head") and previews
 
 
@@ -359,8 +351,8 @@ def test_child_moves_in_parent_clip(live, tmp_path):            # noqa: F811
     win.doc.patch("x", "scene", wing, ["name"], "Wing")
     win.doc.select("scene", [win.door])
     panel.refresh()
-    assert ("Position", "Wing") in [t for _key, targets in panel.targets.shape for t in targets]
-    panel._pick(("Position", "Wing"))
+    assert ("Position", "Wing") in [(i["kind"], i["target"]) for group in panel.state()["groups"] for i in group["items"]]
+    panel.pick(("Position", "Wing"))
     panel.add_key()                                              # ключ — место самого ребёнка, а не родителя
     assert ac.find(panel.own, "Position", "Wing")["keys"][0][1] == [1.5, 0, 0]
     panel.seek(1.0)
@@ -381,36 +373,16 @@ def test_child_moves_in_parent_clip(live, tmp_path):            # noqa: F811
     assert win.doc.data["scene"][wing]["components"]["Transform"]["Position"] == [1.5, 0, 0]       # сцену клип не меняет
 
 
-def test_graph_editor_selects_many_keys_and_moves_them_together(door, tmp_path):
-    """Её 10.12 («анимация не готова»): кривые как Graph Editor в Blender — рамка выделения, перенос всех выделенных
-    одной правкой, Delete — все, A — все ключи, подписи X Y Z прячут составляющую, Ctrl+колесо — масштаб времени."""
-    from PyQt6.QtCore import QPoint
-    from PyQt6.QtGui import QWheelEvent
-    from PyQt6.QtWidgets import QApplication
-    panel = door.animation
-    curves = keyed(panel, ((0, 0.0), (.4, 4.0), (.6, 4.0), (1.0, 0.0)))
-    curves.view_fixed = True
-    a, b = curves.point(1, 0), curves.point(2, 0)                       # два ключа наверху, x = 4
-    drag(curves, QPointF(a.x() - 15, a.y() - 15), QPointF(b.x() + 15, b.y() + 15))     # рамкой
-    assert curves.selection.times() == [.4, .6]
+def test_many_keys_move_together_as_one_undo(door, tmp_path):
+    """Её 10.12 («анимация не готова»): кривые как Graph Editor в Blender — перенос всех выделенных одной правкой.
+    Рамку, выделение и мышь проверяет CurveViewTests на C#; здесь — что правка группы доходит до клипа одной отменой."""
+    panel = keyed(door.animation, ((0, 0.0), (.4, 4.0), (.6, 4.0), (1.0, 0.0)))
     count = door.doc.undo.count()
-    drag(curves, a, a + QPointF(0, curves.y_of(2.0) - curves.y_of(4.0)))    # потянула один — едут оба
+    for x in (3.0, 2.0):                                         # два шага одного движения мыши
+        run(door, "anim_curve_drag", moves=[[.4, .4, [x, .5, 0.0]], [.6, .6, [x, .5, 0.0]]], merge="group")
     keys = ac.find(panel.own, "Position", "")["keys"]
-    assert [round(k[1][0], 1) for k in keys] == [0, 2, 2, 0] and door.doc.undo.count() == count + 1
+    assert [k[1][0] for k in keys] == [0, 2, 2, 0] and door.doc.undo.count() == count + 1
     door.doc.undo.undo()
-    assert [round(k[1][0], 1) for k in ac.find(panel.own, "Position", "")["keys"]] == [0, 4, 4, 0]
-    QTest.keyClick(curves, Qt.Key.Key_A)
-    assert len(curves.selection.times()) == 4
-    rect = dict(__import__("pg_editor.widgets.curves.painter", fromlist=["x"]).channel_boxes(curves))[1]
-    QTest.mouseClick(curves, Qt.MouseButton.LeftButton, pos=rect.center().toPoint())
-    assert 1 not in curves.visible()                                   # Y спрятана
-    span = curves.span
-    wheel = QWheelEvent(QPointF(curves.x_of(.5), 100), QPointF(), QPoint(), QPoint(0, 120), Qt.MouseButton.NoButton,
-                        Qt.KeyboardModifier.ControlModifier, Qt.ScrollPhase.NoScrollPhase, False)
-    QApplication.sendEvent(curves, wheel)
-    assert curves.span < span                                          # время крупнее
-    curves.selection.clear()
-    curves.selection.only(.4, 0)
-    curves.selection.add(.6, 0)
-    QTest.keyClick(curves, Qt.Key.Key_Delete)
+    assert [k[1][0] for k in ac.find(panel.own, "Position", "")["keys"]] == [0, 4, 4, 0]
+    run(door, "anim_curve_drop", times=[.4, .6])
     assert [k[0] for k in ac.find(panel.own, "Position", "")["keys"]] == [0, 1.0]

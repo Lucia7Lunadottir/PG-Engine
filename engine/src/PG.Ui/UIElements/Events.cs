@@ -20,7 +20,7 @@ public abstract class PointerEventBase : EventBase
 {
     public System.Numerics.Vector2 position { get; internal set; }
     public System.Numerics.Vector2 localPosition { get; internal set; }
-    /// <summary>0 — левая кнопка, 1 — правая.</summary>
+    /// <summary>0 — левая кнопка, 1 — правая, 2 — средняя (как в Unity).</summary>
     public int button { get; internal set; }
 
     /// <summary>Зажат ли Ctrl, Shift, Alt в момент события.</summary>
@@ -43,6 +43,12 @@ public sealed class WheelEvent : PointerEventBase
 {
     public float delta { get; internal set; }
 }
+
+/// <summary>
+/// Раскладка дала элементу другой размер (в том числе первый): время перерисовать то, что зависит от ширины и высоты.
+/// <c>lane.RegisterCallback&lt;GeometryChangedEvent&gt;(_ => Redraw());</c> К родителям не всплывает.
+/// </summary>
+public sealed class GeometryChangedEvent : EventBase;
 
 /// <summary>
 /// Из поля ввода ушли: печатать закончили. cancelled — нажали Escape (правку не принимать); иначе Enter или щелчок мимо.

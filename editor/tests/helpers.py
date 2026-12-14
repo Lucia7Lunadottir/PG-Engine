@@ -34,3 +34,12 @@ def entity_mime(ids):
     data = QMimeData()
     data.setData(ENTITY, ",".join(ids).encode())
     return data
+
+
+def run(_win, _command, **arguments):
+    """Выполнить команду пульта — так же, как её просит окно редактора на C# (Bridge.Call)."""
+    from pg_editor.app.remote_base import COMMANDS
+    from pg_editor.app.remote_commands import RemoteCommands
+    if not hasattr(_win, "_commands"):
+        _win._commands = RemoteCommands(_win)
+    return COMMANDS[_command](_win._commands, **arguments)

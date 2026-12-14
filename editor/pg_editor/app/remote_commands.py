@@ -18,6 +18,7 @@ from .remote_files import FileCommands
 from .remote_pictures import PictureCommands
 from .remote_inspector import InspectorCommands
 from .remote_play import PlayCommands
+from .remote_animation import AnimationCommands
 from .remote_console import ConsoleCommands
 from .remote_hierarchy import HierarchyCommands
 from .remote_terrain import TerrainCommands
@@ -30,7 +31,7 @@ def describe():
             for name, method in COMMANDS.items()]
 
 
-class RemoteCommands(EditCommands, InspectorCommands, HierarchyCommands, ConsoleCommands, TerrainCommands, TimelineCommands, FileCommands, PictureCommands, BakeCommands, PlayCommands):
+class RemoteCommands(EditCommands, InspectorCommands, HierarchyCommands, ConsoleCommands, AnimationCommands, TerrainCommands, TimelineCommands, FileCommands, PictureCommands, BakeCommands, PlayCommands):
     def __init__(self, window):
         self.window = window
         self.doc = window.doc

@@ -97,10 +97,11 @@ class ExtensionView(QWidget):
         self._tell_size()
 
     # --- мышь и клавиши ------------------------------------------------------------------------------
-    def _mouse(self, event, held):
-        """Сказать, где мышь и нажата ли левая кнопка; потом ещё немного «тикать» — анимации наведения."""
+    def _mouse(self, event, held, middle=False):
+        """Сказать, где мышь и нажата ли кнопка (левая; middle — средняя: ею двигают вид кривых); потом ещё немного
+        «тикать» — анимации наведения."""
         at = event.position()
-        self.said.emit({"type": "mouse", "x": at.x(), "y": at.y(), "held": held, **held_keys(event)})
+        self.said.emit({"type": "mouse", "x": at.x(), "y": at.y(), "held": held, "middle": middle, **held_keys(event)})
         self._settle()
 
     def _settle(self):
@@ -138,13 +139,14 @@ class ExtensionView(QWidget):
 
     def mouseMoveEvent(self, event):
         """Мышь двигается — расширению."""
-        self._mouse(event, bool(event.buttons() & Qt.MouseButton.LeftButton))
+        middle = bool(event.buttons() & Qt.MouseButton.MiddleButton)
+        self._mouse(event, middle or bool(event.buttons() & Qt.MouseButton.LeftButton), middle)
 
     def mousePressEvent(self, event):
         """Нажали — фокус сюда (клавиши тоже ему), левая кнопка — расширению."""
         self.setFocus()
-        if event.button() == Qt.MouseButton.LeftButton:
-            self._mouse(event, True)
+        if event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton):
+            self._mouse(event, True, event.button() == Qt.MouseButton.MiddleButton)
         elif event.button() == Qt.MouseButton.RightButton:      # правая кнопка — элементу под мышью (ContextClickEvent): его меню
             at = event.position()
             self.said.emit({"type": "context", "x": at.x(), "y": at.y(), **held_keys(event)})
@@ -152,8 +154,8 @@ class ExtensionView(QWidget):
 
     def mouseReleaseEvent(self, event):
         """Отпустили левую — расширению."""
-        if event.button() == Qt.MouseButton.LeftButton:
-            self._mouse(event, False)
+        if event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton):
+            self._mouse(event, False, event.button() == Qt.MouseButton.MiddleButton)
 
     def leaveEvent(self, _event):
         """Мышь ушла из окна — расширению (наведение снимается)."""

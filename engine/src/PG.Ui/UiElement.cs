@@ -124,6 +124,20 @@ public sealed class UiElement(string tag)
 
     internal void LoseFocus(string why) => FocusLost?.Invoke(why);
 
+    /// <summary>Раскладка дала элементу другой размер (PG.UIElements: GeometryChangedEvent). Слушают те, кто рисует себя по своей ширине.</summary>
+    public event Action? Resized;
+
+    private (float Width, float Height) seenSize = (-1, -1);
+
+    /// <summary>После раскладки: сказать слушателю, если размер другой. true — сказали (он мог перестроить детей).</summary>
+    internal bool TellResized()
+    {
+        if (Resized is null || (Box.Width, Box.Height) == seenSize) return false;
+        seenSize = (Box.Width, Box.Height);
+        Resized.Invoke();
+        return true;
+    }
+
     /// <summary>Игрок поменял значение: ползунок, галочку, текст, список. Новое значение — текстом.</summary>
     public event Action<string>? Changed;
 

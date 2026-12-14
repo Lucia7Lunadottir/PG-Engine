@@ -11,7 +11,9 @@ from ..panels.extensions.widget_view import WidgetView
 BUILTIN = "builtin:"
 # встроенное окно на C# -> (название, рядом с какой панелью встать, показывать виджетами Qt или картинкой, которую разложил PG UI)
 BUILTINS = {"inspector": ("inspector.new", "inspector", True), "timeline": ("panel.timeline", "animation", False)}
-INSIDE = {"hierarchy": "hierarchy", "console": "console"}     # встроенное окно на C#, которое встаёт внутрь готовой панели редактора (картинкой PG UI)
+INSIDE = {"hierarchy": "hierarchy", "console": "console", "animation": "animation"}
+# клавиши, которые в окне значат своё и редактору не идут: иначе Delete на ключе удалял бы объект сцены (буквы — и в русской раскладке)
+WANTED = {"timeline": ("Delete", "Backspace", "s", "ы"), "animation": ("Delete", "Backspace", "Home", "f", "а", "a", "ф")}     # встроенное окно на C#, которое встаёт внутрь готовой панели редактора (картинкой PG UI)
 
 
 class ExtensionWindows(QObject):
@@ -86,6 +88,8 @@ class ExtensionWindows(QObject):
                 dock.setWidget(self._new_widget_view(view) if as_widgets and self.widgets else self._new_view(view))
                 if name == "timeline":                      # у Timeline своя отмена: Ctrl+Z — ему
                     self.views[view].keys.own = True
+                if name in WANTED:
+                    self.views[view].keys.wanted = frozenset(WANTED[name])
                 self.window.addDockWidget(self.window.dockWidgetArea(old), dock)
                 self.window.tabifyDockWidget(old, dock)
                 if name == "inspector":
@@ -103,6 +107,8 @@ class ExtensionWindows(QObject):
             view = f"{BUILTIN}{name}"
             if view not in self.views:
                 getattr(self.window, panel).host.take(self._new_view(view))
+                if name in WANTED:
+                    self.views[view].keys.wanted = frozenset(WANTED[name])
             self.said.emit({"type": "open", "name": name, "view": view})
             self.views[view].start()
         for view in self.pins:              # процесс окон перезапустился: «Ещё одни „Свойства“» открыть заново, замок тот же

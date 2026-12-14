@@ -148,12 +148,20 @@ public class VisualElement
         if (typeof(TEvent) == typeof(WheelEvent)) HookWheel();
         if (typeof(TEvent) == typeof(KeyDownEvent)) HookKeys();
         if (typeof(TEvent) == typeof(FocusOutEvent)) HookFocus();
+        if (typeof(TEvent) == typeof(GeometryChangedEvent)) HookGeometry();
     }
 
     /// <summary>Узел, в который печатают: у поля ввода это его строка, а не обёртка с подписью.</summary>
     protected virtual PG.Pages.UiElement InputNode => Node;
 
-    private bool focusHooked;
+    private bool focusHooked, geometryHooked;
+
+    private void HookGeometry()
+    {
+        if (geometryHooked) return;
+        geometryHooked = true;
+        Node.Resized += () => Send(new GeometryChangedEvent());
+    }
 
     private void HookFocus()
     {
@@ -229,14 +237,14 @@ public class VisualElement
                     break;
                 case "down":
                     pointing = true;
-                    Send(new PointerDownEvent { position = at, localPosition = local, ctrlKey = keys.Ctrl, shiftKey = keys.Shift, altKey = keys.Alt });
+                    Send(new PointerDownEvent { position = at, localPosition = local, button = keys.Middle ? 2 : 0, ctrlKey = keys.Ctrl, shiftKey = keys.Shift, altKey = keys.Alt });
                     break;
                 case "up":
                     pointing = false;
                     Send(new PointerUpEvent { position = at, localPosition = local });
                     break;
                 default:
-                    Send(new PointerMoveEvent { position = at, localPosition = local, pressed = pointing, ctrlKey = keys.Ctrl, shiftKey = keys.Shift, altKey = keys.Alt });
+                    Send(new PointerMoveEvent { position = at, localPosition = local, pressed = pointing, button = keys.Middle ? 2 : 0, ctrlKey = keys.Ctrl, shiftKey = keys.Shift, altKey = keys.Alt });
                     break;
             }
         };

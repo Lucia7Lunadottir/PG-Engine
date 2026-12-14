@@ -269,3 +269,19 @@ def test_window_follows_the_equestria_theme(win):
         _themes.apply(before)
     assert set(dash) == {"text", "dim", "field", "button", "accent", "back"}
     assert dash["accent"] != rarity["accent"]                    # цвета — свои у каждого персонажа
+
+
+def test_window_takes_only_its_own_keys():
+    """Окно на C# забирает у редактора только свои клавиши (Delete — удалить ключ), без Ctrl и Alt; остальные — редактору."""
+    from PyQt6.QtCore import QEvent, Qt
+    from PyQt6.QtGui import QKeyEvent
+    from pg_editor.panels.extensions.view_keys import WindowKeys
+
+    def press(key, text="", held=Qt.KeyboardModifier.NoModifier):
+        return QKeyEvent(QEvent.Type.KeyPress, key, held, text)
+    keys = WindowKeys()
+    assert not keys.takes(press(Qt.Key.Key_Delete))                # окно ничего не просило: Delete — редактору
+    keys.wanted = frozenset(("Delete", "f", "а"))
+    assert keys.takes(press(Qt.Key.Key_Delete)) and keys.takes(press(Qt.Key.Key_F, "F")) and keys.takes(press(Qt.Key.Key_F, "а"))
+    assert not keys.takes(press(Qt.Key.Key_X, "x"))
+    assert not keys.takes(press(Qt.Key.Key_F, "f", Qt.KeyboardModifier.ControlModifier))       # Ctrl+F — уже не клавиша окна

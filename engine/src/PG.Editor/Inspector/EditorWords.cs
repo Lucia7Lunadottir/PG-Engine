@@ -15,6 +15,7 @@ public static class EditorWords
     {
         var missing = keys.Where(k => !known.ContainsKey(k)).Distinct().ToArray();
         if (missing.Length == 0) return;
+        if (ExtensionHost.Current is null) return;      // редактора нет (окно собрали в тесте): надписи остаются ключами
         try
         {
             foreach (var p in ExtensionHost.Current.Bridge.Call("translate", new() { ["keys"] = missing }).EnumerateObject())

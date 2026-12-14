@@ -11,7 +11,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QDockWidget, QStackedWidget, QTabWidget
 
 from ..kit import call, tr
-from ..panels.animation.panel import AnimationPanel
+from .animation_link import AnimationLink
 from ..panels.animator.panel import AnimatorPanel
 from .console import ConsoleLink
 from ..panels.graph.panel import GraphEditor
@@ -37,7 +37,7 @@ DOCKS = (
     ("inspector", "properties", RIGHT),
     ("project", "files", BOTTOM),
     ("console", "console_host", BOTTOM),
-    ("animation", "animation", BOTTOM),
+    ("animation", "animation_host", BOTTOM),
     ("profiler", "profiler", BOTTOM),
     ("mixer", "mixer", BOTTOM),
     ("texts", "texts", BOTTOM),
@@ -100,7 +100,8 @@ def _make_panels(window):
     window.files = ProjectPanel()
     window.console = ConsoleLink(window)             # само окно «Консоль» — на C#; здесь его сообщения и место в окне
     window.console_host = window.console.host
-    window.animation = AnimationPanel(window.doc)
+    window.animation = AnimationLink(window.doc)     # само окно «Анимация» — на C#; здесь его состояние и место в окне
+    window.animation_host = window.animation.host
     window.profiler = ProfilerPanel()
     window.mixer = MixerPanel(window.doc)
     window.texts = TextsPanel(window.doc)

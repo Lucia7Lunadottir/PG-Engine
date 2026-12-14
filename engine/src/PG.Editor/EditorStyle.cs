@@ -91,6 +91,49 @@ public static class EditorStyle
         .pg-anchor-icon { position: relative; width: 100%; height: 100%; border: 1px solid var(--dim); pointer-events: none }
         .pg-anchor-inner { position: absolute; background: var(--accent); pointer-events: none }
         .pg-anchor-custom { opacity: .4 }
+        /* окно «Анимация» (PG.Editor/Animation) */
+        .an-window { display: flex; flex-direction: column; height: 100%; position: relative }
+        .an-bar { gap: 6px; padding: 4px 8px; height: 40px }
+        .an-chooser { width: 240px; flex-grow: 0 }
+        .an-icon { padding: 4px 6px }
+        .an-icon .unity-image { width: 18px; height: 18px }
+        .an-on { background: var(--accent) }
+        .an-number { gap: 4px }
+        .an-loop { gap: 4px }
+        .an-loop input { flex-grow: 0 }
+        .an-number input { width: 70px; flex-grow: 0 }
+        .an-event-name { width: 150px; flex-grow: 0 }
+        .an-body { position: absolute; left: 0; right: 0; top: 48px; bottom: 8px }      /* точная высота: дерево слева прокручивается само, а не растягивает окно */
+        .an-left { width: 300px; flex-shrink: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 6px }
+        .an-split { width: 5px; flex-shrink: 0; background: var(--line) }
+        .an-split:hover { background: var(--accent) }
+        .an-tree { flex-grow: 1; min-height: 0; display: flex; flex-direction: column; background: var(--back) }
+        .an-tree-row { min-height: 22px; gap: 4px }
+        .an-tree-row:hover { background: var(--line) }
+        .an-tree-on, .an-tree-on:hover { background: var(--accent) }
+        .an-tree-on .an-tree-name { color: var(--field) }
+        .an-tree-group .an-tree-name { font-weight: bold }
+        .an-tree-arrow { width: 12px; min-width: 12px; text-align: center; color: var(--dim); margin: 0 }
+        .an-tree-name { margin: 0; white-space: nowrap }
+        .an-value { max-height: 64px; flex-shrink: 0; padding-top: 6px }
+        .an-value .unity-base-field__label { min-width: 0 }
+        .an-lane { position: relative; overflow: hidden; flex-grow: 1; min-width: 0; min-height: 74px; background: var(--back) }
+        .an-curves { position: relative; overflow: hidden; flex-grow: 1; min-width: 0; min-height: 140px; background: var(--back) }
+        .an-accent { background: var(--accent) }
+        .an-grid { background: var(--line) }
+        .an-key { background: var(--dim) }
+        .an-row-on { background: var(--field) }
+        .an-row-line { background: var(--field) }
+        .an-right { text-align: right }
+        .an-dot { border-radius: 50%; border: 1px solid var(--field) }
+        .an-dot-on { background: var(--text) }
+        .an-arm { background: var(--dim) }
+        .an-arm-end { background: var(--dim) }
+        .an-frame { background: var(--accent); opacity: .25; border: 1px solid var(--text) }
+        .an-channel { border-radius: 4px }
+        .an-channel-off { background: var(--line) }
+        .an-on-color { color: var(--field) }
+
         /* окно «Консоль» (PG.Editor/Console) */
         .cs-window { display: flex; flex-direction: column; height: 100%; position: relative }
         .cs-bar { gap: 6px; padding: 5px 8px }

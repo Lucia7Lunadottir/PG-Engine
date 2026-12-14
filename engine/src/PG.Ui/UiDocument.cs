@@ -62,6 +62,16 @@ public sealed partial class UiDocument
     public Vector2 Pointer => mouse;
 
     /// <summary>delta — сколько секунд прошло: для плавных переходов.</summary>
+    private bool resizing;
+
+    /// <summary>Сказать элементам, чей размер после раскладки другой (GeometryChangedEvent). true — кто-то слушал.</summary>
+    private static bool Resized(UiElement root)
+    {
+        bool told = root.TellResized();
+        for (int i = 0; i < root.Children.Count; i++) told |= Resized(root.Children[i]);
+        return told;
+    }
+
     public IReadOnlyList<UiDraw> Draw(Vector2 size, float delta = 0)
     {
         bool changed = size != screen || revision != Root.Revision || popupRevision != popup.Revision;
@@ -78,6 +88,18 @@ public sealed partial class UiDocument
         var layout = new UiLayout(measure, inner);
         if (page.Scaler is null) layout.Arrange(Root);
         else new RectLayout(layout, measure).Arrange(Root, inner);
+        if (!resizing && Resized(Root) && revision != Root.Revision)     // кто-то рисует себя по своей ширине и перестроился: разложить заново
+        {
+            resizing = true;
+            try
+            {
+                return Draw(size, delta);
+            }
+            finally
+            {
+                resizing = false;
+            }
+        }
         focus.TakePending();                        // поле, в котором просили сразу печатать (переименование)
         if (UiScroll.RevealPending(Root))           // только что открытое — в окно (UiScroll.RevealLater)
         {
@@ -144,7 +166,8 @@ public sealed partial class UiDocument
         }
         if (held && !down)
         {
-            Press(now, at);
+            middleDown = UiKeys.Now.Middle;
+            if (!middleDown) Press(now, at);
             grabbed = bar is null ? now : null;
             if (at is { } d) Point(grabbed, "down", d);
         }
@@ -154,7 +177,8 @@ public sealed partial class UiDocument
         {
             if (at is { } u) Point(grabbed ?? now, "up", u);
             grabbed = null;
-            Release(now);
+            if (!middleDown) Release(now);
+            middleDown = false;
         }
         else if (at is { } m && m != mouse) Point(held ? grabbed : now, "move", m);
         down = held;
@@ -168,7 +192,9 @@ public sealed partial class UiDocument
     }
 
     /// <summary>Зажатые Ctrl, Shift, Alt — сказать перед событием мыши, колеса или клавиши (окно редактора, игра).</summary>
-    public void Modifiers(bool ctrl, bool shift, bool alt) => UiKeys.Now = new UiKeys(ctrl, shift, alt);
+    public void Modifiers(bool ctrl, bool shift, bool alt, bool middle = false) => UiKeys.Now = new UiKeys(ctrl, shift, alt, middle);
+
+    private bool middleDown;            // нажата средняя кнопка: элемент получает события мыши (button = 2), но кнопки и поля не нажимаются
 
     /// <summary>Правая кнопка мыши: элемент под ней и его родители получают "context" — так открывают меню.</summary>
     public void Context(Vector2 where)
