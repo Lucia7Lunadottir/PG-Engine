@@ -10,8 +10,11 @@ public static class LampShine
     public static Vector3 Direct(RayTree tree, IReadOnlyList<BakeLamp> lamps, Vector3 at, Vector3 normal)
     {
         var sum = Vector3.Zero;
-        foreach (var lamp in lamps)
+        // по номеру, а не foreach: foreach по IReadOnlyList создаёт объект-перечислитель на каждый вызов, а зовут нас
+        // на каждую точку каждого кластера — 70–80 МБ мусора в секунду и рывки (её профайлер 14.12, «Кто сорит»)
+        for (int i = 0; i < lamps.Count; i++)
         {
+            var lamp = lamps[i];
             Vector3 way = -lamp.Way;
             float far = Infinity, power = 1;
             if (lamp.Range > 0)

@@ -29,20 +29,20 @@ public sealed class ClusterLinks
     /// </summary>
     public (Vector3 Plus, Vector3 Minus)[] Free { get; private init; } = [];
 
-    private ClusterLinks(List<(int, Vector4)>[] rows, float[] open, bool[] inside)
+    private ClusterLinks((int, Vector4)[][] rows, float[] open, bool[] inside)
     {
         Start = new int[rows.Length + 1];
-        for (int i = 0; i < rows.Length; i++) Start[i + 1] = Start[i] + rows[i].Count;
+        for (int i = 0; i < rows.Length; i++) Start[i + 1] = Start[i] + rows[i].Length;
         (Target, Weight) = (new int[Start[^1]], new Vector4[Start[^1]]);
         for (int i = 0; i < rows.Length; i++)
-            for (int k = 0; k < rows[i].Count; k++) (Target[Start[i] + k], Weight[Start[i] + k]) = rows[i][k];
+            for (int k = 0; k < rows[i].Length; k++) (Target[Start[i] + k], Weight[Start[i] + k]) = rows[i][k];
         (Open, Inside) = (open, inside);
     }
 
     /// <summary>Свет, приходящий на каждый мелкий кластер: лучи полусферой из его точек, вес — косинус.</summary>
     public static ClusterLinks Between(ClusterScene s, int rays, CancellationToken stop = default)
     {
-        var rows = new List<(int, Vector4)>[s.Fine];
+        var rows = new (int, Vector4)[s.Fine][];
         var (open, inside) = (new float[s.Fine], new bool[s.Fine]);
         Parallel.For(0, s.Fine, new ParallelOptions { CancellationToken = stop }, c =>
         {
@@ -61,7 +61,7 @@ public sealed class ClusterLinks
     /// <summary>Свет в точках сетки: лучи во все стороны, вес — доли L1.</summary>
     public static ClusterLinks ForPoints(ClusterScene s, IReadOnlyList<Vector3> points, int rays, CancellationToken stop = default, int threads = -1)
     {
-        var rows = new List<(int, Vector4)>[points.Count];
+        var rows = new (int, Vector4)[points.Count][];
         var (open, inside, free) = (new float[points.Count], new bool[points.Count], new (Vector3, Vector3)[points.Count]);
         Parallel.For(0, points.Count, new ParallelOptions { CancellationToken = stop, MaxDegreeOfParallelism = threads }, i =>
         {
@@ -118,12 +118,47 @@ public sealed class ClusterLinks
     private static void Add(Dictionary<int, Vector4> found, int key, Vector4 weight) =>
         found[key] = found.TryGetValue(key, out var was) ? was + weight : weight;
 
-    /// <summary>Самые весомые мелкие кластеры остаются, остальные отдают вес своим крупным родителям: таблица маленькая, свет не теряется.</summary>
-    private static List<(int, Vector4)> Squeeze(ClusterScene s, Dictionary<int, Vector4> found, int share)
+    /// <summary>Мелкий кластер в черновике: его номер, вес и в каком порядке он попался (для ровной сортировки).</summary>
+    private readonly record struct Found(int Key, Vector4 Weight, int Order);
+
+    [ThreadStatic] private static List<Found>? fineDraft;
+    [ThreadStatic] private static Dictionary<int, Vector4>? restDraft;
+
+    /// <summary>По весу |W| — тяжёлые первыми; при равном весе — как попались (так сортировал прежний OrderByDescending).</summary>
+    private static readonly Comparison<Found> Heavier = (a, b) =>
     {
-        var fine = found.Where(f => f.Key < s.Fine).OrderByDescending(f => MathF.Abs(f.Value.W)).ToList();
-        var rest = found.Where(f => f.Key >= s.Fine).ToDictionary(f => f.Key, f => f.Value);
-        foreach (var (key, weight) in fine.Skip(Budget)) Add(rest, s.Parent[key], weight);
-        return [.. fine.Take(Budget).Select(f => (f.Key, f.Value / share)), .. rest.Select(f => (f.Key, f.Value / share))];
+        int byWeight = MathF.Abs(b.Weight.W).CompareTo(MathF.Abs(a.Weight.W));
+        return byWeight != 0 ? byWeight : a.Order.CompareTo(b.Order);
+    };
+
+    /// <summary>
+    /// Самые весомые мелкие кластеры остаются, остальные отдают вес своим крупным родителям: таблица маленькая, свет не теряется.
+    /// Черновики — свои у каждого потока и одни и те же: зовут на каждую точку, пока камера едет. На LINQ это было
+    /// 30 МБ мусора за кадр (её профайлер 14.12, «Кто сорит»: KeyValuePair, Entry, ValueTuple).
+    /// </summary>
+    private static (int, Vector4)[] Squeeze(ClusterScene s, Dictionary<int, Vector4> found, int share)
+    {
+        var fine = fineDraft ??= [];
+        var rest = restDraft ??= [];
+        fine.Clear();
+        rest.Clear();
+        foreach (var (key, weight) in found)
+        {
+            if (key < s.Fine)
+                fine.Add(new Found(key, weight, fine.Count));
+            else
+                rest[key] = weight;
+        }
+        fine.Sort(Heavier);
+        for (int i = Budget; i < fine.Count; i++)
+            Add(rest, s.Parent[fine[i].Key], fine[i].Weight);
+        int kept = Math.Min(Budget, fine.Count);
+        var row = new (int, Vector4)[kept + rest.Count];
+        for (int i = 0; i < kept; i++)
+            row[i] = (fine[i].Key, fine[i].Weight / share);
+        int n = kept;
+        foreach (var (key, weight) in rest)
+            row[n++] = (key, weight / share);
+        return row;
     }
 }

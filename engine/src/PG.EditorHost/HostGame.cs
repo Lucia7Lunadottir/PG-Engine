@@ -144,6 +144,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         {
             Profiler.Turn(new ComponentReader(m).Bool("on", true));
             gpuParts.Turn(Profiler.On);                 // и видеокарту: на Steam Deck упор бывает в неё
+            garbageTypes.Turn(Profiler.On);             // и «кто сорит» (GarbageTypes.cs)
         });
         commands.On("frame", m => BeginFrame(new ComponentReader(m)));
         Clock.AddTo(commands, () => { drawing.Particles.RestartAll(); drawing.Effects.RestartAll(); });
@@ -294,6 +295,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     public bool Shown { get; private set; }
 
     private readonly PG.Rendering.GpuParts gpuParts = new();
+    private readonly GarbageTypes garbageTypes = new();
 
     private void TellProfile()
     {
@@ -307,6 +309,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
             collections = new[] { GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2) }, objects = SceneView.Records.All.Count,
             draws = GraphicsDevice.FrameDrawCalls, triangles = GraphicsDevice.FrameTriangleCount / 3,      // Stride считает вершины
             buffers = (long)GraphicsDevice.BuffersMemory, textures = (long)GraphicsDevice.TextureMemory, sounds = TimelineSounds,
+            garbage_types = garbageTypes.Take(),
         });
     }
 }

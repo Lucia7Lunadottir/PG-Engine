@@ -14,7 +14,9 @@ public sealed class ClusterSolver(ClusterScene scene, ClusterLinks links)
     /// <summary>Вес самого кластера против каждого соседа в шумоподавителе; 0 и меньше — выключен.</summary>
     public float Denoise { get; set; } = 2;
 
-    private readonly Vector3[] light = new Vector3[scene.Count], direct = new Vector3[scene.Fine];
+    private readonly Vector3[] light = new Vector3[scene.Count];
+    private readonly Vector3[] direct = new Vector3[scene.Fine];
+    private readonly Vector3[] next = new Vector3[scene.Fine];      // черновик отскоков: один на всё время, не на каждый пересчёт
 
     /// <summary>Свет, который отдаёт каждый кластер (мелкие, крупные, три неба).</summary>
     public IReadOnlyList<Vector3> Light => light;
@@ -31,7 +33,6 @@ public sealed class ClusterSolver(ClusterScene scene, ClusterLinks links)
         });
         Array.Clear(light, 0, scene.SkyTop);           // каждый раз с нуля: свет зависит только от нынешних ламп, без хвоста прежних
         (light[scene.SkyTop], light[scene.SkyTop + 1], light[scene.SkyTop + 2]) = (top, horizon, ground);
-        var next = new Vector3[scene.Fine];
         for (int bounce = 0; bounce <= Bounces; bounce++)
         {
             Parallel.For(0, scene.Fine, c => next[c] = scene.Glow[c] + scene.Albedo[c] * (direct[c] + Gather(links, c, light)));

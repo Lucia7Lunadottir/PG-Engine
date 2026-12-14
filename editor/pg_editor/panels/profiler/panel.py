@@ -3,15 +3,19 @@ from collections import deque
 
 from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer
 from PyQt6.QtGui import QPainter, QPen, QPolygonF
-from PyQt6.QtWidgets import QDockWidget, QHBoxLayout, QHeaderView, QLabel, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QDockWidget, QHBoxLayout, QHeaderView, QLabel, QPushButton, QSizePolicy, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from ...kit import call, qt, tr
 
 HISTORY = 400                   # столько последних кадров на графике
-GOOD, BAD = 1000 / 60, 1000 / 30        # мс: 60 и 30 кадров в секунду
+# мс: 60 и 30 кадров в секунду
+GOOD = 1000 / 60
+BAD = 1000 / 30
 KNOWN = ("input", "objects", "physics", "navigation", "animation", "placing", "cameras", "sound", "culling", "draw", "gpu")
 MEGABYTE = 1 << 20
-GPU, GPU_TOTAL = "gpu/", "gpu/total"      # части видеокарты (engine/src/PG.Rendering/GpuParts.cs); total — весь её кадр
+# части видеокарты (engine/src/PG.Rendering/GpuParts.cs); total — весь её кадр
+GPU = "gpu/"
+GPU_TOTAL = "gpu/total"
 REST = "gpu/rest"                         # видеокарта: всё, что не разобрано по частям
 WAIT = "gpu"                              # процессор ждёт видеокарту и отдаёт кадр: это не его работа
 
@@ -34,7 +38,9 @@ class FrameGraph(QWidget):
         self.setMinimumHeight(90)
 
     def paintEvent(self, _event):
-        p, w, h = QPainter(self), self.width(), self.height()
+        p = QPainter(self)
+        w = self.width()
+        h = self.height()
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         top = max(BAD * 1.2, min(max(self.frames, default=0) * 1.1, 200))
         points = [QPointF(w - (len(self.frames) - n) * w / HISTORY, h - min(ms, top) / top * h) for n, ms in enumerate(self.frames)]
@@ -57,10 +63,17 @@ class FrameGraph(QWidget):
 class ProfilerPanel(QWidget):
     def __init__(self):
         super().__init__()
-        self.session, self.graph, self.rows, self.paused = None, FrameGraph(), {}, False
+        self.session = None
+        self.graph = FrameGraph()
+        self.rows = {}
+        self.paused = False
         self.seen = False
-        self.head, self.memory, self.table = QLabel(), QLabel(), QTreeWidget()
+        self.head = QLabel()
+        self.memory = QLabel()
+        self.table = QTreeWidget()
         self.memory.setWordWrap(True)
+        # длинные имена типов («Кто сорит») не переносятся: без этого строка растягивала всё окно (её 14.12)
+        self.memory.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.freeze = QPushButton()
         self.freeze.setCheckable(True)
         call(self.freeze.setText, tr("profiler.freeze"))
@@ -129,6 +142,7 @@ class ProfilerPanel(QWidget):
         self.memory.setText(str(tr("profiler.memory", f"{report['memory'] / MEGABYTE:.0f}", f"{report['heap'] / MEGABYTE:.0f}", f"{report['garbage'] / 1024:.1f}",
                                    " / ".join(map(str, report["collections"])), f"{(report['buffers'] + report['textures']) / MEGABYTE:.0f}",
                                    report["draws"], f"{report['triangles']:,}".replace(",", " "), report["objects"])))
+        self.memory.setText(self.memory.text() + garbage_line(report.get("garbage_types", [])))
 
     def _fill(self, parts):
         """Самое долгое — сверху. Строки не создаются заново, чтобы выделение не сбивалось."""
@@ -182,3 +196,11 @@ class _Row(QTreeWidgetItem):
 
     def __lt__(self, other):
         return self.value < other.value
+
+
+def garbage_line(types):
+    """«Кто сорит»: самые сорящие типы с прошлого отчёта (движок: GarbageTypes.cs). Пусто — строки нет."""
+    if not types:
+        return ""
+    names = ", ".join(f"{name} {kb}" for name, kb in types[:5])
+    return "\n" + str(tr("profiler.garbage_types", names))
