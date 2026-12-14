@@ -314,3 +314,63 @@ def test_object_is_free_after_the_timeline_ends(game, tmp_path):     # noqa: F81
     assert float(ended.split()[1]) > 4.5, ended                          # остался там, куда привёл Timeline
     assert float(walked.split()[1]) > 2.5 and float(walked.split()[2]) > 4.5, walked     # пошёл сам; назад не отбросило
     assert not errors(win), errors(win)
+
+
+NESTED_WATCH = """
+public partial struct NestedWatch : IComponent
+{
+    public ObjectLink Box;
+    public ObjectLink Ball;
+    int n;
+
+    void Update(ObjectLink self)
+    {
+        n++;
+        if (n % 20 != 0) return;
+        float box = Box.Position.Y, ball = Ball.Position.X;
+        Console.WriteLine($"T {self.Director.Time:0.00} BOX {box:0.0} BALL {ball:0.0} {self.Director.IsPlaying}".Replace(',', '.'));
+    }
+}
+"""
+
+
+@built
+def test_timeline_plays_other_timelines_inside(game, tmp_path):     # noqa: F811
+    """Её 14.12: «другие Timeline нельзя положить из других Director». Дорожка «Вложенный Timeline»: клип с файлом Timeline
+    играет его внутри; клип без файла — Timeline из Director объекта дорожки. Время вложенного — от начала клипа."""
+    win, doc = game, game.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/NestedWatch.cs").write_text(NESTED_WATCH)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    box = presets.create(doc, "cube")
+    ball = presets.create(doc, "sphere")
+    stage = presets.create(doc, "empty")                          # у него свой Director, сам он не играет
+    win.inspector.add_component("Director")
+    doc.patch("x", "scene", stage, ["components", "Director", "Timeline"], "Roll.pgtimeline")
+    doc.patch("x", "scene", stage, ["components", "Director", "PlayOnAwake"], False)
+    main = presets.create(doc, "empty")
+    win.inspector.add_component("Director")
+    doc.patch("x", "scene", main, ["components", "Director", "Timeline"], "Main.pgtimeline")
+    win.inspector.add_component("NestedWatch")
+    doc.patch("x", "scene", main, ["components", "NestedWatch", "Box"], box)
+    doc.patch("x", "scene", main, ["components", "NestedWatch", "Ball"], ball)
+    lift = {"format": 1, "length": 1, "tracks": [{"id": "up", "type": "Tween", "target": box, "clips": [{"start": 0, "length": 1, "ease": "Linear", "to": {"position": [0, 4, 0]}}]}]}
+    roll = {"format": 1, "length": 1, "tracks": [{"id": "side", "type": "Tween", "target": ball, "clips": [{"start": 0, "length": 1, "ease": "Linear", "to": {"position": [6, 0, 0]}}]}]}
+    outer = {"format": 1, "length": 4, "tracks": [
+        {"id": "file", "type": "Timeline", "clips": [{"start": 1, "length": 1, "timeline": "Lift.pgtimeline"}]},          # файлом
+        {"id": "from", "type": "Timeline", "target": stage, "clips": [{"start": 2.5, "length": 1}]}]}                       # из Director объекта
+    for name, data in (("Lift", lift), ("Roll", roll), ("Main", outer)):
+        (tmp_path / f"{name}.pgtimeline").write_text(json.dumps(data))
+    play(win)
+    wait(lambda: any(t.startswith("T") and t.endswith("False") and float(t.split()[3]) > 3 for _l, t in win.lines), 40000)
+    rows = [t.split() for _l, t in win.lines if t.startswith("T ")]
+    seen = [(float(r[1]), float(r[3]), float(r[5])) for r in rows if r[6] == "True"]
+    assert all(box_y < .2 and ball_x < .2 for time, box_y, ball_x in seen if time < .9), seen          # до клипов оба стоят
+    assert any(1.3 < time < 1.9 and .8 < box_y < 3.8 for time, box_y, _b in seen), seen                 # куб едет вверх, пока идёт клип
+    assert all(box_y > 3.7 for time, box_y, _b in seen if time > 2.1), seen                             # и остаётся наверху
+    assert all(ball_x < .2 for time, _y, ball_x in seen if time < 2.4), seen                            # шар ждёт своего клипа
+    assert any(2.8 < time < 3.4 and 1 < ball_x < 5.8 for time, _y, ball_x in seen), seen               # Timeline из чужого Director
+    done = rows[-1]
+    assert float(done[3]) > 3.7 and float(done[5]) > 5.7, done                                          # оба доехали
+    assert not errors(win), errors(win)

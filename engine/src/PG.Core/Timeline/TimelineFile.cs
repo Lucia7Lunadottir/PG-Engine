@@ -50,6 +50,12 @@ public sealed record TweenItem(float Start, float Length, string Ease, TweenPoin
 /// <summary>Кусок, пока который объект включён.</summary>
 public sealed record ActiveItem(float Start, float Length) : TimelineItem(Start, Length);
 
+/// <summary>
+/// Вложенный Timeline: пока идёт кусок, проигрывается другой Timeline. Timeline — его файл; пусто — тот, что стоит
+/// в Director объекта дорожки. Offset — с какой секунды вложенного начать.
+/// </summary>
+public sealed record SubTimelineItem(float Start, float Length, string Timeline, float Offset) : TimelineItem(Start, Length);
+
 /// <summary>Ключ: значение в эту секунду; Ease — как идти к следующему ключу (Smooth — плавная кривая через соседей).</summary>
 public sealed record Key(float Time, Vector3 Value, string Ease);
 
@@ -77,6 +83,12 @@ public sealed record TextTrack(string Id, string Name, string Target, bool Muted
 public sealed record EffectTrack(string Id, string Name, string Target, bool Muted, string Kind, IReadOnlyList<EffectItem> Items) : TimelineTrack(Id, Name, Target, Muted);
 public sealed record TweenTrack(string Id, string Name, string Target, bool Muted, IReadOnlyList<TweenItem> Items) : TimelineTrack(Id, Name, Target, Muted);
 public sealed record ActivationTrack(string Id, string Name, string Target, bool Muted, IReadOnlyList<ActiveItem> Items) : TimelineTrack(Id, Name, Target, Muted);
+
+/// <summary>
+/// Дорожка вложенных Timeline (в файле — вид «Timeline»): её клипы проигрывают другие Timeline внутри этого.
+/// Дорожки вложенного без своего объекта играют на объекте этой дорожки.
+/// </summary>
+public sealed record SubTimelineTrack(string Id, string Name, string Target, bool Muted, IReadOnlyList<SubTimelineItem> Items) : TimelineTrack(Id, Name, Target, Muted);
 
 /// <summary>Любое поле: Field — «Компонент.Поле», например «Light.Intensity», «Material.Color», «Health.Value».</summary>
 public sealed record PropertyTrack(string Id, string Name, string Target, bool Muted, string Field, IReadOnlyList<Key> Keys) : TimelineTrack(Id, Name, Target, Muted);

@@ -4,14 +4,15 @@ import copy
 import json
 import uuid
 
+from .. import asset_kinds
 from ..schema import Field
 
 EASES = ("Linear", "InSine", "OutSine", "InOutSine", "InQuad", "OutQuad", "InOutQuad", "InCubic", "OutCubic", "InOutCubic",
          "InQuart", "OutQuart", "InOutQuart", "InExpo", "OutExpo", "InOutExpo", "InBack", "OutBack", "InOutBack",
          "InElastic", "OutElastic", "InOutElastic", "InBounce", "OutBounce", "InOutBounce", "Step")
-KINDS = ("Animation", "Audio", "Text", "Tween", "Property", "Particles", "Vfx", "Activation", "Signal")
+KINDS = ("Animation", "Audio", "Text", "Tween", "Property", "Particles", "Vfx", "Activation", "Signal", "Timeline")
 COLORS = {"Animation": "#45b8ac", "Audio": "#e8925a", "Text": "#e6e0d0", "Tween": "#7fb0f0", "Property": "#c99be8",
-          "Particles": "#f0b45a", "Vfx": "#f07ab4", "Activation": "#8bd5ca", "Signal": "#ffd166"}
+          "Particles": "#f0b45a", "Vfx": "#f07ab4", "Activation": "#8bd5ca", "Signal": "#ffd166", "Timeline": "#a6da95"}
 NEEDS = {"Particles": ("ParticleSystem",), "Vfx": ("VisualEffect",)}         # какие компоненты нужны объекту дорожки
 SPOTS = {"Property": "keys", "Signal": "signals"}                           # где лежат её точки; у остальных — clips
 
@@ -55,6 +56,11 @@ CLIP_FIELDS = {
     "Particles": (Field("burst", "int", 0, 0, 100000),),
     "Vfx": (Field("event", "str", ""),),
     "Activation": (),
+    # вложенный Timeline: файл (ассет Timeline) или пусто — тогда тот, что стоит в Director объекта дорожки
+    "Timeline": (
+        Field("timeline", **asset_kinds.field("asset:Timeline"), tip="tip.timeline_nested"),
+        Field("offset", "float", 0.0, 0, 1e4),
+    ),
 }
 TIMES = (Field("start", "float", 0.0, 0, 1e5), Field("length", "float", 2.0, .01, 1e5))
 KEY_FIELDS = (Field("time", "float", 0.0, 0, 1e5), Field("value", "vec3", [0.0, 0.0, 0.0]), Field("ease", "enum", "Smooth", options=("Smooth", *EASES)))

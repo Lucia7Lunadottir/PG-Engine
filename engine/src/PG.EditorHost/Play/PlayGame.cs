@@ -136,13 +136,16 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         StartSplash();
         StartVideo();
         ITimedSounds? Sounds() => preview ? PreviewSounds : world.Sound;
-        Timeline.ITrackPlayer[] players =
+        var timelineFiles = new Timeline.TimelineLibrary(Assets, SceneView);
+        Timeline.ITrackPlayer[] players = [];
+        players =
         [
+            new Timeline.SubTimelineTrackPlayer(timelineFiles, () => players),
             new Timeline.AnimationTrackPlayer(world, animators, Assets, fields, preview ? PutBack : null), new Timeline.PropertyTrackPlayer(fields), new Timeline.AudioTrackPlayer(Sounds, SceneView),
             new Timeline.TextTrackPlayer(ui), new Timeline.EffectTrackPlayer(world), new Timeline.TweenTrackPlayer(world), new Timeline.ActivationTrackPlayer(),
             new Timeline.SignalTrackPlayer(world),
         ];
-        timelines = preview ? null : new Timeline.PlayTimelines(world, SceneView, Assets, players);
+        timelines = preview ? null : new Timeline.PlayTimelines(world, SceneView, timelineFiles, players);
         editTimeline = preview ? new Timeline.EditTimeline(world, players, Touch, PutBack) : null;
         cameras = new PlayCameras(world, SceneView, Camera) { Solo = solo };
         if (!cameras.Any && !preview && !Characters.Any(world))

@@ -58,6 +58,8 @@
  "timeline.track_vfx": "VFX",
  "timeline.track_activation": "Включение объекта",
  "timeline.track_signal": "Сигналы",
+ "timeline.track_timeline": "Вложенный Timeline",
+ "tip.timeline_nested": "Timeline, который играет внутри этого, пока идёт клип. Пусто — тот, что стоит в Director объекта дорожки.",
  "timeline.add_clip": "＋ Клип",
  "timeline.add_clip_tip": "Новый клип на выбранной дорожке, там, где стоит бегунок",
  "timeline.add_clip_here": "Добавить клип здесь",

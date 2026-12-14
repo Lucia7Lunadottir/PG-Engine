@@ -36,7 +36,7 @@ def test_buttons_make_clips_and_switch_tracks(win, tmp_path):
     view.add_track_wanted.disconnect()                            # настоящее меню ждало бы выбора
     view.add_track_wanted.connect(asked.append)
     press(view, view.add_track_box().center())                    # «＋» в углу просит меню дорожек
-    assert len(asked) == 1 and len(names(panel.menus.tracks())) == 9
+    assert len(asked) == 1 and len(names(panel.menus.tracks())) == 10
     panel.add_track("Animation")
     panel.scrub(2.0)
     press(view, view.button_box(0, "add").center())               # «＋» в шапке дорожки — клип на бегунке
@@ -61,7 +61,7 @@ def test_buttons_make_clips_and_switch_tracks(win, tmp_path):
 
 def test_context_menus(win, tmp_path):
     panel, _view, _path, _box = opened(win, tmp_path)
-    assert len(names(panel.menus.build(-1, -1, 0.0))) == 9          # пустое место: виды дорожек
+    assert len(names(panel.menus.build(-1, -1, 0.0))) == 10         # пустое место: виды дорожек
     panel.add_track("Animation")
     panel.actions.add_item(0, 1.0)
     panel.scrub(2.0)                                              # бегунок внутри клипа (1…3)

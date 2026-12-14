@@ -20,7 +20,7 @@ public sealed class PlayTimelines : ITimelineControl
         public readonly string Id = id;
         public TimelineFile Timeline = timeline;
         public readonly string Wrap = settings.Text("Wrap", "None");
-        public readonly Dictionary<string, string> Bindings = ReadBindings(settings.Json("Bindings"));
+        public readonly Dictionary<string, string> Bindings = TimelineLibrary.ReadBindings(settings.Json("Bindings"));
         public float Time, Previous, Speed = settings.Float("Speed", 1);
         public bool Playing, Started, AutoPlay = settings.Bool("PlayOnAwake", true);
         public EntityRecord? Record;
@@ -28,16 +28,15 @@ public sealed class PlayTimelines : ITimelineControl
 
     private readonly World world;
     private readonly SceneView view;
-    private readonly AssetLibrary assets;
+    private readonly TimelineLibrary library;
     private readonly IReadOnlyList<ITrackPlayer> players;
     private readonly Dictionary<string, Director> directors = [];
-    private readonly Dictionary<string, TimelineFile> files = [];
     private readonly ConcurrentQueue<(string Id, string Command, float Value, string Text)> asked = new();
     private readonly ConcurrentDictionary<string, (float Time, float Length, bool Playing)> told = new();
 
-    public PlayTimelines(World world, SceneView view, AssetLibrary assets, IReadOnlyList<ITrackPlayer> players)
+    public PlayTimelines(World world, SceneView view, TimelineLibrary library, IReadOnlyList<ITrackPlayer> players)
     {
-        (this.world, this.view, this.assets, this.players) = (world, view, assets, players);
+        (this.world, this.view, this.library, this.players) = (world, view, library, players);
         world.Timelines = this;
     }
 
@@ -140,9 +139,6 @@ public sealed class PlayTimelines : ITimelineControl
     private static string Target(Director d, TimelineTrack track) =>
         d.Bindings.TryGetValue(track.Id, out var bound) && bound.Length > 0 ? bound : track.Target.Length > 0 ? track.Target : d.Id;
 
-    private static Dictionary<string, string> ReadBindings(JsonElement json) =>
-        json.ValueKind == JsonValueKind.Object ? json.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.String).ToDictionary(p => p.Name, p => p.Value.GetString()!) : [];
-
     // --- какие Director есть в сцене ----------------------------------------------------------------
     private void Follow()
     {
@@ -162,22 +158,8 @@ public sealed class PlayTimelines : ITimelineControl
         }
     }
 
-    private TimelineFile Load(string name)
-    {
-        if (name.Length == 0) return TimelineFile.Empty;
-        if (files.TryGetValue(name, out var known)) return known;
-        var project = new ProjectFiles();
-        if (assets.Folder is { } home) project.Open(home);
-        try
-        {
-            return files[name] = project.Find(name) is { } path ? TimelineFile.Read(GameFiles.ReadAllText(path)) : TimelineFile.Empty;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return TimelineFile.Empty;
-        }
-    }
+    private TimelineFile Load(string name) => library.Load(name);
 
     /// <summary>Файлы проекта поменялись: перечитать.</summary>
-    public void Forget() => files.Clear();
+    public void Forget() => library.Forget();
 }

@@ -40,6 +40,9 @@ public sealed class EditTimeline(World world, IReadOnlyList<ITrackPlayer> player
                 continue;
             if (now.Add(Target(track)) && !touched.Contains(Target(track)) && Target(track).Length > 0)
                 touch(Target(track));
+            if (track is SubTimelineTrack sub && player is SubTimelineTrackPlayer nested)       // вложенный Timeline двигает и свои объекты
+                foreach (var id in nested.Targets(sub, time, Target(track)))
+                    if (now.Add(id) && !touched.Contains(id)) touch(id);
             player.Play(track, frame);
         }
         Forget(shown, timeline);
