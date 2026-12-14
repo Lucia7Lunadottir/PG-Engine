@@ -38,6 +38,14 @@ internal static class UiControls
         return icons.Length == Options(e).Length && e.Get("icons").Length > 0 ? icons : [];
     }
 
+    /// <summary>Значок выбранного в списке (файл картинки); пусто — у списка значков нет или выбранного нет среди строк.</summary>
+    public static string IconOf(UiElement e)
+    {
+        var icons = Icons(e);
+        int at = Array.IndexOf(Options(e), e.Get("value"));
+        return at >= 0 && at < icons.Length ? icons[at] : "";
+    }
+
     private static string LabelOf(UiElement e)
     {
         var value = e.Get("value");

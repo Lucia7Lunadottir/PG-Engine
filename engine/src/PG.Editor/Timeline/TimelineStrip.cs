@@ -24,6 +24,7 @@ public sealed class TimelineStrip : VisualElement
     {
         painter = new StripPainter(Layout);
         AddToClassList("tl-strip");
+        RegisterCallback<GeometryChangedEvent>(_ => Redraw());      // линейка рисуется до правого края: окно стало шире — дорисовать
         RegisterCallback<PointerDownEvent>(e => Down(e.localPosition));
         RegisterCallback<PointerMoveEvent>(e => { if (e.pressed) Move(e.localPosition); });
         RegisterCallback<PointerUpEvent>(_ => Up());

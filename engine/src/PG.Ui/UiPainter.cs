@@ -155,6 +155,8 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
         var s = e.Style;
         var p = s.Padding.In(e.Parent?.Box.Width ?? e.Box.Width, screen);
         var inner = e.Box.Inside(new UiEdges(p.Left + s.Border.Left, p.Top + s.Border.Top, p.Right + s.Border.Right, p.Bottom + s.Border.Bottom));
+        bool field = e.Tag is "input" or "select";
+        if (field) (inner, a) = FieldRoom(e, inner, a);
         var lines = layout.Lines(e, inner.Width);
         if (s.BestFit && Shrink(e, inner) is { } smaller)
         {
@@ -172,6 +174,7 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
         foreach (var line in lines)
         {
             float wide = layout.Wide(e, line), x = align switch { "center" => inner.X + (inner.Width - wide) / 2, "right" or "end" => inner.Right - wide, _ => inner.X };
+            if (field) x = Math.Max(inner.X, x);        // длинное значение начинается с начала поля, а не вылезает влево
             Line(new UiBox(x, y + (high - s.FontSize) / 2, wide, s.FontSize), line, s, color, a);
             y += high;
         }
@@ -192,6 +195,23 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
                 return size == usual.FontSize ? null : e.Style;
         }
         return usual with { FontSize = 6 };
+    }
+
+    private const float ListIcon = 16;
+
+    /// <summary>
+    /// Место под надпись поля ввода и списка: она не выходит за поле (и не лезет под стрелку списка), а у списка
+    /// со значками слева стоит значок выбранного.
+    /// </summary>
+    private (UiBox Inner, Around Look) FieldRoom(UiElement e, UiBox inner, Around a)
+    {
+        if (UiControls.DropsDown(e) && !e.Style.OwnLook) inner = inner with { Width = Math.Max(0, inner.Width - e.Style.FontSize - 4) };
+        a = a with { Clip = a.Clip.Cut(a.Map(inner)) };
+        if (UiControls.IconOf(e) is not { Length: > 0 } icon) return (inner, a);
+        var place = new UiBox(inner.X, inner.Y + (inner.Height - ListIcon) / 2, ListIcon, ListIcon);
+        draws.Add(new UiDraw(a.Map(place), a.Clip, new Vector4(1, 1, 1, a.Opacity)) { Image = icon });
+        float taken = ListIcon + 6;
+        return (inner with { X = inner.X + taken, Width = Math.Max(0, inner.Width - taken) }, a);
     }
 
     /// <summary>Галочка в отмеченном поле: знак «✓» цветом текста поля, по середине квадрата.</summary>

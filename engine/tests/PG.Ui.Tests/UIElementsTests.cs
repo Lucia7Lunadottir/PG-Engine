@@ -193,6 +193,26 @@ public sealed class UIElementsTests
     }
 
     [Fact]
+    public void LongValueStaysInsideTheFieldAndChosenRowShowsItsIcon()
+    {
+        var (doc, root) = Page();
+        var clip = new DropdownField("Clip", ["Animations/V3/A very long folder name/Walking v3.anim", "b"], 0);
+        clip.style.width = 300;
+        var list = clip.Node.Children.Last();
+        list.Set("icons", "/icons/clip.png\n");
+        root.Add(clip);
+        var draws = doc.Draw(new(400, 600));
+        var words = draws.First(d => d.Text.StartsWith("Animations/"));
+        Assert.True(words.Box.X >= list.Box.X, "надпись начинается не левее поля");
+        Assert.True(words.Clip.X >= list.Box.X && words.Clip.X + words.Clip.Width <= list.Box.X + list.Box.Width, "и обрезана по полю");
+        var icon = draws.Single(d => d.Image.Length > 0);
+        Assert.Equal("/icons/clip.png", icon.Image);                       // значок выбранного — в самом поле, слева от надписи
+        Assert.True(icon.Box.X + icon.Box.Width <= words.Box.X);
+        clip.value = "b";                                                  // у этой строки значка нет
+        Assert.DoesNotContain(doc.Draw(new(400, 600)), d => d.Image.Length > 0);
+    }
+
+    [Fact]
     public void LongDropdownSearchesScrollsAndTakesKeys()
     {
         var (doc, root) = Page();

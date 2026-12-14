@@ -57,6 +57,26 @@ public sealed class TimelineStripTests
     }
 
     [Fact]
+    public void RulerIsDrawnOnlyAsFarAsTheStripIsWide()
+    {
+        // её 15.12: «Timeline подвисает»: линейка рисовалась на 6000 точек вправо — 500 элементов на каждый шаг колеса
+        var (page, strip, _) = Opened();
+        var draws = page.Draw(new(1200, 400));
+        Assert.True(draws.Count < 150, $"элементов в ленте: {draws.Count}");
+        var marks = draws.Where(d => d.Text.Length > 0 && int.TryParse(d.Text, out _)).Select(d => int.Parse(d.Text)).ToList();
+        Assert.Contains(11, marks);                                     // видимое — нарисовано: 1200 точек — это 11 секунд
+        Assert.DoesNotContain(40, marks);                               // а за правым краем — нет
+        page.Mouse(new Vector2(600, 200), false);
+        page.Wheel(new Vector2(600, 200), -30);                         // прокрутили: линейка едет, меток не прибавляется
+        var scrolled = page.Draw(new(1200, 400));
+        Assert.True(scrolled.Count < 150, $"после прокрутки: {scrolled.Count}");
+        Assert.Contains(scrolled, d => d.Text == "30");
+        strip.style.width = 2400;                                       // окно стало шире — линейка дорисована до нового края
+        Assert.DoesNotContain(scrolled, d => d.Text == "45");
+        Assert.Contains(page.Draw(new(2400, 400)), d => d.Text == "45");
+    }
+
+    [Fact]
     public void ClipIsDraggedByItsBodyAndStretchedByItsEdge()
     {
         var (page, strip, doc) = Opened();

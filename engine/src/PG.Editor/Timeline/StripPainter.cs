@@ -25,12 +25,16 @@ public sealed class StripPainter(StripLayout layout)
     private static readonly float[] Steps = [.05f, .1f, .25f, .5f, 1, 2, 5, 10, 30, 60];
 
     private const int CurveParts = 12;          // из скольких отрезков рисуется кривая перехода
-    private const float Far = 6000;             // правее этого линейку не рисуем: шире экранов не бывает
+    private const float Far = 6000;             // фон и линии тянутся досюда: шире экранов не бывает
+
+    /// <summary>Правый край ленты на экране: метки линейки рисуются только до него (их сотни, а видно полтора десятка).</summary>
+    private float edge = Far;
 
     /// <summary>Нарисовать ленту заново внутри host.</summary>
     public void Paint(VisualElement host, TimelineDocument doc, StripState state)
     {
         host.Clear();
+        edge = host.layout.width > 1 ? host.layout.width : Far;       // до первой раскладки ширина неизвестна
         for (int row = 0; row < doc.Tracks.Count; row++) Lane(host, doc.Track(row), row, state);
         AfterEnd(host, doc);
         Ruler(host);
@@ -47,7 +51,7 @@ public sealed class StripPainter(StripLayout layout)
     {
         host.Add(StripShapes.Box(new Rect(0, 0, Far, StripLayout.Ruler), "tl-ruler"));
         float step = Steps.FirstOrDefault(s => s * layout.Scale >= 70, Steps[^1]);
-        for (int n = (int)(layout.Shift / step); layout.XOf(n * step) < Far; n++)
+        for (int n = (int)(layout.Shift / step); layout.XOf(n * step) < edge; n++)
         {
             float x = layout.XOf(n * step);
             for (int part = 0; part < 5; part++)

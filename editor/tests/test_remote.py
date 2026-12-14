@@ -122,3 +122,11 @@ def test_press_holds_keys_in_the_running_game(win, agent):
     assert sent[-1] == {"Key/W", "Key/Space"}
     wait(lambda: sent[-1] == set(), 2000)                        # отпущены сами
     view.playing, view.session = False, None
+
+
+def test_choices_for_a_field_that_is_not_a_component_field(win, agent):
+    """Клип на дорожке Timeline — не поле компонента: окно называет вид поля (kind), и редактор отдаёт список клипов.
+    Без этого форма клипа показывала путь файла вместо названия и ничего не давала выбрать."""
+    assert good(agent("choices", id="", component="Timeline", field="clip", kind="clip"))[0] == ["", ""]
+    refused = agent("choices", id="", component="Timeline", field="clip")
+    assert not refused["ok"] and "no field" in refused["error"]             # вид не назвали — по-прежнему отказ

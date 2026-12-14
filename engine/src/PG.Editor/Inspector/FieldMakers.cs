@@ -115,7 +115,7 @@ internal sealed class ChoiceMaker : IFieldMaker
     {
         string label = Schema.Label(f.Name);
         if (f.Kind == "sound") return Sound(f, slot, label);
-        var pairs = Choices(slot);
+        var pairs = Choices(slot, f.Kind);
         var titles = pairs.ToDictionary(p => p.Value, p => p.Title);
         if (f.Kind != "bones")
         {
@@ -157,11 +157,11 @@ internal sealed class ChoiceMaker : IFieldMaker
     }
 
     /// <summary>Редактор не ответил (объект уже удалили): пустой список, а не падение окна.</summary>
-    private static IReadOnlyList<(string Value, string Title)> Choices(FieldSlot slot)
+    private static IReadOnlyList<(string Value, string Title)> Choices(FieldSlot slot, string kind)
     {
         try
         {
-            return slot.Owner.Choices(slot.Component, slot.Field);
+            return slot.Owner.Choices(slot.Component, slot.Field, kind);
         }
         catch (EditorException)
         {

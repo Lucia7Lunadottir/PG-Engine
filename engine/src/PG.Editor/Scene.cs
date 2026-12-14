@@ -151,8 +151,12 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
         [.. Call("choices", ("component", component), ("field", field)).EnumerateArray()
             .Select(p => (p[0].GetString() ?? "", p[1].GetString() ?? "", p.GetArrayLength() > 2 ? p[2].GetString() ?? "" : p[0].GetString() ?? ""))];
 
-    public IReadOnlyList<(string Value, string Title)> Choices(string component, string field) =>
-        [.. Call("choices", ("component", component), ("field", field)).EnumerateArray().Select(p => (p[0].GetString() ?? "", p[1].GetString() ?? ""))];
+    /// <summary>
+    /// Из чего выбирать в поле-списке: (значение, как показать). kind — вид поля (clip, bone…): нужен полям, которых нет
+    /// у компонентов, — клипу на дорожке Timeline.
+    /// </summary>
+    public IReadOnlyList<(string Value, string Title)> Choices(string component, string field, string kind = "") =>
+        [.. Call("choices", ("component", component), ("field", field), ("kind", kind)).EnumerateArray().Select(p => (p[0].GetString() ?? "", p[1].GetString() ?? ""))];
 
     /// <summary>Компонент включён (галочка в его заголовке).</summary>
     public bool IsOn(string component) => !(Data.TryGetProperty("off", out var off) && off.ValueKind == JsonValueKind.Array && off.EnumerateArray().Any(e => e.GetString() == component));
