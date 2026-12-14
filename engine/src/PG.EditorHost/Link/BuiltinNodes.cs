@@ -75,6 +75,7 @@ public static class BuiltinNodes
             ["tip"] = mark.Tip.Length > 0 ? mark.Tip : docs.GetValueOrDefault(DocKey(first), ""),
             ["params"] = ports,
             ["returns"] = returns.Length == 1 ? returns[0]! : "any",
+            ["out"] = mark.Out,
         };
     }
 
@@ -98,6 +99,8 @@ public static class BuiltinNodes
         };
         if (main.HasDefaultValue && main.DefaultValue is { } value and (float or int or bool or string))
             port["default"] = value;
+        if (main.GetCustomAttribute<DefaultAttribute>() is { } given)
+            port["default"] = given.Value;
         if (main.GetCustomAttribute<ChoiceAttribute>() is { } choice)
             port["options"] = choice.Options;
         return port;

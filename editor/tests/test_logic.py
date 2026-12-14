@@ -587,7 +587,7 @@ def test_collapse_selection_into_a_method(project, tmp_path, monkeypatch):      
     code = LogicCompiler(nodes, "Fold").code()
     assert "public void Greet(ObjectLink self, float arg_Text)" in code
     start = code[code.index("void Start("):code.index("public void Greet")]
-    assert "Greet(self, Vector3.Distance(self.Position, Door.Position));" in start and 'Debug.Log(("after").ToString());' in start
+    assert "Greet(self, global::PG.Logic.ObjectsNodes.Distance(self.Position, Door.Position));" in start and 'Debug.Log(("after").ToString());' in start
     body = code[code.index("public void Greet"):]
     assert "Debug.Log((arg_Text).ToString());" in body and "transform.Rotate" in body
     assert any(v["type"] == "Comment" and v["values"]["Text"] == "Greet" for v in items.values())       # метод — в рамке

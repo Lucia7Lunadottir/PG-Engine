@@ -15,7 +15,8 @@
         "field": "float"
       }
     ],
-    "returns": "any"
+    "returns": "any",
+    "out": "Result"
   },
   "And": {
     "call": "global::PG.Logic.MathNodes.And",
@@ -35,7 +36,8 @@
         "default": true
       }
     ],
-    "returns": "bool"
+    "returns": "bool",
+    "out": "Result"
   },
   "Compare": {
     "call": "global::PG.Logic.MathNodes.Compare",
@@ -68,7 +70,41 @@
         "default": 0
       }
     ],
-    "returns": "bool"
+    "returns": "bool",
+    "out": "Result"
+  },
+  "Destroy": {
+    "call": "global::PG.Logic.ObjectsNodes.Destroy",
+    "category": "Objects",
+    "tip": "Удалить объект из сцены.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
+  "Distance": {
+    "call": "global::PG.Logic.ObjectsNodes.Distance",
+    "category": "Objects",
+    "tip": "Расстояние между двумя точками в метрах. Объект можно подключить прямо сюда — возьмётся его место.",
+    "params": [
+      {
+        "name": "A",
+        "kind": "Vector3",
+        "field": "Vector3"
+      },
+      {
+        "name": "B",
+        "kind": "Vector3",
+        "field": "Vector3"
+      }
+    ],
+    "returns": "float",
+    "out": "Result"
   },
   "Divide": {
     "call": "global::PG.Logic.MathNodes.Divide",
@@ -88,7 +124,51 @@
         "default": 1
       }
     ],
-    "returns": "any"
+    "returns": "any",
+    "out": "Result"
+  },
+  "Exists": {
+    "call": "global::PG.Logic.ObjectsNodes.Exists",
+    "category": "Objects",
+    "tip": "Есть ли такой объект: ссылка не пустая и объект не удалён.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "bool",
+    "out": "Result"
+  },
+  "FindObject": {
+    "call": "global::PG.Logic.ObjectsNodes.FindObject",
+    "category": "Objects",
+    "tip": "Объект сцены по имени (первый такой), как GameObject.Find. Не нашёлся — пустая ссылка (Exists — нет).",
+    "params": [
+      {
+        "name": "Name",
+        "kind": "Text",
+        "field": "Text",
+        "default": "Door"
+      }
+    ],
+    "returns": "Object",
+    "out": "Value"
+  },
+  "IsActive": {
+    "call": "global::PG.Logic.ObjectsNodes.IsActive",
+    "category": "Objects",
+    "tip": "Включён ли объект — он сам и все его родители (activeInHierarchy).",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "bool",
+    "out": "Result"
   },
   "Multiply": {
     "call": "global::PG.Logic.MathNodes.Multiply",
@@ -108,7 +188,8 @@
         "default": 1
       }
     ],
-    "returns": "any"
+    "returns": "any",
+    "out": "Result"
   },
   "Not": {
     "call": "global::PG.Logic.MathNodes.Not",
@@ -121,7 +202,36 @@
         "field": "bool"
       }
     ],
-    "returns": "bool"
+    "returns": "bool",
+    "out": "Result"
+  },
+  "ObjectName": {
+    "call": "global::PG.Logic.ObjectsNodes.ObjectName",
+    "category": "Objects",
+    "tip": "Имя объекта, как в «Иерархии».",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "Text",
+    "out": "Value"
+  },
+  "ObjectPosition": {
+    "call": "global::PG.Logic.ObjectsNodes.ObjectPosition",
+    "category": "Objects",
+    "tip": "Где объект в мире.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "Vector3",
+    "out": "Value"
   },
   "Or": {
     "call": "global::PG.Logic.MathNodes.Or",
@@ -139,7 +249,74 @@
         "field": "bool"
       }
     ],
-    "returns": "bool"
+    "returns": "bool",
+    "out": "Result"
+  },
+  "PointerObject": {
+    "call": "global::PG.Logic.ObjectsNodes.PointerObject",
+    "category": "Objects",
+    "tip": "Объект под мышью (или под пальцем); никого — пустая ссылка.",
+    "params": [],
+    "returns": "Object",
+    "out": "Value"
+  },
+  "SetActive": {
+    "call": "global::PG.Logic.ObjectsNodes.SetActive",
+    "category": "Objects",
+    "tip": "Включить или выключить объект вместе с детьми, как SetActive в Unity. Сработает в конце кадра.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      },
+      {
+        "name": "On",
+        "kind": "bool",
+        "field": "bool"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
+  "SetObjectColor": {
+    "call": "global::PG.Logic.ObjectsNodes.SetObjectColor",
+    "category": "Objects",
+    "tip": "Покрасить объект: цвет материала его Mesh Renderer.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      },
+      {
+        "name": "Color",
+        "kind": "Color",
+        "field": "Color",
+        "default": "#ff8800"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
+  "SetObjectPosition": {
+    "call": "global::PG.Logic.ObjectsNodes.SetObjectPosition",
+    "category": "Objects",
+    "tip": "Поставить объект в точку (его Transform.Position).",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      },
+      {
+        "name": "Position",
+        "kind": "Vector3",
+        "field": "Vector3"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
   },
   "Sin": {
     "call": "global::PG.Logic.MathNodes.Sin",
@@ -152,7 +329,8 @@
         "field": "float"
       }
     ],
-    "returns": "float"
+    "returns": "float",
+    "out": "Result"
   },
   "Subtract": {
     "call": "global::PG.Logic.MathNodes.Subtract",
@@ -170,6 +348,7 @@
         "field": "float"
       }
     ],
-    "returns": "any"
+    "returns": "any",
+    "out": "Result"
   }
 }

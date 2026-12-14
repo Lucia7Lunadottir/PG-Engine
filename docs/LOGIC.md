@@ -383,7 +383,10 @@ public static partial class ObjectsNodes
 
 Подпись в поиске по-русски — строка `"node.IsActive": "…"` в `editor/pg_editor/locales/ru.json` и `en.json`.
 
-Уже на C#: раздел Math (`Add`, `Subtract`, `Multiply`, `Divide`, `Sin`, `Compare`, `And`, `Or`, `Not`). Остальные пока в
+Уже на C#: разделы Math (`Add`, `Subtract`, `Multiply`, `Divide`, `Sin`, `Compare`, `And`, `Or`, `Not`) и Objects
+(`FindObject`, `ObjectName`, `ObjectPosition`, `SetObjectPosition`, `SetActive`, `IsActive`, `Exists`, `Destroy`,
+`SetObjectColor`, `Distance`, `PointerObject`). У части узлов выход называется `Value` — `[LogicNode("Objects", Out = "Value")]`;
+цвет по умолчанию — `[Default("#ff8800")] Color color`. Остальные пока в
 `editor/pg_editor/data/logic_nodes.json` и переезжают по разделам. Узлы-конструкции (`Branch`, `ForEach`, `Delay`,
 события) — правила сборщика графа, они переедут в C# вместе с ним.
 

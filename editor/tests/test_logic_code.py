@@ -59,9 +59,9 @@ def test_object_variable_and_object_nodes():
              "7": wire("b", "True", "hide", "Do"), "8": wire("door", "Value", "hide", "Target"), "9": wire("hide", "Then", "paint", "Do")}
     code = LogicCompiler(graph, "Opener").code()
     assert "public ObjectLink Door;" in code
-    assert 'if (global::PG.Logic.MathNodes.Compare(Vector3.Distance(transform.Position, Door.Position), "<", 2f))' in code
-    assert "Door.SetActive(false);" in code
-    assert 'self.MeshRenderer.Material.Color = Color.Hex("#00ff00");' in code          # Target не подключён — этот же объект
+    assert 'if (global::PG.Logic.MathNodes.Compare(global::PG.Logic.ObjectsNodes.Distance(transform.Position, global::PG.Logic.ObjectsNodes.ObjectPosition(Door)), "<", 2f))' in code
+    assert "global::PG.Logic.ObjectsNodes.SetActive(Door, false);" in code
+    assert 'global::PG.Logic.ObjectsNodes.SetObjectColor(self, Color.Hex("#00ff00"));' in code          # Target не подключён — этот же объект
 
 
 def test_objects_plug_into_places_directly():
@@ -69,7 +69,7 @@ def test_objects_plug_into_places_directly():
     graph = {"u": node("OnUpdate"), "door": node("Variable", Name="Door", Type="Object"), "me": node("Self"), "d": node("Distance"),
              "l": node("Log"), "1": wire("u", "Do", "l", "Do"), "2": wire("me", "Value", "d", "A"), "3": wire("door", "Value", "d", "B"),
              "4": wire("d", "Result", "l", "Text")}
-    assert "Debug.Log((Vector3.Distance(self.Position, Door.Position)).ToString());" in LogicCompiler(graph, "Near").code()
+    assert "Debug.Log((global::PG.Logic.ObjectsNodes.Distance(self.Position, Door.Position)).ToString());" in LogicCompiler(graph, "Near").code()
 
 
 def test_triggers_methods_events_and_components():
@@ -106,7 +106,7 @@ def test_loops_and_arrays():
     assert not c.problems, c.problems
     assert "public ObjectLink[] Targets = [];" in code and "public float[] Seen = [];" in code
     assert "int index_each = 0; foreach (var item_each in Targets)" in code
-    assert "Vector3.Distance(item_each.Position, self.Position)" in code
+    assert "global::PG.Logic.ObjectsNodes.Distance(item_each.Position, self.Position)" in code
     assert "index_each++;" in code
     assert "for (int i_for = (int)1f; i_for <= (int)3f; i_for++)" in code and "Seen = PgArray.With(Seen, i_for);" in code
     assert "for (int guard_w = 0; guard_w < 100000 && (true); guard_w++)" in code and "break;" in code
@@ -154,7 +154,7 @@ def test_method_with_many_params_returns_object():
     assert "PgArray.Tagged(arg_Tag)" in code and "return item_each;" in code and "return default;" in code
     assert "finally" in code and "self.Set(transform);" in code                       # место объекта сохранится и после return
     assert "var result_call = Nearest(self, self, 5f, default);" in code              # Tag без провода — пусто
-    assert "Debug.Log((result_call.Name).ToString());" in code
+    assert "Debug.Log((global::PG.Logic.ObjectsNodes.ObjectName(result_call)).ToString());" in code
 
 
 def test_comment_is_invisible_and_reroute_passes_through():
@@ -166,7 +166,7 @@ def test_comment_is_invisible_and_reroute_passes_through():
     c = LogicCompiler(graph, "Tidy")
     code = c.code()
     assert not c.problems, c.problems
-    assert "Debug.Log((Vector3.Distance(Door.Position, self.Position)).ToString());" in code
+    assert "Debug.Log((global::PG.Logic.ObjectsNodes.Distance(Door.Position, self.Position)).ToString());" in code
     assert "Двери" not in code
 
 
@@ -229,7 +229,7 @@ def test_wires_convert_types_like_blueprint():
              "7": wire("m", "Result", "a", "A"), "8": wire("num", "Value", "a", "B"), "9": wire("a", "Result", "say", "Text"),
              "10": wire("get", "Value", "far", "A")}
     code = LogicCompiler(graph, "T").code()
-    assert "PgValue.Number(PgValue.Text(Vector3.Distance(" in code       # число → текст → число
+    assert "PgValue.Number(PgValue.Text(global::PG.Logic.ObjectsNodes.Distance(" in code       # число → текст → число
     assert "PgValue.Get(Scores, PgValue.Text(Hp))" in code                 # переменная-число → текст (ключ словаря)
     assert "((true) ? 1f : 0f)" in code and "(transform.Position).Y" in code     # галочка → число в математике, Y из вектора
 

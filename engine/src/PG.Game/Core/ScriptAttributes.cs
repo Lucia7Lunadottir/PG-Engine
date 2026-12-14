@@ -50,6 +50,19 @@ public sealed class LogicNodeAttribute(string category = "", string tip = "") : 
 
     /// <summary>Подсказка у узла.</summary>
     public string Tip => tip;
+
+    /// <summary>Имя выхода-значения: <c>Result</c>, у некоторых узлов — <c>Value</c> (так подключены старые графы).</summary>
+    public string Out { get; init; } = "Result";
+}
+
+/// <summary>
+/// Значение поля узла «Логики», которое в C# нельзя написать значением параметра по умолчанию (цвет):
+/// <c>[LogicNode] public static void Paint(ObjectLink target, [Default("#ff8800")] Color color)</c>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Parameter)]
+public sealed class DefaultAttribute(string value) : Attribute
+{
+    public string Value => value;
 }
 
 /// <summary>

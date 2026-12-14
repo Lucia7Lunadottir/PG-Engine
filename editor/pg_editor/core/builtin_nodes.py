@@ -45,7 +45,8 @@ def spec_of(about):
     call = f"{about['call']}({', '.join(_argument(p) for p in params)})"
     if about["returns"] == "none":
         return {**spec, "in": {"Do": "flow", **ins}, "out": {"Then": "flow"}, "code": f"{call};"}
-    return {**spec, "in": ins, "out": {"Result": PORT.get(about["returns"], "any")}, "expr": call}
+    out = about.get("out", "Result")                 # у некоторых узлов выход — Value: так подключены старые графы
+    return {**spec, "in": ins, "out": {out: PORT.get(about["returns"], "any")}, "expr": call}
 
 
 def _argument(param):

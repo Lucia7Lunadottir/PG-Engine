@@ -424,96 +424,6 @@
   },
   "expr": "self"
  },
- "ObjectPosition": {
-  "category": "Objects",
-  "in": {
-   "Target": "object"
-  },
-  "out": {
-   "Value": "vector3"
-  },
-  "expr": "$Target.Position"
- },
- "SetObjectPosition": {
-  "category": "Objects",
-  "in": {
-   "Do": "flow",
-   "Target": "object",
-   "Position": "vector3"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "{ var place = $Target.Get<Transform>(); place.Position = $Position; $Target.Set(place); }",
-  "fields": {
-   "Position": {
-    "kind": "vec3",
-    "default": [
-     0,
-     0,
-     0
-    ]
-   }
-  }
- },
- "SetActive": {
-  "category": "Objects",
-  "in": {
-   "Do": "flow",
-   "Target": "object",
-   "On": "bool"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "$Target.SetActive($On);",
-  "fields": {
-   "On": {
-    "kind": "bool",
-    "default": false
-   }
-  }
- },
- "Destroy": {
-  "category": "Objects",
-  "in": {
-   "Do": "flow",
-   "Target": "object"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "$Target.Destroy();"
- },
- "SetObjectColor": {
-  "category": "Objects",
-  "in": {
-   "Do": "flow",
-   "Target": "object",
-   "Color": "color"
-  },
-  "out": {
-   "Then": "flow"
-  },
-  "code": "$Target.MeshRenderer.Material.Color = $Color;",
-  "fields": {
-   "Color": {
-    "kind": "color",
-    "default": "#ff8800"
-   }
-  }
- },
- "Distance": {
-  "category": "Objects",
-  "in": {
-   "A": "vector3",
-   "B": "vector3"
-  },
-  "out": {
-   "Result": "float"
-  },
-  "expr": "Vector3.Distance($A, $B)"
- },
  "OnTriggerEnter": {
   "category": "Events",
   "out": {
@@ -857,52 +767,6 @@
     "default": 0
    }
   }
- },
- "FindObject": {
-  "category": "Objects",
-  "in": {
-   "Name": "string"
-  },
-  "out": {
-   "Value": "object"
-  },
-  "expr": "ObjectLink.Find($Name)",
-  "fields": {
-   "Name": {
-    "kind": "str",
-    "default": "Door"
-   }
-  }
- },
- "ObjectName": {
-  "category": "Objects",
-  "in": {
-   "Target": "object"
-  },
-  "out": {
-   "Value": "string"
-  },
-  "expr": "$Target.Name"
- },
- "Exists": {
-  "category": "Objects",
-  "in": {
-   "Target": "object"
-  },
-  "out": {
-   "Result": "bool"
-  },
-  "expr": "$Target.Exists"
- },
- "IsActive": {
-  "category": "Objects",
-  "in": {
-   "Target": "object"
-  },
-  "out": {
-   "Result": "bool"
-  },
-  "expr": "$Target.Active"
  },
  "ForEach": {
   "category": "Flow",
@@ -1915,14 +1779,6 @@
    "Value": "vector3"
   },
   "expr": "Pointer.Cell"
- },
- "PointerObject": {
-  "category": "Objects",
-  "in": {},
-  "out": {
-   "Value": "object"
-  },
-  "expr": "Pointer.Object"
  },
  "Comment": {
   "category": "Flow",
