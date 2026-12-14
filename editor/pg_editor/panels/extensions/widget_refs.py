@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import QFileInfo, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QIcon, QPixmap
-from PyQt6.QtWidgets import QLabel, QPushButton, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QLabel, QMenu, QPushButton, QToolButton, QVBoxLayout, QWidget
 
 from ...core import schema
 from ...core.schema import Field
@@ -167,6 +167,31 @@ class AddComponent(Kind):
         made.owned = [n for n in a.get("value", "").split(",") if n and not n.startswith("show:")]
 
 
+class CardMenu(Kind):
+    """«⋮» у карточки компонента: выпадающее меню (сбросить, выше, ниже, копировать, вставить, убрать, код) с чертами
+    между группами, как в старых «Свойствах». Пункты приходят с элементом (options), выбор уходит номером пункта."""
+    def make(self, name, tell, view):
+        button = QPushButton("⋮")
+        made = Made(name, button)
+        made.items = []
+        made.tell = tell
+        button.clicked.connect(lambda _=False: self.build(made).exec(button.mapToGlobal(button.rect().bottomLeft())))
+        return made
+
+    @staticmethod
+    def build(made):
+        menu = QMenu(made.widget)
+        for number, text in enumerate(made.items):
+            if text == "-":
+                menu.addSeparator()
+            else:
+                menu.addAction(text, lambda n=number: made.tell("set", value=str(n)))
+        return menu
+
+    def show(self, made, node, a):
+        made.items = a.get("options", "").split("\n") if a.get("options") else []
+
+
 class Ball(Kind):
     """Шарик материала: картинку рисует движок (Thumbnails), как в старых «Свойствах»."""
     def make(self, name, tell, view):
@@ -193,4 +218,4 @@ class Ball(Kind):
             made.widget.setPixmap(icon.pixmap(BALL))
 
 
-REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball(), "ramp": Points(), "gradient": Points(), "anchors": Anchors(), "wave": Waves(), "swatch": Swatch(), "add_component": AddComponent()}
+REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball(), "ramp": Points(), "gradient": Points(), "anchors": Anchors(), "wave": Waves(), "swatch": Swatch(), "add_component": AddComponent(), "menu": CardMenu()}

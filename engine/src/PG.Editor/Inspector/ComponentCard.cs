@@ -44,17 +44,32 @@ public sealed class ComponentCard : VisualElement
         head.Add(more);
         actions.AddToClassList("pg-actions");
         actions.style.display = DisplayStyle.None;
-        Action(actions, EditorWords.Of("component.reset"), () => Each(t => t.ResetComponent(component)));
-        Action(actions, EditorWords.Of("component.copy"), () => target.CopyComponent(component));
-        Action(actions, EditorWords.Of("component.paste"), () => Each(t => t.PasteComponent(component)));
+        // порядок и черты между группами — как в меню старых «Свойств»: сбросить | выше, ниже | копировать, вставить | убрать | код
+        var menu = new List<(string Text, Action Act)>();
+        void Item(string text, Action act, bool line = false)
+        {
+            if (line) menu.Add(("-", () => { }));
+            menu.Add((text, act));
+            Action(actions, text, act);
+        }
+        Item(EditorWords.Of("component.reset"), () => Each(t => t.ResetComponent(component)));
         if (!fixedPart)                                 // Transform всегда первый и всегда есть
         {
-            Action(actions, EditorWords.Of("component.up"), () => Each(t => t.MoveComponent(component, -1)));
-            Action(actions, EditorWords.Of("component.down"), () => Each(t => t.MoveComponent(component, 1)));
-            Action(actions, EditorWords.Of("component.remove"), () => Each(t => t.RemoveComponent(component)));
+            Item(EditorWords.Of("component.up"), () => Each(t => t.MoveComponent(component, -1)), line: true);
+            Item(EditorWords.Of("component.down"), () => Each(t => t.MoveComponent(component, 1)));
         }
+        Item(EditorWords.Of("component.copy"), () => target.CopyComponent(component), line: true);
+        Item(EditorWords.Of("component.paste"), () => Each(t => t.PasteComponent(component)));
+        if (!fixedPart) Item(EditorWords.Of("component.remove"), () => Each(t => t.RemoveComponent(component)), line: true);
         bool script = Schema.GroupOf(component).Key == "scripts";
-        if (script) Action(actions, EditorWords.Of("inspector.code"), () => OpenCode(component));
+        if (script) Item(EditorWords.Of("inspector.code"), () => OpenCode(component), line: true);
+        // редактору (виджеты Qt): «⋮» открывает настоящее меню; выбранный пункт приходит сюда номером
+        more.Node.Set("type", "menu");
+        more.Node.Set("options", string.Join("\n", menu.Select(m => m.Text)));
+        more.Node.Changed += chosen =>
+        {
+            if (int.TryParse(chosen, out int n) && n >= 0 && n < menu.Count) menu[n].Act();
+        };
         body.Add(actions);                              // действия — первой строкой под заголовком
         if (script)                                     // первая строка — сам скрипт, щелчок открывает код
         {

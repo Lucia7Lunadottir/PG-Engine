@@ -244,3 +244,27 @@ def test_add_component_is_the_old_popup(game):                   # noqa: F811
     assert parts() == before
     wait(lambda: "RigidBody" in made().owned, 20000)              # список «что есть» на месте после «показать»
     assert not errors(win), errors(win)
+
+
+@built
+def test_card_menu_is_a_real_menu(game):                         # noqa: F811
+    """Её 14.12: «⋮» у карточки — выпадающее меню, как в старых «Свойствах», с теми же пунктами и чертами между группами."""
+    win = game
+    view = view_of(win)
+    cube = presets.create(win.doc, "cube")
+    win.doc.select("scene", [cube])
+    parts = lambda: list(win.doc.data["scene"][cube]["components"])     # noqa: E731
+    menus = lambda: [m for m in view.made.values() if m.kind == "menu" and m.items]      # noqa: E731
+    wait(lambda: len(menus()) == len(parts()), 20000)
+    build = lambda made: __import__("pg_editor.panels.extensions.widget_refs", fromlist=["CardMenu"]).CardMenu.build(made)   # noqa: E731
+    of = lambda name: next(m for m in menus() if any(c.property("pg") and "pg-card-name" in c.property("pg") and c.text() == name   # noqa: E731
+                                                     for c in m.widget.parentWidget().findChildren(type(m.widget))))
+    transform, collider = of("Transform"), of("Collider")
+    names = lambda made: ["-" if a.isSeparator() else a.text() for a in build(made).actions()]      # noqa: E731
+    assert names(transform) == ["Сбросить", "-", "Скопировать значения", "Вставить значения"]                  # Transform не двигают и не убирают
+    assert names(collider) == ["Сбросить", "-", "Выше", "Ниже", "-", "Скопировать значения", "Вставить значения", "-", "Убрать компонент"]
+    count = win.doc.undo.count()
+    next(a for a in build(collider).actions() if a.text() == "Убрать компонент").trigger()
+    wait(lambda: "Collider" not in parts(), 20000)
+    assert win.doc.undo.count() == count + 1
+    assert not errors(win), errors(win)
