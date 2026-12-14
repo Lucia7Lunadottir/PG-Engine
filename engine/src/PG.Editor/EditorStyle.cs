@@ -91,6 +91,29 @@ public static class EditorStyle
         .pg-anchor-icon { position: relative; width: 100%; height: 100%; border: 1px solid var(--dim); pointer-events: none }
         .pg-anchor-inner { position: absolute; background: var(--accent); pointer-events: none }
         .pg-anchor-custom { opacity: .4 }
+        /* окно «Языки» (PG.Editor/Texts) */
+        .tx-window { display: flex; flex-direction: column; gap: 6px; height: 100%; position: relative }
+        .tx-bar { gap: 8px; height: 36px }
+        .tx-tables { width: 170px; flex-grow: 0 }
+        .tx-search { flex-grow: 1; min-width: 160px }
+        .tx-bar .unity-dropdown-field { width: 140px; flex-grow: 0 }
+        .tx-asked { width: 220px; flex-grow: 0 }
+        .tx-body { position: absolute; left: 8px; right: 8px; top: 52px; bottom: 32px }      /* точная высота: поля справа прокручиваются сами, а не растягивают окно */
+        .tx-table { position: relative; overflow: hidden; flex-grow: 1; min-width: 0; min-height: 60px; background: var(--back) }
+        .tx-head { background: var(--field) }
+        .tx-row-odd { background: var(--field); opacity: .5 }
+        .tx-row-on { background: var(--accent) }
+        .tx-on-text { color: var(--field) }
+        .tx-empty { background: #ff961e37 }
+        .tx-twice { background: #f050505a }
+        .tx-thumb { background: var(--dim); opacity: .6; border-radius: 3px }
+        .tx-editor input { padding: 2px 6px }
+        .tx-side { width: 320px; flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-left: 1px solid var(--line) }
+        .tx-side-title { font-weight: bold; margin: 0; white-space: normal }
+        .tx-side-name { margin: 8px 0 0 0; color: var(--dim) }
+        .tx-words input { white-space: normal }
+        .tx-status { position: absolute; left: 20px; bottom: 8px; margin: 0; color: var(--dim) }
+
         /* окно «Микшер» (PG.Editor/Mixer) */
         .mx-window { display: flex; flex-direction: column; height: 100%; position: relative }
         .mx-scroll { flex-grow: 1; min-height: 0 }

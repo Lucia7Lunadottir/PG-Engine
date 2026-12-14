@@ -65,6 +65,7 @@ class Extensions(QObject):
         window.animation.changed.connect(lambda: self._note("changed"))        # клип, бегунок, выбранная дорожка — окну «Анимация»
         window.profiler.changed.connect(lambda: self._note("changed"))         # отчёт идущей игры — окну «Профайлер»
         window.mixer.changed.connect(lambda: self._note("changed"))            # группы и громкость сейчас — окну «Микшер»
+        window.texts.changed.connect(lambda: self._note("changed"))            # таблицы переводов — окну «Языки»
         # страница интерфейса в режиме стилей: выделили другой элемент или поправили HTML
         window.ui_page.pages.model.picked.connect(lambda: getattr(window, "page_styles", False) and self._note("selection"))
         self.doc.changed.connect(lambda section, _ids: section == "pages" and getattr(window, "page_styles", False) and self._note("changed"))

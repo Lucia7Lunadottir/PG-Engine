@@ -2,9 +2,10 @@
 import pytest
 from PyQt6.QtCore import Qt
 
+from helpers import run
 from pg_editor.core import presets, texts
 from test_engine import built, wait
-from test_play import errors, game, play                         # noqa: F401
+from test_play import errors, game, pause, play                         # noqa: F401
 from test_ui import color
 
 CSV = "key,Russian,English\nplay,Играть,Play\nonly,\"Только, да\",\ntwice,а,b\ntwice,в,г\n"
@@ -20,8 +21,8 @@ def words(game, tmp_path):                                       # noqa: F811
 
 
 def cells(win):
-    m = win.texts.model
-    return [[m.data(m.index(y, x)) for x in range(m.columnCount())] for y in range(m.rowCount())]
+    """Строки открытой таблицы, как их получает окно «Языки»."""
+    return [list(row) for row in win.texts.state()["rows"]]
 
 
 # --- файл -------------------------------------------------------------------------------
@@ -38,44 +39,103 @@ def test_other_tables_are_not_ours(words):
 
 
 # --- окно --------------------------------------------------------------------------------
-def test_search_filter_and_undo(words):
+def test_cells_are_edited_and_undone(words):
+    """Правка ячейки — одна отмена. Поиск и фильтр окно делает само: их проверяет TextsTests на C#."""
     panel = words.texts
-    assert cells(words)[0] == ["play", "Играть", "Play"] and panel.model.headerData(2, Qt.Orientation.Horizontal) == "English"
-    panel.search.setText("только")
-    assert [r[0] for r in cells(words)] == ["only"]
-    panel.search.clear()
-    for n, expected in ((1, ["only"]), (2, ["twice", "twice"]), (0, ["play", "only", "twice", "twice"])):
-        panel.filter.setCurrentIndex(n)
-        panel._filter(n)
-        assert [r[0] for r in cells(words)] == expected
-    assert panel.model.setData(panel.model.index(0, 2), "Start")
+    state = panel.state()
+    assert cells(words)[0] == ["play", "Играть", "Play"] and state["languages"] == ["Russian", "English"]
+    assert state["twice"] == ["twice"] and state["tables"] == [["Data/Main.csv", "Main"]]          # other.csv — не таблица переводов
+    assert run(words, "texts_put", row=0, column=2, value="Start")
     assert cells(words)[0][2] == "Start"
     words.doc.undo.undo()
     assert cells(words)[0][2] == "Play"
+    assert not run(words, "texts_put", row=0, column=0, value="  ")                               # ключ пустым не бывает
+    assert not run(words, "texts_put", row=99, column=1, value="x")                               # нет такой строки
 
 
 def test_long_text_is_edited_aside_in_one_undo(words):
     panel = words.texts
     panel.show_key("only")
-    box = panel.side.boxes[1]
-    for text in ("Y", "Yes", "Yes\nindeed"):
-        box.setPlainText(text)
-    assert words.doc.data["texts"]["Data/Main.csv"]["rows"][1][2] == "Yes\nindeed" and panel.side.boxes[1] is box
+    assert panel.state()["row"] == 1
+    for text in ("Y", "Yes", "Yes\nindeed"):                        # так окно шлёт каждую букву из поля справа
+        run(words, "texts_put", row=1, column=2, value=text, merge="text1.2")
+    assert words.doc.data["texts"]["Data/Main.csv"]["rows"][1][2] == "Yes\nindeed"
     words.doc.undo.undo()
     assert words.doc.data["texts"]["Data/Main.csv"]["rows"][1][2] == ""
-    assert box.toPlainText() == ""
 
 
 def test_keys_and_languages(words):
     panel = words.texts
-    panel.create_key("new")
-    assert cells(words)[-1] == ["new", "", ""] and panel.row == 4
-    panel._edit(texts.with_language(panel.model.table, "German"))
-    assert panel.model.columnCount() == 4 and "German" in [panel.preview.itemData(i) for i in range(panel.preview.count())]
-    panel._edit(texts.without_language(panel.model.table, "Russian"))
+    before = panel.state()["revealed"]
+    run(words, "texts_new_key", name="new")
+    assert cells(words)[-1] == ["new", "", ""] and panel.row == 4 and panel.state()["revealed"] == before + 1      # окно прокрутит к новому ключу
+    run(words, "texts_new_language", name="German")
+    assert panel.state()["languages"] == ["Russian", "English", "German"] and "German" in panel.state()["preview"]
+    run(words, "texts_remove_language", name="Russian")
     assert cells(words)[0] == ["play", "Play", ""]
-    panel.remove({2, 3})
+    run(words, "texts_remove", rows=[2, 3])
     assert [r[0] for r in cells(words)] == ["play", "only", "new"]
+    with pytest.raises(ValueError):
+        run(words, "texts_remove_language", name="Klingon")
+
+
+@built
+def test_languages_window_edits_the_table(words):
+    """Окно «Языки» — на C# (engine/src/PG.Editor/Texts). Здесь — оно в редакторе: таблица, поиск, правка в ячейке,
+    длинный текст справа с переносом строки, новый ключ."""
+    import os
+    win = words
+    name = "builtin:texts"
+    wait(lambda: name in win.extensions.windows.views, 30000)
+    view = win.extensions.windows.views[name]
+    win.resize(1400, 900)
+    win.show()
+    dock = win.docks["texts"]
+    dock.setFloating(True)                                       # повыше, чем вкладка внизу: справа видны поля обоих языков
+    dock.resize(1300, 520)
+    dock.show()
+    seen = lambda: [d["text"] for d in view.picture.draws if d.get("text")]       # noqa: E731
+    row = lambda n: win.doc.data["texts"]["Data/Main.csv"]["rows"][n]             # noqa: E731
+
+    def mouse(at, times=1):
+        view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": False})
+        for _ in range(times):
+            view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": True})
+            view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": False})
+
+    def middle(text):
+        b = next(d["box"] for d in view.picture.draws if d.get("text") == text)
+        return b[0] + b[2] / 2, b[1] + b[3] / 2
+
+    def typed(text):
+        for letter in text:
+            view.said.emit({"type": "text", "text": letter})
+    wait(lambda: {"Играть", "Play", "Russian", "English", "Только, да"} <= set(seen()), 30000)
+    assert any("Ключей: 4" in t and "Без перевода: 1" in t for t in seen())
+    mouse(middle("Play"), times=2)                               # двойной щелчок — правка в ячейке
+    wait(lambda: view.keys.typing, 20000)
+    typed("!")
+    view.said.emit({"type": "key", "key": "Enter"})
+    wait(lambda: row(0)[2] == "Play!", 20000)
+    mouse(middle("only"))                                        # выбрала строку — справа её переводы
+    wait(lambda: win.texts.row == 1, 20000)
+    pause(300)
+    title = max((d["box"] for d in view.picture.draws if d.get("text") == "English"), key=lambda b: b[0])      # подпись поля справа
+    mouse((title[0] + 30, title[1] + 40))                        # многострочное поле под ней
+    wait(lambda: view.keys.typing, 20000)
+    typed("Yes")
+    view.said.emit({"type": "key", "key": "Enter"})              # в поле справа Enter — новая строка
+    typed("indeed")
+    wait(lambda: row(1)[2] == "Yes\nindeed", 20000)
+    view.said.emit({"type": "key", "key": "Escape"})
+    wait(lambda: any("Yes ⏎ indeed" in t for t in seen()), 20000)       # в таблице перенос показан значком
+    wait(lambda: not win.extensions.busy, 20000)
+    win.doc.undo.undo()
+    assert row(1)[2] == ""                                       # всё, что напечатали в поле, — одна отмена
+    if os.environ.get("PG_SHOT"):
+        pause(400)
+        dock.grab().save(os.environ["PG_SHOT"])
+    assert not errors(win), errors(win)
 
 
 # --- сохранение ----------------------------------------------------------------------------
@@ -83,13 +143,13 @@ def test_saved_and_foreign_edit_is_not_lost(words, tmp_path):
     file, panel = tmp_path / "Data/Main.csv", words.texts
     words.languages.save()
     assert file.read_text(encoding="utf-8") == CSV                  # не трогали — не переписали
-    panel.model.setData(panel.model.index(0, 2), "Start")
+    run(words, "texts_put", row=0, column=2, value="Start")
     words.languages.save()
     assert "play,Играть,Start" in file.read_text(encoding="utf-8")
     file.write_text("key,Russian,English\nplay,Играть,Excel\n", encoding="utf-8")
     words.languages.look_at_disk()
     assert cells(words) == [["play", "Играть", "Excel"]]
-    panel.model.setData(panel.model.index(0, 2), "Mine")
+    run(words, "texts_put", row=0, column=2, value="Mine")
     file.write_text("key,Russian,English\nplay,Играть,Foreign\n", encoding="utf-8")
     words.languages.look_at_disk()
     words.languages.save()

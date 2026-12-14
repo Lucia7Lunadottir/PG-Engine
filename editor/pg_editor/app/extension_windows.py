@@ -11,7 +11,7 @@ from ..panels.extensions.widget_view import WidgetView
 BUILTIN = "builtin:"
 # встроенное окно на C# -> (название, рядом с какой панелью встать, показывать виджетами Qt или картинкой, которую разложил PG UI)
 BUILTINS = {"inspector": ("inspector.new", "inspector", True), "timeline": ("panel.timeline", "animation", False)}
-INSIDE = {"hierarchy": "hierarchy", "console": "console", "animation": "animation", "profiler": "profiler", "mixer": "mixer"}
+INSIDE = {"hierarchy": "hierarchy", "console": "console", "animation": "animation", "profiler": "profiler", "mixer": "mixer", "texts": "texts"}
 # клавиши, которые в окне значат своё и редактору не идут: иначе Delete на ключе удалял бы объект сцены (буквы — и в русской раскладке)
 WANTED = {"timeline": ("Delete", "Backspace", "s", "ы"), "animation": ("Delete", "Backspace", "Home", "f", "а", "a", "ф")}     # встроенное окно на C#, которое встаёт внутрь готовой панели редактора (картинкой PG UI)
 

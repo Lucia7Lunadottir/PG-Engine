@@ -22,7 +22,7 @@ from ..panels.interface.panel import InterfacePage
 from .mixer_link import MixerLink
 from .profiler_link import ProfilerLink
 from ..panels.project.panel import ProjectPanel
-from ..panels.texts.panel import TextsPanel
+from .texts_link import TextsLink
 from ..scene.game_view import GameView
 from ..scene.page import ScenePage
 from .game_dock import GamePlace
@@ -40,7 +40,7 @@ DOCKS = (
     ("animation", "animation_host", BOTTOM),
     ("profiler", "profiler_host", BOTTOM),
     ("mixer", "mixer_host", BOTTOM),
-    ("texts", "texts", BOTTOM),
+    ("texts", "texts_host", BOTTOM),
 )
 TABBED = ("project", "console", "animation", "profiler", "mixer", "texts")      # нижние: вкладками друг над другом
 
@@ -106,7 +106,8 @@ def _make_panels(window):
     window.profiler_host = window.profiler.host
     window.mixer = MixerLink(window.doc)             # само окно «Микшер» — на C#; здесь группы, уровни и место в окне
     window.mixer_host = window.mixer.host
-    window.texts = TextsPanel(window.doc)
+    window.texts = TextsLink(window.doc)             # само окно «Языки» — на C#; здесь открытая таблица и место в окне
+    window.texts_host = window.texts.host
 
 
 def _arrange(window):

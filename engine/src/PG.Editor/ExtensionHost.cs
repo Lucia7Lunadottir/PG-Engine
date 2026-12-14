@@ -58,6 +58,7 @@ public sealed class ExtensionHost
         ["animation"] = typeof(Animation.AnimationWindow),
         ["profiler"] = typeof(Profiling.ProfilerWindow),
         ["mixer"] = typeof(Mixer.MixerWindow),
+        ["texts"] = typeof(Texts.TextsWindow),
     };
 
     /// <summary>extensions — сборка расширений проекта; null — их нет, работают только встроенные окна.</summary>
