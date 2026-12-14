@@ -84,6 +84,13 @@ def shapes(path):
     return list(dict.fromkeys(names))
 
 
+def _bare(tree):
+    """Узлы с деталями без материала (ствол дерева из FBX): им материал дают слотом по имени узла — движок понимает и так."""
+    meshes = tree.get("meshes", [])
+    return [node.get("name") or f"Node {n}" for n, node in enumerate(tree.get("nodes", []))
+            if "mesh" in node and any("material" not in p for p in meshes[node["mesh"]]["primitives"])]
+
+
 def contents(path):
     """Что внутри модели: для паспорта и «Свойств»."""
     tree = _tree(path)
@@ -95,6 +102,7 @@ def contents(path):
         return {"meshes": {m.get("name") or f"Mesh {n + 1}": sum(map(size, m["primitives"])) for n, m in enumerate(tree.get("meshes", []))},
                 "materials": [m.get("name") or f"Material {n + 1}" for n, m in enumerate(tree.get("materials", []))],
                 "bones": max((len(s["joints"]) for s in tree.get("skins", [])), default=0),
+                "bare": _bare(tree),
                 "clips": animations(path), "shapes": shapes(path)}
     except (KeyError, IndexError, TypeError, AttributeError) as error:
         raise ValueError(f"bad .glb: {error!r}") from error

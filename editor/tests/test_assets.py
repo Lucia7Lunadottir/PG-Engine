@@ -437,3 +437,34 @@ def test_material_shader_is_one_list(project, tmp_path):          # noqa: F811
     record = win.doc.data["materials"]["Red.pgmat"]
     assert record["Shader"] == "" and record["Style"] == "Toon" and record["Roughness"] == .5
     assert win.doc.undo.count() == count + 2                         # каждый выбор — одна отмена
+
+
+@pytest.fixture(scope="module")
+def bare_trunk_glb(tmp_path_factory):
+    """Как сосна из FBX: крона с материалом, ствол (узел Trunk) — без материала вовсе."""
+    folder = tmp_path_factory.mktemp("glb")
+    script = f"""
+import bpy
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.mesh.primitive_uv_sphere_add(location=(0, 0, 3)); crown = bpy.context.object; crown.name = "Crown"
+m = bpy.data.materials.new("Needles"); crown.data.materials.append(m)
+bpy.ops.mesh.primitive_cylinder_add(radius=.6, depth=2.5, location=(0, 0, 0)); bpy.context.object.name = "Trunk"
+bpy.ops.export_scene.gltf(filepath={str(folder / "Tree.glb")!r}, export_format="GLB")
+"""
+    subprocess.run(["blender", "--background", "--factory-startup", "--python-expr", script], check=True, capture_output=True, timeout=60)
+    return folder / "Tree.glb"
+
+
+@blender
+@built
+def test_part_without_material_gets_a_slot(real, tmp_path, bare_trunk_glb):        # noqa: F811
+    """Её 12.12: «MeshRenderer не показывает материалы правильно — не смогла настроить деревья»: у ствола без материала не было
+    слота, покрасить его было нельзя. Слот — по имени узла, движок такой понимает."""
+    from pg_editor.core.assets import mesh_materials
+    (tmp_path / "Models").mkdir()
+    shutil.copy(bare_trunk_glb, tmp_path / "Models/Tree.glb")
+    mesh = {"Model": "Models/Tree.glb"}
+    assert [s.name for s in mesh_materials.slots(real.doc, tmp_path, mesh)] == ["Needles", "Trunk"]
+    (tmp_path / "Red.pgmat").write_text(json.dumps({**schema.defaults(schema.MATERIAL), "Color": "#ff0000"}))
+    assert not is_red(show(real, tmp_path, Model="Models/Tree.glb"), CENTRE)
+    assert is_red(show(real, tmp_path, Model="Models/Tree.glb", Materials={"Trunk": "Red.pgmat"}), CENTRE)    # ствол покрасился

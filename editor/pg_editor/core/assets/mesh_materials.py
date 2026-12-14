@@ -48,7 +48,9 @@ def _model(path):
 def _read(path, _model_time, _meta_time):
     links = model_import.read_settings(path)["Materials"]
     try:
-        names = glb.contents(path)["materials"] or ["Material 0"]       # так движок зовёт деталь без материала
+        inside = glb.contents(path)
+        # детали без материала — слотом по имени узла (её 12.12: у сосны ствол без материала, и его нельзя было покрасить)
+        names = [*inside["materials"], *inside["bare"]] or ["Material 0"]       # так движок зовёт деталь без материала
     except (OSError, ValueError):
         names = list(links)
     return names, links
