@@ -35,7 +35,7 @@ public sealed class ClusterLightTests(ITestOutputHelper output)
     }
 
     /// <summary>Её комната: 10×4×10, прожектор с пола светит в потолок маленьким кругом — весь свет от него.</summary>
-    private static BakeScene Spot(float power) => new(Room(new(10, 4, 10)), Enumerable.Repeat(new Vector3(.7f), 12).ToArray(),
+    internal static BakeScene Spot(float power) => new(Room(new(10, 4, 10)), Enumerable.Repeat(new Vector3(.7f), 12).ToArray(),
         [new BakeLamp(new(0, -1.8f, 0), Vector3.UnitY, new Vector3(power), 20, MathF.Cos(.35f), MathF.Cos(.2f))], _ => Vector3.Zero);
 
     private static readonly Vector3[] Line = [.. Enumerable.Range(0, 9).Select(i => new Vector3(-4 + i, -1, 3))];

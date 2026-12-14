@@ -46,7 +46,10 @@ public sealed class ClusterLinks
         var (open, inside) = (new float[s.Fine], new bool[s.Fine]);
         Parallel.For(0, s.Fine, new ParallelOptions { CancellationToken = stop }, c =>
         {
-            var found = new Dictionary<int, Vector4>();
+            // черновик — свой у потока и один и тот же: таблицу строят заново каждый раз, когда камера уходит далеко, и словарь
+            // на каждый кластер давал мегабайты мусора (её профайлер 15.12: Entry, Int32[], Dictionary)
+            var found = draft ??= [];
+            found.Clear();
             int each = Math.Max(1, rays / ClusterScene.Samples);
             for (int p = 0; p < ClusterScene.Samples; p++)
                 Cast(s, s.Points[c * ClusterScene.Samples + p], s.Normals[c], each, c * 31 + p, found, ref open[c], out _);
