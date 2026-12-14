@@ -91,7 +91,7 @@ public sealed class TimelineWindow : EditorWindow
         "timeline.add_clip", "timeline.add_clip_tip", "timeline.add_track", "timeline.add_clip_here", "timeline.duplicate", "timeline.split",
         "timeline.clear_blend", "timeline.delete_clip", "timeline.add_override", "timeline.mute", "timeline.unmute", "timeline.lock",
         "timeline.unlock", "timeline.duplicate_track", "timeline.track_up", "timeline.track_down", "timeline.delete_track", "timeline.none",
-        "timeline.hint", "timeline.play", "timeline.stop", "timeline.tween_handles", "timeline.tween_handles_tip",
+        "timeline.hint", "timeline.play", "timeline.stop", "timeline.settings", "timeline.settings_tip", "timeline.tween_handles", "timeline.tween_handles_tip",
         .. TimelineDocument.Kinds.Select(kind => $"timeline.track_{kind.ToLowerInvariant()}"),
     ];
 
@@ -117,7 +117,18 @@ public sealed class TimelineWindow : EditorWindow
         bar.Add(stop);
         bar.Add(clock);
         bar.Add(clip);
+        // настройки самого Timeline (где он кончается): когда выбран клип или дорожка, справа — их поля, и вернуться было нечем (её 15.12)
+        var settings = new Button(ShowSettings) { text = "⚙ " + EditorWords.Of("timeline.settings"), tooltip = EditorWords.Of("timeline.settings_tip") };
+        bar.Add(settings);
         return bar;
+    }
+
+    /// <summary>Показать справа настройки самого Timeline: снять выбор с клипа и дорожки.</summary>
+    public void ShowSettings()
+    {
+        strip.Chosen = (-1, -1);
+        strip.Redraw();
+        form.Show(-1, -1);
     }
 
     // --- какой файл открыт ---------------------------------------------------------------------------

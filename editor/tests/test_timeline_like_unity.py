@@ -187,4 +187,12 @@ def test_timeline_end_is_based_on_clips_or_a_fixed_length(game, tmp_path):     #
         view.said.emit({"type": "text", "text": letter})
     view.said.emit({"type": "key", "key": "Enter"})
     wait(lambda: length() == 4.5, 20000)
+    # выбрала клип — справа его поля, настроек Timeline не видно; кнопка «⚙ Timeline» возвращает их
+    clip = min((d["box"] for d in view.picture.draws if d.get("text") == "Tween" and d["box"][0] > 290), key=lambda b: b[0])
+    at = (clip[0] + clip[2] / 2, clip[1] + 6)
+    for held in (False, True, False):
+        view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": held})
+    wait(lambda: "Ease" in texts() and "Duration Mode" not in texts(), 20000)
+    click("⚙ Timeline")
+    wait(lambda: "Duration Mode" in texts() and "Ease" not in texts(), 20000)
     assert not errors(win), errors(win)

@@ -47,6 +47,8 @@
  "timeline.add_track": "Add track",
  "timeline.none": "Open a .pgtimeline file by double-clicking it in Project, or create one: right click → New Timeline.",
  "timeline.hint": "Double-click a track for a new clip. Drag a clip by its middle, resize by its edges. Delete removes, Ctrl+Z undoes, Ctrl+wheel zooms.",
+ "timeline.settings": "Timeline",
+ "timeline.settings_tip": "Settings of the Timeline itself: where it ends (Duration Mode, Duration)",
  "timeline.new": "New Timeline",
  "timeline.name": "Timeline",
  "timeline.track_animation": "Animation",

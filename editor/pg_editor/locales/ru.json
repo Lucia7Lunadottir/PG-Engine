@@ -47,6 +47,8 @@
  "timeline.add_track": "Добавить дорожку",
  "timeline.none": "Открой файл .pgtimeline двойным щелчком в «Проекте» или создай новый: правая кнопка → «Новый Timeline».",
  "timeline.hint": "Двойной щелчок по дорожке — новый клип. Клип таскают за середину и тянут за края. Delete — удалить, Ctrl+Z — отменить, Ctrl+колесо — масштаб.",
+ "timeline.settings": "Timeline",
+ "timeline.settings_tip": "Настройки самого Timeline: где он кончается (Duration Mode, Duration)",
  "timeline.new": "Новый Timeline",
  "timeline.name": "Timeline",
  "timeline.track_animation": "Анимация",
