@@ -40,6 +40,7 @@ public sealed class ClipForm : ScrollView
         Clear();
         if (Target(doc, track, item) is not { } target)
         {
+            if (HasFile()) Add(new TimelineSettings(document, changed));       // ничего не выбрано — настройки самого Timeline
             Add(new HelpBox(EditorWords.Of("timeline.hint"), HelpBoxMessageType.Info));
             return;
         }
@@ -54,6 +55,9 @@ public sealed class ClipForm : ScrollView
         bool tweenClip = TimelineDocument.KindOf(data) == "Tween" && !ReferenceEquals(target, data);
         if (tweenClip) Add(HandlesToggle(track, item));
     }
+
+    /// <summary>Открыт ли файл: у пустого окна настроек Timeline нет. Ставит окно.</summary>
+    public Func<bool> HasFile { get; init; } = () => true;
 
     /// <summary>Просить ручки «Сцены» править конец клипа Tween: дорожка, клип, включить ли. Ставит окно.</summary>
     public Action<int, int, bool>? TweenHandles { get; init; }
@@ -88,9 +92,9 @@ public sealed class ClipForm : ScrollView
         ReferenceEquals(target, track) ? ClipFields.OfTrack(TimelineDocument.KindOf(track)) : ClipFields.Of(TimelineDocument.KindOf(track));
 
     /// <summary>От чего зависит состав формы: что выбрано и какие галочки «показывать, когда» стоят.</summary>
-    private static string Shape(TimelineDocument doc, int track, int item)
+    private string Shape(TimelineDocument doc, int track, int item)
     {
-        if (Target(doc, track, item) is not { } target) return "";
+        if (Target(doc, track, item) is not { } target) return TimelineSettings.Shape(doc, HasFile());
         var fields = Fields(doc.Track(track), target);
         var switches = fields.Where(f => f.Kind == "bool").Select(f => $"{f.Name}={Value(target, fields, f.Name)?.GetRawText()}");
         return $"{TimelineDocument.KindOf(doc.Track(track))}|{string.Join(',', switches)}";

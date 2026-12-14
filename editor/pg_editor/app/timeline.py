@@ -67,7 +67,7 @@ class TimelineLink(QObject):
 
     def new(self, folder):
         path = free_path(folder, str(tr("timeline.name")), ".pgtimeline")
-        Path(path).write_text(json.dumps({"format": 1, "length": 10.0, "tracks": []}, indent=1), encoding="utf-8")
+        Path(path).write_text(json.dumps({"format": 1, "length": 0, "tracks": []}, indent=1), encoding="utf-8")
         self.window.files.rename(str(path))
         self.open(str(path))
 

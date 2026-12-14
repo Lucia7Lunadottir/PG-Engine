@@ -24,7 +24,7 @@ public sealed class TimelineDocument
 
     public TimelineDocument(JsonObject? data = null)
     {
-        Data = data ?? new JsonObject { ["format"] = 1, ["length"] = 10.0 };
+        Data = data ?? new JsonObject { ["format"] = 1, ["length"] = 0.0 };       // длина 0 — «по клипам»
         if (Data["tracks"] is not JsonArray) Data["tracks"] = new JsonArray();
     }
 
@@ -139,8 +139,28 @@ public sealed class TimelineDocument
         return (start, start + Number(item, "length"));
     }
 
-    /// <summary>Длина Timeline: заданная, но не короче последнего клипа и не меньше полсекунды.</summary>
-    public double Length => Math.Max(.5, Math.Max(Number(Data, "length"), End));
+    /// <summary>
+    /// Конец Timeline задан числом (Duration Mode: Fixed Length), а не идёт за клипами (Based On Clips).
+    /// В файле это поле length: больше нуля — заданная длина, ноль — по клипам. Так же читает игра (TimelineFile).
+    /// </summary>
+    public bool FixedLength => Number(Data, "length") > 0;
+
+    /// <summary>
+    /// Длина Timeline, секунд. По клипам — до конца последнего клипа, ключа или сигнала (пустой — секунда).
+    /// Заданная — ровно столько: клип, который выходит за неё, игра обрежет.
+    /// </summary>
+    public double Length => FixedLength ? Number(Data, "length") : Math.Max(1, End);
+
+    /// <summary>Наименьшая заданная длина.</summary>
+    public const double ShortestLength = .05;
+
+    /// <summary>
+    /// Поставить конец Timeline: fixedLength — задать число (seconds), иначе — по клипам. Шаг отмены запоминает тот, кто зовёт.
+    /// </summary>
+    public void SetLength(bool fixedLength, double seconds)
+    {
+        Data["length"] = fixedLength ? Rounded(Math.Max(ShortestLength, seconds)) : 0.0;
+    }
 
     /// <summary>Где кончается последний клип, ключ или сигнал.</summary>
     public double End => Tracks.OfType<JsonObject>().SelectMany(Spots).Select(item => Span(item!).End).DefaultIfEmpty(0).Max();

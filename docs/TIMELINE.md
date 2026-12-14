@@ -24,11 +24,24 @@
 | Правая кнопка по пустому месту | Добавить дорожку |
 | Плавный переход (Blend) | затенённый клин на краю клипа и кривая, по которой растёт его вес. Два клипа перекрылись — на перекрытии видны обе кривые крест-накрест: один уходит, другой приходит |
 | Override-дорожка | стоит под своей дорожкой Animation с отступом |
-| Конец Timeline | за ним лента темнее |
+| Конец Timeline | за ним лента темнее; где он — настройка **Duration Mode** (ниже) |
 
 Ctrl+Z, Ctrl+Shift+Z — отмена и возврат (пока мышь над окном Timeline). Пробел — играть. Ctrl+колесо — масштаб, колесо — прокрутка.
 Окно Timeline написано на C#: как оно устроено и как его дополнять — `EDITOR_CSHARP.md`.
 Файл сохраняется сам после каждой правки.
+
+## Где кончается Timeline
+
+Щёлкни по пустому месту ленты (чтобы не был выбран ни клип, ни дорожка) — справа настройки самого Timeline:
+
+| Поле | Что делает |
+|---|---|
+| **Duration Mode** | `Based On Clips` — Timeline кончается с последним клипом, ключом или сигналом. `Fixed Length` — длится столько, сколько написано в `Duration` |
+| **Duration** | длина в секундах. При `Based On Clips` только показана; при `Fixed Length` её печатают (Enter — принять) |
+
+При `Fixed Length` клип, который выходит за конец, игра обрежет: Timeline кончится ровно в `Duration`.
+Новый Timeline создаётся с `Based On Clips`. Старые файлы, где длина записана числом (раньше всегда было 10), —
+`Fixed Length`: если персонаж «стоит» после клипов, пока Timeline доигрывает пустоту, переключи на `Based On Clips`.
 
 ## Дорожки
 
@@ -97,7 +110,7 @@ public partial struct Cutscene : IComponent
 ## Формат файла
 
 ```json
-{"format": 1, "length": 10, "tracks": [
+{"format": 1, "length": 0, "tracks": [
   {"id": "a1", "type": "Animation", "name": "Пони", "target": "<id объекта>", "muted": false,
    "clips": [{"start": 0, "length": 3, "clip": "Animations/Walk.anim", "offset": 0, "speed": 1, "loop": true, "blendIn": 0, "blendOut": 0.3}]},
   {"id": "p1", "type": "Property", "target": "<id>", "field": "Light.Intensity",
@@ -106,6 +119,8 @@ public partial struct Cutscene : IComponent
 ]}
 ```
 
+`length`: 0 — конец по клипам (Based On Clips), больше нуля — заданная длина в секундах (Fixed Length).
+
 Незнакомые виды дорожек пропускаются: файл из новой версии не ломает старую.
 Код: `engine/src/PG.Core/Timeline` (формат и расчёт), `engine/src/PG.EditorHost/Timeline` (проигрывание),
-`editor/pg_editor/panels/timeline`, `editor/pg_editor/widgets/timeline_view.py` (окно).
+`engine/src/PG.Editor/Timeline` (окно; настройки конца — `TimelineSettings.cs`).

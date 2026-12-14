@@ -132,11 +132,20 @@ public sealed class TimelineDocumentTests
         try
         {
             var doc = WithAnimation(out int track);
-            Assert.Equal(10, doc.Length);                                   // новый Timeline — десять секунд
+            Assert.False(doc.FixedLength);                                  // новый Timeline кончается с последним клипом
+            Assert.Equal(1, doc.Length);                                    // пустой — секунда, как в игре
             TimelineEdits.AddItem(doc, track, 9);
             doc.Write(path);
             var again = TimelineDocument.Read(path);
-            Assert.Equal(11, again.Length);                                 // клип вышел за конец — Timeline не короче него
+            Assert.Equal(9 + ClipDefaults.Length, again.Length);            // по клипам: до конца последнего
+            again.SetLength(fixedLength: true, 4);
+            Assert.True(again.FixedLength);
+            Assert.Equal(4, again.Length);                                  // заданная длина — ровно столько, хоть клип и длиннее: игра его обрежет
+            again.Write(path);
+            Assert.Equal(4, PG.Core.Timeline.TimelineFile.Read(System.Text.Json.JsonDocument.Parse(File.ReadAllText(path)).RootElement).Length);      // игра читает так же
+            again.SetLength(fixedLength: false, 4);
+            again.Write(path);
+            Assert.Equal((float)again.Length, PG.Core.Timeline.TimelineFile.Read(System.Text.Json.JsonDocument.Parse(File.ReadAllText(path)).RootElement).Length);
             Assert.Equal("Animation", TimelineDocument.KindOf(again.Track(0)));
             File.WriteAllText(path, "{ не json");
             Assert.Empty(TimelineDocument.Read(path).Tracks);

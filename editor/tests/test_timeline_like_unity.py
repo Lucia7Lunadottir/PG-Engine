@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QApplication
 
 from pg_editor.core import component_ops, presets
 from test_engine import built, wait
-from test_play import game, pause  # noqa: F401
+from test_play import errors, game, pause  # noqa: F401
 
 VIEW = "builtin:timeline"
 RULER, ROW, NAMES = 28, 34, 290         # размеры ленты: StripLayout.cs
@@ -137,3 +137,54 @@ def test_selecting_a_director_shows_its_timeline(game, tmp_path):     # noqa: F8
     win.docks["timeline"].raise_()                                # вернулись на вкладку — показывает Timeline выделенного
     QApplication.processEvents()
     wait(lambda: link.path == tmp_path / "Intro.pgtimeline", 20000)
+
+
+@built
+def test_timeline_end_is_based_on_clips_or_a_fixed_length(game, tmp_path):     # noqa: F811
+    """Её 15.12: «Timeline не имеет настройки конца, как Based On Clips и Duration». Справа, когда ничего не выбрано:
+    Duration Mode и Duration. По клипам — кончается с последним клипом; заданная длина — столько, сколько написано."""
+    import os
+    win = game
+    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
+    box = presets.create(win.doc, "cube")
+    path = tmp_path / "End.pgtimeline"
+    path.write_text(json.dumps({"format": 1, "length": 10, "tracks": [{"id": "t", "type": "Tween", "name": "Tween", "target": box, "clips": [{"start": 0, "length": 2}]}]}))
+    win.links.timelines.open(str(path))
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(1340, 420)
+    dock.show()
+    view = win.extensions.windows.views[VIEW]
+    texts = lambda: [d["text"] for d in view.picture.draws if d.get("text")]       # noqa: E731
+    length = lambda: json.loads(path.read_text())["length"]                         # noqa: E731
+
+    def click(text, dx=0):
+        b = max((d["box"] for d in view.picture.draws if d.get("text") == text), key=lambda box: box[0])      # самое правое: форма, а не линейка
+        at = (b[0] + b[2] / 2 + dx, b[1] + b[3] / 2)
+        view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": False})      # мышь сначала наводится, потом нажимает
+        view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": True})
+        view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": False})
+    wait(lambda: {"Duration Mode", "Duration", "Fixed Length"} <= set(texts()), 30000)      # старый файл с длиной 10 — заданная длина
+    assert "10" in texts()
+    pause(300)
+    if os.environ.get("PG_SHOT"):
+        dock.grab().save(os.environ["PG_SHOT"])
+    click("Fixed Length")                                         # раскрыть список режимов
+    wait(lambda: "Based On Clips" in texts(), 20000)
+    click("Based On Clips")
+    wait(lambda: length() == 0, 20000)                            # по клипам: в файле длина 0, игра считает конец сама
+    wait(lambda: "Based On Clips" in texts() and "Fixed Length" not in texts(), 20000)
+    assert "2" in texts()                                         # Duration показывает конец последнего клипа
+    view.said.emit({"type": "mouse", "x": 600, "y": 200, "held": False})
+    view.said.emit({"type": "key", "key": "z", "ctrl": True})     # Ctrl+Z — у Timeline своя отмена
+    wait(lambda: length() == 10 and "Fixed Length" in texts(), 20000)
+    pause(300)
+    click("10")                                                   # поле Duration: напечатать новую длину
+    wait(lambda: view.keys.typing, 20000)
+    for key in ("Backspace", "Backspace"):
+        view.said.emit({"type": "key", "key": key})
+    for letter in "4.5":
+        view.said.emit({"type": "text", "text": letter})
+    view.said.emit({"type": "key", "key": "Enter"})
+    wait(lambda: length() == 4.5, 20000)
+    assert not errors(win), errors(win)

@@ -29,7 +29,7 @@ public sealed class TimelineWindow : EditorWindow
 
     public TimelineWindow()
     {
-        form = new ClipForm(() => doc, Saved) { TweenHandles = TweenHandles };
+        form = new ClipForm(() => doc, Saved) { TweenHandles = TweenHandles, HasFile = () => path.Length > 0 };
     }
 
     /// <summary>«Свойства» выбранного клипа или дорожки — справа от ленты.</summary>
