@@ -63,7 +63,8 @@ SOURCES = {
     "logics": lambda *_: sorted(_foreign()),
     "foreign_methods": lambda _d, _i, v, _k, _p: sorted(_foreign().get(v.get("Logic", ""), {})),
     # тип переменной: обычные, словари, свои
-    "types": lambda *_: [*schema.LOGIC_SPECS["Variable"]["fields"]["Type"].get("options", ()), *logic_types.MAPS, *logic_types.enums(), *logic_types.structs()],
+    "types": lambda *_: [*schema.LOGIC_SPECS["Variable"]["fields"]["Type"].get("options", ()), *logic_types.MAPS, *logic_types.enums(), *logic_types.structs(),
+                         *logic_ports.component_objects()],
     # тип параметра и результата метода: те же, кроме события и префаба; «:none» — с «ничего» первым
     "value_types": lambda _d, _i, _v, kind, _p: [*(["none"] if kind == "none" else []), *logic_ports.TYPES, *logic_types.MAPS,
                                                 *logic_types.enums(), *logic_types.structs()],

@@ -73,6 +73,8 @@ public static class Describer
         };
         if (about is not null && field.GetCustomAttribute<RangeAttribute>() is { } range)
             (about["min"], about["max"], about["slider"]) = (range.Min, range.Max, true);
+        if (about is not null && field.GetCustomAttribute<OnlyWithAttribute>() is { } with)
+            about["options"] = with.Components;        // в «Свойствах» — только объекты с этими компонентами
         return about;
     }
 

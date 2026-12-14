@@ -189,16 +189,14 @@ class LogicGraph(Calls, WaitingLoops, Checks):
         for v in self.nodes.values():
             if v.get("type") == "Variable" and v.get("values", {}).get("Name") == name:
                 kind = v.get("values", {}).get("Type", "float")
-                return {"float": "float", "bool": "bool", "Text": "string", "Vector3": "vector3", "Color": "color", "Object": "object"}.get(kind, "any")
+                return "any" if kind.endswith("[]") else logic_ports.variable_port(kind, "any")
         return "any"
 
     def output_type(self, node, port):
         """Тип выхода; у переменной «any» — по её полю Type (переменная-объект — объект)."""
         given = self.ports(node)[1].get(port)
         if given == "any" and self.kind(node) == "Variable":
-            kind = self.nodes[node].get("values", {}).get("Type", "")
-            return "array" if kind.endswith("[]") else {"Object": "object", "Vector3": "vector3", "float": "float", "bool": "bool",
-                                                        "Text": "string", "Color": "color"}.get(kind, given)
+            return logic_ports.variable_port(self.nodes[node].get("values", {}).get("Type", ""), given)
         if self.kind(node) == "Reroute":                # перегиб — тот же тип, что пришёл в него
             source = self.into(node, "In")
             return self.output_type(*source) if source else given

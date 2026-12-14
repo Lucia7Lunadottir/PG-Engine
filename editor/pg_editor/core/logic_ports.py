@@ -14,6 +14,31 @@ CSHARP = {"float": "float", "bool": "bool", "Text": "string", "Vector3": "Vector
 TYPES = tuple(PORT)
 
 
+def is_component_object(kind):
+    """
+    Тип переменной — имя компонента (её 14.12: «нужен тип объекта, чисто ObjectLink неудобно»): Director, Light…
+    Это объект сцены с таким компонентом. В C# — ObjectLink с [OnlyWith("Director")], в «Свойствах» выбор
+    показывает только такие объекты, провод — как у Object. Свой тип проекта с тем же именем главнее.
+    """
+    from . import logic_types
+    plain = kind in PORT or kind in ("Event", "Prefab", "Transform")      # Text — и тип текста, и компонент UI: тут текст
+    return kind in schema.COMPONENTS and not plain and kind not in logic_types.known
+
+
+def variable_port(kind, otherwise):
+    """Кружок переменной по её Type: массив — array, объект (и объект с компонентом) — object; незнакомый — otherwise."""
+    if kind.endswith("[]"):
+        return "array"
+    if is_component_object(kind):
+        return "object"
+    return PORT.get(kind, otherwise)
+
+
+def component_objects():
+    """Типы-компоненты для списка «Type» у переменной: все компоненты по алфавиту, кроме Transform (он у всех)."""
+    return sorted(name for name in schema.COMPONENTS if is_component_object(name))
+
+
 def csharp(kind):
     """Тип C# параметра или результата: обычный, словарь «Text→…», свой тип проекта (logic_types); незнакомый — float."""
     if kind in CSHARP:

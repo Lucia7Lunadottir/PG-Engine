@@ -20,6 +20,8 @@ def variable_type(kind):
     """Тип переменной → (тип C#, вид значения, где в узле значение). Свои типы и словари — из logic_types."""
     if kind in TYPES:
         return TYPES[kind]
+    if logic_ports.is_component_object(kind):           # объект с этим компонентом
+        return TYPES["Object"]
     if kind in logic_types.MAPS:
         return (f"System.Collections.Generic.Dictionary<string, {logic_types.csharp(logic_types.MAPS[kind])}>", "map", None)
     if kind in logic_types.known:                       # перечисление — в «Свойствах» объекта списком; структура — пустая
@@ -92,6 +94,8 @@ class ComponentWriter:
                     f"    public {csharp} {name} = {literal(kind, v.get(slot, spec[slot]['default']))};")
             if kind == "map" or v.get("Type") in logic_types.structs():      # в «Свойствах» их пока не показать — и не ругаться
                 line = line.replace("    public ", "    [HideInInspector] public ", 1)
+            if logic_ports.is_component_object(v.get("Type", "")):           # выбор — только объекты с этим компонентом
+                line = line.replace("    public ", f'    [OnlyWith("{v["Type"]}")] public ', 1)
             result.append(f"{line} // @{node}")
         return result
 

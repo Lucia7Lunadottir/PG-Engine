@@ -282,3 +282,16 @@ def test_merge_code():
     assert "private int pgMerge_m;" in code and "pgMerge_m |= 1;" in code and "pgMerge_m |= 4;" in code     # A и C
     assert "if ((pgMerge_m & 5) == 5)" in code and "pgMerge_m = 0;" in code
     assert code.count("public void PgLater_m(ObjectLink self)") == 1 and code.count('global::PG.Logic.ActionsNodes.Log("оба")') == 1
+
+
+def test_variable_of_a_component_type_is_an_object_with_it():
+    """Её 14.12: «нужен тип объекта» — переменная типа Director: объект с компонентом Director, провод — как у Object."""
+    from pg_editor.core import logic_choices, logic_ports
+    graph = {"s": node("OnStart"), "scene": node("Variable", Name="Cutscene", Type="Director"), "play": node("PlayTimeline"),
+             "1": wire("s", "Do", "play", "Do"), "2": wire("scene", "Value", "play", "Target")}
+    code = LogicCompiler(graph, "Story").code()
+    assert '[OnlyWith("Director")] public ObjectLink Cutscene;' in code
+    assert "global::PG.Logic.TimelineNodes.PlayTimeline(Cutscene);" in code
+    assert {"Director", "Light", "AudioSource"} <= set(logic_choices.SOURCES["types"]()) and "Transform" not in logic_ports.component_objects()
+    plain = LogicCompiler({**graph, "scene": node("Variable", Name="Cutscene", Type="Object")}, "Story").code()
+    assert "OnlyWith" not in plain                          # просто Object — любой объект, как раньше

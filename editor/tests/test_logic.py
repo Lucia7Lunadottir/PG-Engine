@@ -1441,3 +1441,31 @@ def test_call_methods_of_a_project_component(game, tmp_path):        # noqa: F81
     assert any("ДВЕРИ БОЛЬНО 5" in x for x in heard), heard
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_component_typed_variable_picks_only_such_objects(game, tmp_path):        # noqa: F811
+    """Её 14.12: переменная типа Light — в «Свойствах» объекта выбор только среди объектов со светом; в игре работает."""
+    win = game
+    graph = {"s": node("OnStart"), "lamp": node("Variable", Name="Lamp", Type="Light"), "name": node("ObjectName"), "log": node("Log"),
+             "1": wire("s", "Do", "log", "Do"), "2": wire("lamp", "Value", "name", "Target"), "3": wire("name", "Value", "log", "Text")}
+    (tmp_path / "Lamps.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    page = win.links.logic.page
+    win.links.logic.actions.open(tmp_path / "Lamps.pglogic")
+    page.button.click()
+    wait(lambda: "Lamps" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    lamp = next(f for f in schema.COMPONENTS["Lamps"] if f.name == "Lamp")
+    assert (lamp.kind, list(lamp.options)) == ("entity", ["Light"])
+    sun = next(i for i, e in win.doc.data["scene"].items() if "Light" in e["components"])
+    cube = place(win, "cube", 0, .5, 0)
+    win.doc.select("scene", [cube])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Lamps")
+    win.doc.patch("x", "scene", cube, ["components", "Lamps", "Lamp"], sun)
+    win.doc.select("scene", [])
+    play(win)
+    name = win.doc.data["scene"][sun]["name"]
+    wait(lambda: any(x.strip() == name for _l, x in win.lines), 20000)
+    assert not errors(win), errors(win)
+    win.play.stop()
