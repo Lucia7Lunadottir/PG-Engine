@@ -82,3 +82,14 @@ def test_rebuilt_engine_shows_new_field_without_restart(monkeypatch):
         schema.reload_builtin()
         schema.set_project_components({})
     assert "OnlyOnGround" not in [f.name for f in schema.COMPONENTS["DashController"]]
+
+
+@built
+def test_menu_groups_come_from_the_attribute(tmp_path):
+    """Группа в «Добавить компонент» — [AddComponentMenu("audio")] у struct; описание в репозитории = то, что пишет движок."""
+    from pg_editor.panels.inspector.add_component import group_of
+    fresh = tmp_path / "groups.json"
+    done = subprocess.run(["dotnet", str(HOST), "--groups", str(fresh)], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(fresh.read_text()) == schema.COMPONENT_GROUPS, "группы в struct поменялись: пересобери движок (engine/build.sh)"
+    assert (group_of("AudioSource"), group_of("Light"), group_of("TurnUnit"), group_of("Rig")) == ("audio", "render", "turns", "other")

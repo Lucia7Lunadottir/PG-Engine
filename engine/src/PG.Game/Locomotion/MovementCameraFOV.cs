@@ -3,7 +3,7 @@ using PG.Core;
 namespace PG;
 
 /// <summary>Угол обзора: шире на бегу. Действует на камеры, которые следят за героем. Перенесено из World without Time, MovementCameraFOV.cs.</summary>
-[AddComponentMenu]
+[AddComponentMenu("hero")]
 public struct MovementCameraFOV : IHeroPart
 {
     [Default(60f)]

@@ -7,7 +7,7 @@ namespace PG;
 /// Клетка дороже обычной: болото, снег, лес (её 11.12, пошаговка дальше). Шаг В эту клетку стоит Cost шагов;
 /// путь обходит её, если в обход дешевле. Объект занимает клетку, в которой стоит.
 /// </summary>
-[AddComponentMenu]
+[AddComponentMenu("turns")]
 public struct GridCost : IComponent
 {
     [Default(2f)]

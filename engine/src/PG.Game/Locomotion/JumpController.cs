@@ -6,7 +6,7 @@ namespace PG;
 /// Прыжок: прыгает, когда кнопку отпускают; подержали дольше UltraJumpDuration — большой прыжок.
 /// Перенесено из World without Time, JumpController.cs.
 /// </summary>
-[AddComponentMenu]
+[AddComponentMenu("hero")]
 public struct JumpController : IHeroPart
 {
     /// <summary>Скорость вверх, метров в секунду.</summary>

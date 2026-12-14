@@ -15,7 +15,7 @@ public enum TurnOrder
 /// ходящих кончились очки действий. В начале хода TurnUnit получают свои очки обратно, а у их логик и скриптов
 /// вызывается OnTurnStart(ObjectLink self) (в «Логике» — событие OnTurnStart), в конце — OnTurnEnd.
 /// </summary>
-[AddComponentMenu]
+[AddComponentMenu("turns")]
 public struct TurnManager : IComponent
 {
     [DefaultList("Player", "Enemy")]
@@ -50,7 +50,7 @@ public struct TurnManager : IComponent
 /// Участник пошаговой игры: команда, инициатива, сколько действий и шагов за ход. Его клетка занята для чужих путей.
 /// Сколько осталось сейчас — Turns.ActionsLeft / MovesLeft, потратить — Turns.Spend / SpendMoves.
 /// </summary>
-[AddComponentMenu]
+[AddComponentMenu("turns")]
 public struct TurnUnit : IComponent
 {
     [Default("Player")]

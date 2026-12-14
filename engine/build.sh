@@ -15,3 +15,5 @@ dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --nodes
 dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --components ../editor/pg_editor/data/components.generated.json
 # виды ассетов (struct с IAssetLink: TimelineLink, SceneLink…) → для «Логики» и событий редактора; руками не править
 dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --assets ../editor/pg_editor/data/assets.generated.json
+# группы меню «Добавить компонент» ([AddComponentMenu("render")]) → для редактора; руками не править
+dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --groups ../editor/pg_editor/data/component_groups.generated.json

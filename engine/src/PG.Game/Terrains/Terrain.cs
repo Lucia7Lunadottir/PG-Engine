@@ -91,7 +91,7 @@ public static class Trees
 }
 
 /// <summary>Оставляет следы на мягкой земле: снегу, песке. Какие слои мягкие, выбирают у Terrain.</summary>
-[AddComponentMenu]
+[AddComponentMenu("render")]
 public struct GroundTracks : IComponent
 {
     /// <summary>Размер одного следа, метров.</summary>

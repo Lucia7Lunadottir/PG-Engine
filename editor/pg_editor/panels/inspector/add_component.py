@@ -8,22 +8,14 @@ from ...widgets.component_icons import component_icon
 
 NAME = Qt.ItemDataRole.UserRole
 WORDS = Qt.ItemDataRole.UserRole + 1          # ещё по чему искать: категория, подписи на всех языках
-GROUPS = {
-    "render": ("MeshRenderer", "Camera", "VirtualCamera", "CameraManager", "CameraPath", "TargetGroup", "ImpulseSource", "Light", "LightProbes", "Sky", "VolumetricFog", "PostProcessing", "LightZone", "ShadowProxy", "Terrain", "Grass", "Trees", "Scatter", "TerrainSpline", "Water", "GroundTracks", "ParticleSystem", "VisualEffect"),
-    "physics": ("RigidBody", "Collider", "Door", "Joint", "GroundSurface", "RunLimitZone"),
-    "hero": ("ThirdPersonMovement", "FirstPersonMovement", "CharacterController", "GravityCharacter", "JumpController", "DashController", "FlyController", "MovementCameraFOV", "Animator", "FootIK", "TwoBoneIK", "ChainIK", "AimIK", "SpringBone", "SpringCollider", "BlendShapes", "BoneAttach", "NavAgent", "NavObstacle", "NavMesh"),
-    "crowd": ("Crowd", "VatAnimation"),
-    "audio": ("AudioSource", "MusicZone", "ReverbZone"),
-    "timeline": ("Director",),
-    "turns": ("TurnManager", "TurnUnit", "GridMap", "GridBlocker", "GridCost"),
-    "interface": ("UiDocument", "Canvas", "CanvasGroup", "Image", "Text", "Button", "TabBar", "Slider", "Toggle", "InputField", "Dropdown", "ScrollRect", "Mask", "HorizontalLayoutGroup", "VerticalLayoutGroup", "GridLayoutGroup", "ContentSizeFitter", "LayoutElement", "Shadow", "Outline", "RectTransform", "LocalizeText", "LocalizeImage", "LanguageList", "LanguageOnly"),
-}
+# порядок групп в меню; какой компонент в какой группе — в его struct: [AddComponentMenu("render")] (её 14.12: всё на C#)
+ORDER = ("render", "physics", "hero", "crowd", "audio", "timeline", "turns", "interface")
 
 
 def group_of(name):
     if schema.is_project_component(name):
         return "scripts"
-    return next((g for g, names in GROUPS.items() if name in names), "other")
+    return schema.COMPONENT_GROUPS.get(name, "other")
 
 
 class AddComponentPopup(QFrame):
@@ -54,7 +46,7 @@ class AddComponentPopup(QFrame):
         self.search.setFocus()
 
     def _fill(self, names):
-        for group in ("scripts", *GROUPS, "other"):
+        for group in ("scripts", *ORDER, "other"):
             inside = [n for n in names if group_of(n) == group]
             if inside:
                 top = QTreeWidgetItem(self.tree, [str(tr(f"component.group_{group}"))])

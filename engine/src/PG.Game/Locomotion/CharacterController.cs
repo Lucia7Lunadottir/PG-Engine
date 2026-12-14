@@ -9,7 +9,7 @@ namespace PG;
 /// а в конце кадра он сдвигается один раз. Капсула приподнята на высоту ступеньки, поэтому о ступеньки не спотыкается,
 /// а землю под ногами ищет шар, опущенный от головы.
 /// </summary>
-[AddComponentMenu]
+[AddComponentMenu("hero")]
 public struct CharacterController : IHeroPart
 {
     /// <summary>На какую кручу ещё взойдёт, в градусах.</summary>

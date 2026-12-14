@@ -3,7 +3,7 @@ using PG.Core;
 namespace PG;
 
 /// <summary>Рывок вперёд. Действие управления — Dash. Перенесено из World without Time, DashController.cs.</summary>
-[AddComponentMenu]
+[AddComponentMenu("hero")]
 public struct DashController : IHeroPart
 {
     [Default(7.5f)]

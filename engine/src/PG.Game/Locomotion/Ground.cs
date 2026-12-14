@@ -3,7 +3,7 @@ using PG.Core;
 namespace PG;
 
 /// <summary>Необычная земля: лёд, снег. Вешается на объект, по которому ходят. В World without Time — Surface Overrides.</summary>
-[AddComponentMenu]
+[AddComponentMenu("physics")]
 public struct GroundSurface : IComponent
 {
     /// <summary>1 — как обычно, 0,7 — снег.</summary>
@@ -32,7 +32,7 @@ public struct GroundSurface : IComponent
 }
 
 /// <summary>Зона (Collider с IsTrigger), где бег не быстрее ходьбы × RunOfWalk: внутри дома.</summary>
-[AddComponentMenu]
+[AddComponentMenu("physics")]
 public struct RunLimitZone : IComponent
 {
     [Default(2f)]

@@ -8,7 +8,7 @@ namespace PG;
 /// вправо. Пока парит, герой поворачивается за камерой; Tilt — наклон в повороте для анимации (−1 влево … 1 вправо).
 /// Чего пока нет из WWT: запаса сил (стамины) и зон, где летать нельзя.
 /// </summary>
-[AddComponentMenu]
+[AddComponentMenu("hero")]
 public struct FlyController : IHeroPart
 {
     /// <summary>Скорость парения вперёд, м/с.</summary>

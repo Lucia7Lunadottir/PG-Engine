@@ -6,11 +6,18 @@ namespace PG;
 // Общие с компонентами проекта: [Header], [Tooltip], [Range], [Asset], [TextArea], [HideInInspector] (ScriptAttributes.cs).
 
 /// <summary>
-/// Компонент виден в «Добавить компонент» и в «Свойствах»: <c>[AddComponentMenu] public struct AudioSource : IComponent</c>.
+/// Компонент виден в «Добавить компонент» и в «Свойствах»: <c>[AddComponentMenu("audio")] public struct AudioSource : IComponent</c>.
 /// Поля — открытые поля struct по порядку. Значение по умолчанию — <c>[Default]</c>, без него — ноль, пустая строка, false.
 /// </summary>
 [AttributeUsage(AttributeTargets.Struct)]
-public sealed class AddComponentMenuAttribute : Attribute;
+public sealed class AddComponentMenuAttribute(string group = "") : Attribute
+{
+    /// <summary>
+    /// Группа в «Добавить компонент»: render, physics, hero, crowd, audio, timeline, turns, interface; пусто — «Другое».
+    /// <c>[AddComponentMenu("audio")]</c>.
+    /// </summary>
+    public string Group => group;
+}
 
 /// <summary>Число не меньше этого (без ползунка; с ползунком — [Range]).</summary>
 [AttributeUsage(AttributeTargets.Field)]

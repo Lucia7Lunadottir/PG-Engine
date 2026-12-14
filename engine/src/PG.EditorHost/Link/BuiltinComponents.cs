@@ -22,6 +22,16 @@ public static class BuiltinComponents
         return JsonSerializer.Serialize(components, options);
     }
 
+    /// <summary>Группы меню «Добавить компонент»: {компонент: группа из [AddComponentMenu("…")]}, без группы — не пишется.</summary>
+    public static string Groups()
+    {
+        var groups = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var type in Marked())
+            if (type.GetCustomAttribute<AddComponentMenuAttribute>()!.Group is { Length: > 0 } group)
+                groups[type.Name] = group;
+        return JsonSerializer.Serialize(groups, new JsonSerializerOptions { WriteIndented = true });
+    }
+
     /// <summary>Все struct с [AddComponentMenu] в PG.Game.</summary>
     private static IEnumerable<Type> Marked() =>
         typeof(AddComponentMenuAttribute).Assembly.GetTypes()

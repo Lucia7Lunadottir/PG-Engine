@@ -6,7 +6,7 @@ namespace PG.Components;
 /// Компонент ShadowProxy в «Свойствах»: поля, их значения по умолчанию и когда они видны.
 /// Движок читает этот компонент из сцены по именам полей (своей struct с [AddComponentMenu] у него пока нет).
 /// </summary>
-[AddComponentMenu]
+[AddComponentMenu("render")]
 public struct ShadowProxy
 {
     [Choice("Auto", "Box", "Sphere", "Capsule", "Tree")]

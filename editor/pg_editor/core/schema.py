@@ -108,6 +108,7 @@ COMPONENT_PRESETS = _load("component_presets.json")      # готовые наб
 COMPONENT_NEEDS = _load("component_needs.json")          # что добавляется вместе с компонентом
 # встроенные компоненты: struct с [AddComponentMenu] в engine/src (PG.Game/Components — те, что движок читает по именам)
 COMPONENTS = {name: _fields(raw) for name, raw in _load("components.generated.json").items()}
+COMPONENT_GROUPS = _load("component_groups.generated.json")      # группа в «Добавить компонент»: [AddComponentMenu("render")]
 # «Логика» (Blueprint): узлы-конструкции и ещё не перенесённые — logic_nodes.json (с шаблонами кода, core/logic_code.py);
 # перенесённые на C# — методы с [LogicNode] в движке, описание пишет сборка движка (core/builtin_nodes.py)
 LOGIC_SPECS = {**_load("logic_nodes.json"), **builtin_nodes.load()}
@@ -237,6 +238,8 @@ def reload_builtin():
     COMPONENTS.update({name: fields for name, fields in project.items() if name not in builtin})
     _BUILT_IN.clear()
     _BUILT_IN.update(builtin)
+    COMPONENT_GROUPS.clear()
+    COMPONENT_GROUPS.update(_load("component_groups.generated.json"))
     LOGIC_SPECS.update(builtin_nodes.load())
     GRAPHS["logic"].update(_node_types(LOGIC_SPECS))
 

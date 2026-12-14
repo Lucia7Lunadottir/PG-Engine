@@ -60,6 +60,10 @@ switch (args)
         // виды ассетов (struct с IAssetLink) → для «Логики» и событий редактора; зовёт engine/build.sh
         File.WriteAllText(path, PG.EditorHost.Assets.Describe() + "\n");
         return 0;
+    case ["--groups", var path]:
+        // группы меню «Добавить компонент» ([AddComponentMenu("render")]) → для редактора; зовёт engine/build.sh
+        File.WriteAllText(path, PG.EditorHost.BuiltinComponents.Groups() + "\n");
+        return 0;
     case ["--components", var path]:
         // встроенные компоненты (struct с [AddComponentMenu]) → поля «Свойств» для редактора; зовёт engine/build.sh
         var fieldProblems = new List<string>();

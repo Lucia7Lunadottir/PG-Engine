@@ -51,7 +51,7 @@ public record struct LayoutGroup : IComponent
 }
 
 /// <summary>Размер объекта — по содержимому: надписи, картинке или детям.</summary>
-[AddComponentMenu]
+[AddComponentMenu("interface")]
 public record struct ContentSizeFitter : IComponent
 {
     public bool Width;
@@ -63,7 +63,7 @@ public record struct ContentSizeFitter : IComponent
 }
 
 /// <summary>Что группе-родителю знать об этом ребёнке. Меньше нуля — решай сама.</summary>
-[AddComponentMenu]
+[AddComponentMenu("interface")]
 public record struct LayoutElement : IComponent
 {
     [Default(-1f)]

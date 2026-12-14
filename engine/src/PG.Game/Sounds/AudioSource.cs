@@ -6,7 +6,7 @@ namespace PG;
 public enum AudioRolloff { Smooth, Linear, Realistic }
 
 /// <summary>Звук на объекте: костёр, шаги, голос. В своей системе: <c>ref AudioSource sound</c>, затем <c>sound.Play()</c>.</summary>
-[AddComponentMenu]
+[AddComponentMenu("audio")]
 public struct AudioSource : IComponent
 {
     /// <summary>Файл звука: wav, mp3, ogg, flac.</summary>
@@ -130,7 +130,7 @@ public struct AudioSource : IComponent
 }
 
 /// <summary>Зона с музыкой: вошли в коробку — заиграла, плавно сменив прежнюю. Размер — Scale объекта.</summary>
-[AddComponentMenu]
+[AddComponentMenu("audio")]
 public struct MusicZone : IComponent
 {
     [Kind("sound")]
@@ -150,7 +150,7 @@ public struct MusicZone : IComponent
 }
 
 /// <summary>Зона с эхом: пещера, зал, под водой. Размер — Scale объекта; Blend — на сколько метров снаружи она чувствуется.</summary>
-[AddComponentMenu]
+[AddComponentMenu("audio")]
 public struct ReverbZone : IComponent
 {
     [Default(0.5f)]

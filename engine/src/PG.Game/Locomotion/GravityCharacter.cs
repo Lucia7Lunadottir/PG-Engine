@@ -4,7 +4,7 @@ using PG.Core;
 namespace PG;
 
 /// <summary>Тяжесть. Перенесено из World without Time, GravityCharacter.cs.</summary>
-[AddComponentMenu]
+[AddComponentMenu("hero")]
 public struct GravityCharacter : IHeroPart
 {
     /// <summary>Метров в секунду за секунду, вниз — с минусом.</summary>

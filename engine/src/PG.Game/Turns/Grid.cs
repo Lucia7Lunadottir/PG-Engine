@@ -13,7 +13,7 @@ public enum GridShape { Square, Hex }
 /// X идёт вдоль мировой X, Y — вдоль Z. Hex — шестиугольники «остриём вверх», нечётные ряды сдвинуты на полклетки.
 /// Кто занимает клетку — объекты с TurnUnit и GridBlocker. Всё остальное — <see cref="Grid"/>.
 /// </summary>
-[AddComponentMenu]
+[AddComponentMenu("turns")]
 public struct GridMap : IComponent
 {
     [Default(1f)]
@@ -59,7 +59,7 @@ public struct GridMap : IComponent
 
 /// <summary>Клетку не пройти: стена, камень, дерево. Объект занимает клетку, в которой стоит. SeeThrough — сквозь неё
 /// видно и можно стрелять (низкий забор, вода); без него она закрывает линию видимости (Grid.CanSee).</summary>
-[AddComponentMenu]
+[AddComponentMenu("turns")]
 public struct GridBlocker : IComponent
 {
     [Tooltip("сквозь неё видно и можно стрелять (низкий забор, вода); без галочки она закрывает линию видимости")]

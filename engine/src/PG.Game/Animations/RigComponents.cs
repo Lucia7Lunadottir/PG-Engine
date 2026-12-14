@@ -43,7 +43,7 @@ public struct TwoBoneIK : IComponent
 }
 
 /// <summary>Длинная цепочка костей тянется к объекту: шея, хвост, щупальце.</summary>
-[AddComponentMenu]
+[AddComponentMenu("hero")]
 public struct ChainIK : IComponent
 {
     [Kind("bone")]
@@ -59,7 +59,7 @@ public struct ChainIK : IComponent
 }
 
 /// <summary>Кости поворачиваются к объекту: голова и шея следят за героем. Костей несколько — поворот делится между ними.</summary>
-[AddComponentMenu]
+[AddComponentMenu("hero")]
 public struct AimIK : IComponent
 {
     [Kind("bones")]

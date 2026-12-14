@@ -70,14 +70,14 @@ public struct UiButton : IComponent
 }
 
 /// <summary>Ряд вкладок: его кнопки переключаются бамперами (LB/RB, L1/R1, на клавиатуре Q/E). Текущая — последняя нажатая.</summary>
-[AddComponentMenu]
+[AddComponentMenu("interface")]
 public struct TabBar : IComponent
 {
     internal static TabBar Read(ComponentReader _) => new();
 }
 
 /// <summary>Ползунок. Fill — что растягивается, Handle — что ездит.</summary>
-[AddComponentMenu]
+[AddComponentMenu("interface")]
 public struct Slider : IComponent
 {
     [Default(0.5f)]
@@ -125,7 +125,7 @@ public struct Slider : IComponent
 }
 
 /// <summary>Галочка. Mark — что видно, когда включена.</summary>
-[AddComponentMenu]
+[AddComponentMenu("interface")]
 public struct Toggle : IComponent
 {
     [Default(true)]
@@ -150,7 +150,7 @@ public struct Toggle : IComponent
 }
 
 /// <summary>Поле ввода. Буквы — компонент Text на том же объекте.</summary>
-[AddComponentMenu]
+[AddComponentMenu("interface")]
 public struct InputField : IComponent
 {
     [TextArea]
@@ -178,7 +178,7 @@ public struct InputField : IComponent
 }
 
 /// <summary>Список: щелчок слева и справа листает. Options — по одному в строке или через запятую.</summary>
-[AddComponentMenu]
+[AddComponentMenu("interface")]
 public struct Dropdown : IComponent
 {
     public string Options;
@@ -201,7 +201,7 @@ public struct Dropdown : IComponent
 }
 
 /// <summary>Прокрутка: дети ездят колесом и полоской, за краем не видны.</summary>
-[AddComponentMenu]
+[AddComponentMenu("interface")]
 public record struct ScrollRect : IComponent
 {
     internal static ScrollRect Read(ComponentReader c) => default;

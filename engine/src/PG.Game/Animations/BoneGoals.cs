@@ -6,7 +6,7 @@ using PG.Core.Animation;
 namespace PG;
 
 /// <summary>Ноги стоят на земле и на ступеньках, а не висят в воздухе. Вешается рядом с Animator.</summary>
-[AddComponentMenu]
+[AddComponentMenu("hero")]
 public struct FootIK : IComponent
 {
     /// <summary>Кости ступней или копыт через запятую.</summary>

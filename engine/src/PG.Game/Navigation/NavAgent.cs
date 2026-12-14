@@ -82,7 +82,7 @@ public struct NavAgent : IComponent
 }
 
 /// <summary>Круглое препятствие, которое обходят: костёр, ящик. Может двигаться.</summary>
-[AddComponentMenu]
+[AddComponentMenu("hero")]
 public struct NavObstacle : IComponent
 {
     [Default(1f)]

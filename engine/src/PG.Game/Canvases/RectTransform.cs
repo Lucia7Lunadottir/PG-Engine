@@ -36,7 +36,7 @@ public record struct RectTransform : IComponent
 }
 
 /// <summary>Холст: экран, на котором лежат элементы. Reference — под какой экран он нарисован; на других всё растёт или уменьшается.</summary>
-[AddComponentMenu]
+[AddComponentMenu("interface")]
 public record struct Canvas : IComponent
 {
     [Default(1920f, 1080f)]
@@ -79,7 +79,7 @@ public record struct Canvas : IComponent
 }
 
 /// <summary>Прозрачность и доступность всех детей разом.</summary>
-[AddComponentMenu]
+[AddComponentMenu("interface")]
 public record struct CanvasGroup : IComponent
 {
     [Default(1f)]

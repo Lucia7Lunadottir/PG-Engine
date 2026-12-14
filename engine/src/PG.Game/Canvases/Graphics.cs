@@ -9,7 +9,7 @@ public enum ImageType { Simple, Sliced, Filled }
 public enum ImageFill { Left, Right, Bottom, Top }
 
 /// <summary>Картинка или просто цвет. <c>ref Image image</c>, затем <c>image.FillAmount = 0.5f</c>.</summary>
-[AddComponentMenu]
+[AddComponentMenu("interface")]
 public record struct Image : IComponent
 {
     public TextureLink Sprite;
@@ -66,7 +66,7 @@ public enum TextSide { Left, Center, Right }
 public enum TextHeight { Top, Middle, Bottom }
 
 /// <summary>Надпись. <c>ref Text text</c>, затем <c>text.Value = "Привет"</c>.</summary>
-[AddComponentMenu]
+[AddComponentMenu("interface")]
 public record struct Text : IComponent
 {
     [TextArea]
@@ -124,7 +124,7 @@ public record struct Text : IComponent
 }
 
 /// <summary>Тень под картинкой или надписью.</summary>
-[AddComponentMenu]
+[AddComponentMenu("interface")]
 public record struct Shadow : IComponent
 {
     [Kind("color")]
@@ -147,7 +147,7 @@ public record struct Shadow : IComponent
 }
 
 /// <summary>Рамка вокруг картинки.</summary>
-[AddComponentMenu]
+[AddComponentMenu("interface")]
 public record struct Outline : IComponent
 {
     [Kind("color")]
@@ -166,7 +166,7 @@ public record struct Outline : IComponent
 }
 
 /// <summary>Дети не видны за краем.</summary>
-[AddComponentMenu]
+[AddComponentMenu("interface")]
 public record struct Mask : IComponent
 {
     internal static Mask Read(ComponentReader c) => default;

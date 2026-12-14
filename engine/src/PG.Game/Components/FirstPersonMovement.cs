@@ -6,7 +6,7 @@ namespace PG.Components;
 /// Компонент FirstPersonMovement в «Свойствах»: поля, их значения по умолчанию и когда они видны.
 /// Движок читает этот компонент из сцены по именам полей (своей struct с [AddComponentMenu] у него пока нет).
 /// </summary>
-[AddComponentMenu]
+[AddComponentMenu("hero")]
 public struct FirstPersonMovement
 {
     [Header("Move")]
