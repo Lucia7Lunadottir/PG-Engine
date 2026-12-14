@@ -49,6 +49,13 @@ static GameCode Engine()
 
 switch (args)
 {
+    case ["--nodes", var path]:
+        // встроенные узлы «Логики» (PG.Game/Logic/Nodes) → файл для редактора; зовёт engine/build.sh
+        var nodeProblems = new List<string>();
+        File.WriteAllText(path, PG.EditorHost.BuiltinNodes.Describe(nodeProblems) + "\n");
+        foreach (var problem in nodeProblems)
+            Console.Error.WriteLine($"[LogicNode] {problem}");
+        return nodeProblems.Count == 0 ? 0 : 1;
     case ["--describe", var path]:
         answers.WriteLine(Describer.Describe(LoadGame(path, Scripts())));
         return 0;

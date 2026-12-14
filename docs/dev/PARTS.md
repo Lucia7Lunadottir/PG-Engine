@@ -57,7 +57,7 @@
 |---|---|
 | новый компонент игры | `struct` в `PG.Game` (или в своём скрипте) — генератор сделает остальное; описание полей — `editor/pg_editor/data/components.json` для встроенных |
 | как компонент выглядит | класс `IComponentView` в `PG.Rendering/Views` + строка в `PG.EditorHost/Scene/SceneDrawing.cs` |
-| новый узел «Логики» | `editor/pg_editor/data/logic_nodes.json` (страница «Логика изнутри») |
+| новый узел «Логики» | метод с `[LogicNode]` в `engine/src/PG.Game/Logic/Nodes/` (страница «Логика»: «Свой узел для всех проектов») |
 | новое поле в «Свойствах» | вид поля — `editor/pg_editor/widgets/fields.py` (`EDITORS`), чтение в движке — `ComponentReader` |
 | новая команда редактор → движок | `commands.On("имя", …)` в `PG.EditorHost`, отправка — `send(type="имя", …)` в `editor/pg_editor/engine` |
 | новый шейдер | `PG.Rendering/Shaders/*.sdsl.txt` (страница «Картинка») |

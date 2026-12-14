@@ -27,7 +27,7 @@ def test_update_branch_and_variable_become_code():
     code = LogicCompiler(graph, "Lift").code()
     assert "public partial struct Lift : IComponent" in code
     assert "public float Speed = 2.5f;" in code
-    assert "if ((Speed < 3f))" in code
+    assert 'if (global::PG.Logic.MathNodes.Compare(Speed, "<", 3f))' in code          # узел Compare — метод на C# (её 14.12)
     assert "transform.Position += new Vector3(0f, 1f, 0f) * time.Delta;" in code and 'Debug.Log(("вниз").ToString());' in code
     assert code.index("else") > code.index("transform.Position +=")
     assert "GameInput" not in code                         # без кнопок управление не нужно
@@ -59,7 +59,7 @@ def test_object_variable_and_object_nodes():
              "7": wire("b", "True", "hide", "Do"), "8": wire("door", "Value", "hide", "Target"), "9": wire("hide", "Then", "paint", "Do")}
     code = LogicCompiler(graph, "Opener").code()
     assert "public ObjectLink Door;" in code
-    assert "if ((Vector3.Distance(transform.Position, Door.Position) < 2f))" in code
+    assert 'if (global::PG.Logic.MathNodes.Compare(Vector3.Distance(transform.Position, Door.Position), "<", 2f))' in code
     assert "Door.SetActive(false);" in code
     assert 'self.MeshRenderer.Material.Color = Color.Hex("#00ff00");' in code          # Target не подключён — этот же объект
 
@@ -242,7 +242,7 @@ def test_names_with_spaces_are_the_same_in_every_place():
              "1": wire("v", "Value", "c", "B"), "2": wire("c", "Result", "b", "If"), "3": wire("u", "Do", "b", "Do"), "4": wire("b", "True", "set", "Do"),
              "5": wire("set", "Then", "go", "Do")}
     code = LogicCompiler(graph, "T").code()
-    assert "public float TargetDistance = 2f;" in code and "< TargetDistance)" in code and "TargetDistance = 3f;" in code
+    assert "public float TargetDistance = 2f;" in code and ", \"<\", TargetDistance)" in code and "TargetDistance = 3f;" in code
     assert "Target Distance" not in code.replace("// Собрано", "") and 'Scenes.Load("Level 2")' in code
 
 

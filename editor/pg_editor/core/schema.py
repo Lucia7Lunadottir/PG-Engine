@@ -10,6 +10,8 @@ import re
 
 from pathlib import Path
 
+from . import builtin_nodes
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -81,8 +83,13 @@ def fields_of(raw):
 
 def _nodes(filename):
     """Файл узлов графа → {имя узла: NodeType}."""
+    return _node_types(_load(filename))
+
+
+def _node_types(specs):
+    """Описания узлов {имя: описание} → {имя узла: NodeType}."""
     nodes = {}
-    for name, spec in _load(filename).items():
+    for name, spec in specs.items():
         inputs = spec.get("in", {})
         outputs = spec.get("out", {})
         fields = _fields(spec.get("fields", {}))
@@ -97,8 +104,10 @@ SETTINGS = {page: _fields(raw) for page, raw in _load("settings.json").items()} 
 COMPONENT_PRESETS = _load("component_presets.json")      # готовые наборы значений: кнопки в «Свойствах»
 COMPONENT_NEEDS = _load("component_needs.json")          # что добавляется вместе с компонентом
 COMPONENTS = {name: _fields(raw) for name, raw in _load("components.json").items()}
-LOGIC_SPECS = _load("logic_nodes.json")                 # «Логика» (Blueprint): ещё и шаблоны кода узлов (core/logic_code.py)
-GRAPHS = {"shader": _nodes("shader_nodes.json"), "vfx": _nodes("vfx_nodes.json"), "logic": _nodes("logic_nodes.json")}
+# «Логика» (Blueprint): узлы-конструкции и ещё не перенесённые — logic_nodes.json (с шаблонами кода, core/logic_code.py);
+# перенесённые на C# — методы с [LogicNode] в движке, описание пишет сборка движка (core/builtin_nodes.py)
+LOGIC_SPECS = {**_load("logic_nodes.json"), **builtin_nodes.load()}
+GRAPHS = {"shader": _nodes("shader_nodes.json"), "vfx": _nodes("vfx_nodes.json"), "logic": _node_types(LOGIC_SPECS)}
 
 
 def label(name):

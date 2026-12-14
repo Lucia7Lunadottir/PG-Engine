@@ -9,3 +9,5 @@ cmake -S native -B native/build $generator >/dev/null
 cmake --build native/build >/dev/null
 dotnet restore packages/Fetch.csproj -v quiet
 dotnet build src/PG.EditorHost -c Release -v quiet --nologo
+# встроенные узлы «Логики» (методы с [LogicNode] в PG.Game/Logic/Nodes) → описание для редактора; руками не править
+dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --nodes ../editor/pg_editor/data/builtin_nodes.generated.json

@@ -351,53 +351,41 @@ public static class Bank
 Удалила или переименовала метод — граф всё равно открывается, узел и его провода остаются, а при сборке «Консоль»
 пишет, что такого метода больше нет.
 
-**Свой узел для всех проектов — запись в движке.** Для одного проекта проще `[LogicNode]` выше: ошибку там покажет
-компилятор. Узлы движка лежат в `editor/pg_editor/data/logic_nodes.json`, по записи на узел. Два вида:
+**Свой узел для всех проектов — метод в движке** (её решение 14.12: узлы на C#, а не в JSON). Точно так же, как
+`[LogicNode]` в проекте, только файл лежит в движке: `engine/src/PG.Game/Logic/Nodes/<Раздел>/<Узел>.cs`, один узел —
+один файл. Пример — `IsActive`, «включён ли объект»:
 
-Узел-значение (ответ, без белых проводов) — как `IsActive`, «включён ли объект»:
+```cs
+// engine/src/PG.Game/Logic/Nodes/Objects/IsActive.cs
+namespace PG.Logic;
 
-```json
- "IsActive": {
-  "category": "Objects",
-  "in": { "Target": "object" },
-  "out": { "Result": "bool" },
-  "expr": "$Target.Active"
- },
+public static partial class ObjectsNodes
+{
+    /// <summary>Включён ли объект — он сам и все его родители (activeInHierarchy).</summary>
+    [LogicNode("Objects")] public static bool IsActive(ObjectLink target) => target.Active;
+}
 ```
 
-Узел-действие (белые провода `Do` → `Then`) — как `SetActive`:
-
-```json
- "SetActive": {
-  "category": "Objects",
-  "in": { "Do": "flow", "Target": "object", "On": "bool" },
-  "out": { "Then": "flow" },
-  "code": "$Target.SetActive($On);",
-  "fields": { "On": { "kind": "bool", "default": false } }
- },
-```
-
-| Часть | Что это |
+| Что | Как |
 |---|---|
-| `"IsActive": { … }` | имя узла — так он называется в поиске; всё остальное — внутри фигурных скобок |
-| `category` | группа в поиске узлов: `Objects`, `Math`, `Flow`… |
-| `in`, `out` | кружки: `"Имя": "тип"`. Типы: `flow` (белый провод), `bool`, `float`, `string`, `vector3`, `color`, `object`, `array`, `any` |
-| `expr` | у узла-значения: выражение C#, **без** `;` |
-| `code` | у узла-действия: строка C# с `;` в конце |
-| `$Имя` | значение входа `Имя` (по проводу или из поля); `$Target` без провода — этот же объект |
-| `%Имя` | текст поля `Имя` как есть (для имён: `input.%Action.Held`) |
-| `fields` | поле в «Свойствах» для входа без провода: `kind` (`bool`, `float`, `str`, `vec3`…) и `default` |
+| имя узла | имя метода (`IsActive`) |
+| раздел в поиске | `[LogicNode("Objects")]` |
+| подсказка | `/// <summary>…</summary>` над методом |
+| входы | параметры; имя кружка — с большой буквы (`target` → `Target`); `ObjectLink` без провода — этот же объект |
+| значение поля, пока провода нет | значение параметра по умолчанию: `bool on = true`, `float b = 1` |
+| выпадающий список | `[Choice(">", "<")] string op` |
+| выход | результат (`Result`); `void` — узел-действие с белыми проводами `Do` → `Then` |
+| «любой тип» | несколько методов с одним именем (перегрузки): `Add(float, float)`, `Add(Vector3, Vector3)` — C# сам выберет |
 
-Подпись в поиске — строка `"node.IsActive": "…"` в `editor/pg_editor/locales/ru.json` и `en.json`. Что можно писать
-в выражении — методы объекта (`ObjectLink`: `Active`, `Exists`, `Position`, `SetActive`…), см. `PROGRAMMING.md`.
+После правки — `sh engine/build.sh`: сборка движка сама опишет узлы для редактора
+(`editor/pg_editor/data/builtin_nodes.generated.json`, руками не править), потом перезапусти редактор. Ошибку в коде узла
+покажет компилятор сразу при сборке, с файлом и строкой — в отличие от прежних записей в JSON.
 
-Частые ошибки — о них скажет окно при запуске редактора, с файлом и строкой:
+Подпись в поиске по-русски — строка `"node.IsActive": "…"` в `editor/pg_editor/locales/ru.json` и `en.json`.
 
-- запятая после последнего значения: `"default": true,` перед `}` — так нельзя;
-- строки узла без его имени: `"code"` и `"fields"` должны быть внутри `"ИмяУзла": { … }`;
-- `code` у узла-значения (нужен `expr`) или вход без `$`: `Target.Active` вместо `$Target.Active`.
-
-После правки — перезапусти редактор.
+Уже на C#: раздел Math (`Add`, `Subtract`, `Multiply`, `Divide`, `Sin`, `Compare`, `And`, `Or`, `Not`). Остальные пока в
+`editor/pg_editor/data/logic_nodes.json` и переезжают по разделам. Узлы-конструкции (`Branch`, `ForEach`, `Delay`,
+события) — правила сборщика графа, они переедут в C# вместе с ним.
 
 ## Пока нет
 
@@ -408,7 +396,8 @@ public static class Bank
 
 | Что | Файл |
 |---|---|
-| узлы | `editor/pg_editor/data/logic_nodes.json` |
+| узлы на C# | `engine/src/PG.Game/Logic/Nodes/` (описание для редактора — `engine/src/PG.EditorHost/Link/BuiltinNodes.cs`) |
+| ещё не перенесённые узлы | `editor/pg_editor/data/logic_nodes.json` |
 | граф → выражения | `editor/pg_editor/core/logic_code.py` |
 | из чего компонент: поля, Update, касания, методы | `editor/pg_editor/core/logic_component.py` |
 | интерфейсы: файл и C# | `editor/pg_editor/core/logic_interfaces.py`, панель — `panels/logic/interfaces.py` |

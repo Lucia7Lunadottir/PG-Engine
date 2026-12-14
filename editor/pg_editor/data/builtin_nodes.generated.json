@@ -1,0 +1,175 @@
+{
+  "Add": {
+    "call": "global::PG.Logic.MathNodes.Add",
+    "category": "Math",
+    "tip": "Сумма. Числа складываются, векторы — по осям, строки — склеиваются.",
+    "params": [
+      {
+        "name": "A",
+        "kind": "any",
+        "field": "float"
+      },
+      {
+        "name": "B",
+        "kind": "any",
+        "field": "float"
+      }
+    ],
+    "returns": "any"
+  },
+  "And": {
+    "call": "global::PG.Logic.MathNodes.And",
+    "category": "Math",
+    "tip": "И: истина, только если истинны оба.",
+    "params": [
+      {
+        "name": "A",
+        "kind": "bool",
+        "field": "bool",
+        "default": true
+      },
+      {
+        "name": "B",
+        "kind": "bool",
+        "field": "bool",
+        "default": true
+      }
+    ],
+    "returns": "bool"
+  },
+  "Compare": {
+    "call": "global::PG.Logic.MathNodes.Compare",
+    "category": "Math",
+    "tip": "Сравнить два числа: больше, меньше, равно…",
+    "params": [
+      {
+        "name": "A",
+        "kind": "float",
+        "field": "float"
+      },
+      {
+        "name": "Op",
+        "kind": "Text",
+        "field": "Text",
+        "default": ">",
+        "options": [
+          ">",
+          "<",
+          ">=",
+          "<=",
+          "==",
+          "!="
+        ]
+      },
+      {
+        "name": "B",
+        "kind": "float",
+        "field": "float",
+        "default": 0
+      }
+    ],
+    "returns": "bool"
+  },
+  "Divide": {
+    "call": "global::PG.Logic.MathNodes.Divide",
+    "category": "Math",
+    "tip": "Частное: a ÷ b. На ноль — бесконечность, как в C#.",
+    "params": [
+      {
+        "name": "A",
+        "kind": "any",
+        "field": "float",
+        "default": 1
+      },
+      {
+        "name": "B",
+        "kind": "float",
+        "field": "float",
+        "default": 1
+      }
+    ],
+    "returns": "any"
+  },
+  "Multiply": {
+    "call": "global::PG.Logic.MathNodes.Multiply",
+    "category": "Math",
+    "tip": "Произведение: a × b.",
+    "params": [
+      {
+        "name": "A",
+        "kind": "any",
+        "field": "float",
+        "default": 1
+      },
+      {
+        "name": "B",
+        "kind": "any",
+        "field": "float",
+        "default": 1
+      }
+    ],
+    "returns": "any"
+  },
+  "Not": {
+    "call": "global::PG.Logic.MathNodes.Not",
+    "category": "Math",
+    "tip": "Не: истина становится ложью, ложь — истиной (bool = !bool).",
+    "params": [
+      {
+        "name": "A",
+        "kind": "bool",
+        "field": "bool"
+      }
+    ],
+    "returns": "bool"
+  },
+  "Or": {
+    "call": "global::PG.Logic.MathNodes.Or",
+    "category": "Math",
+    "tip": "Или: истина, если истинен хоть один.",
+    "params": [
+      {
+        "name": "A",
+        "kind": "bool",
+        "field": "bool"
+      },
+      {
+        "name": "B",
+        "kind": "bool",
+        "field": "bool"
+      }
+    ],
+    "returns": "bool"
+  },
+  "Sin": {
+    "call": "global::PG.Logic.MathNodes.Sin",
+    "category": "Math",
+    "tip": "Синус угла x в радианах: качание от −1 до 1 (покачивание, волна, мигание).",
+    "params": [
+      {
+        "name": "X",
+        "kind": "float",
+        "field": "float"
+      }
+    ],
+    "returns": "float"
+  },
+  "Subtract": {
+    "call": "global::PG.Logic.MathNodes.Subtract",
+    "category": "Math",
+    "tip": "Разность: a − b.",
+    "params": [
+      {
+        "name": "A",
+        "kind": "any",
+        "field": "float"
+      },
+      {
+        "name": "B",
+        "kind": "any",
+        "field": "float"
+      }
+    ],
+    "returns": "any"
+  }
+}

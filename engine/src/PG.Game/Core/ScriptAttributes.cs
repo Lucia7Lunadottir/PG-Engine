@@ -51,3 +51,15 @@ public sealed class LogicNodeAttribute(string category = "", string tip = "") : 
     /// <summary>Подсказка у узла.</summary>
     public string Tip => tip;
 }
+
+/// <summary>
+/// Строковый параметр узла «Логики» — выбор из списка, а не свободный текст:
+/// <c>[LogicNode] public static bool Compare(float a, [Choice("&gt;", "&lt;")] string op, float b)</c>.
+/// В редакторе это выпадающее поле узла.
+/// </summary>
+[AttributeUsage(AttributeTargets.Parameter)]
+public sealed class ChoiceAttribute(params string[] options) : Attribute
+{
+    public string[] Options => options;
+}
+

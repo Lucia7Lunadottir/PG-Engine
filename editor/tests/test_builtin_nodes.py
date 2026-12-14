@@ -1,0 +1,77 @@
+"""Встроенные узлы «Логики» на C# (её решение 14.12, вариант 1): узел — метод с [LogicNode] в PG.Game/Logic/Nodes.
+Описание для редактора пишет сборка движка (data/builtin_nodes.generated.json); граф зовёт метод напрямую."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from pg_editor.core import builtin_nodes, schema
+from pg_editor.core.logic_code import LogicCompiler
+from test_engine import built, wait
+from test_logic_code import node, wire
+from test_play import errors, game, pause, play  # noqa: F401
+from test_tools import place
+
+ENGINE = Path(__file__).resolve().parents[2] / "engine"
+HOST = ENGINE / "src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll"
+
+
+def test_moved_nodes_come_from_csharp_and_keep_their_names():
+    """Старые графы открываются: те же имена узлов и кружков, те же значения по умолчанию, подсказка — из ///."""
+    for name in ("Add", "Subtract", "Multiply", "Divide", "Sin", "Compare", "And", "Or", "Not"):
+        spec = schema.LOGIC_SPECS[name]
+        assert spec.get("builtin") and spec["category"] == "Math" and spec["tip"], name
+    assert schema.LOGIC_SPECS["Add"]["in"] == {"A": "any", "B": "any"}
+    assert schema.LOGIC_SPECS["And"]["fields"]["A"]["default"] is True                    # bool a = true в C#
+    assert schema.LOGIC_SPECS["Multiply"]["fields"]["B"]["default"] == 1
+    assert schema.LOGIC_SPECS["Compare"]["fields"]["Op"]["options"][:2] == [">", "<"]     # [Choice(...)]
+    code = LogicCompiler({"s": node("OnStart"), "n": node("Not"), "l": node("Log"), "1": wire("s", "Do", "l", "Do"),
+                          "2": wire("n", "Result", "l", "Text")}, "X").code()
+    assert "global::PG.Logic.MathNodes.Not(false)" in code
+
+
+@built
+def test_catalog_matches_the_engine(tmp_path):
+    """Каталог в репозитории = то, что описывает движок. Поменяла узел и не пересобрала — тест скажет."""
+    fresh = tmp_path / "nodes.json"
+    done = subprocess.run(["dotnet", str(HOST), "--nodes", str(fresh)], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(fresh.read_text()) == json.loads(builtin_nodes.CATALOG.read_text()), \
+        "узлы в PG.Game/Logic/Nodes поменялись: пересобери движок (engine/build.sh)"
+
+
+@built
+def test_csharp_math_nodes_run_in_game(game, tmp_path):         # noqa: F811
+    """Add складывает и числа, и векторы, и строки (C# выбирает перегрузку); Multiply, Compare, Not — как раньше."""
+    win = game
+    graph = {"s": node("OnStart"),
+             "num": node("Add", A=2, B=3), "l1": node("Log"),
+             "v1": node("Vector3", X=1, Y=2, Z=3), "v2": node("Vector3", X=1, Y=1, Z=1), "vec": node("Add"), "l2": node("Log"),
+             "txt": node("Add"), "t1": node("Text", Value="по"), "t2": node("Text", Value="ни"), "l3": node("Log"),
+             "mul": node("Multiply", A=4, B=2.5), "cmp": node("Compare", Op=">=", B=10), "not": node("Not"), "l4": node("Log"),
+             "1": wire("s", "Do", "l1", "Do"), "2": wire("num", "Result", "l1", "Text"),
+             "3": wire("l1", "Then", "l2", "Do"), "4": wire("v1", "Value", "vec", "A"), "5": wire("v2", "Value", "vec", "B"),
+             "6": wire("vec", "Result", "l2", "Text"),
+             "7": wire("l2", "Then", "l3", "Do"), "8": wire("t1", "Value", "txt", "A"), "9": wire("t2", "Value", "txt", "B"),
+             "10": wire("txt", "Result", "l3", "Text"),
+             "11": wire("l3", "Then", "l4", "Do"), "12": wire("mul", "Result", "cmp", "A"), "13": wire("cmp", "Result", "not", "A"),
+             "14": wire("not", "Result", "l4", "Text")}
+    (tmp_path / "Sums.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Sums.pglogic")
+    page = win.links.logic.page
+    page.button.click()
+    wait(lambda: "Sums" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    cube = place(win, "cube", 0, .5, 0)
+    win.doc.select("scene", [cube])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Sums")
+    play(win)
+    wait(lambda: any(x.strip() == "пони" for _l, x in win.lines), 20000)
+    pause(500)
+    heard = [x.strip() for _l, x in win.lines]
+    vector = [x for x in heard if x.startswith("<2") and x.endswith("4>") and "3" in x]       # разделитель — по языку системы
+    assert "5" in heard and vector and "пони" in heard, heard
+    assert "False" in heard, heard                                   # 4 × 2,5 = 10 ≥ 10 → True → Not → False
+    assert not errors(win), errors(win)
+    win.play.stop()
