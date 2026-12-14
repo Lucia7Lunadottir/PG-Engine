@@ -1489,5 +1489,7 @@
  "model.extract": "Достать материалы из модели",
  "model.extract_tip": "Как Extract Materials в Unity: материалы из файла модели станут отдельными файлами .pgmat — их видно и можно править. Уже связанные не трогаются",
  "model.remap": "Материалы модели — для всех её объектов",
- "model.remap_tip": "Как Remap Materials в Unity: материал здесь — у всех объектов с этой моделью. Свой слот у объекта (Mesh Renderer → Материалы) главнее"
+ "model.remap_tip": "Как Remap Materials в Unity: материал здесь — у всех объектов с этой моделью. Свой слот у объекта (Mesh Renderer → Материалы) главнее",
+ "pony.new": "Пони (Pony Creator)",
+ "pony.not_found": "Pony Creator не найден: положи его рядом с PG Engine (папка «Pony Creator») или укажи папку в PG_PONY_CREATOR"
 }

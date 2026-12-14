@@ -1489,5 +1489,7 @@
  "model.extract": "Extract materials",
  "model.extract_tip": "Like Extract Materials: the model's own materials become .pgmat files you can see and edit. Already linked ones are kept",
  "model.remap": "Model materials — for every object using it",
- "model.remap_tip": "Like Remap Materials: a material here is used by every object with this model. An object's own slot wins"
+ "model.remap_tip": "Like Remap Materials: a material here is used by every object with this model. An object's own slot wins",
+ "pony.new": "Pony (Pony Creator)",
+ "pony.not_found": "Pony Creator not found: put it next to PG Engine (folder \"Pony Creator\") or set PG_PONY_CREATOR"
 }

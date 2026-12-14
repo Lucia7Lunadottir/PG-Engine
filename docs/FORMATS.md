@@ -43,6 +43,10 @@ LOD0 рисуется, пока модель выше `Lod0` %, LOD1 — выш�
 ## Чего пока нет
 
 - Для .fbx, .obj и .blend нужен установленный Blender. Игрокам он не нужен.
+- **Пони в Pony Creator из редактора:** двойной щелчок по `.pony` в «Проекте» открывает его в окне Pony Creator;
+  правая кнопка → «Создать» → «Пони (Pony Creator)» — новый пони, Ctrl+S там сохранит его в эту папку. Вернулась в
+  редактор — `.glb` запечётся сам. Запечь вручную — правая кнопка по `.pony` → «Сделать .glb через Pony Creator».
+  Код: `app/pony_watch.py` (`open`), в Pony Creator — `main.py путь.pony` и `MainWindow.open_path`.
 - Для .pony нужен Pony Creator рядом с PG Engine (папка «Git Projects/Pony Creator») или его папка в переменной
   `PG_PONY_CREATOR`. Код: `editor/pg_editor/engine/pony_creator.py`, в Pony Creator — `pony_creator/export_cli.py`.
 

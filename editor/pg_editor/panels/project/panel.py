@@ -27,7 +27,7 @@ SERVICE = (".meta", ".pgmodel")
 CONVERTIBLE = (".blend", ".fbx", ".obj", ".pony")       # превращает в .glb Blender, а .pony — Pony Creator
 # двойной щелчок по файлу: какой сигнал ProjectPanel сработает
 OPENS = {".pgscene": "open_scene", ".pgtimeline": "open_timeline", ".pgprefab": "place_prefab", ".pgshader": "open_shader", ".pgvfx": "open_vfx", ".pglogic": "open_logic", ".prefab": "open_unity", ".cs": "open_script", ".pgsl": "open_script", **dict.fromkeys((".pgmat", ".pgdata"), "picked"),
-         **dict.fromkeys((".glb", ".gltf"), "place_model"), **dict.fromkeys(CONVERTIBLE, "convert_requested"), **dict.fromkeys((".pgcontroller", ".controller"), "open_controller"),
+         **dict.fromkeys((".glb", ".gltf"), "place_model"), **dict.fromkeys(CONVERTIBLE, "convert_requested"), ".pony": "pony_requested", **dict.fromkeys((".pgcontroller", ".controller"), "open_controller"),
          **dict.fromkeys((".html", ".htm"), "open_page")}
 
 
@@ -50,7 +50,7 @@ class ProjectPanel(QWidget):
     deleted = pyqtSignal(str)                   # удалили файл (полный путь): app/logic.py убирает собранный C# графа
     picked_many = pyqtSignal(list)              # выделили несколько файлов (Ctrl, Shift): править вместе
     files_dropped = pyqtSignal(list, str)       # файлы снаружи, в какую папку
-    place_model = pyqtSignal(str)
+    place_model, pony_requested = pyqtSignal(str), pyqtSignal(str)       # .pony — в окне Pony Creator: app/pony_watch.py
     convert_requested = pyqtSignal(str)
     material_requested = pyqtSignal(str)
     data_requested = pyqtSignal(str, str)       # в какой папке, какого класса

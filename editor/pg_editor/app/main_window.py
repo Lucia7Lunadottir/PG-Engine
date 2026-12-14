@@ -182,6 +182,7 @@ class MainWindow(QMainWindow):
         self.files.files_dropped.connect(self.assets.bring_all)
         self.files.open_page.connect(self.pages.open)
         self.files.convert_requested.connect(lambda path: self.assets.convert(path, self.viewport.camera.target))
+        self.files.pony_requested.connect(self.assets.ponies.open)
 
     @property
     def section(self):

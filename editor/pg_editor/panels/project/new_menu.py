@@ -1,4 +1,4 @@
-"""Пункты «Создать…» в меню «Проекта» (правая кнопка): папка, сцена, материал, шейдер, VFX, Timeline, данные, скрипт."""
+"""Пункты «Создать…» в меню «Проекта» (правая кнопка): папка, сцена, материал, шейдер, VFX, Timeline, данные, скрипт, пони."""
 from ...core import presets, schema
 from ...core.document import Document
 from ...core.assets import shader_code
@@ -24,6 +24,7 @@ def fill_new(menu, panel, folder):
     if not schema.DATA:
         data.addAction(str(tr("data.none"))).setEnabled(False)
     menu.addAction(str(tr("scripts.new")), lambda: panel.script_requested.emit(where))
+    menu.addAction(str(tr("pony.new")), lambda: panel.pony_requested.emit(str(free_path(folder, "Pony", ".pony"))))     # новый пони: сохранится туда
 
 
 def _new_code(panel, folder):

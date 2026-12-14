@@ -29,6 +29,15 @@ def command(source, target):
     return (python, [str(found / "main.py"), "--export", str(source), str(target)]) if found and python else None
 
 
+def open_window(path):
+    """Открыть пони в окне Pony Creator (двойной щелчок в «Проекте»; файла нет — новый пони, Ctrl+S сохранит туда).
+    Окно живёт само по себе; сохранила — PonyWatch запечёт .glb заново. False — Pony Creator не найден."""
+    from PyQt6.QtCore import QProcess
+    found = folder()
+    python = sys.executable or shutil.which("python3")
+    return bool(found and python) and QProcess.startDetached(python, [str(found / "main.py"), str(path)], str(found))[0]
+
+
 def stale(source):
     """Пони пересохранили после того, как сделали .glb (или .glb ещё нет): пора запечь заново."""
     source = Path(source)
