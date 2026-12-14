@@ -91,6 +91,35 @@ public static class EditorStyle
         .pg-anchor-icon { position: relative; width: 100%; height: 100%; border: 1px solid var(--dim); pointer-events: none }
         .pg-anchor-inner { position: absolute; background: var(--accent); pointer-events: none }
         .pg-anchor-custom { opacity: .4 }
+        /* список с галочками (PG.Editor/CheckList.cs) */
+        .pg-checks { display: flex; flex-direction: column; background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 2px }
+        .pg-check-row { height: 26px; gap: 6px; padding: 0 6px; border-radius: 3px }
+        .pg-check-row:hover { background: var(--line) }
+        .pg-check-on, .pg-check-on:hover { background: var(--button) }
+        .pg-check-drop { border-top: 2px solid var(--text) }
+        .pg-check-off .pg-check-title { color: var(--dim); opacity: .6 }
+        .pg-check-title { margin: 0; white-space: nowrap; flex-grow: 1 }
+        /* окно «Сборка игры» (PG.Editor/Building) */
+        .bd-window { display: flex; flex-direction: column; gap: 10px; height: 100%; padding: 10px 12px; position: relative }
+        .bd-form { display: flex; flex-direction: column; gap: 10px; flex-grow: 1; min-height: 0 }
+        .bd-about { flex-grow: 1; margin: 0; font-weight: bold; font-size: 15px }
+        .bd-columns { gap: 20px; flex-grow: 1; min-height: 0 }
+        .bd-left { width: 230px; flex-shrink: 0; display: flex; flex-direction: column; gap: 6px }
+        .bd-profiles { flex-grow: 1 }
+        .bd-profiles input.pg-checkbox { display: none }
+        .bd-profile-buttons { gap: 6px }
+        .bd-profile-buttons .unity-button { white-space: nowrap; padding: 6px 8px }
+        .bd-right { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px }
+        .bd-targets { gap: 8px }
+        .bd-target { flex-grow: 1; min-height: 40px; justify-content: center }
+        .bd-caption { margin: 6px 0 0 0; color: var(--dim) }
+        .bd-graphics { display: flex; flex-direction: column; gap: 6px }
+        .bd-arrows { display: flex; flex-direction: column; gap: 4px; margin-left: 6px }
+        .bd-status { margin: 0; white-space: pre-wrap; flex-shrink: 0 }
+        .bd-shaders { margin: 0; white-space: pre-wrap; color: var(--dim); flex-shrink: 0 }
+        .bd-buttons { gap: 8px; flex-shrink: 0 }
+        .bd-buttons .unity-button { min-height: 36px }
+
         /* окно «Языки» (PG.Editor/Texts) */
         .tx-window { display: flex; flex-direction: column; gap: 6px; height: 100%; position: relative }
         .tx-bar { gap: 8px; height: 36px }
@@ -163,7 +192,7 @@ public static class EditorStyle
         .an-chooser { width: 240px; flex-grow: 0 }
         .an-icon { padding: 4px 6px }
         .an-icon .unity-image { width: 18px; height: 18px }
-        .an-on { background: var(--accent) }
+        .an-on { background: var(--accent); color: var(--field) }      /* на цвете акцента светлый текст не читается */
         .an-number { gap: 4px }
         .an-loop { gap: 4px }
         .an-loop input { flex-grow: 0 }

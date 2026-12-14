@@ -73,6 +73,10 @@ class Extensions(QObject):
         window.sound.link.looked.connect(lambda answer: self.process and self._say(type="sound_look", answer=answer))
         window.sound.link.at.connect(lambda seconds: self.process and self._say(type="sound_at", at=seconds))
 
+    def note_changed(self):
+        """Что-то, что показывают окна на C#, поменялось вне документа (ход сборки игры): пусть перечитают."""
+        self._note("changed")
+
     def note_selection(self):
         """Окно справа стало показывать другое (например, стили элемента страницы): новым «Свойствам» перестроиться."""
         self._note("selection")

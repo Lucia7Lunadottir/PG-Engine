@@ -1,7 +1,7 @@
 """Кнопка «Собрать игру»: сохранить, собрать скрипты, упаковать, запустить."""
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QProcess, Qt, QUrl
+from PyQt6.QtCore import QObject, QProcess, QUrl
 from PyQt6.QtGui import QDesktopServices
 
 from ..core import build_settings as settings
@@ -11,7 +11,7 @@ from ..engine import scripts
 from ..engine.game_build import GameBuilder
 from ..engine.scene_sync import whole
 from ..kit import tr
-from ..panels.build.window import BuildWindow
+from .build_link import BuildLink
 from ..core.log import log
 
 FROM_PROJECT = ("input", "mixer")           # это одно на все сцены
@@ -26,6 +26,7 @@ class BuildActions(QObject):
         super().__init__(window)
         self.window = window
         self.shown = None
+        self.opened = None                  # для какого проекта открыто окно
         self.run_after = False
         self.builder = GameBuilder()
         self.scripts = scripts.ScriptBuilder()
@@ -48,19 +49,20 @@ class BuildActions(QObject):
     def open(self):
         if not self.workspace.project:
             return self.workspace.explain("assets.no_project")
-        if self.shown is None:
-            project = self.workspace.project
-            self.shown = BuildWindow(*settings.load_profiles(project), settings.game(project), settings.all_scenes(project), self.window)
-            self.shown.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        if self.shown is None or self.opened != self.workspace.project:
+            project = self.opened = self.workspace.project
+            # само окно — на C# (engine/src/PG.Editor/Build); здесь его профили и ход сборки
+            self.shown = BuildLink(*settings.load_profiles(project), settings.game(project), settings.all_scenes(project))
+            self.shown.shown_changed.connect(self.window.extensions.note_changed)
             self.shown.changed.connect(self._save)
             self.shown.build_wanted.connect(self.start)
             self.shown.settings_wanted.connect(lambda: self.window.settings_window.open("Game"))
             self.shown.stop_wanted.connect(self.stop)
             self.shown.folder_wanted.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(settings.place(self.shown.values)))))
-            self.shown.destroyed.connect(lambda: setattr(self, "shown", None))
             self.shown.show_state(self.busy)
-        self.shown.show()
-        self.shown.raise_()
+        self.shown.known = settings.all_scenes(self.workspace.project)        # сцены могли добавить, пока окно было закрыто
+        self.window.extensions.windows.open_dialog("build")
+        self.window.extensions.note_changed()
         return self.shown
 
     def _save(self, profiles, active):

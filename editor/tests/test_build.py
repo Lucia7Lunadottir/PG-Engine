@@ -5,6 +5,8 @@ import struct
 import subprocess
 
 import pytest
+
+from helpers import run
 from PyQt6.QtCore import Qt
 
 from pg_editor.core import build_settings as settings, presets
@@ -12,7 +14,7 @@ from pg_editor.engine import game_files
 from pg_editor.engine.game_build import GameBuilder
 from test_assets import png
 from test_engine import built, wait
-from test_play import errors, game                               # noqa: F401
+from test_play import errors, game, pause                               # noqa: F401
 
 CACHE = Path.home() / ".cache/pg-engine-tests"                   # упаковать движок — 15 секунд: одного раза хватит
 
@@ -76,60 +78,94 @@ def test_foreign_folder_is_never_replaced(tmp_path):
     assert (place / "мои фото.txt").exists()
 
 
+def edit(game, **values):
+    """Поменять поля выбранного профиля — так, как просит окно «Сборка игры» (оно на C#)."""
+    run(game, "build_edit", values=values)
+
+
 def test_window_edits_profiles(game, tmp_path):                  # noqa: F811
     (tmp_path / "Scenes/Two.pgscene").write_text((tmp_path / "Scenes/Main.pgscene").read_text())
-    window = game.builds.open()
-    window.boxes["fullscreen"].click()
-    window.boxes["background"].click()
-    window.defines.setText("STEAM, 5bad")
-    window.defines.editingFinished.emit()
-    window.scenes.item(1).setCheckState(window.scenes.item(0).checkState())
+    link = game.builds.open()
+    form = lambda: link.state()["form"]                           # noqa: E731
+    edit(game, fullscreen=False, background=True, defines="STEAM, 5bad")
+    edit(game, scenes=["Scenes/Main.pgscene", "Scenes/Two.pgscene", "Scenes/Нет такой.pgscene"])
     saved = settings.load(tmp_path)
-    assert saved["defines"] == "STEAM" == window.defines.text() and not saved["fullscreen"] and saved["background"] and saved["scenes"] == ["Scenes/Main.pgscene", "Scenes/Two.pgscene"]
-    window.list.added.emit()                                     # второй профиль: копия, дальше живёт сам по себе
-    window._rename(1, "Демо")
-    window.defines.setText("DEMO")
-    window._edited()
+    assert saved["defines"] == "STEAM" == form()["defines"] and not saved["fullscreen"] and saved["background"] and saved["scenes"] == ["Scenes/Main.pgscene", "Scenes/Two.pgscene"]
+    assert [(s["name"], s["first"]) for s in form()["scenes"]] == [("Scenes/Main.pgscene", True), ("Scenes/Two.pgscene", False)]
+    run(game, "build_profile", do="add")                         # второй профиль: копия, дальше живёт сам по себе
+    run(game, "build_profile", do="rename", index=1, title="Демо")
+    edit(game, defines="DEMO")
     profiles, active = settings.load_profiles(tmp_path)
     assert active == 1 and [(p["title"], p["defines"]) for p in profiles] == [("Linux", "STEAM"), ("Демо", "DEMO")] and settings.place(settings.load(tmp_path)).name.endswith(" Демо")
-    window.list.list.setCurrentRow(0)
-    assert window.defines.text() == "STEAM" and settings.load(tmp_path)["defines"] == "STEAM"
-    window._rename(0, "Демо")                                    # одинаковые названия легли бы в одну папку
+    run(game, "build_profile", do="choose", index=0)
+    assert form()["defines"] == "STEAM" and settings.load(tmp_path)["defines"] == "STEAM"
+    run(game, "build_profile", do="rename", index=0, title="Демо")       # одинаковые названия легли бы в одну папку
     assert [p["title"] for p in settings.load_profiles(tmp_path)[0]] == ["Демо 2", "Демо"]
-    for i in range(2):
-        window.scenes.item(i).setCheckState(type(window.scenes.item(i).checkState()).Unchecked)
-    assert not window.run.isEnabled()                            # без сцен собирать нечего
-    window.list.removed.emit()
-    window.list.removed.emit()                                   # последний не убрать
+    edit(game, scenes=[])
+    progress = link.state()["progress"]
+    assert not progress["can_build"] and not progress["can_run"]  # без сцен собирать нечего
+    run(game, "build_profile", do="remove")
+    run(game, "build_profile", do="remove")                      # последний не убрать
     assert [p["title"] for p in settings.load_profiles(tmp_path)[0]] == ["Демо"]
-    window.close()
+    with pytest.raises(ValueError):
+        run(game, "build_profile", do="burn")
 
 
 def test_graphics_api_and_shader_stripping(game, tmp_path):     # noqa: F811
     """Её просьбы 10.12: в профиле сборки — графические API (несколько, по порядку, «под лучший результат») и что делать
     с неиспользуемыми шейдерами."""
     from pg_editor.engine.game_build import GameBuilder
-    window = game.builds.open()
-    apis = window.graphics.apis
-    row = lambda name: next(i for i in range(apis.count()) if apis.item(i).data(Qt.ItemDataRole.UserRole) == name)       # noqa: E731
-    assert window.graphics.order() == ["Vulkan"] and window.graphics.auto.isChecked()
-    assert not apis.item(row("Direct3D11")).flags() & Qt.ItemFlag.ItemIsEnabled                # у Linux — только Vulkan
-    window.targets.button(settings.TARGETS.index(settings.WINDOWS)).click()
+    link = game.builds.open()
+    graphics = lambda: link.state()["form"]["graphics"]           # noqa: E731
+    api = lambda name: next(i for i in graphics()["items"] if i["key"] == name)      # noqa: E731
+    assert [i["key"] for i in graphics()["items"] if i["on"]] == ["Vulkan"] and graphics()["auto"]
+    assert not api("Direct3D11")["enabled"] and "только Windows" in api("Direct3D11")["tip"]      # у Linux — только Vulkan
+    edit(game, target=settings.WINDOWS)
     assert settings.load(tmp_path)["graphics"] == ["Direct3D11", "Direct3D12", "Vulkan"]        # автоматически — все, лучший первым
-    window.graphics.auto.click()
-    apis.item(row("Direct3D12")).setCheckState(Qt.CheckState.Unchecked)
-    apis.setCurrentRow(row("Vulkan"))
-    window.graphics.arrows[0].click()                                                           # Vulkan выше Direct3D 11
-    window.boxes["strip"].click()
+    edit(game, auto_graphics=False)
+    edit(game, graphics=["Vulkan", "Direct3D11"], strip=False)                                  # сняла Direct3D 12, Vulkan — выше Direct3D 11
     saved = settings.load(tmp_path)
     assert (saved["graphics"], saved["auto_graphics"], saved["strip"]) == (["Vulkan", "Direct3D11"], False, False)
-    assert "Vulkan → Direct3D11" in window.graphics.hint.text()
+    assert "Vulkan → Direct3D11" in graphics()["order"]
     builder = GameBuilder()
     builder.values = saved
     assert builder.flavour == "win-x64" and builder.flavour_of("Direct3D11") == "win-x64-direct3d11"     # своя копия движка на API
-    window.targets.button(settings.TARGETS.index(settings.LINUX)).click()
+    edit(game, target=settings.LINUX)
     assert settings.load(tmp_path)["graphics"] == ["Vulkan"]     # Direct3D на Linux не бывает
-    window.close()
+
+
+@built
+def test_build_window_is_shown_and_edits_the_profile(game, tmp_path):     # noqa: F811
+    """Окно «Сборка игры» — на C# (engine/src/PG.Editor/Building). Здесь — оно в редакторе: открывается отдельным окном,
+    показывает профиль, галочка и кнопка системы меняют его, ход сборки виден. Списки с галочками — CheckListTests на C#."""
+    import os
+    link = game.builds.open()
+    view = game.extensions.windows.views["builtin:build"]
+    dialog = game.extensions.windows.dialogs["build"]
+    texts = lambda: [d["text"] for d in view.picture.draws if d.get("text")]       # noqa: E731
+
+    def click(text):
+        b = next(d["box"] for d in view.picture.draws if d.get("text") == text)
+        at = (b[0] + b[2] / 2, b[1] + b[3] / 2)
+        for held in (False, True, False):
+            view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": held})
+    wait(lambda: {"Linux и Steam Deck", "Windows", "Собрать", "Собрать и запустить", "Scripting Defines"} <= set(texts()), 30000)
+    assert any("Scenes/Main.pgscene" in t and "начало игры" in t for t in texts())
+    assert dialog.isVisible() and dialog.windowTitle() == "Сборка игры"
+    pause(500)                                                   # окно только что открылось: форма достраивается
+    click("Windows")
+    wait(lambda: settings.load(tmp_path)["target"] == settings.WINDOWS, 20000)
+    wait(lambda: "Direct3D11 → Direct3D12 → Vulkan" in " ".join(texts()), 20000)      # форма показала новый порядок API (подсказка переносится по строкам)
+    click("Работать в фоне")
+    wait(lambda: settings.load(tmp_path)["background"], 20000)
+    link.show_step("files", .5)                                  # так сборка говорит, что она делает
+    wait(lambda: "Складываю файлы игры…" in texts() and "50%" in texts() and "Остановить" in texts(), 20000)
+    link.show_end("Готово")
+    wait(lambda: "Готово" in texts() and "Остановить" not in texts(), 20000)
+    if os.environ.get("PG_SHOT"):
+        pause(400)
+        dialog.grab().save(os.environ["PG_SHOT"])
+    assert game.builds.open() is link and not errors(game), errors(game)      # открыть ещё раз — то же окно
 
 
 def test_old_single_graphics_api_becomes_a_list(tmp_path):
@@ -174,19 +210,19 @@ def test_graphics_bundle_keeps_files_only_one_api_has_in_their_folder(tmp_path):
 
 
 def test_game_is_named_in_settings(game, tmp_path):              # noqa: F811
-    window = game.builds.open()
-    window.settings_wanted.emit()
+    link = game.builds.open()
+    run(game, "build_show", what="game")                         # кнопка «Название, значок, версия…»
     page = game.settings_window.shown
     assert page.page.name == "Game"
     page.editors["Name"].edited.emit("Пони")
     page.editors["Version"].edited.emit("3.1")
-    assert "Пони" in window.about.text() and "3.1" in window.about.text()
+    about = link.state()["form"]["about"]
+    assert "Пони" in about and "3.1" in about
     elsewhere = tmp_path.parent / "чужая.png"                    # картинка не из проекта сама копируется в него
     png(elsewhere, (1, 2, 3))
     page.editors["Icon"].edited.emit(page.editors["Icon"]._bring(elsewhere))
     saved = settings.load(tmp_path)
     assert (saved["name"], saved["version"], saved["icon"]) == ("Пони", "3.1", "Textures/чужая.png") and (tmp_path / "Textures/чужая.png").exists()
-    window.close()
     page.close()
 
 
@@ -209,9 +245,8 @@ public partial struct OnlyEditor : IComponent { public float X; }
         assert not errors(game), errors(game)
         return {n for n in ("OnlyDemo", "OnlyEditor") if n in schema.COMPONENTS}
     assert compiled() == {"OnlyEditor"}
-    window = game.builds.open()
-    window.defines.setText("DEMO")
-    window._edited()
+    game.builds.open()
+    edit(game, defines="DEMO")
     assert compiled() == {"OnlyDemo", "OnlyEditor"}              # сам скрипт не меняли, а собрался заново
     done = []
     game.builds.scripts.built.disconnect()                       # готовая игра: без PG_EDITOR
@@ -220,7 +255,6 @@ public partial struct OnlyEditor : IComponent { public float X; }
     wait(lambda: done, 60000)
     assert {n for n in ("OnlyDemo", "OnlyEditor") if n in schema.COMPONENTS} == {"OnlyDemo"}
     assert compiled() == {"OnlyDemo", "OnlyEditor"}
-    window.close()
 
 
 @built
@@ -239,12 +273,10 @@ def test_whole_game_is_built_checked_and_rebuilt(game, tmp_path, monkeypatch):  
     (tmp_path / "Scenes/Two.pgscene").write_text(json.dumps({"format": 1, "scene": {}}))
     game.settings_window.open("Game").editors["Name"].edited.emit("Моя игра")
     game.settings_window.shown.close()
-    window, ended, counts = game.builds.open(), [], []
+    link, ended, counts = game.builds.open(), [], []
     game.builds.builder.finished.connect(lambda *a: ended.append(a))
     game.builds.builder.shaders.connect(counts.append)
-    window.folder.setText(str(tmp_path / "out"))
-    window.scenes.item(1).setCheckState(window.scenes.item(0).checkState())
-    window._edited()
+    edit(game, folder=str(tmp_path / "out"), scenes=["Scenes/Main.pgscene", "Scenes/Two.pgscene"])
     for times in (1, 2):                                         # второй раз — поверх первой сборки
         counts.clear()
         game.builds.start(run=True)
@@ -255,7 +287,7 @@ def test_whole_game_is_built_checked_and_rebuilt(game, tmp_path, monkeypatch):  
         assert last["exact"] == (times == 2) and last["done"] > 0 and last["passed"] > 0, counts
         if times == 2:
             assert (last["passed"], last["done"]) == (last["total"], last["variants"]), last
-        assert window.shaders.cells["variants", "passed"].text() == str(last["done"]) and window.bar.isTextVisible()
+        assert link.state()["progress"]["shaders"]["done"] == last["done"] and not link.state()["progress"]["busy"]
     place = tmp_path / "out/Моя игра Linux"
     assert {p.name for p in place.iterdir()} == {"Data", "Engine", "Licenses.txt", "Моя игра"} and [p.name for p in (tmp_path / "out").iterdir()] == [place.name]
     assert not list(place.rglob("*.cs")) and any((place / "Data/Shaders").rglob("*.spv")) and len(started) == 2

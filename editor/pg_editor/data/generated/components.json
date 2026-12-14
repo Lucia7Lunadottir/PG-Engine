@@ -1000,6 +1000,106 @@
       "kind": "float",
       "default": 40,
       "min": 0
+    },
+    "Camera Flight": {
+      "kind": "header",
+      "default": ""
+    },
+    "CameraFlight": {
+      "kind": "bool",
+      "default": true,
+      "tip": "летим вперёд — высоту задаёт наклон камеры; на месте — клавиши FlyUp и FlyDown"
+    },
+    "CameraLevelPitch": {
+      "kind": "float",
+      "default": -12,
+      "min": -30,
+      "max": 10,
+      "tip": "наклон камеры, который считается ровным полётом, градусы (минус — камера чуть сверху)"
+    },
+    "CameraDeadZone": {
+      "kind": "float",
+      "default": 15,
+      "min": 0,
+      "max": 45,
+      "tip": "наклон камеры вверх, который ещё не меняет высоту, градусы"
+    },
+    "CameraFullAngle": {
+      "kind": "float",
+      "default": 55,
+      "min": 10,
+      "max": 70,
+      "tip": "наклон камеры вверх, при котором подъём полный, градусы"
+    },
+    "CameraDownDeadZone": {
+      "kind": "float",
+      "default": 35,
+      "min": 0,
+      "max": 58,
+      "tip": "вниз — только когда камера сильно смотрит вниз: с какого наклона ниже ровного начинается снижение, градусы"
+    },
+    "CameraDownFullAngle": {
+      "kind": "float",
+      "default": 55,
+      "min": 10,
+      "max": 58,
+      "tip": "наклон ниже ровного, при котором пике полное, градусы"
+    },
+    "CameraVerticalAcceleration": {
+      "kind": "float",
+      "default": 30,
+      "min": 1,
+      "tip": "как быстро меняется вертикальная скорость, м/с²"
+    },
+    "CameraSmoothTime": {
+      "kind": "float",
+      "default": 0.3,
+      "min": 0.01,
+      "tip": "плавность: за сколько секунд полёт и поза догоняют камеру"
+    },
+    "GlideSink": {
+      "kind": "float",
+      "default": 3.3,
+      "min": 0,
+      "tip": "снижение, когда камера смотрит ровно, м/с"
+    },
+    "SpeedLossPerMeter": {
+      "kind": "float",
+      "default": 0.4,
+      "min": 0,
+      "tip": "сколько скорости разгона (м/с) съедает метр подъёма; должно быть больше, чем даёт метр пике, иначе разгон бесконечный"
+    },
+    "Stamina": {
+      "kind": "header",
+      "default": ""
+    },
+    "MaxStamina": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "tip": "запас сил на подъём без разгона; 0 — не считать"
+    },
+    "StaminaPerSecond": {
+      "kind": "float",
+      "default": 10,
+      "min": 0,
+      "tip": "сколько сил в секунду тратит подъём клавишей"
+    },
+    "StaminaRecovery": {
+      "kind": "float",
+      "default": 15,
+      "min": 0,
+      "tip": "сколько сил в секунду возвращается на земле"
+    },
+    "Gamepad": {
+      "kind": "header",
+      "default": ""
+    },
+    "KeepGlideGrace": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0,
+      "tip": "отпустила парение и за это время зажала KeepGlide (атаку) — парение возвращается, секунды"
     }
   },
   "FootIK": {

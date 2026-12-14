@@ -1,7 +1,7 @@
 """Что расширения показывают на экране: меню, окна и дополнения к «Свойствам»."""
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QKeySequence
-from PyQt6.QtWidgets import QDockWidget, QMenu
+from PyQt6.QtWidgets import QDialog, QDockWidget, QMenu, QVBoxLayout
 
 from ..kit import tr
 from ..panels.extensions.view import ExtensionView
@@ -12,6 +12,8 @@ BUILTIN = "builtin:"
 # встроенное окно на C# -> (название, рядом с какой панелью встать, показывать виджетами Qt или картинкой, которую разложил PG UI)
 BUILTINS = {"inspector": ("inspector.new", "inspector", True), "timeline": ("panel.timeline", "animation", False)}
 INSIDE = {"hierarchy": "hierarchy", "console": "console", "animation": "animation", "profiler": "profiler", "mixer": "mixer", "texts": "texts"}
+# встроенное окно на C#, которое открывается отдельным окном по просьбе (меню «Сборка»): имя -> (название, ширина, высота)
+DIALOGS = {"build": ("build.title", 900, 720)}
 # клавиши, которые в окне значат своё и редактору не идут: иначе Delete на ключе удалял бы объект сцены (буквы — и в русской раскладке)
 WANTED = {"timeline": ("Delete", "Backspace", "s", "ы"), "animation": ("Delete", "Backspace", "Home", "f", "а", "a", "ф")}     # встроенное окно на C#, которое встаёт внутрь готовой панели редактора (картинкой PG UI)
 
@@ -27,6 +29,7 @@ class ExtensionWindows(QObject):
         self.editors = set()
         self.menus = []
         self.docks = {}
+        self.dialogs = {}                   # отдельные окна на C#: имя -> QDialog
         self.views = {}
         self.number = 0
         self.pins = {}                      # «Ещё одни „Свойства“»: вид -> (раздел, id записей), на чём закреплено; None — идёт за выделением
@@ -111,9 +114,30 @@ class ExtensionWindows(QObject):
                     self.views[view].keys.wanted = frozenset(WANTED[name])
             self.said.emit({"type": "open", "name": name, "view": view})
             self.views[view].start()
+        for name in self.dialogs:           # и отдельные окна, которые уже открывали
+            self.said.emit({"type": "open", "name": name, "view": f"{BUILTIN}{name}"})
+            self.views[f"{BUILTIN}{name}"].start()
         for view in self.pins:              # процесс окон перезапустился: «Ещё одни „Свойства“» открыть заново, замок тот же
             self.said.emit({"type": "open", "name": "inspector", "view": view})
             self.views[view].start()
+
+    def open_dialog(self, name):
+        """Показать встроенное окно на C# отдельным окном (DIALOGS): «Сборка игры». Второй раз — поднять уже открытое."""
+        view = f"{BUILTIN}{name}"
+        if name not in self.dialogs:
+            title, width, height = DIALOGS[name]
+            dialog = QDialog(self.window)
+            dialog.setWindowTitle(str(tr(title)))
+            dialog.resize(width, height)
+            box = QVBoxLayout(dialog)
+            box.setContentsMargins(0, 0, 0, 0)
+            box.addWidget(self._new_view(view))
+            self.dialogs[name] = dialog
+            self.said.emit({"type": "open", "name": name, "view": view})
+            self.views[view].start()
+        self.dialogs[name].show()
+        self.dialogs[name].raise_()
+        return self.views[view]
 
     def another_inspector(self):
         """«Ещё одни „Свойства“» на новом интерфейсе: сразу закреплены на выделенном — удобно перетаскивать объекты в ссылки.
