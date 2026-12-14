@@ -131,7 +131,7 @@ public record struct CanvasParts
         };
         if (e.HasComponent<LocalizeText>()) p.Use(e.GetComponent<LocalizeText>());
         if (e.HasComponent<LocalizeImage>() && p.Image is { } image)
-            p.Image = image with { Sprite = Localization.FileFor(image.Sprite) };
+            p.Image = image with { Sprite = new TextureLink(Localization.FileFor(image.Sprite.Path)) };
         if (e.HasComponent<UiButton>()) p.Use(e.GetComponent<UiButton>());
         if (e.HasComponent<Slider>())
             p.Use(e.GetComponent<Slider>(), Link(nameof(Slider), "Fill"), Link(nameof(Slider), "Handle"));

@@ -26,35 +26,35 @@ public struct Sky
 
     [Asset("hdr", "png", "jpg", "jpeg")]
     [ShowIf("Type", "Panorama")]
-    public string Panorama;
+    public TextureLink Panorama;
 
     [Asset("hdr", "png", "jpg", "jpeg")]
     [ShowIf("Type", "SixSides")]
-    public string Right;
+    public TextureLink Right;
 
     [Asset("hdr", "png", "jpg", "jpeg")]
     [ShowIf("Type", "SixSides")]
-    public string Left;
+    public TextureLink Left;
 
     [Asset("hdr", "png", "jpg", "jpeg")]
     [ShowIf("Type", "SixSides")]
-    public string Up;
+    public TextureLink Up;
 
     [Asset("hdr", "png", "jpg", "jpeg")]
     [ShowIf("Type", "SixSides")]
-    public string Down;
+    public TextureLink Down;
 
     [Asset("hdr", "png", "jpg", "jpeg")]
     [ShowIf("Type", "SixSides")]
-    public string Front;
+    public TextureLink Front;
 
     [Asset("hdr", "png", "jpg", "jpeg")]
     [ShowIf("Type", "SixSides")]
-    public string Back;
+    public TextureLink Back;
 
     [Asset("hdr", "png", "jpg", "jpeg")]
     [ShowIf("Type", "Cubemap")]
-    public string Cubemap;
+    public TextureLink Cubemap;
 
     [Min(-360f)]
     [Max(360f)]

@@ -9,8 +9,7 @@ namespace PG.Components;
 [AddComponentMenu]
 public struct VisualEffect
 {
-    [Asset("pgvfx")]
-    public string Graph;
+    public VfxLink Graph;
 
     [Default(true)]
     public bool PlayOnAwake;

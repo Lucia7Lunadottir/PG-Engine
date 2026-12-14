@@ -101,10 +101,9 @@ public struct ParticleSystem
     [Tooltip("Self — модель этого же объекта, и если она двигается (Animator), частицы рождаются на ней в её позе сейчас; Model — модель из файла. Считается на процессоре, даже если выбран GPU")]
     public string MeshFrom;
 
-    [Asset("glb", "gltf")]
     [ShowIf("Shape", "Mesh")]
     [ShowIf("MeshFrom", "Model")]
-    public string MeshModel;
+    public ModelLink MeshModel;
 
     [Default(0.2f)]
     [Min(0f)]
@@ -221,15 +220,13 @@ public struct ParticleSystem
     [ShowIf("Render", "Stretched")]
     public float Stretch;
 
-    [Asset("glb", "gltf")]
     [ShowIf("Render", "Mesh")]
-    public string Model;
+    public ModelLink Model;
 
     [Choice("Additive", "Transparent")]
     public string Blend;
 
-    [Asset("png", "jpg", "jpeg", "bmp", "tga")]
-    public string Texture;
+    public TextureLink Texture;
 
     [Default(1)]
     [Min(1f)]

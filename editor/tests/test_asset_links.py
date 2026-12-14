@@ -13,6 +13,9 @@ public partial struct Mover : IComponent
     public VideoLink Intro;
     public TimelineLink Cut;
     public MaterialAssetLink Gold;
+    public TextureLink Icon;
+    public ModelLink Body;
+    public FontLink Title;
 
     public void Go(SceneLink scene) => Scenes.Load(scene);
 }
@@ -21,7 +24,8 @@ public partial struct Mover : IComponent
 
 def test_every_asset_kind_comes_from_the_engine():
     """Виды ассетов пишет сборка движка: каждый — ссылка C# и свои файлы."""
-    assert {"asset:Scene", "asset:AudioClip", "asset:Video", "asset:Timeline", "asset:Prefab"} <= set(asset_kinds.KINDS)
+    assert {"asset:Scene", "asset:AudioClip", "asset:Video", "asset:Timeline", "asset:Prefab", "asset:MaterialAsset", "asset:Texture",
+            "asset:Model", "asset:Font", "asset:Vfx", "asset:AnimatorController", "asset:UiPage"} <= set(asset_kinds.KINDS)
     assert asset_kinds.link("asset:Scene") == "global::PG.SceneLink" and asset_kinds.KINDS["asset:Scene"]["files"] == ["pgscene"]
     assert {"Scene", "AudioClip", "Video", "Timeline", "Prefab", "MaterialAsset"} <= set(logic_choices.SOURCES["types"]())
 
@@ -54,5 +58,14 @@ def test_script_asset_fields_and_methods(game, tmp_path):     # noqa: F811
     assert {name: (f.kind, list(f.options)) for name, f in fields.items()} == {
         "Next": ("file", ["pgscene"]), "Hit": ("file", ["wav", "mp3", "ogg", "flac"]),
         "Intro": ("file", ["mp4", "webm", "mkv", "mov", "ogv"]), "Cut": ("file", ["pgtimeline"]),
-        "Gold": ("file", ["pgmat"])}
+        "Gold": ("file", ["pgmat"]), "Icon": ("file", ["png", "jpg", "jpeg", "bmp", "tga"]), "Body": ("file", ["glb", "gltf"]),
+        "Title": ("file", ["ttf", "otf"])}
     assert schema.CALLS["Mover"]["Go"] == "asset:Scene"
+
+
+def test_builtin_file_fields_are_asset_links():
+    """Поля-файлы встроенных компонентов — ссылки на ассеты, а в «Свойствах» всё тот же выбор файла."""
+    fields = {f.name: f for f in schema.COMPONENTS["MeshRenderer"]}
+    assert (fields["Model"].kind, fields["Model"].options) == ("file", ["glb", "gltf"])
+    sky = {f.name: f for f in schema.COMPONENTS["Sky"]}
+    assert sky["Panorama"].options == ["hdr", "png", "jpg", "jpeg"]           # своё [Asset] уже списка TextureLink

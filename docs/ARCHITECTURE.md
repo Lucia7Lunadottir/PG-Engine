@@ -99,7 +99,8 @@ docs/
 | узел «Логики» с файлом | параметр `TimelineLink timeline` — на узле выбор файла, вход принимает переменную того же типа | параметр `string` с путём |
 
 Все ссылки — один вид ассетов, `IAssetLink` (`engine/src/PG.Game/Core/Assets`): `PrefabLink`, `TimelineLink`,
-`SceneLink`, `AudioClipLink`, `VideoLink`, `MaterialAssetLink`, `DataLink<T>`. Новый вид файла — одна struct рядом:
+`SceneLink`, `AudioClipLink`, `VideoLink`, `MaterialAssetLink`, `TextureLink`, `ModelLink`, `FontLink`, `VfxLink`,
+`AnimatorControllerLink`, `UiPageLink`, `DataLink<T>`. Своё `[Asset(...)]` на поле сужает список файлов (небо: hdr, png, jpg). Новый вид файла — одна struct рядом:
 
 ```cs
 [AssetFiles("pganim")]

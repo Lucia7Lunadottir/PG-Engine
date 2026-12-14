@@ -35,9 +35,8 @@ public struct GridMap : IComponent
     [Tooltip("ходить и наискосок")]
     public bool Diagonal;
     /// <summary>Чем подсвечивать клетки (Grid.Show): плоская модель .glb размером в клетку; пусто — встроенный квадрат.</summary>
-    [Asset("glb", "gltf")]
     [Tooltip("чем подсвечивать клетки (Grid.Show): плоская модель размером в клетку")]
-    public string Marker;
+    public ModelLink Marker;
 
     [Tooltip("цвет подсветки клеток; без Marker — встроенный квадрат")]
     public MaterialAssetLink MarkerMaterial;
@@ -52,7 +51,7 @@ public struct GridMap : IComponent
         Height = Math.Max(1, (int)c.Float("Height", 10)),
         Shape = c.Enum("Shape", GridShape.Square),
         Diagonal = c.Bool("Diagonal", false),
-        Marker = c.Text("Marker", ""),
+        Marker = new ModelLink(c.Text("Marker", "")),
         MarkerMaterial = new MaterialAssetLink(c.Text("MarkerMaterial", "")),
         FogMaterial = new MaterialAssetLink(c.Text("FogMaterial", "")),
     };

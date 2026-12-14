@@ -13,8 +13,7 @@ public struct MeshRenderer
     [ShowIf("Model", "")]
     public string Mesh;
 
-    [Asset("glb", "gltf")]
-    public string Model;
+    public ModelLink Model;
 
     [ShowIf("Model", "")]
     [KeepShown]

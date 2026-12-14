@@ -77,7 +77,7 @@ public static partial class Grid
     public static void Show(IEnumerable<Vector3> places)
     {
         var (m, _) = Current();
-        Layer("", m.Marker is { Length: > 0 } own ? own : "Plane", m.MarkerMaterial.Path, places, .09f, .01f);
+        Layer("", m.Marker.Exists ? m.Marker.Path : "Plane", m.MarkerMaterial.Path, places, .09f, .01f);
     }
 
     /// <summary>

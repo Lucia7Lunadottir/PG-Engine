@@ -9,8 +9,7 @@ namespace PG.Components;
 [AddComponentMenu]
 public struct UiDocument
 {
-    [Asset("html", "htm")]
-    public string Page;
+    public UiPageLink Page;
 
     public int Order;
 }

@@ -22,8 +22,7 @@ public struct Terrain
     [Default("#6f9a4e")]
     public Color Layer1;
 
-    [Asset("png", "jpg", "jpeg", "bmp", "tga")]
-    public string Texture1;
+    public TextureLink Texture1;
 
     [Default(4f)]
     [Min(0.05f)]
@@ -37,8 +36,7 @@ public struct Terrain
     [Default("#8a6a48")]
     public Color Layer2;
 
-    [Asset("png", "jpg", "jpeg", "bmp", "tga")]
-    public string Texture2;
+    public TextureLink Texture2;
 
     [Default(4f)]
     [Min(0.05f)]
@@ -52,8 +50,7 @@ public struct Terrain
     [Default("#8a8a92")]
     public Color Layer3;
 
-    [Asset("png", "jpg", "jpeg", "bmp", "tga")]
-    public string Texture3;
+    public TextureLink Texture3;
 
     [Default(4f)]
     [Min(0.05f)]
@@ -67,8 +64,7 @@ public struct Terrain
     [Default("#eef2f7")]
     public Color Layer4;
 
-    [Asset("png", "jpg", "jpeg", "bmp", "tga")]
-    public string Texture4;
+    public TextureLink Texture4;
 
     [Default(4f)]
     [Min(0.05f)]
@@ -82,8 +78,7 @@ public struct Terrain
     [Default("#c2b380")]
     public Color Layer5;
 
-    [Asset("png", "jpg", "jpeg", "bmp", "tga")]
-    public string Texture5;
+    public TextureLink Texture5;
 
     [Default(4f)]
     [Min(0.05f)]
@@ -97,8 +92,7 @@ public struct Terrain
     [Default("#4a6b3a")]
     public Color Layer6;
 
-    [Asset("png", "jpg", "jpeg", "bmp", "tga")]
-    public string Texture6;
+    public TextureLink Texture6;
 
     [Default(4f)]
     [Min(0.05f)]
@@ -112,8 +106,7 @@ public struct Terrain
     [Default("#6b5c4a")]
     public Color Layer7;
 
-    [Asset("png", "jpg", "jpeg", "bmp", "tga")]
-    public string Texture7;
+    public TextureLink Texture7;
 
     [Default(4f)]
     [Min(0.05f)]
@@ -127,8 +120,7 @@ public struct Terrain
     [Default("#404a59")]
     public Color Layer8;
 
-    [Asset("png", "jpg", "jpeg", "bmp", "tga")]
-    public string Texture8;
+    public TextureLink Texture8;
 
     [Default(4f)]
     [Min(0.05f)]

@@ -451,8 +451,8 @@
       "default": "",
       "options": [
         "wav",
-        "ogg",
         "mp3",
+        "ogg",
         "flac"
       ],
       "tip": "когда подсветили: мышью или геймпадом"
@@ -462,8 +462,8 @@
       "default": "",
       "options": [
         "wav",
-        "ogg",
         "mp3",
+        "ogg",
         "flac"
       ]
     },

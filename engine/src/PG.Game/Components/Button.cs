@@ -34,21 +34,17 @@ public struct Button
     [ShowIf("Transition", "ColorTint")]
     public Color DisabledColor;
 
-    [Asset("png", "jpg", "jpeg", "bmp", "tga")]
     [ShowIf("Transition", "SpriteSwap")]
-    public string HoverSprite;
+    public TextureLink HoverSprite;
 
-    [Asset("png", "jpg", "jpeg", "bmp", "tga")]
     [ShowIf("Transition", "SpriteSwap")]
-    public string SelectedSprite;
+    public TextureLink SelectedSprite;
 
-    [Asset("png", "jpg", "jpeg", "bmp", "tga")]
     [ShowIf("Transition", "SpriteSwap")]
-    public string PressedSprite;
+    public TextureLink PressedSprite;
 
-    [Asset("png", "jpg", "jpeg", "bmp", "tga")]
     [ShowIf("Transition", "SpriteSwap")]
-    public string DisabledSprite;
+    public TextureLink DisabledSprite;
 
     [Default(1f)]
     [Min(0.1f)]
@@ -66,12 +62,10 @@ public struct Button
     public float FadeTime;
 
     [Header("Sound")]
-    [Asset("wav", "ogg", "mp3", "flac")]
     [Tooltip("когда подсветили: мышью или геймпадом")]
-    public string HoverSound;
+    public AudioClipLink HoverSound;
 
-    [Asset("wav", "ogg", "mp3", "flac")]
-    public string ClickSound;
+    public AudioClipLink ClickSound;
 
     [Header("Navigation")]
     [Tooltip("куда с геймпада вверх; пусто — ближайшая кнопка в ту сторону")]

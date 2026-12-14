@@ -9,8 +9,7 @@ namespace PG.Components;
 [AddComponentMenu]
 public struct Director
 {
-    [Asset("pgtimeline")]
-    public string Timeline;
+    public TimelineLink Timeline;
 
     [Default(true)]
     public bool PlayOnAwake;

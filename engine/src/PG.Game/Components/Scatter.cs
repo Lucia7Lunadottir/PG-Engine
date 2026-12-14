@@ -9,8 +9,7 @@ namespace PG.Components;
 [AddComponentMenu]
 public struct Scatter
 {
-    [Asset("glb", "gltf")]
-    public string Model;
+    public ModelLink Model;
 
     public MaterialAssetLink Material;
 

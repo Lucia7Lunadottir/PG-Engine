@@ -1,4 +1,11 @@
 {
+  "asset:AnimatorController": {
+    "link": "global::PG.AnimatorControllerLink",
+    "files": [
+      "pgcontroller",
+      "controller"
+    ]
+  },
   "asset:AudioClip": {
     "link": "global::PG.AudioClipLink",
     "files": [
@@ -8,10 +15,24 @@
       "flac"
     ]
   },
+  "asset:Font": {
+    "link": "global::PG.FontLink",
+    "files": [
+      "ttf",
+      "otf"
+    ]
+  },
   "asset:MaterialAsset": {
     "link": "global::PG.MaterialAssetLink",
     "files": [
       "pgmat"
+    ]
+  },
+  "asset:Model": {
+    "link": "global::PG.ModelLink",
+    "files": [
+      "glb",
+      "gltf"
     ]
   },
   "asset:Prefab": {
@@ -26,10 +47,33 @@
       "pgscene"
     ]
   },
+  "asset:Texture": {
+    "link": "global::PG.TextureLink",
+    "files": [
+      "png",
+      "jpg",
+      "jpeg",
+      "bmp",
+      "tga"
+    ]
+  },
   "asset:Timeline": {
     "link": "global::PG.TimelineLink",
     "files": [
       "pgtimeline"
+    ]
+  },
+  "asset:UiPage": {
+    "link": "global::PG.UiPageLink",
+    "files": [
+      "html",
+      "htm"
+    ]
+  },
+  "asset:Vfx": {
+    "link": "global::PG.VfxLink",
+    "files": [
+      "pgvfx"
     ]
   },
   "asset:Video": {

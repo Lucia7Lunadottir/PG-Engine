@@ -201,7 +201,7 @@ public sealed class CanvasTree
         };
         if (p.Image is { } image)
         {
-            if (swap.Length > 0) image = image with { Sprite = swap };          // своя картинка на это состояние
+            if (swap.Length > 0) image = image with { Sprite = new TextureLink(swap) };          // своя картинка на это состояние
             s = Picture(s, float.TryParse(e.Get("value"), CultureInfo.InvariantCulture, out float part) && e.Tag == "div" ? image with { Type = ImageType.Filled, FillAmount = part } : image, tint);      // Ui.SetProgress
         }
         if (p.Outline is { } o)
@@ -220,14 +220,14 @@ public sealed class CanvasTree
         float part = i.Type == ImageType.Filled ? Math.Clamp(i.FillAmount, 0, 1) : 1;
         return s with
         {
-            Background = Paint(i.Color * tint, i.Alpha), Image = i.Sprite ?? "", Radius = Math.Max(0, i.Radius), Slice = i.Type == ImageType.Sliced ? i.Border : 0, PreserveAspect = i.PreserveAspect,
+            Background = Paint(i.Color * tint, i.Alpha), Image = i.Sprite.Path, Radius = Math.Max(0, i.Radius), Slice = i.Type == ImageType.Sliced ? i.Border : 0, PreserveAspect = i.PreserveAspect,
             Part = i.FillFrom switch { ImageFill.Right => new(1 - part, 0, 1, 1), ImageFill.Bottom => new(0, 1 - part, 1, 1), ImageFill.Top => new(0, 0, 1, part), _ => new(0, 0, part, 1) },
         };
     }
 
     private static UiStyle Words(UiStyle s, in PG.UI.Text t, UiShadow? shadow) => s with
     {
-        Color = Paint(t.Color, t.Alpha), FontSize = Math.Clamp(t.FontSize, 1, 400), Font = t.Font ?? "", Bold = t.Bold, Italic = t.Italic, Spacing = t.Spacing, LineHeight = Math.Clamp(t.LineHeight, .5f, 5), NoWrap = !t.Wrap, BestFit = t.BestFit,
+        Color = Paint(t.Color, t.Alpha), FontSize = Math.Clamp(t.FontSize, 1, 400), Font = t.Font.Path, Bold = t.Bold, Italic = t.Italic, Spacing = t.Spacing, LineHeight = Math.Clamp(t.LineHeight, .5f, 5), NoWrap = !t.Wrap, BestFit = t.BestFit,
         TextAlign = t.Align.ToString().ToLowerInvariant(), TextHeight = (int)t.Vertical / 2f, TextShadow = shadow,
     };
 }

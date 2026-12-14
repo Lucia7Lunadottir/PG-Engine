@@ -12,8 +12,7 @@ public enum ImageFill { Left, Right, Bottom, Top }
 [AddComponentMenu]
 public record struct Image : IComponent
 {
-    [Asset("png", "jpg", "jpeg", "bmp", "tga")]
-    public string Sprite;
+    public TextureLink Sprite;
     [Kind("color")]
     public Vector3 Color;
     [Default(1f)]
@@ -49,7 +48,7 @@ public record struct Image : IComponent
 
     internal static Image Read(ComponentReader c) => new()
     {
-        Sprite = c.Text("Sprite", ""),
+        Sprite = new TextureLink(c.Text("Sprite", "")),
         Color = c.Color("Color", Vector3.One),
         Alpha = c.Float("Alpha", 1),
         Type = c.Enum("Type", ImageType.Simple),
@@ -73,8 +72,7 @@ public record struct Text : IComponent
     [TextArea]
     public string Value;
 
-    [Asset("ttf", "otf")]
-    public string Font;
+    public FontLink Font;
     [Default(32f)]
     [Min(1f)]
     [Max(400f)]
@@ -111,7 +109,7 @@ public record struct Text : IComponent
     internal static Text Read(ComponentReader c) => new()
     {
         Value = c.Text("Value", ""),
-        Font = c.Text("Font", ""),
+        Font = new FontLink(c.Text("Font", "")),
         FontSize = c.Float("FontSize", 32),
         Color = c.Color("Color", Vector3.One),
         Alpha = c.Float("Alpha", 1),

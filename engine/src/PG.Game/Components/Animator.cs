@@ -9,8 +9,7 @@ namespace PG.Components;
 [AddComponentMenu]
 public struct Animator
 {
-    [Asset("pgcontroller", "controller")]
-    public string Controller;
+    public AnimatorControllerLink Controller;
 
     [Header("Movement Clips", ShowIfEmpty = "Controller")]
     [Kind("clip")]
