@@ -12,6 +12,9 @@ internal static class UiControls
 
     public static bool IsText(UiElement e) => e.Tag == "input" && !IsCheck(e) && !IsRange(e);
 
+    /// <summary>Многострочное поле ввода: Enter — новая строка, текст переносится по ширине.</summary>
+    public static bool IsMultiline(UiElement e) => e.Tag == "input" && e.Attributes.ContainsKey("multiline");
+
     public static bool IsCheck(UiElement e) => e.Tag == "input" && e.Get("type") == "checkbox";
 
     public static bool IsRange(UiElement e) => e.Tag == "input" && e.Get("type") == "range";
@@ -131,6 +134,37 @@ internal static class UiControls
         else e.Set("checked", "");
     }
 
+    /// <summary>Многострочное поле: вверх и вниз — на ту же букву соседнего абзаца, Home и End — к краям своего.</summary>
+    private static int InLines(string value, int at, string key)
+    {
+        int start = at == 0 ? 0 : value.LastIndexOf('\n', at - 1) + 1;
+        int end = value.IndexOf('\n', at) is >= 0 and var found ? found : value.Length;
+        int column = at - start;
+        switch (key)
+        {
+            case "Home":
+                return start;
+            case "End":
+                return end;
+            case "Up" when start > 0:
+                int above = start < 2 ? 0 : value.LastIndexOf('\n', start - 2) + 1;
+                return Math.Min(above + column, start - 1);
+            case "Down" when end < value.Length:
+                int below = value.IndexOf('\n', end + 1) is >= 0 and var next ? next : value.Length;
+                return Math.Min(end + 1 + column, below);
+            default:
+                return at;
+        }
+    }
+
+    /// <summary>Enter в многострочном поле: новая строка на месте курсора.</summary>
+    public static bool NewLine(UiElement e)
+    {
+        var (value, at) = (e.Get("value"), Math.Clamp(e.Caret, 0, e.Get("value").Length));
+        e.Caret = at + 1;
+        return SetValue(e, value.Insert(at, "\n"));
+    }
+
     // --- печать -------------------------------------------------------------------------------------
     public static bool Type(UiElement e, string text)
     {
@@ -147,7 +181,8 @@ internal static class UiControls
     public static bool Press(UiElement e, string key)
     {
         var (value, at) = (e.Get("value"), Math.Clamp(e.Caret, 0, e.Get("value").Length));
-        e.Caret = key switch { "Left" => Math.Max(0, at - 1), "Right" => Math.Min(value.Length, at + 1), "Home" => 0, "End" => value.Length, "Backspace" => Math.Max(0, at - 1), _ => at };
+        if (IsMultiline(e) && key is "Up" or "Down" or "Home" or "End") e.Caret = InLines(value, at, key);
+        else e.Caret = key switch { "Left" => Math.Max(0, at - 1), "Right" => Math.Min(value.Length, at + 1), "Home" => 0, "End" => value.Length, "Backspace" => Math.Max(0, at - 1), _ => at };
         e.Touch();
         return key switch
         {

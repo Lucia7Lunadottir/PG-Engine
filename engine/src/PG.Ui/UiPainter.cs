@@ -157,6 +157,11 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
         var inner = e.Box.Inside(new UiEdges(p.Left + s.Border.Left, p.Top + s.Border.Top, p.Right + s.Border.Right, p.Bottom + s.Border.Bottom));
         bool field = e.Tag is "input" or "select";
         if (field) (inner, a) = FieldRoom(e, inner, a);
+        if (UiControls.IsMultiline(e))
+        {
+            Area(e, inner, a);
+            return;
+        }
         var lines = layout.Lines(e, inner.Width);
         if (s.BestFit && Shrink(e, inner) is { } smaller)
         {
@@ -195,6 +200,60 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
                 return size == usual.FontSize ? null : e.Style;
         }
         return usual with { FontSize = 6 };
+    }
+
+    /// <summary>Место под текст внутри поля: без рамки и отступов.</summary>
+    private static UiBox Inner(UiElement e, Vector2 screen)
+    {
+        var s = e.Style;
+        var p = s.Padding.In(e.Parent?.Box.Width ?? e.Box.Width, screen);
+        return e.Box.Inside(new UiEdges(p.Left + s.Border.Left, p.Top + s.Border.Top, p.Right + s.Border.Right, p.Bottom + s.Border.Bottom));
+    }
+
+    /// <summary>На сколько текст многострочного поля сдвинут вверх, чтобы строка с курсором была видна.</summary>
+    private static float AreaShift(UiElement e, List<UiTextLines.Span> spans, float room)
+    {
+        if (!e.Focused) return 0;
+        float high = e.Style.FontSize * e.Style.LineHeight;
+        int line = UiTextLines.LineOf(spans, Math.Clamp(e.Caret, 0, e.Get("value").Length));
+        return Math.Max(0, (line + 1) * high - room);
+    }
+
+    /// <summary>Какому месту текста многострочного поля отвечает точка на странице (щелчок ставит туда курсор).</summary>
+    internal static int CaretAt(UiElement e, Vector2 at, IUiMeasure measure, Vector2 screen)
+    {
+        var inner = Inner(e, screen);
+        string text = e.Get("value");
+        var spans = UiTextLines.Split(text, e.Style, measure, inner.Width);
+        float high = e.Style.FontSize * e.Style.LineHeight;
+        int line = (int)MathF.Floor((at.Y - inner.Y + AreaShift(e, spans, inner.Height)) / high);
+        return UiTextLines.IndexAt(spans, text, line, at.X - inner.X, e.Style, measure);
+    }
+
+    /// <summary>Многострочное поле ввода: строки сверху вниз, перенос по словам, курсор на своей строке; пустое — серая подсказка.</summary>
+    private void Area(UiElement e, UiBox inner, Around a)
+    {
+        var s = e.Style;
+        string value = e.Get("value");
+        bool hint = value.Length == 0;
+        string text = hint ? e.Get("placeholder") : value;
+        var spans = UiTextLines.Split(text, s, measure, inner.Width);
+        float high = s.FontSize * s.LineHeight;
+        float shift = hint ? 0 : AreaShift(e, spans, inner.Height);
+        var color = Dim(s.Color, a.Opacity * (hint ? .5f : 1));
+        for (int i = 0; i < spans.Count; i++)
+        {
+            float y = inner.Y + i * high - shift;
+            if (y + high < inner.Y || y > inner.Bottom || spans[i].Length == 0) continue;
+            string line = text.Substring(spans[i].Start, spans[i].Length);
+            Line(new UiBox(inner.X, y + (high - s.FontSize) / 2, UiTextLines.Wide(text, spans[i].Start, spans[i].End, s, measure), s.FontSize), line, s, color, a);
+        }
+        if (!e.Focused) return;
+        int caret = hint ? 0 : Math.Clamp(e.Caret, 0, value.Length);
+        int at = hint ? 0 : UiTextLines.LineOf(spans, caret);
+        float x = hint ? 0 : UiTextLines.Wide(value, spans[at].Start, caret, s, measure);
+        var mark = new UiBox(inner.X + x + 1, inner.Y + at * high - shift + (high - s.FontSize * 1.1f) / 2, 2, s.FontSize * 1.1f);
+        draws.Add(new UiDraw(a.Map(mark), a.Clip, Dim(s.Color, a.Opacity)));
     }
 
     private const float ListIcon = 16;

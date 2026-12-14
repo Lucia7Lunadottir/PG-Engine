@@ -21,6 +21,7 @@ public sealed class StyleMaker(IReadOnlyList<CssRule> rules)
         input { padding: 8px 12px; min-width: 220px; background: #00000070; border: 1px solid #ffffff40; border-radius: 6px; white-space: nowrap; overflow: hidden }
         input:hover { border-color: #ffffff90 } input:focus { border-color: #ffffff }
         .pg-checkbox { width: 26px; height: 26px; min-width: 26px; padding: 0 }
+        .pg-multiline { height: 78px }
         .pg-range { height: 26px; padding: 0; background: transparent; border: none }
         select { padding: 8px 12px; min-width: 220px; background: #00000070; border: 1px solid #ffffff40; border-radius: 6px; text-align: center; white-space: nowrap }
         select:hover { border-color: #ffffff90 } select:focus { border-color: #ffffff }

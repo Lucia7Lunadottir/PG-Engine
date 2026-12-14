@@ -213,6 +213,54 @@ public sealed class UIElementsTests
     }
 
     [Fact]
+    public void MultilineFieldWrapsTakesEnterAndPlacesTheCaretByClick()
+    {
+        var (doc, root) = Page();
+        var words = new TextField { multiline = true };
+        words.style.width = 120;
+        root.Add(words);
+        doc.Draw(new(400, 600));
+        var box = words.Node.Children.Last().Box;
+        Click(doc, new Vector2(box.X + 20, box.Y + 10));
+        foreach (char letter in "Привет") doc.Type(letter.ToString());
+        doc.Key("Enter");                                                  // Enter — новая строка, а не «закончить ввод»
+        Assert.True(doc.Typing);
+        foreach (char letter in "мир") doc.Type(letter.ToString());
+        Assert.Equal("Привет\nмир", words.value);
+        var lines = doc.Draw(new(400, 600)).Where(d => d.Text is "Привет" or "мир").OrderBy(d => d.Box.Y).ToList();
+        Assert.Equal(["Привет", "мир"], lines.Select(d => d.Text));
+        Assert.True(lines[1].Box.Y > lines[0].Box.Y + 10);                 // вторая строка — ниже первой
+        doc.Key("Up");                                                     // вверх — на ту же букву строки выше
+        doc.Type("!");
+        Assert.Equal("При!вет\nмир", words.value);
+        doc.Key("End");
+        doc.Type("?");
+        Assert.Equal("При!вет?\nмир", words.value);
+        doc.Key("Down");
+        doc.Key("Backspace");
+        Assert.Equal("При!вет?\nми", words.value);                         // вниз: конец короткой строки
+        Click(doc, new Vector2(box.X + 400, box.Y + 500));                 // щелчок мимо — ввод закончен
+        Assert.False(doc.Typing);
+        words.value = "one two three four five six";                       // длинная строка переносится по словам
+        var wrapped = doc.Draw(new(400, 600)).Where(d => d.Text.StartsWith("one") || d.Text.Contains("six")).ToList();
+        Assert.True(wrapped.Count >= 2 && wrapped.All(d => d.Box.X + d.Box.Width <= box.X + box.Width + 1));
+        float second = wrapped.Max(d => d.Box.Y);
+        Click(doc, new Vector2(box.X + 6, second + 4));                    // щелчок по началу нижней строки — курсор там, а не в конце
+        doc.Type("#");
+        Assert.DoesNotContain("six#", words.value);
+        Assert.Contains("#", words.value);
+        var single = new TextField();                                      // отрицательная проверка: обычное поле Enter закрывает
+        root.Add(single);
+        doc.Draw(new(400, 600));
+        var one = single.Node.Children.Last().Box;
+        Click(doc, new Vector2(one.X + 5, one.Y + 5));
+        doc.Type("a");
+        doc.Key("Enter");
+        Assert.False(doc.Typing);
+        Assert.Equal("a", single.value);
+    }
+
+    [Fact]
     public void LongDropdownSearchesScrollsAndTakesKeys()
     {
         var (doc, root) = Page();

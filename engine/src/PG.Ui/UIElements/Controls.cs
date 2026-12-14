@@ -302,6 +302,21 @@ public class TextField : BaseField<string>
 
     public int maxLength { get => (int)Number(Field, "maxlength", -1); set => Field.Set("maxlength", value.ToString(CultureInfo.InvariantCulture)); }
 
+    /// <summary>
+    /// Несколько строк: Enter — новая строка, длинная строка переносится по ширине поля, вверх и вниз — по строкам.
+    /// Высоту поля задаёт стиль. Закончить ввод — Escape или щелчок мимо.
+    /// </summary>
+    public bool multiline
+    {
+        get => Field.Attributes.ContainsKey("multiline");
+        set
+        {
+            if (value) Field.Set("multiline", "");
+            else Field.Unset("multiline");
+            Field.SetClass("pg-multiline", value);      // высота в несколько строк; свою задают стилем
+        }
+    }
+
     /// <summary>Серый текст, пока поле пустое.</summary>
     public string placeholder { get => Field.Get("placeholder"); set => Field.Set("placeholder", value ?? ""); }
 

@@ -251,7 +251,11 @@ public sealed partial class UiDocument
             field.Unset("mixed");                       // «—» стирается: печатают новое значение для всех
             field.Set("value", "");
         }
-        if (field is { Disabled: false } && UiControls.IsText(field)) focus.Set(field);
+        if (field is { Disabled: false } && UiControls.IsText(field))
+        {
+            focus.Set(field);
+            if (at is { } point && UiControls.IsMultiline(field)) field.Caret = UiPainter.CaretAt(field, point, measure, screen);     // курсор — куда щёлкнули
+        }
         else focus.Hide(Choosable(now));                    // щёлкнули по кнопке — геймпад потом продолжит с неё
         range = field is not null && UiControls.IsRange(field) ? field : null;
         if (range is not null && at is { } x) Pull(range, x);
@@ -417,7 +421,11 @@ public sealed partial class UiDocument
             Listening(UnderMouse(), e => e.Press(key));     // Delete, стрелки — элементу под мышью
             return;
         }
-        if (key is "Enter" or "Escape") focus.Set(null, key);
+        if (key == "Enter" && UiControls.IsMultiline(focus.Now!))      // в многострочном поле Enter — новая строка; закончить — Escape или щелчок мимо
+        {
+            if (UiControls.NewLine(focus.Now!)) Tell(focus.Now!);
+        }
+        else if (key is "Enter" or "Escape") focus.Set(null, key);
         else if (UiControls.Press(focus.Now!, key)) Tell(focus.Now!);
     }
 

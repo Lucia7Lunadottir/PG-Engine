@@ -103,13 +103,14 @@ public sealed class MixerTests
         Assert.NotNull(strip.Knob("room_size"));                              // у включённого эффекта — ручки
         Assert.Null(strip.Knob("lowpass"));                                   // у выключенного — нет
         var menu = strip.Menu();
-        Assert.Equal(["   Глушить высокое", "✓ Комната", "", "✓ mixer.zones", "   mixer.remove"], menu.Texts);
+        string remove = "   " + PG.Editor.Inspector.EditorWords.Of("mixer.remove");      // слово или ключ: зависит от того, запущен ли редактор
+        Assert.Equal(["   Глушить высокое", "✓ Комната", "", "✓ " + PG.Editor.Inspector.EditorWords.Of("mixer.zones"), remove], menu.Texts);
         menu.Choose("✓ Комната");
         Assert.Equal("Music reverb False", edits.Said[^1]);                   // включённый — выключить
-        menu.Choose("   mixer.remove");
+        menu.Choose(remove);
         Assert.Equal("remove Music", edits.Said[^1]);
         var master = new MixerStrip(Music() with { Name = "Master", Master = true }, edits);
-        Assert.DoesNotContain(master.Menu().Texts, text => text.Contains("mixer.remove"));     // главную не удалить
+        Assert.DoesNotContain(remove, master.Menu().Texts);                   // главную не удалить
         Assert.DoesNotContain(master.Query<Button>(), b => b.text == "S");                      // и отдельно не слушают
         strip.ShowLevel(1);
         Assert.Equal(1, strip.Level);
