@@ -110,6 +110,8 @@ class WidgetView(QScrollArea):
             mine = child.property("pg") or ""
             if "pg-add-button" in mine or "pg-texture-preview" in classes:      # кнопка «Добавить» и превью картинки — по центру
                 layout.setAlignment(child, Qt.AlignmentFlag.AlignHCenter)
+            if "pg-listen" in mine.split():             # ↑ ↓ ✕ у строки списка, ▶ у звука — маленькие кнопки
+                child.setFixedWidth(34)
             if "pg-lock" in mine.split():               # замок — маленькая кнопка справа, имя слева тянется
                 child.setFixedWidth(40)
                 layout.setStretch(max(0, n - 1), 1)

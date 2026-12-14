@@ -2,7 +2,7 @@
 from ...kit import qt
 
 # элементы, у которых дети в строку; остальные — столбиком
-ROW = {"unity-base-field", "pg-card-head", "pg-actions", "pg-rect-grid", "pg-event-row", "pg-layer-row", "pg-anchor-row", "pg-pair", "pg-head",
+ROW = {"unity-base-field", "pg-card-head", "pg-actions", "pg-rect-grid", "pg-layer-row", "pg-anchor-row", "pg-pair", "pg-head",
        "pg-tabs", "pg-palette", "pg-tags", "unity-vector3-field", "unity-vector2-field"}
 # рисованные мышью части (кривые, градиент, якоря, звук): виджетов для них нет — пока их правят старые «Свойства»
 DRAWN = {"pg-strip", "pg-ramp-bar", "pg-wave", "pg-anchor-grid", "pg-swatch-picture"}

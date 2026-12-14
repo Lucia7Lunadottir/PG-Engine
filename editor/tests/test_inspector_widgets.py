@@ -397,3 +397,32 @@ def test_pictures_are_shown_texture_preview_and_brushes(game):   # noqa: F811
     assert all(not b.icon().isNull() for b in brushes())
     assert [b.isChecked() for b in brushes()].count(True) == 1    # выбранная форма кисти нажата
     assert not errors(win), errors(win)
+
+
+@built
+def test_list_rows_stack_their_fields(game):                     # noqa: F811
+    """Её 14.12: «в Terrain накрылся Paint Rules, всё в ширину ушло и не поместилось и сузилось». Строка списка (правило
+    раскраски) — столбцом: поля друг под другом на всю ширину, а не все в одну строку."""
+    import os
+    win = game
+    view = view_of(win)
+    dock = win.extensions.windows.docks[VIEW]
+    dock.setFloating(True)
+    dock.resize(460, 1500)
+    dock.show()
+    ground = presets.create(win.doc, "terrain")
+    win.doc.patch("x", "scene", ground, ["components", "Terrain", "Rules"],
+                  [{"Layer": 3, "MinHeight": -1000.0, "MaxHeight": 1000.0, "MinSlope": 35.0, "MaxSlope": 90.0, "Blend": 5.0}])
+    win.doc.select("scene", [ground])
+    wait(lambda: view.widget_of("Настройки") is not None, 20000)
+    view.widget_of("Настройки").click()
+    wait(lambda: view.widget_of("Min Height", "float") is not None and view.widget_of("Min Slope", "float") is not None, 20000)
+    pause(400)
+    fields = [view.widget_of(name, "float") for name in ("Min Height", "Max Height", "Min Slope")]
+    places = [f.mapTo(view, f.rect().topLeft()) for f in fields]
+    assert places[0].y() < places[1].y() < places[2].y(), places          # друг под другом
+    assert len({p.x() for p in places}) == 1, places                       # в один столбец
+    assert all(f.width() > 150 for f in fields), [f.width() for f in fields]      # и не сжаты
+    if os.environ.get("PG_SHOT"):
+        dock.grab().save(os.environ["PG_SHOT"])
+    assert not errors(win), errors(win)
