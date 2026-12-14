@@ -1,4 +1,4 @@
-"""Настройки проекта: файл Settings.pgsettings. Что бывает — в data/settings.json."""
+"""Настройки проекта: файл Settings.pgsettings. Что бывает — struct с [SettingsPage("project/…")] в engine/src/PG.Game/Settings."""
 import json
 
 from . import layout, schema

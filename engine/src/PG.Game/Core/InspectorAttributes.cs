@@ -109,3 +109,14 @@ public sealed class OnlyWithAttribute(params string[] components) : Attribute
 {
     public string[] Components => components;
 }
+
+/// <summary>
+/// Поля страницы настроек в «Свойствах», не компонента: <c>[SettingsPage("material")]</c> — материал,
+/// <c>"model"</c> — настройки модели, <c>"project/Game"</c> — страница настроек проекта. Описание пишет сборка движка
+/// (<c>--settings</c>, data/generated/settings.json).
+/// </summary>
+[AttributeUsage(AttributeTargets.Struct)]
+public sealed class SettingsPageAttribute(string page) : Attribute
+{
+    public string Page => page;
+}

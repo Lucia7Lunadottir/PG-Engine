@@ -13,7 +13,7 @@ EMBED = "embed"
 @dataclass(frozen=True)
 class Page:
     kind: str               # настройка проекта, компонент сцены или ссылка на другое окно
-    name: str               # раздел data/settings.json, имя компонента или имя команды
+    name: str               # страница настроек (struct с [SettingsPage("project/…")] в engine/src/PG.Game/Settings), имя компонента или имя команды
     preset: str = ""        # чем создать, если в сцене ещё нет
 
     @property

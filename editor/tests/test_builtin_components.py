@@ -93,3 +93,17 @@ def test_menu_groups_come_from_the_attribute(tmp_path):
     assert done.returncode == 0, done.stderr
     assert json.loads(fresh.read_text()) == schema.COMPONENT_GROUPS, "группы в struct поменялись: пересобери движок (engine/build.sh)"
     assert (group_of("AudioSource"), group_of("Light"), group_of("TurnUnit"), group_of("Rig")) == ("audio", "render", "turns", "other")
+
+
+@built
+def test_settings_pages_come_from_csharp(tmp_path):
+    """Материал, модель, настройки проекта — struct с [SettingsPage] (её 14.12: всё на C#); описание = то, что пишет движок."""
+    fresh = tmp_path / "settings.json"
+    done = subprocess.run(["dotnet", str(HOST), "--settings", str(fresh)], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(fresh.read_text()) == schema.PAGES, "страницы настроек поменялись: пересобери движок (engine/build.sh)"
+    assert {f.name for f in schema.MATERIAL} >= {"Shader", "Color", "Texture", "Metallic", "Roughness"}
+    assert next(f for f in schema.MODEL if f.name == "Spine").kind == "bones"
+    assert set(schema.SETTINGS) == {"Game", "Splash", "Quality", "Input"}
+    fur = next(f for f in schema.MATERIAL if f.name == "Fur")
+    assert fur.kind == "header" and fur.when == {"Shader": [""], "Style": ["Fur"]}

@@ -17,3 +17,5 @@ dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --compo
 dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --assets ../editor/pg_editor/data/generated/assets.json
 # группы меню «Добавить компонент» ([AddComponentMenu("render")]) → для редактора; руками не править
 dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --groups ../editor/pg_editor/data/generated/component_groups.json
+# страницы настроек ([SettingsPage]: материал, модель, проект) → поля «Свойств»; руками не править
+dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --settings ../editor/pg_editor/data/generated/settings.json

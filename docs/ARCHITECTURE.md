@@ -111,6 +111,9 @@ public readonly struct AnimationClipLink(string path) : IAssetLink { … }
 генератор скриптов, события (вызов метода с таким параметром — выбор файла) и «Логика» (тип переменной, вход узла,
 `generated/assets.json`) узнают её по интерфейсу.
 
+Страницы настроек — тоже struct с атрибутами, `[SettingsPage("material")]`, `"model"`, `"project/Game"`
+(`engine/src/PG.Game/Settings/`); описание пишет сборка (`--settings`, `data/generated/settings.json`).
+
 Настройки файлов вида (как Import Settings) — struct с полями и атрибутами, `[ImportSettings(typeof(TextureImport))]`
 на ссылке: «Свойства» показывают их, когда файл выделен в «Проекте», хранятся они в паспорте `.meta` («import»).
 

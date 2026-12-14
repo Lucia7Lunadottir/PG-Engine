@@ -2,7 +2,7 @@ using PG.Core;
 
 namespace PG.Rendering;
 
-/// <summary>Качество картинки из окна «Настройки». Значения по умолчанию — те же, что в editor/pg_editor/data/settings.json.</summary>
+/// <summary>Качество картинки из окна «Настройки». Значения по умолчанию — те же, что в engine/src/PG.Game/Settings/QualitySettings.cs.</summary>
 public sealed record Quality(string Antialiasing, string Shadows, bool Reflections, bool LiveLight, float Detail, float Grass, float Particles, bool HideBehindWalls, float ShadowsPerSecond, string Upscaling, string PlasmaDetail, string FogRays = "High", float ShadowDistance = 150)
 {
     /// <summary>Одно на весь движок.</summary>

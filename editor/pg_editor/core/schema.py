@@ -102,9 +102,11 @@ def _node_types(specs):
 
 
 MESHES = {name: tuple(size) for name, size in _load("meshes.json").items()}
-MATERIAL = _fields(_load("material.json"))
-MODEL = _fields(_load("model.json"))
-SETTINGS = {page: _fields(raw) for page, raw in _load("settings.json").items()}      # настройки проекта: страница -> поля
+# страницы настроек — struct с [SettingsPage] в engine/src/PG.Game/Settings (её 14.12: всё на C#); описание пишет сборка
+PAGES = _load("generated/settings.json")
+MATERIAL = _fields(PAGES["material"])
+MODEL = _fields(PAGES["model"])
+SETTINGS = {page.removeprefix("project/"): _fields(raw) for page, raw in PAGES.items() if page.startswith("project/")}      # настройки проекта: страница -> поля
 COMPONENT_PRESETS = _load("component_presets.json")      # готовые наборы значений: кнопки в «Свойствах»
 COMPONENT_NEEDS = _load("component_needs.json")          # что добавляется вместе с компонентом
 # встроенные компоненты: struct с [AddComponentMenu] в engine/src (PG.Game/Components — те, что движок читает по именам)

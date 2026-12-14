@@ -64,6 +64,13 @@ switch (args)
         // группы меню «Добавить компонент» ([AddComponentMenu("render")]) → для редактора; зовёт engine/build.sh
         File.WriteAllText(path, PG.EditorHost.BuiltinComponents.Groups() + "\n");
         return 0;
+    case ["--settings", var path]:
+        // страницы настроек ([SettingsPage]: материал, модель, проект) → поля «Свойств»; зовёт engine/build.sh
+        var pageProblems = new List<string>();
+        File.WriteAllText(path, PG.EditorHost.BuiltinComponents.Pages(pageProblems) + "\n");
+        foreach (var problem in pageProblems)
+            Console.Error.WriteLine($"[SettingsPage] {problem}");
+        return pageProblems.Count == 0 ? 0 : 1;
     case ["--components", var path]:
         // встроенные компоненты (struct с [AddComponentMenu]) → поля «Свойств» для редактора; зовёт engine/build.sh
         var fieldProblems = new List<string>();

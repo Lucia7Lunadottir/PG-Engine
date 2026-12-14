@@ -22,6 +22,17 @@ public static class BuiltinComponents
         return JsonSerializer.Serialize(components, options);
     }
 
+    /// <summary>Страницы настроек ([SettingsPage]): {страница: поля}, как у компонентов. problems — поля, которых «Свойства» не поймут.</summary>
+    public static string Pages(List<string> problems)
+    {
+        var pages = new SortedDictionary<string, Dictionary<string, object>>(StringComparer.Ordinal);
+        foreach (var type in typeof(SettingsPageAttribute).Assembly.GetTypes())
+            if (type.GetCustomAttribute<SettingsPageAttribute>() is { } page)
+                pages[page.Page] = Fields(type, problems);
+        var options = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        return JsonSerializer.Serialize(pages, options);
+    }
+
     /// <summary>Группы меню «Добавить компонент»: {компонент: группа из [AddComponentMenu("…")]}, без группы — не пишется.</summary>
     public static string Groups()
     {
