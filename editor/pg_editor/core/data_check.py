@@ -24,7 +24,7 @@ def problems(folder=DATA):
         except json.JSONDecodeError as error:
             found.append(_json_error(path, text, error))
             continue
-        if path.name == "logic_nodes.json":
+        if path.name.endswith("_nodes.json"):          # узлы Shader Graph и VFX (узлы «Логики» — уже на C#)
             found += _nodes(path, data)
     return found
 

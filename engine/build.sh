@@ -24,3 +24,4 @@ dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --needs
 dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --meshes ../editor/pg_editor/data/generated/meshes.json
 dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --presets ../editor/pg_editor/data/generated/component_presets.json
 dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --controls ../editor/pg_editor/data/generated/input_controls.json
+dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --constructs ../editor/pg_editor/data/generated/logic_constructs.json

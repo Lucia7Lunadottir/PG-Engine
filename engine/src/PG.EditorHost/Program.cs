@@ -93,6 +93,10 @@ switch (args)
     case ["--logic"]:
         // сборщик графов «Логики»: строка JSON на граф → строка с кодом C# (PG.LogicGraph); держит редактор
         return PG.EditorHost.LogicServer.Run(Console.In, answers);
+    case ["--constructs", var path]:
+        // узлы-конструкции «Логики» (PG.LogicGraph/Constructs: Branch, ForEach, события…) → для редактора; зовёт engine/build.sh
+        File.WriteAllText(path, PG.LogicGraph.ConstructCatalog.Describe() + "\n");
+        return 0;
     case ["--components", var path]:
         // встроенные компоненты (struct с [AddComponentMenu]) → поля «Свойств» для редактора; зовёт engine/build.sh
         var fieldProblems = new List<string>();

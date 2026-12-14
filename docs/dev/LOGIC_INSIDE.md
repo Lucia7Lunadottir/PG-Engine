@@ -41,29 +41,40 @@
 интерфейсом, берёт параметры у интерфейса (`logic_interfaces.known`). Провода к таким кружкам при загрузке не
 выбрасываются, даже если кружка пока нет: он может появиться, когда прочитаются интерфейсы.
 
-## Узел-шаблон в JSON (только конструкции)
+## Узел-конструкция на C#
 
-Новые обычные узлы — методы на C# (`LOGIC.md`, «Свой узел для всех проектов»): `core/logic/builtin_nodes.py` превращает их
-описание в такую же запись. Шаблоном в `data/logic_nodes.json` остаются конструкции и ещё не перенесённые узлы, пример:
+Обычные узлы — методы на C# (`LOGIC.md`, «Свой узел для всех проектов»). Конструкции — то, что не метод: ветвление,
+цикл, событие, переменная, ожидание. Каждая — поле `Construct` в своём файле
+`engine/src/PG.LogicGraph/Constructs/<Раздел>/<Узел>.cs` (`logic_nodes.json` удалён 14.12), пример:
 
-```json
-"AnimSetTrigger": {
-  "category": "Animation",
-  "in": {"Do": "flow", "Target": "object"},
-  "out": {"Then": "flow"},
-  "code": "$Target.Get<Animator>().SetTrigger(\"%Parameter\");",
-  "fields": {"Parameter": {"kind": "str", "default": "Jump"}}
+```cs
+public static partial class Animation
+{
+    /// <summary>Аниматор: запустить переход.</summary>
+    public static readonly Construct AnimSetTrigger = new("Animation")
+    {
+        In = { ["Do"] = "flow", ["Target"] = "object" },
+        Out = { ["Then"] = "flow" },
+        Fields =
+        {
+            ["Parameter"] = Field.Text("Jump"),
+        },
+        Code = "$Target.Get<Animator>().SetTrigger(\"%Parameter\");",
+    };
 }
 ```
 
+Число с пределами — `Field.Float(1) with { Min = 0, Max = 3600 }`, выбор из списка редактора —
+`Field.Choice("Speed") with { Source = "variables" }`. После сборки движка редактор видит узел сам.
+
 | Ключ | Что |
 |---|---|
-| `in`, `out` | порты и их типы: `flow` (белый провод — порядок), `float`, `bool`, `vector3`, `color`, `string`, `object`, `array`, `any` |
-| `code` | строка C# для узла-действия (у него есть `Do`); после неё — то, что подключено к `Then` |
-| `expr` | выражение C# для узла-значения |
-| `outs` | у узла с несколькими выходами-значениями — своё выражение на выход (`OnTriggerEnter`: `Other`, `Point`) |
-| `fields` | поля в «Свойствах» узла; поле с тем же именем, что вход, — значение, когда провода нет |
-| `event` | узел-начало: `start`, `update`, `button`, `contact`, `method` |
+| `In`, `Out` | порты и их типы: `flow` (белый провод — порядок), `float`, `bool`, `vector3`, `color`, `string`, `object`, `array`, `any` |
+| `Code` | строка C# для узла-действия (у него есть `Do`); после неё — то, что подключено к `Then` |
+| `Expr` | выражение C# для узла-значения |
+| `Outs` | у узла с несколькими выходами-значениями — своё выражение на выход (`OnTriggerEnter`: `Other`, `Point`) |
+| `Fields` | поля в «Свойствах» узла; поле с тем же именем, что вход, — значение, когда провода нет |
+| `Event` | узел-начало: `start`, `update`, `button`, `contact`, `method` |
 
 В шаблоне: `$Порт` — значение входа (провод или поле), `%Поле` — текст поля как есть, `@` — номер узла
 (свой у каждого: для переменных цикла `item_@`). Вход-объект без провода — `self`. Объект в вход-место

@@ -51,7 +51,7 @@ class Field:
 @dataclass(frozen=True)
 class NodeType:
     """Вид узла графа (Shader Graph, VFX Graph, «Логика»): порты входа и выхода с типами и поля на самом узле.
-    Читается из data/shader_nodes.json, vfx_nodes.json, logic_nodes.json."""
+    Шейдеры и VFX — из data/shader_nodes.json, vfx_nodes.json; «Логика» — с C# (generated/logic_constructs.json и builtin_nodes.json)."""
     name: str
     category: str
     inputs: dict              # имя порта -> тип
@@ -112,9 +112,9 @@ COMPONENT_NEEDS = _load("generated/component_needs.json")      # что доба
 # встроенные компоненты: struct с [AddComponentMenu] в engine/src (PG.Game/Components — те, что движок читает по именам)
 COMPONENTS = {name: _fields(raw) for name, raw in _load("generated/components.json").items()}
 COMPONENT_GROUPS = _load("generated/component_groups.json")      # группа в «Добавить компонент»: [AddComponentMenu("render")]
-# «Логика» (Blueprint): узлы-конструкции и ещё не перенесённые — logic_nodes.json (с шаблонами кода; сборщик — engine/src/PG.LogicGraph);
-# перенесённые на C# — методы с [LogicNode] в движке, описание пишет сборка движка (core/logic/builtin_nodes.py)
-LOGIC_SPECS = {**_load("logic_nodes.json"), **builtin_nodes.load()}
+# «Логика» (Blueprint) — вся на C# (её решение 14.12): конструкции (Branch, ForEach, события…) — engine/src/PG.LogicGraph/Constructs,
+# остальные узлы — методы с [LogicNode] в PG.Game/Logic/Nodes; описание обоих пишет сборка движка
+LOGIC_SPECS = {**_load("generated/logic_constructs.json"), **builtin_nodes.load()}
 # настройки файлов, как Import Settings: вид ассета → поля (описаны на C#: struct с [ImportSettings], core/asset_kinds.py)
 IMPORTS = {kind: _fields(about["settings"]) for kind, about in asset_kinds.KINDS.items() if "settings" in about}
 GRAPHS = {"shader": _nodes("shader_nodes.json"), "vfx": _nodes("vfx_nodes.json"), "logic": _node_types(LOGIC_SPECS)}
@@ -250,6 +250,7 @@ def reload_builtin():
     COMPONENT_GROUPS.update(_load("generated/component_groups.json"))
     COMPONENT_NEEDS.clear()
     COMPONENT_NEEDS.update(_load("generated/component_needs.json"))
+    LOGIC_SPECS.update(_load("generated/logic_constructs.json"))
     LOGIC_SPECS.update(builtin_nodes.load())
     _reload_pages()
     GRAPHS["logic"].update(_node_types(LOGIC_SPECS))

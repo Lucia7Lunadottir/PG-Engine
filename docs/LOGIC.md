@@ -391,11 +391,9 @@ public static partial class ObjectsNodes
 цвет по умолчанию — `[Default("#ff8800")] Color color`.
 Ещё на C#: Files, Timeline, Scenes (кроме загрузки сцен), UI-узлы холста, Navigation, Grid, Turns, `Log`, `TimeScale`,
 `AnimState`, `Vector3`, `ToNumber` — всего 72 узла. Поле в несколько строк — `[TextArea]`, как в Unity.
-Шаблонами в JSON остались: конструкции (`Branch`, `ForEach`, `Delay`, события…), узлы с типом из поля
-(`Get<%Component>`), обобщённые (массивы `Length`/`GetItem`/`Contains`, `Equals` — для любого типа без лишнего мусора)
-и константы `Float`/`Bool`/`Text`. Остальные пока в
-`editor/pg_editor/data/logic_nodes.json` и переезжают по разделам. Узлы-конструкции (`Branch`, `ForEach`, `Delay`,
-события) — правила сборщика графа, они переедут в C# вместе с ним.
+Остальное — конструкции (`Branch`, `ForEach`, `Delay`, события, переменные, узлы с типом из поля, обобщённые
+`Length`/`GetItem`/`Equals`, константы `Float`/`Bool`/`Text`): тоже на C#, по файлу на узел в
+`engine/src/PG.LogicGraph/Constructs/` (как их писать — `dev/LOGIC_INSIDE.md`). JSON у «Логики» больше нет.
 
 ## Пока нет
 
@@ -407,7 +405,7 @@ public static partial class ObjectsNodes
 | Что | Файл |
 |---|---|
 | узлы на C# | `engine/src/PG.Game/Logic/Nodes/` (описание для редактора — `engine/src/PG.EditorHost/Link/BuiltinNodes.cs`) |
-| ещё не перенесённые узлы | `editor/pg_editor/data/logic_nodes.json` |
+| конструкции: Branch, ForEach, Delay, события, переменные | `engine/src/PG.LogicGraph/Constructs/<Раздел>/<Узел>.cs` |
 | сборщик графа → C# | `engine/src/PG.LogicGraph/` (на C#, её решение 14.12) |
 | интерфейсы: файл и C# | `editor/pg_editor/core/logic/interfaces.py`, панель — `panels/logic/interfaces.py` |
 | в движке | `ObjectLink.Send`/`Implements`, `GameCode.AddInterface` (генератор) |
