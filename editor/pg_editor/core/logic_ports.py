@@ -6,10 +6,10 @@
 from . import schema
 
 # тип параметра или результата (как у переменных «Логики») → тип порта
-PORT = {"float": "float", "bool": "bool", "Text": "string", "Vector3": "vector3", "Color": "color", "Object": "object",
+PORT = {"float": "float", "bool": "bool", "Text": "string", "Vector3": "vector3", "Color": "color", "Object": "object", "Timeline": "timeline",
         "float[]": "array", "bool[]": "array", "Text[]": "array", "Vector3[]": "array", "Object[]": "array"}
 # → тип C#
-CSHARP = {"float": "float", "bool": "bool", "Text": "string", "Vector3": "Vector3", "Color": "Color", "Object": "ObjectLink",
+CSHARP = {"float": "float", "bool": "bool", "Text": "string", "Vector3": "Vector3", "Color": "Color", "Object": "ObjectLink", "Timeline": "TimelineLink",
           "float[]": "float[]", "bool[]": "bool[]", "Text[]": "string[]", "Vector3[]": "Vector3[]", "Object[]": "ObjectLink[]"}
 TYPES = tuple(PORT)
 

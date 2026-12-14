@@ -16,7 +16,11 @@ CATALOG = Path(__file__).resolve().parents[1] / "data" / "builtin_nodes.generate
 
 # тип «Логики» → тип кружка на узле
 PORT = {"float": "float", "int": "float", "bool": "bool", "Text": "string", "Vector3": "vector3",
-        "Color": "color", "Object": "object", "any": "any"}
+        "Color": "color", "Object": "object", "Timeline": "timeline", "any": "any"}
+
+# ассеты (её правило 14.12: файлы — ссылками, не текстом): тип «Логики» → (расширение файла, ссылка C#).
+# На узле — выбор файла, в код идёт new TimelineLink("…"); провод от переменной того же типа — как есть.
+ASSETS = {"Timeline": ("pgtimeline", "global::PG.TimelineLink")}
 
 # тип «Логики» → поле на узле, пока провод не подведён (значение по умолчанию — если в C# его нет)
 FIELD = {"float": ("float", 0), "int": ("int", 0), "bool": ("bool", False), "Text": ("str", ""),
@@ -40,7 +44,7 @@ def spec_of(about):
         "category": about["category"] or "Math",
         "tip": about.get("tip", ""),
         "builtin": True,
-        "fields": {p["name"]: _field(p) for p in params if p["field"] in FIELD},
+        "fields": {p["name"]: _field(p) for p in params if p["field"] in FIELD or p["field"] in ASSETS},
     }
     call = f"{about['call']}({', '.join(_argument(p) for p in params)})"
     if about["returns"] == "none":
@@ -62,13 +66,14 @@ def _argument(param):
 
 
 def _field(param):
-    """Поле узла для входа: вид и значение по умолчанию; [Choice(...)] — выпадающий список, [Asset(...)] — файл."""
+    """Поле узла для входа: вид и значение по умолчанию; [Choice(...)] — выпадающий список; ассет — выбор файла."""
+    if param["field"] in ASSETS:
+        extension, link = ASSETS[param["field"]]
+        return {"kind": "file", "default": "", "options": [extension], "link": link}
     kind, default = FIELD[param["field"]]
     field = {"kind": kind, "default": param.get("default", default)}
     if param.get("lines"):
         field["lines"] = True                          # [TextArea]: поле в несколько строк
-    if "asset" in param:                               # [Asset("pgtimeline")]: выбор файла проекта
-        field = {"kind": "file", "default": param.get("default", ""), "options": param["asset"]}
     if "options" in param:
         field = {"kind": "enum", "default": param.get("default", param["options"][0]), "options": param["options"]}
     return field

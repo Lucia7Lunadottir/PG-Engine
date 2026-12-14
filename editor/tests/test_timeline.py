@@ -220,3 +220,42 @@ def test_play_timeline_node_puts_another_timeline(game, tmp_path):     # noqa: F
     assert float(late.split()[2]) > 4.5, late                          # Cut двигает куб, Quiet — нет
     assert any(t.strip() == "SIGNAL dong" for _l, t in win.lines)
     assert not errors(win), errors(win)
+
+
+INTRO = """
+public partial struct Intro : IComponent
+{
+    public TimelineLink Cutscene;
+
+    void Start(ObjectLink self) => self.Director.Play(Cutscene);
+}
+"""
+
+
+@built
+def test_script_plays_a_timeline_asset_field(game, tmp_path):     # noqa: F811
+    """Её правило 14.12: ассет — ссылкой. Поле скрипта TimelineLink — выбор файла .pgtimeline в «Свойствах»;
+    self.Director.Play(Cutscene) ставит его вместо своего Timeline и играет."""
+    from pg_editor.core import schema
+    win, doc = game, game.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Watch.cs").write_text(WATCH)
+    (tmp_path / "Scripts/Intro.cs").write_text(INTRO)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    field = next(f for f in schema.COMPONENTS["Intro"] if f.name == "Cutscene")
+    assert (field.kind, list(field.options)) == ("file", ["pgtimeline"])
+    box = presets.create(doc, "cube")
+    win.inspector.add_component("Watch")
+    win.inspector.add_component("Intro")
+    (tmp_path / "Cut.pgtimeline").write_text(json.dumps(cut(box)))
+    (tmp_path / "Quiet.pgtimeline").write_text(json.dumps({"format": 1, "length": 30, "tracks": []}))
+    win.inspector.add_component("Director")
+    doc.patch("x", "scene", box, ["components", "Director", "Timeline"], "Quiet.pgtimeline")
+    doc.patch("x", "scene", box, ["components", "Director", "PlayOnAwake"], False)
+    doc.patch("x", "scene", box, ["components", "Intro", "Cutscene"], "Cut.pgtimeline")
+    play(win)
+    wait(lambda: any(t.startswith("AT 200") for _l, t in win.lines), 30000)
+    late = next(t for _l, t in win.lines if t.startswith("AT 200"))
+    assert float(late.split()[2]) > 4.5, late
+    assert not errors(win), errors(win)

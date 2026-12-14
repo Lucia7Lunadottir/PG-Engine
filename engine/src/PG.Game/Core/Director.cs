@@ -36,10 +36,14 @@ public sealed class DirectorLink
     /// <summary>Играть: с начала, если Timeline стоял, или дальше, если был на паузе.</summary>
     public void Play() => Control?.Play(id);
 
-    /// <summary>Поставить другой Timeline (файл .pgtimeline) и играть его с начала: <c>self.Director.Play("Intro.pgtimeline")</c>.</summary>
-    public void Play(string timeline)
+    /// <summary>
+    /// Поставить другой Timeline и играть его с начала: <c>self.Director.Play(Intro);</c>, где
+    /// <c>public TimelineLink Intro;</c> — поле скрипта с выбранным файлом. Файл не выбран — играет свой Timeline.
+    /// </summary>
+    public void Play(TimelineLink timeline)
     {
-        Control?.Use(id, timeline);
+        if (timeline.Exists)
+            Control?.Use(id, timeline.Path);
         Control?.Play(id);
     }
 

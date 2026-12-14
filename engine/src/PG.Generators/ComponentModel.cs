@@ -103,6 +103,8 @@ namespace PG.Generators
                     body += $"        c.{field.Name} = global::PG.GameEvent.Read(r.Json(\"{field.Name}\"));\n";
                 else if (kind == "PG.PrefabLink")
                     body += $"        c.{field.Name} = new global::PG.PrefabLink(r.Text(\"{field.Name}\", \"\"));\n";
+                else if (kind == "PG.TimelineLink")
+                    body += $"        c.{field.Name} = new global::PG.TimelineLink(r.Text(\"{field.Name}\", \"\"));\n";
                 else if (field.Type.TypeKind == TypeKind.Enum)
                 {
                     var type_ = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);

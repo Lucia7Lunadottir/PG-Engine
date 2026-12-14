@@ -44,6 +44,7 @@ class Field:
     source: str = ""          # у выбора (kind choice): откуда список — core/logic_choices.py
     lines: bool = False       # у текста (kind str): можно в несколько строк — надпись, сообщение, а не имя
     do: str = ""              # у кнопки (kind button): какую команду редактора выполнить (app/remote_*.py), id объекта — ей
+    link: str = ""            # у файла на узле «Логики»: ссылка C#, в которую он завернётся (global::PG.TimelineLink)
 
 
 @dataclass(frozen=True)

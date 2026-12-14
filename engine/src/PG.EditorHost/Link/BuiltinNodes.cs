@@ -105,8 +105,6 @@ public static class BuiltinNodes
             port["default"] = given.Value;
         if (main.GetCustomAttribute<ChoiceAttribute>() is { } choice)
             port["options"] = choice.Options;
-        if (main.GetCustomAttribute<AssetAttribute>() is { } asset)
-            port["asset"] = asset.Extensions;           // файл проекта: поле на узле — выбор файла
         return port;
     }
 
@@ -121,6 +119,7 @@ public static class BuiltinNodes
         _ when type == typeof(System.Numerics.Vector3) => "Vector3",
         _ when type == typeof(Color) => "Color",
         _ when type == typeof(ObjectLink) => "Object",
+        _ when type == typeof(TimelineLink) => "Timeline",
         _ when type == typeof(object) => "any",            // что угодно: «строка + число»
         { IsArray: true } when Kind(type.GetElementType()!) is { } item and not ("none" or "any") => item + "[]",
         _ => null,

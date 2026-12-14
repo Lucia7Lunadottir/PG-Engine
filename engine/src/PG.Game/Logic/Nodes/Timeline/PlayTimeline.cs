@@ -7,11 +7,8 @@ public static partial class TimelineNodes
     /// Timeline — другой файл .pgtimeline: Director переключится на него и сыграет с начала; пусто — свой Timeline.
     /// </summary>
     [LogicNode("Timeline")]
-    public static void PlayTimeline(ObjectLink target, [Asset("pgtimeline")] string timeline = "")
+    public static void PlayTimeline(ObjectLink target, TimelineLink timeline = default)
     {
-        if (timeline.Length == 0)
-            target.Director.Play();
-        else
-            target.Director.Play(timeline);
+        target.Director.Play(timeline);
     }
 }

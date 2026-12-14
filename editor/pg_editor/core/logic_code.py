@@ -182,7 +182,8 @@ class LogicGraph(Calls, WaitingLoops, Checks):
         if field is None:
             self.problems.append(f"{self.kind(node)}.{port}: не подключено")
             return "default"
-        return literal(field["kind"], self.nodes[node].get("values", {}).get(port, field.get("default")))
+        text = literal(field["kind"], self.nodes[node].get("values", {}).get(port, field.get("default")))
+        return f"new {field['link']}({text})" if field.get("link") else text          # файл — ссылкой на ассет
 
     def _variable_type(self, name):
         """Тип порта переменной с таким именем в графе; не нашли — «any» (без перевода)."""

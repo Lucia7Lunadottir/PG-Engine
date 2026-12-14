@@ -18,7 +18,7 @@ namespace PG.Generators
             "В системе «{0}» больше пяти компонентов. Раздели её на две");
 
         public static readonly DiagnosticDescriptor BadField = Make("PG005",
-            "Поле «{0}» не видно в редакторе: подходят float, int, bool, string, Vector3, Color, enum, ObjectLink, PrefabLink, DataLink и GameEvent", DiagnosticSeverity.Warning);
+            "Поле «{0}» не видно в редакторе: подходят float, int, bool, string, Vector3, Color, enum, ObjectLink, PrefabLink, TimelineLink, DataLink и GameEvent", DiagnosticSeverity.Warning);
 
         public static readonly DiagnosticDescriptor Hidden = Make("PG006",
             "«{0}» должен быть public, вместе с классом, внутри которого он лежит");

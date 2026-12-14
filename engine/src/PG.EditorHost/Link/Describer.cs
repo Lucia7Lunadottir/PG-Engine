@@ -69,6 +69,7 @@ public static class Describer
             ObjectLink => About("entity", ""),
             GameEvent => About("event", Array.Empty<object>()),
             PrefabLink => new Dictionary<string, object>(About("file", "")) { ["options"] = new[] { "pgprefab" } },
+            TimelineLink => new Dictionary<string, object>(About("file", "")) { ["options"] = new[] { "pgtimeline" } },
             _ => null,
         };
         if (about is not null && field.GetCustomAttribute<RangeAttribute>() is { } range)

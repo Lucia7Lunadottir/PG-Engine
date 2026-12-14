@@ -28,6 +28,7 @@
 |---|---|
 | `float`, `bool`, `Vector3`, `Color`, `Text` | число, да/нет, три числа, цвет, текст |
 | `Object` | **другой объект сцены**. В «Свойствах» объекта с логикой у поля — выбор объекта, можно перетащить из «Иерархии» |
+| `Timeline` | **ассет Timeline** (файл `.pgtimeline`): в «Свойствах» объекта — выбор файла; подводится к входу `Timeline` у PlayTimeline. В C# — `TimelineLink` |
 | `Director`, `Light`, `Animator`… (имя компонента) | объект **с этим компонентом**, как поле `PlayableDirector` в скрипте. Выбор в «Свойствах» показывает только такие объекты. Провод — как у `Object`: подходит к `Target` у PlayTimeline и любому входу-объекту. В C# — `[OnlyWith("Director")] public ObjectLink Cutscene;`, в коде — `Cutscene.Director.Play()` |
 
 ## Перевод типов
@@ -239,7 +240,7 @@ public partial struct Door : IComponent
 Объекту нужен компонент `Director` с файлом `.pgtimeline` (`TIMELINE.md`). Чтобы Timeline начинал не сам, а когда велит
 логика, сними у `Director` галочку `PlayOnAwake`.
 
-Узлы группы **Timeline**: `PlayTimeline` (с начала или дальше после паузы; в поле `Timeline` можно выбрать другой файл `.pgtimeline` — Director переключится на него и сыграет с начала, в коде — `self.Director.Play("Intro.pgtimeline")`), `PauseTimeline`, `StopTimeline` (и в начало),
+Узлы группы **Timeline**: `PlayTimeline` (с начала или дальше после паузы; в поле `Timeline` можно выбрать другой Timeline (или подвести переменную типа `Timeline`) — Director переключится на него и сыграет с начала; в коде — `self.Director.Play(Intro)`, где `public TimelineLink Intro;`), `PauseTimeline`, `StopTimeline` (и в начало),
 `SetTimelineTime` (перемотать), `SetTimelineSpeed`, `TimelineTime`, `TimelineLength`, `TimelinePlaying` (идёт ли).
 Вход `Target` без провода — этот же объект; Timeline другого объекта — подключи переменную `Object` с ним.
 Пример катсцены по кнопке: `OnTriggerEnter → PlayTimeline(Cutscene)`.

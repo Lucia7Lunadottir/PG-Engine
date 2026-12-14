@@ -12,7 +12,7 @@ from .logic_interfaces import head
 # тип переменной → (тип C#, вид значения, где в узле значение); у объекта и события значения нет — их задают в «Свойствах»
 TYPES = {"float": ("float", "float", "Float"), "bool": ("bool", "bool", "Bool"), "Vector3": ("Vector3", "vec3", "Vector"),
          "Color": ("Color", "color", "Color"), "Text": ("string", "str", "Text"), "Object": ("ObjectLink", None, None),
-         "Event": ("GameEvent", None, None), "Prefab": ("PrefabLink", None, None), "float[]": ("float[]", "array", None), "bool[]": ("bool[]", "array", None),
+         "Event": ("GameEvent", None, None), "Prefab": ("PrefabLink", None, None), "Timeline": ("TimelineLink", None, None), "float[]": ("float[]", "array", None), "bool[]": ("bool[]", "array", None),
          "Text[]": ("string[]", "array", None), "Vector3[]": ("Vector3[]", "array", None), "Object[]": ("ObjectLink[]", "array", None)}
 
 

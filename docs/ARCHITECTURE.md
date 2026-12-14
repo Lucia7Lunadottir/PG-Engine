@@ -87,6 +87,21 @@ docs/
 классов, без глобальных переменных. Предпочитать состав, а не наследование:
 `HandleTool` держит внутри `SelectTool`, а не наследует его.
 
+## Ассеты — ссылками, не текстом
+
+Её правило 14.12.2026 («У нас ассеты есть!»): файл проекта — префаб, Timeline, данные, материал — передаётся
+ссылкой-типом, как в Unity `GameObject`, `TimelineAsset`, `ScriptableObject`, а не путём строкой.
+
+| Нужно | Правильно | Нельзя |
+|---|---|---|
+| сыграть другой Timeline | `self.Director.Play(Intro)`, где `public TimelineLink Intro;` | `Play("Intro.pgtimeline")` |
+| поставить префаб | `Enemy.Instantiate(place)`, где `public PrefabLink Enemy;` | `Spawn("Enemy.pgprefab")` |
+| узел «Логики» с файлом | параметр `TimelineLink timeline` — на узле выбор файла, вход принимает переменную того же типа | параметр `string` с путём |
+
+Ссылки: `PrefabLink`, `TimelineLink`, `DataLink<T>` (`engine/src/PG.Game/Core`). Новый вид файла — новая ссылка
+рядом (readonly struct с путём внутри, `Exists`), поддержка в `ScriptFields`, `Describer`, генераторе и «Логике».
+`string` — только где по смыслу нужен текст: надпись, имя, ключ перевода, сообщение.
+
 ## Читаемость: одна мысль на строку
 
 Код должна читать и чинить владелица, которая знает C#, а Python — слабо (14.12.2026 она сама разнесла

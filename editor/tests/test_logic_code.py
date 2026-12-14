@@ -291,7 +291,17 @@ def test_variable_of_a_component_type_is_an_object_with_it():
              "1": wire("s", "Do", "play", "Do"), "2": wire("scene", "Value", "play", "Target")}
     code = LogicCompiler(graph, "Story").code()
     assert '[OnlyWith("Director")] public ObjectLink Cutscene;' in code
-    assert 'global::PG.Logic.TimelineNodes.PlayTimeline(Cutscene, "");' in code             # Timeline пусто — свой у Director
+    assert 'PlayTimeline(Cutscene, new global::PG.TimelineLink(""));' in code             # Timeline не выбран — свой у Director
     assert {"Director", "Light", "AudioSource"} <= set(logic_choices.SOURCES["types"]()) and "Transform" not in logic_ports.component_objects()
     plain = LogicCompiler({**graph, "scene": node("Variable", Name="Cutscene", Type="Object")}, "Story").code()
     assert "OnlyWith" not in plain                          # просто Object — любой объект, как раньше
+
+
+def test_timeline_is_an_asset_link_not_text():
+    """Её правило 14.12: «у нас ассеты есть» — Timeline на узле — выбор файла, в коде — TimelineLink, а не строка;
+    переменная типа Timeline — поле TimelineLink, провод от неё идёт в узел как есть."""
+    graph = {"s": node("OnStart"), "p": node("PlayTimeline", Timeline="Cut.pgtimeline"), "v": node("Variable", Name="Intro", Type="Timeline"),
+             "q": node("PlayTimeline"), "1": wire("s", "Do", "p", "Do"), "2": wire("p", "Then", "q", "Do"), "3": wire("v", "Value", "q", "Timeline")}
+    code = LogicCompiler(graph, "Story").code()
+    assert 'PlayTimeline(self, new global::PG.TimelineLink("Cut.pgtimeline"));' in code
+    assert "public TimelineLink Intro;" in code and "PlayTimeline(self, Intro);" in code
