@@ -9,14 +9,29 @@ using Buffer = Stride.Graphics.Buffer;
 
 namespace PG.Rendering.Views;
 
-/// <summary>Земля кусками: дальние проще, а после кисти пересчитываются только задетые.</summary>
+/// <summary>
+/// Земля кусками: дальние проще, а после кисти пересчитываются только задетые.
+/// <para>
+/// Куски — деревом: мелкие (64 клетки) и над ними большие, каждый вчетверо шире — до одного на всю землю. Перед кадром
+/// выбираются те, которых хватает с этого расстояния: рядом с камерой мелкие, вдали большие. Так в кадре десятки кусков,
+/// какой бы большой ни была земля (замер 14.12: земля 1025×1025 — 256 кусков, 7 мс процессора на рисование).
+/// </para>
+/// </summary>
 public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary assets, GroundMarks marks) : IComponentView
 {
     private sealed class Land
     {
         public TerrainGrid? Grid;
+        /// <summary>Все куски: сначала мелкие (рядами, как клетки земли), за ними большие — уровень за уровнем.</summary>
         public TerrainChunk[] Chunks = [];
+        /// <summary>Из каких четырёх кусков помельче состоит кусок; у мелких — null.</summary>
+        public int[]?[] Children = [];
+        /// <summary>С каких кусков начинается выбор: один на всю землю (или все мелкие, если землю не поделить пополам).</summary>
+        public int[] Roots = [];
+        /// <summary>Какие куски рисуются сейчас.</summary>
+        public int[] Drawn = [];
         public ModelComponent? Model;
+        public Material? Look;
         public TerrainMaterial? Material;
         public readonly TerrainPatch Patch = new();
     }
@@ -43,45 +58,103 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
         if (fresh)
         {
             foreach (var chunk in land.Chunks) chunk.Dispose();
-            land.Chunks = [.. Enumerable.Range(0, across * across).Select(i => new TerrainChunk(i % across * TerrainChunk.Cells, i / across * TerrainChunk.Cells))];
+            Split(land, across);
         }
         var changed = new bool[land.Chunks.Length];
+        int small = across * across;
+        Parallel.For(0, small, i => changed[i] = fresh || Differs(old!, grid, i % across, i / across));
+        for (int i = small; i < changed.Length; i++)                // большой кусок — если поменялся хоть один под ним
+            changed[i] = land.Children[i]!.Any(child => changed[child]);
         Parallel.For(0, land.Chunks.Length, i =>
         {
-            if (changed[i] = fresh || Differs(old!, grid, i % across, i / across)) land.Chunks[i].Build(grid);
+            if (changed[i]) land.Chunks[i].Build(grid);
         });
-        var model = new Model();
         for (int i = 0; i < changed.Length; i++)
-        {
             if (changed[i]) land.Chunks[i].Upload(device, indices.Value);
-            model.Meshes.Add(land.Chunks[i].Mesh!);
-        }
         // свой материал из Shader Graph (доли слоёв — узел TerrainLayers) или обычные четыре слоя
         if (c.Text("Material", "") is { Length: > 0 } own && assets.Look(own) is { } look)
-            model.Materials.Add(assets.Materials.Create(look));
+            land.Look = assets.Materials.Create(look);
         else
         {
             land.Material ??= new TerrainMaterial(device);
             land.Material.Show(c, assets.Picture, marks.Picture);
-            model.Materials.Add(land.Material.Material);
+            land.Look = land.Material.Material;
         }
-        entity.Add(land.Model = new ModelComponent(model));
+        if (fresh) land.Drawn = land.Roots;                         // какие куски нужны на самом деле — решит Update перед кадром
+        entity.Add(land.Model = new ModelComponent(ModelOf(land)));
         GpuParts.Name(land.Model, "land");
         if (!live.Exists(l => l.Land == land)) live.Add((entity, land));
         land.Patch.Remember(grid, c);
     }
+
+    /// <summary>Куски земли деревом: across × across мелких и над ними большие, пока землю можно делить пополам.</summary>
+    private static void Split(Land land, int across)
+    {
+        var chunks = new List<TerrainChunk>();
+        var children = new List<int[]?>();
+        for (int i = 0; i < across * across; i++)
+        {
+            chunks.Add(new TerrainChunk(i % across * TerrainChunk.Cells, i / across * TerrainChunk.Cells));
+            children.Add(null);
+        }
+        int below = 0;                                              // где в списке начинается уровень помельче
+        bool halves = across > 0 && (across & (across - 1)) == 0;   // 2, 4, 8, 16… — иначе большие куски не сложить
+        for (int stride = 2; halves && stride <= across; stride *= 2)
+        {
+            int side = across / stride, fine = side * 2, start = chunks.Count;
+            for (int z = 0; z < side; z++)
+            for (int x = 0; x < side; x++)
+            {
+                chunks.Add(new TerrainChunk(x * stride * TerrainChunk.Cells, z * stride * TerrainChunk.Cells, stride));
+                int corner = below + z * 2 * fine + x * 2;
+                children.Add([corner, corner + 1, corner + fine, corner + fine + 1]);
+            }
+            below = start;
+        }
+        land.Chunks = [.. chunks];
+        land.Children = [.. children];
+        land.Roots = halves ? [.. Enumerable.Range(below, chunks.Count - below)] : [.. Enumerable.Range(0, chunks.Count)];
+    }
+
+    /// <summary>Модель из кусков, которые рисуются сейчас.</summary>
+    private static Model ModelOf(Land land)
+    {
+        var model = new Model();
+        foreach (int i in land.Drawn) model.Meshes.Add(land.Chunks[i].Mesh!);
+        model.Materials.Add(land.Look!);
+        return model;
+    }
+
+    /// <summary>Какие куски нужны с этого места: кусок, которого хватает, — сам; иначе — четыре помельче под ним.</summary>
+    private static void Pick(Land land, int at, Vector3 eye, float pixels, List<int> into)
+    {
+        var chunk = land.Chunks[at];
+        if (land.Children[at] is { } smaller && !chunk.Enough(eye, pixels, land.Grid!.Step))
+        {
+            foreach (int child in smaller) Pick(land, child, eye, pixels, into);
+            return;
+        }
+        chunk.Choose(eye, pixels, land.Grid!.Step);
+        into.Add(at);
+    }
+
+    private readonly List<int> picked = [];
 
     /// <summary>Мазок кистью: та же модель и те же массивы, перестраиваются только задетые куски.</summary>
     private void Patched(Entity entity, Land land, TerrainGrid known, ModelComponent shown, ComponentReader c, bool[] touched)
     {
         var grid = land.Grid = known with { Version = known.Version + 1 };
         Version++;
+        var changed = new bool[land.Chunks.Length];
+        touched.CopyTo(changed, 0);
+        for (int i = touched.Length; i < changed.Length; i++)       // большие куски над задетыми — тоже
+            changed[i] = land.Children[i]!.Any(child => changed[child]);
         Parallel.For(0, land.Chunks.Length, i =>
         {
-            if (touched[i]) land.Chunks[i].Build(grid);
+            if (changed[i]) land.Chunks[i].Build(grid, measure: false);
         });
-        for (int i = 0; i < touched.Length; i++)
-            if (touched[i]) land.Chunks[i].Refresh(device);
+        for (int i = 0; i < changed.Length; i++)
+            if (changed[i]) land.Chunks[i].Refresh(device);
         entity.Add(shown);
     }
 
@@ -135,7 +208,7 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
         land.Grid = grid with { Version = grid.Version + 1 };
         Version++;
         var changed = land.Chunks.Where(c => c.Area.Touches(area)).ToArray();
-        Parallel.ForEach(changed, c => c.Build(grid));
+        Parallel.ForEach(changed, c => c.Build(grid, measure: false));
         foreach (var chunk in changed) chunk.Refresh(device);
     }
 
@@ -188,8 +261,12 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
                 Version++;
                 continue;
             }
-            foreach (var chunk in land.Chunks)
-                chunk.Choose(eye - entity.Transform.WorldMatrix.TranslationVector, pixels, land.Grid!.Step);
+            picked.Clear();
+            var from = eye - entity.Transform.WorldMatrix.TranslationVector;
+            foreach (int root in land.Roots) Pick(land, root, from, pixels, picked);
+            if (System.Runtime.InteropServices.CollectionsMarshal.AsSpan(picked).SequenceEqual(land.Drawn)) continue;
+            land.Drawn = [.. picked];                               // камера ушла: теперь нужны другие куски
+            land.Model.Model = ModelOf(land);
         }
     }
 
