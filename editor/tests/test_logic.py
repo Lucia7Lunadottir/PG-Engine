@@ -1396,3 +1396,48 @@ def test_dropdowns_take_the_chosen_item(project, tmp_path):        # noqa: F811
     now = win.doc.data["scene"][light]["components"]["Light"]["Type"]
     _pick_from_list(kind.box)
     assert win.doc.data["scene"][light]["components"]["Light"]["Type"] != now                 # обычный список тоже
+
+
+@built
+def test_call_methods_of_a_project_component(game, tmp_path):        # noqa: F811
+    """Её 13.12: в «Логике» нельзя выбрать тип объекта, чтобы вызвать его методы. Узлы CallComponent и CallComponentWith:
+    компонент — из списка своих компонентов с открытыми методами, метод — из его методов (без значения или с одним)."""
+    from pg_editor.core import logic_choices
+    from test_play import build
+    win = game
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Door.cs").write_text("""public partial struct Door : IComponent
+{
+    public float Angle;
+
+    public void Open() { Angle = 90; Debug.Log("ДВЕРЬ ОТКРЫТА " + Angle); }
+
+    public void Hurt(float amount) { Debug.Log("ДВЕРИ БОЛЬНО " + amount); }
+}
+""")
+    build(win)
+    assert schema.CALLS.get("Door", {}) == {"Open": "", "Hurt": "float"}, schema.CALLS.get("Door")
+    graph = {"s": node("OnStart"), "hurt": node("CallComponentWith", Component="Door", Method="Hurt", Value=5),
+             "open": node("CallComponent", Component="Door", Method="Open"),
+             "1": wire("s", "Do", "hurt", "Do"), "2": wire("hurt", "Then", "open", "Do")}
+    (tmp_path / "Knock.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    page = win.links.logic.page
+    win.links.logic.actions.open(tmp_path / "Knock.pglogic")
+    of = lambda kind: next(i for i, v in win.doc.data["logic"].items() if v.get("type") == kind)      # noqa: E731
+    assert "Door" in logic_choices.options("callable", win.doc, of("CallComponent"))
+    assert logic_choices.options("component_methods:none", win.doc, of("CallComponent")) == ["Open"]
+    assert logic_choices.options("component_methods:value", win.doc, of("CallComponentWith")) == ["Hurt"]
+    page.button.click()
+    wait(lambda: "Knock" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    win.doc.select("scene", [pony])
+    win.inspector.show_section("scene")
+    for name in ("Door", "Knock"):
+        win.inspector.add_component(name)
+    play(win)
+    wait(lambda: any("ДВЕРЬ ОТКРЫТА 90" in x for _l, x in win.lines), 20000)
+    heard = [x for _l, x in win.lines]
+    assert any("ДВЕРИ БОЛЬНО 5" in x for x in heard), heard
+    assert not errors(win), errors(win)
+    win.play.stop()

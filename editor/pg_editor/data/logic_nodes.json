@@ -994,6 +994,61 @@
    }
   }
  },
+ "CallComponent": {
+  "category": "Components",
+  "in": {
+   "Do": "flow",
+   "Target": "object"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "{ var part = $Target.Get<%Component>(); part.%Method(); $Target.Set(part); }",
+  "fields": {
+   "Component": {
+    "kind": "choice",
+    "default": "",
+    "source": "callable",
+    "tip": "компонент проекта с открытыми методами (public void …)"
+   },
+   "Method": {
+    "kind": "choice",
+    "default": "",
+    "source": "component_methods:none",
+    "tip": "метод без значения: public void Open()"
+   }
+  }
+ },
+ "CallComponentWith": {
+  "category": "Components",
+  "in": {
+   "Do": "flow",
+   "Target": "object",
+   "Value": "any"
+  },
+  "out": {
+   "Then": "flow"
+  },
+  "code": "{ var part = $Target.Get<%Component>(); part.%Method($Value); $Target.Set(part); }",
+  "fields": {
+   "Component": {
+    "kind": "choice",
+    "default": "",
+    "source": "callable",
+    "tip": "компонент проекта с открытыми методами (public void …)"
+   },
+   "Method": {
+    "kind": "choice",
+    "default": "",
+    "source": "component_methods:value",
+    "tip": "метод с одним значением: public void Hurt(float amount)"
+   },
+   "Value": {
+    "kind": "float",
+    "default": 0
+   }
+  }
+ },
  "FindObject": {
   "category": "Objects",
   "in": {

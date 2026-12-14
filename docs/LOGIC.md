@@ -64,6 +64,19 @@
 компонента: свой C#, другая логика или встроенный (`RigidBody`…). `GetField` / `SetField` — прочитать и записать поле
 компонента (`Component` + `Field`), как `GetComponent<Health>().Value`. Добавление и удаление случаются в конце кадра.
 
+**Вызвать метод компонента** — `CallComponent` (метод без значения) и `CallComponentWith` (с одним значением), как
+`GetComponent<Door>().Open()`. В `Component` — только свои компоненты, у которых есть открытые методы (`public void …`),
+в `Method` — их методы: список появится после сборки, как и в событиях. Значение подводят проводом или пишут в поле.
+
+```csharp
+public partial struct Door : IComponent
+{
+    public float Angle;
+    public void Open() { Angle = 90; }                          // CallComponent: Door, Open
+    public void Hurt(float amount) { Debug.Log(amount); }       // CallComponentWith: Door, Hurt, Value
+}
+```
+
 Есть ли у объекта **интерфейс** (`IDamageable`) — узел `DoesImplementInterface` (раздел «Интерфейсы»).
 
 ## Свои методы и события
@@ -311,7 +324,7 @@
 | Интерфейсы | `Implements`, `SendMessage`, `DoesImplementInterface` |
 | UI | `SetUiText`, `SetFill`, `SetSlider`, `SliderValue`, `PageText`, `PageProgress`, `PageShow`, `CursorFree` |
 | Массивы | `Length`, `GetItem`, `Contains`, `ArrayAdd`, `ArrayRemove`, `ArrayRemoveAt`, `ArrayClear`, `ObjectsWithTag`, `ObjectsNamed` |
-| Компоненты | `HasComponent`, `AddComponent`, `RemoveComponent`, `GetField`, `SetField` |
+| Компоненты | `HasComponent`, `AddComponent`, `RemoveComponent`, `GetField`, `SetField`, `CallComponent`, `CallComponentWith` |
 | Действия | `Log`, `Move`, `SetPosition`, `Turn`, `SetColor`, `SetVariable`, `TimeScale` |
 | Объекты | `Self`, `ObjectPosition`, `SetObjectPosition`, `SetActive`, `IsActive`, `Destroy`, `SetObjectColor`, `Distance`, `FindObject`, `ObjectName`, `Exists` |
 | Значения | `Variable` (поле компонента в «Свойствах»), `Float`, `Bool`, `Vector3`, `Text`, `DeltaTime`, `TotalTime`, `Position`, `Forward`, `MoveInput`, `ButtonHeld` |

@@ -38,6 +38,14 @@ def _members(doc, item_id, values):
     return [n for n, _t in logic_types.members(kind)]
 
 
+def _methods(component, kind):
+    """Методы компонента проекта: без значения (kind "none") или с одним значением (kind "value")."""
+    methods = schema.CALLS.get(component, {})
+    if kind == "none":
+        return [name for name, takes in methods.items() if not takes]
+    return [name for name, takes in methods.items() if takes]
+
+
 def _foreign():
     from .logic_ports import foreign
     return foreign
@@ -49,6 +57,9 @@ SOURCES = {
     "methods": lambda doc, item, _v, _k, _p: [v.get("values", {}).get("Name", "") for v in _graph(doc, item) if v.get("type") == "Method"],
     "components": lambda *_: sorted(schema.COMPONENTS),
     "fields": lambda _d, _i, v, _k, _p: [f.name for f in schema.COMPONENTS.get(v.get("Component", ""), ()) if f.kind not in schema.STATELESS],
+    # компоненты проекта с открытыми методами (их же зовут события) и их методы: «:none» — без значения, «:value» — с одним
+    "callable": lambda *_: sorted(c for c in schema.CALLS if c not in schema.BUILT_IN_CALLS),
+    "component_methods": lambda _d, _i, v, kind, _p: _methods(v.get("Component", ""), kind),
     "logics": lambda *_: sorted(_foreign()),
     "foreign_methods": lambda _d, _i, v, _k, _p: sorted(_foreign().get(v.get("Logic", ""), {})),
     # тип переменной: обычные, словари, свои
