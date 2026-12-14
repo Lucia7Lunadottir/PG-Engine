@@ -5,42 +5,50 @@ REPORT = {"frames": [8.0, 12.0], "parts": {"physics": [2.0, 3.0], "MySystem": [2
           "collections": [1, 0, 0], "objects": 7, "draws": 11, "triangles": 12345, "buffers": 1 << 20, "textures": 2 << 20}
 
 
-def names(panel):
-    return [panel.table.topLevelItem(i).text(0) for i in range(panel.table.topLevelItemCount())]
+VIEW = "builtin:profiler"
 
 
-def test_gpu_parts_and_where_the_frame_is_stuck(win):
-    """Steam Deck: видеокарта занята, процессор стоит — профайлер так и говорит."""
-    panel = win.profiler
-    parts = {"physics": [1.0, 1.0], "Mover.Update": [1.0, 2.0], "gpu": [12.0, 13.0], "gpu/total": [14.0, 15.0], "gpu/shadows": [6.0, 7.0], "gpu/grass": [5.0, 5.5]}
-    panel._show({**REPORT, "parts": parts})
-    assert "в видеокарту" in panel.head.text() and "14.0" in panel.head.text()
-    assert names(panel)[1:4] == ["Видеокарта: тени", "Видеокарта: трава", "Видеокарта: остальное"] and "gpu/total" not in panel.rows
-    panel._show({**REPORT, "parts": {"Mover.Update": [20.0, 20.0], "gpu/total": [3.0, 3.0]}})
-    assert "в процессор" in panel.head.text()
+def texts(view):
+    return [d["text"] for d in view.picture.draws if d.get("text")]
 
 
-def test_opaque_is_split_by_model_and_the_list_adds_up(win):
-    """Её 11.12: «что значит непрозрачное? профайлер неполный» — внутри строки видно, какие модели его едят; чего нет в списке — «остальное»."""
-    panel = win.profiler
-    panel._show({**REPORT, "parts": {"gpu/total": [20.0, 21.0], "gpu/opaque": [10.0, 11.0], "gpu/shadows": [3.0, 3.0],
-                                     "gpu/opaque/Pine_Tree_2": [2.0, 3.0], "gpu/opaque/Grass_2C": [6.0, 7.0], "gpu/opaque/land": [1.0, 1.0]}})
-    assert names(panel)[0].startswith("Видеокарта: непрозрачное") and "Видеокарта: остальное" in names(panel)
-    assert panel.rows["gpu/rest"].text(1) == "7.00"                  # 20 − 10 − 3: модели внутри непрозрачного второй раз не считаются
-    top = panel.table.topLevelItem(0)
-    assert [top.child(i).text(0) for i in range(top.childCount())] == ["Grass_2C", "Pine_Tree_2", "Земля"]
+def shown(win):
+    """Окно «Профайлер» (оно на C#), его вкладка открыта."""
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    win.resize(1300, 900)
+    win.show()
+    win.docks["profiler"].show()
+    win.docks["profiler"].raise_()
+    return win.extensions.windows.views[VIEW]
 
 
-def test_slowest_part_is_first(win):
-    panel = win.profiler
-    panel._show(REPORT)
-    assert names(panel) == ["MySystem", "Физика"] and "10.0 мс" in panel.head.text() and "12 345" in panel.memory.text()
-    panel._show({**REPORT, "parts": {"physics": [30.0, 30.0]}})         # системы больше нет
-    assert names(panel) == ["Физика", "MySystem"] and panel.rows["MySystem"].text(1) == "0.00"
-    panel.freeze.setChecked(True)
-    panel._show({**REPORT, "frames": [99.0]})
-    assert 99.0 not in panel.graph.frames
-    panel.grab()
+@built
+def test_window_shows_reports_slowest_first_and_freezes(game):     # noqa: F811
+    """Окно в редакторе: отчёт игры → итог, список (самое долгое сверху, «остальное» видеокарты), память; «Заморозить» держит числа.
+    Сами расчёты проверяет ProfilerTests на C#."""
+    win = game
+    view = shown(win)
+    wait(lambda: any("Запусти игру" in t for t in texts(view)), 20000)
+    parts = {"physics": [2.0, 3.0], "MySystem": [20.0, 40.0], "gpu": [12.0, 13.0], "gpu/total": [14.0, 15.0], "gpu/shadows": [6.0, 7.0], "gpu/grass": [5.0, 5.5]}
+    win.profiler.take({**REPORT, "parts": parts})
+    wait(lambda: "MySystem" in texts(view), 20000)
+    seen = texts(view)
+    whole = " ".join(seen)
+    assert "10.0 мс" in whole and "упор" in whole and "в процессор" in whole               # итог: кадр и во что он упирается
+    names = [t for t in seen if t in ("MySystem", "Физика", "Видеокарта: тени", "Видеокарта: трава", "Видеокарта: остальное", "Ожидание видеокарты и передача кадра")]
+    assert names == ["MySystem", "Ожидание видеокарты и передача кадра", "Видеокарта: тени", "Видеокарта: трава", "Видеокарта: остальное", "Физика"]
+    assert "20.00" in seen and "40.00" in seen and any("12 345" in t for t in seen)       # времена и строка памяти
+    assert not any("gpu/total" in t for t in seen)
+    freeze = next(d["box"] for d in view.picture.draws if d.get("text") == "Заморозить")
+    at = (freeze[0] + freeze[2] / 2, freeze[1] + freeze[3] / 2)
+    view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": True})
+    view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": False})
+    pause(300)
+    win.profiler.take({**REPORT, "parts": {"Другая": [77.0, 78.0]}})
+    pause(700)
+    assert "Другая" not in texts(view) and "MySystem" in texts(view)                       # заморожено: числа те же
+    assert win.profiler.waiting == []                                                      # но отчёты окно забирает — они не копятся
+    assert not errors(win), errors(win)
 
 
 @built
@@ -68,11 +76,13 @@ def test_real_game_tells_where_time_goes(game):     # noqa: F811
     gpu = heard[-1]["parts"]
     assert any(n.startswith("gpu/opaque/") for n in gpu), gpu       # непрозрачное — по моделям
     assert sum(v[0] for n, v in gpu.items() if n.startswith("gpu/") and n.count("/") == 1 and n != "gpu/total") <= gpu["gpu/total"][0] * 1.5, gpu
-    assert "Видеокарта:" in win.profiler.head.text() and "процессор" in win.profiler.head.text()
+    view = win.extensions.windows.views[VIEW]
+    wait(lambda: "процессор:" in " ".join(texts(view)), 20000)       # окно показывает итог идущей игры: видеокарта и процессор
+    assert "Mover.Update" in texts(view)
     win.docks["profiler"].hide()
     pause(200)
     count = len(heard)
     pause(400)
     assert len(heard) <= count + 1
     win.play.stop()
-    assert names(win.profiler) and not errors(win)
+    assert "Mover.Update" in texts(view) and not errors(win)         # игра остановлена — последние числа остались на экране

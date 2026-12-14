@@ -91,6 +91,24 @@ public static class EditorStyle
         .pg-anchor-icon { position: relative; width: 100%; height: 100%; border: 1px solid var(--dim); pointer-events: none }
         .pg-anchor-inner { position: absolute; background: var(--accent); pointer-events: none }
         .pg-anchor-custom { opacity: .4 }
+        /* окно «Профайлер» (PG.Editor/Profiling) */
+        .pf-window { display: flex; flex-direction: column; gap: 8px; height: 100% }
+        .pf-top { gap: 8px; flex-shrink: 0 }
+        .pf-head { flex-grow: 1; margin: 0; white-space: pre-wrap }
+        .pf-graph { position: relative; overflow: hidden; flex-grow: 1; min-height: 90px; background: var(--field); border-radius: 4px }
+        .pf-bar { background: var(--accent); opacity: .7 }
+        .pf-line { background: var(--dim); opacity: .6 }
+        .pf-table { flex-grow: 2; min-height: 60px; display: flex; flex-direction: column; background: var(--back) }
+        .pf-row { min-height: 22px; gap: 8px; padding: 0 8px 0 6px }
+        .pf-row:hover { background: var(--line) }
+        .pf-header, .pf-header:hover { background: var(--field); flex-shrink: 0 }
+        .pf-header .unity-label { color: var(--dim) }
+        .pf-name { flex-grow: 1; margin: 0; white-space: nowrap; overflow: hidden }
+        .pf-number { width: 110px; min-width: 110px; margin: 0; text-align: right }
+        .pf-slow { color: #f38ba8 }
+        .pf-warm { color: #f9e2af }
+        .pf-memory { margin: 0; white-space: pre-wrap; color: var(--dim); flex-shrink: 0 }
+
         /* окно «Анимация» (PG.Editor/Animation) */
         .an-window { display: flex; flex-direction: column; height: 100%; position: relative }
         .an-bar { gap: 6px; padding: 4px 8px; height: 40px }

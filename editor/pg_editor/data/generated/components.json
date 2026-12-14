@@ -2335,12 +2335,7 @@
     },
     "PlayOnAwake": {
       "kind": "bool",
-      "default": true,
-      "when": {
-        "Simulation": [
-          "CPU"
-        ]
-      }
+      "default": true
     },
     "Loop": {
       "kind": "bool",

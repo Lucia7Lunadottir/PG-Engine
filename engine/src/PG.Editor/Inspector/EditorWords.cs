@@ -27,6 +27,14 @@ public static class EditorWords
         }
     }
 
+    /// <summary>Перевод с несколькими значениями: «{0}», «{1}»… заменяются по порядку, как tr(key, a, b) в редакторе.</summary>
+    public static string Format(string key, params object?[] values)
+    {
+        string text = Of(key);
+        for (int i = 0; i < values.Length; i++) text = text.Replace("{" + i + "}", values[i]?.ToString() ?? "");
+        return text;
+    }
+
     /// <summary>Перевод; «{}» в нём заменяется на value, как tr(key, value) в редакторе.</summary>
     public static string Of(string key, object? value = null)
     {

@@ -20,7 +20,7 @@ from ..panels.input.panel import InputEditor
 from ..panels.inspector.panel import InspectorPanel
 from ..panels.interface.panel import InterfacePage
 from ..panels.mixer.panel import MixerPanel
-from ..panels.profiler.panel import ProfilerPanel
+from .profiler_link import ProfilerLink
 from ..panels.project.panel import ProjectPanel
 from ..panels.texts.panel import TextsPanel
 from ..scene.game_view import GameView
@@ -38,7 +38,7 @@ DOCKS = (
     ("project", "files", BOTTOM),
     ("console", "console_host", BOTTOM),
     ("animation", "animation_host", BOTTOM),
-    ("profiler", "profiler", BOTTOM),
+    ("profiler", "profiler_host", BOTTOM),
     ("mixer", "mixer", BOTTOM),
     ("texts", "texts", BOTTOM),
 )
@@ -102,7 +102,8 @@ def _make_panels(window):
     window.console_host = window.console.host
     window.animation = AnimationLink(window.doc)     # само окно «Анимация» — на C#; здесь его состояние и место в окне
     window.animation_host = window.animation.host
-    window.profiler = ProfilerPanel()
+    window.profiler = ProfilerLink()                 # само окно «Профайлер» — на C#; здесь отчёты игры и место в окне
+    window.profiler_host = window.profiler.host
     window.mixer = MixerPanel(window.doc)
     window.texts = TextsPanel(window.doc)
 
@@ -113,6 +114,7 @@ def _arrange(window):
     for left, right in zip(TABBED, TABBED[1:]):
         window.tabifyDockWidget(window.docks[left], window.docks[right])
     window.docks["project"].raise_()
+    window.profiler.watch(window.docks["profiler"])      # движок считает, только пока вкладку профайлера видно
     sides = [window.docks["hierarchy"], window.docks["inspector"]]
     window.resizeDocks(sides, [270, 380], Qt.Orientation.Horizontal)
     window.resizeDocks([window.docks["project"]], [190], Qt.Orientation.Vertical)

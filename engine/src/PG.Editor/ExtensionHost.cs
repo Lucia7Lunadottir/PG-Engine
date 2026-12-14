@@ -56,6 +56,7 @@ public sealed class ExtensionHost
         ["hierarchy"] = typeof(Hierarchy.HierarchyWindow),
         ["console"] = typeof(ConsolePanel.ConsoleWindow),
         ["animation"] = typeof(Animation.AnimationWindow),
+        ["profiler"] = typeof(Profiling.ProfilerWindow),
     };
 
     /// <summary>extensions — сборка расширений проекта; null — их нет, работают только встроенные окна.</summary>

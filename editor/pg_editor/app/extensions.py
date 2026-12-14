@@ -63,6 +63,7 @@ class Extensions(QObject):
         window.inspector.showing_changed.connect(lambda: self._note("selection"))
         window.console.changed.connect(lambda: self._note("changed"))          # новое сообщение — окну «Консоль»
         window.animation.changed.connect(lambda: self._note("changed"))        # клип, бегунок, выбранная дорожка — окну «Анимация»
+        window.profiler.changed.connect(lambda: self._note("changed"))         # отчёт идущей игры — окну «Профайлер»
         # страница интерфейса в режиме стилей: выделили другой элемент или поправили HTML
         window.ui_page.pages.model.picked.connect(lambda: getattr(window, "page_styles", False) and self._note("selection"))
         self.doc.changed.connect(lambda section, _ids: section == "pages" and getattr(window, "page_styles", False) and self._note("changed"))
