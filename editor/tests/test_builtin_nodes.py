@@ -1,5 +1,5 @@
 """Встроенные узлы «Логики» на C# (её решение 14.12, вариант 1): узел — метод с [LogicNode] в PG.Game/Logic/Nodes.
-Описание для редактора пишет сборка движка (data/builtin_nodes.generated.json); граф зовёт метод напрямую."""
+Описание для редактора пишет сборка движка (data/generated/builtin_nodes.json); граф зовёт метод напрямую."""
 import json
 import subprocess
 import sys

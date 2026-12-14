@@ -109,7 +109,7 @@ public readonly struct AnimationClipLink(string path) : IAssetLink { … }
 
 Больше ничего писать не нужно: чтение из сцены (`ScriptFields`), «Свойства» (`Describer`, `BuiltinComponents`),
 генератор скриптов, события (вызов метода с таким параметром — выбор файла) и «Логика» (тип переменной, вход узла,
-`assets.generated.json`) узнают её по интерфейсу.
+`generated/assets.json`) узнают её по интерфейсу.
 
 Настройки файлов вида (как Import Settings) — struct с полями и атрибутами, `[ImportSettings(typeof(TextureImport))]`
 на ссылке: «Свойства» показывают их, когда файл выделен в «Проекте», хранятся они в паспорте `.meta` («import»).

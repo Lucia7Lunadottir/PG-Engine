@@ -380,7 +380,7 @@ public static partial class ObjectsNodes
 | «любой тип» | несколько методов с одним именем (перегрузки): `Add(float, float)`, `Add(Vector3, Vector3)` — C# сам выберет |
 
 После правки — `sh engine/build.sh`: сборка движка сама опишет узлы для редактора
-(`editor/pg_editor/data/builtin_nodes.generated.json`, руками не править), потом перезапусти редактор. Ошибку в коде узла
+(`editor/pg_editor/data/generated/builtin_nodes.json`, руками не править), потом перезапусти редактор. Ошибку в коде узла
 покажет компилятор сразу при сборке, с файлом и строкой — в отличие от прежних записей в JSON.
 
 Подпись в поиске по-русски — строка `"node.IsActive": "…"` в `editor/pg_editor/locales/ru.json` и `en.json`.

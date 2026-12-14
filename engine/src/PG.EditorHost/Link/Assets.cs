@@ -6,7 +6,7 @@ namespace PG.EditorHost;
 /// <summary>
 /// Виды ассетов движка для редактора (её правило 14.12: ассеты — ссылками, не текстом): все struct с IAssetLink в PG.Game.
 /// Для каждого: тип в «Логике» (asset:Timeline), ссылка C# и какие файлы подходят. Пишется при сборке движка
-/// (<c>--assets путь</c>, engine/build.sh) в editor/pg_editor/data/assets.generated.json.
+/// (<c>--assets путь</c>, engine/build.sh) в editor/pg_editor/data/generated/assets.json.
 /// </summary>
 public static class Assets
 {

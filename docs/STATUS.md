@@ -16,7 +16,7 @@
 
 - Один вид ассетов, как .asset в Unity: `IAssetLink` + `[AssetFiles(...)]` (`engine/src/PG.Game/Core/Assets`):
   `PrefabLink`, `TimelineLink`, `SceneLink`, `AudioClipLink`, `VideoLink`, `DataLink<T>`. Чтение из сцены, «Свойства»,
-  генератор, события и «Логика» узнают любую ссылку по интерфейсу; виды для редактора — `assets.generated.json`
+  генератор, события и «Логика» узнают любую ссылку по интерфейсу; виды для редактора — `generated/assets.json`
   (`--assets`, build.sh; `core/asset_kinds.py`).
 - API без строк-путей: `Scenes.Load/LoadAsync/Unload(SceneLink)`, `Audio.Play/PlayMusic(AudioClipLink)`,
   `AudioSource.Clip` и `MusicZone.Clip` — `AudioClipLink`, `AudioSource.Play(AudioClipLink)`, `Video.Play(VideoLink)`,
@@ -37,7 +37,7 @@
   MeshRenderer, Terrain…) или struct движка ещё не совпадает с полями сцены (Animator, SpringBone, TwoBoneIK,
   BoneAttach — другие имена; ImpulseSource, SpringCollider, RectTransform, NavAgent — другой порядок полей).
   Когда у такого появится своя struct — атрибуты переносятся на неё, файл из Components удаляется.
-- Сборка: `PG.EditorHost --components путь` (`Link/BuiltinComponents.cs`) → `data/components.generated.json`;
+- Сборка: `PG.EditorHost --components путь` (`Link/BuiltinComponents.cs`) → `data/generated/components.json`;
   зовёт `engine/build.sh`. Редактор после своей пересборки движка перечитывает описание (`schema.reload_builtin`).
 - Перенос сверен: описание из C# = прежний JSON по всем 88 компонентам, поле в поле (генератор и сверка —
   scratchpad, не в репо). Тесты: `editor/tests/test_builtin_components.py` (каталог = движок, отрицательный контроль

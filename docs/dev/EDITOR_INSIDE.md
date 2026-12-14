@@ -18,7 +18,7 @@
 
 ## «Свойства» и схема
 
-- Поля встроенных компонентов описаны на C# (struct с `[AddComponentMenu]`, атрибуты — `PG.Game/Core/InspectorAttributes.cs`); сборка движка пишет их в `data/components.generated.json`: вид (`float`, `enum`, `file`, `list`…),
+- Поля встроенных компонентов описаны на C# (struct с `[AddComponentMenu]`, атрибуты — `PG.Game/Core/InspectorAttributes.cs`); сборка движка пишет их в `data/generated/components.json`: вид (`float`, `enum`, `file`, `list`…),
   значение по умолчанию, `min`/`max`, `when`/`unless` (показывать при условии), `tip`.
 - `core/schema.py` превращает JSON в `Field`. Поля своих скриптов приходят от движка после сборки (`Describer`)
   и добавляются в `schema.COMPONENTS`.

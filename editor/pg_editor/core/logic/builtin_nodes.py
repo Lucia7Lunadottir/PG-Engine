@@ -2,7 +2,7 @@
 Встроенные узлы «Логики», написанные на C# (её решение 14.12: узел — обычный метод, а не запись в JSON).
 
 Где сами узлы: engine/src/PG.Game/Logic/Nodes/<Раздел>/<Узел>.cs — метод с [LogicNode] и описанием ///.
-Движок при сборке (engine/build.sh) описывает их в data/builtin_nodes.generated.json — этот файл руками не правят.
+Движок при сборке (engine/build.sh) описывает их в data/generated/builtin_nodes.json — этот файл руками не правят.
 Здесь из описания получается узел того же вида, что раньше в logic_nodes.json, поэтому остальной редактор
 (поиск узлов, сборщик графа, «Свойства» узла) разницы не видит.
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .. import asset_kinds
 
-CATALOG = Path(__file__).resolve().parents[2] / "data" / "builtin_nodes.generated.json"
+CATALOG = Path(__file__).resolve().parents[2] / "data" / "generated" / "builtin_nodes.json"
 
 # тип «Логики» → тип кружка на узле
 PORT = {"float": "float", "int": "float", "bool": "bool", "Text": "string", "Vector3": "vector3",

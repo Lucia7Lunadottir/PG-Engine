@@ -1,5 +1,5 @@
 """Встроенные компоненты на C# (её решение 14.12): поля «Свойств» — struct с [AddComponentMenu] и атрибутами.
-Описание для редактора пишет сборка движка (data/components.generated.json); прежний components.json убран."""
+Описание для редактора пишет сборка движка (data/generated/components.json); прежний components.json убран."""
 import json
 import subprocess
 from pathlib import Path
@@ -9,7 +9,7 @@ from test_engine import built
 
 ROOT = Path(__file__).resolve().parents[2]
 HOST = ROOT / "engine/src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll"
-CATALOG = ROOT / "editor/pg_editor/data/components.generated.json"
+CATALOG = ROOT / "editor/pg_editor/data/generated/components.json"
 
 
 def field(component, name):
@@ -72,7 +72,7 @@ def test_rebuilt_engine_shows_new_field_without_restart(monkeypatch):
     schema.set_project_components({"Bonus": {"Amount": {"kind": "int", "default": 2}}})
     grown = json.loads(CATALOG.read_text())
     grown["DashController"]["OnlyOnGround"] = {"kind": "bool", "default": False}
-    monkeypatch.setattr(schema, "_load", lambda name: grown if name == "components.generated.json" else real(name))
+    monkeypatch.setattr(schema, "_load", lambda name: grown if name == "generated/components.json" else real(name))
     try:
         schema.reload_builtin()
         assert "OnlyOnGround" in [f.name for f in schema.COMPONENTS["DashController"]]

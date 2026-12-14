@@ -26,7 +26,7 @@
 
 | Было | Станет |
 |---|---|
-| `data/components.generated.json`, `component_groups.generated.json`, `builtin_nodes.generated.json`, `assets.generated.json` | `data/generated/components.json`, `component_groups.json`, `builtin_nodes.json`, `assets.json` |
+| `data/generated/components.json`, `generated/component_groups.json`, `generated/builtin_nodes.json`, `generated/assets.json` | `data/generated/components.json`, `component_groups.json`, `builtin_nodes.json`, `assets.json` |
 
 Зачем: в `data/generated/` не заглядывают и не правят. Ручные JSON (`logic_nodes.json`, `shader_nodes.json`,
 `settings.json`…) остаются в `data/` — они уедут в C# следующими шагами переезда, и папка опустеет сама.

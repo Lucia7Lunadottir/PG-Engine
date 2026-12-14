@@ -2,7 +2,7 @@ namespace PG;
 
 // Атрибуты встроенных компонентов движка: как поле выглядит в «Свойствах» редактора.
 // Сборка движка (engine/build.sh → PG.EditorHost --components) читает их и пишет описание для редактора
-// (editor/pg_editor/data/components.generated.json). Руками это описание не правят — правят struct.
+// (editor/pg_editor/data/generated/components.json). Руками это описание не правят — правят struct.
 // Общие с компонентами проекта: [Header], [Tooltip], [Range], [Asset], [TextArea], [HideInInspector] (ScriptAttributes.cs).
 
 /// <summary>

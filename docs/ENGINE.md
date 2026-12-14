@@ -83,7 +83,7 @@ public struct Beacon
 }
 ```
 
-Сборка движка сама расскажет редактору про это поле (`components.generated.json`, руками его не правят).
+Сборка движка сама расскажет редактору про это поле (`generated/components.json`, руками его не правят).
 
 **Шаг 2.** Новый файл `engine/src/PG.Rendering/Views/BeaconView.cs`:
 

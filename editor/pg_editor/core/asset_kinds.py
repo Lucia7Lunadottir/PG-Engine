@@ -1,7 +1,7 @@
 """
 Виды ассетов (её правило 14.12: ассеты — ссылками, не текстом). Сами виды — struct с IAssetLink в движке
 (engine/src/PG.Game/Core/Assets: TimelineLink, SceneLink, AudioClipLink…); сборка движка пишет их список
-в data/assets.generated.json — этот файл руками не правят.
+в data/generated/assets.json — этот файл руками не правят.
 
 Вид называется asset:Timeline. В «Логике» переменная типа Timeline — поле TimelineLink, её кружок — asset:Timeline;
 у узла вход-ассет без провода — выбор файла, в код идёт new TimelineLink("…"). В событии — тоже выбор файла.
@@ -9,7 +9,7 @@
 import json
 from pathlib import Path
 
-CATALOG = Path(__file__).resolve().parents[1] / "data" / "assets.generated.json"
+CATALOG = Path(__file__).resolve().parents[1] / "data" / "generated" / "assets.json"
 PREFIX = "asset:"
 
 
