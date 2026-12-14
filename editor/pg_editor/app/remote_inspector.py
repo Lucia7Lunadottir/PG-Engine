@@ -27,7 +27,8 @@ class InspectorCommands:
         records = self.doc.data[section]
         ids = [i for i in (panel.locked[1] if panel.locked else self.doc.selection[section]) if i in records]
         if section == "scene":
-            return {"kind": "scene", "ids": ids, "locked": panel.locked is not None}
+            # scripts_broken: скрипты проекта не собрались — плашка «поля могут быть старыми», как в старых «Свойствах»
+            return {"kind": "scene", "ids": ids, "locked": panel.locked is not None, "scripts_broken": bool(schema.SCRIPTS["broken"])}
         groups = SOURCES[section].groups([records[i] for i in ids]) if ids else ()
         return {"kind": "section", "section": section, "ids": ids, "locked": panel.locked is not None,
                 "groups": [{"title": g.title, "path": list(g.path), "fields": schema.plain({g.title: g.fields})[g.title]} for g in groups]}

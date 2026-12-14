@@ -59,6 +59,8 @@ class Extensions(QObject):
         window.sound.link.at.connect(lambda seconds: self.process and self._say(type="sound_at", at=seconds))
         self.workspace.project_opened.connect(self._opened)
         window.play.builder.built.connect(self.build)
+        window.play.builder.failed.connect(lambda: self._note("selection"))        # плашка «скрипты не собрались» в новых «Свойствах»
+        window.play.builder.built.connect(lambda: self._note("selection"))
 
     def note_selection(self):
         """Окно справа стало показывать другое (например, стили элемента страницы): новым «Свойствам» перестроиться."""

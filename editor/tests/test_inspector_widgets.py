@@ -268,3 +268,35 @@ def test_card_menu_is_a_real_menu(game):                         # noqa: F811
     wait(lambda: "Collider" not in parts(), 20000)
     assert win.doc.undo.count() == count + 1
     assert not errors(win), errors(win)
+
+
+@built
+def test_scripts_broken_note_like_the_old_properties(game):      # noqa: F811
+    """Скрипты проекта не собрались — плашка над компонентами объекта со скриптом; собрались — плашки нет."""
+    from pg_editor.core import component_ops, schema
+    win = game
+    view = view_of(win)
+    note = "Скрипты не собрались"
+    seen = lambda: any(note in text for text in view.texts())     # noqa: E731
+    schema.set_project_components({"Bonus": {"Amount": {"kind": "int", "default": 2}}})
+    try:
+        win.extensions.send_schema()
+        hero, plain = presets.create(win.doc, "empty"), presets.create(win.doc, "cube")
+        component_ops.add(win.doc, [hero], "Bonus")
+        win.doc.select("scene", [hero])
+        wait(lambda: "Bonus" in view.texts(), 20000)
+        assert not seen()
+        schema.SCRIPTS["broken"] = True
+        win.play.builder.failed.emit()
+        wait(seen, 20000)
+        win.doc.select("scene", [plain])                         # у куба скриптов нет — плашка не нужна
+        wait(lambda: "Collider" in view.texts(), 20000)
+        assert not seen()
+        win.doc.select("scene", [hero])
+        wait(seen, 20000)
+        schema.SCRIPTS["broken"] = False
+        win.extensions.note_selection()
+        wait(lambda: not seen() and "Bonus" in view.texts(), 20000)
+    finally:
+        schema.SCRIPTS["broken"] = False
+        schema.set_project_components({})

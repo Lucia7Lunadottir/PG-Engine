@@ -52,6 +52,9 @@ public sealed class InspectorWindow : EditorWindow
 
     private string Shape() => Shape(Inspected());
 
+    /// <summary>Скрипты проекта не собрались: поля их компонентов могут быть старыми.</summary>
+    private static bool ScriptsBroken(JsonElement? what) => what is { } w && w.TryGetProperty("scripts_broken", out var broken) && broken.ValueKind == JsonValueKind.True;
+
     private static string Shape(JsonElement? what)
     {
         if (what is { } w && w.GetProperty("kind").GetString() != "scene") return w.GetRawText();      // файл или запись другого раздела
@@ -59,7 +62,7 @@ public sealed class InspectorWindow : EditorWindow
         if (all.Count == 0) return "";
         try
         {
-            return string.Join(",", all.Select(t => t.Id)) + "|" + string.Join(",", Common(all)) + "|" + Schema.Components.Count;
+            return string.Join(",", all.Select(t => t.Id)) + "|" + string.Join(",", Common(all)) + "|" + Schema.Components.Count + "|" + ScriptsBroken(what);
         }
         catch (Exception e) when (e is EditorException or InvalidOperationException or KeyNotFoundException)
         {
@@ -106,6 +109,9 @@ public sealed class InspectorWindow : EditorWindow
             many.AddToClassList("pg-group");
             root.Add(many);
         }
+        bool mine = targets.Any(t => t.Components.Any(c => Schema.GroupOf(c).Key == "scripts"));
+        if (ScriptsBroken(what) && mine)                // как в старых «Свойствах»: ошибка сборки — в «Консоли»
+            root.Add(new HelpBox(EditorWords.Of("inspector.scripts_stale"), HelpBoxMessageType.Warning));
         bool locked = what is { } w && w.TryGetProperty("locked", out var l) && l.ValueKind == JsonValueKind.True;
         root.Add(Head(targets, locked));
         if (targets.Any(t => t.IsFolder)) return;      // папка: только имя, как у старых «Свойств»
