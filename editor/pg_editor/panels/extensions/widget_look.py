@@ -151,6 +151,8 @@ def kind(node):
     """Какой виджет нужен элементу."""
     tag = node["t"]
     a = node.get("a", {})
+    if "pg-wave" in _classes(node) and a.get("type") == "wave":
+        return "wave"                       # волна звука: виджет старых «Свойств»
     if "pg-anchor-button" in _classes(node) and a.get("type") == "anchors":
         return "anchors"                    # якоря RectTransform: кнопка-сетка старых «Свойств»
     if "pg-strip-field" in _classes(node) and a.get("type") in ("ramp", "gradient"):

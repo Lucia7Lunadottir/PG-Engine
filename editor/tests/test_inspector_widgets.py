@@ -155,3 +155,29 @@ def test_anchors_are_chosen_right_here(game):                    # noqa: F811
     wait(lambda: "Left" in view.texts() and "Bottom" in view.texts(), 20000)       # числа — по новым якорям
     assert not any(m.kind == "drawn" and m.widget.isVisible() for m in view.made.values())
     assert not errors(win), errors(win)
+
+
+@built
+def test_sound_wave_is_shown_right_here(game):                   # noqa: F811
+    """Волна звука — виджетом старых «Свойств» прямо в новых: щелчок слушает с места, метки петли отпустили — петля записана."""
+    from pathlib import Path
+    from pg_editor.core.assets import asset_meta
+    from test_sound import make_wave
+    win = game
+    view = view_of(win)
+    home = Path(win.workspace.project)
+    heard = []                                                   # без настоящего звука на столе
+    win.sound.link.look = lambda path: win.sound.link.looked.emit({"look": str(path), "length": 2.0, "rate": 24000, "channels": 1, "peaks": [.5] * 50})
+    win.sound.link.play = lambda path, start=0.0, loop=None: (heard.append((path, start, loop)), win.sound.link.at.emit(start))
+    tone = make_wave(home / "Tone.wav")
+    win.sound.show_file(str(tone))
+    wave = lambda: next((m.widget for m in view.made.values() if m.kind == "wave"), None)      # noqa: E731
+    wait(lambda: wave() is not None and len(wave().peaks) == 50, 20000)
+    wave().sought.emit(.25)
+    wait(lambda: heard and abs(heard[-1][1] - .5) < 1e-3, 20000)       # четверть от двух секунд
+    wait(lambda: wave().part > 0, 20000)                          # видно, где играет
+    wave().released.emit(.1, .6)
+    wait(lambda: asset_meta.read(tone).get("loop_start") == .2 and asset_meta.read(tone).get("loop_end") == 1.2, 20000)
+    wait(lambda: wave().loop is not None and abs(wave().loop[1] - .6) < 1e-3, 20000)
+    assert not any(m.kind == "drawn" and m.widget.isVisible() for m in view.made.values())
+    assert not errors(win), errors(win)

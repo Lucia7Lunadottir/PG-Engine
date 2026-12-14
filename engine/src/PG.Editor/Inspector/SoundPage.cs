@@ -42,6 +42,8 @@ public sealed class SoundPage : VisualElement
         wave.RegisterCallback<PointerDownEvent>(e => Down(e.localPosition.X));
         wave.RegisterCallback<PointerMoveEvent>(e => { if (e.pressed && grabbed >= 0) Drag(e.localPosition.X); });
         wave.RegisterCallback<PointerUpEvent>(_ => Up());
+        wave.Node.Set("type", "wave");                  // редактору (виджеты Qt): своя волна; щелчок и метки петли приходят сюда
+        wave.Node.Changed += FromEditor;
         Add(wave);
         var row = new Row();
         row.AddToClassList("pg-pair");
@@ -93,6 +95,34 @@ public sealed class SoundPage : VisualElement
         page.play.text = page.playing ? "■" : "▶";
         page.cursor.style.display = page.playing && page.length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         if (page.length > 0) page.cursor.Node.SetStyle("left", Percent(Math.Max(0, seconds) / page.length));
+        page.part = page.playing && page.length > 0 ? Math.Max(0, seconds) / page.length : 0;
+        page.Publish();
+    }
+
+    private float part;
+
+    /// <summary>Волна для редактора: пики, петля и где играет — доли от нуля до единицы.</summary>
+    private void Publish()
+    {
+        var shown = new Dictionary<string, object>
+        {
+            ["peaks"] = peaks,
+            ["loop"] = Looping && length > 0 ? new[] { loop.Start / length, loop.End / length } : Array.Empty<float>(),
+            ["part"] = part,
+        };
+        wave.Node.Set("value", JsonSerializer.Serialize(shown));
+    }
+
+    /// <summary>Из редактора: «seek 0.25» — слушать отсюда; «loop 0.1 0.8» — метки петли отпустили здесь.</summary>
+    private void FromEditor(string said)
+    {
+        var words = said.Split(' ');
+        if (length <= 0 || !words.Skip(1).All(w => float.TryParse(w, NumberStyles.Float, CultureInfo.InvariantCulture, out _))) return;
+        var at = words.Skip(1).Select(w => float.Parse(w, CultureInfo.InvariantCulture)).ToArray();
+        if (words[0] == "seek" && at.Length == 1)
+            Call("sound_play", new() { ["path"] = path, ["start"] = Math.Clamp(at[0], 0, 1) * length, ["loop"] = Looping ? new[] { loop.Start, loop.End } : null });
+        else if (words[0] == "loop" && at.Length == 2)
+            SetLoop(at[0] * length, at[1] * length);
     }
 
     private void Toggle()
@@ -163,6 +193,7 @@ public sealed class SoundPage : VisualElement
             wave.Add(band);
         }
         wave.Add(cursor);
+        Publish();
     }
 
     private static string Percent(float part) => (part * 100).ToString("0.###", CultureInfo.InvariantCulture) + "%";

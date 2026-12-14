@@ -4,11 +4,12 @@
 import json
 from pathlib import Path
 
-from PyQt6.QtCore import QFileInfo, QSize
+from PyQt6.QtCore import QFileInfo, QSize, pyqtSignal
 from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from ...core.schema import Field
 from ...widgets.anchor_button import AnchorButton
+from ..inspector.sound_view import Wave
 from ...widgets.fields import EDITORS
 from ...widgets.thumbnails import Thumbnails
 from .widget_kinds import Kind, Made
@@ -73,6 +74,38 @@ class Anchors(Kind):
         made.widget.show_anchors(across or None, down or None)
 
 
+class _Wave(Wave):
+    """Волна старых «Свойств»; метки петли сообщают, где их отпустили (пока тянут — только рисуются)."""
+    released = pyqtSignal(float, float)
+
+    def mouseReleaseEvent(self, e):
+        grabbed = self.grab is not None and self.loop
+        super().mouseReleaseEvent(e)
+        if grabbed:
+            self.released.emit(*self.loop)
+
+
+class Waves(Kind):
+    """Волна звука: щелчок — слушать с этого места, метки петли тянутся мышью; видно, где сейчас играет."""
+    def make(self, name, tell, view):
+        wave = _Wave()
+        wave.sought.connect(lambda part: tell("set", value=f"seek {part:.5f}"))
+        wave.released.connect(lambda a, b: tell("set", value=f"loop {a:.5f} {b:.5f}"))
+        return Made(name, wave)
+
+    def show(self, made, node, a):
+        try:
+            shown = json.loads(a.get("value", "") or "{}")
+        except ValueError:
+            return                              # сразу после щелчка value — само сообщение: ждём следующую картину
+        wave = made.widget
+        wave.peaks = shown.get("peaks", [])
+        if wave.grab is None:                   # метки тянут прямо сейчас — не сбивать
+            wave.loop = tuple(shown["loop"]) if len(shown.get("loop", ())) == 2 else None
+        wave.part = shown.get("part", 0.0)
+        wave.update()
+
+
 class Ball(Kind):
     """Шарик материала: картинку рисует движок (Thumbnails), как в старых «Свойствах»."""
     def make(self, name, tell, view):
@@ -99,4 +132,4 @@ class Ball(Kind):
             made.widget.setPixmap(icon.pixmap(BALL))
 
 
-REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball(), "ramp": Points(), "gradient": Points(), "anchors": Anchors()}
+REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball(), "ramp": Points(), "gradient": Points(), "anchors": Anchors(), "wave": Waves()}
