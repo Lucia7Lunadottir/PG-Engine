@@ -6,9 +6,12 @@ from pathlib import Path
 
 from PyQt6.QtCore import QFileInfo, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QIcon, QPixmap
-from PyQt6.QtWidgets import QLabel, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QLabel, QPushButton, QToolButton, QVBoxLayout, QWidget
 
+from ...core import schema
 from ...core.schema import Field
+from ...kit import call, tr
+from ..inspector.add_component import AddComponentPopup
 from ...widgets.anchor_button import AnchorButton
 from ..inspector.sound_view import Wave
 from ...widgets.fields import EDITORS
@@ -141,6 +144,29 @@ class Swatch(Kind):
         made.widget.setIcon(icon)
 
 
+class AddComponent(Kind):
+    """«Добавить компонент» — то же окошко, что в старых «Свойствах»: поиск, группы, значки, ✓ у того, что уже есть
+    (щелчок по нему показывает карточку), стрелки и Enter. Выбор уходит в C#: имя — добавить, «show:имя» — показать."""
+    def make(self, name, tell, view):
+        button = QPushButton()
+        call(button.setText, tr("inspector.add_component"))
+        made = Made(name, button)
+        made.owned = []
+
+        def open_popup():
+            popup = AddComponentPopup(button, [n for n in schema.COMPONENTS if n != "Transform"], made.owned)
+            popup.chosen.connect(lambda chosen: tell("set", value=chosen))
+            popup.present.connect(lambda chosen: tell("set", value=f"show:{chosen}"))
+            popup.move(button.mapToGlobal(button.rect().bottomLeft()))
+            popup.show()
+            made.popup = popup
+        button.clicked.connect(lambda _=False: open_popup())
+        return made
+
+    def show(self, made, node, a):
+        made.owned = [n for n in a.get("value", "").split(",") if n and not n.startswith("show:")]
+
+
 class Ball(Kind):
     """Шарик материала: картинку рисует движок (Thumbnails), как в старых «Свойствах»."""
     def make(self, name, tell, view):
@@ -167,4 +193,4 @@ class Ball(Kind):
             made.widget.setPixmap(icon.pixmap(BALL))
 
 
-REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball(), "ramp": Points(), "gradient": Points(), "anchors": Anchors(), "wave": Waves(), "swatch": Swatch()}
+REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball(), "ramp": Points(), "gradient": Points(), "anchors": Anchors(), "wave": Waves(), "swatch": Swatch(), "add_component": AddComponent()}

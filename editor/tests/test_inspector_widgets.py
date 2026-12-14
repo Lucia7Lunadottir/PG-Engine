@@ -208,3 +208,39 @@ def test_terrain_layers_are_tiles_with_their_color(game):       # noqa: F811
     wait(lambda: tools and tools[-1][1].get("Layer") == 2, 20000)
     wait(lambda: next(m for m in tiles() if m.widget.text() == "Слой 2").widget.isChecked(), 20000)
     assert not errors(win), errors(win)
+
+
+@built
+def test_add_component_is_the_old_popup(game):                   # noqa: F811
+    """Её 14.12: «Добавить компонент» в новых «Свойствах» — то же окошко, что в старых: группы, значки, поиск, ✓ у добавленных."""
+    from pg_editor.panels.inspector.add_component import NAME, AddComponentPopup
+    win = game
+    view = view_of(win)
+    cube = presets.create(win.doc, "cube")
+    win.doc.select("scene", [cube])
+    parts = lambda: win.doc.data["scene"][cube]["components"]     # noqa: E731
+    made = lambda: next((m for m in view.made.values() if m.kind == "add_component"), None)      # noqa: E731
+    wait(lambda: made() is not None and "MeshRenderer" in made().owned, 20000)
+    made().widget.click()
+    popup = made().popup
+    assert isinstance(popup, AddComponentPopup)
+    assert popup.tree.topLevelItemCount() > 3                    # группы: отрисовка, физика, звук…
+    popup.search.setText("rigid")
+    leaves = list(popup.leaves())
+    assert [leaf.data(0, NAME) for leaf in leaves] == ["RigidBody"] and not leaves[0].icon(0).isNull()
+    count = win.doc.undo.count()
+    popup._pick(leaves[0])                                        # то же, что Enter
+    wait(lambda: "RigidBody" in parts(), 20000)
+    assert win.doc.undo.count() == count + 1
+    wait(lambda: made() is not None and "RigidBody" in made().owned, 20000)
+    made().widget.click()                                         # уже есть — помечен, щелчок не добавляет второй раз
+    popup = made().popup
+    popup.search.setText("rigid")
+    owned = next(popup.leaves())
+    assert "✓" in owned.text(0)
+    before = dict(parts())
+    popup._pick(owned)
+    pause(500)
+    assert parts() == before
+    wait(lambda: "RigidBody" in made().owned, 20000)              # список «что есть» на месте после «показать»
+    assert not errors(win), errors(win)
