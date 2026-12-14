@@ -60,6 +60,9 @@ public sealed class ObjectField : BaseField<SceneObject?>, IDropTarget
 
     private List<SceneObject> objects = [];
 
+    /// <summary>Какие компоненты должны быть у объекта (поле типа «объект с Director»): окно выбора покажет только такие.</summary>
+    public void Require(IEnumerable<string> components) => Field.Set("accept", string.Join(",", components));
+
     public ObjectField() : this(null) { }
 
     public ObjectField(string? label) : base(label, new UiElement("select"))

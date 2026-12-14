@@ -426,3 +426,33 @@ def test_list_rows_stack_their_fields(game):                     # noqa: F811
     if os.environ.get("PG_SHOT"):
         dock.grab().save(os.environ["PG_SHOT"])
     assert not errors(win), errors(win)
+
+
+@built
+def test_object_link_is_chosen_cleared_and_shown_by_name(game):      # noqa: F811
+    """Её 15.12: поле-ссылка на объект в новых «Свойствах» писало «Объект удалён» и не сохраняло выбор: редактору Qt нужен
+    номер объекта, а окно на C# присылало строку списка «Имя  #номер»."""
+    from pg_editor.core import component_ops
+    from pg_editor.widgets.reference_fields import EntityEditor
+    win = game
+    view = view_of(win)
+    lamp, cube = presets.create(win.doc, "empty"), presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", cube, ["name"], "Pony")
+    component_ops.add(win.doc, [lamp], "AimIK")
+    win.doc.select("scene", [lamp])
+    wait(lambda: view.widget_of("Target") is not None, 20000)
+    target = lambda: win.doc.data["scene"][lamp]["components"]["AimIK"]["Target"]     # noqa: E731
+    field = view.widget_of("Target", "entity")
+    assert isinstance(field, EntityEditor)
+    assert field.value == "" and "удал" not in field.button.text()          # никто не выбран — это не «Объект удалён»
+    count = win.doc.undo.count()
+    field.edited.emit(cube)                                                 # выбрали в окне с поиском
+    wait(lambda: target() == cube, 20000)
+    assert win.doc.undo.count() == count + 1
+    wait(lambda: view.widget_of("Target", "entity").value == cube, 20000)
+    assert view.widget_of("Target", "entity").button.text() == "Pony"       # показано имя объекта
+    view.widget_of("Target", "entity").edited.emit("")                      # очистили ссылку
+    wait(lambda: target() == "", 20000)
+    win.doc.patch("x", "scene", lamp, ["components", "AimIK", "Target"], "нет-такого")
+    wait(lambda: "удал" in view.widget_of("Target", "entity").button.text(), 20000)       # а вот удалённый объект — «Объект удалён»
+    assert not errors(win), errors(win)

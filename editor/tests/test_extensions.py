@@ -285,3 +285,28 @@ def test_window_takes_only_its_own_keys():
     assert keys.takes(press(Qt.Key.Key_Delete)) and keys.takes(press(Qt.Key.Key_F, "F")) and keys.takes(press(Qt.Key.Key_F, "а"))
     assert not keys.takes(press(Qt.Key.Key_X, "x"))
     assert not keys.takes(press(Qt.Key.Key_F, "f", Qt.KeyboardModifier.ControlModifier))       # Ctrl+F — уже не клавиша окна
+
+
+def test_gate_keeps_only_the_last_move_while_the_windows_are_busy():
+    """Её 15.12: бегунок Timeline «доезжал» после того, как мышь отпустили, — движения стояли в очереди. Пока процесс окон
+    занят, из движений мыши остаётся последнее, шаги колеса складываются; нажатие и отпускание не теряются."""
+    from pg_editor.app.message_gate import MessageGate
+
+    def mouse(x, held, view="t"):
+        return {"type": "mouse", "view": view, "x": x, "y": 5, "held": held, "middle": False}
+    gate = MessageGate()
+    assert gate.take(mouse(10, True), busy=0) == [mouse(10, True)]                 # нажали — сразу
+    assert gate.take(mouse(11, True), busy=1) == [] and gate.take(mouse(12, True), busy=1) == []
+    assert gate.take(mouse(90, True, "other"), busy=1) == [mouse(90, True, "other")]      # у другого окна своя мышь: это его нажатие
+    assert gate.idle() == [mouse(12, True)]                                        # освободился — только последнее движение
+    assert gate.take(mouse(13, True), busy=1) == []
+    assert gate.take(mouse(13, False), busy=1) == [mouse(13, True), mouse(13, False)]      # отпустили: сначала где была, потом отпускание
+    assert gate.idle() == []
+    assert gate.take(mouse(14, False), busy=0) == [mouse(14, False)]               # не занят — всё идёт сразу, ничего не откладывается
+    wheel = {"type": "wheel", "view": "t", "x": 1, "y": 1, "notches": -1, "ctrl": False, "shift": False, "alt": False}
+    assert gate.take(wheel, busy=1) == [] and gate.take(wheel, busy=1) == [] and gate.take(wheel, busy=1) == []
+    assert gate.idle() == [{**wheel, "notches": -3}]                               # три шага колеса — одним сообщением
+    assert gate.take(wheel, busy=1) == []
+    key = {"type": "key", "view": "t", "key": "Delete"}
+    assert gate.take(key, busy=1) == [wheel, key]                                  # клавиша — после того, что было до неё
+    assert gate.take({"type": "tick", "view": "t"}, busy=1) == [] and gate.take({"type": "tick", "view": "t"}, busy=0) == [{"type": "tick", "view": "t"}]

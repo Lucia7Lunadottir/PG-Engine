@@ -147,6 +147,9 @@ internal sealed class UiListPopup
         {
             var hint = Filter.Length == 0;
             Text(draws, new UiBox(x + 2 * Pad, y + Pad, wide - 4 * Pad, Row), "⌕  " + (hint ? "Поиск" : Filter), s, ink with { W = ink.W * (hint ? .5f : 1) }, inside);
+            // курсор ввода: видно, что список ждёт букв (её 15.12: «вводит в поиск, но неочевидно»)
+            float caret = x + 2 * Pad + Width("⌕  " + Filter, s, measure) + 1;
+            draws.Add(new UiDraw(new UiBox(caret, y + Pad + (Row - size * 1.1f) / 2, 2, size * 1.1f), inside, ink));
             draws.Add(new UiDraw(new UiBox(x + Pad, y + Pad + Row - 1, wide - 2 * Pad, 1), inside, ink with { W = .15f }));
         }
         if (shown.Length == 0)

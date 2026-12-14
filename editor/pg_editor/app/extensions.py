@@ -12,6 +12,7 @@ from ..panels.project.panel import free_path
 from ..panels.inspector.add_component import group_of
 from .engine_watch import EngineWatch
 from .extension_windows import ExtensionWindows
+from .message_gate import MessageGate
 from .remote_base import COMMANDS, RemoteError
 from .remote_commands import RemoteCommands
 
@@ -29,6 +30,7 @@ class Extensions(QObject):
         self.process = None
         self.macro = False
         self.busy = 0
+        self.gate = MessageGate()
         self.later = []
         self.mine = False
         self.windows = ExtensionWindows(window)
@@ -132,10 +134,15 @@ class Extensions(QObject):
 
     # --- туда ----------------------------------------------------------------------------------
     def _say(self, **message):
+        """Сказать процессу окон. Движения мыши, колесо и такты — не чаще, чем он успевает (app/message_gate.py)."""
         if self.process:
-            self.busy += 1
-            self.patience.start()
-            self.process.send(**message)
+            for one in self.gate.take(message, self.busy):
+                self._send(one)
+
+    def _send(self, message):
+        self.busy += 1
+        self.patience.start()
+        self.process.send(**message)
 
     def run_menu(self, path):
         if not self.process:
@@ -177,7 +184,12 @@ class Extensions(QObject):
 
     def _done(self):
         self.busy = max(0, self.busy - 1)
-        if not self.busy:
+        if self.busy:
+            return
+        late = self.gate.idle() if self.process else []
+        for message in late:                # освободился: последнее движение мыши, сложенные шаги колеса
+            self._send(message)
+        if not late:
             self.patience.stop()
             self._finish_action()
 

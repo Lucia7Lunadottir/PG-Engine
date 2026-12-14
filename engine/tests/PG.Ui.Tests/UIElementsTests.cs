@@ -223,10 +223,13 @@ public sealed class UIElementsTests
         Click(doc, new Vector2(box.X + box.Width / 2, box.Y + box.Height / 2));
         Assert.True(doc.Typing);                                           // буквы идут в поиск списка
         Assert.Contains("⌕  Поиск", Texts(doc));
+        UiDraw Caret() => doc.Draw(new(400, 600)).Single(d => d.Text.Length == 0 && d.Box.Width == 2 && d.Box.Height > 10);
+        float empty = Caret().Box.X;                                       // курсор ввода в строке поиска: сразу после лупы
         Assert.DoesNotContain("file30.png", Texts(doc));                   // за краем: 12 строк
         doc.Wheel(new Vector2(box.X + 20, box.Bottom + 60), -10);
         Assert.Contains("file30.png", Texts(doc));
         doc.Type("3");
+        Assert.True(Caret().Box.X > empty);                                // напечатали — курсор уехал за букву
         Assert.Equal(["file03.png", "file13.png", "file23.png", "file30.png"], Texts(doc).Where(t => t.StartsWith("file") && t != files.value).Take(4));
         doc.Key("Down");
         doc.Key("Enter");
@@ -236,6 +239,7 @@ public sealed class UIElementsTests
         doc.Key("Escape");
         Assert.Null(doc.OpenList);
         Assert.Equal("file13.png", files.value);
+        Assert.DoesNotContain(doc.Draw(new(400, 600)), d => d.Text.Length == 0 && d.Box.Width == 2 && d.Box.Height > 10);     // список закрыт — курсора нет
     }
 
     [Fact]

@@ -22,6 +22,7 @@ from .widget_kinds import Kind, Made, Select
 from .widget_look import _text
 
 BALL = QSize(36, 36)
+ENTITY_MARK = "  #"          # так поле объекта на C# (ObjectField) пишет строку списка: «Имя  #номер»
 
 
 class Reference(Kind):
@@ -38,9 +39,27 @@ class Reference(Kind):
             field = Field("value", made.kind, "", options=accept)
             made.editor = EDITORS[made.kind](field)
             made.editor.attach(getattr(made.view, "context", None))
-            made.editor.edited.connect(lambda value: made.tell("set", value=value or ""))
+            made.editor.edited.connect(lambda value: made.tell("set", value=self.said(made, value or "")))
             made.widget = made.editor
-        made.editor.set_value(a.get("value", "") or "")
+        made.options = a.get("options", "").split("\n")
+        made.editor.set_value(self.shown(made, a.get("value", "") or ""))
+
+    @staticmethod
+    def shown(made, value):
+        """Что показать редактору Qt. Файл — как есть. Объект в окне на C# записан строкой списка «Имя  #номер»
+        («—» — никто), а редактору нужен номер."""
+        if made.kind != "entity":
+            return value
+        return value.rsplit(ENTITY_MARK, 1)[1] if ENTITY_MARK in value else ""
+
+    @staticmethod
+    def said(made, value):
+        """Что сказать окну на C#: у объекта — его строку списка (по номеру), «—» — ссылку очистили."""
+        if made.kind != "entity":
+            return value
+        if not value:
+            return "—"
+        return next((option for option in made.options if option.endswith(ENTITY_MARK + value)), "—")
 
 
 class Points(Kind):

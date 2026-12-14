@@ -89,6 +89,7 @@ internal sealed class LinkMaker : IFieldMaker
         if (f.Kind == "entity")
         {
             var link = new ObjectField(Schema.Label(f.Name));
+            link.Require(f.Options);
             link.Bind<SceneObject?>(slot);
             return link;
         }
