@@ -51,7 +51,7 @@ class TimelineLink(QObject):
         panel = self.panel
         context = self.window.viewport.context
         context.tween = None if chosen is None or panel.model is None else TweenEnd(
-            self.window.doc, lambda: panel.model, *chosen, changed=lambda: (panel._save(), panel._show(), self.window.viewport.update()))
+            self.window.doc, lambda: panel.model, *chosen, changed=lambda: (panel.save(), panel._show(), self.window.viewport.update()))
         self.window.viewport.update()
 
     def _preview(self, data, time):

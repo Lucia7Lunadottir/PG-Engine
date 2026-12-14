@@ -44,7 +44,7 @@ def test_make_edit_drag_undo(win, tmp_path):
     assert abs(json.loads(path.read_text())["tracks"][0]["clips"][0]["start"] - 2.0) < .06
     panel.undo()                                                  # перетаскивание — один шаг
     assert abs(json.loads(path.read_text())["tracks"][0]["clips"][0]["start"] - 1.0) < .06
-    panel._remove(0, 0)
+    panel.actions.remove(0, 0)
     assert panel.model.tracks[0]["clips"] == []
     panel.undo()
     assert len(panel.model.tracks[0]["clips"]) == 1

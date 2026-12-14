@@ -6,15 +6,17 @@ from types import SimpleNamespace
 from PyQt6 import sip
 from PyQt6.QtCore import QTimer, Qt, pyqtSignal
 from PyQt6.QtGui import QKeySequence, QShortcut
-from PyQt6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QMenu, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget
 
 from ...core import schema
-from ...core.anim.timeline_model import KINDS, TimelineModel, get, item_fields, track_fields
+from ...core.anim.timeline_model import TimelineModel, get, item_fields, track_fields
 from ...kit import call, tr
 from ...widgets.fields import EDITORS
 from ...widgets.icons import set_icon
 from ...widgets.number_box import FloatBox
 from ...widgets.timeline_view import TimelineView
+from .actions import TimelineActions
+from .menus import TimelineMenus
 
 
 class TimelinePanel(QWidget):
@@ -32,6 +34,8 @@ class TimelinePanel(QWidget):
         self.last = 0.0
         self.chosen = (-1, -1)
         self.handles_on = None                  # клип Tween, чей конец сейчас правят ручками «Сцены»
+        self.actions = TimelineActions(self)
+        self.menus = TimelineMenus(self)
         self.timer = QTimer(self)
         self.timer.setInterval(16)
         self.timer.timeout.connect(self._tick)
@@ -41,6 +45,7 @@ class TimelinePanel(QWidget):
         column.addLayout(self._bar())
         split = QSplitter(Qt.Orientation.Horizontal)
         self.view = TimelineView()
+        self.view.name_of = lambda item_id: self.doc.data["scene"].get(item_id, {}).get("name", "")
         self.form_host = QScrollArea()
         self.form_host.setWidgetResizable(True)
         split.addWidget(self.view)
@@ -78,11 +83,14 @@ class TimelinePanel(QWidget):
         set_icon(self.add, "plus")
         call(self.add.setToolTip, tr("timeline.add_track"))
         self.add.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        menu = QMenu(self.add)
-        for kind in KINDS:
-            menu.addAction(str(tr(f"timeline.track_{kind.lower()}")), lambda k=kind: self.add_track(k))
-        self.add.setMenu(menu)
+        self.add.setMenu(self.menus.tracks(self.add))
         row.addWidget(self.add)
+        self.add_clip = QToolButton()               # новый клип на выбранной дорожке, там, где бегунок
+        self.add_clip.setObjectName("tool")
+        call(self.add_clip.setText, tr("timeline.add_clip"))
+        call(self.add_clip.setToolTip, tr("timeline.add_clip_tip"))
+        self.add_clip.clicked.connect(lambda _=False: self.actions.add_item(self.chosen[0], self.time))
+        row.addWidget(self.add_clip)
         row.addStretch(1)
         return row
 
@@ -90,12 +98,16 @@ class TimelinePanel(QWidget):
         v = self.view
         v.scrubbed.connect(self.scrub)
         v.picked.connect(self._picked)
-        v.add_wanted.connect(self._add_item)
-        v.remove_wanted.connect(self._remove)
+        v.add_wanted.connect(self.actions.add_item)
+        v.remove_wanted.connect(self.actions.remove)
+        v.track_flag.connect(self.actions.toggle_flag)
+        v.menu_wanted.connect(self._menu)
+        v.add_track_wanted.connect(lambda at: self.menus.tracks().exec(at))
         v.drag_started.connect(lambda: self.model and self.model.remember())
-        v.placed.connect(lambda t, i, start, length: self.model.place(t, i, start, length) or self._changed(form=False))
-        v.dropped.connect(lambda: (self._save(), self._show_form()))      # перенесли — Start и Length в «Свойствах» новые
-        for keys, slot in (("Ctrl+Z", self.undo), ("Ctrl+Shift+Z", self.redo), ("Space", self.toggle)):
+        v.placed.connect(lambda t, i, start, length: self.model.place(t, i, start, length) or self.changed(form=False))
+        v.dropped.connect(lambda: (self.save(), self._show_form()))      # перенесли — Start и Length в «Свойствах» новые
+        for keys, slot in (("Ctrl+Z", self.undo), ("Ctrl+Shift+Z", self.redo), ("Space", self.toggle),
+                           ("S", lambda: self.actions.split_item(*self.chosen)), ("Ctrl+D", lambda: self.actions.duplicate_item(*self.chosen))):
             QShortcut(QKeySequence(keys), self, slot, context=Qt.ShortcutContext.WidgetWithChildrenShortcut)
 
     # --- файл ------------------------------------------------------------------------------------
@@ -119,11 +131,11 @@ class TimelinePanel(QWidget):
         self.view.show_model(TimelineModel())
         self.preview.emit(None, 0.0)
 
-    def _save(self):
+    def save(self):
         if self.model and self.path:
             self.model.write(self.path)
 
-    def _changed(self, form=True):
+    def changed(self, form=True):
         self.view.show_model(self.model)
         if form:
             self._show_form()
@@ -132,14 +144,14 @@ class TimelinePanel(QWidget):
     def undo(self):
         if self.model:
             self.model.undo()
-            self._save()
-            self._changed()
+            self.save()
+            self.changed()
 
     def redo(self):
         if self.model:
             self.model.redo()
-            self._save()
-            self._changed()
+            self.save()
+            self.changed()
 
     # --- время -----------------------------------------------------------------------------------
     def scrub(self, time):
@@ -182,20 +194,14 @@ class TimelinePanel(QWidget):
             return
         chosen = self.doc.selection.get("scene") or [""]
         row = self.model.add_track(kind, chosen[0] if chosen[0] in self.doc.data["scene"] else "")
-        self._save()
+        self.save()
         self.chosen = (row, -1)
-        self._changed()
+        self.changed()
 
-    def _add_item(self, track, time):
-        self.chosen = (track, self.model.add_item(track, time))
-        self._save()
-        self._changed()
-
-    def _remove(self, track, item):
-        self.model.remove(track, item)
-        self.chosen = (-1, -1)
-        self._save()
-        self._changed()
+    def _menu(self, row, item, time, at):
+        """Правая кнопка по ленте: меню клипа, дорожки или пустого места."""
+        if menu := self.menus.build(row, item, time):
+            menu.exec(at)
 
     def _picked(self, track, item):
         if (track, item) != self.chosen and self.handles_on is not None:
@@ -253,8 +259,8 @@ class TimelinePanel(QWidget):
             self.model.set_track(track, name, value)
         else:
             self.model.set_item(track, item, name, value)
-        self._save()
-        self._changed(form=name in ("move", "turn", "resize"))
+        self.save()
+        self.changed(form=name in ("move", "turn", "resize"))
         if editor is not None and not sip.isdeleted(editor):
             # поле показывает, что записано: выбор анимации в окне поиска записывался в клип, а поле оставалось пустым,
             # и казалось, что значение сбросилось (её 12.12: «Timeline сбрасывает значение в Animation»)
