@@ -52,6 +52,7 @@ def test_unity_style_component_works_whole_way(game, tmp_path):          # noqa:
     assert field(win, "Speed").slider and field(win, "Speed").box.maximum() == 10
     field(win, "Speed").slider.setValue(500)
     assert win.doc.data["scene"][hero]["components"]["Chaser"]["Speed"] == 5.0
+    from PyQt6.QtWidgets import QLabel
     from pg_editor.core import presets
     goal = presets.create(win.doc, "empty")
     win.doc.patch("x", "scene", goal, ["components", "Transform", "Position"], [3, .5, 0])
@@ -70,3 +71,30 @@ def test_script_is_shown_in_inspector(game, tmp_path):           # noqa: F811
     assert "Chaser" in game.inspector.findChild(CodeView).toPlainText()
     game.doc.select("scene", [pony(game)])                       # выделили объект — снова его свойства
     assert game.inspector.cards
+
+
+@built
+def test_broken_scripts_warn_that_fields_may_be_old(game, tmp_path):     # noqa: F811
+    """Её 14.12: поле SceneLink было строкой — скрипты просто не собирались, а «Свойства» молча показывали старое.
+    Теперь наверху плашка; починили скрипт — плашка ушла."""
+    from PyQt6.QtWidgets import QLabel
+    from pg_editor.core import presets
+    win = game
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    script = tmp_path / "Scripts/Portal.cs"
+    script.write_text("public partial struct Portal : IComponent { public SceneLink Next; }")
+    build(win)
+    box = presets.create(win.doc, "cube")
+    win.inspector.add_component("Portal")
+    stale = "Скрипты не собрались"
+    assert not any(stale in label.text() for label in win.inspector.findChildren(QLabel))
+    script.write_text("public partial struct Portal : IComponent { public SceneLink Next; void Start() { Scenes.Load(\"x\"); } }")
+    build(win)
+    win.doc.select("scene", [])
+    win.doc.select("scene", [box])
+    assert any(stale in label.text() for label in win.inspector.findChildren(QLabel) if label.isVisibleTo(win.inspector))
+    script.write_text("public partial struct Portal : IComponent { public SceneLink Next; }")
+    build(win)
+    win.doc.select("scene", [])
+    win.doc.select("scene", [box])
+    assert not any(stale in label.text() for label in win.inspector.findChildren(QLabel) if label.isVisibleTo(win.inspector))

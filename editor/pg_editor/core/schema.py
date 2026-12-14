@@ -198,6 +198,11 @@ _CALLS = "calls:"
 _BUILT_IN = set(COMPONENTS)                 # имена встроенных; меняется только в reload_builtin
 
 
+# Скрипты проекта не собрались: поля их компонентов — от прошлой удачной сборки, могут быть старыми (её 14.12:
+# «SceneLink — поле String в Свойствах», а скрипты просто не собирались). Ставит engine/scripts.py, читают «Свойства».
+SCRIPTS = {"broken": False}
+
+
 def is_project_component(name):
     """Описан в C#-коде проекта, а не встроен в движок."""
     return name in COMPONENTS and name not in _BUILT_IN

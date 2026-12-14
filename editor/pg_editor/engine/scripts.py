@@ -170,6 +170,7 @@ class ScriptBuilder(QObject):
                 self.problem.emit(False, str(tr("logic.orphan")).format(path.relative_to(self.project).as_posix(), key))
             self.print = fingerprint(self.project, self.host)
             if self._is_fresh():
+                schema.SCRIPTS["broken"] = False
                 return self.built.emit()
         except OSError as error:
             return self._fail(str(error))
@@ -214,6 +215,7 @@ class ScriptBuilder(QObject):
 
     def _fail(self, text):
         self.process = None
+        schema.SCRIPTS["broken"] = True             # «Свойства» предупредят, что поля скриптов могут быть старыми
         if text:
             self.problem.emit(True, text)
         self.failed.emit()
@@ -242,6 +244,7 @@ class ScriptBuilder(QObject):
                 self.problem.emit(False, f"[LogicNode] {problem}")          # предупреждение, не ошибка: остальное собралось
             (layout.library(self.project) / "components.json").write_text(json.dumps(raw, indent=1), encoding="utf-8")
             (layout.library(self.project) / "built").write_text(self.print)
+            schema.SCRIPTS["broken"] = False
         except (ValueError, OSError) as error:
             return self._fail(err.strip()[-1500:] or str(error))
         self.built.emit()

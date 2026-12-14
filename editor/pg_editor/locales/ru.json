@@ -1495,5 +1495,6 @@
  "node.CallComponent": "вызвать метод компонента",
  "node.CallComponentWith": "вызвать метод компонента со значением",
  "profiler.garbage_types": "Кто сорит, КБ: {0}",
- "search_popup.placeholder": "Поиск"
+ "search_popup.placeholder": "Поиск",
+ "inspector.scripts_stale": "⚠ Скрипты не собрались — поля компонентов из скриптов могут быть старыми. Ошибка — красной строкой в «Консоли»."
 }

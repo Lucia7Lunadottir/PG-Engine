@@ -99,6 +99,7 @@ class PlayController(QObject):
 
     def _failed(self):
         log.error(str(tr("scripts.failed")))
+        self.doc.changed.emit("scene", set())          # «Свойства» перестроятся и покажут плашку «скрипты не собрались»
         self.changed.emit()
 
     def _project_opened(self, project):

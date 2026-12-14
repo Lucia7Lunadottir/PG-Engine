@@ -1495,5 +1495,6 @@
  "node.CallComponent": "call component method",
  "node.CallComponentWith": "call component method with a value",
  "profiler.garbage_types": "Garbage by type, KB: {0}",
- "search_popup.placeholder": "Search"
+ "search_popup.placeholder": "Search",
+ "inspector.scripts_stale": "⚠ Scripts did not build — fields of script components may be out of date. The error is in the Console, in red."
 }

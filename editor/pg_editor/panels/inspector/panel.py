@@ -21,7 +21,7 @@ from .script_page import script_page
 from .sources import SOURCES
 from .layer_row import LayerRow
 from .material_cards import MaterialCards
-from .page_parts import add_component_button, file_extras, page_note
+from .page_parts import add_component_button, file_extras, page_note, scripts_note
 from .prefab_bar import PrefabBar
 from .sound_view import SoundView
 
@@ -122,7 +122,7 @@ class InspectorPanel(QScrollArea):
         for group in groups:
             fields = tuple((f.name, str(f.default), f.locked) for f in group.fields)
             cards.append((group.title, fields))
-        return (self.section, tuple(self.ids), tuple(cards))
+        return (self.section, tuple(self.ids), tuple(cards), schema.SCRIPTS["broken"])
 
     def _model_extras(self, column):
         """У модели: её материалы, что внутри и скелет (как сопоставление костей у Avatar); у картинки — превью."""
@@ -141,6 +141,8 @@ class InspectorPanel(QScrollArea):
         note = page_note(self.ids, self.section)
         if note:
             column.addWidget(note)
+        if stale := scripts_note(items):
+            column.addWidget(stale)
         if header:
             self._build_header(column, items)
         elif self.ids:

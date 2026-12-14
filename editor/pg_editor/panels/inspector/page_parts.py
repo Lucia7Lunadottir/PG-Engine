@@ -3,6 +3,7 @@ from pathlib import Path
 
 from PyQt6.QtWidgets import QLabel, QPushButton
 
+from ...core import schema
 from ...kit import call, tr
 from .model_contents import model_page
 from .rig_card import RigSummary
@@ -25,6 +26,19 @@ def page_note(ids, section):
         note.setText(ids[-1])
     else:
         return None
+    return note
+
+
+def scripts_note(items):
+    """Скрипты не собрались, а у объекта есть компонент из них — плашка: поля могут быть старыми, ошибка — в «Консоли»."""
+    mine = any(schema.is_project_component(name) for item in items for name in item.get("components", {}))
+    if not (schema.SCRIPTS["broken"] and mine):
+        return None
+    note = QLabel()
+    note.setWordWrap(True)
+    note.setContentsMargins(14, 10, 14, 10)
+    note.setObjectName("warning")
+    call(note.setText, tr("inspector.scripts_stale"))
     return note
 
 
