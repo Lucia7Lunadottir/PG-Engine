@@ -104,8 +104,8 @@ def _node_types(specs):
 MESHES = {name: tuple(size) for name, size in _load("generated/meshes.json").items()}     # готовые формы: PG.Rendering/Primitives.cs
 # страницы настроек — struct с [SettingsPage] в engine/src/PG.Game/Settings (её 14.12: всё на C#); описание пишет сборка
 PAGES = _load("generated/settings.json")
-MATERIAL = _fields(PAGES["material"])
-MODEL = _fields(PAGES["model"])
+MATERIAL = list(_fields(PAGES["material"]))      # списки, а не кортежи: после пересборки движка перечитываются на месте
+MODEL = list(_fields(PAGES["model"]))
 SETTINGS = {page.removeprefix("project/"): _fields(raw) for page, raw in PAGES.items() if page.startswith("project/")}      # настройки проекта: страница -> поля
 COMPONENT_PRESETS = _load("generated/component_presets.json")      # готовые наборы: [ComponentPreset] в PG.Game/Components/Presets
 COMPONENT_NEEDS = _load("generated/component_needs.json")      # что добавляется вместе с компонентом: [RequireComponent]
@@ -251,7 +251,26 @@ def reload_builtin():
     COMPONENT_NEEDS.clear()
     COMPONENT_NEEDS.update(_load("generated/component_needs.json"))
     LOGIC_SPECS.update(builtin_nodes.load())
+    _reload_pages()
     GRAPHS["logic"].update(_node_types(LOGIC_SPECS))
+
+
+def _reload_pages():
+    """Страницы настроек, наборы, готовые формы, виды ассетов — тоже пишет сборка: перечитать на месте (все держат ссылки)."""
+    PAGES.clear()
+    PAGES.update(_load("generated/settings.json"))
+    MATERIAL[:] = _fields(PAGES["material"])
+    MODEL[:] = _fields(PAGES["model"])
+    SETTINGS.clear()
+    SETTINGS.update({page.removeprefix("project/"): _fields(raw) for page, raw in PAGES.items() if page.startswith("project/")})
+    COMPONENT_PRESETS.clear()
+    COMPONENT_PRESETS.update(_load("generated/component_presets.json"))
+    MESHES.clear()
+    MESHES.update({name: tuple(size) for name, size in _load("generated/meshes.json").items()})
+    asset_kinds.KINDS.clear()
+    asset_kinds.KINDS.update(asset_kinds.load())
+    IMPORTS.clear()
+    IMPORTS.update({kind: _fields(about["settings"]) for kind, about in asset_kinds.KINDS.items() if "settings" in about})
 
 
 def forget_project_components(names):

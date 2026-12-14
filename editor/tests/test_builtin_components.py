@@ -141,3 +141,19 @@ def test_input_controls_come_from_csharp(tmp_path):
     assert done.returncode == 0, done.stderr
     assert json.loads(fresh.read_text()) == input_controls.DATA, "список кнопок поменялся: пересобери движок (engine/build.sh)"
     assert [d["name"] for d in input_controls.DATA["devices"]] == ["keyboard", "mouse", "gamepad", "joystick", "touch"]
+
+
+def test_rebuilt_engine_shows_new_material_field_without_restart(monkeypatch):
+    """Дописала поле в MaterialFields.cs, редактор пересобрал движок — поле материала сразу в «Свойствах», без перезапуска."""
+    real = schema._load
+    grown = json.loads((ROOT / "editor/pg_editor/data/generated/settings.json").read_text())
+    grown["material"]["Sparkle"] = {"kind": "float", "default": 0}
+    monkeypatch.setattr(schema, "_load", lambda name: grown if name == "generated/settings.json" else real(name))
+    held = schema.MATERIAL                                   # так его держат другие модули
+    try:
+        schema.reload_builtin()
+        assert "Sparkle" in [f.name for f in held]
+    finally:
+        monkeypatch.setattr(schema, "_load", real)
+        schema.reload_builtin()
+    assert "Sparkle" not in [f.name for f in held]

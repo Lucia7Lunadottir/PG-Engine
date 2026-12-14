@@ -13,7 +13,7 @@ CATALOG = Path(__file__).resolve().parents[1] / "data" / "generated" / "assets.j
 PREFIX = "asset:"
 
 
-def _load():
+def load():
     """{asset:Timeline: {link, files}}; файла нет (движок ещё не собирали) — пусто."""
     try:
         return json.loads(CATALOG.read_text(encoding="utf-8"))
@@ -21,7 +21,7 @@ def _load():
         return {}
 
 
-KINDS = _load()
+KINDS = load()
 
 
 def is_asset(kind):
