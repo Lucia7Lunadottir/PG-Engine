@@ -1,7 +1,13 @@
 """Документ сцены: данные, выделение, отмена действий, сохранение.
 
-Данные лежат в разделах (scene, ui, shader, vfx). Раздел — словарь {id: запись}.
-Любая правка идёт через edit(): поэтому Ctrl+Z одинаково работает во всех окнах.
+Данные лежат в разделах (scene, materials, shader, vfx, logic…; список — core/sections.py).
+Раздел — словарь {id: запись}, запись — словарь (как JSON-объект).
+
+Любая правка идёт через edit() или patch(): поэтому Ctrl+Z одинаково работает во всех окнах.
+В Unity это Undo.RecordObject + SetDirty: без них правка есть, а отмены нет.
+
+Окна не спрашивают документ «что нового» — они подписаны на его сигналы:
+changed(раздел, ids) после правки, selected(раздел) после смены выделения.
 """
 from copy import deepcopy
 import json
@@ -23,44 +29,68 @@ def replaced(record, keys, value):
 
 
 def new_id():
+    """Новый id записи: 12 случайных букв и цифр (как GUID в Unity, только короче)."""
     return uuid.uuid4().hex[:12]
 
 
 class _Edit(QUndoCommand):
+    """
+    Одна правка в истории Ctrl+Z. QUndoCommand — готовый класс Qt: стек отмены (QUndoStack) сам зовёт
+    redo() при добавлении и при Ctrl+Y, undo() при Ctrl+Z. Правка помнит записи «до» и «после» целиком.
+    """
+
     def __init__(self, doc, text, section, before, after, merge):
         super().__init__(text)
-        self.doc, self.section, self.before, self.after = doc, section, before, after
-        self.merge = merge
+        self.doc = doc
+        self.section = section
+        self.before = before            # {id: запись до правки, None — записи не было}
+        self.after = after              # {id: запись после, None — запись удалили}
+        self.merge = merge              # метка склейки или None
 
     def id(self):
+        """Qt пробует склеить правки только с одинаковым id(); -1 — «не склеивать никогда»."""
         return 1 if self.merge else -1
 
     def mergeWith(self, other):
-        if (self.merge, self.section, set(self.after)) != (other.merge, other.section, set(other.after)):
+        """Склеить следующую правку с этой (тащат мышью — сотня правок станет одной отменой).
+        Склеиваются только правки с той же меткой, того же раздела и тех же записей."""
+        mine = (self.merge, self.section, set(self.after))
+        theirs = (other.merge, other.section, set(other.after))
+        if mine != theirs:
             return False
         self.after = other.after
         return True
 
     def redo(self):
+        """Сделать (и повторить после отмены): записать «после»."""
         self.doc._write(self.section, self.after)
 
     def undo(self):
+        """Отменить: вернуть «до»."""
         self.doc._write(self.section, self.before)
 
 
 class Document(QObject):
+    """
+    Всё, что открыто в редакторе: данные по разделам, выделение, история отмены, путь файла сцены.
+    Один на весь редактор; панели получают его в конструкторе и подписываются на сигналы.
+    QObject — потому что у Qt сигналы бывают только у наследников QObject.
+    """
     changed = pyqtSignal(str, set)        # раздел, какие id изменились
-    selected = pyqtSignal(str)            # раздел
-    loaded = pyqtSignal()
-    path_changed = pyqtSignal()
+    selected = pyqtSignal(str)            # раздел: в нём поменялось выделение
+    loaded = pyqtSignal()                 # открыли другую сцену или новую: перечитать всё
+    path_changed = pyqtSignal()           # сохранили под другим именем или открыли файл: заголовок окна
 
     def __init__(self):
         super().__init__()
-        self.undo = QUndoStack(self)
-        self.quiet, self.unsaid_changes, self.unsaid_selection = False, {}, set()
-        self.path, self.language = None, ""     # language — на каком языке показывать игру; пусто — язык игрока
-        self.data = {s: {} for s in SECTIONS}
-        self.selection = {s: [] for s in SECTIONS}
+        self.undo = QUndoStack(self)                  # история Ctrl+Z (готовый класс Qt)
+        self.quiet = False                            # True между hold() и release()
+        self.unsaid_changes = {}                      # {раздел: ids} — правки, о которых ещё не сказали
+        self.unsaid_selection = set()                 # разделы, где выделение поменялось молча
+        self.path = None                              # файл сцены; None — ещё не сохраняли
+        self.language = ""                            # на каком языке показывать игру; пусто — язык игрока
+        self.data = {s: {} for s in SECTIONS}         # {раздел: {id: запись}}
+        self.selection = {s: [] for s in SECTIONS}    # {раздел: [id выделенных]}
 
     # --- правки -------------------------------------------------------
     def edit(self, text, section, changes, merge=None, force=False):
@@ -77,9 +107,12 @@ class Document(QObject):
         self.edit(text, section, {item_id: replaced(self.data[section][item_id], keys, value)}, merge)
 
     def copy(self, section, item_id):
+        """Глубокая копия записи: её можно менять как угодно и потом отдать в edit()."""
         return deepcopy(self.data[section][item_id])
 
     def _write(self, section, values):
+        """Положить записи в раздел (None — удалить), сказать панелям, снять выделение с удалённых.
+        Зовут только redo()/undo() правки — напрямую нельзя, иначе мимо Ctrl+Z."""
         items = self.data[section]
         for item_id, value in values.items():
             if value is None:
@@ -97,43 +130,53 @@ class Document(QObject):
         self.quiet = True
 
     def release(self):
+        """Конец пачки правок после hold(): разослать накопленные changed и selected по одному разу."""
         self.quiet = False
-        changes, self.unsaid_changes = self.unsaid_changes, {}
-        chosen, self.unsaid_selection = self.unsaid_selection, set()
+        changes = self.unsaid_changes
+        self.unsaid_changes = {}
+        chosen = self.unsaid_selection
+        self.unsaid_selection = set()
         for section, ids in changes.items():
             self.changed.emit(section, ids)
         for section in chosen:
             self.selected.emit(section)
 
     def _tell_changed(self, section, ids):
+        """Сказать панелям о правке сразу или, между hold() и release(), запомнить на потом."""
         if self.quiet:
             self.unsaid_changes.setdefault(section, set()).update(ids)
         else:
             self.changed.emit(section, ids)
 
     def _tell_selected(self, section):
+        """То же для выделения."""
         if self.quiet:
             self.unsaid_selection.add(section)
         else:
             self.selected.emit(section)
 
     def select(self, section, ids):
+        """Выделить записи раздела (как Selection.objects). Выделение не попадает в Ctrl+Z."""
         ids = list(ids)
         if ids != self.selection[section]:
             self.selection[section] = ids
             self._tell_selected(section)
 
     def ordered(self, section):
+        """Записи раздела [(id, запись)] по полю order — порядок в «Иерархии»."""
         return sorted(self.data[section].items(), key=lambda pair: pair[1].get("order", 0))
 
     def next_order(self, section):
+        """order для новой записи: в самый конец списка."""
         return max((v.get("order", 0) for v in self.data[section].values()), default=0) + 1
 
     def delete(self, text, section, ids):
+        """Удалить записи вместе с зависимыми (у объекта сцены — с детьми). Одна отмена на всё."""
         gone = SECTIONS[section].with_dependents(self.data[section], ids)
         self.edit(text, section, {i: None for i in gone})
 
     def duplicate(self, text, section, ids):
+        """Ctrl+D: копии записей рядом с исходными, выделены копии. Возвращает {старый id: новый id}."""
         return self.insert_copies(text, section, self.data[section], ids)
 
     def insert_copies(self, text, section, items, ids):
@@ -149,6 +192,7 @@ class Document(QObject):
 
     # --- файл ---------------------------------------------------------
     def reset(self, data=None, path=None):
+        """Заменить всё открытое: новая сцена (data=None) или загруженная. История отмены очищается."""
         self.undo.clear()
         self.data = {s: {} for s in SECTIONS} | (data or {})
         self.selection = {s: [] for s in SECTIONS}
@@ -165,7 +209,13 @@ class Document(QObject):
         self.reset(validate(raw), str(path))
 
     def save(self, path):
-        write_file(path, {"format": FORMAT, **{name: SECTIONS[name].saved(items) for name, items in self.data.items() if SECTIONS[name].in_scene_file}})
+        """Записать сцену в файл .pgscene. Разделы, которые живут в своих файлах (материалы…), сюда не идут."""
+        raw = {"format": FORMAT}
+        for name, items in self.data.items():
+            section = SECTIONS[name]
+            if section.in_scene_file:
+                raw[name] = section.saved(items)
+        write_file(path, raw)
         self.path = str(path)
         self.undo.setClean()
         self.path_changed.emit()
