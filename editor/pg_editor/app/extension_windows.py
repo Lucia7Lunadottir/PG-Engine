@@ -94,7 +94,7 @@ class ExtensionWindows(QObject):
     def show_properties(self, page):
         """Стили элемента страницы есть только у старой вкладки: на это время она — впереди."""
         self.window.properties.setCurrentIndex(page)
-        if page == 1:
+        if page == 1 and not self.docks.get(f"{BUILTIN}inspector"):     # новых «Свойств» нет — стили в старых
             self.window.docks["inspector"].raise_()
 
     # --- окна ------------------------------------------------------------------------------------------

@@ -108,7 +108,9 @@ def _tab_changed(window):
 def _show_right_properties(window):
     """Справа — свойства объекта или, на вкладке «Интерфейс» со стилями, стили (для расширений на C#)."""
     styles = window.tabs.currentWidget() is window.ui_page and window.ui_page.stack.currentIndex()
+    window.page_styles = bool(styles)               # новые «Свойства» показывают стили элемента (PageStylePage на C#)
     window.extensions.windows.show_properties(1 if styles else 0)
+    window.extensions.note_selection()
 
 
 def _show_script_if_code(window, path):

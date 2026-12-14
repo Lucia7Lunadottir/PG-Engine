@@ -265,3 +265,28 @@ def test_fields_work_in_game(game, tmp_path):                    # noqa: F811
     said = [x for _l, x in game.lines if x.startswith("NAME")]
     assert said[-2:] == ["NAME Lira", "NAME Lir"], said
     assert not errors(game), errors(game)
+
+
+@built
+def test_new_properties_show_the_element_styles(page):
+    """Её 14.12 (переезд «Свойств»): стили элемента страницы — в новых «Свойствах» на C#, без перехода в старые."""
+    from test_inspector_widgets import view_of
+    win = page.window()
+    view = view_of(win)
+    click(page, "free")
+    wait(lambda: view.widget_of("width", "line") is not None, 20000)
+    width = view.widget_of("width", "line")
+    assert width.text() == "" and width.placeholderText() == "200px"         # из CSS — серым
+    count = win.doc.undo.count()
+    width.setText("50%")
+    width.setModified(True)
+    width.editingFinished.emit()
+    settled(page)
+    wait(lambda: page.model.element["box"][2] == 640, 20000)
+    assert win.doc.undo.count() == count + 1
+    wait(lambda: view.widget_of("id", "line") is not None and view.widget_of("id", "line").text() == "free", 20000)
+    click(page, "b")
+    wait(lambda: view.widget_of("id", "line") is not None and view.widget_of("id", "line").text() == "b", 20000)   # идёт за выделенным
+    win.tabs.setCurrentIndex(0)
+    wait(lambda: view.widget_of("width", "line") is None, 20000)              # ушли со страницы — снова объект сцены
+    assert not errors(win), errors(win)

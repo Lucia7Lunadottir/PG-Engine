@@ -51,11 +51,18 @@ class Extensions(QObject):
         # материалы правят прямо на объекте; остальные разделы — когда «Свойства» показывают их
         self.doc.changed.connect(lambda section, _ids: section in ("scene", "materials", window.inspector.section) and self._note("changed"))
         window.inspector.showing_changed.connect(lambda: self._note("selection"))
+        # страница интерфейса в режиме стилей: выделили другой элемент или поправили HTML
+        window.ui_page.pages.model.picked.connect(lambda: getattr(window, "page_styles", False) and self._note("selection"))
+        self.doc.changed.connect(lambda section, _ids: section == "pages" and getattr(window, "page_styles", False) and self._note("changed"))
         # звук для новых «Свойств»: его длина и картинка, где он сейчас играет
         window.sound.link.looked.connect(lambda answer: self.process and self._say(type="sound_look", answer=answer))
         window.sound.link.at.connect(lambda seconds: self.process and self._say(type="sound_at", at=seconds))
         self.workspace.project_opened.connect(self._opened)
         window.play.builder.built.connect(self.build)
+
+    def note_selection(self):
+        """Окно справа стало показывать другое (например, стили элемента страницы): новым «Свойствам» перестроиться."""
+        self._note("selection")
 
     @property
     def project(self):

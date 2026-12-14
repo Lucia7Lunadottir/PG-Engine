@@ -88,6 +88,10 @@ public sealed class InspectorWindow : EditorWindow
                 (targets, shown) = ([], null);
                 root.Add(new SectionPage(what.Value));
                 return;
+            case "page":
+                (targets, shown) = ([], null);
+                root.Add(new PageStylePage(what.Value));
+                return;
         }
         targets = shape.Length > 0 ? SceneTargets(what) : [];
         shown = targets.Count > 0 ? targets[^1] : null;

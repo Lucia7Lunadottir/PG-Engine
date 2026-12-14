@@ -15,6 +15,8 @@ class InspectorCommands:
     @command
     def inspected(self):
         """What the Inspector shows now: scene objects, records of another section (material, model, data…), a script or a sound file."""
+        if getattr(self.window, "page_styles", False):
+            return {"kind": "page", "element": self._page_element()}
         panel = self.window.inspector
         kind = panel.showing[0]
         if kind == "script":
@@ -29,6 +31,31 @@ class InspectorCommands:
         groups = SOURCES[section].groups([records[i] for i in ids]) if ids else ()
         return {"kind": "section", "section": section, "ids": ids, "locked": panel.locked is not None,
                 "groups": [{"title": g.title, "path": list(g.path), "fields": schema.plain({g.title: g.fields})[g.title]} for g in groups]}
+
+    def _page_element(self):
+        """Выделенный элемент страницы интерфейса: тег, текст, атрибуты, свои стили и стили из CSS; None — не выделен."""
+        model = self.window.ui_page.pages.model
+        e = model.element
+        if e is None:
+            return None
+        return {"tag": e["tag"], "text": e["text"], "writes": model.can_write(), "id": e["id"],
+                "classes": [c for c in e["classes"] if not c.startswith("pg-")], "attributes": e["attributes"],
+                "own": e["own"], "css": e["css"]}
+
+    @edit
+    def page_set(self, what, name, value, merge=None):
+        """Change the picked page element: a style (what=style), an attribute (attribute) or its text (text); one undo."""
+        model = self.window.ui_page.pages.model
+        if model.element is None:
+            raise RemoteError("no page element is picked")
+        if what == "style":
+            model.set_style({name: value}, merge=("page color", name) if merge else None)
+        elif what == "attribute":
+            model.set_attribute(name, value)
+        elif what == "text":
+            model.set_text(value)
+        else:
+            raise RemoteError("what is style, attribute or text")
 
     @command
     def inspector_lock(self, on):
