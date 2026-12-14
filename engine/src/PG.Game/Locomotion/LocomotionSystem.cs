@@ -45,7 +45,7 @@ public sealed class LocomotionSystem : ISystem
         if (hero.HasComponent<DashController>())
             hero.GetComponent<DashController>().Update(input.Button("Dash"), body, t, ref controller, delta);
         if (heavy && hero.HasComponent<FlyController>())
-            hero.GetComponent<FlyController>().Update(input, view.Yaw, body, ref t, ref movement, ref hero.GetComponent<GravityCharacter>(), ref controller, delta);
+            hero.GetComponent<FlyController>().Update(input, view.Yaw, world.ViewPitch ?? view.Pitch, body, ref t, ref movement, ref hero.GetComponent<GravityCharacter>(), ref controller, delta);
         movement.RunLimit = RunLimit(hero, physics, movement.MoveSpeed);
         movement.Update(input, view.Yaw, Under(controller.Ground), body, ref t, ref controller, delta);
         if (heavy) hero.GetComponent<GravityCharacter>().Update(ref controller, delta);

@@ -58,6 +58,9 @@ public sealed partial class World : IDisposable
     /// <summary>Куда смотрит виртуальная камера, в радианах вокруг вертикали: герой идёт относительно неё. null — снимает своя камера героя.</summary>
     public float? ViewYaw { get; set; }
 
+    /// <summary>Наклон виртуальной камеры, в радианах (вверх — больше нуля): по нему пегас набирает и теряет высоту. null — снимает своя камера героя.</summary>
+    public float? ViewPitch { get; set; }
+
     /// <summary>Откуда и как смотрит камера кадра и какой ширины кадр к высоте: для луча из курсора (Pointer.Ray). Ставит движок.</summary>
     public PG.Cameras.CameraPose? View { get; set; }
     public float ViewAspect { get; set; } = 16 / 9f;

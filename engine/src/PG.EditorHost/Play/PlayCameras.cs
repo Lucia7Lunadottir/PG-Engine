@@ -16,7 +16,7 @@ public sealed class PlayCameras
     private readonly CameraWorld eyes;
     private readonly CameraDirector director;
     private string? main;               // объект с компонентом Camera
-    private float yaw;
+    private float yaw, pitch;
 
     /// <summary>lens — чем рисуется кадр.</summary>
     public PlayCameras(World world, SceneView view, CameraComponent lens)
@@ -83,6 +83,7 @@ public sealed class PlayCameras
     public void Look(float delta)
     {
         world.ViewYaw = null;
+        world.ViewPitch = null;
         if (main is not null && view.Records.All.TryGetValue(main, out var brain) && brain.Components.TryGetValue("Camera", out var about))
         {
             var c = new ComponentReader(about);
@@ -94,6 +95,7 @@ public sealed class PlayCameras
             Show(pose);
             var ahead = System.Numerics.Vector3.Transform(-System.Numerics.Vector3.UnitZ, pose.Rotation);
             yaw = MathF.Atan2(-ahead.X, -ahead.Z);
+            pitch = MathF.Asin(Math.Clamp(ahead.Y, -1, 1));
             Tell();
         }
         else ShowPlain();
@@ -136,7 +138,9 @@ public sealed class PlayCameras
             bool live = id == now?.Id;
             (control.JustStarted, control.IsLive) = (live && !control.IsLive, live);
         }
-        world.ViewYaw = now is null || now.Id == HeroCamera.Id ? null : yaw;
+        bool own = now is null || now.Id == HeroCamera.Id;
+        world.ViewYaw = own ? null : yaw;
+        world.ViewPitch = own ? null : pitch;
     }
 
     // --- что камеры спрашивают о мире ---------------------------------------------------------------------
