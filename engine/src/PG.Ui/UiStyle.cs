@@ -102,7 +102,7 @@ public sealed record UiStyle
     /// <summary>pointer-events: none — мышь проходит насквозь.</summary>
     public bool Ghost { get; init; }
 
-    /// <summary>Ловит мышь, даже если невидим.</summary>
+    /// <summary>pointer-events: auto — ловит мышь, даже если невидим (прозрачная подложка под меню).</summary>
     public bool Solid { get; init; }
 
     // движение

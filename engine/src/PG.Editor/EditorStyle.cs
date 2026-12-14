@@ -174,7 +174,7 @@ public static class EditorStyle
         .hr-rename { flex-grow: 1 }
         .hr-drop-line { position: absolute; right: 4px; height: 2px; background: var(--text); pointer-events: none }
         /* меню по правой кнопке (PG.Editor/PopupMenu.cs) */
-        .pg-menu-back { position: absolute; left: 0; top: 0; width: 100%; height: 100% }
+        .pg-menu-back { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: auto }       /* прозрачная, но щелчки ловит: мимо меню — закрыть */
         .pg-menu { position: absolute; display: flex; flex-direction: column; background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 4px; min-width: 200px }
         .pg-menu-item { background: transparent; border-radius: 4px; padding: 5px 10px; justify-content: flex-start; text-align: left }
         .pg-menu-line { height: 1px; background: var(--line); margin: 4px 2px }

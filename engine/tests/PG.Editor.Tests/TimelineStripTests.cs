@@ -77,6 +77,29 @@ public sealed class TimelineStripTests
     }
 
     [Fact]
+    public void ClickPastTheMenuClosesItAndDoesNothingElse()
+    {
+        // её 15.12: «клик по пустому месту в Timeline не убирает контекстное меню»: подложка меню прозрачная, и щелчок
+        // проходил сквозь неё к ленте — меню оставалось, а лента ещё и выбирала дорожку
+        var (page, strip, _) = Opened();
+        var picked = new List<int>();
+        strip.Picked += (track, _) => picked.Add(track);
+        var root = VisualElement.Of(page.Root);
+        int chosen = 0;
+        var menu = new PopupMenu();
+        menu.Add("Animation", () => chosen++);
+        menu.Show(root, new Vector2(40, 40));
+        Assert.Contains(page.Draw(new(1200, 400)), d => d.Text == "Animation" && d.Box.X < 300 && d.Box.Y > 40);
+        Click(page, OnLane(strip, 6));                                  // мимо меню, по ленте
+        var after = page.Draw(new(1200, 400));
+        Assert.DoesNotContain(after, d => d.Text == "Animation" && d.Box.Y > 40 && d.Box.Y < 70);       // меню закрылось
+        Assert.Empty(picked);                                           // а щелчок до ленты не дошёл
+        Assert.Equal(0, chosen);
+        Click(page, OnLane(strip, 6));                                  // меню уже нет: теперь щелчок — ленте
+        Assert.Equal([0], picked);
+    }
+
+    [Fact]
     public void ClipIsDraggedByItsBodyAndStretchedByItsEdge()
     {
         var (page, strip, doc) = Opened();

@@ -109,7 +109,7 @@ public sealed class StyleMaker(IReadOnlyList<CssRule> rules)
             Image = e.Tag == "img" ? e.Get("src") : Url(Get("background-image", background)), Border = border, BorderColor = colors,
             Radius = radius.Kind == UnitKind.Percent ? 9999 : Math.Max(0, radius.Value), Shadow = Shadow(Get("box-shadow"), font),
             Opacity = float.TryParse(Get("opacity", "1"), NumberStyles.Float, CultureInfo.InvariantCulture, out float o) ? Math.Clamp(o, 0, 1) : 1,
-            Move = move, Scale = scale, Turn = turn, Ghost = Get("pointer-events") == "none", Transition = Transition(Get), Animation = Animation(Get("animation")),
+            Move = move, Scale = scale, Turn = turn, Ghost = Get("pointer-events") == "none", Solid = Get("pointer-events") == "auto", Transition = Transition(Get), Animation = Animation(Get("animation")),
             Color = CssColor.Parse(Get("color")) ?? Vector4.One, FontSize = Math.Clamp(font, 1, 400), Bold = Get("font-weight") is "bold" or "bolder" or "600" or "700" or "800" or "900", Italic = Get("font-style") == "italic",
             Font = Get("font-family").Split(',')[0].Trim('"', '\'', ' '), Spacing = Number("letter-spacing", 0), Upper = Get("text-transform") == "uppercase", NoWrap = Get("white-space") is "nowrap" or "pre",
             TextShadow = Shadow(Get("text-shadow"), font), TextAlign = Get("text-align", "left"),
