@@ -35,7 +35,7 @@ class CompilerLink:
                     return self._ask(request)
                 except (OSError, ValueError):
                     self.stop()
-            raise RuntimeError("сборщик «Логики» не отвечает: собран ли движок (engine/build.sh)?")
+            raise RuntimeError("сборщик «Логики» не отвечает: пересобери движок (engine/build.sh)")
 
     def _ask(self, request):
         if self.process is None or self.process.poll() is not None:
@@ -46,7 +46,10 @@ class CompilerLink:
         line = self.process.stdout.readline()
         if not line:
             raise ValueError("пустой ответ")
-        return json.loads(line)
+        answer = json.loads(line)
+        if not isinstance(answer, dict) or not ({"code", "convert"} & set(answer)):
+            raise ValueError("не тот ответ: движок собран до сборщика на C#")      # старый движок не знает --logic
+        return answer
 
     def stop(self):
         if self.process is not None:
