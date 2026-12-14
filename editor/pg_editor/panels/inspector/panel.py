@@ -20,7 +20,7 @@ from .script_page import script_page
 from .sources import SOURCES
 from .layer_row import LayerRow
 from .material_cards import MaterialCards
-from .model_contents import ExtractMaterials, ModelContents, ModelMaterials
+from .model_contents import model_page
 from .prefab_bar import PrefabBar
 from .rig_card import RigSummary
 from .sound_view import SoundView
@@ -100,6 +100,11 @@ class InspectorPanel(QScrollArea):
             self.layer_row.show_item(items[-1])
             self.prefab.refresh()
 
+    def _model_extras(self, column):
+        """У модели: её материалы, что внутри и что движок нашёл в скелете (как сопоставление костей у Avatar)."""
+        for widget in (*model_page(self.doc, self.project, self.item_id, self.file_wanted.emit), RigSummary(self.item_id)):
+            column.addWidget(widget)
+
     def _build(self, items, groups, header):
         self.cards, page = [], QWidget()
         page.setObjectName("inspectorPage")
@@ -131,10 +136,7 @@ class InspectorPanel(QScrollArea):
             column.addSpacing(14)
             column.addWidget(self._add_button(), 0, Qt.AlignmentFlag.AlignHCenter)
         if self.section == "models" and self.ids and self.project:
-            column.addWidget(ModelMaterials(self.doc, self.project, self.item_id))
-            column.addWidget(ExtractMaterials(self.doc, self.project, self.item_id))
-            column.addWidget(ModelContents(Path(self.project) / self.item_id, self.doc.data["models"][self.item_id]["Materials"], self.file_wanted.emit))
-            column.addWidget(RigSummary(self.item_id))      # что движок нашёл в скелете сам — как сопоставление костей у Avatar
+            self._model_extras(column)
         column.addStretch()
         old = self.takeWidget()
         self.setWidget(page)

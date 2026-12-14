@@ -105,3 +105,9 @@ class ModelMaterials(QWidget):
         else:
             links.pop(name, None)
         self.doc.patch("model.remap", "models", self.key, ["Materials"], links)
+
+
+def model_page(doc, project, key, open_file):
+    """Виджеты «Свойств» модели под её настройками: материалы для всех объектов, «Достать материалы», что внутри."""
+    return (ModelMaterials(doc, project, key), ExtractMaterials(doc, project, key),
+            ModelContents(Path(project) / key, doc.data["models"][key]["Materials"], open_file))
