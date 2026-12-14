@@ -117,4 +117,6 @@ def _arrange(window):
     window.profiler.watch(window.docks["profiler"])      # движок считает, только пока вкладку профайлера видно
     sides = [window.docks["hierarchy"], window.docks["inspector"]]
     window.resizeDocks(sides, [270, 380], Qt.Orientation.Horizontal)
-    window.resizeDocks([window.docks["project"]], [190], Qt.Orientation.Vertical)
+    # нижние панели: 320 точек. Столько и было на деле — их растягивал большой минимум старого «Профайлера»;
+    # при 190 в окнах «Консоль» и «Анимация» не видно низа (подробности сообщения, поле значения)
+    window.resizeDocks([window.docks["project"]], [320], Qt.Orientation.Vertical)
