@@ -262,4 +262,75 @@ public sealed class UIElementsTests
         Assert.True(on.value);                                          // галочка с чертой: щелчок ставит её
         Assert.False(on.showMixedValue);
     }
+
+    [Fact]
+    public void RightButtonWheelAndKeysReachTheElement()
+    {
+        // для окон вроде Timeline: меню по правой кнопке, масштаб колесом с Ctrl, Delete и буквы — элементу под мышью
+        var (doc, root) = Page();
+        var lane = new VisualElement { name = "lane" };
+        lane.style.width = 400;
+        lane.style.height = 100;
+        lane.style.backgroundColor = "#202020";
+        var clip = new VisualElement { name = "clip" };
+        clip.style.width = 100;
+        clip.style.height = 40;
+        clip.style.backgroundColor = "#808080";
+        lane.Add(clip);
+        root.Add(lane);
+        doc.Draw(new(800, 600));
+        var heard = new List<string>();
+        clip.RegisterCallback<ContextClickEvent>(e => heard.Add($"menu clip {e.localPosition.X} {e.button}"));
+        lane.RegisterCallback<ContextClickEvent>(e => heard.Add("menu lane"));
+        lane.RegisterCallback<WheelEvent>(e => heard.Add($"wheel {e.delta} ctrl={e.ctrlKey}"));
+        lane.RegisterCallback<KeyDownEvent>(e => heard.Add($"key {e.key} shift={e.shiftKey}"));
+
+        doc.Context(new(30, 20));                       // правая кнопка по клипу: ему и родителям
+        Assert.Equal(["menu clip 30 1", "menu lane"], heard);
+        heard.Clear();
+        doc.Context(new(300, 80));                      // мимо клипа — только дорожке
+        Assert.Equal(["menu lane"], heard);
+
+        heard.Clear();
+        doc.Modifiers(ctrl: true, shift: false, alt: false);
+        doc.Wheel(new(30, 20), 2);                      // колесо над клипом: слушает дорожка — она его и получает
+        Assert.Equal(["wheel 2 ctrl=True"], heard);
+
+        heard.Clear();
+        doc.Modifiers(false, true, false);
+        doc.Mouse(new Vector2(30, 20), false);          // мышь над клипом
+        doc.Key("Delete");
+        doc.Type("s");
+        Assert.Equal(["key Delete shift=True", "key s shift=True"], heard);
+
+        heard.Clear();
+        doc.Mouse(new Vector2(700, 500), false);        // мышь ушла с дорожки — клавиши ей не идут
+        doc.Key("Delete");
+        doc.Wheel(new(700, 500), 1);
+        Assert.Empty(heard);
+    }
+
+    [Fact]
+    public void TypingInAFieldKeepsItsKeys()
+    {
+        // в поле печатают: буквы и Delete идут в поле, а не элементу, который слушает клавиши
+        var (doc, root) = Page();
+        var panel = new VisualElement();
+        panel.style.width = 300;
+        panel.style.height = 60;
+        var name = new TextField { value = "ab" };
+        name.style.width = 200;
+        name.style.height = 30;
+        panel.Add(name);
+        root.Add(panel);
+        var heard = new List<string>();
+        panel.RegisterCallback<KeyDownEvent>(e => heard.Add(e.key));
+        doc.Draw(new(800, 600));
+        doc.Mouse(new Vector2(50, 15), true);
+        doc.Mouse(new Vector2(50, 15), false);          // щёлкнули в поле: теперь в него печатают
+        doc.Type("c");
+        Assert.True(doc.Typing);
+        Assert.Empty(heard);
+        Assert.Contains("c", name.value);
+    }
 }

@@ -145,6 +145,35 @@ public class VisualElement
         if (!callbacks.TryGetValue(typeof(TEvent), out var list)) callbacks[typeof(TEvent)] = list = [];
         list.Add(callback);
         Hook();
+        if (typeof(TEvent) == typeof(WheelEvent)) HookWheel();
+        if (typeof(TEvent) == typeof(KeyDownEvent)) HookKeys();
+    }
+
+    private bool wheelHooked, keysHooked;
+
+    /// <summary>Колесо слушает только тот, кто о нём просил: слушающий элемент забирает колесо у прокрутки страницы.</summary>
+    private void HookWheel()
+    {
+        if (wheelHooked) return;
+        wheelHooked = true;
+        Node.Wheeled += (notches, at) =>
+        {
+            var keys = PG.Pages.UiKeys.Now;
+            var local = at - new System.Numerics.Vector2(Node.Box.X, Node.Box.Y);
+            Send(new WheelEvent { delta = notches, position = at, localPosition = local, ctrlKey = keys.Ctrl, shiftKey = keys.Shift, altKey = keys.Alt });
+        };
+    }
+
+    /// <summary>Клавиши — так же: их получает ближайший к мыши элемент, который их слушает.</summary>
+    private void HookKeys()
+    {
+        if (keysHooked) return;
+        keysHooked = true;
+        Node.KeyPressed += key =>
+        {
+            var keys = PG.Pages.UiKeys.Now;
+            Send(new KeyDownEvent { key = key, ctrlKey = keys.Ctrl, shiftKey = keys.Shift, altKey = keys.Alt });
+        };
     }
 
     public void UnregisterCallback<TEvent>(EventCallback<TEvent> callback) where TEvent : EventBase
@@ -176,18 +205,22 @@ public class VisualElement
         Node.Pointer += (kind, at) =>
         {
             var local = at - new System.Numerics.Vector2(Node.Box.X, Node.Box.Y);
+            var keys = PG.Pages.UiKeys.Now;
             switch (kind)
             {
+                case "context":
+                    Send(new ContextClickEvent { position = at, localPosition = local, button = 1, ctrlKey = keys.Ctrl, shiftKey = keys.Shift, altKey = keys.Alt });
+                    break;
                 case "down":
                     pointing = true;
-                    Send(new PointerDownEvent { position = at, localPosition = local });
+                    Send(new PointerDownEvent { position = at, localPosition = local, ctrlKey = keys.Ctrl, shiftKey = keys.Shift, altKey = keys.Alt });
                     break;
                 case "up":
                     pointing = false;
                     Send(new PointerUpEvent { position = at, localPosition = local });
                     break;
                 default:
-                    Send(new PointerMoveEvent { position = at, localPosition = local, pressed = pointing });
+                    Send(new PointerMoveEvent { position = at, localPosition = local, pressed = pointing, ctrlKey = keys.Ctrl, shiftKey = keys.Shift, altKey = keys.Alt });
                     break;
             }
         };

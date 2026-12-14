@@ -101,8 +101,15 @@ class ExtensionView(QWidget):
     def _mouse(self, event, held):
         """Сказать, где мышь и нажата ли левая кнопка; потом ещё немного «тикать» — анимации наведения."""
         at = event.position()
-        self.said.emit({"type": "mouse", "x": at.x(), "y": at.y(), "held": held})
+        self.said.emit({"type": "mouse", "x": at.x(), "y": at.y(), "held": held, **self._keys(event)})
         self._settle()
+
+    @staticmethod
+    def _keys(event):
+        """Зажатые Ctrl, Shift, Alt — окну на C#: события мыши, колеса и клавиш знают о них (ctrlKey, shiftKey, altKey)."""
+        held = event.modifiers()
+        mods = Qt.KeyboardModifier
+        return {"ctrl": bool(held & mods.ControlModifier), "shift": bool(held & mods.ShiftModifier), "alt": bool(held & mods.AltModifier)}
 
     def _settle(self):
         """После действия посылать tick ещё SETTLE_MS: интерфейс доиграет переходы и успокоится."""
@@ -126,6 +133,10 @@ class ExtensionView(QWidget):
         self.setFocus()
         if event.button() == Qt.MouseButton.LeftButton:
             self._mouse(event, True)
+        elif event.button() == Qt.MouseButton.RightButton:      # правая кнопка — элементу под мышью (ContextClickEvent): его меню
+            at = event.position()
+            self.said.emit({"type": "context", "x": at.x(), "y": at.y(), **self._keys(event)})
+            self._settle()
 
     def mouseReleaseEvent(self, event):
         """Отпустили левую — расширению."""
@@ -140,7 +151,8 @@ class ExtensionView(QWidget):
     def wheelEvent(self, event):
         """Колесо — расширению (прокрутка его списков)."""
         at = event.position()
-        self.said.emit({"type": "wheel", "x": at.x(), "y": at.y(), "notches": event.angleDelta().y() / 120})
+        self.said.emit({"type": "wheel", "x": at.x(), "y": at.y(), "notches": event.angleDelta().y() / 120, **self._keys(event)})
+        self._settle()
 
     def dragEnterEvent(self, event):
         """Над окном тащат объект сцены или файлы — принять."""
@@ -162,8 +174,8 @@ class ExtensionView(QWidget):
     def keyPressEvent(self, event):
         """Клавиши: особые (стрелки, Enter…) — по имени, буквы — текстом."""
         if event.key() in KEYS:
-            self.said.emit({"type": "key", "key": KEYS[event.key()]})
+            self.said.emit({"type": "key", "key": KEYS[event.key()], **self._keys(event)})
         elif event.text() and event.text().isprintable():
-            self.said.emit({"type": "text", "text": event.text()})
+            self.said.emit({"type": "text", "text": event.text(), **self._keys(event)})
         else:
             super().keyPressEvent(event)

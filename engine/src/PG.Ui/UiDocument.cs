@@ -163,7 +163,26 @@ public sealed partial class UiDocument
     public void Wheel(Vector2 at, float notches)
     {
         if (popup.Has(at / zoom)) popup.Scroll(notches);
-        else if (popup.Field is null) UiScroll.Wheel(Root, at / zoom, notches);
+        else if (popup.Field is null && !Listening(At(at / zoom), e => e.Wheel(notches, at / zoom))) UiScroll.Wheel(Root, at / zoom, notches);
+    }
+
+    /// <summary>Зажатые Ctrl, Shift, Alt — сказать перед событием мыши, колеса или клавиши (окно редактора, игра).</summary>
+    public void Modifiers(bool ctrl, bool shift, bool alt) => UiKeys.Now = new UiKeys(ctrl, shift, alt);
+
+    /// <summary>Правая кнопка мыши: элемент под ней и его родители получают "context" — так открывают меню.</summary>
+    public void Context(Vector2 where)
+    {
+        if (popup.Field is not null) return;
+        var at = where / zoom;
+        Point(At(at), "context", at);
+    }
+
+    /// <summary>Первый из элемента и его родителей, кто принял событие (колесо, клавишу). false — никто не слушает.</summary>
+    private static bool Listening(UiElement? from, Func<UiElement, bool> give)
+    {
+        for (var e = from; e is not null; e = e.Parent)
+            if (give(e)) return true;
+        return false;
     }
 
     /// <summary>Мышь, пока список раскрыт: строки подсвечиваются, щелчок по строке выбирает, мимо — закрывает. true — мышь занята списком.</summary>
@@ -345,7 +364,12 @@ public sealed partial class UiDocument
             popup.Type(text);
             return;
         }
-        if (Typing && UiControls.Type(focus.Now!, text)) Tell(focus.Now!);
+        if (Typing)
+        {
+            if (UiControls.Type(focus.Now!, text)) Tell(focus.Now!);
+            return;
+        }
+        Listening(over, e => e.Press(text));        // не печатают: буква — клавиша для элемента под мышью (S — разрезать клип)
     }
 
     public void Key(string key)
@@ -355,7 +379,11 @@ public sealed partial class UiDocument
             if (popup.Key(key) is { } value) Choose(value);
             return;
         }
-        if (!Typing) return;
+        if (!Typing)
+        {
+            Listening(over, e => e.Press(key));     // Delete, стрелки — элементу под мышью
+            return;
+        }
         if (key is "Enter" or "Escape") focus.Set(null);
         else if (UiControls.Press(focus.Now!, key)) Tell(focus.Now!);
     }

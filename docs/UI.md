@@ -93,6 +93,10 @@ public partial struct MainMenu : IComponent
 | Стиль | `style.width = 200`, `style.width = Length.Percent(50)`, `style.flexDirection = FlexDirection.Row`, `style.display = DisplayStyle.None`, `style.unityTextAlign = TextAnchor.MiddleCenter`, … и `style.Set("box-shadow", …)` для остального CSS |
 | События | `RegisterCallback<ClickEvent>`, `PointerEnterEvent`, `PointerLeaveEvent`, `RegisterValueChangedCallback` (ChangeEvent), `button.clicked += …` |
 | Мышь | `PointerDownEvent`, `PointerMoveEvent` (`pressed` — тянут), `PointerUpEvent`: `position` и `localPosition`. Нажали на элементе — до отпускания он получает движения и за своим краем |
+| Правая кнопка | `ContextClickEvent`: время показать меню. Получает элемент под мышью и его родители: `clip.RegisterCallback<ContextClickEvent>(e => ShowMenu(e.position));` |
+| Колесо | `WheelEvent`: `delta` — щелчки (вверх — больше нуля). Кто слушает колесо, тот его забирает: страница под ним не прокручивается |
+| Клавиши | `KeyDownEvent`: `key` — имя (`Delete`, `Left`, `Enter`) или буква (`s`). Получает ближайший к мыши элемент, который слушает клавиши. Пока печатают в поле ввода — не приходит |
+| Ctrl, Shift, Alt | у событий мыши, колеса и клавиш: `e.ctrlKey`, `e.shiftKey`, `e.altKey` |
 | Список | `DropdownField` раскрывается по щелчку (больше 12 строк — с поиском), подписи — `formatListItemCallback`; `<select>` из HTML-страницы листается ‹ › как на геймпаде |
 | Поля | `value`, `SetValueWithoutNotify`, `label`, `SetEnabled(false)` |
 

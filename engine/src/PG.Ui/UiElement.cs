@@ -90,12 +90,34 @@ public sealed class UiElement(string tag)
     public event Action? Clicked;
 
     /// <summary>
-    /// Мышь: "down", "move", "up" и где она на странице. Нажали на элементе — до отпускания он получает и движения,
+    /// Мышь: "down", "move", "up", "context" (правая кнопка) и где она на странице. Нажали на элементе — до отпускания он получает и движения,
     /// даже если мышь ушла с него (перетаскивание точки на кривой). Всплывает к родителям.
     /// </summary>
     public event Action<string, System.Numerics.Vector2>? Pointer;
 
     internal void Point(string kind, System.Numerics.Vector2 at) => Pointer?.Invoke(kind, at);
+
+    /// <summary>Колесо мыши над элементом: сколько щелчков (вверх — больше нуля) и где мышь на странице.</summary>
+    public event Action<float, System.Numerics.Vector2>? Wheeled;
+
+    /// <summary>true — элемент слушает колесо и получил его: страница под ним от этого не прокручивается.</summary>
+    internal bool Wheel(float notches, System.Numerics.Vector2 at)
+    {
+        if (Wheeled is null) return false;
+        Wheeled(notches, at);
+        return true;
+    }
+
+    /// <summary>Клавиша, пока мышь над элементом и в поле ввода не печатают: имя («Delete», «Left») или буква («s»).</summary>
+    public event Action<string>? KeyPressed;
+
+    /// <summary>true — элемент слушает клавиши и получил эту.</summary>
+    internal bool Press(string key)
+    {
+        if (KeyPressed is null) return false;
+        KeyPressed(key);
+        return true;
+    }
 
     /// <summary>Игрок поменял значение: ползунок, галочку, текст, список. Новое значение — текстом.</summary>
     public event Action<string>? Changed;

@@ -130,7 +130,7 @@ public sealed class ExtensionHost
                 Inspector.Schema.Read(m.GetProperty("components"), m.TryGetProperty("groups", out var groups) ? groups : null,
                     m.TryGetProperty("calls", out var calls) ? calls : null, m.TryGetProperty("assets", out var assets) ? assets : null);
                 break;
-            case "size" or "mouse" or "leave" or "wheel" or "text" or "key" or "tick" or "theme" or "drop":
+            case "size" or "mouse" or "context" or "leave" or "wheel" or "text" or "key" or "tick" or "theme" or "drop":
                 if (views.TryGetValue(Text("view"), out var view)) Input(view, m);
                 break;
             case "widgets":                             // окно — настоящими виджетами редактора
@@ -191,8 +191,13 @@ public sealed class ExtensionHost
     {
         float Number(string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : 0;
         var at = new Vector2(Number("x"), Number("y"));
+        bool Held(string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+        view.Document.Modifiers(Held("ctrl"), Held("shift"), Held("alt"));
         switch (m.GetProperty("type").GetString())
         {
+            case "context":                             // правая кнопка: элементу под мышью — ContextClickEvent
+                view.Document.Context(at);
+                break;
             case "size":
                 view.Size = new Vector2(Number("width"), Number("height"));
                 break;

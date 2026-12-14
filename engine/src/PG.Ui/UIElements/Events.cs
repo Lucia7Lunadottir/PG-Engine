@@ -20,8 +20,40 @@ public abstract class PointerEventBase : EventBase
 {
     public System.Numerics.Vector2 position { get; internal set; }
     public System.Numerics.Vector2 localPosition { get; internal set; }
-    /// <summary>0 — левая кнопка.</summary>
+    /// <summary>0 — левая кнопка, 1 — правая.</summary>
     public int button { get; internal set; }
+
+    /// <summary>Зажат ли Ctrl, Shift, Alt в момент события.</summary>
+    public bool ctrlKey { get; internal set; }
+    public bool shiftKey { get; internal set; }
+    public bool altKey { get; internal set; }
+}
+
+/// <summary>
+/// Правая кнопка мыши на элементе — время показать меню:
+/// <c>clip.RegisterCallback&lt;ContextClickEvent&gt;(e => ShowMenu(e.position));</c> Всплывает к родителям.
+/// </summary>
+public sealed class ContextClickEvent : PointerEventBase;
+
+/// <summary>
+/// Колесо мыши над элементом: delta — щелчки (вверх — больше нуля). Элемент, который слушает колесо, забирает его:
+/// страница под ним не прокручивается. <c>lane.RegisterCallback&lt;WheelEvent&gt;(e => Zoom(e.delta, e.ctrlKey));</c>
+/// </summary>
+public sealed class WheelEvent : PointerEventBase
+{
+    public float delta { get; internal set; }
+}
+
+/// <summary>
+/// Клавиша, пока мышь над элементом и в поле ввода не печатают: key — имя («Delete», «Left», «Enter») или буква («s»).
+/// Получает ближайший из элемента под мышью и его родителей, кто слушает клавиши.
+/// </summary>
+public sealed class KeyDownEvent : EventBase
+{
+    public string key { get; internal set; } = "";
+    public bool ctrlKey { get; internal set; }
+    public bool shiftKey { get; internal set; }
+    public bool altKey { get; internal set; }
 }
 
 /// <summary>Нажали кнопку мыши. До отпускания элемент получает и PointerMoveEvent, даже за своим краем.</summary>
