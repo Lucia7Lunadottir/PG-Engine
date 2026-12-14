@@ -91,6 +91,26 @@ public static class EditorStyle
         .pg-anchor-icon { position: relative; width: 100%; height: 100%; border: 1px solid var(--dim); pointer-events: none }
         .pg-anchor-inner { position: absolute; background: var(--accent); pointer-events: none }
         .pg-anchor-custom { opacity: .4 }
+        /* окно «Иерархия» (PG.Editor/Hierarchy): строки по 24 точки, отступ на уровень — 16 */
+        .hr-window { display: flex; flex-direction: column; height: 100%; position: relative }
+        .hr-bar { gap: 6px; padding: 6px 8px }
+        .hr-search { flex-grow: 1 }
+        .hr-folder-button { padding: 4px 10px }
+        .hr-list { flex-grow: 1; position: relative; display: flex; flex-direction: column; background: var(--back) }   /* фон нужен: без него щелчок по пустому месту не доходит до списка */
+        .hr-row { height: 24px; min-height: 24px; gap: 4px; padding-right: 6px }
+        .hr-row:hover { background: var(--line) }
+        .hr-selected, .hr-selected:hover { background: var(--accent) }
+        .hr-pointed { background: var(--button) }
+        .hr-drop-into { border: 1px solid var(--text) }
+        .hr-off { opacity: .45 }
+        .hr-arrow { width: 12px; min-width: 12px; text-align: center; color: var(--dim); margin: 0 }
+        .hr-icon { width: 16px; height: 16px; min-width: 16px }
+        .hr-name { white-space: nowrap; overflow: hidden; margin: 0; flex-grow: 1 }
+        .hr-folder { font-weight: bold }
+        .hr-prefab { color: #5c9ded }
+        .hr-bone { color: var(--dim) }
+        .hr-rename { flex-grow: 1 }
+        .hr-drop-line { position: absolute; right: 4px; height: 2px; background: var(--text); pointer-events: none }
         /* меню по правой кнопке (PG.Editor/PopupMenu.cs) */
         .pg-menu-back { position: absolute; left: 0; top: 0; width: 100%; height: 100% }
         .pg-menu { position: absolute; display: flex; flex-direction: column; background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 4px; min-width: 200px }

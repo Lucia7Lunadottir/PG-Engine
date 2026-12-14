@@ -17,7 +17,21 @@ namespace PG.Editor;
 public sealed class PopupMenu
 {
     private readonly List<(string Text, Action? Act, bool Enabled)> items = [];
+    private readonly Dictionary<string, PopupMenu> submenus = [];
     private VisualElement? shown;
+    private VisualElement? host;
+    private Vector2 place;
+
+    /// <summary>Вложенное меню: пункт «Создать ▸» открывает на том же месте список sub.</summary>
+    public void AddSubmenu(string text, PopupMenu sub)
+    {
+        string title = text + "  ▸";
+        submenus[title] = sub;
+        items.Add((title, () => { if (host is not null) sub.Show(host, place); }, true));
+    }
+
+    /// <summary>Вложенное меню по тексту его пункта (без стрелки); null — такого нет.</summary>
+    public PopupMenu? Submenu(string text) => submenus.GetValueOrDefault(text + "  ▸");
 
     /// <summary>Пункты меню по порядку; у черты текст пустой.</summary>
     public IReadOnlyList<string> Texts => [.. items.Select(i => i.Text)];
@@ -45,6 +59,7 @@ public sealed class PopupMenu
     public void Show(VisualElement root, Vector2 at)
     {
         Close();
+        (host, place) = (root, at);
         var back = new VisualElement();                 // прозрачная подложка на всё окно: щелчок мимо меню закрывает его
         back.AddToClassList("pg-menu-back");
         back.RegisterCallback<PointerDownEvent>(_ => Close());

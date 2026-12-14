@@ -147,7 +147,23 @@ public class VisualElement
         Hook();
         if (typeof(TEvent) == typeof(WheelEvent)) HookWheel();
         if (typeof(TEvent) == typeof(KeyDownEvent)) HookKeys();
+        if (typeof(TEvent) == typeof(FocusOutEvent)) HookFocus();
     }
+
+    /// <summary>Узел, в который печатают: у поля ввода это его строка, а не обёртка с подписью.</summary>
+    protected virtual PG.Pages.UiElement InputNode => Node;
+
+    private bool focusHooked;
+
+    private void HookFocus()
+    {
+        if (focusHooked) return;
+        focusHooked = true;
+        InputNode.FocusLost += why => Send(new FocusOutEvent { cancelled = why == "Escape" });
+    }
+
+    /// <summary>Начать печатать в этом поле сразу, без щелчка по нему (поле переименования).</summary>
+    public void Focus() => PG.Pages.UiFocus.Later(InputNode);
 
     private bool wheelHooked, keysHooked;
 

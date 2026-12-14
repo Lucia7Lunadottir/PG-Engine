@@ -53,6 +53,7 @@ public sealed class ExtensionHost
     {
         ["inspector"] = typeof(Inspector.InspectorWindow),
         ["timeline"] = typeof(Timeline.TimelineWindow),
+        ["hierarchy"] = typeof(Hierarchy.HierarchyWindow),
     };
 
     /// <summary>extensions — сборка расширений проекта; null — их нет, работают только встроенные окна.</summary>

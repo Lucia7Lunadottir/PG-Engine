@@ -45,6 +45,15 @@ public sealed class WheelEvent : PointerEventBase
 }
 
 /// <summary>
+/// Из поля ввода ушли: печатать закончили. cancelled — нажали Escape (правку не принимать); иначе Enter или щелчок мимо.
+/// <c>name.RegisterCallback&lt;FocusOutEvent&gt;(e => { if (!e.cancelled) Rename(name.value); });</c>
+/// </summary>
+public sealed class FocusOutEvent : EventBase
+{
+    public bool cancelled { get; internal set; }
+}
+
+/// <summary>
 /// Клавиша, пока мышь над элементом и в поле ввода не печатают: key — имя («Delete», «Left», «Enter») или буква («s»).
 /// Получает ближайший из элемента под мышью и его родителей, кто слушает клавиши.
 /// </summary>

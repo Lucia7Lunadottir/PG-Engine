@@ -56,6 +56,8 @@ public abstract class BaseField<T> : VisualElement, INotifyValueChanged<T>, IMix
     /// <summary>Само поле: input или select.</summary>
     protected UiElement Field { get; }
 
+    protected override UiElement InputNode => Field;
+
     /// <summary>Новое поле с подписью.</summary>
     protected BaseField(string? label, UiElement field) : base(new UiElement("div"))
     {

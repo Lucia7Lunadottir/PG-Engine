@@ -3,7 +3,7 @@ using System.Numerics;
 namespace PG.Pages;
 
 /// <summary>Выбор с геймпада и стрелок: от одной кнопки к ближайшей в эту сторону.</summary>
-internal sealed class UiFocus(UiElement root)
+public sealed class UiFocus(UiElement root)
 {
     public UiElement? Now { get; private set; }
 
@@ -21,13 +21,42 @@ internal sealed class UiFocus(UiElement root)
         Set(null);
     }
 
-    public void Set(UiElement? e)
+    private static readonly List<UiElement> later = [];
+
+    /// <summary>Начать печатать в этом поле, как только страница разложится: поле только что создали (переименование в списке).</summary>
+    public static void Later(UiElement field)
+    {
+        lock (later) later.Add(field);
+    }
+
+    /// <summary>После раскладки: взять в работу поля этой страницы, о которых просили <see cref="Later"/>.</summary>
+    public void TakePending()
+    {
+        UiElement? mine;
+        lock (later)
+        {
+            mine = later.LastOrDefault(Inside);
+            later.RemoveAll(Inside);
+        }
+        if (mine is not null) Set(mine);
+    }
+
+    private bool Inside(UiElement e)
+    {
+        for (UiElement? up = e; up is not null; up = up.Parent)
+            if (up == root) return true;
+        return false;
+    }
+
+    /// <param name="why">Почему прежнее поле оставили: «Enter», «Escape» или пусто (щёлкнули в другое место).</param>
+    public void Set(UiElement? e, string why = "")
     {
         if (Now == e) return;
         if (Now is { } old)
         {
             old.Focused = false;
             old.Touch();
+            old.LoseFocus(why);
         }
         Now = e;
         if (e is null) return;

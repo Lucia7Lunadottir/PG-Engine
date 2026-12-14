@@ -78,6 +78,7 @@ public sealed partial class UiDocument
         var layout = new UiLayout(measure, inner);
         if (page.Scaler is null) layout.Arrange(Root);
         else new RectLayout(layout, measure).Arrange(Root, inner);
+        focus.TakePending();                        // поле, в котором просили сразу печатать (переименование)
         if (UiScroll.RevealPending(Root))           // только что открытое — в окно (UiScroll.RevealLater)
         {
             if (page.Scaler is null) layout.Arrange(Root);
@@ -176,6 +177,12 @@ public sealed partial class UiDocument
         var at = where / zoom;
         Point(At(at), "context", at);
     }
+
+    /// <summary>
+    /// Элемент под мышью сейчас — или null, если мышь ушла со страницы. Ищем заново, а не берём запомненный: окно могло
+    /// перестроить свои строки, и прежний элемент уже не в дереве.
+    /// </summary>
+    private UiElement? UnderMouse() => over is null ? null : At(mouse) ?? over;
 
     /// <summary>Первый из элемента и его родителей, кто принял событие (колесо, клавишу). false — никто не слушает.</summary>
     private static bool Listening(UiElement? from, Func<UiElement, bool> give)
@@ -369,7 +376,7 @@ public sealed partial class UiDocument
             if (UiControls.Type(focus.Now!, text)) Tell(focus.Now!);
             return;
         }
-        Listening(over, e => e.Press(text));        // не печатают: буква — клавиша для элемента под мышью (S — разрезать клип)
+        Listening(UnderMouse(), e => e.Press(text));        // не печатают: буква — клавиша для элемента под мышью (S — разрезать клип)
     }
 
     public void Key(string key)
@@ -381,10 +388,10 @@ public sealed partial class UiDocument
         }
         if (!Typing)
         {
-            Listening(over, e => e.Press(key));     // Delete, стрелки — элементу под мышью
+            Listening(UnderMouse(), e => e.Press(key));     // Delete, стрелки — элементу под мышью
             return;
         }
-        if (key is "Enter" or "Escape") focus.Set(null);
+        if (key is "Enter" or "Escape") focus.Set(null, key);
         else if (UiControls.Press(focus.Now!, key)) Tell(focus.Now!);
     }
 

@@ -119,6 +119,11 @@ public sealed class UiElement(string tag)
         return true;
     }
 
+    /// <summary>Из поля ввода ушли: «Enter», «Escape» или пусто — щёлкнули в другое место.</summary>
+    public event Action<string>? FocusLost;
+
+    internal void LoseFocus(string why) => FocusLost?.Invoke(why);
+
     /// <summary>Игрок поменял значение: ползунок, галочку, текст, список. Новое значение — текстом.</summary>
     public event Action<string>? Changed;
 
