@@ -64,7 +64,7 @@ docs/
 | то, что в мире одно (туман) | класс `IWorldView` + строка в `SceneDrawing` | нет |
 | просьба редактора к движку | `commands.On("имя", …)`: общая — `HostGame.ListenAlways`, файлы — `AssetCommands`, игра — `PlayCommands`, вкладка «Сцена» — `EditorView.Listen`; строка в `PROTOCOL.md` | нет |
 | вид света в редакторе | класс `LightGizmo` + строка в `LIGHTS` | нет |
-| готовые наборы значений | `data/component_presets.json` | нет |
+| готовые наборы значений | `[ComponentPreset]` в `engine/src/PG.Game/Components/Presets/` | нет |
 | значок или рамка поверх 3D | класс `Drawer` + строка в `OVERLAY` | нет |
 | предмет, который виден только в редакторе (рамка, контур) | `RenderGroup = GizmoLayer.Group`: не отражается и не светится | нет |
 | поле «Свойств», которое видно не всегда | `[ShowIf]`, `[HideIf]`, `[KeepShown]` у поля struct компонента, не `if` в коде | нет |

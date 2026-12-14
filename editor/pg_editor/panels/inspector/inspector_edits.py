@@ -59,7 +59,7 @@ class InspectorEdits:
         return several.plain(value)
 
     def apply_set(self, ids, path, values):
-        """Кнопка готового набора (component_presets.json): несколько полей компонента разом, одной отменой."""
+        """Кнопка готового набора ([ComponentPreset] в PG.Game/Components/Presets): несколько полей компонента разом, одной отменой."""
         records = self.doc.data[self.section]
         changes = {}
         for i in ids:
