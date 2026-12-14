@@ -94,12 +94,16 @@ public sealed partial class Graph
             Problems.Add($"CallOn {comp}.{method}: нет такой логики или метода");
             return [];
         }
-        var args = (found[0] as JsonArray ?? []).Select(a => Project.Text(a![0])).ToList();
+        var args = (found[0] as JsonArray ?? []).Select(a => (Name: Project.Text(a![0]), Type: Project.Text(a[1]))).ToList();
         string result = Project.Text(found[1]);
         string target = Input(node, "Target");
-        var values = new List<string> { target };
-        foreach (var port in args)
-            values.Add(Into(node, port) is not null ? Input(node, port) : "default");
+        bool script = found.Count > 2;                  // метод скрипта (ScriptMethods): объект первым параметром ему не нужен
+        List<string> values = script ? [] : [target];
+        foreach (var (port, type) in args)
+        {
+            string value = Into(node, port) is not null ? Input(node, port) : "default";
+            values.Add(type == "int" && value != "default" ? $"(int)({value})" : value);       // число по проводу — float
+        }
         string call = $"part.{method}({string.Join(", ", values)})";
         string keep = result != "none" ? $"result_{Names.Safe(node)} = {call};" : $"{call};";
         List<string> head = result != "none" ? [$"{pad}{Project.Csharp(result)} result_{Names.Safe(node)} = default;"] : [];

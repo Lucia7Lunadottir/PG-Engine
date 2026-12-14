@@ -8,7 +8,7 @@ namespace PG.EditorHost;
 public static class Describer
 {
     /// <summary>Так редактор отличает скрипт состояния от компонента.</summary>
-    private const string StatePrefix = "state:", DataPrefix = "data:", CallPrefix = "calls:", NodePrefix = "node:", NodeProblems = "nodeproblems:", TypePrefix = "type:";
+    private const string StatePrefix = "state:", DataPrefix = "data:", CallPrefix = "calls:", MethodPrefix = "methods:", NodePrefix = "node:", NodeProblems = "nodeproblems:", TypePrefix = "type:";
 
     public static string Describe(GameCode code)
     {
@@ -22,6 +22,9 @@ public static class Describer
         // PgLater_… и PgLoop_… — продолжения после Delay и круги циклов «Логики»: служебные, в «Что вызвать» их не показываем
         foreach (var group in code.Calls.Values.Where(c => !c.Method.StartsWith("PgLater_", StringComparison.Ordinal) && !c.Method.StartsWith("PgLoop_", StringComparison.Ordinal)).GroupBy(c => c.Component))
             result[CallPrefix + group.Key] = group.ToDictionary(c => c.Method, object (c) => c.Kind);
+        foreach (var component in code.Components)
+            if (ScriptMethods.Of(component.Type) is { Count: > 0 } methods)
+                result[MethodPrefix + component.Name] = methods;
         foreach (var (name, about) in LogicTypes.Describe(code.Source)) result[TypePrefix + name] = about;
         var problems = new List<string>();
         foreach (var (name, about) in LogicNodes.Describe(code.Source, problems))

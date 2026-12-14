@@ -80,7 +80,8 @@ public sealed class Ports(Project project)
 
     public static JsonObject Values(JsonObject data) => data["values"] as JsonObject ?? [];
 
-    private string PortOf(string type) => project.Port(type) ?? "any";
+    /// <summary>Кружок для типа; целое число (параметр метода скрипта) идёт по проводу как обычное число.</summary>
+    private string PortOf(string type) => project.Port(type) ?? (type == "int" ? "float" : "any");
 
     /// <summary>(входы, выходы) узла.</summary>
     public (PortList In, PortList Out) Of(JsonObject data, Nodes nodes)

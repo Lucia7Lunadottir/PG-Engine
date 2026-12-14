@@ -201,6 +201,7 @@ CALLS = dict(BUILT_IN_CALLS)
 _STATE = "state:"
 _DATA = "data:"
 _CALLS = "calls:"
+_METHODS = "methods:"         # полные подписи открытых методов скриптов: для узла CallOn «Логики»
 _BUILT_IN = set(COMPONENTS)                 # имена встроенных; меняется только в reload_builtin
 
 
@@ -217,7 +218,7 @@ def is_project_component(name):
 def set_project_components(raw):
     """Компоненты из C#-кода проекта; прежние компоненты проекта забываются. Встроенные главнее."""
     try:
-        new = {name: _fields(fields) for name, fields in raw.items() if name not in _BUILT_IN and not name.startswith((_STATE, _DATA, _CALLS, "node:", "nodeproblems:", "type:"))}
+        new = {name: _fields(fields) for name, fields in raw.items() if name not in _BUILT_IN and not name.startswith((_STATE, _DATA, _CALLS, _METHODS, "node:", "nodeproblems:", "type:"))}
         data = {name.removeprefix(_DATA): _fields(fields) for name, fields in raw.items() if name.startswith(_DATA)}
         calls = {name.removeprefix(_CALLS): {str(k): str(v) for k, v in methods.items()} for name, methods in raw.items() if name.startswith(_CALLS)}
         states = {name.removeprefix(_STATE): _fields(fields) for name, fields in raw.items() if name.startswith(_STATE)}
@@ -232,8 +233,9 @@ def set_project_components(raw):
     DATA.update(data)
     BEHAVIOURS.clear()
     BEHAVIOURS.update(states)
-    from .logic import project_nodes                     # методы [LogicNode] — узлы «Логики» этого проекта
-    project_nodes.use(raw)
+    from .logic import ports as logic_ports, project_nodes
+    project_nodes.use(raw)                               # методы [LogicNode] — узлы «Логики» этого проекта
+    logic_ports.use_scripts({name.removeprefix(_METHODS): methods for name, methods in raw.items() if name.startswith(_METHODS)})
     from .logic import types as logic_types                       # public struct и enum проекта — в списках типов «Логики»
     logic_types.use_code(raw)
 

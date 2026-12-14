@@ -71,11 +71,35 @@ def returns(values):
 foreign = {}
 
 
+# методы скриптов проекта (public-методы компонентов C#): имя компонента → {метод: (параметры, результат, "script")}.
+# Присылает движок после сборки скриптов (PG.EditorHost/Link/ScriptMethods.cs). Лежат в том же foreign: для узла CallOn
+# метод скрипта и метод другой логики — одно и то же, только скрипту не передают объект первым параметром.
+_script_components = set()
+
+
+def use_scripts(methods):
+    """Запомнить методы скриптов проекта; прежние забыть. Логика с тем же именем главнее (она сама — компонент)."""
+    for name in _script_components:
+        foreign.pop(name, None)
+    _script_components.clear()
+    for name, found in methods.items():
+        if name in foreign:
+            continue
+        foreign[name] = {method: ([tuple(arg) for arg in about[0]], about[1], "script") for method, about in found.items()}
+        _script_components.add(name)
+
+
+def port_of(kind):
+    """Кружок для типа параметра: целое число идёт по проводу как обычное число."""
+    return PORT.get(kind, "float" if kind == "int" else "any")
+
+
 def remember(component, nodes):
     """Запомнить методы графа component (узлы Method). True — они поменялись (кружки CallOn пора перерисовать)."""
     methods = {v.get("values", {}).get("Name", ""): (params(v.get("values", {})), returns(v.get("values", {})))
                for v in nodes.values() if v.get("type") == "Method"}
     changed = foreign.get(component) != methods
+    _script_components.discard(component)              # граф с этим именем — уже не просто скрипт
     foreign[component] = methods
     return changed
 
@@ -126,9 +150,9 @@ def ports(section, data, items=None):
         own = promised(data, items)
         outputs = {"Do": "flow", **{name: PORT.get(t, "any") for name, t in (own if own is not None else params(values))}}
     elif data["type"] == "CallOn":                     # метод чужого объекта: кружки — по его логике (foreign)
-        args, result = foreign.get(values.get("Logic", ""), {}).get(values.get("Method", ""), ([], "none"))
-        inputs = {"Do": "flow", "Target": "object", **{name: PORT.get(t, "any") for name, t in args}}
-        outputs = {"Then": "flow", **({"Result": PORT.get(result, "any")} if result != "none" else {})}
+        args, result = foreign.get(values.get("Logic", ""), {}).get(values.get("Method", ""), ([], "none"))[:2]
+        inputs = {"Do": "flow", "Target": "object", **{name: port_of(t) for name, t in args}}
+        outputs = {"Then": "flow", **({"Result": port_of(result)} if result != "none" else {})}
     elif data["type"] in ("Make", "Split"):            # своя структура: кружок на каждое её поле (logic_types)
         from .types import members
         own = {name: "float" if t == "int" else PORT.get(t, "any") for name, t in members(values.get("Type", ""))}

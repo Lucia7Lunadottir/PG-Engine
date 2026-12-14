@@ -1473,3 +1473,70 @@ def test_component_typed_variable_picks_only_such_objects(game, tmp_path):      
     wait(lambda: any(x.strip() == name for _l, x in win.lines), 20000)
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+SHOP = """
+public partial struct Shop : IComponent
+{
+    public float Coins;
+
+    public float Pay(float amount, int times, string note)
+    {
+        Coins += amount * times;
+        Console.WriteLine($"PAID {note} {Coins:0}");
+        return Coins;
+    }
+
+    public void Close(ObjectLink who, bool loud, Vector3 at) => Console.WriteLine($"CLOSED {who.Exists} {loud} {at.Y:0}");
+}
+"""
+
+
+@built
+def test_call_script_method_with_many_values(game, tmp_path):        # noqa: F811
+    """Её 14.12: «с двумя или больше параметрами не вызвать — звучит ущербно». Любой public-метод скрипта C# — узлом CallOn:
+    кружок на каждый параметр (число, целое, текст, объект, галочка, вектор), результат — обратно, поля скрипта меняются."""
+    from pg_editor.core.logic import ports as logic_ports
+    win = game
+    page = win.links.logic.page
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Shop.cs").write_text(SHOP)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    wait(lambda: "Shop" in logic_ports.foreign, 20000)
+    assert logic_ports.foreign["Shop"]["Pay"] == ([("amount", "float"), ("times", "int"), ("note", "Text")], "float", "script")
+    buyer = {"s": node("OnStart"), "f": node("FindObject", Name="Gate"), "pay": node("CallOn", Logic="Shop", Method="Pay"),
+             "pay2": node("CallOn", Logic="Shop", Method="Pay"), "close": node("CallOn", Logic="Shop", Method="Close"),
+             "three": node("Float", Value=3), "two": node("Float", Value=2), "word": node("Text", Value="apples"), "say": node("Log"),
+             "yes": node("Bool", Value=True), "up": node("Vector3", X=0, Y=7, Z=0),
+             "1": wire("s", "Do", "pay", "Do"), "2": wire("f", "Value", "pay", "Target"), "3": wire("three", "Value", "pay", "amount"),
+             "4": wire("two", "Value", "pay", "times"), "5": wire("word", "Value", "pay", "note"), "6": wire("pay", "Then", "pay2", "Do"),
+             "7": wire("f", "Value", "pay2", "Target"), "8": wire("three", "Value", "pay2", "amount"), "9": wire("two", "Value", "pay2", "times"),
+             "10": wire("word", "Value", "pay2", "note"), "11": wire("pay2", "Then", "say", "Do"), "12": wire("pay2", "Result", "say", "Text"),
+             "13": wire("say", "Then", "close", "Do"), "14": wire("f", "Value", "close", "Target"), "15": wire("f", "Value", "close", "who"),
+             "16": wire("yes", "Value", "close", "loud"), "17": wire("up", "Value", "close", "at")}
+    (tmp_path / "Buyer.pglogic").write_text(json.dumps({"format": 1, "nodes": buyer}))
+    win.links.logic.actions.open(tmp_path / "Buyer.pglogic")
+    calls = [i for i in page.editor.view.items_by_id.values() if getattr(i, "kind", "") == "CallOn"]
+    pay = next(i for i in calls if "amount" in i.inputs)
+    close = next(i for i in calls if "who" in i.inputs)
+    assert list(pay.inputs) == ["Do", "Target", "amount", "times", "note"] and "Result" in pay.outputs
+    assert pay.inputs["times"] == "float"                                # целое — обычным числом по проводу
+    assert list(close.inputs) == ["Do", "Target", "who", "loud", "at"] and "Result" not in close.outputs
+    page.button.click()
+    wait(lambda: "Buyer" in page.status.text(), 90000)
+    assert not errors(win), errors(win)
+    gate = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", gate, ["name"], "Gate")
+    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    for target, comp in ((gate, "Shop"), (pony, "Buyer")):
+        win.doc.select("scene", [target])
+        win.inspector.show_section("scene")
+        win.inspector.add_component(comp)
+    win.doc.select("scene", [])
+    play(win)
+    wait(lambda: any(x.strip() == "CLOSED True True 7" for _l, x in win.lines), 20000)
+    said = [x.strip() for _l, x in win.lines]
+    assert "PAID apples 6" in said and "PAID apples 12" in said and "12" in said, said[-12:]      # второй вызов видит первый; результат вернулся
+    assert not errors(win), errors(win)
+    win.play.stop()
