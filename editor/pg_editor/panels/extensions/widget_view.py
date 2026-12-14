@@ -106,9 +106,13 @@ class WidgetView(QScrollArea):
             layout.setSpacing(4)
         if classes & {"pg-head", "pg-layer-row", "pg-prefab"}:
             layout.setContentsMargins(10, 0, 10, 0)
-        for child in children:
-            if child.property("pg") and "pg-add-button" in child.property("pg"):
+        for n, child in enumerate(children):
+            mine = child.property("pg") or ""
+            if "pg-add-button" in mine or "pg-texture-preview" in classes:      # кнопка «Добавить» и превью картинки — по центру
                 layout.setAlignment(child, Qt.AlignmentFlag.AlignHCenter)
+            if "pg-lock" in mine.split():               # замок — маленькая кнопка справа, имя слева тянется
+                child.setFixedWidth(40)
+                layout.setStretch(max(0, n - 1), 1)
 
     def _make(self, want, key):
         def tell(kind_, **values):

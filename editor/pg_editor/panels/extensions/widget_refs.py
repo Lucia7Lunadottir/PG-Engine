@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from PyQt6.QtCore import QFileInfo, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon, QPixmap
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PyQt6.QtWidgets import QLabel, QMenu, QPushButton, QToolButton, QVBoxLayout, QWidget
 
 from ...core import schema
@@ -14,6 +14,7 @@ from ...kit import call, tr
 from ..inspector.add_component import AddComponentPopup
 from ...widgets.anchor_button import AnchorButton
 from ..inspector.sound_view import Wave
+from ..inspector.texture_preview import SIDE, checkers
 from ...widgets.fields import EDITORS
 from ...widgets.thumbnails import Thumbnails
 from ...widgets.search_combo import SearchCombo
@@ -201,6 +202,36 @@ class SearchSelect(Select):
         return Made(name, box)
 
 
+class Picture(Kind):
+    """Картинка из проекта (элемент Image): вписана в 256 × 256, под прозрачными местами — шахматка, как в превью старых «Свойств».
+    Файл поменяли на диске — картинка перечитывается (смотрим время правки)."""
+    def make(self, name, tell, view):
+        label = QLabel()
+        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        made = Made(name, label)
+        made.view = view
+        made.seen = None
+        return made
+
+    def show(self, made, node, a):
+        project = getattr(getattr(made.view, "context", None), "project", None)
+        path = Path(project) / a.get("src", "") if project and a.get("src") else None
+        stamp = (str(path), path.stat().st_mtime_ns) if path and path.is_file() else None
+        if stamp == made.seen:
+            return
+        made.seen = stamp
+        image = QPixmap(str(path)) if stamp else QPixmap()
+        if image.isNull():
+            made.widget.clear()
+            return
+        image = image.scaled(SIDE, SIDE, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        shown = checkers(image.width(), image.height())
+        painter = QPainter(shown)
+        painter.drawPixmap(0, 0, image)
+        painter.end()
+        made.widget.setPixmap(shown)
+
+
 class Ball(Kind):
     """Шарик материала: картинку рисует движок (Thumbnails), как в старых «Свойствах»."""
     def make(self, name, tell, view):
@@ -227,4 +258,4 @@ class Ball(Kind):
             made.widget.setPixmap(icon.pixmap(BALL))
 
 
-REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball(), "ramp": Points(), "gradient": Points(), "anchors": Anchors(), "wave": Waves(), "swatch": Swatch(), "add_component": AddComponent(), "menu": CardMenu(), "search_select": SearchSelect()}
+REF_KINDS = {"file": Reference(), "entity": Reference(), "ball": Ball(), "ramp": Points(), "gradient": Points(), "anchors": Anchors(), "wave": Waves(), "swatch": Swatch(), "add_component": AddComponent(), "menu": CardMenu(), "search_select": SearchSelect(), "image": Picture()}

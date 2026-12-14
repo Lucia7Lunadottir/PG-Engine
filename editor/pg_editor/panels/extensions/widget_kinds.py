@@ -1,6 +1,9 @@
 """Виды виджетов для окна на C# (WidgetView): как виджет создать и как показать в нём значение элемента.
 Новый вид элемента — новый класс здесь и строка в KINDS; WidgetView про виды ничего не знает."""
+from pathlib import Path
+
 from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QProgressBar, QPushButton, QVBoxLayout, QWidget
 
 from ...core.schema import Field
@@ -71,6 +74,8 @@ class Button(Kind):
     def make(self, name, tell, view):
         button = QPushButton()
         made = Made(name, button)
+        made.view = view
+        made.picture = ""
         # стрелка шапки карточки — отдельная кнопка, но нажимает свёртку карточки (её ключ в «for»)
         button.clicked.connect(lambda _=False: tell("press", **({"key": made.node["a"]["for"]} if "for" in made.node.get("a", {}) else {})))
         return made
@@ -78,6 +83,10 @@ class Button(Kind):
     def show(self, made, node, a):
         text = _text(node)
         w = made.widget
+        self._picture(made, node)
+        if "pg-brush" in node.get("c", ()):             # форма кисти Terrain: выбранная — нажата
+            w.setCheckable(True)
+            w.setChecked("pg-brush-on" in node.get("c", ()))
         if w.text() == text:
             return
         w.setText(text)
@@ -85,6 +94,23 @@ class Button(Kind):
         if "unity-foldout__toggle" in node.get("c", ()) and "pg-card-name" not in node.get("c", ()) and component:
             w.setIcon(component_icon(component))
             w.setIconSize(QSize(18, 18))
+
+    @staticmethod
+    def _picture(made, node):
+        """Кнопка с картинкой внутри (форма кисти Terrain) — значок на кнопке; путь — от папки проекта или полный."""
+        src = _picture_of(node)
+        if src == made.picture:
+            return
+        made.picture = src
+        project = getattr(getattr(made.view, "context", None), "project", None)
+        path = Path(src) if Path(src).is_absolute() else Path(project or "") / src
+        made.widget.setIcon(QIcon(str(path)) if src and path.is_file() else QIcon())
+        made.widget.setIconSize(QSize(32, 32))
+
+
+def _picture_of(node):
+    """Картинка внутри кнопки (элемент Image): путь к файлу или пусто."""
+    return next((c.get("a", {}).get("src", "") for c in node.get("n", ()) if c.get("t") == "img"), "")
 
 
 class Drawn(Kind):

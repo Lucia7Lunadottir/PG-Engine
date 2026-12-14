@@ -33,6 +33,7 @@ QPushButton[pg~="pg-card-name"] {{ font-size: 10.5pt; font-weight: 600; text-ali
 QPushButton[pg~="pg-section-title"] {{ border-bottom: 1px solid {line}; border-radius: 0; padding: 7px 0 3px 0; }}
 QLabel[pg~="unity-base-field__label"] {{ min-width: 116px; max-width: 116px; }}
 QWidget[pg~="pg-pair"] QLabel[pg~="unity-base-field__label"] {{ min-width: 0px; max-width: 16777215px; }}
+QWidget[pg~="pg-texture-preview"] QLabel[pg~="pg-hint"] {{ background: transparent; border: none; padding: 2px; }}
 """
 
 
@@ -172,6 +173,8 @@ def kind(node):
             return mine
     if tag == "input":
         return {"checkbox": "check", "range": "slider"}.get(a.get("type", ""), "line")
+    if tag == "img":
+        return "image"                      # картинка из проекта (превью текстуры): на шахматке, как в старых «Свойствах»
     if tag == "select" and a.get("type") == "search":
         return "search_select"              # длинный список: печатаешь — он сужается (SearchCombo старых «Свойств»)
     if tag in ("button", "select", "progress"):

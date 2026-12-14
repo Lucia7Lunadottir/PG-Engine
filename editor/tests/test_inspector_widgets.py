@@ -359,3 +359,41 @@ def test_another_inspector_is_new_and_keeps_its_own_lock(game):  # noqa: F811
     win.extensions.windows.docks[name].close()
     wait(lambda: name not in win.extensions.windows.pins, 20000)
     assert not errors(win), errors(win)
+
+
+@built
+def test_pictures_are_shown_texture_preview_and_brushes(game):   # noqa: F811
+    """Её 14.12: «в новых свойствах у параметров текстуры нет превью» — мост не знал элемент-картинку. И кисти Terrain были пустыми кнопками."""
+    import os
+    from pathlib import Path
+    from PyQt6.QtGui import QColor, QImage
+    win = game
+    view = view_of(win)
+    folder = Path(win.workspace.project) / "Textures"
+    folder.mkdir(exist_ok=True)
+    wide = QImage(512, 256, QImage.Format.Format_ARGB32)
+    wide.fill(QColor("#ff0000"))
+    wide.save(str(folder / "wide.png"))
+    win.assets.open_settings(folder / "wide.png")
+    picture = lambda: next((m.widget for m in view.made.values() if m.kind == "image"), None)      # noqa: E731
+    wait(lambda: picture() is not None and not picture().pixmap().isNull(), 20000)
+    shown = picture().pixmap()
+    assert (shown.width(), shown.height()) == (256, 128)          # вписана в 256, пропорции целы
+    assert shown.toImage().pixelColor(100, 60).name() == "#ff0000"
+    assert any("512 × 256" in text for text in view.texts())      # строка о размере — под картинкой
+    if os.environ.get("PG_SHOT"):                                 # снимок «как видит она»: PG_SHOT=файл.png
+        dock = win.extensions.windows.docks[VIEW]
+        dock.setFloating(True)
+        dock.resize(460, 700)
+        dock.show()
+        pause(500)
+        dock.grab().save(os.environ["PG_SHOT"])
+    ground = presets.create(win.doc, "terrain")
+    win.doc.select("scene", [ground])
+    wait(lambda: view.widget_of("Рисование") is not None, 20000)
+    view.widget_of("Рисование").click()
+    brushes = lambda: [m.widget for m in view.made.values() if m.kind == "button" and m.picture and m.widget.isVisibleTo(view)]   # noqa: E731
+    wait(lambda: len(brushes()) >= 2, 20000)
+    assert all(not b.icon().isNull() for b in brushes())
+    assert [b.isChecked() for b in brushes()].count(True) == 1    # выбранная форма кисти нажата
+    assert not errors(win), errors(win)
