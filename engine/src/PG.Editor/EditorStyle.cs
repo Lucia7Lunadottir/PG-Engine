@@ -396,6 +396,19 @@ public static class EditorStyle
         .gr-previews { flex-grow: 0 }
         .gr-field { position: relative; overflow: hidden; flex-grow: 1; min-height: 120px; background: var(--field); pointer-events: auto }
         .gr-holder { overflow: visible }
+        .cv-window { display: flex; flex-direction: column; height: 100%; position: relative }
+        .cv-bar { gap: 6px; padding: 4px 12px 10px 12px; flex-shrink: 0 }
+        .cv-gap { flex-grow: 1 }
+        .cv-start { align-self: center; flex-shrink: 0 }
+        .cv-field { position: relative; overflow: hidden; flex-grow: 1; min-height: 120px; background: var(--field); pointer-events: auto }
+        .cv-sheet { position: absolute; left: 0; top: 0; overflow: visible }
+        .cv-marks { position: absolute; left: 0; top: 0; right: 0; bottom: 0 }
+        .cv-frame { position: absolute; border: 1px solid var(--dim) }
+        .cv-plain { position: absolute; border: 1px solid var(--line) }
+        .cv-chosen { position: absolute; border: 2px solid var(--accent) }
+        .cv-handle { position: absolute; background: var(--accent) }
+        .cv-guide { position: absolute; background: #ed8796 }
+        .cv-band { position: absolute; background: #8b5cd630; border: 1px solid var(--accent) }
         .gr-body { display: flex; flex-direction: row; align-items: stretch; flex-grow: 1; min-height: 0 }      /* поле и панель справа (Blackboard) */
         .gr-body .gr-field { min-width: 0 }
         .gr-board { width: 272px; flex-shrink: 0; position: relative }

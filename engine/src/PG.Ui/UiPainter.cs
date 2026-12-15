@@ -64,6 +64,7 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
         int first = draws.Count;
         Body(s, box, a);
         if (e.Tag == "progress") Progress(e, box, a);
+        if (e.Picture is { } picture) Foreign(picture, box, a);
         if (UiControls.IsCheck(e) && !s.OwnLook && UiControls.IsMixed(e))          // разные у выделенных — черта
             draws.Add(new UiDraw(box.Inside(new UiEdges(box.Height / 2 - 1, Tick, box.Height / 2 - 1, Tick)), a.Clip, Dim(s.Color, a.Opacity)) { Radius = 1 });
         else if (UiControls.IsCheck(e) && !s.OwnLook && e.Attributes.ContainsKey("checked"))
@@ -78,6 +79,34 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
             for (int i = first; i < draws.Count; i++) draws[i] = draws[i] with { Turn = a.Turn };
         foreach (var child in e.Children) Paint(child, inside);
         if (s.Scrolls && e.Room > 0) Bar(e, box, a);
+    }
+
+    /// <summary>
+    /// Готовая картинка элемента (<see cref="UiElement.Picture"/>): каждое её рисование переносится туда, где стоит элемент,
+    /// и увеличивается вместе с ним; за край элемента она не выходит.
+    /// </summary>
+    private void Foreign(IReadOnlyList<UiDraw> picture, UiBox box, Around a)
+    {
+        float k = a.Scale;
+        var clip = a.Clip.Cut(box);
+        var place = Matrix3x2.CreateScale(k) * Matrix3x2.CreateTranslation(box.X, box.Y);
+        Matrix3x2.Invert(place, out var back);
+        UiBox Placed(UiBox b) => new(box.X + b.X * k, box.Y + b.Y * k, b.Width * k, b.Height * k);
+        foreach (var d in picture)
+        {
+            draws.Add(d with
+            {
+                Box = Placed(d.Box),
+                Clip = clip.Cut(Placed(d.Clip)),
+                Color = Dim(d.Color, a.Opacity),
+                Radius = d.Radius * k,
+                Border = d.Border * k,
+                Soft = d.Soft * k,
+                FontSize = d.FontSize * k,
+                Spacing = d.Spacing * k,
+                Turn = d.Turn is { } turn ? back * turn * place : null,
+            });
+        }
     }
 
     /// <summary>Вокруг чего элемент растёт и вращается.</summary>

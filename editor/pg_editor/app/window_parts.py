@@ -19,6 +19,8 @@ from .hierarchy import HierarchyLink
 from .input_link import InputLink
 from .inspector_link import InspectorLink
 from ..panels.interface.panel import InterfacePage
+from .window_place import WindowPlace
+from .canvas_model import CanvasModel
 from .mixer_link import MixerLink
 from .profiler_link import ProfilerLink
 from .project_link import ProjectLink
@@ -55,7 +57,7 @@ def build_tabs(window):
     window.game_view = GameView()
     window.input = InputLink(window.doc)             # само окно «Управление» — на C#; здесь выбранное, правки и место во вкладке
     window.animator = AnimatorLink(window.doc)        # само окно «Аниматор» — на C#; здесь открытый контроллер, выбранное и место во вкладке
-    window.ui_page = InterfacePage(window.doc)
+    window.ui_page = InterfacePage(window.doc, CanvasModel(window.doc), WindowPlace())    # холст — окно на C#; здесь его модель и место
     window.shader_page = GraphLink(window.doc, "shader")     # сами окна графов — на C#; здесь открытый файл, правки и место во вкладке
     window.vfx_page = GraphLink(window.doc, "vfx")
     pages = (

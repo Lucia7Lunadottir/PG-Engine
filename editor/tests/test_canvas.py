@@ -4,7 +4,8 @@ from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtTest import QTest
 
-from helpers import drag, groups, run
+from canvas_hands import CanvasHands
+from helpers import groups, run
 from pg_editor.core import presets, rects, scene_ops, schema, ui_presets
 from pg_editor.core.document import validate
 from test_assets import png
@@ -125,9 +126,30 @@ def page(game):                                                  # noqa: F811
 
 
 def settled(page):
+    """Холст разложен движком, и его окно (оно на C#) это показало."""
+    win = page.window()
     pause(60)
-    wait(lambda: not page.window().pages.canvas_link.busy and page.model.boxes)
-    pause(30)
+    wait(lambda: not win.pages.canvas_link.busy and page.model.boxes)
+    wait(lambda: not win.extensions.busy, 20000)
+    pause(150)
+
+
+def hands(page):
+    """Руки у окна холста: одни на тест."""
+    win = page.window()
+    if not hasattr(win, "_canvas_hands"):
+        win._canvas_hands = CanvasHands(win)
+    return win._canvas_hands
+
+
+def drag(page, a, b):
+    hands(page).drag(a, b)
+    settled(page)
+
+
+def click(page, x, y):
+    hands(page).click(at(page, x, y))
+    settled(page)
 
 
 def put(page, preset, x, y, w=200, h=100, parent=None):
@@ -142,7 +164,7 @@ def put(page, preset, x, y, w=200, h=100, parent=None):
 
 
 def at(page, x, y):
-    return page.view.mapFromScene(QPointF(x, y))
+    return hands(page).at(x, y)
 
 
 @built
@@ -152,7 +174,7 @@ def test_drag_moves_with_children_and_one_undo(page):
     child = put(page, "ui_button", 350, 350, 200, 80, parent=panel)
     win.doc.select("scene", [panel])
     before = dict(page.model.boxes)
-    drag(page.view.viewport(), at(page, 680, 580), at(page, 830, 650))
+    drag(page, at(page, 680, 580), at(page, 830, 650))
     settled(page)
     moved = page.model.boxes
     assert moved[panel][0] > before[panel][0] + 100 and moved[child][0] - moved[panel][0] == pytest.approx(before[child][0] - before[panel][0])
@@ -165,8 +187,8 @@ def test_drag_moves_with_children_and_one_undo(page):
 @built
 def test_snaps_to_center_of_parent(page):
     i = put(page, "ui_image", 300, 300, 200, 100)
-    reach = 4 / page.view._zoom()
-    drag(page.view.viewport(), at(page, 400, 350), at(page, 400 + 560 - reach, 350 + 190 + reach))
+    reach = 4 / hands(page).zoom()
+    drag(page, at(page, 400, 350), at(page, 400 + 560 - reach, 350 + 190 + reach))
     settled(page)
     assert page.model.boxes[i] == pytest.approx([860, 490, 200, 100], abs=.6)
 
@@ -174,11 +196,11 @@ def test_snaps_to_center_of_parent(page):
 @built
 def test_resize_by_handles(page):
     i = put(page, "ui_image", 400, 300, 200, 100)
-    drag(page.view.viewport(), at(page, 600, 400), at(page, 700, 470))
+    drag(page, at(page, 600, 400), at(page, 700, 470))
     settled(page)
     x, y, w, h = page.model.boxes[i]
     assert (x, y) == pytest.approx((400, 300), abs=.5) and w > 260 and h > 140
-    drag(page.view.viewport(), at(page, 400, 300 + h / 2), at(page, 330, 300 + h / 2))
+    drag(page, at(page, 400, 300 + h / 2), at(page, 330, 300 + h / 2))
     settled(page)
     assert page.model.boxes[i][0] < 360 and page.model.boxes[i][0] + page.model.boxes[i][2] == pytest.approx(400 + w, abs=.6)
 
@@ -190,15 +212,15 @@ def test_click_goes_through_empty_and_cycles_down(page):
     empty = put(page, "ui_empty", 250, 250, 500, 500)
     top = put(page, "ui_image", 350, 350, 100, 100)
     doc.select("scene", [])
-    click = lambda x, y: QTest.mouseClick(page.view.viewport(), Qt.MouseButton.LeftButton, pos=at(page, x, y))       # noqa: E731
+    settled(page)                                                # окно холста узнаёт о новом выделении не в тот же миг
     picked = []
     for _ in range(4):
-        click(400, 400)
+        click(page, 400, 400)
         picked.append(doc.selection["scene"][0])
     assert picked == [top, below, empty, top]                    # щёлкаешь ещё — берётся тот, что ниже
-    click(700, 700)
+    click(page, 700, 700)
     assert doc.selection["scene"] == [empty]
-    click(1500, 900)
+    click(page, 1500, 900)
     assert doc.selection["scene"] == []
 
 
@@ -207,7 +229,8 @@ def test_band_select_align_and_nudge(page):
     doc = page.doc
     a, b = put(page, "ui_image", 300, 300, 100, 100), put(page, "ui_image", 600, 450, 200, 100)
     doc.select("scene", [])
-    drag(page.view.viewport(), at(page, 250, 250), at(page, 900, 620))
+    settled(page)
+    drag(page, at(page, 250, 250), at(page, 900, 620))
     assert set(doc.selection["scene"]) == {a, b}
     page.model.align("top")
     settled(page)
@@ -216,10 +239,13 @@ def test_band_select_align_and_nudge(page):
     page.model.align("center_x")
     settled(page)
     assert page.model.boxes[a][0] == pytest.approx(910)
-    QTest.keyClick(page.view, Qt.Key.Key_Right, Qt.KeyboardModifier.ShiftModifier)
+    view = hands(page).view
+    hands(page).move(at(page, 960, 540), Qt.MouseButton.NoButton)        # клавиши идут окну, над которым мышь
+    view.setFocus()
+    QTest.keyClick(view, Qt.Key.Key_Right, Qt.KeyboardModifier.ShiftModifier)
     settled(page)
     assert page.model.boxes[a][0] == pytest.approx(920)
-    page.view.setFocus()
+    view.setFocus()
     page.window().run(next(c for c in __import__("pg_editor.commands", fromlist=["EDIT"]).EDIT if c.key == "edit.duplicate"))
     assert len(doc.selection["scene"]) == 1 and doc.selection["scene"] != [a]
 
@@ -234,7 +260,7 @@ def test_group_places_children_and_drag_reorders(page):
     settled(page)
     assert [page.model.boxes[i][:2] for i in ids] == [[300, 300], [412, 300], [524, 300]] and set(ids) <= page.model.placed
     doc.select("scene", [ids[0]])
-    drag(page.view.viewport(), at(page, 350, 350), at(page, 610, 350))
+    drag(page, at(page, 350, 350), at(page, 610, 350))
     settled(page)
     order = [i for i, e in doc.ordered("scene") if e["parent"] == row]
     assert order == [ids[1], ids[2], ids[0]]
@@ -265,6 +291,46 @@ def test_picture_dropped_becomes_image(page, tmp_path):
     x, y, w, h = page.model.boxes[i]
     assert (x + w / 2, y + h / 2) == pytest.approx((500, 400))
     page.window().grab()
+
+
+@built
+def test_window_bar_start_add_menu_and_align(game, monkeypatch):     # noqa: F811
+    """Кнопки самого окна холста, каждая по разу: «Создать холст», «Добавить» с меню, выравнивание."""
+    import os
+    from animator_hands import Menus
+    win, page = game, game.ui_page
+    win.resize(1600, 950)
+    win.show()
+    win.tabs.setCurrentWidget(page)
+    made = hands(page)
+    wait(lambda: "Создать холст" in made.texts(), 30000)         # холста в сцене нет: вместо поля — кнопка
+    pause(500)                                                   # окно-картинка узнаёт свой размер не сразу
+    assert page.model.canvas is None
+    made.click(made.middle_of("Создать холст"))
+    wait(lambda: page.model.canvas is not None, 20000)
+    settled(page)
+    wait(lambda: "Создать холст" not in made.texts(), 20000)     # холст появился — кнопка ушла, на её месте поле
+    menus = Menus(monkeypatch)
+    menus.pick = "Кнопка"
+    made.click(made.middle_of("＋ Добавить"))
+    wait(lambda: "Кнопка" in menus.shown and "Текст" in menus.shown, 20000)
+    wait(lambda: len(page.doc.selection["scene"]) == 1 and page.doc.selection["scene"][0] != page.model.canvas, 20000)
+    button = page.doc.selection["scene"][0]
+    settled(page)
+    wait(lambda: "Button" in made.texts(), 20000)                # окно показало новую кнопку: теперь выравнивание доступно
+    pause(200)
+    count = page.doc.undo.count()
+    made.click(made.middle_of("⇤"))                              # к левому краю холста
+    settled(page)
+    assert page.model.boxes[button][0] == pytest.approx(0) and page.doc.undo.count() == count + 1
+    made.click(made.middle_of("⤓"))                              # и к нижнему
+    settled(page)
+    w, h = page.model.size
+    assert page.model.boxes[button][1] + page.model.boxes[button][3] == pytest.approx(h)
+    pause(1000)
+    if os.environ.get("PG_SHOT"):
+        made.view.grab().save(os.environ["PG_SHOT"])
+    assert not errors(win), errors(win)
 
 
 # --- игра ---------------------------------------------------------------------------------------------

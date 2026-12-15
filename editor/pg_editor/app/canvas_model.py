@@ -1,9 +1,14 @@
-"""Холст, открытый на вкладке «Интерфейс»: что на нём и где. Сами элементы — обычные объекты сцены, выделение тоже общее."""
+"""Холст, открытый на вкладке «Интерфейс»: что на нём и где. Сами элементы — обычные объекты сцены, выделение тоже общее.
+
+Показывает его окно на C# (engine/src/PG.Editor/UiCanvas): оно берёт отсюда раскладку (state) и просит правки командами
+canvas_… (app/remote_canvas.py). Раскладывает холст движок — тем же кодом, что в игре (app/pages.py)."""
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ...core import rects, scene_ops
+from ..core import rects, scene_ops, ui_presets
+from ..kit import tr
 
 GRAPHICS = ("Image", "Text")
+SIDES = ("left", "center_x", "right", "top", "center_y", "bottom")      # к чему прижимают: canvas_align
 
 
 class CanvasModel(QObject):
@@ -22,9 +27,26 @@ class CanvasModel(QObject):
         self.screen = (1920, 1080)
         self.known = None
         self.words = {}
+        self.version = 0                # растёт с каждой новой раскладкой и выделением: окно не перечитывает зря
+        self.shown.connect(self._count)
         doc.changed.connect(lambda section, ids: section == "scene" and self._changed(ids))
         doc.selected.connect(lambda section: section == "scene" and self._selected())
         doc.loaded.connect(self.refresh)
+
+    def _count(self):
+        self.version += 1
+
+    def state(self):
+        """Всё, что показывает окно: рамки видимых элементов (нижние первыми), что рисовать, выделенное и кого можно двигать."""
+        scene = self.scene
+        seen = [i for i in self.boxes if i != self.canvas and i in self.visible and i in scene]
+        plain = [i for i in seen if not any(g in scene[i]["components"] for g in GRAPHICS)]
+        # ids — порядок рисования отдельным списком: в словаре он по пути к окну не сохраняется
+        return {"version": self.version, "canvas": self.canvas or "", "size": list(self.size), "draws": self.draws, "ids": seen,
+                "boxes": {i: list(self.boxes[i]) for i in seen}, "around": {i: list(self.parent_box(i)) for i in seen},
+                "parents": {i: scene[i]["parent"] or "" for i in seen}, "plain": plain, "placed": [i for i in seen if i in self.placed],
+                "chosen": self.chosen, "movable": self.movable() if self.canvas else [],
+                "presets": [[p, str(tr(f"preset.{p}"))] for p in ui_presets.ELEMENTS]}
 
     @property
     def scene(self):

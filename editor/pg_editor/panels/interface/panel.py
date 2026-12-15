@@ -1,17 +1,14 @@
-"""Вкладка «Интерфейс»: холст сцены (как UGUI) или страница HTML."""
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget
+"""Вкладка «Интерфейс»: холст сцены (как UGUI) или страница HTML.
 
-from ...core import ui_presets
+Холст — окно на C# (engine/src/PG.Editor/UiCanvas), здесь его место (host) и строка «что открыто». Дизайнер страниц — пока на Qt."""
+from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QStackedWidget, QToolButton, QVBoxLayout, QWidget
+
 from ...kit import call, tr
-from ...widgets.add_menu import AddMenu
 from ...widgets.icons import set_icon
 from ..page_designer.panel import PageDesigner
-from .model import CanvasModel
-from .view import InterfaceView
 
 SCREENS = (("Full HD", 1920, 1080), ("Steam Deck", 1280, 800), ("Android", 2400, 1080), ("4:3", 1440, 1080))
-SIDES = (("left", "⇤"), ("center_x", "↔"), ("right", "⇥"), ("top", "⤒"), ("center_y", "↕"), ("bottom", "⤓"))
 CANVAS = "canvas:"
 PAGE = "page:"
 
@@ -21,16 +18,17 @@ class InterfacePage(QWidget):
     page_wanted = pyqtSignal(str)       # файл страницы; «» — холст
     new_page = pyqtSignal()
 
-    def __init__(self, doc):
+    def __init__(self, doc, model, host):
+        """model — холст, открытый на вкладке (app/canvas_model.py); host — место его окна (оно на C#)."""
         super().__init__()
         self.doc = doc
         self.files = []
         self.current = ""
-        self.model = CanvasModel(doc)
+        self.model = model
         self.pages = PageDesigner(doc)
-        self.view = InterfaceView(self.model)
+        self.host = host
         self.stack = QStackedWidget()
-        self.stack.addWidget(self._canvas())
+        self.stack.addWidget(self.host)
         self.stack.addWidget(self.pages)
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
@@ -38,9 +36,7 @@ class InterfacePage(QWidget):
         column.addLayout(self._top())
         column.addWidget(self.stack, 1)
         self.model.listed.connect(self._fill)
-        self.model.shown.connect(self._show_hint)
         self._fill()
-        self._show_hint()
 
     # --- что открыто ------------------------------------------------------------------
     def _top(self):
@@ -95,34 +91,3 @@ class InterfacePage(QWidget):
         for file in self.files:
             self.what.addItem(f"<>  {file}", PAGE + file)
         self.what.setCurrentIndex(max(0, self.what.findData(PAGE + self.current if self.current else CANVAS + (self.model.canvas or ""))))
-
-    # --- холст --------------------------------------------------------------------------
-    def _canvas(self):
-        page = QWidget()
-        column = QVBoxLayout(page)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(0)
-        column.addLayout(self._bar())
-        self.start = QPushButton()
-        call(self.start.setText, tr("ui.start"))
-        self.start.clicked.connect(lambda: ui_presets.create(self.doc, "canvas"))
-        column.addWidget(self.start, 0, Qt.AlignmentFlag.AlignHCenter)
-        column.addWidget(self.view, 1)
-        return page
-
-    def _bar(self):
-        bar = QHBoxLayout()
-        bar.setContentsMargins(12, 4, 12, 10)
-        bar.setSpacing(6)
-        bar.addWidget(AddMenu([(p, f"preset.{p}") for p in ui_presets.ELEMENTS], lambda p: ui_presets.create(self.doc, p)))
-        bar.addStretch()
-        for side, mark in SIDES:
-            button = QToolButton()
-            button.setText(mark)
-            call(button.setToolTip, tr(f"ui.align_{side}"))
-            button.clicked.connect(lambda _=False, s=side: self.model.align(s))
-            bar.addWidget(button)
-        return bar
-
-    def _show_hint(self):
-        self.start.setVisible(self.model.canvas is None)

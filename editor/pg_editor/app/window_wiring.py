@@ -53,7 +53,7 @@ def _connect_tabs(window):
     window.tabs.currentChanged.connect(lambda _index: _tab_changed(window))
     window.tabs.currentChanged.connect(lambda _index: _show_right_properties(window))
     window.ui_page.stack.currentChanged.connect(lambda _index: _show_right_properties(window))
-    window.ui_page.view.picture_dropped.connect(lambda path, x, y: window.pages.drop_picture(window.assets.bring(path), x, y))
+    window.ui_page.model.shown.connect(window.extensions.note_changed)       # новая раскладка холста — его окну на C#
     for index in range(window.tabs.count()):
         page = window.tabs.widget(index)
         if isinstance(getattr(page, "view", None), SectionView):     # щелчок по уже выделенному тоже возвращает его свойства

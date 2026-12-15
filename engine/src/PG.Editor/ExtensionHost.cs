@@ -68,6 +68,7 @@ public sealed class ExtensionHost
         ["vfx"] = typeof(Graphs.VfxGraphWindow),
         ["logic"] = typeof(LogicPage.LogicGraphWindow),
         ["animator"] = typeof(Animators.AnimatorWindow),
+        ["canvas"] = typeof(UiCanvas.CanvasWindow),
     };
 
     /// <summary>extensions — сборка расширений проекта; null — их нет, работают только встроенные окна.</summary>
@@ -206,7 +207,7 @@ public sealed class ExtensionHost
     private static bool Drop(View view, Vector2 at, string[] entities, string[] files)
     {
         for (var node = view.Document.At(at); node is not null; node = node.Parent)
-            if (node.Owner is IDropTarget target && target.Drop(entities, files)) return true;
+            if (node.Owner is IDropPlace spot && spot.Drop(at, files) || node.Owner is IDropTarget target && target.Drop(entities, files)) return true;
         return false;
     }
 

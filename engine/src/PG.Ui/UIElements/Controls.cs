@@ -413,6 +413,22 @@ public class ProgressBar : VisualElement
     private float Part => float.TryParse(Node.Get("value"), NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : 0;
 }
 
+/// <summary>
+/// Готовая картинка: список рисования другой страницы, показанный как есть (холст игры в окне редактора).
+/// Двигать и увеличивать — стилем transform у самого элемента или у его родителя.
+/// </summary>
+public class PictureElement : VisualElement
+{
+    public PictureElement() : base(new UiElement("div")) => AddToClassList("pg-picture");
+
+    /// <summary>Показать список рисования; места в нём — от левого верхнего угла элемента.</summary>
+    public void Show(IReadOnlyList<PG.Pages.UiDraw> draws)
+    {
+        Node.Picture = draws;
+        Node.Touch();
+    }
+}
+
 /// <summary>Картинка: путь к файлу в проекте.</summary>
 public class Image : VisualElement
 {

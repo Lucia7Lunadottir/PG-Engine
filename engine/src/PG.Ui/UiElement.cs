@@ -62,6 +62,12 @@ public sealed class UiElement(string tag)
         }
     }
 
+    /// <summary>
+    /// Готовая картинка внутри элемента: список рисования чужой страницы (холст игры в дизайнере). Места в нём — от левого
+    /// верхнего угла элемента; увеличение и сдвиг элемента (transform) действуют и на неё. null — картинки нет.
+    /// </summary>
+    public IReadOnlyList<UiDraw>? Picture { get; set; }
+
     /// <summary>Мышь над ним. Меняется — событие HoverChanged (PointerEnterEvent и PointerLeaveEvent у VisualElement).</summary>
     public bool Hovered
     {
