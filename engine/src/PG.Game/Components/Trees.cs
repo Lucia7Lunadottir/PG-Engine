@@ -9,12 +9,16 @@ namespace PG.Components;
 [AddComponentMenu("render")]
 public struct Trees
 {
+    [Tooltip("Виды деревьев: у каждого модель или префаб (берётся его MeshRenderer). Кисть сажает их вперемешку по весу")]
+    public KindsRow[] Kinds;
+
+    [Kind("hidden")]
     public ModelLink Model;
 
+    [Kind("hidden")]
     public MaterialAssetLink Material;
 
-    [Kind("materials")]
-    [HideIf("Model", "")]
+    [Kind("hidden")]
     public Dictionary<string, string> Materials;
 
     [Default(true)]
@@ -57,4 +61,22 @@ public struct Trees
 
     [Kind("hidden")]
     public string Places;
+
+    /// <summary>Строка списка Kinds: один вид дерева.</summary>
+    public struct KindsRow
+    {
+        public ModelLink Model;
+
+        [Tooltip("Префаб вместо модели: дерево берёт его MeshRenderer — модель и материалы")]
+        public PrefabLink Prefab;
+
+        [Tooltip("Материал на всё дерево; пусто — как у модели или префаба")]
+        public MaterialAssetLink Material;
+
+        [Default(1f)]
+        [Min(0f)]
+        [Max(100f)]
+        [Tooltip("Как часто кисть сажает этот вид среди остальных")]
+        public float Weight;
+    }
 }

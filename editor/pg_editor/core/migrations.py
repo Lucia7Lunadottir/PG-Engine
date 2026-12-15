@@ -40,7 +40,15 @@ def _particles(old):
             "SizeOverLife": [[0.0, 1.0], [1.0, round(float(old.get("EndSize", .05)) / size, 4) if size > 0 else 1.0]]}
 
 
-BY_COMPONENT = {"LightProbes": _light, "ParticleSystem": _particles, "VirtualCamera": _camera, "AudioSource": _sound}
+def _trees(old):
+    """16.12.2026 у леса стало несколько видов деревьев (Kinds: модель или префаб). Старая модель — первый вид;
+    старое поле Model остаётся (скрыто): по нему движок находит её материалы по частям (Materials)."""
+    if old.get("Kinds") or not old.get("Model"):
+        return old
+    return {**old, "Kinds": [{"Model": old["Model"], "Prefab": "", "Material": old.get("Material", ""), "Weight": 1.0}]}
+
+
+BY_COMPONENT = {"Trees": _trees, "LightProbes": _light, "ParticleSystem": _particles, "VirtualCamera": _camera, "AudioSource": _sound}
 
 
 def upgrade(name, values):

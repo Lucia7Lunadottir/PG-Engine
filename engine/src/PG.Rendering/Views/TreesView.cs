@@ -14,9 +14,10 @@ public sealed class TreeMark : EntityComponent
     /// <summary>Пустой конструктор требует Stride.</summary>
     public TreeMark() { }
 
-    internal TreeMark(ResidentSet? set, List<TreePlace> places, float sink) => (Set, Places, Sink) = (set, places, sink);
+    internal TreeMark(IReadOnlyList<ResidentSet?> sets, List<TreePlace> places, float sink) => (Sets, Places, Sink) = (sets, places, sink);
 
-    [DataMemberIgnore] internal ResidentSet? Set { get; }
+    /// <summary>Набор копий на каждый вид дерева (строку Kinds); null — модели у вида нет.</summary>
+    [DataMemberIgnore] internal IReadOnlyList<ResidentSet?> Sets { get; } = [];
     /// <summary>На сколько метров ствол уходит в землю.</summary>
     [DataMemberIgnore] public float Sink { get; }
     [DataMemberIgnore] internal Vector3 At;
@@ -45,7 +46,10 @@ public sealed class TreeMark : EntityComponent
     }
 }
 
-/// <summary>Компонент Trees: сколько угодно копий одной модели на земле. Кого рисовать, решает видеокарта.</summary>
+/// <summary>
+/// Компонент Trees: сколько угодно деревьев на земле, нескольких видов (Kinds — модель или префаб, PG.Core/Terrains/TreeKinds.cs).
+/// Каждый вид — свой набор копий; кого рисовать, решает видеокарта.
+/// </summary>
 public sealed class TreesView(AssetLibrary assets, Func<ModelBatches> batches, TerrainView lands) : IComponentView
 {
     private readonly List<TreeMark> live = [];
@@ -58,21 +62,22 @@ public sealed class TreesView(AssetLibrary assets, Func<ModelBatches> batches, T
     /// <summary>Места рассыпки по нынешней земле: физике нужны раньше, чем кадр их нарисует.</summary>
     public void Ready(TreeMark mark) => mark.Refresh(lands.Version);
 
-    /// <summary>Набор копий модели: Material — на всё дерево, Materials — по частям (хвоя, ствол), как у MeshRenderer.</summary>
-    internal ResidentSet? SetFor(ComponentReader c)
+    /// <summary>Наборы копий по видам деревьев.</summary>
+    internal List<ResidentSet?> SetsFor(ComponentReader c) => [.. TreeKinds.Of(c, assets.Prefab).Select(kind => SetFor(c, kind))];
+
+    /// <summary>Набор копий одного вида: Material — на всё дерево, Materials — по частям (хвоя, ствол), как у MeshRenderer.</summary>
+    private ResidentSet? SetFor(ComponentReader c, TreeKind kind)
     {
-        var name = c.Text("Model", "");
-        if (assets.Model(name) is not { Poses: not null } file) return null;
-        var (own, slots) = (c.Text("Material", ""), new ComponentReader(c.Json("Materials")));
+        if (assets.Model(kind.Model) is not { Poses: not null } file) return null;
+        var slots = new ComponentReader(kind.Materials);
         // самый дальний уровень — impostor, по умолчанию у всех (её 08.12); выключить — Impostor = false
-        var impostor = c.Bool("Impostor", true) ? assets.Impostors.For(file, assets.LooksOf(name, file, own, slots)) : null;
-        return batches().Instances(file, assets.MaterialsOf(name, file, own, slots), c.Bool("Shadows", true), impostor);
+        var impostor = c.Bool("Impostor", true) ? assets.Impostors.For(file, assets.LooksOf(kind.Model, file, kind.Material, slots)) : null;
+        return batches().Instances(file, assets.MaterialsOf(kind.Model, file, kind.Material, slots), c.Bool("Shadows", true), impostor);
     }
 
     public void Show(Entity entity, ComponentReader c)
     {
-        var set = SetFor(c);
-        var mark = new TreeMark(set, TreeData.Read(c.Text("Places", "")), c.Float("Sink", 0));
+        var mark = new TreeMark(SetsFor(c), TreeData.Read(c.Text("Places", "")), c.Float("Sink", 0));
         entity.Add(mark);
         live.Add(mark);
     }
@@ -93,11 +98,11 @@ public sealed class TreesView(AssetLibrary assets, Func<ModelBatches> batches, T
             var mark = live[i];
             if (mark.Entity is not { } entity)
             {
-                mark.Set?.Dispose();
+                foreach (var gone in mark.Sets) gone?.Dispose();
                 live.RemoveAt(i);
                 continue;
             }
-            if (mark.Set is not { } set) continue;
+            if (mark.Sets.All(s => s is null)) continue;
             entity.Transform.UpdateWorldMatrix();
             var at = entity.Transform.WorldMatrix.TranslationVector;
             bool shown = entity.InScene();
@@ -106,20 +111,25 @@ public sealed class TreesView(AssetLibrary assets, Func<ModelBatches> batches, T
             {
                 (mark.Land, mark.At) = (now, at);
                 if (shown) mark.Refresh(now);
-                Plant(set, entity, mark, shown);
+                Plant(entity, mark, shown);
             }
-            set.Refresh();
+            foreach (var set in mark.Sets) set?.Refresh();
         }
     }
 
-    private void Plant(ResidentSet set, Entity entity, TreeMark mark, bool shown)
+    /// <summary>Разложить деревья по наборам их видов. Вид, которого в списке больше нет, не рисуется.</summary>
+    private void Plant(Entity entity, TreeMark mark, bool shown)
     {
-        var all = new MeshInstance[shown ? mark.Places.Count : 0];
-        for (int i = 0; i < all.Length; i++)
-        {
-            var tree = mark.Places[i];
-            all[i] = new MeshInstance(PlaceOf(entity, tree, mark.Sink)) { Rotation = System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitY, tree.Turn), Scale = new System.Numerics.Vector3(tree.Scale) };
-        }
-        set.Replace(all, all.Length);
+        var byKind = mark.Sets.Select(_ => new List<MeshInstance>()).ToArray();
+        if (shown)
+            foreach (var tree in mark.Places)
+                if (tree.KindIndex < byKind.Length)
+                    byKind[tree.KindIndex].Add(new MeshInstance(PlaceOf(entity, tree, mark.Sink))
+                    {
+                        Rotation = System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitY, tree.Turn),
+                        Scale = new System.Numerics.Vector3(tree.Scale),
+                    });
+        for (int k = 0; k < byKind.Length; k++)
+            mark.Sets[k]?.Replace([.. byKind[k]], byKind[k].Count);
     }
 }

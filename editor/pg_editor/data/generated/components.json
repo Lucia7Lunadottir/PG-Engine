@@ -4445,29 +4445,62 @@
     }
   },
   "Trees": {
+    "Kinds": {
+      "kind": "list",
+      "default": [],
+      "tip": "Виды деревьев: у каждого модель или префаб (берётся его MeshRenderer). Кисть сажает их вперемешку по весу",
+      "item": {
+        "Model": {
+          "kind": "file",
+          "default": "",
+          "options": [
+            "glb",
+            "gltf"
+          ]
+        },
+        "Prefab": {
+          "kind": "file",
+          "default": "",
+          "options": [
+            "pgprefab"
+          ],
+          "tip": "Префаб вместо модели: дерево берёт его MeshRenderer — модель и материалы"
+        },
+        "Material": {
+          "kind": "file",
+          "default": "",
+          "options": [
+            "pgmat"
+          ],
+          "tip": "Материал на всё дерево; пусто — как у модели или префаба"
+        },
+        "Weight": {
+          "kind": "float",
+          "default": 1,
+          "min": 0,
+          "max": 100,
+          "tip": "Как часто кисть сажает этот вид среди остальных"
+        }
+      }
+    },
     "Model": {
-      "kind": "file",
-      "default": "",
+      "kind": "hidden",
+      "default": {},
       "options": [
         "glb",
         "gltf"
       ]
     },
     "Material": {
-      "kind": "file",
-      "default": "",
+      "kind": "hidden",
+      "default": {},
       "options": [
         "pgmat"
       ]
     },
     "Materials": {
-      "kind": "materials",
-      "default": {},
-      "unless": {
-        "Model": [
-          ""
-        ]
-      }
+      "kind": "hidden",
+      "default": {}
     },
     "Shadows": {
       "kind": "bool",

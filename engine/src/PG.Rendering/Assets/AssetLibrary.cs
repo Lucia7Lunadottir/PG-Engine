@@ -21,6 +21,7 @@ public sealed class AssetLibrary
     private readonly Dictionary<string, ModelSettings> editedModels = [];
     private readonly Dictionary<string, Clip> editedClips = [];
     private readonly FileCache<JsonDocument> controllerFiles;
+    private readonly FileCache<JsonDocument> prefabFiles;
     private readonly Dictionary<string, Controller> editedControllers = [];
 
     /// <summary>Папка проекта.</summary>
@@ -42,6 +43,7 @@ public sealed class AssetLibrary
         clips = new(files, (name, path) => [.. ClipFiles.Read(path, Settings(name).Chains).Select(skeletons.Own)]);       // .anim — со скелетом своей модели
         materialFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
         controllerFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
+        prefabFiles = new(files, (_, path) => JsonDocument.Parse(GameFiles.ReadAllBytes(path)));
         modelFiles = new(files, (_, path) => OurJson(GameFiles.ReadAllBytes(path)));
         models = new(files, (name, path) =>
         {
@@ -58,6 +60,9 @@ public sealed class AssetLibrary
 
     /// <summary>Эффекты VFX Graph.</summary>
     public VfxFiles Vfx { get; }
+
+    /// <summary>Файл префаба (.pgprefab) как JSON; null — нет или испорчен. Нужен лесу: дерево-префаб.</summary>
+    public JsonElement? Prefab(string name) => name.Length > 0 && prefabFiles.Get(name) is { } doc ? doc.RootElement : null;
 
     public void Open(string project)
     {
@@ -125,7 +130,7 @@ public sealed class AssetLibrary
     public void Edit(string name, JsonElement values) => edited[name] = values.Clone();
 
     /// <summary>Проверить, не пересохранили ли файлы в других программах.</summary>
-    public bool Refresh() => textures.ForgetChanged() | maps.ForgetChanged() | graphs.ForgetChanged() | Vfx.ForgetChanged() | models.ForgetChanged() | materialFiles.ForgetChanged() | RefreshSettings() | RefreshClips();
+    public bool Refresh() => textures.ForgetChanged() | maps.ForgetChanged() | graphs.ForgetChanged() | Vfx.ForgetChanged() | models.ForgetChanged() | materialFiles.ForgetChanged() | prefabFiles.ForgetChanged() | RefreshSettings() | RefreshClips();
 
     /// <summary>Выгрузить модели и картинки, которых нет в этих объектах. Понадобятся снова — прочитаются снова.</summary>
     public void Trim(IEnumerable<EntityRecord> records, IEnumerable<(string Model, string Material)> inCode)
@@ -149,10 +154,11 @@ public sealed class AssetLibrary
                     usedPictures.Add(output.Texture);
                 }
             if (record.Components.TryGetValue("Trees", out var trees))
-            {
-                usedModels.Add(new ComponentReader(trees).Text("Model", ""));
-                usedMaterials.Add(new ComponentReader(trees).Text("Material", ""));
-            }
+                foreach (var kind in PG.Core.Terrains.TreeKinds.Of(new ComponentReader(trees), Prefab))
+                {
+                    usedModels.Add(kind.Model);
+                    usedMaterials.Add(kind.Material);
+                }
             if (record.Components.TryGetValue("Image", out var image))
                 usedPictures.Add(new ComponentReader(image).Text("Sprite", ""));
             if (record.Components.TryGetValue("ParticleSystem", out var dust))
