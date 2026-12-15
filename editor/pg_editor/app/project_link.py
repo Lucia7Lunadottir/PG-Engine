@@ -208,4 +208,5 @@ class ProjectLink(QObject):
         """Файлы унесли за край «Проекта»: дальше их несёт редактор — в сцену, в поле «Свойств», в другое окно."""
         view = getattr(self.host, "view", None)
         if view is not None and paths:
-            QTimer.singleShot(0, lambda: view.carry_files([str(p) for p in paths]))
+            picture = self.thumbs.of(Path(paths[0])) or shown.icon(Path(paths[0]))      # что несут — картинкой у курсора
+            QTimer.singleShot(0, lambda: view.carry_files([str(p) for p in paths], picture))

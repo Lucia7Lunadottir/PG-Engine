@@ -151,6 +151,9 @@ public static class EditorStyle
         .pj-search { width: 240px; flex-grow: 0; flex-shrink: 1 }
         .pj-sort { width: 130px; flex-grow: 0; flex-shrink: 0 }
         .pj-size { width: 90px; flex-grow: 0; flex-shrink: 0 }
+        .pj-ghost { position: absolute; display: flex; flex-direction: row; align-items: flex-end; opacity: .8; pointer-events: none }
+        .pj-ghost .unity-image { width: 40px; height: 40px }
+        .pj-ghost-count { margin: 0 0 0 2px; padding: 0 5px; background: var(--accent); color: var(--field); border-radius: 8px; font-weight: bold }
         .pj-split { position: absolute; top: 0; bottom: 0; width: 6px; pointer-events: auto }
         .pj-split:hover { background: var(--line) }
         .pj-size input { background: transparent; border: none; padding: 0; min-width: 0 }

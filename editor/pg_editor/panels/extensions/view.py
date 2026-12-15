@@ -6,7 +6,7 @@ import weakref
 
 from PyQt6 import sip
 from PyQt6.QtCore import QElapsedTimer, QMimeData, QRectF, Qt, QTimer, QUrl, pyqtSignal
-from PyQt6.QtGui import QDrag, QPainter
+from PyQt6.QtGui import QDrag, QPainter, QPixmap
 from PyQt6.QtWidgets import QApplication, QWidget
 
 from ...core.mime import ENTITY, entity_ids
@@ -127,7 +127,7 @@ class ExtensionView(QWidget):
             drag.exec(Qt.DropAction.CopyAction | Qt.DropAction.MoveAction, Qt.DropAction.CopyAction)
         self.said.emit({"type": "mouse", "x": -1, "y": -1, "held": False})
 
-    def carry_files(self, paths):
+    def carry_files(self, paths, picture=""):
         """Окно на C# («Проект») просит унести файлы в другое окно редактора: обычное перетаскивание Qt с их путями —
         в сцену, в поле «Свойств», в файловый менеджер. Когда его отпустят, окну говорим «кнопку отпустили»."""
         self.carried = list(paths)
@@ -136,6 +136,9 @@ class ExtensionView(QWidget):
             data = QMimeData()
             data.setUrls([QUrl.fromLocalFile(path) for path in paths])
             drag.setMimeData(data)
+            shown = QPixmap(picture).scaled(48, 48, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation) if picture else QPixmap()
+            if not shown.isNull():
+                drag.setPixmap(shown)               # картинка файла у курсора, пока его несут
             drag.exec(Qt.DropAction.CopyAction | Qt.DropAction.MoveAction, Qt.DropAction.CopyAction)
         self.said.emit({"type": "mouse", "x": -1, "y": -1, "held": False})
 

@@ -18,6 +18,9 @@ public sealed class ProjectWindow : EditorWindow
     private readonly ProjectBar bar = new();
     private readonly Label none = new();
     private readonly VisualElement body = new();
+    private readonly VisualElement ghost = new();       // что несут: картинка файла у курсора (её 15.12: «превью перетаскивания нет»)
+    private readonly Image ghostPicture = new();
+    private readonly Label ghostCount = new();
     private readonly VisualElement split = new();       // граница между папками и файлами: её тянут мышью
     private FolderTree tree = null!;
     private FileGrid grid = null!;
@@ -59,6 +62,12 @@ public sealed class ProjectWindow : EditorWindow
         root.Add(none);
         root.Add(bar);
         root.Add(body);
+        ghost.AddToClassList("pj-ghost");
+        ghost.style.display = DisplayStyle.None;
+        ghostCount.AddToClassList("pj-ghost-count");
+        ghost.Add(ghostPicture);
+        ghost.Add(ghostCount);
+        root.Add(ghost);
         bar.UpWanted += () => Do("project_enter", new() { ["path"] = Parent(state.Folder) });
         bar.Changed += (what, value) => Do("project_look", new() { [what] = value });
         tree.Entered += path => Do("project_enter", new() { ["path"] = path });
@@ -171,20 +180,38 @@ public sealed class ProjectWindow : EditorWindow
     {
         if (carried) return;
         var all = rootVisualElement.layout;
+        ShowGhost(paths, at);
         if (!all.Contains(at))
         {
             carried = true;
             Mark(null);
+            ghost.style.display = DisplayStyle.None;        // дальше картинку у курсора показывает редактор
             Do("project_carry", new() { ["paths"] = paths.ToArray() });
             return;
         }
         Mark(Target(at) is { } target && Fits(paths, target) ? target : null);
     }
 
+    /// <summary>Картинка первого из тех, кого несут, чуть правее и ниже курсора; несут несколько — рядом их число.</summary>
+    private void ShowGhost(IReadOnlyList<string> paths, Vector2 at)
+    {
+        var first = grid.Files.FirstOrDefault(f => f.Path == paths[0]);
+        if (first is null) return;
+        ghostPicture.source = first.Icon;
+        ghostCount.text = paths.Count > 1 ? paths.Count.ToString() : "";
+        ghost.style.display = DisplayStyle.Flex;
+        ghost.style.left = at.X + 10;
+        ghost.style.top = at.Y + 10;
+    }
+
+    /// <summary>Видна ли сейчас картинка у курсора (для тестов).</summary>
+    public bool GhostShown => ghost.style.display != DisplayStyle.None;
+
     /// <summary>Отпустили. Над папкой — переложить туда (ссылки на файлы редактор исправит сам).</summary>
     private void Put(IReadOnlyList<string> paths, Vector2 at)
     {
         Mark(null);
+        ghost.style.display = DisplayStyle.None;
         if (carried)
         {
             carried = false;                // это редактор сказал «кнопку отпустили» после своего перетаскивания
