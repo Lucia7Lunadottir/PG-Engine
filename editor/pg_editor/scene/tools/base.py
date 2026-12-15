@@ -56,6 +56,8 @@ class ToolContext:
     space_name: str = "global"
     skeleton: object = None                 # кости выделенной модели (scene/skeleton.py): их тоже выбирают и крутят
     tween: object = None                    # конец клипа Tween (scene/tween_end.py): ручки правят его, пока включено в Timeline
+    engine: object = None                   # связь с движком: ручки «Двигать» у объектов рисует и считает он (scene/engine_tools.py)
+    live: Callable = lambda: False          # () -> движок сейчас рисует «Сцену» (картинка есть)
 
     @property
     def space(self):

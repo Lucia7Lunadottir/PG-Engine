@@ -40,6 +40,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     private PlayCameras? cameras;
     private string solo = "";           // камера, которую выделили в редакторе
     private EditorView? editor;
+    private SceneTools.SceneToolHost? tools;     // ручки инструментов окна «Сцена» (только в режиме редактирования)
     private FieldAnimation? editorFields, sceneFields;
     private Timeline.EditTimeline? editTimeline;
     private PG.Sounds.PreviewSounds? previewSounds;
@@ -175,6 +176,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     protected override void DrawInterface(Stride.Graphics.Texture target)
     {
         if (!sceneView) ui?.Draw(GraphicsContext, target);
+        else tools?.Draw(GraphicsContext, target, GraphicsDevice, EffectSystem);
     }
 
     /// <summary>Редактору надо знать, чья сейчас мышь: интерфейса или героя.</summary>
@@ -213,6 +215,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         float delta = Math.Min((float)clock.Elapsed.TotalSeconds, LongestStep), wall = delta;
         clock.Restart();
         sceneView = preview && EditorView.Wants(request);
+        if (sceneView) tools?.Look(request);
         float camera = delta;           // в предпросмотре мир стоит, а камера плавно доезжает
         if (LogicTrace.StopAsked)                       // «Логика» дошла до точки остановки — пауза, как по кнопке
         {

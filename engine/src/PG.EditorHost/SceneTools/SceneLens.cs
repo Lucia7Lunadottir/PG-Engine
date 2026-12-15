@@ -1,0 +1,78 @@
+using System.Numerics;
+using PG.Core;
+
+namespace PG.EditorHost.SceneTools;
+
+/// <summary>
+/// Камера окна «Сцена» для инструментов: точка мира ↔ точка экрана (в точках картинки). Считает так же, как камера редактора
+/// (editor/pg_editor/scene/camera.py): угол обзора по высоте 60°, ближе <see cref="Near"/> метра — позади камеры.
+/// </summary>
+public sealed class SceneLens
+{
+    private const float Near = .1f;
+    private static readonly float HalfFov = MathF.Tan(MathF.PI / 6);
+
+    private Matrix4x4 view = Matrix4x4.Identity;
+    private Matrix4x4 back = Matrix4x4.Identity;
+    private float focal = 1;
+
+    public Vector3 Eye { get; private set; }
+    public float Width { get; private set; } = 1;
+    public float Height { get; private set; } = 1;
+
+    /// <summary>Взять камеру из просьбы о кадре: eye, target, width, height.</summary>
+    public void Look(ComponentReader request)
+    {
+        var eye = Vector(request.Json("eye"));
+        var target = Vector(request.Json("target"));
+        if (eye is null || target is null) return;
+        Look(eye.Value, target.Value, request.Float("width", 1), request.Float("height", 1));
+    }
+
+    public void Look(Vector3 eye, Vector3 target, float width, float height)
+    {
+        Eye = eye;
+        (Width, Height) = (Math.Max(1, width), Math.Max(1, height));
+        view = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY);
+        Matrix4x4.Invert(view, out back);
+        focal = Height / 2 / HalfFov;
+    }
+
+    private static Vector3? Vector(System.Text.Json.JsonElement list)
+    {
+        if (list.ValueKind != System.Text.Json.JsonValueKind.Array || list.GetArrayLength() < 3) return null;
+        return new Vector3(list[0].GetSingle(), list[1].GetSingle(), list[2].GetSingle());
+    }
+
+    private Vector2 Flat(Vector3 v)
+    {
+        float k = focal / -v.Z;
+        return new Vector2(Width / 2 + v.X * k, Height / 2 - v.Y * k);
+    }
+
+    /// <summary>Точка на экране; null — она позади камеры.</summary>
+    public Vector2? Point(Vector3 world)
+    {
+        var v = Vector3.Transform(world, view);
+        return v.Z < -Near ? Flat(v) : null;
+    }
+
+    /// <summary>Куда смотрит луч из точки экрана.</summary>
+    public Vector3 Direction(Vector2 at)
+    {
+        var local = new Vector3((at.X - Width / 2) / focal, (Height / 2 - at.Y) / focal, -1);
+        return Vector3.Normalize(Vector3.TransformNormal(local, back));
+    }
+
+    /// <summary>
+    /// Где луч из точки экрана пересекает плоскость (через center, с нормалью normal); null — не пересекает или позади.
+    /// </summary>
+    public Vector3? OnPlane(Vector2 at, Vector3 center, Vector3 normal)
+    {
+        var way = Direction(at);
+        float across = Vector3.Dot(way, normal);
+        if (MathF.Abs(across) <= 1e-4f) return null;
+        float t = Vector3.Dot(center - Eye, normal) / across;
+        return t > 0 ? Eye + way * t : null;
+    }
+}

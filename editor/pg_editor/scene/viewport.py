@@ -10,6 +10,7 @@ from ..kit import qt, tr
 from . import rails
 from .camera import OrbitCamera
 from .drawers import OVERLAY, SKETCH
+from .engine_tools import tell_tool
 from .gizmo_options import GizmoOptions
 from .gizmos import CameraDrawer, LightDrawer
 from .terrain_drawer import TerrainDrawer
@@ -42,7 +43,9 @@ class Viewport(QWidget):
         self.draw = "Shaded"                          # как рисовать: DRAW_MODES
         self.gizmos = GizmoOptions(self)
         self.gizmos.changed.connect(self.update)
-        self.context = ToolContext(doc, self.camera, lambda: (self.width(), self.height()), self.gizmos)
+        self.context = ToolContext(doc, self.camera, lambda: (self.width(), self.height()), self.gizmos,
+                                   engine=engine, live=lambda: bool(self.engine and self.engine.alive and self.image is not None))
+        self.told_tool = None                   # что последним сказали движку об инструменте (scene_tool)
         self.tools = {t.name: t(self.context) for t in TOOLS}
         self.cube, self.fly = ViewCube(self.camera), FlyMode(self.camera, self)
         self.fly.moved.connect(self.update)
@@ -62,6 +65,8 @@ class Viewport(QWidget):
             engine.ready.connect(lambda _device: self._scene_changed())
             engine.again.connect(lambda m: QTimer.singleShot(15 if m.get("soon") else 150, self.refresh))
             engine.lost.connect(lambda _reason: self._show_frame(None))
+            engine.tool_grab.connect(lambda m: hasattr(self.tool, "engine") and self.tool.engine.grabbed(m))
+            engine.tool_shift.connect(lambda m: hasattr(self.tool, "engine") and self.tool.engine.shifted(m))
 
     def _reset(self):
         """Открыли другую сцену: бросить начатое действие инструмента, перерисовать."""
@@ -93,6 +98,7 @@ class Viewport(QWidget):
         view = {"eye": [eye.x(), eye.y(), eye.z()], "target": [target.x(), target.y(), target.z()], "fov": 60,
                 "width": round(self.width() * scale), "height": round(self.height() * scale),
                 "draw": self.draw, **{name: self.gizmos.shows(name) for name in ("grid", "outline", "colliders", "navigation")}}
+        tell_tool(self)
         if (self.version, view) != self.requested:
             self.requested = (self.version, view)
             self.engine.request(**view)
