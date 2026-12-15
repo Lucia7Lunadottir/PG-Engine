@@ -38,7 +38,7 @@ public sealed partial class TerrainCard : ICustomCard
     public VisualElement Top(SceneObject target)
     {
         EditorWords.Load([.. Tabs.Select(t => $"terrain.tab.{t}"), .. Modes.Select(m => $"terrain.mode.{m}"), .. Modes.Select(m => $"terrain.help.{m}"),
-            "terrain.help.neighbor", "terrain.help.trees", "terrain.size", "terrain.opacity", "terrain.height", "terrain.flatten_all", "terrain.layer",
+            "terrain.help.neighbor", "terrain.help.trees", "terrain.brush", "terrain.brush_tip", "terrain.size", "terrain.opacity", "terrain.height", "terrain.flatten_all", "terrain.layer",
             "terrain.layer_add", "terrain.layer_remove", .. Parts.Select(p => $"terrain.part.{p}"), "terrain.trees_create", "option.Radius", "option.Gap",
             "option.Count", "component.heightmap_import", "component.heightmap_export", "terrain.shape.Soft", "terrain.shape.Hard", "terrain.shape.Noise"]);
         var top = new VisualElement();
@@ -56,16 +56,17 @@ public sealed partial class TerrainCard : ICustomCard
             ["settings"] = SettingsPage(target),
         };
         var buttons = new Dictionary<string, Button>();
+        // кисть берётся щелчком по вкладке — об этом легко забыть (её 16.12): отдельная кнопка «Кисть» у вкладок с кистью
+        var brush = new Button(() => Use(State.Tab)) { text = "🖌 " + W("terrain.brush"), tooltip = W("terrain.brush_tip") };
+        brush.AddToClassList("pg-terrain-brush");
         void Open(string tab, bool use)
         {
             State.Tab = tab;
             title.text = W($"terrain.tab.{tab}");
             foreach (var (name, page) in pages) page.style.display = name == tab ? DisplayStyle.Flex : DisplayStyle.None;
             foreach (var (name, button) in buttons) button.EnableInClassList("pg-tab-on", name == tab);
-            if (!use) return;                           // щёлкнули сами — взять и инструмент сцены
-            if (tab == "neighbor") UseTool("terrain", new() { ["Brush"] = "Neighbor" });
-            else if (tab == "paint") UsePaint();
-            else if (tab == "trees") UseTrees();
+            brush.style.display = tab == "settings" ? DisplayStyle.None : DisplayStyle.Flex;
+            if (use) Use(tab);                          // щёлкнули сами — взять и инструмент сцены
         }
         foreach (var tab in Tabs)
         {
@@ -75,7 +76,11 @@ public sealed partial class TerrainCard : ICustomCard
             bar.Add(button);
         }
         top.Add(bar);
-        top.Add(title);
+        var head = new Row();
+        title.style.flexGrow = 1;
+        head.Add(title);
+        head.Add(brush);
+        top.Add(head);
         foreach (var page in pages.Values) top.Add(page);
         Open(State.Tab, false);
         return top;
@@ -96,7 +101,16 @@ public sealed partial class TerrainCard : ICustomCard
         ["Brush"] = Brushes[State.Mode], ["Shape"] = State.Shape, ["Radius"] = State.Radius, ["Strength"] = State.Strength, ["Height"] = State.Height, ["Layer"] = State.Layer,
     });
 
-    private static void UseTrees() => UseTool("trees", new() { ["Radius"] = State.TreeRadius, ["Gap"] = State.Gap, ["Count"] = State.Count });
+    /// <summary>Взять кисть вкладки tab (у «Настроек» кисти нет).</summary>
+    private static void Use(string tab)
+    {
+        if (tab == "neighbor") UseTool("terrain", new() { ["Brush"] = "Neighbor" });
+        else if (tab == "paint") UsePaint();
+        else if (tab == "trees") UseTrees();
+    }
+
+    /// <summary>Кисть леса с последними настройками вкладки «Лес» (её же берёт кнопка у компонента Trees).</summary>
+    internal static void UseTrees() => UseTool("trees", new() { ["Radius"] = State.TreeRadius, ["Gap"] = State.Gap, ["Count"] = State.Count });
 
     // --- рисование ---------------------------------------------------------------------------------
     private static VisualElement PaintPage(SceneObject target)

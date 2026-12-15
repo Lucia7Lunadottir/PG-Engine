@@ -19,7 +19,7 @@ public interface ICustomCard
 
 public static class CustomCards
 {
-    public static readonly ICustomCard[] All = [new RectCard(), new TerrainCard(), new RigCard()];
+    public static readonly ICustomCard[] All = [new RectCard(), new TerrainCard(), new TreesCard(), new RigCard()];
 
     public static ICustomCard? For(string component) => All.FirstOrDefault(c => c.Component == component);
 }
