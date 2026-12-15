@@ -102,6 +102,18 @@ public sealed class ProbeLight(GraphicsDevice device)
     /// </summary>
     public void Write(Cascade[] plan, int layer, Vector4[] rows, Vector4[]? sightRows = null) => written.Enqueue((plan, layer, rows, sightRows));
 
+    /// <summary>
+    /// Запас массивов для строк: отправили строки видеокарте — массивы возвращаются сюда, и следующий пересчёт света берёт их же
+    /// (ProbeRows.Stock). После <see cref="Write"/> массив принадлежит ProbeLight: писать в него и читать его больше нельзя.
+    /// </summary>
+    public PG.Core.Baking.ArrayStock<Vector4> Spare { get; } = new(16);
+
+    private void Return((Cascade[] Plan, int Layer, Vector4[] Rows, Vector4[]? Sight) job)
+    {
+        Spare.Give(job.Rows);
+        if (job.Sight is { } seen) Spare.Give(seen);
+    }
+
     /// <summary>Перед кадром: отправить видеокарте перемены. Сами точки при этом остаются.</summary>
     public void Upload(CommandList commands)
     {
@@ -110,7 +122,10 @@ public sealed class ProbeLight(GraphicsDevice device)
             // слои сдвинулись, но решётка та же — строки годятся: у каждой своя клетка, чужую шейдер не возьмёт. Выбрасывали — и в
             // полёте свет не доходил никогда, а считался без конца (12.12)
             if (job.Layer >= layers.Length || job.Layer >= job.Plan.Length || !job.Plan[job.Layer].SameLattice(layers[job.Layer]))
+            {
+                Return(job);
                 continue;
+            }
             var into = Buffer;          // ещё нет — заводим сейчас: иначе первый свет пропал бы
             into.SetData(commands, (ReadOnlySpan<Vector4>)job.Rows, RowOf(job.Layer) * System.Runtime.CompilerServices.Unsafe.SizeOf<Vector4>());
             commands.ResourceBarrierTransition(into, BarrierLayout.ShaderResource);
@@ -120,6 +135,7 @@ public sealed class ProbeLight(GraphicsDevice device)
                 Sight.SetData(commands, (ReadOnlySpan<Vector4>)seen, first * System.Runtime.CompilerServices.Unsafe.SizeOf<Vector4>());
                 commands.ResourceBarrierTransition(Sight, BarrierLayout.ShaderResource);
             }
+            Return(job);
         }
         if (headChanged && buffer is not null)
         {

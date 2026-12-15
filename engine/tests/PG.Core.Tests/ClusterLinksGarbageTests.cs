@@ -54,4 +54,51 @@ public sealed class ClusterLinksGarbageTests
         var third = ColorCells.Make(scene, new Vector3(-6), new Vector3(12), .5f);
         Assert.Equal(colors, third.Cells);
     }
+
+    /// <summary>
+    /// Строки света для видеокарты пишут заново на каждый сдвиг слоя за камерой: массив той же длины берётся из запаса
+    /// и приходит чистым; другой длины — новый; запас не растёт без конца.
+    /// </summary>
+    [Fact]
+    public void StockGivesTheSameArrayBackClean()
+    {
+        var stock = new ArrayStock<Vector4>(2);
+        var first = stock.Take(8);
+        first[3] = Vector4.One;
+        stock.Give(first);
+        Assert.NotSame(first, stock.Take(9));                   // другой длины — не тот
+        var again = stock.Take(8);
+        Assert.Same(first, again);
+        Assert.All(again, v => Assert.Equal(Vector4.Zero, v));
+        Assert.NotSame(first, stock.Take(8));                   // взяли — в запасе его больше нет
+        var (a, b, c) = (new Vector4[4], new Vector4[5], new Vector4[6]);
+        stock.Give(a);
+        stock.Give(b);
+        stock.Give(c);                                          // запас на два: самый старый ушёл
+        Assert.NotSame(a, stock.Take(4));
+        Assert.Same(b, stock.Take(5));
+        Assert.Same(c, stock.Take(6));
+    }
+
+    /// <summary>Шумоподавитель с соседями-структурой (живой свет, без мусора) считает то же, что с функцией (запекание).</summary>
+    [Fact]
+    public void DenoiseWithStructNeighboursMatchesTheFunction()
+    {
+        var mine = new Probe(new Vector4(1, 2, 3, 4), new Vector4(.5f), new Vector4(0, 1, 0, 2));
+        Probe? Side(int axis, int sign) => axis == 1 && sign > 0 ? null : new Probe(new Vector4(axis + sign), new Vector4(sign * .25f), new Vector4(axis));
+        var room = (new Vector3(5, .2f, 5), new Vector3(5, 5, .1f));          // вверх и назад — стена ближе соседа
+        var asked = ProbeDenoise.Mix(mine, room, 1, 2, Side);
+        var given = ProbeDenoise.Mix(mine, room, 1, 2, new Sides(Side));
+        Assert.Equal(asked, given);
+        Assert.NotEqual(mine, given);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var sides = new Sides(Side);
+        for (int i = 0; i < 1000; i++) given = ProbeDenoise.Mix(mine, room, 1, 2, sides);
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 200_000, "шумоподавитель сорит на каждую точку");
+    }
+
+    private readonly struct Sides(Func<int, int, Probe?> side) : ProbeDenoise.INeighbours
+    {
+        public Probe? At(int axis, int sign) => side(axis, sign);
+    }
 }

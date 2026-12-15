@@ -51,14 +51,22 @@ public sealed class ProbeRows
     /// </summary>
     public Vector4[] Rows(ClusterSolver solver, Cascade c, int layer) => Rows(solver, c, layer, out _);
 
+    /// <summary>
+    /// Откуда брать массивы строк: их пишут заново на каждый пересчёт света, а размер слоя тот же. Ставит ClusterLight —
+    /// запас того, кто строки потом отправит видеокарте и вернёт (ProbeLight.Spare). Не задан — массивы каждый раз новые.
+    /// </summary>
+    public ArrayStock<Vector4>? Stock { get; set; }
+
+    private Vector4[] Blank(int length) => Stock?.Take(length) ?? new Vector4[length];
+
     /// <summary>Шумоподавитель: проходов и вес самой точки (ProbeDenoise.SelfWeight). Ставит ClusterLight из настроек Light Probes.</summary>
     public (int Passes, float Self) Denoise { get; set; } = (2, 2);
 
     /// <summary>sight — по две строки на точку: свободно до стены по +X+Y+Z и по −X−Y−Z, в четвёртом числе 1 — «известно».</summary>
     public Vector4[] Rows(ClusterSolver solver, Cascade c, int layer, out Vector4[] sight)
     {
-        var rows = new Vector4[c.Count * ProbeLight.RowsPerProbe];
-        var seen = sight = new Vector4[c.Count * ProbeLight.SightPerProbe];
+        var rows = Blank(c.Count * ProbeLight.RowsPerProbe);
+        var seen = sight = Blank(c.Count * ProbeLight.SightPerProbe);
         var (found, spare) = Drafts(layer, c.Count);
         Parallel.For(0, c.Count, Threads, slot =>
         {
@@ -117,13 +125,21 @@ public sealed class ProbeRows
     private static Probe Smooth(Cascade c, (Probe Light, bool Inside, Vector3 Plus, Vector3 Minus)?[] found, int slot, Probe mine, Vector3 plus, Vector3 minus, float self)
     {
         var (cx, cy, cz) = CellOf(c, slot);
-        return ProbeDenoise.Mix(mine, (plus, minus), c.Step, self, (axis, sign) =>
+        return ProbeDenoise.Mix(mine, (plus, minus), c.Step, self, new Beside(c, found, cx, cy, cz));
+    }
+
+    /// <summary>Соседи клетки (x, y, z) слоя: структурой, а не функцией, — без мусора на каждую точку.</summary>
+    private readonly struct Beside(Cascade c, (Probe Light, bool Inside, Vector3 Plus, Vector3 Minus)?[] found, int x, int y, int z) : ProbeDenoise.INeighbours
+    {
+        public Probe? At(int axis, int sign)
         {
-            var (nx, ny, nz) = (cx + (axis == 0 ? sign : 0), cy + (axis == 1 ? sign : 0), cz + (axis == 2 ? sign : 0));
+            int nx = x + (axis == 0 ? sign : 0);
+            int ny = y + (axis == 1 ? sign : 0);
+            int nz = z + (axis == 2 ? sign : 0);
             if (nx < c.FirstX || ny < c.FirstY || nz < c.FirstZ || nx >= c.FirstX + c.X || ny >= c.FirstY + c.Y || nz >= c.FirstZ + c.Z)
-                return null;
+                return null;                // сосед за краем слоя
             return found[Mod(nx, c.X) + c.X * (Mod(ny, c.Y) + c.Y * Mod(nz, c.Z))] is { Inside: false } other ? other.Light : null;
-        });
+        }
     }
 
     private static (int X, int Y, int Z) CellOf(Cascade c, int slot)

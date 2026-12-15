@@ -10,15 +10,20 @@
 PG_MEASURE_SPEED=30 PG_MEASURE_ROUNDS=80 — лететь быстрее и дольше: в замер попадёт несколько пересборок, а не одна первая.
 PG_LIGHT_TIMES=1 — движок пишет, сколько стоила каждая пересборка таблицы живого света («cluster times»).
 
-Что показал 16.12.2026 (RTX 4060, проверочная копия), `PG_MEASURE_SPEED=30 PG_MEASURE_ROUNDS=200`, набор `moving`:
-  до правок   — кадр 4,6 мс, худший 55 мс, мусор 1632 КБ за кадр, сборок мусора 208/135/17; пересборка: make 1,9–2,8 с, links 2,5–3,5 с
-                (на всех 16 ядрах), 256 тысяч кластеров;
-  после       — кадр 3,9 мс, худший 32 мс, мусор 758 КБ за кадр, сборок 98/88/20; пересборка: make 1,2 с, links 3,8 с (на 4 ядрах из 16).
-Худший кадр — это пауза сборщика мусора: с большим молодым поколением (DOTNET_GCgen0size) сборок меньше, а пауза 184 мс.
-Кто ещё сорит (на три пересборки): Vector3[] 416 МБ, UInt32[] 176 (BoxScene), Bit[] 172 (списки кусков кластера), Int32[] 163,
-строки таблицы 153, Vector4[] 152.
-Первый замер этого файла был с коробкой Light Probes по умолчанию (20 м): слой один, таблица строилась один раз, и повторные
-пересборки в него не попадали.
+PG_MEASURE_SIZE=2560x1400 — размер окна редактора, как её экран (окно игры выйдет 2054×938): в маленьком окне цену видеокарты не видно.
+PG_MEASURE_AWAY=120 — поставить камеру в 120 м от начала сцены. В начале траву закрывает стандартная плоскость Ground, и трава
+там «дешёвая»: мерить цену травы только в стороне. PG_MEASURE_HILLS=0 — плоская земля.
+Строка PARTS — части кадра, мс: «gpu/opaque/other» — это трава в проходе непрозрачного, «gpu/plasma» — лучи живого света.
+
+Что показал 15.12.2026 (RTX 4060, проверочная копия, окно игры 2054×938, PG_MEASURE_SPEED=8):
+  набор moving:   было кадр 13,2 мс, худший 103 мс, мусор 1467 КБ за кадр; стало кадр 8–9 мс, худший 75–80 мс, мусор ~1150 КБ;
+  набор still:    мусор 582 → ~110 КБ за кадр (первые секунды после Play точки света досчитываются порциями);
+  moving-no-probes (без Light Probes): кадр 4,0 мс, худший 16 мс, мусор 20 КБ — вот сколько стоит живой свет.
+Трава со светом точек (стоя, PG_MEASURE_AWAY=120): 5,7 мс видеокарты против 1,3 мс без Light Probes. До пометки травы «листвой»
+(GrassField.Paintwork) в движении было 7,8 мс. Опыт: читать для травы одну ближайшую точку вместо четырёх — 3,25 мс, но свет на
+траве ложится клетками; в код не внесено, это её решение.
+Худший кадр — пауза сборщика мусора: с большим молодым поколением (DOTNET_GCgen0size) сборок меньше, а пауза 184 мс.
+Кто ещё сорит в движении: Vector3[] и Bit[] (полная пересборка кластеров, 256 тысяч штук), UInt32[] (BoxScene), строки таблицы.
 """
 import json
 import os
@@ -49,18 +54,26 @@ def hills(side):
 @pytest.mark.parametrize("what", ["still", "moving", "moving-no-probes", "moving-no-grass"])
 def test_measure(game, what, tmp_path):     # noqa: F811
     win = game
+    if os.environ.get("PG_MEASURE_SIZE"):                        # размер окна редактора: «2560x1400» — как на её экране
+        wide, tall = (int(n) for n in os.environ["PG_MEASURE_SIZE"].split("x"))
+        win.resize(wide, tall)
     speed = float(os.environ.get("PG_MEASURE_SPEED", 6))            # метров в секунду: быстрее — чаще пересборка таблицы
     rounds = int(os.environ.get("PG_MEASURE_ROUNDS", 24))           # сколько сообщений профайлера ждать
     write(win, f"transform.Position.Z -= {speed}f * time.Delta;")
     build(win)
     grass = {} if "no-grass" in what else {"Grass": {"Layer": 1, "Density": 15.0, "Height": 1.4, "Distance": 75.0}}
-    add(win, "terrain", Terrain={"Size": 1000.0, "Resolution": "1025", "Heights": land_code.encoded(hills(1025))}, **grass)
+    add(win, "terrain", Terrain={"Size": 1000.0, "Resolution": "1025", "Heights": land_code.encoded(hills(1025) * float(os.environ.get("PG_MEASURE_HILLS", 1)))}, **grass)
     add(win, "water")
     add(win, "empty", VolumetricFog={"Density": 0.02, "LightRays": True})
     if "no-probes" not in what:
         # коробка на всю землю: с коробкой по умолчанию (20 м) слой один и стоит на месте — таблица строится один раз,
         # и повторные пересборки (то, на что она жаловалась) в замер не попадают
         add(win, "light_probes", LightProbes={"Mode": "Realtime", "Size": [1000.0, 60.0, 1000.0]})
+    if os.environ.get("PG_MEASURE_AWAY"):                        # поставить камеру в стороне от начала: стоя, но в другом месте земли
+        camera = next(i for i, e in win.doc.data["scene"].items() if "Camera" in e["components"])
+        place = list(win.doc.data["scene"][camera]["components"]["Transform"]["Position"])
+        place[2] -= float(os.environ["PG_MEASURE_AWAY"])
+        win.doc.patch("x", "scene", camera, ["components", "Transform", "Position"], place)
     if what.startswith("moving"):
         camera = next(i for i, e in win.doc.data["scene"].items() if "Camera" in e["components"])
         win.doc.select("scene", [camera])
@@ -84,6 +97,10 @@ def test_measure(game, what, tmp_path):     # noqa: F811
     print("\nPERF", what, json.dumps({"frame_ms": round(frame, 2), "worst_ms": round(worst, 1), "draw_cpu_ms": round(draw, 2),
           "garbage_kb_per_frame": sum(h["garbage"] for h in rows) // len(rows) // 1024, "collections": rows[-1]["collections"],
           "draws": rows[-1]["draws"], "types_kb_total": [(n[:70], k) for n, k in top]}, ensure_ascii=False))
+    names = sorted({name for h in rows for name in h["parts"]})
+    parts = {name: round(sum(h["parts"].get(name, [0])[0] for h in rows) / len(rows), 2) for name in names}
+    view = win.game_view
+    print("PARTS", what, f"{view.width()}x{view.height()}", json.dumps(parts, ensure_ascii=False), {k: rows[-1][k] for k in rows[-1] if k not in ("frames", "parts", "garbage_types", "garbage")})
     times = [x for _l, x in getattr(win, "lines", []) if "cluster times" in x]
     print("TIMES", what, len(times), times[:8])
     win.play.stop()

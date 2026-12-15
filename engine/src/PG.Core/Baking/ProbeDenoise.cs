@@ -44,15 +44,34 @@ public static class ProbeDenoise
         return now;
     }
 
+    /// <summary>Соседи точки: свет соседа по оси (0 — X, 1 — Y, 2 — Z) в сторону sign (−1 или 1); null — соседа нет.</summary>
+    public interface INeighbours
+    {
+        Probe? At(int axis, int sign);
+    }
+
+    /// <summary>Соседи, заданные функцией: удобно там, где считают редко (запекание).</summary>
+    private readonly struct Asked(Func<int, int, Probe?> neighbour) : INeighbours
+    {
+        public Probe? At(int axis, int sign) => neighbour(axis, sign);
+    }
+
     /// <summary>Одна точка с видимыми соседями. neighbour(ось, знак) — свет соседа или null, если его нет.</summary>
-    public static Probe Mix(Probe mine, (Vector3 Plus, Vector3 Minus) room, float step, float self, Func<int, int, Probe?> neighbour)
+    public static Probe Mix(Probe mine, (Vector3 Plus, Vector3 Minus) room, float step, float self, Func<int, int, Probe?> neighbour) =>
+        Mix(mine, room, step, self, new Asked(neighbour));
+
+    /// <summary>
+    /// То же, но соседи — структурой: без функции и замыкания на каждую точку. Живой свет зовёт это на каждую из ста тысяч точек
+    /// при каждом пересчёте, и замыкания были сотнями мегабайт мусора (замер 15.12).
+    /// </summary>
+    public static Probe Mix<T>(Probe mine, (Vector3 Plus, Vector3 Minus) room, float step, float self, T neighbours) where T : struct, INeighbours
     {
         var (r, g, b, weight) = (mine.R * self, mine.G * self, mine.B * self, self);
         for (int axis = 0; axis < 3; axis++)
-            foreach (int sign in (int[])[-1, 1])
+            for (int sign = -1; sign <= 1; sign += 2)
             {
                 if ((sign > 0 ? room.Plus : room.Minus)[axis] < step * .95f) continue;      // стена ближе соседа
-                if (neighbour(axis, sign) is not { } other) continue;
+                if (neighbours.At(axis, sign) is not { } other) continue;
                 (r, g, b, weight) = (r + other.R, g + other.G, b + other.B, weight + 1);
             }
         return new Probe(r / weight, g / weight, b / weight);

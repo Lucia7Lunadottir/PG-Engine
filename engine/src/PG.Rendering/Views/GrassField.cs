@@ -191,17 +191,28 @@ public sealed class GrassField : IndirectPart, IDisposable
         return Texture.New2D(device, 1, steps, PixelFormat.R8G8B8A8_UNorm, colors);
     }
 
-    private static Material Paintwork(GraphicsDevice device, Texture gradient) => Material.New(device, new MaterialDescriptor
+    private static Material Paintwork(GraphicsDevice device, Texture gradient)
     {
-        Attributes = new MaterialAttributes
+        var material = Material.New(device, new MaterialDescriptor
         {
-            Diffuse = new MaterialDiffuseMapFeature(new ComputeTextureColor(gradient) { AddressModeU = TextureAddressMode.Clamp, AddressModeV = TextureAddressMode.Clamp }),
-            DiffuseModel = new MaterialDiffuseLambertModelFeature(),
-            MicroSurface = new MaterialGlossinessMapFeature(new ComputeFloat(.1f)),
-            Specular = new MaterialMetalnessMapFeature(new ComputeFloat(0f)),
-            SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
-        },
-    });
+            Attributes = new MaterialAttributes
+            {
+                Diffuse = new MaterialDiffuseMapFeature(new ComputeTextureColor(gradient) { AddressModeU = TextureAddressMode.Clamp, AddressModeV = TextureAddressMode.Clamp }),
+                DiffuseModel = new MaterialDiffuseLambertModelFeature(),
+                MicroSurface = new MaterialGlossinessMapFeature(new ComputeFloat(.1f)),
+                Specular = new MaterialMetalnessMapFeature(new ComputeFloat(0f)),
+                SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
+            },
+        });
+        // трава — как листва (PgSolid = 2): свет точек берёт коротким путём, без поиска стен вокруг каждой точки. Её на весь экран,
+        // и без этой пометки каждая её точка экрана читала до 12 точек света в каждом из трёх слоёв — там, где свет ещё не досчитан
+        // (камера едет), проход травы на видеокарте дорожал в пять раз (замер 15.12: 1,4 → 7,8 мс)
+        foreach (var pass in material.Passes)
+            pass.Parameters.Set(PgMaterialKindKeys.PgSolid, Leaf);
+        return material;
+    }
+
+    private const float Leaf = 2;           // PgMaterialKind.PgSolid: вырезанное, листва
 
     public void Dispose()
     {
