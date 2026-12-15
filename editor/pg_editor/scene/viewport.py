@@ -229,11 +229,12 @@ class Viewport(QWidget):
         live = self.context.live()                  # движок рисует «Сцену»: значки света и камер, имя, кубик, подсказку — тоже он
         drawers = {name: d for name, d in (OVERLAY if self.image else FULL_SKETCH).items() if name not in hidden}
         if live:
-            drawers = {name: d for name, d in drawers.items() if name not in GIZMOS}
+            drawers = {}                            # значки, зоны, звук, толпу — тоже он
         for item_id, entity in sorted(self.doc.data["scene"].items(), key=lambda e: "Terrain" not in e[1]["components"]):
             if drawers.keys() & entity["components"].keys() and tf.visible(self.doc.data["scene"], item_id):
                 self._entity(p, projector, item_id, entity, drawers)
-        rails.paint(p, projector, self.doc, hidden)
+        if not live:
+            rails.paint(p, projector, self.doc, hidden)        # с движком рельсы и сплайны рисует он
         if self.gizmos.shows("names") and not live:
             self._name(p, projector)
         if (skeleton := self.context.skeleton) is not None and skeleton.shown_for(self.doc.selection["scene"]):

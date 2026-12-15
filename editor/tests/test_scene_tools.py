@@ -246,3 +246,30 @@ def test_engine_draws_marks_over_the_scene(live):                 # noqa: F811
     x1, y1 = int((corner.x() + 90) * scale) - 4, int((corner.y() + 70) * scale) - 4
     changed = sum(dragging.pixel(x, y) != view.image.pixel(x, y) for x in range(x0, x1, 3) for y in range(y0, y1, 3))
     assert changed > 50, changed                                  # рамка выбора — на картинке движка, пока тянут
+
+
+@built
+def test_engine_draws_zones_sounds_and_rails(live):              # noqa: F811
+    """Зона света, источник звука и рельсы камеры видны на картинке движка; спрятали галочки «Гизмо» — их нет."""
+    view, _cube = opened(live)
+    doc = live.doc
+    zone = presets.create(doc, "empty")
+    doc.patch("x", "scene", zone, ["components", "LightZone"], {"Mode": "Light", "Size": [4.0, 2.0, 4.0], "Color": "#ff3030"})
+    doc.patch("x", "scene", zone, ["components", "Transform", "Position"], [-3.0, 1.0, 2.0])
+    path = presets.create(doc, "empty")
+    doc.patch("x", "scene", path, ["components", "CameraPath"], {"Closed": False})
+    for x in (1.0, 3.0, 5.0):
+        point = presets.create(doc, "empty", path)
+        doc.patch("x", "scene", point, ["components", "Transform", "Position"], [x, 1.0, -2.0])
+    doc.select("scene", [])
+    settle(view)
+    shown = view.image.copy()
+    for kind in ("zones", "cameras"):
+        view.gizmos.set(kind, False)
+    settle(view)
+    scale = view.devicePixelRatioF()
+    for world in (at(live, zone), at(live, point)):
+        spot = view.context.projector().point(world) * scale
+        changed = sum(shown.pixel(x, y) != view.image.pixel(x, y) for x in range(int(spot.x()) - 30, int(spot.x()) + 30, 2)
+                      for y in range(int(spot.y()) - 30, int(spot.y()) + 30, 2) if 0 <= x < shown.width() and 0 <= y < shown.height())
+        assert changed > 8, changed

@@ -180,7 +180,7 @@ def engine_paints(viewport):
 
 def tell_marks(viewport):
     """Сказать движку, что ещё показать поверх «Сцены»: рамку выбора, имя выделенного, кубик осей, подсказку, значки
-    света и камер — и цвета темы. Поменялось — нужен новый кадр."""
+    света и камер, зоны, звук, толпу, рельсы и сплайны (kinds — включённые галочки «Гизмо») — и цвета темы. Поменялось — нужен новый кадр."""
     from ..kit import qt, tr
     if not viewport.engine.alive:
         return                                      # не запомнили — скажем, когда движок запустится
@@ -191,6 +191,7 @@ def tell_marks(viewport):
     hint = f"{tr(f'tool.{viewport.tool.name}.hint')}\n{tr('viewport.hint')}" if gizmos.shows("hints") else ""
     state = {"chosen": chosen, "band": _band(viewport.tool) if engine_paints(viewport) else None, "names": names,
              "axes": gizmos.shows("axes"), "lights": gizmos.shows("lights"), "cameras": gizmos.shows("cameras"), "hint": str(hint),
+             "kinds": [kind for kind in ("zones", "sounds", "crowds", "splines", "cameras") if gizmos.shows(kind)],
              "accent": qt.theme_color("accent").name(), "back": qt.theme_color("crust").name(), "text": qt.theme_color("text").name()}
     if state != viewport.told_marks:
         viewport.told_marks = state

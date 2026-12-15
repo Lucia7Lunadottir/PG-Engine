@@ -33,7 +33,16 @@ public abstract class ComponentMark(string component) : ISceneMark
 {
     protected abstract bool Shown(MarkState state);
 
+    /// <summary>Нарисовать значок одного объекта. world — его матрица в мире (с размером), pose — то же без размера.</summary>
     protected abstract void Draw(MarkScene scene, List<UiDraw> into, Pose pose, ComponentReader values, Vector4 color, float thick, bool chosen);
+
+    /// <summary>Перед значком объекта owner: кому нужен его id (рельсам — найти точки-детей).</summary>
+    protected virtual void Begin(string owner)
+    {
+    }
+
+    /// <summary>Матрица объекта сейчас, для тех, кому нужен его размер (коробки зон).</summary>
+    protected Stride.Core.Mathematics.Matrix World { get; private set; }
 
     public void Paint(MarkScene scene, List<UiDraw> into)
     {
@@ -45,7 +54,9 @@ public abstract class ComponentMark(string component) : ISceneMark
             bool chosen = scene.State.Chosen.Contains(id);
             var values = new ComponentReader(json);
             var color = chosen ? scene.State.Accent : Own(values);
-            Draw(scene, into, Pose.Of(entity.Transform.WorldMatrix), values, color, chosen ? 2 : 1.4f, chosen);
+            World = entity.Transform.WorldMatrix;
+            Begin(id);
+            Draw(scene, into, Pose.Of(World), values, color, chosen ? 2 : 1.4f, chosen);
         }
     }
 

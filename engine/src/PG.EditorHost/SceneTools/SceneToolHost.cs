@@ -19,7 +19,13 @@ namespace PG.EditorHost.SceneTools;
 public sealed class SceneToolHost(SceneView view, Messages messages, Func<string?> folder)
 {
     /// <summary>Пометки поверх «Сцены», по порядку рисования: значки объектов, имя, потом ручки, рамка выбора, кубик, подсказка.</summary>
-    private static readonly Marks.ISceneMark[] under = [new Marks.LightMark(), new Marks.CameraMark("Camera", "#d8cfe0"), new Marks.CameraMark("VirtualCamera", "#8bd5ca"), new Marks.NameMark()];
+    private static readonly Marks.ISceneMark[] under =
+    [
+        new Marks.LightZoneMark(), new Marks.ProbesMark(), new Marks.AreaMark("VolumetricFog", "zones", "#b8c6e0", "☁"),
+        new Marks.AreaMark("MusicZone", "sounds", "#b08ae0"), new Marks.AreaMark("ReverbZone", "sounds", "#6fb0d8"), new Marks.SoundMark(),
+        new Marks.CrowdMark(), new Marks.RailMark("CameraPath", "cameras"), new Marks.RailMark("TerrainSpline", "splines"),
+        new Marks.LightMark(), new Marks.CameraMark("Camera", "#d8cfe0"), new Marks.CameraMark("VirtualCamera", "#8bd5ca"), new Marks.NameMark(),
+    ];
     private static readonly Marks.ISceneMark[] over = [new Marks.BandMark(), new Marks.ViewCubeMark(), new Marks.HintMark()];
 
     private Marks.MarkState marks = Marks.MarkState.None;

@@ -44,7 +44,7 @@ public static class HandleDrawing
         new(new UiBox(at.X - radius, at.Y - radius, radius * 2, radius * 2), clip, color) { Radius = radius };
 
     /// <summary>Заливка четырёхугольника: полоски между двумя его противоположными сторонами.</summary>
-    private static void Fill(List<UiDraw> draws, Vector2[] c, Vector4 color, UiBox clip)
+    public static void Fill(List<UiDraw> draws, Vector2[] c, Vector4 color, UiBox clip)
     {
         float across = Math.Max(Vector2.Distance(c[0], c[3]), Vector2.Distance(c[1], c[2]));
         float thick = across / Strips + 1;
