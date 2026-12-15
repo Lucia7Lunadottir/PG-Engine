@@ -16,8 +16,13 @@ namespace PG.EditorHost.SceneTools;
 /// Запись в сцену (с Ctrl+Z) делает редактор. Сообщения — docs/PROTOCOL.md.
 /// </para>
 /// </summary>
-public sealed class SceneToolHost(SceneView view, Messages messages)
+public sealed class SceneToolHost(SceneView view, Messages messages, Func<string?> folder)
 {
+    /// <summary>Пометки поверх «Сцены», по порядку рисования: значки объектов, имя, потом ручки, рамка выбора, кубик, подсказка.</summary>
+    private static readonly Marks.ISceneMark[] under = [new Marks.LightMark(), new Marks.CameraMark("Camera", "#d8cfe0"), new Marks.CameraMark("VirtualCamera", "#8bd5ca"), new Marks.NameMark()];
+    private static readonly Marks.ISceneMark[] over = [new Marks.BandMark(), new Marks.ViewCubeMark(), new Marks.HintMark()];
+
+    private Marks.MarkState marks = Marks.MarkState.None;
     /// <summary>Как близко к ручке надо попасть, в точках окна.</summary>
     private const float Grab = 10;
 
@@ -47,6 +52,7 @@ public sealed class SceneToolHost(SceneView view, Messages messages)
     {
         to.On("scene_tool", m => Use(new ComponentReader(m)));
         to.On("tool_mouse", m => Mouse(new ComponentReader(m)));
+        to.On("scene_marks", m => marks = Marks.MarkState.Read(new ComponentReader(m)));
     }
 
     /// <summary>Какой инструмент, у какого объекта, оси и привязка, показаны ли ручки, во сколько раз картинка крупнее окна.</summary>
@@ -113,11 +119,20 @@ public sealed class SceneToolHost(SceneView view, Messages messages)
     /// <summary>Нарисовать ручки поверх кадра «Сцены».</summary>
     public void Draw(GraphicsContext context, Texture target, GraphicsDevice device, Stride.Rendering.EffectSystem effects)
     {
-        var handles = Handles();
-        if (handles.Count == 0) return;
-        renderer ??= new UiRenderer(device, effects, _ => null);
+        var screen = new Vector2(target.Width, target.Height);
+        if (renderer is null)
+        {
+            renderer = new UiRenderer(device, effects, _ => null);
+            renderer.UseFonts(new UiFonts(folder).Read);
+        }
+        var scene = new Marks.MarkScene(lens, view, marks, screen, scale, renderer);
+        List<UiDraw> draws = [];
+        foreach (var mark in under) mark.Paint(scene, draws);
+        draws.AddRange(HandleDrawing.Of(Handles(), drag?.Handle.Name ?? "", scale, screen));
+        foreach (var mark in over) mark.Paint(scene, draws);
+        if (draws.Count == 0) return;
         renderer.Begin(target, 1);
-        renderer.Add(HandleDrawing.Of(handles, drag?.Handle.Name ?? "", scale, new Vector2(target.Width, target.Height)));
+        renderer.Add(draws);
         renderer.End(context, target);
     }
 }

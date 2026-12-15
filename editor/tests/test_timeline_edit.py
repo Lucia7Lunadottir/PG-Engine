@@ -8,6 +8,7 @@ import wave
 from PyQt6.QtGui import QColor
 
 from pg_editor.core import presets, schema
+from helpers import bare_scene
 from test_engine import built, wait                              # noqa: F401
 from test_input import live                                      # noqa: F401
 from test_play import pause
@@ -41,6 +42,7 @@ def sky_on_top(image):
 @built
 def test_edit_mode_timeline_drives_one_world(live, tmp_path):     # noqa: F811
     win, doc = live, live.doc
+    bare_scene(win)                                               # пометки поверх кадра (их рисует движок) — не считать
     win.game_place.put(True)                                      # «Сцена» и Game рядом
     wait(lambda: win.game_view.image is not None and win.viewport.image is not None, 30000)
     tone(tmp_path / "Tone.wav")

@@ -149,6 +149,8 @@ class EngineDriven:
 def tell_tool(viewport):
     """Сказать движку, чьи ручки рисовать: у инструментов с путём движка — их, у остальных — ничьи.
     Поменялось — нужен новый кадр (версия сцены растёт)."""
+    if not viewport.engine.alive:
+        return                                      # не запомнили — скажем, когда движок запустится
     handles = getattr(viewport.tool, "engine", None)
     state = handles.state() if handles is not None and handles.active() else dict(IDLE)
     state["scale"] = viewport.devicePixelRatioF()
@@ -156,3 +158,46 @@ def tell_tool(viewport):
         viewport.told_tool = state
         viewport.engine.send(type="scene_tool", **state)
         viewport.version += 1
+
+
+def _band(tool):
+    """Рамка выбора, которую сейчас тянут: [x0, y0, x1, y1] в точках окна; None — не тянут."""
+    from .tools.select import SelectTool
+    selector = tool if isinstance(tool, SelectTool) else getattr(tool, "selector", None)
+    if selector is None or selector.start is None or selector.now is None:
+        return None
+    return [selector.start.x(), selector.start.y(), selector.now.x(), selector.now.y()]
+
+
+def engine_paints(viewport):
+    """Рисует ли движок то, что рисует инструмент: рамку выбора и ручки (у «Выбрать» и у инструментов с путём движка)."""
+    from .tools.select import SelectTool
+    if not viewport.context.live():
+        return False
+    handles = getattr(viewport.tool, "engine", None)
+    return isinstance(viewport.tool, SelectTool) or (handles is not None and handles.active())
+
+
+def tell_marks(viewport):
+    """Сказать движку, что ещё показать поверх «Сцены»: рамку выбора, имя выделенного, кубик осей, подсказку, значки
+    света и камер — и цвета темы. Поменялось — нужен новый кадр."""
+    from ..kit import qt, tr
+    if not viewport.engine.alive:
+        return                                      # не запомнили — скажем, когда движок запустится
+    gizmos = viewport.gizmos
+    scene = viewport.doc.data["scene"]
+    chosen = [i for i in viewport.doc.selection["scene"] if i in scene]
+    names = gizmos.shows("names") and bool(chosen) and not scene[chosen[-1]]["folder"]
+    hint = f"{tr(f'tool.{viewport.tool.name}.hint')}\n{tr('viewport.hint')}" if gizmos.shows("hints") else ""
+    state = {"chosen": chosen, "band": _band(viewport.tool) if engine_paints(viewport) else None, "names": names,
+             "axes": gizmos.shows("axes"), "lights": gizmos.shows("lights"), "cameras": gizmos.shows("cameras"), "hint": str(hint),
+             "accent": qt.theme_color("accent").name(), "back": qt.theme_color("crust").name(), "text": qt.theme_color("text").name()}
+    if state != viewport.told_marks:
+        viewport.told_marks = state
+        viewport.engine.send(type="scene_marks", **state)
+        viewport.version += 1
+
+
+def forget_told(viewport):
+    """Движок (пере)запустился: он ничего не знает об инструменте и пометках — сказать заново со следующим кадром."""
+    viewport.told_tool = viewport.told_marks = None

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from PyQt6.QtGui import QColor, QVector3D
 
+from helpers import bare_scene
 from test_engine import built, wait
 from test_input import live                                      # noqa: F401
 from test_play import pause
@@ -81,6 +82,7 @@ def test_no_foam_around_a_thing_standing_in_front_of_water(live):    # noqa: F81
     обрезалась до нуля, ноль — «мелко», пена. Вокруг тёмного куба над глубокой водой белого быть не должно."""
     win = live
     win.resize(900, 600)
+    bare_scene(win)                                               # пометки поверх кадра (их рисует движок) — не считать
     win.tabs.setCurrentWidget(win.scene_page)
     for i, e in list(win.doc.data["scene"].items()):             # пол стартовой сцены у самой воды дал бы законную пену
         if "MeshRenderer" in e["components"]:

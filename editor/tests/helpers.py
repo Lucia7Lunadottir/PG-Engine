@@ -165,3 +165,10 @@ class NodeProbe:
 def node_probes(link):
     """Узлы открытого графа: {id: NodeProbe}. link — связка графа (win.shader_page, page.editor)."""
     return {item_id: NodeProbe(link, item_id) for item_id in link.nodes()}
+
+
+def bare_scene(win):
+    """Только мир на картинке «Сцены»: без пометок редактора (кубик осей, подсказка, имя, значки света и камер, ручки).
+    Их рисует движок поверх кадра (её решение 16.12), а тесты, которые считают точки мира, их видеть не должны."""
+    for kind in ("axes", "hints", "names", "lights", "cameras", "handles"):
+        win.viewport.gizmos.set(kind, False)

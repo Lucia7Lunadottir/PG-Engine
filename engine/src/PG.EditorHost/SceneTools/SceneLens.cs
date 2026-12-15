@@ -57,6 +57,9 @@ public sealed class SceneLens
         return v.Z < -Near ? Flat(v) : null;
     }
 
+    /// <summary>Направление мира в осях камеры (x вправо, y вверх, z к зрителю) — для кубика осей.</summary>
+    public Vector3 Turned(Vector3 way) => Vector3.TransformNormal(way, view);
+
     /// <summary>Отрезок на экране; часть позади камеры отрезается. null — он весь позади.</summary>
     public (Vector2 A, Vector2 B)? Segment(Vector3 from, Vector3 to)
     {

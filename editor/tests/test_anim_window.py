@@ -5,7 +5,7 @@ import json
 import pytest
 from PyQt6.QtGui import QVector3D
 
-from helpers import run
+from helpers import run, bare_scene
 from pg_editor.core.anim import anim_clip as ac
 from test_animation import blender, pole, red_width              # noqa: F401
 from test_assets import real, shoot                              # noqa: F401
@@ -342,6 +342,7 @@ def _red_rows(image):
 def test_child_moves_in_parent_clip(live, tmp_path):            # noqa: F811
     """Её 10.12: «анимация не готова» — ребёнок двигается в клипе родителя (место, поворот, размер по пути, как в Unity)."""
     win, panel = live, live.animation
+    bare_scene(win)                                               # пометки поверх кадра (их рисует движок) — не считать
     win.door = place(win, "cube", 0, .5, 0)
     win.doc.select("scene", [win.door])
     win.docks["animation"].raise_()

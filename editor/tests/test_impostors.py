@@ -6,6 +6,7 @@ from PyQt6.QtGui import QColor, QVector3D
 
 from pg_editor.app import unity
 from pg_editor.core import scene_ops, schema
+from helpers import bare_scene
 from test_engine import built
 from test_input import live                                      # noqa: F401
 from test_play import pause
@@ -31,6 +32,7 @@ def _look(win, impostor):
 @built
 def test_far_forest_looks_the_same_with_impostors(live):         # noqa: F811
     win = live
+    bare_scene(win)                                               # пометки поверх кадра (их рисует движок) — не считать
     prefab = json.loads(unity.bring(win.workspace.project, PINE).read_text())
     parts = prefab["items"][prefab["root"]]["components"]["MeshRenderer"]["Materials"]
     win.resize(1200, 700)

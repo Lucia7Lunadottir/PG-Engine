@@ -10,7 +10,7 @@ from ..kit import qt, tr
 from . import rails
 from .camera import OrbitCamera
 from .drawers import OVERLAY, SKETCH
-from .engine_tools import tell_tool
+from .engine_tools import engine_paints, forget_told, tell_marks, tell_tool
 from .gizmo_options import GizmoOptions
 from .gizmos import CameraDrawer, LightDrawer
 from .terrain_drawer import TerrainDrawer
@@ -46,6 +46,7 @@ class Viewport(QWidget):
         self.context = ToolContext(doc, self.camera, lambda: (self.width(), self.height()), self.gizmos,
                                    engine=engine, live=lambda: bool(self.engine and self.engine.alive and self.image is not None))
         self.told_tool = None                   # что последним сказали движку об инструменте (scene_tool)
+        self.told_marks = None                  # и о пометках поверх «Сцены» (scene_marks)
         self.tools = {t.name: t(self.context) for t in TOOLS}
         self.cube, self.fly = ViewCube(self.camera), FlyMode(self.camera, self)
         self.fly.moved.connect(self.update)
@@ -62,7 +63,7 @@ class Viewport(QWidget):
         doc.loaded.connect(self._reset)
         if engine:
             engine.frame.connect(self._show_frame)
-            engine.ready.connect(lambda _device: self._scene_changed())
+            engine.ready.connect(lambda _device: (forget_told(self), self._scene_changed()))
             engine.again.connect(lambda m: QTimer.singleShot(15 if m.get("soon") else 150, self.refresh))
             engine.lost.connect(lambda _reason: self._show_frame(None))
             engine.tool_grab.connect(lambda m: hasattr(self.tool, "engine") and self.tool.engine.grabbed(m))
@@ -99,6 +100,7 @@ class Viewport(QWidget):
                 "width": round(self.width() * scale), "height": round(self.height() * scale),
                 "draw": self.draw, **{name: self.gizmos.shows(name) for name in ("grid", "outline", "colliders", "navigation")}}
         tell_tool(self)
+        tell_marks(self)
         if (self.version, view) != self.requested:
             self.requested = (self.version, view)
             self.engine.request(**view)
@@ -224,19 +226,23 @@ class Viewport(QWidget):
                 self._grid(p, projector)
         # ландшафт первым: остальное стоит на нём
         hidden = self.gizmos.hidden()
+        live = self.context.live()                  # движок рисует «Сцену»: значки света и камер, имя, кубик, подсказку — тоже он
         drawers = {name: d for name, d in (OVERLAY if self.image else FULL_SKETCH).items() if name not in hidden}
+        if live:
+            drawers = {name: d for name, d in drawers.items() if name not in GIZMOS}
         for item_id, entity in sorted(self.doc.data["scene"].items(), key=lambda e: "Terrain" not in e[1]["components"]):
             if drawers.keys() & entity["components"].keys() and tf.visible(self.doc.data["scene"], item_id):
                 self._entity(p, projector, item_id, entity, drawers)
         rails.paint(p, projector, self.doc, hidden)
-        if self.gizmos.shows("names"):
+        if self.gizmos.shows("names") and not live:
             self._name(p, projector)
         if (skeleton := self.context.skeleton) is not None and skeleton.shown_for(self.doc.selection["scene"]):
             skeleton.paint(p, projector)            # кости выделенной модели: щелчок выбирает, гизмо крутит
-        self.tool.paint(p)
-        if self.gizmos.shows("axes"):
+        if not engine_paints(self):
+            self.tool.paint(p)
+        if self.gizmos.shows("axes") and not live:
             self.cube.paint(p, self.width())
-        if self.gizmos.shows("hints"):
+        if self.gizmos.shows("hints") and not live:
             self._hint(p)
 
     def _hint(self, p):

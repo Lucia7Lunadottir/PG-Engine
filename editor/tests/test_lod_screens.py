@@ -9,6 +9,7 @@ from pg_editor.app import unity
 from pg_editor.core.assets import model_import
 from pg_editor.core import schema
 from pg_editor.core.unity import unity_lods
+from helpers import bare_scene
 from test_engine import built
 from test_input import live                                      # noqa: F401
 from test_play import pause
@@ -58,6 +59,7 @@ def _look(win, mode):
 @built
 def test_far_tree_is_culled_only_with_screen_thresholds(live):   # noqa: F811
     win = live
+    bare_scene(win)                                               # пометки поверх кадра (их рисует движок) — не считать
     prefab = json.loads(unity.bring(win.workspace.project, PINE).read_text())
     parts = prefab["items"][prefab["root"]]["components"]["MeshRenderer"]["Materials"]       # хвоя и ствол
     win.resize(900, 600)

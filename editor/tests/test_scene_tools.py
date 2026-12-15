@@ -29,18 +29,28 @@ def opened(win):
     view = win.viewport
     wait(lambda: view.image is not None, 60000)
     wait(lambda: (view.told_tool or {}).get("anchor") == cube, 20000)
-    for _ in range(60):                                           # первые кадры чёрные: движок ещё собирает шейдеры
-        view.refresh()
-        pause(300)
-        if lit(view.image):
-            break
-    pause(600)
+    settle(view)
     return view, cube
 
 
+def settle(view):
+    """Дождаться, пока движок рисует по-настоящему: первые кадры чёрные, пока собираются шейдеры (и шейдер пометок
+    поверх кадра — тоже, когда он понадобился впервые)."""
+    calm = 0
+    for _ in range(120):
+        view.refresh()
+        pause(150)
+        told = (view.told_tool or {}).get("tool") is not None and view.told_marks is not None
+        calm = calm + 1 if view.image is not None and lit(view.image) and told else 0
+        if calm >= 4:
+            return
+    raise AssertionError("движок не нарисовал сцену")
+
+
 def lit(image):
-    """Есть ли в кадре что-то, кроме черноты."""
-    return any(image.pixelColor(x, y).value() > 30 for x in range(0, image.width(), 25) for y in range(0, image.height(), 25))
+    """Нарисован ли мир: небо вверху посередине не чёрное (пометки поверх кадра — кубик, подсказка — рисуются и без мира)."""
+    x = image.width() // 2
+    return all(image.pixelColor(x + dx, 6).value() > 60 for dx in (-40, 0, 40))
 
 
 def at(win, i):
@@ -178,3 +188,61 @@ def test_scale_arrow_and_whole_by_the_engine(live):               # noqa: F811
     drag_by_engine(view, b, b + (b - a), lambda: transform(live, cube)["Scale"][1] > 1.2)
     sx2, sy2, sz2 = transform(live, cube)["Scale"]
     assert sy2 == sz2 and abs(sx2 / sy2 - sx) < .02                # весь целиком: пропорции те же
+
+
+def near(color, hex_, tolerance=60):
+    from PyQt6.QtGui import QColor
+    want = QColor(hex_)
+    return abs(color.red() - want.red()) + abs(color.green() - want.green()) + abs(color.blue() - want.blue()) < tolerance
+
+
+def count_near(image, hex_, box, tolerance=60):
+    """Сколько точек цвета hex_ в прямоугольнике (x0, y0, x1, y1) картинки."""
+    x0, y0, x1, y1 = (int(v) for v in box)
+    return sum(near(image.pixelColor(x, y), hex_, tolerance) for x in range(max(0, x0), min(image.width(), x1), 2)
+               for y in range(max(0, y0), min(image.height(), y1), 2))
+
+
+@built
+def test_engine_draws_marks_over_the_scene(live):                 # noqa: F811
+    """Её решение 16.12: всё поверх «Сцены» — движком. Кубик осей, рамка выбора, имя выделенного, значки света и камеры
+    видны на картинке движка (а не только поверх неё у Qt)."""
+    view, cube = opened(live)
+    scale = view.devicePixelRatioF()
+    w = view.image.width()
+    assert count_near(view.image, "#f0616d", (w - 100 * scale, 10 * scale, w - 10 * scale, 110 * scale)) > 5        # кубик осей: шарик X
+    lamp = presets.create(live.doc, "lamp")
+    live.doc.patch("x", "scene", lamp, ["components", "Transform", "Position"], [3.0, 1.0, 0.0])
+    camera = presets.create(live.doc, "camera")
+    live.doc.patch("x", "scene", camera, ["components", "Transform", "Position"], [-3.0, 1.0, 0.0])
+    live.doc.select("scene", [cube])
+    settle(view)
+    shown = view.image.copy()
+    for kind in ("lights", "cameras"):                            # значки спрятали — на картинке движка их нет
+        view.gizmos.set(kind, False)
+    settle(view)
+    hidden = view.image.copy()
+    for kind in ("lights", "cameras"):
+        view.gizmos.set(kind, True)
+    for i in (lamp, camera):
+        spot = view.context.projector().point(at(live, i)) * scale
+        changed = sum(shown.pixel(x, y) != hidden.pixel(x, y) for x in range(int(spot.x()) - 40, int(spot.x()) + 40, 2)
+                      for y in range(int(spot.y()) - 40, int(spot.y()) + 40, 2) if 0 <= x < w and 0 <= y < shown.height())
+        assert changed > 10, (i, changed)
+    settle(view)
+    if os.environ.get("PG_SHOT"):
+        view.image.save(os.environ["PG_SHOT"].replace(".png", "-marks.png"))
+    live.scene_page.use("select")
+    corner = view.context.projector().point(at(live, cube)) + QPointF(120, 80)
+    QTest.mousePress(view, LEFT, pos=corner.toPoint())
+    for step in range(1, 6):
+        move(view, corner + QPointF(18, 14) * step)
+    wait(lambda: (view.told_marks or {}).get("band") is not None, 20000)
+    settle(view)
+    dragging = view.image.copy()
+    QTest.mouseRelease(view, LEFT, pos=(corner + QPointF(90, 70)).toPoint())
+    settle(view)
+    x0, y0 = int(corner.x() * scale) + 4, int(corner.y() * scale) + 4
+    x1, y1 = int((corner.x() + 90) * scale) - 4, int((corner.y() + 70) * scale) - 4
+    changed = sum(dragging.pixel(x, y) != view.image.pixel(x, y) for x in range(x0, x1, 3) for y in range(y0, y1, 3))
+    assert changed > 50, changed                                  # рамка выбора — на картинке движка, пока тянут
