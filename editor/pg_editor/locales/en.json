@@ -187,6 +187,7 @@
  "page.what": "What to edit: a scene canvas or an HTML page",
  "page.canvas": "Scene canvas",
  "page.new": "New page",
+ "page.new_html": "HTML page",
  "page.name": "Menu",
  "page.start": "Play",
  "page.leave": "Quit",

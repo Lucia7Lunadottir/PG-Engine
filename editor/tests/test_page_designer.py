@@ -235,6 +235,22 @@ def test_new_page_and_back_to_canvas(game, tmp_path):            # noqa: F811
     assert game.ui_page.stack.currentIndex() == 0
 
 
+def test_plus_is_a_menu_of_canvas_and_page(game, tmp_path):      # noqa: F811
+    """Её 16.12: «＋» на вкладке «Интерфейс» молча создавал страницу HTML с меню, а она ждала новый холст. Теперь он спрашивает."""
+    from pg_editor.core import rects
+    page = game.ui_page
+    actions = {a.text(): a for a in page.add_menu.actions()}
+    assert list(actions) == ["Холст (Canvas)", "Страница HTML"]
+    assert not rects.canvases(game.doc.data["scene"]) and not list(tmp_path.rglob("*.html"))      # меню само ничего не создаёт
+    actions["Холст (Canvas)"].trigger()
+    made = rects.canvases(game.doc.data["scene"])
+    assert len(made) == 1 and page.model.canvas in made and page.stack.currentIndex() == 0
+    assert not list(tmp_path.rglob("*.html"))
+    actions["Страница HTML"].trigger()
+    wait(lambda: list(tmp_path.rglob("*.html")))
+    assert page.stack.currentIndex() == 1
+
+
 # --- в игре -------------------------------------------------------------------------------------
 @built
 def test_fields_work_in_game(game, tmp_path):                    # noqa: F811

@@ -169,3 +169,29 @@ def test_skeleton_branch_and_pointing(game):     # noqa: F811
     assert win.hierarchy.state()["pointed"] == hidden
     wait(lambda: win.hierarchy.state()["pointed"] == "", 5000)    # подсветка гаснет сама
     assert not errors(win), errors(win)
+
+
+@built
+def test_plus_opens_the_create_menu_and_makes_nothing_by_itself(game, monkeypatch):     # noqa: F811
+    """Её 16.12: «плюсик создаёт новую папку, а не открывает меню для создания нужного объекта». «＋» — меню «Создать»."""
+    from animator_hands import Menus
+    win = game
+    win.resize(1400, 900)
+    win.show()
+    view = opened(win)
+    pause(500)
+    scene = win.doc.data["scene"]
+    count = len(scene)
+    menus = Menus(monkeypatch)
+    plus = next(d["box"] for d in view.picture.draws if d.get("text") == "＋")
+    spot = (plus[0] + plus[2] / 2, plus[1] + plus[3] / 2)
+    click(view, spot)                                             # меню открылось и закрылось без выбора
+    wait(lambda: menus.shown, 20000)
+    assert "Новая папка" in menus.shown and any(text.startswith("Фигуры") for text in menus.shown), menus.shown
+    wait(lambda: not win.extensions.busy, 20000)
+    assert len(scene) == count                                    # сам «＋» ничего не создаёт
+    menus.pick = "Новая папка"
+    click(view, spot)
+    wait(lambda: len(scene) == count + 1, 20000)
+    assert any(e["folder"] for e in scene.values())
+    assert not errors(win), errors(win)

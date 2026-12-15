@@ -2,8 +2,9 @@
 
 Холст — окно на C# (engine/src/PG.Editor/UiCanvas), здесь его место (host) и строка «что открыто». Дизайнер страниц — пока на Qt."""
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QStackedWidget, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QMenu, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
+from ...core import ui_presets
 from ...kit import call, tr
 from ...widgets.icons import set_icon
 from ..page_designer.panel import PageDesigner
@@ -49,8 +50,9 @@ class InterfacePage(QWidget):
         call(self.what.setToolTip, tr("page.what"))
         self.what.activated.connect(self._chosen)
         set_icon(add, "plus")
-        call(add.setToolTip, tr("page.new"))
-        add.clicked.connect(lambda: self.new_page.emit())
+        call(add.setToolTip, tr("menu.create"))
+        add.setMenu(self._add_menu(add))            # «＋» — меню «что создать», а не сразу страница (её 16.12: «думала, он создаст холст»)
+        add.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.screens = QComboBox()
         for name, w, h in SCREENS:
             self.screens.addItem(f"{name} — {w}×{h}", (w, h))
@@ -61,6 +63,20 @@ class InterfacePage(QWidget):
         row.addStretch()
         row.addWidget(self.screens)
         return row
+
+    def _add_menu(self, owner):
+        """Что создаёт «＋»: новый холст сцены или новую страницу HTML."""
+        self.add_menu = QMenu(owner)
+        for key, act in (("preset.canvas", self.new_canvas), ("page.new_html", self.new_page.emit)):
+            action = self.add_menu.addAction("")
+            call(action.setText, tr(key))
+            action.triggered.connect(lambda _=False, a=act: a())
+        return self.add_menu
+
+    def new_canvas(self):
+        """Новый холст в сцене; вкладка показывает его."""
+        self.page_wanted.emit("")
+        self.model.open(ui_presets.create(self.doc, "canvas"))
 
     def set_screen(self, w, h):
         self.model.screen = (w, h)

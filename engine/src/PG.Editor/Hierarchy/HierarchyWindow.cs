@@ -27,6 +27,9 @@ public sealed class HierarchyWindow : EditorWindow
 
     public HierarchyTree Tree => tree;
 
+    /// <summary>«＋» над списком: открывает меню «Создать».</summary>
+    public Button AddButton { get; private set; } = null!;
+
     /// <summary>Меню, которое сейчас показано (или показывалось последним).</summary>
     public PopupMenu? Menu => menu;
 
@@ -47,10 +50,11 @@ public sealed class HierarchyWindow : EditorWindow
             tree.Filter = e.newValue;
             list.Redraw();
         });
-        var folder = new Button(() => Run("folder.new")) { text = "＋", tooltip = EditorWords.Of("folder.new") };
-        folder.AddToClassList("hr-folder-button");
+        AddButton = new Button { text = "＋", tooltip = EditorWords.Of("menu.create") };
+        AddButton.AddToClassList("hr-add-button");
+        AddButton.RegisterCallback<ClickEvent>(_ => ShowCreateMenu(new Vector2(AddButton.layout.x, AddButton.layout.yMax)));
         bar.Add(search);
-        bar.Add(folder);
+        bar.Add(AddButton);
         root.Add(bar);
         root.Add(list);
         list.Selected += ids => Call("hierarchy_select", new() { ["ids"] = ids.ToArray() });
@@ -97,19 +101,22 @@ public sealed class HierarchyWindow : EditorWindow
 
     private static void Run(string command) => Call("hierarchy_run", new() { ["key"] = command });
 
-    /// <summary>Правая кнопка: «Создать» (внутрь объекта под мышью), префаб, переименовать и команды редактора.</summary>
-    private void ShowMenu(string id, Vector2 at)
+    /// <summary>Что редактор предлагает в меню для объекта id (пусто — для сцены); null — редактор не ответил.</summary>
+    private static JsonElement? MenuOf(string id)
     {
-        JsonElement about;
         try
         {
-            about = Call("hierarchy_menu", new() { ["id"] = id });
+            return Call("hierarchy_menu", new() { ["id"] = id });
         }
         catch (EditorException)
         {
-            return;
+            return null;
         }
-        var built = new PopupMenu();
+    }
+
+    /// <summary>Меню «Создать»: группы (3D, свет, интерфейс…), в каждой — что создать. parent — внутрь какого объекта; пусто — в сцену.</summary>
+    private static PopupMenu CreateMenu(JsonElement about, string parent)
+    {
         var create = new PopupMenu();
         foreach (var group in about.GetProperty("create").EnumerateArray())
         {
@@ -117,11 +124,36 @@ public sealed class HierarchyWindow : EditorWindow
             foreach (var preset in group.GetProperty("items").EnumerateArray())
             {
                 string name = preset.GetProperty("preset").GetString()!;
-                inside.Add(preset.GetProperty("title").GetString()!, () => Call("create", new() { ["preset"] = name, ["parent"] = id.Length > 0 ? id : null }));
+                inside.Add(preset.GetProperty("title").GetString()!, () => Call("create", new() { ["preset"] = name, ["parent"] = parent.Length > 0 ? parent : null }));
             }
             create.AddSubmenu(group.GetProperty("title").GetString()!, inside);
         }
-        built.AddSubmenu(EditorWords.Of("menu.create"), create);
+        return create;
+    }
+
+    private void Show(PopupMenu built, Vector2 at)
+    {
+        menu?.Close();
+        menu = built;
+        built.Show(rootVisualElement, at);
+    }
+
+    /// <summary>Кнопка «＋»: то же меню «Создать», что по правой кнопке, — объект встаёт в сцену; внизу — «Новая папка».</summary>
+    private void ShowCreateMenu(Vector2 at)
+    {
+        if (MenuOf("") is not { } about) return;
+        var built = CreateMenu(about, "");
+        built.AddSeparator();
+        built.Add(EditorWords.Of("folder.new"), () => Run("folder.new"));
+        Show(built, at);
+    }
+
+    /// <summary>Правая кнопка: «Создать» (внутрь объекта под мышью), префаб, переименовать и команды редактора.</summary>
+    private void ShowMenu(string id, Vector2 at)
+    {
+        if (MenuOf(id) is not { } about) return;
+        var built = new PopupMenu();
+        built.AddSubmenu(EditorWords.Of("menu.create"), CreateMenu(about, id));
         if (id.Length > 0)
         {
             built.Add(EditorWords.Of("prefab.create"), () => Call("hierarchy_prefab"));
@@ -133,8 +165,6 @@ public sealed class HierarchyWindow : EditorWindow
             string key = command.GetProperty("key").GetString()!;
             built.Add(command.GetProperty("title").GetString()!, () => Run(key));
         }
-        menu?.Close();
-        menu = built;
-        built.Show(rootVisualElement, at);
+        Show(built, at);
     }
 }

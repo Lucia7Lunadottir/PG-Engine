@@ -358,7 +358,7 @@ public static class EditorStyle
         .hr-window { display: flex; flex-direction: column; height: 100%; position: relative }
         .hr-bar { gap: 6px; padding: 6px 8px }
         .hr-search { flex-grow: 1 }
-        .hr-folder-button { padding: 4px 10px }
+        .hr-add-button { padding: 4px 10px }
         .hr-list { flex-grow: 1; position: relative; display: flex; flex-direction: column; background: var(--back) }   /* фон нужен: без него щелчок по пустому месту не доходит до списка */
         .hr-row { height: 24px; min-height: 24px; gap: 4px; padding-right: 6px }
         .hr-row:hover { background: var(--line) }
