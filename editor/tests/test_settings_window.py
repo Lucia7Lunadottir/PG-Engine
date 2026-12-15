@@ -54,4 +54,12 @@ def test_settings_window_shows_pages_and_edits(game):     # noqa: F811
     if os.environ.get("PG_SHOT"):
         pause(600)
         dialog.grab().save(os.environ["PG_SHOT"])
+    # её снимок 15.12: на странице, где полей мало («Игра»), они растягивались на всю высоту окна
+    win.settings_window.open("Game")
+    wait(lambda: view.widget_of("Company") is not None and view.widget_of("Name") is not None, 20000)
+    pause(300)
+    top = lambda text: view.widget_of(text).mapTo(view, view.widget_of(text).rect().topLeft()).y()      # noqa: E731
+    assert 0 < top("Company") - top("Name") < 60 and 0 < top("Version") - top("Company") < 60, (top("Name"), top("Company"), top("Version"))
+    if os.environ.get("PG_SHOT"):
+        dialog.grab().save(os.environ["PG_SHOT"].replace(".png", "_game.png"))
     assert not errors(win), errors(win)

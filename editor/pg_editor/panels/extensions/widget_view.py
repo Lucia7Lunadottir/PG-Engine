@@ -105,6 +105,9 @@ class WidgetView(QScrollArea):
         if "unity-foldout__content" in classes:     # у раздела (Shadows) — без своего отступа: он уже внутри карточки
             layout.setContentsMargins(*((0, 4, 0, 0) if "pg-section-content" in classes else (14, 6, 10, 10)))
             layout.setSpacing(4)
+        if "st-page-body" in classes:               # страница «Настроек»: поля идут сверху подряд, а не растянуты на высоту окна
+            layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+            layout.setSpacing(10)
         if classes & {"pg-head", "pg-layer-row", "pg-prefab"}:
             layout.setContentsMargins(10, 0, 10, 0)
         for n, child in enumerate(children):

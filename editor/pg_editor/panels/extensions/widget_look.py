@@ -39,7 +39,7 @@ QPushButton[pg~="st-page"]:hover {{ background: {line}; }}
 QPushButton[pg~="st-on"], QPushButton[pg~="st-on"]:hover {{ background: {accent}; color: {crust}; }}
 QLabel[pg~="st-group"] {{ color: {subtext}; font-weight: 600; padding: 8px 0 2px 6px; }}
 QLabel[pg~="st-title"] {{ font-size: 11.5pt; font-weight: 600; }}
-QLabel[pg~="st-hint"] {{ color: {subtext}; }}
+QLabel[pg~="st-hint"] {{ color: {subtext}; padding-bottom: 8px; }}
 QWidget[pg~="st-window"] {{ margin: 0 12px; }}
 """
 
