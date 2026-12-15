@@ -126,7 +126,8 @@
 | `Unity/UnityColors.cs` | цвета Unity → «#rrggbb», как писал редактор |
 | `Unity/UnityLods.cs` | пороги LOD из .meta модели или LODGroup → настройки нашей модели |
 | `Turns.cs` | повороты как в редакторе на Python (QQuaternion): умножение, из углов, поворот вектора — точно; в углы — до 0,0006°, у самых 90° наклона — до 0,36° (там округляет сам Qt) |
-| `Blender.cs` | модель .fbx, .obj, .blend → .glb через установленный Blender, без окна |
+| `Fbx/FbxReader.cs`, `Fbx/FbxNode.cs` | **своё чтение двоичного FBX** (без Autodesk SDK и без кода Blender — по описанию формата); сверено с разбором Blender на 80 её FBX |
+| `Blender.cs` | модель .fbx, .obj, .blend → .glb через установленный Blender, без окна. **Её 16.12: о Blender она не знала — FBX и OBJ переводим своим кодом (`Fbx/`), Blender остаётся запасным, пока свой не догонит; .blend — только Blender** |
 | `Pictures.cs` | картинки при переносе: чтение (StbImageSharp, TIFF — LibTiff.NET под BSD; ImageSharp не берём: не бесплатна для коммерции), запись PNG, вырезка чёрного фона |
 | `ComponentSchema.cs` | поля компонентов из `components.json`, который пишет движок |
 | `ProjectJson.cs` | наши JSON-файлы проекта (как пишет редактор) и паспорта `.meta` (`AssetMeta`) |
