@@ -5,7 +5,7 @@
 import weakref
 
 from PyQt6 import sip
-from PyQt6.QtCore import QElapsedTimer, QMimeData, QRectF, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QElapsedTimer, QMimeData, QRectF, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QDrag, QPainter
 from PyQt6.QtWidgets import QApplication, QWidget
 
@@ -127,6 +127,18 @@ class ExtensionView(QWidget):
             drag.exec(Qt.DropAction.CopyAction | Qt.DropAction.MoveAction, Qt.DropAction.CopyAction)
         self.said.emit({"type": "mouse", "x": -1, "y": -1, "held": False})
 
+    def carry_files(self, paths):
+        """Окно на C# («Проект») просит унести файлы в другое окно редактора: обычное перетаскивание Qt с их путями —
+        в сцену, в поле «Свойств», в файловый менеджер. Когда его отпустят, окну говорим «кнопку отпустили»."""
+        self.carried = list(paths)
+        if QApplication.platformName() != "offscreen":      # без экрана (тесты) нести некуда: только запомнить
+            drag = QDrag(self)
+            data = QMimeData()
+            data.setUrls([QUrl.fromLocalFile(path) for path in paths])
+            drag.setMimeData(data)
+            drag.exec(Qt.DropAction.CopyAction | Qt.DropAction.MoveAction, Qt.DropAction.CopyAction)
+        self.said.emit({"type": "mouse", "x": -1, "y": -1, "held": False})
+
     def animate(self, on):
         """Окно само что-то играет (Timeline на «играть»): слать ему такты без остановки; False — снова только после действий."""
         self.always = bool(on)
@@ -179,8 +191,14 @@ class ExtensionView(QWidget):
             event.acceptProposedAction()
 
     def dragMoveEvent(self, event):
-        """Так же, пока тащат над окном."""
+        """Так же, пока тащат над окном; и окну — где сейчас мышь: папка под ней подсветится (её 10.12: «направить файл
+        на папку не вызывает Hover у неё»)."""
         self.dragEnterEvent(event)
+        at = event.position()
+        self.said.emit({"type": "mouse", "x": at.x(), "y": at.y(), "held": False})
+
+    def dragLeaveEvent(self, _event):
+        self.said.emit({"type": "leave"})
 
     def dropEvent(self, event):
         """Бросили: объекты и файлы — расширению, с местом, куда бросили."""

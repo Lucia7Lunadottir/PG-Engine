@@ -142,6 +142,41 @@ public static class EditorStyle
         .tx-side-name { margin: 8px 0 0 0; color: var(--dim) }
         .tx-words input { white-space: normal }
         .tx-status { position: absolute; left: 20px; bottom: 8px; margin: 0; color: var(--dim) }
+        .pj-window { height: 100%; position: relative }
+        .pj-none { margin: 16px; color: var(--dim); white-space: normal }
+        .pj-bar { position: absolute; left: 8px; right: 8px; top: 4px; height: 32px; gap: 8px }
+        .pj-small { background: transparent; padding: 2px 8px; flex-grow: 0; flex-shrink: 0 }
+        .pj-small:hover { background: var(--line) }
+        .pj-where { flex-grow: 1; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden }
+        .pj-search { width: 240px; flex-grow: 0; flex-shrink: 1 }
+        .pj-sort { width: 130px; flex-grow: 0; flex-shrink: 0 }
+        .pj-size { width: 90px; flex-grow: 0; flex-shrink: 0 }
+        .pj-split { position: absolute; top: 0; bottom: 0; width: 6px; pointer-events: auto }
+        .pj-split:hover { background: var(--line) }
+        .pj-size input { background: transparent; border: none; padding: 0; min-width: 0 }
+        .pj-body { position: absolute; left: 0; right: 0; top: 40px; bottom: 0 }      /* точные края: папки и файлы прокручиваются сами, а не растягивают окно */
+        .pj-tree { position: absolute; left: 0; top: 0; bottom: 0; width: 190px; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--back) }
+        .pj-tree-row { height: 24px; flex-shrink: 0; gap: 4px; padding-right: 6px; border: 1px solid transparent }
+        .pj-tree-row:hover { background: var(--line) }
+        .pj-arrow { width: 12px; flex-shrink: 0; margin: 0; color: var(--dim) }
+        .pj-tree-icon { width: 16px; height: 16px; flex-shrink: 0 }
+        .pj-tree-name { flex-grow: 1; margin: 0; white-space: nowrap; overflow: hidden }
+        .pj-files { position: absolute; left: 190px; right: 0; top: 0; bottom: 0; display: flex; flex-direction: column; background: var(--back); padding: 4px }   /* фон нужен: без него щелчок по пустому месту не доходит до списка */
+        .pj-tiles .unity-scroll-view__content-container { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-start }      /* плитки лежат внутри прокручиваемой части: ряды — у неё */
+        .pj-tile { display: flex; flex-direction: column; align-items: center; flex-shrink: 0; padding-top: 6px; border: 1px solid transparent; border-radius: 6px; overflow: hidden }
+        .pj-tile:hover, .pj-line:hover { background: var(--line) }
+        .pj-tile-picture { flex-shrink: 0; pointer-events: none }
+        .pj-tile .pj-name { margin: 4px 2px 0 2px; text-align: center; white-space: normal; overflow: hidden; pointer-events: none }
+        .pj-line { height: 24px; flex-shrink: 0; gap: 6px; padding: 0 6px; border: 1px solid transparent }
+        .pj-line-picture { width: 18px; height: 18px; flex-shrink: 0; pointer-events: none }
+        .pj-line .pj-name { margin: 0; white-space: nowrap; pointer-events: none }
+        .pj-line-where { flex-grow: 1; margin: 0; color: var(--dim); white-space: nowrap; overflow: hidden; pointer-events: none }
+        .pj-on, .pj-on:hover { background: var(--accent) }
+        .pj-on p { color: var(--field) }
+        .pj-drop { border-color: var(--accent); background: var(--line) }
+        .pj-rename { width: 100%; flex-grow: 0 }
+        .pj-line .pj-rename { width: 240px }
+        .pj-band { position: absolute; border: 1px solid var(--accent); background: var(--line); pointer-events: none }
         .ly-window { height: 100%; position: relative }
         .ly-list { position: absolute; top: 14px; bottom: 14px; width: 22%; display: flex; flex-direction: column; gap: 8px }      /* точные края: списки прокручиваются сами */
         .ly-first { left: 16px }

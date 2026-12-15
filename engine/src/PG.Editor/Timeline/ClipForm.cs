@@ -50,7 +50,7 @@ public sealed class ClipForm : ScrollView
         foreach (var field in fields)
         {
             if (!field.Visible(name => Value(target, fields, name))) continue;
-            Add(FieldMakers.For(field.Kind).Make(field, Slot(owner, track, item, field, fields)));
+            Add(FieldMakers.Make(field, Slot(owner, track, item, field, fields)));
         }
         bool tweenClip = TimelineDocument.KindOf(data) == "Tween" && !ReferenceEquals(target, data);
         if (tweenClip) Add(HandlesToggle(track, item));

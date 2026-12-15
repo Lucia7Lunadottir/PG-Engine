@@ -11,7 +11,7 @@ from ..core.assets import glb
 from ..core.document import write_file
 from ..kit import tr
 from ..engine.process import HOST
-from ..panels.project.panel import free_path
+from ..core.free_name import free_path
 from .renames import relink
 
 log = logging.getLogger("pg")

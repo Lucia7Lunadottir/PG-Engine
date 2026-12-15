@@ -1,5 +1,4 @@
-from PyQt6.QtCore import QMimeData, QPointF, Qt
-from PyQt6.QtGui import QDropEvent
+from PyQt6.QtCore import QMimeData, Qt
 from PyQt6.QtWidgets import QApplication, QPushButton
 
 from pg_editor.core import presets, schema
@@ -7,7 +6,7 @@ from pg_editor.core.mime import ENTITY
 from pg_editor.kit import tr
 from test_prefabs import project  # noqa: F401
 from test_tools import place
-from helpers import entity_mime
+from helpers import entity_mime, run
 
 
 def shown(win):
@@ -71,16 +70,18 @@ def test_drag_object_to_project_makes_prefab(project):          # noqa: F811
     win = project
     cube = place(win, "cube", 0, .5, 0)
     win.doc.select("scene", [cube])
-    mime = entity_mime([cube])
-    assert mime.hasFormat(ENTITY)
-    drop = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction | Qt.DropAction.MoveAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
-    assert win.files.drops.eventFilter(win.files.tiles.viewport(), drop)
-    assert drop.dropAction() != Qt.DropAction.MoveAction         # иначе дерево удалило бы объект
+    assert entity_mime([cube]).hasFormat(ENTITY)
+    run(win, "project_drop_entities", ids=[cube])                # так окно «Проект» говорит: в него бросили объект сцены
     QApplication.processEvents()
     assert win.doc.data["scene"][cube]["source"]["prefab"] == "Prefabs/Cube.pgprefab"
     empty = QMimeData()         # событие данные не хранит: держим сами
-    foreign = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, empty, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
-    win.files.drops.eventFilter(win.files.tiles.viewport(), foreign)
+    from PyQt6.QtCore import QPoint
+    from PyQt6.QtGui import QDragEnterEvent
+    from pg_editor.panels.extensions.view import ExtensionView
+    view = ExtensionView()                                       # окно на C# («Проект»): чужое, без объектов и файлов, не берёт
+    foreign = QDragEnterEvent(QPoint(5, 5), Qt.DropAction.CopyAction, empty, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    foreign.ignore()
+    view.dragEnterEvent(foreign)
     assert not foreign.isAccepted()
 
 

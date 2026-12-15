@@ -202,8 +202,7 @@ public sealed class InspectorWindow : EditorWindow
                 rows.Add((section, field, component));
                 continue;
             }
-            var element = FieldMakers.For(field.Kind).Make(field, FieldSlot.Of(all, component, field.Name));
-            if (field.Tip.Length > 0) element.tooltip = field.Tip;
+            var element = FieldMakers.Make(field, FieldSlot.Of(all, component, field.Name));
             into.Add(element);
             rows.Add((element, field, component));
         }

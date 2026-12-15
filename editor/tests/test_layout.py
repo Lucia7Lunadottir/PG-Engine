@@ -53,7 +53,9 @@ def test_commands(win, keys, monkeypatch):
 
 
 def test_typing_russian_stays_typing(win, keys):
-    box = win.files.search
+    from PyQt6.QtWidgets import QLineEdit
+    box = QLineEdit(win)                                          # любое поле ввода редактора
+    box.show()
     for key in (TS, U, K):
         keys(box, key)
     assert box.text() == "цук" and win.viewport.tool.name == "move"

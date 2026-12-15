@@ -13,7 +13,7 @@ from ...core.logic import interfaces as faces
 from ...core.logic.names import name_of
 from ...core.schema import Field
 from ...kit import call, tr
-from ...panels.project.file_ops import free_path
+from ...core.free_name import free_path
 from ...widgets.framed import framed
 from ...widgets.list_field import ListEditor
 from ...core.log import log

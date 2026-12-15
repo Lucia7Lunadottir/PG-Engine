@@ -187,10 +187,13 @@ def test_tool_shortcuts_do_not_steal_typing(win):
     win.viewport.setFocus()
     QTest.keyClick(win.viewport, Qt.Key.Key_E)
     assert win.viewport.tool.name == "rotate"
-    win.files.search.setFocus()                                   # печатают в поле поиска — инструмент не переключается
-    QTest.keyClicks(win.files.search, "wr")
-    assert win.files.search.text() == "wr" and win.viewport.tool.name == "rotate"
-    win.files.search.clear()
+    from PyQt6.QtWidgets import QLineEdit
+    box = QLineEdit(win)                                          # печатают в поле ввода — инструмент не переключается
+    box.show()
+    box.setFocus()
+    QTest.keyClicks(box, "wr")
+    assert box.text() == "wr" and win.viewport.tool.name == "rotate"
+    box.deleteLater()
 
 
 def test_measure_freezes_after_release(win):

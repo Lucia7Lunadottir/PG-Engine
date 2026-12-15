@@ -1,6 +1,8 @@
 """Клавиши окна на C#, показанного картинкой (ExtensionView): какие из них окно берёт себе, а какие остаются редактору."""
 from PyQt6.QtCore import Qt
 
+from ...widgets.keys import latin_key
+
 KEYS = {Qt.Key.Key_Left: "Left", Qt.Key.Key_Right: "Right", Qt.Key.Key_Home: "Home", Qt.Key.Key_End: "End", Qt.Key.Key_Backspace: "Backspace",
         Qt.Key.Key_Delete: "Delete", Qt.Key.Key_Return: "Enter", Qt.Key.Key_Enter: "Enter", Qt.Key.Key_Escape: "Escape",
         Qt.Key.Key_Up: "Up", Qt.Key.Key_Down: "Down", Qt.Key.Key_F2: "F2"}
@@ -24,10 +26,19 @@ class WindowKeys:
         self.wanted = frozenset()
 
     def wants(self, event):
-        """Клавиша из wanted, без Ctrl и Alt: окно берёт её себе вместо клавиши редактора."""
+        """Клавиша из wanted: окно берёт её себе вместо клавиши редактора. Без Ctrl и Alt — по имени («Delete», «f»);
+        с Ctrl — записанная как «ctrl+c» (у «Проекта» свои копировать и вставить: файлы, а не объекты сцены)."""
         held = event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier)
+        if held == Qt.KeyboardModifier.ControlModifier:
+            return self.ctrl_key(event) is not None
         name = KEYS.get(event.key()) or event.text().lower()
         return not held and name in self.wanted
+
+    def ctrl_key(self, event):
+        """Буква клавиши с Ctrl, если окно её ждёт («ctrl+c» в wanted), по месту на клавиатуре: Ctrl+С в русской раскладке — тоже «c»."""
+        key = latin_key(event) or event.key()
+        letter = chr(key).lower() if 0x41 <= int(key) <= 0x5a else ""
+        return letter if letter and f"ctrl+{letter}" in self.wanted else None
 
     @staticmethod
     def own_key(event):
@@ -51,6 +62,8 @@ class WindowKeys:
         """Что сказать окну о нажатой клавише: особые (стрелки, Enter…) — по имени, буквы — текстом; None — клавиша не для окна."""
         if self.own and (own := self.own_key(event)) is not None:
             return {"type": "key", "key": own, **held_keys(event)}
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier and (letter := self.ctrl_key(event)) is not None:
+            return {"type": "key", "key": letter, **held_keys(event)}
         if event.key() in KEYS:
             return {"type": "key", "key": KEYS[event.key()], **held_keys(event)}
         if event.text() and event.text().isprintable():

@@ -7,7 +7,7 @@ from PyQt6.QtGui import QGuiApplication
 
 from ..core import texts
 from ..kit import tr
-from ..panels.project.panel import free_path
+from ..core.free_name import free_path
 
 log = logging.getLogger("pg")
 # через сколько мс правка видна в идущей игре

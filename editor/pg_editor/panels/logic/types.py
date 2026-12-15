@@ -13,7 +13,7 @@ from ...core.logic import types
 from ...core.logic import type_rename
 from ...core.schema import Field
 from ...kit import call, tr
-from ...panels.project.file_ops import free_path
+from ...core.free_name import free_path
 from ...widgets.framed import framed
 from ...widgets.list_field import ListEditor
 from ...core.log import log

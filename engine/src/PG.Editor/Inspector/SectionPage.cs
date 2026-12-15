@@ -64,7 +64,7 @@ public sealed class SectionPage : VisualElement
                     into = part;
                     continue;
                 }
-                into.Add(FieldMakers.For(f.Kind).Make(f, Slot(owner, [.. path, f.Name], f)));
+                into.Add(FieldMakers.Make(f, Slot(owner, [.. path, f.Name], f)));
             }
             Add(card);
         }

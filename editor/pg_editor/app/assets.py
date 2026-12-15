@@ -15,7 +15,8 @@ from ..engine.blender import ModelConverter
 from .pony_watch import PonyWatch
 from ..kit import tr
 from ..core.log import log
-from ..panels.project.panel import CONVERTIBLE, free_path
+from ..core.free_name import free_path
+from .project_link import CONVERTIBLE
 from . import unity
 
 MODELS = (".glb", ".gltf")

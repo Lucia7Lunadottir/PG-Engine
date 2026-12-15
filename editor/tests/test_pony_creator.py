@@ -64,20 +64,17 @@ def test_pony_opens_in_pony_creator_from_the_project(win, tmp_path, monkeypatch,
     """Её 14.12: «интеграцию с Pony Creator не увидела». Двойной щелчок по .pony — окно Pony Creator с этим пони
     (`main.py путь`), «Создать → Пони» — новый пони; Pony Creator не нашёлся — сказать, где его ждут."""
     from PyQt6.QtCore import QProcess
-    from PyQt6.QtWidgets import QMenu
-    from pg_editor.panels.project import panel as project_panel
-    from pg_editor.app import pony_watch
-    from pg_editor.panels.project.new_menu import fill_new
+    from pg_editor.app import pony_watch, project_link, project_menu
     started = []
     monkeypatch.setattr(QProcess, "startDetached", lambda program, args, where: started.append(args) or (True, 1))
     monkeypatch.setattr(pony_creator, "folder", lambda: tmp_path / "PC")
-    assert project_panel.OPENS[".pony"] == "pony_requested"          # не запекать молча, а открыть
+    assert project_link.OPENS[".pony"] == "pony_requested"          # не запекать молча, а открыть
     panel = win.files
     panel.pony_requested.emit(str(tmp_path / "Hero.pony"))
     assert started[-1] == [str(tmp_path / "PC/main.py"), str(tmp_path / "Hero.pony")]
-    menu = QMenu()
-    fill_new(menu, panel, tmp_path)
-    next(a for a in menu.actions() if a.text() == "Пони (Pony Creator)").trigger()
+    panel.set_root(tmp_path)
+    pony = next(i for i in project_menu.items(panel, None) if i["title"] == "Пони (Pony Creator)")
+    assert project_menu.run(panel, pony["do"], pony["arg"], None)
     assert started[-1] == [str(tmp_path / "PC/main.py"), str(tmp_path / "Pony.pony")]
     monkeypatch.setattr(pony_creator, "folder", lambda: None)
     caplog.set_level("ERROR", logger=pony_watch.log.name)

@@ -99,7 +99,7 @@ def test_rename_in_project_fixes_everything(game, tmp_path):     # noqa: F811
     other = tmp_path / "Scenes/Other.pgscene"
     other.write_text(json.dumps({"scene": {"a": {"components": {"MeshRenderer": {"Material": key}}}}}))
     old.rename(new)
-    win.files.model.fileRenamed.emit(str(tmp_path / "Materials"), "Red.pgmat", "Blue.pgmat")
+    win.files.renamed.emit(str(tmp_path / "Materials"), "Red.pgmat", "Blue.pgmat")
     assert win.doc.data["scene"][cube]["components"]["MeshRenderer"]["Material"] == "Materials/Blue.pgmat"
     assert "Materials/Blue.pgmat" in win.doc.data["materials"] and key not in win.doc.data["materials"]
     assert "Materials/Blue.pgmat" in other.read_text() and asset_meta.path_of(new).exists()
@@ -111,8 +111,4 @@ def test_service_files_are_hidden_in_project(game, tmp_path):    # noqa: F811
     (folder / "a.png").write_bytes(b"")
     (folder / "a.png.meta").write_text("{}")
     win.files.enter(folder)
-    model = win.files.model
-    wait(lambda: model.rowCount(model.index(str(folder))) == 2)
-    parent = model.index(str(folder))
-    shown = [model.fileName(model.index(r, 0, parent)) for r in range(2) if not win.files.tiles.isRowHidden(r)]
-    assert shown == ["a.png"]
+    assert [f["full"] for f in win.files.state()["files"]] == ["a.png"]       # паспорт нужен движку, а не глазам

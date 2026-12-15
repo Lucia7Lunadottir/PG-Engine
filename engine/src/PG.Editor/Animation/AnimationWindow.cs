@@ -186,7 +186,7 @@ public sealed class AnimationWindow : EditorWindow, ICurveEdits
             return;
         }
         var slot = new FieldSlot(new SceneObject(value.Owner), value.Component, value.Name, () => Call("anim_value"), written => Do("anim_set", new() { ["value"] = Bridge.Plain(written ?? "") }));
-        valueHost.Add(FieldMakers.For(field.Kind).Make(field, slot));
+        valueHost.Add(FieldMakers.Make(field, slot));
     }
 
     // --- время ----------------------------------------------------------------------------------------

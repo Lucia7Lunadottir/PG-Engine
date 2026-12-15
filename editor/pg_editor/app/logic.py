@@ -18,7 +18,7 @@ from ..core.log import log
 from ..engine import console_lines
 from ..panels.graph.flash import GraphFlash
 from ..panels.logic.page import LogicPage
-from ..panels.project.file_ops import free_path
+from ..core.free_name import free_path
 from .graphs import GraphActions
 from .logic_debugger import LogicDebugger
 from .logic_problems import LogicProblems

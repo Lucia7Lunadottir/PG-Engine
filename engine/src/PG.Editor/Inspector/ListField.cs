@@ -69,7 +69,7 @@ public sealed class ListField : VisualElement
         foreach (var f in spec.Item ?? [])
         {
             if (f.Kind == "header") continue;
-            card.Add(FieldMakers.For(f.Kind).Make(f, Cell(n, f)));
+            card.Add(FieldMakers.Make(f, Cell(n, f)));
         }
         return card;
     }

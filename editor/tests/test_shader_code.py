@@ -85,14 +85,13 @@ def test_properties_become_material_fields():
 
 
 def test_new_code_shader_from_project_menu(win, tmp_path, monkeypatch):
-    from PyQt6.QtWidgets import QMenu
-    from pg_editor.panels.project.new_menu import fill_new
+    from pg_editor.app import project_menu
     renamed = []
     monkeypatch.setattr(win.files, "rename", renamed.append)
-    menu = QMenu()
-    fill_new(menu, win.files, tmp_path)
-    shaders = next(a.menu() for a in menu.actions() if a.menu())
-    shaders.actions()[1].trigger()
+    win.files.set_root(tmp_path)
+    shaders = next(i for i in project_menu.items(win.files, None) if i["items"])       # «Шейдер ▸»: графом или кодом
+    code = shaders["items"][1]
+    assert project_menu.run(win.files, code["do"], code["arg"], None)
     made = tmp_path / "Shader.pgsl"
     assert made.exists() and renamed == [str(made)] and "Surface" in made.read_text()
 

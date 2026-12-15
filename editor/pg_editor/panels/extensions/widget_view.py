@@ -15,6 +15,7 @@ from .widget_refs import REF_KINDS
 from .widget_look import NAMES, kind, reshape, style_sheet
 
 KINDS = {**PLAIN_KINDS, **REF_KINDS, "embed": Embed()}
+NAMED_BY_TITLE = ("ball", "embed", "ramp", "gradient")      # у этих видов title — не подсказка, а имя: какой материал, какое окно, подпись кривой
 
 
 class WidgetView(QScrollArea):
@@ -92,6 +93,10 @@ class WidgetView(QScrollArea):
             made.widget.style().unpolish(made.widget)
             made.widget.style().polish(made.widget)
         made.widget.setEnabled("disabled" not in node.get("a", {}))
+        if made.kind not in NAMED_BY_TITLE:         # подсказка элемента (tooltip в окне на C#): у поля — из [Tooltip] его описания
+            tip = node.get("a", {}).get("title", "")
+            if made.widget.toolTip() != tip:
+                made.widget.setToolTip(tip)
         made.node = node
         return made.widget
 

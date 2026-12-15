@@ -197,7 +197,7 @@ public sealed partial class TerrainCard : ICustomCard
             {
                 var name = FieldOf(State.Layer, part);
                 if (fields.FirstOrDefault(f => f.Name == name) is not { } f) continue;
-                var element = FieldMakers.For(f.Kind).Make(f with { Name = name }, FieldSlot.Of(target, "Terrain", name));
+                var element = FieldMakers.Make(f with { Name = name }, FieldSlot.Of(target, "Terrain", name));
                 if (element.Q<Label>(className: "unity-base-field__label") is { } label) label.text = W($"terrain.part.{part}");
                 palette.Add(element);
             }
@@ -257,7 +257,7 @@ public sealed partial class TerrainCard : ICustomCard
                 into = section;
                 continue;
             }
-            into.Add(FieldMakers.For(f.Kind).Make(f, FieldSlot.Of(target, "Terrain", f.Name)));
+            into.Add(FieldMakers.Make(f, FieldSlot.Of(target, "Terrain", f.Name)));
         }
         var files = new Row();
         files.AddToClassList("pg-pair");

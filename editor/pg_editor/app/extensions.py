@@ -8,7 +8,7 @@ from ..core import asset_kinds, schema
 from ..engine import extensions as ext
 from ..kit import tr
 from ..core.log import log
-from ..panels.project.panel import free_path
+from ..core.free_name import free_path
 from ..panels.inspector.add_component import group_of
 from .engine_watch import EngineWatch
 from .extension_windows import ExtensionWindows
@@ -67,6 +67,7 @@ class Extensions(QObject):
         window.mixer.changed.connect(lambda: self._note("changed"))            # группы и громкость сейчас — окну «Микшер»
         window.texts.changed.connect(lambda: self._note("changed"))            # таблицы переводов — окну «Языки»
         window.input.changed.connect(lambda: self._note("changed"))            # действия, выбранное, геймпады — окну «Управление»
+        window.files.changed.connect(lambda: self._note("changed"))            # папка, файлы, выделение — окну «Проект»
         window.layers.changed.connect(lambda: self._note("changed"))           # слои и теги проекта — окну «Слои и теги»
         window.settings_window.link.changed.connect(lambda: self._note("changed"))     # страница и настройки проекта — окну «Настройки»
         # страница интерфейса в режиме стилей: выделили другой элемент или поправили HTML

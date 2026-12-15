@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import QDockWidget
 from ..core.assets import panel_file as pf
 from ..kit import tr
 from ..core.log import log
-from ..panels.project.panel import free_path
+from ..core.free_name import free_path
 from ..panels.extensions.xml_panel import XmlPanel
 from .remote_base import RemoteError
 from .remote_commands import RemoteCommands

@@ -66,7 +66,7 @@
 - Копировать, вырезать, удалить и перетащить — всё выделенное сразу.
 - Тащишь файлы — папка под мышью обводится. Бросить можно и в плитках, и на папку в дереве слева.
 
-Код: `panels/project/selection.py` (выделение), `panels/project/drop_mark.py` (обводка), `app/assets.py` (`open_many`).
+Код: `engine/src/PG.Editor/ProjectFiles/FileGrid.cs` (выделение и обводка), `app/project_link.py` (`select`), `app/assets.py` (`open_many`).
 
 ## Переименовать компонент
 

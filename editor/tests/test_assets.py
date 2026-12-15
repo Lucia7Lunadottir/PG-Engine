@@ -383,17 +383,13 @@ def test_texture_on_object_makes_material(project, tmp_path):    # noqa: F811
 
 
 def test_files_dropped_into_project_panel_are_copied(project, tmp_path):                 # noqa: F811
-    from PyQt6.QtCore import QMimeData, Qt, QUrl
-    from PyQt6.QtGui import QDropEvent
+    from helpers import run
     win = project
     outside = tmp_path.parent / f"{tmp_path.name}-desk"
     png(outside / "A.png", (1, 2, 3))
     win.files.enter(tmp_path / "Textures")
-    mime = QMimeData()
-    mime.setUrls([QUrl.fromLocalFile(str(outside / "A.png"))])
     for _ in range(2):                                           # второй раз не затирает, а даёт новое имя
-        drop = QDropEvent(QPointF(400, 300), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
-        assert win.files.drops.eventFilter(win.files.tiles.viewport(), drop)
+        run(win, "project_drop", files=[str(outside / "A.png")], folder="Textures")       # так окно говорит: бросили файл снаружи
     assert sorted(p.name for p in (tmp_path / "Textures").iterdir()) == ["A 2.png", "A.png"]
     assert (outside / "A.png").exists()                          # исходник остался на месте
     shutil.rmtree(outside)

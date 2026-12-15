@@ -26,3 +26,4 @@ class WindowPlace(QWidget):
             if item.widget() is not None:
                 item.widget().hide()
         layout.addWidget(view, 1)
+        self.view = view                    # окно на C#, которое встало на место: связке — чтобы попросить его о чём-то

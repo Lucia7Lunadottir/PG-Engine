@@ -6,7 +6,7 @@ from PyQt6.QtGui import QGuiApplication
 
 from ..core.assets import asset_meta, shader_code, shader_files, vfx_files
 from ..kit import tr
-from ..panels.project.panel import free_path
+from ..core.free_name import free_path
 
 
 class GraphActions(QObject):

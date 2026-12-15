@@ -25,9 +25,8 @@ public partial struct Mover : IComponent
 
 
 def rename_in_project(win, path, name):
-    """Как в «Проекте»: новое имя в модели файлов (QFileSystemModel переименует файл и скажет об этом)."""
-    model = win.files.model
-    assert model.setData(model.index(str(path)), name)
+    """Как в «Проекте»: новое имя из поля окна (связка переименует файл и скажет об этом)."""
+    assert win.files.names.apply(path, name) is not None
 
 
 @built

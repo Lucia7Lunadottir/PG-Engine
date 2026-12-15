@@ -89,7 +89,7 @@ public sealed class GraphValues : VisualElement
         var section = new Foldout { text = "Values" };
         section.AddToClassList("pg-section");
         foreach (var f in fields.EnumerateArray().Select(Schema.Parse))
-            if (f.Kind is not ("hidden" or "header")) section.Add(FieldMakers.For(f.Kind).Make(f, Slot(f)));
+            if (f.Kind is not ("hidden" or "header")) section.Add(FieldMakers.Make(f, Slot(f)));
         Add(section);
     }
 

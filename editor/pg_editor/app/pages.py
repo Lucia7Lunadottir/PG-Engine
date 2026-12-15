@@ -8,7 +8,7 @@ from PyQt6.QtGui import QGuiApplication, QImage
 from ..core import rects, ui_presets
 from ..engine.pages import PageLink
 from ..kit import tr
-from ..panels.project.panel import free_path
+from ..core.free_name import free_path
 
 log = logging.getLogger("pg")
 STARTER = """<!doctype html>

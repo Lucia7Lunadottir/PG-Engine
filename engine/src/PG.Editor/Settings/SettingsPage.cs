@@ -104,7 +104,7 @@ public sealed class SettingsPage : VisualElement
             }
             if (wanted.Count > 0 && !wanted.Contains(field.Name)) continue;
             var slot = page.Kind == ShownPage.Project ? ProjectSlot(owner, field) : FieldSlot.Of(owner, page.Name, field.Name);
-            var element = FieldMakers.For(field.Kind).Make(field, slot);
+            var element = FieldMakers.Make(field, slot);
             rows.Add((field, element));
             Add(element);
         }

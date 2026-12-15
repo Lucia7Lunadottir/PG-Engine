@@ -82,7 +82,7 @@ public sealed class ObjectMaterials : VisualElement
                 VisualElement element = oneList && f.Name == "Shader"
                     ? new ShaderField(styles!.Options, name => Text(Slot(key, [.. path, name], fields.First(x => x.Name == name))),
                         (name, value, merge) => Write(key, [.. path, name], value, merge))
-                    : FieldMakers.For(f.Kind).Make(f, Slot(key, [.. path, f.Name], f));
+                    : FieldMakers.Make(f, Slot(key, [.. path, f.Name], f));
                 rows.Add((element, f, key, path, fields));
                 into.Add(element);
             }

@@ -191,4 +191,17 @@ public static class FieldMakers
     private static readonly IFieldMaker Later = new LaterMaker();
 
     public static IFieldMaker For(string kind) => All.FirstOrDefault(m => m.Kinds.Contains(kind)) ?? Later;
+
+    /// <summary>
+    /// Поле с подсказкой из его описания ([Tooltip] в коде компонента). Звать это, а не For(…).Make(…): иначе подсказка есть
+    /// только там, где о ней вспомнили (её 15.12: «Tooltip не хватает в новых свойствах» — у материалов, настроек файлов, строк
+    /// списков её не было).
+    /// </summary>
+    public static VisualElement Make(SchemaField field, FieldSlot slot)
+    {
+        var element = For(field.Kind).Make(field, slot);
+        bool named = element.tooltip.Length > 0;        // у кривой и градиента title — их подпись (так их знает редактор): не затираем
+        if (field.Tip.Length > 0 && !named) element.tooltip = field.Tip;
+        return element;
+    }
 }

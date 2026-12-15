@@ -7,7 +7,7 @@ from PyQt6.QtCore import QObject
 
 from ..core.anim.tween_clip import TimelineFile
 from ..kit import tr
-from ..panels.project.panel import free_path
+from ..core.free_name import free_path
 
 VIEW = "builtin:timeline"           # имя окна Timeline у окон на C# (app/extension_windows.py)
 

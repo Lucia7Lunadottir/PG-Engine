@@ -11,7 +11,7 @@ from ..core.document import write_file
 from ..kit import tr
 from ..panels.animator.mask import MaskDialog
 from ..core.log import log
-from ..panels.project.panel import free_path
+from ..core.free_name import free_path
 
 UNITY = ".controller"
 

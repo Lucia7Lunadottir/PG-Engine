@@ -21,7 +21,7 @@ from ..panels.inspector.panel import InspectorPanel
 from ..panels.interface.panel import InterfacePage
 from .mixer_link import MixerLink
 from .profiler_link import ProfilerLink
-from ..panels.project.panel import ProjectPanel
+from .project_link import ProjectLink
 from .texts_link import TextsLink
 from ..scene.game_view import GameView
 from ..scene.page import ScenePage
@@ -35,7 +35,7 @@ BOTTOM = Qt.DockWidgetArea.BottomDockWidgetArea
 DOCKS = (
     ("hierarchy", "hierarchy_host", LEFT),
     ("inspector", "properties", RIGHT),
-    ("project", "files", BOTTOM),
+    ("project", "files_host", BOTTOM),
     ("console", "console_host", BOTTOM),
     ("animation", "animation_host", BOTTOM),
     ("profiler", "profiler_host", BOTTOM),
@@ -97,7 +97,8 @@ def _make_panels(window):
     window.scene_page.references = window.inspector     # полю Hint у «Двигать» нужен выбор объекта, как в «Свойствах»
     window.properties.addWidget(window.inspector)
     window.properties.addWidget(window.ui_page.pages.styles)
-    window.files = ProjectPanel()
+    window.files = ProjectLink()                     # само окно «Проект» — на C#; здесь открытая папка, выделение, файловые действия
+    window.files_host = window.files.host
     window.console = ConsoleLink(window)             # само окно «Консоль» — на C#; здесь его сообщения и место в окне
     window.console_host = window.console.host
     window.animation = AnimationLink(window.doc)     # само окно «Анимация» — на C#; здесь его состояние и место в окне

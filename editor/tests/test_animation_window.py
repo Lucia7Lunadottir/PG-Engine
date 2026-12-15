@@ -94,12 +94,17 @@ def test_animation_window_edits_a_clip(game):     # noqa: F811
         win.docks["animation"].grab().save(os.environ["PG_SHOT"])
     click(view, middle(box_of(view, "Кривые")))                            # вместо ленты — кривые выбранной дорожки
     wait(lambda: {"X", "Y", "Z"} <= set(texts(view)), 20000)               # подписи составляющих справа сверху
-    for _ in range(6):                                                     # такты: кнопка плавно меняет цвет (в редакторе их шлёт мышь)
+    def back():
+        """Фон кнопки «Кривые», как он нарисован сейчас."""
+        button = box_of(view, "Кривые")
+        return next(d for d in view.picture.draws if not d.get("text") and d["box"][0] <= button[0] <= d["box"][0] + d["box"][2] and d["box"][3] < 40
+                    and d["box"][1] <= button[1] <= d["box"][1] + d["box"][3])
+    for _ in range(60):                                                    # такты: кнопка плавно меняет цвет (в редакторе их шлёт мышь);
+        if back()["color"][0] > .5:                                        # под нагрузкой шести тактов не хватало — ждём сам цвет
+            break
         view.said.emit({"type": "tick"})
         pause(50)
-    button = box_of(view, "Кривые")
-    back = next(d for d in view.picture.draws if not d.get("text") and d["box"][0] <= button[0] <= d["box"][0] + d["box"][2] and d["box"][3] < 40
-                and d["box"][1] <= button[1] <= d["box"][1] + d["box"][3])
+    back = back()
     assert back["color"][0] > .5                                           # нажатая «Кривые» подсвечена цветом акцента
     if os.environ.get("PG_SHOT"):
         pause(400)

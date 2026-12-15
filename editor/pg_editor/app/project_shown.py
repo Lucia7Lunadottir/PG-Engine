@@ -1,0 +1,131 @@
+"""Что окно «Проект» показывает (само окно — на C#: engine/src/PG.Editor/ProjectFiles): папки слева и файлы справа — с готовыми
+именами и картинками. Окна на C# показывают картинки по пути к файлу, поэтому значок и миниатюра здесь — файлы в кэше."""
+import hashlib
+from pathlib import Path
+
+from PyQt6.QtCore import QObject, QThreadPool, pyqtSignal
+
+from ..widgets import icons
+from ..widgets.file_icons import BY_SUFFIX, COLORS
+from ..widgets.thumbnails import MATERIALS, PICTURES, _Job, _Signals
+
+SERVICE = (".meta", ".pgmodel")             # паспорта файлов нужны движку, а не глазам
+OWN = (".cs", ".pgmat", ".pgshader", ".pgsl", ".pgvfx", ".pgscene", ".pgprefab", ".pganim", ".anim", ".pgcontroller", ".pgpanel", ".pgtimeline")     # вид понятен по значку, расширение не нужно
+THUMBS = Path.home() / ".cache/pg-engine/thumbs"
+SORTS = ("name", "type", "date")
+
+
+def visible(path):
+    """Показывать ли файл: скрытые и служебные — нет."""
+    return not path.name.startswith(".") and not path.name.endswith(SERVICE)
+
+
+def title(path):
+    """Имя, как его видно: у своих файлов — без расширения."""
+    return path.stem if path.is_file() and path.suffix.lower() in OWN else path.name
+
+
+def entries(folder):
+    """Видимые файлы и папки одной папки; папки нет или её не прочитать — пусто."""
+    try:
+        return [p for p in Path(folder).iterdir() if visible(p)]
+    except OSError:
+        return []
+
+
+def ordered(paths, sort):
+    """Папки первыми; дальше по имени, по виду (расширению) или по дате — новые сверху."""
+    def stamp(path):
+        try:
+            return path.stat().st_mtime
+        except OSError:
+            return 0
+    keys = {"name": lambda p: p.name.casefold(), "type": lambda p: (p.suffix.casefold(), p.name.casefold()), "date": lambda p: -stamp(p)}
+    return sorted(paths, key=lambda p: (not p.is_dir(), keys.get(sort, keys["name"])(p)))
+
+
+def found(root, text):
+    """Поиск по всему проекту: файлы и папки, в имени которых есть искомое (без учёта регистра)."""
+    wanted = text.casefold()
+    return [p for p in Path(root).rglob("*") if wanted in p.name.casefold() and visible(p) and not any(part.startswith(".") for part in p.relative_to(root).parts)]
+
+
+def has_files(folder):
+    """В папке что-то есть, кроме паспортов и скрытого: тогда значок с листами, пустая — пустая."""
+    return bool(entries(folder))
+
+
+def icon(path):
+    """Файл-картинка значка: по виду файла, в цвете темы."""
+    if path.is_dir():
+        name = "folder_full" if has_files(path) else "folder"
+    else:
+        name = BY_SUFFIX.get(path.suffix[1:].lower(), "file")
+    return icons.file(name, COLORS.get(name, COLORS["folder"] if name == "folder_full" else "text"))
+
+
+class Thumbs(QObject):
+    """Миниатюры текстур и материалов файлами в кэше. Рисуются в другом потоке: большая папка не подвешивает редактор.
+    Пока миниатюра не готова, у файла обычный значок; готова — сигнал ready, и окно перечитывает список."""
+    ready = pyqtSignal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.pool, self.asked, self.signals = QThreadPool(self), set(), _Signals()
+        self.pool.setMaxThreadCount(2)
+        self.signals.ready.connect(self._done)
+
+    @staticmethod
+    def place(path):
+        """Где лежит миниатюра этого файла: имя — от пути и времени правки (поправили картинку — новая миниатюра)."""
+        try:
+            stamp = path.stat().st_mtime_ns
+        except OSError:
+            stamp = 0
+        return THUMBS / f"{hashlib.sha1(f'{path}|{stamp}'.encode()).hexdigest()[:24]}.png"
+
+    def of(self, path):
+        """Путь к миниатюре или None: её нет у этого вида файлов или она ещё рисуется."""
+        if path.suffix[1:].lower() not in PICTURES | MATERIALS:
+            return None
+        place = self.place(path)
+        if place.exists():
+            return str(place)
+        if str(place) not in self.asked:
+            self.asked.add(str(place))
+            self.pool.start(_Job(str(path), self.signals))
+        return None
+
+    def _done(self, path, image):
+        if image.isNull():
+            return
+        THUMBS.mkdir(parents=True, exist_ok=True)
+        image.save(str(self.place(Path(path))))
+        self.ready.emit()
+
+
+# --- строки для окна ---------------------------------------------------------------------------------
+def relative(path, root):
+    """Путь от папки проекта, как его знает окно; сама папка проекта — пустая строка."""
+    return "" if path == root else path.relative_to(root).as_posix()
+
+
+def folder_rows(root, opened):
+    """Дерево папок слева, только видимые строки: сама папка проекта первой, под раскрытыми — их папки по имени."""
+    rows = []
+
+    def add(folder, depth):
+        kids = [p for p in ordered(entries(folder), "name") if p.is_dir()]
+        is_open = depth == 0 or folder in opened
+        rows.append({"path": relative(folder, root), "name": folder.name, "depth": depth, "open": is_open, "kids": bool(kids), "icon": icon(folder)})
+        if is_open:
+            for kid in kids:
+                add(kid, depth + 1)
+    add(root, 0)
+    return rows
+
+
+def file_rows(paths, root, thumbs):
+    """Файлы и папки справа: путь, имя, как его видно, полное имя (для переименования), папка ли, картинка."""
+    return [{"path": relative(p, root), "name": title(p), "full": p.name, "dir": p.is_dir(), "icon": thumbs.of(p) or icon(p),
+             "where": relative(p.parent, root)} for p in paths]
