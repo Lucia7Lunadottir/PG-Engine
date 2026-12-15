@@ -1,10 +1,9 @@
-"""Открывает «Настройки» и относит их в файл и в движок."""
-from PyQt6.QtCore import QObject, Qt
+"""Открывает «Настройки» (само окно — на C#: engine/src/PG.Editor/Settings) и относит их в файл и в движок."""
+from PyQt6.QtCore import QObject
 
 from ..core import project_settings
-from ..panels.settings import SettingsWindow
 from ..scene.game_keys import GameKeys
-from .window_place import WindowPlace
+from .settings_link import SettingsLink
 
 
 def use_input_settings(values):
@@ -16,41 +15,19 @@ class SettingsActions(QObject):
     def __init__(self, window):
         super().__init__(window)
         self.window = window
-        self.shown = None
+        self.link = SettingsLink(window.doc, window.workspace)     # какая страница открыта и что на ней
+        self.link.saved.connect(self._changed)
+        self.link.link.connect(self._go)
 
     def open(self, page=""):
-        """page — какую страницу сразу показать."""
+        """page — какую страницу сразу показать. Возвращает связку окна; без проекта — подсказку."""
         workspace = self.window.workspace
         if not workspace.project:
             return workspace.explain("assets.no_project")
-        if self.shown is None:
-            self.shown = SettingsWindow(self.window.doc, workspace.project, self.window)
-            self.shown.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-            self.shown.assets = self.window.assets          # чужую картинку копирует в проект
-            self.shown.point_at = self.window.references.point_at
-            self.shown.changed.connect(self._changed)
-            self.shown.link.connect(self._go)
-            self.shown.makers = {"input": self._input, "layers": self._layers}
-            self.shown.destroyed.connect(lambda: setattr(self, "shown", None))
-        self.shown.show()
-        self.shown.raise_()
         if page:
-            self.shown.choose(page)
-        return self.shown
-
-    # --- окна прямо на страницах «Настроек» (её просьба 10.12: показывать, а не кнопку «Открыть») ---------------
-    def _input(self):
-        """Та же «Управление», что во вкладке (окно на C#, ещё один его вид): оба показывают одно и правят один документ.
-        Геймпад слышен и здесь — для «Слушать»: место говорит связке, что его открыли."""
-        place = self.window.input.place()
-        self.window.extensions.windows.embedded.add("input", place)
-        return place
-
-    def _layers(self):
-        """То же окно «Слои и теги», что по меню (оно на C#): ещё один его вид на странице."""
-        place = WindowPlace()
-        self.window.extensions.windows.embedded.add("layers", place)
-        return place
+            self.link.choose(page)
+        self.window.extensions.windows.open_dialog("settings")
+        return self.link
 
     def _changed(self, values):
         try:

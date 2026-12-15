@@ -68,6 +68,7 @@ class Extensions(QObject):
         window.texts.changed.connect(lambda: self._note("changed"))            # таблицы переводов — окну «Языки»
         window.input.changed.connect(lambda: self._note("changed"))            # действия, выбранное, геймпады — окну «Управление»
         window.layers.changed.connect(lambda: self._note("changed"))           # слои и теги проекта — окну «Слои и теги»
+        window.settings_window.link.changed.connect(lambda: self._note("changed"))     # страница и настройки проекта — окну «Настройки»
         # страница интерфейса в режиме стилей: выделили другой элемент или поправили HTML
         window.ui_page.pages.model.picked.connect(lambda: getattr(window, "page_styles", False) and self._note("selection"))
         self.doc.changed.connect(lambda section, _ids: section == "pages" and getattr(window, "page_styles", False) and self._note("changed"))

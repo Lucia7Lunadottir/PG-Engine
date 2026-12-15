@@ -59,7 +59,7 @@ def test_any_key_skips_splash(game):
 
 
 def test_splash_page_in_settings(win):
-    from pg_editor.panels.settings.pages import GROUPS
+    from pg_editor.core.settings_pages import GROUPS
     pages = [p.name for group in GROUPS.values() for p in group]
     assert "Splash" in pages
     values = project_settings.load(None)["Splash"]

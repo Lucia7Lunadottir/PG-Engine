@@ -34,6 +34,13 @@ QPushButton[pg~="pg-section-title"] {{ border-bottom: 1px solid {line}; border-r
 QLabel[pg~="unity-base-field__label"] {{ min-width: 116px; max-width: 116px; }}
 QWidget[pg~="pg-pair"] QLabel[pg~="unity-base-field__label"] {{ min-width: 0px; max-width: 16777215px; }}
 QWidget[pg~="pg-texture-preview"] QLabel[pg~="pg-hint"] {{ background: transparent; border: none; padding: 2px; }}
+QPushButton[pg~="st-page"] {{ background: transparent; text-align: left; padding: 5px 10px 5px 18px; }}
+QPushButton[pg~="st-page"]:hover {{ background: {line}; }}
+QPushButton[pg~="st-on"], QPushButton[pg~="st-on"]:hover {{ background: {accent}; color: {crust}; }}
+QLabel[pg~="st-group"] {{ color: {subtext}; font-weight: 600; padding: 8px 0 2px 6px; }}
+QLabel[pg~="st-title"] {{ font-size: 11.5pt; font-weight: 600; }}
+QLabel[pg~="st-hint"] {{ color: {subtext}; }}
+QWidget[pg~="st-window"] {{ margin: 0 12px; }}
 """
 
 
@@ -66,6 +73,8 @@ def _reshape(node):
         # поле числа и цвета — редактором старых «Свойств»; образец цвета движка не нужен: он есть у редактора
         children = [{**c, "c": [*c.get("c", ()), f"pg-{own}"]} if c["t"] in ("input", "select") else c for c in children
                     if not {"unity-color-field__swatch", "pg-ping"} & set(c.get("c", ()))]       # ◎ у старых редакторов свой
+    elif "pg-live" in classes:              # поле поиска: пометка «слать каждую букву» — самому полю ввода, а не его обёртке
+        children = [{**c, "c": [*c.get("c", ()), "pg-live"]} if c["t"] == "input" else c for c in children]
     elif "pg-section" in classes and children:
         children = [{**children[0], "c": [*children[0].get("c", ()), "pg-section-title"]},
                     *({**c, "c": [*c.get("c", ()), "pg-section-content"]} for c in children[1:])]
@@ -164,6 +173,8 @@ def kind(node):
         return "anchors"                    # якоря RectTransform: кнопка-сетка старых «Свойств»
     if "pg-strip-field" in _classes(node) and a.get("type") in ("ramp", "gradient"):
         return a["type"]                    # кривая, градиент: редактор старых «Свойств» (widget_refs.Points)
+    if "pg-embed" in _classes(node):
+        return "embed"                      # другое окно целиком на странице «Настроек» (widget_embed.py)
     if _classes(node) & DRAWN:
         return "drawn"
     if "pg-ball" in _classes(node):

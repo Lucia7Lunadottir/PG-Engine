@@ -32,4 +32,4 @@ DLSS, XeSS и FSR 2–4 требуют знать, куда сдвинулась
 ## Как добавить свою настройку
 
 1. Качество: поле с атрибутами в `engine/src/PG.Game/Settings/QualitySettings.cs` и поле в `engine/src/PG.Rendering/Quality.cs`.
-2. Страница: строка в `editor/pg_editor/panels/settings/pages.py` и слова для поиска в `locales/ru.json`.
+2. Страница: строка в `editor/pg_editor/core/settings_pages.py` и слова для поиска в `locales/ru.json`.

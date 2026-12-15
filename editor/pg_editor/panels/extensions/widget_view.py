@@ -10,10 +10,11 @@ from PyQt6.QtWidgets import QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from ...kit import qt
 from .widget_kinds import KINDS as PLAIN_KINDS
+from .widget_embed import Embed
 from .widget_refs import REF_KINDS
 from .widget_look import NAMES, kind, reshape, style_sheet
 
-KINDS = {**PLAIN_KINDS, **REF_KINDS}
+KINDS = {**PLAIN_KINDS, **REF_KINDS, "embed": Embed()}
 
 
 class WidgetView(QScrollArea):
@@ -112,6 +113,10 @@ class WidgetView(QScrollArea):
                 layout.setAlignment(child, Qt.AlignmentFlag.AlignHCenter)
             if "pg-listen" in mine.split():             # ↑ ↓ ✕ у строки списка, ▶ у звука — маленькие кнопки
                 child.setFixedWidth(34)
+            if "st-list" in mine.split():               # «Настройки»: список страниц слева — своей ширины, прижат к верху
+                child.setFixedWidth(250)
+                layout.setAlignment(child, Qt.AlignmentFlag.AlignTop)
+                layout.setStretch(n + 1, 1)
             if "pg-lock" in mine.split():               # замок — маленькая кнопка справа, имя слева тянется
                 child.setFixedWidth(40)
                 layout.setStretch(max(0, n - 1), 1)

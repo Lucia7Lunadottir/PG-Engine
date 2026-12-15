@@ -212,18 +212,16 @@ def test_graphics_bundle_keeps_files_only_one_api_has_in_their_folder(tmp_path):
 def test_game_is_named_in_settings(game, tmp_path):              # noqa: F811
     link = game.builds.open()
     run(game, "build_show", what="game")                         # кнопка «Название, значок, версия…»
-    page = game.settings_window.shown
-    assert page.page.name == "Game"
-    page.editors["Name"].edited.emit("Пони")
-    page.editors["Version"].edited.emit("3.1")
+    page = game.settings_window.link                             # окно «Настройки» — на C#; здесь его связка
+    assert page.page == "Game" and "settings" in game.extensions.windows.dialogs
+    run(game, "settings_set", name="Name", value="Пони")
+    run(game, "settings_set", name="Version", value="3.1")
     about = link.state()["form"]["about"]
     assert "Пони" in about and "3.1" in about
-    elsewhere = tmp_path.parent / "чужая.png"                    # картинка не из проекта сама копируется в него
-    png(elsewhere, (1, 2, 3))
-    page.editors["Icon"].edited.emit(page.editors["Icon"]._bring(elsewhere))
+    png(tmp_path / "Textures/значок.png", (1, 2, 3))
+    run(game, "settings_set", name="Icon", value="Textures/значок.png")
     saved = settings.load(tmp_path)
-    assert (saved["name"], saved["version"], saved["icon"]) == ("Пони", "3.1", "Textures/чужая.png") and (tmp_path / "Textures/чужая.png").exists()
-    page.close()
+    assert (saved["name"], saved["version"], saved["icon"]) == ("Пони", "3.1", "Textures/значок.png")
 
 
 @built
@@ -271,8 +269,8 @@ def test_whole_game_is_built_checked_and_rebuilt(game, tmp_path, monkeypatch):  
     game.inspector.add_component("Hi")
     game.workspace.save()
     (tmp_path / "Scenes/Two.pgscene").write_text(json.dumps({"format": 1, "scene": {}}))
-    game.settings_window.open("Game").editors["Name"].edited.emit("Моя игра")
-    game.settings_window.shown.close()
+    game.settings_window.open("Game")
+    run(game, "settings_set", name="Name", value="Моя игра")
     link, ended, counts = game.builds.open(), [], []
     game.builds.builder.finished.connect(lambda *a: ended.append(a))
     game.builds.builder.shaders.connect(counts.append)

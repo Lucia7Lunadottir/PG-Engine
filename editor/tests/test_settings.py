@@ -1,10 +1,15 @@
-"""Окно «Настройки»."""
+"""Окно «Настройки» — на C# (engine/src/PG.Editor/Settings). Здесь — что редактор ему отдаёт и что делает по его просьбе;
+само окно в редакторе — test_settings_window.py; поиск и страница — SettingsTests на C#."""
 import json
 
 import pytest
 
+from helpers import run
+from pg_editor.app.remote_base import RemoteError
 from pg_editor.core import presets, project_settings, schema
-from pg_editor.panels.settings.pages import GROUPS
+from pg_editor.core import settings_pages as pages
+from pg_editor.core.settings_pages import GROUPS
+from pg_editor.kit import tr
 from pg_editor.scene.camera import OrbitCamera
 from test_engine import built, real, shoot                       # noqa: F401
 from test_play import errors, game, pause, play                  # noqa: F401
@@ -16,87 +21,87 @@ def opened(project):                                             # noqa: F811
     return project, project.settings_window.open()
 
 
-def found(window):
-    from pg_editor.panels.settings.window import PAGE
-    return [i.data(0, PAGE).name for i in window.items() if not i.isHidden()]
+def shown(win):
+    """Открытая страница, как её получает окно."""
+    return win.settings_window.link.state()["shown"]
 
 
 @pytest.mark.parametrize("text,page", [("SSR", "PostProcessing"), ("ssr", "Quality"), ("lumen", "LightProbes"), ("туман", "VolumetricFog"), ("геймпад", "input"), ("bloom", "PostProcessing"), ("fps", "profiler")])
 def test_search_finds_the_page(opened, text, page):
-    window = opened[1]
-    window.search.setText(text)
-    assert page in found(window) and window.page.name in found(window)
-    window.search.setText("")
-    assert len(found(window)) == sum(map(len, GROUPS.values()))
-
-
-def test_search_shows_only_the_wanted_fields(opened):
-    win, window = opened
-    presets.create(win.doc, "post")
-    window.search.setText("reflections")
-    window.show_page(next(p for p in GROUPS["settings.group_scene"] if p.name == "PostProcessing"))
-    assert list(window.editors) == ["Reflections"]
+    """Окно ищет по словам, которые редактор дал каждой странице: название, поля, подсказки вроде «SSR»."""
+    win, link = opened
+    listed = {p["name"]: p["words"] for group in link.state()["groups"] for p in group["pages"]}
+    assert text.casefold() in listed[page] and len(listed) == sum(map(len, GROUPS.values()))
+    assert all(words == words.casefold() for words in listed.values())
+    assert text.casefold() in pages.words(pages.find(page), tr)
 
 
 def test_scene_page_adds_and_edits_with_undo(opened):
-    win, window = opened
-    page = next(p for p in GROUPS["settings.group_scene"] if p.name == "PostProcessing")
-    for i in [i for i, e in win.doc.data["scene"].items() if page.name in e["components"]]:
+    win, link = opened
+    for i in [i for i, e in win.doc.data["scene"].items() if "PostProcessing" in e["components"]]:
         win.doc.delete("x", "scene", [i])
-    window.show_page(page)
-    assert not window.editors
-    window._add()
-    assert "Reflections" in window.editors
-    window.editors["Reflections"].edited.emit("Full")
-    assert win.doc.data["scene"][window.item_id]["components"]["PostProcessing"]["Reflections"] == "Full"
+    run(win, "settings_choose", name="PostProcessing")
+    assert shown(win)["kind"] == "scene" and shown(win)["target"] == ""       # в сцене его нет: страница предлагает добавить
+    assert run(win, "settings_add") and not run(win, "settings_add")
+    target = shown(win)["target"]
+    assert target and "Reflections" in [f["name"] for f in shown(win)["fields"]]
+    run(win, "set", id=target, component="PostProcessing", field="Reflections", value="Full")      # так пишет поле окна — как в «Свойствах»
+    assert win.doc.data["scene"][target]["components"]["PostProcessing"]["Reflections"] == "Full"
     win.doc.undo.undo()
     win.doc.undo.undo()
-    assert not window.editors                                    # объекта снова нет — страница предлагает добавить
+    assert shown(win)["target"] == ""                            # объекта снова нет
 
 
 def test_every_page_opens(opened):
-    for pages in GROUPS.values():
-        for page in pages:
-            opened[1].show_page(page)
+    win, link = opened
+    for group in GROUPS.values():
+        for page in group:
+            run(win, "settings_choose", name=page.name)
+            now = shown(win)
+            assert (now["name"], now["kind"]) == (page.name, page.kind) and now["title"] and not now["title"].startswith("settings.")
+            assert bool(now["fields"]) == (page.kind in (pages.PROJECT, pages.SCENE))
+    with pytest.raises(RemoteError):
+        run(win, "settings_choose", name="нет такой")
 
 
 @pytest.mark.parametrize("name", ["input", "layers", "shader", "animator", "profiler"])
 def test_links_lead_somewhere(opened, name, monkeypatch):
-    win, window = opened
+    win, link = opened
     seen = []
     monkeypatch.setattr(win, "show_layers", lambda: seen.append("layers"))
     before = win.tabs.currentWidget()
-    window.link.emit(name)
+    run(win, "settings_go", name=name)
     assert seen or win.tabs.currentWidget() is not before or name == "profiler"
 
 
 def test_input_and_layers_are_shown_on_their_pages(opened):
-    """Её 10.12: страницы в «Настройках» не должны прятать окно за кнопкой «Открыть»."""
-    from PyQt6.QtWidgets import QPushButton
+    """Её 10.12: страницы в «Настройках» не должны прятать окно за кнопкой «Открыть»: на них стоит второй вид окна."""
     from pg_editor.app.input_link import InputPlace
     from pg_editor.app.window_place import WindowPlace
-    win, window = opened
-    for name in ("input", "layers"):                             # оба окна — на C#: на странице стоит место под их вид
-        window.choose(name)
-        inside = window.body.widget()
-        assert inside.findChildren(WindowPlace) and not [b for b in inside.findChildren(QPushButton) if b.text() == "Открыть"]
-    assert sorted(win.extensions.windows.embedded.names.values()) == ["input", "layers"]
-    window.choose("input")
-    place = window.body.widget().findChildren(InputPlace)[0]
-    assert place in win.input.places and place is not win.input.host      # страница — ещё одно место того же окна «Управление»
-    assert win.extensions.windows.embedded.names                       # и ещё один его вид на C#
+    win, link = opened
+    views = win.extensions.windows.embedded
+    for name in ("input", "layers"):
+        run(win, "settings_choose", name=name)
+        assert shown(win)["kind"] == "embed"
+    place = views.page("input")                                  # так страница окна ставит «Управление» внутрь
+    assert isinstance(place, InputPlace) and place in win.input.places and place is not win.input.host
+    assert isinstance(views.page("layers"), WindowPlace) and sorted(views.names.values()) == ["input", "layers"]
     win.input.add()                                              # правка — та же, что во вкладке: документ один
     assert win.input.current in win.doc.data["input"]
-    window.choose("Input")
-    window.editors["PressPoint"].edited.emit(.7)
+    run(win, "settings_choose", name="Input")
+    run(win, "settings_set", name="PressPoint", value=.7)
     assert project_settings.load(win.workspace.project)["Input"]["PressPoint"] == .7
 
 
 def test_project_settings_are_saved(opened):
-    win, window = opened
-    window.choose("Quality")
-    window.editors["Grass"].edited.emit(.5)
-    assert project_settings.load(win.workspace.project)["Quality"]["Grass"] == .5
+    win, link = opened
+    run(win, "settings_choose", name="Quality")
+    count = win.doc.undo.count()
+    run(win, "settings_set", name="Grass", value=.5)
+    assert project_settings.load(win.workspace.project)["Quality"]["Grass"] == .5 and shown(win)["values"]["Grass"] == .5
+    assert win.doc.undo.count() == count                         # это файл проекта, а не правка сцены
+    with pytest.raises(RemoteError):
+        run(win, "settings_set", name="Нет", value=1)
 
 
 @pytest.mark.parametrize("raw", ["", "[]", "{", json.dumps({"Quality": 5}), json.dumps({"Quality": {"Shadows": "?", "Detail": 900, "Grass": "x"}})])

@@ -82,7 +82,7 @@ def test_input_is_shown_on_the_settings_page_too(game):     # noqa: F811
     окна на C#: показывает то же и правит тот же документ."""
     win = game
     opened(win)
-    window = win.settings_window.open("input")
+    win.settings_window.open("input")
     views = win.extensions.windows
     wait(lambda: views.embedded.names, 20000)
     second = views.views[next(iter(views.embedded.names))]
@@ -92,6 +92,6 @@ def test_input_is_shown_on_the_settings_page_too(game):     # noqa: F811
     wait(lambda: win.input.where[1] == 0 and "Составное" in texts(second), 20000)
     first = views.views[VIEW]
     wait(lambda: "Составное" in texts(first), 20000)             # и вкладка показывает то же: выбранное — общее
-    window.close()
-    pause(300)
+    win.settings_window.open("Game")                             # ушли со страницы — её вид «Управления» закрылся
+    wait(lambda: not views.embedded.names, 20000)
     assert not errors(win), errors(win)

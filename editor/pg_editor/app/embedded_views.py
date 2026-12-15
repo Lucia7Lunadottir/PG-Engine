@@ -21,6 +21,14 @@ class EmbeddedViews:
         windows.views[view].start()
         return view
 
+    def page(self, name):
+        """Место со вторым видом окна name — для страницы «Настроек» (её просьба 10.12: показывать окно, а не кнопку «Открыть»).
+        «Управлению» место даёт его связка: по нему она знает, что страницу открыли, и слушает геймпады."""
+        from .window_place import WindowPlace
+        place = self.windows.window.input.place() if name == "input" else WindowPlace()
+        self.add(name, place)
+        return place
+
     def _forget(self, view):
         """Страницу закрыли: вид больше не нужен."""
         if self.names.pop(view, None) is not None:

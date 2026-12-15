@@ -1,7 +1,8 @@
-"""Какие страницы есть в «Настройках». Новая страница — новая строка здесь и слова для поиска в locales."""
+"""Какие страницы есть в «Настройках». Новая страница — новая строка здесь и слова для поиска в locales.
+Само окно — на C# (engine/src/PG.Editor/Settings); что ему показать — app/settings_link.py."""
 from dataclasses import dataclass
 
-from ...core import schema
+from . import schema
 
 # embed — окно целиком прямо на странице
 PROJECT = "project"
@@ -40,6 +41,6 @@ def words(page, tr):
     return " ".join([str(tr(page.title)), page.name, str(tr(f"{page.title}_words")), *(f"{f.name} {schema.label(f.name)}" for f in page.fields)]).casefold()
 
 
-def matching_fields(page, text):
-    """Поля, в названии которых есть искомое; пусто — показывать все."""
-    return [f.name for f in page.fields if text in f"{f.name} {schema.label(f.name)}".casefold()] if text else []
+def find(name):
+    """Страница по имени или None."""
+    return next((page for pages in GROUPS.values() for page in pages if page.name == name), None)

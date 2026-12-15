@@ -168,7 +168,7 @@ public static class EditorStyle
         .in-maps { left: 14px; width: 20% }
         .in-actions { left: 23%; width: 37% }
         .in-props { left: 62%; right: 14px }
-        .in-title { flex-grow: 1; margin: 0; font-weight: bold; font-size: 15px }
+        .in-title { flex-grow: 1; min-width: 0; margin: 0; font-weight: bold; font-size: 15px; white-space: nowrap; overflow: hidden }
         .in-small { background: transparent; padding: 2px 8px; flex-grow: 0; flex-shrink: 0 }
         .in-small:hover { background: var(--line) }
         .in-map-list { display: flex; flex-direction: column; gap: 2px; flex-grow: 1; background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 4px }

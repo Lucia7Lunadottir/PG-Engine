@@ -147,7 +147,9 @@ class Line(Kind):
                 line.setModified(False)
                 tell("set", value=line.text())
         line.editingFinished.connect(typed)
-        return Made(name, line)
+        made = Made(name, line)
+        line.textEdited.connect(lambda text: "pg-live" in made.node.get("c", ()) and tell("set", value=text))      # поиск: по букве
+        return made
 
     def show(self, made, node, a):
         w = made.widget
