@@ -456,3 +456,20 @@ def test_object_link_is_chosen_cleared_and_shown_by_name(game):      # noqa: F81
     win.doc.patch("x", "scene", lamp, ["components", "AimIK", "Target"], "нет-такого")
     wait(lambda: "удал" in view.widget_of("Target", "entity").button.text(), 20000)       # а вот удалённый объект — «Объект удалён»
     assert not errors(win), errors(win)
+
+
+@built
+def test_material_balls_keep_their_size(game):                 # noqa: F811
+    """Её снимок 15.12 («Баг Mesh Renderer»): шарики материалов стали по 256 точек — их показывал тот же виджет, что превью
+    текстуры. У шарика свой размер: 34 в строке поля, 72 в карточке материала; превью текстуры — по-прежнему 256."""
+    from pathlib import Path
+    win = game
+    view = view_of(win)
+    (Path(win.workspace.project) / "Red.pgmat").write_text('{"Color": "#ff0000"}')
+    cube = presets.create(win.doc, "cube")
+    win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Red.pgmat")
+    win.doc.select("scene", [cube])
+    balls = lambda: [m.widget for m in view.made.values() if m.kind == "image" and m.widget.pixmap() and not m.widget.pixmap().isNull()]   # noqa: E731
+    wait(lambda: len(balls()) == 2, 20000)                       # в строке Material и в карточке материала
+    sizes = sorted((b.width(), b.height(), b.pixmap().width()) for b in balls())
+    assert sizes == [(34, 34, 34), (72, 72, 72)], sizes

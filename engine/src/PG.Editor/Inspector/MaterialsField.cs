@@ -52,7 +52,10 @@ public sealed class MaterialsField : VisualElement
             var row = new Row();
             field.style.flexGrow = 1;
             row.Add(field);
-            row.Add(new MaterialBall(() => Read().GetValueOrDefault(name, Legacy(Read(), name, baseFile))));      // что сейчас в слоте: своё или модели
+            MaterialBall materialBall = new MaterialBall(() => Read().GetValueOrDefault(name, Legacy(Read(), name, baseFile)));
+            materialBall.style.width = 25;
+            materialBall.style.height = 25;
+            row.Add(materialBall);      // что сейчас в слоте: своё или модели
             Add(row);
         }
         Load();

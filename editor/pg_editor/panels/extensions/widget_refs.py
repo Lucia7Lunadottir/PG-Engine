@@ -223,6 +223,7 @@ class SearchSelect(Select):
 
 class Picture(Kind):
     """Картинка из проекта (элемент Image): вписана в 256 × 256, под прозрачными местами — шахматка, как в превью старых «Свойств».
+    У элемента свой размер (style.width и style.height: шарик материала) — картинка ровно такая, а не 256.
     Файл поменяли на диске — картинка перечитывается (смотрим время правки)."""
     def make(self, name, tell, view):
         label = QLabel()
@@ -235,15 +236,18 @@ class Picture(Kind):
     def show(self, made, node, a):
         project = getattr(getattr(made.view, "context", None), "project", None)
         path = Path(project) / a.get("src", "") if project and a.get("src") else None
-        stamp = (str(path), path.stat().st_mtime_ns) if path and path.is_file() else None
+        wide, tall = (int(side) for side in node.get("s") or (SIDE, SIDE))
+        stamp = (str(path), path.stat().st_mtime_ns, wide, tall) if path and path.is_file() else None
         if stamp == made.seen:
             return
         made.seen = stamp
+        if node.get("s"):
+            made.widget.setFixedSize(wide, tall)        # свой размер: место под картинку такое же, строка не растёт
         image = QPixmap(str(path)) if stamp else QPixmap()
         if image.isNull():
             made.widget.clear()
             return
-        image = image.scaled(SIDE, SIDE, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        image = image.scaled(wide, tall, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
         shown = checkers(image.width(), image.height())
         painter = QPainter(shown)
         painter.drawPixmap(0, 0, image)
