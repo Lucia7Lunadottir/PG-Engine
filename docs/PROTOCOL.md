@@ -28,6 +28,7 @@
 | движок | `{"type":"bone_keys","id","keys":[{"bone","value"}],"gesture"}` | Turn (градусы) каждой кости цепочки |
 | редактор | `{"type":"scene_tool","tool","anchor","space","snap","held","step","angle","scale_step","shown","scale"}` | ручки какого инструмента рисовать у объекта anchor: tool — move, rotate, scale или пусто; space — global, local, grid; snap и held — привязка и зажат ли Ctrl, её шаги: step, angle, scale_step; scale — во сколько раз картинка крупнее окна |
 | редактор | `{"type":"scene_marks","chosen","band","names","axes","lights","cameras","hint","accent","back","text","kinds"}` | что ещё показать поверх «Сцены» (kinds — включённые галочки «Гизмо»: zones, sounds, crowds, splines, cameras): выделенные, рамка выбора [x0,y0,x1,y1] (точки окна) или null, имя, кубик осей, значки света и камер, подсказка (пусто — нет) и цвета темы |
+| `thumbnail` | `{"file", "size"}` → ответ `{"type":"thumbnail","file","size","rgba": base64 RGBA или ""}` | превью модели (.glb, .gltf) или префаба для «Проекта» |
 | `stage_light` | `{"on": bool}` | режим префаба: движок держит своё солнце и небо (в префабе их нет); id записей начинаются с `__stage` |
 | `scene_shapes` | `{"lines":[{"points","color","thick"}],"dots":[{"at","radius","fill","edge"}],"texts":[{"at","text","color","dx","dy"}]}` | фигуры инструмента в мире: круг кисти, линейка, зона, кости (цвета — `#aarrggbb`) |
 | редактор | `{"type":"tool_mouse","kind","x","y"}` | мышь в «Сцене» (точки окна): kind — down, move, up |

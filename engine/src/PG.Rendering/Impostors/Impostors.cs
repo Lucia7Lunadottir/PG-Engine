@@ -81,7 +81,7 @@ public sealed class ImpostorJob
         return new MaterialLook { Graph = new GraphLook(graph, values, [colors, normals]), Style = "Lit", Blend = "Cutout", Cutoff = .5f, TwoSided = true, Roughness = 1 };
     }
 
-    private static List<(int Part, BakePicture? Picture, System.Numerics.Vector3 Color, bool Cutout, float Cutoff)> Surfaces(LoadedModel file, MaterialLook?[] looks) =>
+    internal static List<(int Part, BakePicture? Picture, System.Numerics.Vector3 Color, bool Cutout, float Cutoff)> Surfaces(LoadedModel file, MaterialLook?[] looks) =>
         [.. file.Parts.Select((part, i) =>
         {
             var look = (i < looks.Length ? looks[i] : null) ?? part.Look;
@@ -100,7 +100,7 @@ public sealed class ImpostorJob
     }
 
     /// <summary>Нормали из самих треугольников: вдали ствол и листва не отличат их от настоящих.</summary>
-    private static System.Numerics.Vector3[] Normals(System.Numerics.Vector3[] points, int[] indices)
+    internal static System.Numerics.Vector3[] Normals(System.Numerics.Vector3[] points, int[] indices)
     {
         var normals = new System.Numerics.Vector3[points.Length];
         for (int t = 0; t + 2 < indices.Length; t += 3)

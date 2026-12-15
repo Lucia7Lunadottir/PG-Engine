@@ -24,6 +24,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
 
     private readonly Commands commands = new();
     private StageLight stage => field ??= new(() => SceneView);
+    private ThumbnailMaker thumbnails => field ??= new(() => Assets, messages);
     private readonly FrameSender? sender = memory is null ? null : new FrameSender(memory, messages);
     private SceneDrawing drawing = null!;         // появится в BeginRun: первый кадр Stride готовит раньше
     private long drawStarted;
@@ -138,6 +139,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         commands.On("rig", m => { if (Assets.Model(new ComponentReader(m).Text("name", "")) is { } model) TellModel(new ComponentReader(m).Text("name", ""), model); });
         commands.On("reset", Reset);
         commands.On("stage_light", stage.Set);              // режим префаба: своё солнце и небо (Scene/StageLight.cs)
+        commands.On("thumbnail", m => thumbnails.Make(m));   // превью модели или префаба для «Проекта» (Scene/ThumbnailMaker.cs)
         commands.On("change", Change);
         commands.On("settings", UseSettings);
         commands.On("bake", m => drawing.Light.Bake(new ComponentReader(m)));

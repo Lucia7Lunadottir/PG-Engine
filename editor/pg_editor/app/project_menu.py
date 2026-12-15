@@ -77,7 +77,7 @@ def items(link, path):
     if path is not None:
         menu.append(item("edit.rename", "rename"))
     menu += [LINE, item("edit.copy", "copy", on=chosen), item("edit.cut", "cut", on=chosen), item("edit.paste", "paste", on=link.ops.can_paste()),
-             item("edit.delete", "delete", on=chosen), item("project.show", "show")]
+             item("edit.delete", "delete", on=chosen), LINE, item("project.thumbs_rebuild", "thumbs"), item("project.show", "show")]
     return menu
 
 
@@ -100,6 +100,8 @@ def run(link, do, arg, path):
     elif do == "delete":
         link.ops.delete(chosen)
         link.select([p for p in chosen if p.exists()])
+    elif do == "thumbs":                    # выделенное, а если ничего — файл или папка под мышью, иначе открытая папка
+        link.thumbs.forget(chosen or [path if path is not None else folder])
     elif do == "show":
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
     else:

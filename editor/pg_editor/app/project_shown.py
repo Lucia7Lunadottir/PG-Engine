@@ -1,9 +1,11 @@
 """Что окно «Проект» показывает (само окно — на C#: engine/src/PG.Editor/ProjectFiles): папки слева и файлы справа — с готовыми
 именами и картинками. Окна на C# показывают картинки по пути к файлу, поэтому значок и миниатюра здесь — файлы в кэше."""
+import base64
 import hashlib
 from pathlib import Path
 
 from PyQt6.QtCore import QObject, QThreadPool, pyqtSignal
+from PyQt6.QtGui import QImage
 
 from ..widgets import icons
 from ..widgets.file_icons import BY_SUFFIX, COLORS
@@ -64,13 +66,20 @@ def icon(path):
     return icons.file(name, COLORS.get(name, COLORS["folder"] if name == "folder_full" else "text"))
 
 
+MODELS = {"glb", "gltf", "pgprefab"}        # их превью снимает движок (Scene/ThumbnailMaker.cs)
+SIDE = 128                                  # сторона превью модели в точках
+
+
 class Thumbs(QObject):
-    """Миниатюры текстур и материалов файлами в кэше. Рисуются в другом потоке: большая папка не подвешивает редактор.
+    """Миниатюры текстур, материалов, моделей и префабов файлами в кэше. Картинки и материалы рисуются в другом потоке,
+    модели и префабы снимает движок (её 16.12: «очень не хватает иконок превью»): большая папка не подвешивает редактор.
     Пока миниатюра не готова, у файла обычный значок; готова — сигнал ready, и окно перечитывает список."""
     ready = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.engine = None                  # движок: снимает модели и префабы (use_engine)
+        self.waiting = {}                   # путь от папки проекта → полный путь: просили у движка
         self.pool, self.asked, self.signals = QThreadPool(self), set(), _Signals()
         self.pool.setMaxThreadCount(2)
         self.signals.ready.connect(self._done)
@@ -86,15 +95,53 @@ class Thumbs(QObject):
 
     def of(self, path):
         """Путь к миниатюре или None: её нет у этого вида файлов или она ещё рисуется."""
-        if path.suffix[1:].lower() not in PICTURES | MATERIALS:
+        kind = path.suffix[1:].lower()
+        if kind not in PICTURES | MATERIALS | MODELS:
             return None
         place = self.place(path)
         if place.exists():
             return str(place)
-        if str(place) not in self.asked:
-            self.asked.add(str(place))
-            self.pool.start(_Job(str(path), self.signals))
+        if str(place) in self.asked:
+            return None
+        if kind in MODELS:
+            return self._ask_engine(path, place)
+        self.asked.add(str(place))
+        self.pool.start(_Job(str(path), self.signals))
         return None
+
+    def use_engine(self, engine):
+        """Модели и префабы снимает движок; запустился — окно перечитает список и попросит."""
+        self.engine = engine
+        engine.thumbnail.connect(self._from_engine)
+        engine.ready.connect(lambda _device: self.ready.emit())
+
+    def _ask_engine(self, path, place):
+        root = getattr(self.parent(), "root", None)
+        if self.engine is None or not self.engine.alive or root is None:
+            return None                     # движок ещё не готов — попросим, когда он запустится
+        self.asked.add(str(place))
+        key = relative(path, root)
+        self.waiting[key] = path
+        self.engine.send(type="thumbnail", file=key, size=SIDE)
+        return None
+
+    def _from_engine(self, m):
+        path = self.waiting.pop(m.get("file", ""), None)
+        if path is None or not m.get("rgba"):
+            return
+        side = int(m["size"])
+        raw = base64.b64decode(m["rgba"])
+        image = QImage(raw, side, side, side * 4, QImage.Format.Format_RGBA8888).copy()
+        self._done(str(path), image)
+
+    def forget(self, paths):
+        """«Пересобрать превью»: стереть готовые миниатюры этих файлов (папка — всех внутри) и нарисовать заново."""
+        for path in paths:
+            for one in (p for p in path.rglob("*") if p.is_file()) if path.is_dir() else (path,):
+                place = self.place(one)
+                place.unlink(missing_ok=True)
+                self.asked.discard(str(place))
+        self.ready.emit()
 
     def _done(self, path, image):
         if image.isNull():

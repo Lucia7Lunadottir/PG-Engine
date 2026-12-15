@@ -103,6 +103,8 @@ def _make_panels(window):
     window.properties.addWidget(window.inspector.host)
     window.files = ProjectLink()                     # само окно «Проект» — на C#; здесь открытая папка, выделение, файловые действия
     window.files_host = window.files.host
+    if hasattr(window.engine, "thumbnail"):
+        window.files.thumbs.use_engine(window.engine)    # превью моделей и префабов снимает движок
     window.console = ConsoleLink(window)             # само окно «Консоль» — на C#; здесь его сообщения и место в окне
     window.console_host = window.console.host
     window.animation = AnimationLink(window.doc)     # само окно «Анимация» — на C#; здесь его состояние и место в окне

@@ -155,6 +155,7 @@
 |---|---|
 | `Shadows/CalmShadows.cs` | её идея: тени пересчитываются не каждый кадр, а с промежутком |
 | `Impostors/Impostors.cs` | impostor: дальний уровень модели — её снимки с разных сторон |
+| `Impostors/Thumbnails.cs` | превью модели или префаба для «Проекта»: один снимок тем же рисовальщиком, что у impostor, со светом |
 | `Impostors/ImpostorShader.cs` | шейдер impostor |
 | `Impostors/ResidentImpostor.cs` | impostor у осевших копий (лес) |
 | `Fur/FurLook.cs` | мех — свой вид материала: модель рисуется ещё несколько раз оболочками |

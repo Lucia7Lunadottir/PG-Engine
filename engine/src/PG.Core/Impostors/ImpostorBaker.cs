@@ -28,6 +28,19 @@ public static class ImpostorBaker
         return new ImpostorAtlas(frames, tile, color, normal, center, radius);
     }
 
+    /// <summary>
+    /// Превью модели для «Проекта» (её 16.12: «очень не хватает иконок превью»): один снимок size × size с направления
+    /// toward (от модели к зрителю), освещённый светом с направления light, фон прозрачный. RGBA, цвет как на экране.
+    /// </summary>
+    public static byte[] Picture(IReadOnlyList<BakeSurface> surfaces, Vector3 min, Vector3 max, Vector3 toward, Vector3 light, int size)
+    {
+        var center = (min + max) / 2;
+        float radius = Math.Max(1e-4f, (max - min).Length() / 2);
+        var shot = new Shot(size, Vector3.Normalize(toward), center, radius);
+        foreach (var surface in surfaces) shot.Draw(surface);
+        return shot.Lit(Vector3.Normalize(light));
+    }
+
     /// <summary>Один снимок: свой буфер глубины, цвета и нормалей размером tile × tile.</summary>
     private sealed class Shot(int tile, Vector3 toward, Vector3 center, float radius)
     {
@@ -140,6 +153,22 @@ public static class ImpostorBaker
             if (count == 0) return;
             nextColors[y * tile + x] = new Vector4(sum / count, 0);
             nextNormals[y * tile + x] = n / count;
+        }
+
+        /// <summary>Снимок с простым светом: рассеянный 35 % и прямой от light; пустое — прозрачное.</summary>
+        public byte[] Lit(Vector3 light)
+        {
+            var rgba = new byte[tile * tile * 4];
+            for (int i = 0; i < colors.Length; i++)
+            {
+                if (float.IsNegativeInfinity(depth[i])) continue;
+                var local = normals[i];
+                var n = axes.Right * local.X + axes.Up * local.Y + toward * local.Z;
+                float shade = .35f + .65f * Math.Max(0, Vector3.Dot(n, light));
+                var c = colors[i];
+                (rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], rgba[i * 4 + 3]) = (Byte(Srgb(c.X * shade)), Byte(Srgb(c.Y * shade)), Byte(Srgb(c.Z * shade)), 255);
+            }
+            return rgba;
         }
 
         public void CopyTo(byte[] color, byte[] normal, int left, int top, int size)
