@@ -2,6 +2,7 @@
 
 Один источник и для старых «Свойств» (поля на Qt), и для новых (C#, команда пульта choices).
 """
+import re
 from pathlib import Path
 
 from . import audio_mixer
@@ -43,6 +44,29 @@ def shapes_of(scene, item_id, project):
         return []
 
 
+WHOLE_PAGE = "*"                # PageEvent.WholePage в движке: событие любого элемента страницы
+PAGE_ELEMENT = re.compile(r"<([a-zA-Z][\w-]*)\b[^>]*?\bid\s*=\s*[\"']([^\"']+)[\"'][^>]*>([^<]*)")
+
+
+def page_elements(doc, project, item_id):
+    """Элементы страницы объекта с UiDocument, у которых есть id: [(id, «id · тег „надпись“»)]. Первой — вся страница."""
+    item = doc.data["scene"].get(item_id) or {"components": {}}
+    key = item["components"].get("UiDocument", {}).get("Page", "")
+    found = [(WHOLE_PAGE, "вся страница")]
+    if not key:
+        return found
+    html = doc.data["pages"].get(key, {}).get("html")           # открыта в дизайнере — берём то, что сейчас в нём
+    if html is None:
+        try:
+            html = (Path(project) / key).read_text(encoding="utf-8") if project else ""
+        except (OSError, ValueError):
+            html = ""
+    for tag, name, words in PAGE_ELEMENT.findall(html):
+        text = " ".join(words.split())
+        found.append((name, f"{name}  ·  {tag}" + (f" «{text}»" if text else "")))
+    return found
+
+
 def choices(doc, project, item_id, kind):
     """[(значение, как показать)] для полей-списков; None — у этого вида поля своего списка нет."""
     if kind == "clip":
@@ -57,6 +81,8 @@ def choices(doc, project, item_id, kind):
         return [(slot.key, slot.base, slot.name) for slot in (mesh_materials.slots(doc, project, mesh) if mesh else [])]
     if kind == "shapes":
         return [(name, name) for name in shapes_of(doc.data["scene"], item_id, project)]
+    if kind == "page_element":
+        return page_elements(doc, project, item_id)
     if kind == "audio_group":
         return [(name, name) for name in audio_mixer.names(doc.data["mixer"])]
     return None

@@ -41,7 +41,7 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
     public UiDocument? Cover { get; set; }
 
     /// <summary>Страница не от объекта (заставка): её onclick никого не зовут.</summary>
-    public UiDocument? OpenPage(string file) => Open("", file);
+    public UiDocument? OpenPage(string file) => Open("", file, new PageListeners());
 
     /// <summary>В поле ввода печатают: клавиши игре не нужны.</summary>
     public bool Typing => Documents.Any(d => d.Typing);
@@ -64,11 +64,15 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         foreach (var id in pages.Keys.Where(id => id.Length > 0).ToList())
             if (!view.Records.IsActive(id) || !wanted.Any(w => w.Key == id && ReferenceEquals(w.Value, pages[id].Record))) pages.Remove(id);
         foreach (var (id, record) in wanted)
-            if (!pages.ContainsKey(id) && view.Records.IsActive(id) && Open(id, new ComponentReader(record.Components["UiDocument"]).Text("Page", "")) is { } document)
-                pages[id] = new Page(document, record);
+        {
+            if (pages.ContainsKey(id) || !view.Records.IsActive(id)) continue;
+            var about = new ComponentReader(record.Components["UiDocument"]);
+            if (Open(id, about.Text("Page", ""), PageListeners.Read(about.Json("Events"))) is { } document) pages[id] = new Page(document, record);
+        }
     }
 
-    private UiDocument? Open(string id, string file)
+    /// <param name="listeners">События, настроенные на компоненте UiDocument в «Свойствах» (поле Events).</param>
+    private UiDocument? Open(string id, string file, PageListeners listeners)
     {
         // без файла — пустая страница: её собирают из кода (rootVisualElement), как UIDocument без UXML
         var html = file.Length > 0 ? Read(file) : "";
@@ -89,12 +93,22 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         foreach (var (family, font) in page.Fonts) fonts.Add(family, Near(folder, font));
         renderer.UseFonts(fonts.Read);
         Translate(page);
+        listeners.MarkBack(page.Root);
         var document = new UiDocument(page, renderer);
-        document.Clicked += e => Call(id, e.Get("onclick"));
-        document.BackPressed += e => Call(id, e.Get("onback"));
+        document.Clicked += e =>
+        {
+            Call(id, e.Get("onclick"));
+            listeners.Fire(e, PG.Components.PageEventKind.Click);
+        };
+        document.BackPressed += e =>
+        {
+            Call(id, e.Get("onback"));
+            listeners.Fire(e, PG.Components.PageEventKind.Back);
+        };
         document.Changed += (e, value) =>
         {
             if (e.Get("onchange") is { Length: > 0 } call) Call(id, $"{call.Split('(')[0]}({value})");
+            listeners.Fire(e, PG.Components.PageEventKind.Change, Argument($"{value}"));
         };
         return document;
     }
@@ -127,10 +141,13 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         if (text.Length == 0) return;
         int open = text.IndexOf('(');
         var value = open < 0 ? "" : text[(open + 1)..].TrimEnd(')', ';', ' ').Trim('\'', '"');
-        JsonElement argument = float.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out float number) ? JsonSerializer.SerializeToElement(number)
-            : bool.TryParse(value, out bool flag) ? JsonSerializer.SerializeToElement(flag) : JsonSerializer.SerializeToElement(value);
-        world.Call(new EventCall(new ObjectLink(id), (open < 0 ? text : text[..open]).Trim().TrimEnd(';'), new EventArgument(argument)));
+        world.Call(new EventCall(new ObjectLink(id), (open < 0 ? text : text[..open]).Trim().TrimEnd(';'), new EventArgument(Argument(value))));
     }
+
+    /// <summary>Значение со страницы — тем, чем оно выглядит: число, да/нет или текст.</summary>
+    private static JsonElement Argument(string value) =>
+        float.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out float number) ? JsonSerializer.SerializeToElement(number)
+        : bool.TryParse(value, out bool flag) ? JsonSerializer.SerializeToElement(flag) : JsonSerializer.SerializeToElement(value);
 
     // --- мышь и картинка -----------------------------------------------------------------------------
     /// <summary>at — доли картинки; null — мыши нет.</summary>

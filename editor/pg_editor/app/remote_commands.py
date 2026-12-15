@@ -100,7 +100,8 @@ class RemoteCommands(EditCommands, CanvasCommands, InspectorCommands, HierarchyC
         found = next((f for f in schema.COMPONENTS.get(component, ()) if f.name == field), None)
         if found is None and not kind:
             raise RemoteError(f"no field {component}.{field}")
-        listed = field_choices.choices(self.doc, self.window.workspace.project, id, found.kind if found else kind)
+        # kind главнее: поле строки списка (Events → Element) спрашивают по имени всего списка, а вид у него свой
+        listed = field_choices.choices(self.doc, self.window.workspace.project, id, kind or found.kind)
         if listed is None:
             raise RemoteError(f"{component}.{field} is not a list field")
         return [list(pair) for pair in listed]

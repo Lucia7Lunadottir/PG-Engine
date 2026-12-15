@@ -4636,6 +4636,31 @@
     "Order": {
       "kind": "int",
       "default": 0
+    },
+    "Events": {
+      "kind": "list",
+      "default": [],
+      "tip": "Что вызвать, когда на странице что-то сделали: нажали кнопку, поменяли значение поля, нажали «Назад». Как OnClick у кнопки холста, только кнопка — элемент страницы (её id).",
+      "item": {
+        "Element": {
+          "kind": "page_element",
+          "default": "",
+          "tip": "Элемент страницы: его id в HTML. «Вся страница» — событие любого элемента."
+        },
+        "On": {
+          "kind": "enum",
+          "default": "Click",
+          "options": [
+            "Click",
+            "Change",
+            "Back"
+          ]
+        },
+        "Call": {
+          "kind": "event",
+          "default": []
+        }
+      }
     }
   },
   "VatAnimation": {

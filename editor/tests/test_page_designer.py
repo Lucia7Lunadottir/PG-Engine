@@ -391,3 +391,83 @@ def test_new_properties_show_the_element_styles(page):
     win.tabs.setCurrentIndex(0)
     wait(lambda: view.widget_of("width", "line") is None, 20000)              # ушли со страницы — снова объект сцены
     assert not errors(win), errors(win)
+
+
+def test_page_elements_for_the_events_list(game, tmp_path):     # noqa: F811
+    """Список «Element» у события UI Document: вся страница и элементы с id — из файла страницы объекта."""
+    from pg_editor.core import field_choices, presets
+    (tmp_path / "Pages").mkdir()
+    (tmp_path / "Pages/menu.html").write_text('<div class="menu"><button id="play">Играть</button>\n<button>Без id</button><input id=\'name\'></div>')
+    item = presets.create(game.doc, "empty")
+    game.doc.select("scene", [item])
+    game.inspector.add_component("UiDocument")
+    choices = lambda: field_choices.choices(game.doc, game.workspace.project, item, "page_element")     # noqa: E731
+    assert choices() == [("*", "вся страница")]                   # страница не выбрана
+    game.doc.patch("x", "scene", item, ["components", "UiDocument", "Page"], "Pages/menu.html")
+    assert choices() == [("*", "вся страница"), ("play", "play  ·  button «Играть»"), ("name", "name  ·  input")]
+    from helpers import run
+    assert run(game, "choices", id=item, component="UiDocument", field="Events", kind="page_element")[1] == ["play", "play  ·  button «Играть»"]
+
+
+EVENTS_ON_DOCUMENT = """
+public partial struct Menu8 : IComponent
+{
+    public void Play() => Console.WriteLine("PLAY");
+    public void Name(string text) => Console.WriteLine($"NAME {text}");
+    public void Close() => Console.WriteLine("CLOSE");
+}
+"""
+
+
+@built
+def test_events_on_ui_document_work_in_game(game, tmp_path):    # noqa: F811
+    """Её 16.12: «про onClick и onBack — я предлагала на сам UI Document такое повесить». В HTML событий нет вовсе:
+    что вызвать, сказано в поле Events компонента — и оно срабатывает в игре. «Назад» слушает только меню
+    (страница с autofocus или со свободным курсором) — как и onback."""
+    from PyQt6.QtCore import QEvent
+    from pg_editor.core import presets
+    from test_inspector_widgets import view_of
+    from test_ui import mouse
+    win = game
+    (tmp_path / "Pages").mkdir()
+    (tmp_path / "Pages/e.html").write_text("""<div style="position:absolute;inset:0;background:#000">
+        <button id="play" autofocus style="width:100%;height:200px"><p>Играть</p></button><input id="who" style="width:100%;height:200px"></div>""")
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Menu8.cs").write_text(EVENTS_ON_DOCUMENT)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    assert not errors(win), errors(win)
+    item = presets.create(win.doc, "empty")
+    win.doc.select("scene", [item])
+    for name in ("UiDocument", "Menu8"):
+        win.inspector.add_component(name)
+    win.doc.patch("x", "scene", item, ["components", "UiDocument", "Page"], "Pages/e.html")
+    call = lambda method: [{"object": item, "call": method, "value": None}]      # noqa: E731
+    events = [{"Element": "play", "On": "Click", "Call": call("Menu8.Play")}, {"Element": "who", "On": "Change", "Call": call("Menu8.Name")},
+              {"Element": "*", "On": "Back", "Call": call("Menu8.Close")}]
+    win.doc.patch("x", "scene", item, ["components", "UiDocument", "Events"], events)
+    view = view_of(win)                                           # в «Свойствах» — список строк с выбором элемента и события
+    wait(lambda: view.widget_of("Element", "select") is not None, 20000)
+    element = view.widget_of("Element", "select")
+    assert [element.itemData(n) for n in range(element.count())] == ["*", "play", "who"]
+    assert element.itemText(1) == "play  ·  button" and view.widget_of("On", "select").findData("Back") >= 0
+    play(win)
+    pause(800)
+    for y in (.1, .35):                                           # кнопка (щелчок попадает в её надпись <p>), потом поле ввода
+        for kind in (QEvent.Type.MouseMove, QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+            mouse(win.game_view, kind, .5, y)
+            pause(150)
+    wait(lambda: any(x == "PLAY" for _l, x in win.lines), 10000)
+    QTest.keyClicks(win.game_view, "Lira")
+    wait(lambda: any(x == "NAME Lira" for _l, x in win.lines), 10000)
+
+    def escape():
+        QTest.keyPress(win.game_view, Qt.Key.Key_Escape)
+        pause(150)
+        QTest.keyRelease(win.game_view, Qt.Key.Key_Escape)
+        pause(150)
+    assert not any(x == "CLOSE" for _l, x in win.lines)           # пока «Назад» не нажимали, его событие молчит
+    escape()                                                      # «Назад»: в HTML onback нет — срабатывает событие всей страницы
+    wait(lambda: any(x == "CLOSE" for _l, x in win.lines), 10000)
+    assert [x for _l, x in win.lines].count("PLAY") == 1          # один щелчок — один вызов
+    assert not errors(win), errors(win)
