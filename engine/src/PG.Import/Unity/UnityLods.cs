@@ -41,14 +41,17 @@ public static partial class UnityLods
     public static List<double> FromLodGroup(JsonNode? data) =>
         data is JsonObject o && o["m_LODs"] is JsonArray lods ? [.. lods.OfType<JsonObject>().Select(l => UnityYaml.Number(l["screenRelativeHeight"]))] : [];
 
-    /// <summary>Записать пороги в настройки модели (паспорт .meta, часть import). true — записаны.</summary>
-    public static bool Apply(string model, IReadOnlyList<double> edges)
+    /// <summary>Записать пороги в настройки модели (паспорт .meta, часть import; остальное — по странице схемы «model»). true — записаны.</summary>
+    public static bool Apply(string model, IReadOnlyList<double> edges, FieldDefaults? defaults = null)
     {
         var kept = edges.Take(Most).Where(e => e > 0).ToList();
         if (kept.Count == 0 || !File.Exists(model)) return false;
-        var settings = AssetMeta.Read(model)["import"] as JsonObject ?? [];
+        var stored = AssetMeta.Read(model)["import"] as JsonObject ?? [];
+        var links = stored["Materials"] as JsonObject;
+        var settings = defaults?.Fill(stored) ?? stored;
+        if (links is not null || defaults is not null) settings["Materials"] = links?.DeepClone() ?? new JsonObject();
         if (UnityYaml.Text(settings["LodMode"], "Auto") != "Auto") return false;
-        settings = (JsonObject)settings.DeepClone();
+        settings = (JsonObject)settings.DeepClone();       // как model_import.read_settings / write_settings
         settings["LodMode"] = "Screen";
         for (int k = 0; k < Most; k++) settings[$"Lod{k}"] = k < kept.Count ? Math.Round(kept[k] * 100, 4) : 0;
         AssetMeta.Write(model, new Dictionary<string, JsonNode?> { ["import"] = settings });

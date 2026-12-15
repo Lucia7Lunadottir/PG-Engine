@@ -57,6 +57,16 @@ public readonly record struct Turn(float W, float X, float Y, float Z)
             yz /= lengthSquared; yw /= lengthSquared; zz /= lengthSquared; zw /= lengthSquared;
         }
         double pitch, yaw, roll;
+        // как Qt: поворот «ровно вверх или вниз» узнаётся в одинарной точности — тогда roll = 0, а не два больших угла
+        float xf = X, yf = Y, zf = Z, wf = W, lf = xf * xf + yf * yf + zf * zf + wf * wf;
+        float sinf = -2f * (yf * zf / (MathF.Abs(lf - 1) > 1e-5f ? lf : 1) - xf * wf / (MathF.Abs(lf - 1) > 1e-5f ? lf : 1));
+        if (MathF.Abs(sinf) >= 1)
+        {
+            float yyf = yf * yf, zzf = zf * zf, xyf = xf * yf, zwf = zf * wf;
+            if (MathF.Abs(lf - 1) > 1e-5f) (yyf, zzf, xyf, zwf) = (yyf / lf, zzf / lf, xyf / lf, zwf / lf);
+            float yawf = MathF.Atan2(-2f * (xyf - zwf), 1f - 2f * (yyf + zzf)) * (sinf > 0 ? -1 : 1);
+            return [MathF.CopySign(90f, sinf), yawf * (180 / MathF.PI), 0];
+        }
         double sinp = -2 * (yz - xw);
         pitch = Math.Abs(sinp) >= 1 ? Math.CopySign(Math.PI / 2, sinp) : Math.Asin(sinp);
         if (pitch < Math.PI / 2 && pitch > -Math.PI / 2)

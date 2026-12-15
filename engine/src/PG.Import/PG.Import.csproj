@@ -2,5 +2,12 @@
   <!-- Перенос чужого в проект PG Engine: сцены и префабы Unity (папка Unity). Файл на входе — наш файл на выходе. -->
   <ItemGroup>
     <PackageReference Include="System.IO.Hashing" Version="9.0.0" />
+    <PackageReference Include="StbImageSharp" Version="2.30.16" />
+    <!-- TIFF и прочее, чего StbImageSharp не читает (картинки частиц Unity). Та же версия, что приходит в движок со Stride -->
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- галочка и стрелка вместо встроенных картинок Unity (нарисованы так же, как рисовал редактор: unity_ui.draw_built_in) -->
+    <EmbeddedResource Include="Unity/BuiltIn/*.png" LogicalName="BuiltIn/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

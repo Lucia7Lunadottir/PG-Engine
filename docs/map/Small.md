@@ -113,8 +113,16 @@
 | `Unity/ShaderGraph.cs` | что материалу нужно знать о Shader Graph: вырезка и порог, обе стороны, прозрачность, объявленные свойства |
 | `Unity/Bringer.cs` | копирует нужные файлы Unity в наш проект; модели — через перевод в .glb и пороги LOD |
 | `Unity/UnityGraph.cs` | **сцена или префаб Unity со всеми вложенными префабами**: раскрыты, правки поверх, заглушки сведены к объектам |
+| `Unity/SceneConverter.cs` | **сцена Unity или префаб без частиц → записи нашей сцены**; `ImportSetup` — что нужно переводу; `Turns` — повороты Unity |
+| `Unity/SceneContext.cs` | что видит перевод одного компонента; `IUnityPart` — перевод одного вида компонента |
+| `Unity/UnityParts.cs` | свет, камера, звук, модель, MeshRenderer, частицы, туман, Cinemachine, коллайдеры, LODGroup |
+| `Unity/UiParts.cs` | холст, картинка, текст, кнопка, переключатель, ползунок, ряды и столбцы, LocalizeText |
+| `Unity/UnityParticles.cs` | Particle System → наш ParticleSystem; `ParticleLooks.cs` — материал частиц и их картинки |
+| `Unity/UnityColors.cs` | цвета Unity → «#rrggbb», как писал редактор |
 | `Unity/UnityLods.cs` | пороги LOD из .meta модели или LODGroup → настройки нашей модели |
 | `Turns.cs` | повороты как в редакторе на Python (QQuaternion): умножение, из углов, поворот вектора — точно; в углы — до 0,0006° |
+| `Pictures.cs` | картинки при переносе: чтение (StbImageSharp, TIFF — ImageSharp), запись PNG, вырезка чёрного фона |
+| `ComponentSchema.cs` | поля компонентов из `components.json`, который пишет движок |
 | `ProjectJson.cs` | наши JSON-файлы проекта (как пишет редактор) и паспорта `.meta` (`AssetMeta`) |
 | `FieldDefaults.cs` | значения по умолчанию страницы схемы (из `settings.json`, который пишет движок): недостающее дополнить |
 

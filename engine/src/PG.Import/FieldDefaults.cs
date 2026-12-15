@@ -16,6 +16,18 @@ public sealed class FieldDefaults(JsonObject fields)
     public static FieldDefaults Page(string settingsJson, string page) =>
         new(JsonNode.Parse(File.ReadAllText(settingsJson))?[page] as JsonObject ?? []);
 
+    /// <summary>Значения по умолчанию всех полей: так выглядит только что добавленный компонент (field_rules.defaults).</summary>
+    public JsonObject Defaults()
+    {
+        var result = new JsonObject();
+        foreach (var (name, about) in fields)
+            if (!Stateless.Contains((about?["kind"] as JsonValue)?.GetValue<string>() ?? "")) result[name] = about?["default"]?.DeepClone();
+        return result;
+    }
+
+    /// <summary>Есть ли такое поле.</summary>
+    public bool Has(string name) => fields.ContainsKey(name);
+
     public JsonObject Fill(JsonObject values)
     {
         var result = (JsonObject)values.DeepClone();
@@ -24,7 +36,9 @@ public sealed class FieldDefaults(JsonObject fields)
             var kind = (about?["kind"] as JsonValue)?.GetValue<string>() ?? "";
             if (Stateless.Contains(kind)) continue;
             var fallback = about?["default"];
-            if (!Valid(result[name], kind, fallback)) result[name] = fallback?.DeepClone();
+            if (kind == "int" && result[name] is JsonValue number && number.GetValueKind() == JsonValueKind.Number && number.TryGetValue(out double whole))
+                result[name] = (long)Math.Round(whole, MidpointRounding.ToEven);   // дробное в целом поле — округлить (Python выбрасывал: Priority 0 → 10)
+            else if (!Valid(result[name], kind, fallback)) result[name] = fallback?.DeepClone();
         }
         return result;
     }
