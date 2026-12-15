@@ -18,6 +18,7 @@ public sealed class MapTests
     [
         new("PG.Game", ["*.cs"], ["Components", "Logic/Nodes"]),
         new("PG.Rendering", ["*.cs", "*.sdsl.txt"], ["Fonts"]),
+        new("PG.Core", ["*.cs"], []),
     ];
 
     public static TheoryData<string> Parts() => [.. All.Select(p => p.Name)];
