@@ -17,7 +17,7 @@ from .console import ConsoleLink
 from ..panels.graph.panel import GraphEditor
 from .hierarchy import HierarchyLink
 from .input_link import InputLink
-from ..panels.inspector.panel import InspectorPanel
+from .inspector_link import InspectorLink
 from ..panels.interface.panel import InterfacePage
 from .mixer_link import MixerLink
 from .profiler_link import ProfilerLink
@@ -92,10 +92,11 @@ def _make_panels(window):
     """Сами панели. «Свойства» — стопка из двух страниц: свойства объекта и стили страницы интерфейса."""
     window.hierarchy = HierarchyLink(window)         # само окно «Иерархия» — на C#; здесь его место в окне редактора
     window.hierarchy_host = window.hierarchy.host
-    window.inspector = InspectorPanel(window.doc)
+    window.inspector = InspectorLink(window.doc)     # само окно «Свойства» — на C#; здесь что показано, замок и место во вкладке
+    window.inspector.dialogs = window
     window.properties = QStackedWidget()
     window.scene_page.references = window.inspector     # полю Hint у «Двигать» нужен выбор объекта, как в «Свойствах»
-    window.properties.addWidget(window.inspector)
+    window.properties.addWidget(window.inspector.host)
     window.properties.addWidget(window.ui_page.pages.styles)
     window.files = ProjectLink()                     # само окно «Проект» — на C#; здесь открытая папка, выделение, файловые действия
     window.files_host = window.files.host

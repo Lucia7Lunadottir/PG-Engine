@@ -10,6 +10,7 @@ from test_play import errors, game, pause, play                  # noqa: F401
 from test_prefabs import project  # noqa: F401
 from test_tools import place
 from test_logic_code import node, wire
+from helpers import editors
 
 
 def test_new_logic_is_made_opened_and_compiled_on_save(project, tmp_path):     # noqa: F811
@@ -458,7 +459,7 @@ def test_names_are_chosen_from_lists_and_follow_renames(project, tmp_path):     
     win.tabs.setCurrentWidget(page)
     win.doc.select("logic", [of("SetVariable")])
     win.inspector.show_section("logic")
-    editor = next(e for _p, e in win.inspector.editors if isinstance(e, ChoiceEditor))
+    editor = next(e for _p, e in editors(win) if isinstance(e, ChoiceEditor))
     assert "Pace" in editor.known() and not editor.box.styleSheet()                                 # своё имя — без красного
     editor.set_value("Spede")
     assert "red" in editor.box.styleSheet() or "#" in editor.box.styleSheet()                       # опечатка — красная рамка
@@ -480,7 +481,7 @@ def test_component_field_searches(project, tmp_path):        # noqa: F811
     win.tabs.setCurrentWidget(page)
     win.doc.select("logic", [has])
     win.inspector.show_section("logic")
-    editor = next(e for _p, e in win.inspector.editors if isinstance(e, ChoiceEditor))
+    editor = next(e for _p, e in editors(win) if isinstance(e, ChoiceEditor))
     assert "Transform" in editor.known() and "IUse" not in editor.known()               # только компоненты
     editor.box.setFocus()
     editor.box.lineEdit().clear()
@@ -1251,7 +1252,7 @@ def test_empty_choice_says_where_to_make_it(project, tmp_path):        # noqa: F
     win.tabs.setCurrentWidget(page)
     win.doc.select("logic", [make])
     win.inspector.show_section("logic")
-    editor = next(e for _p, e in win.inspector.editors if isinstance(e, ChoiceEditor))
+    editor = next(e for _p, e in editors(win) if isinstance(e, ChoiceEditor))
     assert "＋ Структура" in editor.box.lineEdit().placeholderText()
     logic_types.save(tmp_path / "Logic/Stats.pgtype", {"kind": "struct", "fields": [{"Name": "Health", "Type": "float"}]})
     page.types.refresh()
@@ -1386,17 +1387,17 @@ def test_dropdowns_take_the_chosen_item(project, tmp_path):        # noqa: F811
     win.tabs.setCurrentWidget(page)
     win.doc.select("logic", [of("Variable")])
     win.inspector.show_section("logic")
-    _pick_from_list(next(e for p, e in win.inspector.editors if p[-1] == "Type").box)
+    _pick_from_list(next(e for p, e in editors(win) if p[-1] == "Type").box)
     assert items[of("Variable")]["values"]["Type"] == "bool"
     actions = [a["name"] for a in sorted(win.doc.data["input"].values(), key=lambda a: a.get("order", 0))]
     win.doc.select("logic", [of("OnButton")])
-    _pick_from_list(next(e for p, e in win.inspector.editors if p[-1] == "Action").box, 2)
+    _pick_from_list(next(e for p, e in editors(win) if p[-1] == "Action").box, 2)
     assert items[of("OnButton")]["values"]["Action"] == actions[2], actions         # с первой строки два вниз
     light = next(i for i, e in win.doc.data["scene"].items() if "Light" in e["components"])
     win.tabs.setCurrentIndex(0)
     win.doc.select("scene", [light])
     win.inspector.show_section("scene")
-    kind = next(e for p, e in win.inspector.editors if p[-1] == "Type" and "Light" in p)
+    kind = next(e for p, e in editors(win) if p[-1] == "Type" and "Light" in p)
     now = win.doc.data["scene"][light]["components"]["Light"]["Type"]
     _pick_from_list(kind.box)
     assert win.doc.data["scene"][light]["components"]["Light"]["Type"] != now                 # обычный список тоже

@@ -47,7 +47,6 @@ def win():
     _errors.clear()
     w = MainWindow(_themes)
     w.show()
-    w.extensions.windows.front_new = False  # тесты старых «Свойств» щёлкают по ним: пусть они будут впереди
     _app.processEvents()
     yield w
     _app.processEvents()

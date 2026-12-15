@@ -11,7 +11,8 @@ from ..panels.extensions.widget_view import WidgetView
 
 BUILTIN = "builtin:"
 # встроенное окно на C# -> (название, рядом с какой панелью встать, показывать виджетами Qt или картинкой, которую разложил PG UI)
-BUILTINS = {"inspector": ("inspector.new", "inspector", True), "timeline": ("panel.timeline", "animation", False)}
+BUILTINS = {"timeline": ("panel.timeline", "animation", False)}
+INSPECTOR = f"{BUILTIN}inspector"       # «Свойства»: показаны виджетами Qt, стоят во вкладке «Свойства» (место — window.inspector.host)
 INSIDE = {"hierarchy": "hierarchy", "console": "console", "animation": "animation", "profiler": "profiler", "mixer": "mixer", "texts": "texts", "input": "input", "project": "files"}
 # встроенное окно на C#, которое открывается отдельным окном по просьбе (меню «Сборка»): имя -> (название, ширина, высота)
 DIALOGS = {"build": ("build.title", 900, 720), "layers": ("layers.title", 980, 560), "settings": ("settings.title", 1040, 620)}
@@ -37,8 +38,6 @@ class ExtensionWindows(QObject):
         self.views = {}
         self.number = 0
         self.pins = {}                      # «Ещё одни „Свойства“»: вид -> (раздел, id записей), на чём закреплено; None — идёт за выделением
-        window.inspector.extensions = self
-        self.front_new = True               # новые «Свойства» — впереди (14.12: кривые, якоря, волна, стили — уже в них); старые — соседней вкладкой
         self.widgets = True                 # встроенные окна — настоящими виджетами Qt; False — картинкой, как окна расширений
 
     @property
@@ -99,8 +98,6 @@ class ExtensionWindows(QObject):
                     self.views[view].keys.wanted = frozenset(WANTED[name])
                 self.window.addDockWidget(self.window.dockWidgetArea(old), dock)
                 self.window.tabifyDockWidget(old, dock)
-                if name == "inspector":
-                    (dock if self.front_new else old).raise_()      # новые «Свойства» — главные; старые позади, на всякий случай
                 self.docks[view] = dock
                 if name == "timeline":                      # окно Timeline — только это, на C#
                     self.window.docks["timeline"] = dock
@@ -110,6 +107,11 @@ class ExtensionWindows(QObject):
                 continue
             self.said.emit({"type": "open", "name": name, "view": view})
             self.views[view].start()
+        if INSPECTOR not in self.views:
+            self.window.inspector.host.take(self._new_widget_view(INSPECTOR) if self.widgets else self._new_view(INSPECTOR))
+            self.window.properties.setCurrentIndex(0)       # окно появилось — вкладка «Свойства» на нём, стили страницы покажет оно само
+        self.said.emit({"type": "open", "name": "inspector", "view": INSPECTOR})
+        self.views[INSPECTOR].start()
         for name, panel in INSIDE.items():
             view = f"{BUILTIN}{name}"
             if view not in self.views:
@@ -155,7 +157,7 @@ class ExtensionWindows(QObject):
     def another_inspector(self):
         """«Ещё одни „Свойства“» на новом интерфейсе: сразу закреплены на выделенном — удобно перетаскивать объекты в ссылки.
         Возвращает имя вида или None, если новых «Свойств» нет (процесс окон не запущен)."""
-        if f"{BUILTIN}inspector" not in self.docks:
+        if INSPECTOR not in self.views:
             return None
         self.number += 1
         view = f"{BUILTIN}inspector#{self.number}"
@@ -180,14 +182,13 @@ class ExtensionWindows(QObject):
         self.window.extensions.note_selection()
 
     def inspector_dock(self):
-        """Вкладка «Свойств», которую показывать: новые, если процесс окон их открыл, иначе старые."""
-        return self.docks.get(f"{BUILTIN}inspector") or self.window.docks["inspector"]
+        """Вкладка «Свойств»."""
+        return self.window.docks["inspector"]
 
     def show_properties(self, page):
-        """Стили элемента страницы есть только у старой вкладки: на это время она — впереди."""
-        self.window.properties.setCurrentIndex(page)
-        if page == 1 and not self.docks.get(f"{BUILTIN}inspector"):     # новых «Свойств» нет — стили в старых
-            self.window.docks["inspector"].raise_()
+        """Что во вкладке «Свойства»: 0 — окно «Свойства», 1 — стили элемента страницы. Окно на C# показывает стили само
+        (PageStylePage), поэтому, пока оно работает, вкладка всегда на нём; без него стили — прежней панелью на Qt."""
+        self.window.properties.setCurrentIndex(0 if INSPECTOR in self.views else page)
 
     # --- окна ------------------------------------------------------------------------------------------
     def _new_view(self, name, fit=False):
@@ -201,7 +202,6 @@ class ExtensionWindows(QObject):
         view.context = self.window.inspector        # ссылки и превью — как в старых «Свойствах»
         view.embed = self.embedded.page             # страница «Настроек» с окном внутри («Управление», «Слои»)
         view.said.connect(lambda message: self.said.emit({**message, "view": name}))
-        view.drawn_wanted.connect(lambda: self.window.docks["inspector"].raise_())        # кривые, градиенты — в старых «Свойствах»
         self.views[name] = view
         return view
 
@@ -259,22 +259,6 @@ class ExtensionWindows(QObject):
                 self.docks[message["view"]].setWindowTitle(message["title"])
 
     # --- «Свойства» -----------------------------------------------------------------------------------------
-    def inspector_view(self, component, item_id):
-        """Дополнение к компоненту или None."""
-        if component not in self.editors:
-            return None
-        self.number += 1
-        name = f"inspector:{self.number}"
-        view = self._new_view(name, fit=True)
-        view.destroyed.connect(lambda: self._forget(name))
-        self.said.emit({"type": "inspect", "view": name, "component": component, "target": item_id})
-        view.start()
-        return view
-
-    def _forget(self, name):
-        if self.views.pop(name, None) is not None:
-            self.said.emit({"type": "close", "view": name})
-
     def _refresh_inspector(self):
-        self.window.inspector.signature = None
         self.window.inspector.refresh()
+        self.window.extensions.note_selection()

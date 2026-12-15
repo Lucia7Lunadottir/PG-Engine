@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import QWidget
 
 from pg_editor.widgets.color.parts import Dropper
 from pg_editor.widgets.color.picker import START, ColorPicker
+from helpers import editors
 
 
 @pytest.fixture
@@ -81,7 +82,7 @@ def test_dropper_takes_what_is_under_the_mouse(win):
 def test_field_in_the_inspector_is_live_and_undone_at_once(win):
     item = next(i for i, e in win.doc.data["scene"].items() if "MeshRenderer" in e["components"])
     win.doc.select("scene", [item])
-    editor = next(e for p, e in win.inspector.editors if p[-2:] == ("MeshRenderer", "Color"))
+    editor = next(e for p, e in editors(win) if p[-2:] == ("MeshRenderer", "Color"))
     before, count = editor.button.value, win.doc.undo.count()
     picker = editor.button.open()
     for code in ("#100000", "#200000", "#300000"):

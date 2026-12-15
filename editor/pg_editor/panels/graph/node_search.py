@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import QTreeWidgetItem
 
 from ...core import schema
 from ...kit import ROOT, tr
-from ..inspector.add_component import NAME, WORDS, AddComponentPopup
+from ...widgets.add_component import NAME, WORDS, AddComponentPopup
 
 
 def meaning(name):

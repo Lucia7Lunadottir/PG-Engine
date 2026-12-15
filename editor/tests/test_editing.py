@@ -6,7 +6,7 @@ from PyQt6.QtGui import QWheelEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
-from helpers import drag, pony
+from helpers import drag, pony, editors, groups
 from pg_editor.app.code_editor import find_component
 from pg_editor.core import presets, schema
 from pg_editor.engine.scripts import script_text
@@ -17,7 +17,7 @@ from test_tools import grab, place, transform
 
 
 def editor(win, name):
-    return next(e for p, e in win.inspector.editors if p[-1] == name)
+    return next(e for p, e in editors(win) if p[-1] == name)
 
 
 def wheel(widget, notches, mods=Qt.KeyboardModifier.NoModifier):
@@ -49,23 +49,23 @@ def test_edit_many_changes_only_edited_axis(win):
 def test_many_show_common_components_and_count(win):
     cube, lamp = place(win, "cube", 0, 0, 0), place(win, "lamp", 1, 0, 0)
     win.doc.select("scene", [lamp, cube])
-    assert [c.group.title for c in win.inspector.cards] == ["Transform"]
+    assert [g.title for g in groups(win)] == ["Transform"]
     assert "2" in win.statusBar().currentMessage()
     win.inspector.add_component("RigidBody")
     assert all("RigidBody" in win.doc.data["scene"][i]["components"] for i in (cube, lamp))
-    card = next(c for c in win.inspector.cards if c.group.title == "RigidBody")
-    card.action.emit("remove", "RigidBody")
+    win.inspector.edits.component_action([cube, lamp], "remove", "RigidBody")     # «⋮ → Убрать» у нескольких выделенных
     assert not any("RigidBody" in win.doc.data["scene"][i]["components"] for i in (cube, lamp))
     win.doc.select("scene", [])
     assert win.statusBar().currentMessage() == ""
 
 
 def test_names_are_not_overwritten_by_focus(win):
+    """Выделено несколько — имя в шапке «Свойств» у каждого своё: пока его не поменяли, никто не переименован."""
     a, b = place(win, "cube", 0, 0, 0), place(win, "sphere", 0, 0, 0)
     win.doc.select("scene", [a, b])
-    win.inspector.name.setFocus()
-    win.inspector.name.editingFinished.emit()
-    assert win.doc.data["scene"][a]["name"] == "Cube"
+    assert win.doc.data["scene"][a]["name"] == "Cube" and win.doc.data["scene"][b]["name"] == "Sphere"
+    win.inspector.edits.patch([a, b], ("name",), "Twin")         # поменяли — обоим
+    assert {win.doc.data["scene"][i]["name"] for i in (a, b)} == {"Twin"}
 
 
 def test_drag_of_250_objects_is_fast(win):
@@ -113,7 +113,7 @@ def test_wheel_changes_number_and_is_one_undo(win):
 def test_drag_label_changes_number(win):
     i = place(win, "cube", 0, 0, 0)
     e = editor(win, "Roughness")
-    label = next(card.form.labelForField(e) for card in win.inspector.cards if card.form.indexOf(e) >= 0)
+    label = e.label()                                            # подпись поля: её тянут — число меняется
     count = win.doc.undo.count()
     drag(label, QPointF(5, 5), QPointF(-11, 5))
     assert abs(win.doc.data["scene"][i]["components"]["MeshRenderer"]["Roughness"] - .2) < 1e-6
@@ -130,17 +130,6 @@ def test_point_and_comma_both_work(win):
         QTest.keyClicks(box, text)
         QTest.keyClick(box, Qt.Key.Key_Return)
         assert transform(win, i)["Position"][1] == 2.5, text
-
-
-# --- карточки -----------------------------------------------------------------------------
-def test_cards_fold_and_remember(win):
-    a, b = place(win, "cube", 0, 0, 0), place(win, "cube", 1, 0, 0)
-    card = next(c for c in win.inspector.cards if c.group.title == "MeshRenderer")
-    card._toggle()
-    assert card.body.isHidden()
-    win.doc.select("scene", [a])
-    assert next(c for c in win.inspector.cards if c.group.title == "MeshRenderer").body.isHidden()
-    assert not next(c for c in win.inspector.cards if c.group.title == "Transform").body.isHidden()
 
 
 def test_component_opens_its_code(win, tmp_path):

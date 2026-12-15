@@ -6,6 +6,7 @@ from pg_editor.widgets.fields import EDITORS
 from pg_editor.panels.extensions.widget_view import WidgetView, kind
 from test_engine import built, wait
 from test_play import errors, game, pause                        # noqa: F401
+from test_assets import blender, painted_glb                     # noqa: F401
 
 VIEW = "builtin:inspector"
 
@@ -213,7 +214,7 @@ def test_terrain_layers_are_tiles_with_their_color(game):       # noqa: F811
 @built
 def test_add_component_is_the_old_popup(game):                   # noqa: F811
     """Её 14.12: «Добавить компонент» в новых «Свойствах» — то же окошко, что в старых: группы, значки, поиск, ✓ у добавленных."""
-    from pg_editor.panels.inspector.add_component import NAME, AddComponentPopup
+    from pg_editor.widgets.add_component import NAME, AddComponentPopup
     win = game
     view = view_of(win)
     cube = presets.create(win.doc, "cube")
@@ -340,8 +341,8 @@ def test_another_inspector_is_new_and_keeps_its_own_lock(game):  # noqa: F811
     lamp, cube = presets.create(win.doc, "lamp"), presets.create(win.doc, "cube")
     win.doc.select("scene", [lamp])
     wait(lambda: "Light" in main.texts(), 20000)
-    assert win.search.new_inspector() is None                    # старое окно не создаётся
-    name = next(v for v in win.extensions.windows.pins)
+    name = win.search.new_inspector()                            # ещё один вид того же окна на C#
+    assert name in win.extensions.windows.pins
     extra = win.extensions.windows.views[name]
     assert isinstance(extra, WidgetView) and extra is not main
     wait(lambda: "Light" in extra.texts(), 20000)
@@ -382,7 +383,7 @@ def test_pictures_are_shown_texture_preview_and_brushes(game):   # noqa: F811
     assert shown.toImage().pixelColor(100, 60).name() == "#ff0000"
     assert any("512 × 256" in text for text in view.texts())      # строка о размере — под картинкой
     if os.environ.get("PG_SHOT"):                                 # снимок «как видит она»: PG_SHOT=файл.png
-        dock = win.extensions.windows.docks[VIEW]
+        dock = win.docks["inspector"]
         dock.setFloating(True)
         dock.resize(460, 700)
         dock.show()
@@ -406,7 +407,7 @@ def test_list_rows_stack_their_fields(game):                     # noqa: F811
     import os
     win = game
     view = view_of(win)
-    dock = win.extensions.windows.docks[VIEW]
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 1500)
     dock.show()
@@ -473,3 +474,31 @@ def test_material_balls_keep_their_size(game):                 # noqa: F811
     wait(lambda: len(balls()) == 2, 20000)                       # в строке Material и в карточке материала
     sizes = sorted((b.width(), b.height(), b.pixmap().width()) for b in balls())
     assert sizes == [(34, 34, 34), (72, 72, 72)], sizes
+
+
+@blender
+@built
+def test_model_page_has_its_materials_and_extract(game, painted_glb):       # noqa: F811
+    """Страница модели в самих «Свойствах» (ModelMaterials на C#): строка на материал модели и «Достать материалы» —
+    то, что было у старых «Свойств». Кнопку нажимаем в окне, в его вкладке."""
+    import shutil
+    from pathlib import Path
+    from PyQt6.QtWidgets import QPushButton
+    from pg_editor.kit import tr
+    win = game
+    main = view_of(win)
+    assert not win.docks["inspector"].isFloating()
+    home = Path(win.workspace.project)
+    (home / "Models").mkdir(exist_ok=True)
+    shutil.copy(painted_glb, home / "Models/Pony.glb")
+    win.assets.open_settings(home / "Models/Pony.glb")
+    extract = str(tr("model.extract"))
+    wait(lambda: isinstance(main.widget_of(extract), QPushButton), 30000)
+    assert str(tr("model.remap")) in main.texts() and {"Body", "Skin"} <= set(main.texts())
+    win.doc.patch("x", "models", "Models/Pony.glb", ["Materials"], {})            # как модель без достанных материалов
+    count = win.doc.undo.count()
+    main.widget_of(extract).click()
+    links = lambda: win.doc.data["models"]["Models/Pony.glb"]["Materials"]      # noqa: E731
+    wait(lambda: len(links()) == 2, 30000)
+    assert all((home / file).exists() for file in links().values()) and win.doc.undo.count() == count + 1
+    assert not errors(win), errors(win)

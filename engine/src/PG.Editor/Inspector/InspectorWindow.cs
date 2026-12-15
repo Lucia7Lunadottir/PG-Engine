@@ -176,6 +176,52 @@ public sealed class InspectorWindow : EditorWindow
         return row;
     }
 
+    /// <summary>
+    /// Кнопки готовых наборов над полями компонента: одна кнопка ставит несколько полей разом, одной отменой — у всех выделенных.
+    /// Были в старых «Свойствах»; у компонента без наборов — ничего (null).
+    /// </summary>
+    private static VisualElement? Presets(IReadOnlyList<SceneObject> all, string component)
+    {
+        var sets = Schema.PresetsOf(component);
+        if (sets.Count == 0) return null;
+        var row = new Row();
+        row.AddToClassList("pg-actions");
+        row.AddToClassList("pg-presets");
+        foreach (var (title, values) in sets)
+        {
+            var button = new Button(() =>
+            {
+                foreach (var target in all)
+                    ExtensionHost.Current.Bridge.Call("set_fields", new() { ["id"] = target.Id, ["component"] = component, ["values"] = values });
+                SceneObject.Forget();
+            }) { text = title };
+            button.AddToClassList("pg-action");
+            row.Add(button);
+        }
+        return row;
+    }
+
+    /// <summary>
+    /// Компонент без описания. Его скрипт удалили — карточка называет компонент и файл, который вернуть (данные на объекте
+    /// остаются: вернёшь скрипт и соберёшь — всё на месте). Иначе скрипт просто ещё не собран.
+    /// </summary>
+    private static VisualElement Unknown(string component)
+    {
+        string about;
+        try
+        {
+            about = ExtensionHost.Current.Bridge.Call("missing_script", new() { ["component"] = component }).GetString() ?? "";
+        }
+        catch (EditorException)
+        {
+            about = "";
+        }
+        if (about.Length == 0) return new Label(EditorWords.Of("inspector.no_schema"));
+        var note = new HelpBox(about, HelpBoxMessageType.Warning);
+        note.AddToClassList("pg-missing-script");
+        return note;
+    }
+
     /// <summary>Карточка компонента: раскрывашка с его полями; заголовок поля (header) — своя раскрывашка внутри.</summary>
     private VisualElement Card(IReadOnlyList<SceneObject> all, string component)
     {
@@ -184,9 +230,10 @@ public sealed class InspectorWindow : EditorWindow
         var card = shell.Fields;
         if (!Schema.Components.TryGetValue(component, out var fields))
         {
-            card.Add(new Label(EditorWords.Of("inspector.no_schema")));
+            card.Add(Unknown(component));
             return shell;
         }
+        if (Presets(all, component) is { } ready) card.Add(ready);
         VisualElement into = card;
         var custom = all.Count == 1 ? CustomCards.For(component) : null;      // своя карточка — для одного; нескольким — обычные поля
         if (custom is not null) card.Add(custom.Top(target));

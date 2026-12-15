@@ -7,7 +7,7 @@ import wave
 import pytest
 from PyQt6.QtGui import QVector3D
 
-from helpers import run
+from helpers import run, editors
 from pg_editor.core import audio_mixer as mix, presets
 from test_engine import built, wait
 from test_play import errors, game, pause, play                  # noqa: F401
@@ -124,54 +124,59 @@ def test_sound_dropped_on_scene_becomes_object(game, tmp_path):  # noqa: F811
     item = game.doc.data["scene"][game.doc.selection["scene"][0]]
     assert item["name"] == "fire" and item["components"]["AudioSource"]["Clip"] == "Audio/fire.wav" and item["components"]["Transform"]["Position"] == [1, 2, 3]
     game.viewport.grab()                                         # круги слышимости рисуются
-    group = next(e for p, e in game.inspector.editors if p[-1] == "Group")
+    group = next(e for p, e in editors(game) if p[-1] == "Group")
     assert [group.box.itemText(i) for i in range(group.box.count())] == mix.names(game.doc.data["mixer"])
+
+
+def looked(game, path):
+    """Спросить длину и картинку звука, как окно «Свойства» (SoundPage на C#), и дождаться ответа."""
+    answers = []
+    game.sound.link.looked.connect(answers.append)
+    run(game, "sound_look", path=str(path))
+    wait(lambda: answers, 20000)
+    return answers[-1]
 
 
 @built
 def test_file_is_shown_and_listened(game, tmp_path):             # noqa: F811
     path = make_wave(tmp_path / "Audio/fire.wav", seconds=1.0)
     game.sound.show_file(str(path))
-    view = game.sound.view
-    wait(lambda: view.length)
-    assert abs(view.length - 1) < .01 and max(view.wave.peaks) > .4
-    view.toggle()
-    wait(lambda: view.playing and view.wave.part > .1)
-    view.toggle()
-    wait(lambda: not view.playing)
-    view.wave.sought.emit(.8)
-    wait(lambda: view.wave.part > .8)
-    wait(lambda: not view.playing)                               # доиграл сам
+    assert run(game, "inspected") == {"kind": "sound", "path": str(path), "loop": [0.0, 0.0]}      # «Свойства» показывают звук
+    answer = looked(game, path)
+    assert abs(answer["length"] - 1) < .01 and max(answer["peaks"]) > .4
+    at = []
+    game.sound.link.at.connect(at.append)
+    run(game, "sound_play", path=str(path))
+    wait(lambda: any(seconds > .1 for seconds in at), 20000)
+    run(game, "sound_stop")
+    wait(lambda: at[-1] < 0, 20000)                              # остановили
+    run(game, "sound_play", path=str(path), start=.8)
+    wait(lambda: any(seconds > .8 for seconds in at), 20000)
+    wait(lambda: at[-1] < 0, 20000)                              # доиграл сам
     game.doc.select("scene", [next(iter(game.doc.data["scene"]))])
     pause(50)
-    game.sound.listen(str(path))                                 # волны на экране уже нет
+    game.sound.listen(str(path))                                 # звук в «Свойствах» уже не показан
     pause(200)
 
 
 @built
 def test_loop_marks_are_kept_in_passport(game, tmp_path):        # noqa: F811
     from pg_editor.core.assets import asset_meta
-    from PyQt6.QtCore import QPointF
-    from helpers import drag
     path = make_wave(tmp_path / "Audio/song.wav", seconds=4.0)
     game.sound.show_file(str(path))
-    view = game.sound.view
-    wait(lambda: view.length)
-    assert view.wave.loop is None
-    view.on.click()
-    view.wave.resize(400, 110)
-    drag(view.wave, QPointF(0, 50), QPointF(100, 50))            # начало петли — на первую секунду
-    view.end.setValue(3.5)
+    assert run(game, "inspected")["loop"] == [0.0, 0.0]
+    run(game, "sound_loop", path=str(path), start=1.0, end=3.5)  # метки петли из окна
     meta = asset_meta.read(path)
-    assert abs(meta["loop_start"] - 1) < .05 and meta["loop_end"] == 3.5 and meta["guid"]
-    view.seam.click()
-    wait(lambda: view.wave.part > .7)
-    wait(lambda: 0 < view.wave.part < .5, 15000)                 # перескочил на начало петли
-    view.stop_wanted.emit()
+    assert meta["loop_start"] == 1.0 and meta["loop_end"] == 3.5 and meta["guid"]
+    at = []
+    game.sound.link.at.connect(at.append)
+    run(game, "sound_play", path=str(path), start=3.0, loop=[1.0, 3.5])       # «послушать стык»
+    wait(lambda: any(seconds > 3.2 for seconds in at), 20000)
+    wait(lambda: 0 < at[-1] < 2.5, 15000)                        # перескочил на начало петли
+    run(game, "sound_stop")
     game.sound.show_file(str(path))                              # открыли снова — метки на месте
-    wait(lambda: game.sound.view.length)
-    assert game.sound.view.loop[1] == 3.5
-    game.sound.view.on.click()
+    assert run(game, "inspected")["loop"] == [1.0, 3.5]
+    run(game, "sound_loop", path=str(path), start=0, end=0)
     assert asset_meta.read(path)["loop_end"] == 0
 
 
@@ -179,8 +184,8 @@ def test_loop_marks_are_kept_in_passport(game, tmp_path):        # noqa: F811
 def test_broken_file_is_told(game, tmp_path):                    # noqa: F811
     (tmp_path / "bad.mp3").write_text("нет")
     game.sound.show_file(str(tmp_path / "bad.mp3"))
-    wait(lambda: game.sound.view.about.text())
-    assert game.sound.view.length == 0
+    answer = looked(game, tmp_path / "bad.mp3")
+    assert answer["length"] == 0                                 # длины нет: окно скажет, что файл не прочитать
 
 
 # --- игра --------------------------------------------------------------------------------------

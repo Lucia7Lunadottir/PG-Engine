@@ -1,7 +1,7 @@
 """Что показывать в «Свойствах» для каждого раздела документа."""
 from collections import namedtuple
 
-from ...core import schema
+from ..core import schema
 
 # title — заголовок; path — где лежат значения внутри записи; removable — имя компонента или None
 Group = namedtuple("Group", "title path fields removable")

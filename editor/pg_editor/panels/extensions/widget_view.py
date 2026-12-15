@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from ...kit import qt
 from .widget_kinds import KINDS as PLAIN_KINDS
+from .field_clicks import FieldClicks
 from .widget_embed import Embed
 from .widget_refs import REF_KINDS
 from .widget_look import NAMES, kind, reshape, style_sheet
@@ -20,7 +21,6 @@ NAMED_BY_TITLE = ("ball", "embed", "ramp", "gradient")      # у этих вид
 
 class WidgetView(QScrollArea):
     said = pyqtSignal(dict)             # сообщение процессу окон, без имени окна: его добавит хозяин
-    drawn_wanted = pyqtSignal()         # нажали «в старых «Свойствах»»
 
     def __init__(self):
         super().__init__()
@@ -28,6 +28,8 @@ class WidgetView(QScrollArea):
         self.made = {}
         self.top = None
         self.shown = []
+        self.clicks = FieldClicks(self)     # правая кнопка на поле — его меню
+        self.clicks.asked.connect(lambda key: self.said.emit({"type": "field_menu", "key": key}))
         self.context = None                 # старые «Свойства»: документ и папка проекта для ссылок (ставит ExtensionWindows)
         self.setStyleSheet(style_sheet())
         view = self
@@ -98,6 +100,8 @@ class WidgetView(QScrollArea):
             if made.widget.toolTip() != tip:
                 made.widget.setToolTip(tip)
         made.node = node
+        if node.get("a", {}).get("field"):
+            self.clicks.watch(made.widget, key)
         return made.widget
 
     def _arrange(self, made, node, children):

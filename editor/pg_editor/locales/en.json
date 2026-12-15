@@ -1,6 +1,6 @@
 {
  "inspector.new": "Inspector (new)",
- "inspector.drawn": "↗ edit this in the classic Inspector",
+ "inspector.drawn": "this element cannot be shown here yet",
  "terrain.layer_add": "Add Layer",
  "terrain.layer_remove": "Remove Layer",
  "terrain.tab.neighbor": "Create Neighbor Terrains",

@@ -179,14 +179,17 @@ def test_text_beside_icon_is_edited(page):
 
 @built
 def test_properties_panel_follows_the_page(page):
+    """Во вкладке «Свойства» всегда окно на C#: стили элемента страницы оно показывает само (PageStylePage),
+    прежняя панель стилей на Qt остаётся запасной — на случай, когда окна на C# нет (движок не собран)."""
     win = page.window()
+    wait(lambda: "builtin:inspector" in win.extensions.windows.views, 30000)
+    assert win.properties.indexOf(page.styles) == 1
+    for show in (lambda: win.tabs.setCurrentWidget(win.ui_page), lambda: win.tabs.setCurrentIndex(0), lambda: win.pages.open_key("")):
+        show()
+        assert win.properties.currentWidget() is win.inspector.host
+    del win.extensions.windows.views["builtin:inspector"]        # окна на C# нет — стили прежней панелью
+    win.extensions.windows.show_properties(1)
     assert win.properties.currentWidget() is page.styles
-    win.tabs.setCurrentIndex(0)
-    assert win.properties.currentWidget() is win.inspector
-    win.tabs.setCurrentWidget(win.ui_page)
-    assert win.properties.currentWidget() is page.styles
-    win.pages.open_key("")
-    assert win.properties.currentWidget() is win.inspector
 
 
 @built

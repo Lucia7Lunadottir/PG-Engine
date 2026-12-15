@@ -93,11 +93,11 @@ def test_layers_window_and_inspector(win, tmp_path):
     assert run(win, "layers_remove", kind="layers", name="Wall") and not run(win, "layers_remove", kind="layers", name="Wall")
     assert layers.load(tmp_path / "Assets")["ignore"] == [] and win.doc.undo.count() == count        # это файл проекта, а не правка сцены
     win.doc.select("scene", [pony(win)])
-    row = win.inspector.layer_row
-    row._chosen(row.box.findText("Enemy"))
-    row.toggle("Player", True)
+    assert run(win, "layers_and_tags") == {"layers": ["Default", "Enemy"], "tags": ["Player"]}       # из них выбирает строка «Слой / Теги» в «Свойствах»
+    run(win, "set_layer", id=pony(win), layer="Enemy")
+    run(win, "set_tags", id=pony(win), tags=["Player"])
     item = win.doc.data["scene"][pony(win)]
-    assert item["layer"] == "Enemy" and item["tags"] == ["Player"] and win.inspector.layer_row.tags.text() == "Player"
+    assert item["layer"] == "Enemy" and item["tags"] == ["Player"]
     win.workspace.save()
     win.workspace.load(tmp_path / "Assets/Scenes/Main.pgscene")
     assert win.doc.data["scene"][pony(win)]["layer"] == "Enemy"

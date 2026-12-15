@@ -150,8 +150,10 @@ for name in ["Ствол", "Хвоя"]:
 
 ## Разбор настоящего файла
 
-`editor/pg_editor/panels/inspector/model_contents.py`, класс `ModelMaterials` — «Материалы модели»
-в «Свойствах» модели: каждому материалу модели — свой файл `.pgmat`.
+Класс `ModelMaterials` — «Материалы модели» в «Свойствах» модели: каждому материалу модели — свой файл `.pgmat`.
+
+С 15.12.2026 «Свойства» целиком на C#, и этот класс теперь там: `engine/src/PG.Editor/Inspector/ModelMaterials.cs`.
+Его прежний вид на PyQt оставлен здесь как пример — код ниже приведён полностью.
 
 ```python
 class ModelMaterials(QWidget):                       # class ModelMaterials : VisualElement

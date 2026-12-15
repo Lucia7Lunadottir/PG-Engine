@@ -3,6 +3,8 @@
 from PyQt6.QtGui import QCursor
 from PyQt6.QtWidgets import QApplication, QMenu
 
+from ..core import field_text, schema
+from ..kit import tr
 from .remote_base import command
 
 
@@ -33,3 +35,27 @@ class MenuCommands:
         chosen = menu.exec(QCursor.pos())
         patience.start()
         return found.get(chosen, [])
+
+    @command
+    def field_menu(self, field, value):
+        """The context menu of an Inspector field: Copy, Paste, Reset. field — {name, kind, default, min, max, options}, value — what
+        the field holds now. Copy goes to the clipboard here; for Paste and Reset returns {value} to write; otherwise {}."""
+        if QApplication.platformName() == "offscreen":
+            return {}                       # экрана нет (тесты): показывать негде
+        about = schema.Field(field["name"], field["kind"], field["default"], min=field["min"], max=field["max"], options=tuple(field["options"]))
+        clipboard = QApplication.clipboard()
+        pasted = field_text.from_text(clipboard.text(), about)
+        menu = QMenu(self.window)
+        copy = menu.addAction(str(tr("field.copy")))
+        paste = menu.addAction(str(tr("field.paste")))
+        paste.setEnabled(pasted is not None)
+        menu.addSeparator()
+        reset = menu.addAction(str(tr("field.reset")))
+        reset.setEnabled(value != about.default)
+        patience = self.window.extensions.patience
+        patience.stop()
+        chosen = menu.exec(QCursor.pos())
+        patience.start()
+        if chosen is copy:
+            clipboard.setText(field_text.to_text(value))
+        return {"value": pasted} if chosen is paste else {"value": about.default} if chosen is reset else {}

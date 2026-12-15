@@ -14,6 +14,11 @@ VIEW = "builtin:timeline"
 RULER, ROW, NAMES = 28, 34, 290         # размеры ленты: StripLayout.cs
 
 
+def settled(view):
+    """Окно разложилось под свой нынешний размер: что-то нарисовано во всю его ширину. Размер доходит до окна не сразу."""
+    wait(lambda: any(d.get("box") and abs(d["box"][2] - view.width()) < 2 for d in view.picture.draws), 30000)
+
+
 @built
 def test_timeline_window_edits_the_open_file(game, tmp_path):     # noqa: F811
     """Вкладка «Timeline» — лента, которую разложил PG UI. Показывает открытый файл; щелчок по «＋» в шапке дорожки ставит
@@ -43,6 +48,7 @@ def test_timeline_window_edits_the_open_file(game, tmp_path):     # noqa: F811
     view = win.extensions.windows.views[view_name]
     texts = lambda: [d["text"] for d in view.picture.draws if d.get("text")]       # noqa: E731
     wait(lambda: "Hero.glb#Run" in texts() and "Pony" in texts() and "Музыка" in texts(), 30000)
+    settled(view)
     pause(400)
     if os.environ.get("PG_SHOT"):
         dock.grab().save(os.environ["PG_SHOT"])
@@ -165,6 +171,7 @@ def test_timeline_end_is_based_on_clips_or_a_fixed_length(game, tmp_path):     #
         view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": True})
         view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": False})
     wait(lambda: {"Duration Mode", "Duration", "Fixed Length"} <= set(texts()), 30000)      # старый файл с длиной 10 — заданная длина
+    settled(view)
     assert "10" in texts()
     pause(300)
     if os.environ.get("PG_SHOT"):

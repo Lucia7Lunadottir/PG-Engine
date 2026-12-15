@@ -6,10 +6,10 @@ from PyQt6.QtTest import QTest
 
 from pg_editor.core import presets, search
 from pg_editor.core.mime import ENTITY
-from pg_editor.widgets.picker import ITEM, ObjectPicker
+from pg_editor.widgets.picker import ITEM
 from test_play import errors, game                               # noqa: F401
 from test_tools import place
-from helpers import entity_mime
+from helpers import entity_mime, editors, groups, run
 
 
 def names(picker):
@@ -17,7 +17,7 @@ def names(picker):
 
 
 def field(win, name):
-    return next(e for p, e in win.inspector.editors if p[-1] == name)
+    return next(e for p, e in editors(win) if p[-1] == name)
 
 
 def drop(editor, mime):
@@ -111,7 +111,7 @@ def test_locked_inspector_stays(camera):
     panel = camera.inspector
     panel.lock(True)
     camera.doc.select("scene", [camera.hero])
-    assert panel.ids == [camera.vcam] and any(c.group.title == "VirtualCamera" for c in panel.cards)
+    assert panel.ids == [camera.vcam] and "VirtualCamera" in [g.title for g in groups(camera)]
     field(camera, "Priority").box.setValue(33)                   # правит закреплённое, а не выделенное
     assert camera.doc.data["scene"][camera.vcam]["components"]["VirtualCamera"]["Priority"] == 33
     camera.doc.delete("x", "scene", [camera.vcam])
@@ -121,9 +121,11 @@ def test_locked_inspector_stays(camera):
 
 
 def test_second_inspector_is_locked_on_selection(camera):
-    panel = camera.search.new_inspector()
+    windows = camera.extensions.windows                           # «Ещё одни „Свойства“» — ещё один вид окна на C# со своим замком
+    windows.pins["second"] = None
+    windows.pin("second", True)                                   # сразу закреплён на выделенном
     camera.doc.select("scene", [camera.hero])
-    assert panel.ids == [camera.vcam] and camera.inspector.ids == [camera.hero]
+    assert run(camera, "inspected", view="second")["ids"] == [camera.vcam] and camera.inspector.ids == [camera.hero]
 
 
 def test_delete_key_clears_reference_not_object(camera):
@@ -137,10 +139,9 @@ def test_delete_key_clears_reference_not_object(camera):
 def test_project_shows_own_files_without_suffix(game, tmp_path):         # noqa: F811
     from test_engine import wait
     (tmp_path / "Scripts/Hero.cs").write_text("")
-    model = game.files.model
-    wait(lambda: model.index(str(tmp_path / "Scripts/Hero.cs")).isValid())
-    index = model.index(str(tmp_path / "Scripts/Hero.cs"))
-    assert model.data(index) == "Hero" and model.data(index, Qt.ItemDataRole.EditRole) == "Hero.cs" and model.fileName(index) == "Hero.cs"
+    game.files.enter(tmp_path / "Scripts")
+    hero = next(f for f in game.files.state()["files"] if f["full"] == "Hero.cs")
+    assert hero["name"] == "Hero"                                # видно без расширения, а файл — с ним
 
 
 def test_search_finds_windows_and_commands(win):
@@ -152,7 +153,7 @@ def test_search_finds_windows_and_commands(win):
 
 
 def test_component_already_there_is_found_and_shown(win):
-    from pg_editor.panels.inspector.add_component import AddComponentPopup
+    from pg_editor.widgets.add_component import AddComponentPopup
     cube = place(win, "cube", 0, 0, 0)
     win.doc.select("scene", [cube])
     win.inspector.add_component("Animator")
@@ -162,7 +163,6 @@ def test_component_already_there_is_found_and_shown(win):
     assert "уже есть" in next(popup.leaves()).text(0)
     QTest.keyClick(popup.search, Qt.Key.Key_Return)
     assert shown == ["Animator"]
-    win.inspector.reveal("Animator")
 
 
 def test_unity_controller_can_be_chosen_in_field(game, tmp_path):        # noqa: F811
@@ -202,11 +202,12 @@ def test_click_shows_where_the_reference_points(game, tmp_path):         # noqa:
     editor = field(win, "Material")
     editor.button.click()
     assert editor.picker is None and win.files.folder == tmp_path / "Materials/Deep" and win.inspector.ids == [cube]
-    assert win.files.model.fileName(win.files.tiles.currentIndex()) == "Red.pgmat"
+    assert win.files.state()["selected"] == ["Materials/Deep/Red.pgmat"]
     win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "")
-    field(win, "Material").button.click()                       # пустая: показывать нечего — выбираем
-    assert field(win, "Material").picker is not None
-    field(win, "Material").picker.close()
+    empty = field(win, "Material")
+    empty.button.click()                                        # пустая: показывать нечего — выбираем
+    assert empty.picker is not None
+    empty.picker.close()
 
 
 def test_texture_is_seen_in_the_material(game, tmp_path):        # noqa: F811
@@ -236,23 +237,32 @@ def test_pasted_text(kind, default, text, value):
         assert field_text.from_text(field_text.to_text(value), f) == value
 
 
-def test_one_field_is_copied_to_another_object(win):
+def test_one_field_is_copied_to_another_object(win, monkeypatch):
+    """Правая кнопка на поле «Свойств»: «Копировать», «Вставить», «Сбросить». Меню показывает редактор (команда field_menu),
+    окно на C# записывает то, что он вернул."""
     from PyQt6.QtGui import QGuiApplication
-    from pg_editor.widgets.field_menu import FieldMenu
+    from PyQt6.QtWidgets import QMenu
+    from pg_editor.app import remote_menus
+    from pg_editor.core import schema
     a, b = place(win, "cube", 1, 2, 3), place(win, "cube", 0, 0, 0)
+    monkeypatch.setattr(remote_menus.QApplication, "platformName", staticmethod(lambda: "xcb"))
+    seen = {}
 
-    def menu(name):
-        return field(win, name).findChild(FieldMenu).menu().actions()
-    win.doc.select("scene", [a])
-    menu("Position")[0].trigger()
+    def menu(component, name, item, choose):
+        """Как окно: описание поля и его значение — в field_menu; choose — какой пункт нажать (или None — только посмотреть)."""
+        described = next(f for f in schema.plain({component: schema.COMPONENTS[component]})[component] if f["name"] == name)
+
+        def pick(shown, _where):
+            seen.update({action.text(): action.isEnabled() for action in shown.actions() if action.text()})
+            return next((action for action in shown.actions() if action.text() == choose), None)
+        monkeypatch.setattr(QMenu, "exec", pick)
+        return run(win, "field_menu", field=described, value=win.doc.data["scene"][item]["components"][component][name])
+    assert menu("Transform", "Position", a, "Копировать") == {}
     assert QGuiApplication.clipboard().text().startswith("Vector3(1")
-    win.doc.select("scene", [b])
-    assert not menu("Mesh")[1].isEnabled()                      # положение в форму не вставить
-    menu("Position")[1].trigger()
-    place_ = win.doc.data["scene"][b]["components"]["Transform"]
-    assert place_["Position"] == [1, 2, 3] and place_["Scale"] == [1, 1, 1]
-    win.doc.undo.undo()
-    assert win.doc.data["scene"][b]["components"]["Transform"]["Position"] == [0, 0, 0]
-    win.doc.select("scene", [a])
-    menu("Position")[3].trigger()
-    assert win.doc.data["scene"][a]["components"]["Transform"]["Position"] == [0, 0, 0]
+    menu("MeshRenderer", "Mesh", b, None)
+    assert not seen["Вставить"]                                  # положение в форму не вставить
+    assert menu("Transform", "Position", b, "Вставить") == {"value": [1, 2, 3]}
+    assert menu("Transform", "Position", a, "Сбросить") == {"value": [0, 0, 0]}
+    menu("Transform", "Position", b, None)
+    assert not seen["Сбросить"]                                  # и так по умолчанию
+

@@ -17,7 +17,6 @@ from ..core.document import Document
 from ..core.prefabs import PrefabError
 from ..kit import qt, tr
 from ..core.log import log
-from ..panels.inspector.field_keys import FieldKeys
 from .animation import AnimationActions
 from .animator import AnimatorActions
 from .assets import AssetActions
@@ -73,7 +72,6 @@ class MainWindow(QMainWindow):
         self.inspector.assets = self.assets
         self.play = PlayController(self.doc, self.workspace, self.game_view, preview=self.engine)
         self.clips = AnimationActions(self.doc, self.workspace, self.animation, self.viewport, self.engine)
-        FieldKeys(self.inspector).wanted.connect(self.clips.key_field)
         self.animators = AnimatorActions(self)
         self.bones = BoneActions(self)
         self.shaders = ShaderActions(self.doc, self.workspace, self.shader_page, lambda: self.tabs.setCurrentWidget(self.shader_page))

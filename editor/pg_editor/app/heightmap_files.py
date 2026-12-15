@@ -3,8 +3,8 @@ from pathlib import Path
 
 from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout, QMessageBox
 
-from ...core.land import heightmaps, terrain
-from ...kit import call, tr
+from ..core.land import heightmaps, terrain
+from ..kit import call, tr
 
 DEFAULT_RANGE = (0.0, 50.0)
 

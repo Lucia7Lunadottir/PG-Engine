@@ -5,6 +5,7 @@ from pg_editor.core import schema
 from pg_editor.widgets.event_field import calls_for
 from test_engine import built, wait
 from test_play import errors, game, pause, play                  # noqa: F401
+from helpers import editors
 
 CODE = """
 public partial struct Trigger3 : IComponent
@@ -42,7 +43,7 @@ def ready(game, tmp_path):                                       # noqa: F811
 
 
 def field(win):
-    return next(e for p, e in win.inspector.editors if p[-1] == "OnTime")
+    return next(e for p, e in editors(win) if p[-1] == "OnTime")
 
 
 @built
@@ -96,7 +97,7 @@ def test_row_is_removed_and_undone(win):
         item = next(i for i, e in win.doc.data["scene"].items() if "MeshRenderer" in e["components"])
         win.doc.select("scene", [item])
         win.inspector.add_component("Fake")
-        editor = next(e for p, e in win.inspector.editors if p[-1] == "E")
+        editor = next(e for p, e in editors(win) if p[-1] == "E")
         editor.add()
         editor.add()
         editor.rows[0].removed.emit()

@@ -2,7 +2,9 @@
 Звук играет тот же плеер редактора, что и у старых «Свойств»: послушать можно только одно сразу."""
 from pathlib import Path
 
-from ..core.assets import glb, mesh_materials, texture_info
+from ..core import schema
+from ..core.assets import glb, mesh_materials, script_files, texture_info
+from ..kit import tr
 from .remote_base import RemoteError, command
 
 
@@ -77,3 +79,13 @@ class FileCommands:
         materials = [[name, mesh_materials.find(links, f"#{number}", name)] for number, name in enumerate(inside["materials"])]
         return {"meshes": [[n, c] for n, c in inside["meshes"].items()], "materials": materials,
                 "clips": inside["clips"], "shapes": inside["shapes"], "bones": inside["bones"]}
+
+    @command
+    def missing_script(self, component):
+        """A component that has no description (its script was deleted or is not built yet): what to tell about it —
+        the component and the file to bring back; "" — the component is known."""
+        if not schema.is_missing(str(component)):
+            return ""
+        project = self.window.workspace.project
+        file = script_files.last_file(project, component) if project else f"Scripts/{component}.cs"
+        return str(tr("inspector.missing_script", component, file))

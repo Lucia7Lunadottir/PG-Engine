@@ -207,8 +207,8 @@ Terrain.Load(save);
 |---|---|
 | кисти в игре | `engine/src/PG.Core/Terrains/LandBrush.cs` |
 | материал земли из графа | узел — `engine/src/PG.Core/Graphs/ShaderGraph.cs` (`TerrainLayers`), шейдер — `PG.Rendering/Shaders/PgTerrainLayers.sdsl.txt` |
-| карточка Terrain в «Свойствах» | `editor/pg_editor/panels/inspector/terrain_card.py`, `terrain_pages.py`; слои — `core/land/terrain_layers.py` |
-| карта высот | `editor/pg_editor/core/land/heightmaps.py`, меню — `panels/inspector/heightmap_files.py` |
+| карточка Terrain в «Свойствах» | `engine/src/PG.Editor/Inspector/TerrainCard.cs`; слои — `core/land/terrain_layers.py` |
+| карта высот | `editor/pg_editor/core/land/heightmaps.py`, меню — `app/heightmap_files.py` |
 | сплайны земли | `engine/src/PG.Core/Terrains/LandSplines.cs`; в редакторе `editor/pg_editor/core/land/land_splines.py`, линия — `scene/rails.py` |
 | рассыпка | `engine/src/PG.Core/Terrains/ScatterRule.cs`, `engine/src/PG.Rendering/Views/ScatterView.cs` |
 | правила раскраски | `engine/src/PG.Core/Terrains/PaintRules.cs`; поле-список в «Свойствах» — `editor/pg_editor/widgets/list_field.py` |

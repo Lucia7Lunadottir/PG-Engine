@@ -8,7 +8,6 @@ from PyQt6.QtWidgets import QApplication
 from pg_editor import commands, kit
 from pg_editor.core import presets, scene_ops as so, schema
 from pg_editor.core.document import validate
-from pg_editor.panels.inspector.terrain_card import LAYER_FIELD
 from pg_editor.scene.tools import TOOLS
 from helpers import drag, pony, rows
 from pg_editor.app.remote_commands import RemoteCommands
@@ -25,31 +24,36 @@ def test_create_undo_redo(win):
 
 
 def test_every_component_has_working_inspector(win):
+    """Объект со всеми компонентами сразу: окно «Свойства» (оно на C#) получает описание каждого поля, правка пишется и отменяется."""
+    from helpers import run
     win.doc.select("scene", [pony(win)])
     i, names = pony(win), [n for n in schema.COMPONENTS if n != "RectTransform"]        # он прячет Transform и устроен иначе: test_canvas
     item = win.doc.copy("scene", i)
     item["components"] = {**{n: schema.defaults(schema.COMPONENTS[n]) for n in names}, **item["components"]}
     win.doc.edit("x", "scene", {i: item})
     QApplication.processEvents()
-    in_palette = {(name, f.name) for name in ("Terrain",) for f in schema.COMPONENTS[name] if LAYER_FIELD.match(f.name)}     # слои — в палитре TerrainCard
-    assert len(win.inspector.editors) == sum(
-        f.kind not in ("hidden", "header", "button") and (name, f.name) not in in_palette for name, fields in schema.COMPONENTS.items() if name != "RectTransform" for f in fields)
-    buttons = {b.field.name for card in win.inspector.cards for b in getattr(card, "buttons", ())}     # «Запечь», «Настроить» — кнопки, не поля
-    assert {f.name for fields in schema.COMPONENTS.values() for f in fields if f.kind == "button"} <= buttons
-    path, editor = next(e for e in win.inspector.editors if list(e[0][-2:]) == ["RigidBody", "Mass"])
-    editor.box.setValue(7.5)
-    assert win.doc.data["scene"][pony(win)]["components"]["RigidBody"]["Mass"] == 7.5
+    assert run(win, "inspected") == {"kind": "scene", "ids": [i], "locked": False, "scripts_broken": False}
+    described = schema.plain()
+    assert set(names) <= set(described)
+    for name in names:
+        assert [f["name"] for f in described[name]] == [f.name for f in schema.COMPONENTS[name]], name
+        assert all(f["kind"] for f in described[name]), name
+    run(win, "set", id=i, component="RigidBody", field="Mass", value=7.5)
+    assert win.doc.data["scene"][i]["components"]["RigidBody"]["Mass"] == 7.5
     win.doc.undo.undo()
-    assert editor.box.value() == 1
+    assert win.doc.data["scene"][i]["components"]["RigidBody"]["Mass"] == 1
 
 
-def test_vec3_edit_keeps_hidden_precision(win):
-    i = pony(win)
-    win.doc.patch("x", "scene", i, ["components", "Transform", "Position"], [0.123456789, 0, 0])
-    win.doc.select("scene", [i])
-    editor = win.inspector.editors[0][1]
-    editor.boxes[1].setValue(2)
-    assert win.doc.data["scene"][i]["components"]["Transform"]["Position"] == [0.123456789, 2, 0]
+def test_vector_edit_of_many_changes_only_the_touched_axis(win):
+    """Выделено несколько: сдвинули Y — у каждого свои X и Z остаются (правка поля идёт всем выделенным)."""
+    a, b = pony(win), presets.create(win.doc, "cube")
+    path = ("components", "Transform", "Position")
+    win.doc.patch("x", "scene", a, list(path), [1, 0, 5])
+    win.doc.patch("x", "scene", b, list(path), [7, 0, 9])
+    win.doc.select("scene", [a, b])
+    win.inspector.edits.patch([a, b], path, [7, 2, 9])           # в полях показан последний выделенный; поменяли только Y
+    assert win.doc.data["scene"][a]["components"]["Transform"]["Position"] == [1, 2, 5]
+    assert win.doc.data["scene"][b]["components"]["Transform"]["Position"] == [7, 2, 9]
 
 
 def test_reparent_refuses_cycle_and_delete_takes_children(win):

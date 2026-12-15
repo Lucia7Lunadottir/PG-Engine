@@ -1,15 +1,15 @@
 """
 «Свойства», половина «экран → данные»: поле поменяли — записать в документ.
 
-Отдельно от панели (panel.py — «данные → экран»), чтобы каждую половину можно было читать одну.
+Что показано и у кого — знает связка «Свойств» (inspector_link.py); само окно — на C# (engine/src/PG.Editor/Inspector).
 Все правки — через doc.edit, поэтому работает Ctrl+Z. Выделено несколько объектов — правка идёт всем.
 """
 import time
 
 from PyQt6.QtGui import QGuiApplication
 
-from ...core import component_ops as ops, several
-from ...core.document import replaced
+from ..core import component_ops as ops, several
+from ..core.document import replaced
 from . import heightmap_files
 
 MERGE_TIME = .8                 # секунд: правки одного поля подряд (колесо, перетаскивание) — одна отмена
@@ -17,7 +17,7 @@ MERGE_TIME = .8                 # секунд: правки одного пол
 
 class InspectorEdits:
     def __init__(self, panel):
-        self.panel = panel              # InspectorPanel: какой раздел показан, сигнал command_wanted
+        self.panel = panel              # InspectorLink: какой раздел показан, сигнал command_wanted
         self.doc = panel.doc
         self.merge = (None, 0.0, 0)     # (что правили последним, когда, номер склейки)
 
@@ -80,7 +80,7 @@ class InspectorEdits:
         elif what.startswith("do:") and ids:
             self.panel.command_wanted.emit(what[3:], ids[-1])
         elif what in heightmap_files.ACTIONS and ids:
-            heightmap_files.ACTIONS[what](self.panel, self.doc, ids)
+            heightmap_files.ACTIONS[what](self.panel.dialogs, self.doc, ids)
 
     def _clipboard(self, ids, what, name):
         """Copy Component / Paste Component Values: значения компонента текстом через буфер обмена."""

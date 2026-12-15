@@ -2,7 +2,7 @@
 import pytest
 from PyQt6.QtCore import Qt
 
-from helpers import run
+from helpers import run, editors
 from pg_editor.core import presets, texts
 from test_engine import built, wait
 from test_play import errors, game, pause, play                         # noqa: F401
@@ -167,16 +167,16 @@ def test_new_table_and_key_from_field(game, tmp_path):            # noqa: F811
 def test_key_field_shows_translation_and_searches(words):
     item = presets.create(words.doc, "ui_text")
     words.inspector.add_component("LocalizeText")
-    editor = next(e for p, e in words.inspector.editors if p[-1] == "Key")
+    editor = next(e for p, e in editors(words) if p[-1] == "Key")
     editor.pick()
     editor.picker.search.setText("игра")                            # нашёлся по переводу
     assert editor.picker.list.currentItem().data(Qt.ItemDataRole.UserRole) == ("play", False)
     editor.picker._choose(editor.picker.list.currentItem())
     assert words.doc.data["scene"][item]["components"]["LocalizeText"]["Key"] == "play"
-    editor = next(e for p, e in words.inspector.editors if p[-1] == "Key")
+    editor = next(e for p, e in editors(words) if p[-1] == "Key")
     assert editor.about.text() == "Играть"
     words.languages._preview("English")
-    editor = next(e for p, e in words.inspector.editors if p[-1] == "Key")
+    editor = next(e for p, e in editors(words) if p[-1] == "Key")
     assert editor.about.text() == "Play"
 
 

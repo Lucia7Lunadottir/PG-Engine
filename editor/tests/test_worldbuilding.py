@@ -229,7 +229,7 @@ public partial struct Diver : IComponent
 @pytest.mark.parametrize("name", ["land.png", "land.raw"])
 def test_heightmap_round_trip_through_the_menu(win, tmp_path, monkeypatch, name):
     from PyQt6.QtWidgets import QDialog, QFileDialog, QMessageBox
-    from pg_editor.panels.inspector import heightmap_files
+    from pg_editor.app import heightmap_files
     land = presets.create(win.doc, "terrain")
     shape = np.fromfunction(lambda z, x: np.sin(x * .1) * 4 + z * .2 - 3, (129, 129)).astype("<f4")
     win.doc.patch("x", "scene", land, ["components", "Terrain", "Heights"], tr.encoded(shape))
@@ -239,9 +239,7 @@ def test_heightmap_round_trip_through_the_menu(win, tmp_path, monkeypatch, name)
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (path, ""))
     monkeypatch.setattr(QMessageBox, "information", lambda *a: told.append(a[2]))
     monkeypatch.setattr(heightmap_files.RangeDialog, "exec", lambda self: told.append(self.values()) or QDialog.DialogCode.Accepted)
-    card = next(c for c in win.inspector.cards if c.group.title == "Terrain")
-    from pg_editor.kit import tr as text
-    assert {str(text("component.heightmap_import")), str(text("component.heightmap_export"))} <= {a.text() for a in card.build_menu().actions()}
+    assert {"heightmap_import", "heightmap_export"} <= set(heightmap_files.ACTIONS)        # пункты меню «⋮» карточки Terrain
     win.inspector.edits.component_action([land], "heightmap_export", "Terrain")
     win.doc.patch("x", "scene", land, ["components", "Terrain", "Heights"], "")
     win.inspector.edits.component_action([land], "heightmap_import", "Terrain")

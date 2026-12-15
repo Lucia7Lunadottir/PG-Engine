@@ -143,7 +143,7 @@ class MyPanel(QWidget):
 |---|---|
 | меню и кнопки сверху | `app/menus.py` |
 | список объектов слева | `panels/hierarchy/panel.py` |
-| «Свойства» справа | `panels/inspector/panel.py` (что показать), `inspector_edits.py` (поле поменяли — записать) |
+| «Свойства» справа | окно на C# `engine/src/PG.Editor/Inspector/` (что показать); связка `app/inspector_link.py`, `app/inspector_edits.py` (поле поменяли — записать) |
 | поля: числа, цвет, файл | `widgets/fields.py` |
 | стрелки в сцене | `scene/tools/handles.py` |
 | окно «Игра» | `scene/game_view.py` |

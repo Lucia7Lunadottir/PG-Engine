@@ -3,12 +3,12 @@ import pytest
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtTest import QTest
 
-from helpers import drag
+from helpers import drag, editors
 from pg_editor.core import presets, ramps
 
 
 def field(win, name):
-    return next(e for p, e in win.inspector.editors if p[-1] == name)
+    return next(e for p, e in editors(win) if p[-1] == name)
 
 
 @pytest.fixture
@@ -51,8 +51,8 @@ def test_gradient_color_and_opacity(dust):
     editor.strip.resize(220, 46)
     QTest.mousePress(editor.strip, Qt.MouseButton.LeftButton, pos=editor.strip.point(3).toPoint())
     QTest.mouseRelease(editor.strip, Qt.MouseButton.LeftButton, pos=editor.strip.point(3).toPoint())
-    field(dust, "Colors").color.edited.emit("#00ff00")
-    field(dust, "Colors").opacity.setValue(50)
+    editor.color.edited.emit("#00ff00")
+    editor.opacity.setValue(50)
     assert value(dust, "Colors")[3] == [1.0, "#00ff00", .5]
 
 

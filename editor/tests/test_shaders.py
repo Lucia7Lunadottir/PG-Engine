@@ -15,6 +15,7 @@ from test_assets import CENTRE, png, show
 from test_resident import red_box
 from test_prefabs import project                                 # noqa: F401
 from test_engine import built, is_red, real, shoot               # noqa: F401
+from helpers import editors, shown_fields
 
 
 def node(kind, **values):
@@ -303,7 +304,7 @@ def test_shader_file_is_opened_edited_and_saved(project, tmp_path):     # noqa: 
     assert saved[item]["values"]["Color"] == "#00ff00" and noise in saved and "file" not in saved[noise]
     assert json.loads((tmp_path / "Scenes/Main.pgscene").read_text())["shader"] == {}
     win.assets.open_settings(next(tmp_path.glob("*.pgmat")))
-    assert "Color" in [p[-1] for p, _e in win.inspector.editors if p[0] == "Values"]
+    assert "Color" in [p[-1] for p, _e in editors(win) if p[0] == "Values"]
     win.doc.load(str(tmp_path / "Scenes/Main.pgscene"))         # другая сцена — граф остался
     assert len(view.nodes()) == 3
 
@@ -363,7 +364,7 @@ def test_click_on_chosen_node_brings_its_properties_back(project, tmp_path):    
     win.assets.open_settings(next(tmp_path.glob("*.pgmat")))
     assert win.inspector.section == "materials"
     QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=view.mapFromScene(noise.scenePos() + QPointF(60, 10)))
-    assert win.inspector.section == "shader" and {"Scale", "Detail"} <= {p[-1] for p, _e in win.inspector.editors}
+    assert win.inspector.section == "shader" and {"Scale", "Detail"} <= {p[-1] for p, _e in editors(win)}
 
 
 @built
@@ -385,14 +386,13 @@ def test_material_shows_everything_its_shader_has(project, tmp_path):    # noqa:
     win.assets.open_settings(tmp_path / "M.pgmat")
 
     def fields():
-        return {p[-1]: e for p, e in win.inspector.editors if p[0] == "Surface"}
+        return {p[-1]: e for p, e in editors(win) if p[0] == "Surface"}
     assert list(fields()) == [f.name for f in schema.GRAPHS["shader"]["Surface"].fields]           # всё, что видно у самой ноды Surface
     assert not fields()["Color"].isEnabled() and fields()["Emission"].isEnabled()                 # к Color подведён провод
     fields()["Roughness"].edited.emit(.2)
     assert win.doc.data["materials"]["M.pgmat"]["Surface"] == {"Roughness": .2}
     fields()["Blend"].edited.emit("Cutout")                     # зависимое поле появилось
-    cutoff = next(e for p, e in win.inspector.editors if p == ("Surface", "Cutoff"))
-    assert cutoff.isVisibleTo(win)
+    assert "Cutoff" in shown_fields(win)
     surface = next(i for i, n in win.shader_page.view.nodes().items() if n.kind == "Surface")
     win.doc.patch("x", "shader", surface, ["values", "Metallic"], .75)     # в графе поменяли: материал, который это не трогал, видит новое
     win.assets.open_settings(tmp_path / "M.pgmat")
@@ -471,7 +471,7 @@ def test_wired_emission_still_has_power(project, tmp_path):      # noqa: F811
     assert win.doc.data["shader"][ids["Surface"]]["values"]["EmissionPower"] == 1         # подвели — сразу светится
     material(tmp_path, Shader=shader.name)
     win.assets.open_settings(tmp_path / "M.pgmat")
-    power = next(e for p, e in win.inspector.editors if p == ("Surface", "EmissionPower"))
+    power = next(e for p, e in editors(win) if p == ("Surface", "EmissionPower"))
     assert power.isEnabled() and power.box.value() == 1
     win.workspace.save_to(str(tmp_path / "Scenes/Main.pgscene"))
     assert json.loads(shader.read_text())["format"] == shader_files.FORMAT

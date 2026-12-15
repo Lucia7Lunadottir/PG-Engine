@@ -2,7 +2,7 @@
 from pg_editor.core import schema
 from test_engine import built, wait
 from test_play import build, errors, game, pause, play, pony_pixel        # noqa: F401
-from helpers import pony
+from helpers import pony, editors, run
 
 CODE = """
 public enum Mood { Calm, Angry }
@@ -30,7 +30,7 @@ public partial struct Chaser : IComponent
 
 
 def field(win, name):
-    return next(e for p, e in win.inspector.editors if p[-1] == name)
+    return next(e for p, e in editors(win) if p[-1] == name)
 
 
 def test_names_are_readable():
@@ -65,19 +65,17 @@ def test_unity_style_component_works_whole_way(game, tmp_path):          # noqa:
 
 
 def test_script_is_shown_in_inspector(game, tmp_path):           # noqa: F811
-    from pg_editor.widgets.code_view import CodeView
     (tmp_path / "Scripts/Chaser.cs").write_text(CODE)
     game.files.picked.emit(str(tmp_path / "Scripts/Chaser.cs"))
-    assert "Chaser" in game.inspector.findChild(CodeView).toPlainText()
+    assert run(game, "inspected") == {"kind": "script", "path": str(tmp_path / "Scripts/Chaser.cs")}      # окно покажет код (ScriptPage на C#)
     game.doc.select("scene", [pony(game)])                       # выделили объект — снова его свойства
-    assert game.inspector.cards
+    assert run(game, "inspected")["kind"] == "scene" and run(game, "inspected")["ids"] == [pony(game)]
 
 
 @built
 def test_broken_scripts_warn_that_fields_may_be_old(game, tmp_path):     # noqa: F811
     """Её 14.12: поле SceneLink было строкой — скрипты просто не собирались, а «Свойства» молча показывали старое.
     Теперь наверху плашка; починили скрипт — плашка ушла."""
-    from PyQt6.QtWidgets import QLabel
     from pg_editor.core import presets
     win = game
     (tmp_path / "Scripts").mkdir(exist_ok=True)
@@ -86,15 +84,15 @@ def test_broken_scripts_warn_that_fields_may_be_old(game, tmp_path):     # noqa:
     build(win)
     box = presets.create(win.doc, "cube")
     win.inspector.add_component("Portal")
-    stale = "Скрипты не собрались"
-    assert not any(stale in label.text() for label in win.inspector.findChildren(QLabel))
+    broken = lambda: run(win, "inspected")["scripts_broken"]     # noqa: E731 — по этому окно показывает плашку «Скрипты не собрались»
+    assert not broken()
     script.write_text("public partial struct Portal : IComponent { public SceneLink Next; void Start() { Scenes.Load(\"x\"); } }")
     build(win)
     win.doc.select("scene", [])
     win.doc.select("scene", [box])
-    assert any(stale in label.text() for label in win.inspector.findChildren(QLabel) if label.isVisibleTo(win.inspector))
+    assert broken()
     script.write_text("public partial struct Portal : IComponent { public SceneLink Next; }")
     build(win)
     win.doc.select("scene", [])
     win.doc.select("scene", [box])
-    assert not any(stale in label.text() for label in win.inspector.findChildren(QLabel) if label.isVisibleTo(win.inspector))
+    assert not broken()

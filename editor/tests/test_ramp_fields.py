@@ -2,6 +2,7 @@
 Полосы градиента и кривой рисовались через qt.theme(), которого в equestria-qt-kit нет: рисование падало, поле пустое."""
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QApplication
+from helpers import editors
 
 
 def _colors(widget):
@@ -14,8 +15,8 @@ def test_particle_gradient_and_curve_are_drawn(win):
     win.doc.select("scene", [item])
     win.inspector.add_component("ParticleSystem")
     QApplication.processEvents()
-    gradient = next(e for p, e in win.inspector.editors if p[-1] == "Colors")
-    curve = next(e for p, e in win.inspector.editors if p[-1] == "SizeOverLife")
+    gradient = next(e for p, e in editors(win) if p[-1] == "Colors")
+    curve = next(e for p, e in editors(win) if p[-1] == "SizeOverLife")
     assert len(_colors(gradient)) > 20                     # полоса от жёлтого к красному, а не пустое поле
     assert len(_colors(curve)) > 4                         # линия и точки кривой
 
@@ -25,7 +26,7 @@ def test_curve_points_can_be_set_exactly(win):
     item = next(i for i, e in win.doc.data["scene"].items() if "Transform" in e["components"])
     win.doc.select("scene", [item])
     win.inspector.add_component("ParticleSystem")
-    curve = next(e for p, e in win.inspector.editors if p[-1] == "SizeOverLife")
+    curve = next(e for p, e in editors(win) if p[-1] == "SizeOverLife")
     values = lambda: win.doc.data["scene"][item]["components"]["ParticleSystem"]["SizeOverLife"]      # noqa: E731
     curve.strip.chosen = 0
     curve.numbers.show_chosen()

@@ -101,6 +101,6 @@ class ScriptWatch(QObject):
         gone = {name for name in schema.COMPONENTS if schema.is_project_component(name) and name not in declared}
         if gone:
             schema.forget_project_components(gone)
-            self.window.inspector.signature = None          # те же объекты, но другие карточки
             self.window.inspector.refresh()
+            self.window.extensions.note_selection()        # те же объекты, но другие карточки: «Свойствам» перестроиться
             self.window.extensions.send_schema()

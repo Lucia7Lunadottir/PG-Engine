@@ -43,3 +43,107 @@ def run(_win, _command, **arguments):
     if not hasattr(_win, "_commands"):
         _win._commands = RemoteCommands(_win)
     return COMMANDS[_command](_win._commands, **arguments)
+
+
+# --- поля «Свойств» -----------------------------------------------------------------------------------------
+# Окно «Свойства» — на C# (engine/src/PG.Editor/Inspector); его виджеты проверяют test_inspector_widgets.py и InspectorTests.
+# Остальным тестам нужно другое: «поменяли поле — что стало с документом и игрой». Для них поле — эта проба: она читает и
+# пишет тем же путём, что и окно (InspectorLink.edits → Document.edit, с Ctrl+Z).
+class _Emit:
+    def __init__(self, act):
+        self.emit = act
+
+
+class FieldProbe:
+    def __init__(self, win, group, field):
+        self.win, self.group, self.field = win, group, field
+        self.path = (*group.path, field.name)
+        self.edited = _Emit(self.set)
+
+    def set(self, value):
+        """Записать значение у всех показанных записей, как правка поля в окне."""
+        self.win.inspector.edits.patch(list(self.win.inspector.ids), self.path, value)
+
+    def value(self):
+        """Что показано в поле: значение у последней показанной записи."""
+        from pg_editor.core import several
+        records = self.win.doc.data[self.win.inspector.section]
+        return several.at(records[self.win.inspector.ids[-1]], self.path)
+
+    def visible(self):
+        """Видно ли поле сейчас: по правилам его описания (when, unless), как их считает окно."""
+        from pg_editor.core import schema, several
+        records = self.win.doc.data[self.win.inspector.section]
+        values = several.at(records[self.win.inspector.ids[-1]], self.group.path)
+        return schema.visible(self.field, values if isinstance(values, dict) else {})
+
+
+def groups(win):
+    """Карточки «Свойств» для показанного: у объекта сцены — компоненты, у материала — его разделы…"""
+    from pg_editor.app.inspector_sources import SOURCES
+    panel = win.inspector
+    panel.refresh()
+    items = [win.doc.data[panel.section][i] for i in panel.ids]
+    return list(SOURCES[panel.section].groups(items)) if items else []
+
+
+def fields(win):
+    """Все поля показанного: [(путь, проба)] — без заголовков разделов, кнопок и скрытых."""
+    return [(probe.path, probe) for group in groups(win) for field in group.fields if field.kind not in ("hidden", "header", "button")
+            for probe in [FieldProbe(win, group, field)]]
+
+
+def field(win, name):
+    """Поле по имени (последнему шагу пути)."""
+    return next(probe for path, probe in fields(win) if path[-1] == name)
+
+
+def shown_fields(win):
+    """Имена полей, которые сейчас видны."""
+    return {path[-1] for path, probe in fields(win) if probe.visible()}
+
+
+def editors(win):
+    """[(путь, редактор)] — настоящие редакторы полей редактора (widgets/fields.py: выбор файла, цвет, кривая, события…),
+    те же, что стоят в окне «Свойства» виджетами. Значение — из документа, правка — в документ, как у окна."""
+    from pg_editor.core import several
+    from pg_editor.widgets.fields import EDITORS
+    from PyQt6.QtWidgets import QVBoxLayout, QWidget
+    panel = win.inspector
+    made = []
+    holder = QWidget(win)                   # поля стоят в окне редактора: им нужны фокус, колесо и перетаскивание, как на экране
+    QVBoxLayout(holder)
+    holder.setGeometry(0, 0, 420, 2000)
+    holder.show()
+    for group in groups(win):
+        values = several.at(win.doc.data[panel.section][panel.ids[-1]], group.path)
+        values = values if isinstance(values, dict) else {}
+        for field in group.fields:
+            if field.kind not in EDITORS:
+                continue
+            path = (*group.path, field.name)
+            editor = EDITORS[field.kind](field)
+            holder.layout().addWidget(editor)
+            editor.setEnabled(not getattr(field, "locked", False))       # к полю подведён провод графа — оно только показывает
+            editor.attach(panel)
+            editor.set_value(values.get(field.name, field.default))
+            editor.edited.connect(lambda value, p=path: panel.edits.patch(list(panel.ids), p, value))
+            made.append((path, editor))
+    win.field_editors = made                # держим: иначе Qt уберёт их вместе с сигналами
+    if not getattr(win, "field_sync", False):   # документ поменялся (правка, отмена) — поля показывают новое, как в окне
+        win.field_sync = True
+        win.doc.changed.connect(lambda section, _ids: _show_again(win, section))
+    return made
+
+
+def _show_again(win, section):
+    from PyQt6 import sip
+    from pg_editor.core import several
+    panel = win.inspector
+    if section != panel.section or not panel.ids or panel.ids[-1] not in win.doc.data[section]:
+        return
+    record = win.doc.data[section][panel.ids[-1]]
+    for path, editor in getattr(win, "field_editors", ()):
+        value = several.at(record, path)
+        if value is not None and not sip.isdeleted(editor):
+            editor.set_value(value)

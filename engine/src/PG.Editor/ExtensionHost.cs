@@ -143,7 +143,8 @@ public sealed class ExtensionHost
                 break;
             case "schema":
                 Inspector.Schema.Read(m.GetProperty("components"), m.TryGetProperty("groups", out var groups) ? groups : null,
-                    m.TryGetProperty("calls", out var calls) ? calls : null, m.TryGetProperty("assets", out var assets) ? assets : null);
+                    m.TryGetProperty("calls", out var calls) ? calls : null, m.TryGetProperty("assets", out var assets) ? assets : null,
+                    m.TryGetProperty("presets", out var presets) ? presets : null);
                 break;
             case "size" or "mouse" or "context" or "leave" or "wheel" or "text" or "key" or "tick" or "theme" or "drop":
                 if (views.TryGetValue(Text("view"), out var view)) Input(view, m);
@@ -157,6 +158,10 @@ public sealed class ExtensionHost
                     if (Text("type") == "set") on.Document.Set(element, Text("value"));
                     else on.Document.Press(element);
                 }
+                break;
+            case "field_menu":                          // правая кнопка на поле в окне-виджетах: копировать, вставить, сбросить
+                if (views.TryGetValue(Text("view"), out var asked) && UiWidgets.Find(asked.Document.Root, Text("key")) is { } clicked)
+                    Safely(() => Inspector.FieldMakers.Menu(VisualElement.Of(clicked)));
                 break;
             case "sound_look":                          // длина и картинка звука, который попросили посмотреть
                 Inspector.SoundPage.Looked(m.GetProperty("answer"));

@@ -1,4 +1,5 @@
 """Анимации: от файла до движения на экране."""
+from helpers import editors
 import shutil
 import subprocess
 
@@ -77,7 +78,7 @@ def test_bone_bends_the_model_in_game(game, tmp_path, pole, animated):          
     item = win.doc.selection["scene"][0]
     win.inspector.add_component("Animator")
     if animated:
-        editor = next(e for p, e in win.inspector.editors if p[-1] == "Idle")
+        editor = next(e for p, e in editors(win) if p[-1] == "Idle")
         editor.search()
         assert [f.key for f in editor.picker.everything["asset"]] == ["Models/Pole.glb#Bend"]
         editor.picker.close()
@@ -120,7 +121,7 @@ def test_drop_anim_on_field(game, tmp_path):                     # noqa: F811
     cube = place(win, "cube", 0, 0, 0)
     win.doc.select("scene", [cube])
     win.inspector.add_component("Animator")
-    editor = next(e for p, e in win.inspector.editors if p[-1] == "Walk")
+    editor = next(e for p, e in editors(win) if p[-1] == "Walk")
     mime = QMimeData()
     mime.setUrls([QUrl.fromLocalFile(str(tmp_path / "Animations/Walk.anim"))])
     drop = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
@@ -138,7 +139,7 @@ def test_blend_shape_slider_changes_the_model(game, tmp_path, pole):            
         win.doc.edit("x", "scene", {item: None})
     win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
     win.inspector.add_component("BlendShapes")
-    editor = next(e for p, e in win.inspector.editors if p[-1] == "Weights")
+    editor = next(e for p, e in editors(win) if p[-1] == "Weights")
     assert list(editor.sliders) == ["Fat"]
     play(win)
     wait(lambda: red_width(win.game_view.image) > 0)
@@ -205,7 +206,7 @@ def test_spring_bone_bends_in_the_wind_without_animations(game, tmp_path, pole, 
         win.doc.select("scene", ["spring"])
         item = "spring"
     win.inspector.add_component("SpringBone")
-    editor = next(e for p, e in win.inspector.editors if p[-1] == "Bones")
+    editor = next(e for p, e in editors(win) if p[-1] == "Bones")
     assert editor.bones() == [("Bone", None)]
     editor.pick()
     editor.picker.items["Bone"].setCheckState(0, Qt.CheckState.Checked)

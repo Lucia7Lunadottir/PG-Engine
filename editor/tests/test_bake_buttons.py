@@ -9,10 +9,15 @@ from test_engine import built, real, wait                        # noqa: F401
 from test_play import game, pause                                # noqa: F401
 
 
+def view_of(win):
+    return win.extensions.windows.views["builtin:inspector"]
+
+
 def button(win, words):
-    found = [b for b in win.inspector.findChildren(QPushButton) if b.text() == str(tr(words)) and b.isVisibleTo(win.inspector)]
-    assert found, [b.text() for b in win.inspector.findChildren(QPushButton)]
-    return found[0]
+    """Кнопка компонента в окне «Свойства» (оно на C#, показано виджетами); ждём, пока окно её построит."""
+    view = view_of(win)
+    wait(lambda: isinstance(view.widget_of(str(tr(words))), QPushButton), 20000)
+    return view.widget_of(str(tr(words)))
 
 
 @built
@@ -29,37 +34,37 @@ def test_baking_navigation_writes_a_map_the_component_remembers(real, tmp_path):
     assert real.doc.data["scene"]["n"]["components"]["NavMesh"]["Baked"] == "Navigation/Main.pgnav"
 
 
+@built
 def test_the_navmesh_button_asks_to_bake_this_object(game):        # noqa: F811
     win = game
-    win.extensions.windows.widgets = False
     nav = presets.create(win.doc, "nav_mesh")
     win.doc.select("scene", [nav])
     pause(300)
     asked = []
     win.nav_baking.bake = asked.append
     button(win, "button.bake_nav").click()
-    assert asked == [nav]
+    wait(lambda: asked == [nav], 20000)                          # нажатие идёт через окно на C#: дождаться
 
 
+@built
 def test_the_light_button_shows_only_for_baked_light(game):                 # noqa: F811
     win = game
-    win.extensions.windows.widgets = False
     probes = presets.create(win.doc, "light_probes")
     win.doc.select("scene", [probes])
     pause(300)
     asked = []
     win.baking.bake = asked.append
     button(win, "button.bake_light").click()
-    assert asked == [probes]
+    wait(lambda: asked == [probes], 20000)
     win.doc.patch("x", "scene", probes, ["components", "LightProbes", "Mode"], "Realtime")
     pause(300)
-    assert not [b for b in win.inspector.findChildren(QPushButton) if b.text() == str(tr("button.bake_light")) and b.isVisibleTo(win.inspector)]
+    wait(lambda: str(tr("button.bake_light")) not in view_of(win).texts(), 20000)       # у живого света запекать нечего
 
 
+@built
 def test_the_rig_card_opens_the_model_rig(game, monkeypatch):        # noqa: F811
     """Её слова 10.12: «компонент Rig полностью пустой». Теперь в нём кнопка к цепочкам костей модели (своей или у детей)."""
     win = game
-    win.extensions.windows.widgets = False
     pony, body = presets.create(win.doc, "empty"), presets.create(win.doc, "cube")
     win.doc.patch("x", "scene", body, ["parent"], pony)
     win.doc.patch("x", "scene", body, ["components", "MeshRenderer", "Model"], "Models/Pony.glb")
@@ -69,15 +74,15 @@ def test_the_rig_card_opens_the_model_rig(game, monkeypatch):        # noqa: F81
     win.doc.select("scene", [pony])
     pause(300)
     button(win, "button.rig_setup").click()
-    assert [p.name for p in opened] == ["Pony.glb"]
+    wait(lambda: [p.name for p in opened] == ["Pony.glb"], 20000)
 
 
+@built
 def test_a_rig_without_a_model_says_so_in_the_console(game):        # noqa: F811
     win = game
-    win.extensions.windows.widgets = False
     pony = presets.create(win.doc, "empty")
     win.doc.patch("x", "scene", pony, ["components", "Rig"], {})
     win.doc.select("scene", [pony])
     pause(300)
     button(win, "button.rig_setup").click()
-    assert any(str(tr("rig.no_model")) in text for _level, text in win.lines)
+    wait(lambda: any(str(tr("rig.no_model")) in text for _level, text in win.lines), 20000)

@@ -114,14 +114,13 @@ def _picture_of(node):
 
 
 class Drawn(Kind):
-    """Нарисованный элемент, для которого виджета ещё нет, — кнопка «в старых «Свойствах»». Кривые, градиенты, якоря,
-    волна звука и слои Terrain уже свои (widget_refs.py); это — на случай нового нарисованного элемента."""
+    """Нарисованный элемент, для которого виджета ещё нет, — честная надпись об этом. Кривые, градиенты, якоря, волна звука
+    и слои Terrain уже свои (widget_refs.py); это — на случай нового нарисованного элемента: ему нужен свой вид здесь."""
     def make(self, name, tell, view):
-        button = QPushButton()
-        call(button.setText, tr("inspector.drawn"))
-        button.setFlat(True)
-        button.clicked.connect(lambda _=False: view.drawn_wanted.emit())
-        return Made(name, button)
+        label = QLabel()
+        label.setWordWrap(True)
+        call(label.setText, tr("inspector.drawn"))
+        return Made(name, label)
 
 
 class Check(Kind):

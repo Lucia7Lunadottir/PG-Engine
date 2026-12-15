@@ -9,7 +9,7 @@ import uuid
 
 from ..core import field_choices, presets, schema
 from ..core.assets import mesh_materials
-from ..panels.inspector.sources import SOURCES
+from .inspector_sources import SOURCES
 from ..core.log import log
 from .remote_base import COMMANDS, RemoteError, command
 from .remote_bakes import BakeCommands
@@ -27,6 +27,7 @@ from .remote_input import InputBindingCommands, InputCommands
 from .remote_layers import LayersCommands
 from .remote_menus import MenuCommands
 from .remote_mixer import MixerCommands
+from .remote_models import ModelCommands
 from .remote_settings import SettingsCommands
 from .remote_profiler import ProfilerCommands
 from .remote_texts import TextsCommands
@@ -40,7 +41,7 @@ def describe():
             for name, method in COMMANDS.items()]
 
 
-class RemoteCommands(EditCommands, InspectorCommands, HierarchyCommands, ConsoleCommands, AnimationCommands, ProfilerCommands, MixerCommands, TextsCommands, InputCommands, InputBindingCommands, LayersCommands, MenuCommands, SettingsCommands, ProjectCommands, BuildCommands, TerrainCommands, TimelineCommands, FileCommands, PictureCommands, BakeCommands, PlayCommands):
+class RemoteCommands(EditCommands, InspectorCommands, HierarchyCommands, ConsoleCommands, AnimationCommands, ProfilerCommands, MixerCommands, TextsCommands, InputCommands, InputBindingCommands, LayersCommands, MenuCommands, ModelCommands, SettingsCommands, ProjectCommands, BuildCommands, TerrainCommands, TimelineCommands, FileCommands, PictureCommands, BakeCommands, PlayCommands):
     def __init__(self, window):
         self.window = window
         self.doc = window.doc

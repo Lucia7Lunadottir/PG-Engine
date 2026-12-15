@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from helpers import pony
+from helpers import pony, groups
 from pg_editor.core.assets import data_files
 from pg_editor.core import schema
 from test_engine import built, wait
@@ -51,7 +51,7 @@ def test_whole_path_and_live_edit(game, tmp_path):               # noqa: F811
     win.files.data_requested.emit(str(tmp_path / "Data"), "EnemyData")
     first, second = "Data/EnemyData.pgdata", "Data/EnemyData 2.pgdata"
     win.assets.open_settings(tmp_path / second)
-    assert win.inspector.section == "data" and win.inspector.ids == [second] and win.inspector.cards
+    assert win.inspector.section == "data" and win.inspector.ids == [second] and groups(win)
     win.doc.patch("x", "data", second, ["values", "Health"], 99.0)
     win.assets.open_settings(tmp_path / first)
     win.inspector.edits.patch([first], ("values", "Stronger"), second)

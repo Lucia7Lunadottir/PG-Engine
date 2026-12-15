@@ -19,6 +19,6 @@ def test_site_builds_without_broken_links(tmp_path):
     assert "CallLater" in link and "Implements" in link                   # API из комментариев /// движка
     assert "PG_SEARCH" in (tmp_path / "assets/search.js").read_text(encoding="utf-8")
     assert not (tmp_path / "status.html").exists()                        # внутренние записки на сайт не идут
-    page = (tmp_path / "editor/panels-inspector-model_contents.html").read_text(encoding="utf-8")       # Editor API из кода редактора
-    assert 'id="ModelMaterials._slot"' in page and "doc.qt.io/qt-6/qwidget.html" in page
-    assert 'href="panels-inspector-page_parts.html"' in page               # «где вызывают»: model_page — в panels/inspector/page_parts.py
+    page = (tmp_path / "editor/widgets-add_component.html").read_text(encoding="utf-8")       # Editor API из кода редактора
+    assert 'id="AddComponentPopup._fill"' in page and "doc.qt.io/qt-6/" in page
+    assert 'href="panels-graph-node_search.html"' in page                  # «где вызывают»: список узлов графа берёт отсюда group_of

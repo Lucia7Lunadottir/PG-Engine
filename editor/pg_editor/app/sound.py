@@ -16,11 +16,9 @@ class SoundActions(QObject):
         self.window = window
         self.doc = window.doc
         self.link = SoundLink()
-        self.view = None
         self.playing = ""
         window.inspector.listen = self.listen
         self.link.at.connect(self._at)
-        self.link.looked.connect(lambda answer: self.view and self.view.show_look(answer))
         window.workspace.project_opened.connect(lambda _folder: self._load())
         window.workspace.saving.connect(self._save)
         window.doc.loaded.connect(self._load)
@@ -53,8 +51,6 @@ class SoundActions(QObject):
     def _at(self, seconds):
         if seconds < 0:
             self.playing = ""
-        if self.view:
-            self.view.show_at(seconds if not self.playing or self.playing == self.view.path else -1.0)
 
     def show_file(self, path):
         """Щёлкнули по звуку в «Проекте»."""
@@ -62,16 +58,7 @@ class SoundActions(QObject):
             return
         meta = asset_meta.read(path)
         loop = tuple(float(v) if isinstance(v := meta.get(k), (int, float)) else 0.0 for k in ("loop_start", "loop_end"))
-        view = self.window.inspector.show_sound(path, loop)
-        if view is None:
-            return
-        self.view = view
-        view.destroyed.connect(lambda: self.view is view and setattr(self, "view", None))
-        view.play_wanted.connect(self.play)
-        view.stop_wanted.connect(self.link.silence)
-        view.look_wanted.connect(self.link.look)
-        view.loop_changed.connect(self.set_loop)
-        view.ask()
+        self.window.inspector.show_sound(path, loop)         # волну, ▶ и метки петли показывает окно «Свойства» (SoundPage на C#)
 
     def play(self, path, start, loop):
         self.playing = path

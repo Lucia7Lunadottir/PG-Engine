@@ -28,6 +28,14 @@ public static partial class Schema
     private static Dictionary<string, (string Key, string Title)> groups = [];
     private static Dictionary<string, Dictionary<string, string>> calls = [];
     private static Dictionary<string, string[]> assets = [];
+    private static Dictionary<string, List<(string Title, JsonElement Values)>> presets = [];
+
+    /// <summary>
+    /// Готовые наборы значений компонента ([ComponentPreset] в PG.Game/Components/Presets): название кнопки и поля, которые она
+    /// ставит разом. У неба — «День», «Закат», «Ночь»; у частиц — «Огонь», «Дым». Нет наборов — пусто.
+    /// </summary>
+    public static IReadOnlyList<(string Title, JsonElement Values)> PresetsOf(string component) =>
+        presets.TryGetValue(component, out var found) ? found : [];
 
     /// <summary>Какие файлы подходят ассету: asset:Scene → pgscene (её правило 14.12: ассеты — ссылками, не текстом).</summary>
     public static string[] FilesOf(string assetKind) => assets.GetValueOrDefault(assetKind, []);
@@ -54,11 +62,14 @@ public static partial class Schema
         groups = [];
         calls = [];
         assets = [];
+        presets = [];
         changed = null;                                 // окна прошлого процесса окон больше не слушают
     }
 
-    internal static void Read(JsonElement all, JsonElement? grouped = null, JsonElement? methods = null, JsonElement? kinds = null)
+    internal static void Read(JsonElement all, JsonElement? grouped = null, JsonElement? methods = null, JsonElement? kinds = null, JsonElement? ready = null)
     {
+        if (ready is { ValueKind: JsonValueKind.Object } r)
+            presets = r.EnumerateObject().ToDictionary(c => c.Name, c => c.Value.EnumerateArray().Select(p => (p[0].GetString() ?? "", p[1].Clone())).ToList());
         if (kinds is { ValueKind: JsonValueKind.Object } k)
             assets = k.EnumerateObject().ToDictionary(a => a.Name, a => a.Value.EnumerateArray().Select(x => x.GetString() ?? "").ToArray());
         if (methods is { ValueKind: JsonValueKind.Object } m)

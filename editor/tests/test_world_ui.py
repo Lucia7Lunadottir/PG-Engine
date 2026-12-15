@@ -1,17 +1,17 @@
 from PyQt6.QtCore import QMimeData, Qt
-from PyQt6.QtWidgets import QApplication, QPushButton
+from PyQt6.QtWidgets import QApplication
 
 from pg_editor.core import presets, schema
 from pg_editor.core.mime import ENTITY
 from pg_editor.kit import tr
 from test_prefabs import project  # noqa: F401
 from test_tools import place
-from helpers import entity_mime, run
+from helpers import entity_mime, run, shown_fields
 
 
 def shown(win):
     """Имена видимых полей в «Свойствах»."""
-    return {field.name for form, editor, field, _path in win.inspector.rows if form.isRowVisible(editor)}
+    return shown_fields(win)
 
 
 def test_light_shows_only_useful_fields(win):
@@ -41,8 +41,9 @@ def test_environment_menu_finds_or_creates(win):
 def test_sky_button_changes_colors_in_one_undo(win):
     win.show_environment("sky")
     i, count = win.doc.selection["scene"][0], win.doc.undo.count()
-    button = next(b for b in win.inspector.findChildren(QPushButton) if b.text() == str(tr("ready.sunset")))
-    button.click()
+    from pg_editor.core import schema
+    sunset = schema.COMPONENT_PRESETS["Sky"]["sunset"]           # кнопка «Закат» в «Свойствах»: несколько полей разом
+    run(win, "set_fields", id=i, component="Sky", values=sunset)
     assert win.doc.data["scene"][i]["components"]["Sky"]["HorizonColor"] == "#ff9d5c" and win.doc.undo.count() == count + 1
     win.doc.undo.undo()
     assert win.doc.data["scene"][i]["components"]["Sky"]["HorizonColor"] == "#cfe4f5"

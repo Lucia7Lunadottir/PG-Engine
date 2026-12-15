@@ -5,14 +5,17 @@ from PyQt6.QtTest import QTest
 
 from pg_editor.core import component_ops as ops
 from pg_editor.core.sections import SECTIONS
-from pg_editor.panels.inspector.add_component import AddComponentPopup
+from pg_editor.core import schema
+from helpers import run
+from pg_editor.widgets.add_component import AddComponentPopup
 from test_engine import built
 from test_play import errors, game, pause, play                  # noqa: F401
 from test_tools import place
 
 
-def card(win, name):
-    return next(c for c in win.inspector.cards if c.group.title == name)
+def act(win, what, item, name, **more):
+    """Так карточка компонента в «Свойствах» (она на C#) просит редактор: галочка, пункты меню «⋮»."""
+    return run(win, f"{what}_component", id=item, component=name, **more)
 
 
 def names(win, i):
@@ -23,18 +26,16 @@ def test_switch_keeps_values_and_undoes(win):
     cube = place(win, "cube", 0, 0, 0)
     before = win.doc.copy("scene", cube)
     win.doc.select("scene", [cube])
-    card(win, "Collider").switch.click()
+    act(win, "switch", cube, "Collider", on=False)
     item = win.doc.data["scene"][cube]
     assert item["off"] == ["Collider"] and item["components"] == before["components"]
-    assert not card(win, "Collider").body.isEnabled() and card(win, "MeshRenderer").body.isEnabled()
     win.doc.undo.undo()
-    assert win.doc.data["scene"][cube] == before and card(win, "Collider").switch.isChecked()
+    assert win.doc.data["scene"][cube] == before
 
 
 def test_transform_cannot_be_switched_off(win):
     cube = place(win, "cube", 0, 0, 0)
     win.doc.select("scene", [cube])
-    assert not card(win, "Transform").switch.isVisible()
     ops.switch(win.doc, [cube], "Transform", False)
     assert "off" not in win.doc.data["scene"][cube]
 
@@ -43,7 +44,7 @@ def test_removed_component_is_not_left_switched_off(win):
     cube = place(win, "cube", 0, 0, 0)
     win.doc.select("scene", [cube])
     ops.switch(win.doc, [cube], "Collider", False)
-    card(win, "Collider").action.emit("remove", "Collider")
+    act(win, "remove", cube, "Collider")
     win.inspector.add_component("Collider")
     assert "off" not in win.doc.data["scene"][cube]
 
@@ -60,17 +61,16 @@ def test_reset_move_copy_paste(win):
     cube, other = place(win, "cube", 0, 0, 0), place(win, "cube", 1, 0, 0)
     win.doc.select("scene", [cube])
     win.doc.patch("x", "scene", cube, ["components", "Collider", "Friction"], 3.0)
-    act = lambda what: card(win, "Collider").action.emit(what, "Collider")      # noqa: E731
-    act("copy")
+    act(win, "copy", cube, "Collider")
     win.doc.select("scene", [other])
-    act("paste")
+    act(win, "paste", other, "Collider")
     assert win.doc.data["scene"][other]["components"]["Collider"]["Friction"] == 3.0
-    act("reset")
+    act(win, "reset", other, "Collider")
     assert win.doc.data["scene"][other]["components"]["Collider"]["Friction"] == .6
     assert names(win, other) == ["Transform", "MeshRenderer", "Collider"]
-    act("up")
+    act(win, "move", other, "Collider", step=-1)
     assert names(win, other) == ["Transform", "Collider", "MeshRenderer"]
-    act("up")                                                    # выше Transform нельзя
+    act(win, "move", other, "Collider", step=-1)                 # выше Transform нельзя
     assert names(win, other) == ["Transform", "Collider", "MeshRenderer"]
 
 
@@ -164,32 +164,15 @@ def test_console_counts_filters_and_collapses(win):
 
 
 
-def test_section_folds_and_stays_folded(win):
-    cube = place(win, "cube", 0, 0, 0)
-    win.doc.select("scene", [cube])
-    win.inspector.add_component("ThirdPersonMovement")
-    hero = card(win, "ThirdPersonMovement")
-    visible = lambda c, name: next(c.form.isRowVisible(e) for p, e in c.editors if p[-1] == name)      # noqa: E731
-    combat = next(h for h in hero.headers if h.field.name == "Combat")
-    assert [r.field.name for r in combat.rows] == ["CombatReleaseDelay", "CombatStopTime", "CombatResumeTime"] and visible(hero, "CombatStopTime")
-    combat.click()
-    assert not visible(hero, "CombatStopTime") and visible(hero, "MoveSpeed")
-    win.doc.patch("x", "scene", cube, ["components", "ThirdPersonMovement", "MoveSpeed"], 4.0)
-    assert not visible(hero, "CombatStopTime")                          # правка не разворачивает
-    win.doc.select("scene", [])
-    win.doc.select("scene", [cube])
-    assert not visible(card(win, "ThirdPersonMovement"), "CombatStopTime")
-
-
-def test_section_without_visible_fields_disappears(win):
-    cube = place(win, "cube", 0, 0, 0)
-    win.doc.select("scene", [cube])
-    win.inspector.add_component("Animator")
-    animator = card(win, "Animator")
-    shown = lambda: [h.field.name for h in card(win, "Animator").headers if animator.form.isRowVisible(h)]    # noqa: E731
-    assert "Action Clips" in shown()
-    win.doc.patch("x", "scene", cube, ["components", "Animator", "Controller"], "a.pgcontroller")
-    assert shown() == []
+def test_fields_are_shown_by_their_rules(win):
+    """Какие поля компонента видны, решают правила в его описании (when, unless): их же получает окно «Свойства».
+    Свёртку разделов и «раздел без видимых полей пропадает» проверяют InspectorTests на C#."""
+    animator = {f.name: f for f in schema.COMPONENTS["Animator"]}
+    values = schema.defaults(schema.COMPONENTS["Animator"])
+    plain = {f["name"]: f for f in schema.plain({"Animator": schema.COMPONENTS["Animator"]})["Animator"]}
+    hidden_by_controller = [n for n, f in animator.items() if schema.visible(f, values) and not schema.visible(f, {**values, "Controller": "a.pgcontroller"})]
+    assert hidden_by_controller                                  # с контроллером клипы по одному не нужны
+    assert all("when" in plain[n] or "unless" in plain[n] for n in hidden_by_controller)      # и окно знает почему
 
 
 def test_scene_draw_list_asks_engine(win):

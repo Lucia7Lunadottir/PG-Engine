@@ -87,7 +87,7 @@ def test_rebuilt_engine_shows_new_field_without_restart(monkeypatch):
 @built
 def test_menu_groups_come_from_the_attribute(tmp_path):
     """Группа в «Добавить компонент» — [AddComponentMenu("audio")] у struct; описание в репозитории = то, что пишет движок."""
-    from pg_editor.panels.inspector.add_component import group_of
+    from pg_editor.widgets.add_component import group_of
     fresh = tmp_path / "groups.json"
     done = subprocess.run(["dotnet", str(HOST), "--groups", str(fresh)], capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stderr

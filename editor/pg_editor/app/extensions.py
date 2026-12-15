@@ -9,7 +9,7 @@ from ..engine import extensions as ext
 from ..kit import tr
 from ..core.log import log
 from ..core.free_name import free_path
-from ..panels.inspector.add_component import group_of
+from ..widgets.add_component import group_of
 from .engine_watch import EngineWatch
 from .extension_windows import ExtensionWindows
 from .message_gate import MessageGate
@@ -191,7 +191,9 @@ class Extensions(QObject):
     def send_schema(self):
         groups = {name: [group_of(name), str(tr(f"component.group_{group_of(name)}"))] for name in schema.COMPONENTS}
         assets = {kind: about["files"] for kind, about in asset_kinds.KINDS.items()}       # ассеты в событиях — выбор файла
-        self._say(type="schema", components=schema.plain(), groups=groups, calls=schema.CALLS, assets=assets)      # через _say: на всё, что сказали, процесс отвечает «готово»
+        # готовые наборы значений ([ComponentPreset]): кнопки над полями компонента — «День», «Закат», «Ночь» у неба
+        presets = {name: [[str(tr(f"ready.{key}")), values] for key, values in sets.items()] for name, sets in schema.COMPONENT_PRESETS.items()}
+        self._say(type="schema", components=schema.plain(), groups=groups, calls=schema.CALLS, assets=assets, presets=presets)      # через _say: на всё, что сказали, процесс отвечает «готово»
 
     def _done(self):
         self.busy = max(0, self.busy - 1)

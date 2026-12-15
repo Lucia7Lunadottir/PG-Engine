@@ -5,7 +5,7 @@ from PyQt6.QtGui import QGuiApplication
 from ..core import component_ops, layers, prefabs, rects, schema, several
 from ..kit import tr
 from ..core.document import replaced
-from ..panels.inspector.sources import SOURCES
+from .inspector_sources import SOURCES
 from .remote_base import RemoteError, command, edit
 
 

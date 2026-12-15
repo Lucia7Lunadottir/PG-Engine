@@ -2,7 +2,7 @@
 
 Слоёв до восьми. Поля слоя n — Layer{n}, Texture{n}, Tiling{n}, Softness{n} компонента Terrain;
 сколько слоёв в палитре — LayerCount. Краска слоёв лежит в Paint (1–4) и Paint2 (5–8).
-Палитра (panels/inspector/terrain_pages.py) знает слои только через этот модуль.
+Палитра слоёв в «Свойствах» знает слои только через этот модуль.
 """
 import numpy as np
 from PyQt6.QtGui import QVector3D

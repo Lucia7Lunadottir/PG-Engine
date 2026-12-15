@@ -13,6 +13,7 @@ from pg_editor.scene.camera import OrbitCamera, Projector
 from test_engine import built, is_red, real, shoot, wait  # noqa: F401
 from test_prefabs import project  # noqa: F401
 from test_tools import place, screen
+from helpers import editors, run, shown_fields
 
 blender = pytest.mark.skipif(not shutil.which("blender"), reason="нет Blender")
 CUBE = "".join(f"v {x} {y} {z}\n" for x in (0, 2) for y in (0, 4) for z in (0, 2)) + \
@@ -199,7 +200,7 @@ def test_material_lives_in_its_own_file(project, tmp_path):     # noqa: F811
     win.assets.open_settings(next((tmp_path / "Materials").glob("*.pgmat")))
     key = win.doc.selection["materials"][0]
     assert (tmp_path / key).exists() and win.inspector.section == "materials"
-    editor = next(e for p, e in win.inspector.editors if p[-1] == "Roughness")
+    editor = next(e for p, e in editors(win) if p[-1] == "Roughness")
     editor.box.setValue(.25)
     assert win.doc.data["materials"][key]["Roughness"] == .25 and win.isWindowModified()
     assert json.loads((tmp_path / key).read_text())["Roughness"] == .6       # пока не сохранили
@@ -211,8 +212,7 @@ def test_material_lives_in_its_own_file(project, tmp_path):     # noqa: F811
     win.viewport.camera.target = QVector3D(0, .5, 0)
     win.assets.drop(str(tmp_path / key), None, screen(win, QVector3D(0, .5, 0)))
     assert win.doc.data["scene"][i]["components"]["MeshRenderer"]["Material"] == key
-    shown = {f.name for form, e, f, _p in win.inspector.rows if form.isRowVisible(e)}
-    assert "Color" not in shown and "Material" in shown          # цвет теперь в материале
+    assert "Color" not in shown_fields(win) and "Material" in shown_fields(win)          # цвет теперь в материале
     bad = tmp_path / "bad.pgmat"
     bad.write_text("мусор")
     win.assets.open_settings(bad)
@@ -232,7 +232,7 @@ def _drop_file(editor, path):
 def test_file_field_accepts_only_project_files(project, tmp_path):      # noqa: F811
     win = project
     place(win, "cube", 0, .5, 0)
-    editor = next(e for p, e in win.inspector.editors if p[-1] == "Model")
+    editor = next(e for p, e in editors(win) if p[-1] == "Model")
     for wrong in ("/etc/passwd", str(tmp_path / "a.txt"), str(tmp_path.parent / "x.glb")):
         assert not _drop_file(editor, wrong)
     assert _drop_file(editor, str(tmp_path / "Models/a.glb"))
@@ -401,7 +401,7 @@ def test_click_on_model_shows_its_settings(project, tmp_path, painted_glb):     
     win.assets.bring_all([str(painted_glb)], str(tmp_path / "Models"))
     win.files.picked.emit(str(tmp_path / "Models/Pony.glb"))
     assert win.inspector.section == "models"
-    next(e for p, e in win.inspector.editors if p[-1] == "Scale").box.setValue(2)
+    next(e for p, e in editors(win) if p[-1] == "Scale").box.setValue(2)
     win.workspace.save()
     saved = json.loads((tmp_path / "Models/Pony.glb.meta").read_text())["import"]
     assert saved["Scale"] == 2 and "#0" in saved["Materials"]           # слот Body — материал №0
@@ -436,7 +436,7 @@ def test_file_from_outside_is_copied_when_dropped_on_a_field(win, tmp_path):
     win.workspace.make_project(home)
     png(tmp_path / "far.png", (9, 9, 9))
     item = presets.create(win.doc, "ui_image")
-    editor = next(e for p, e in win.inspector.editors if p[-1] == "Sprite")
+    editor = next(e for p, e in editors(win) if p[-1] == "Sprite")
     mime = QMimeData()
     mime.setUrls([QUrl.fromLocalFile(str(tmp_path / "far.png"))])
     arguments = QPointF(5, 5), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
@@ -448,13 +448,13 @@ def test_file_from_outside_is_copied_when_dropped_on_a_field(win, tmp_path):
 
 
 # --- слоты материалов и материалы прямо в «Свойствах» объекта ---------------------------------------
-def block(win, key, name):
-    """Поле материала под компонентами объекта."""
-    return next(e for card in win.inspector.materials.cards if card.key == key for part in card.fields for p, e in part.editors if p[-1] == name)
+def used(win, item):
+    """Материалы объекта, как их получает окно «Свойства», чтобы править прямо на объекте (ObjectMaterials на C#)."""
+    return [m["key"] for m in run(win, "materials_of", id=item)]
 
 
 def slots_of(win):
-    return next(e for p, e in win.inspector.editors if p[-1] == "Materials")
+    return next(e for p, e in editors(win) if p[-1] == "Materials")
 
 
 @blender
@@ -464,46 +464,36 @@ def test_model_shows_all_its_materials(project, tmp_path, painted_glb):  # noqa:
     pony = win.doc.selection["scene"][0]
     editor = slots_of(win)
     assert {n: s.button.text() for n, s in editor.slots.items()} == {"#0": "Body.pgmat", "#1": "Skin.pgmat"}         # не пусто, хотя объект ничего не менял
-    material = next(e for p, e in win.inspector.editors if p[-1] == "Material")
-    assert not material.isVisibleTo(win.inspector)               # один общий слот тут только путал бы
+    assert "Material" not in shown_fields(win)                   # один общий слот тут только путал бы
     body, skin = "Materials/Pony/Body.pgmat", "Materials/Pony/Skin.pgmat"
-    assert [c.key for c in win.inspector.materials.cards] == [body, skin]
-    first, second = win.inspector.materials.cards                # несколько материалов: свёрнуты, и каждый открывается сам по себе
-    assert first.body.isHidden() and second.body.isHidden()
-    second.arrow.click()
-    assert first.body.isHidden() and not second.body.isHidden()
-    win.doc.select("scene", [])
-    win.doc.select("scene", [pony])
-    assert [c.body.isHidden() for c in win.inspector.materials.cards] == [True, False]           # выбор помнится
+    assert used(win, pony) == [body, skin]
     (tmp_path / "Gold.pgmat").write_text('{"Color": "#ffcc00"}')
     editor.slots["#0"].edited.emit("Gold.pgmat")
     assert win.doc.data["scene"][pony]["components"]["MeshRenderer"]["Materials"] == {"#0": "Gold.pgmat"}
-    assert slots_of(win).slots["#0"].button.text() == "Gold.pgmat" and [c.key for c in win.inspector.materials.cards] == ["Gold.pgmat", skin]
+    assert slots_of(win).slots["#0"].button.text() == "Gold.pgmat" and used(win, pony) == ["Gold.pgmat", skin]
     slots_of(win).slots["#0"].edited.emit("")                  # убрали — снова как у модели
     assert win.doc.data["scene"][pony]["components"]["MeshRenderer"]["Materials"] == {} and slots_of(win).slots["#0"].button.text() == "Body.pgmat"
     win.doc.patch("x", "scene", pony, ["components", "MeshRenderer", "Material"], "Gold.pgmat")    # общий материал: виден, чтобы его можно было убрать
-    assert next(e for p, e in win.inspector.editors if p[-1] == "Material").isVisibleTo(win.inspector) and {s.button.text() for s in slots_of(win).slots.values()} == {"Gold.pgmat"}
+    assert "Material" in shown_fields(win) and {s.button.text() for s in slots_of(win).slots.values()} == {"Gold.pgmat"}
 
 
 def test_material_is_edited_right_on_the_object(project, tmp_path):     # noqa: F811
     win = project
     (tmp_path / "Red.pgmat").write_text('{"Color": "#ff0000", "Roughness": 0.5}')
     cube = place(win, "cube", 0, 0, 0)
-    assert not win.inspector.materials.cards and not slots_of(win).isVisibleTo(win.inspector)
+    assert used(win, cube) == []
     win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Red.pgmat")
-    block(win, "Red.pgmat", "Roughness").edited.emit(.1)
+    assert used(win, cube) == ["Red.pgmat"]
+    run(win, "set_material", key="Red.pgmat", path=["Roughness"], value=.1)        # поле материала под компонентами объекта
     assert win.doc.data["materials"]["Red.pgmat"]["Roughness"] == .1 and win.inspector.section == "scene" and win.inspector.ids == [cube]
     win.doc.undo.undo()
-    assert win.doc.data["materials"]["Red.pgmat"]["Roughness"] == .5 and block(win, "Red.pgmat", "Roughness").box.value() == .5
-    block(win, "Red.pgmat", "Roughness").edited.emit(.2)
+    assert win.doc.data["materials"]["Red.pgmat"]["Roughness"] == .5 and run(win, "get_material", key="Red.pgmat")["Roughness"] == .5
+    run(win, "set_material", key="Red.pgmat", path=["Roughness"], value=.2)
     win.workspace.save()
     assert json.loads((tmp_path / "Red.pgmat").read_text())["Roughness"] == .2
     (tmp_path / "Bad.pgmat").write_text("junk")
     win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Bad.pgmat")
-    assert not win.inspector.materials.cards
-    other = place(win, "cube", 1, 0, 0)                          # двое сразу: материалы могут быть разные, не показываем
-    win.doc.select("scene", [cube, other])
-    assert win.inspector.materials is None
+    assert used(win, cube) == []                                 # испорченный файл: о нём скажут, когда его откроют
 
 
 @blender
@@ -525,27 +515,31 @@ def test_slot_repaints_only_its_part(real, tmp_path, painted_glb):      # noqa: 
 
 
 def test_material_shader_is_one_list(project, tmp_path):          # noqa: F811
-    """Шейдер материала — один список: встроенные и шейдеры проекта; выбор пишет Shader и Style одной правкой, остальное не трогает."""
+    """Шейдер материала — один список: встроенные и шейдеры проекта; выбор пишет Shader и Style одной правкой, остальное не трогает.
+    Сам список с поиском — ShaderField на C# (test_inspector_widgets.py); здесь — что уходит в документ."""
     win = project
     (tmp_path / "Red.pgmat").write_text('{"Color": "#ff0000", "Roughness": 0.5}')
     (tmp_path / "Shaders").mkdir()
     (tmp_path / "Shaders/Glow.pgshader").write_text('{"format": 1, "nodes": {}}')
     win.assets.open_settings(tmp_path / "Red.pgmat")
-    card = next(c for c in win.inspector.cards if c.group.title == "Material")
-    names = [card.shader.itemText(i) for i in range(card.shader.count())]
-    assert "Glow" in names and any(n.startswith("Toon") for n in names)
+    assert run(win, "inspected")["section"] == "materials"
     count = win.doc.undo.count()
-    card.shader.lineEdit().setText("gl")                         # поиск: напечатали часть имени
-    card.shader.completer().setCompletionPrefix("gl")
-    assert card.shader.completer().completionCount() == 1
-    card.shader.completer().activated[str].emit("Glow")
-    assert win.doc.data["materials"]["Red.pgmat"]["Shader"] == "Shaders/Glow.pgshader"
-    toon = next(i for i in range(card.shader.count()) if card.shader.itemText(i).startswith("Toon"))
-    card = next(c for c in win.inspector.cards if c.group.title == "Material")
-    card.shader.picked.emit(toon)
+    run(win, "section_set", section="materials", ids=["Red.pgmat"], path=["Shader"], value="Shaders/Glow.pgshader")
+    assert win.doc.data["materials"]["Red.pgmat"]["Shader"] == "Shaders/Glow.pgshader" and win.doc.undo.count() == count + 1
+    run(win, "section_set", section="materials", ids=["Red.pgmat"], path=["Shader"], value="")
+    run(win, "section_set", section="materials", ids=["Red.pgmat"], path=["Style"], value="Toon")
     record = win.doc.data["materials"]["Red.pgmat"]
     assert record["Shader"] == "" and record["Style"] == "Toon" and record["Roughness"] == .5
-    assert win.doc.undo.count() == count + 2                         # каждый выбор — одна отмена
+
+
+def model_commands(doc, project):
+    """Команды страницы модели (app/remote_models.py) без целого окна редактора: им нужны только документ и папка проекта."""
+    from types import SimpleNamespace
+    from pg_editor.app.remote_base import COMMANDS
+    from pg_editor.app.remote_models import ModelCommands
+    commands = ModelCommands()
+    commands.doc, commands.window = doc, SimpleNamespace(workspace=SimpleNamespace(project=str(project)))
+    return lambda name, **arguments: COMMANDS[name](commands, **arguments)
 
 
 @pytest.fixture(scope="module")
@@ -596,12 +590,12 @@ def test_extract_materials_from_a_model(real, tmp_path, bare_trunk_glb):        
     """Её 12.12: «если перейти к модели, там нет функции импортировать материал из модели» (сосна из Unity: паспорт есть,
     материалов нет). «Достать материалы» — как Extract Materials: файлы .pgmat, и ствол без материала тоже."""
     from pg_editor.core.assets import model_import
-    from pg_editor.panels.inspector.model_contents import ExtractMaterials
     (tmp_path / "Models").mkdir()
     shutil.copy(bare_trunk_glb, tmp_path / "Models/Tree.glb")
     model_import.write_settings(tmp_path / "Models/Tree.glb", model_import.read_settings(tmp_path / "Models/Tree.glb"))     # как после переноса: паспорт без материалов
     real.doc.data["models"]["Models/Tree.glb"] = model_import.read_settings(tmp_path / "Models/Tree.glb")
-    ExtractMaterials(real.doc, tmp_path, "Models/Tree.glb").click()
+    ask = model_commands(real.doc, tmp_path)
+    ask("model_extract", id="Models/Tree.glb")     # кнопка «Достать материалы» на странице модели
     links = real.doc.data["models"]["Models/Tree.glb"]["Materials"]
     assert links == {"#0": "Materials/Tree/Needles.pgmat", "Trunk": "Materials/Tree/Trunk.pgmat"}        # ствол без материала — по узлу
     trunk = tmp_path / "Materials/Tree/Trunk.pgmat"
@@ -614,15 +608,14 @@ def test_extract_materials_from_a_model(real, tmp_path, bare_trunk_glb):        
 def test_model_material_is_shared_by_all_its_objects(real, tmp_path, bare_trunk_glb):        # noqa: F811
     """Её 12.12: «встроить материал, как в Unity, чтобы был единый материал в слотах у разных моделей» (Remap Materials)."""
     from pg_editor.core.assets import model_import
-    from pg_editor.panels.inspector.model_contents import ModelMaterials
-    from pg_editor.widgets.reference_fields import FileEditor
     (tmp_path / "Models").mkdir()
     shutil.copy(bare_trunk_glb, tmp_path / "Models/Tree.glb")
     real.doc.data["models"]["Models/Tree.glb"] = model_import.read_settings(tmp_path / "Models/Tree.glb")
     (tmp_path / "Red.pgmat").write_text(json.dumps({**schema.defaults(schema.MATERIAL), "Color": "#ff0000"}))
-    page = ModelMaterials(real.doc, tmp_path, "Models/Tree.glb")
-    trunk = [e for e in page.findChildren(FileEditor)][1]                   # строки: Needles, Trunk
-    trunk.edited.emit("Red.pgmat")
+    ask = model_commands(real.doc, tmp_path)
+    slots = ask("model_materials", id="Models/Tree.glb")         # строки страницы модели: Needles, Trunk
+    assert [name for _key, name, _file in slots] == ["Needles", "Trunk"]
+    ask("model_remap", id="Models/Tree.glb", slot=slots[1][0], file="Red.pgmat")
     assert real.doc.data["models"]["Models/Tree.glb"]["Materials"]["Trunk"] == "Red.pgmat"
     models = real.doc.data["models"]
     item = presets.make(real.doc, "cube")

@@ -1,3 +1,4 @@
+from helpers import run
 import json
 
 import pytest
@@ -166,13 +167,12 @@ def test_prefab_bar_buttons(project):
     win = project
     a, light, _key = house(win)
     win.doc.select("scene", [pony_id(win)])
-    assert win.inspector.prefab.isHidden()
+    assert run(win, "prefab_state", id=pony_id(win)) is None     # не копия префаба — полоски префаба в «Свойствах» нет
     win.doc.select("scene", [a])
-    bar = win.inspector.prefab
-    assert not bar.isHidden() and not bar.buttons[0].isEnabled()
+    assert run(win, "prefab_state", id=a)["modified"] is False   # копия без правок: «Применить» серая
     set_(win, a, "MeshRenderer", "Color", "#010203")
-    assert bar.buttons[0].isEnabled()
-    bar.buttons[1].click()
+    assert run(win, "prefab_state", id=a)["modified"] is True
+    run(win, "prefab_action", id=a, what="revert")               # «Вернуть»
     QApplication.processEvents()
     assert get(win, a, "MeshRenderer", "Color") == "#b48ce8"
 

@@ -1,12 +1,11 @@
 """Риг сам: движок угадывает тип скелета и цепочки костей и рассказывает редактору — их видно в карточке Rig (её слова 10.12: «автоматизации нет»)."""
 import shutil
 
-from PyQt6.QtWidgets import QLabel
 
 from pg_editor.core import presets
 from pg_editor.core.anim import rigs
 from pg_editor.kit import tr
-from pg_editor.panels.inspector.rig_card import summary
+from pg_editor.app.rig_summary import summary
 from test_assets import blender
 from test_engine import built, real, shoot, wait                 # noqa: F401
 from test_play import game, pause                                # noqa: F401
@@ -33,15 +32,16 @@ def test_the_engine_tells_what_it_found_in_a_skeleton(real, tmp_path, models):  
     assert "✓ LeftLeg — LB Hip, LB Upper Hoof, LB Lower Hoof" in lines and "✗ Tail — " + str(tr("rig.missing")) in lines
 
 
+@built
 def test_the_rig_card_shows_the_skeleton(game):                  # noqa: F811
     win = game
-    win.extensions.windows.widgets = False
     pony = presets.create(win.doc, "cube")
     win.doc.patch("x", "scene", pony, ["components", "MeshRenderer", "Model"], "Models/Pony.glb")
     win.doc.patch("x", "scene", pony, ["components", "Rig"], {})
     rigs.learn("Models/Pony.glb", {"kind": "Pony", "chains": {"Spine": ["Spine", "Chest"], "LeftArm": ["LF Upper Hoof"]}})
     win.doc.select("scene", [pony])
-    pause(300)
-    text = "\n".join(label.text() for label in win.inspector.findChildren(QLabel))
-    assert str(tr("rig.kind_auto", tr("rig.Pony"), tr("rig.Pony"))) in text
-    assert "✓ Spine — Spine, Chest" in text and "✗ Tail" in text
+    wait(lambda: "builtin:inspector" in win.extensions.windows.views, 30000)
+    view = win.extensions.windows.views["builtin:inspector"]
+    text = lambda: "\n".join(view.texts())                      # noqa: E731
+    wait(lambda: "✓ Spine — Spine, Chest" in text(), 20000)
+    assert str(tr("rig.kind_auto", tr("rig.Pony"), tr("rig.Pony"))) in text() and "✗ Tail" in text()

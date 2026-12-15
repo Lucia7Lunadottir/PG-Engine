@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from ..core.anim import rigs
-from ..panels.inspector.rig_card import summary
+from .rig_summary import summary
 from ..kit import tr
 from .remote_base import RemoteError, command
 

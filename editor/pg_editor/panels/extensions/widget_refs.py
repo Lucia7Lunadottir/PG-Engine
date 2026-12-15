@@ -11,10 +11,10 @@ from PyQt6.QtWidgets import QLabel, QMenu, QPushButton, QToolButton, QVBoxLayout
 from ...core import schema
 from ...core.schema import Field
 from ...kit import call, tr
-from ..inspector.add_component import AddComponentPopup
+from ...widgets.add_component import AddComponentPopup
 from ...widgets.anchor_button import AnchorButton
-from ..inspector.sound_view import Wave
-from ..inspector.texture_preview import SIDE, checkers
+from ...widgets.sound_wave import Wave
+from ...widgets.checkers import SIDE, checkers
 from ...widgets.fields import EDITORS
 from ...widgets.thumbnails import Thumbnails
 from ...widgets.search_combo import SearchCombo

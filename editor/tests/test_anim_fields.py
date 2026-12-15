@@ -2,12 +2,11 @@
 import json
 
 import pytest
-from PyQt6.QtCore import QEvent, QPointF, Qt
-from PyQt6.QtGui import QColor, QKeyEvent, QVector3D
-from PyQt6.QtWidgets import QLineEdit
+from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtGui import QColor, QVector3D
 
 from pg_editor.core.anim import anim_clip as ac, anim_fields
-from pg_editor.panels.inspector.field_keys import FieldKeys
+from helpers import run
 from pg_editor.scene.camera import OrbitCamera, Projector
 from test_engine import built, is_red, real, scene, shoot, wait    # noqa: F401
 from test_play import errors, game, pause, play                  # noqa: F401
@@ -36,33 +35,21 @@ def test_text_is_not_animated():
 
 
 def test_pressing_i_makes_clip_and_key(game):                    # noqa: F811
+    """Мышь над полем «Свойств», клавиша I: окно (оно на C#, InspectorWindow.KeyField) просит key_field — раздел, путь поля, значение."""
     win = game
     win.show()
     lamp = place(win, "lamp", 0, 2, 0)
     win.doc.select("scene", [lamp])
-    path, editor = next(e for e in win.inspector.editors if e[0][-1] == "Intensity")
-    keys = win.inspector.findChild(FieldKeys)
-    assert keys.press(editor.mapToGlobal(editor.rect().center()))
+    path = ["components", "Light", "Intensity"]
+    now = lambda: win.doc.data["scene"][lamp]["components"]["Light"]["Intensity"]      # noqa: E731
+    run(win, "key_field", section="scene", path=path, value=now())
     track = ac.find(clip_of(win), "Field", "Light.Intensity")
-    assert track["keys"] == [[0.0, float(win.doc.data["scene"][lamp]["components"]["Light"]["Intensity"])]]
+    assert track["keys"] == [[0.0, float(now())]]
     assert win.doc.data["scene"][lamp]["components"]["Animator"]["Idle"] == win.animation.clip      # сразу и играет
     win.animation.seek(.5)
-    win.doc.patch("x", "scene", lamp, ["components", "Light", "Intensity"], 5.0)
-    path, editor = next(e for e in win.inspector.editors if e[0][-1] == "Intensity")
-    win.inspector.ensureWidgetVisible(editor)
-    pause(100)
-    assert keys.press(editor.mapToGlobal(editor.rect().center()))
+    win.doc.patch("x", "scene", lamp, path, 5.0)
+    run(win, "key_field", section="scene", path=path, value=now())
     assert [k for k, _v in ac.find(clip_of(win), "Field", "Light.Intensity")["keys"]] == [0.0, .5]
-    assert not keys.press(win.mapToGlobal(win.rect().center()))         # не над полем
-
-
-def test_letter_is_not_stolen_from_text(win):
-    keys = win.inspector.findChild(FieldKeys)
-    box = QLineEdit(win)
-    box.show()
-    box.setFocus()
-    event = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_I, Qt.KeyboardModifier.NoModifier, "i")
-    assert not keys.eventFilter(box, event)
 
 
 def test_physics_field_is_refused(game):                         # noqa: F811

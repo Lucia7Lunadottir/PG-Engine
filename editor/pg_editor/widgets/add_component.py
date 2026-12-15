@@ -2,9 +2,9 @@
 from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
 from PyQt6.QtWidgets import QFrame, QLineEdit, QTreeWidget, QTreeWidgetItem, QVBoxLayout
 
-from ...core import schema
-from ...kit import tr
-from ...widgets.component_icons import component_icon
+from ..core import schema
+from ..kit import tr
+from .component_icons import component_icon
 
 NAME = Qt.ItemDataRole.UserRole
 WORDS = Qt.ItemDataRole.UserRole + 1          # ещё по чему искать: категория, подписи на всех языках

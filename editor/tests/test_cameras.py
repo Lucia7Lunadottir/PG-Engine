@@ -1,7 +1,7 @@
 """Виртуальные камеры в редакторе."""
 import pytest
 
-from helpers import pony
+from helpers import pony, shown_fields
 from pg_editor.core import migrations, presets, scene_ops
 from pg_editor.core.sections import SECTIONS
 from test_engine import built
@@ -9,7 +9,7 @@ from test_play import errors, game, pause, play                  # noqa: F401
 
 
 def shown(win):
-    return {field.name for form, editor, field, _path in win.inspector.rows if form.isRowVisible(editor)}
+    return shown_fields(win)
 
 
 def test_only_fields_of_chosen_mode_are_shown(win):

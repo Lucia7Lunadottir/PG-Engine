@@ -156,24 +156,12 @@ def test_component_editor_in_inspector(garden):
     from pg_editor.core import presets
     win = garden
     lamp = presets.create(win.doc, "lamp")
-    wait(lambda: button(win.inspector, "Вдвое ярче") is not None)
-    idle(win)
-    pause(500)                                                   # «Свойства» перестраиваются после создания лампы
     intensity = lambda: win.doc.data["scene"][lamp]["components"]["Light"]["Intensity"]         # noqa: E731
     start = intensity()
-    press(win.inspector, "Вдвое ярче")
-    wait(lambda: intensity() == start * 2)
-    slide(win.inspector, "Сила", 0.0)                            # связанное поле меняет компонент
-    wait(lambda: intensity() == 0)
-    idle(win)
-    dock = win.extensions.windows.docks["builtin:inspector"]
-    dock.setFloating(True)
-    dock.resize(460, 1200)
-    dock.show()
     view = win.extensions.windows.views["builtin:inspector"]      # и в новых «Свойствах» — настоящей кнопкой Qt, под полями Light
     wait(lambda: view.widget_of("Вдвое ярче") is not None, 20000)
     view.widget_of("Вдвое ярче").click()
-    wait(lambda: intensity() == 0 and not win.extensions.busy)   # 0 · 2 = 0: нажали без ошибки
+    wait(lambda: intensity() == start * 2 and not win.extensions.busy)
     win.doc.patch("x", "scene", lamp, ["components", "Light", "Intensity"], 3.0)
     idle(win)
     pause(300)

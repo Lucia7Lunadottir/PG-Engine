@@ -2,11 +2,9 @@
 from pathlib import Path
 
 from PyQt6.QtCore import QObject, Qt
-from PyQt6.QtWidgets import QDockWidget
 
 from ..core import search
-from ..kit import call, tr
-from ..panels.inspector.panel import InspectorPanel
+from ..kit import tr
 from ..widgets.picker import ObjectPicker
 
 
@@ -68,20 +66,5 @@ class SearchActions(QObject):
         self.window.assets.open_settings(path)
 
     def new_inspector(self):
-        """Ещё одни «Свойства», сразу закреплённые на выделенном: удобно перетаскивать объекты в ссылки.
-        Новые «Свойства» (на C#), если они открыты; иначе — старые."""
-        if self.window.extensions.windows.another_inspector():
-            return None
-        panel = InspectorPanel(self.doc)
-        dock = QDockWidget()
-        panel.project = self.project
-        panel.point_at = self.window.references.point_at
-        panel.assets = self.window.assets
-        panel.show_section(self.window.section)
-        panel.lock(True)
-        self.window.workspace.project_opened.connect(lambda folder: setattr(panel, "project", folder))
-        call(dock.setWindowTitle, tr("panel.inspector"))
-        dock.setWidget(panel)
-        self.window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
-        self.extra.append(dock)
-        return panel
+        """Ещё одни «Свойства», сразу закреплённые на выделенном: удобно перетаскивать объекты в ссылки."""
+        return self.window.extensions.windows.another_inspector()

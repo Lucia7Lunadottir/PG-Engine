@@ -23,6 +23,12 @@ def drawn(win):
     win.extensions.windows.widgets = False
 
 
+def settled(win):
+    """Окно разложилось под свой нынешний размер (он доходит до окна не сразу): что-то нарисовано во всю ширину."""
+    view = win.extensions.windows.views[VIEW]
+    wait(lambda: any(d.get("box") and abs(d["box"][2] - view.width()) < 2 for d in view.picture.draws), 30000)
+
+
 def texts(win):
     view = win.extensions.windows.views.get(VIEW)
     return [d.get("text") for d in view.picture.draws if d.get("text")] if view else []
@@ -36,11 +42,12 @@ def where(win, text):
 @built
 def test_new_inspector_shows_and_edits_the_selection(game):     # noqa: F811
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)                                       # размер не зависит от соседних вкладок
     dock.resize(420, 820)
     dock.show()
+    settled(win)
     dock.raise_()
     lamp = presets.create(win.doc, "lamp")
     win.doc.select("scene", [lamp])
@@ -66,11 +73,12 @@ def test_new_inspector_shows_and_edits_the_selection(game):     # noqa: F811
 def test_long_inspector_scrolls(game):                           # noqa: F811
     """Окно ниже содержимого: колесо прокручивает, нижние поля становятся видны."""
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(420, 220)
     dock.show()
+    settled(win)
     lamp = presets.create(win.doc, "lamp")
     win.doc.select("scene", [lamp])
     wait(lambda: "▾ Light" in texts(win), 20000)
@@ -97,11 +105,12 @@ def press(win, box):
 def test_card_menu_and_add_component(game):                      # noqa: F811
     """⋮ → «Убрать» снимает компонент, галочка выключает, «Добавить компонент» по группам добавляет — всё с отменой."""
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(420, 900)
     dock.show()
+    settled(win)
     lamp = presets.create(win.doc, "lamp")
     win.doc.select("scene", [lamp])
     item = lambda: win.doc.data["scene"][lamp]                    # noqa: E731
@@ -140,11 +149,12 @@ def test_card_menu_and_add_component(game):                      # noqa: F811
 def test_list_fields_open_as_dropdowns(game):                    # noqa: F811
     """Группа микшера — раскрывающийся список из редактора; выбор — одна отмена. ▶ у звука просит редактор послушать (без звука в тесте)."""
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(420, 900)
     dock.show()
+    settled(win)
     heard = []
     win.sound.listen = lambda path, start=0.0: heard.append(path)
     sound = presets.create(win.doc, "sound")
@@ -174,11 +184,12 @@ def test_list_fields_open_as_dropdowns(game):                    # noqa: F811
 def test_event_field_like_unity_event(game):                     # noqa: F811
     """Событие: «＋ Добавить вызов» → объект этот же, метод из списка, значение по методу; ✕ убирает. Каждое — одна отмена."""
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 1000)
     dock.show()
+    settled(win)
     thing = presets.create(win.doc, "empty")
     win.doc.edit("x", "scene", {thing: {**win.doc.data["scene"][thing], "components": {**win.doc.data["scene"][thing]["components"], "Button": {"OnClick": []}}}})
     win.doc.select("scene", [thing])
@@ -222,11 +233,12 @@ def drag(view, start, end, step_ms=0):
 def test_curve_and_gradient_points_are_dragged(game):          # noqa: F811
     """Кривая и градиент частиц: щелчок по полоске ставит точку, перетаскивание двигает её — одна отмена на движение."""
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 2600)
     dock.show()
+    settled(win)
     sparks = presets.create(win.doc, "particles")
     win.doc.select("scene", [sparks])
     part = lambda: win.doc.data["scene"][sparks]["components"]["ParticleSystem"]       # noqa: E731
@@ -272,11 +284,12 @@ def test_curve_and_gradient_points_are_dragged(game):          # noqa: F811
 def test_material_slots_follow_the_model(game, painted_glb):    # noqa: F811
     """Слоты материалов модели: видно, что стоит из модели; выбрали другой — записан только он; «Из модели» — убран."""
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(520, 1400)
     dock.show()
+    settled(win)
     win.assets.drop(str(painted_glb), QVector3D(0, 0, 0), QPointF())
     pony = win.doc.selection["scene"][0]
     (Path(win.workspace.project) / "Gold.pgmat").write_text('{"Color": "#ffcc00"}')
@@ -303,11 +316,12 @@ def test_material_slots_follow_the_model(game, painted_glb):    # noqa: F811
 def test_dragging_a_slider_is_one_undo(game):                    # noqa: F811
     """Тянут ползунок через много значений — одна отмена; новое движение после паузы — уже вторая."""
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 900)
     dock.show()
+    settled(win)
     door = presets.create(win.doc, "cube")
     component_ops.add(win.doc, [door], "Door")
     win.doc.select("scene", [door])
@@ -337,11 +351,12 @@ def test_dragging_a_slider_is_one_undo(game):                    # noqa: F811
 def test_rect_transform_card_like_unity(game):                  # noqa: F811
     """RectTransform: четыре числа зависят от якорей; Width пишет размер одной правкой; клетка «Stretch» растягивает, не сдвигая."""
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 1100)
     dock.show()
+    settled(win)
     image = ui_presets.create(win.doc, "ui_image")
     rect = lambda: win.doc.data["scene"][image]["components"]["RectTransform"]      # noqa: E731
     wait(lambda: "Pos X" in texts(win) and "Width" in texts(win), 20000)
@@ -378,11 +393,12 @@ def test_rect_transform_card_like_unity(game):                  # noqa: F811
 def test_material_is_edited_right_on_the_object(game):          # noqa: F811
     """Материал объекта — прямо в его «Свойствах»: правка меняет сам материал, Ctrl+Z возвращает; испорченный файл не ломает окно."""
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 1600)
     dock.show()
+    settled(win)
     (Path(win.workspace.project) / "Red.pgmat").write_text('{"Color": "#ff0000", "Roughness": 0.5}')
     cube = presets.create(win.doc, "cube")
     win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Red.pgmat")
@@ -412,11 +428,12 @@ def test_material_is_edited_right_on_the_object(game):          # noqa: F811
 def test_copy_and_paste_component_values(game):                 # noqa: F811
     """⋮ → «Копировать» у одной лампы, «Вставить» у другой: значения перенеслись одной отменой."""
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 1000)
     dock.show()
+    settled(win)
     one, two = presets.create(win.doc, "lamp"), presets.create(win.doc, "lamp")
     win.doc.patch("x", "scene", one, ["components", "Light", "Intensity"], 9.0)
     power = lambda i: win.doc.data["scene"][i]["components"]["Light"]["Intensity"]       # noqa: E731
@@ -445,11 +462,12 @@ def test_copy_and_paste_component_values(game):                 # noqa: F811
 def test_terrain_card_like_unity(game):                          # noqa: F811
     """Terrain: вкладки берут инструмент сцены, «Рисование» → краска показывает палитру, слой добавляется одной отменой, «Настройки» — обычные поля."""
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(480, 1400)
     dock.show()
+    settled(win)
     tools = []
     win.inspector.tool_wanted.disconnect()
     win.inspector.tool_wanted.connect(lambda name, values: tools.append((name, dict(values))))
@@ -497,11 +515,12 @@ def type_into(win, label, text, last=False):
 def test_several_selected_like_unity(game):                     # noqa: F811
     """Две лампы: разная сила — «—»; вписали число — у обеих, одной отменой. Общие компоненты — только они."""
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 1000)
     dock.show()
+    settled(win)
     one, two, box = presets.create(win.doc, "lamp"), presets.create(win.doc, "lamp"), presets.create(win.doc, "cube")
     win.doc.patch("x", "scene", one, ["components", "Light", "Intensity"], 2.0)
     win.doc.patch("x", "scene", two, ["components", "Light", "Intensity"], 7.0)
@@ -539,11 +558,12 @@ def field_right_of(win, label):
 def test_drop_object_and_file_into_fields(game):               # noqa: F811
     """Объект из иерархии бросили в поле-ссылку, файл материала — в поле файла."""
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 1100)
     dock.show()
+    settled(win)
     lamp, cube = presets.create(win.doc, "empty"), presets.create(win.doc, "cube")
     component_ops.add(win.doc, [lamp], "AimIK")
     win.doc.select("scene", [lamp])
@@ -574,11 +594,12 @@ def test_files_from_the_project_are_shown_too(game):           # noqa: F811
     """Как старые «Свойства»: материал из «Проекта» — его поля (правка — в сам материал), скрипт — код и «Открыть», звук — волна и ▶."""
     from test_sound import make_wave
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 1300)
     dock.show()
+    settled(win)
     home = Path(win.workspace.project)
     (home / "Red.pgmat").write_text('{"Color": "#ff0000", "Roughness": 0.5}')
     win.assets.open_settings(home / "Red.pgmat")
@@ -618,11 +639,12 @@ def test_lock_folder_and_prefab_like_the_old_inspector(game):   # noqa: F811
     from test_tools import place
     win = game
     win.told = []
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 1000)
     dock.show()
+    settled(win)
     root = place(win, "cube", 0, .5, 0)
     win.doc.select("scene", [root])
     win.workspace.create_prefab()
@@ -657,11 +679,12 @@ def test_vfx_graph_values_in_the_card(game):                    # noqa: F811
     """Числа, что VFX Graph отдаёт объекту (узлы с именем), — раздел Values в карточке VisualEffect, как у старых «Свойств»."""
     from pg_editor.core import schema
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 1400)
     dock.show()
+    settled(win)
     schema.EFFECTS["Spark.pgvfx"] = (schema.Field("Power", "float", 1.0),)
     try:
         item = presets.create(win.doc, "vfx")
@@ -682,11 +705,12 @@ def test_model_shows_what_is_inside(game, painted_glb):         # noqa: F811
     """Модель из «Проекта»: её настройки и что внутри — сетки, материалы (щелчок открывает материал)."""
     import shutil
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 1400)
     dock.show()
+    settled(win)
     home = Path(win.workspace.project)
     (home / "Models").mkdir(exist_ok=True)
     model = Path(shutil.copy(painted_glb, home / "Models/Pony.glb"))
@@ -700,11 +724,12 @@ def test_model_shows_what_is_inside(game, painted_glb):         # noqa: F811
 def test_key_over_field_and_ping_reference(game):               # noqa: F811
     """Как у старых «Свойств»: I над полем — ключ анимации с его значением; ◎ у ссылки — показать, на что она указывает."""
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 1100)
     dock.show()
+    settled(win)
     keys, pointed = [], []
     win.clips.key_field = lambda section, path, value: keys.append((section, path, value))
     win.inspector.point_at = lambda scope, key: pointed.append((scope, key))
@@ -733,11 +758,12 @@ def test_material_balls_in_new_inspector(game):                 # noqa: F811
     материала; поправила цвет — шарик перерисован."""
     from PyQt6.QtGui import QColor, QImage
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 1600)
     dock.show()
+    settled(win)
     (Path(win.workspace.project) / "Red.pgmat").write_text('{"Color": "#ff0000"}')
     cube = presets.create(win.doc, "cube")
     win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Red.pgmat")
@@ -772,20 +798,16 @@ def wide_picture(path):
 @built
 def test_texture_shows_its_preview(game):         # noqa: F811
     """Её 14.12: «у текстур нет превью» — в обоих «Свойствах» картинка и её размер; MaxSize меньше — видно, какой она будет в игре."""
-    from pg_editor.panels.inspector.texture_preview import TexturePreview
     win = game
-    wait(lambda: VIEW in win.extensions.windows.docks, 30000)
-    dock = win.extensions.windows.docks[VIEW]
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    dock = win.docks["inspector"]
     dock.setFloating(True)
     dock.resize(460, 1400)
     dock.show()
+    settled(win)
     picture = wide_picture(Path(win.workspace.project) / "Textures/wide.png")
     win.assets.open_settings(picture)
-    old = win.inspector.findChild(TexturePreview)
-    assert old is not None and not old.picture.pixmap().isNull() and old.picture.pixmap().width() == 256
-    assert old.about.text().startswith("1024 × 512") and "alpha" in old.about.text()
     wait(lambda: any(x.startswith("1024 × 512") for x in texts(win)), 30000)
     win.doc.patch("x", "textures", "Textures/wide.png", ["MaxSize"], "256")
-    assert win.inspector.findChild(TexturePreview).about.text().endswith("→ 256 × 128")
     wait(lambda: any(x.endswith("→ 256 × 128") for x in texts(win)), 30000)              # и в «Свойствах» на C#
     assert not errors(win), errors(win)

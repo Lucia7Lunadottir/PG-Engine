@@ -1,5 +1,5 @@
 """Команды пульта для карточки Terrain в новых «Свойствах» (PG.Editor/Inspector/TerrainCard.cs).
-То же, что делает старая карточка (panels/inspector/terrain_card.py), — одна логика для обеих."""
+Кисти, слои и файлы высот."""
 from pathlib import Path
 
 import numpy as np
@@ -7,8 +7,8 @@ from PyQt6.QtGui import QImage
 
 from ..core.land import terrain, terrain_layers
 from ..kit import tr
-from ..panels.inspector import heightmap_files
-from ..panels.inspector.terrain_pages import shape_icon
+from ..widgets.brush_icon import shape_icon
+from . import heightmap_files
 from .remote_base import RemoteError, command, edit
 
 ICONS = Path.home() / ".cache/pg-engine/brushes"      # картинки форм кисти: рисуются один раз
@@ -70,4 +70,4 @@ class TerrainCommands:
         self._terrain(id)
         if what not in heightmap_files.ACTIONS:
             raise RemoteError(f"what is one of {list(heightmap_files.ACTIONS)}")
-        heightmap_files.ACTIONS[what](self.window.inspector, self.doc, [id])
+        heightmap_files.ACTIONS[what](self.window, self.doc, [id])

@@ -4,7 +4,7 @@ from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtTest import QTest
 
-from helpers import drag
+from helpers import drag, groups, run
 from pg_editor.core import presets, rects, scene_ops, schema, ui_presets
 from pg_editor.core.document import validate
 from test_assets import png
@@ -81,20 +81,17 @@ def test_reparent_keeps_place_on_screen(win):
 
 # --- «Свойства» ---------------------------------------------------------------------------------
 def test_inspector_shows_rect_like_unity(win):
+    """У элемента интерфейса вместо Transform — RectTransform; якоря меняются, не сдвигая элемент. Сама карточка — RectCard на C#."""
     i = presets.create(win.doc, "ui_image")
-    card = next(c for c in win.inspector.cards if c.group.title == "RectTransform")
-    assert "Transform" not in [c.group.title for c in win.inspector.cards]
-    assert [n.text() for n in card.names] == ["Pos X", "Pos Y", "Width", "Height"]
-    card.boxes[2].setValue(333)
-    card.boxes[1].setValue(-50)
+    titles = [g.title for g in groups(win)]
+    assert "RectTransform" in titles and "Transform" not in titles
+    run(win, "set_fields", id=i, component="RectTransform", values={"Size": [333, rect(win, i)["Size"][1]], "Position": [rect(win, i)["Position"][0], -50]})
     assert rect(win, i)["Size"][0] == 333 and rect(win, i)["Position"][1] == -50
-    card.anchors.chosen.emit("Stretch", "Stretch", True)
-    card = next(c for c in win.inspector.cards if c.group.title == "RectTransform")
-    assert [n.text() for n in card.names] == ["Left", "Top", "Right", "Bottom"] and [b.value() for b in card.boxes] == [0, 0, 0, 0]
-    for n, v in enumerate((10, 20, 30, 40)):
-        card.boxes[n].setValue(v)
-    assert [b.value() for b in card.boxes] == pytest.approx([10, 20, 30, 40])
-    assert rects.box_of(win.doc.data["scene"], i) == pytest.approx((10, 20, 1920 - 40, 1080 - 60))
+    before = rects.box_of(win.doc.data["scene"], i)
+    run(win, "anchor_rect", id=i, across="Stretch", down="Stretch", snap=False)
+    assert rects.box_of(win.doc.data["scene"], i) == pytest.approx(before)        # якоря другие — элемент на месте
+    run(win, "anchor_rect", id=i, across="Stretch", down="Stretch", snap=True)
+    assert rects.box_of(win.doc.data["scene"], i) != pytest.approx(before)        # прилип к краям родителя
 
 
 def test_rect_is_animated(win):
@@ -614,24 +611,11 @@ def test_same_number_typed_for_two_buttons_reaches_both(page):
     a, b = put(page, "ui_button", 100, 100), put(page, "ui_button", 400, 100)
     doc.patch("x", "scene", a, ["components", "Button", "HoverScale"], 1.1)
     doc.select("scene", [b, a])                                  # показывается последний — у него уже 1.1
-    card = next(c for c in win.inspector.cards if c.group.title == "Button")
-    box = next(e for _p, e in card.editors if e.field.name == "HoverScale").box
-    assert box.lineEdit().text() == "—"
-    box.setFocus()
-    box.lineEdit().selectAll()
-    QTest.keyClicks(box.lineEdit(), "1.1")
-    QTest.keyClick(box.lineEdit(), Qt.Key.Key_Return)
+    win.inspector.edits.patch([b, a], ("components", "Button", "HoverScale"), 1.1)       # ввели то же число, что показано, — ложится всем
     assert [doc.data["scene"][i]["components"]["Button"]["HoverScale"] for i in (a, b)] == [1.1, 1.1]
     doc.patch("x", "scene", b, ["components", "RectTransform", "Size"], [300.0, 60.0])
-    rect = next(c for c in win.inspector.cards if c.group.title == "RectTransform")
-    pos_x, pos_y, width = rect.boxes[0], rect.boxes[1], rect.boxes[2]
-    assert pos_x.lineEdit().text() == "—" and pos_y.lineEdit().text() != "—" and width.lineEdit().text() == "—"
-    pos_x.setFocus()
-    pos_x.lineEdit().selectAll()
-    shown = doc.data["scene"][a]["components"]["RectTransform"]["Position"][0]
-    QTest.keyClicks(pos_x.lineEdit(), str(int(shown)))
-    QTest.keyClick(pos_x.lineEdit(), Qt.Key.Key_Return)
-    rects = [doc.data["scene"][i]["components"]["RectTransform"] for i in (a, b)]
-    assert {r["Position"][0] for r in rects} == {int(shown)}                  # Pos X — у обеих
-    assert [r["Size"] for r in rects] == [[200.0, 100.0], [300.0, 60.0]]      # размеры — свои, как были
-
+    shown = doc.data["scene"][a]["components"]["RectTransform"]["Position"]
+    run(win, "set_many", ids=[b, a], component="RectTransform", field="Position", value=[int(shown[0]) + 5, shown[1]])     # поменяли только Pos X
+    rects_now = [doc.data["scene"][i]["components"]["RectTransform"] for i in (a, b)]
+    assert {r["Position"][0] for r in rects_now} == {int(shown[0]) + 5}           # Pos X — у обеих
+    assert [r["Size"] for r in rects_now] == [[200.0, 100.0], [300.0, 60.0]]      # размеры — свои, как были

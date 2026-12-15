@@ -202,6 +202,38 @@ public static class FieldMakers
         var element = For(field.Kind).Make(field, slot);
         bool named = element.tooltip.Length > 0;        // у кривой и градиента title — их подпись (так их знает редактор): не затираем
         if (field.Tip.Length > 0 && !named) element.tooltip = field.Tip;
+        element.Node.Set("field", field.Kind);          // редактору: это поле, у него есть меню правой кнопки
+        made.AddOrUpdate(element, new Made(field, slot));
         return element;
+    }
+
+    /// <summary>Что за поле стоит за элементом: его описание и ячейка с данными.</summary>
+    private sealed record Made(SchemaField Field, FieldSlot Slot);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, Made> made = new();
+
+    /// <summary>
+    /// Правая кнопка на поле: «Копировать», «Вставить», «Сбросить» (как было в старых «Свойствах» и «Настройках»).
+    /// Само меню и перевод значения в текст для буфера обмена — у редактора (команда field_menu); здесь — что записать в ячейку.
+    /// </summary>
+    public static void Menu(VisualElement element)
+    {
+        if (!made.TryGetValue(element, out var about)) return;
+        var (field, slot) = (about.Field, about.Slot);
+        var described = new Dictionary<string, object?>
+        {
+            ["name"] = field.Name, ["kind"] = field.Kind, ["default"] = field.Default, ["min"] = field.Min, ["max"] = field.Max, ["options"] = field.Options,
+        };
+        System.Text.Json.JsonElement answer;
+        try
+        {
+            answer = ExtensionHost.Current.Bridge.Call("field_menu", new() { ["field"] = described, ["value"] = slot.Read() });
+        }
+        catch (EditorException)
+        {
+            return;
+        }
+        if (answer.ValueKind != System.Text.Json.JsonValueKind.Object || !answer.TryGetProperty("value", out var value)) return;
+        slot.Write(value.Clone());                      // «Вставить» или «Сбросить»: значение уже разобрал редактор
     }
 }

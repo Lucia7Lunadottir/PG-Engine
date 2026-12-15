@@ -4,7 +4,7 @@ import logging
 import pytest
 from PyQt6.QtCore import QElapsedTimer
 
-from helpers import pony
+from helpers import pony, editors
 from pg_editor import kit
 from pg_editor.core import schema
 from pg_editor.engine import scripts
@@ -92,7 +92,7 @@ def test_whole_path_from_script_to_moving_pony(game):
     assert not errors(game), errors(game)
     assert "Mover" in schema.COMPONENTS
     give_mover(game, Speed=1.0)
-    QSpeed = next(e for p, e in game.inspector.editors if p[-1] == "Speed")
+    QSpeed = next(e for p, e in editors(game) if p[-1] == "Speed")
     assert QSpeed.box.value() == 1.0
     before = game.doc.copy("scene", pony(game))
     play(game)
@@ -211,7 +211,7 @@ def test_new_field_in_code_reaches_old_objects(game):
     game.script.write_text(game.script.read_text().replace("public float Speed = 2f;", "public float Speed = 2f; public int Jumps;"))
     build(game)
     assert game.doc.data["scene"][pony(game)]["components"]["Mover"]["Jumps"] == 0
-    assert any(p[-1] == "Jumps" for p, _e in game.inspector.editors)
+    assert any(p[-1] == "Jumps" for p, _e in editors(game))
     while game.doc.undo.canUndo():              # старые записи без нового поля не роняют свойства
         game.doc.undo.undo()
     while game.doc.undo.canRedo():
@@ -227,7 +227,7 @@ def test_virtual_camera_follows_moving_pony(game):
     give_mover(game, Speed=4.0)
     target = pony(game)
     camera = presets.create(game.doc, "vcam")
-    editor = next(e for p, e in game.inspector.editors if p[-1] == "Follow")
+    editor = next(e for p, e in editors(game) if p[-1] == "Follow")
     editor.search()                                     # окно поиска
     found = next(f for f in editor.picker.everything["scene"] if f.key == target)
     assert found.name == "Pony"

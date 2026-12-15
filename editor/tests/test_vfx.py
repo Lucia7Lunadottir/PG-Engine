@@ -10,6 +10,7 @@ from pg_editor.core.assets import vfx_files as files
 from pg_editor.scene.camera import OrbitCamera
 from test_engine import built, is_red, real, shoot, wait         # noqa: F401
 from test_play import errors, game, pause, play                  # noqa: F401
+from helpers import editors
 
 TYPES = schema.GRAPHS["vfx"]
 
@@ -237,7 +238,7 @@ def test_new_file_opens_edits_and_saves(game, tmp_path):         # noqa: F811
     win.tabs.setCurrentWidget(win.scene_page)
     win.doc.select("scene", [])
     win.doc.select("scene", [item])
-    editor = next(e for p, e in win.inspector.editors if p == ("components", "VisualEffect", "Values", "Power"))
+    editor = next(e for p, e in editors(win) if p == ("components", "VisualEffect", "Values", "Power"))
     editor.edited.emit(5.0)
     assert win.doc.data["scene"][item]["components"]["VisualEffect"]["Values"] == {"Power": 5.0}
 
