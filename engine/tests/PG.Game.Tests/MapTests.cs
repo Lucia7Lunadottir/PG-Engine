@@ -12,7 +12,11 @@ namespace PG.Game.Tests;
 public sealed class MapTests
 {
     /// <summary>Часть движка: её папка в engine/src, какие файлы считаются, какие папки описаны целиком.</summary>
-    public sealed record Part(string Name, string[] Patterns, string[] WholeFolders);
+    public sealed record Part(string Name, string[] Patterns, string[] WholeFolders, string Map = "")
+    {
+        /// <summary>Файл карты в docs/map: свой у части или общий (мелкие части — в Small.md).</summary>
+        public string MapFile => Map.Length > 0 ? Map : Name;
+    }
 
     private static readonly Part[] All =
     [
@@ -20,6 +24,14 @@ public sealed class MapTests
         new("PG.Rendering", ["*.cs", "*.sdsl.txt"], ["Fonts"]),
         new("PG.Core", ["*.cs"], []),
         new("PG.EditorHost", ["*.cs"], []),
+        new("PG.Ui", ["*.cs"], []),
+        new("PG.LogicGraph", ["*.cs"], ["Constructs", "Shader", "Vfx"]),
+        new("PG.Generators", ["*.cs"], [], "Small"),
+        new("PG.Physics", ["*.cs"], [], "Small"),
+        new("PG.Navigation", ["*.cs"], [], "Small"),
+        new("PG.Audio", ["*.cs"], [], "Small"),
+        new("PG.Devices", ["*.cs"], [], "Small"),
+        new("PG.Particles", ["*.cs"], [], "Small"),
     ];
 
     public static TheoryData<string> Parts() => [.. All.Select(p => p.Name)];
@@ -30,7 +42,7 @@ public sealed class MapTests
 
     private static string Folder(Part part) => Path.Combine(Root(), "engine/src", part.Name);
 
-    private static string Map(Part part) => File.ReadAllText(Path.Combine(Root(), "docs/map", part.Name + ".md"));
+    private static string Map(Part part) => File.ReadAllText(Path.Combine(Root(), "docs/map", part.MapFile + ".md"));
 
     /// <summary>Файлы, которые карта называет: всё в `…`, что кончается на .cs или .sdsl.txt (можно с папкой: `Fur/FurLook.cs`).</summary>
     private static HashSet<string> Named(Part part) =>
@@ -50,10 +62,10 @@ public sealed class MapTests
     {
         var part = Of(name);
         var files = Files(part).Where(path => !part.WholeFolders.Any(folder => path.StartsWith(folder + "/"))).ToList();
-        Assert.True(files.Count > 20, $"исходники {name} не найдены");       // иначе тест молчал бы, ничего не проверив
+        Assert.True(files.Count > 0, $"исходники {name} не найдены");       // иначе тест молчал бы, ничего не проверив
         var named = Named(part);
         var missing = files.Where(path => !named.Contains(Path.GetFileName(path))).ToList();
-        Assert.True(missing.Count == 0, $"нет в docs/map/{name}.md: {string.Join(", ", missing)}");
+        Assert.True(missing.Count == 0, $"нет в docs/map/{part.MapFile}.md: {string.Join(", ", missing)}");
     }
 
     [Theory]
@@ -65,7 +77,7 @@ public sealed class MapTests
         var present = Directory.EnumerateFiles(Path.Combine(Root(), "engine/src"), "*", SearchOption.AllDirectories)
             .Where(path => !path.Contains("/obj/") && !path.Contains("/bin/")).Select(Path.GetFileName).ToHashSet();
         var gone = Named(part).Where(file => !present.Contains(file)).ToList();
-        Assert.True(gone.Count == 0, $"в docs/map/{name}.md есть, а файла нет: {string.Join(", ", gone)}");
+        Assert.True(gone.Count == 0, $"в docs/map/{part.MapFile}.md есть, а файла нет: {string.Join(", ", gone)}");
     }
 
     [Theory]

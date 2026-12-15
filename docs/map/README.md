@@ -15,10 +15,13 @@
 | `PG.Core` | данные без картинки: сцена, анимация и скелеты, запекание света, графы в код, земля, Timeline | [PG.Core.md](PG.Core.md) |
 | `PG.EditorHost` | сама программа движка: игра, окно «Сцена», разговор с редактором, собранная игра | [PG.EditorHost.md](PG.EditorHost.md) |
 | `PG.Editor` | окна редактора на C# | таблицы по окнам — в `../EDITOR_CSHARP.md` |
-| `PG.Ui` | свой движок интерфейса: HTML, CSS, элементы как в UI Toolkit | пока нет |
-| `PG.LogicGraph` | сборщик графов «Логики» в C# и конструкции (Branch, ForEach…) | пока нет |
-| `PG.Generators` | при сборке делает из `struct` компоненты и системы | пока нет |
-| `PG.Physics`, `PG.Navigation`, `PG.Audio`, `PG.Devices`, `PG.Particles` | физика, навигация, звук, геймпады, частицы | пока нет |
+| `PG.Ui` | свой движок интерфейса: HTML, CSS, элементы как в UI Toolkit | [PG.Ui.md](PG.Ui.md) |
+| `PG.LogicGraph` | сборщик графов «Логики» в C#, конструкции (Branch, ForEach…), узлы Shader Graph и VFX Graph | [PG.LogicGraph.md](PG.LogicGraph.md) |
+| `PG.Generators` | при сборке делает из `struct` компоненты и системы | [Small.md](Small.md) |
+| `PG.Physics`, `PG.Navigation`, `PG.Audio`, `PG.Devices`, `PG.Particles` | физика, навигация, звук, геймпады, частицы | [Small.md](Small.md) |
+
+Native-код на C: `engine/native/pg_physics.c` (физика, Box3D), `engine/native/pg_audio.c` (звук, miniaudio),
+`engine/native/meshoptimizer` (упрощение моделей) — описаны в `Small.md` у частей, которые их зовут.
 
 ## Как карта не устаревает
 
