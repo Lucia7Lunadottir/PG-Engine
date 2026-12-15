@@ -26,6 +26,9 @@ public sealed class ExtensionHost
         public Vector2 Size;
         public string Shown = "";
 
+        /// <summary>Какую перерисовку страницы отправили последней (<see cref="UiDocument.Painted"/>); −1 — отправить заново.</summary>
+        public long Painted = -1;
+
         /// <summary>Редактор показывает окно настоящими виджетами (Qt), а не картинкой.</summary>
         public bool Widgets;
         public DateTime Last = DateTime.UtcNow;
@@ -156,7 +159,7 @@ public sealed class ExtensionHost
                 if (views.TryGetValue(Text("view"), out var view)) Input(view, m);
                 break;
             case "widgets":                             // окно — настоящими виджетами редактора
-                if (views.TryGetValue(Text("view"), out var shown)) (shown.Widgets, shown.Shown) = (true, "");
+                if (views.TryGetValue(Text("view"), out var shown)) (shown.Widgets, shown.Shown, shown.Painted) = (true, "", -1);
                 break;
             case "set" or "press":                      // поменяли поле или нажали кнопку в виджете
                 if (views.TryGetValue(Text("view"), out var on) && UiWidgets.Find(on.Document.Root, Text("key")) is { } element)
@@ -363,6 +366,8 @@ public sealed class ExtensionHost
             float delta = (float)Math.Min(.1, (now - view.Last).TotalSeconds);
             view.Last = now;
             var draws = view.Document.Draw(view.Size, delta);
+            if (view.Document.Painted == view.Painted) continue;        // не перерисовалось — не переводим в текст (замер 16.12: «Проект» 9 → 17+ кадров)
+            view.Painted = view.Document.Painted;
             var text = JsonSerializer.Serialize(draws.Select(painter.Show));
             if (text == view.Shown) continue;
             view.Shown = text;

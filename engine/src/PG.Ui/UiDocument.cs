@@ -72,10 +72,17 @@ public sealed partial class UiDocument
         return told;
     }
 
+    /// <summary>
+    /// Сколько раз страница правда перерисовалась. Не вырос с прошлого раза — список рисования тот же, и его незачем
+    /// заново переводить в текст и сравнивать (окна редактора на каждое событие спрашивают все окна разом).
+    /// </summary>
+    public long Painted { get; private set; }
+
     public IReadOnlyList<UiDraw> Draw(Vector2 size, float delta = 0)
     {
         bool changed = size != screen || revision != Root.Revision || popupRevision != popup.Revision;
         if (!changed && !moving) return draws;
+        Painted++;
         if (changed)
         {
             (screen, revision) = (size, Root.Revision);

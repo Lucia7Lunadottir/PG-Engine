@@ -13,11 +13,20 @@ MOST_PICTURES = 400         # столько картинок помним; бо
 
 
 class Fonts:
-    """Шрифты движка, подключённые к редактору один раз."""
+    """Шрифты движка, подключённые к редактору один раз. Какие семейства подходят к имени, тоже запоминается: список
+    шрифтов системы (QFontDatabase.families) дорогой, а спрашивали его на каждую надпись — окно «Проект» с сотней файлов
+    рисовалось 9 кадров в секунду (замер 16.12: 73 % времени кадра)."""
     names = {}
+    found = {}                  # имя шрифта из страницы -> семейства по порядку
 
     @classmethod
     def family(cls, wanted):
+        if wanted not in cls.found:
+            cls.found[wanted] = cls._family(wanted)
+        return cls.found[wanted]
+
+    @classmethod
+    def _family(cls, wanted):
         if not cls.names:
             for path in sorted(FONTS.glob("*.ttf")):
                 number = QFontDatabase.addApplicationFont(str(path))
