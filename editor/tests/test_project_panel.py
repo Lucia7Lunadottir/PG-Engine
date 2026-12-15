@@ -172,3 +172,14 @@ def test_outside_paths_are_refused(project):                     # noqa: F811
     for command, with_ in (("project_enter", {"path": "../.."}), ("project_open", {"path": "/etc/passwd"}), ("project_move", {"paths": ["../x"], "folder": ""})):
         with pytest.raises(RemoteError):
             run(project, command, **with_)
+
+
+def test_missing_folder_is_refused(project):                    # noqa: F811
+    """Её 16.12: путь в «Проекте» можно ввести текстом. Нет такой папки — ошибка (строка пути краснеет), папка прежняя."""
+    import pytest
+    from pg_editor.app.remote_base import RemoteError
+    before = run(project, "project_state")["folder"]
+    with pytest.raises(RemoteError):
+        run(project, "project_enter", path="No/Such/Folder")
+    assert run(project, "project_state")["folder"] == before
+

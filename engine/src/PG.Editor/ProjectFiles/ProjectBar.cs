@@ -4,7 +4,7 @@ using PG.UIElements;
 namespace PG.Editor.ProjectFiles;
 
 /// <summary>
-/// Полоска над файлами «Проекта»: вверх, путь открытой папки, поиск по всему проекту, сортировка, плитки или список,
+/// Полоска над файлами «Проекта»: вверх, путь открытой папки (<see cref="ProjectPath"/>: кнопки папок или текст), поиск по всему проекту, сортировка, плитки или список,
 /// размер плиток. Сама ничего не решает: говорит окну, что поменяли.
 /// </summary>
 public sealed class ProjectBar : VisualElement
@@ -12,7 +12,7 @@ public sealed class ProjectBar : VisualElement
     private static readonly string[] Sorts = ["name", "type", "date"];
 
     private readonly Button up;
-    private readonly Label where = new();
+    private readonly ProjectPath where = new();
     private readonly TextField search = new();
     private readonly DropdownField sort;
     private readonly Button tiles;
@@ -34,7 +34,8 @@ public sealed class ProjectBar : VisualElement
 
     public SliderInt Size => size;
 
-    public string Where => where.text;
+    /// <summary>Строка пути открытой папки: кнопки папок или текст.</summary>
+    public ProjectPath Path => where;
 
     public ProjectBar()
     {
@@ -43,7 +44,6 @@ public sealed class ProjectBar : VisualElement
         style.alignItems = Align.Center;
         up = new Button(() => UpWanted?.Invoke()) { text = "↑", tooltip = EditorWords.Of("project.up") };
         up.AddToClassList("pj-small");
-        where.AddToClassList("pj-where");
         search.placeholder = EditorWords.Of("hierarchy.search");
         search.AddToClassList("pj-search");
         search.RegisterValueChangedCallback(e => Changed?.Invoke("search", e.newValue));
@@ -72,7 +72,8 @@ public sealed class ProjectBar : VisualElement
         bool searching = state.Search.Length > 0;
         up.SetEnabled(state.CanUp);
         up.style.display = state.Tiles && !searching ? DisplayStyle.Flex : DisplayStyle.None;      // путь и «вверх» — про открытую папку: в списке и поиске их нет
-        where.text = state.Tiles && !searching ? state.Where : "";
+        where.style.display = state.Tiles && !searching ? DisplayStyle.Flex : DisplayStyle.None;
+        where.Show(state.Root, state.Folder);
         if (search.value != state.Search) search.SetValueWithoutNotify(state.Search);
         sort.SetValueWithoutNotify(state.Sort);
         tiles.EnableInClassList("pj-on", state.Tiles);

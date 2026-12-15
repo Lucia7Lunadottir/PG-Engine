@@ -32,8 +32,11 @@ class ProjectCommands:
 
     @command
     def project_enter(self, path):
-        """Open a folder ("" — the project folder itself)."""
-        self._project.enter(self._path(path))
+        """Open a folder ("" — the project folder itself). No such folder — an error (the path typed in the Project window turns red)."""
+        full = self._path(path)
+        if not full.is_dir():
+            raise RemoteError(f"no folder {path}")
+        self._project.enter(full)
 
     @command
     def project_toggle(self, path):

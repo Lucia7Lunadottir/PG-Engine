@@ -147,7 +147,12 @@ public static class EditorStyle
         .pj-bar { position: absolute; left: 8px; right: 8px; top: 4px; height: 32px; gap: 8px }
         .pj-small { background: transparent; padding: 2px 8px; flex-grow: 0; flex-shrink: 0 }
         .pj-small:hover { background: var(--line) }
-        .pj-where { flex-grow: 1; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden }
+        .pj-path { flex-grow: 1; min-width: 0; gap: 2px }                       /* строка пути: кнопки папок или текст */
+        .pj-crumbs { min-width: 0; overflow: hidden; min-height: 22px; gap: 0 }
+        .pj-crumb { background: transparent; padding: 2px 6px; flex-shrink: 1; white-space: nowrap }
+        .pj-crumb:hover { background: var(--line) }
+        .pj-crumb-gap { color: var(--dim); margin: 0 1px }
+        .pj-path-bad { border-color: #e06c75 }
         .pj-search { width: 240px; flex-grow: 0; flex-shrink: 1 }
         .pj-sort { width: 130px; flex-grow: 0; flex-shrink: 0 }
         .pj-size { width: 90px; flex-grow: 0; flex-shrink: 0 }

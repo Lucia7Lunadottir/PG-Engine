@@ -1517,5 +1517,6 @@
  "terrain.brush_tip": "Взять кисть этой вкладки в «Сцене»",
  "trees.brush_tip": "Сажать лес кистью в «Сцене». С Ctrl — рубить. Размер кисти — на вкладке «Лес» у Terrain",
  "prefab.stage_title": "Открыт префаб «{}». Правки сохраняет Ctrl+S",
- "prefab.stage_back": "Назад к сцене"
+ "prefab.stage_back": "Назад к сцене",
+ "project.path_type": "Ввести путь текстом (Enter — перейти, Esc — отменить)"
 }

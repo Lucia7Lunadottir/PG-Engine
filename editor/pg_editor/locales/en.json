@@ -1517,5 +1517,6 @@
  "terrain.brush_tip": "Use this tab's brush in the Scene",
  "trees.brush_tip": "Plant trees with the brush in the Scene. Hold Ctrl to remove. Brush size is on the Terrain's Trees tab",
  "prefab.stage_title": "Prefab “{}” is open. Ctrl+S saves it",
- "prefab.stage_back": "Back to the Scene"
+ "prefab.stage_back": "Back to the Scene",
+ "project.path_type": "Type a path (Enter to go, Esc to cancel)"
 }

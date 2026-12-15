@@ -45,7 +45,7 @@ public sealed class ProjectWindow : EditorWindow
     public override void CreateGUI()
     {
         titleContent = "Project";
-        EditorWords.Load(["project.none", "project.up", "project.sort", "project.sort_name", "project.sort_type", "project.sort_date", "project.tiles", "hierarchy.search"]);
+        EditorWords.Load(["project.none", "project.up", "project.sort", "project.sort_name", "project.sort_type", "project.sort_date", "project.tiles", "hierarchy.search", "project.path_type"]);
         tree = new FolderTree(Brought);
         grid = new FileGrid((folder, entities, files) => Brought(folder ?? state.Folder, entities, files));
         var root = rootVisualElement;
@@ -70,6 +70,11 @@ public sealed class ProjectWindow : EditorWindow
         root.Add(ghost);
         bar.UpWanted += () => Do("project_enter", new() { ["path"] = Parent(state.Folder) });
         bar.Changed += (what, value) => Do("project_look", new() { [what] = value });
+        bar.Path.Entered += path =>
+        {
+            Call("project_enter", new() { ["path"] = path });       // нет такой папки — ошибка уходит в строку пути, она краснеет
+            Load();
+        };
         tree.Entered += path => Do("project_enter", new() { ["path"] = path });
         tree.Toggled += path => Do("project_toggle", new() { ["path"] = path });
         tree.MenuWanted += ShowMenu;

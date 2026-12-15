@@ -823,6 +823,7 @@ Escape только выключает «Слушать»; сам Escape (для
 | `ProjectWindow` | окно: полоска, папки, файлы, меню, перетаскивание | `ProjectFiles/ProjectWindow.cs` |
 | `ProjectState`, `FolderRow`, `FileRow`, `MenuItem` | что прислал редактор | `ProjectFiles/ProjectState.cs` |
 | `ProjectBar` | полоска сверху: вверх, путь, поиск, сортировка, плитки или список, размер | `ProjectFiles/ProjectBar.cs` |
+| `ProjectPath` | строка пути: кнопка на каждую папку; щелчок по пустому месту или «✎» — путь текстом (Enter — перейти, Esc — отменить; нет папки — красная) | `ProjectFiles/ProjectPath.cs` |
 | `FolderTree`, `DropPlace` | папки слева; место, куда можно бросить файлы | `ProjectFiles/FolderTree.cs` |
 | `FileGrid` | файлы плиткой или списком: выделение, двойной щелчок, имя на месте, клавиши, перенос | `ProjectFiles/FileGrid.cs` |
 
