@@ -75,9 +75,6 @@ public sealed class PageStylePage : VisualElement
             Add(new HelpBox(EditorWords.Of("page.nothing"), HelpBoxMessageType.Info));
             return;
         }
-        var title = new Label(element.GetProperty("tag").GetString() ?? "");
-        title.AddToClassList("pg-group");
-        Add(title);
         Add(Main(element));
         var own = element.GetProperty("own");
         var css = element.GetProperty("css");
@@ -106,6 +103,9 @@ public sealed class PageStylePage : VisualElement
         var main = new VisualElement();
         main.style.flexDirection = FlexDirection.Column;
         main.AddToClassList("pg-page-main");
+        var title = new Label(Text(element, "tag"));        // что за элемент: button, div… — внутри блока, чтобы стоял с тем же отступом от края
+        title.AddToClassList("pg-group");
+        main.Add(title);
         if (element.GetProperty("writes").GetBoolean())
         {
             var words = new TextField(EditorWords.Of("page.text")) { value = Text(element, "text") };

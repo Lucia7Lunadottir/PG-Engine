@@ -119,6 +119,8 @@ class WidgetView(QScrollArea):
             layout.setSpacing(10)
         if classes & {"pg-head", "pg-layer-row", "pg-prefab"}:
             layout.setContentsMargins(10, 0, 10, 0)
+        if "pg-page-main" in classes:               # элемент страницы HTML: имя тега и атрибуты — с тем же отступом от краёв, что поля в карточках
+            layout.setContentsMargins(14, 0, 10, 6)
         for n, child in enumerate(children):
             mine = child.property("pg") or ""
             if "pg-add-button" in mine or "pg-texture-preview" in classes:      # кнопка «Добавить» и превью картинки — по центру

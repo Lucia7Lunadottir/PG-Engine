@@ -1,4 +1,5 @@
 """Дизайнер страниц: правка HTML мышью. Раскладывает настоящий движок."""
+import os
 import pytest
 from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtTest import QTest
@@ -280,6 +281,11 @@ def test_new_properties_show_the_element_styles(page):
     wait(lambda: view.widget_of("width", "line") is not None, 20000)
     width = view.widget_of("width", "line")
     assert width.text() == "" and width.placeholderText() == "200px"         # из CSS — серым
+    ident = view.widget_of("id", "line")                                     # её 15.12, снимок: поля атрибутов уходили под правый край панели
+    edge = ident.mapTo(view, ident.rect().topRight()).x()
+    assert edge <= view.width() - 10, (edge, view.width())
+    if os.environ.get("PG_SHOT"):                                            # снимок «как видит она»
+        win.docks["inspector"].grab().save(os.environ["PG_SHOT"])
     count = win.doc.undo.count()
     width.setText("50%")
     width.setModified(True)
