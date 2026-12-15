@@ -97,13 +97,13 @@ class RemoteCommands(EditCommands, CanvasCommands, InspectorCommands, HierarchyC
                        for f in fields if f.kind != "hidden"} for name, fields in schema.COMPONENTS.items()}
 
     @command
-    def choices(self, id, component, field, kind=""):
+    def choices(self, id, component, field, kind="", row=-1):
         """What a list field can be set to: [[value, title]] (clips, bones, mixer groups). kind — the field's kind, for fields that are not component fields (a clip on a Timeline track)."""
         found = next((f for f in schema.COMPONENTS.get(component, ()) if f.name == field), None)
         if found is None and not kind:
             raise RemoteError(f"no field {component}.{field}")
         # kind главнее: поле строки списка (Events → Element) спрашивают по имени всего списка, а вид у него свой
-        listed = field_choices.choices(self.doc, self.window.workspace.project, id, kind or found.kind)
+        listed = field_choices.choices(self.doc, self.window.workspace.project, id, kind or found.kind, component, field, row)
         if listed is None:
             raise RemoteError(f"{component}.{field} is not a list field")
         return [list(pair) for pair in listed]

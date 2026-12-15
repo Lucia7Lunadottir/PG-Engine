@@ -35,6 +35,14 @@
       "gltf"
     ]
   },
+  "asset:ModelOrPrefab": {
+    "link": "global::PG.ModelOrPrefabLink",
+    "files": [
+      "glb",
+      "gltf",
+      "pgprefab"
+    ]
+  },
   "asset:Prefab": {
     "link": "global::PG.PrefabLink",
     "files": [

@@ -147,8 +147,8 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
     /// Слоты материалов модели: ключ («#2» — материал №2 в файле, как fileID), материал самой модели, подпись (имя в модели).
     /// По ключу, а не по имени: имена в модели могут повторяться (её 14.12).
     /// </summary>
-    public IReadOnlyList<(string Key, string Base, string Title)> MaterialSlots(string component, string field) =>
-        [.. Call("choices", ("component", component), ("field", field)).EnumerateArray()
+    public IReadOnlyList<(string Key, string Base, string Title)> MaterialSlots(string component, string field, int row = -1) =>
+        [.. Call("choices", ("component", component), ("field", field), ("row", row)).EnumerateArray()
             .Select(p => (p[0].GetString() ?? "", p[1].GetString() ?? "", p.GetArrayLength() > 2 ? p[2].GetString() ?? "" : p[0].GetString() ?? ""))];
 
     /// <summary>

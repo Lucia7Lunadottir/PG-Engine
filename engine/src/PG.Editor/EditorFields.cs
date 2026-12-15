@@ -169,6 +169,9 @@ public sealed record FieldSlot(SceneObject Owner, string Component, string Field
     /// </summary>
     public Action<object?> Continue { get => continued ?? Write; init => continued = value; }
 
+    /// <summary>Номер строки, если ячейка — поле строки списка (Kinds у Trees); −1 — поле самого компонента.</summary>
+    public int Row { get; init; } = -1;
+
     /// <summary>Раздел документа и путь до значения в записи: для ключа анимации (I над полем). null — ключ сюда не ставят.</summary>
     public string Section { get; init; } = "scene";
     public string[]? Path { get; init; }

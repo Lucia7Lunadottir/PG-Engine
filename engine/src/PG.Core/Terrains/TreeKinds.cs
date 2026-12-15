@@ -6,7 +6,7 @@ namespace PG.Core.Terrains;
 public sealed record TreeKind(string Model, string Material, JsonElement Materials, float Weight);
 
 /// <summary>
-/// Виды деревьев компонента Trees. Строка списка Kinds — модель (Model) или префаб (Prefab): у префаба берётся его
+/// Виды деревьев компонента Trees. Строка списка Kinds — модель или префаб в одном поле Model: у префаба берётся его
 /// MeshRenderer — модель и материалы (сначала у корня, потом у первой части, где он есть). Так же Unity сажает
 /// дерево-префаб: только его сетку, без скриптов. Список пуст — один вид из старых полей Model/Material/Materials.
 /// </summary>
@@ -17,27 +17,42 @@ public static class TreeKinds
         List<TreeKind> all = [];
         if (trees.Json("Kinds") is { ValueKind: JsonValueKind.Array } rows)
             foreach (var row in rows.EnumerateArray())
-            {
-                var r = new ComponentReader(row);
-                float weight = Math.Max(0, r.Float("Weight", 1));
-                var path = r.Text("Prefab", "");
-                if (path.Length > 0 && prefab(path) is { } file && MeshOf(file) is { } mesh)
-                {
-                    var m = new ComponentReader(mesh);
-                    string material = r.Text("Material", "");
-                    all.Add(new TreeKind(m.Text("Model", ""), material.Length > 0 ? material : m.Text("Material", ""), m.Json("Materials"), weight));
-                }
-                else
-                {
-                    var model = path.Length > 0 ? "" : r.Text("Model", "");
-                    // материалы по частям (хвоя, ствол) — у старой модели леса, перенесённой в первый вид
-                    var slots = model.Length > 0 && model == trees.Text("Model", "") ? trees.Json("Materials") : default;
-                    all.Add(new TreeKind(model, r.Text("Material", ""), slots, weight));
-                }
-            }
+                all.Add(KindOf(trees, new ComponentReader(row), prefab));
         if (all.Count == 0)
             all.Add(new TreeKind(trees.Text("Model", ""), trees.Text("Material", ""), trees.Json("Materials"), 1));
         return all;
+    }
+
+    /// <summary>
+    /// Один вид. Model — модель или префаб (.pgprefab — берётся его MeshRenderer). Материалы: свой Material строки главнее,
+    /// по частям — свои Materials строки поверх префабных; у старого леса — его прежние Materials.
+    /// </summary>
+    private static TreeKind KindOf(ComponentReader trees, ComponentReader r, Func<string, JsonElement?> prefab)
+    {
+        float weight = Math.Max(0, r.Float("Weight", 1));
+        var source = r.Text("Model", "");
+        if (source.Length == 0) source = r.Text("Prefab", "");             // строки 16.12 до одного поля
+        string material = r.Text("Material", "");
+        var own = r.Json("Materials");
+        if (source.EndsWith(".pgprefab", StringComparison.OrdinalIgnoreCase))
+        {
+            if (prefab(source) is not { } file || MeshOf(file) is not { } mesh) return new TreeKind("", material, default, weight);
+            var m = new ComponentReader(mesh);
+            return new TreeKind(m.Text("Model", ""), material.Length > 0 ? material : m.Text("Material", ""), Merge(m.Json("Materials"), own), weight);
+        }
+        if (own.ValueKind != JsonValueKind.Object && source.Length > 0 && source == trees.Text("Model", "")) own = trees.Json("Materials");
+        return new TreeKind(source, material, own, weight);
+    }
+
+    /// <summary>Материалы по частям: свои поверх префабных.</summary>
+    private static JsonElement Merge(JsonElement under, JsonElement over)
+    {
+        if (over.ValueKind != JsonValueKind.Object) return under;
+        if (under.ValueKind != JsonValueKind.Object) return over;
+        var all = new Dictionary<string, JsonElement>();
+        foreach (var p in under.EnumerateObject()) all[p.Name] = p.Value;
+        foreach (var p in over.EnumerateObject()) all[p.Name] = p.Value;
+        return JsonSerializer.SerializeToElement(all);
     }
 
     /// <summary>MeshRenderer префаба: у корня, иначе у первой части, где он есть.</summary>

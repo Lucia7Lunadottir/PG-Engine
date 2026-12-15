@@ -4448,23 +4448,17 @@
     "Kinds": {
       "kind": "list",
       "default": [],
-      "tip": "Виды деревьев: у каждого модель или префаб (берётся его MeshRenderer). Кисть сажает их вперемешку по весу",
+      "tip": "Виды деревьев: модель или префаб (берётся его MeshRenderer). Кисть сажает их вперемешку по весу",
       "item": {
         "Model": {
           "kind": "file",
           "default": "",
           "options": [
             "glb",
-            "gltf"
-          ]
-        },
-        "Prefab": {
-          "kind": "file",
-          "default": "",
-          "options": [
+            "gltf",
             "pgprefab"
           ],
-          "tip": "Префаб вместо модели: дерево берёт его MeshRenderer — модель и материалы"
+          "tip": "Модель или префаб: у префаба берётся его MeshRenderer — модель и материалы"
         },
         "Material": {
           "kind": "file",
@@ -4473,6 +4467,16 @@
             "pgmat"
           ],
           "tip": "Материал на всё дерево; пусто — как у модели или префаба"
+        },
+        "Materials": {
+          "kind": "materials",
+          "default": {},
+          "unless": {
+            "Model": [
+              ""
+            ]
+          },
+          "tip": "Материалы по частям модели (хвоя, ствол), как у MeshRenderer"
         },
         "Weight": {
           "kind": "float",

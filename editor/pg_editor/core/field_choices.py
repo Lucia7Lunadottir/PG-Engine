@@ -67,7 +67,7 @@ def page_elements(doc, project, item_id):
     return found
 
 
-def choices(doc, project, item_id, kind):
+def choices(doc, project, item_id, kind, component="MeshRenderer", field="Materials", row=-1):
     """[(значение, как показать)] для полей-списков; None — у этого вида поля своего списка нет."""
     if kind == "clip":
         return [("", "")] + [(clip, clips.title(clip)) for clip in (clips.in_project(project) if project else [])]
@@ -77,7 +77,7 @@ def choices(doc, project, item_id, kind):
             depth[bone] = depth.get(parent, -1) + 1
         return [("", "")] + [(bone, "   " * level + bone) for bone, level in depth.items()]       # отступ — как дерево костей
     if kind == "materials":                                  # слоты модели: ключ («#номер»), материал самой модели в нём, подпись
-        mesh = (doc.data["scene"].get(item_id) or {"components": {}})["components"].get("MeshRenderer", {})
+        mesh = mesh_materials.mesh_of(doc, project, item_id, component, field, row)
         return [(slot.key, slot.base, slot.name) for slot in (mesh_materials.slots(doc, project, mesh) if mesh else [])]
     if kind == "shapes":
         return [(name, name) for name in shapes_of(doc.data["scene"], item_id, project)]

@@ -43,9 +43,14 @@ def _particles(old):
 def _trees(old):
     """16.12.2026 у леса стало несколько видов деревьев (Kinds: модель или префаб). Старая модель — первый вид;
     старое поле Model остаётся (скрыто): по нему движок находит её материалы по частям (Materials)."""
-    if old.get("Kinds") or not old.get("Model"):
+    if kinds := old.get("Kinds"):                    # строки 16.12 с отдельным Prefab — в одно поле Model
+        if any(isinstance(r, dict) and r.get("Prefab") for r in kinds):
+            return {**old, "Kinds": [{**{k: v for k, v in r.items() if k != "Prefab"}, "Model": r.get("Prefab") or r.get("Model", "")}
+                                     if isinstance(r, dict) else r for r in kinds]}
         return old
-    return {**old, "Kinds": [{"Model": old["Model"], "Prefab": "", "Material": old.get("Material", ""), "Weight": 1.0}]}
+    if not old.get("Model"):
+        return old
+    return {**old, "Kinds": [{"Model": old["Model"], "Material": old.get("Material", ""), "Materials": old.get("Materials") or {}, "Weight": 1.0}]}
 
 
 BY_COMPONENT = {"Trees": _trees, "LightProbes": _light, "ParticleSystem": _particles, "VirtualCamera": _camera, "AudioSource": _sound}

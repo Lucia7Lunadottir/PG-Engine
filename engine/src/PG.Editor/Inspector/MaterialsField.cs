@@ -23,7 +23,7 @@ public sealed class MaterialsField : VisualElement
         IReadOnlyList<(string Key, string Base, string Title)> found;
         try
         {
-            found = slot.Owner.MaterialSlots(slot.Component, slot.Field);
+            found = slot.Owner.MaterialSlots(slot.Component, slot.Field, slot.Row);
         }
         catch (EditorException)
         {

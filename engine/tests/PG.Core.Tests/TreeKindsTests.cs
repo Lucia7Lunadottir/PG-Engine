@@ -32,11 +32,12 @@ public class TreeKindsTests
     public void Prefab_kind_takes_its_mesh_renderer()
     {
         var prefab = JsonDocument.Parse("""{"root":"a","items":{"a":{"components":{}},"b":{"components":{"MeshRenderer":{"Model":"Pine.glb","Material":"Bark.pgmat"}}}}}""").RootElement;
-        var kinds = TreeKinds.Of(Trees("""{"Kinds":[{"Model":"Oak.glb","Weight":2},{"Prefab":"Pine.pgprefab","Weight":1}]}"""),
+        var kinds = TreeKinds.Of(Trees("""{"Kinds":[{"Model":"Oak.glb","Weight":2},{"Model":"Pine.pgprefab","Materials":{"#1":"Mine.pgmat"},"Weight":1}]}"""),
             name => name == "Pine.pgprefab" ? prefab : null);
         Assert.Equal(["Oak.glb", "Pine.glb"], kinds.Select(k => k.Model));
         Assert.Equal("Bark.pgmat", kinds[1].Material);
         Assert.Equal([2f, 1f], kinds.Select(k => k.Weight));
+        Assert.Equal("Mine.pgmat", kinds[1].Materials.GetProperty("#1").GetString());
     }
 
     [Fact]

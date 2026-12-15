@@ -57,6 +57,7 @@
 | `SceneLink.cs` | сцену `.pgscene` |
 | `PrefabLink.cs` | префаб; `Instantiate(место, поворот, скорость)` |
 | `ModelLink.cs` | модель glb |
+| `ModelOrPrefabLink.cs` | модель или префаб в одном поле (вид дерева у Trees) |
 | `MaterialAssetLink.cs` | материал `.pgmat` |
 | `TextureLink.cs` | картинку |
 | `TextureImport.cs` | настройки картинки в «Свойствах» (как Texture Import Settings) |

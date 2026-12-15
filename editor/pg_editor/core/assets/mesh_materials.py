@@ -30,6 +30,38 @@ def slots(doc, project, mesh):
     return result
 
 
+def mesh_of(doc, project, item_id, component="MeshRenderer", field="Materials", row=-1):
+    """Чьи части показывает поле материалов: MeshRenderer объекта, компонент с полем Model (Trees) или строка списка
+    (вид дерева у Trees.Kinds). Модель там может быть префабом — тогда его MeshRenderer, а свои Material/Materials поверх."""
+    values = ((doc.data["scene"].get(item_id) or {"components": {}})["components"].get(component) or {})
+    if row >= 0:
+        rows = [r for r in values.get(field) or [] if isinstance(r, dict)]       # ячейку строки спрашивают по имени списка
+        values = rows[row] if row < len(rows) else {}
+    source = values.get("Model", "") or values.get("Prefab", "")
+    if not str(source).endswith(".pgprefab"):
+        return values
+    under = _prefab_mesh(doc, project, source)
+    return {**under, "Material": values.get("Material") or under.get("Material", ""),
+            "Materials": {**(under.get("Materials") or {}), **(values.get("Materials") or {})}}
+
+
+def _prefab_mesh(doc, project, key):
+    """MeshRenderer префаба: у корня, иначе у первой части, где он есть."""
+    from .prefab_files import parse
+    content = doc.data.get("prefabs", {}).get(key)
+    if content is None and project:
+        try:
+            content = parse((Path(project) / key).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+    items = (content or {}).get("items") or {}
+    root = (content or {}).get("root")
+    for item_id in sorted(items, key=lambda i: i != root):
+        if mesh := items[item_id].get("components", {}).get("MeshRenderer"):
+            return mesh
+    return {}
+
+
 def parts_of(project, model):
     """Слоты модели: [(ключ, подпись)]. Модели нет или испорчена — пусто."""
     if not project or not model:
