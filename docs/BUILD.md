@@ -57,7 +57,7 @@ GIF движутся сами. Background — цвет фона.
 
 Название, автор, версия и значок одни на все профили: **Настройки → Игра**.
 
-Где код: `editor/pg_editor/core/build_settings.py` (данные), `panels/build/window.py` (окно), `engine/scripts.py` (как Defines попадают в C#).
+Где код: `editor/pg_editor/core/build_settings.py` (данные), `engine/src/PG.Editor/Building/BuildWindow.cs` (окно, C#), `engine/scripts.py` (как Defines попадают в C#).
 
 ## Защита
 

@@ -5,8 +5,7 @@ import os
 import numpy as np
 import pytest
 
-from helpers import pony
-from pg_editor.app.layers_window import LayersWindow
+from helpers import pony, run
 from pg_editor.core import layers, layout, prefabs, presets
 from pg_editor.engine import scripts
 from test_engine import built, wait
@@ -75,18 +74,24 @@ def test_unity_project_is_not_mistaken_for_ours(tmp_path):
 
 
 # --- слои и теги ---------------------------------------------------------------------------------
-def test_layers_window_and_inspector(win, tmp_path, monkeypatch):
+def test_layers_window_and_inspector(win, tmp_path):
+    """Окно «Слои и теги» — на C# (engine/src/PG.Editor/Layers); здесь — что редактор делает по его просьбе."""
     win.workspace.make_project(tmp_path, like_unity=True)
-    window = win.show_layers()
+    link = win.show_layers()
+    assert link is win.layers and link.state() == {"project": True, "fixed": ["Default"], "layers": [], "tags": [], "ignore": []}
     for name in ("Enemy", "Wall"):
-        window.layer_list.added.emit(name)
-    window.tag_list.added.emit("Player")
-    window.boxes["Enemy", "Wall"].click()
+        assert run(win, "layers_add", kind="layers", name=name)
+    for bad in ("Default", "Enemy", "враг", "a", "A B", ""):         # имя станет словом в C#; повторять нельзя
+        assert not run(win, "layers_add", kind="layers", name=bad)
+    assert run(win, "layers_add", kind="tags", name="Player") and not run(win, "layers_add", kind="tags", name="Player")
+    assert run(win, "layers_collide", a="Enemy", b="Wall", on=False) and not run(win, "layers_collide", a="Enemy", b="Lost", on=False)
     assert json.loads((tmp_path / "ProjectSettings/Layers.pglayers").read_text()) == {"layers": ["Enemy", "Wall"], "ignore": [["Enemy", "Wall"]], "tags": ["Player"]}
+    assert link.state()["ignore"] == [["Enemy", "Wall"]]
     code = (tmp_path / "Library/GameLayers.g.cs").read_text()
     assert 'PG.Layer Enemy = new("Enemy")' in code and 'PG.Tag Player = new("Player")' in code
-    window.layer_list.removed.emit("Wall")
-    assert layers.load(tmp_path / "Assets")["ignore"] == []
+    count = win.doc.undo.count()
+    assert run(win, "layers_remove", kind="layers", name="Wall") and not run(win, "layers_remove", kind="layers", name="Wall")
+    assert layers.load(tmp_path / "Assets")["ignore"] == [] and win.doc.undo.count() == count        # это файл проекта, а не правка сцены
     win.doc.select("scene", [pony(win)])
     row = win.inspector.layer_row
     row._chosen(row.box.findText("Enemy"))
@@ -96,7 +101,7 @@ def test_layers_window_and_inspector(win, tmp_path, monkeypatch):
     win.workspace.save()
     win.workspace.load(tmp_path / "Assets/Scenes/Main.pgscene")
     assert win.doc.data["scene"][pony(win)]["layer"] == "Enemy"
-    window.close()
+    assert run(win, "layers_remove", kind="tags", name="Player") and link.state()["tags"] == []
 
 
 @pytest.mark.parametrize("raw", ["", "[]", '{"layers": 5}', '{"layers": ["bad name", 7, "Good", "Good"], "ignore": [["Good", "Lost"], 3], "tags": [null]}'])

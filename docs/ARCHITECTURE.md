@@ -68,7 +68,7 @@ docs/
 | значок или рамка поверх 3D | класс `Drawer` + строка в `OVERLAY` | нет |
 | предмет, который виден только в редакторе (рамка, контур) | `RenderGroup = GizmoLayer.Group`: не отражается и не светится | нет |
 | поле «Свойств», которое видно не всегда | `[ShowIf]`, `[HideIf]`, `[KeepShown]` у поля struct компонента, не `if` в коде | нет |
-| профиль сборки: новая настройка | `PROFILE` в `core/build_settings.py` и строка в `panels/build/window.py` | — |
+| профиль сборки: новая настройка | `PROFILE` в `core/build_settings.py` и строка в `engine/src/PG.Editor/Building/BuildWindow.cs` | — |
 | превью ноды | строка в `NODES` (`core/assets/graph_preview.py`) | нет |
 | галочка в списке «Гизмо» | строка в `KINDS` (`scene/gizmo_options.py`) и перевод | нет |
 | оси инструментов | класс в `scene/tools/spaces.py` + строка в `SPACES` | нет |

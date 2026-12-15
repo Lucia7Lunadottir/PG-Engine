@@ -60,6 +60,7 @@ public sealed class ExtensionHost
         ["mixer"] = typeof(Mixer.MixerWindow),
         ["texts"] = typeof(Texts.TextsWindow),
         ["input"] = typeof(InputActions.InputWindow),
+        ["layers"] = typeof(Layers.LayersWindow),
         ["build"] = typeof(Building.BuildWindow),
     };
 

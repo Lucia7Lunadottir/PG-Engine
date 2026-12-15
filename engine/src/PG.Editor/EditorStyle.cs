@@ -142,6 +142,27 @@ public static class EditorStyle
         .tx-side-name { margin: 8px 0 0 0; color: var(--dim) }
         .tx-words input { white-space: normal }
         .tx-status { position: absolute; left: 20px; bottom: 8px; margin: 0; color: var(--dim) }
+        .ly-window { height: 100%; position: relative }
+        .ly-list { position: absolute; top: 14px; bottom: 14px; width: 22%; display: flex; flex-direction: column; gap: 8px }      /* точные края: списки прокручиваются сами */
+        .ly-first { left: 16px }
+        .ly-second { left: 27% }
+        .ly-matrix { position: absolute; top: 14px; bottom: 14px; left: 52%; right: 16px; display: flex; flex-direction: column; gap: 8px }
+        .ly-title { margin: 0; font-weight: bold; font-size: 15px }
+        .ly-hint { margin: 0; color: var(--dim); white-space: normal }
+        .ly-bad { margin: 0; color: #f0a050; white-space: normal }
+        .ly-rows { flex-grow: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 4px }
+        .ly-row { background: transparent; justify-content: flex-start; text-align: left; padding: 5px 8px; margin: 0; flex-shrink: 0 }
+        .ly-row:hover { background: var(--line) }
+        .ly-fixed, .ly-fixed:hover { color: var(--dim); background: transparent }
+        .ly-on, .ly-on:hover { background: var(--accent); color: var(--field) }
+        .ly-buttons { gap: 8px }
+        .ly-buttons .unity-button { flex-grow: 1; justify-content: center }
+        .ly-table-scroll { flex-grow: 1; min-height: 0 }
+        .ly-table { display: flex; flex-direction: column; align-self: flex-start; border-top: 1px solid var(--line); border-left: 1px solid var(--line) }
+        .ly-table-row { align-items: stretch }
+        .ly-cell { width: 74px; height: 34px; flex-shrink: 0; margin: 0; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); overflow: hidden; white-space: nowrap }
+        .ly-head, .ly-side, .ly-corner { background: var(--field) }
+        .ly-side, .ly-corner { width: 96px; justify-content: flex-start; padding-left: 8px }
         .in-window { height: 100%; position: relative }
         .in-column { position: absolute; top: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 8px }      /* точные края: колонки прокручиваются сами, а не растягивают окно */
         .in-maps { left: 14px; width: 20% }

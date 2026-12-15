@@ -29,7 +29,7 @@ from .controls import ControlsActions
 from .extensions import Extensions
 from .file_links import FileLinks
 from .graphs import ShaderActions, VfxActions
-from .layers_window import LayersWindow
+from .layers_link import LayersLink
 from .maximize import Maximizer
 from .menus import Menus
 from .my_panels import MyPanels
@@ -84,6 +84,8 @@ class MainWindow(QMainWindow):
         self.baking = BakeActions(self.doc, self.workspace, self.engine, self.statusBar().showMessage)
         self.nav_baking = NavBakeActions(self.doc, self.workspace, self.engine, self.statusBar().showMessage)
         self.controls = ControlsActions(self.doc, self.workspace, self.input)
+        self.layers = LayersLink(self.workspace)           # само окно «Слои и теги» — на C#; здесь его списки и запись в файл проекта
+        self.layers.changed.connect(self.inspector.refresh)
         self.panels = MyPanels(self)
         self.renames = Renames(self.doc, self.workspace, self.files)
         self.script_watch = ScriptWatch(self)
@@ -114,11 +116,8 @@ class MainWindow(QMainWindow):
         """Окно «Слои и теги». Без проекта — подсказка."""
         if not self.workspace.project:
             return self.workspace.explain("assets.no_project")
-        window = LayersWindow(self.workspace.project, self)
-        window.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        window.changed.connect(self.inspector.refresh)
-        window.open()
-        return window
+        self.extensions.windows.open_dialog("layers")       # само окно — на C# (engine/src/PG.Editor/Layers)
+        return self.layers
 
     def open_component(self, name):
         """«Редактировать скрипт» у компонента: найти его .cs и открыть на нужной строке."""

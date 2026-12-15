@@ -4,7 +4,7 @@ from PyQt6.QtCore import QObject, Qt
 from ..core import project_settings
 from ..panels.settings import SettingsWindow
 from ..scene.game_keys import GameKeys
-from .layers_window import LayersWindow
+from .window_place import WindowPlace
 
 
 def use_input_settings(values):
@@ -47,10 +47,10 @@ class SettingsActions(QObject):
         return place
 
     def _layers(self):
-        layers = LayersWindow(self.window.workspace.project)
-        layers.setWindowFlags(Qt.WindowType.Widget)          # не отдельное окно, а часть страницы
-        layers.changed.connect(self.window.inspector.refresh)
-        return layers
+        """То же окно «Слои и теги», что по меню (оно на C#): ещё один его вид на странице."""
+        place = WindowPlace()
+        self.window.extensions.windows.embedded.add("layers", place)
+        return place
 
     def _changed(self, values):
         try:

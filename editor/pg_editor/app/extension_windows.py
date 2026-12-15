@@ -14,7 +14,7 @@ BUILTIN = "builtin:"
 BUILTINS = {"inspector": ("inspector.new", "inspector", True), "timeline": ("panel.timeline", "animation", False)}
 INSIDE = {"hierarchy": "hierarchy", "console": "console", "animation": "animation", "profiler": "profiler", "mixer": "mixer", "texts": "texts", "input": "input"}
 # встроенное окно на C#, которое открывается отдельным окном по просьбе (меню «Сборка»): имя -> (название, ширина, высота)
-DIALOGS = {"build": ("build.title", 900, 720)}
+DIALOGS = {"build": ("build.title", 900, 720), "layers": ("layers.title", 980, 560)}
 # клавиши, которые в окне значат своё и редактору не идут: иначе Delete на ключе удалял бы объект сцены (буквы — и в русской раскладке)
 WANTED = {"timeline": ("Delete", "Backspace", "s", "ы"), "animation": ("Delete", "Backspace", "Home", "f", "а", "a", "ф")}     # встроенное окно на C#, которое встаёт внутрь готовой панели редактора (картинкой PG UI)
 

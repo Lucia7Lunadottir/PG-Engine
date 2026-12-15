@@ -73,13 +73,14 @@ def test_links_lead_somewhere(opened, name, monkeypatch):
 def test_input_and_layers_are_shown_on_their_pages(opened):
     """Её 10.12: страницы в «Настройках» не должны прятать окно за кнопкой «Открыть»."""
     from PyQt6.QtWidgets import QPushButton
-    from pg_editor.app.layers_window import LayersWindow
     from pg_editor.app.input_link import InputPlace
+    from pg_editor.app.window_place import WindowPlace
     win, window = opened
-    for name, kind in (("input", InputPlace), ("layers", LayersWindow)):
+    for name in ("input", "layers"):                             # оба окна — на C#: на странице стоит место под их вид
         window.choose(name)
         inside = window.body.widget()
-        assert inside.findChildren(kind) and not [b for b in inside.findChildren(QPushButton) if b.text() == "Открыть"]
+        assert inside.findChildren(WindowPlace) and not [b for b in inside.findChildren(QPushButton) if b.text() == "Открыть"]
+    assert sorted(win.extensions.windows.embedded.names.values()) == ["input", "layers"]
     window.choose("input")
     place = window.body.widget().findChildren(InputPlace)[0]
     assert place in win.input.places and place is not win.input.host      # страница — ещё одно место того же окна «Управление»
