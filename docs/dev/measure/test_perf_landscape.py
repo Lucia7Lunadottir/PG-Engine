@@ -11,6 +11,7 @@ PG_MEASURE_SPEED=30 PG_MEASURE_ROUNDS=80 — лететь быстрее и до
 PG_LIGHT_TIMES=1 — движок пишет, сколько стоила каждая пересборка таблицы живого света («cluster times»).
 
 PG_MEASURE_SIZE=2560x1400 — размер окна редактора, как её экран (окно игры выйдет 2054×938): в маленьком окне цену видеокарты не видно.
+PG_MEASURE_SHOT=/путь/снимок.png — сохранить окно игры в конце замера.
 PG_MEASURE_AWAY=120 — поставить камеру в 120 м от начала сцены. В начале траву закрывает стандартная плоскость Ground, и трава
 там «дешёвая»: мерить цену травы только в стороне. PG_MEASURE_HILLS=0 — плоская земля.
 Строка PARTS — части кадра, мс: «gpu/opaque/other» — это трава в проходе непрозрачного, «gpu/plasma» — лучи живого света.
@@ -22,6 +23,9 @@ PG_MEASURE_AWAY=120 — поставить камеру в 120 м от нача�
 Трава со светом точек (стоя, PG_MEASURE_AWAY=120): 5,7 мс видеокарты против 1,3 мс без Light Probes. До пометки травы «листвой»
 (GrassField.Paintwork) в движении было 7,8 мс. Опыт: читать для травы одну ближайшую точку вместо четырёх — 3,25 мс, но свет на
 траве ложится клетками; в код не внесено, это её решение.
+16.12.2026: свет точек у травы считается в вершинах (LightSimpleAmbient.VSMain, PgSolid = 3). Стоя, PG_MEASURE_AWAY=120,
+окно игры 1902×938, по два прогона: «gpu/opaque/other» 6,4–6,7 → 1,7–1,8 мс. Снимки «до» и «после» (PG_MEASURE_SHOT) отличаются
+меньше, чем два снимка «до» между собой (ветер).
 Худший кадр — пауза сборщика мусора: с большим молодым поколением (DOTNET_GCgen0size) сборок меньше, а пауза 184 мс.
 Кто ещё сорит в движении: Vector3[] и Bit[] (полная пересборка кластеров, 256 тысяч штук), UInt32[] (BoxScene), строки таблицы.
 """
@@ -103,4 +107,6 @@ def test_measure(game, what, tmp_path):     # noqa: F811
     print("PARTS", what, f"{view.width()}x{view.height()}", json.dumps(parts, ensure_ascii=False), {k: rows[-1][k] for k in rows[-1] if k not in ("frames", "parts", "garbage_types", "garbage")})
     times = [x for _l, x in getattr(win, "lines", []) if "cluster times" in x]
     print("TIMES", what, len(times), times[:8])
+    if os.environ.get("PG_MEASURE_SHOT"):                        # снимок окна игры в конце замера: сравнить вид «до» и «после» глазами
+        view.image.save(os.environ["PG_MEASURE_SHOT"])
     win.play.stop()

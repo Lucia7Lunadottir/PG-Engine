@@ -207,12 +207,14 @@ public sealed class GrassField : IndirectPart, IDisposable
         // трава — как листва (PgSolid = 2): свет точек берёт коротким путём, без поиска стен вокруг каждой точки. Её на весь экран,
         // и без этой пометки каждая её точка экрана читала до 12 точек света в каждом из трёх слоёв — там, где свет ещё не досчитан
         // (камера едет), проход травы на видеокарте дорожал в пять раз (замер 15.12: 1,4 → 7,8 мс)
+        // Вдобавок трава (PgSolid = 3) читает свет точек раз на вершину, а не на каждую точку экрана: травинки лежат в несколько
+        // слоёв, и точек экрана на них в десятки раз больше, чем вершин. Нормаль у травинки везде вверх — вид тот же
         foreach (var pass in material.Passes)
-            pass.Parameters.Set(PgMaterialKindKeys.PgSolid, Leaf);
+            pass.Parameters.Set(PgMaterialKindKeys.PgSolid, Grass);
         return material;
     }
 
-    private const float Leaf = 2;           // PgMaterialKind.PgSolid: вырезанное, листва
+    private const float Grass = 3;          // PgMaterialKind.PgSolid: трава — как листва, и свет точек считается в вершинах (LightSimpleAmbient.VSMain)
 
     public void Dispose()
     {

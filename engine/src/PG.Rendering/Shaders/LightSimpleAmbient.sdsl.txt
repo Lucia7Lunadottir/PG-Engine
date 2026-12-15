@@ -1,8 +1,13 @@
 // Замена встроенного шейдера Stride (MIT): там, где свет запечён, вместо ровного света неба — свет из сетки точек. См. ProbeLight.cs.
 namespace Stride.Rendering.Lights
 {
-    shader LightSimpleAmbient : EnvironmentLight, MaterialPixelShadingStream, PositionStream4, Transformation, PgProbeData, PgMaterialKind
+    shader LightSimpleAmbient : EnvironmentLight, MaterialPixelShadingStream, PositionStream4, Transformation, PgProbeData, PgMaterialKind, ShaderBase
     {
+        // Отражённый свет, посчитанный в вершине (только у травы, PgSolid = 3): цвет точек и сколько неба видно;
+        // PgVertexSky — какая доля осталась обычному свету неба. У остальных — нули.
+        stage stream float4 PgVertexLight;
+        stage stream float PgVertexSky;
+
 
         cbuffer PerView.Lighting
         {
@@ -26,7 +31,7 @@ namespace Stride.Rendering.Lights
         // Видит ли точка сетки поверхность: та на расстоянии away от неё. Если по какой-то оси поверхность дальше первой стены
         // от точки — точка за стеной (за тонким потолком, по ту сторону стены у пола), и её свет — чужой (её комната 10.12).
         // Расстояния знает свет по кластерам; где не знают (w = 0) — верим, как прежде.
-        float PgSees(int slot, float3 away)
+        stage float PgSees(int slot, float3 away)
         {
             int first = (int)(PgProbes[8].V.w + 0.5f);      // с какой строки начинаются точки (первый слой)
             int n = (slot - first) / 4 * 2;
@@ -43,7 +48,7 @@ namespace Stride.Rendering.Lights
 
         // Свет одного слоя в этом месте. Возвращает, насколько ему верить: у края слоя и там, где ещё не посчитано, — меньше.
         // open — сколько неба видно отсюда; у запечённого света этого не знают: -1.
-        float PgLayer(int c, float3 at, float3 normal, out float4 r, out float4 g, out float4 b, out float open)
+        stage float PgLayer(int c, float3 at, float3 normal, out float4 r, out float4 g, out float4 b, out float open)
         {
             open = 0;
             float4 grid = PgProbes[7 + c * 3].V;            // строки слоёв с седьмой: ProbeLight.LayerRow (и PgLive)
@@ -153,12 +158,14 @@ namespace Stride.Rendering.Lights
 
         // Отражённый свет в этом месте: ближний слой, у его края — следующий, за последним — обычный свет неба.
         // normal — для поверхности, way — для отражения: точки читаются один раз на двоих.
-        float3 PgAround(float3 usual, float3 normal, float3 way, out float3 there, out float open)
+        // left — какая доля осталась обычному свету неба (он у каждого источника свой, поэтому добавляется не здесь).
+        // Помечено stage, как и PgLayer с PgSees: их зовёт и вершинный шейдер травы (VSMain).
+        stage float3 PgProbeLight(float3 normal, float3 way, out float3 there, out float open, out float left)
         {
             float4 red = float4(0, 0, 0, 0);
             float4 green = float4(0, 0, 0, 0);
             float4 blue = float4(0, 0, 0, 0);
-            float left = 1;
+            left = 1;
             open = 0;
             int layers = (int)(PgProbes[0].V.x + 0.5f);
             float power = PgProbes[0].V.y;
@@ -183,14 +190,52 @@ namespace Stride.Rendering.Lights
             float4 n = float4(normal, 1);
             float4 w = float4(way, 1);
             // доли слоёв уже учтены в red, green, blue; четвёртое число у них — средний свет
-            float3 here = max(float3(dot(red, n), dot(green, n), dot(blue, n)), 0) * power + usual * left;
-            there = max(float3(dot(red, w), dot(green, w), dot(blue, w)), 0) * power + usual * left;
-            return here;
+            there = max(float3(dot(red, w), dot(green, w), dot(blue, w)), 0) * power;
+            return max(float3(dot(red, n), dot(green, n), dot(blue, n)), 0) * power;
+        }
+
+        float3 PgAround(float3 usual, float3 normal, float3 way, out float3 there, out float open)
+        {
+            float left;
+            float3 here = PgProbeLight(normal, way, there, open, left);
+            there += usual * left;
+            return here + usual * left;
+        }
+
+        // Трава: свет точек — раз на вершину, а не на каждую точку экрана. Травинки перекрывают друг друга в несколько слоёв,
+        // и каждая точка экрана на каждой из них читала по четыре точки света в слое; вершин у травы в десятки раз меньше.
+        // Нормаль у травинки везде вверх, так что между вершинами свет меняется так же плавно, как и раньше.
+        stage override void VSMain()
+        {
+            base.VSMain();
+            streams.PgVertexLight = float4(0, 0, 0, 0);
+            streams.PgVertexSky = 0;
+            if (PgSolid > 2.5f)
+            {
+                float3 up = float3(0, 1, 0);
+                float3 there;
+                float open;
+                float left;
+                float3 here = PgProbeLight(up, up, there, open, left);
+                streams.PgVertexLight = float4(here, open);
+                streams.PgVertexSky = left;
+            }
         }
 
         override void PrepareEnvironmentLight()
         {
             base.PrepareEnvironmentLight();
+            if (PgSolid > 2.5f)
+            {
+                // трава: свет уже посчитан в вершинах (VSMain); отражение — тот же свет, смешанный с небом
+                float3 lit = streams.PgVertexLight.xyz + AmbientLight * streams.PgVertexSky;
+                float seen = streams.PgVertexLight.w;
+                seen = seen < 0 ? saturate(dot(lit, float3(1, 1, 1)) / max(dot(AmbientLight, float3(1, 1, 1)), 0.0001f)) : saturate(seen);
+                float3 back = reflect(normalize(streams.PositionWS.xyz - Eye.xyz), streams.normalWS);
+                streams.envLightDiffuseColor = lit * streams.matAmbientOcclusion;
+                streams.envLightSpecularColor = lerp(lit, PgSky(back, saturate(streams.alphaRoughness), AmbientLight), seen) * streams.matAmbientOcclusion;
+                return;
+            }
             // в густом тумане отсюда до глаза доходит пара сотых цвета: какой здесь отражённый свет, не видно — не читаем
             float mist = PgProbes[1].V.w * max(0, distance(Eye.xyz, streams.PositionWS.xyz) - PgProbes[0].V.z);
             if (mist > 4)
