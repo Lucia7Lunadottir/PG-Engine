@@ -67,6 +67,7 @@ public sealed class ExtensionHost
         ["shader"] = typeof(Graphs.ShaderGraphWindow),
         ["vfx"] = typeof(Graphs.VfxGraphWindow),
         ["logic"] = typeof(Graphs.LogicGraphWindow),
+        ["animator"] = typeof(Animators.AnimatorWindow),
     };
 
     /// <summary>extensions — сборка расширений проекта; null — их нет, работают только встроенные окна.</summary>

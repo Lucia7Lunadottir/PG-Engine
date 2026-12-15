@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import QDockWidget, QStackedWidget, QTabWidget
 
 from ..kit import call, tr
 from .animation_link import AnimationLink
-from ..panels.animator.panel import AnimatorPanel
+from .animator_link import AnimatorLink
 from .console import ConsoleLink
 from .graph_link import GraphLink
 from .hierarchy import HierarchyLink
@@ -54,7 +54,7 @@ def build_tabs(window):
     window.viewport = window.scene_page.viewport
     window.game_view = GameView()
     window.input = InputLink(window.doc)             # само окно «Управление» — на C#; здесь выбранное, правки и место во вкладке
-    window.animator = AnimatorPanel(window.doc)
+    window.animator = AnimatorLink(window.doc)        # само окно «Аниматор» — на C#; здесь открытый контроллер, выбранное и место во вкладке
     window.ui_page = InterfacePage(window.doc)
     window.shader_page = GraphLink(window.doc, "shader")     # сами окна графов — на C#; здесь открытый файл, правки и место во вкладке
     window.vfx_page = GraphLink(window.doc, "vfx")
@@ -65,7 +65,7 @@ def build_tabs(window):
         (window.input.host, "tab.input"),
         (window.shader_page.host, "tab.shader"),
         (window.vfx_page.host, "tab.vfx"),
-        (window.animator, "tab.animator"),
+        (window.animator.host, "tab.animator"),
     )
     for page, key in pages:
         call(window.tabs.addTab, page, tr(key))

@@ -1,4 +1,5 @@
-"""Связывает окно «Аниматор» с файлами и движком."""
+"""Файлы контроллеров для окна «Аниматор» и его связь с идущей игрой. Само окно — на C# (engine/src/PG.Editor/Animator),
+что оно показывает — app/animator_link.py."""
 from pathlib import Path
 
 from PyQt6.QtCore import QObject, QTimer
@@ -9,7 +10,6 @@ from ..core.assets import glb
 from ..core.unity import unity_controller
 from ..core.document import write_file
 from ..kit import tr
-from ..panels.animator.mask import MaskDialog
 from ..core.log import log
 from ..core.free_name import free_path
 
@@ -29,7 +29,6 @@ class AnimatorActions(QObject):
         self.panel.new_wanted.connect(self.new)
         self.panel.open_wanted.connect(self.open)
         self.panel.list_wanted.connect(self._list)
-        self.panel.lists.mask_wanted.connect(self.ask_mask)
         self.doc.selected.connect(lambda s: s == "scene" and self._selected())
         window.play.changed.connect(self._play_changed)
         self.doc.changed.connect(lambda section, ids: section == "scene" and self._translate(ids))
@@ -70,7 +69,7 @@ class AnimatorActions(QObject):
         if path is not None:
             self._list()
             self.open(path.relative_to(self.project).as_posix())
-            self.window.tabs.setCurrentWidget(self.panel)
+            self.window.tabs.setCurrentWidget(self.panel.host)
 
     def bring_unity(self, path):
         """Перевести .controller из Unity. Уже переведённый не трогаем: в нём могут быть правки."""
@@ -132,13 +131,6 @@ class AnimatorActions(QObject):
                 except (OSError, ValueError):
                     continue
         return []
-
-    def ask_mask(self, number):
-        if not self.panel.controller:
-            return
-        dialog = MaskDialog(self.bones(), self.panel.controller["layers"][number]["mask"], self.panel)
-        if dialog.exec():
-            self.panel.set_mask(number, dialog.mask())
 
     # --- идущая игра --------------------------------------------------------------------------
     def _selected(self):

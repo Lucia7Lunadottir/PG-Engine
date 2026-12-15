@@ -65,6 +65,7 @@ class Extensions(QObject):
         window.animation.changed.connect(lambda: self._note("changed"))        # клип, бегунок, выбранная дорожка — окну «Анимация»
         window.profiler.changed.connect(lambda: self._note("changed"))         # отчёт идущей игры — окну «Профайлер»
         window.mixer.changed.connect(lambda: self._note("changed"))            # группы и громкость сейчас — окну «Микшер»
+        window.animator.changed.connect(lambda: self._note("changed"))         # контроллер, выбранное, что играет — окну «Аниматор»
         window.texts.changed.connect(lambda: self._note("changed"))            # таблицы переводов — окну «Языки»
         window.input.changed.connect(lambda: self._note("changed"))            # действия, выбранное, геймпады — окну «Управление»
         window.files.changed.connect(lambda: self._note("changed"))            # папка, файлы, выделение — окну «Проект»

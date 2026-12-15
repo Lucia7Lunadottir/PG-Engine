@@ -41,6 +41,18 @@ public sealed class GraphLayout
         Pan = onScreen - under * Zoom;
     }
 
+    /// <summary>
+    /// Показать прямоугольник поля целиком в окне размером size; масштаб — не мельче least и не крупнее most.
+    /// Не помещается и при least — посередине окажется точка anchor (начало графа видно крупно).
+    /// </summary>
+    public void Fit(Rect box, Vector2 size, float least, float most, Vector2 anchor)
+    {
+        float wanted = Math.Min(size.X / Math.Max(1, box.width), size.Y / Math.Max(1, box.height));
+        Zoom = Math.Clamp(wanted, least, most);
+        var middle = new Vector2(box.x + box.width / 2, box.y + box.height / 2);
+        CentreOn(wanted < least ? anchor : middle, size);
+    }
+
     /// <summary>Подвинуть вид так, чтобы точка поля оказалась посередине окна размером size.</summary>
     public void CentreOn(Vector2 onField, Vector2 size) => Pan = size / 2 - onField * Zoom;
 

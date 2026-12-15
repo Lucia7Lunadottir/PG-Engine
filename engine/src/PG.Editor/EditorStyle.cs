@@ -415,6 +415,58 @@ public static class EditorStyle
         .gr-wire { border-radius: 1px }
         .gr-wire-selected { background: var(--accent) }
         .gr-band { background: #8b5cd630; border: 1px solid var(--accent) }
+        .sm-window { display: flex; flex-direction: column; height: 100%; position: relative }
+        .sm-bar { gap: 10px; padding: 6px 10px; height: 44px }
+        .sm-chooser { width: 260px; flex-grow: 0 }
+        .sm-body { position: absolute; left: 0; right: 0; top: 48px; bottom: 0; display: flex; flex-direction: row; align-items: stretch }      /* точная высота: колонки прокручиваются сами, а не растягивают окно */
+        .sm-lists { width: 250px; flex-shrink: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 6px 8px }
+        .sm-page { display: flex; flex-direction: column; gap: 6px; flex-grow: 1; min-height: 0; align-items: stretch }
+        .sm-tools { gap: 6px }
+        .sm-tools .unity-label { margin: 0; color: var(--dim) }
+        .sm-weight { width: 56px; flex-grow: 0 }
+        .sm-weight input, .sm-value input { min-width: 30px }
+        .sm-rows { display: flex; flex-direction: column; gap: 2px }
+        .sm-scroll { flex-grow: 1; min-height: 0 }
+        .sm-layer { background: transparent; border-radius: 4px; padding: 5px 10px; justify-content: flex-start; text-align: left }
+        .sm-layer-on, .sm-layer-on:hover { background: var(--button) }
+        .sm-parameter { gap: 6px; min-height: 30px }
+        .sm-parameter .unity-text-field { flex-grow: 1; min-width: 60px }
+        .sm-value { width: 64px; flex-grow: 0 }
+        .sm-middle { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; min-height: 0 }
+        .sm-path { gap: 2px; padding: 0 6px; height: 30px; flex-shrink: 0 }
+        .sm-step { background: transparent; padding: 3px 6px }
+        .sm-side { width: 330px; flex-shrink: 0; min-height: 0; padding: 8px 10px }
+        .sm-form { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px }
+        .sm-title { margin: 6px 0 0 0; font-weight: bold; white-space: normal }
+        .sm-condition, .sm-motion { gap: 6px }
+        .sm-condition .unity-dropdown-field, .sm-condition .unity-float-field, .sm-motion .unity-float-field { flex-grow: 1; min-width: 44px }
+        .sm-motion .unity-label { margin: 0; color: var(--dim) }
+        .sm-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--field); border: 1px solid var(--line); border-radius: 6px }
+        .sm-card-title { flex-grow: 1; margin: 0; font-weight: bold }
+        .sm-dots { position: relative; height: 200px; flex-shrink: 0; overflow: hidden; background: var(--field); border-radius: 4px; pointer-events: auto }
+        .sm-axis { background: var(--line) }
+        .sm-dot { background: #4aa3ff; border-radius: 6px }
+        .sm-dot-held { background: var(--accent) }
+        .sm-dot-name { color: var(--text) }
+        .sm-box { border-radius: 6px }
+        .sm-edge { background: #120d18 }
+        .sm-edge.sm-selected { background: var(--accent) }
+        .sm-state { background: #4a3d5e }
+        .sm-group { background: #4a3d5e }
+        .sm-first { background: #c9822f }
+        .sm-entry { background: #4f9e4a }
+        .sm-any { background: #45a89a }
+        .sm-exit { background: #b04a4a }
+        .sm-up { background: #6b6b80 }
+        .sm-name { color: #ffffff; text-align: center; white-space: nowrap; overflow: hidden; line-height: 42px }
+        .sm-playing { background: #4aa3ff; border-radius: 2px }
+        .sm-arrow { background: var(--dim); border-radius: 1px }
+        .sm-arrow-selected { background: var(--accent) }
+        .sm-arrow-live { background: #4aa3ff }
+        .sm-mask-back { flex-direction: row; justify-content: center; align-items: stretch; padding: 24px; background: #00000080 }      /* окошко — посередине окна */
+        .sm-mask { width: 420px; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--back); border: 1px solid var(--line); border-radius: 8px }
+        .sm-mask-tree { flex-grow: 1; min-height: 0; background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 4px }
+        .sm-mask-buttons { gap: 8px; justify-content: flex-end }
         .gr-search { position: absolute; display: flex; flex-direction: column; gap: 6px; width: 360px; height: 420px; padding: 8px; background: var(--back); border: 1px solid var(--line); border-radius: 8px }
         .gr-search-list { flex-grow: 1; min-height: 0 }
         .gr-best { background: var(--button) }

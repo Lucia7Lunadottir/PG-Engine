@@ -43,7 +43,7 @@ class SettingsActions(QObject):
 
     def _go(self, name):
         window = self.window
-        pages = {"ui": window.ui_page, "input": window.input.host, "shader": window.shader_page.host, "animator": window.animator}
+        pages = {"ui": window.ui_page, "input": window.input.host, "shader": window.shader_page.host, "animator": window.animator.host}
         if name in pages:
             window.tabs.setCurrentWidget(pages[name])
         elif name == "build":

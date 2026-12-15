@@ -149,7 +149,7 @@ def test_search_finds_windows_and_commands(win):
     picker.search.setText("аниматор")
     assert "Аниматор" in names(picker)
     QTest.keyClick(picker.search, Qt.Key.Key_Return)
-    assert win.tabs.currentWidget() is win.animator
+    assert win.tabs.currentWidget() is win.animator.host
 
 
 def test_component_already_there_is_found_and_shown(win):
