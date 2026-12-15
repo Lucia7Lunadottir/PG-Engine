@@ -251,6 +251,82 @@ def test_plus_is_a_menu_of_canvas_and_page(game, tmp_path):      # noqa: F811
     assert page.stack.currentIndex() == 1
 
 
+EVENTS_CODE = """
+public partial struct Menu7 : IComponent
+{
+    public void Open() { }
+    public void Volume(float v) { }
+    public void Name(string text) { }
+}
+"""
+
+
+@built
+def test_events_card_picks_a_method_and_its_value(page, tmp_path):
+    """Её 16.12: «для UI документа нужна панель с Event для кнопок… чтобы было удобно и в инспекторе». Вместо строки
+    onclick руками — карточка «События»: метод из списка и поле его значения."""
+    from test_inspector_widgets import view_of
+    win = page.window()
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Menu7.cs").write_text(EVENTS_CODE)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    assert not errors(win), errors(win)
+    view = view_of(win)
+    click(page, "free")
+    wait(lambda: view.widget_of("Нажали", "select") is not None, 20000)
+    assert any("События" in text for text in view.texts()) and view.widget_of("onclick", "line") is None     # строки руками больше нет
+    if os.environ.get("PG_SHOT"):
+        win.docks["inspector"].resize(420, 1200)
+        pause(300)
+        win.docks["inspector"].grab().save(os.environ["PG_SHOT"])
+    assert view.widget_of("Значение поменяли", "select") is None                          # у div значения нет: onchange — только у поля и списка
+    onclick = lambda: page.model.element["attributes"].get("onclick", "")                 # noqa: E731
+
+    def ready():
+        """Страницу разложили заново, и «Свойства» перестроились: теперь в них можно щёлкать и печатать."""
+        settled(page)
+        wait(lambda: not win.extensions.busy, 20000)
+        pause(300)
+
+    def choose(method):
+        ready()
+        box = view.widget_of("Нажали", "select")
+        assert box.findData(method) >= 0, [box.itemData(n) for n in range(box.count())][:20]
+        box.activated.emit(box.findData(method))
+
+    count = win.doc.undo.count()
+    choose("Menu7.Volume")                                        # методу нужно число: оно сразу в скобках
+    wait(lambda: onclick() == "Menu7.Volume(0)", 20000)
+    assert win.doc.undo.count() == count + 1
+    wait(lambda: view.widget_of("с каким значением", "line") is not None, 20000)
+
+    def type_value(text):
+        ready()
+        box = view.widget_of("с каким значением", "line")
+        box.setText(text)
+        box.setModified(True)
+        box.editingFinished.emit()
+
+    type_value("0,5")                                             # запятая — тоже число
+    wait(lambda: onclick() == "Menu7.Volume(0.5)", 20000)
+    type_value("громко")                                          # не число — не записывается
+    pause(400)
+    assert onclick() == "Menu7.Volume(0.5)"
+    choose("Menu7.Open")                                          # методу ничего не нужно: скобок и поля значения нет
+    wait(lambda: onclick() == "Menu7.Open", 20000)
+    wait(lambda: view.widget_of("с каким значением", "line") is None, 20000)
+    assert 'onclick="Menu7.Open"' in win.doc.data["pages"][page.model.file]["html"]
+    choose("Menu7.Name")                                          # текст — в кавычках
+    wait(lambda: onclick() == "Menu7.Name('')", 20000)
+    box = view.widget_of("Нажали", "select")
+    assert box.itemText(box.findData("-")) == "Ничего"
+    choose("-")                                                   # «Ничего» — атрибута нет
+    wait(lambda: onclick() == "", 20000)
+    assert "onclick" not in win.doc.data["pages"][page.model.file]["html"]
+    assert not errors(win), errors(win)
+
+
 # --- в игре -------------------------------------------------------------------------------------
 @built
 def test_fields_work_in_game(game, tmp_path):                    # noqa: F811

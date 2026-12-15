@@ -62,8 +62,8 @@ public sealed class PageStylePage : VisualElement
         ]),
     ];
 
-    /// <summary>Атрибуты элемента; src — только у картинки, placeholder — у поля ввода, onchange — у поля и списка.</summary>
-    private static readonly string[] Attributes = ["id", "class", "onclick", "onchange", "src", "placeholder"];
+    /// <summary>Атрибуты элемента; src — только у картинки, placeholder — у поля ввода. События (onclick…) — в карточке <see cref="PageEvents"/>.</summary>
+    private static readonly string[] Attributes = ["id", "class", "src", "placeholder"];
 
     public PageStylePage(JsonElement what)
     {
@@ -76,6 +76,7 @@ public sealed class PageStylePage : VisualElement
             return;
         }
         Add(Main(element));
+        Add(new PageEvents(Text(element, "tag"), element.GetProperty("attributes"), (name, text) => Set("attribute", name, text)));
         var own = element.GetProperty("own");
         var css = element.GetProperty("css");
         foreach (var (group, styles) in Groups)
@@ -116,7 +117,7 @@ public sealed class PageStylePage : VisualElement
         var attributes = element.GetProperty("attributes");
         foreach (var name in Attributes)
         {
-            bool shown = name switch { "src" => tag == "img", "placeholder" => tag == "input", "onchange" => tag is "input" or "select", _ => true };
+            bool shown = name switch { "src" => tag == "img", "placeholder" => tag == "input", _ => true };
             if (!shown) continue;
             string value = name switch
             {

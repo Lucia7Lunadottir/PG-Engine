@@ -48,6 +48,9 @@ public static partial class Schema
         owned.Prepend("Object").Where(calls.ContainsKey).SelectMany(c => calls[c].Select(m => (Key: $"{c}.{m.Key}", m.Value)))
             .GroupBy(p => p.Key).ToDictionary(g => g.Key, g => g.First().Value);
 
+    /// <summary>Всё, что вообще можно вызвать: методы всех компонентов (у страницы HTML хозяин заранее не известен).</summary>
+    public static IReadOnlyDictionary<string, string> AllCalls() => CallsOf(calls.Keys.Where(c => c != "Object"));
+
     /// <summary>Группа компонента для «Добавить компонент»: ключ и название на языке редактора.</summary>
     public static (string Key, string Title) GroupOf(string component) => groups.GetValueOrDefault(component, ("other", "Other"));
 
