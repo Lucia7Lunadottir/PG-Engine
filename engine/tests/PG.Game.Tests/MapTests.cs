@@ -6,48 +6,71 @@ namespace PG.Game.Tests;
 
 /// <summary>
 /// Карта движка (docs/map) не устаревает: каждый файл части записан в её карте, и в карте нет файлов, которых уже нет.
-/// Две папки описаны целиком, а не по файлу: Components (описания компонентов для «Свойств») и Logic/Nodes (узлы «Логики»).
+/// Однотипные папки, где файлов десятки, карта описывает целиком (Components и Logic/Nodes у PG.Game).
+/// Новая часть в карте — новая строка в <see cref="Parts"/>.
 /// </summary>
 public sealed class MapTests
 {
-    /// <summary>Папки, которые карта описывает целиком: файлы в них однотипные, их десятки.</summary>
-    private static readonly string[] WholeFolders = ["Components", "Logic/Nodes"];
+    /// <summary>Часть движка: её папка в engine/src, какие файлы считаются, какие папки описаны целиком.</summary>
+    public sealed record Part(string Name, string[] Patterns, string[] WholeFolders);
+
+    private static readonly Part[] All =
+    [
+        new("PG.Game", ["*.cs"], ["Components", "Logic/Nodes"]),
+        new("PG.Rendering", ["*.cs", "*.sdsl.txt"], ["Fonts"]),
+    ];
+
+    public static TheoryData<string> Parts() => [.. All.Select(p => p.Name)];
+
+    private static Part Of(string name) => All.Single(p => p.Name == name);
 
     private static string Root([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "../../.."));
 
-    private static string Part => Path.Combine(Root(), "engine/src/PG.Game");
+    private static string Folder(Part part) => Path.Combine(Root(), "engine/src", part.Name);
 
-    private static string Map => File.ReadAllText(Path.Combine(Root(), "docs/map/PG.Game.md"));
+    private static string Map(Part part) => File.ReadAllText(Path.Combine(Root(), "docs/map", part.Name + ".md"));
 
-    /// <summary>Файлы части, которые карта должна назвать поимённо.</summary>
-    private static List<string> Files() =>
-        [.. Directory.EnumerateFiles(Part, "*.cs", SearchOption.AllDirectories)
-            .Select(path => Path.GetRelativePath(Part, path).Replace('\\', '/'))
-            .Where(path => !path.StartsWith("obj/") && !path.StartsWith("bin/"))
-            .Where(path => !WholeFolders.Any(folder => path.StartsWith(folder + "/")))];
+    /// <summary>Файлы, которые карта называет: всё в `…`, что кончается на .cs или .sdsl.txt (можно с папкой: `Fur/FurLook.cs`).</summary>
+    private static HashSet<string> Named(Part part) =>
+        [.. Regex.Matches(Map(part), @"`([A-Za-z0-9./]+\.(?:cs|sdsl\.txt))`").Select(m => Path.GetFileName(m.Groups[1].Value))];
 
-    [Fact]
-    public void EveryFileIsOnTheMap()
+    private static List<string> Files(Part part)
     {
-        var files = Files();
-        Assert.True(files.Count > 50, "исходники PG.Game не найдены");         // иначе тест молчал бы, ничего не проверив
-        var named = Regex.Matches(Map, @"`([A-Za-z.]+\.cs)`").Select(m => m.Groups[1].Value).ToHashSet();
+        string folder = Folder(part);
+        return [.. part.Patterns.SelectMany(pattern => Directory.EnumerateFiles(folder, pattern, SearchOption.AllDirectories))
+            .Select(path => Path.GetRelativePath(folder, path).Replace('\\', '/'))
+            .Where(path => !path.StartsWith("obj/") && !path.StartsWith("bin/"))];
+    }
+
+    [Theory]
+    [MemberData(nameof(Parts))]
+    public void EveryFileIsOnTheMap(string name)
+    {
+        var part = Of(name);
+        var files = Files(part).Where(path => !part.WholeFolders.Any(folder => path.StartsWith(folder + "/"))).ToList();
+        Assert.True(files.Count > 20, $"исходники {name} не найдены");       // иначе тест молчал бы, ничего не проверив
+        var named = Named(part);
         var missing = files.Where(path => !named.Contains(Path.GetFileName(path))).ToList();
-        Assert.True(missing.Count == 0, $"нет в docs/map/PG.Game.md: {string.Join(", ", missing)}");
+        Assert.True(missing.Count == 0, $"нет в docs/map/{name}.md: {string.Join(", ", missing)}");
     }
 
-    [Fact]
-    public void MapNamesNoGoneFiles()
+    [Theory]
+    [MemberData(nameof(Parts))]
+    public void MapNamesNoGoneFiles(string name)
     {
-        var present = Directory.EnumerateFiles(Part, "*.cs", SearchOption.AllDirectories).Select(Path.GetFileName).ToHashSet();
-        var named = Regex.Matches(Map, @"`([A-Za-z.]+\.cs)`").Select(m => m.Groups[1].Value).Distinct();
-        var gone = named.Where(name => !present.Contains(name)).ToList();
-        Assert.True(gone.Count == 0, $"в карте есть, а файла нет: {string.Join(", ", gone)}");
+        var part = Of(name);
+        // карта может сослаться и на файл другой части (`PG.EditorHost/Play/PlayUi.cs`): ищем по всему движку
+        var present = Directory.EnumerateFiles(Path.Combine(Root(), "engine/src"), "*", SearchOption.AllDirectories)
+            .Where(path => !path.Contains("/obj/") && !path.Contains("/bin/")).Select(Path.GetFileName).ToHashSet();
+        var gone = Named(part).Where(file => !present.Contains(file)).ToList();
+        Assert.True(gone.Count == 0, $"в docs/map/{name}.md есть, а файла нет: {string.Join(", ", gone)}");
     }
 
-    [Fact]
-    public void WholeFoldersStillExist()
+    [Theory]
+    [MemberData(nameof(Parts))]
+    public void WholeFoldersStillExist(string name)
     {
-        foreach (string folder in WholeFolders) Assert.True(Directory.Exists(Path.Combine(Part, folder)), folder);
+        var part = Of(name);
+        foreach (string folder in part.WholeFolders) Assert.True(Directory.Exists(Path.Combine(Folder(part), folder)), $"{name}/{folder}");
     }
 }
