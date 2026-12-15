@@ -57,14 +57,12 @@ public readonly record struct Turn(float W, float X, float Y, float Z)
             yz /= lengthSquared; yw /= lengthSquared; zz /= lengthSquared; zw /= lengthSquared;
         }
         double pitch, yaw, roll;
-        // как Qt: поворот «ровно вверх или вниз» узнаётся в одинарной точности — тогда roll = 0, а не два больших угла
+        // как Qt 6.12: поворот «ровно вверх или вниз» узнаётся в одинарной точности и с допуском — тогда roll = 0, а не два больших угла
         float xf = X, yf = Y, zf = Z, wf = W, lf = xf * xf + yf * yf + zf * zf + wf * wf;
         float sinf = -2f * (yf * zf / (MathF.Abs(lf - 1) > 1e-5f ? lf : 1) - xf * wf / (MathF.Abs(lf - 1) > 1e-5f ? lf : 1));
-        if (MathF.Abs(sinf) >= 1)
+        if (MathF.Abs(MathF.Abs(sinf) - 1) * 100000f <= 1f)     // qFuzzyCompare(|sinp|, 1): ближе ~0,25° к 90° — уже «ровно вверх»
         {
-            float yyf = yf * yf, zzf = zf * zf, xyf = xf * yf, zwf = zf * wf;
-            if (MathF.Abs(lf - 1) > 1e-5f) (yyf, zzf, xyf, zwf) = (yyf / lf, zzf / lf, xyf / lf, zwf / lf);
-            float yawf = MathF.Atan2(-2f * (xyf - zwf), 1f - 2f * (yyf + zzf)) * (sinf > 0 ? -1 : 1);
+            float yawf = 2 * MathF.Atan2(yf, wf);                // так Qt 6.12 (сверено: совпадает до знака)
             return [MathF.CopySign(90f, sinf), yawf * (180 / MathF.PI), 0];
         }
         double sinp = -2 * (yz - xw);

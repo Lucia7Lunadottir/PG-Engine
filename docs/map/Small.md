@@ -118,9 +118,10 @@
 | `Unity/UnityParts.cs` | свет, камера, звук, модель, MeshRenderer, частицы, туман, Cinemachine, коллайдеры, LODGroup |
 | `Unity/UiParts.cs` | холст, картинка, текст, кнопка, переключатель, ползунок, ряды и столбцы, LocalizeText |
 | `Unity/UnityParticles.cs` | Particle System → наш ParticleSystem; `ParticleLooks.cs` — материал частиц и их картинки |
+| `Unity/ParticlePrefab.cs` | **префаб Unity с частицами → наш префаб**: источник поворачивается и масштабируется как в Unity |
 | `Unity/UnityColors.cs` | цвета Unity → «#rrggbb», как писал редактор |
 | `Unity/UnityLods.cs` | пороги LOD из .meta модели или LODGroup → настройки нашей модели |
-| `Turns.cs` | повороты как в редакторе на Python (QQuaternion): умножение, из углов, поворот вектора — точно; в углы — до 0,0006° |
+| `Turns.cs` | повороты как в редакторе на Python (QQuaternion): умножение, из углов, поворот вектора — точно; в углы — до 0,0006°, у самых 90° наклона — до 0,36° (там округляет сам Qt) |
 | `Pictures.cs` | картинки при переносе: чтение (StbImageSharp, TIFF — ImageSharp), запись PNG, вырезка чёрного фона |
 | `ComponentSchema.cs` | поля компонентов из `components.json`, который пишет движок |
 | `ProjectJson.cs` | наши JSON-файлы проекта (как пишет редактор) и паспорта `.meta` (`AssetMeta`) |
