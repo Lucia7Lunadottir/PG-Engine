@@ -136,8 +136,9 @@ def test_small_turn_based_level_entirely_in_logic(game, tmp_path):        # noqa
     page.button.click()
     wait(lambda: "Fighter" in page.status.text(), 90000)
     assert not errors(win), errors(win)
-    strike = next(i for i in page.editor.view.items_by_id.values() if getattr(i, "kind", "") == "CallOn")
-    assert list(strike.inputs) == ["Do", "Target", "Amount"] and "Result" in strike.outputs
+    strike = next(i for i, n in page.editor.nodes().items() if n["type"] == "CallOn")
+    inputs, outputs = page.editor.edits.ports(strike)
+    assert list(inputs) == ["Do", "Target", "Amount"] and "Result" in outputs
 
     def put(name, place, parts, tags=()):
         item = presets.create(win.doc, "cube")

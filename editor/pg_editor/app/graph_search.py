@@ -1,0 +1,50 @@
+"""Что показывает поиск узлов графа (окно на C#: engine/src/PG.Editor/Graphs/NodeSearch.cs): узлы по категориям,
+подпись каждого и слова, по которым он находится. Набираешь «шум» или noise — находится Noise."""
+import json
+from functools import cache
+
+from ..core import schema
+from ..kit import ROOT, tr
+
+
+def meaning(name):
+    """Что делает узел: «шум, облака». Узел из кода проекта — его подсказка."""
+    key = f"node.{name}"
+    text = str(tr(key))
+    return schema.LOGIC_SPECS.get(name, {}).get("tip", "") if text == key else text
+
+
+@cache
+def _all_meanings():
+    """Подписи узлов на всех языках: в русском редакторе «interface» тоже находит DoesImplementInterface (её 12.12:
+    по слову «интерфейс» узел не находился)."""
+    found = {}
+    for path in sorted((ROOT / "locales").glob("*.json")):
+        for key, text in json.loads(path.read_text(encoding="utf-8")).items():
+            if key.startswith("node."):
+                found.setdefault(key[5:], []).append(text)
+    return found
+
+
+def words(name, category):
+    """По чему ещё ищется узел: категория и подписи на всех языках."""
+    return " ".join((category, *_all_meanings().get(name, ())))
+
+
+def fitting(section, kind, is_input):
+    """Узлы, к которым можно подвести провод этого типа. is_input — тянули от входа, нужен выход."""
+    result = []
+    for name, node in schema.GRAPHS[section].items():
+        ports = node.outputs if is_input else node.inputs
+        if any(schema.compatible(p, kind) if is_input else schema.compatible(kind, p) for p in ports.values()):
+            result.append(name)
+    return result
+
+
+def listed(section, names=None):
+    """Список для поиска: [[категория, [[имя, подпись, слова для поиска]]]]. names — только эти узлы (None — все)."""
+    groups = {}
+    for name in schema.GRAPHS[section] if names is None else names:
+        category = schema.GRAPHS[section][name].category
+        groups.setdefault(category, []).append(name)
+    return [[category, [[name, meaning(name), words(name, category)] for name in sorted(inside)]] for category, inside in groups.items()]

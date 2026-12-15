@@ -56,8 +56,10 @@ def _connect_tabs(window):
     window.ui_page.view.picture_dropped.connect(lambda path, x, y: window.pages.drop_picture(window.assets.bring(path), x, y))
     for index in range(window.tabs.count()):
         page = window.tabs.widget(index)
-        if isinstance(getattr(page, "view", None), SectionView):     # щелчок по уже выделенной ноде тоже возвращает её свойства
+        if isinstance(getattr(page, "view", None), SectionView):     # щелчок по уже выделенному тоже возвращает его свойства
             page.view.touched.connect(lambda section=page.section: window.inspector.show_section(section))
+    for graph in (window.shader_page, window.vfx_page):              # окна графов на C#: о щелчке по узлу говорит связка
+        graph.touched.connect(lambda section=graph.section: window.inspector.show_section(section))
 
 
 def _connect_inspector(window):

@@ -1,0 +1,129 @@
+"""Правки графа (Shader Graph, VFX Graph, «Логика»): новый узел, провод, рамка, места узлов. Всё — через документ, с Ctrl+Z.
+Окно графа на C# (engine/src/PG.Editor/Graphs) просит их командами app/remote_graphs.py; боковые панели «Логики» — напрямую."""
+from ..core import schema
+from ..core.document import new_id
+from ..core.logic import ports as logic_ports
+
+FRAME_SIDE = 30             # запас рамки вокруг узлов: по бокам и снизу
+FRAME_HEAD = 50             # сверху — ещё и место заголовка
+NODE_WIDTH = 190            # размеры узла на поле — те же, что в GraphLayout.cs
+NODE_HEAD = 34
+NODE_ROW = 26
+NODE_PICTURE = 130          # картинка-превью под кружками, с отступом
+
+
+class GraphEdits:
+    def __init__(self, doc, section, file, pictured=lambda: ()):
+        """file — функция: какой файл сейчас открыт (пусто — граф внутри сцены); pictured — функция: узлы с картинкой-превью."""
+        self.doc = doc
+        self.section = section
+        self.file = file
+        self.pictured = pictured
+
+    @property
+    def items(self):
+        return self.doc.data[self.section]
+
+    def _mark(self):
+        """Метка «из какого файла» для новых узлов и проводов."""
+        return {"file": self.file()} if self.file() else {}
+
+    def ports(self, item_id):
+        """(входы, выходы) узла: {имя: тип кружка}."""
+        return logic_ports.ports(self.section, self.items[item_id], self.items)
+
+    # --- узлы ---------------------------------------------------------------------------------------
+    def add(self, kind, x, y):
+        """Новый узел kind в точке поля, со значениями по умолчанию; сразу выделен. Возвращает его id."""
+        item_id = new_id()
+        values = schema.defaults(schema.GRAPHS[self.section][kind].fields)
+        record = {"type": kind, "x": x, "y": y, "values": values, **self._mark()}
+        self.doc.edit("edit.create", self.section, {item_id: record})
+        self.doc.select(self.section, [item_id])
+        return item_id
+
+    def put(self, kind, x, y, node="", port="", is_input=False):
+        """Узел из поиска. Поиск открыли, отпустив провод от кружка port узла node, — сразу подключить первый подходящий кружок."""
+        new = self.add(kind, x, y)
+        if not node or node not in self.items:
+            return new
+        inputs, outputs = self.ports(node)
+        wanted = (inputs if is_input else outputs).get(port)
+        if wanted is None:
+            return new
+        new_inputs, new_outputs = self.ports(new)
+        for other, its in (new_outputs if is_input else new_inputs).items():
+            fits = schema.compatible(its, wanted) if is_input else schema.compatible(wanted, its)
+            if fits:
+                ends = (new, other, node, port) if is_input else (node, port, new, other)
+                self.connect(*ends)
+                break
+        return new
+
+    def move(self, places):
+        """Узлы перетащили мышью: {id: [x, y]} — записать новые места (одна отмена на всё)."""
+        changes = {}
+        for item_id, (x, y) in places.items():
+            data = self.items.get(item_id)
+            if data and data["type"] != "link" and (data["x"], data["y"]) != (x, y):
+                changes[item_id] = {**self.doc.copy(self.section, item_id), "x": x, "y": y}
+        self.doc.edit("edit.move", self.section, changes)
+
+    def frame(self, ids):
+        """C: рамка вокруг узлов, с запасом, сразу выделена — пиши заголовок в «Свойствах». None — рамок в этом графе нет."""
+        chosen = [i for i in ids if i in self.items and self.items[i]["type"] != "link"]
+        if not chosen or "Comment" not in schema.GRAPHS[self.section]:
+            return None
+        pictured = set(self.pictured())
+        nodes = [self.items[i] for i in chosen]
+        left = min(n["x"] for n in nodes)
+        top = min(n["y"] for n in nodes)
+        right = max(n["x"] + NODE_WIDTH for n in nodes)
+        bottom = max(self.items[i]["y"] + self.height(self.items[i]) + (NODE_PICTURE if i in pictured else 0) for i in chosen)
+        frame = self.add("Comment", left - FRAME_SIDE, top - FRAME_HEAD)
+        self.resize(frame, right - left + 2 * FRAME_SIDE, bottom - top + FRAME_HEAD + FRAME_SIDE)
+        return frame
+
+    def height(self, record):
+        """Высота узла на поле (без превью): заголовок и строка на каждый боковой кружок."""
+        inputs, outputs = logic_ports.ports(self.section, record, self.items)
+        rows = sum(1 for side in (inputs, outputs) for kind in side.values() if kind != "particles")
+        return NODE_HEAD + NODE_ROW * max(1, rows) + 10
+
+    def resize(self, frame, width, height):
+        """Рамку потянули за угол."""
+        data = self.items[frame]
+        values = {**data["values"], "Width": width, "Height": height}
+        self.doc.edit("edit.change", self.section, {frame: {**data, "values": values}})
+
+    # --- провода ------------------------------------------------------------------------------------
+    def connect(self, source, output, target, inp):
+        """Соединить выход с входом. False — так соединять нельзя (не тот тип, круг, нет кружка)."""
+        items = self.items
+        if source not in items or target not in items:
+            return False
+        kinds = (self.ports(source)[1].get(output), self.ports(target)[0].get(inp))
+        if None in kinds or not schema.compatible(*kinds) or self._reaches(target, source):
+            return False
+        links = {i: v for i, v in items.items() if v["type"] == "link"}
+        changes = {i: None for i, v in links.items() if v["to"] == [target, inp]}       # во вход — один провод
+        changes[new_id()] = {"type": "link", "from": [source, output], "to": [target, inp], **self._mark()}
+        if inp == "Emission" and not items[target]["values"].get("EmissionPower"):
+            lit = {**items[target]["values"], "EmissionPower": 1.0}                     # подвели свечение, а сила 0: ничего бы не засветилось
+            changes[target] = {**items[target], "values": lit}
+        self.doc.edit("graph.connect", self.section, changes)
+        return True
+
+    def _reaches(self, start, goal):
+        """Можно ли по проводам дойти от start до goal (иначе получится круг)."""
+        links = [v for v in self.items.values() if v["type"] == "link"]
+        queue = [start]
+        seen = set()
+        while queue:
+            node = queue.pop()
+            if node == goal:
+                return True
+            if node not in seen:
+                seen.add(node)
+                queue += [v["to"][0] for v in links if v["from"][0] == node]
+        return False

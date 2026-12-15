@@ -159,7 +159,6 @@ class InterfacesPanel(QWidget):
             return
         if not on:
             return self.doc.edit("edit.remove", "logic", {i: None for i in self.marks(path.stem)})
-        view = self.editor.view
-        item = view.add("Implements", view.mapToScene(20, 20))
+        item = self.editor.add_here("Implements")
         node = self.doc.data["logic"][item]
         self.doc.edit("edit.change", "logic", {item: {**node, "values": {**node["values"], "Interface": path.stem}}})

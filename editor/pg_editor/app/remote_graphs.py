@@ -1,0 +1,89 @@
+"""Команды пульта для окна графа (оно на C#: engine/src/PG.Editor/Graphs/GraphWindow.cs). section — чей граф:
+shader, vfx или logic. Правки — через документ, с Ctrl+Z."""
+from ..core import schema
+from .graph_search import fitting, listed
+from .remote_base import RemoteError, command, edit
+
+LINKS = {"shader": "shader_page", "vfx": "vfx_page", "logic": "logic_graph"}
+
+
+class GraphCommands:
+    def _graph(self, section):
+        """Связка графа этого раздела."""
+        if section not in LINKS:
+            raise RemoteError(f"no graph {section}: shader, vfx or logic")
+        return getattr(self.window, LINKS[section])
+
+    def _node(self, section, id):
+        link = self._graph(section)
+        if id not in link.nodes():
+            raise RemoteError(f"no node {id} in the open {section} graph")
+        return link
+
+    @command
+    def graph_state(self, section):
+        """What the graph window shows: the open file, nodes with their ports, wires, the selection."""
+        return self._graph(section).state()
+
+    @command
+    def graph_marks(self, section):
+        """Marks over the graph that are not in its file: build problems, breakpoints, values at a stop, nodes that just ran, a node to centre on. version — of the graph itself."""
+        link = self._graph(section)
+        return {"version": link.version, **link.marks.state()}
+
+    @command
+    def graph_node_list(self, section, kind="", is_input=False):
+        """Nodes for the search popup: [[category, [[name, caption, search words]]]]. kind — only nodes a wire of this kind fits (pulled from an input if is_input)."""
+        self._graph(section)
+        return listed(section, fitting(section, kind, bool(is_input)) if kind else None)
+
+    @command
+    def graph_select(self, section, ids, touch=False):
+        """Select nodes and wires of the open graph. touch — by a click on a node: the Inspector shows it."""
+        self._graph(section).select([str(i) for i in ids], bool(touch))
+
+    @command
+    def graph_view(self, section, x, y):
+        """The window tells where the middle of its visible part is: nodes added from side panels land there."""
+        self._graph(section).middle = (float(x), float(y))
+
+    @command
+    def graph_previews(self, section, on):
+        """Show or hide node previews (Shader Graph)."""
+        previews = self._graph(section).previews
+        if previews is None:
+            raise RemoteError(f"the {section} graph has no previews")
+        previews.turn(bool(on))
+
+    @command
+    def graph_break(self, section, ids):
+        """F9: toggle a breakpoint on these nodes (Logic)."""
+        self._graph(section).break_wanted.emit([str(i) for i in ids])
+
+    @edit
+    def graph_add(self, section, kind, x, y, node="", port="", is_input=False):
+        """Add a node at a point of the field; node and port — the wire it was dropped from: the first fitting port is connected. Returns its id."""
+        link = self._graph(section)
+        if kind not in schema.GRAPHS[section]:
+            raise RemoteError(f"no {section} node {kind}")
+        return link.edits.put(kind, float(x), float(y), str(node), str(port), bool(is_input))
+
+    @edit
+    def graph_move(self, section, places):
+        """Nodes were dragged: {id: [x, y]}. One undo."""
+        self._graph(section).edits.move({str(i): (float(at[0]), float(at[1])) for i, at in places.items()})
+
+    @edit
+    def graph_connect(self, section, source, output, target, input):
+        """Connect an output to an input. False — they do not fit (kind, a loop, no such port)."""
+        return self._graph(section).edits.connect(str(source), str(output), str(target), str(input))
+
+    @edit
+    def graph_frame(self, section, ids):
+        """Put a comment frame around these nodes. Returns its id, or none when this graph has no frames."""
+        return self._graph(section).edits.frame([str(i) for i in ids])
+
+    @edit
+    def graph_resize(self, section, id, width, height):
+        """Resize a comment frame."""
+        self._node(section, id).edits.resize(id, max(120.0, float(width)), max(80.0, float(height)))

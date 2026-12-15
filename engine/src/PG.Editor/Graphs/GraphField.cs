@@ -1,0 +1,199 @@
+using System.Numerics;
+using PG.UIElements;
+
+namespace PG.Editor.Graphs;
+
+/// <summary>Конец провода, отпущенного над пустым местом: от какого кружка тянули (поиск покажет только подходящие узлы).</summary>
+public sealed record WireEnd(string Node, string Port, string Kind, bool IsInput);
+
+/// <summary>
+/// Поле графа — элемент PG UI: показывает узлы и провода и слушает мышь. Сам граф не правит: говорит событиями, что сделали
+/// (выделили, перетащили, соединили, попросили поиск узлов), а записывает окно (<see cref="GraphWindow"/>) через редактор.
+/// <para>
+/// Левая кнопка: по кружку — тянуть провод, по узлу — выделить и тащить, по углу рамки — растянуть, по пустому — рамка
+/// выделения (с Ctrl — добавить). Средняя кнопка — двигать вид, колесо — масштаб. Правая кнопка и пробел — поиск узлов.
+/// C — рамка-комментарий вокруг выделенного, F9 — точка остановки.
+/// </para>
+/// </summary>
+public sealed class GraphField : VisualElement
+{
+    private GraphGesture? gesture;
+    private Vector2 mouse;
+    private string tipOf = "";
+
+    public GraphField()
+    {
+        AddToClassList("gr-field");
+        Painter = new GraphPainter(Layout, this);
+        RegisterCallback<PointerDownEvent>(Down);
+        RegisterCallback<PointerMoveEvent>(Move);
+        RegisterCallback<PointerUpEvent>(e => Up(e.localPosition));
+        RegisterCallback<ContextClickEvent>(e => AskSearch(e.localPosition, null));
+        RegisterCallback<WheelEvent>(e => Wheel(e.delta, e.localPosition));
+        RegisterCallback<KeyDownEvent>(e => Key(e.key));
+        RegisterCallback<GeometryChangedEvent>(_ => Sized());
+    }
+
+    public GraphLayout Layout { get; } = new();
+    public GraphScene Scene { get; } = new();
+    public GraphPainter Painter { get; }
+
+    /// <summary>Выделили узлы и провода; touch — щелчком по узлу (показать его в «Свойствах»).</summary>
+    public event Action<IReadOnlyCollection<string>, bool>? Selected;
+
+    /// <summary>Узлы перетащили: новые места на поле.</summary>
+    public event Action<IReadOnlyDictionary<string, Vector2>>? Moved;
+
+    /// <summary>Провод довели до кружка: узел и выход, узел и вход.</summary>
+    public event Action<string, string, string, string>? Connected;
+
+    /// <summary>Рамку растянули.</summary>
+    public event Action<string, Vector2>? Resized;
+
+    /// <summary>Просят поиск узлов: где показать (точка окна), куда ставить узел (точка поля) и от какого кружка тянули провод.</summary>
+    public event Action<Vector2, Vector2, WireEnd?>? SearchWanted;
+
+    /// <summary>C: рамку-комментарий вокруг этих узлов.</summary>
+    public event Action<IReadOnlyCollection<string>>? FrameWanted;
+
+    /// <summary>F9: точку остановки на этих узлах.</summary>
+    public event Action<IReadOnlyCollection<string>>? BreakWanted;
+
+    /// <summary>Вид подвинули: какая точка поля теперь посередине окна.</summary>
+    public event Action<Vector2>? ViewMoved;
+
+    /// <summary>Показать поле, как его прислал редактор.</summary>
+    public void Show(GraphState state)
+    {
+        gesture = null;
+        Painter.Pull(null);
+        Painter.Band(null);
+        Scene.Show(state);
+        Painter.Paint(Scene);
+    }
+
+    private string wanted = "";
+
+    /// <summary>Окно получило размер: теперь можно показать посередине узел, о котором просили раньше.</summary>
+    private void Sized()
+    {
+        if (wanted.Length > 0) CentreOn(wanted);
+        else TellView();
+    }
+
+    /// <summary>Показать узел посередине окна. Размера окна ещё нет — как только появится.</summary>
+    public void CentreOn(string id)
+    {
+        wanted = layout.width > 1 ? "" : id;
+        if (wanted.Length > 0 || Scene.State.Node(id) is not { } node) return;
+        var box = Scene.Box(node);
+        Layout.CentreOn(new Vector2(box.x + box.width / 2, box.y + box.height / 2), new Vector2(layout.width, layout.height));
+        Painter.View();
+        TellView();
+    }
+
+    private IReadOnlyCollection<string> ChosenNodes => [.. Scene.State.Nodes.Where(n => Scene.Selection.Contains(n.Id)).Select(n => n.Id)];
+
+    // --- что жесты говорят окну ---------------------------------------------------------------------
+
+    public void Select(HashSet<string> ids, bool touch)
+    {
+        bool same = ids.SetEquals(Scene.Selection);
+        if (!same)
+        {
+            Scene.Selection.Clear();
+            Scene.Selection.UnionWith(ids);
+            Painter.Paint(Scene);
+        }
+        if (!same || touch) Selected?.Invoke(ids, touch);
+    }
+
+    public void TellMoved(IReadOnlyDictionary<string, Vector2> places) => Moved?.Invoke(places);
+
+    public void TellConnected(string source, string output, string target, string input) => Connected?.Invoke(source, output, target, input);
+
+    public void TellResized(string frame, Vector2 size) => Resized?.Invoke(frame, size);
+
+    public void TellView() => ViewMoved?.Invoke(Layout.ToField(new Vector2(layout.width, layout.height) / 2));
+
+    public void AskSearch(Vector2 at, WireEnd? from) => SearchWanted?.Invoke(at, Layout.ToField(at), from);
+
+    // --- мышь и клавиши -----------------------------------------------------------------------------
+
+    private void Down(PointerDownEvent e)
+    {
+        var at = e.localPosition;
+        mouse = at;
+        if (e.button == 2)
+        {
+            gesture = new PanView(this, at);
+            return;
+        }
+        var onField = Layout.ToField(at);
+        if (Scene.PortAt(onField) is { } port)
+        {
+            gesture = new PullWire(this, port.Node, port.Spot);
+            return;
+        }
+        if (Scene.NodeAt(onField) is { } node) Press(node, at, onField, e.ctrlKey);
+        else if (Scene.WireAt(onField) is { } wire) Select(Picked(wire.Id, e.ctrlKey), false);
+        else gesture = new BandSelect(this, at, e.ctrlKey);
+    }
+
+    /// <summary>Нажали на узел: выделить (с Ctrl — добавить или убрать) и тащить; за угол рамки — растягивать её.</summary>
+    private void Press(GraphNode node, Vector2 at, Vector2 onField, bool ctrl)
+    {
+        var box = Scene.Box(node);
+        bool corner = node.IsFrame && onField.X > box.x + box.width - GraphLayout.Corner && onField.Y > box.y + box.height - GraphLayout.Corner;
+        if (!Scene.Selection.Contains(node.Id) || ctrl) Select(Picked(node.Id, ctrl), true);
+        else Selected?.Invoke(Scene.Selection, true);           // уже выделен: всё равно показать его в «Свойствах»
+        if (!Scene.Selection.Contains(node.Id)) return;
+        gesture = corner ? new ResizeFrame(this, node) : new MoveNodes(this, at);
+    }
+
+    private HashSet<string> Picked(string id, bool ctrl)
+    {
+        if (!ctrl) return [id];
+        var chosen = new HashSet<string>(Scene.Selection);
+        if (!chosen.Remove(id)) chosen.Add(id);
+        return chosen;
+    }
+
+    private void Move(PointerMoveEvent e)
+    {
+        mouse = e.localPosition;
+        if (e.pressed) gesture?.Move(mouse);
+        else Hint(Scene.NodeAt(Layout.ToField(mouse)));
+    }
+
+    /// <summary>Подсказка под мышью: что делает узел, а если он не собрался — сначала ошибка.</summary>
+    private void Hint(GraphNode? node)
+    {
+        string id = node?.Id ?? "";
+        if (id == tipOf) return;
+        tipOf = id;
+        string tip = node?.Tip ?? "";
+        tooltip = node is not null && Scene.Marks.Problems.TryGetValue(node.Id, out string? problem) ? $"⚠ {problem}\n\n{tip}" : tip;
+    }
+
+    private void Up(Vector2 at)
+    {
+        var done = gesture;
+        gesture = null;
+        done?.Up(at);
+    }
+
+    private void Wheel(float notches, Vector2 at)
+    {
+        Layout.ZoomAt(notches, at);
+        Painter.View();
+        TellView();
+    }
+
+    private void Key(string key)
+    {
+        if (key == " ") AskSearch(mouse, null);
+        else if (key is "c" or "с" && Scene.State.Frames && ChosenNodes.Count > 0) FrameWanted?.Invoke(ChosenNodes);
+        else if (key == "F9" && ChosenNodes.Count > 0) BreakWanted?.Invoke(ChosenNodes);
+    }
+}

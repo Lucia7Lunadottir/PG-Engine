@@ -5,7 +5,6 @@ from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from ...kit import call, tr
-from ..graph.panel import GraphEditor
 from .interfaces import InterfacesPanel
 from .types import TypesPanel
 from .variables import VariablesPanel
@@ -17,10 +16,11 @@ class LogicPage(QWidget):
     collapse = pyqtSignal()
     section = "logic"           # главное окно спрашивает у вкладки, чей раздел выделять и показывать в «Свойствах»
 
-    def __init__(self, doc, project=lambda: None):
-        """project — функция: папка открытого проекта (интерфейсы лежат в нём)."""
+    def __init__(self, doc, editor, project=lambda: None):
+        """editor — связка графа «Логики» (app/graph_link.py): само поле — окно на C#, здесь его место.
+        project — функция: папка открытого проекта (интерфейсы лежат в нём)."""
         super().__init__()
-        self.editor = GraphEditor(doc, "logic")
+        self.editor = editor
         self.variables = VariablesPanel(doc, self.editor)
         self.interfaces = InterfacesPanel(doc, self.editor, project)
         self.types = TypesPanel(doc, project)
@@ -38,7 +38,7 @@ class LogicPage(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         column.addLayout(self._bar())
         column.addWidget(how)
-        body.addWidget(self.editor, 1)
+        body.addWidget(self.editor.host, 1)
         body.addWidget(self._side())
         column.addLayout(body, 1)
 

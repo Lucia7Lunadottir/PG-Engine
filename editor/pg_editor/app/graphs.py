@@ -49,7 +49,7 @@ class GraphActions(QObject):
         холст перечитывает узлы после этой правки: сам он уже обновился раньше, чем мы узнали новое."""
         changed = [self.files.learn(key, nodes) for key, nodes in self.files.by_file(self.doc.data[self.files.SECTION]).items()]
         if any(changed):
-            QTimer.singleShot(0, self.editor.view.sync)
+            QTimer.singleShot(0, self.editor.refresh)
 
     def _reopen(self):
         """Открыли другую сцену: граф на вкладке остаётся."""

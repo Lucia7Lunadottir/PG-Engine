@@ -57,7 +57,7 @@ class NodeType:
     inputs: dict              # имя порта -> тип
     outputs: dict
     fields: tuple
-    look: str = ""            # как рисовать: "frame" — рамка-комментарий, "reroute" — точка на проводе (panels/graph/frames.py)
+    look: str = ""            # как рисовать: "frame" — рамка-комментарий, "reroute" — точка на проводе (окно графа: engine/src/PG.Editor/Graphs/GraphShapes.cs)
 
 
 def _load(name):

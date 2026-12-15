@@ -21,4 +21,4 @@ def test_site_builds_without_broken_links(tmp_path):
     assert not (tmp_path / "status.html").exists()                        # внутренние записки на сайт не идут
     page = (tmp_path / "editor/widgets-add_component.html").read_text(encoding="utf-8")       # Editor API из кода редактора
     assert 'id="AddComponentPopup._fill"' in page and "doc.qt.io/qt-6/" in page
-    assert 'href="panels-graph-node_search.html"' in page                  # «где вызывают»: список узлов графа берёт отсюда group_of
+    assert 'href="app-extensions.html"' in page                            # «где вызывают»: group_of — в app/extensions.py

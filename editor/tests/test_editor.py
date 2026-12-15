@@ -81,22 +81,16 @@ def test_duplicate_subtree(win):
 
 
 def test_graph_rules(win):
-    win.tabs.setCurrentIndex(4)
-    QApplication.processEvents()
-    view = win.tabs.currentWidget().view
-    color, out = view.add("Color", QPointF(-300, 0)), view.add("Surface", QPointF(100, 0))
-    tex, sine = view.add("Texture", QPointF(-300, 200)), view.add("Sine", QPointF(-300, 300))
-    # мышью
-    a = view.mapFromScene(view.items_by_id[color].port_point("RGB", False))
-    b = view.mapFromScene(view.items_by_id[out].port_point("Color", True))
-    places = {i: n.pos() for i, n in view.nodes().items()}
-    drag(view.viewport(), a, b)
-    assert {i: n.pos() for i, n in view.nodes().items()} == places       # тянем провод — узел стоит на месте
+    """Правила проводов. Мышью в самом окне графа (тянем провод — узел стоит на месте) — test_graph_window.py."""
+    view = win.shader_page.edits
+    color, out = view.add("Color", -300, 0), view.add("Surface", 100, 0)
+    tex, sine = view.add("Texture", -300, 200), view.add("Sine", -300, 300)
+    assert view.connect(color, "RGB", out, "Color")
     links = lambda: [v for v in win.doc.data["shader"].values() if v["type"] == "link"]
     assert links() == [{"type": "link", "from": [color, "RGB"], "to": [out, "Color"]}]
-    assert not view.connect_ports(tex, "Texture", out, "Color")          # тип не подходит
-    assert not view.connect_ports(sine, "Result", sine, "X")             # круг
-    assert view.connect_ports(sine, "Result", out, "Color")              # заменяет провод
+    assert not view.connect(tex, "Texture", out, "Color")                # тип не подходит
+    assert not view.connect(sine, "Result", sine, "X")                   # круг
+    assert view.connect(sine, "Result", out, "Color")                    # заменяет провод
     assert len(links()) == 1 and links()[0]["from"][0] == sine
     win.doc.delete("x", "shader", [sine])
     assert links() == []
@@ -111,11 +105,10 @@ def test_save_load_and_bad_files(win, tmp_path, monkeypatch):
     assert scene.exists() and win.doc.path == str(scene) and not win.isWindowModified()
     for name in presets.PRESETS:
         presets.create(win.doc, name)
-    for tab in (4, 5):
-        view = win.tabs.widget(tab).view
-        kinds = schema.GRAPHS[view.section]
+    for link in (win.shader_page, win.vfx_page):
+        kinds = schema.GRAPHS[link.section]
         for k in kinds:
-            view.add(k, QPointF())
+            link.edits.add(k, 0, 0)
     assert win.isWindowModified() and win.workspace.save() and not win.isWindowModified()
     expected = json.loads(json.dumps(win.doc.data))
     win.doc.reset()

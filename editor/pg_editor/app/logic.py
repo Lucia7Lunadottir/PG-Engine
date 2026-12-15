@@ -16,9 +16,9 @@ from ..engine.logic_compiler import compile_to
 from ..kit import call, tr
 from ..core.log import log
 from ..engine import console_lines
-from ..panels.graph.flash import GraphFlash
 from ..panels.logic.page import LogicPage
 from ..core.free_name import free_path
+from .graph_link import GraphLink
 from .graphs import GraphActions
 from .logic_debugger import LogicDebugger
 from .logic_problems import LogicProblems
@@ -70,7 +70,9 @@ class LogicLink(QObject):
     def __init__(self, window):
         super().__init__(window)
         self.window = window
-        self.page = LogicPage(window.doc, lambda: window.workspace.project)
+        self.page = LogicPage(window.doc, GraphLink(window.doc, "logic"), lambda: window.workspace.project)
+        window.logic_graph = self.page.editor           # связка графа «Логики»: по этому имени её находят окно на C# и команды
+        window.extensions.watch_graph(self.page.editor)
         call(window.tabs.addTab, self.page, tr("tab.logic"))
         self.actions = LogicActions(window.doc, window.workspace, self.page.editor, lambda: window.tabs.setCurrentWidget(self.page))
         window.files.open_logic.connect(self.actions.open)
@@ -82,9 +84,8 @@ class LogicLink(QObject):
         window.workspace.project_opened.connect(lambda _folder: self.page.interfaces.refresh())
         self.page.new.connect(self.new)
         self.page.collapse.connect(self.collapse)
-        self.page.editor.view.touched.connect(lambda: window.inspector.show_section("logic"))     # щёлкнула узел — он в «Свойствах»
+        self.page.editor.touched.connect(lambda: window.inspector.show_section("logic"))     # щёлкнула узел — он в «Свойствах»
         self.page.variables.list.itemClicked.connect(lambda _item: window.inspector.show_section("logic"))
-        self.flash = GraphFlash(self.page.editor.view)
         console_lines.traced.append(self._traced)
         self.destroyed.connect(lambda: self._traced in console_lines.traced and console_lines.traced.remove(self._traced))
         self.problems = LogicProblems(window, self.actions, self.page.editor)
@@ -130,7 +131,7 @@ class LogicLink(QObject):
     def _traced(self, graph, nodes):
         """Игра сказала, что сработало: подсветить, если этот граф сейчас открыт."""
         if graph == self.page.editor.file:
-            self.flash.flash(nodes)
+            self.page.editor.flash(nodes)
 
     def new(self, keep=False):
         """Спросить имя и положить логику в Logic/Имя.pglogic. keep — взять то, что уже нарисовано без файла."""

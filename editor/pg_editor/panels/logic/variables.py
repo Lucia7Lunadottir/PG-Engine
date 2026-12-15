@@ -27,7 +27,7 @@ class VariablesPanel(QWidget):
         call(add.setText, tr("logic.add_variable"))
         add.clicked.connect(self.add)
         self.list.itemClicked.connect(lambda item: self.doc.select("logic", [item.data(ID)]))
-        self.list.itemDoubleClicked.connect(lambda item: self.editor.view.centerOn(self.editor.view.items_by_id[item.data(ID)]))
+        self.list.itemDoubleClicked.connect(lambda item: self.editor.show_node(item.data(ID)))
         hint = QLabel()
         hint.setObjectName("hint")
         hint.setWordWrap(True)
@@ -53,8 +53,7 @@ class VariablesPanel(QWidget):
         """Новая переменная с незанятым именем — рядом с серединой графа, сразу выделена."""
         taken = {v["values"].get("Name") for v in self.variables().values()}
         name = next(f"Variable{n}" if n else "Variable" for n in range(1000) if (f"Variable{n}" if n else "Variable") not in taken)
-        view = self.editor.view
-        item = view.add("Variable", view.mapToScene(view.viewport().rect().center()))
+        item = self.editor.add_here("Variable")
         values = {**self.doc.data["logic"][item]["values"], "Name": name}
         self.doc.edit("edit.change", "logic", {item: {**self.doc.data["logic"][item], "values": values}})
         self.doc.select("logic", [item])

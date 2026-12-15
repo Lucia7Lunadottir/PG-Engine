@@ -55,8 +55,8 @@ class LogicProblems(QObject):
             self.marked[item_id] = text
         else:
             self.marked.pop(item_id, None)
-        if (item := self.editor.view.items_by_id.get(item_id)) is not None and hasattr(item, "show_problem"):
-            item.show_problem(text)
+        self.editor.marks.problems = dict(self.marked)          # красная рамка и текст в подсказке узла — рисует окно графа
+        self.editor.mark()
 
     def reveal(self, file, line):
         """Двойной щелчок по ошибке в «Консоли»: True — это «Логика», граф открыт на узле."""
@@ -67,9 +67,7 @@ class LogicProblems(QObject):
         if not (self._project() / key).exists():
             return False                        # граф удалён: открыть нечего (её 12.12), откроется сам .cs
         self.actions.open(self._project() / key)
-        if (item := self.editor.view.items_by_id.get(node)) is not None:
+        if node in self.editor.nodes():
             self.window.doc.select("logic", [node])
-            self.editor.view.centerOn(item)
-            if node in self.marked:
-                item.show_problem(self.marked[node])
+            self.editor.show_node(node)
         return True

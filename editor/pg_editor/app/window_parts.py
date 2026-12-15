@@ -14,7 +14,7 @@ from ..kit import call, tr
 from .animation_link import AnimationLink
 from ..panels.animator.panel import AnimatorPanel
 from .console import ConsoleLink
-from ..panels.graph.panel import GraphEditor
+from .graph_link import GraphLink
 from .hierarchy import HierarchyLink
 from .input_link import InputLink
 from .inspector_link import InspectorLink
@@ -56,15 +56,15 @@ def build_tabs(window):
     window.input = InputLink(window.doc)             # само окно «Управление» — на C#; здесь выбранное, правки и место во вкладке
     window.animator = AnimatorPanel(window.doc)
     window.ui_page = InterfacePage(window.doc)
-    window.shader_page = GraphEditor(window.doc, "shader")
-    window.vfx_page = GraphEditor(window.doc, "vfx")
+    window.shader_page = GraphLink(window.doc, "shader")     # сами окна графов — на C#; здесь открытый файл, правки и место во вкладке
+    window.vfx_page = GraphLink(window.doc, "vfx")
     pages = (
         (window.scene_page, "tab.scene"),
         (window.game_view, "tab.game"),
         (window.ui_page, "tab.ui"),
         (window.input.host, "tab.input"),
-        (window.shader_page, "tab.shader"),
-        (window.vfx_page, "tab.vfx"),
+        (window.shader_page.host, "tab.shader"),
+        (window.vfx_page.host, "tab.vfx"),
         (window.animator, "tab.animator"),
     )
     for page, key in pages:

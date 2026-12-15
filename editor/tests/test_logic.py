@@ -10,7 +10,7 @@ from test_play import errors, game, pause, play                  # noqa: F401
 from test_prefabs import project  # noqa: F401
 from test_tools import place
 from test_logic_code import node, wire
-from helpers import editors
+from helpers import editors, node_probes, run
 
 
 def test_new_logic_is_made_opened_and_compiled_on_save(project, tmp_path):     # noqa: F811
@@ -63,8 +63,7 @@ def test_build_without_file_asks_for_a_name(project, tmp_path, monkeypatch):    
     win.tabs.setCurrentWidget(page)
     page.editor.open_file("")
     assert "без файла" in page.status.text()
-    view = page.editor.view
-    view.add("OnStart", view.mapToScene(0, 0))                     # нарисовала, не создав файла
+    page.editor.edits.add("OnStart", 0, 0)                         # нарисовала, не создав файла
     monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Door", True))
     page.button.click()
     assert (tmp_path / "Logic/Door.pglogic").exists() and page.editor.file == "Logic/Door.pglogic"
@@ -302,9 +301,11 @@ def test_fired_nodes_glow_while_playing(game, tmp_path):        # noqa: F811
     win.inspector.add_component("Glow")
     win.doc.select("scene", [])
     play(win)
-    by_type = {item.kind: item for item in page.editor.view.items_by_id.values() if hasattr(item, "glow")}     # в документе номера свои
-    wait(lambda: by_type["Turn"].glow > 0 and by_type["OnUpdate"].glow > 0, 20000)
-    assert by_type["Log"].glow == 0 and by_type["OnButton"].glow == 0
+    kinds = {i: n["type"] for i, n in page.editor.nodes().items()}             # в документе номера свои
+    lit = set()                                                    # что вспыхивало: окну графа об этом говорят отметки
+    page.editor.marked.connect(lambda: lit.update(kinds.get(i, "") for i in page.editor.marks.flashed))
+    wait(lambda: {"Turn", "OnUpdate"} <= lit, 20000)
+    assert "Log" not in lit and "OnButton" not in lit
     assert not any("[Logic]" in x for _l, x in win.lines)          # отметки не сыплются в консоль
     win.play.stop()
 
@@ -324,16 +325,15 @@ def test_method_params_and_returned_object_in_game(game, tmp_path):        # noq
              "11": wire("call", "Then", "say", "Do"), "12": wire("call", "Result", "nm", "Target"), "13": wire("nm", "Value", "say", "Text")}
     (tmp_path / "Picker.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Picker.pglogic")
-    view = page.editor.view
+    view = page.editor.edits
     by_type = {}
-    for item in view.items_by_id.values():
-        if hasattr(item, "inputs"):
-            by_type.setdefault(item.kind, []).append(item)
+    for item in node_probes(page.editor).values():
+        by_type.setdefault(item.kind, []).append(item)
     method, call = by_type["Method"][0], by_type["Call"][0]
     assert list(method.outputs) == ["Do", "A", "B", "First"]                       # параметр — кружок-выход
     assert list(call.inputs) == ["Do", "A", "B", "First"] and "Result" in call.outputs
     bool_id = next(i for i, v in win.doc.data["logic"].items() if v.get("type") == "Bool")
-    assert view.connect_ports(bool_id, "Value", call.item_id, "First")             # провод к параметру тянется
+    assert view.connect(bool_id, "Value", call.item_id, "First")             # провод к параметру тянется
     page.button.click()
     wait(lambda: "Picker" in page.status.text(), 90000)
     assert not errors(win), errors(win)
@@ -406,11 +406,11 @@ def test_build_error_points_to_the_node(game, tmp_path):        # noqa: F811
     (tmp_path / "Broken.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Broken.pglogic")
     page.button.click()
-    items = page.editor.view.items_by_id
+    problems = lambda: page.editor.marks.problems              # noqa: E731  красная рамка узла в окне графа
     bad = next(i for i, v in win.doc.data["logic"].items() if v.get("type") == "SetField")
     log_node = next(i for i, v in win.doc.data["logic"].items() if v.get("type") == "Log")
-    wait(lambda: items[bad].problem, 90000)
-    assert "Nope" in items[bad].problem and not items[log_node].problem
+    wait(lambda: bad in problems(), 90000)
+    assert "Nope" in problems()[bad] and log_node not in problems()
     errors_now = [x for _l, x in win.lines if "Broken.cs:" in x]
     assert errors_now, win.lines[-10:]
     from pg_editor.core.logic import errors as logic_errors
@@ -421,12 +421,12 @@ def test_build_error_points_to_the_node(game, tmp_path):        # noqa: F811
     assert win.tabs.currentWidget() is page and win.doc.selection["logic"] == [bad]
     win.doc.patch("x", "logic", bad, ["values", "Component"], "Transform")      # починила: поле Position, вектор по проводу
     win.doc.patch("x", "logic", bad, ["values", "Field"], "Position")
-    view = page.editor.view
-    vector = view.add("Vector3", view.mapToScene(0, 0))
-    assert view.connect_ports(vector, "Value", bad, "Value")
+    view = page.editor.edits
+    vector = view.add("Vector3", 0, 0)
+    assert view.connect(vector, "Value", bad, "Value")
     page.button.click()
     wait(lambda: not win.play.building, 90000)
-    wait(lambda: not items[bad].problem, 5000)                    # новая сборка — старая красная метка снята
+    wait(lambda: bad not in problems(), 5000)                    # новая сборка — старая красная метка снята
 
 
 def test_names_are_chosen_from_lists_and_follow_renames(project, tmp_path):        # noqa: F811
@@ -533,38 +533,30 @@ def test_rename_interface_and_its_methods(project, tmp_path, monkeypatch, caplog
 
 def test_frames_and_reroutes_in_the_graph(project, tmp_path):        # noqa: F811
     """Её 11.12 (пункт 3): C — рамка вокруг выделенного; тянешь рамку — узлы внутри едут; угол — размер; провод через перегиб."""
-    from PyQt6.QtCore import QPointF, Qt
-    from PyQt6.QtTest import QTest
-    from pg_editor.panels.graph.frames import FrameItem, RerouteItem
     win, page = project, project.links.logic.page
     graph = {"s": node("OnStart"), "l": node("Log"), "far": node("Log", Text="вне")}
     graph["l"]["x"], graph["far"]["x"], graph["far"]["y"] = 260, 900, 600
     (tmp_path / "Tidy.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Tidy.pglogic")
     win.tabs.setCurrentWidget(page)
-    view, items = page.editor.view, win.doc.data["logic"]
+    link, items = page.editor, win.doc.data["logic"]
     start, log = (next(i for i, v in items.items() if v["type"] == t and v["values"].get("Text") != "вне") for t in ("OnStart", "Log"))
     far = next(i for i, v in items.items() if v["values"].get("Text") == "вне")
     win.doc.select("logic", [start, log])
-    QTest.keyClick(view.viewport(), Qt.Key.Key_C)
-    frame_id = next(i for i, v in items.items() if v["type"] == "Comment")
-    frame = view.items_by_id[frame_id]
-    assert isinstance(frame, FrameItem) and frame.sceneBoundingRect().contains(view.items_by_id[log].sceneBoundingRect())
+    frame_id = run(win, "graph_frame", section="logic", ids=[start, log])        # клавиша C в окне графа (мышью — test_graph_window.py)
+    frame = next(n for n in link.state()["nodes"] if n["id"] == frame_id)
+    assert frame["look"] == "frame" and win.doc.selection["logic"] == [frame_id]
+    assert frame["x"] < items[log]["x"] and frame["x"] + frame["width"] > items[log]["x"] + 190 and frame["y"] < items[log]["y"]
     before = {i: (items[i]["x"], items[i]["y"]) for i in (start, log, far)}
-    frame.carried = [(n, n.pos() - frame.pos()) for n in frame._inside()]                  # как нажатие на рамку
-    frame.setPos(frame.pos() + QPointF(100, 50))
-    for node_item, offset in frame.carried:
-        node_item.setPos(frame.pos() + offset)
-    view.commit_positions()
+    moved = {i: [x + 100, y + 50] for i, (x, y) in before.items() if i != far}       # рамку тянут — узлы внутри едут с ней
+    run(win, "graph_move", section="logic", places={frame_id: [frame["x"] + 100, frame["y"] + 50], **moved})
     assert (items[log]["x"], items[log]["y"]) == (before[log][0] + 100, before[log][1] + 50)
     assert (items[far]["x"], items[far]["y"]) == before[far]                                 # вне рамки — на месте
-    frame.size = (777.0, 333.0)
-    frame.resizing = True
-    frame.mouseReleaseEvent(None)
+    run(win, "graph_resize", section="logic", id=frame_id, width=777, height=333)
     assert items[frame_id]["values"]["Width"] == 777
-    dot = view.add("Reroute", QPointF(150, 200))
-    assert isinstance(view.items_by_id[dot], RerouteItem)
-    assert view.connect_ports(start, "Do", dot, "In") and view.connect_ports(dot, "Out", log, "Do")        # порядок через перегиб
+    dot = link.edits.add("Reroute", 150, 200)
+    assert next(n for n in link.state()["nodes"] if n["id"] == dot)["look"] == "reroute"
+    assert link.edits.connect(start, "Do", dot, "In") and link.edits.connect(dot, "Out", log, "Do")        # порядок через перегиб
     page.button.click()                                                                       # и собирается
 
 
@@ -626,20 +618,22 @@ def test_breakpoint_pauses_and_shows_values(game, tmp_path):        # noqa: F811
     win.tabs.setCurrentWidget(page)
     log_id = next(i for i, v in win.doc.data["logic"].items() if v.get("type") == "Log" and v.get("file") == "Clock.pglogic")
     win.doc.select("logic", [log_id])
-    QTest.keyClick(page.editor.view.viewport(), Qt.Key.Key_F9)
-    item = page.editor.view.items_by_id[log_id]
-    assert item.breakpoint
+    run(win, "graph_break", section="logic", ids=[log_id])                     # F9 в окне графа
+    marks = page.editor.marks
+    assert log_id in marks.breaks
+    values = lambda: marks.values.get(log_id, {})                              # noqa: E731
     win.play.toggle()                                                          # не play(): та ждёт кадров, а игра встанет сразу
-    wait(lambda: win.play.paused and item.values, 60000)                     # встала на узле
-    first = float(item.values["Text"])
+    wait(lambda: win.play.paused and values(), 60000)                        # встала на узле
+    first = float(values()["Text"])
     assert "Text" in page.status.text()
-    labels = {link.ends["from"][1] + ">" + link.ends["to"][1]: link.value for link in page.editor.view.items_by_id.values() if hasattr(link, "show_value")}
+    wires = {i: v for i, v in win.doc.data["logic"].items() if v["type"] == "link" and v.get("file") == "Clock.pglogic"}
+    labels = {v["from"][1] + ">" + v["to"][1]: marks.wires.get(i, "") for i, v in wires.items()}
     assert labels["Value>A"] == "5" and labels["Result>Text"] == "10", labels     # значения на проводах: переменная и её математика
     assert labels["Value>Text"] == "", labels                                       # время берётся в миг вызова — его на проводе нет
     win.play.toggle_pause()                                                    # дальше
-    wait(lambda: win.play.paused and item.values and float(item.values["Text"]) > first, 20000)     # и снова, уже позже
-    QTest.keyClick(page.editor.view.viewport(), Qt.Key.Key_F9)                 # сняла точку
-    assert not item.breakpoint
+    wait(lambda: win.play.paused and values() and float(values()["Text"]) > first, 20000)     # и снова, уже позже
+    run(win, "graph_break", section="logic", ids=[log_id])                     # сняла точку
+    assert log_id not in page.editor.marks.breaks
     win.play.toggle_pause()
     pause(1500)
     assert not win.play.paused                                                 # без точки — не встаёт
@@ -719,7 +713,7 @@ def test_call_method_of_other_objects_logic(game, tmp_path):        # noqa: F811
         win.links.logic.actions.open(tmp_path / f"{name}.pglogic")
         page.button.click()
         wait(lambda n=name: n in page.status.text(), 90000)
-    call = next(i for i in page.editor.view.items_by_id.values() if getattr(i, "kind", "") == "CallOn")
+    call = next(i for i in node_probes(page.editor).values() if i.kind == "CallOn")
     assert list(call.inputs) == ["Do", "Target", "Amount", "Bonus"] and "Result" in call.outputs
     assert not errors(win), errors(win)
     gate = presets.create(win.doc, "cube")
@@ -768,7 +762,7 @@ def test_own_types_enum_struct_map(game, tmp_path):        # noqa: F811
              "22": wire("split2", "Name", "say2", "Text")}
     (tmp_path / "Typed.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Typed.pglogic")
-    make = next(i for i in page.editor.view.items_by_id.values() if getattr(i, "kind", "") == "Make")
+    make = next(i for i in node_probes(page.editor).values() if i.kind == "Make")
     assert list(make.inputs) == ["Health", "Name"]                     # кружок на каждое поле структуры
     page.button.click()
     wait(lambda: "Typed" in page.status.text(), 90000)
@@ -1016,9 +1010,9 @@ def test_wires_convert_types_in_game(game, tmp_path):        # noqa: F811
              "13": wire("show2", "Then", "show3", "Do"), "14": wire("flag", "Value", "show3", "Text")}
     (tmp_path / "Convert.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Convert.pglogic")
-    view = page.editor.view
+    view = page.editor.edits
     ids = {v["type"]: i for i, v in win.doc.data["logic"].items() if v.get("file") == "Convert.pglogic" and v["type"] != "link"}
-    assert view.connect_ports(ids["Float"], "Value", ids["ToNumber"], "Text")      # число к тексту тянется: теперь «3,25» вместо «1,5»
+    assert view.connect(ids["Float"], "Value", ids["ToNumber"], "Text")      # число к тексту тянется: теперь «3,25» вместо «1,5»
     page.button.click()
     wait(lambda: "Convert" in page.status.text(), 90000)
     assert not errors(win), errors(win)
@@ -1039,14 +1033,13 @@ def test_wires_convert_types_in_game(game, tmp_path):        # noqa: F811
 def test_node_search_finds_by_english_words_and_category(win):
     """Её 12.12: по слову «интерфейс» узел проверки не находился — в русском редакторе «interface» не находил
     DoesImplement: искалось только по имени и подписи на языке редактора."""
-    from pg_editor.panels.graph.node_search import NAME, NodeSearch
-    search = NodeSearch(win, "logic")
-    found = lambda text: (search._filter(text), {i.data(0, NAME) for i in search.leaves()})[1]      # noqa: E731
+    groups = run(win, "graph_node_list", section="logic")          # то, по чему ищет окошко поиска узлов (NodeSearch.cs)
+    entries = {name: f"{name} {caption} {words}".casefold() for _category, inside in groups for name, caption, words in inside}
+    found = lambda text: {name for name, where in entries.items() if text.casefold() in where}      # noqa: E731
     assert {"DoesImplementInterface", "Implements", "SendMessage"} <= found("interface")
     assert {"DoesImplementInterface", "SendMessage"} <= found("интерфейс")
     assert "DoesImplementInterface" in found("Interfaces")                       # и по категории
     assert "HasComponent" in found("GetComponent")
-    search.deleteLater()
 
 
 def test_old_does_implement_node_opens_under_new_name(tmp_path):
@@ -1062,7 +1055,6 @@ def test_implements_node_shows_interface_and_its_methods(project, tmp_path):    
     """Её 12.12: «как реализовать интерфейс, если Implements не имеет ни одного порта и названия»: на узле — имя интерфейса
     и его методы; нарисованный узлом Method — галочкой, ненарисованный — подсказкой."""
     from pg_editor.core.logic import interfaces as logic_interfaces
-    from pg_editor.panels.graph.items import NodeItem
     win, page = project, project.links.logic.page
     logic_interfaces.save(tmp_path / "Logic/IDamageable.pginterface", [{"Name": "TakeDamage", "Takes": "float"}, {"Name": "Heal", "Takes": "float"}])
     logic_interfaces.all_in(tmp_path)
@@ -1070,12 +1062,13 @@ def test_implements_node_shows_interface_and_its_methods(project, tmp_path):    
     (tmp_path / "Enemy.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Enemy.pglogic")
     items = win.doc.data["logic"]
-    implements = lambda: next(n for n in page.editor.view.nodes().values() if isinstance(n, NodeItem) and n.kind == "Implements")      # noqa: E731
-    assert implements().title.startswith("IDamageable") and implements().notes == [("TakeDamage", True), ("Heal", False)]
-    low = implements().height
+    implements = lambda: next(n for n in page.editor.state()["nodes"] if n["type"] == "Implements")      # noqa: E731
+    done = lambda: [drawn for _text, drawn in implements()["notes"]]               # noqa: E731  строки «метод нарисован / нет» в узле
+    assert implements()["title"].startswith("IDamageable") and done() == [True, False]
+    assert "TakeDamage" in implements()["notes"][0][0] and "Heal" in implements()["notes"][1][0]
     method = next(i for i, v in items.items() if v.get("type") == "Method")
     win.doc.patch("x", "logic", method, ["values", "Name"], "Heal")                  # нарисовала другой метод
-    assert implements().notes == [("TakeDamage", False), ("Heal", True)] and implements().height == low
+    assert done() == [False, True]
 
 
 @built
@@ -1131,7 +1124,7 @@ def test_project_nodes_from_csharp_in_game(game, tmp_path):        # noqa: F811
     """Её 12.12: «можно ли делать кастомные ноды для отдельного проекта» — метод с [LogicNode] в скрипте проекта
     становится узлом: void — действие (Do → Then), с результатом — значение. Неподходящий — предупреждение."""
     from pg_editor.core import schema
-    from pg_editor.panels.graph.node_search import meaning
+    from pg_editor.app.graph_search import meaning
     win = game
     (tmp_path / "Scripts").mkdir(exist_ok=True)
     (tmp_path / "Scripts/Bank.cs").write_text(BANK)
@@ -1518,7 +1511,7 @@ def test_call_script_method_with_many_values(game, tmp_path):        # noqa: F81
              "16": wire("yes", "Value", "close", "loud"), "17": wire("up", "Value", "close", "at")}
     (tmp_path / "Buyer.pglogic").write_text(json.dumps({"format": 1, "nodes": buyer}))
     win.links.logic.actions.open(tmp_path / "Buyer.pglogic")
-    calls = [i for i in page.editor.view.items_by_id.values() if getattr(i, "kind", "") == "CallOn"]
+    calls = [i for i in node_probes(page.editor).values() if i.kind == "CallOn"]
     pay = next(i for i in calls if "amount" in i.inputs)
     close = next(i for i in calls if "who" in i.inputs)
     assert list(pay.inputs) == ["Do", "Target", "amount", "times", "note"] and "Result" in pay.outputs

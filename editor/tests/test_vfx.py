@@ -225,8 +225,8 @@ def test_new_file_opens_edits_and_saves(game, tmp_path):         # noqa: F811
     assert path.endswith(".pgvfx")
     key = path.rpartition("/")[2]
     win.files.open_vfx.emit(path)
-    assert win.tabs.currentWidget() is win.vfx_page and len(win.vfx_page.view.nodes()) == len([n for n in files.starter().values() if n["type"] != "link"])
-    number = win.vfx_page.view.add("Float", QPointF(0, 600))
+    assert win.tabs.currentWidget() is win.vfx_page.host and len(win.vfx_page.nodes()) == len([n for n in files.starter().values() if n["type"] != "link"])
+    number = win.vfx_page.edits.add("Float", 0, 600)
     win.doc.patch("x", "vfx", number, ["values", "Name"], "Power")
     assert [f.name for f in schema.EFFECTS[key]] == ["Power"]
     win.workspace.save()
@@ -245,18 +245,17 @@ def test_new_file_opens_edits_and_saves(game, tmp_path):         # noqa: F811
 
 def test_blocks_flow_top_to_bottom():
     """Её 14.12: блоки VFX — столбиком, как в VFX Graph: поток частиц входит сверху, выходит снизу; значения — сбоку."""
+    from pg_editor.app.graph_link import GraphLink
     from pg_editor.core.document import Document
-    from pg_editor.panels.graph.items import WIDTH
-    from pg_editor.panels.graph.panel import GraphEditor
     doc = Document()
     doc.data["vfx"] = files.starter()
-    editor = GraphEditor(doc, "vfx")
-    editor.view.sync()
-    nodes = {n.kind: n for n in editor.view.nodes().values()}
+    link = GraphLink(doc, "vfx")
+    nodes = {n["type"]: n for n in link.state()["nodes"]}
     update = nodes["Update"]
-    ports = {(name, is_input): at for name, _kind, is_input, at in update.ports()}
-    assert ports["Particles", True] == QPointF(WIDTH / 2, 0)
-    assert ports["Particles", False].y() == update.height and ports["Particles", True].x() == ports["Particles", False].x()
-    assert ports["Force", True].x() == 0                     # значение — слева, как было
+    kinds = {(name, side): kind for side in ("inputs", "outputs") for name, kind, _color in update[side]}
+    # поток частиц (particles) окно ставит над узлом и под ним, остальное — сбоку: GraphLayout.Ports, тест GraphLayoutTests на C#
+    assert kinds["Particles", "inputs"] == kinds["Particles", "outputs"] == "particles" and kinds["Force", "inputs"] != "particles"
+    assert all(wire["down"] for wire in link.state()["links"] if wire["from"][1] == "Particles")
     chain = [nodes[k] for k in files.CHAIN]
-    assert all(a.y() + a.height < b.y() and a.x() == b.x() for a, b in zip(chain, chain[1:]))
+    height = lambda n: link.edits.height(doc.data["vfx"][n["id"]])        # noqa: E731
+    assert all(a["y"] + height(a) < b["y"] and a["x"] == b["x"] for a, b in zip(chain, chain[1:]))

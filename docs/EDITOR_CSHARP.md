@@ -75,6 +75,38 @@ PG.Ui: раскладка и стили → список «что нарисов
 В тестах поле «Свойств» — проба из `editor/tests/helpers.py` (`editors`, `groups`, `shown_fields`); само окно проверяют
 `test_inspector_widgets.py`, `test_field_menu.py`, `test_bake_buttons.py` — щелчками в его настоящей вкладке.
 
+## Окно графа: Shader Graph, VFX Graph, поле «Логики»
+
+Одно окно на три вкладки — `engine/src/PG.Editor/Graphs`. Какие бывают узлы и какие у них кружки, знает редактор
+(`schema.GRAPHS`, правила «Логики»); окно получает уже готовые записи и только рисует их и слушает мышь.
+
+| Что | Зачем | Где |
+|---|---|---|
+| `GraphWindow` (+ `ShaderGraphWindow`, `VfxGraphWindow`, `LogicGraphWindow`) | полоска сверху, поле, поиск; разговор с редактором | `GraphWindow.cs` |
+| `GraphField` | элемент-поле: мышь и клавиши → события «выделили, перетащили, соединили» | `GraphField.cs` |
+| жесты | что делают, пока кнопка зажата: тащат узлы, тянут провод, рамка выделения, сдвиг вида, размер рамки | `GraphGestures.cs` |
+| `GraphScene` | поле «прямо сейчас» (с недотащенным) и ответы «что под мышью» | `GraphScene.cs` |
+| `GraphLayout` | размеры узла, места кружков, кривая провода, сдвиг и масштаб вида | `GraphLayout.cs` |
+| `GraphPainter`, `GraphShapes` | рисование: лист со слоями двигается и увеличивается целиком (`transform`) | `GraphPainter.cs`, `GraphShapes.cs` |
+| `NodeSearch` | окошко поиска узлов | `NodeSearch.cs` |
+| `GraphState`, `GraphMarks` | что прислал редактор: поле и отметки отладчика | `GraphState.cs` |
+
+Со стороны редактора: связка `app/graph_link.py` (`window.shader_page`, `window.vfx_page`, `window.logic_graph`), правки
+`app/graph_edits.py`, сборка записей для окна `app/graph_shown.py`, превью узлов `app/graph_previews.py` (картинки —
+файлами во временной папке), список для поиска `app/graph_search.py`, команды `app/remote_graphs.py`.
+
+**Отметки отдельно от поля.** Вспышки «узел сработал в игре» приходят несколько раз в секунду, поэтому окно сначала
+спрашивает дешёвое `graph_marks` (в нём номер версии поля) и только если версия выросла — `graph_state`.
+
+**Delete, копирование, дублирование** узлов делает сам редактор по выделению раздела — окну эти клавиши не отданы
+(`WANTED` в `app/extension_windows.py`: только C, пробел и F9).
+
+Тесты: окно мышью в своей вкладке — `editor/tests/test_graph_window.py` (руки — `graph_hands.py`); поле без окна —
+`engine/tests/PG.Editor.Tests/GraphTests.cs`.
+
+Не перенесено: точки сетки на фоне поля. Не сделано: узлы за краем окна рисуются все равно — на графе из 150 узлов
+сдвиг вида идёт примерно 25 кадров в секунду (замер 15.12, offscreen); лекарство — не рисовать то, что не видно.
+
 ## Своё окно: самое короткое
 
 ```csharp

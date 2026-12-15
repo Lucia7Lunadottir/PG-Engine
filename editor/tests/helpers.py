@@ -147,3 +147,21 @@ def _show_again(win, section):
         value = several.at(record, path)
         if value is not None and not sip.isdeleted(editor):
             editor.set_value(value)
+
+
+# --- узлы графа ---------------------------------------------------------------------------------------------
+class NodeProbe:
+    """Узел графа, как его видит окно графа на C#: вид, кружки, заголовок. Само окно проверяет test_graph_window.py."""
+
+    def __init__(self, link, item_id):
+        record = link.nodes()[item_id]
+        self.item_id = item_id
+        self.kind = record["type"]
+        self.inputs, self.outputs = link.edits.ports(item_id)
+        self.title = link.shown.title(record)
+        self.height = link.edits.height(record)
+
+
+def node_probes(link):
+    """Узлы открытого графа: {id: NodeProbe}. link — связка графа (win.shader_page, page.editor)."""
+    return {item_id: NodeProbe(link, item_id) for item_id in link.nodes()}

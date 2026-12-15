@@ -9,6 +9,7 @@ from ...kit import ROOT
 
 FONTS = ROOT.parents[1] / "engine/src/PG.Rendering/Fonts"
 SHADOW_STEPS = 8
+MOST_PICTURES = 400         # столько картинок помним; больше — забываем все и читаем заново
 
 
 class Fonts:
@@ -78,6 +79,9 @@ class PagePicture(QGraphicsItem):
         shape = self._shape(box, d["radius"])
         if d["image"]:
             p.setClipPath(shape, Qt.ClipOperation.IntersectClip)
+            if len(self.pictures) > MOST_PICTURES and d["image"] not in self.pictures:
+                self.pictures.clear()               # живые превью узлов графа приходят всё новыми файлами: не копить их вечно
+                self.tints.clear()
             picture = self.pictures.setdefault(d["image"], None) or QPixmap(d["image"])
             self.pictures[d["image"]] = picture
             p.setOpacity(d["color"][3])

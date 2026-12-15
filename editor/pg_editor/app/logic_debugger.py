@@ -21,7 +21,7 @@ class LogicDebugger(QObject):
         self.breaks = {}
         self.sent_to = None
         self.stopped_at = None
-        page.editor.view.break_wanted.connect(self.toggle)
+        page.editor.break_wanted.connect(self.toggle)
         page.editor.opened.connect(lambda _key: self._show())
         window.play.changed.connect(self._play_changed)
         console_lines.stopped.append(self._stopped)
@@ -45,10 +45,8 @@ class LogicDebugger(QObject):
             session.send(type="logic_breaks", graph=key, nodes=sorted(self.breaks.get(key, ())))
 
     def _show(self):
-        chosen = self.breaks.get(self.page.editor.file, set())
-        for item_id, item in self.page.editor.view.items_by_id.items():
-            if hasattr(item, "show_break"):
-                item.show_break(item_id in chosen)
+        self.page.editor.marks.breaks = set(self.breaks.get(self.page.editor.file, set()))     # красные точки рисует окно графа
+        self.page.editor.mark()
 
     def _play_changed(self):
         session = self.window.play.session
@@ -59,11 +57,9 @@ class LogicDebugger(QObject):
             self._clear()
 
     def _clear(self):
-        if self.stopped_at and (item := self.page.editor.view.items_by_id.get(self.stopped_at)) is not None:
-            item.show_values({})
-        for link in self.page.editor.view.items_by_id.values():
-            if hasattr(link, "show_value"):
-                link.show_value("")
+        marks = self.page.editor.marks
+        marks.values, marks.wires = {}, {}
+        self.page.editor.mark()
         self.stopped_at = None
 
     def _stopped(self, graph, node, values, wires=None):
@@ -76,14 +72,14 @@ class LogicDebugger(QObject):
         play.session.paused = True
         play.changed.emit()
         self.actions.open(Path(project) / graph)
-        view = self.page.editor.view
-        if (item := view.items_by_id.get(node)) is not None:
+        editor = self.page.editor
+        item = editor.nodes().get(node)
+        if item is not None:
             self.window.doc.select("logic", [node])
-            view.centerOn(item)
-            item.show_values(values)
+            editor.show_node(node)
             self.stopped_at = node
-        for wire, text in (wires or {}).items():
-            if (link := view.items_by_id.get(wire)) is not None and hasattr(link, "show_value"):
-                link.show_value(text)
+        editor.marks.values = {node: {str(k): str(v) for k, v in values.items()}} if item is not None else {}
+        editor.marks.wires = {str(wire): str(text) for wire, text in (wires or {}).items()}
+        editor.mark()
         said = ", ".join(f"{k} = {v}" for k, v in values.items())
-        self.page.tell(str(tr("logic.stopped")).format(item.title if item is not None else node, said))
+        self.page.tell(str(tr("logic.stopped")).format(editor.shown.title(item) if item is not None else node, said))

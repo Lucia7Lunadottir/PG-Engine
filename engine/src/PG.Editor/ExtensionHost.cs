@@ -64,6 +64,9 @@ public sealed class ExtensionHost
         ["settings"] = typeof(Settings.SettingsWindow),
         ["project"] = typeof(ProjectFiles.ProjectWindow),
         ["build"] = typeof(Building.BuildWindow),
+        ["shader"] = typeof(Graphs.ShaderGraphWindow),
+        ["vfx"] = typeof(Graphs.VfxGraphWindow),
+        ["logic"] = typeof(Graphs.LogicGraphWindow),
     };
 
     /// <summary>extensions — сборка расширений проекта; null — их нет, работают только встроенные окна.</summary>

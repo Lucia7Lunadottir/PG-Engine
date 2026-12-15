@@ -3,19 +3,17 @@ from collections import Counter
 import json
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, Qt
+from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QColor
-from PyQt6.QtTest import QTest
 
 from pg_editor.core import presets, schema
 from pg_editor.core.assets import shader_files
-from pg_editor.panels.graph.node_search import NAME
 from pg_editor.scene.camera import OrbitCamera
 from test_assets import CENTRE, png, show
 from test_resident import red_box
 from test_prefabs import project                                 # noqa: F401
 from test_engine import built, is_red, real, shoot               # noqa: F401
-from helpers import editors, shown_fields
+from helpers import editors, run, shown_fields
 
 
 def node(kind, **values):
@@ -282,10 +280,10 @@ def test_shader_comes_alone(project, tmp_path):                  # noqa: F811
 
 def test_renamed_shader_is_saved_under_its_new_name(project, tmp_path):  # noqa: F811
     win, old = project, new_shader(project, tmp_path)
-    win.doc.patch("x", "shader", next(iter(win.shader_page.view.nodes())), ["x"], 77.0)
+    win.doc.patch("x", "shader", next(iter(win.shader_page.nodes())), ["x"], 77.0)
     old.rename(tmp_path / "Вода.pgshader")
     win.renames.moved(old, tmp_path / "Вода.pgshader")
-    assert win.shader_page.file == "Вода.pgshader" and len(win.shader_page.view.nodes()) == 2 and set(schema.SHADERS) == {"Вода.pgshader"}
+    assert win.shader_page.file == "Вода.pgshader" and len(win.shader_page.nodes()) == 2 and set(schema.SHADERS) == {"Вода.pgshader"}
     win.workspace.save_to(str(tmp_path / "Scenes/Main.pgscene"))
     assert [p.name for p in tmp_path.glob("*.pgshader")] == ["Вода.pgshader"] and any(v.get("x") == 77 for v in shader_files.load(tmp_path / "Вода.pgshader").values())
 
@@ -294,11 +292,11 @@ def test_shader_file_is_opened_edited_and_saved(project, tmp_path):     # noqa: 
     win = project
     path = new_shader(win, tmp_path)
     (tmp_path / "M.pgmat").write_text(json.dumps({"Shader": path.name}))
-    key, view = path.name, win.shader_page.view
-    assert win.tabs.currentWidget() is win.shader_page and len(view.nodes()) == 2 and schema.SHADERS[key][0].name == "Color"
-    item = next(i for i, n in view.nodes().items() if n.kind == "Color")
+    key, view = path.name, win.shader_page
+    assert win.tabs.currentWidget() is win.shader_page.host and len(view.nodes()) == 2 and schema.SHADERS[key][0].name == "Color"
+    item = next(i for i, n in view.nodes().items() if n["type"] == "Color")
     win.doc.patch("x", "shader", item, ["values", "Color"], "#00ff00")
-    noise = view.add("Noise", QPointF(0, 300))
+    noise = view.edits.add("Noise", 0, 300)
     win.workspace.save_to(str(tmp_path / "Scenes/Main.pgscene"))
     saved = shader_files.load(path)
     assert saved[item]["values"]["Color"] == "#00ff00" and noise in saved and "file" not in saved[noise]
@@ -314,9 +312,9 @@ def test_two_copies_of_a_shader_do_not_mix(project, tmp_path):   # noqa: F811
     first = new_shader(win, tmp_path)
     (tmp_path / "Copy.pgshader").write_bytes(first.read_bytes())
     win.shaders.open(tmp_path / "Copy.pgshader")
-    assert len(win.shader_page.view.nodes()) == 2
+    assert len(win.shader_page.nodes()) == 2
     win.shaders.open(first)
-    win.doc.delete("x", "shader", list(win.shader_page.view.nodes()))
+    win.doc.delete("x", "shader", list(win.shader_page.nodes()))
     win.workspace.save_to(str(tmp_path / "Scenes/Main.pgscene"))
     assert shader_files.load(first) == {} and len(shader_files.load(tmp_path / "Copy.pgshader")) == 3
 
@@ -331,39 +329,35 @@ def test_broken_shader_is_refused(project, tmp_path, monkeypatch):       # noqa:
 
 
 def test_search_by_word_and_by_meaning(project, tmp_path):       # noqa: F811
-    view = project.shader_page.view
+    """Что получает поиск узлов окна графа: узел находится по имени, по подписи и по словам на других языках.
+    Само окошко (печатаем, Enter ставит лучший) — test_graph_window.py."""
+    groups = run(project, "graph_node_list", section="shader")
+    found = {name: f"{name} {caption} {words}".casefold() for _category, inside in groups for name, caption, words in inside}
     for text, name in (("шум", "Noise"), ("nois", "Noise"), ("add", "Add"), ("стекло", "Refraction")):
-        popup = view.node_menu(QPoint(0, 0), QPointF(0, 0))
-        popup.search.setText(text)
-        assert popup.tree.currentItem().data(0, NAME) == name
-        popup.close()
-    popup = view.node_menu(QPoint(0, 0), QPointF(50, 60))
-    popup.search.setText("noise")
-    QTest.keyClick(popup.search, Qt.Key.Key_Return)
-    assert [n.kind for n in view.nodes().values()] == ["Noise"]
+        assert text in found[name]
+    assert run(project, "graph_add", section="shader", kind="Noise", x=50, y=60) in project.shader_page.nodes()
+    assert [n["type"] for n in project.shader_page.nodes().values()] == ["Noise"]
 
 
 def test_wire_dropped_in_the_void_offers_fitting_nodes(project, tmp_path):       # noqa: F811
-    view = project.shader_page.view
-    texture = view.items_by_id[view.add("Texture", QPointF(0, 0))]
-    popup = view.node_menu(QPoint(0, 0), QPointF(300, 0), (texture, next(texture.ports())))
-    names = {i.data(0, NAME) for i in popup.leaves()}
+    link = project.shader_page
+    texture = link.edits.add("Texture", 0, 0)
+    groups = run(project, "graph_node_list", section="shader", kind="texture", is_input=False)
+    names = {name for _category, inside in groups for name, _caption, _words in inside}
     assert names == {"SampleTexture", "SampleNormal", "SampleVAT", "Parallax", "Reroute"}     # перегиб берёт любой провод
-    popup.chosen.emit("SampleTexture")
-    link = next(v for v in project.doc.data["shader"].values() if v["type"] == "link")
-    assert link["from"] == [texture.item_id, "Texture"] and link["to"][1] == "Texture"
+    run(project, "graph_add", section="shader", kind="SampleTexture", x=300, y=0, node=texture, port="Texture", is_input=False)
+    wire = next(v for v in project.doc.data["shader"].values() if v["type"] == "link")
+    assert wire["from"] == [texture, "Texture"] and wire["to"][1] == "Texture"
 
 
 def test_click_on_chosen_node_brings_its_properties_back(project, tmp_path):     # noqa: F811
     win = project
     win.show()
     material(tmp_path, Shader=new_shader(win, tmp_path).name)
-    view = win.shader_page.view
-    noise = view.items_by_id[view.add("Noise", QPointF(-100, 150))]
-    view.centerOn(noise)
+    noise = win.shader_page.edits.add("Noise", -100, 150)
     win.assets.open_settings(next(tmp_path.glob("*.pgmat")))
     assert win.inspector.section == "materials"
-    QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=view.mapFromScene(noise.scenePos() + QPointF(60, 10)))
+    run(win, "graph_select", section="shader", ids=[noise], touch=True)         # щелчок по уже выделенному узлу в окне графа
     assert win.inspector.section == "shader" and {"Scale", "Detail"} <= {p[-1] for p, _e in editors(win)}
 
 
@@ -393,7 +387,7 @@ def test_material_shows_everything_its_shader_has(project, tmp_path):    # noqa:
     assert win.doc.data["materials"]["M.pgmat"]["Surface"] == {"Roughness": .2}
     fields()["Blend"].edited.emit("Cutout")                     # зависимое поле появилось
     assert "Cutoff" in shown_fields(win)
-    surface = next(i for i, n in win.shader_page.view.nodes().items() if n.kind == "Surface")
+    surface = next(i for i, n in win.shader_page.nodes().items() if n["type"] == "Surface")
     win.doc.patch("x", "shader", surface, ["values", "Metallic"], .75)     # в графе поменяли: материал, который это не трогал, видит новое
     win.assets.open_settings(tmp_path / "M.pgmat")
     win.inspector.refresh()
@@ -432,21 +426,22 @@ def test_preview_shows_the_result(tmp_path):
 
 
 def test_previews_on_the_canvas(project, tmp_path):              # noqa: F811
+    """Превью узла — файл картинки для окна графа; поменяли цвет — картинка другая; сняли галочку «Превью» — картинок нет."""
+    from PyQt6.QtGui import QImage
     from test_engine import wait
-    from pg_editor.panels.graph.previews import PreviewButton
     win = project
     new_shader(win, tmp_path)
-    view = win.shader_page.view
-    color = next(n for n in view.nodes().values() if n.kind == "Color")
-    wait(lambda: color.picture is not None)
-    tall = color.height
-    win.doc.patch("x", "shader", color.item_id, ["values", "Color"], "#00ff00")
-    wait(lambda: color.picture.pixelColor(5, 5).name() == "#00ff00")
-    button = win.shader_page.findChild(PreviewButton)
-    button.setChecked(False)
-    assert color.picture is None and color.height < tall
-    button.setChecked(True)
-    assert color.picture is not None
+    link = win.shader_page
+    color = next(i for i, n in link.nodes().items() if n["type"] == "Color")
+    pictures = link.previews.pictures
+    wait(lambda: color in link.previews.pictures)
+    win.doc.patch("x", "shader", color, ["values", "Color"], "#00ff00")
+    wait(lambda: QImage(link.previews.pictures.get(color, "")).pixelColor(5, 5).name() == "#00ff00")
+    assert link.previews.pictures is not pictures and next(n for n in link.state()["nodes"] if n["id"] == color)["picture"]
+    run(win, "graph_previews", section="shader", on=False)
+    assert not link.previews.pictures and link.state()["previews"] is False
+    run(win, "graph_previews", section="shader", on=True)
+    assert color in link.previews.pictures
 
 
 def test_material_picture_shows_its_shader(tmp_path):
@@ -465,9 +460,8 @@ def test_material_picture_shows_its_shader(tmp_path):
 def test_wired_emission_still_has_power(project, tmp_path):      # noqa: F811
     win = project
     shader = new_shader(win, tmp_path)
-    view = win.shader_page.view
-    ids = {n.kind: i for i, n in view.nodes().items()}
-    view.connect_ports(ids["Color"], "RGB", ids["Surface"], "Emission")
+    ids = {n["type"]: i for i, n in win.shader_page.nodes().items()}
+    assert run(win, "graph_connect", section="shader", source=ids["Color"], output="RGB", target=ids["Surface"], input="Emission")
     assert win.doc.data["shader"][ids["Surface"]]["values"]["EmissionPower"] == 1         # подвели — сразу светится
     material(tmp_path, Shader=shader.name)
     win.assets.open_settings(tmp_path / "M.pgmat")

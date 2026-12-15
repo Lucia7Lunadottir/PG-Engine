@@ -167,7 +167,7 @@ public class VisualElement
     {
         if (focusHooked) return;
         focusHooked = true;
-        InputNode.FocusLost += why => Send(new FocusOutEvent { cancelled = why == "Escape" });
+        InputNode.FocusLost += why => Send(new FocusOutEvent { cancelled = why == "Escape", submitted = why == "Enter" });
     }
 
     /// <summary>Начать печатать в этом поле сразу, без щелчка по нему (поле переименования).</summary>

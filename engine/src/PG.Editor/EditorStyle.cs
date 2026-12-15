@@ -389,6 +389,35 @@ public static class EditorStyle
         /* лента окна Timeline (PG.Editor/Timeline/StripPainter.cs): всё стоит точно по месту, мышь ловит сама лента */
         .tl-strip { position: relative; overflow: hidden; flex-grow: 1; min-height: 140px; background: var(--back) }
         .tl-shape { position: absolute; pointer-events: none }
+        .gr-window { display: flex; flex-direction: column; height: 100%; position: relative }
+        .gr-bar { display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 10px 12px }
+        .gr-file { font-weight: bold }
+        .gr-hint { color: var(--dim); flex-grow: 1 }
+        .gr-previews { flex-grow: 0 }
+        .gr-field { position: relative; overflow: hidden; flex-grow: 1; min-height: 120px; background: var(--field); pointer-events: auto }
+        .gr-holder { overflow: visible }
+        .gr-node { background: var(--back); border: 2px solid var(--line); border-radius: 10px }
+        .gr-node.gr-selected, .gr-reroute.gr-selected, .gr-frame.gr-selected { border-color: var(--accent) }
+        .gr-title { color: var(--accent); font-weight: bold; white-space: nowrap; overflow: hidden; line-height: 34px }
+        .gr-port { white-space: nowrap; overflow: hidden; line-height: 26px }
+        .gr-right { text-align: right }
+        .gr-centre { text-align: center }
+        .gr-dot { border-radius: 6px; border: 1.5px solid var(--field) }
+        .gr-note { color: #eed49f; white-space: nowrap; overflow: hidden; line-height: 26px }
+        .gr-note.gr-done { color: #a6da95 }
+        .gr-value { color: #eed49f; white-space: nowrap }
+        .gr-problem { border: 4px solid #ed8796; border-radius: 13px }
+        .gr-glow { border: 6px solid #eed49f; border-radius: 12px }
+        .gr-break { background: #ed8796; border-radius: 7px }
+        .gr-frame { border: 2px solid var(--line); border-radius: 8px }
+        .gr-frame-title { font-weight: bold; font-size: 16px; white-space: nowrap; overflow: hidden; line-height: 30px }
+        .gr-reroute { background: var(--button); border: 2px solid var(--text); border-radius: 8px }
+        .gr-wire { border-radius: 1px }
+        .gr-wire-selected { background: var(--accent) }
+        .gr-band { background: #8b5cd630; border: 1px solid var(--accent) }
+        .gr-search { position: absolute; display: flex; flex-direction: column; gap: 6px; width: 360px; height: 420px; padding: 8px; background: var(--back); border: 1px solid var(--line); border-radius: 8px }
+        .gr-search-list { flex-grow: 1; min-height: 0 }
+        .gr-best { background: var(--button) }
         .tl-text { white-space: nowrap; overflow: hidden; font-size: 12px; margin: 0 }
         .tl-name { color: var(--text) }
         .tl-dim { color: var(--dim) }

@@ -69,6 +69,8 @@ class Extensions(QObject):
         window.input.changed.connect(lambda: self._note("changed"))            # действия, выбранное, геймпады — окну «Управление»
         window.files.changed.connect(lambda: self._note("changed"))            # папка, файлы, выделение — окну «Проект»
         window.layers.changed.connect(lambda: self._note("changed"))           # слои и теги проекта — окну «Слои и теги»
+        self.watch_graph(window.shader_page)
+        self.watch_graph(window.vfx_page)
         window.settings_window.link.changed.connect(lambda: self._note("changed"))     # страница и настройки проекта — окну «Настройки»
         # страница интерфейса в режиме стилей: выделили другой элемент или поправили HTML
         window.ui_page.pages.model.picked.connect(lambda: getattr(window, "page_styles", False) and self._note("selection"))
@@ -76,6 +78,11 @@ class Extensions(QObject):
         # звук для новых «Свойств»: его длина и картинка, где он сейчас играет
         window.sound.link.looked.connect(lambda answer: self.process and self._say(type="sound_look", answer=answer))
         window.sound.link.at.connect(lambda seconds: self.process and self._say(type="sound_at", at=seconds))
+
+    def watch_graph(self, graph):
+        """Узлы, провода, отметки отладчика поменялись — окну графа на C#. Граф «Логики» создаётся позже и зовёт это сам."""
+        graph.changed.connect(lambda: self._note("changed"))
+        graph.marked.connect(lambda: self._note("changed"))
 
     def note_changed(self):
         """Что-то, что показывают окна на C#, поменялось вне документа (ход сборки игры): пусть перечитают."""

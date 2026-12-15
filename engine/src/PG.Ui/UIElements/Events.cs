@@ -57,6 +57,9 @@ public sealed class GeometryChangedEvent : EventBase;
 public sealed class FocusOutEvent : EventBase
 {
     public bool cancelled { get; internal set; }
+
+    /// <summary>Нажали Enter (а не щёлкнули в другое место): в поиске — «взять первое найденное».</summary>
+    public bool submitted { get; internal set; }
 }
 
 /// <summary>
