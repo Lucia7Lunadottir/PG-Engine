@@ -105,7 +105,7 @@ public sealed class FileGrid : ScrollView, IDropTarget
         else Restyle();
         if (state.Asked == asked) return;
         asked = state.Asked;                                         // файл просили показать или назвать
-        if (state.Rename.Length > 0) Rename(state.Rename);
+        if (state.Rename.Length > 0) Rename(state.Rename, state.Fresh);
         else if (anchor.Length > 0) Element(anchor)?.ScrollIntoView();
     }
 
@@ -177,15 +177,19 @@ public sealed class FileGrid : ScrollView, IDropTarget
 
     // --- переименование ------------------------------------------------------------------------------
 
-    /// <summary>Вместо имени — поле ввода. Enter или щелчок мимо — принять, Escape — оставить как было.</summary>
-    public void Rename(string path)
+    /// <summary>
+    /// Вместо имени — поле ввода. Enter или щелчок мимо — принять, Escape — оставить как было.
+    /// empty — файл только что создан: поле пустое, прежнее имя — серой подсказкой; печатать можно сразу, а не стирать
+    /// «Новая папка» (выделить текст в поле PG UI пока нельзя). Ничего не напечатали — имя остаётся.
+    /// </summary>
+    public void Rename(string path, bool empty = false)
     {
         var item = items.FirstOrDefault(i => i.Row.Path == path);
         if (item.Element is null || renaming.Length > 0) return;
         renaming = path;
         item.Element.Q<Label>(className: "pj-name")?.RemoveFromHierarchy();
         string shown = item.Row.IsFolder ? item.Row.Full : System.IO.Path.GetFileNameWithoutExtension(item.Row.Full);     // расширение само не потеряется
-        var field = new TextField { value = shown };
+        var field = new TextField { value = empty ? "" : shown, placeholder = shown };
         field.AddToClassList("pj-rename");
         field.RegisterCallback<FocusOutEvent>(e => EndRename(item.Row, shown, field.value, e.cancelled));
         if (tiles) item.Element.Add(field);

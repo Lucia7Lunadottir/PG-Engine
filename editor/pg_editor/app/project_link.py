@@ -171,13 +171,14 @@ class ProjectLink(QObject):
         """Всё, что показывает окно; без проекта — пусто (окно покажет подсказку)."""
         if self.root is None:
             return {"root": "", "folder": "", "where": "", "up": False, "tree": [], "files": [], "search": "", "sort": self.sort,
-                    "tiles": self.tiles, "size": self.size, "selected": [], "rename": "", "asked": 0}
+                    "tiles": self.tiles, "size": self.size, "selected": [], "rename": "", "fresh": False, "asked": 0}
         where = " / ".join((self.root.name, *self.folder.relative_to(self.root).parts))
         selected = [shown.relative(p, self.root) for p in self.selection if p.exists()]
         return {"root": self.root.name, "folder": shown.relative(self.folder, self.root), "where": where, "up": self.folder != self.root,
                 "tree": shown.folder_rows(self.root, self.opened), "files": shown.file_rows(self.listed(), self.root, self.thumbs),
                 "search": self.search, "sort": self.sort, "tiles": self.tiles, "size": self.size, "selected": selected,
-                "rename": shown.relative(self.names.renaming, self.root) if self.names.renaming else "", "asked": self.names.asked}
+                "rename": shown.relative(self.names.renaming, self.root) if self.names.renaming else "", "fresh": self.names.fresh is not None,
+                "asked": self.names.asked}
 
     # --- выделить и открыть ----------------------------------------------------------------------------
     def select(self, paths, clicked=None):

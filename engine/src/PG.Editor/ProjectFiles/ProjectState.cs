@@ -24,17 +24,19 @@ public sealed record FileRow(string Path, string Name, string Full, bool IsFolde
 /// <param name="Size">Сторона картинки плитки.</param>
 /// <param name="Selected">Выделенные файлы и папки.</param>
 /// <param name="Rename">Какой файл редактор просит переименовать сейчас (только что созданный); пусто — никакой.</param>
+/// <param name="Fresh">Этот файл только что создан: поле имени открывается пустым — печатать можно сразу.</param>
 /// <param name="Asked">Растёт, когда файл просят показать или назвать: окно прокручивает к нему.</param>
 public sealed record ProjectState(string Root, string Folder, string Where, bool CanUp, IReadOnlyList<FolderRow> Tree, IReadOnlyList<FileRow> Files,
-    string Search, string Sort, bool Tiles, int Size, IReadOnlyList<string> Selected, string Rename, int Asked)
+    string Search, string Sort, bool Tiles, int Size, IReadOnlyList<string> Selected, string Rename, bool Fresh, int Asked)
 {
-    public static readonly ProjectState Empty = new("", "", "", false, [], [], "", "name", true, 56, [], "", 0);
+    public static readonly ProjectState Empty = new("", "", "", false, [], [], "", "name", true, 56, [], "", false, 0);
 
     public static ProjectState Read(JsonElement s) => new(
         Text(s, "root"), Text(s, "folder"), Text(s, "where"), s.GetProperty("up").GetBoolean(),
         [.. s.GetProperty("tree").EnumerateArray().Select(FolderOf)], [.. s.GetProperty("files").EnumerateArray().Select(FileOf)],
         Text(s, "search"), Text(s, "sort"), s.GetProperty("tiles").GetBoolean(), s.GetProperty("size").GetInt32(),
-        [.. s.GetProperty("selected").EnumerateArray().Select(p => p.GetString() ?? "")], Text(s, "rename"), s.GetProperty("asked").GetInt32());
+        [.. s.GetProperty("selected").EnumerateArray().Select(p => p.GetString() ?? "")], Text(s, "rename"),
+        s.TryGetProperty("fresh", out var fresh) && fresh.ValueKind == JsonValueKind.True, s.GetProperty("asked").GetInt32());
 
     private static string Text(JsonElement of, string name) => of.GetProperty(name).GetString() ?? "";
 

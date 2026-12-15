@@ -55,10 +55,49 @@ public sealed class PopupMenu
         return true;
     }
 
+    /// <summary>Пункты для редактора: текст, доступен ли, вложенное меню; у черты текст пустой.</summary>
+    private object[] Plain() => [.. items.Select(i => (object)new Dictionary<string, object?>
+    {
+        ["title"] = i.Act is null ? "" : i.Text.Replace("  ▸", ""),
+        ["on"] = i.Enabled,
+        ["items"] = submenus.TryGetValue(i.Text, out var sub) ? sub.Plain() : [],
+    })];
+
+    /// <summary>
+    /// Показать меню настоящим всплывающим окном редактора — поверх всего, у курсора. Окно «Проект» — низкая нижняя панель:
+    /// меню, нарисованное внутри неё, уходило за её край, и до пунктов было не дотянуться (её 15.12: «нельзя создать папку»).
+    /// false — редактора нет или ему негде показать (тесты без экрана): меню рисуем сами, внутри окна.
+    /// </summary>
+    private bool ShowNative()
+    {
+        if (ExtensionHost.Current is null) return false;
+        System.Text.Json.JsonElement chosen;
+        try
+        {
+            chosen = ExtensionHost.Current.Bridge.Call("popup_menu", new() { ["items"] = Plain() });
+        }
+        catch (EditorException)
+        {
+            return false;
+        }
+        if (chosen.ValueKind != System.Text.Json.JsonValueKind.Array) return false;
+        var menu = this;
+        foreach (var step in chosen.EnumerateArray())       // путь до выбранного пункта: номера во вложенных меню
+        {
+            int index = step.GetInt32();
+            if (index < 0 || index >= menu.items.Count) return true;
+            var item = menu.items[index];
+            if (menu.submenus.TryGetValue(item.Text, out var sub)) menu = sub;
+            else if (item.Enabled) item.Act?.Invoke();
+        }
+        return true;
+    }
+
     /// <summary>Показать меню в окне (root) у точки at — в координатах страницы окна, как position у событий мыши.</summary>
     public void Show(VisualElement root, Vector2 at)
     {
         Close();
+        if (ShowNative()) return;
         (host, place) = (root, at);
         var back = new VisualElement();                 // прозрачная подложка на всё окно: щелчок мимо меню закрывает его
         back.AddToClassList("pg-menu-back");

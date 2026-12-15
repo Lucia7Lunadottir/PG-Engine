@@ -91,3 +91,41 @@ def test_project_window_shows_files_and_edits(game, tmp_path, monkeypatch):     
         pause(500)
         win.docks["project"].grab().save(os.environ["PG_SHOT"].replace(".png", "_after.png"))
     assert not errors(win), errors(win)
+
+
+@built
+def test_menu_in_the_low_dock_creates_a_folder(game, tmp_path, monkeypatch):     # noqa: F811
+    """Её 15.12: «Проект сломан. Нельзя создать папку». Окно «Проект» — низкая нижняя панель: меню, нарисованное внутри неё,
+    уходило за край, и до пунктов было не дотянуться. Теперь меню — настоящее всплывающее окно редактора; здесь нажимаем
+    его пункт так, как это делает человек: правая кнопка в окне обычной высоты, потом пункт меню."""
+    from PyQt6.QtWidgets import QMenu
+    from pg_editor.app import remote_menus
+    win, link = game, game.files
+    shown = []
+
+    def choose(menu, _where):
+        """Вместо человека: меню показали — выбираем «Новая папка»."""
+        titles = [a.text() for a in menu.actions()]
+        shown.append(titles)
+        return next(a for a in menu.actions() if a.text() == "Новая папка")
+    monkeypatch.setattr(remote_menus.QApplication, "platformName", staticmethod(lambda: "xcb"))
+    monkeypatch.setattr(QMenu, "exec", choose)
+    win.docks["project"].show()
+    win.docks["project"].raise_()
+    wait(lambda: VIEW in win.extensions.windows.views, 30000)
+    view = win.extensions.windows.views[VIEW]
+    wait(lambda: "Scenes" in texts(view), 30000)
+    pause(500)
+    assert view.height() < 400                                   # та самая низкая панель
+    before = {p.name for p in tmp_path.iterdir()}
+    view.said.emit({"type": "context", "x": view.width() - 60, "y": view.height() - 30})       # правая кнопка по пустому месту
+    wait(lambda: {p.name for p in tmp_path.iterdir()} - before, 20000)
+    made = ({p.name for p in tmp_path.iterdir()} - before).pop()
+    assert (tmp_path / made).is_dir() and link.state()["rename"] == made      # папка создана и ждёт имени
+    assert "Новая папка" in shown[0] and "Удалить" in shown[0] and "Новая папка" not in texts(view)      # меню — не внутри окна
+    wait(lambda: not win.extensions.busy, 20000)
+    for letter in "Лес":
+        view.said.emit({"type": "text", "text": letter})
+    view.said.emit({"type": "key", "key": "Enter"})
+    wait(lambda: (tmp_path / "Лес").is_dir(), 20000)                 # имя новой папки печатают сразу, не стирая «Новая папка»
+    assert not errors(win), errors(win)
