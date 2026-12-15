@@ -53,6 +53,7 @@ AnimatorStateTransition:
   m_ExitTime: 0.9
   m_HasExitTime: 0
   m_HasFixedDuration: 1
+  m_CanTransitionToSelf: 1
 --- !u!1101 &32
 AnimatorStateTransition:
   m_Conditions: []
@@ -182,6 +183,7 @@ def test_unity_controller_is_converted(unity, tmp_path):
     assert set(links) == {("Idle", "Run"), ("Run", "Air"), ("Fly", "exit"), ("entry:22", "Fly"), ("Air", "Run")}
     assert names["Fly"]["behaviours"] == [{"type": "HitBox", "values": {"_name": "Spear", "_min": .15, "_on": 1}}]
     assert links["Idle", "Run"]["conditions"] == [{"parameter": "Fly Direction", "mode": "Greater", "value": .5}, {"parameter": "Ground", "mode": "IfNot", "value": 0}]
+    assert links["Idle", "Run"]["toSelf"] and not links["Run", "Air"]["toSelf"]        # Can Transition To Self
     assert links["Idle", "Run"]["exitTime"] is None and links["Run", "Air"]["exitTime"] == .8 and not links["Run", "Air"]["fixed"]
     assert lost == {"1 clips"}                                   # zzz в проекте нет
 
@@ -311,6 +313,14 @@ def test_side_commands_edit_state_and_transition(window):
     assert ctl.find_transition(layer(window), t)["conditions"] == [{"parameter": "New Trigger", "mode": "If", "value": 0}]
     run(window, "animator_pick", kind="transition", ids=[t])
     assert panel.state()["side"]["items"][0]["conditions"][0] == {"parameter": "New Trigger", "mode": "If", "value": 0, "type": "Trigger", "modes": ["If"]}
+    again = run(window, "animator_connect", start="any", end=b)                  # из Any State: есть «можно в себя», по умолчанию — нельзя
+    run(window, "animator_pick", kind="transition", ids=[again])
+    shown_any = panel.state()["side"]["items"][0]
+    assert shown_any["any"] and shown_any["toSelf"] is False and not panel.state()["side"]["items"][0]["exitTime"]
+    run(window, "animator_set", kind="transition", id=again, values={"toSelf": True})
+    assert ctl.find_transition(layer(window), again)["toSelf"] is True
+    run(window, "animator_pick", kind="transition", ids=[t])
+    assert not panel.state()["side"]["items"][0]["any"]
     run(window, "animator_parameter", do="rename", name="New Trigger", value="Hit")
     assert ctl.find_transition(layer(window), t)["conditions"][0]["parameter"] == "Hit"
     run(window, "animator_parameter", do="default", name="Hit", value=1)

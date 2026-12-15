@@ -202,7 +202,8 @@ class _Reader:
                       for item in _items(_block(text, "m_Conditions"))]
         one["transitions"].append({**c.transition(start, end), "conditions": conditions, "duration": _number(text, "m_TransitionDuration"),
                                    "exitTime": _number(text, "m_ExitTime") if _field(text, "m_HasExitTime") == "1" else None,
-                                   "fixed": _field(text, "m_HasFixedDuration") == "1", "offset": _number(text, "m_TransitionOffset")})
+                                   "fixed": _field(text, "m_HasFixedDuration") == "1", "offset": _number(text, "m_TransitionOffset"),
+                                   "toSelf": _field(text, "m_CanTransitionToSelf") == "1"})
 
 
 def convert(path, project):

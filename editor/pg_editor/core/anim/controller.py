@@ -6,7 +6,8 @@
 {"parameters": [{"name", "type", "default"}], "layers": [{"name", "weight", "mask", "default", "states": {id: {...}}, "transitions": [{...}]}]}
 "groups" — вложенные группы состояний: controller_groups.py. behaviours — скрипты состояния [{type, values}].
 Состояние: name, x, y, motions [{clip, threshold, speed, x, y}], blend и blendY (параметры Blend Tree), tree (см. TREES), speed, speedParameter.
-Стрелка: id, from (или "any"), to, conditions [{parameter, mode, value}], exitTime (или null), duration, fixed, offset.
+Стрелка: id, from (или "any"), to, conditions [{parameter, mode, value}], exitTime (или null), duration, fixed, offset,
+toSelf (только из "any": можно ли войти в состояние, которое уже играет, — Can Transition To Self).
 """
 import json
 from pathlib import Path
@@ -53,6 +54,7 @@ def transition(start, end):
         "duration": .2,
         "fixed": True,
         "offset": 0.0,
+        "toSelf": False,
     }
 
 

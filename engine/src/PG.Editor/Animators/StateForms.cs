@@ -72,6 +72,9 @@ public sealed class TransitionForm : SideForm
 
     public Toggle? HasExit { get; private set; }
     public FloatField? Duration { get; private set; }
+
+    /// <summary>Галочка «Можно в себя»; есть только у стрелок из Any State.</summary>
+    public Toggle? ToSelf { get; private set; }
     public Button AddCondition { get; }
 
     private JsonArray Conditions => Data["conditions"]!.AsArray();
@@ -85,6 +88,9 @@ public sealed class TransitionForm : SideForm
         Duration = NumberBox(() => Number(Data["duration"]), v => Set("duration", v, MergeOf("duration")), 0, 60);
         Line("animator.duration", Duration);
         Line("animator.fixed", Check(() => Flag(Data["fixed"]), on => Set("fixed", on)));
+        if (!Flag(Data["any"])) return;
+        ToSelf = Check(() => Flag(Data["toSelf"]), on => Set("toSelf", on));       // из Any State: войти в состояние, которое уже играет
+        Line("animator.to_self", ToSelf);
     }
 
     /// <summary>Условия без подсказок для окна (type, modes) — так они лежат в файле; change правит одно из них.</summary>
@@ -144,6 +150,6 @@ public sealed class TransitionForm : SideForm
     public static string Shape(JsonObject data)
     {
         var conditions = data["conditions"]!.AsArray().Select(c => $"{Text(c!["parameter"])}:{Text(c["type"])}");
-        return $"{Text(data["id"])}|{Text(data["title"])}|{Flag(data["timing"])}|{data["exitTime"] is null}|{string.Join(',', conditions)}";
+        return $"{Text(data["id"])}|{Text(data["title"])}|{Flag(data["timing"])}|{Flag(data["any"])}|{data["exitTime"] is null}|{string.Join(',', conditions)}";
     }
 }

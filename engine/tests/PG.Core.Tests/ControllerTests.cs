@@ -122,6 +122,24 @@ public sealed class ControllerTests
         Assert.Equal(["start", "blow"], heard);
     }
 
+    /// <summary>Стрелка из Any State в состояние, которое уже играет: без «можно в себя» её нет, с ним состояние начинается заново.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnyStateReentersThePlayingStateOnlyWhenAllowed(bool toSelf)
+    {
+        var p = Make(Json.Replace("\"from\":\"any\",\"to\":\"hit\",", $"\"from\":\"any\",\"to\":\"hit\",\"toSelf\":{(toSelf ? "true" : "false")},"));
+        p.Set("Hit", 1);
+        Run(p, .2f);
+        Assert.Equal("Hit", State(p));
+        float before = p.TimeOf(0, false);
+        p.Set("Hit", 1);                                            // ударили ещё раз, пока удар играет
+        Run(p, .05f);
+        Assert.Equal("Hit", State(p));
+        if (toSelf) Assert.True(p.TimeOf(0, false) < before);       // удар начался заново
+        else Assert.True(p.TimeOf(0, false) > before);              // удар доигрывает; триггер ждёт
+    }
+
     [Fact]
     public void TriggerFiresOnceAndClipPlaysToTheEnd()
     {

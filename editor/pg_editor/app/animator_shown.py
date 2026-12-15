@@ -104,7 +104,8 @@ def side(controller, layer, kind, ids):
 
 
 def _transition(controller, layer, i):
-    """Один переход: заголовок «Idle → Run», есть ли у него время (у стрелок от группы и от Entry — только условия), условия."""
+    """Один переход: заголовок «Idle → Run», есть ли у него время (у стрелок от группы и от Entry — только условия), условия.
+    any — стрелка из Any State: у неё есть галочка «можно в себя» (toSelf)."""
     t = ctl.find_transition(layer, i)
     names = {ctl.ANY: "Any State", groups.EXIT: "Exit"}
     for kind in ("states", "groups"):
@@ -114,8 +115,8 @@ def _transition(controller, layer, i):
     for c in t["conditions"]:
         kind = ctl.kind_of(controller, c["parameter"])
         conditions.append({**c, "type": kind, "modes": list(ctl.MODES[kind])})
-    return {"id": i, "title": f"{names.get(t['from'], 'Entry')}  →  {names[t['to']]}", "timing": timing,
-            "exitTime": t["exitTime"], "duration": t["duration"], "fixed": t["fixed"], "conditions": conditions}
+    return {"id": i, "title": f"{names.get(t['from'], 'Entry')}  →  {names[t['to']]}", "timing": timing, "any": t["from"] == ctl.ANY,
+            "exitTime": t["exitTime"], "duration": t["duration"], "fixed": t["fixed"], "toSelf": t["toSelf"], "conditions": conditions}
 
 
 def scripts():

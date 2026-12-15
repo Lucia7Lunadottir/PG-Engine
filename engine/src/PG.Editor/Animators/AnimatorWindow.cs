@@ -292,7 +292,7 @@ public sealed class AnimatorWindow : EditorWindow, IAnimatorEdits
             "animator.mask_hint", "animator.mask_no_model", "animator.name", "animator.speed", "animator.speed_parameter", "animator.motion",
             "animator.tree", "animator.parameter", "animator.tree_kind", "animator.tree_Line", "animator.tree_Cartesian", "animator.tree_Directional",
             "animator.parameter_x", "animator.parameter_y", "animator.threshold", "animator.add_motion", "animator.has_exit", "animator.exit_time",
-            "animator.duration", "animator.fixed", "animator.conditions", "animator.add_condition", "animator.scripts", "animator.add_script",
+            "animator.duration", "animator.fixed", "animator.to_self", "animator.conditions", "animator.add_condition", "animator.scripts", "animator.add_script",
             "animator.no_scripts", "animator.script_missing",
         ];
     }

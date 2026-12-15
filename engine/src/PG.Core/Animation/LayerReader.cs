@@ -63,7 +63,10 @@ internal sealed class LayerReader(Controller controller, JsonElement json)
             if (Find(r.Text("to", "")) is not { } to) continue;
             var transition = new Transition(to, controller.ReadConditions(t),
                 t.TryGetProperty("exitTime", out var e) && e.ValueKind == JsonValueKind.Number ? e.GetSingle() : null,
-                Math.Max(0, r.Float("duration", .25f)), r.Bool("fixed", true), r.Float("offset", 0));
+                Math.Max(0, r.Float("duration", .25f)), r.Bool("fixed", true), r.Float("offset", 0))
+            {
+                ToSelf = r.Bool("toSelf", false),
+            };
             if (from == AnyState) any.Add(transition);
             else if (from.StartsWith(EntryPrefix, StringComparison.Ordinal) && groupIds.TryGetValue(from[EntryPrefix.Length..], out int g))
                 entry[g].Add(transition);

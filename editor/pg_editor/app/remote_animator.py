@@ -146,7 +146,7 @@ class AnimatorCommands:
     # --- свойства выбранного --------------------------------------------------------------------------
     @edit
     def animator_set(self, kind, id, values, merge=""):
-        """Change fields of a state (name, speed, speedParameter, tree, blend, blendY, motions, behaviours), a group (name, behaviours) or a transition (conditions, exitTime, duration, fixed). merge — one undo for a whole drag."""
+        """Change fields of a state (name, speed, speedParameter, tree, blend, blendY, motions, behaviours), a group (name, behaviours) or a transition (conditions, exitTime, duration, fixed, toSelf — only from Any State: may it re-enter the state that is playing). merge — one undo for a whole drag."""
         layer = self._layer()
         if kind not in FIELDS:
             raise RemoteError("kind is state, group or transition")

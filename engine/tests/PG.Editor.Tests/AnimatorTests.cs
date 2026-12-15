@@ -227,7 +227,8 @@ public sealed class AnimatorTests
         const string side = """
             {"kind": "transition", "items": [{"id": "t1", "title": "Idle  →  Run", "timing": true, "exitTime": 0.9, "duration": 0.2, "fixed": true,
               "conditions": [{"parameter": "Speed", "mode": "Greater", "value": 0.5, "type": "Float", "modes": ["Greater", "Less"]}]},
-             {"id": "t2", "title": "Idle  →  Run", "timing": false, "exitTime": null, "duration": 0.2, "fixed": true, "conditions": []}]}
+             {"id": "t2", "title": "Idle  →  Run", "timing": false, "exitTime": null, "duration": 0.2, "fixed": true, "conditions": []},
+             {"id": "t3", "title": "Any State  →  Run", "timing": true, "any": true, "exitTime": null, "duration": 0.2, "fixed": true, "toSelf": false, "conditions": []}]}
             """;
         var edits = new Edits();
         var panel = new AnimatorSide(edits);
@@ -235,10 +236,14 @@ public sealed class AnimatorTests
         var page = Page(panel);
         panel.Show(State(side));
         page.Draw(Size);
-        Assert.Equal(2, panel.Forms.Count);
+        Assert.Equal(3, panel.Forms.Count);
         var first = (TransitionForm)panel.Forms[0];
         var second = (TransitionForm)panel.Forms[1];
         Assert.True(first.HasExit is not null && second.HasExit is null);    // у стрелки от Entry времени нет
+        var fromAny = (TransitionForm)panel.Forms[2];
+        Assert.True(first.ToSelf is null && fromAny.ToSelf is not null);     // «можно в себя» — только у стрелки из Any State
+        fromAny.ToSelf!.value = true;
+        Assert.Contains("\"id\":\"t3\",\"values\":{\"toSelf\":true}", edits.Said[^1].With);
         first.HasExit!.value = false;
         Assert.Contains("\"id\":\"t1\",\"values\":{\"exitTime\":null}", edits.Said[^1].With);
         first.Duration!.value = .5f;

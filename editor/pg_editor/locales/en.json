@@ -658,6 +658,7 @@
  "animator.has_exit": "Has Exit Time",
  "animator.exit_time": "Exit Time",
  "animator.duration": "Transition duration",
+ "animator.to_self": "Can Transition To Self",
  "animator.fixed": "Fixed duration",
  "animator.conditions": "Conditions",
  "animator.add_condition": "Add condition",

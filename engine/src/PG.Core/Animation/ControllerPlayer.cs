@@ -116,7 +116,7 @@ public sealed class ControllerPlayer
             return;
         }
         foreach (var t in layer.Any)
-            if (Fires(t, before, now.Time) && router.Find(layer, t.To, 0) is var to && to >= 0 && to != now.State)
+            if (Fires(t, before, now.Time) && router.Find(layer, t.To, 0) is var to && to >= 0 && (to != now.State || t.ToSelf))
             {
                 Start(index, now, t, to);
                 return;

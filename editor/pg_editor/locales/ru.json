@@ -658,6 +658,7 @@
  "animator.has_exit": "Ждать конца (Exit Time)",
  "animator.exit_time": "Доля клипа",
  "animator.duration": "Длительность перехода",
+ "animator.to_self": "Можно в себя",
  "animator.fixed": "В секундах",
  "animator.conditions": "Условия",
  "animator.add_condition": "Добавить условие",

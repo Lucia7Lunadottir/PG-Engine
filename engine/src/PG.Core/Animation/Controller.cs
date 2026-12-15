@@ -26,7 +26,14 @@ public static class Target
 public sealed record StateScript(string Type, JsonElement Values);
 
 /// <summary>Стрелка. To — номер состояния или Target. ExitTime — доля клипа, после которой она срабатывает; null — сразу.</summary>
-public sealed record Transition(int To, IReadOnlyList<Condition> Conditions, float? ExitTime, float Duration, bool Fixed, float Offset);
+public sealed record Transition(int To, IReadOnlyList<Condition> Conditions, float? ExitTime, float Duration, bool Fixed, float Offset)
+{
+    /// <summary>
+    /// Только у стрелок из Any State: можно ли войти в состояние, которое уже играет (оно начнётся заново), —
+    /// как Can Transition To Self. false — пока состояние играет, эта стрелка в него не ведёт.
+    /// </summary>
+    public bool ToSelf { get; init; }
+}
 
 /// <summary>Клип состояния. В Blend Tree их несколько, у каждого свой порог параметра.</summary>
 public sealed record MotionChild(string Clip, float Threshold, float Speed)

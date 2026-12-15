@@ -7,7 +7,7 @@ from ..kit import tr
 FIELDS = {
     "state": ("name", "speed", "speedParameter", "tree", "blend", "blendY", "motions", "behaviours"),
     "group": ("name", "behaviours"),
-    "transition": ("conditions", "exitTime", "duration", "fixed", "offset"),
+    "transition": ("conditions", "exitTime", "duration", "fixed", "offset", "toSelf"),
 }
 
 
