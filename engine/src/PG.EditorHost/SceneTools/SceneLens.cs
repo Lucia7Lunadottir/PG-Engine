@@ -57,6 +57,17 @@ public sealed class SceneLens
         return v.Z < -Near ? Flat(v) : null;
     }
 
+    /// <summary>Отрезок на экране; часть позади камеры отрезается. null — он весь позади.</summary>
+    public (Vector2 A, Vector2 B)? Segment(Vector3 from, Vector3 to)
+    {
+        var a = Vector3.Transform(from, view);
+        var b = Vector3.Transform(to, view);
+        if (a.Z > -Near && b.Z > -Near) return null;
+        if (a.Z > -Near) (a, b) = (b, a);
+        if (b.Z > -Near) b = a + (b - a) * ((-Near - a.Z) / (b.Z - a.Z));
+        return (Flat(a), Flat(b));
+    }
+
     /// <summary>Куда смотрит луч из точки экрана.</summary>
     public Vector3 Direction(Vector2 at)
     {

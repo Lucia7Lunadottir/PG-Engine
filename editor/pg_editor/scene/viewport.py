@@ -66,7 +66,7 @@ class Viewport(QWidget):
             engine.again.connect(lambda m: QTimer.singleShot(15 if m.get("soon") else 150, self.refresh))
             engine.lost.connect(lambda _reason: self._show_frame(None))
             engine.tool_grab.connect(lambda m: hasattr(self.tool, "engine") and self.tool.engine.grabbed(m))
-            engine.tool_shift.connect(lambda m: hasattr(self.tool, "engine") and self.tool.engine.shifted(m))
+            engine.tool_change.connect(lambda m: hasattr(self.tool, "engine") and self.tool.engine.changed(m))
 
     def _reset(self):
         """Открыли другую сцену: бросить начатое действие инструмента, перерисовать."""

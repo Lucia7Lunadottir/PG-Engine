@@ -128,3 +128,53 @@ def test_click_past_handles_selects_and_box_still_works(live):    # noqa: F811
     wait(lambda: not view.tool.engine.waiting, 20000)
     QTest.mouseRelease(view, LEFT, pos=(hub + QPointF(90, 90)).toPoint())
     assert cube in doc.selection["scene"]
+
+
+def transform(win, i):
+    return win.doc.data["scene"][i]["components"]["Transform"]
+
+
+def drag_by_engine(view, a, b, done):
+    """Нажать в a (ручку берёт движок), провести до b, дождаться done и отпустить."""
+    press(view, a)
+    assert view.tool.engine.gesture is not None, "ручку не взяли"
+    for step in range(1, 6):
+        move(view, a + (b - a) * step / 5)
+    wait(done, 20000)
+    QTest.mouseRelease(view, LEFT, pos=QPointF(b).toPoint())
+
+
+@built
+def test_rotate_rings_by_the_engine(live):                         # noqa: F811
+    view, cube = opened(live)
+    live.scene_page.use("rotate")
+    wait(lambda: live.viewport.told_tool["tool"] == "rotate", 20000)
+    pause(600)
+    if os.environ.get("PG_SHOT"):
+        view.image.save(os.environ["PG_SHOT"].replace(".png", "-rotate.png"))
+    ring = handle(view, "y").lines
+    a, b = ring[len(ring) // 8]                                    # кусочек кольца Y, тянем вдоль него
+    start = (a + b) / 2
+    count = live.doc.undo.count()
+    drag_by_engine(view, start, start + (b - a) * 6, lambda: abs(transform(live, cube)["Rotation"][1]) > 5)
+    rx, ry, rz = transform(live, cube)["Rotation"]
+    assert abs(rx) < 1e-2 and abs(rz) < 1e-2                       # повернулся только вокруг Y
+    assert live.doc.undo.count() == count + 1
+
+
+@built
+def test_scale_arrow_and_whole_by_the_engine(live):               # noqa: F811
+    view, cube = opened(live)
+    live.scene_page.use("scale")
+    wait(lambda: live.viewport.told_tool["tool"] == "scale", 20000)
+    pause(600)
+    a, b = handle(view, "x").lines[0]
+    middle = (a + b) / 2
+    drag_by_engine(view, middle, middle + (b - a), lambda: transform(live, cube)["Scale"][0] > 1.3)
+    sx, sy, sz = transform(live, cube)["Scale"]
+    assert sy == 1 and sz == 1                                     # только по X
+    pause(600)
+    a, b = handle(view, "all").lines[0]
+    drag_by_engine(view, b, b + (b - a), lambda: transform(live, cube)["Scale"][1] > 1.2)
+    sx2, sy2, sz2 = transform(live, cube)["Scale"]
+    assert sy2 == sz2 and abs(sx2 / sy2 - sx) < .02                # весь целиком: пропорции те же

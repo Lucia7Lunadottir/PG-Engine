@@ -3,12 +3,14 @@ import math
 
 from PyQt6.QtCore import QPointF
 
+from ..engine_tools import EngineDriven
 from .handles import HandleTool, Handle
 from .plane_handles import PLANES
 from .spaces import SPACES
 
 
-class ScaleTool(HandleTool):
+class ScaleTool(EngineDriven, HandleTool):
+    """«Растянуть». У объектов, пока движок рисует «Сцену», ручки рисует и считает движок (scene/engine_tools.py)."""
     name = "scale"
     shortcut = "R"
     GAP = .25
@@ -35,6 +37,16 @@ class ScaleTool(HandleTool):
         result = [*self.axis_handles(self.directions(), self.GAP), *self.squares()]
         if hub := self.ctx.projector().point(self.pivot()):
             result.append(Handle("all", "#e8dcf4", [(hub + QPointF(-26, 26), hub + QPointF(-62, 62))]))
+        return result
+
+    def from_engine(self, scene, item, change):
+        """Движок посчитал множители по осям объекта."""
+        return self._scaled(item, change["factor"])
+
+    def _scaled(self, item, factors):
+        result = {**item, "components": {**item["components"]}}
+        t = result["components"]["Transform"] = {**item["components"]["Transform"]}
+        t["Scale"] = [round(v * k, 5) for v, k in zip(t["Scale"], factors)]
         return result
 
     def changed(self, item, start, now):

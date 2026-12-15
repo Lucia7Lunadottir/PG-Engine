@@ -37,7 +37,7 @@ class EngineProcess(QObject):
     bone_key = pyqtSignal(dict) # гизмо повернуло или сдвинуло кость: какой ключ записать
     bone_keys = pyqtSignal(dict) # Auto IK: повороты всей цепочки
     tool_grab = pyqtSignal(dict) # мышь нажали в «Сцене»: какую ручку инструмента взяли («» — мимо ручек)
-    tool_shift = pyqtSignal(dict) # ручку «Двигать» тянут: на сколько сдвинуть объекты в мире
+    tool_change = pyqtSignal(dict) # ручку тянут: что сделать с объектами (сдвиг, поворот, растяжение)
     model = pyqtSignal(dict)    # размеры прочитанной модели
     error = pyqtSignal(dict)    # ошибка в коде игры
 
@@ -140,7 +140,7 @@ class EngineProcess(QObject):
             except ValueError:
                 continue
             handler = {"ready": self._on_ready, "frame": self._on_frame, "error": self.error.emit,
-                       "model": self.model.emit, "clip": self.clip.emit, "skeleton": self.skeleton.emit, "bone_key": self.bone_key.emit, "bone_keys": self.bone_keys.emit, "tool_grab": self.tool_grab.emit, "tool_shift": self.tool_shift.emit, "animator": self.animator.emit,
+                       "model": self.model.emit, "clip": self.clip.emit, "skeleton": self.skeleton.emit, "bone_key": self.bone_key.emit, "bone_keys": self.bone_keys.emit, "tool_grab": self.tool_grab.emit, "tool_change": self.tool_change.emit, "animator": self.animator.emit,
                        "controls": self.controls.emit, "bake": self.bake.emit, "bake_nav": self.bake_nav.emit, "levels": self.levels.emit, "again": self.again.emit, "quit": self.quit.emit, "cursor": self.cursor.emit, "profile": self.profile.emit}.get(message.get("type"))
             if handler:
                 handler(message)

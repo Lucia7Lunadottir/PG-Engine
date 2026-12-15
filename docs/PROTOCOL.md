@@ -26,10 +26,10 @@
 | движок | `{"type":"bone_key","id","kind","bone","value","gesture"}` | какой ключ записать: kind — Turn (градусы) или Place |
 | редактор | `{"type":"bone_reach","id","clip","time","bone","target","chain","gesture"}` | Auto IK: дотянуть кость до точки target, поворачивая chain её родителей |
 | движок | `{"type":"bone_keys","id","keys":[{"bone","value"}],"gesture"}` | Turn (градусы) каждой кости цепочки |
-| редактор | `{"type":"scene_tool","tool","anchor","space","snap","held","step","shown","scale"}` | ручки какого инструмента рисовать у объекта anchor: tool — move или пусто; space — global, local, grid; snap и held — привязка и зажат ли Ctrl; scale — во сколько раз картинка крупнее окна |
+| редактор | `{"type":"scene_tool","tool","anchor","space","snap","held","step","angle","scale_step","shown","scale"}` | ручки какого инструмента рисовать у объекта anchor: tool — move, rotate, scale или пусто; space — global, local, grid; snap и held — привязка и зажат ли Ctrl, её шаги: step, angle, scale_step; scale — во сколько раз картинка крупнее окна |
 | редактор | `{"type":"tool_mouse","kind","x","y"}` | мышь в «Сцене» (точки окна): kind — down, move, up |
-| движок | `{"type":"tool_grab","handle","gesture"}` | что взяли при down: x, y, z, xy, yz, xz, free или пусто — мимо ручек |
-| движок | `{"type":"tool_shift","shift":[x,y,z],"gesture"}` | на сколько сдвинуть выделенное в мире от начала жеста; записывает редактор (одна отмена на жест) |
+| движок | `{"type":"tool_grab","handle","gesture"}` | что взяли при down: x, y, z, xy, yz, xz, all, free или пусто — мимо ручек (free тянет редактор) |
+| движок | `{"type":"tool_change","tool","change","gesture"}` | что сделать с выделенным от начала жеста: change — `{"shift":[x,y,z]}` (сдвиг в мире), `{"axis":[x,y,z],"angle"}` (поворот в мире, градусы) или `{"factor":[x,y,z]}` (растяжение по своим осям); записывает редактор, одна отмена на жест |
 
 Запуск: `PG.EditorHost <кадр>` — сцена редактора; `PG.EditorHost <кадр> --play Game.dll` — игра
 (отдельный процесс, камера из сцены, в `frame` нужны только размеры); `--describe Game.dll` —

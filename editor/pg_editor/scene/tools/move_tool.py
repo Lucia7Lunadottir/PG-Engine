@@ -7,13 +7,13 @@ from PyQt6.QtGui import QVector3D
 
 from ...core import picking, shapes, transforms as tf
 from ...core.schema import Field
-from ..engine_tools import EngineMove
+from ..engine_tools import EngineDriven
 from .handles import Handle, HandleTool, _gesture
 from .placers import PLACERS, UP
 from .plane_handles import PLANES, slide
 
 
-class MoveTool(HandleTool):
+class MoveTool(EngineDriven, HandleTool):
     """«Двигать». У объектов, пока движок рисует «Сцену», ручки рисует и считает движок (scene/engine_tools.py);
     у костей, конца Tween и без движка — по-старому, здесь."""
     name = "move"
@@ -24,34 +24,9 @@ class MoveTool(HandleTool):
     # Hint — объект, в сторону которого сгибается колено или локоть, как pole target в Blender и Hint в Unity
     options = (Field("AutoIK", "bool", False), Field("Chain", "int", 2, min=1, max=12), Field("Hint", "entity", ""))
 
-    def __init__(self, context):
-        super().__init__(context)
-        self.engine = EngineMove(self)
-
-    def press(self, pos, additive):
-        if self.engine.active():
-            return self.engine.press(pos, additive)
-        super().press(pos, additive)
-
-    def move(self, pos):
-        if self.engine.active():
-            return self.engine.move(pos)
-        super().move(pos)
-
-    def release(self, pos):
-        if self.engine.active():
-            return self.engine.release(pos)
-        super().release(pos)
-
-    def cancel(self):
-        self.engine.cancel()
-        super().cancel()
-
-    def paint(self, p):
-        """Ручки у объектов рисует движок; здесь — только рамка выбора."""
-        if self.engine.active():
-            return self.selector.paint(p)
-        super().paint(p)
+    def from_engine(self, scene, item, change):
+        """Движок посчитал сдвиг в мире."""
+        return tf.moved(scene, item, QVector3D(*change["shift"]))
 
     def grab_free(self, start, held):
         """Движок сказал: взяли крестик в середине. Тянет редактор — по привязке к сетке или поверхностям (PLACERS)."""

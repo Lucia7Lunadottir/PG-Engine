@@ -9,6 +9,7 @@ from PyQt6.QtGui import QColor, QPen, QQuaternion, QVector3D
 
 from ...core import scene_ops, transforms as tf
 from ..drawers import circle
+from ..engine_tools import EngineDriven
 from .base import Tool
 from .plane_handles import plane_handles
 from .select import SelectTool
@@ -187,10 +188,15 @@ class HandleTool(Tool):
                 yield Handle(name, COLORS[name], [ends])
 
 
-class RotateTool(HandleTool):
+class RotateTool(EngineDriven, HandleTool):
+    """«Повернуть». У объектов, пока движок рисует «Сцену», кольца рисует и считает движок (scene/engine_tools.py)."""
     name = "rotate"
     shortcut = "E"
     BONE_KIND = "Turn"
+
+    def from_engine(self, scene, item, change):
+        """Движок посчитал ось в мире и угол."""
+        return tf.rotated(scene, item, QQuaternion.fromAxisAndAngle(QVector3D(*change["axis"]), change["angle"]))
 
     def bone_change(self, start, now):
         """Поворот кости: ось ручки и угол, на который провели мышь вокруг центра."""

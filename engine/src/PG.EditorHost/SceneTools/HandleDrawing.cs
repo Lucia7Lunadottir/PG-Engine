@@ -34,7 +34,7 @@ public static class HandleDrawing
     public static UiDraw Line(Vector2 a, Vector2 b, float thick, Vector4 color, UiBox clip)
     {
         var middle = (a + b) / 2;
-        float length = Vector2.Distance(a, b);
+        float length = Vector2.Distance(a, b) + thick;             // концы скруглены: с запасом соседние отрезки сходятся без щелей
         float angle = MathF.Atan2(b.Y - a.Y, b.X - a.X);
         var box = new UiBox(middle.X - length / 2, middle.Y - thick / 2, length, thick);
         return new UiDraw(box, clip, color) { Radius = thick / 2, Turn = Matrix3x2.CreateRotation(angle, middle) };
