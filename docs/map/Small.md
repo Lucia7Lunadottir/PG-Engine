@@ -127,7 +127,7 @@
 | `Unity/UnityLods.cs` | пороги LOD из .meta модели или LODGroup → настройки нашей модели |
 | `Turns.cs` | повороты как в редакторе на Python (QQuaternion): умножение, из углов, поворот вектора — точно; в углы — до 0,0006°, у самых 90° наклона — до 0,36° (там округляет сам Qt) |
 | `Blender.cs` | модель .fbx, .obj, .blend → .glb через установленный Blender, без окна |
-| `Pictures.cs` | картинки при переносе: чтение (StbImageSharp, TIFF — ImageSharp), запись PNG, вырезка чёрного фона |
+| `Pictures.cs` | картинки при переносе: чтение (StbImageSharp, TIFF — LibTiff.NET под BSD; ImageSharp не берём: не бесплатна для коммерции), запись PNG, вырезка чёрного фона |
 | `ComponentSchema.cs` | поля компонентов из `components.json`, который пишет движок |
 | `ProjectJson.cs` | наши JSON-файлы проекта (как пишет редактор) и паспорта `.meta` (`AssetMeta`) |
 | `FieldDefaults.cs` | значения по умолчанию страницы схемы (из `settings.json`, который пишет движок): недостающее дополнить |

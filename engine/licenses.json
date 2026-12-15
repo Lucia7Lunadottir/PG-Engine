@@ -1,4 +1,10 @@
 {
+ "BitMiracle.LibTiff.NET": {
+  "license": "BSD-3-Clause",
+  "authors": "Bit Miracle",
+  "copyright": "Copyright (c) 2008-2023, Bit Miracle",
+  "url": "https://github.com/BitMiracle/libtiff.net"
+ },
  "CommunityToolkit.HighPerformance": {
   "license": "MIT",
   "authors": "Microsoft",
@@ -250,6 +256,12 @@
   "authors": "Stride contributors",
   "copyright": "Copyright © Stride contributors",
   "url": "https://stride3d.net/"
+ },
+ "System.IO.Hashing": {
+  "license": "MIT",
+  "authors": "Microsoft",
+  "copyright": "(c) Microsoft Corporation. All rights reserved.",
+  "url": "https://github.com/dotnet/runtime"
  },
  "Ultz.Native.SDL": {
   "license": "Zlib",

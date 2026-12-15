@@ -25,19 +25,35 @@ public static class Pictures
         }
     }
 
-    /// <summary>То, чего StbImageSharp не читает (TIFF у частиц Unity), — через ImageSharp.</summary>
+    /// <summary>TIFF (картинки частиц Unity), которого StbImageSharp не читает, — через LibTiff.NET (BSD).</summary>
     private static Picture? Other(string path)
     {
         try
         {
-            using var image = SixLabors.ImageSharp.Image.Load<SixLabors.ImageSharp.PixelFormats.Rgba32>(path);
-            var rgba = new byte[image.Width * image.Height * 4];
-            image.CopyPixelDataTo(rgba);
+            using var tiff = BitMiracle.LibTiff.Classic.Tiff.Open(path, "r");
+            if (tiff is null) return null;
+            int width = tiff.GetField(BitMiracle.LibTiff.Classic.TiffTag.IMAGEWIDTH)[0].ToInt();
+            int height = tiff.GetField(BitMiracle.LibTiff.Classic.TiffTag.IMAGELENGTH)[0].ToInt();
+            var raster = new int[width * height];
+            if (!tiff.ReadRGBAImageOriented(width, height, raster, BitMiracle.LibTiff.Classic.Orientation.TOPLEFT)) return null;
+            // в файле цвет уже умножен на прозрачность (ASSOCALPHA): картинке нужен цвет отдельно (как у Qt и PNG) — разделить обратно
+            var extra = tiff.GetField(BitMiracle.LibTiff.Classic.TiffTag.EXTRASAMPLES);
+            bool multiplied = extra is { Length: > 1 } && extra[1].Value is BitMiracle.LibTiff.Classic.ExtraSample[] { Length: > 0 } kinds
+                && kinds[0] == BitMiracle.LibTiff.Classic.ExtraSample.ASSOCALPHA;
+            var rgba = new byte[width * height * 4];
             bool alpha = false;                     // TIFF не всегда говорит, есть ли в нём прозрачность: смотрим на сами точки
-            for (int i = 3; i < rgba.Length && !alpha; i += 4) alpha = rgba[i] < 255;
-            return new Picture(image.Width, image.Height, rgba, alpha);
+            for (int i = 0; i < raster.Length; i++)
+            {
+                int p = raster[i];
+                (rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], rgba[i * 4 + 3]) =
+                    ((byte)BitMiracle.LibTiff.Classic.Tiff.GetR(p), (byte)BitMiracle.LibTiff.Classic.Tiff.GetG(p), (byte)BitMiracle.LibTiff.Classic.Tiff.GetB(p), (byte)BitMiracle.LibTiff.Classic.Tiff.GetA(p));
+                alpha |= rgba[i * 4 + 3] < 255;
+                if (multiplied && rgba[i * 4 + 3] is > 0 and < 255 and var cover)
+                    for (int c = 0; c < 3; c++) rgba[i * 4 + c] = (byte)Math.Min(255, (rgba[i * 4 + c] * 255 + cover / 2) / cover);
+            }
+            return new Picture(width, height, rgba, alpha);
         }
-        catch (Exception e) when (e is IOException or SixLabors.ImageSharp.ImageFormatException or NotSupportedException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
             return null;
         }
