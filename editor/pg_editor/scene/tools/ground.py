@@ -2,8 +2,7 @@
 import math
 import random
 
-from PyQt6.QtCore import QPointF
-from PyQt6.QtGui import QColor, QPen, QVector3D
+from PyQt6.QtGui import QColor, QVector3D
 
 from ...core import presets, scene_ops, transforms as tf
 from ...core.schema import Field
@@ -37,10 +36,6 @@ class GroundDragTool(Tool):
         self.a = self.b = None
         self.dragging = False
 
-    def line(self, p, points, color, width=2.0):
-        p.setPen(QPen(color, width))
-        for segment in self.ctx.projector().polyline(points):
-            p.drawLine(*segment)
 
 
 class ZoneTool(GroundDragTool):
@@ -65,11 +60,11 @@ class ZoneTool(GroundDragTool):
             QVector3D(abs(a.x() - b.x()), height, abs(a.z() - b.z())))
         presets.add(self.ctx.doc, item)
 
-    def paint(self, p):
+    def shapes(self, out):
         if self.a is not None:
             a = self.a
             b = self.b
-            self.line(p, self.ctx.draped([a, QVector3D(b.x(), 0, a.z()), b, QVector3D(a.x(), 0, b.z()), a]), qt.theme_color("accent"))
+            out.line(self.ctx.draped([a, QVector3D(b.x(), 0, a.z()), b, QVector3D(a.x(), 0, b.z()), a]), qt.theme_color("accent"))
 
 
 class MeasureTool(GroundDragTool):
@@ -77,12 +72,11 @@ class MeasureTool(GroundDragTool):
     name = "measure"
     shortcut = "M"
 
-    def paint(self, p):
+    def shapes(self, out):
         if self.a is None:
             return
-        self.line(p, [self.a, self.b], QColor("#f9e2af"), 2.5)
-        if at := self.ctx.projector().point((self.a + self.b) / 2):
-            p.drawText(at + QPointF(10, -10), f"{(self.b - self.a).length():.2f} m")
+        out.line([self.a, self.b], QColor("#f9e2af"), 2.5)
+        out.text((self.a + self.b) / 2, f"{(self.b - self.a).length():.2f} m", QColor("#f9e2af"), 10, -10)
 
 
 class BrushTool(Tool):
@@ -149,8 +143,6 @@ class BrushTool(Tool):
         self.release(None)
         self.cursor = None
 
-    def paint(self, p):
+    def shapes(self, out):
         if self.cursor is not None:
-            p.setPen(QPen(qt.theme_color("accent"), 2))
-            for line in self.ctx.projector().polyline(self.ctx.draped(circle(self.cursor, self.values["Radius"]))):
-                p.drawLine(*line)
+            out.line(self.ctx.draped(circle(self.cursor, self.values["Radius"])), qt.theme_color("accent"), 2)

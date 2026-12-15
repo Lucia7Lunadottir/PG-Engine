@@ -2,7 +2,6 @@
 import itertools
 import random
 
-from PyQt6.QtGui import QPen
 
 from ...core import transforms as tf
 from ...core.land import trees
@@ -63,8 +62,6 @@ class TreeTool(Tool):
     def cancel(self):
         self.cursor = self.target_id = None
 
-    def paint(self, p):
+    def shapes(self, out):
         if self.cursor is not None:
-            p.setPen(QPen(qt.theme_color("accent"), 2.5))
-            for line in self.ctx.projector().polyline(self.ctx.draped(circle(self.cursor, self.values["Radius"]))):
-                p.drawLine(*line)
+            out.line(self.ctx.draped(circle(self.cursor, self.values["Radius"])), qt.theme_color("accent"), 2.5)

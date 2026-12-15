@@ -171,11 +171,14 @@ def _band(tool):
 
 def engine_paints(viewport):
     """Рисует ли движок то, что рисует инструмент: рамку выбора и ручки (у «Выбрать» и у инструментов с путём движка)."""
+    from .tools.base import Tool
     from .tools.select import SelectTool
     if not viewport.context.live():
         return False
     handles = getattr(viewport.tool, "engine", None)
-    return isinstance(viewport.tool, SelectTool) or (handles is not None and handles.active())
+    if isinstance(viewport.tool, SelectTool) or (handles is not None and handles.active()):
+        return True
+    return type(viewport.tool).paint is Tool.paint          # инструмент рисует только свои фигуры — их рисует движок
 
 
 def tell_marks(viewport):
@@ -201,4 +204,23 @@ def tell_marks(viewport):
 
 def forget_told(viewport):
     """Движок (пере)запустился: он ничего не знает об инструменте и пометках — сказать заново со следующим кадром."""
-    viewport.told_tool = viewport.told_marks = None
+    viewport.told_tool = viewport.told_marks = viewport.told_shapes = None
+
+
+def tell_shapes(viewport):
+    """Сказать движку фигуры в мире: круг кисти, линейку, зону, которую тянут, кости выделенной модели (scene/shapes.py).
+    Поменялись — нужен новый кадр."""
+    from .shapes import Shapes
+    if not viewport.engine.alive:
+        return
+    out = Shapes()
+    if viewport.context.live():
+        viewport.tool.shapes(out)
+        skeleton = viewport.context.skeleton
+        if skeleton is not None and skeleton.shown_for(viewport.doc.selection["scene"]):
+            skeleton.shapes(out)
+    state = out.message()
+    if state != viewport.told_shapes:
+        viewport.told_shapes = state
+        viewport.engine.send(type="scene_shapes", **state)
+        viewport.version += 1

@@ -5,8 +5,8 @@
 крутит и двигает выбранную кость через began и dragged; ключи из этого делает app/bone_actions.py."""
 import itertools
 
-from PyQt6.QtCore import QObject, QPointF, pyqtSignal
-from PyQt6.QtGui import QPen, QVector3D
+from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtGui import QVector3D
 
 from ..kit import qt
 
@@ -103,17 +103,20 @@ class Skeleton(QObject):
         return best
 
     def paint(self, p, projector):
+        """Без движка кости рисует редактор."""
+        from .shapes import Shapes
+        out = Shapes()
+        self.shapes(out)
+        out.paint(p, projector)
+
+    def shapes(self, out):
+        """Кости выделенной модели: линии к родителям и точки суставов; выбранная — крупнее и цветом акцента."""
         joints = self.joints()
-        if not joints:
-            return
-        p.setPen(QPen(qt.theme_color("subtext", 170), 2))
         for bone in joints:
-            if (parent := self._parent_joint(bone)) and (line := projector.segment(QVector3D(*parent["at"]), QVector3D(*bone["at"]))):
-                p.drawLine(*line)
+            if parent := self._parent_joint(bone):
+                out.line([QVector3D(*parent["at"]), QVector3D(*bone["at"])], qt.theme_color("subtext", 170), 2)
         for bone in joints:
-            if (at := projector.point(QVector3D(*bone["at"]))) is not None:
-                chosen = bone["name"] == self.bone
-                p.setPen(QPen(qt.theme_color("crust", 255 if chosen else 120), 1))
-                p.setBrush(qt.theme_color("accent" if chosen else "text", 255 if chosen else 130))
-                radius = 7.5 if chosen else 4.5         # полупрозрачные: модель под ними видна; крупнее — её 10.12
-                p.drawEllipse(QPointF(at), radius, radius)
+            chosen = bone["name"] == self.bone
+            radius = 7.5 if chosen else 4.5             # полупрозрачные: модель под ними видна; крупнее — её 10.12
+            out.dot(QVector3D(*bone["at"]), radius, qt.theme_color("accent" if chosen else "text", 255 if chosen else 130),
+                    qt.theme_color("crust", 255 if chosen else 120))

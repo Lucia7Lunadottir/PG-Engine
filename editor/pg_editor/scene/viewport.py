@@ -10,7 +10,7 @@ from ..kit import qt, tr
 from . import rails
 from .camera import OrbitCamera
 from .drawers import OVERLAY, SKETCH
-from .engine_tools import engine_paints, forget_told, tell_marks, tell_tool
+from .engine_tools import engine_paints, forget_told, tell_marks, tell_shapes, tell_tool
 from .gizmo_options import GizmoOptions
 from .gizmos import CameraDrawer, LightDrawer
 from .terrain_drawer import TerrainDrawer
@@ -47,6 +47,7 @@ class Viewport(QWidget):
                                    engine=engine, live=lambda: bool(self.engine and self.engine.alive and self.image is not None))
         self.told_tool = None                   # что последним сказали движку об инструменте (scene_tool)
         self.told_marks = None                  # и о пометках поверх «Сцены» (scene_marks)
+        self.told_shapes = None                 # и о фигурах инструмента в мире (scene_shapes)
         self.tools = {t.name: t(self.context) for t in TOOLS}
         self.cube, self.fly = ViewCube(self.camera), FlyMode(self.camera, self)
         self.fly.moved.connect(self.update)
@@ -101,6 +102,7 @@ class Viewport(QWidget):
                 "draw": self.draw, **{name: self.gizmos.shows(name) for name in ("grid", "outline", "colliders", "navigation")}}
         tell_tool(self)
         tell_marks(self)
+        tell_shapes(self)
         if (self.version, view) != self.requested:
             self.requested = (self.version, view)
             self.engine.request(**view)
@@ -238,7 +240,8 @@ class Viewport(QWidget):
         if self.gizmos.shows("names") and not live:
             self._name(p, projector)
         if (skeleton := self.context.skeleton) is not None and skeleton.shown_for(self.doc.selection["scene"]):
-            skeleton.paint(p, projector)            # кости выделенной модели: щелчок выбирает, гизмо крутит
+            if not live:
+                skeleton.paint(p, projector)        # кости выделенной модели: щелчок выбирает, гизмо крутит (с движком рисует он)
         if not engine_paints(self):
             self.tool.paint(p)
         if self.gizmos.shows("axes") and not live:

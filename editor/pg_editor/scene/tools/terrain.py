@@ -1,7 +1,7 @@
 """Лепка и покраска ландшафта. Весь мазок — одна отмена."""
 import itertools
 
-from PyQt6.QtGui import QPen, QVector3D
+from PyQt6.QtGui import QVector3D
 
 from ...core.land import ground, neighbors, terrain
 from ...core import presets
@@ -84,14 +84,10 @@ class TerrainTool(Tool):
     def cancel(self):
         self.cursor = self.target_id = None
 
-    def paint(self, p):
+    def shapes(self, out):
         if self.cursor is not None and self.values["Brush"] != NEIGHBOR:
-            p.setPen(QPen(qt.theme_color("accent"), 2.5))
-            for line in self.ctx.projector().polyline(self.ctx.draped(circle(self.cursor, self.values["Radius"]))):
-                p.drawLine(*line)
+            out.line(self.ctx.draped(circle(self.cursor, self.values["Radius"])), qt.theme_color("accent"), 2.5)
         elif self.cursor is not None and (place := neighbors.free_place(self.ctx.scene, self.cursor)):
-            p.setPen(QPen(qt.theme_color("accent"), 2.5))
             (x, y, z), half = place[1], ground.terrains(self.ctx.scene)[place[0]].size / 2
             corners = [QVector3D(x + dx * half, y, z + dz * half) for dx, dz in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]
-            for line in self.ctx.projector().polyline(corners):
-                p.drawLine(*line)
+            out.line(corners, qt.theme_color("accent"), 2.5)

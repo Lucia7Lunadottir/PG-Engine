@@ -157,5 +157,13 @@ class Tool(ABC):
     def cancel(self):
         """Инструмент сменили посреди действия."""
 
+    def shapes(self, out):
+        """Описать свои фигуры в мире (круг кисти, линейку, зону): out — scene/shapes.py. Нарисует их движок, а без движка —
+        редактор (paint ниже). Так рисуют инструменты, чей счёт пока в редакторе."""
+
     def paint(self, painter):
-        """Нарисовать своё поверх кадра (рамку выделения, круг кисти). painter — QPainter окна сцены."""
+        """Нарисовать своё поверх кадра, когда движка нет. По умолчанию — свои фигуры (shapes). painter — QPainter окна сцены."""
+        from ..shapes import Shapes
+        out = Shapes()
+        self.shapes(out)
+        out.paint(painter, self.ctx.projector())

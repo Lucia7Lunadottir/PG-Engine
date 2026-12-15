@@ -29,6 +29,7 @@ public sealed class SceneToolHost(SceneView view, Messages messages, Func<string
     private static readonly Marks.ISceneMark[] over = [new Marks.BandMark(), new Marks.ViewCubeMark(), new Marks.HintMark()];
 
     private Marks.MarkState marks = Marks.MarkState.None;
+    private readonly Marks.ShapesMark shapes = new();           // фигуры инструментов редактора: кисти, линейка, кости
     /// <summary>Как близко к ручке надо попасть, в точках окна.</summary>
     private const float Grab = 10;
 
@@ -59,6 +60,7 @@ public sealed class SceneToolHost(SceneView view, Messages messages, Func<string
         to.On("scene_tool", m => Use(new ComponentReader(m)));
         to.On("tool_mouse", m => Mouse(new ComponentReader(m)));
         to.On("scene_marks", m => marks = Marks.MarkState.Read(new ComponentReader(m)));
+        to.On("scene_shapes", shapes.Read);
     }
 
     /// <summary>Какой инструмент, у какого объекта, оси и привязка, показаны ли ручки, во сколько раз картинка крупнее окна.</summary>
@@ -134,6 +136,7 @@ public sealed class SceneToolHost(SceneView view, Messages messages, Func<string
         var scene = new Marks.MarkScene(lens, view, marks, screen, scale, renderer);
         List<UiDraw> draws = [];
         foreach (var mark in under) mark.Paint(scene, draws);
+        shapes.Paint(scene, draws);
         draws.AddRange(HandleDrawing.Of(Handles(), drag?.Handle.Name ?? "", scale, screen));
         foreach (var mark in over) mark.Paint(scene, draws);
         if (draws.Count == 0) return;

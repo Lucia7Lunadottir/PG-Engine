@@ -273,3 +273,24 @@ def test_engine_draws_zones_sounds_and_rails(live):              # noqa: F811
         changed = sum(shown.pixel(x, y) != view.image.pixel(x, y) for x in range(int(spot.x()) - 30, int(spot.x()) + 30, 2)
                       for y in range(int(spot.y()) - 30, int(spot.y()) + 30, 2) if 0 <= x < shown.width() and 0 <= y < shown.height())
         assert changed > 8, changed
+
+
+@built
+def test_engine_draws_the_measure_line(live):                   # noqa: F811
+    """Линейка: её линию и подпись рисует движок — на картинке движка у середины линии что-то появляется."""
+    from PyQt6.QtGui import QVector3D
+    view, _cube = opened(live)
+    live.doc.select("scene", [])
+    settle(view)
+    before = view.image.copy()
+    view.use("measure")
+    tool = view.tool
+    tool.a, tool.b = QVector3D(-2, 0, 3), QVector3D(2, 0, 3)
+    view.update()
+    settle(view)
+    assert view.told_shapes and view.told_shapes["lines"], view.told_shapes
+    scale = view.devicePixelRatioF()
+    spot = view.context.projector().point(QVector3D(0, 0, 3)) * scale
+    changed = sum(before.pixel(x, y) != view.image.pixel(x, y) for x in range(int(spot.x()) - 40, int(spot.x()) + 40, 2)
+                  for y in range(int(spot.y()) - 20, int(spot.y()) + 20, 2) if 0 <= x < before.width() and 0 <= y < before.height())
+    assert changed > 8, changed
