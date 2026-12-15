@@ -3,7 +3,6 @@
 from pathlib import Path
 
 from PyQt6.QtCore import QFile, QObject, QTimer
-from PyQt6.QtWidgets import QInputDialog
 
 from ..core import schema
 from ..core.logic import collapse as logic_collapse
@@ -16,11 +15,11 @@ from ..engine.logic_compiler import compile_to
 from ..kit import call, tr
 from ..core.log import log
 from ..engine import console_lines
-from ..panels.logic.page import LogicPage
 from ..core.free_name import free_path
 from .graph_link import GraphLink
 from .graphs import GraphActions
 from .logic_debugger import LogicDebugger
+from .logic_page import LogicPageLink
 from .logic_problems import LogicProblems
 
 
@@ -70,22 +69,20 @@ class LogicLink(QObject):
     def __init__(self, window):
         super().__init__(window)
         self.window = window
-        self.page = LogicPage(window.doc, GraphLink(window.doc, "logic"), lambda: window.workspace.project)
+        self.page = LogicPageLink(window.doc, GraphLink(window.doc, "logic"), lambda: window.workspace.project)
         window.logic_graph = self.page.editor           # связка графа «Логики»: по этому имени её находят окно на C# и команды
         window.extensions.watch_graph(self.page.editor)
-        call(window.tabs.addTab, self.page, tr("tab.logic"))
-        self.actions = LogicActions(window.doc, window.workspace, self.page.editor, lambda: window.tabs.setCurrentWidget(self.page))
+        self.page.changed.connect(window.extensions.note_changed)      # строка рядом с «Собрать», интерфейсы, типы — окну перечитать
+        tab = self.page.editor.host                     # во вкладке — окно на C#: граф и всё, что вокруг него
+        call(window.tabs.addTab, tab, tr("tab.logic"))
+        self.actions = LogicActions(window.doc, window.workspace, self.page.editor, lambda: window.tabs.setCurrentWidget(tab))
         window.files.open_logic.connect(self.actions.open)
         window.files.deleted.connect(self.actions.deleted)
         window.files.logic_requested.connect(self.actions.new)
         self.actions.made.connect(window.files.rename)
         window.renames.moved_file.connect(self.actions.renamed)
-        self.page.build.connect(self.build)
         window.workspace.project_opened.connect(lambda _folder: self.page.interfaces.refresh())
-        self.page.new.connect(self.new)
-        self.page.collapse.connect(self.collapse)
         self.page.editor.touched.connect(lambda: window.inspector.show_section("logic"))     # щёлкнула узел — он в «Свойствах»
-        self.page.variables.list.itemClicked.connect(lambda _item: window.inspector.show_section("logic"))
         console_lines.traced.append(self._traced)
         self.destroyed.connect(lambda: self._traced in console_lines.traced and console_lines.traced.remove(self._traced))
         self.problems = LogicProblems(window, self.actions, self.page.editor)
@@ -96,27 +93,29 @@ class LogicLink(QObject):
         self.waiting = QTimer(self, interval=300)
         self.waiting.timeout.connect(self._built)
 
-    def build(self):
+    def build(self, name=""):
         """Сохранить (граф соберётся в C#) и собрать скрипты — как Ctrl+S, потом Ctrl+B. Графа без файла не соберёшь:
-        у компонента не было бы имени — тогда сначала спросим его (её 10.12: «не даёт назвать, не говорит, что нужен файл»)."""
-        if not self.page.editor.file and not self.new(keep=True):
-            return
+        у компонента не было бы имени — поэтому окно сначала спрашивает name (её 10.12: «не даёт назвать, не говорит,
+        что нужен файл»). True — сборка пошла."""
+        if not self.page.editor.file and not (name and self.new(name, keep=True)):
+            return False
         if not self.window.workspace.save():
-            return
+            return False
         self.window.play.build()
         self.waiting.start()
+        return True
 
-    def collapse(self):
-        """Выделенное — в свой метод (core/logic/collapse.py): спросить имя, сделать одной правкой или сказать, почему нельзя."""
+    def collapse(self, name):
+        """Выделенное — в свой метод name (core/logic/collapse.py): одной правкой. False — нельзя: почему, сказано в строке
+        рядом с «Собрать»."""
         doc = self.window.doc
-        name, ok = QInputDialog.getText(self.page, str(tr("logic.collapse")), str(tr("logic.collapse_ask")), text="Method")
-        if not ok or not name.strip():
-            return
         changes, problem = logic_collapse.collapse(doc.data["logic"], doc.selection["logic"], name.strip())
         if problem:
-            return self.page.tell(str(tr(problem)))
+            self.page.tell(str(tr(problem)))
+            return False
         doc.edit("logic.collapse", "logic", changes)
         self.page.tell(str(tr("logic.collapsed")).format(name.strip()))
+        return True
 
     def _renamed(self, section, _ids):
         """Переменную или метод переименовали — узлы со старым именем следом (core/logic/rename.py)."""
@@ -133,13 +132,12 @@ class LogicLink(QObject):
         if graph == self.page.editor.file:
             self.page.editor.flash(nodes)
 
-    def new(self, keep=False):
-        """Спросить имя и положить логику в Logic/Имя.pglogic. keep — взять то, что уже нарисовано без файла."""
+    def new(self, name, keep=False):
+        """Положить логику в Logic/name.pglogic (имя спрашивает окно). keep — взять то, что уже нарисовано без файла."""
         if not self.window.workspace.project:
             self.page.tell(str(tr("logic.no_project")))
             return False
-        name, ok = QInputDialog.getText(self.page, str(tr("logic.name_title")), str(tr("logic.name_ask")), text="Logic")
-        if not ok or not name.strip():
+        if not name.strip():
             return False
         items = self.window.doc.data["logic"]
         loose = {i: {k: v for k, v in item.items() if k != "file"} for i, item in items.items() if not item.get("file")} if keep else {}

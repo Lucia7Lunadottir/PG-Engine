@@ -66,7 +66,7 @@ public sealed class ExtensionHost
         ["build"] = typeof(Building.BuildWindow),
         ["shader"] = typeof(Graphs.ShaderGraphWindow),
         ["vfx"] = typeof(Graphs.VfxGraphWindow),
-        ["logic"] = typeof(Graphs.LogicGraphWindow),
+        ["logic"] = typeof(LogicPage.LogicGraphWindow),
         ["animator"] = typeof(Animators.AnimatorWindow),
     };
 

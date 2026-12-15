@@ -133,8 +133,8 @@ def test_small_turn_based_level_entirely_in_logic(game, tmp_path):        # noqa
     page = win.links.logic.page
     (tmp_path / "Fighter.pglogic").write_text(json.dumps({"format": 1, "nodes": fighter()}))
     win.links.logic.actions.open(tmp_path / "Fighter.pglogic")       # граф закрыт — CallOn всё равно знает метод Hit
-    page.button.click()
-    wait(lambda: "Fighter" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Fighter" in page.status, 90000)
     assert not errors(win), errors(win)
     strike = next(i for i, n in page.editor.nodes().items() if n["type"] == "CallOn")
     inputs, outputs = page.editor.edits.ports(strike)

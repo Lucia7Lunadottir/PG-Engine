@@ -79,8 +79,8 @@ def test_csharp_math_nodes_run_in_game(game, tmp_path):         # noqa: F811
     (tmp_path / "Sums.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Sums.pglogic")
     page = win.links.logic.page
-    page.button.click()
-    wait(lambda: "Sums" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Sums" in page.status, 90000)
     assert not errors(win), errors(win)
     cube = place(win, "cube", 0, .5, 0)
     win.doc.select("scene", [cube])
@@ -122,8 +122,8 @@ def test_every_csharp_node_builds_into_a_game(game, tmp_path):        # noqa: F8
     (tmp_path / "Everything.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Everything.pglogic")
     page = win.links.logic.page
-    page.button.click()
-    wait(lambda: "Everything" in page.status.text() or errors(win), 120000)
+    win.links.logic.build()
+    wait(lambda: "Everything" in page.status or errors(win), 120000)
     assert not errors(win), errors(win)
     assert (tmp_path / "Scripts/Logic/Everything.cs").exists()
 

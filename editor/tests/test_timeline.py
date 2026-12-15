@@ -175,8 +175,8 @@ def test_logic_nodes_play_a_timeline(game, tmp_path):     # noqa: F811
     (tmp_path / "Starter.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Starter.pglogic")
     page = win.links.logic.page
-    page.button.click()
-    wait(lambda: "Starter" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Starter" in page.status, 90000)
     doc.select("scene", [box])
     win.inspector.show_section("scene")
     win.inspector.add_component("Starter")
@@ -209,8 +209,8 @@ def test_play_timeline_node_puts_another_timeline(game, tmp_path):     # noqa: F
     (tmp_path / "Switcher.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Switcher.pglogic")
     page = win.links.logic.page
-    page.button.click()
-    wait(lambda: "Switcher" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Switcher" in page.status, 90000)
     doc.select("scene", [box])
     win.inspector.show_section("scene")
     win.inspector.add_component("Switcher")

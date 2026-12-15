@@ -26,6 +26,7 @@ from .remote_console import ConsoleCommands
 from .remote_hierarchy import HierarchyCommands
 from .remote_input import InputBindingCommands, InputCommands
 from .remote_layers import LayersCommands
+from .remote_logic import LogicCommands
 from .remote_menus import MenuCommands
 from .remote_animator import AnimatorCommands
 from .remote_mixer import MixerCommands
@@ -43,7 +44,7 @@ def describe():
             for name, method in COMMANDS.items()]
 
 
-class RemoteCommands(EditCommands, InspectorCommands, HierarchyCommands, ConsoleCommands, AnimationCommands, ProfilerCommands, MixerCommands, AnimatorCommands, TextsCommands, InputCommands, InputBindingCommands, LayersCommands, MenuCommands, ModelCommands, SettingsCommands, ProjectCommands, BuildCommands, TerrainCommands, TimelineCommands, FileCommands, GraphCommands, PictureCommands, BakeCommands, PlayCommands):
+class RemoteCommands(EditCommands, InspectorCommands, HierarchyCommands, ConsoleCommands, AnimationCommands, ProfilerCommands, MixerCommands, AnimatorCommands, TextsCommands, InputCommands, InputBindingCommands, LayersCommands, LogicCommands, MenuCommands, ModelCommands, SettingsCommands, ProjectCommands, BuildCommands, TerrainCommands, TimelineCommands, FileCommands, GraphCommands, PictureCommands, BakeCommands, PlayCommands):
     def __init__(self, window):
         self.window = window
         self.doc = window.doc

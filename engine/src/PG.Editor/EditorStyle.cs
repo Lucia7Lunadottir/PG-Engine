@@ -396,6 +396,31 @@ public static class EditorStyle
         .gr-previews { flex-grow: 0 }
         .gr-field { position: relative; overflow: hidden; flex-grow: 1; min-height: 120px; background: var(--field); pointer-events: auto }
         .gr-holder { overflow: visible }
+        .gr-body { display: flex; flex-direction: row; align-items: stretch; flex-grow: 1; min-height: 0 }      /* поле и панель справа (Blackboard) */
+        .gr-body .gr-field { min-width: 0 }
+        .gr-board { width: 272px; flex-shrink: 0; position: relative }
+        .gr-board-inside { position: absolute; left: 0; right: 0; top: 0; bottom: 0; padding: 4px 10px }      /* точные края: панель прокручивается сама, а не растягивает окно */
+        .lg-header { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 0 12px; flex-shrink: 0 }
+        .lg-bar { gap: 8px }
+        .lg-build { background: var(--accent) }
+        .lg-status { flex-grow: 1; margin: 0; color: var(--dim); white-space: nowrap; overflow: hidden }
+        .lg-how { margin: 0; color: var(--dim); white-space: normal }
+        .lg-ask { display: flex; flex-direction: column; gap: 4px }
+        .lg-question { margin: 0; color: var(--dim); white-space: normal }
+        .lg-panel { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 12px 0 }
+        .lg-title { margin: 0; font-weight: bold; font-size: 15px }
+        .lg-hint { margin: 0; color: var(--dim); white-space: normal }
+        .lg-rows { display: flex; flex-direction: column; flex-shrink: 0; gap: 2px; min-height: 30px; max-height: 124px; overflow: auto; background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 4px }
+        .lg-row { background: transparent; justify-content: flex-start; text-align: left; padding: 5px 8px; margin: 0; flex-shrink: 0 }
+        .lg-row:hover { background: var(--line) }
+        .lg-on, .lg-on:hover { background: var(--accent); color: var(--field) }
+        .lg-buttons { gap: 6px }
+        .lg-buttons .unity-button { flex-grow: 1; justify-content: center; padding: 6px 4px }
+        .lg-members { display: flex; flex-direction: column; gap: 4px }
+        .lg-member { gap: 4px; min-height: 30px }
+        .lg-member .unity-text-field { flex-grow: 1; min-width: 50px }
+        .lg-member .unity-dropdown-field { width: 84px; flex-grow: 0; flex-shrink: 0 }
+        .lg-member .in-small { padding: 2px 4px }
         .gr-node { background: var(--back); border: 2px solid var(--line); border-radius: 10px }
         .gr-node.gr-selected, .gr-reroute.gr-selected, .gr-frame.gr-selected { border-color: var(--accent) }
         .gr-title { color: var(--accent); font-weight: bold; white-space: nowrap; overflow: hidden; line-height: 34px }

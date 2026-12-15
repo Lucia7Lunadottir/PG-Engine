@@ -13,6 +13,10 @@ namespace PG.Editor.Graphs;
 /// командами graph_add, graph_move, graph_connect… — редактор записывает их в документ, с Ctrl+Z.
 /// Delete, копирование и дублирование узлов делает сам редактор — по выделению, как у объектов сцены.
 /// </para>
+/// <para>
+/// У любого графа есть два места для своего: полоса над полем (<see cref="Header"/>) и панель справа
+/// (<see cref="Blackboard"/>). «Логика» ставит туда «Собрать», переменные, интерфейсы и типы.
+/// </para>
 /// </summary>
 public abstract class GraphWindow : EditorWindow
 {
@@ -40,8 +44,9 @@ public abstract class GraphWindow : EditorWindow
         EditorWords.Load(["graph.add", "graph.hint", "graph.previews", "hierarchy.search"]);
         var root = rootVisualElement;
         root.AddToClassList("gr-window");
+        if (Header() is { } header) root.Add(header);
         root.Add(Bar());
-        root.Add(graph);
+        root.Add(Body());
         root.Add(search);
         graph.Selected += (ids, touch) => Tell("graph_select", new() { ["ids"] = ids.ToArray(), ["touch"] = touch });
         graph.Moved += places => Do("graph_move", new() { ["places"] = places.ToDictionary(p => p.Key, p => new[] { p.Value.X, p.Value.Y }) });
@@ -52,12 +57,48 @@ public abstract class GraphWindow : EditorWindow
         graph.BreakWanted += ids => Tell("graph_break", new() { ["ids"] = ids.ToArray() });
         graph.ViewMoved += middle => Tell("graph_view", new() { ["x"] = middle.X, ["y"] = middle.Y });
         graph.SearchWanted += (at, put, from) => OpenSearch(new Vector2(graph.layout.x, graph.layout.y) + at, put, from);
-        Load();
+        Reload();
     }
 
-    public override void OnHierarchyChange() => Load();
+    public override void OnHierarchyChange() => Reload();
 
-    public override void OnSelectionChange() => Load();
+    public override void OnSelectionChange() => Reload();
+
+    // --- места для своего у графа -------------------------------------------------------------------
+
+    /// <summary>Полоса над полем графа: свои кнопки и подсказки. null — её нет.</summary>
+    protected virtual VisualElement? Header() => null;
+
+    /// <summary>Панель справа от поля: переменные, свойства графа. null — поле во всю ширину.</summary>
+    protected virtual VisualElement? Blackboard() => null;
+
+    /// <summary>Перечитать то, что показано в <see cref="Header"/> и <see cref="Blackboard"/>.</summary>
+    protected virtual void LoadAround()
+    {
+    }
+
+    /// <summary>Перечитать всё окно: поле и то, что вокруг него.</summary>
+    protected void Reload()
+    {
+        Load();
+        LoadAround();
+    }
+
+    /// <summary>Поле графа, а если у графа есть панель справа — строка из поля и панели.</summary>
+    private VisualElement Body()
+    {
+        var board = Blackboard();
+        if (board is null) return graph;
+        var body = new VisualElement();
+        body.AddToClassList("gr-body");
+        var place = new VisualElement();            // панель высокая: её место держит ширину, а сама она прокручивается внутри него
+        place.AddToClassList("gr-board");
+        board.AddToClassList("gr-board-inside");
+        place.Add(board);
+        body.Add(graph);
+        body.Add(place);
+        return body;
+    }
 
     private VisualElement Bar()
     {
@@ -218,10 +259,4 @@ public sealed class ShaderGraphWindow : GraphWindow
 public sealed class VfxGraphWindow : GraphWindow
 {
     protected override string Section => "vfx";
-}
-
-/// <summary>Поле графа на вкладке «Логика».</summary>
-public sealed class LogicGraphWindow : GraphWindow
-{
-    protected override string Section => "logic";
 }

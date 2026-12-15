@@ -46,7 +46,7 @@ def test_log_node_text_takes_several_lines_and_compiles(project, tmp_path):     
     win.links.logic.actions.open(tmp_path / "Say.pglogic")
     items = win.doc.data["logic"]
     log = next(i for i, v in items.items() if v.get("type") == "Log")
-    win.tabs.setCurrentWidget(page)
+    win.tabs.setCurrentWidget(page.editor.host)
     win.doc.select("logic", [log])
     win.inspector.show_section("logic")
     editor = next(e for p, e in editors(win) if p[-1] == "Text")

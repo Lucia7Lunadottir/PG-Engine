@@ -413,8 +413,8 @@ public static partial class ObjectsNodes
 | узлы на C# | `engine/src/PG.Game/Logic/Nodes/` (описание для редактора — `engine/src/PG.EditorHost/Link/BuiltinNodes.cs`) |
 | конструкции: Branch, ForEach, Delay, события, переменные | `engine/src/PG.LogicGraph/Constructs/<Раздел>/<Узел>.cs` |
 | сборщик графа → C# | `engine/src/PG.LogicGraph/` (на C#, её решение 14.12) |
-| интерфейсы: файл и C# | `editor/pg_editor/core/logic/interfaces.py`, панель — `panels/logic/interfaces.py` |
+| интерфейсы: файл и C# | `editor/pg_editor/core/logic/interfaces.py`, связка — `app/logic_interfaces.py`, окно — `engine/src/PG.Editor/LogicPage/InterfaceList.cs` |
 | в движке | `ObjectLink.Send`/`Implements`, `GameCode.AddInterface` (генератор) |
 | разговор редактора со сборщиком | `editor/pg_editor/engine/logic_compiler.py` |
 | файлы `.pglogic`, куда пишется C# | `editor/pg_editor/core/logic/files.py` |
-| вкладка | `editor/pg_editor/app/logic.py`, `editor/pg_editor/panels/logic/` (тот же редактор графов, что у шейдеров) |
+| вкладка | окно на C# `engine/src/PG.Editor/LogicPage` (тот же граф, что у шейдеров; раздел в `EDITOR_CSHARP.md`), связки `editor/pg_editor/app/logic.py`, `app/logic_page.py`, команды `app/remote_logic.py` |

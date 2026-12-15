@@ -72,8 +72,8 @@ def test_logic_graph_rename_renames_its_component(game, tmp_path):     # noqa: F
     graph = {"s": node("OnStart"), "l": node("Log", Text="CLOCK"), "1": wire("s", "Do", "l", "Do")}
     (tmp_path / "Clock.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Clock.pglogic")
-    page.button.click()
-    wait(lambda: "Clock" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Clock" in page.status, 90000)
     pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
     win.doc.select("scene", [pony])
     win.inspector.show_section("scene")

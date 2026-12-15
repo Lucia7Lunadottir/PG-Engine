@@ -18,11 +18,11 @@ def test_new_logic_is_made_opened_and_compiled_on_save(project, tmp_path):     #
     win.files.logic_requested.emit(str(tmp_path))
     made = next(tmp_path.glob("*.pglogic"))
     win.links.logic.actions.open(made)
-    assert win.tabs.currentWidget() is win.links.logic.page
+    assert win.tabs.currentWidget() is win.links.logic.page.editor.host
     assert any(v["type"] == "Turn" for v in win.doc.data["logic"].values())          # заготовка: вращать каждый кадр
     page = win.links.logic.page
     page.variables.add()                                          # «＋ Переменная»: узел с именем, сразу выделен
-    assert page.variables.list.count() == 1 and win.doc.selection["logic"]
+    assert len(page.variables.state()) == 1 and win.doc.selection["logic"]
     win.workspace.save()
     code = logic_files.code_path(tmp_path, made.relative_to(tmp_path).as_posix()).read_text()
     assert "transform.Rotate(new Vector3(0f, 90f, 0f) * time.Delta);" in code and "public float Variable = 2f;" in code
@@ -39,9 +39,9 @@ def test_logic_runs_in_game(game, tmp_path):                     # noqa: F811
     (tmp_path / "Timer.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Timer.pglogic")
     page = win.links.logic.page
-    page.button.click()                                           # «Собрать»: сохранить, в C#, собрать скрипты
+    win.links.logic.build()                                           # «Собрать»: сохранить, в C#, собрать скрипты
     assert (tmp_path / "Scripts/Logic/Timer.cs").exists()
-    wait(lambda: "Timer" in page.status.text(), 90000)
+    wait(lambda: "Timer" in page.status, 90000)
     assert not errors(win), errors(win)
     cube = place(win, "cube", 0, .5, 0)
     win.doc.select("scene", [cube])
@@ -58,18 +58,17 @@ def test_logic_runs_in_game(game, tmp_path):                     # noqa: F811
 
 def test_build_without_file_asks_for_a_name(project, tmp_path, monkeypatch):     # noqa: F811
     """Её 10.12: «не даёт назвать, не говорит, что нужен файл» — граф без файла: «Собрать» спрашивает имя."""
-    from PyQt6.QtWidgets import QInputDialog
     win, page = project, project.links.logic.page
-    win.tabs.setCurrentWidget(page)
+    win.tabs.setCurrentWidget(page.editor.host)
     page.editor.open_file("")
-    assert "без файла" in page.status.text()
+    assert "без файла" in page.status
     page.editor.edits.add("OnStart", 0, 0)                         # нарисовала, не создав файла
-    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Door", True))
-    page.button.click()
+    assert not win.links.logic.build()                             # без имени не собрать: окно сначала спросит его
+    win.links.logic.build("Door")
     assert (tmp_path / "Logic/Door.pglogic").exists() and page.editor.file == "Logic/Door.pglogic"
     assert not [v for v in win.doc.data["logic"].values() if not v.get("file")]          # граф переехал в файл
     assert "public partial struct Door" in (tmp_path / "Scripts/Logic/Door.cs").read_text()
-    page.new.emit()                                                # «＋ Новая логика»: имя сразу, файл с заготовкой
+    win.links.logic.new("Door")                                             # «＋ Новая логика»: имя сразу, файл с заготовкой
     assert (tmp_path / "Logic/Door2.pglogic").exists() or (tmp_path / "Logic/Door 2.pglogic").exists()
 
 
@@ -90,8 +89,8 @@ def test_trigger_adds_component_in_game(game, tmp_path):        # noqa: F811
     for name, graph in (("Flag", flag_graph), ("Sensor", zone_graph)):
         (tmp_path / f"{name}.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
         win.links.logic.actions.open(tmp_path / f"{name}.pglogic")
-        page.button.click()
-        wait(lambda n=name: n in page.status.text(), 90000)
+        win.links.logic.build()
+        wait(lambda n=name: n in page.status, 90000)
     assert not errors(win), errors(win)
     win.doc.select("scene", [pony])
     win.inspector.show_section("scene")
@@ -124,8 +123,8 @@ def test_array_field_and_loop_in_game(game, tmp_path):        # noqa: F811
     (tmp_path / "Lister.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     page = win.links.logic.page
     win.links.logic.actions.open(tmp_path / "Lister.pglogic")
-    page.button.click()
-    wait(lambda: "Lister" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Lister" in page.status, 90000)
     assert not errors(win), errors(win)
     targets = next(f for f in schema.COMPONENTS["Lister"] if f.name == "Targets")
     assert targets.kind == "list" and [f.kind for f in targets.item] == ["entity"]          # в «Свойствах» — список объектов
@@ -154,7 +153,7 @@ def test_interface_message_and_ui_text_in_game(game, tmp_path):        # noqa: F
     win.doc.patch("x", "scene", zone, ["name"], "Zone")
     logic_interfaces.save(tmp_path / "Logic/IInteractable.pginterface", [{"Name": "Interact", "Takes": "Object"}])
     page.interfaces.refresh()
-    assert page.interfaces.list.count() == 1
+    assert len(page.interfaces.paths) == 1
     pony_graph = {"m": node("Method", Name="Interact"), "n": node("ObjectName"), "l": node("Log"),
                   "1": wire("m", "Do", "l", "Do"), "2": wire("m", "Value", "n", "Target"), "3": wire("n", "Value", "l", "Text")}
     zone_graph = {"t": node("OnTriggerEnter"), "s": node("SendMessage", Interface="IInteractable", Method="Interact"), "me": node("Self"),
@@ -163,10 +162,10 @@ def test_interface_message_and_ui_text_in_game(game, tmp_path):        # noqa: F
         (tmp_path / f"{name}.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
         win.links.logic.actions.open(tmp_path / f"{name}.pglogic")
         if name == "Talker":
-            page.interfaces.uses.click()                              # галочка «Этот граф реализует»
+            page.interfaces.toggle(True)                              # галочка «Этот граф реализует»
             assert page.interfaces.marks("IInteractable")
-        page.button.click()
-        wait(lambda n=name: n in page.status.text(), 90000)
+        win.links.logic.build()
+        wait(lambda n=name: n in page.status, 90000)
     assert not errors(win), errors(win)
     assert "IInteractable" in (tmp_path / "Scripts/Logic/Talker.cs").read_text()
     win.doc.select("scene", [pony])
@@ -198,8 +197,8 @@ def test_ui_nodes_build_and_run(game, tmp_path):        # noqa: F811
     (tmp_path / "Hud.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     page = win.links.logic.page
     win.links.logic.actions.open(tmp_path / "Hud.pglogic")
-    page.button.click()
-    wait(lambda: "Hud" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Hud" in page.status, 90000)
     assert not errors(win), errors(win)
     pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
     win.doc.select("scene", [pony])
@@ -227,8 +226,8 @@ def test_navigation_and_animation_nodes_in_game(game, tmp_path):        # noqa: 
     (tmp_path / "Walker.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     page = win.links.logic.page
     win.links.logic.actions.open(tmp_path / "Walker.pglogic")
-    page.button.click()
-    wait(lambda: "Walker" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Walker" in page.status, 90000)
     assert not errors(win), errors(win)
     pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
     win.doc.select("scene", [pony])
@@ -259,8 +258,8 @@ def test_delay_spawn_and_scene_change_in_game(game, tmp_path):        # noqa: F8
     for name, graph in (("Arrive", arrive), ("Hopper", hopper)):
         (tmp_path / f"{name}.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
         win.links.logic.actions.open(tmp_path / f"{name}.pglogic")
-        page.button.click()
-        wait(lambda n=name: n in page.status.text(), 90000)
+        win.links.logic.build()
+        wait(lambda n=name: n in page.status, 90000)
     assert not errors(win), errors(win)
     assert "PgLater_" not in json.dumps(win.play.calls if hasattr(win.play, "calls") else {})
     doc = Document()
@@ -292,8 +291,8 @@ def test_fired_nodes_glow_while_playing(game, tmp_path):        # noqa: F811
     (tmp_path / "Glow.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     page = win.links.logic.page
     win.links.logic.actions.open(tmp_path / "Glow.pglogic")
-    page.button.click()
-    wait(lambda: "Glow" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Glow" in page.status, 90000)
     assert not errors(win), errors(win)
     pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
     win.doc.select("scene", [pony])
@@ -334,8 +333,8 @@ def test_method_params_and_returned_object_in_game(game, tmp_path):        # noq
     assert list(call.inputs) == ["Do", "A", "B", "First"] and "Result" in call.outputs
     bool_id = next(i for i, v in win.doc.data["logic"].items() if v.get("type") == "Bool")
     assert view.connect(bool_id, "Value", call.item_id, "First")             # провод к параметру тянется
-    page.button.click()
-    wait(lambda: "Picker" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Picker" in page.status, 90000)
     assert not errors(win), errors(win)
     floor = presets.create(win.doc, "plane")
     win.doc.patch("x", "scene", floor, ["name"], "Floor")
@@ -366,8 +365,8 @@ def test_turn_based_walk_and_end_turn_in_game(game, tmp_path):        # noqa: F8
     for name, graph in (("Mover", mover), ("Foe", enemy)):
         (tmp_path / f"{name}.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
         win.links.logic.actions.open(tmp_path / f"{name}.pglogic")
-        page.button.click()
-        wait(lambda n=name: n in page.status.text(), 90000)
+        win.links.logic.build()
+        wait(lambda n=name: n in page.status, 90000)
     assert not errors(win), errors(win)
 
     def put(name, place, parts):
@@ -405,7 +404,7 @@ def test_build_error_points_to_the_node(game, tmp_path):        # noqa: F811
              "1": wire("s", "Do", "ok", "Do"), "2": wire("ok", "Then", "bad", "Do")}
     (tmp_path / "Broken.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Broken.pglogic")
-    page.button.click()
+    win.links.logic.build()
     problems = lambda: page.editor.marks.problems              # noqa: E731  красная рамка узла в окне графа
     bad = next(i for i, v in win.doc.data["logic"].items() if v.get("type") == "SetField")
     log_node = next(i for i, v in win.doc.data["logic"].items() if v.get("type") == "Log")
@@ -418,13 +417,13 @@ def test_build_error_points_to_the_node(game, tmp_path):        # noqa: F811
     win.tabs.setCurrentIndex(0)
     win.doc.select("logic", [])
     win.console.open_code.emit(file, line)                        # как двойной щелчок по строке в «Консоли»
-    assert win.tabs.currentWidget() is page and win.doc.selection["logic"] == [bad]
+    assert win.tabs.currentWidget() is page.editor.host and win.doc.selection["logic"] == [bad]
     win.doc.patch("x", "logic", bad, ["values", "Component"], "Transform")      # починила: поле Position, вектор по проводу
     win.doc.patch("x", "logic", bad, ["values", "Field"], "Position")
     view = page.editor.edits
     vector = view.add("Vector3", 0, 0)
     assert view.connect(vector, "Value", bad, "Value")
-    page.button.click()
+    win.links.logic.build()
     wait(lambda: not win.play.building, 90000)
     wait(lambda: bad not in problems(), 5000)                    # новая сборка — старая красная метка снята
 
@@ -456,7 +455,7 @@ def test_names_are_chosen_from_lists_and_follow_renames(project, tmp_path):     
     assert items[of("SetVariable")]["values"]["Name"] == "Pace" and items[of("Call")]["values"]["Name"] == "Unlock"
     assert items[of("ArrayAdd")]["values"]["Name"] == "Doors"                                       # чужое имя не тронуто
     assert items[of("SetVariable", "Other.pglogic")]["values"]["Name"] == "Speed"                    # другой граф — свои переменные
-    win.tabs.setCurrentWidget(page)
+    win.tabs.setCurrentWidget(page.editor.host)
     win.doc.select("logic", [of("SetVariable")])
     win.inspector.show_section("logic")
     editor = next(e for _p, e in editors(win) if isinstance(e, ChoiceEditor))
@@ -478,7 +477,7 @@ def test_component_field_searches(project, tmp_path):        # noqa: F811
     win.links.logic.actions.open(tmp_path / "Ask.pglogic")
     items = win.doc.data["logic"]
     has = next(i for i, v in items.items() if v.get("type") == "HasComponent")
-    win.tabs.setCurrentWidget(page)
+    win.tabs.setCurrentWidget(page.editor.host)
     win.doc.select("logic", [has])
     win.inspector.show_section("logic")
     editor = next(e for _p, e in editors(win) if isinstance(e, ChoiceEditor))
@@ -497,7 +496,7 @@ def test_component_field_searches(project, tmp_path):        # noqa: F811
 def test_rename_interface_and_its_methods(project, tmp_path, monkeypatch, caplog):        # noqa: F811
     """Её 11.12: переименование интерфейса и его методов — ссылки следом: в открытом графе (Ctrl+Z) и в графе на диске;
     свой C#-скрипт с этим именем не трогаем, а называем в «Консоли»."""
-    from PyQt6.QtWidgets import QApplication, QInputDialog
+    from PyQt6.QtWidgets import QApplication
     from pg_editor.core.logic import files as logic_files
     from pg_editor.core.logic import interfaces as logic_interfaces
     win, page = project, project.links.logic.page
@@ -512,9 +511,8 @@ def test_rename_interface_and_its_methods(project, tmp_path, monkeypatch, caplog
     win.links.logic.actions.open(tmp_path / "Door.pglogic")
     panel = page.interfaces
     panel.refresh()
-    panel.list.setCurrentRow(0)
-    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("IPress", True))
-    panel.rename()
+    panel.choose(panel.paths[0])
+    panel.rename("IPress")
     assert (tmp_path / "Logic/IPress.pginterface").exists() and not (tmp_path / "Logic/IUse.pginterface").exists()
     assert (tmp_path / "Scripts/Logic/IPress.cs").exists() and not (tmp_path / "Scripts/Logic/IUse.cs").exists()
     items = win.doc.data["logic"]
@@ -538,7 +536,7 @@ def test_frames_and_reroutes_in_the_graph(project, tmp_path):        # noqa: F81
     graph["l"]["x"], graph["far"]["x"], graph["far"]["y"] = 260, 900, 600
     (tmp_path / "Tidy.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Tidy.pglogic")
-    win.tabs.setCurrentWidget(page)
+    win.tabs.setCurrentWidget(page.editor.host)
     link, items = page.editor, win.doc.data["logic"]
     start, log = (next(i for i, v in items.items() if v["type"] == t and v["values"].get("Text") != "вне") for t in ("OnStart", "Log"))
     far = next(i for i, v in items.items() if v["values"].get("Text") == "вне")
@@ -557,12 +555,11 @@ def test_frames_and_reroutes_in_the_graph(project, tmp_path):        # noqa: F81
     dot = link.edits.add("Reroute", 150, 200)
     assert next(n for n in link.state()["nodes"] if n["id"] == dot)["look"] == "reroute"
     assert link.edits.connect(start, "Do", dot, "In") and link.edits.connect(dot, "Out", log, "Do")        # порядок через перегиб
-    page.button.click()                                                                       # и собирается
+    win.links.logic.build()                                                                       # и собирается
 
 
 def test_collapse_selection_into_a_method(project, tmp_path, monkeypatch):        # noqa: F811
     """Её 11.12 (пункт 3): выделенное — в свой метод: Call на его месте, значение снаружи — параметр, одна отмена."""
-    from PyQt6.QtWidgets import QInputDialog
     from pg_editor.engine.logic_compiler import LogicCompiler
     win, page = project, project.links.logic.page
     graph = {"s": node("OnStart"), "a": node("Log"), "b": node("Turn"), "c": node("Log", Text="after"),
@@ -574,10 +571,9 @@ def test_collapse_selection_into_a_method(project, tmp_path, monkeypatch):      
     items = win.doc.data["logic"]
     first_log = next(i for i, v in items.items() if v["type"] == "Log" and v["values"]["Text"] != "after")
     turn = next(i for i, v in items.items() if v["type"] == "Turn")
-    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Greet", True))
     win.doc.select("logic", [first_log, turn])
     count = win.doc.undo.count()
-    page.collapse.emit()
+    win.links.logic.collapse("Greet")
     assert win.doc.undo.count() == count + 1                                 # одна правка
     nodes = {i: {k: x for k, x in v.items() if k != "file"} for i, v in items.items() if v.get("file") == "Fold.pglogic"}
     code = LogicCompiler(nodes, "Fold").code()
@@ -591,8 +587,8 @@ def test_collapse_selection_into_a_method(project, tmp_path, monkeypatch):      
     assert not any(v["type"] in ("Method", "Call") for v in items.values())                             # Ctrl+Z — как было
     start_id = next(i for i, v in items.items() if v["type"] == "OnStart")
     win.doc.select("logic", [start_id, first_log])
-    page.collapse.emit()
-    assert "OnStart" in page.status.text() or "событие" in page.status.text().lower()                   # событие не свернуть
+    win.links.logic.collapse("Greet")
+    assert "OnStart" in page.status or "событие" in page.status.lower()                   # событие не свернуть
 
 
 @built
@@ -608,14 +604,14 @@ def test_breakpoint_pauses_and_shows_values(game, tmp_path):        # noqa: F811
              "3": wire("v", "Value", "m", "A"), "4": wire("m", "Result", "l2", "Text"), "5": wire("l", "Then", "l2", "Do")}
     (tmp_path / "Clock.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Clock.pglogic")
-    page.button.click()
-    wait(lambda: "Clock" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Clock" in page.status, 90000)
     assert not errors(win), errors(win)
     pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
     win.doc.select("scene", [pony])
     win.inspector.show_section("scene")
     win.inspector.add_component("Clock")
-    win.tabs.setCurrentWidget(page)
+    win.tabs.setCurrentWidget(page.editor.host)
     log_id = next(i for i, v in win.doc.data["logic"].items() if v.get("type") == "Log" and v.get("file") == "Clock.pglogic")
     win.doc.select("logic", [log_id])
     run(win, "graph_break", section="logic", ids=[log_id])                     # F9 в окне графа
@@ -625,7 +621,7 @@ def test_breakpoint_pauses_and_shows_values(game, tmp_path):        # noqa: F811
     win.play.toggle()                                                          # не play(): та ждёт кадров, а игра встанет сразу
     wait(lambda: win.play.paused and values(), 60000)                        # встала на узле
     first = float(values()["Text"])
-    assert "Text" in page.status.text()
+    assert "Text" in page.status
     wires = {i: v for i, v in win.doc.data["logic"].items() if v["type"] == "link" and v.get("file") == "Clock.pglogic"}
     labels = {v["from"][1] + ">" + v["to"][1]: marks.wires.get(i, "") for i, v in wires.items()}
     assert labels["Value>A"] == "5" and labels["Result>Text"] == "10", labels     # значения на проводах: переменная и её математика
@@ -661,8 +657,8 @@ def test_delay_inside_loop_and_after_contact(game, tmp_path):        # noqa: F81
     for name, graph in (("Walker", walker), ("Sensor2", sensor)):
         (tmp_path / f"{name}.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
         win.links.logic.actions.open(tmp_path / f"{name}.pglogic")
-        page.button.click()
-        wait(lambda n=name: n in page.status.text(), 90000)
+        win.links.logic.build()
+        wait(lambda n=name: n in page.status, 90000)
     assert not errors(win), errors(win)
     win.doc.select("scene", [pony])
     win.inspector.show_section("scene")
@@ -711,8 +707,8 @@ def test_call_method_of_other_objects_logic(game, tmp_path):        # noqa: F811
     for name, graph in (("Bank", bank), ("Buyer", buyer)):
         (tmp_path / f"{name}.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
         win.links.logic.actions.open(tmp_path / f"{name}.pglogic")
-        page.button.click()
-        wait(lambda n=name: n in page.status.text(), 90000)
+        win.links.logic.build()
+        wait(lambda n=name: n in page.status, 90000)
     call = next(i for i in node_probes(page.editor).values() if i.kind == "CallOn")
     assert list(call.inputs) == ["Do", "Target", "Amount", "Bonus"] and "Result" in call.outputs
     assert not errors(win), errors(win)
@@ -741,8 +737,8 @@ def test_own_types_enum_struct_map(game, tmp_path):        # noqa: F811
     for name, data in (("State", {"kind": "enum", "values": ["Idle", "Walk"]}), ("Stats", {"kind": "struct", "fields": [{"Name": "Health", "Type": "float"}]})):
         logic_types.save(tmp_path / "Logic" / f"{name}.pgtype", data)
     page.types.refresh()
-    assert page.types.list.count() == 2
-    page.types.list.setCurrentRow(1)                                   # Stats: добавила поле Name — файл и C# следом
+    assert len(page.types.paths) == 2
+    page.types.choose(page.types.paths[1])                            # Stats: добавила поле Name — файл и C# следом
     page.types.write("struct", [{"Name": "Health", "Type": "float"}, {"Name": "Name", "Type": "Text"}])
     assert logic_types.members("Stats") == [("Health", "float"), ("Name", "Text")]
     graph = {"s": node("OnStart"), "mode": node("Variable", Name="Mode", Type="State"), "me": node("Variable", Name="Me", Type="Stats"),
@@ -764,8 +760,8 @@ def test_own_types_enum_struct_map(game, tmp_path):        # noqa: F811
     win.links.logic.actions.open(tmp_path / "Typed.pglogic")
     make = next(i for i in node_probes(page.editor).values() if i.kind == "Make")
     assert list(make.inputs) == ["Health", "Name"]                     # кружок на каждое поле структуры
-    page.button.click()
-    wait(lambda: "Typed" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Typed" in page.status, 90000)
     assert not errors(win), errors(win)
     mode = next(f for f in schema.COMPONENTS["Typed"] if f.name == "Mode")
     assert mode.kind == "enum" and list(mode.options) == ["Idle", "Walk"]          # в «Свойствах» — список
@@ -815,8 +811,8 @@ def test_while_and_break_with_delay_and_long_loop(game, tmp_path):        # noqa
     for name, graph in (("Counter", counter), ("Breaker", breaker), ("Runner", runner)):
         (tmp_path / f"{name}.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
         win.links.logic.actions.open(tmp_path / f"{name}.pglogic")
-        page.button.click()
-        wait(lambda n=name: n in page.status.text(), 90000)
+        win.links.logic.build()
+        wait(lambda n=name: n in page.status, 90000)
     assert not errors(win), errors(win)
     pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
     box = presets.create(win.doc, "cube")
@@ -857,9 +853,8 @@ def test_rename_own_type_and_enum_value_follows_everywhere(project, tmp_path, mo
     (tmp_path / "Closed.pglogic").write_text(json.dumps({"format": 1, "nodes": closed}))
     win.links.logic.actions.open(tmp_path / "Open.pglogic")
     page.types.refresh()
-    page.types.list.setCurrentRow(0)                                  # Mood
-    monkeypatch.setattr("pg_editor.panels.logic.types.QInputDialog.getText", lambda *a, **k: ("Feeling", True))
-    page.types.rename()
+    page.types.choose(page.types.paths[0])                            # Mood
+    page.types.rename("Feeling")
     of = {v["type"]: v["values"] for v in win.doc.data["logic"].values() if v.get("file") == "Open.pglogic" and v["type"] != "link"}
     assert of["Variable"]["Type"] == "Feeling" and of["EnumValue"]["Type"] == "Feeling"
     assert of["Method"]["Params"][0]["Type"] == "Feeling" and of["Method"]["Returns"] == "Feeling"
@@ -867,7 +862,7 @@ def test_rename_own_type_and_enum_value_follows_everywhere(project, tmp_path, mo
     assert next(iter(on_disk.values()))["values"]["Type"] == "Feeling"
     assert logic_types.load(tmp_path / "Logic/Stats.pgtype")["fields"][0]["Type"] == "Feeling"
     assert (tmp_path / "Scripts/Logic/Feeling.cs").exists() and not (tmp_path / "Scripts/Logic/Mood.cs").exists()
-    page.types.list.setCurrentRow(0)                                  # Feeling: Angry → Furious
+    page.types.choose(page.types.paths[0])                            # Feeling: Angry → Furious
     page.types.write("enum", [{"Name": "Calm"}, {"Name": "Furious"}])
     of = {v["type"]: v["values"] for v in win.doc.data["logic"].values() if v.get("file") == "Open.pglogic" and v["type"] != "link"}
     assert of["EnumValue"]["Value"] == "Furious"
@@ -893,8 +888,8 @@ def test_save_and_load_game_from_logic(game, tmp_path):        # noqa: F811
              "11": wire("say", "Then", "say2", "Do"), "12": wire("where", "Value", "say2", "Text")}
     (tmp_path / "Saver.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Saver.pglogic")
-    page.button.click()
-    wait(lambda: "Saver" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Saver" in page.status, 90000)
     assert not errors(win), errors(win)
     box = presets.create(win.doc, "cube")
     win.doc.patch("x", "scene", box, ["components", "Collider", "IsTrigger"], True)
@@ -928,8 +923,8 @@ def test_cells_light_up_without_a_marker_model(game, tmp_path):        # noqa: F
              "4": wire("cells", "Value", "show", "Places")}
     (tmp_path / "Glow.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Glow.pglogic")
-    page.button.click()
-    wait(lambda: "Glow" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Glow" in page.status, 90000)
     pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
     spot = win.doc.data["scene"][pony]["components"]["Transform"]["Position"]
     board = presets.create(win.doc, "cube")
@@ -967,8 +962,8 @@ def test_fog_of_war_covers_what_is_not_seen(game, tmp_path):        # noqa: F811
              "1": wire("s", "Do", "fog", "Do"), "2": wire("me", "Value", "seen", "From"), "3": wire("seen", "Value", "fog", "Visible")}
     (tmp_path / "Mist.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Mist.pglogic")
-    page.button.click()
-    wait(lambda: "Mist" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Mist" in page.status, 90000)
     pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
     spot = win.doc.data["scene"][pony]["components"]["Transform"]["Position"]
     board = presets.create(win.doc, "cube")
@@ -1013,8 +1008,8 @@ def test_wires_convert_types_in_game(game, tmp_path):        # noqa: F811
     view = page.editor.edits
     ids = {v["type"]: i for i, v in win.doc.data["logic"].items() if v.get("file") == "Convert.pglogic" and v["type"] != "link"}
     assert view.connect(ids["Float"], "Value", ids["ToNumber"], "Text")      # число к тексту тянется: теперь «3,25» вместо «1,5»
-    page.button.click()
-    wait(lambda: "Convert" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Convert" in page.status, 90000)
     assert not errors(win), errors(win)
     pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
     win.doc.select("scene", [pony])
@@ -1084,8 +1079,8 @@ def test_merge_waits_for_every_input_in_game(game, tmp_path):        # noqa: F81
     (tmp_path / "Both.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Both.pglogic")
     page = win.links.logic.page
-    page.button.click()
-    wait(lambda: "Both" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Both" in page.status, 90000)
     assert not errors(win), errors(win)
     code = (tmp_path / "Scripts/Logic/Both.cs").read_text()
     assert code.count("public void PgLater_") == 2 and "pgMerge_" in code         # продолжение Merge — один метод
@@ -1140,8 +1135,8 @@ def test_project_nodes_from_csharp_in_game(game, tmp_path):        # noqa: F811
     (tmp_path / "Pays.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Pays.pglogic")
     page = win.links.logic.page
-    page.button.click()
-    wait(lambda: "Pays" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Pays" in page.status, 90000)
     assert not errors(win), errors(win)
     cube = place(win, "cube", 0, .5, 0)
     win.doc.select("scene", [cube])
@@ -1182,8 +1177,8 @@ def test_file_nodes_in_game(game, tmp_path):        # noqa: F811
     (tmp_path / "Notes.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Notes.pglogic")
     page = win.links.logic.page
-    page.button.click()
-    wait(lambda: "Notes" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Notes" in page.status, 90000)
     assert not errors(win), errors(win)
     cube = place(win, "cube", 0, .5, 0)
     win.doc.select("scene", [cube])
@@ -1217,8 +1212,8 @@ def test_json_with_files_in_game(game, tmp_path):        # noqa: F811
              "10": wire("l", "Then", "l2", "Do"), "11": wire("split", "Health", "l2", "Text")}
     (tmp_path / "Saver.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Saver.pglogic")
-    page.button.click()
-    wait(lambda: "Saver" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Saver" in page.status, 90000)
     assert not errors(win), errors(win)
     cube = place(win, "cube", 0, .5, 0)
     win.doc.select("scene", [cube])
@@ -1242,7 +1237,7 @@ def test_empty_choice_says_where_to_make_it(project, tmp_path):        # noqa: F
     (tmp_path / "Mk.pglogic").write_text(json.dumps({"format": 1, "nodes": {"m": node("Make")}}))
     win.links.logic.actions.open(tmp_path / "Mk.pglogic")
     make = next(i for i, v in win.doc.data["logic"].items() if v.get("type") == "Make")
-    win.tabs.setCurrentWidget(page)
+    win.tabs.setCurrentWidget(page.editor.host)
     win.doc.select("logic", [make])
     win.inspector.show_section("logic")
     editor = next(e for _p, e in editors(win) if isinstance(e, ChoiceEditor))
@@ -1291,8 +1286,8 @@ def test_struct_and_enum_from_scripts_in_logic(game, tmp_path):        # noqa: F
     (tmp_path / "UsePony.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "UsePony.pglogic")
     page = win.links.logic.page
-    page.button.click()
-    wait(lambda: "UsePony" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "UsePony" in page.status, 90000)
     assert not errors(win), errors(win)
     assert "using Game.Data;" in (tmp_path / "Scripts/Logic/UsePony.cs").read_text()
     cube = place(win, "cube", 0, .5, 0)
@@ -1377,7 +1372,7 @@ def test_dropdowns_take_the_chosen_item(project, tmp_path):        # noqa: F811
     win.links.logic.actions.open(tmp_path / "V.pglogic")
     items = win.doc.data["logic"]
     of = lambda kind: next(i for i, x in items.items() if x.get("type") == kind)      # noqa: E731
-    win.tabs.setCurrentWidget(page)
+    win.tabs.setCurrentWidget(page.editor.host)
     win.doc.select("logic", [of("Variable")])
     win.inspector.show_section("logic")
     _pick_from_list(next(e for p, e in editors(win) if p[-1] == "Type").box)
@@ -1425,8 +1420,8 @@ def test_call_methods_of_a_project_component(game, tmp_path):        # noqa: F81
     assert "Door" in logic_choices.options("callable", win.doc, of("CallComponent"))
     assert logic_choices.options("component_methods:none", win.doc, of("CallComponent")) == ["Open"]
     assert logic_choices.options("component_methods:value", win.doc, of("CallComponentWith")) == ["Hurt"]
-    page.button.click()
-    wait(lambda: "Knock" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Knock" in page.status, 90000)
     assert not errors(win), errors(win)
     pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
     win.doc.select("scene", [pony])
@@ -1450,8 +1445,8 @@ def test_component_typed_variable_picks_only_such_objects(game, tmp_path):      
     (tmp_path / "Lamps.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     page = win.links.logic.page
     win.links.logic.actions.open(tmp_path / "Lamps.pglogic")
-    page.button.click()
-    wait(lambda: "Lamps" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Lamps" in page.status, 90000)
     assert not errors(win), errors(win)
     lamp = next(f for f in schema.COMPONENTS["Lamps"] if f.name == "Lamp")
     assert (lamp.kind, list(lamp.options)) == ("entity", ["Light"])
@@ -1517,8 +1512,8 @@ def test_call_script_method_with_many_values(game, tmp_path):        # noqa: F81
     assert list(pay.inputs) == ["Do", "Target", "amount", "times", "note"] and "Result" in pay.outputs
     assert pay.inputs["times"] == "float"                                # целое — обычным числом по проводу
     assert list(close.inputs) == ["Do", "Target", "who", "loud", "at"] and "Result" not in close.outputs
-    page.button.click()
-    wait(lambda: "Buyer" in page.status.text(), 90000)
+    win.links.logic.build()
+    wait(lambda: "Buyer" in page.status, 90000)
     assert not errors(win), errors(win)
     gate = presets.create(win.doc, "cube")
     win.doc.patch("x", "scene", gate, ["name"], "Gate")
