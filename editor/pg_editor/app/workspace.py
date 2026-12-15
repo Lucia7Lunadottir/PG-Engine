@@ -30,6 +30,8 @@ class Workspace(QObject):
         self.window = window            # главное окно: родитель для диалогов
         self.project = None             # папка Assets открытого проекта (строка) или None
         self.prefabs = PrefabFiles()
+        from .prefab_stage import PrefabStage
+        self.stage = PrefabStage(self)      # режим префаба (двойной щелчок по .pgprefab)
 
     def error(self, key, error):
         """Ошибка, после которой нужно решение (не сохранилось, не открылось): в «Консоль» и окном."""
@@ -63,6 +65,7 @@ class Workspace(QObject):
     def new_scene(self):
         """Файл → Новая сцена: камера, свет и небо. Сначала спросит про несохранённое."""
         if self.can_discard():
+            self.stage.forget()
             self.doc.reset(presets.starter(self.doc))
 
     def open_scene(self, path):
@@ -77,13 +80,16 @@ class Workspace(QObject):
         except (OSError, ValueError) as error:
             self.error("file.open_failed", error)
             return False
+        self.stage.forget()
         log.info("%s %s", tr("file.opened"), path)
         for problem in self.prefabs.refresh(self.doc):
             log.warning("%s %s", tr("prefab.bad"), problem)
         return True
 
     def save(self):
-        """Ctrl+S: в тот же файл, а новую сцену — через «Сохранить как». False — не сохранилось."""
+        """Ctrl+S: в тот же файл, а новую сцену — через «Сохранить как». В режиме префаба — файл префаба. False — не сохранилось."""
+        if self.stage.key is not None:
+            return self.stage.save()
         if self.doc.path:
             return self.save_to(self.doc.path)
         return self.save_as()

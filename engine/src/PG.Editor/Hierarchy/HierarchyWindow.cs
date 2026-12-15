@@ -17,6 +17,10 @@ public sealed class HierarchyWindow : EditorWindow
     private readonly TextField search = new();
     private PopupMenu? menu;
     private string shape = "";
+    private PrefabHeader prefab = null!;
+
+    /// <summary>«‹ Имя префаба» над списком — в режиме префаба.</summary>
+    public PrefabHeader Prefab => prefab;
 
     public HierarchyWindow()
     {
@@ -38,7 +42,7 @@ public sealed class HierarchyWindow : EditorWindow
     public override void CreateGUI()
     {
         titleContent = "Hierarchy";
-        EditorWords.Load(["hierarchy.search", "hierarchy.skeleton", "folder.new", "menu.create", "prefab.create", "edit.rename"]);
+        EditorWords.Load(["hierarchy.search", "hierarchy.skeleton", "folder.new", "menu.create", "prefab.create", "edit.rename", "prefab.stage_back", "prefab.stage_title"]);
         var root = rootVisualElement;
         root.AddToClassList("hr-window");
         var bar = new Row();
@@ -55,6 +59,8 @@ public sealed class HierarchyWindow : EditorWindow
         AddButton.RegisterCallback<ClickEvent>(_ => ShowCreateMenu(new Vector2(AddButton.layout.x, AddButton.layout.yMax)));
         bar.Add(search);
         bar.Add(AddButton);
+        prefab = new PrefabHeader(() => Call("prefab_close"));
+        root.Add(prefab);
         root.Add(bar);
         root.Add(list);
         list.Selected += ids => Call("hierarchy_select", new() { ["ids"] = ids.ToArray() });
@@ -84,6 +90,7 @@ public sealed class HierarchyWindow : EditorWindow
         {
             return;
         }
+        prefab.Show(answer.TryGetProperty("prefab", out var open) ? open.GetString() ?? "" : "");
         string now = answer.GetProperty("rows").GetRawText() + (answer.TryGetProperty("bones", out var bones) ? bones.GetRawText() : "");
         if (now != shape)
         {

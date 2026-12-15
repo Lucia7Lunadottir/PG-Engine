@@ -34,7 +34,7 @@ def connect_files(window):
     files.open_script.connect(lambda path: open_script(path, window.workspace.project))
     files.entity_dropped.connect(window.prefab_from)
     files.picked.connect(lambda path: _show_script_if_code(window, path))
-    files.place_prefab.connect(lambda path: window.workspace.place_prefab(path, camera.target))
+    files.place_prefab.connect(window.workspace.stage.open)          # двойной щелчок — открыть префаб, как в Unity
     files.place_model.connect(lambda path: window.assets.place_model(path, camera.target))
     files.picked.connect(window.sound.show_file)
     window.assets.sound_dropped.connect(window.sound.place)

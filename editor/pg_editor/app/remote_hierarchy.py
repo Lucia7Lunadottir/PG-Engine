@@ -10,7 +10,13 @@ class HierarchyCommands:
     @command
     def hierarchy(self):
         """What the Hierarchy shows: rows (id, name, parent, working, folder, prefab, icon), selection, the skeleton of the selected model, the pointed object."""
-        return self.window.hierarchy.state()
+        # prefab — имя префаба, если открыт он, а не сцена (режим префаба): «Иерархия» показывает «‹ имя» над списком
+        return {**self.window.hierarchy.state(), "prefab": self.window.workspace.stage.name}
+
+    @command
+    def prefab_close(self):
+        """«‹» в шапке «Иерархии»: выйти из префаба к сцене (спросит про несохранённое)."""
+        return self.window.workspace.stage.close()
 
     @command
     def entity_icons(self):
