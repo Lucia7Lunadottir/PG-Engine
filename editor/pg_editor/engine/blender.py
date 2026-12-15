@@ -1,48 +1,15 @@
-"""Превратить .blend, .fbx или .obj в .glb с помощью установленного Blender, а .pony — с помощью Pony Creator
-(engine/pony_creator.py). ModelConverter сам выбирает, кого позвать, по окончанию файла."""
-from pathlib import Path
-import shutil
+"""Превратить .fbx, .obj или .blend в .glb, а .pony — с помощью Pony Creator (engine/pony_creator.py).
 
-import subprocess
+.fbx, .obj и .blend переводит движок (`PG.EditorHost.dll --model`, engine/src/PG.Import/Models.cs): FBX без костей и анимаций —
+своим кодом, без Blender (её решение 16.12); остальное пока — установленный Blender, его движок зовёт сам. .blend — всегда Blender."""
+from pathlib import Path
 
 from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, pyqtSignal
 
 from . import pony_creator
-
-SCRIPT = """
-import bpy, sys
-source, target = sys.argv[sys.argv.index("--") + 1:]
-if not source.lower().endswith(".blend"):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    if source.lower().endswith(".fbx"):
-        if "fbx_import" in dir(bpy.ops.wm):
-            bpy.ops.wm.fbx_import(filepath=source)
-        else:
-            bpy.ops.import_scene.fbx(filepath=source)
-    else:
-        bpy.ops.wm.obj_import(filepath=source)
-bpy.ops.export_scene.gltf(filepath=target, export_format="GLB", export_apply=True)
-"""
+from .process import HOST
 
 
-def convert_now(source, timeout=600):
-    """Без окна и сразу: для переводчика сцен Unity. Готовый .glb рядом или None — Blender нет или не вышло."""
-    program, source = shutil.which("blender"), Path(source)
-    target = source.with_suffix(".glb")
-    draft = source.with_name(f".{source.stem}.new.glb")
-    if target.exists() and target.stat().st_mtime >= source.stat().st_mtime:
-        return target
-    if not program:
-        return None
-    try:
-        subprocess.run([program, "--background", "--disable-autoexec", "--python-exit-code", "1", "--python-expr", SCRIPT, "--", str(source), str(draft)],
-                       capture_output=True, timeout=timeout, check=False)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if not draft.exists():
-        return None
-    draft.replace(target)
-    return target
 
 
 class ModelConverter(QObject):
@@ -79,17 +46,14 @@ class ModelConverter(QObject):
         """(программа, аргументы) или ключ перевода ошибки: кого звать — по окончанию файла."""
         if source.suffix.lower() == pony_creator.SUFFIX:
             return pony_creator.command(source, draft) or "model.no_pony_creator"
-        program = shutil.which("blender")
-        if not program:
-            return "model.no_blender"
-        # --disable-autoexec: чужой .blend не запустит свои скрипты
-        opened = [str(source)] if source.suffix.lower() == ".blend" else []
-        return program, ["--background", "--disable-autoexec", *opened, "--python-exit-code", "1",
-                         "--python-expr", SCRIPT, "--", str(source), str(draft)]
+        return "dotnet", [str(HOST), "--model", str(source), str(draft)]
 
     def _finished(self, code, draft, target):
         self.process.deleteLater()
         self.process = None
+        if code == 2:
+            draft.unlink(missing_ok=True)
+            return self.failed.emit("model.no_blender")         # своим кодом не вышло (кости, анимации, OBJ), а Blender нет
         if code == 0 and draft.exists():
             draft.replace(target)
             self.done.emit(str(target))

@@ -36,7 +36,7 @@ public static class UnityImport
         assets ??= Path.Combine(Path.GetDirectoryName(Path.GetFullPath(source))!, ".no-unity-project");
         var settings = Path.Combine(generated, "settings.json");
         var setup = new ImportSetup(UnityFiles.Of(assets), project, ComponentSchema.Read(Path.Combine(generated, "components.json")),
-            FieldDefaults.Page(settings, "material"), FieldDefaults.Page(settings, "model"), path => Blender.ConvertNow(path));
+            FieldDefaults.Page(settings, "material"), FieldDefaults.Page(settings, "model"), Models.ConvertNow);
         try
         {
             JsonObject file;

@@ -127,6 +127,8 @@
 | `Unity/UnityLods.cs` | пороги LOD из .meta модели или LODGroup → настройки нашей модели |
 | `Turns.cs` | повороты как в редакторе на Python (QQuaternion): умножение, из углов, поворот вектора — точно; в углы — до 0,0006°, у самых 90° наклона — до 0,36° (там округляет сам Qt) |
 | `Fbx/FbxReader.cs`, `Fbx/FbxNode.cs` | **своё чтение двоичного FBX** (без Autodesk SDK и без кода Blender — по описанию формата); сверено с разбором Blender на 80 её FBX |
+| `Fbx/FbxToGlb.cs` | **FBX → .glb своим кодом**: узлы, сетки по материалам, материалы с картинкой; оси и единицы — как у Blender. `FbxScene` — объекты и связи, `FbxTransforms` — положение узла по формуле FBX, `FbxMesh` — многоугольники в треугольники |
+| `Models.cs` | **вход: модель → .glb** (команда движка `--model`): FBX без костей и анимаций — свой код, остальное — Blender |
 | `Blender.cs` | модель .fbx, .obj, .blend → .glb через установленный Blender, без окна. **Её 16.12: о Blender она не знала — FBX и OBJ переводим своим кодом (`Fbx/`), Blender остаётся запасным, пока свой не догонит; .blend — только Blender** |
 | `Pictures.cs` | картинки при переносе: чтение (StbImageSharp, TIFF — LibTiff.NET под BSD; ImageSharp не берём: не бесплатна для коммерции), запись PNG, вырезка чёрного фона |
 | `ComponentSchema.cs` | поля компонентов из `components.json`, который пишет движок |

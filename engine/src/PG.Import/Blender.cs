@@ -28,15 +28,16 @@ public static class Blender
         (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
             .Select(dir => Path.Combine(dir, OperatingSystem.IsWindows() ? "blender.exe" : "blender")).FirstOrDefault(File.Exists);
 
-    /// <summary>Путь к .glb рядом или null — Blender нет или не вышло.</summary>
-    public static string? ConvertNow(string source, int timeoutSeconds = 600)
+    /// <summary>Перевести в target через Blender; target или null — Blender нет или не вышло.</summary>
+    public static string? ConvertTo(string source, string target, int timeoutSeconds = 600)
     {
-        var target = Path.ChangeExtension(source, ".glb");
-        var draft = Path.Combine(Path.GetDirectoryName(source)!, $".{Path.GetFileNameWithoutExtension(source)}.new.glb");
-        if (File.Exists(target) && File.GetLastWriteTimeUtc(target) >= File.GetLastWriteTimeUtc(source)) return target;
+        var draft = target;
         if (Program() is not { } program) return null;
         var start = new ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        foreach (var a in new[] { "--background", "--disable-autoexec", "--python-exit-code", "1", "--python-expr", Script, "--", source, draft }) start.ArgumentList.Add(a);
+        // --disable-autoexec: чужой .blend не запустит свои скрипты; .blend открывается сам, остальное импортируется
+        string[] opened = Path.GetExtension(source).Equals(".blend", StringComparison.OrdinalIgnoreCase) ? [source] : [];
+        string[] arguments = ["--background", "--disable-autoexec", .. opened, "--python-exit-code", "1", "--python-expr", Script, "--", source, draft];
+        foreach (var a in arguments) start.ArgumentList.Add(a);
         try
         {
             using var process = System.Diagnostics.Process.Start(start)!;
@@ -52,8 +53,6 @@ public static class Blender
         {
             return null;
         }
-        if (!File.Exists(draft)) return null;
-        File.Move(draft, target, overwrite: true);
-        return target;
+        return File.Exists(draft) ? target : null;
     }
 }

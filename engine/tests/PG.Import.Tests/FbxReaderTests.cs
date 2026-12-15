@@ -68,4 +68,18 @@ public class FbxReaderTests : IDisposable
         File.WriteAllText(path, "; FBX 7.4.0 project file (text)");
         Assert.Throws<InvalidDataException>(() => FbxReader.Read(path));
     }
+
+    [Fact]
+    public void Axes_and_units_go_to_gltf()
+    {
+        // Z вверх, Y вперёд со знаком минус, сантиметры (как у 3ds Max): ось Z файла → +Y glTF, единица — 0,01 м
+        var props = new FbxNode("GlobalSettings", [], [new FbxNode("Properties70", [], [
+            new FbxNode("P", ["UpAxis", "int", "Integer", "", 2], []), new FbxNode("P", ["FrontAxis", "int", "Integer", "", 1], []),
+            new FbxNode("P", ["FrontAxisSign", "int", "Integer", "", -1], []), new FbxNode("P", ["CoordAxis", "int", "Integer", "", 0], [])])]);
+        var axes = FbxToGlb.Axes(FbxProperties.Of(props));
+        var up = System.Numerics.Vector3.Transform(new System.Numerics.Vector3(0, 0, 100), axes);
+        Assert.Equal(1, up.Y, 5);
+        var front = System.Numerics.Vector3.Transform(new System.Numerics.Vector3(0, 100, 0), axes);
+        Assert.Equal(-1, front.Z, 5);
+    }
 }

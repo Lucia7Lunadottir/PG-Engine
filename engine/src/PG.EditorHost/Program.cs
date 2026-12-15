@@ -65,6 +65,11 @@ switch (args)
         // группы меню «Добавить компонент» ([AddComponentMenu("render")]) → для редактора; зовёт engine/build.sh
         File.WriteAllText(path, PG.EditorHost.BuiltinComponents.Groups() + "\n");
         return 0;
+    case ["--model", var source, var target]:
+        // модель → .glb (engine/src/PG.Import/Models.cs): FBX без костей — свой код, остальное — Blender. Зовёт редактор
+        var how = PG.Import.Models.Convert(source, target);
+        using (var said = new StreamWriter(Console.OpenStandardOutput())) said.WriteLine(how);
+        return how.Length > 0 ? 0 : PG.Import.Blender.Program() is null ? 2 : 1;     // 2 — нужен Blender, а его нет
     case ["--unity", var source, var project, var folder, var generated]:
         // перенос префаба или сцены Unity (engine/src/PG.Import); зовёт редактор (app/unity.py) и ждёт ответ строкой JSON
         var brought = PG.Import.Unity.UnityImport.Bring(project, source, folder, generated);
