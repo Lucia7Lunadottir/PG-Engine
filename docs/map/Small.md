@@ -109,4 +109,10 @@
 | `Unity/UnityYaml.cs` | **разбор текстовых файлов Unity** (префаб, сцена, материал): записи по номерам, словари, списки, ссылки |
 | `Unity/UnityFiles.cs` | файлы проекта Unity по их номерам (guid): Assets, Packages, Library/PackageCache; путь в нашем проекте |
 | `Unity/FileIds.cs` | номера частей модели FBX, как их считает Unity (XXH64) |
+| `Unity/UnityMaterials.cs` | **материал Unity (.mat) → наш .pgmat**: картинка, цвет, свечение, вырезка, стороны |
+| `Unity/ShaderGraph.cs` | что материалу нужно знать о Shader Graph: вырезка и порог, обе стороны, прозрачность, объявленные свойства |
+| `Unity/Bringer.cs` | копирует нужные файлы Unity в наш проект; модели — через перевод в .glb и пороги LOD |
+| `Unity/UnityLods.cs` | пороги LOD из .meta модели или LODGroup → настройки нашей модели |
+| `ProjectJson.cs` | наши JSON-файлы проекта (как пишет редактор) и паспорта `.meta` (`AssetMeta`) |
+| `FieldDefaults.cs` | значения по умолчанию страницы схемы (из `settings.json`, который пишет движок): недостающее дополнить |
 
