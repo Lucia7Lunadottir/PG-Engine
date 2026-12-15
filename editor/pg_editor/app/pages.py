@@ -61,7 +61,7 @@ class PageActions(QObject):
         return sorted(p.relative_to(self.project).as_posix() for p in self.project.rglob("*.html") if not any(part.startswith(".") for part in p.relative_to(self.project).parts))
 
     def _lay(self, html):
-        w, h = self.designer.pages.view.screen_size
+        w, h = self.model.look.screen
         self.link.ask(html=html, file=self.model.file, project=str(self.project), width=w, height=h)
 
     def _lay_canvas(self, message):

@@ -1,6 +1,6 @@
 using PG.UIElements;
 
-namespace PG.Editor.LogicPage;
+namespace PG.Editor;
 
 /// <summary>
 /// Вопрос об имени прямо в окне: подпись и поле. Спрятан, пока не спросили (<see cref="Ask"/>).

@@ -1,13 +1,12 @@
 """Вкладка «Интерфейс»: холст сцены (как UGUI) или страница HTML.
 
-Холст — окно на C# (engine/src/PG.Editor/UiCanvas), здесь его место (host) и строка «что открыто». Дизайнер страниц — пока на Qt."""
+Холст и дизайнер страниц — окна на C# (engine/src/PG.Editor/UiCanvas и PageDesigner); здесь их места и строка «что открыто»."""
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QMenu, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
 from ...core import ui_presets
 from ...kit import call, tr
 from ...widgets.icons import set_icon
-from ..page_designer.panel import PageDesigner
 
 SCREENS = (("Full HD", 1920, 1080), ("Steam Deck", 1280, 800), ("Android", 2400, 1080), ("4:3", 1440, 1080))
 CANVAS = "canvas:"
@@ -19,18 +18,19 @@ class InterfacePage(QWidget):
     page_wanted = pyqtSignal(str)       # файл страницы; «» — холст
     new_page = pyqtSignal()
 
-    def __init__(self, doc, model, host):
-        """model — холст, открытый на вкладке (app/canvas_model.py); host — место его окна (оно на C#)."""
+    def __init__(self, doc, model, host, pages):
+        """model — холст, открытый на вкладке (app/canvas_model.py); host — место его окна (оно на C#);
+        pages — дизайнер страниц: открытая страница и место её окна (app/page_model.py, PageDesignerLink)."""
         super().__init__()
         self.doc = doc
         self.files = []
         self.current = ""
         self.model = model
-        self.pages = PageDesigner(doc)
+        self.pages = pages
         self.host = host
         self.stack = QStackedWidget()
         self.stack.addWidget(self.host)
-        self.stack.addWidget(self.pages)
+        self.stack.addWidget(self.pages.host)
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
@@ -81,7 +81,7 @@ class InterfacePage(QWidget):
     def set_screen(self, w, h):
         self.model.screen = (w, h)
         self.model.refresh()
-        self.pages.view.set_screen(w, h)
+        self.pages.model.look.set_screen(w, h)
 
     def _chosen(self, index):
         key = self.what.itemData(index)

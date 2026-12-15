@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import QApplication, QWidget
 from ...core.mime import ENTITY, entity_ids
 from .view_keys import WindowKeys, held_keys
 from ...kit import qt
-from ..page_designer.picture import PagePicture
+from .picture import PagePicture
 
 # клавиши, которые поле ввода понимает без буквы
 # переменные CSS окна (PG.Editor/EditorStyle.cs) -> цвета темы редактора

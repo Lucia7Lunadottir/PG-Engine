@@ -408,6 +408,13 @@ public static class EditorStyle
         .cv-chosen { position: absolute; border: 2px solid var(--accent) }
         .cv-handle { position: absolute; background: var(--accent) }
         .cv-guide { position: absolute; background: #ed8796 }
+        .cv-drop { position: absolute; background: var(--accent) }
+        .pd-window { height: 100%; position: relative }
+        .pd-body { position: absolute; left: 0; right: 0; top: 46px; bottom: 0; display: flex; flex-direction: row; align-items: stretch }      /* точные края: список прокручивается сам */
+        .pd-tree { width: 220px; flex-grow: 0; flex-shrink: 0; min-height: 0 }      /* список не делит ширину со страницей: он узкий, страница — всё остальное */
+        .pd-body .cv-field { min-width: 0 }
+        .pd-ask { flex-direction: row; align-items: center; gap: 8px; flex-grow: 1 }
+        .pd-ask .unity-text-field { flex-grow: 1 }
         .cv-band { position: absolute; background: #8b5cd630; border: 1px solid var(--accent) }
         .gr-body { display: flex; flex-direction: row; align-items: stretch; flex-grow: 1; min-height: 0 }      /* поле и панель справа (Blackboard) */
         .gr-body .gr-field { min-width: 0 }

@@ -3,54 +3,13 @@ using PG.UIElements;
 
 namespace PG.Editor.UiCanvas;
 
-/// <summary>
-/// Что делают, пока кнопка мыши зажата над холстом. Жест начинается не сразу: пока мышь не ушла на несколько точек,
-/// это щелчок (<see cref="Moved"/> = false).
-/// </summary>
-public abstract class CanvasGesture(CanvasField canvas, Vector2 start)
+/// <summary>Жест на холсте интерфейса: знает поле, которому говорит, что получилось.</summary>
+public abstract class CanvasGesture(CanvasField canvas, Vector2 start) : FieldGesture(canvas.View, start)
 {
-    /// <summary>На сколько точек окна надо сдвинуть мышь, чтобы щелчок стал перетаскиванием.</summary>
-    private const float Start = 4;
-
     /// <summary>Как близко к линии соседа прилипает край (в точках окна).</summary>
     protected const float Reach = 7;
 
     protected CanvasField Field => canvas;
-
-    /// <summary>Где нажали, в точках холста.</summary>
-    protected Vector2 Pressed { get; } = canvas.View.ToField(start);
-
-    /// <summary>Мышь уже сдвинули: это перетаскивание, а не щелчок.</summary>
-    protected bool Moved { get; private set; }
-
-    public void Move(Vector2 at, bool ctrl, bool shift)
-    {
-        if (!Moved && Vector2.Distance(at, start) < Start) return;
-        Moved = true;
-        Drag(at, Field.View.ToField(at) - Pressed, ctrl, shift);
-    }
-
-    /// <summary>Мышь сдвинули: at — в точках окна, way — на сколько от нажатия в точках холста.</summary>
-    protected abstract void Drag(Vector2 at, Vector2 way, bool ctrl, bool shift);
-
-    public virtual void Up(Vector2 at)
-    {
-    }
-
-    protected static float Round(float value) => MathF.Round(value, 2);
-}
-
-/// <summary>Средняя кнопка: двигать вид.</summary>
-public sealed class PanCanvas(CanvasField canvas, Vector2 start) : CanvasGesture(canvas, start)
-{
-    private readonly Vector2 pan = canvas.View.Pan;
-    private readonly Vector2 from = start;
-
-    protected override void Drag(Vector2 at, Vector2 way, bool ctrl, bool shift)
-    {
-        Field.View.Pan = pan + at - from;
-        Field.ViewChanged();
-    }
 }
 
 /// <summary>По пустому месту: рамка выделения. Просто щёлкнули — выделение снято (с Ctrl или Shift — остаётся).</summary>
@@ -91,7 +50,7 @@ public sealed class MoveElements(CanvasField canvas, Vector2 start, IReadOnlyLis
         {
             var first = boxes.Values.First();
             var moved = new Rect(first.x + way.X, first.y + way.Y, first.width, first.height);
-            var (x, y, guides) = CanvasSnap.Snap(moved, Field.Scene.Others(boxes.Keys), Reach / Field.View.Zoom);
+            var (x, y, guides) = CanvasSnap.Snap(moved, Field.Scene.Others(boxes.Keys), Reach / View.Zoom);
             way += new Vector2(x, y);
             Field.Marks.Guides = guides;
         }
@@ -135,7 +94,7 @@ public sealed class StretchElement(CanvasField canvas, Vector2 start, string id,
         if (!ctrl)
         {
             var edge = new Rect(handle.X == 0 ? left : right, handle.Y == 0 ? top : bottom, 0, 0);
-            var (x, y, guides) = CanvasSnap.Snap(edge, Field.Scene.Others([id]), Reach / Field.View.Zoom);
+            var (x, y, guides) = CanvasSnap.Snap(edge, Field.Scene.Others([id]), Reach / View.Zoom);
             if (handle.X == 0) left += x;
             else if (handle.X == 1) right += x;
             if (handle.Y == 0) top += y;

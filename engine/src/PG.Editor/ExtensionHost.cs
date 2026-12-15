@@ -69,6 +69,7 @@ public sealed class ExtensionHost
         ["logic"] = typeof(LogicPage.LogicGraphWindow),
         ["animator"] = typeof(Animators.AnimatorWindow),
         ["canvas"] = typeof(UiCanvas.CanvasWindow),
+        ["page"] = typeof(PageDesigner.PageWindow),
     };
 
     /// <summary>extensions — сборка расширений проекта; null — их нет, работают только встроенные окна.</summary>

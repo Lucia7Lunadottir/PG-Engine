@@ -21,6 +21,7 @@ from .inspector_link import InspectorLink
 from ..panels.interface.panel import InterfacePage
 from .window_place import WindowPlace
 from .canvas_model import CanvasModel
+from .page_model import PageDesignerLink
 from .mixer_link import MixerLink
 from .profiler_link import ProfilerLink
 from .project_link import ProjectLink
@@ -57,7 +58,8 @@ def build_tabs(window):
     window.game_view = GameView()
     window.input = InputLink(window.doc)             # само окно «Управление» — на C#; здесь выбранное, правки и место во вкладке
     window.animator = AnimatorLink(window.doc)        # само окно «Аниматор» — на C#; здесь открытый контроллер, выбранное и место во вкладке
-    window.ui_page = InterfacePage(window.doc, CanvasModel(window.doc), WindowPlace())    # холст — окно на C#; здесь его модель и место
+    window.page_designer = PageDesignerLink(window.doc)      # дизайнер страниц HTML — окно на C#; здесь открытая страница и его место
+    window.ui_page = InterfacePage(window.doc, CanvasModel(window.doc), WindowPlace(), window.page_designer)    # холст — тоже окно на C#
     window.shader_page = GraphLink(window.doc, "shader")     # сами окна графов — на C#; здесь открытый файл, правки и место во вкладке
     window.vfx_page = GraphLink(window.doc, "vfx")
     pages = (
@@ -99,7 +101,6 @@ def _make_panels(window):
     window.properties = QStackedWidget()
     window.scene_page.references = window.inspector     # полю Hint у «Двигать» нужен выбор объекта, как в «Свойствах»
     window.properties.addWidget(window.inspector.host)
-    window.properties.addWidget(window.ui_page.pages.styles)
     window.files = ProjectLink()                     # само окно «Проект» — на C#; здесь открытая папка, выделение, файловые действия
     window.files_host = window.files.host
     window.console = ConsoleLink(window)             # само окно «Консоль» — на C#; здесь его сообщения и место в окне

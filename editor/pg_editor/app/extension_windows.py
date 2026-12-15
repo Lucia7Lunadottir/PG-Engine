@@ -14,7 +14,7 @@ BUILTIN = "builtin:"
 BUILTINS = {"timeline": ("panel.timeline", "animation", False)}
 INSPECTOR = f"{BUILTIN}inspector"       # «Свойства»: показаны виджетами Qt, стоят во вкладке «Свойства» (место — window.inspector.host)
 INSIDE = {"hierarchy": "hierarchy", "console": "console", "animation": "animation", "profiler": "profiler", "mixer": "mixer", "texts": "texts", "input": "input", "project": "files",
-          "shader": "shader_page", "vfx": "vfx_page", "logic": "logic_graph", "animator": "animator", "canvas": "ui_page"}
+          "shader": "shader_page", "vfx": "vfx_page", "logic": "logic_graph", "animator": "animator", "canvas": "ui_page", "page": "page_designer"}
 # встроенное окно на C#, которое открывается отдельным окном по просьбе (меню «Сборка»): имя -> (название, ширина, высота)
 DIALOGS = {"build": ("build.title", 900, 720), "layers": ("layers.title", 980, 560), "settings": ("settings.title", 1040, 620)}
 WIDGET_DIALOGS = {"settings"}           # из них — настоящими виджетами Qt, как «Свойства»: там те же поля (цвет, файл, список с поиском)
@@ -24,7 +24,9 @@ WANTED = {"timeline": ("Delete", "Backspace", "s", "ы"), "animation": ("Delete"
           # графы: C — рамка вокруг выделенного, пробел — поиск узлов, F9 — точка остановки («Логика»); Delete остаётся редактору
           "shader": ("c", "с", " "), "vfx": ("c", "с", " "), "logic": ("c", "с", " ", "F9"),
           "animator": ("Delete", "Backspace", "f", "а"),
-          "canvas": ("Left", "Right", "Up", "Down", "f", "а")}     # встроенное окно на C#, которое встаёт внутрь готовой панели редактора (картинкой PG UI)
+          "canvas": ("Left", "Right", "Up", "Down", "f", "а"),
+          # страница HTML: Delete убирает элемент, Ctrl+D дублирует, Esc выделяет родителя, стрелки двигают свободный элемент
+          "page": ("Delete", "Escape", "Left", "Right", "Up", "Down", "f", "а", "ctrl+d")}     # встроенное окно на C#, которое встаёт внутрь готовой панели редактора (картинкой PG UI)
 
 
 class ExtensionWindows(QObject):
@@ -190,10 +192,9 @@ class ExtensionWindows(QObject):
         """Вкладка «Свойств»."""
         return self.window.docks["inspector"]
 
-    def show_properties(self, page):
-        """Что во вкладке «Свойства»: 0 — окно «Свойства», 1 — стили элемента страницы. Окно на C# показывает стили само
-        (PageStylePage), поэтому, пока оно работает, вкладка всегда на нём; без него стили — прежней панелью на Qt."""
-        self.window.properties.setCurrentIndex(0 if INSPECTOR in self.views else page)
+    def show_properties(self, _page):
+        """Во вкладке «Свойства» — всегда окно «Свойства»: стили элемента страницы оно показывает само (PageStylePage на C#)."""
+        self.window.properties.setCurrentIndex(0)
 
     # --- окна ------------------------------------------------------------------------------------------
     def _new_view(self, name, fit=False):

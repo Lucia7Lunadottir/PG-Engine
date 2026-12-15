@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Numerics;
 using PG.UIElements;
 
@@ -13,33 +12,18 @@ namespace PG.Editor.UiCanvas;
 /// F — показать холст целиком. Картинку из «Проекта» или из файлового менеджера можно бросить на холст.
 /// </para>
 /// </summary>
-public sealed class CanvasField : VisualElement, IDropPlace
+public sealed class CanvasField : PictureField, IDropPlace
 {
     private static readonly string[] Pictures = [".png", ".jpg", ".jpeg", ".bmp", ".tga"];
 
-    private readonly VisualElement sheet = new();
-    private readonly PictureElement picture = new();
-    private CanvasGesture? gesture;
-    private Vector2 fitted;
     private int drags;
 
     public CanvasField()
     {
-        AddToClassList("cv-field");
-        sheet.AddToClassList("cv-sheet");
-        picture.style.position = Position.Absolute;
-        sheet.Add(picture);
-        Add(sheet);
         Add(Marks);
-        RegisterCallback<PointerDownEvent>(Down);
-        RegisterCallback<PointerMoveEvent>(e => { if (e.pressed) gesture?.Move(e.localPosition, e.ctrlKey, e.shiftKey); });
-        RegisterCallback<PointerUpEvent>(e => Up(e.localPosition));
-        RegisterCallback<WheelEvent>(e => Wheel(e.delta, e.localPosition));
         RegisterCallback<KeyDownEvent>(e => Key(e.key, e.shiftKey));
-        RegisterCallback<GeometryChangedEvent>(_ => Fit());
     }
 
-    public FieldView View { get; } = new();
     public CanvasScene Scene { get; } = new();
     public CanvasMarks Marks { get; } = new();
 
@@ -60,47 +44,10 @@ public sealed class CanvasField : VisualElement, IDropPlace
     {
         bool resized = state.Size != Scene.State.Size || state.Canvas != Scene.State.Canvas;
         Scene.Show(state);
-        picture.Node.SetStyle("width", Px(state.Size.X));
-        picture.Node.SetStyle("height", Px(state.Size.Y));
-        picture.Show(Scene.Open ? state.Draws : []);
-        if (resized) fitted = default;
-        Fit();
+        ShowPicture(Scene.Open ? state.Draws : [], state.Size, resized);
     }
 
-    private static string Px(float value) => value.ToString("0.###", CultureInfo.InvariantCulture) + "px";
-
-    private static string N(float value) => value.ToString("0.#####", CultureInfo.InvariantCulture);
-
-    /// <summary>Показать холст целиком — один раз на каждый размер окна и холста; дальше вид двигает она сама.</summary>
-    private void Fit()
-    {
-        var size = new Vector2(layout.width, layout.height);
-        if (size.X < 2 || size == fitted)
-        {
-            Repaint();
-            return;
-        }
-        fitted = size;
-        FitNow();
-    }
-
-    /// <summary>Клавиша F: холст целиком, с полями вокруг.</summary>
-    public void FitNow()
-    {
-        var screen = Scene.Screen;
-        var around = new Rect(-60, -60, screen.width + 120, screen.height + 120);
-        View.Fit(around, new Vector2(layout.width, layout.height), .02f, 4, new Vector2(screen.width / 2, screen.height / 2));
-        ViewChanged();
-    }
-
-    /// <summary>Вид сдвинули или увеличили: лист с картинкой переезжает целиком, пометки рисуются заново.</summary>
-    public void ViewChanged()
-    {
-        sheet.Node.SetStyle("transform", $"translate({N(View.Pan.X)}px, {N(View.Pan.Y)}px) scale({N(View.Zoom)})");
-        Repaint();
-    }
-
-    public void Repaint() => Marks.Paint(Scene, View);
+    public override void Repaint() => Marks.Paint(Scene, View);
 
     // --- что жесты говорят окну ---------------------------------------------------------------------
 
@@ -121,25 +68,19 @@ public sealed class CanvasField : VisualElement, IDropPlace
 
     // --- мышь и клавиши -----------------------------------------------------------------------------
 
-    private void Down(PointerDownEvent e)
+    protected override void Down(Vector2 at, bool ctrl, bool shift, bool alt)
     {
-        var at = e.localPosition;
-        if (e.button == 2)
-        {
-            gesture = new PanCanvas(this, at);
-            return;
-        }
-        if (e.button != 0 || !Scene.Open) return;
+        if (!Scene.Open) return;
         if (HandleAt(at) is { } handle)
         {
-            gesture = new StretchElement(this, at, Scene.Stretched!, handle);
+            Gesture = new StretchElement(this, at, Scene.Stretched!, handle);
             return;
         }
-        bool more = e.ctrlKey || e.shiftKey;
+        bool more = ctrl || shift;
         var under = Scene.At(View.ToField(at));
         bool inside = under.Any(Scene.State.Chosen.Contains);
         if (!inside) Pick([.. under.Take(1)], more);            // внутри выделенного сначала дают потянуть
-        gesture = under.Count == 0 ? new BandSelect(this, at, more) : new MoveElements(this, at, under, more, inside);
+        Gesture = under.Count == 0 ? new BandSelect(this, at, more) : new MoveElements(this, at, under, more, inside);
     }
 
     /// <summary>Ручка единственного выделенного элемента под точкой окна; null — не попали.</summary>
@@ -152,19 +93,6 @@ public sealed class CanvasField : VisualElement, IDropPlace
             if (at.X >= grip.x && at.X <= grip.xMax && at.Y >= grip.y && at.Y <= grip.yMax) return handle;
         }
         return null;
-    }
-
-    private void Up(Vector2 at)
-    {
-        var done = gesture;
-        gesture = null;
-        done?.Up(at);
-    }
-
-    private void Wheel(float notches, Vector2 at)
-    {
-        View.ZoomAt(notches, at);
-        ViewChanged();
     }
 
     private void Key(string key, bool shift)

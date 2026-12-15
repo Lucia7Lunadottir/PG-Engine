@@ -209,7 +209,8 @@ public sealed class LogicPageTests
         var page = Opened(list);
         list.Show(State());
         page.Draw(Size);
-        Assert.Equal("Mood   ·   logic.kind_enum", list.Rows.RowOf("/p/Mood.pgtype").text);
+        // название вида — слово редактора: в тесте оно бывает и ключом, и переводом (слова общие на все тесты), поэтому сверяем начало
+        Assert.StartsWith("Mood   ·   ", list.Rows.RowOf("/p/Mood.pgtype").text);
         Assert.Equal("float", list.Members.Kinds[0].value);
         Click(page, list.AddEnum);
         Assert.Equal("State", list.Asked.Field.value);

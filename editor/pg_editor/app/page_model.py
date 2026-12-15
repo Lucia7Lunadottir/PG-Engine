@@ -1,7 +1,12 @@
-"""Открытая страница: текст HTML, что движок о ней рассказал, и что выделено. Правки идут через документ: Ctrl+Z работает."""
+"""Открытая страница: текст HTML, что движок о ней рассказал, и что выделено. Правки идут через документ: Ctrl+Z работает.
+
+Показывает её окно на C# (engine/src/PG.Editor/PageDesigner): оно берёт отсюда раскладку и список элементов (state)
+и просит правки командами page_… (app/remote_pages.py). Раскладывает страницу движок — тем же кодом, что в игре (app/pages.py)."""
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ...core import html_edit
+from ..core import html_edit
+from .page_look import PageLook, PagePlacing
+from .window_place import WindowPlace
 
 SNIPPETS = {
     "div": '<div style="width: 300px; height: 200px"></div>',
@@ -13,6 +18,14 @@ SNIPPETS = {
     "select": "<select><option>Низко</option><option selected>Средне</option><option>Высоко</option></select>",
     "scroll": '<div style="height: 240px; overflow: auto"></div>',
 }
+
+
+class PageDesignerLink:
+    """Дизайнер страниц на вкладке «Интерфейс»: открытая страница (model) и место её окна на C# (host)."""
+
+    def __init__(self, doc):
+        self.model = PageModel(doc)
+        self.host = WindowPlace()
 
 
 class PageModel(QObject):
@@ -30,7 +43,15 @@ class PageModel(QObject):
         self.draws = []
         self.selected = None
         self.goal = None
+        self.version = 0                # растёт с каждой раскладкой и выделением: окно не перечитывает зря
+        self.look = PageLook(self)      # что показывает окно: экран, список элементов
+        self.placing = PagePlacing(self)    # место и размер выделенного, когда его двигают мышью
+        self.shown.connect(self._count)
+        self.picked.connect(self._count)
         doc.changed.connect(lambda section, ids: section == "pages" and self.file in ids and self.refresh())
+
+    def _count(self):
+        self.version += 1
 
     @property
     def html(self):

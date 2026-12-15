@@ -1,12 +1,12 @@
 """Дизайнер страниц: правка HTML мышью. Раскладывает настоящий движок."""
 import os
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, Qt
+from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtTest import QTest
 
-from helpers import drag
+from page_hands import PageHands
 from pg_editor.core import html_edit
-from pg_editor.panels.page_designer.model import SNIPPETS
+from pg_editor.app.page_model import SNIPPETS
 from test_engine import built, wait
 from test_play import errors, game, pause, play                  # noqa: F401
 
@@ -32,15 +32,31 @@ def page(game, tmp_path):                                        # noqa: F811
     game.pages.open(tmp_path / "Pages/m.html")
     model = game.ui_page.pages.model
     wait(lambda: model.elements)
-    pause(100)
+    assert game.tabs.currentWidget() is game.ui_page and game.ui_page.stack.currentWidget() is game.page_designer.host     # окно — на своём месте
+    settled(game.ui_page.pages)
     return game.ui_page.pages
 
 
 def settled(page):
-    """Дождаться, пока движок разложит последнюю правку."""
+    """Дождаться, пока движок разложит последнюю правку и окно страницы (оно на C#) это покажет."""
+    win = page.host.window()
     pause(60)
-    wait(lambda: not page.window().pages.link.busy)
-    pause(30)
+    wait(lambda: not win.pages.link.busy)
+    wait(lambda: not win.extensions.busy, 20000)
+    pause(150)
+
+
+def hands(page):
+    """Руки у окна страницы: одни на тест."""
+    win = page.host.window()
+    if not hasattr(win, "_page_hands"):
+        win._page_hands = PageHands(win)
+    return win._page_hands
+
+
+def drag(page, a, b):
+    hands(page).drag(a, b)
+    settled(page)
 
 
 def find(page, name):
@@ -49,11 +65,13 @@ def find(page, name):
 
 def point(page, name, x=.5, y=.5):
     left, top, w, h = page.model.elements[find(page, name)]["box"]
-    return page.view.mapFromScene(QPointF(left + w * x, top + h * y))
+    return hands(page).at(left + w * x, top + h * y)
 
 
 def click(page, name):
-    QTest.mouseClick(page.view.viewport(), Qt.MouseButton.LeftButton, pos=point(page, name))
+    settled(page)
+    hands(page).click(point(page, name))
+    settled(page)
 
 
 # --- правка текста -----------------------------------------------------------------------
@@ -74,12 +92,12 @@ def test_engine_absent_is_fine(win):
 def test_free_element_is_dragged_and_undone(page):
     click(page, "free")
     assert page.model.element["id"] == "free"
-    drag(page.view.viewport(), point(page, "free"), point(page, "free") + QPoint(60, 30))
+    drag(page, point(page, "free"), point(page, "free") + QPointF(60, 30))
     settled(page)
     x, y, w, h = page.model.element["box"]
     assert x > 120 and y > 60 and (w, h) == (200, 100)
     assert "<!-- не трогать -->" in page.model.html and f"left: {round(x)}px" in page.model.html
-    page.window().doc.undo.undo()
+    page.host.window().doc.undo.undo()
     settled(page)
     assert page.model.html == HTML and page.model.elements[find(page, "free")]["box"][:2] == [100, 50]
 
@@ -88,12 +106,12 @@ def test_free_element_is_dragged_and_undone(page):
 def test_resize_by_corner_and_by_left(page):
     click(page, "free")
     corner = point(page, "free", 1, 1)
-    drag(page.view.viewport(), corner, corner + QPoint(40, 40))
+    drag(page, corner, corner + QPointF(40, 40))
     settled(page)
     x, y, w, h = page.model.element["box"]
     assert (x, y) == (100, 50) and w > 220 and h > 120
     left = point(page, "free", 0, .5)
-    drag(page.view.viewport(), left, left - QPoint(30, 0))
+    drag(page, left, left - QPointF(30, 0))
     settled(page)
     assert page.model.element["box"][0] < 95 and abs(sum(page.model.element["box"][::2]) - (x + w)) <= 1
 
@@ -101,7 +119,7 @@ def test_resize_by_corner_and_by_left(page):
 @built
 def test_list_item_is_reordered(page):
     click(page, "a")
-    drag(page.view.viewport(), point(page, "a"), point(page, "c", .5, .9))
+    drag(page, point(page, "a"), point(page, "c", .5, .9))
     settled(page)
     order = [e["id"] for e in page.model.elements if e["id"] in "abc" and e["id"]]
     assert order == ["b", "c", "a"] and page.model.element["id"] == "a"
@@ -121,8 +139,8 @@ def test_everything_can_be_added_and_removed(page, kind):
     page.model.remove()
     settled(page)
     assert "".join(page.model.html.split()) == "".join(before.split())
-    page.window().doc.undo.undo()
-    page.window().doc.undo.undo()
+    page.host.window().doc.undo.undo()
+    page.host.window().doc.undo.undo()
     assert page.model.html == before
 
 
@@ -138,29 +156,7 @@ def test_tree_nests_wraps_and_refuses_itself(page):
     page.model.wrap()
     settled(page)
     b = page.model.elements[find(page, "b")]
-    assert not page.model.elements[b["parent"]]["id"] and page.tree.topLevelItemCount() == 1
-
-
-@built
-def test_style_form_writes_and_shows_css(page):
-    click(page, "free")
-    form = page.styles
-    assert form.lines["width"].text() == "" and form.lines["width"].placeholderText() == "200px"       # из CSS — серым
-    form.lines["width"].setText("50%")
-    form.lines["width"].setModified(True)
-    form.lines["width"].editingFinished.emit()
-    settled(page)
-    assert page.model.element["box"][2] == 640
-    form.choices["position"].setCurrentIndex(0)
-    form.choices["position"].activated.emit(0)
-    settled(page)
-    assert "position" not in page.model.element["own"] and page.model.element["id"] == "free"
-    click(page, "b")
-    form.text.setText("<Новый>")
-    form.text.setModified(True)
-    form.text.editingFinished.emit()
-    settled(page)
-    assert "&lt;Новый&gt;" in page.model.html and page.model.element["text"] == "<Новый>"
+    assert not page.model.elements[b["parent"]]["id"] and len([r for r in page.model.look.state()["rows"] if r["parent"] == 0]) == 1
 
 
 @built
@@ -180,25 +176,24 @@ def test_text_beside_icon_is_edited(page):
 
 @built
 def test_properties_panel_follows_the_page(page):
-    """Во вкладке «Свойства» всегда окно на C#: стили элемента страницы оно показывает само (PageStylePage),
-    прежняя панель стилей на Qt остаётся запасной — на случай, когда окна на C# нет (движок не собран)."""
-    win = page.window()
+    """Во вкладке «Свойства» всегда окно на C#: стили элемента страницы оно показывает само (PageStylePage)."""
+    win = page.host.window()
     wait(lambda: "builtin:inspector" in win.extensions.windows.views, 30000)
-    assert win.properties.indexOf(page.styles) == 1
+    assert win.properties.count() == 1                           # прежней панели стилей на Qt больше нет
     for show in (lambda: win.tabs.setCurrentWidget(win.ui_page), lambda: win.tabs.setCurrentIndex(0), lambda: win.pages.open_key("")):
         show()
         assert win.properties.currentWidget() is win.inspector.host
-    del win.extensions.windows.views["builtin:inspector"]        # окна на C# нет — стили прежней панелью
-    win.extensions.windows.show_properties(1)
-    assert win.properties.currentWidget() is page.styles
 
 
 @built
 def test_delete_key_works_only_on_the_page(page):
-    win = page.window()
+    win = page.host.window()
     click(page, "b")
     scene = dict(win.doc.data["scene"])
-    QTest.keyClick(page.view, Qt.Key.Key_Delete)
+    view = hands(page).view
+    hands(page).move(point(page, "b"), Qt.MouseButton.NoButton)  # клавиши идут окну, над которым мышь
+    view.setFocus()
+    QTest.keyClick(view, Qt.Key.Key_Delete)
     settled(page)
     assert "Два" not in page.model.html and win.doc.data["scene"] == scene
 
@@ -206,7 +201,7 @@ def test_delete_key_works_only_on_the_page(page):
 # --- файлы ------------------------------------------------------------------------------------
 @built
 def test_save_and_changes_from_outside(page, tmp_path):
-    win, file = page.window(), tmp_path / "Pages/m.html"
+    win, file = page.host.window(), tmp_path / "Pages/m.html"
     file.write_text(HTML.replace("Раз", "Снаружи"))              # поправили в другой программе
     win.pages.look_at_disk()
     settled(page)
@@ -266,7 +261,7 @@ def test_events_card_picks_a_method_and_its_value(page, tmp_path):
     """Её 16.12: «для UI документа нужна панель с Event для кнопок… чтобы было удобно и в инспекторе». Вместо строки
     onclick руками — карточка «События»: метод из списка и поле его значения."""
     from test_inspector_widgets import view_of
-    win = page.window()
+    win = page.host.window()
     (tmp_path / "Scripts").mkdir(exist_ok=True)
     (tmp_path / "Scripts/Menu7.cs").write_text(EVENTS_CODE)
     win.play.build()
@@ -367,10 +362,12 @@ def test_fields_work_in_game(game, tmp_path):                    # noqa: F811
 def test_new_properties_show_the_element_styles(page):
     """Её 14.12 (переезд «Свойств»): стили элемента страницы — в новых «Свойствах» на C#, без перехода в старые."""
     from test_inspector_widgets import view_of
-    win = page.window()
+    win = page.host.window()
     view = view_of(win)
     click(page, "free")
     wait(lambda: view.widget_of("width", "line") is not None, 20000)
+    settled(page)                                                            # «Свойства» перестроились под выделенный элемент
+    pause(300)
     width = view.widget_of("width", "line")
     assert width.text() == "" and width.placeholderText() == "200px"         # из CSS — серым
     ident = view.widget_of("id", "line")                                     # её 15.12, снимок: поля атрибутов уходили под правый край панели
@@ -470,4 +467,42 @@ def test_events_on_ui_document_work_in_game(game, tmp_path):    # noqa: F811
     escape()                                                      # «Назад»: в HTML onback нет — срабатывает событие всей страницы
     wait(lambda: any(x == "CLOSE" for _l, x in win.lines), 10000)
     assert [x for _l, x in win.lines].count("PLAY") == 1          # один щелчок — один вызов
+    assert not errors(win), errors(win)
+
+
+@built
+def test_page_window_list_menus_and_text(page, monkeypatch):
+    """Само окно страницы, каждая его часть по разу: список элементов, меню «Добавить», меню элемента, двойной щелчок."""
+    from animator_hands import Menus
+    win, made = page.host.window(), hands(page)
+    menus = Menus(monkeypatch)
+    wait(lambda: "div#free" in made.texts() and "div#b  «Два»" in made.texts(), 20000)       # слева — список элементов
+    assert made.box_of("div#b  «Два»")[0] < 220 < made.frame()[0]            # список — узкая колонка слева, страница — справа от неё
+    made.click(made.middle_of("div#b  «Два»"))                    # щелчок в списке выделяет элемент страницы
+    wait(lambda: page.model.element is not None and page.model.element["id"] == "b", 20000)
+    settled(page)
+    if os.environ.get("PG_SHOT"):
+        made.view.grab().save(os.environ["PG_SHOT"])
+    count = len(page.model.elements)
+    menus.pick = "Кнопка"
+    made.click(made.middle_of("＋ Добавить"))
+    wait(lambda: "Кнопка" in menus.shown and "Пустышка" in menus.shown, 20000)
+    wait(lambda: "<button>Кнопка</button>" in page.model.html, 20000)
+    settled(page)
+    assert len(page.model.elements) > count and page.model.html.index("Два") < page.model.html.index("<button>Кнопка</button>")     # после выделенного
+    menus.pick = "Дублировать"
+    wait(lambda: "button  «Кнопка»" in made.texts() and "div#c  «Три»" in made.texts(), 20000)     # список в окне уже с новой кнопкой
+    pause(200)
+    made.right_click(made.middle_of("div#c  «Три»"))              # меню элемента в списке
+    wait(lambda: menus.shown == ["Вложить в пустышку", "Дублировать", "Удалить"], 20000)
+    wait(lambda: page.model.html.count("Три") == 2, 20000)
+    settled(page)
+    click(page, "a")                                              # двойной щелчок по элементу — поле «Надпись» над страницей
+    hands(page).click(point(page, "a"))
+    wait(lambda: "Надпись" in made.texts(), 20000)
+    wait(lambda: made.view.keys.typing, 20000)
+    made.view.setFocus()
+    QTest.keyClicks(made.view, "!")
+    QTest.keyClick(made.view, Qt.Key.Key_Return)
+    wait(lambda: "Раз!" in page.model.html, 20000)
     assert not errors(win), errors(win)
