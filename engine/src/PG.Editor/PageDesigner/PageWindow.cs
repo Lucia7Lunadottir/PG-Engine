@@ -22,6 +22,7 @@ public sealed class PageWindow : EditorWindow
     private readonly NameAsk asked = new();
     private HierarchyList list = null!;
     private Button add = null!;
+    private UiCanvas.InterfaceBar top = null!;
     private PopupMenu? menu;
     private string shape = "";
 
@@ -32,13 +33,16 @@ public sealed class PageWindow : EditorWindow
 
     public Button AddButton => add;
 
+    /// <summary>Полоса «что открыто / ＋ / экран» над страницей.</summary>
+    public UiCanvas.InterfaceBar Top => top;
+
     /// <summary>Вопрос «какая надпись» после двойного щелчка по элементу.</summary>
     public NameAsk Asked => asked;
 
     public override void CreateGUI()
     {
         titleContent = "Page";
-        EditorWords.Load(["ui.add", "ui.wrap", "edit.duplicate", "edit.delete", "page.text"]);
+        EditorWords.Load(["ui.add", "ui.wrap", "edit.duplicate", "edit.delete", "page.text", "menu.create"]);
         var root = rootVisualElement;
         root.AddToClassList("pd-window");
         list = new HierarchyList(tree);
@@ -47,6 +51,8 @@ public sealed class PageWindow : EditorWindow
         body.AddToClassList("pd-body");
         body.Add(list);
         body.Add(page);
+        top = new UiCanvas.InterfaceBar(ShowMenu);
+        root.Add(top);
         root.Add(Bar());
         root.Add(body);
         list.Selected += ids => Do("page_pick", new() { ["index"] = ids.Count > 0 ? PageState.Index(ids[^1]) : -1 });
@@ -147,6 +153,7 @@ public sealed class PageWindow : EditorWindow
     /// <summary>Перечитать страницу. Ответ тот же, что в прошлый раз, — ничего не трогаем.</summary>
     private void Load()
     {
+        top.Load();
         JsonElement answer;
         try
         {

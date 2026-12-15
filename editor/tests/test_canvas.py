@@ -276,7 +276,7 @@ def test_screen_change_and_second_canvas(page):
     assert page.model.boxes[i] == pytest.approx([w - 100, h - 100, 100, 100]) and w / h == pytest.approx(2400 / 1080)
     second = ui_presets.create(page.doc, "canvas")
     settled(page)
-    assert page.model.canvas == second and page.what.count() == 2
+    assert page.model.canvas == second and len([k for k, _t in page.items() if k.startswith("canvas:")]) == 2
     page.doc.select("scene", [i])
     assert page.model.canvas != second
 

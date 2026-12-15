@@ -25,6 +25,7 @@ public sealed class CanvasWindow : EditorWindow
     private readonly List<Button> aligns = [];
     private Button add = null!;
     private Button start = null!;
+    private InterfaceBar top = null!;
     private PopupMenu? menu;
     private string shape = "";
 
@@ -35,17 +36,22 @@ public sealed class CanvasWindow : EditorWindow
 
     public Button AddButton => add;
 
+    /// <summary>Полоса «что открыто / ＋ / экран» над холстом.</summary>
+    public InterfaceBar Top => top;
+
     /// <summary>Кнопки выравнивания по порядку <see cref="Sides"/>.</summary>
     public IReadOnlyList<Button> AlignButtons => aligns;
 
     public override void CreateGUI()
     {
         titleContent = "Canvas";
-        EditorWords.Load(["ui.add", "ui.start", .. Sides.Select(s => $"ui.align_{s.Side}")]);
+        EditorWords.Load(["ui.add", "ui.start", "menu.create", .. Sides.Select(s => $"ui.align_{s.Side}")]);
         var root = rootVisualElement;
         root.AddToClassList("cv-window");
         start = new Button(() => Do("canvas_add", new() { ["preset"] = "canvas" })) { text = EditorWords.Of("ui.start") };
         start.AddToClassList("cv-start");
+        top = new InterfaceBar(ShowMenu);
+        root.Add(top);
         root.Add(Bar());
         root.Add(start);
         root.Add(canvas);
@@ -114,6 +120,7 @@ public sealed class CanvasWindow : EditorWindow
     /// <summary>Перечитать холст. Ответ тот же, что в прошлый раз, — ничего не трогаем.</summary>
     private void Load()
     {
+        top.Load();
         JsonElement answer;
         try
         {

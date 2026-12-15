@@ -18,7 +18,7 @@ from .graph_link import GraphLink
 from .hierarchy import HierarchyLink
 from .input_link import InputLink
 from .inspector_link import InspectorLink
-from ..panels.interface.panel import InterfacePage
+from .interface_link import InterfaceLink
 from .window_place import WindowPlace
 from .canvas_model import CanvasModel
 from .page_model import PageDesignerLink
@@ -59,7 +59,7 @@ def build_tabs(window):
     window.input = InputLink(window.doc)             # само окно «Управление» — на C#; здесь выбранное, правки и место во вкладке
     window.animator = AnimatorLink(window.doc)        # само окно «Аниматор» — на C#; здесь открытый контроллер, выбранное и место во вкладке
     window.page_designer = PageDesignerLink(window.doc)      # дизайнер страниц HTML — окно на C#; здесь открытая страница и его место
-    window.ui_page = InterfacePage(window.doc, CanvasModel(window.doc), WindowPlace(), window.page_designer)    # холст — тоже окно на C#
+    window.ui_page = InterfaceLink(window.doc, CanvasModel(window.doc), WindowPlace(), window.page_designer)    # холст — тоже окно на C#
     window.shader_page = GraphLink(window.doc, "shader")     # сами окна графов — на C#; здесь открытый файл, правки и место во вкладке
     window.vfx_page = GraphLink(window.doc, "vfx")
     pages = (

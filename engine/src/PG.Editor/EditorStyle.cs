@@ -396,6 +396,9 @@ public static class EditorStyle
         .gr-previews { flex-grow: 0 }
         .gr-field { position: relative; overflow: hidden; flex-grow: 1; min-height: 120px; background: var(--field); pointer-events: auto }
         .gr-holder { overflow: visible }
+        .if-bar { gap: 8px; padding: 10px 12px 0 12px; height: 36px; flex-shrink: 0 }
+        .if-what { width: 280px; flex-grow: 0 }
+        .if-screen { width: 230px; flex-grow: 0 }
         .cv-window { display: flex; flex-direction: column; height: 100%; position: relative }
         .cv-bar { gap: 6px; padding: 4px 12px 10px 12px; flex-shrink: 0 }
         .cv-gap { flex-grow: 1 }
@@ -410,7 +413,7 @@ public static class EditorStyle
         .cv-guide { position: absolute; background: #ed8796 }
         .cv-drop { position: absolute; background: var(--accent) }
         .pd-window { height: 100%; position: relative }
-        .pd-body { position: absolute; left: 0; right: 0; top: 46px; bottom: 0; display: flex; flex-direction: row; align-items: stretch }      /* точные края: список прокручивается сам */
+        .pd-body { position: absolute; left: 0; right: 0; top: 92px; bottom: 0; display: flex; flex-direction: row; align-items: stretch }      /* точные края: список прокручивается сам */
         .pd-tree { width: 220px; flex-grow: 0; flex-shrink: 0; min-height: 0 }      /* список не делит ширину со страницей: он узкий, страница — всё остальное */
         .pd-body .cv-field { min-width: 0 }
         .pd-ask { flex-direction: row; align-items: center; gap: 8px; flex-grow: 1 }

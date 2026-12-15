@@ -53,6 +53,7 @@ def _connect_tabs(window):
     window.tabs.currentChanged.connect(lambda _index: _show_right_properties(window))
     window.ui_page.stack.currentChanged.connect(lambda _index: _show_right_properties(window))
     window.ui_page.model.shown.connect(window.extensions.note_changed)       # новая раскладка холста — его окну на C#
+    window.ui_page.changed.connect(window.extensions.note_changed)           # и полосе «что открыто» над обоими окнами
     for told in (window.page_designer.model.shown, window.page_designer.model.picked):          # и страницы HTML — её окну
         told.connect(window.extensions.note_changed)
     for graph in (window.shader_page, window.vfx_page):              # окна графов на C#: о щелчке по узлу говорит связка

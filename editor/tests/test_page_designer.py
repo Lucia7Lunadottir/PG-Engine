@@ -230,20 +230,58 @@ def test_new_page_and_back_to_canvas(game, tmp_path):            # noqa: F811
     assert game.ui_page.stack.currentIndex() == 0
 
 
-def test_plus_is_a_menu_of_canvas_and_page(game, tmp_path):      # noqa: F811
-    """Её 16.12: «＋» на вкладке «Интерфейс» молча создавал страницу HTML с меню, а она ждала новый холст. Теперь он спрашивает."""
+@built
+def test_plus_is_a_menu_of_canvas_and_page(game, tmp_path, monkeypatch):      # noqa: F811
+    """Её 16.12: «＋» на вкладке «Интерфейс» молча создавал страницу HTML с меню, а она ждала новый холст. Теперь он спрашивает.
+    Полоса «что открыто / ＋ / экран» — на C#, над окном холста и над окном страницы; щёлкаем по ней мышью."""
+    from animator_hands import Menus
+    from canvas_hands import CanvasHands
     from pg_editor.core import rects
     page = game.ui_page
-    actions = {a.text(): a for a in page.add_menu.actions()}
-    assert list(actions) == ["Холст (Canvas)", "Страница HTML"]
-    assert not rects.canvases(game.doc.data["scene"]) and not list(tmp_path.rglob("*.html"))      # меню само ничего не создаёт
-    actions["Холст (Canvas)"].trigger()
-    made = rects.canvases(game.doc.data["scene"])
-    assert len(made) == 1 and page.model.canvas in made and page.stack.currentIndex() == 0
+    game.resize(1600, 950)
+    game.show()
+    game.tabs.setCurrentWidget(page)
+    made = CanvasHands(game)
+    wait(lambda: "＋" in made.texts() and "Холст сцены" in made.texts(), 30000)       # холстов нет: «Холст сцены» в списке
+    pause(500)
+    menus = Menus(monkeypatch)
+    plus = made.middle_of("＋")
+    made.click(plus)                                              # меню без выбора ничего не создаёт
+    wait(lambda: menus.shown == ["Холст (Canvas)", "Страница HTML"], 20000)
+    pause(300)
+    assert not rects.canvases(game.doc.data["scene"]) and not list(tmp_path.rglob("*.html"))
+    menus.pick = "Холст (Canvas)"
+    made.click(plus)
+    wait(lambda: len(rects.canvases(game.doc.data["scene"])) == 1, 20000)
+    assert page.model.canvas in rects.canvases(game.doc.data["scene"]) and page.stack.currentIndex() == 0
     assert not list(tmp_path.rglob("*.html"))
-    actions["Страница HTML"].trigger()
-    wait(lambda: list(tmp_path.rglob("*.html")))
-    assert page.stack.currentIndex() == 1
+    wait(lambda: "▭  Canvas" in made.texts(), 20000)             # новый холст — в списке «что открыто»
+    pause(300)
+    menus.pick = "Страница HTML"
+    made.click(made.middle_of("＋"))
+    wait(lambda: list(tmp_path.rglob("*.html")), 20000)
+    wait(lambda: page.stack.currentIndex() == 1, 20000)
+
+
+def test_bar_commands_open_and_screen(game, tmp_path):           # noqa: F811
+    """Команды полосы: открыть холст или страницу по ключу, экран для проверки."""
+    from helpers import run
+    from pg_editor.core import presets
+    page = game.ui_page
+    (tmp_path / "Pages").mkdir()
+    (tmp_path / "Pages/m.html").write_text(HTML)
+    canvas = presets.create(game.doc, "canvas")
+    game.pages.open_key("")
+    state = run(game, "interface_state")
+    keys = [k for k, _t in state["items"]]
+    assert f"canvas:{canvas}" in keys and "page:Pages/m.html" in keys and state["chosen"] == f"canvas:{canvas}"
+    run(game, "interface_open", key="page:Pages/m.html")
+    assert page.stack.currentIndex() == 1 and run(game, "interface_state")["chosen"] == "page:Pages/m.html"
+    run(game, "interface_screen", number=1)                       # Steam Deck 1280×800
+    assert page.model.screen == (1280, 800) and page.pages.model.look.screen == (1280.0, 800.0)
+    assert run(game, "interface_state")["screen"] == "1"
+    run(game, "interface_open", key=f"canvas:{canvas}")
+    assert page.stack.currentIndex() == 0
 
 
 EVENTS_CODE = """
