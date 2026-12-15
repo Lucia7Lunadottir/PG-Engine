@@ -92,6 +92,7 @@ def _connect_engine(window):
     if not engine:
         return
     engine.ready.connect(lambda device: log.info("%s %s", tr("engine.ready"), device))
+    engine.ready.connect(lambda _device: window.workspace.stage.tell_engine())       # движок перезапустился в режиме префаба
     engine.lost.connect(lambda key: log.warning(str(tr(key))))
     window.assets.listen(engine)
     window.workspace.project_opened.connect(engine.open_project)

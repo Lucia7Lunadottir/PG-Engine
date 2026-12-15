@@ -80,6 +80,7 @@
 | `ColliderPreview.cs` | зелёные контуры Collider выделенных |
 | `RigPreview.cs` | цепочки SpringBone и шары SpringCollider выделенного |
 | `EditorGrid.cs` | сетка на земле |
+| `StageLight.cs` | режим префаба: своё солнце и небо движка (сообщение `stage_light`), без значков, не в «Иерархии» и не в файле |
 | `GizmoLines.cs` | линии поверх сцены, видны сквозь всё |
 | `NavScene.cs` | пол и стены для навигации |
 | `NavPreview.cs` | где можно ходить — голубым по полу |

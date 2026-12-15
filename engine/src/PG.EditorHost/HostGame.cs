@@ -23,6 +23,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     private static readonly string[] Parts = ["shaders", "vfx", "materials", "models", "textures", "clips", "controllers", "actions", "prefabs", "mixer"];
 
     private readonly Commands commands = new();
+    private StageLight stage => field ??= new(() => SceneView);
     private readonly FrameSender? sender = memory is null ? null : new FrameSender(memory, messages);
     private SceneDrawing drawing = null!;         // появится в BeginRun: первый кадр Stride готовит раньше
     private long drawStarted;
@@ -136,6 +137,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     {
         commands.On("rig", m => { if (Assets.Model(new ComponentReader(m).Text("name", "")) is { } model) TellModel(new ComponentReader(m).Text("name", ""), model); });
         commands.On("reset", Reset);
+        commands.On("stage_light", stage.Set);              // режим префаба: своё солнце и небо (Scene/StageLight.cs)
         commands.On("change", Change);
         commands.On("settings", UseSettings);
         commands.On("bake", m => drawing.Light.Bake(new ComponentReader(m)));
@@ -194,6 +196,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         Language = new ComponentReader(m).Text("language", "");
         foreach (var part in Parts) commands.Run(part, m);
         SceneView.Apply(m.GetProperty("entities"));
+        stage.AfterReset();
         SceneLoaded();
     }
 

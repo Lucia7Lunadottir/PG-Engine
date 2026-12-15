@@ -5,7 +5,7 @@
 import os
 
 from PyQt6.QtCore import QPointF, Qt
-from PyQt6.QtGui import QMouseEvent
+from PyQt6.QtGui import QColor, QMouseEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
@@ -294,3 +294,24 @@ def test_engine_draws_the_measure_line(live):                   # noqa: F811
     changed = sum(before.pixel(x, y) != view.image.pixel(x, y) for x in range(int(spot.x()) - 40, int(spot.x()) + 40, 2)
                   for y in range(int(spot.y()) - 20, int(spot.y()) + 20, 2) if 0 <= x < before.width() and 0 <= y < before.height())
     assert changed > 8, changed
+
+
+@built
+def test_prefab_mode_is_lit(live, tmp_path):                    # noqa: F811
+    """Её 16.12: «в режиме префаба не работает освещение». В префабе нет солнца и неба — движок ставит свои
+    (Scene/StageLight.cs); в «Иерархии» и в файле префаба их нет."""
+    from pg_editor.core import prefabs
+    view, cube = opened(live)
+    ws, doc = live.workspace, live.doc
+    key = ws.prefabs.free_key("Box", set(doc.data["prefabs"]))
+    prefabs.create(doc, cube, key)
+    assert ws.save_to(str(tmp_path / "Main.pgscene"))
+    assert ws.stage.open(str(ws.prefabs.project / key))
+    root = ws.stage.root
+    doc.select("scene", [])
+    settle(view)
+    image = view.image
+    spot = view.context.projector().point(at(live, root)) * view.devicePixelRatioF()
+    cube_light = sum(QColor(image.pixel(int(spot.x()) + dx, int(spot.y()) + dy)).lightness() for dx in range(-10, 11, 5) for dy in range(-10, 11, 5)) / 25
+    assert cube_light > 80, cube_light            # без своего света куб почти чёрный (замер 16.12: 8 против 154)
+    assert len(doc.data["scene"]) == 1

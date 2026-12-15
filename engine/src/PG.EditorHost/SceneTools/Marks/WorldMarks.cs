@@ -50,6 +50,7 @@ public abstract class ComponentMark(string component) : ISceneMark
         foreach (var (id, record) in scene.View.Records.All)
         {
             if (!record.Components.TryGetValue(component, out var json) || !scene.View.Records.IsActive(id)) continue;
+            if (StageLight.IsOwn(id)) continue;                   // солнце и небо режима префаба — без значков
             if (scene.View.Find(id) is not { } entity) continue;
             bool chosen = scene.State.Chosen.Contains(id);
             var values = new ComponentReader(json);

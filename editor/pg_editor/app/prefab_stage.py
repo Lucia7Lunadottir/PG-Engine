@@ -50,6 +50,7 @@ class PrefabStage(QObject):
         self.doc.reset(data)
         self.doc.select("scene", [self.root])
         self.changed.emit()
+        self.tell_engine()
         return True
 
     def save(self):
@@ -73,6 +74,13 @@ class PrefabStage(QObject):
         if self.key is not None:
             self.key = self.root = None
             self.changed.emit()
+            self.tell_engine()
+
+    def tell_engine(self):
+        """Своё солнце и небо в префабе (в нём их нет — было черно; движок: Scene/StageLight.cs). И после перезапуска движка."""
+        engine = getattr(self.workspace.window, "engine", None)
+        if engine is not None and engine.alive:
+            engine.send(type="stage_light", on=self.key is not None)
 
     def close(self):
         """«‹» в «Иерархии»: спросить про несохранённое в префабе и открыть сцену, из которой пришли."""
