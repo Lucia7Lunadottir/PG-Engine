@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Перенос чужого в проект PG Engine: сцены и префабы Unity (папка Unity). Файл на входе — наш файл на выходе. -->
+  <ItemGroup>
+    <PackageReference Include="System.IO.Hashing" Version="9.0.0" />
+  </ItemGroup>
+</Project>

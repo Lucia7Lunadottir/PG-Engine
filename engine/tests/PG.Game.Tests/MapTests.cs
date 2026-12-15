@@ -32,6 +32,7 @@ public sealed class MapTests
         new("PG.Audio", ["*.cs"], [], "Small"),
         new("PG.Devices", ["*.cs"], [], "Small"),
         new("PG.Particles", ["*.cs"], [], "Small"),
+        new("PG.Import", ["*.cs"], [], "Small"),
     ];
 
     public static TheoryData<string> Parts() => [.. All.Select(p => p.Name)];

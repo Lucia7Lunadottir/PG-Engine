@@ -96,3 +96,17 @@
 | `Emitter.cs` (398) | **источник частиц**: рождение, полёт, удары, свет частиц |
 | `ParticleSettings.cs` (245) | все настройки ParticleSystem: форма, скорость, цвет по жизни, поверхность модели |
 | `Ramps.cs` | кривые и градиенты от 0 до 1 |
+
+---
+
+## PG.Import — перенос чужого в проект (Unity)
+
+`engine/src/PG.Import`. Сюда по частям переезжает с Python импорт сцен и префабов Unity (`editor/pg_editor/core/unity`).
+Порядок и что уже перенесено — `docs/EDITOR_CSHARP.md`, раздел «Ядро по частям». Тесты — `engine/tests/PG.Import.Tests`.
+
+| Файл | Что в нём |
+|---|---|
+| `Unity/UnityYaml.cs` | **разбор текстовых файлов Unity** (префаб, сцена, материал): записи по номерам, словари, списки, ссылки |
+| `Unity/UnityFiles.cs` | файлы проекта Unity по их номерам (guid): Assets, Packages, Library/PackageCache; путь в нашем проекте |
+| `Unity/FileIds.cs` | номера частей модели FBX, как их считает Unity (XXH64) |
+
