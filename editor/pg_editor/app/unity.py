@@ -1,79 +1,66 @@
-"""Префабы и сцены Unity в наш проект: бросили файл или целую папку — появились .pgprefab и .pgscene."""
-from pathlib import Path
+"""Префабы и сцены Unity в наш проект: бросили файл или целую папку — появились .pgprefab и .pgscene.
 
-from ..core.assets import prefab_files
-from ..core.unity import unity_prefab, unity_scene
-from ..core.document import Document, write_file
-from ..core.unity.unity_files import UnityFiles
-from ..engine.blender import convert_now
+Сам перенос — на C# (engine/src/PG.Import, её решение 16.12: ядро по частям на C#). Редактор зовёт движок командой
+`PG.EditorHost.dll --unity <файл> <проект> <папка> <описание схемы>` и пишет в «Консоль», что вышло и что потерялось."""
+from collections import Counter
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+from ..engine.process import HOST
 from ..kit import tr
 from ..core.log import log
 
-
-SCENE = ".unity"
+PREFAB, SCENE = ".prefab", ".unity"
+TIMEOUT = 1800                  # с: большая сцена с десятками моделей через Blender
+GENERATED = Path(__file__).resolve().parents[1] / "data" / "generated"      # описание схемы, его пишет движок при сборке
 
 
 def is_unity(path):
-    return Path(path).suffix.lower() in (unity_prefab.SUFFIX, SCENE)
+    return Path(path).suffix.lower() in (PREFAB, SCENE)
 
 
 def expanded(paths):
-    """Файлы как есть, а из папок — только префабы Unity."""
+    """Файлы как есть, а из папок — только префабы и сцены Unity."""
     for path in map(Path, paths):
-        yield from sorted(p for p in path.rglob("*") if p.suffix.lower() in (unity_prefab.SUFFIX, SCENE)) if path.is_dir() else (path,)
+        yield from sorted(p for p in path.rglob("*") if p.suffix.lower() in (PREFAB, SCENE)) if path.is_dir() else (path,)
+
+
+def _run(project, path, folder):
+    """Ответ движка: {"target": путь или None, "lost": [...], "error": ""}."""
+    try:
+        done = subprocess.run(["dotnet", str(HOST), "--unity", str(Path(path).resolve()), str(Path(project).resolve()), str(folder or ""), str(GENERATED)],
+                              capture_output=True, text=True, timeout=TIMEOUT, check=False)
+        return json.loads(done.stdout.strip().splitlines()[-1])
+    except (OSError, subprocess.TimeoutExpired, ValueError, IndexError) as error:
+        return {"target": None, "lost": [], "error": str(error)}
 
 
 def bring(project, path, folder=None):
-    """Перевести в папку folder. Уже переведённый не трогаем: в нём могут быть правки. None — не вышло."""
+    """Перевести в папку folder. Уже переведённый префаб не трогаем: в нём могут быть правки. None — не вышло."""
     path = Path(path)
-    if path.suffix.lower() == SCENE:
-        return bring_scene(project, path, folder)
-    target = (Path(folder) if folder else Path(project) / prefab_files.FOLDER) / f"{path.stem.strip()}{prefab_files.SUFFIX}"
-    if target.exists():
-        return target
-    try:
-        content, lost = unity_prefab.convert(path, project) if unity_prefab.has_particles(path) else model_prefab(project, path)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        write_file(target, {"format": prefab_files.FORMAT, **content})
-    except (OSError, ValueError) as error:
-        log.warning("%s %s: %s", tr("unity.bad"), path.name, error)
+    answer = _run(project, path, folder)
+    if not answer.get("target"):
+        log.warning("%s %s: %s", tr("unity.bad"), path.name, answer.get("error", ""))
         return None
+    target = Path(answer["target"])
     log.info("%s %s", tr("unity.done"), target.name)
-    if lost:
-        log.warning("%s %s", tr("unity.lost"), ", ".join(sorted(lost)))
+    if answer.get("lost"):
+        log.warning("%s %s", tr("unity.lost"), ", ".join(answer["lost"]))
     return target
 
 
-def model_prefab(project, path):
-    """Префаб без частиц (дерево, трава, дом): как маленькая сцена — модели через Blender, материалы частей, LOD из модели.
-    Её деревья WWT 10.12: раньше переносились только префабы частиц. ValueError — не из папки Assets или корней несколько."""
-    assets = next((p for p in Path(path).resolve().parents if p.name == "Assets"), None)
-    if assets is None:
-        raise ValueError("not inside a Unity Assets folder")
-    items, lost = unity_scene.convert(Path(path), UnityFiles.of(assets), Path(project), convert_now)
-    roots = [i for i, e in items.items() if not e.get("parent")]
-    if len(roots) != 1:
-        raise ValueError(f"{len(roots)} roots")
-    return {"root": roots[0], "items": items}, lost
-
-
-def bring_scene(project, path, folder=None):
-    """Сцена Unity целиком: объекты, вложенные префабы, модели (через Blender), материалы. Что не перевелось — в консоль."""
-    assets = next((p for p in path.resolve().parents if p.name == "Assets"), None)
-    target = (Path(folder) if folder else Path(project) / "Scenes") / f"{path.stem.strip()}.pgscene"
-    if assets is None:
-        log.warning("%s %s", tr("unity.bad"), path.name)
-        return None
-    try:
-        items, lost = unity_scene.convert(path, UnityFiles.of(assets), project, convert_now)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        fresh = Document()
-        fresh.reset({"scene": items})
-        fresh.save(target)
-    except (OSError, ValueError) as error:
-        log.warning("%s %s: %s", tr("unity.bad"), path.name, error)
-        return None
-    log.info("%s %s", tr("unity.done"), target.name)
-    if lost:
-        log.warning("%s %s", tr("unity.lost"), ", ".join(f"{name} ×{n}" for name, n in lost.most_common()))
-    return target
+def convert(path, project):
+    """Перевести во временную папку и прочитать: (содержимое файла, Counter потерянного). Нужно тестам и тем, кто хочет
+    посмотреть, что получится, не кладя файл в проект. ValueError — не вышло."""
+    with tempfile.TemporaryDirectory(dir=project) as folder:
+        answer = _run(project, path, folder)
+        if not answer.get("target"):
+            raise ValueError(answer.get("error") or "unity import failed")
+        content = json.loads(Path(answer["target"]).read_text(encoding="utf-8"))
+    lost = Counter()
+    for line in answer.get("lost", []):
+        name, _, count = line.rpartition(" ×")
+        lost[name if name else line] += int(count) if name and count.isdigit() else 1
+    return content, lost

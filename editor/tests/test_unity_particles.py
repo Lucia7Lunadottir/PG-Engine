@@ -6,7 +6,8 @@ from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QColor, QImage, QVector3D
 
 from pg_editor.core.assets import prefab_files
-from pg_editor.core.unity import unity_particles as up, unity_prefab, unity_yaml
+from pg_editor.app import unity as unity_import
+from test_engine import built
 from test_play import errors, game                               # noqa: F401
 
 NUMBER = "{name}:\n{pad}  serializedVersion: 2\n{pad}  minMaxState: {state}\n{pad}  scalar: {high}\n{pad}  minScalar: {low}\n"
@@ -115,11 +116,13 @@ def unity(tmp_path):
 
 
 def converted(path, project):
-    content, lost = unity_prefab.convert(path, project)
-    content = prefab_files.parse(json.dumps({"format": 1, **content}))
-    return content, {i["name"]: i for i in content["items"].values()}, lost
+    """Перевести префаб частиц (перенос — на C#, engine/src/PG.Import/Unity/ParticlePrefab.cs)."""
+    content, lost = unity_import.convert(path, project)
+    content = prefab_files.parse(json.dumps(content))
+    return content, {i["name"]: i for i in content["items"].values()}, set(lost)
 
 
+@built
 def test_tree_and_numbers(unity, tmp_path):
     content, names, lost = converted(unity, tmp_path)
     root = content["items"][content["root"]]
@@ -134,6 +137,7 @@ def test_tree_and_numbers(unity, tmp_path):
     assert own["Colors"][0][1] == "#ffbc00"[:3] + own["Colors"][0][1][3:] and own["Glow"] == pytest.approx(4, abs=.1) and not lost
 
 
+@built
 def test_jet_flies_along_unity_z(unity, tmp_path):
     from pg_editor.core import transforms as tf
     content, names, _lost = converted(unity, tmp_path)
@@ -142,6 +146,7 @@ def test_jet_flies_along_unity_z(unity, tmp_path):
     assert (way - QVector3D(0, 0, -1)).length() < 1e-4
 
 
+@built
 def test_black_picture_is_cut_out(unity, tmp_path):
     _content, names, _lost = converted(unity, tmp_path)
     own = names["Sparks"]["components"]["ParticleSystem"]
@@ -150,6 +155,7 @@ def test_black_picture_is_cut_out(unity, tmp_path):
     assert image.pixelColor(0, 0).alpha() == 0 and image.pixelColor(4, 4).alpha() == 0x80 and image.pixelColor(4, 4).red() == 255
 
 
+@built
 @pytest.mark.parametrize("text", ["", "junk", "--- !u!1 &1\nGameObject:\n  m_Name: A\n", fire()[:700], fire().replace("m_Father: {fileID: 20}", "m_Father: {fileID: 40}")])
 def test_odd_files(tmp_path, text):
     path = tmp_path / "x.prefab"
@@ -161,21 +167,11 @@ def test_odd_files(tmp_path, text):
     assert content["items"]
 
 
+@built
 def test_lost_is_named(tmp_path):
     path = tmp_path / "x.prefab"
     path.write_text(fire(extra="  TriggerModule:\n    enabled: 1\n", shape="6", renderer="4"))
     assert converted(path, tmp_path)[2] == {"triggers", "mesh shape", "mesh particles"}
-
-
-def test_yaml_lists_and_links():
-    raw = unity_yaml.parse("  a: 1\n  b:\n  - {fileID: 5, guid: x}\n  - {fileID: 6}\n  c:\n  - d: 1\n    e:\n      f: 2\n  - d: 3\n  g: []\n  h: text: with colon\n")
-    assert raw["b"] == [{"fileID": "5", "guid": "x"}, {"fileID": "6"}] and raw["c"] == [{"d": "1", "e": {"f": "2"}}, {"d": "3"}] and raw["g"] == [] and raw["a"] == "1"
-    assert unity_yaml.link(raw["b"][0]) == ("5", "x") and unity_yaml.number("oops", 3) == 3
-
-
-def test_color_keeps_brightness_apart():
-    gradient, glow = up.colors(([(0.0, [1, 1, 1])], [(0.0, 1.0)]), None, (8.0, 4.0, 0.0, 1.0))
-    assert glow == 8 and gradient[0][1].startswith("#ff") and gradient[0][1].endswith("00")
 
 
 def test_folder_dropped_into_project(game, unity, tmp_path):     # noqa: F811

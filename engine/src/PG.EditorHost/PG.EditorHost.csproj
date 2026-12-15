@@ -13,6 +13,7 @@
     <ProjectReference Include="../PG.Game/PG.Game.csproj" />
     <ProjectReference Include="../PG.LogicGraph/PG.LogicGraph.csproj" />
     <ProjectReference Include="../PG.Editor/PG.Editor.csproj" />
+    <ProjectReference Include="../PG.Import/PG.Import.csproj" />
     <ProjectReference Include="../PG.Devices/PG.Devices.csproj" />
     <ProjectReference Include="../PG.Physics/PG.Physics.csproj" />
     <ProjectReference Include="../PG.Audio/PG.Audio.csproj" />

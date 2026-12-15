@@ -1,7 +1,6 @@
-"""Сцена Unity -> наша (core/unity_scene.py): вложенные префабы с правками, заглушки, перенесённые строки YAML."""
-from pg_editor.core.unity import unity_scene
-from pg_editor.core.unity.unity_files import UnityFiles
-from pg_editor.core.unity.unity_yaml import parse
+"""Сцена Unity -> наша (перенос на C#: engine/src/PG.Import/Unity/SceneConverter.cs): вложенные префабы с правками, заглушки, холст с кнопкой."""
+from pg_editor.app import unity
+from test_engine import built
 
 HEAD = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n"
 LAMP = HEAD + """--- !u!1 &100
@@ -92,9 +91,17 @@ def project(tmp_path):
     return assets
 
 
+def scene_items(path, ours):
+    """Перевести сцену Unity (перенос — на C#, engine/src/PG.Import) и взять её записи и потерянное."""
+    ours.mkdir(parents=True, exist_ok=True)
+    content, lost = unity.convert(path, ours)
+    return content["scene"], lost
+
+
+@built
 def test_prefab_instance_with_changes_and_a_child_on_it(tmp_path):
     assets = project(tmp_path)
-    items, lost = unity_scene.convert(assets / "Room.unity", UnityFiles(assets), tmp_path / "Ours")
+    items, lost = scene_items(assets / "Room.unity", tmp_path / "Ours")
     by_name = {e["name"]: (i, e) for i, e in items.items()}
     assert set(by_name) == {"Room", "Big Lamp", "Shade"}, by_name.keys()          # правка имени дошла
     room, lamp, shade = (by_name[n] for n in ("Room", "Big Lamp", "Shade"))
@@ -104,11 +111,6 @@ def test_prefab_instance_with_changes_and_a_child_on_it(tmp_path):
     assert light["Intensity"] == 7 and light["Type"] == "Point" and light["Color"] == "#ff8000"
     assert shade[1]["active"] is False
     assert not lost
-
-
-def test_wrapped_yaml_lines_and_escapes():
-    raw = parse('a: {fileID: 1, guid: b,\n    type: 3}\nt: "\\u041C\\u0438\n  \\u0440\\n2"\nn: 5\n')
-    assert raw == {"a": {"fileID": "1", "guid": "b", "type": "3"}, "t": "Ми р\n2", "n": "5"}
 
 
 UI = HEAD + """--- !u!1 &10
@@ -192,6 +194,7 @@ MonoBehaviour:
 """
 
 
+@built
 def test_canvas_with_a_button(tmp_path):
     assets = tmp_path / "Unity" / "Assets"
     assets.mkdir(parents=True)
@@ -200,7 +203,7 @@ def test_canvas_with_a_button(tmp_path):
         (assets / f"{name}.cs.meta").write_text(f"guid: cccc0000cccc0000cccc0000cccc000{n}\n")
     (assets / "Menu.unity").write_text(UI)
     ours = tmp_path / "Ours"
-    items, lost = unity_scene.convert(assets / "Menu.unity", UnityFiles(assets), ours)
+    items, lost = scene_items(assets / "Menu.unity", ours)
     by_name = {e["name"]: (i, e) for i, e in items.items()}
     menu, play = by_name["Menu"][1]["components"], by_name["Play"][1]["components"]
     assert menu["Canvas"]["Reference"] == [1280.0, 720.0] and menu["Canvas"]["Match"] == 1 and menu["Canvas"]["Order"] == 3

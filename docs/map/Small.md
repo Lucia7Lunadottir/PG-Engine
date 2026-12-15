@@ -101,11 +101,15 @@
 
 ## PG.Import — перенос чужого в проект (Unity)
 
-`engine/src/PG.Import`. Сюда по частям переезжает с Python импорт сцен и префабов Unity (`editor/pg_editor/core/unity`).
+`engine/src/PG.Import`. Перенос сцен и префабов Unity — целиком здесь (до 16.12 был на Python в `editor/pg_editor/core/unity`). Редактор зовёт
+`dotnet PG.EditorHost.dll --unity <файл> <проект> <папка> <editor/pg_editor/data/generated>` и получает строку JSON
+`{"target", "lost", "error"}` (`editor/pg_editor/app/unity.py`). На Python остался только контроллер анимации из Unity — он
+переедет вместе с ядром анимации.
 Порядок и что уже перенесено — `docs/EDITOR_CSHARP.md`, раздел «Ядро по частям». Тесты — `engine/tests/PG.Import.Tests`.
 
 | Файл | Что в нём |
 |---|---|
+| `Unity/UnityImport.cs` | **вход: перенести файл Unity в проект** (префаб частиц, префаб-модель или сцена); его зовёт редактор командой движка `--unity` |
 | `Unity/UnityYaml.cs` | **разбор текстовых файлов Unity** (префаб, сцена, материал): записи по номерам, словари, списки, ссылки |
 | `Unity/UnityFiles.cs` | файлы проекта Unity по их номерам (guid): Assets, Packages, Library/PackageCache; путь в нашем проекте |
 | `Unity/FileIds.cs` | номера частей модели FBX, как их считает Unity (XXH64) |
@@ -122,6 +126,7 @@
 | `Unity/UnityColors.cs` | цвета Unity → «#rrggbb», как писал редактор |
 | `Unity/UnityLods.cs` | пороги LOD из .meta модели или LODGroup → настройки нашей модели |
 | `Turns.cs` | повороты как в редакторе на Python (QQuaternion): умножение, из углов, поворот вектора — точно; в углы — до 0,0006°, у самых 90° наклона — до 0,36° (там округляет сам Qt) |
+| `Blender.cs` | модель .fbx, .obj, .blend → .glb через установленный Blender, без окна |
 | `Pictures.cs` | картинки при переносе: чтение (StbImageSharp, TIFF — ImageSharp), запись PNG, вырезка чёрного фона |
 | `ComponentSchema.cs` | поля компонентов из `components.json`, который пишет движок |
 | `ProjectJson.cs` | наши JSON-файлы проекта (как пишет редактор) и паспорта `.meta` (`AssetMeta`) |

@@ -8,7 +8,6 @@ from PyQt6.QtGui import QColor, QVector3D
 from pg_editor.app import unity
 from pg_editor.core.assets import model_import
 from pg_editor.core import schema
-from pg_editor.core.unity import unity_lods
 from helpers import bare_scene
 from test_engine import built
 from test_input import live                                      # noqa: F401
@@ -20,11 +19,6 @@ from test_water import _warm
 MODEL = "Plugins/CartoonStyleFantasyEnvironment/Models/Trees/Pine_Tree_2.glb"
 
 
-def test_thresholds_read_from_fbx_meta_and_lod_group():
-    assert unity_lods.from_fbx_meta(PINE.parents[2] / "Models/Trees/Pine_Tree_2.fbx") == [.25, .125, .01] if PINE.exists() else True
-    assert unity_lods.from_lod_group({"m_LODs": [{"screenRelativeHeight": .029}]}) == [.029]
-
-
 @needs
 def test_import_writes_her_thresholds(tmp_path):
     unity.bring(tmp_path, PINE)
@@ -33,10 +27,7 @@ def test_import_writes_her_thresholds(tmp_path):
     assert (pine["LodMode"], pine["Lod0"], pine["Lod1"], pine["Lod2"], pine["Lod3"]) == ("Screen", 25, 12.5, 1, 0)
     grass = model_import.read_settings(tmp_path / "Plugins/CartoonStyleFantasyEnvironment/Models/Grass/grass_1_ALL_LOD.glb")
     assert grass["LodMode"] == "Screen" and abs(grass["Lod0"] - 2.9283) < .001
-    settings = {**pine, "LodMode": "Auto"}                         # её правка главнее: второй перенос не трогает
-    model_import.write_settings(tmp_path / MODEL, {**settings, "LodMode": "Screen", "Lod0": 50})
-    unity_lods.apply(tmp_path / MODEL, [.1])
-    assert model_import.read_settings(tmp_path / MODEL)["Lod0"] == 50
+    # «её правка главнее: второй перенос не трогает» — engine/tests/PG.Import.Tests (Her_own_lod_settings_stay)
 
 
 def _green(win):

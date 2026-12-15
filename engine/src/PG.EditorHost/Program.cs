@@ -65,6 +65,13 @@ switch (args)
         // группы меню «Добавить компонент» ([AddComponentMenu("render")]) → для редактора; зовёт engine/build.sh
         File.WriteAllText(path, PG.EditorHost.BuiltinComponents.Groups() + "\n");
         return 0;
+    case ["--unity", var source, var project, var folder, var generated]:
+        // перенос префаба или сцены Unity (engine/src/PG.Import); зовёт редактор (app/unity.py) и ждёт ответ строкой JSON
+        var brought = PG.Import.Unity.UnityImport.Bring(project, source, folder, generated);
+        // ответ — в настоящий stdout: Console у движка уведён в stderr (stdout — разговор с редактором)
+        using (var answer = new StreamWriter(Console.OpenStandardOutput()))
+            answer.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { target = brought.Target, lost = brought.Lost, error = brought.Error }));
+        return 0;
     case ["--settings", var path]:
         // страницы настроек ([SettingsPage]: материал, модель, проект) → поля «Свойств»; зовёт engine/build.sh
         var pageProblems = new List<string>();
