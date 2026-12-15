@@ -272,6 +272,48 @@ def test_card_menu_is_a_real_menu(game):                         # noqa: F811
 
 
 @built
+def test_right_click_on_card_title_opens_its_menu(game, monkeypatch):     # noqa: F811
+    """Её 16.12: «правый клик по Title панели компонента ничего не делает». Теперь — меню карточки, то же, что у «⋮»."""
+    from PyQt6.QtCore import QPoint
+    from PyQt6.QtGui import QContextMenuEvent
+    from PyQt6.QtWidgets import QApplication, QMenu, QPushButton
+    win = game
+    win.resize(1500, 900)
+    win.show()
+    view = view_of(win)
+    cube = presets.create(win.doc, "cube")
+    win.doc.select("scene", [cube])
+    parts = lambda: list(win.doc.data["scene"][cube]["components"])     # noqa: E731
+    wait(lambda: len([m for m in view.made.values() if m.kind == "menu" and m.items]) == len(parts()), 20000)
+    seen = []
+    pick = [""]
+
+    def choose(menu, _where):                # вместо человека у меню: запомнить пункты и выбрать нужный
+        seen.append(["-" if a.isSeparator() else a.text() for a in menu.actions()])
+        chosen = next((a for a in menu.actions() if a.text() == pick[0]), None)
+        if chosen is not None:
+            chosen.trigger()
+    monkeypatch.setattr(QMenu, "exec", choose)
+
+    def right_click(widget):
+        where = QPoint(widget.width() // 2, widget.height() // 2)
+        QApplication.sendEvent(widget, QContextMenuEvent(QContextMenuEvent.Reason.Mouse, where, widget.mapToGlobal(where)))
+
+    name = lambda text: next(b for b in view.findChildren(QPushButton) if "pg-card-name" in (b.property("pg") or "") and b.text() == text)   # noqa: E731
+    right_click(name("Collider"))                                 # по имени компонента
+    assert seen[-1] == ["Сбросить", "-", "Выше", "Ниже", "-", "Скопировать значения", "Вставить значения", "-", "Убрать компонент"]
+    right_click(name("Transform").parentWidget())                 # по самой шапке, мимо имени: меню своей карточки
+    assert seen[-1] == ["Сбросить", "-", "Скопировать значения", "Вставить значения"]
+    assert "Collider" in parts()                                  # меню без выбора ничего не делает
+    count = win.doc.undo.count()
+    pick[0] = "Убрать компонент"
+    right_click(name("Collider"))
+    wait(lambda: "Collider" not in parts(), 20000)
+    assert win.doc.undo.count() == count + 1
+    assert not errors(win), errors(win)
+
+
+@built
 def test_scripts_broken_note_like_the_old_properties(game):      # noqa: F811
     """Скрипты проекта не собрались — плашка над компонентами объекта со скриптом; собрались — плашки нет."""
     from pg_editor.core import component_ops, schema

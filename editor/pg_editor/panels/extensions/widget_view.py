@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from ...kit import qt
 from .widget_kinds import KINDS as PLAIN_KINDS
+from .card_clicks import CardClicks
 from .field_clicks import FieldClicks
 from .widget_embed import Embed
 from .widget_refs import REF_KINDS
@@ -30,6 +31,7 @@ class WidgetView(QScrollArea):
         self.shown = []
         self.clicks = FieldClicks(self)     # правая кнопка на поле — его меню
         self.clicks.asked.connect(lambda key: self.said.emit({"type": "field_menu", "key": key}))
+        self.cards = CardClicks(self)       # правая кнопка на шапке карточки — меню её «⋮»
         self.context = None                 # старые «Свойства»: документ и папка проекта для ссылок (ставит ExtensionWindows)
         self.setStyleSheet(style_sheet())
         view = self
@@ -111,6 +113,9 @@ class WidgetView(QScrollArea):
             names = [i for i, c in enumerate(node.get("n", ())) if "pg-card-name" in c.get("c", ())]
             layout.setStretch(names[0] if names else 0, 1)
             layout.setContentsMargins(6, 3, 6, 3)
+            more = next((self.made[c["k"]] for c in _walk_nodes(node) if "pg-more" in c.get("c", ()) and c["k"] in self.made), None)
+            if more is not None and more.kind == "menu":
+                self.cards.watch(made.widget, more)
         if "unity-foldout__content" in classes:     # у раздела (Shadows) — без своего отступа: он уже внутри карточки
             layout.setContentsMargins(*((0, 4, 0, 0) if "pg-section-content" in classes else (14, 6, 10, 10)))
             layout.setSpacing(4)
@@ -169,3 +174,10 @@ class WidgetView(QScrollArea):
                 if other.kind == kind_ and not sip.isdeleted(other.widget) and other.widget.parentWidget() is row:
                     return other.widget
         return None
+
+
+def _walk_nodes(node):
+    """Элемент и всё, что в нём."""
+    yield node
+    for child in node.get("n", ()):
+        yield from _walk_nodes(child)
