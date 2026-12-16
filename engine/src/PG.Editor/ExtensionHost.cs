@@ -133,6 +133,43 @@ public sealed class ExtensionHost
         }
     }
 
+    /// <summary>
+    /// Хозяин окон на C# (Shell): разобрать всё, что он положил в очередь (ввод, «открыть окно»), не дожидаясь Python.
+    /// Рисует он сам — <see cref="Frame"/>, без перевода в JSON.
+    /// </summary>
+    public void Pump()
+    {
+        while (Bridge.Next() is { } message)
+        {
+            try
+            {
+                Handle(message);
+            }
+            catch (Exception e)
+            {
+                Tell(e);
+            }
+        }
+    }
+
+    /// <summary>Окно для хозяина: имя, заголовок, что нарисовать.</summary>
+    public readonly record struct Drawn(string Name, string Title, IReadOnlyList<UiDraw> Draws, bool Typing);
+
+    /// <summary>Кадр хозяина окон: каждое открытое окно с размером рисует себя.</summary>
+    public List<Drawn> Frame()
+    {
+        var found = new List<Drawn>();
+        foreach (var (name, view) in views)
+        {
+            if (view.Widgets || view.Size.X < 1 || view.Size.Y < 1) continue;
+            var now = DateTime.UtcNow;
+            float delta = (float)Math.Min(.1, (now - view.Last).TotalSeconds);
+            view.Last = now;
+            found.Add(new Drawn(name, view.Title, view.Document.Draw(view.Size, delta), view.Document.Typing));
+        }
+        return found;
+    }
+
     private void Handle(JsonElement m)
     {
         string Text(string name) => m.GetProperty(name).GetString() ?? "";

@@ -157,6 +157,17 @@ switch (args)
     case ["--gamepads"]:
         GamepadWatch.Run(Console.In, answers);
         return 0;
+    case ["--shell", var project, .. var shown]:          // хозяин окон редактора на C#, без Python (docs/plan/CSHARP_SHELL.md)
+    {
+        using var shell = new PG.EditorHost.Shell.EditorShell(Path.GetFullPath(project), shown.Length > 0 ? shown : ["profiler"]);
+        if (Environment.GetEnvironmentVariable("PG_SHOT") is { Length: > 0 })        // проверка без окна: кадр в файл и выход
+        {
+            shell.ExitAfter = 160;
+            shell.Run(new Stride.Games.GameContextHeadless(1280, 800));
+        }
+        else shell.Run(new Stride.Games.GameContextSDL(new Stride.Graphics.SDL.Window("PG Engine"), 1600, 900));
+        return 0;
+    }
     case [] when PlayerSetup.Find() is { } built:
         return PlayerRun.Play(built, LoadBuilt(built.Code));
     case ["--bench"] when PlayerSetup.Find() is { } built:          // собранная игра: «./Игра --bench» — замер на Steam Deck
