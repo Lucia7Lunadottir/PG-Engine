@@ -1,0 +1,211 @@
+{
+ "root_name": "Моя Игра",
+ "settings_first": {
+  "Game": {
+   "Name": "Old Name",
+   "Company": "Pony",
+   "Version": "2.0",
+   "Icon": ""
+  },
+  "Input": {
+   "DeadzoneMin": 0.125,
+   "DeadzoneMax": 0.925,
+   "PressPoint": 0.5,
+   "ReleaseThreshold": 0.75,
+   "TapTime": 0.2,
+   "SlowTapTime": 0.5,
+   "HoldTime": 0.4,
+   "MultiTapDelay": 0.75,
+   "PlayModeInputBehavior": "PointersAndKeyboardsRespectGameViewFocus"
+  },
+  "Quality": {
+   "Antialiasing": "X4",
+   "Upscaling": "Off",
+   "Shadows": "High",
+   "ShadowsPerSecond": 60,
+   "ShadowDistance": 150,
+   "Reflections": true,
+   "LiveLight": true,
+   "PlasmaDetail": "High",
+   "FogRays": "High",
+   "Detail": 1,
+   "Grass": 1,
+   "Particles": 1,
+   "HideBehindWalls": true
+  },
+  "Splash": {
+   "Show": false,
+   "Background": "#000000",
+   "Logos": [],
+   "Page": "",
+   "PageSeconds": 3,
+   "Video": "",
+   "Sound": "",
+   "Skip": true,
+   "InEditor": false
+  }
+ },
+ "settings_second": {
+  "Game": {
+   "Name": "Моя Игра",
+   "Company": "",
+   "Version": "1.0",
+   "Icon": ""
+  },
+  "Input": {
+   "DeadzoneMin": 0.125,
+   "DeadzoneMax": 0.925,
+   "PressPoint": 0.5,
+   "ReleaseThreshold": 0.75,
+   "TapTime": 0.2,
+   "SlowTapTime": 0.5,
+   "HoldTime": 0.4,
+   "MultiTapDelay": 0.75,
+   "PlayModeInputBehavior": "PointersAndKeyboardsRespectGameViewFocus"
+  },
+  "Quality": {
+   "Antialiasing": "X4",
+   "Upscaling": "Off",
+   "Shadows": "High",
+   "ShadowsPerSecond": 60,
+   "ShadowDistance": 150,
+   "Reflections": true,
+   "LiveLight": true,
+   "PlasmaDetail": "High",
+   "FogRays": "High",
+   "Detail": 1,
+   "Grass": 1,
+   "Particles": 1,
+   "HideBehindWalls": true
+  },
+  "Splash": {
+   "Show": false,
+   "Background": "#000000",
+   "Logos": [],
+   "Page": "",
+   "PageSeconds": 3,
+   "Video": "",
+   "Sound": "",
+   "Skip": true,
+   "InEditor": false
+  }
+ },
+ "profiles": [
+  [
+   {
+    "title": "Windows",
+    "target": "win-x64",
+    "folder": "/tmp/tmp7ybe9fx7/Моя Игра/Build",
+    "scenes": [
+     "Scenes/Main.pgscene"
+    ],
+    "defines": "A;B;C_d",
+    "fullscreen": true,
+    "width": 1920,
+    "height": 720,
+    "vsync": true,
+    "background": false,
+    "protect": true,
+    "graphics": [
+     "Direct3D12"
+    ],
+    "auto_graphics": false,
+    "strip": true
+   }
+  ],
+  0
+ ],
+ "profiles_new": [
+  [
+   {
+    "title": "Demo",
+    "target": "linux-x64",
+    "folder": "/tmp/tmp7ybe9fx7/Моя Игра/Build",
+    "scenes": [
+     "B.pgscene"
+    ],
+    "defines": "",
+    "fullscreen": true,
+    "width": 1920,
+    "height": 1080,
+    "vsync": true,
+    "background": false,
+    "protect": true,
+    "graphics": [
+     "Vulkan"
+    ],
+    "auto_graphics": false,
+    "strip": true
+   },
+   {
+    "title": "Demo 2",
+    "target": "linux-x64",
+    "folder": "/tmp/tmp7ybe9fx7/Моя Игра/Build",
+    "scenes": [
+     "B.pgscene"
+    ],
+    "defines": "",
+    "fullscreen": true,
+    "width": 1920,
+    "height": 1080,
+    "vsync": true,
+    "background": false,
+    "protect": true,
+    "graphics": [
+     "Vulkan"
+    ],
+    "auto_graphics": true,
+    "strip": true
+   },
+   {
+    "title": "Linux",
+    "target": "linux-x64",
+    "folder": "/tmp/tmp7ybe9fx7/Моя Игра/Build",
+    "scenes": [
+     "B.pgscene"
+    ],
+    "defines": "",
+    "fullscreen": true,
+    "width": 1920,
+    "height": 1080,
+    "vsync": true,
+    "background": false,
+    "protect": true,
+    "graphics": [
+     "Vulkan"
+    ],
+    "auto_graphics": true,
+    "strip": true
+   }
+  ],
+  0
+ ],
+ "scenes": [
+  "B.pgscene",
+  "Scenes/Level 2.pgscene",
+  "Scenes/Level/Inner.pgscene",
+  "Scenes/Main.pgscene",
+  "Sub/Scripts/Kept.pgscene"
+ ],
+ "files": [
+  "B.pgscene",
+  "Art/Hero.png",
+  "Models/Tree.glb",
+  "Scenes/Level 2.pgscene",
+  "Scenes/Main.pgscene",
+  "Scenes/Level/Inner.pgscene",
+  "Sub/Scripts/Kept.pgscene"
+ ],
+ "defines": [
+  "A",
+  "B",
+  "C_d",
+  "ёж"
+ ],
+ "safe": [
+  "Моя игра_",
+  "___",
+  "a_b"
+ ],
+ "free": "Demo 3"
+}

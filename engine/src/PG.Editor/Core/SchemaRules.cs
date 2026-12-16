@@ -23,6 +23,10 @@ public sealed class SchemaRules : IRecordRules
     private readonly JsonObject assets;
     private readonly JsonObject needs;
     private readonly Dictionary<string, JsonObject> data = [];
+    private readonly Dictionary<string, JsonObject> settings = [];
+
+    /// <summary>Страницы настроек проекта (struct с [SettingsPage("project/…")]): страница → поля, по порядку.</summary>
+    public IReadOnlyDictionary<string, JsonObject> SettingsPages => settings;
     private readonly Dictionary<string, Dictionary<string, JsonObject>> nodes = [];
 
     public SchemaRules(string generated)
@@ -33,6 +37,8 @@ public sealed class SchemaRules : IRecordRules
         nodes["shader"] = Load("shader_nodes.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
         nodes["vfx"] = Load("vfx_nodes.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
         assets = Load("assets.json");
+        foreach (var (page, fields) in Load("settings.json"))
+            if (page.StartsWith("project/")) settings[page["project/".Length..]] = (JsonObject)fields!;
         needs = Load("component_needs.json");
         var logic = Load("logic_constructs.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
         var builtin = System.IO.Path.Combine(generated, "builtin_nodes.json");

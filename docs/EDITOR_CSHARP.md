@@ -1168,6 +1168,7 @@ Unity: ручка никогда не отстаёт от картинки, а �
 | `AssetIndex.cs` | ссылки между файлами при переименовании и указатель «номер из паспорта → где файл»: переложенное мимо редактора узнаётся с паспортом и без (перенос `core/assets/asset_meta.py`, `asset_index.py`); паспорта — `PG.Core/ProjectJson.cs` (`AssetMeta`) |
 | `ProjectFiles.cs` | файлы проекта: префабы на диске (пишутся только изменившиеся, чужой испорченный не затирается), `.pgdata` по классам данных из кода проекта, какие компоненты объявлены в скриптах, графы на диске и по файлам (перенос `core/assets/prefab_files.py`, `data_files.py`, `script_files.py`, `graph_files.py`). Сверка: `Data/project_files.python.json` |
 | `Ramps.cs` | цвет света по температуре (`Kelvin`, в двойной точности) и кривые и градиенты «за жизнь» с правками ключей (перенос `core/kelvin.py`, `core/ramps.py`). Сверка: `Data/ramps.python.json` |
+| `ProjectSettings.cs` | настройки проекта `Settings.pgsettings` по страницам `[SettingsPage]` и профили сборки `Build.pgbuild` (`BuildSettings`): старый формат, API графики, что едет в игру (перенос `core/project_settings.py`, `build_settings.py`). Сверка: `Data/build_settings.python.json` |
 | `Records.cs` | записи как словари Python: `{**a, **b}` с тем же порядком ключей; `PathOrder` — пути по частям, как `sorted()` у Python |
 | `SceneFile.cs` | чтение с проверкой (испорченный файл не заменяет открытую сцену), запись через временный файл |
 | `PyJson.cs` | JSON как у Python (`indent=1`, числа как в файле, `repr` для новых дробных) — файлы C# и Python совпадают байт в байт |
