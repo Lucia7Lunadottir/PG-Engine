@@ -69,7 +69,15 @@ public sealed class GpuParts
         if (on)
         {
             mainThread = Environment.CurrentManagedThreadId;
-            EnableShown();
+            try
+            {
+                EnableShown();
+            }
+            catch (Exception e)            // профайлер не должен ронять игру (её 16.12: «при открытии профайлера Play закрывается»)
+            {
+                Console.Error.WriteLine($"profiler: {e.Message}; measuring everything instead");
+                StrideProfiler.EnableAll();
+            }
             events = StrideProfiler.Subscribe();
             return;
         }
@@ -116,13 +124,20 @@ public sealed class GpuParts
             try { types = assembly.GetTypes(); }
             catch (System.Reflection.ReflectionTypeLoadException e) { types = [.. e.Types.OfType<Type>()]; }
             foreach (var type in types)
-                foreach (var field in type.GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
-                    if (field.FieldType == typeof(ProfilingKey) && !type.ContainsGenericParameters && Value(field) is ProfilingKey key)
-                    {
-                        var top = key;
-                        while (top.Parent is not null) top = top.Parent;
-                        found.Add(top);
-                    }
+            {
+                try                 // тип может ссылаться на сборку, которой нет (ImageSharp у Stride): такой пропустить
+                {
+                    if (type.ContainsGenericParameters) continue;
+                    foreach (var field in type.GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                        if (field.FieldType == typeof(ProfilingKey) && Value(field) is ProfilingKey key)
+                        {
+                            var top = key;
+                            while (top.Parent is not null) top = top.Parent;
+                            found.Add(top);
+                        }
+                }
+                catch (Exception e) when (e is FileNotFoundException or FileLoadException or TypeLoadException or BadImageFormatException or NotSupportedException) { }
+            }
         }
         return [.. found];
     }
@@ -149,7 +164,8 @@ public sealed class GpuParts
         if (++sinceScan >= 120)             // новые вложенные ключи (непрозрачное, тени у новых видов) заводятся по ходу
         {
             sinceScan = 0;
-            EnableShown();
+            try { EnableShown(); }
+            catch (Exception e) { Console.Error.WriteLine($"profiler: {e.Message}"); }
         }
         while (events.TryRead(out var e))
         {
