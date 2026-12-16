@@ -19,8 +19,6 @@
     <ProjectReference Include="../PG.Audio/PG.Audio.csproj" />
     <ProjectReference Include="../PG.Navigation/PG.Navigation.csproj" />
     <!-- не подключаем, а только собираем и кладём рядом: генератор нужен проектам игр -->
-    <!-- значки окон редактора для хозяина окон: белые, красятся в цвет при показе (Shell/ShellIcons.cs) -->
-    <Content Include="Shell/Icons/*.png" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../PG.Generators/PG.Generators.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
     <!-- Не нужен во время работы: движок не читает картинки через Stride. Исключаем, чтобы не
          поставлять библиотеку с известными уязвимостями. См. docs/PLAN.md -->

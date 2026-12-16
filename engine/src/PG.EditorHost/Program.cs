@@ -7,7 +7,6 @@ using Stride.Games;
 // PG.EditorHost <файл картинки> --play <игра>   — запустить игру
 // PG.EditorHost --describe <игра>               — перечислить компоненты игры
 // PG.EditorHost --editor <расширения> <проект> — расширения редактора на C#
-// PG.EditorHost --document <data/generated>      — документ редактора на C# (правки, отмена, файл сцены)
 // PG.EditorHost --pages                         — раскладывать страницы HTML для дизайнера
 // PG.EditorHost --sound                         — послушать файл звука
 // PG.EditorHost --player <папка Data> [--check] — собранная игра; без слов тоже, если Data рядом
@@ -124,10 +123,6 @@ switch (args)
     case ["--describe", var path]:
         answers.WriteLine(Describer.Describe(LoadGame(path, Scripts())));
         return 0;
-    case ["--document", var generated]:
-        // документ редактора на C# (PG.Editor/Core/DocService.cs): Python-редактор шлёт правки, отмену, загрузку, сохранение
-        new PG.Editor.Core.DocService(Console.In, answers, Directory.Exists(generated) ? new PG.Editor.Core.SchemaRules(generated) : PG.Editor.Core.KeepAsIs.Rules).Run();
-        return 0;
     case ["--editor", var path, var folder]:
         Console.SetOut(new ConsoleToEditor(answers));       // Console.WriteLine расширения — в «Консоль»
         // "-" или нет файла: расширений у проекта нет, работают встроенные окна («Свойства»)
@@ -157,17 +152,6 @@ switch (args)
     case ["--gamepads"]:
         GamepadWatch.Run(Console.In, answers);
         return 0;
-    case ["--shell", var project]:          // хозяин окон редактора на C#, без Python (docs/plan/CSHARP_SHELL.md)
-    {
-        using var shell = new PG.EditorHost.Shell.EditorShell(Path.GetFullPath(project));
-        if (Environment.GetEnvironmentVariable("PG_SHOT") is { Length: > 0 })        // проверка без окна: кадр в файл и выход
-        {
-            shell.ExitAfter = 160;
-            shell.Run(new Stride.Games.GameContextHeadless(1280, 800));
-        }
-        else shell.Run(new Stride.Games.GameContextSDL(new Stride.Graphics.SDL.Window("PG Engine"), 1600, 900));
-        return 0;
-    }
     case [] when PlayerSetup.Find() is { } built:
         return PlayerRun.Play(built, LoadBuilt(built.Code));
     case ["--bench"] when PlayerSetup.Find() is { } built:          // собранная игра: «./Игра --bench» — замер на Steam Deck

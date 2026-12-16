@@ -166,7 +166,8 @@ def test_pause_step_and_resolution(game):                        # noqa: F811
     for name, size in SCREENS.items():
         view.use_screen(name)
         if size:
-            wait(lambda: (view.image.width(), view.image.height()) == size)
+            # игра рисует в size, а в окно присылает копию размером с окно (16.12): сверяем пропорции, не точки
+            wait(lambda: abs(view.image.width() / view.image.height() - size[0] / size[1]) < .02)
             area = view.area()
             assert abs(area.width() / area.height() - size[0] / size[1]) < .02
     game.menus.pause.trigger()

@@ -31,7 +31,7 @@
 | Дизайнер страниц HTML на вкладке «Интерфейс» | C# | `engine/src/PG.Editor/PageDesigner` |
 | Полоса «что открыто / ＋ / экран» над холстом и страницей | C# | `engine/src/PG.Editor/UiCanvas/InterfaceBar.cs` |
 | Элементы интерфейса (кнопки, поля, раскладка, события) | C# | `engine/src/PG.Ui` |
-| Ядро документа: разделы, правки, отмена со склейкой и пачками, выделение, удаление с детьми, копии, файл сцены | C# (готово, редактор пока на Python-документе) | `engine/src/PG.Editor/Core` |
+| Ядро документа: разделы, правки, отмена со склейкой и пачками, выделение, удаление с детьми, копии, файл сцены | Python (C#-копия убрана 16.12: две системы — спагетти) | `editor/pg_editor/core` |
 | Главное окно, панели, сцена, документ, отмена | **Python** | `editor/pg_editor` (около 37 тысяч строк) |
 | Прослойка, которая показывает C#-окна внутри Python-редактора | **Python** | `editor/pg_editor/panels/extensions` |
 
@@ -1137,67 +1137,12 @@ Unity: ручка никогда не отстаёт от картинки, а �
 | Кисть земли: счёт мазка, сшивка соседей, упаковка полосами | `PG.Core/Terrains/TerrainBrush.cs`, `LandWeld.cs`; инструмент — `PG.EditorHost/SceneTools/Brushes` | перенесено и сверено (18 мазков всеми режимами и формами — сетки совпали точно); мазок считает движок; Python-кисть удалена (без движка кисть не рисует). Тесты мазков — на настоящем движке (`test_terrain.py`, `test_terrain_card.py`), счёт и сшивка — `PG.Core.Tests/TerrainBrushTests`. На Python остались чтение строк земли, высота под точкой (`ground`, её зовут многие инструменты) и «Соседняя земля» |
 | Кисть леса: посадка по весам видов, зазор, вырубка (Ctrl) | `PG.Core/Terrains/TreeData.cs` (`Plant`); инструмент — `PG.EditorHost/SceneTools/Brushes/TreeBrushTool.cs` | перенесено 16.12; старая кисть — 14,8 мс Python на движение при 50 000 деревьев |
 
-## Ядро документа на C#
+## Ядро документа: одна система — Python (16.12)
 
-`engine/src/PG.Editor/Core` — перенос `editor/pg_editor/core/document.py` и `sections.py` один к одному (её 16.12: «работать без Python»).
-
-| Файл | Что |
-|---|---|
-| `Document.cs` | данные `{раздел: {id: запись}}`, `Edit`/`Patch`/`Copy`, `Select`, `Hold`/`Release`, `Delete` (с детьми), `Duplicate`, `Load`/`Save`; события `Changed`, `Selected`, `Loaded`, `PathChanged` |
-| `UndoStack.cs` | история Ctrl+Z как у `QUndoStack`: склейка правок с одной меткой (перетаскивание), пачки `BeginMacro`/`EndMacro`, `IsClean` (в сохранённое не склеивает) |
-| `Sections.cs` | правила разделов: сцена (дети, починка из файла), графы (провода), префабы, разделы со своими файлами. Новый раздел — класс + строка в `Sections.All` |
-| `RecordRules.cs` | что ядро само не знает: компоненты, узлы, миграции — `IRecordRules`; `KeepAsIs` — ничего не менять |
-| `SchemaRules.cs` | эти правила по описаниям, которые пишет сборка движка (`data/generated`): поля по умолчанию, неизвестный узел шейдера — файл испорчен, узел «Логики» — пустышка |
-| `Migrations.cs` | старые сцены: камера, свет, звук, частицы, лес, герой одним компонентом → частями, переименованные узлы |
-| `Prefabs.cs`, `PrefabInstance.cs` | префабы (перенос `core/prefabs.py`): создать, поставить копию, применить ко всем копиям (слияние в три стороны — своё в копии остаётся), откатить, отвязать; сценарии — как у Python (`PrefabTests`) |
-| `Transforms.cs`, `Matrix.cs` | положение в мире (перенос `core/transforms.py`): матрицы и повороты теми же формулами, что Qt (`PG.Core/Turns.cs`), — числа в сцене те же до 5 знаков |
-| `Rects.cs` | рамки элементов интерфейса на холсте (перенос `core/rects.py`) |
-| `SceneOps.cs` | действия со сценой (перенос `core/scene_ops.py`): дерево, папки, включение, выравнивание, распределение, буфер обмена. Сверка: `Data/scene_ops.python.json` — 10 шагов, как у Python байт в байт (`SceneOpsTests`) |
-| `ComponentOps.cs` | операции с компонентами (перенос `core/component_ops.py`): включить, добавить с нужными ([RequireComponent]), убрать, записать, сбросить, переставить, буфер обмена. Сверка: `Data/component_ops.python.json`, 13 шагов (`ComponentOpsTests`) |
-| `ComponentRename.cs` | переименовать компонент и всё, что его называет (перенос `core/component_rename.py`): данные, файлы проекта, объявление `struct`, имя графа «Логики». Сверка: `Data/component_rename.python.json` |
-| `ProjectLayout.cs` | папки проекта Assets / ProjectSettings / Library, перенос старого проекта с откатом при сбое, свободное имя файла (перенос `core/layout.py`, `free_name.py`) |
-| `Several.cs` | правка нескольких выделенных: меняется только тронутая ось (перенос `core/several.py`) |
-| `TextTables.cs` | переводы игры: таблицы CSV и TSV, правки ячеек, ключей, языков (перенос `core/texts.py`); читает тот же разбор, что игра (`PG.Core/Languages/LocalizationTable.cs`). Сверка: `Data/texts.python.json` |
-| `ProjectLayers.cs` | слои и теги проекта: файл `Layers.pglayers` (испорченный — пустой список), столкновения слоёв, код `GameLayers.g.cs` (перенос `core/layers.py`). Сверка: `Data/layers.python.json` |
-| `FieldText.cs` | значение поля текстом и обратно — копировать и вставить поле (перенос `core/field_text.py`) |
-| `Search.cs` | поиск по сцене и файлам: `t:`, `in:`, `-слово`, порядок как у Python (перенос `core/search.py`). Сверка полей и поиска: `Data/field_text_search.python.json` |
-| `InputModel.cs`, `InputBindings.cs` | управление игрой: действия, `Input.pginput` (старые ключи — в списки обработки и жестов), код `GameInput.g.cs`, назначения и их виды, Action/Control Type, выбор кнопки (перенос `core/input`). Сверка: `Data/input.python.json` |
-| `AnimController.cs`, `AnimGroups.cs` | контроллер аниматора `.pgcontroller`: слои, состояния, стрелки, параметры, группы состояний (Sub-State Machine) — перенос `core/anim/controller.py`, `controller_groups.py`. Сверка: `Data/anim_controller.python.json`, 15 шагов |
-| `AnimClip.cs` | клип `.pganim`: чтение с проверкой, поставить, сдвинуть, убрать ключ, вид кривой, значение в момент — кривые общие с окном «Анимация» (`Animation/ClipCurves.cs`); перенос `core/anim/anim_clip.py`. Сверка: `Data/anim_clip.python.json` |
-| `GlbInfo.cs`, `ProjectClips.cs` | оглавление `.glb` (клипы, фигуры мимики) без чтения модели и список клипов проекта (перенос `core/assets/glb.py`, `core/anim/clips.py`). Сверка на её PG Test Project: 82 клипа (`Data/project_clips.python.json`) |
-| `AssetIndex.cs` | ссылки между файлами при переименовании и указатель «номер из паспорта → где файл»: переложенное мимо редактора узнаётся с паспортом и без (перенос `core/assets/asset_meta.py`, `asset_index.py`); паспорта — `PG.Core/ProjectJson.cs` (`AssetMeta`) |
-| `ProjectFiles.cs` | файлы проекта: префабы на диске (пишутся только изменившиеся, чужой испорченный не затирается), `.pgdata` по классам данных из кода проекта, какие компоненты объявлены в скриптах, графы на диске и по файлам (перенос `core/assets/prefab_files.py`, `data_files.py`, `script_files.py`, `graph_files.py`). Сверка: `Data/project_files.python.json` |
-| `Ramps.cs` | цвет света по температуре (`Kelvin`, в двойной точности) и кривые и градиенты «за жизнь» с правками ключей (перенос `core/kelvin.py`, `core/ramps.py`). Сверка: `Data/ramps.python.json` |
-| `ProjectSettings.cs` | настройки проекта `Settings.pgsettings` по страницам `[SettingsPage]` и профили сборки `Build.pgbuild` (`BuildSettings`): старый формат, API графики, что едет в игру (перенос `core/project_settings.py`, `build_settings.py`). Сверка: `Data/build_settings.python.json` |
-| `AudioMixer.cs` | микшер: группы звуков, эффекты, круги родителей, правки в документе, `Audio.pgmixer` (перенос `core/audio_mixer.py`). Сверка: `Data/audio_mixer.python.json` |
-| `LogicCatalog.cs`, `LogicPorts.cs` | что «Логика» знает о проекте — свои типы (.pgtype и из кода), интерфейсы, методы чужих графов и скриптов — одним объектом вместо глобальных словарей Python; кружки узлов по нему (перенос `core/logic/types.py`, `interfaces.py`, `ports.py`). Сверка: `Data/logic.python.json` |
-| `LogicFiles.cs`, `LogicRenames.cs` | графы `.pglogic` на диске, ошибка сборки C# → узел графа, переименования переменных, методов, типов, значений, интерфейсов со ссылками в документе и файлах (перенос `core/logic/files.py`, `errors.py`, `rename.py`, `type_rename.py`, `interface_rename.py`). Сверка: `Data/logic_renames.python.json` |
-| `LogicCollapse.cs`, `LogicProjectNodes.cs` | «Свернуть в метод» (Collapse to Function) одной правкой и узлы «Логики» из кода проекта, пустышки пропавших узлов (перенос `core/logic/collapse.py`, `project_nodes.py`). Сверка: `Data/logic_collapse.python.json` |
-| `LogicChoices.cs` | что предложить в поле узла «Логики»: переменные, методы, компоненты и их поля и вызовы, типы, интерфейсы, действия, сцены (перенос `core/logic/choices.py`). Сверка: `Data/logic_choices.python.json`, 25 источников |
-| `FieldChoices.cs`, `MeshMaterials.cs` | из чего выбирать в полях «Свойств» (клипы, кости деревом, слоты материалов, мимика, элементы страницы, группы микшера) и слоты материалов модели с настройками импорта; `GlbInfo` — ещё кости и состав модели (перенос `core/field_choices.py`, `assets/mesh_materials.py`, `glb.py`). Сверка на её PG Test Project: `Data/field_choices.python.json` |
-| `HtmlEdit.cs` | правка текста HTML по местам от движка: атрибут, стиль, надпись, убрать, вставить, переставить — остальной файл как был (перенос `core/html_edit.py`). Сверка: `Data/html_edit.python.json` |
-| `Presets.cs`, `UiPresets.cs`, `Presets.json` | заготовки меню «Создать» (с детьми: точки сплайнов, камеры), элементы интерфейса (холст появляется сам, «@Имя» — ссылка на ребёнка), стартовая сцена проекта, перевод интерфейса старых сцен; таблица — данные в `Core/Presets.json` (перенос `core/presets.py`, `ui_presets.py`). Сверка: `Data/presets.python.json` |
-| `TerrainLayers.cs` | слои краски земли для палитры: сколько, какие, добавить, убрать (краска убранного слоя — первому); распаковка и упаковка — общие с игрой и кистью (`PG.Core/TerrainData`, `TerrainBrush.Encode`). Перенос `core/land/terrain_layers.py`; сверка по распакованной краске: `Data/terrain_layers.python.json` |
-| `NeighborLands.cs` | поставить рядом новую землю: свободное место и края, плавно продолжающие соседей (перенос `core/land/neighbors.py`). Сверка: `Data/neighbors.python.json`, высоты — побитово после распаковки |
-| `Records.cs` | записи как словари Python: `{**a, **b}` с тем же порядком ключей; `PathOrder` — пути по частям, как `sorted()` у Python |
-| `SceneFile.cs` | чтение с проверкой (испорченный файл не заменяет открытую сцену), запись через временный файл |
-| `PyJson.cs` | JSON как у Python (`indent=1`, числа как в файле, `repr` для новых дробных) — файлы C# и Python совпадают байт в байт |
-
-Проверено: `DocumentTests` (27), в том числе её 4 сцены (Main и Forest из PG Test Project, Main и Menu из её игры), сохранённые
-Python, C# читает и пишет байт в байт так же (`PG_SCENES=папка dotnet test engine/tests/PG.Editor.Tests --filter DocumentTests`).
-Починка сверена с Python: исходные Main и Forest из PG Test Project (Python поправил 1829 и 19 строк — C# так же) и нарочно
-старая сцена со всеми миграциями (`Data/old_scene.pgscene` и ответ Python рядом, тест `Old_scene_is_repaired_like_python_did`).
-Отличие от Python: провода «Логики» не проверяются по кружкам (они зависят от её типов и интерфейсов) — остаются как есть.
-**Python-редактор на C#-документе** (`PG_CSHARP_DOC=1`, пока выключено по умолчанию): процесс `PG.EditorHost --document`
-(`Core/DocService.cs`) держит документ, отмену и файл; редактор (`editor/pg_editor/core/doc_link.py`) шлёт ему только разницу
-записей (`delta`: set / del / cut — у длинной строки один кусок) и держит копию для чтения. Документ сам никого не спрашивает —
-ожидание ответа не зацикливается. Пачки отмены — как у QUndoStack: ложатся в историю сразу, пустая тоже остаётся.
-Замер (земля 1025, строка высот 5 МБ): правка кисти — 5 мс (целой строкой было 24 мс; Python-документ — 0,5 мс); малая правка — 0,1 мс.
-Тест `editor/tests/test_doc_link.py`: те же правки в обоих документах дают те же данные, отмену и файл байт в байт.
-Запись, которую редактор положил в свою копию мимо правки (открытый клип, контроллер), C# не знает: на разницу по ней он
-отвечает «пришли целиком», редактор подкладывает прежнюю запись без шага истории (`seed`) и повторяет правку — Ctrl+Z вернёт
-прежнюю, а не удалит. Ошибка одной просьбы — ответом, процесс документа не падает; журнал процесса — `PG_DOC_LOG=файл`.
-Сцены старого вида с отдельным разделом `ui` C# переводит сам (`UiPresets.FromOld`), как Python.
+16.12 ядро документа было перенесено на C# второй копией (`engine/src/PG.Editor/Core`, хозяин окон `--shell`), но Python-ядро
+осталось рабочим — вышло две системы на одно и то же, любая правка нужна дважды. По её решению копия убрана: ядро —
+`editor/pg_editor/core`, окна — C# (как здесь). Переезд ядра — только по плану, где каждый шаг удаляет свою Python-часть
+(`docs/plan/PLAN.md`), и не в ущерб скорости и виду. Убранное лежит в git: `git log --before=2026-12-16T17:20 -- engine/src/PG.Editor/Core`.
 
 ## Что осталось перенести
 

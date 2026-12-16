@@ -150,15 +150,10 @@ def is_project_component(name):
     return name in COMPONENTS and name not in _BUILT_IN
 
 
-PROJECT_RAW = {}         # те же компоненты проекта описанием, как пришли: их получает и документ на C# (core/doc_link.py)
-
-
 def set_project_components(raw):
     """Компоненты из C#-кода проекта; прежние компоненты проекта забываются. Встроенные главнее."""
-    global PROJECT_RAW
     try:
-        own = {name: fields for name, fields in raw.items() if name not in _BUILT_IN and not name.startswith((_STATE, _DATA, _CALLS, _METHODS, "node:", "nodeproblems:", "type:"))}
-        new = {name: _fields(fields) for name, fields in own.items()}
+        new = {name: _fields(fields) for name, fields in raw.items() if name not in _BUILT_IN and not name.startswith((_STATE, _DATA, _CALLS, _METHODS, "node:", "nodeproblems:", "type:"))}
         data = {name.removeprefix(_DATA): _fields(fields) for name, fields in raw.items() if name.startswith(_DATA)}
         calls = {name.removeprefix(_CALLS): {str(k): str(v) for k, v in methods.items()} for name, methods in raw.items() if name.startswith(_CALLS)}
         states = {name.removeprefix(_STATE): _fields(fields) for name, fields in raw.items() if name.startswith(_STATE)}
@@ -167,7 +162,6 @@ def set_project_components(raw):
     for name in set(COMPONENTS) - _BUILT_IN:
         del COMPONENTS[name]
     COMPONENTS.update(new)
-    PROJECT_RAW = {**own, **{name: fields for name, fields in raw.items() if name.startswith((_DATA, _CALLS))}}       # и классы данных .pgdata, вызовы
     CALLS.clear()
     CALLS.update(BUILT_IN_CALLS | calls)
     DATA.clear()

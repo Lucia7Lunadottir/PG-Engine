@@ -8,12 +8,6 @@
     <ProjectReference Include="../PG.Ui/PG.Ui.csproj" />
     <!-- окно Timeline считает переходы клипов теми же формулами, что игра: PG.Core/Timeline -->
     <ProjectReference Include="../PG.Core/PG.Core.csproj" />
-    <!-- картинки и модели (без Stride): сведения о картинке, карты высот -->
-    <ProjectReference Include="../PG.Import/PG.Import.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <!-- таблица заготовок меню «Создать» и элементов интерфейса: данные, а не код (core/presets.py, ui_presets.py) -->
-    <EmbeddedResource Include="Core/Presets.json" LogicalName="PG.Editor.Core.Presets.json" />
   </ItemGroup>
   <ItemGroup>
     <!-- JSON как у Python-редактора и паспорта файлов — общие с импортом: PG.Core -->

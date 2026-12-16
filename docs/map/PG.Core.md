@@ -125,7 +125,7 @@
 
 | Файл | Что в нём |
 |---|---|
-| `Languages/LocalizationTable.cs` | таблица переводов (CSV или TSV, колонки языков) — общая у игры и редактора (`PG.Editor/Core/TextTables.cs`) |
+| `Languages/LocalizationTable.cs` | таблица переводов (CSV или TSV, колонки языков) — таблицы переводов игры |
 | `Meshes/RuntimeMeshes.cs` | меши, которые сделал код игры (`MeshData`) — общее место для рисования и физики |
 | `Timeline/TimelineFile.cs` (128) | файл Timeline: дорожки и куски (анимация, звук, текст, эффект, движение) |
 | `Timeline/TrackReader.cs` | читает дорожку по виду; незнакомый вид не ломает старую версию |
