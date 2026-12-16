@@ -48,6 +48,12 @@ public sealed class ResidentCulling
     private const int GroupSize = 64;
     private const float ShadowBehindVeil = 50;
 
+    /// <summary>
+    /// Тень — снимками (её 17.12: «запечь тень со всех сторон и блендить»): у кого готов impostor, тот в проходе теней —
+    /// один квадрат лицом к свету со смесью трёх ближайших снимков, а не полигоны. Движущееся со скелетом impostor не имеет.
+    /// </summary>
+    public static bool ShadowCards { get; set; } = Environment.GetEnvironmentVariable("PG_SHADOW_CARDS") == "1";      // выключено, пока тень деревьев не сверена снимком
+
     private ComputeEffectShader? shader;
     private long frame;
 
@@ -123,7 +129,7 @@ public sealed class ResidentCulling
         to.Set(PgCullingKeys.Eye, new Vector4(home.TranslationVector, 1 / main.Projection.M22));
         to.Set(PgCullingKeys.Ahead, new Vector4(-home.M31, -home.M32, -home.M33, shadow ? CameraCone.ShadowRoom : 0));
         // тень — чуть дальше: самого дерева за туманом не видно, а тень его может лежать ближе
-        to.Set(PgCullingKeys.Veil, new Vector4(shadow ? Occlusion.Veil + ShadowBehindVeil : Occlusion.Veil, 0, 0, 0));
+        to.Set(PgCullingKeys.Veil, new Vector4(shadow ? Occlusion.Veil + ShadowBehindVeil : Occlusion.Veil, shadow && ShadowCards ? 1 : 0, 0, 0));
         to.Set(PgCullingKeys.Shape, new Vector4(set.Center, set.Radius));
         to.Set(PgCullingKeys.Rules, new Vector4(set.Count, set.File.LevelCount, set.ViewOf(view).Capacity, set.File.Parts.Count));
         to.Set(PgCullingKeys.Mode, new Vector4(shadow ? BatchGroup.ShadowSkip : 0, shadow ? BatchGroup.ShadowFrom : 0, BatchGroup.Detail * 1080 * 1080, !shadow && HidesFrom(view) ? 1 : 0));

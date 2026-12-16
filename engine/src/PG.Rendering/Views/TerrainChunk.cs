@@ -53,6 +53,15 @@ public sealed class TerrainChunk(int left, int top, int stride = 1) : IDisposabl
 
     public Mesh? Mesh { get; private set; }
 
+    /// <summary>
+    /// Тот же кусок для прохода теней: свои треугольники, проще (её 17.12: тень — упрощённый силуэт, а не полигоны).
+    /// Земля была 92 % треугольников теней на её Main: 677 тыс. из 740 тыс. в кадре с тенями.
+    /// </summary>
+    public Mesh? Shadow { get; private set; }
+
+    /// <summary>Тени хватает формы с такой ошибкой, точек экрана; глазу — 1,5.</summary>
+    public const float ShadowError = 6f;
+
     public static Buffer Indices(GraphicsDevice device) => Buffer.Index.New(device, Triangles);
 
     /// <summary>Считает процессор; куски независимы, поэтому их считают на всех ядрах сразу.</summary>
@@ -143,8 +152,10 @@ public sealed class TerrainChunk(int left, int top, int stride = 1) : IDisposabl
         var old = buffer;
         buffer = Buffer.Vertex.New(device, vertices);
         Mesh.Draw.VertexBuffers[0] = new VertexBufferBinding(buffer, Layout, vertices.Length);
+        Shadow!.Draw.VertexBuffers[0] = Mesh.Draw.VertexBuffers[0];
         var box = Box();
         (Mesh.BoundingBox, Mesh.BoundingSphere) = (box, BoundingSphere.FromBox(box));
+        (Shadow.BoundingBox, Shadow.BoundingSphere) = (box, Mesh.BoundingSphere);
         old?.Dispose();
     }
 
@@ -175,7 +186,31 @@ public sealed class TerrainChunk(int left, int top, int stride = 1) : IDisposabl
             },
             BoundingBox = box, BoundingSphere = BoundingSphere.FromBox(box),
         };
+        Shadow = new Mesh
+        {
+            Draw = new MeshDraw
+            {
+                PrimitiveType = PrimitiveType.TriangleList,
+                VertexBuffers = [Mesh.Draw.VertexBuffers[0]],
+                IndexBuffer = Mesh.Draw.IndexBuffer,
+                StartLocation = Ranges[Levels - 1].Start, DrawCount = Ranges[Levels - 1].Count,
+            },
+            BoundingBox = box, BoundingSphere = Mesh.BoundingSphere,
+        };
     }
+
+    /// <summary>Для тени: самый простой уровень, у которого ошибка формы не больше <see cref="ShadowError"/> точек экрана.</summary>
+    public void ChooseShadow(Vector3 eye, float pixels)
+    {
+        if (Shadow is null) return;
+        float scale = Scale(eye, pixels);
+        int level = Levels - 1;
+        while (level > 0 && errors[level] * scale > ShadowError) level--;
+        (Shadow.Draw.StartLocation, Shadow.Draw.DrawCount) = Ranges[level];
+    }
+
+    /// <summary>Хватит ли куска для тени с такого расстояния.</summary>
+    public bool EnoughForShadow(Vector3 eye, float pixels) => Mesh is not null && errors[0] * Scale(eye, pixels) <= ShadowError;
 
     /// <summary>eye — где камера относительно земли, pixels — сколько точек экрана занимает метр на расстоянии метра.</summary>
     public void Choose(Vector3 eye, float pixels, float step)

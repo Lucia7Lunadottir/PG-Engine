@@ -99,9 +99,9 @@ shader PgCulling : PgSight
         level = min(level + (int)(Mode.x + 0.5f), last);
         int flat = (int)(ScreenRule.z + 0.5f);
         float band = ScreenRule.y * ScreenRule.w;
-        if (ScreenRule.y > 0 && part < ScreenRule.y)
+        if (ScreenRule.y > 0 && (part < ScreenRule.y || Veil.y > 0.5f))
         {
-            level = flat;                           // совсем мелкое — квадрат impostor, его уровень последний
+            level = flat;                           // совсем мелкое или тень (Veil.y) — квадрат impostor, его уровень последний
         }
         else if (ScreenRule.y > 0 && band > 0 && Ahead.w <= 0 && part < ScreenRule.y + band)
         {

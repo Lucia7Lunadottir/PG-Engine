@@ -212,7 +212,7 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         }
     }
 
-    // Impostor (PgResident.z): квадрат из четырёх вершин в середине модели, угол — в нормали. Ставим его лицом к камере
+    // Impostor (PgResident.z): квадрат из четырёх вершин в середине модели, угол — в нормали. Ставим его лицом к камере (в тени — к свету)
     // размером PgResident.w с масштабом копии, а в PgData — куда смотрит камера в осях модели: по нему шейдер выберет кадры.
     void Impostor()
     {
@@ -222,7 +222,9 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         float4 c = float4(streams.Position.xyz, 1);
         float3 center = float3(dot(x, c), dot(y, c), dot(z, c));
         float scale = sqrt(max(dot(x.xyz, x.xyz), max(dot(y.xyz, y.xyz), dot(z.xyz, z.xyz))));
-        float3 toEye = normalize(Eye.xyz - center);
+        // Проход теней солнца (проекция без перспективы): лицом к свету — вдоль взгляда тени, а не к точке камеры тени.
+        // Иначе квадрат смотрел мимо солнца, и тень дерева выходила косой (найдено 17.12).
+        float3 toEye = Projection._44 > 0.5f ? normalize(mul(float4(0, 0, 1, 0), ViewInverse).xyz) : normalize(Eye.xyz - center);
         float3 side = cross(float3(0, 1, 0), toEye);
         float3 right = dot(side, side) > 1e-8f ? normalize(side) : float3(1, 0, 0);
         float3 up = cross(toEye, right);

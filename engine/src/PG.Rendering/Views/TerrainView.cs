@@ -31,6 +31,9 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
         /// <summary>Какие куски рисуются сейчас.</summary>
         public int[] Drawn = [];
         public ModelComponent? Model;
+        /// <summary>Тень земли — свои куски, проще (<see cref="TerrainChunk.ShadowError"/>); видит её только свет.</summary>
+        public ModelComponent? Shadow;
+        public int[] ShadowDrawn = [];
         public Material? Look;
         public TerrainMaterial? Material;
         public readonly TerrainPatch Patch = new();
@@ -80,11 +83,26 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
             land.Material.Show(c, assets.Picture, marks.Picture);
             land.Look = land.Material.Material;
         }
-        if (fresh) land.Drawn = land.Roots;                         // какие куски нужны на самом деле — решит Update перед кадром
-        entity.Add(land.Model = new ModelComponent(ModelOf(land)));
+        if (fresh) land.Drawn = land.ShadowDrawn = land.Roots;      // какие куски нужны на самом деле — решит Update перед кадром
+        entity.Add(land.Model = new ModelComponent(ModelOf(land, land.Drawn, false)) { IsShadowCaster = false });
+        ShowShadow(entity, land);
         GpuParts.Name(land.Model, "land");
+        GpuParts.Name(land.Shadow!, "land shadow");
         if (!live.Exists(l => l.Land == land)) live.Add((entity, land));
         land.Patch.Remember(grid, c);
+    }
+
+    /// <summary>Тень земли — на своём дочернем объекте: двух ModelComponent на одном объекте Stride не допускает.</summary>
+    private static void ShowShadow(Entity entity, Land land)
+    {
+        var model = ModelOf(land, land.ShadowDrawn, true);
+        if (land.Shadow?.Entity is { } child && child.GetParent() == entity)
+        {
+            land.Shadow.Model = model;
+            return;
+        }
+        land.Shadow = new ModelComponent(model) { IsShadowCaster = true, RenderGroup = Animation.ModelBatch.ShadowOnly };
+        entity.AddChild(new Entity("Land shadow") { land.Shadow });
     }
 
     /// <summary>Куски земли деревом: across × across мелких и над ними большие, пока землю можно делить пополам.</summary>
@@ -116,11 +134,11 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
         land.Roots = halves ? [.. Enumerable.Range(below, chunks.Count - below)] : [.. Enumerable.Range(0, chunks.Count)];
     }
 
-    /// <summary>Модель из кусков, которые рисуются сейчас.</summary>
-    private static Model ModelOf(Land land)
+    /// <summary>Модель из кусков, которые рисуются сейчас (для глаза или для тени).</summary>
+    private static Model ModelOf(Land land, int[] drawn, bool shadow)
     {
         var model = new Model();
-        foreach (int i in land.Drawn) model.Meshes.Add(land.Chunks[i].Mesh!);
+        foreach (int i in drawn) model.Meshes.Add(shadow ? land.Chunks[i].Shadow! : land.Chunks[i].Mesh!);
         model.Materials.Add(land.Look!);
         return model;
     }
@@ -142,6 +160,20 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
             return;
         }
         chunk.Choose(eye, pixels, land.Grid!.Step);
+        into.Add(at);
+    }
+
+    /// <summary>То же для тени: кусок делится, только когда его форма расходится больше <see cref="TerrainChunk.ShadowError"/> точек.</summary>
+    private static void PickShadow(Land land, int at, Vector3 eye, float pixels, List<int> into, HashSet<int> drawn)
+    {
+        var chunk = land.Chunks[at];
+        float wanted = drawn.Contains(at) ? pixels / Calm : pixels * Calm;
+        if (land.Children[at] is { } smaller && !chunk.EnoughForShadow(eye, wanted))
+        {
+            foreach (int child in smaller) PickShadow(land, child, eye, pixels, into, drawn);
+            return;
+        }
+        chunk.ChooseShadow(eye, pixels);
         into.Add(at);
     }
 
@@ -168,6 +200,7 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
         for (int i = 0; i < changed.Length; i++)
             if (changed[i]) land.Chunks[i].Refresh(device);
         entity.Add(shown);
+
     }
 
     /// <summary>Земля этого объекта; null — её нет.</summary>
@@ -267,6 +300,7 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
             var (entity, land) = live[i];
             if (land.Model?.Entity is null)
             {
+                if (land.Shadow?.Entity is { } shadow) shadow.SetParent(null);
                 foreach (var chunk in land.Chunks) chunk.Dispose();     // землю убрали: память видеокарты вернуть сразу
                 lands.Remove(entity);
                 live.RemoveAt(i);
@@ -278,9 +312,19 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
             drawnNow.Clear();
             drawnNow.UnionWith(land.Drawn);
             foreach (int root in land.Roots) Pick(land, root, from, pixels, picked, drawnNow);
-            if (System.Runtime.InteropServices.CollectionsMarshal.AsSpan(picked).SequenceEqual(land.Drawn)) continue;
-            land.Drawn = [.. picked];                               // камера ушла: теперь нужны другие куски
-            land.Model.Model = ModelOf(land);
+            if (!System.Runtime.InteropServices.CollectionsMarshal.AsSpan(picked).SequenceEqual(land.Drawn))
+            {
+                land.Drawn = [.. picked];                           // камера ушла: теперь нужны другие куски
+                land.Model.Model = ModelOf(land, land.Drawn, false);
+                Interlocked.Increment(ref Rebuilds);
+            }
+            picked.Clear();
+            drawnNow.Clear();
+            drawnNow.UnionWith(land.ShadowDrawn);
+            foreach (int root in land.Roots) PickShadow(land, root, from, pixels, picked, drawnNow);
+            if (land.Shadow is null || System.Runtime.InteropServices.CollectionsMarshal.AsSpan(picked).SequenceEqual(land.ShadowDrawn)) continue;
+            land.ShadowDrawn = [.. picked];
+            land.Shadow.Model = ModelOf(land, land.ShadowDrawn, true);
             Interlocked.Increment(ref Rebuilds);
         }
     }

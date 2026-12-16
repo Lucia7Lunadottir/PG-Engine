@@ -186,11 +186,22 @@ public sealed class ProbeLightFeature(ProbeLight light, LiveLight live) : SubRen
     /// <summary>Для профайлера: виды этого кадра и сколько объектов в каждом («Main 120, Shadow×4 300»). Пишется посреди кадра: потом Stride список очищает.</summary>
     public static string Views { get; private set; } = "";
 
+    /// <summary>Для профайлера: кто бросает тень — имя объекта, сколько раз во всех каскадах и треугольников одной копии (17.12).</summary>
+    private string ShadowCasters()
+    {
+        var all = RenderSystem.Views.Where(v => v is Stride.Rendering.Shadows.ShadowMapRenderView).SelectMany(v => v.RenderObjects)
+            .OfType<RenderMesh>().Where(m => m.IsShadowCaster).GroupBy(m => (m.Source as Stride.Engine.ModelComponent)?.Entity?.Name ?? "?")
+            .Select(g => (Name: g.Key, Count: g.Count(), Tris: g.Sum(m => m.ActiveMeshDraw?.DrawCount ?? 0) / 3))
+            .OrderByDescending(x => x.Tris).Take(8);
+        return "; тень: " + string.Join(", ", all.Select(x => $"{x.Name}×{x.Count} {x.Tris}"));
+    }
+
     public override void Prepare(RenderDrawContext context)
     {
         if (PG.Rendering.GpuParts.Detailed)
             Views = string.Join(", ", RenderSystem.Views.GroupBy(v => v.GetType().Name.Replace("RenderView", "") is { Length: > 0 } n ? n : "Main")
-                .Select(g => $"{g.Key}×{g.Count()} {g.Sum(v => v.RenderObjects.Count)}"));
+                .Select(g => $"{g.Key}×{g.Count()} {g.Sum(v => v.RenderObjects.Count)}"))
+                + ShadowCasters();
         light.Upload(context.CommandList);
         live.Run(context);
         foreach (var view in RenderSystem.Views)
