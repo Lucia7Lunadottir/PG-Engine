@@ -82,4 +82,16 @@ public class FbxReaderTests : IDisposable
         var front = System.Numerics.Vector3.Transform(new System.Numerics.Vector3(0, 100, 0), axes);
         Assert.Equal(-1, front.Z, 5);
     }
+
+    [Fact]
+    public void Obj_with_two_objects_and_a_material()
+    {
+        File.WriteAllText(Path.Combine(root, "box.mtl"), "newmtl Red\nKd 1 0 0\n");
+        File.WriteAllText(Path.Combine(root, "box.obj"), "mtllib box.mtl\no First\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nusemtl Red\nf 1 2 3 4\no Second\nf -4 -3 -2\n");
+        PG.Import.ObjModels.ObjToGlb.Convert(Path.Combine(root, "box.obj"), Path.Combine(root, "box.glb"));
+        var model = SharpGLTF.Schema2.ModelRoot.Load(Path.Combine(root, "box.glb"));
+        Assert.Equal(["First", "Second"], model.LogicalNodes.Select(n => n.Name));
+        Assert.Equal(6, model.LogicalMeshes[0].Primitives[0].GetIndices().Count);       // четырёхугольник — два треугольника
+        Assert.Equal("Red", model.LogicalMeshes[0].Primitives[0].Material.Name);
+    }
 }

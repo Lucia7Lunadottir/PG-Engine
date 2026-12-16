@@ -176,7 +176,7 @@ public static class FbxToGlb
         }
     }
 
-    private static SharpGLTF.Schema2.Mesh? Mesh(ModelRoot model, string name, List<MeshPart> parts, Matrix4x4 placed, Func<int, Material?> material)
+    internal static SharpGLTF.Schema2.Mesh? Mesh(ModelRoot model, string name, List<MeshPart> parts, Matrix4x4 placed, Func<int, Material?> material)
     {
         if (parts.All(p => p.Indices.Count == 0)) return null;
         var mesh = model.CreateMesh(name);

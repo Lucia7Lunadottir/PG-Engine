@@ -1,8 +1,9 @@
 namespace PG.Import;
 
 /// <summary>
-/// Модель .fbx, .obj или .blend → .glb. Двоичный FBX переводит свой код (<see cref="Fbx.FbxToGlb"/>, её решение 16.12: без
-/// Blender) — сетки, материалы, кости, скин, анимации; текстовый FBX и OBJ — пока Blender (<see cref="Blender"/>).
+/// Модель .fbx, .obj или .blend → .glb. Двоичный FBX и OBJ переводит свой код (<see cref="Fbx.FbxToGlb"/>,
+/// <see cref="ObjModels.ObjToGlb"/>; её решение 16.12: без Blender) — сетки, материалы, кости, скин, анимации.
+/// Blender (<see cref="Blender"/>) — только .blend (его внутренний формат), текстовый FBX и то, что свой код не прочёл.
 /// .blend — всегда Blender: это его внутренний формат.
 /// </summary>
 public static class Models
@@ -18,6 +19,18 @@ public static class Models
                 return "own";
             }
             catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException or InvalidOperationException)
+            {
+                Console.Error.WriteLine($"{source}: {e.Message} — пробую Blender");
+            }
+        }
+        if (Path.GetExtension(source).Equals(".obj", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                ObjModels.ObjToGlb.Convert(source, target);
+                return "own";
+            }
+            catch (Exception e) when (e is IOException or ArgumentException or InvalidOperationException)
             {
                 Console.Error.WriteLine($"{source}: {e.Message} — пробую Blender");
             }
