@@ -399,3 +399,28 @@ public partial struct Faller : IComponent
     assert pony_pixel(win.game_view.image) is None               # исчезла с экрана
     assert not errors(win), errors(win)
     assert item in win.doc.data["scene"]                         # сцена редактора цела
+
+
+@built
+def test_scene_shows_the_live_game_world(game):
+    """Её 16.12: «Game в Play Mode живёт отдельно от SceneView». Теперь один мир: пока игра идёт, «Сцена» показывает
+    тот же живой мир из камеры редактора (пони едет и там), окно Game — свои кадры; после «Стоп» — снова свой движок."""
+    write(game, "transform.Position.X += Speed * time.Delta;")
+    build(game)
+    give_mover(game, Speed=1.0)
+    viewport = game.viewport
+    home = viewport.engine
+    play(game)
+    assert viewport.playing and viewport.engine is not home
+    game.tabs.setCurrentWidget(game.scene_page)
+    shown = []
+    viewport.engine.frame.connect(shown.append)
+    wait(lambda: len(shown) >= 5 and pony_pixel(viewport.image) is not None, 20000)
+    first = pony_pixel(viewport.image)
+    pause(1000)
+    assert len(shown) > 15                                      # «Сцена» обновляется сама: мир игры движется
+    second = pony_pixel(viewport.image)
+    assert first and second and second > first + 10, (first, second)
+    game.play.toggle()
+    assert not viewport.playing and viewport.engine is home
+    assert not errors(game), errors(game)

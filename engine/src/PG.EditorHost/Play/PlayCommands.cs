@@ -43,7 +43,7 @@ public sealed partial class PlayGame
         to.On("watch", m => watched = new ComponentReader(m).Text("id", ""));
         to.On("controllers", _ => UpdateAnimators());
         to.On("refresh", _ => RereadFiles());
-        if (!preview) return;
+        // «Сцена» показывает этот же мир и в игре (её 16.12: «два мира вместо одного»): вид редактора есть всегда
         editorFields = new FieldAnimation(SceneView, Assets.Materials.Animated, null);
         editor = new EditorView(GraphicsDevice, Scene, SceneView, Assets, editorFields, id => { if (animators is not null) animators.Held = id; }, id => world?.Find(id), PutBack);
         editor.Listen(to);
@@ -51,7 +51,7 @@ public sealed partial class PlayGame
         tools.Listen(to);
         ParticleSystems.Chosen = editor.Chosen;         // в режиме редактирования частицы без Play On Awake играют, только пока выделены
         Effects.Chosen = editor.Chosen;
-        to.On("timeline", m => editTimeline?.Show(m));
+        if (preview) to.On("timeline", m => editTimeline?.Show(m));
     }
 
     private static void With(JsonElement message, string part, Action<JsonElement> action)

@@ -19,6 +19,7 @@ STOP_TIMEOUT = 2000             # мс: сколько ждать, пока дв
 class EngineProcess(QObject):
     frame = pyqtSignal(object)  # FrameImage для «Сцены»
     game_frame = pyqtSignal(object)     # кадр того же мира из игровой камеры: окно Game в режиме редактирования
+    editor_frame = pyqtSignal(object)       # кадр «Сцены» из движка игры (engine/editor_channel.py)
     ready = pyqtSignal(str)     # название видеокарты
     ended = pyqtSignal()        # процесс закончился сам, без нашей просьбы
     missing = pyqtSignal()      # движок не собран или нет dotnet
@@ -160,7 +161,7 @@ class EngineProcess(QObject):
         self.waiting = False
         served = self.asked
         if image is not None:
-            (self.game_frame if served == "game" else self.frame).emit(image)
+            {"game": self.game_frame, "editor": self.editor_frame}.get(served, self.frame).emit(image)
         for channel in sorted(self.wanted, key=lambda c: c == served):      # по очереди: сначала тот, кого не рисовали
             if self.alive and not self.waiting:
                 self.request(channel, **self.wanted.pop(channel))

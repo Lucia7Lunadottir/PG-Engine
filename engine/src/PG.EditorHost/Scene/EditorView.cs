@@ -25,7 +25,9 @@ public sealed class EditorView(GraphicsDevice device, Scene scene, SceneView vie
     private readonly HashSet<string> movedChildren = [];
 
     /// <summary>Кадр «Сцены», а не Game: request без view или с view = scene.</summary>
-    public static bool Wants(ComponentReader request) => request.Text("view", request.Json("eye").ValueKind == System.Text.Json.JsonValueKind.Array ? "scene" : "game") == "scene";
+    /// <summary>Кадр для «Сцены»: в просьбе камера редактора (eye). Окно Game в игре просит канал scene без камеры — это кадр игры.</summary>
+    public static bool Wants(ComponentReader request) =>
+        request.Json("eye").ValueKind == System.Text.Json.JsonValueKind.Array && request.Text("view", "scene") != "game";
 
     public void Listen(Commands to)
     {

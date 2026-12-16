@@ -218,10 +218,12 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     protected override void Prepare(ComponentReader request)
     {
         if (world is null) return;
+        // и в игре «Сцена» смотрит в этот же мир (её 16.12: «два мира вместо одного»). Мир шагает по кадру любого окна:
+        // шаг — по настоящему времени с прошлого кадра, так что игра не идёт быстрее, а со скрытым Game не стоит
+        sceneView = EditorView.Wants(request);
+        if (sceneView) tools?.Look(request);
         float delta = Math.Min((float)clock.Elapsed.TotalSeconds, LongestStep), wall = delta;
         clock.Restart();
-        sceneView = preview && EditorView.Wants(request);
-        if (sceneView) tools?.Look(request);
         float camera = delta;           // в предпросмотре мир стоит, а камера плавно доезжает
         if (LogicTrace.StopAsked)                       // «Логика» дошла до точки остановки — пауза, как по кнопке
         {
