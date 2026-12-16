@@ -1,16 +1,10 @@
-"""Посадка леса кистью. Ctrl — рубить. Весь мазок — одна отмена."""
-import itertools
-import random
-
-
+"""Посадка леса кистью. Ctrl — рубить. Весь мазок — одна отмена. Мазок считает движок (scene/engine_brush.py →
+engine/src/PG.EditorHost/SceneTools/Brushes/TreeBrushTool.cs, её 16.12: ядро по частям на C#); без движка кисть не сажает."""
 from ...core import transforms as tf
-from ...core.land import trees
 from ...core.schema import Field
 from ...kit import qt
 from ..drawers import circle
 from .base import Tool
-
-_stroke = itertools.count(1)
 
 
 class TreeTool(Tool):
@@ -20,47 +14,49 @@ class TreeTool(Tool):
 
     def __init__(self, context):
         super().__init__(context)
-        self.cursor = self.target_id = None
-        self.rng = random.Random()
+        self.cursor = None
+        from ..engine_brush import EngineBrush
+        self.engine = EngineBrush(self)
 
-    def _choose(self):
+    def chosen(self):
         """Выделенный лес, а если не выделен — первый в сцене."""
         found = [i for i, e in self.ctx.scene.items() if "Trees" in e["components"] and tf.visible(self.ctx.scene, i)]
         chosen = [i for i in self.ctx.doc.selection["scene"] if i in found]
-        return next(iter(chosen or found), None)
+        return next(iter(chosen or found), "")
+
+    def brush_allowed(self):
+        return bool(self.chosen())
+
+    def brush_settings(self):
+        return {"radius": self.values["Radius"], "gap": self.values["Gap"], "count": self.values["Count"]}
+
+    def written(self, change):
+        """Ответ движка: новая строка Places леса."""
+        items = {}
+        for i, places in change.get("trees", {}).items():
+            if i in self.ctx.scene and "Trees" in self.ctx.scene[i]["components"]:
+                item = self.ctx.doc.copy("scene", i)
+                item["components"]["Trees"] = {**item["components"]["Trees"], "Places": places}
+                items[i] = item
+        return items
 
     def press(self, pos, additive):
-        self.target_id = self._choose()
-        self.cutting = additive
-        self.last = None
-        if self.target_id is None:
-            return
-        self.ctx.doc.select("scene", [self.target_id])
-        self.merge = ("trees", next(_stroke))
-        self.move(pos)
+        self.cursor = self.ctx.ground(pos, snap=False)
+        if self.engine.active():
+            self.engine.press(pos, additive)
 
     def move(self, pos):
         self.cursor = self.ctx.ground(pos, snap=False)
-        if self.cursor is None or self.target_id not in self.ctx.scene:
-            return
-        if self.last is not None and (self.cursor - self.last).length() < self.values["Radius"] / 3:
-            return              # мышь почти не сдвинулась: в том же месте не сажаем
-        self.last = self.cursor
-        item = self.ctx.doc.copy("scene", self.target_id)
-        parts = item["components"]
-        center = tf.origin(self.ctx.scene, self.target_id)
-        x = self.cursor.x() - center.x()
-        z = self.cursor.z() - center.z()
-        new = trees.cleared(parts["Trees"], x, z, self.values["Radius"]) if self.cutting else trees.planted(parts["Trees"], x, z, self.values["Radius"], self.values["Gap"], self.values["Count"], self.rng)
-        if new is not parts["Trees"]:
-            parts["Trees"] = new
-            self.ctx.doc.edit("tool.trees", "scene", {self.target_id: item}, self.merge)
+        if self.engine.active():
+            self.engine.move(pos)
 
-    def release(self, _pos):
-        self.target_id = None
+    def release(self, pos):
+        if self.engine.active():
+            self.engine.release(pos)
 
     def cancel(self):
-        self.cursor = self.target_id = None
+        self.engine.cancel()
+        self.cursor = None
 
     def shapes(self, out):
         if self.cursor is not None:

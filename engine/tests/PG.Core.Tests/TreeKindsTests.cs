@@ -62,4 +62,21 @@ public class TreeKindsTests
             zip.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(numbers.AsSpan()));
         return result.ToArray();
     }
+
+    /// <summary>Перенос с editor trees.planted (кисть леса теперь в движке): вид — по весам, не ближе gap, размер в пределах.</summary>
+    [Fact]
+    public void Brush_plants_every_kind_by_weight_keeping_the_gap()
+    {
+        var all = new List<TreePlace>();
+        int planted = TreeData.Plant(all, System.Numerics.Vector2.Zero, 50, .5f, 200, new System.Numerics.Vector2(.8f, 1.2f), [1, 3], new System.Random(1));
+        Assert.Equal(200, planted);
+        Assert.Contains(all, t => t.KindIndex == 0);
+        Assert.True(all.Count(t => t.KindIndex == 1) > all.Count(t => t.KindIndex == 0) * 2);
+        Assert.All(all, t => Assert.InRange(t.Scale, .8f, 1.2f));
+        for (int a = 0; a < all.Count; a++)
+            for (int b = a + 1; b < all.Count; b++)
+                Assert.True(new System.Numerics.Vector2(all[a].X - all[b].X, all[a].Z - all[b].Z).Length() >= .5f);
+        Assert.Equal(200, TreeData.RemoveNear(all, System.Numerics.Vector2.Zero, 100));
+        Assert.Empty(all);
+    }
 }

@@ -64,6 +64,29 @@ public static class TreeData
         return Convert.ToBase64String(result.ToArray());
     }
 
+    /// <summary>
+    /// Посадить до count деревьев в круге radius вокруг at, не ближе gap друг к другу и к старым (перенос с editor
+    /// core/land/trees.py planted). Размер — между scales.X и scales.Y, вид — по весам Kinds. Возвращает, сколько посажено.
+    /// </summary>
+    public static int Plant(List<TreePlace> all, Vector2 at, float radius, float gap, int count, Vector2 scales, IReadOnlyList<float> weights, System.Random random)
+    {
+        var near = new List<Vector2>();
+        foreach (var t in all)
+            if (Math.Max(Math.Abs(t.X - at.X), Math.Abs(t.Z - at.Y)) < radius + gap) near.Add(new Vector2(t.X, t.Z));
+        float low = Math.Min(scales.X, scales.Y), high = Math.Max(scales.X, scales.Y);
+        int planted = 0;
+        for (int attempt = 0; attempt < count * 4 && planted < count && all.Count < Most; attempt++)
+        {
+            float far = radius * MathF.Sqrt(random.NextSingle()), turn = random.NextSingle() * MathF.Tau;
+            var spot = at + far * new Vector2(MathF.Cos(turn), MathF.Sin(turn));
+            if (near.Exists(other => Vector2.Distance(spot, other) < gap)) continue;
+            near.Add(spot);
+            all.Add(new TreePlace(spot.X, spot.Y, random.NextSingle() * MathF.Tau, low + (high - low) * random.NextSingle(), TreeKinds.Pick(weights, random.NextSingle())));
+            planted++;
+        }
+        return planted;
+    }
+
     /// <summary>Вытащить деревья, которые ближе radius. Возвращает, сколько их было.</summary>
     public static int RemoveNear(List<TreePlace> all, Vector2 at, float radius) => all.RemoveAll(t => (new Vector2(t.X, t.Z) - at).LengthSquared() <= radius * radius);
 }

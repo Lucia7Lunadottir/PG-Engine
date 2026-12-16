@@ -6,16 +6,16 @@ from PyQt6.QtWidgets import QApplication
 LEFT, RIGHT = Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton
 
 
-def drag(widget, a, b, button=LEFT, steps=5):
-    """Настоящее перетаскивание мышью (QTest не умеет двигать с нажатой кнопкой)."""
+def drag(widget, a, b, button=LEFT, steps=5, keys=Qt.KeyboardModifier.NoModifier):
+    """Настоящее перетаскивание мышью (QTest не умеет двигать с нажатой кнопкой). keys — зажатые клавиши (Ctrl…)."""
     a, b = QPointF(a), QPointF(b)
-    QTest.mousePress(widget, button, pos=a.toPoint())
+    QTest.mousePress(widget, button, keys, a.toPoint())
     for i in range(1, steps + 1):
         pos = a + (b - a) * i / steps
         QApplication.sendEvent(widget, QMouseEvent(
             QMouseEvent.Type.MouseMove, pos, QPointF(widget.mapToGlobal(pos.toPoint())),
-            Qt.MouseButton.NoButton, button, Qt.KeyboardModifier.NoModifier))
-    QTest.mouseRelease(widget, button, pos=b.toPoint())
+            Qt.MouseButton.NoButton, button, keys))
+    QTest.mouseRelease(widget, button, keys, b.toPoint())
 
 
 def pony(win):

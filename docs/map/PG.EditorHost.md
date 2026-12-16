@@ -81,6 +81,7 @@
 | `RigPreview.cs` | цепочки SpringBone и шары SpringCollider выделенного |
 | `EditorGrid.cs` | сетка на земле |
 | `ThumbnailMaker.cs` | превью модели или префаба для «Проекта» (сообщение `thumbnail`): префаб — все его MeshRenderer на своих местах |
+| `SceneTools/Brushes/TreeBrushTool.cs` | кисть леса: сажает по весам видов, Ctrl — рубит; редактору — строка Places не чаще SendEvery |
 | `LandBands.cs` | земля из редактора приходит только изменившимися полосами: подставить в то, что есть; некуда — попросить целиком (`land_again`) |
 | `StageLight.cs` | режим префаба: своё солнце и небо движка (сообщение `stage_light`), без значков, не в «Иерархии» и не в файле |
 | `GizmoLines.cs` | линии поверх сцены, видны сквозь всё |

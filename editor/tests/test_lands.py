@@ -1,7 +1,7 @@
 """Земля в игре: копать, сажать и рубить из кода, следы. И лес с соседями в редакторе."""
 import numpy as np
 import pytest
-from PyQt6.QtCore import QPointF
+from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QVector3D
 
 from helpers import raised, drag
@@ -12,6 +12,7 @@ from test_engine import built, is_red, real, shoot, wait         # noqa: F401
 from test_play import errors, game, pause, play                  # noqa: F401
 from test_resident import red_box
 from test_terrain import land, stroke                            # noqa: F401
+from test_input import live                                      # noqa: F401
 from test_tools import screen
 
 
@@ -21,10 +22,32 @@ def reds(image):
 
 # --- лес в редакторе ------------------------------------------------------------------------------
 @pytest.fixture
-def forest(win):
+def forest(live):                                               # noqa: F811
+    """Лес в «Сцене», которую рисует движок: мазок кисти считает он (SceneTools/Brushes/TreeBrushTool.cs, её 16.12)."""
+    win = live
+    win.resize(1200, 800)
+    win.show()
+    win.tabs.setCurrentWidget(win.scene_page)
     win.forest = presets.create(win.doc, "trees")
+    win.doc.select("scene", [win.forest])
     win.scene_page.use("trees")
+    wait(lambda: win.viewport.image is not None and (win.viewport.told_tool or {}).get("anchor") == win.forest, 60000)
     return win
+
+
+def brushed(win, a, b, keys=Qt.KeyboardModifier.NoModifier):
+    """Мазок по лесу; движок присылает его частями — ждём, пока строка мест перестанет меняться."""
+    before = win.doc.undo.count()
+    drag(win.viewport, screen(win, QVector3D(*a)), screen(win, QVector3D(*b)), keys=keys)
+    wait(lambda: win.doc.undo.count() > before, 20000)
+    calm = [None, 0]
+
+    def settled():
+        now = win.doc.data["scene"][win.forest]["components"]["Trees"]["Places"]
+        calm[1] = calm[1] + 1 if now == calm[0] else 0
+        calm[0] = now
+        return calm[1] >= 10
+    wait(settled, 20000)
 
 
 def places(win):
@@ -34,13 +57,20 @@ def places(win):
 def test_brush_plants_and_cuts_as_one_undo(forest):
     win, tool, count = forest, forest.viewport.tool, forest.doc.undo.count()
     tool.values.update(Radius=4.0, Gap=1.0, Count=10)
-    drag(win.viewport, screen(win, QVector3D(-3, 0, 0)), screen(win, QVector3D(3, 0, 0)))
+    win.viewport.update()
+    wait(lambda: (win.viewport.told_tool or {}).get("radius") == 4.0, 20000)
+    brushed(win, (-3, 0, 0), (3, 0, 0))
     found = places(win)
     assert len(found) > 10 and win.doc.undo.count() == count + 1
     gaps = np.sqrt(((found[:, None, :2] - found[None, :, :2]) ** 2).sum(-1)) + np.eye(len(found)) * 99
     assert gaps.min() >= .99 and ((found[:, 3] >= .8) & (found[:, 3] <= 1.2)).all()
-    new = trees.cleared(win.doc.data["scene"][win.forest]["components"]["Trees"], 0, 0, 100)
-    assert len(trees.places_of(new["Places"])) == 0
+    tool.values.update(Radius=100.0)
+    win.viewport.update()
+    wait(lambda: (win.viewport.told_tool or {}).get("radius") == 100.0, 20000)
+    brushed(win, (0, 0, 0), (1, 0, 0), keys=Qt.KeyboardModifier.ControlModifier)       # Ctrl — рубить
+    assert len(places(win)) == 0 and win.doc.undo.count() == count + 2
+    win.doc.undo.undo()
+    assert len(places(win)) == len(found)
     win.doc.undo.undo()
     assert len(places(win)) == 0
 

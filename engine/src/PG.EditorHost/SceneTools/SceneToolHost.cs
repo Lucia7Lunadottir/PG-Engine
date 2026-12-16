@@ -40,7 +40,7 @@ public sealed class SceneToolHost(SceneView view, Messages messages, Func<string
     private ISceneTool? tool;
 
     /// <summary>Кисти движка (инструменты без ручек). Новая — класс с <see cref="Brushes.ISceneBrush"/> и строка здесь.</summary>
-    private readonly Dictionary<string, Brushes.ISceneBrush> brushes = new Brushes.ISceneBrush[] { new Brushes.LandBrushTool(view) }.ToDictionary(b => b.Name);
+    private readonly Dictionary<string, Brushes.ISceneBrush> brushes = new Brushes.ISceneBrush[] { new Brushes.LandBrushTool(view), new Brushes.TreeBrushTool(view) }.ToDictionary(b => b.Name);
     private Brushes.ISceneBrush? brush;
     private bool painting;
 
