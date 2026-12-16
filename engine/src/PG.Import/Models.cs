@@ -1,8 +1,8 @@
 namespace PG.Import;
 
 /// <summary>
-/// Модель .fbx, .obj или .blend → .glb. FBX без костей и анимаций переводит свой код (<see cref="Fbx.FbxToGlb"/>, её решение
-/// 16.12: без Blender); остальное пока — Blender (<see cref="Blender"/>), пока свой код не умеет кости, скин, анимации и OBJ.
+/// Модель .fbx, .obj или .blend → .glb. FBX без анимаций (с костями тоже) переводит свой код (<see cref="Fbx.FbxToGlb"/>,
+/// её решение 16.12: без Blender); остальное пока — Blender (<see cref="Blender"/>), пока свой код не умеет анимации и OBJ.
 /// .blend — всегда Blender: это его внутренний формат.
 /// </summary>
 public static class Models
