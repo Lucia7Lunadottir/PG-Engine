@@ -15,6 +15,9 @@ public sealed class GpuParts
 {
     public const string Prefix = "gpu/";
 
+    /// <summary>Части рисования на процессоре: «draw/RenderSystem.Prepare» — строки внутри «Рисование: процессор».</summary>
+    public const string CpuPrefix = "draw/";
+
     public static readonly ProfilingKey Plasma = new("PG.Plasma"), Grass = new("PG.Grass"), Particles = new("PG.Particles"), Vfx = new("PG.Vfx"),
         Occlusion = new("PG.Occlusion"),
         Culling = new("PG.Culling"),
@@ -79,7 +82,15 @@ public sealed class GpuParts
         if (events is null) return;
         while (events.TryRead(out var e))
         {
-            if (!e.IsGPUEvent() || e.Type != ProfilingMessageType.End) continue;
+            if (e.Type != ProfilingMessageType.End) continue;
+            if (!e.IsGPUEvent())
+            {
+                // процессор: из чего состоит «Рисование» (её 16.12: 274 мс одной строкой — не понять, что резать).
+                // Только два верхних уровня Stride: глубже — те же миллисекунды, посчитанные ещё раз
+                if (e.Key.Parent?.Parent is null && !e.Key.Name.StartsWith("PG.", StringComparison.Ordinal))
+                    add(CpuPrefix + e.Key.Name, e.ElapsedTime.TotalMilliseconds);
+                continue;
+            }
             if (Shown.TryGetValue(e.Key.Name, out var name))
                 add(Prefix + name, e.ElapsedTime.TotalMilliseconds);
             else if (e.Key.Name.StartsWith(Nested, StringComparison.Ordinal))

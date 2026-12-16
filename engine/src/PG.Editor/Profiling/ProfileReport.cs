@@ -92,6 +92,7 @@ public static class ProfileMath
     /// <summary>Как часть называется в списке.</summary>
     public static string Title(string name)
     {
+        if (name.StartsWith("draw/", StringComparison.Ordinal)) return name["draw/".Length..];
         if (Depth(name) > 1)
         {
             string own = name[(name.LastIndexOf('/') + 1)..];

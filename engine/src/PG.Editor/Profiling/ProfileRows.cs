@@ -40,7 +40,7 @@ public sealed class ProfileRows
             var row = Row(name);
             (row.Average, row.Worst) = (time.Average, time.Worst);
         }
-        Top = Sorted(rows.Values.Where(r => ProfileMath.Depth(r.Name) <= 1));
+        Top = Sorted(rows.Values.Where(r => ProfileMath.Depth(r.Name) <= 1 && !Drawing(r.Name)));
         foreach (var row in rows.Values.Where(r => r.Inside.Count > 1))
         {
             var sorted = Sorted(row.Inside);
@@ -49,13 +49,16 @@ public sealed class ProfileRows
         }
     }
 
+    private static bool Drawing(string name) => name.StartsWith("draw/", StringComparison.Ordinal);
+
     private static List<ProfileRow> Sorted(IEnumerable<ProfileRow> some) => [.. some.OrderByDescending(r => Math.Round(r.Average, 2))];
 
     private ProfileRow Row(string name)
     {
         if (rows.TryGetValue(name, out var known)) return known;
         var row = rows[name] = new ProfileRow(name);
-        if (ProfileMath.Depth(name) > 1) Row(name[..name.LastIndexOf('/')]).Inside.Add(row);       // «gpu/opaque/Pine»: внутри строки «непрозрачное»
+        if (ProfileMath.Depth(name) > 1) Row(name[..name.LastIndexOf('/')]).Inside.Add(row);
+        else if (Drawing(name)) Row("draw").Inside.Add(row);                                     // «draw/…»: внутри «Рисование: процессор»       // «gpu/opaque/Pine»: внутри строки «непрозрачное»
         return row;
     }
 }
