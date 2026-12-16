@@ -28,7 +28,7 @@ public static class ProbeDenoise
         for (int round = 0; round < rounds; round++)
         {
             var next = new Probe[now.Length];
-            Parallel.For(0, now.Length, i =>
+            Parallel.For(0, now.Length, PG.Core.BackgroundWork.Options(), i =>
             {
                 int x = i % grid.X, y = i / grid.X % grid.Y, z = i / grid.X / grid.Y;
                 next[i] = inside[i] ? now[i] : Mix(now[i], room[i], grid.Step, self, (axis, sign) =>

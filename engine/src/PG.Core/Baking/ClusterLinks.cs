@@ -44,7 +44,7 @@ public sealed class ClusterLinks
     {
         var rows = new (int, Vector4)[s.Fine][];
         var (open, inside) = (new float[s.Fine], new bool[s.Fine]);
-        Parallel.For(0, s.Fine, new ParallelOptions { CancellationToken = stop, MaxDegreeOfParallelism = threads }, c =>
+        Parallel.For(0, s.Fine, PG.Core.BackgroundWork.Options(threads, stop), c =>
         {
             // черновик — свой у потока и один и тот же: таблицу строят заново каждый раз, когда камера уходит далеко, и словарь
             // на каждый кластер давал мегабайты мусора (её профайлер 15.12: Entry, Int32[], Dictionary)
@@ -66,7 +66,7 @@ public sealed class ClusterLinks
     {
         var rows = new (int, Vector4)[points.Count][];
         var (open, inside, free) = (new float[points.Count], new bool[points.Count], new (Vector3, Vector3)[points.Count]);
-        Parallel.For(0, points.Count, new ParallelOptions { CancellationToken = stop, MaxDegreeOfParallelism = threads }, i =>
+        Parallel.For(0, points.Count, PG.Core.BackgroundWork.Options(threads, stop), i =>
         {
             var found = draft ??= [];
             found.Clear();

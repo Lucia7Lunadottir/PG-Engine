@@ -138,7 +138,7 @@ public sealed class ClusterScene
     /// </summary>
     public static ClusterScene Make(BakeScene scene, Vector3 low, Vector3 high, float size, int threads = -1)
     {
-        var cores = new ParallelOptions { MaxDegreeOfParallelism = threads };
+        var cores = PG.Core.BackgroundWork.Options(threads);
         var made = new Builder(scene, size, size * Coarser);
         for (int t = 0; t < scene.Points.Length / 3; t++) made.Add(t, low, high);
         var tree = scene.Tree;                      // одно на сцену: при пересборке таблицы оно уже готово

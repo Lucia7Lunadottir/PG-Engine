@@ -93,7 +93,7 @@ public sealed class ProbeRows
     }
 
     /// <summary>Половина мощности — игре: свет может подождать, кадр — нет.</summary>
-    internal static readonly ParallelOptions Threads = new() { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 4) };
+    internal static readonly ParallelOptions Threads = PG.Core.BackgroundWork.Options(Math.Max(1, Environment.ProcessorCount / 4));
 
     private readonly Dictionary<int, ((Probe, bool, Vector3, Vector3)?[], (Probe, bool, Vector3, Vector3)?[])> drafts = [];
 

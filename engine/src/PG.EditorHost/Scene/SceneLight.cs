@@ -148,7 +148,7 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
     {
         cubesAt = clock.Elapsed.TotalSeconds;
         int rays = (int)Math.Clamp(c.Float("LiveRays", 64) / Quality.Now.PlasmaCoarse, 8, 256), each = (int)Math.Clamp(c.Float("PointsPerFrame", 512), 64, 8192), lag = (int)Math.Clamp(c.Float("Lag", 0), 0, 60);
-        Task.Run(() =>
+        PG.Core.BackgroundWork.Run(() =>
         {
             try
             {

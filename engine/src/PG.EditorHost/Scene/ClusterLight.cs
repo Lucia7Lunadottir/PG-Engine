@@ -102,7 +102,7 @@ public sealed class ClusterLight(ProbeLight probes)
             since.Restart();
             (solvedLamps, solvedSky) = ([.. lamps], [.. probes.Sky]);
             var (all, sky, now) = (solvedLamps, solvedSky, shown);
-            solving = Task.Run(() => Solve(s, now, all, sky));
+            solving = PG.Core.BackgroundWork.Run(() => Solve(s, now, all, sky));
         }
     }
 
@@ -147,7 +147,7 @@ public sealed class ClusterLight(ProbeLight probes)
         }
         var token = (stop = new CancellationTokenSource()).Token;
         last = this;
-        building = Task.Run(() =>
+        building = PG.Core.BackgroundWork.Run(() =>
         {
             try
             {
@@ -181,7 +181,7 @@ public sealed class ClusterLight(ProbeLight probes)
     {
         remakeStop?.Cancel();
         var token = (remakeStop = new CancellationTokenSource()).Token;
-        remaking = Task.Run(() =>
+        remaking = PG.Core.BackgroundWork.Run(() =>
         {
             try
             {
@@ -204,7 +204,9 @@ public sealed class ClusterLight(ProbeLight probes)
     private void Remake(BakeScene from, Cascade[] plan, Vector3 eye, bool hurry, CancellationToken token)
     {
         Interlocked.Increment(ref Remakes);
-        int threads = hurry ? -1 : ProbeRows.Threads.MaxDegreeOfParallelism;
+        // спешим — половина ядер, а не все: на всех главный поток игры ждал своей очереди, рисование 35–62 мс на кадр
+        // всё время постройки (её замер 16.12, процессор в энергосбережении); остальное — четверть, как для точек
+        int threads = hurry ? Math.Max(1, Environment.ProcessorCount / 2) : ProbeRows.Threads.MaxDegreeOfParallelism;
         var far = plan[^1];
         var around = far.Size * Room + new Vector3(far.Step * 2);
         var low = plan.Select(c => c.Start).Aggregate(Vector3.Min) - around;

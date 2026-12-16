@@ -28,7 +28,7 @@ public sealed class ClusterSolver(ClusterScene scene, ClusterLinks links)
         // им нужен готовый свет кластеров, а не лучи теней из каждого кластера заново, на всех ядрах (её профайлер 16.12)
         var asked = (top, horizon, ground, Denoise);
         if (solved == asked && lamps.SequenceEqual(solvedLamps)) return;
-        Parallel.For(0, scene.Fine, new ParallelOptions { CancellationToken = stop }, c =>
+        Parallel.For(0, scene.Fine, PG.Core.BackgroundWork.Options(-1, stop), c =>
         {
             var sum = Vector3.Zero;
             for (int p = 0; p < ClusterScene.LightSamples; p++)
@@ -39,7 +39,7 @@ public sealed class ClusterSolver(ClusterScene scene, ClusterLinks links)
         (light[scene.SkyTop], light[scene.SkyTop + 1], light[scene.SkyTop + 2]) = (top, horizon, ground);
         for (int bounce = 0; bounce <= Bounces; bounce++)
         {
-            Parallel.For(0, scene.Fine, c => next[c] = scene.Glow[c] + scene.Albedo[c] * (direct[c] + Gather(links, c, light)));
+            Parallel.For(0, scene.Fine, PG.Core.BackgroundWork.Options(), c => next[c] = scene.Glow[c] + scene.Albedo[c] * (direct[c] + Gather(links, c, light)));
             next.CopyTo(light, 0);
             Parents();
         }
@@ -58,7 +58,7 @@ public sealed class ClusterSolver(ClusterScene scene, ClusterLinks links)
     {
         if (Denoise <= 0) return;
         float Self = Denoise;
-        Parallel.For(0, scene.Fine, c =>
+        Parallel.For(0, scene.Fine, PG.Core.BackgroundWork.Options(), c =>
         {
             var sum = light[c] * Self;
             foreach (int n in scene.Neighbours[c]) sum += light[n];
