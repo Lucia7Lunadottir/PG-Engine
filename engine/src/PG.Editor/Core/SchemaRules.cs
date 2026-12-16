@@ -23,6 +23,27 @@ public sealed class SchemaRules : IRecordRules
     private readonly JsonObject assets;
     private readonly JsonObject needs;
     private readonly Dictionary<string, JsonObject> data = [];
+    private readonly Dictionary<string, Dictionary<string, string>> calls = [];
+
+    /// <summary>Что умеют вызывать события: компонент → {метод: что ему нужно}. Object — у любого объекта (schema.BUILT_IN_CALLS).</summary>
+    public static readonly IReadOnlyDictionary<string, Dictionary<string, string>> BuiltInCalls = new Dictionary<string, Dictionary<string, string>>
+    {
+        ["Object"] = new() { ["Destroy"] = "", ["LoadScene"] = "asset:Scene", ["SetLanguage"] = "str", ["PlayVideo"] = "asset:Video", ["Quit"] = "" },
+        ["Animator"] = new() { ["SetTrigger"] = "str", ["Play"] = "int" }, ["NavAgent"] = new() { ["ResetPath"] = "" },
+        ["ParticleSystem"] = new() { ["Play"] = "", ["Stop"] = "", ["Emit"] = "int" },
+        ["AudioSource"] = new() { ["Play"] = "", ["Stop"] = "", ["Pause"] = "", ["UnPause"] = "", ["PlayClip"] = "asset:AudioClip" },
+    };
+
+    /// <summary>Встроенные вызовы и вызовы методов скриптов проекта (calls:Имя).</summary>
+    public IEnumerable<KeyValuePair<string, Dictionary<string, string>>> Calls => BuiltInCalls.Concat(calls.Where(c => !BuiltInCalls.ContainsKey(c.Key)))
+        .Select(c => calls.TryGetValue(c.Key, out var own) ? KeyValuePair.Create(c.Key, own) : c);
+
+    /// <summary>Имена видов ассетов для списка типов «Логики»: Timeline, Scene…</summary>
+    public IEnumerable<string> AssetNames => assets.Select(a => a.Key["asset:".Length..]);
+
+    /// <summary>Поля компонента со значением (без заголовков и кнопок); неизвестный — пусто.</summary>
+    public IEnumerable<string> ComponentFields(string name) =>
+        components.TryGetValue(name, out var fields) ? fields.Where(f => !Stateless.Contains((string?)f.Value!["kind"] ?? "")).Select(f => f.Key) : [];
     private readonly Dictionary<string, JsonObject> settings = [];
 
     /// <summary>Страницы настроек проекта (struct с [SettingsPage("project/…")]): страница → поля, по порядку.</summary>
@@ -88,8 +109,14 @@ public sealed class SchemaRules : IRecordRules
     {
         foreach (var name in components.Keys.Where(n => !builtIn.ContainsKey(n)).ToList()) components.Remove(name);
         data.Clear();
+        calls.Clear();
         foreach (var (name, node) in project)
         {
+            if (node is JsonObject methods && name.StartsWith("calls:"))
+            {
+                calls[name["calls:".Length..]] = methods.ToDictionary(m => m.Key, m => Records.Text(m.Value) ?? m.Value?.ToJsonString() ?? "");
+                continue;
+            }
             if (node is JsonObject own0 && name.StartsWith("data:"))
             {
                 data[name["data:".Length..]] = (JsonObject)own0.DeepClone();         // класс данных .pgdata (ScriptableObject)

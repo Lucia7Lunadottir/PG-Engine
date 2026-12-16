@@ -1,0 +1,598 @@
+{
+ "raw": {
+  "Mover": {
+   "Speed": {
+    "kind": "float",
+    "default": 1
+   },
+   "Head": {
+    "kind": "header",
+    "default": ""
+   }
+  },
+  "calls:Mover": {
+   "Go": "",
+   "Jump": "float"
+  },
+  "calls:Animator": {
+   "Dance": ""
+  }
+ },
+ "logic": {
+  "v1": {
+   "type": "Variable",
+   "file": "g",
+   "values": {
+    "Name": "Speed",
+    "Type": "float"
+   }
+  },
+  "v2": {
+   "type": "Variable",
+   "file": "g",
+   "values": {
+    "Name": "List",
+    "Type": "float[]"
+   }
+  },
+  "v3": {
+   "type": "Variable",
+   "file": "g",
+   "values": {
+    "Name": "Map",
+    "Type": "Text→float"
+   }
+  },
+  "v4": {
+   "type": "Variable",
+   "file": "g",
+   "values": {
+    "Name": "Me",
+    "Type": "Stats"
+   }
+  },
+  "v5": {
+   "type": "Variable",
+   "file": "other",
+   "values": {
+    "Name": "Far",
+    "Type": "float"
+   }
+  },
+  "m": {
+   "type": "Method",
+   "file": "g",
+   "values": {
+    "Name": "Hit"
+   }
+  },
+  "n": {
+   "type": "Variable",
+   "file": "g",
+   "values": {
+    "Name": "Me",
+    "Component": "Light",
+    "Logic": "Mover",
+    "Type": "State",
+    "Interface": "Use"
+   }
+  }
+ },
+ "logic2": {
+  "v1": {
+   "type": "Variable",
+   "file": "g",
+   "values": {
+    "Name": "Speed",
+    "Type": "float"
+   }
+  },
+  "v2": {
+   "type": "Variable",
+   "file": "g",
+   "values": {
+    "Name": "List",
+    "Type": "float[]"
+   }
+  },
+  "v3": {
+   "type": "Variable",
+   "file": "g",
+   "values": {
+    "Name": "Map",
+    "Type": "Text→float"
+   }
+  },
+  "v4": {
+   "type": "Variable",
+   "file": "g",
+   "values": {
+    "Name": "Me",
+    "Type": "Stats"
+   }
+  },
+  "v5": {
+   "type": "Variable",
+   "file": "other",
+   "values": {
+    "Name": "Far",
+    "Type": "float"
+   }
+  },
+  "m": {
+   "type": "Method",
+   "file": "g",
+   "values": {
+    "Name": "Hit"
+   }
+  },
+  "n": {
+   "type": "Variable",
+   "file": "g",
+   "values": {
+    "Name": "Me",
+    "Component": "Mover",
+    "Logic": "Mover",
+    "Type": "State",
+    "Interface": "Use"
+   }
+  }
+ },
+ "options": {
+  "variables": [
+   "Speed",
+   "List",
+   "Map",
+   "Me"
+  ],
+  "variables:float": [
+   "Speed"
+  ],
+  "variables:[]": [
+   "List"
+  ],
+  "variables:map": [
+   "Map"
+  ],
+  "variables:struct": [
+   "Me"
+  ],
+  "methods": [
+   "Hit"
+  ],
+  "components": [
+   "AimIK",
+   "Animator",
+   "AudioSource",
+   "BlendShapes",
+   "BoneAttach",
+   "Button",
+   "Camera",
+   "CameraManager",
+   "CameraPath",
+   "Canvas",
+   "CanvasGroup",
+   "ChainIK",
+   "CharacterController",
+   "Collider",
+   "ContentSizeFitter",
+   "Crowd",
+   "DashController",
+   "Director",
+   "Door",
+   "Dropdown",
+   "FirstPersonMovement",
+   "FlyController",
+   "FootIK",
+   "Grass",
+   "GravityCharacter",
+   "GridBlocker",
+   "GridCost",
+   "GridLayoutGroup",
+   "GridMap",
+   "GroundSurface",
+   "GroundTracks",
+   "HorizontalLayoutGroup",
+   "Image",
+   "ImpulseSource",
+   "InputField",
+   "Joint",
+   "JumpController",
+   "LanguageList",
+   "LanguageOnly",
+   "LayoutElement",
+   "Light",
+   "LightProbes",
+   "LightZone",
+   "LocalizeImage",
+   "LocalizeText",
+   "Mask",
+   "MeshRenderer",
+   "MovementCameraFOV",
+   "Mover",
+   "MusicZone",
+   "NavAgent",
+   "NavMesh",
+   "NavObstacle",
+   "Outline",
+   "ParticleSystem",
+   "PostProcessing",
+   "RectTransform",
+   "ReverbZone",
+   "Rig",
+   "RigidBody",
+   "RunLimitZone",
+   "Scatter",
+   "Script",
+   "ScrollRect",
+   "Shadow",
+   "ShadowProxy",
+   "Sky",
+   "Slider",
+   "SpringBone",
+   "SpringCollider",
+   "TabBar",
+   "TargetGroup",
+   "Terrain",
+   "TerrainSpline",
+   "Text",
+   "ThirdPersonMovement",
+   "Toggle",
+   "Transform",
+   "Trees",
+   "TurnManager",
+   "TurnUnit",
+   "TwoBoneIK",
+   "UiDocument",
+   "VatAnimation",
+   "VerticalLayoutGroup",
+   "VirtualCamera",
+   "VisualEffect",
+   "VolumetricFog",
+   "Water"
+  ],
+  "fields": [
+   "Type",
+   "Appearance",
+   "Temperature",
+   "Color",
+   "Intensity",
+   "Units",
+   "IndirectMultiplier",
+   "Range",
+   "Angle",
+   "Softness",
+   "CastShadows"
+  ],
+  "callable": [
+   "Mover"
+  ],
+  "component_methods:none": [],
+  "component_methods:value": [],
+  "logics": [
+   "Mover"
+  ],
+  "foreign_methods": [
+   "Go",
+   "Jump"
+  ],
+  "types": [
+   "float",
+   "bool",
+   "Vector3",
+   "Color",
+   "Text",
+   "Object",
+   "Event",
+   "Prefab",
+   "float[]",
+   "bool[]",
+   "Text[]",
+   "Vector3[]",
+   "Object[]",
+   "Text→float",
+   "Text→bool",
+   "Text→Text",
+   "Text→Vector3",
+   "Text→Object",
+   "State",
+   "Stats",
+   "AnimatorController",
+   "AudioClip",
+   "Font",
+   "MaterialAsset",
+   "Model",
+   "ModelOrPrefab",
+   "Scene",
+   "Texture",
+   "Timeline",
+   "UiPage",
+   "Vfx",
+   "Video",
+   "AimIK",
+   "Animator",
+   "AudioSource",
+   "BlendShapes",
+   "BoneAttach",
+   "Button",
+   "Camera",
+   "CameraManager",
+   "CameraPath",
+   "Canvas",
+   "CanvasGroup",
+   "ChainIK",
+   "CharacterController",
+   "Collider",
+   "ContentSizeFitter",
+   "Crowd",
+   "DashController",
+   "Director",
+   "Door",
+   "Dropdown",
+   "FirstPersonMovement",
+   "FlyController",
+   "FootIK",
+   "Grass",
+   "GravityCharacter",
+   "GridBlocker",
+   "GridCost",
+   "GridLayoutGroup",
+   "GridMap",
+   "GroundSurface",
+   "GroundTracks",
+   "HorizontalLayoutGroup",
+   "Image",
+   "ImpulseSource",
+   "InputField",
+   "Joint",
+   "JumpController",
+   "LanguageList",
+   "LanguageOnly",
+   "LayoutElement",
+   "Light",
+   "LightProbes",
+   "LightZone",
+   "LocalizeImage",
+   "LocalizeText",
+   "Mask",
+   "MeshRenderer",
+   "MovementCameraFOV",
+   "Mover",
+   "MusicZone",
+   "NavAgent",
+   "NavMesh",
+   "NavObstacle",
+   "Outline",
+   "ParticleSystem",
+   "PostProcessing",
+   "RectTransform",
+   "ReverbZone",
+   "Rig",
+   "RigidBody",
+   "RunLimitZone",
+   "Scatter",
+   "Script",
+   "ScrollRect",
+   "Shadow",
+   "ShadowProxy",
+   "Sky",
+   "Slider",
+   "SpringBone",
+   "SpringCollider",
+   "TabBar",
+   "TargetGroup",
+   "Terrain",
+   "TerrainSpline",
+   "ThirdPersonMovement",
+   "Toggle",
+   "Trees",
+   "TurnManager",
+   "TurnUnit",
+   "TwoBoneIK",
+   "UiDocument",
+   "VatAnimation",
+   "VerticalLayoutGroup",
+   "VirtualCamera",
+   "VisualEffect",
+   "VolumetricFog",
+   "Water"
+  ],
+  "value_types": [
+   "float",
+   "bool",
+   "Text",
+   "Vector3",
+   "Color",
+   "Object",
+   "float[]",
+   "bool[]",
+   "Text[]",
+   "Vector3[]",
+   "Object[]",
+   "AnimatorController",
+   "AudioClip",
+   "Font",
+   "MaterialAsset",
+   "Model",
+   "ModelOrPrefab",
+   "Prefab",
+   "Scene",
+   "Texture",
+   "Timeline",
+   "UiPage",
+   "Vfx",
+   "Video",
+   "Text→float",
+   "Text→bool",
+   "Text→Text",
+   "Text→Vector3",
+   "Text→Object",
+   "State",
+   "Stats"
+  ],
+  "value_types:none": [
+   "none",
+   "float",
+   "bool",
+   "Text",
+   "Vector3",
+   "Color",
+   "Object",
+   "float[]",
+   "bool[]",
+   "Text[]",
+   "Vector3[]",
+   "Object[]",
+   "AnimatorController",
+   "AudioClip",
+   "Font",
+   "MaterialAsset",
+   "Model",
+   "ModelOrPrefab",
+   "Prefab",
+   "Scene",
+   "Texture",
+   "Timeline",
+   "UiPage",
+   "Vfx",
+   "Video",
+   "Text→float",
+   "Text→bool",
+   "Text→Text",
+   "Text→Vector3",
+   "Text→Object",
+   "State",
+   "Stats"
+  ],
+  "enums": [
+   "State"
+  ],
+  "enum_values": [
+   "Idle",
+   "Run"
+  ],
+  "structs": [
+   "Stats"
+  ],
+  "members": [
+   "Hp"
+  ],
+  "interfaces": [
+   "Use"
+  ],
+  "interface_methods": [
+   "Interact",
+   "Hit"
+  ],
+  "actions": [
+   "Move",
+   "Jump"
+  ],
+  "scenes": [
+   "Cave",
+   "Main",
+   "Menu"
+  ],
+  "nope": []
+ },
+ "options2": {
+  "component_methods:none": [
+   "Go"
+  ],
+  "component_methods:value": [
+   "Jump"
+  ],
+  "fields": [
+   "Speed"
+  ]
+ },
+ "component_objects": [
+  "AimIK",
+  "Animator",
+  "AudioSource",
+  "BlendShapes",
+  "BoneAttach",
+  "Button",
+  "Camera",
+  "CameraManager",
+  "CameraPath",
+  "Canvas",
+  "CanvasGroup",
+  "ChainIK",
+  "CharacterController",
+  "Collider",
+  "ContentSizeFitter",
+  "Crowd",
+  "DashController",
+  "Director",
+  "Door",
+  "Dropdown",
+  "FirstPersonMovement",
+  "FlyController",
+  "FootIK",
+  "Grass",
+  "GravityCharacter",
+  "GridBlocker",
+  "GridCost",
+  "GridLayoutGroup",
+  "GridMap",
+  "GroundSurface",
+  "GroundTracks",
+  "HorizontalLayoutGroup",
+  "Image",
+  "ImpulseSource",
+  "InputField",
+  "Joint",
+  "JumpController",
+  "LanguageList",
+  "LanguageOnly",
+  "LayoutElement",
+  "Light",
+  "LightProbes",
+  "LightZone",
+  "LocalizeImage",
+  "LocalizeText",
+  "Mask",
+  "MeshRenderer",
+  "MovementCameraFOV",
+  "Mover",
+  "MusicZone",
+  "NavAgent",
+  "NavMesh",
+  "NavObstacle",
+  "Outline",
+  "ParticleSystem",
+  "PostProcessing",
+  "RectTransform",
+  "ReverbZone",
+  "Rig",
+  "RigidBody",
+  "RunLimitZone",
+  "Scatter",
+  "Script",
+  "ScrollRect",
+  "Shadow",
+  "ShadowProxy",
+  "Sky",
+  "Slider",
+  "SpringBone",
+  "SpringCollider",
+  "TabBar",
+  "TargetGroup",
+  "Terrain",
+  "TerrainSpline",
+  "ThirdPersonMovement",
+  "Toggle",
+  "Trees",
+  "TurnManager",
+  "TurnUnit",
+  "TwoBoneIK",
+  "UiDocument",
+  "VatAnimation",
+  "VerticalLayoutGroup",
+  "VirtualCamera",
+  "VisualEffect",
+  "VolumetricFog",
+  "Water"
+ ]
+}
