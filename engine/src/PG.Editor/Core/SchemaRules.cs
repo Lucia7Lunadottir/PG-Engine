@@ -44,6 +44,9 @@ public sealed class SchemaRules : IRecordRules
 
     public IEnumerable<string> AssetNames => assets.Select(a => a.Key["asset:".Length..]);
 
+    /// <summary>Описание полей компонента (как в components.json); неизвестный — null.</summary>
+    public JsonObject? ComponentSpec(string name) => components.GetValueOrDefault(name);
+
     /// <summary>Поля компонента со значением (без заголовков и кнопок); неизвестный — пусто.</summary>
     public IEnumerable<string> ComponentFields(string name) =>
         components.TryGetValue(name, out var fields) ? fields.Where(f => !Stateless.Contains((string?)f.Value!["kind"] ?? "")).Select(f => f.Key) : [];
