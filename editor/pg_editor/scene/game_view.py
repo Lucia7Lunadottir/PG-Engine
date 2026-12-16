@@ -289,7 +289,9 @@ class GameView(QWidget):
             camera_guides.paint(p, area, camera)
         p.setPen(qt.theme_color("white"))
         corner = area.adjusted(14, 10, -14, -10)
-        text = f"{self.image.width()}×{self.image.height()}   {self.fps} FPS" if self.playing else str(tr("play.preview"))
+        # разрешение, в котором рисует игра; присылают уменьшенную до окна копию (её 16.12: «надеюсь, рендерится в Full HD»)
+        drawn = self.screen_size or (round(self.width() * self.devicePixelRatioF()), round(self.height() * self.devicePixelRatioF()))
+        text = f"{drawn[0]}×{drawn[1]}   {self.fps} FPS" if self.playing else str(tr("play.preview"))
         p.drawText(corner, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight, text)
         self.monitor.paint(p, area)
         if self.playing and self.wants_mouse():

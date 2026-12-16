@@ -16,11 +16,13 @@ public sealed class FrameSender(FrameMemory memory, Messages messages) : IDispos
         public readonly Texture?[] Staging = new Texture?[3];
         public Texture? Small, Readable;
         public int Copied;
+        public bool Shown;                  // в общей памяти уже лежит картинка этого окна
+        public long Offset;                 // где она лежит и какого размера: у каждого окна своё
+        public int Width, Height;
     }
 
     private readonly Lane[] lanes = [new(), new()];
-    private long offset;
-    private int sentWidth, sentHeight;
+    private Lane? told;                     // чей кадр назвать редактору
     private readonly ImageScaler shrink = new();
 
     /// <summary>streams — идёт игра: отдаём прошлый кадр, он уже готов. Ждать нынешний — стоять, пока видеокарта не доделает.</summary>
@@ -28,7 +30,7 @@ public sealed class FrameSender(FrameMemory memory, Messages messages) : IDispos
     /// <param name="context">Для уменьшения на видеокарте; null — без него.</param>
     public void Send(CommandList commands, Texture picture, bool streams, int lane = 0, (int Width, int Height)? shown = null, RenderDrawContext? context = null)
     {
-        var l = lanes[Math.Clamp(lane, 0, lanes.Length - 1)];
+        var l = told = lanes[Math.Clamp(lane, 0, lanes.Length - 1)];
         var source = Shrunk(l, picture, shown, context);
         Fit(l, source);
         commands.Copy(source, l.Staging[l.Copied % l.Staging.Length]!);
@@ -36,10 +38,13 @@ public sealed class FrameSender(FrameMemory memory, Messages messages) : IDispos
         // идёт игра — берём самую старую из трёх: её видеокарта уже точно доделала
         int back = streams ? Math.Min(l.Copied - 1, l.Staging.Length - 1) : 0;
         var ready = l.Staging[(l.Copied - 1 - back) % l.Staging.Length]!;
-        var mapped = commands.MapSubResource(ready, 0, MapMode.Read);
-        offset = memory.Write(mapped.DataBox.DataPointer, mapped.DataBox.RowPitch, source.Width * 4, source.Height, lane);
+        // не ждать видеокарту (её 16.12: 4,4 мс на передачу картинки 721×406 — процессор стоял, пока видеокарта доделает кадр):
+        // не готова — редактор ещё раз покажет прошлую картинку. Первый кадр и предпросмотр — ждём: показать нечего
+        var mapped = commands.MapSubResource(ready, 0, MapMode.Read, doNotWait: streams && l.Shown);
+        if (mapped.DataBox.IsEmpty) return;
+        l.Offset = memory.Write(mapped.DataBox.DataPointer, mapped.DataBox.RowPitch, source.Width * 4, source.Height, lane);
         commands.UnmapSubResource(mapped);
-        (sentWidth, sentHeight) = (source.Width, source.Height);
+        (l.Width, l.Height, l.Shown) = (source.Width, source.Height, true);
     }
 
     /// <summary>Картинка размером с окно, если окно заметно меньше; иначе — она сама.</summary>
@@ -71,7 +76,8 @@ public sealed class FrameSender(FrameMemory memory, Messages messages) : IDispos
     }
 
     /// <summary>Сказать редактору, где лежит кадр.</summary>
-    public void Tell(Texture picture) => messages.Send(new { type = "frame", width = sentWidth > 0 ? sentWidth : picture.Width, height = sentHeight > 0 ? sentHeight : picture.Height, offset });
+    public void Tell(Texture picture) =>
+        messages.Send(told is { Shown: true } l ? new { type = "frame", width = l.Width, height = l.Height, offset = l.Offset } : new { type = "frame", width = picture.Width, height = picture.Height, offset = 0L });
 
     private static void Fit(Lane l, Texture picture)
     {
@@ -81,7 +87,7 @@ public sealed class FrameSender(FrameMemory memory, Messages messages) : IDispos
             l.Staging[i]?.Dispose();
             l.Staging[i] = picture.ToStaging();
         }
-        l.Copied = 0;
+        (l.Copied, l.Shown) = (0, false);
     }
 
     public void Dispose()
