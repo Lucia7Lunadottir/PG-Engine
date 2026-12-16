@@ -21,6 +21,7 @@ public sealed class SchemaRules : IRecordRules
 
     private readonly Dictionary<string, JsonObject> components, builtIn;
     private readonly JsonObject assets;
+    private readonly JsonObject needs;
     private readonly Dictionary<string, Dictionary<string, JsonObject>> nodes = [];
 
     public SchemaRules(string generated)
@@ -31,6 +32,7 @@ public sealed class SchemaRules : IRecordRules
         nodes["shader"] = Load("shader_nodes.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
         nodes["vfx"] = Load("vfx_nodes.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
         assets = Load("assets.json");
+        needs = Load("component_needs.json");
         var logic = Load("logic_constructs.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
         var builtin = System.IO.Path.Combine(generated, "builtin_nodes.json");
         if (File.Exists(builtin))
@@ -78,6 +80,31 @@ public sealed class SchemaRules : IRecordRules
     }
 
     public void Migrate(JsonObject item) => Migrations.SplitHero(item);
+
+    /// <summary>Есть ли такой компонент (встроенный или из кода проекта).</summary>
+    public bool Knows(string name) => components.ContainsKey(name);
+
+    /// <summary>Что добавляется вместе с компонентом: [RequireComponent] (component_needs.json).</summary>
+    public IReadOnlyList<string> Needs(string name) => needs[name] is JsonArray list ? [.. list.Select(n => (string)n!)] : [];
+
+    /// <summary>Значения по умолчанию: так выглядит только что добавленный компонент (без скрытых — для «Сбросить»).</summary>
+    public JsonObject Defaults(string name, bool withHidden = true)
+    {
+        var result = new JsonObject();
+        foreach (var (field, node) in components[name])
+        {
+            var kind = (string?)node!["kind"] ?? "";
+            if (Stateless.Contains(kind) || !withHidden && kind == "hidden") continue;
+            result[field] = node["default"]?.DeepClone();
+        }
+        return result;
+    }
+
+    /// <summary>Значения компонента, заполненные по его полям (field_rules.fill).</summary>
+    public JsonObject FillComponent(string name, JsonNode? values) => Fill(values, components[name]);
+
+    /// <summary>Поля, которые видно в «Свойствах» (не hidden).</summary>
+    public IEnumerable<string> Shown(string name) => components[name].Where(f => (string?)f.Value!["kind"] != "hidden").Select(f => f.Key);
 
     public JsonNode? Component(string name, JsonNode? values) =>
         components.TryGetValue(name, out var fields) ? Fill(Migrations.Upgrade(name, values), fields) : null;
