@@ -17,6 +17,7 @@ class ProfilerLink(QObject):
         self.seen = False               # вкладку «Профайлер» видно: только тогда движок считает
         self.run = 0                    # номер запуска игры: сменился — окно начинает с чистого листа
         self.waiting = []               # отчёты движка, которые окно ещё не забрало
+        self.recent = []                # последние отчёты для пульта: окно их не забирает (замеры без её снимков, 16.12)
         self.host = WindowPlace()
 
     def watch(self, dock):
@@ -31,6 +32,7 @@ class ProfilerLink(QObject):
         if session:
             self.run += 1
             self.waiting.clear()
+            self.recent.clear()
             session.profile.connect(self.take)
             session.ready.connect(lambda _device: QTimer.singleShot(0, self._ask))
             self.changed.emit()
@@ -49,6 +51,8 @@ class ProfilerLink(QObject):
             return
         self.waiting.append(report)
         del self.waiting[:-KEPT]
+        self.recent.append(report)
+        del self.recent[:-KEPT]
         self.changed.emit()
 
     def reports(self):

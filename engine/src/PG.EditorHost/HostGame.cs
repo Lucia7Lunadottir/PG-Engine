@@ -116,6 +116,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         Assets.ModelLoaded += TellModel;
         drawing = new SceneDrawing(GraphicsDevice, Scene, Assets, messages, HidesBehindWalls);
         SceneSystem.GraphicsCompositor = drawing.Compositor;
+        PG.Rendering.GpuParts.Living = () => SceneSystem.GraphicsCompositor;
         Camera.Slot = drawing.Compositor.Cameras[0].ToSlotId();
         ListenAlways();
         Listen(commands);

@@ -7,3 +7,20 @@ class ProfilerCommands:
     def profiler_reports(self):
         """Profiler reports of the running game that arrived since the last call: {run, reports: [{frames, parts, memory, …}]}. run changes when the game is started again."""
         return self.window.profiler.reports()
+
+    @command
+    def profiler_recent(self, count=5):
+        """Last profiler reports of the running game, without taking them from the Profiler window: {run, reports}. Opens the Profiler tab first (the engine measures only while it is visible)."""
+        dock = self.window.docks["profiler"]
+        if not self.window.profiler.seen:
+            dock.show()
+            dock.raise_()
+        return {"run": self.window.profiler.run, "reports": self.window.profiler.recent[-int(count):]}
+
+    @command
+    def show_tab(self, name):
+        """Show and raise a dock tab of the editor window by its id (profiler, console, project, animation, mixer, texts, scene, game…)."""
+        dock = self.window.docks[name]
+        dock.show()
+        dock.raise_()
+        return sorted(self.window.docks)

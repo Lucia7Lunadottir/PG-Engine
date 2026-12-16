@@ -101,10 +101,53 @@ public sealed class GpuParts
     {
         roots ??= FindRoots();
         foreach (var key in roots) Visit(key, 0);
+        if (Living?.Invoke() is { } living)          // ключи экземпляров (GraphicsCompositor, PostProcessingEffects): заводятся в конструкторе
+            foreach (var key in InstanceKeys(living)) Walk(key);
         foreach (var key in detailed.Values) Walk(key);
     }
 
     private static List<ProfilingKey>? roots;
+
+    /// <summary>С чего начинать поиск ключей экземпляров: композитор кадра (его даёт HostGame).</summary>
+    public static Func<object?>? Living { get; set; }
+
+    /// <summary>Ключи в полях живых объектов рисования Stride и наших: вниз по полям и спискам, без повторов, неглубоко.</summary>
+    private static List<ProfilingKey> InstanceKeys(object start)
+    {
+        var found = new List<ProfilingKey>();
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        void Look(object? o, int depth)
+        {
+            if (o is null || depth > 6 || o is string || o.GetType().IsPrimitive || !seen.Add(o)) return;
+            if (o is ProfilingKey key)
+            {
+                found.Add(key);
+                return;
+            }
+            var ns = o.GetType().Namespace ?? "";
+            if (o is System.Collections.IEnumerable list && o is not System.Collections.IDictionary)
+            {
+                int n = 0;
+                foreach (var item in list)
+                    if (++n > 256 || item is null || !(item.GetType().Namespace ?? "").StartsWith("Stride.Rendering", StringComparison.Ordinal) && item is not ProfilingKey && !(item.GetType().Namespace ?? "").StartsWith("PG", StringComparison.Ordinal)) break;
+                    else Look(item, depth + 1);
+                return;
+            }
+            if (!ns.StartsWith("Stride.Rendering", StringComparison.Ordinal) && !ns.StartsWith("PG", StringComparison.Ordinal)) return;
+            for (var type = o.GetType(); type is not null && type != typeof(object); type = type.BaseType)
+                foreach (var field in type.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+                {
+                    if (field.FieldType.IsValueType && field.FieldType != typeof(ProfilingKey)) continue;
+                    object? value;
+                    try { value = field.GetValue(o); }
+                    catch (Exception e) when (e is FieldAccessException or NotSupportedException or ArgumentException) { continue; }
+                    Look(value, depth + 1);
+                }
+        }
+        try { Look(start, 0); }
+        catch (Exception e) when (e is InvalidOperationException or FileNotFoundException or TypeLoadException) { }        // список поменялся на ходу
+        return found;
+    }
 
     private static object? Value(System.Reflection.FieldInfo field)
     {
