@@ -76,6 +76,9 @@ public sealed class ResidentCulling
         return seen;
     }
 
+    /// <summary>Видам, которые видны только сквозь окно (зеркало, вода), — конус этого окна вместо всего вида.</summary>
+    public static Dictionary<RenderView, Matrix> Windows { get; } = [];
+
     /// <summary>Есть ли по чему судить, кто за стеной.</summary>
     public bool HidesFrom(RenderView view) => Occlusion is { Enabled: true, Ready: true } && !Occlusion.Strangers.Contains(view);
 
@@ -86,7 +89,7 @@ public sealed class ResidentCulling
     /// <summary>Рассказать шейдеру PgSight, что видит камера.</summary>
     public void Look(ParameterCollection to, RenderView view, GraphicsDevice device, bool shadow = false)
     {
-        var matrix = view.ViewProjection;
+        var matrix = Windows.TryGetValue(view, out var window) ? window : view.ViewProjection;
         var frustum = new BoundingFrustum(in matrix);
         to.Set(PgSightKeys.Side0, Side(frustum.LeftPlane));
         to.Set(PgSightKeys.Side1, Side(frustum.RightPlane));

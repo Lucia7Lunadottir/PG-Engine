@@ -138,6 +138,11 @@ public sealed class Mirrors
                 continue;
             }
             var face = faces[i];
+            if (Window(face, camera, aspect) is not { } window)
+            {
+                pane.Age = Longest;         // грани на экране нет: и рисовать нечего
+                continue;
+            }
             Place(pane, face);
             if (pane.Pass.Matte != face.Matte) (pane.Pass.Matte, pane.Age) = (face.Matte, Longest);
             soft.Use(i, face.Matte ? pane.Pass : null, face.Point, face.Normal);
@@ -145,9 +150,44 @@ public sealed class Mirrors
             bool same = pane.Pass.Drawn && pane.Seen == things.State && pane.Eye == camera.ViewMatrix && pane.Point == face.Point && pane.Normal == face.Normal && pane.Age++ < Longest;
             if (same) continue;
             (pane.Seen, pane.Eye, pane.Point, pane.Normal, pane.Age) = (things.State, camera.ViewMatrix, face.Point, face.Normal, 0);
-            pane.Pass.Look(camera, face.Point, face.Normal, Scale);
+            pane.Pass.Look(camera, face.Point, face.Normal, Scale, window);
             pane.Pass.Enabled = true;
             cones.Add(new Animation.CameraCone(pane.Pass.Camera.ViewMatrix, camera.VerticalFieldOfView, aspect, camera.FarClipPlane));
+        }
+    }
+
+    private const float WindowRoom = .1f;      // запас по краям окна: матовому зеркалу размытие берёт соседние точки
+
+    /// <summary>
+    /// Где на экране видна грань (NDC: левый, нижний, правый, верхний), с запасом; null — её не видно совсем.
+    /// Углы грани обрезаются ближней плоскостью камеры: у воды под ногами часть углов позади.
+    /// </summary>
+    internal static Vector4? Window(in Face face, CameraComponent camera, float aspect)
+    {
+        var projection = Matrix.PerspectiveFovRH(MathUtil.DegreesToRadians(camera.VerticalFieldOfView), aspect, camera.NearClipPlane, camera.FarClipPlane);
+        var sight = camera.ViewMatrix * projection;
+        Vector3 a = face.Along / 2, u = face.Up / 2;
+        Span<Vector4> corners = [
+            Vector4.Transform(new Vector4(face.Point - a - u, 1), sight), Vector4.Transform(new Vector4(face.Point + a - u, 1), sight),
+            Vector4.Transform(new Vector4(face.Point + a + u, 1), sight), Vector4.Transform(new Vector4(face.Point - a + u, 1), sight)];
+        const float Near = 1e-3f;
+        float left = 1, bottom = 1, right = -1, top = -1;
+        bool any = false;
+        for (int i = 0; i < 4; i++)
+        {
+            var (p, q) = (corners[i], corners[(i + 1) % 4]);
+            if (p.W > Near) Take(p);
+            if ((p.W > Near) != (q.W > Near)) Take(Vector4.Lerp(p, q, (Near - p.W) / (q.W - p.W)));     // ребро пересекает ближнюю плоскость
+        }
+        if (!any) return null;
+        (left, bottom, right, top) = (Math.Max(left - WindowRoom, -1), Math.Max(bottom - WindowRoom, -1), Math.Min(right + WindowRoom, 1), Math.Min(top + WindowRoom, 1));
+        return left < right && bottom < top ? new Vector4(left, bottom, right, top) : null;
+
+        void Take(Vector4 c)
+        {
+            float x = c.X / c.W, y = c.Y / c.W;
+            (left, right, bottom, top) = (Math.Min(left, x), Math.Max(right, x), Math.Min(bottom, y), Math.Max(top, y));
+            any = true;
         }
     }
 

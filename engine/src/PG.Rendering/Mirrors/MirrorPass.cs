@@ -76,7 +76,13 @@ public sealed class MirrorPass(GraphicsDevice device, Scene scene, GraphicsCompo
 
     /// <summary>Посмотреть на сцену из-за плоскости. Изображение получается перевёрнутым слева направо: иначе у моделей пропали бы лица и остались изнанки.</summary>
     /// <remarks>scale — какую часть экрана рисует игра.</remarks>
-    public void Look(CameraComponent from, Vector3 point, Vector3 normal, float scale)
+    /// <summary>
+    /// window — где на экране главной камеры видна сама грань (NDC: левый, нижний, правый, верхний); null — весь экран.
+    /// Отражение видно только сквозь грань (её 16.12: «разве оно существует, если не видно?»): что вне этого окна,
+    /// отсекается — и обычные предметы (Stride, по Camera.ProjectionMatrix), и трава с деревьями (ResidentCulling.Windows).
+    /// Рисуется прежней проекцией (Bend), так что картинка в окне та же.
+    /// </summary>
+    public void Look(CameraComponent from, Vector3 point, Vector3 normal, float scale, Vector4? window = null)
     {
         var back = Device.Presenter.BackBuffer;
         (Width, Height) = (Math.Max(1, (int)(back.Width * scale)), Math.Max(1, (int)(back.Height * scale)));
@@ -85,14 +91,31 @@ public sealed class MirrorPass(GraphicsDevice device, Scene scene, GraphicsCompo
         Camera.FarClipPlane = from.FarClipPlane;
         Camera.VerticalFieldOfView = from.VerticalFieldOfView;
         Camera.ViewMatrix = view;
-        Camera.ProjectionMatrix = Matrix.PerspectiveFovRH(MathUtil.DegreesToRadians(from.VerticalFieldOfView), (float)Width / Height, from.NearClipPlane, from.FarClipPlane);
-        cut = Cut(Camera.ProjectionMatrix, view, point + normal * Skin, normal);
+        var full = Matrix.PerspectiveFovRH(MathUtil.DegreesToRadians(from.VerticalFieldOfView), (float)Width / Height, from.NearClipPlane, from.FarClipPlane);
+        // зеркало переворачивает x (Scaling(-1, 1, 1)): окно на экране — то же, только отражённое слева направо
+        crop = window is { } w ? Crop(-w.Z, w.Y, -w.X, w.W) : Matrix.Identity;
+        Camera.ProjectionMatrix = full * crop;
+        cut = Cut(full, view, point + normal * Skin, normal);
     }
+
+    private Matrix crop = Matrix.Identity;
 
     public override void Bend()
     {
         View.Projection = cut;
         View.ViewProjection = View.View * cut;
+        Animation.ResidentCulling.Windows[View] = View.ViewProjection * crop;      // трава и деревья — тоже только в окне
+    }
+
+    /// <summary>Растянуть кусок экрана [left, right] × [bottom, top] (NDC) на весь: его конус уже, а предметы те же.</summary>
+    private static Matrix Crop(float left, float bottom, float right, float top)
+    {
+        var m = Matrix.Identity;
+        m.M11 = 2 / Math.Max(right - left, 1e-4f);
+        m.M22 = 2 / Math.Max(top - bottom, 1e-4f);
+        m.M41 = -(left + right) / Math.Max(right - left, 1e-4f);
+        m.M42 = -(bottom + top) / Math.Max(top - bottom, 1e-4f);
+        return m;
     }
 
     /// <summary>Своё: у Plane в Stride знак расстояния не тот, что ждёт Matrix.Reflection.</summary>
