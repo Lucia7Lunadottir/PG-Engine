@@ -1165,6 +1165,7 @@ Unity: ручка никогда не отстаёт от картинки, а �
 | `AnimController.cs`, `AnimGroups.cs` | контроллер аниматора `.pgcontroller`: слои, состояния, стрелки, параметры, группы состояний (Sub-State Machine) — перенос `core/anim/controller.py`, `controller_groups.py`. Сверка: `Data/anim_controller.python.json`, 15 шагов |
 | `AnimClip.cs` | клип `.pganim`: чтение с проверкой, поставить, сдвинуть, убрать ключ, вид кривой, значение в момент — кривые общие с окном «Анимация» (`Animation/ClipCurves.cs`); перенос `core/anim/anim_clip.py`. Сверка: `Data/anim_clip.python.json` |
 | `GlbInfo.cs`, `ProjectClips.cs` | оглавление `.glb` (клипы, фигуры мимики) без чтения модели и список клипов проекта (перенос `core/assets/glb.py`, `core/anim/clips.py`). Сверка на её PG Test Project: 82 клипа (`Data/project_clips.python.json`) |
+| `AssetIndex.cs` | ссылки между файлами при переименовании и указатель «номер из паспорта → где файл»: переложенное мимо редактора узнаётся с паспортом и без (перенос `core/assets/asset_meta.py`, `asset_index.py`); паспорта — `PG.Core/ProjectJson.cs` (`AssetMeta`) |
 | `Records.cs` | записи как словари Python: `{**a, **b}` с тем же порядком ключей; `PathOrder` — пути по частям, как `sorted()` у Python |
 | `SceneFile.cs` | чтение с проверкой (испорченный файл не заменяет открытую сцену), запись через временный файл |
 | `PyJson.cs` | JSON как у Python (`indent=1`, числа как в файле, `repr` для новых дробных) — файлы C# и Python совпадают байт в байт |
