@@ -1,0 +1,815 @@
+{
+ "old": {
+  "format": 1,
+  "actions": [
+   {
+    "name": "Move",
+    "type": "Vector2",
+    "map": "Game",
+    "bindings": [
+     {
+      "kind": "keys",
+      "up": "Key/W",
+      "down": "Key/S",
+      "left": "Key/A",
+      "right": "Key/D",
+      "deadzone": "0.2",
+      "normalize": true
+     }
+    ]
+   },
+   {
+    "name": "Aim",
+    "type": "Axis",
+    "order": 9,
+    "interaction": "MultiTap",
+    "time": 0.5,
+    "count": 3,
+    "bindings": [
+     {
+      "kind": "control",
+      "path": "Pad/LeftTrigger",
+      "scale": 2,
+      "invertX": true,
+      "clampMin": 0
+     }
+    ]
+   },
+   {
+    "name": "Menu",
+    "type": "Button",
+    "map": "UI",
+    "interactions": [
+     {
+      "name": "Press",
+      "behavior": "PressOnly",
+      "pressPoint": 0.0
+     }
+    ],
+    "interaction": "Hold",
+    "bindings": [
+     {
+      "kind": "control",
+      "path": "Key/Tab",
+      "with": "Key/Shift"
+     }
+    ]
+   },
+   {
+    "name": "bad name",
+    "type": "Button",
+    "bindings": []
+   }
+  ]
+ },
+ "defaults": {
+  "0": {
+   "name": "Move",
+   "type": "Vector2",
+   "order": 0,
+   "bindings": [
+    {
+     "kind": "keys",
+     "up": "Key/W",
+     "down": "Key/S",
+     "left": "Key/A",
+     "right": "Key/D"
+    },
+    {
+     "kind": "keys",
+     "up": "Key/Up",
+     "down": "Key/Down",
+     "left": "Key/Left",
+     "right": "Key/Right"
+    },
+    {
+     "kind": "control",
+     "path": "Pad/LeftStick"
+    },
+    {
+     "kind": "control",
+     "path": "Pad/DPad"
+    }
+   ]
+  },
+  "1": {
+   "name": "Look",
+   "type": "Vector2",
+   "order": 1,
+   "bindings": [
+    {
+     "kind": "control",
+     "path": "Mouse/Delta",
+     "processors": [
+      {
+       "name": "ScaleVector2",
+       "x": 0.1,
+       "y": 0.1
+      }
+     ]
+    },
+    {
+     "kind": "control",
+     "path": "Pad/RightStick"
+    }
+   ]
+  },
+  "2": {
+   "name": "Jump",
+   "type": "Button",
+   "order": 2,
+   "bindings": [
+    {
+     "kind": "control",
+     "path": "Key/Space"
+    },
+    {
+     "kind": "control",
+     "path": "Pad/South"
+    }
+   ]
+  },
+  "3": {
+   "name": "Attack",
+   "type": "Button",
+   "order": 3,
+   "bindings": [
+    {
+     "kind": "control",
+     "path": "Mouse/Left"
+    },
+    {
+     "kind": "control",
+     "path": "Pad/West"
+    }
+   ]
+  },
+  "4": {
+   "name": "Interact",
+   "type": "Button",
+   "order": 4,
+   "bindings": [
+    {
+     "kind": "control",
+     "path": "Key/E"
+    },
+    {
+     "kind": "control",
+     "path": "Pad/North"
+    }
+   ]
+  },
+  "5": {
+   "name": "Sprint",
+   "type": "Button",
+   "order": 5,
+   "bindings": [
+    {
+     "kind": "control",
+     "path": "Key/Shift"
+    },
+    {
+     "kind": "control",
+     "path": "Pad/LeftStickPress"
+    }
+   ]
+  },
+  "6": {
+   "name": "Dash",
+   "type": "Button",
+   "order": 6,
+   "bindings": [
+    {
+     "kind": "control",
+     "path": "Key/Q"
+    },
+    {
+     "kind": "control",
+     "path": "Pad/East"
+    }
+   ]
+  },
+  "7": {
+   "name": "Glide",
+   "type": "Button",
+   "order": 7,
+   "bindings": [
+    {
+     "kind": "control",
+     "path": "Key/Space"
+    },
+    {
+     "kind": "control",
+     "path": "Pad/South"
+    }
+   ]
+  },
+  "8": {
+   "name": "FlyUp",
+   "type": "Button",
+   "order": 8,
+   "bindings": [
+    {
+     "kind": "control",
+     "path": "Key/R"
+    },
+    {
+     "kind": "control",
+     "path": "Pad/LeftShoulder"
+    }
+   ]
+  },
+  "9": {
+   "name": "FlyDown",
+   "type": "Button",
+   "order": 9,
+   "bindings": [
+    {
+     "kind": "control",
+     "path": "Key/C"
+    },
+    {
+     "kind": "control",
+     "path": "Pad/LeftTrigger"
+    }
+   ]
+  },
+  "10": {
+   "name": "Pause",
+   "type": "Button",
+   "order": 10,
+   "bindings": [
+    {
+     "kind": "control",
+     "path": "Key/Escape"
+    },
+    {
+     "kind": "control",
+     "path": "Pad/Start"
+    }
+   ]
+  }
+ },
+ "csharp_defaults": "// Написано редактором по вкладке «Управление». Не править: файл перезаписывается.\n#nullable enable\n\n/// <summary>Управление игры. В системе: <c>in GameInput input</c>.</summary>\npublic struct GameInput : PG.IGameInput<GameInput>\n{\n    public Vector2 Move;\n    public Vector2 Look;\n    public ButtonControl Jump;\n    public ButtonControl Attack;\n    public ButtonControl Interact;\n    public ButtonControl Sprint;\n    public ButtonControl Dash;\n    public ButtonControl Glide;\n    public ButtonControl FlyUp;\n    public ButtonControl FlyDown;\n    public ButtonControl Pause;\n\n    /// <summary>Чем играют сейчас: клавиатура, Xbox, PlayStation…</summary>\n    public PG.DeviceKind Device;\n\n    public static GameInput Read(PG.InputActions actions) => new()\n    {\n        Move = actions.Vector(\"Move\"),\n        Look = actions.Vector(\"Look\"),\n        Jump = actions.Button(\"Jump\"),\n        Attack = actions.Button(\"Attack\"),\n        Interact = actions.Button(\"Interact\"),\n        Sprint = actions.Button(\"Sprint\"),\n        Dash = actions.Button(\"Dash\"),\n        Glide = actions.Button(\"Glide\"),\n        FlyUp = actions.Button(\"FlyUp\"),\n        FlyDown = actions.Button(\"FlyDown\"),\n        Pause = actions.Button(\"Pause\"),\n        Device = actions.Now.Device,\n    };\n}\n\n/// <summary>Наборы действий: <c>Controls.Use(InputMaps.Menu);</c></summary>\npublic static class InputMaps\n{\n    public const string Game = \"Game\";\n}\n",
+ "loaded": {
+  "0": {
+   "name": "Move",
+   "type": "Vector2",
+   "map": "Game",
+   "bindings": [
+    {
+     "kind": "keys",
+     "up": "Key/W",
+     "down": "Key/S",
+     "left": "Key/A",
+     "right": "Key/D",
+     "processors": [
+      {
+       "name": "StickDeadzone",
+       "min": 0.2,
+       "max": 1.0
+      },
+      {
+       "name": "NormalizeVector2"
+      }
+     ]
+    }
+   ],
+   "order": 0
+  },
+  "1": {
+   "name": "Aim",
+   "type": "Axis",
+   "order": 1,
+   "bindings": [
+    {
+     "kind": "control",
+     "path": "Pad/LeftTrigger",
+     "processors": [
+      {
+       "name": "Scale",
+       "factor": 2.0
+      },
+      {
+       "name": "Invert"
+      },
+      {
+       "name": "Clamp",
+       "min": 0.0,
+       "max": 1.0
+      }
+     ]
+    }
+   ],
+   "interactions": [
+    {
+     "name": "MultiTap",
+     "tapTime": 0.0,
+     "tapDelay": 0.5,
+     "tapCount": 3,
+     "pressPoint": 0.0
+    }
+   ]
+  },
+  "2": {
+   "name": "Menu",
+   "type": "Button",
+   "map": "UI",
+   "interactions": [
+    {
+     "name": "Hold",
+     "duration": 0.0,
+     "pressPoint": 0.0
+    },
+    {
+     "name": "Press",
+     "behavior": "PressOnly",
+     "pressPoint": 0.0
+    }
+   ],
+   "bindings": [
+    {
+     "kind": "control",
+     "path": "Key/Tab",
+     "with": "Key/Shift"
+    }
+   ],
+   "order": 2
+  },
+  "3": {
+   "name": "bad name",
+   "type": "Button",
+   "bindings": [],
+   "order": 3
+  }
+ },
+ "maps": [
+  "Game",
+  "UI"
+ ],
+ "saved_file": "{\n \"format\": 1,\n \"actions\": [\n  {\n   \"name\": \"Move\",\n   \"type\": \"Vector2\",\n   \"map\": \"Game\",\n   \"bindings\": [\n    {\n     \"kind\": \"keys\",\n     \"up\": \"Key/W\",\n     \"down\": \"Key/S\",\n     \"left\": \"Key/A\",\n     \"right\": \"Key/D\",\n     \"processors\": [\n      {\n       \"name\": \"StickDeadzone\",\n       \"min\": 0.2,\n       \"max\": 1.0\n      },\n      {\n       \"name\": \"NormalizeVector2\"\n      }\n     ]\n    }\n   ]\n  },\n  {\n   \"name\": \"Aim\",\n   \"type\": \"Axis\",\n   \"bindings\": [\n    {\n     \"kind\": \"control\",\n     \"path\": \"Pad/LeftTrigger\",\n     \"processors\": [\n      {\n       \"name\": \"Scale\",\n       \"factor\": 2.0\n      },\n      {\n       \"name\": \"Invert\"\n      },\n      {\n       \"name\": \"Clamp\",\n       \"min\": 0.0,\n       \"max\": 1.0\n      }\n     ]\n    }\n   ],\n   \"interactions\": [\n    {\n     \"name\": \"MultiTap\",\n     \"tapTime\": 0.0,\n     \"tapDelay\": 0.5,\n     \"tapCount\": 3,\n     \"pressPoint\": 0.0\n    }\n   ]\n  },\n  {\n   \"name\": \"Menu\",\n   \"type\": \"Button\",\n   \"map\": \"UI\",\n   \"interactions\": [\n    {\n     \"name\": \"Hold\",\n     \"duration\": 0.0,\n     \"pressPoint\": 0.0\n    },\n    {\n     \"name\": \"Press\",\n     \"behavior\": \"PressOnly\",\n     \"pressPoint\": 0.0\n    }\n   ],\n   \"bindings\": [\n    {\n     \"kind\": \"control\",\n     \"path\": \"Key/Tab\",\n     \"with\": \"Key/Shift\"\n    }\n   ]\n  },\n  {\n   \"name\": \"bad name\",\n   \"type\": \"Button\",\n   \"bindings\": []\n  }\n ]\n}",
+ "code_file": "// Написано редактором по вкладке «Управление». Не править: файл перезаписывается.\n#nullable enable\n\n/// <summary>Управление игры. В системе: <c>in GameInput input</c>.</summary>\npublic struct GameInput : PG.IGameInput<GameInput>\n{\n    public Vector2 Move;\n    public float Aim;\n    public ButtonControl Menu;\n\n    /// <summary>Чем играют сейчас: клавиатура, Xbox, PlayStation…</summary>\n    public PG.DeviceKind Device;\n\n    public static GameInput Read(PG.InputActions actions) => new()\n    {\n        Move = actions.Vector(\"Move\"),\n        Aim = actions.Axis(\"Aim\"),\n        Menu = actions.Button(\"Menu\"),\n        Device = actions.Now.Device,\n    };\n}\n\n/// <summary>Наборы действий: <c>Controls.Use(InputMaps.Menu);</c></summary>\npublic static class InputMaps\n{\n    public const string Game = \"Game\";\n    public const string UI = \"UI\";\n}\n",
+ "samples": [
+  {
+   "kind": "control",
+   "path": "Key/W"
+  },
+  {
+   "kind": "keys",
+   "left": "Key/A",
+   "right": "Key/D"
+  },
+  {
+   "kind": "keys",
+   "up": "Key/W",
+   "down": "",
+   "left": "Key/A",
+   "right": "Key/D",
+   "processors": [
+    {
+     "name": "Invert"
+    }
+   ]
+  },
+  {
+   "kind": "control",
+   "path": "Key/E",
+   "with": "Key/Ctrl",
+   "composite": "mod1"
+  },
+  {
+   "kind": "control",
+   "path": "",
+   "with": "Key/A",
+   "with2": "Key/B",
+   "composite": "mod2"
+  }
+ ],
+ "kind_of": [
+  "plain",
+  "axis",
+  "vector",
+  "mod1",
+  "mod2"
+ ],
+ "parts": [
+  [
+   [
+    "path",
+    "Key/W"
+   ]
+  ],
+  [
+   [
+    "left",
+    "Key/A"
+   ],
+   [
+    "right",
+    "Key/D"
+   ]
+  ],
+  [
+   [
+    "up",
+    "Key/W"
+   ],
+   [
+    "down",
+    ""
+   ],
+   [
+    "left",
+    "Key/A"
+   ],
+   [
+    "right",
+    "Key/D"
+   ]
+  ],
+  [
+   [
+    "with",
+    "Key/Ctrl"
+   ],
+   [
+    "path",
+    "Key/E"
+   ]
+  ],
+  [
+   [
+    "with",
+    "Key/A"
+   ],
+   [
+    "with2",
+    "Key/B"
+   ],
+   [
+    "path",
+    ""
+   ]
+  ]
+ ],
+ "convert": [
+  [
+   {
+    "kind": "control",
+    "path": "Key/W"
+   },
+   {
+    "kind": "keys",
+    "left": "",
+    "right": ""
+   },
+   {
+    "kind": "keys",
+    "up": "",
+    "down": "",
+    "left": "",
+    "right": ""
+   },
+   {
+    "kind": "control",
+    "path": "Key/W",
+    "with": "",
+    "composite": "mod1"
+   },
+   {
+    "kind": "control",
+    "path": "Key/W",
+    "with": "",
+    "with2": "",
+    "composite": "mod2"
+   }
+  ],
+  [
+   {
+    "kind": "control",
+    "path": "Key/A"
+   },
+   {
+    "kind": "keys",
+    "left": "Key/A",
+    "right": "Key/D"
+   },
+   {
+    "kind": "keys",
+    "up": "",
+    "down": "",
+    "left": "Key/A",
+    "right": "Key/D"
+   },
+   {
+    "kind": "control",
+    "path": "Key/A",
+    "with": "",
+    "composite": "mod1"
+   },
+   {
+    "kind": "control",
+    "path": "Key/A",
+    "with": "",
+    "with2": "",
+    "composite": "mod2"
+   }
+  ],
+  [
+   {
+    "kind": "control",
+    "path": "Key/W",
+    "processors": [
+     {
+      "name": "Invert"
+     }
+    ]
+   },
+   {
+    "kind": "keys",
+    "left": "Key/A",
+    "right": "Key/D",
+    "processors": [
+     {
+      "name": "Invert"
+     }
+    ]
+   },
+   {
+    "kind": "keys",
+    "up": "Key/W",
+    "down": "",
+    "left": "Key/A",
+    "right": "Key/D",
+    "processors": [
+     {
+      "name": "Invert"
+     }
+    ]
+   },
+   {
+    "kind": "control",
+    "path": "Key/W",
+    "with": "",
+    "composite": "mod1",
+    "processors": [
+     {
+      "name": "Invert"
+     }
+    ]
+   },
+   {
+    "kind": "control",
+    "path": "Key/W",
+    "with": "",
+    "with2": "",
+    "composite": "mod2",
+    "processors": [
+     {
+      "name": "Invert"
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "kind": "control",
+    "path": "Key/E"
+   },
+   {
+    "kind": "keys",
+    "left": "",
+    "right": ""
+   },
+   {
+    "kind": "keys",
+    "up": "",
+    "down": "",
+    "left": "",
+    "right": ""
+   },
+   {
+    "kind": "control",
+    "path": "Key/E",
+    "with": "Key/Ctrl",
+    "composite": "mod1"
+   },
+   {
+    "kind": "control",
+    "path": "Key/E",
+    "with": "Key/Ctrl",
+    "with2": "",
+    "composite": "mod2"
+   }
+  ],
+  [
+   {
+    "kind": "control",
+    "path": "Key/A"
+   },
+   {
+    "kind": "keys",
+    "left": "",
+    "right": ""
+   },
+   {
+    "kind": "keys",
+    "up": "",
+    "down": "",
+    "left": "",
+    "right": ""
+   },
+   {
+    "kind": "control",
+    "path": "Key/A",
+    "with": "Key/A",
+    "composite": "mod1"
+   },
+   {
+    "kind": "control",
+    "path": "Key/A",
+    "with": "Key/A",
+    "with2": "Key/B",
+    "composite": "mod2"
+   }
+  ]
+ ],
+ "device": [
+  "input.device_keyboard",
+  "input.device_mouse",
+  "input.device_other",
+  ""
+ ],
+ "titles": [
+  "input.part_negative",
+  "input.part_positive",
+  "input.part_up",
+  "input.part_with"
+ ],
+ "action": {
+  "name": "A",
+  "type": "Axis",
+  "order": 0,
+  "control": "Key",
+  "bindings": []
+ },
+ "types": [
+  [
+   "Value",
+   "Key"
+  ],
+  [
+   "Button",
+   "Button"
+  ],
+  [
+   "PassThrough",
+   "Axis"
+  ],
+  [
+   "Value",
+   "Vector2"
+  ]
+ ],
+ "with_types": [
+  {
+   "name": "A",
+   "type": "Button",
+   "order": 0,
+   "bindings": []
+  },
+  {
+   "name": "A",
+   "type": "Vector2",
+   "order": 0,
+   "bindings": [],
+   "control": "Stick"
+  },
+  {
+   "name": "A",
+   "type": "Vector2",
+   "order": 0,
+   "bindings": [],
+   "control": "Touch",
+   "pass": true
+  },
+  {
+   "name": "A",
+   "type": "Vector2",
+   "order": 0,
+   "bindings": [],
+   "control": "Bone"
+  }
+ ],
+ "procs": [
+  {
+   "name": "Clamp",
+   "min": 0.0,
+   "max": 1.0
+  },
+  {
+   "name": "Invert"
+  }
+ ],
+ "lists": [
+  [
+   {
+    "name": "Clamp",
+    "min": 0.0,
+    "max": 1.0
+   },
+   {
+    "name": "Invert"
+   },
+   {
+    "name": "Scale",
+    "factor": 1.0
+   }
+  ],
+  [
+   {
+    "name": "Invert"
+   },
+   {
+    "name": "Clamp",
+    "min": 0.0,
+    "max": 1.0
+   }
+  ],
+  [
+   {
+    "name": "Clamp",
+    "min": 0.0,
+    "max": 1.0
+   },
+   {
+    "name": "Invert"
+   }
+  ],
+  [
+   {
+    "name": "Clamp",
+    "min": 0.0,
+    "max": 2.0
+   },
+   {
+    "name": "Invert"
+   }
+  ],
+  [
+   {
+    "name": "Invert"
+   }
+  ],
+  [
+   {
+    "name": "MultiTap",
+    "tapTime": 0.0,
+    "tapDelay": 0.0,
+    "tapCount": 2,
+    "pressPoint": 0.0
+   }
+  ]
+ ],
+ "paths": [
+  [
+   "Pad/LeftStick",
+   "Pad/LeftStickX",
+   "Pad/South"
+  ],
+  [
+   "Key/W",
+   "Mouse/Delta"
+  ],
+  [
+   "Nope/Thing"
+  ],
+  []
+ ],
+ "best": [
+  [
+   "Pad/South",
+   "Pad/South",
+   "Pad/LeftStick",
+   "Pad/LeftStickX"
+  ],
+  [
+   "Key/W",
+   "Key/W",
+   "Mouse/Delta",
+   "Key/W"
+  ],
+  [
+   "Nope/Thing",
+   "Nope/Thing",
+   null,
+   "Nope/Thing"
+  ],
+  [
+   null,
+   null,
+   null,
+   null
+  ]
+ ]
+}
