@@ -1,70 +1,215 @@
 # 7. Ассеты и загрузка
 
-## Как это устроено вообще
+Ассет — всё, что игра берёт из файлов: модели, картинки, звуки, материалы, клипы, шейдеры. У каждого два вида:
+**исходник** в проекте и **готовый вид** для видеокарты. Перевод — импорт; готовое кэшируют, чтобы не делать дважды.
+Ниже — как у нас загружается, кэшируется и перечитывается, по коду.
 
-**Ассет** — всё, что игра берёт из файлов: модели, картинки, звуки, материалы, анимации, шейдеры, сцены.
+## 1. Кэш загруженного: `FileCache`
 
-### Исходник и готовый вид
+`PG.Rendering/Assets/FileCache.cs` — общий для всех видов ассетов (`AssetLibrary` держит по одному на картинки, карты
+нормалей, модели, клипы, материалы…):
 
-Файлы художника неудобны движку: FBX сложный и медленный, PNG надо распаковать, шейдер — собрать под видеокарту.
-Поэтому у большого движка два вида каждого ассета:
+```csharp
+public sealed class FileCache<T>(ProjectFiles files, Func<string, string, T?> load) where T : class     // (1)
+{
+    private readonly Dictionary<string, (T? Value, DateTime Time)> loaded = [];                        // (2)
 
-- **исходник** — что лежит в проекте (`.fbx`, `.png`, граф шейдера);
-- **готовый вид** — то, что видеокарта берёт сразу (буферы, сжатая текстура с уменьшенными копиями, байт-код шейдера).
+    public T? Get(string name)
+    {
+        if (loaded.TryGetValue(name, out var known)) return known.Value;                               // (3)
+        T? value = null;
+        var path = files.Find(name);                                                                   // (4)
+        if (path is not null)
+        {
+            try
+            {
+                value = load(name, path);                                                              // (5)
+            }
+            catch (Exception e)     // чужой файл может быть испорчен как угодно, движок из-за него падать не должен
+            {
+                Console.Error.WriteLine($"{name}: {e.Message}");                                       // (6)
+            }
+        }
+        loaded[name] = (value, TimeOf(path));                                                          // (7)
+        return value;
+    }
 
-Перевод из одного в другое — **импорт**. Unity кладёт готовое в `Library`, Unreal — в `DerivedDataCache`. Готовое
-**кэшируют** с ключом-отпечатком исходника: исходник не поменялся — второй раз не переводят.
+    public bool ForgetChanged()                                                                        // (8)
+    {
+        var stale = loaded.Where(pair => TimeOf(files.Find(pair.Key)) != pair.Value.Time).Select(pair => pair.Key).ToList();
+        stale.ForEach(Forget);
+        return stale.Count > 0;
+    }
+}
+```
 
-### Уменьшенные копии (mipmaps)
+1. Обобщённый класс: `T` — что хранится (`Texture`, `LoadedModel`…), `load` — как загрузить из файла.
+2. Имя файла → загруженное + **время файла** в момент загрузки.
+3. Уже загружали — отдать сразу. Одна картинка на 500 объектов грузится один раз.
+4. Имя вида «Models/Pony.glb» → полный путь (`ProjectFiles`).
+5. Загрузить.
+6. Испорченный файл — строка в журнале и `null`, а не падение движка: объект просто без текстуры.
+7. Запомнить даже `null` — не пытаться грузить испорченный файл каждый кадр.
+8. «Перечитать»: файл пересохранили в Krita или Blender — время на диске другое — забыть. Зовётся, когда окно редактора
+   снова активно (`AssetLibrary.Refresh` → `docs/dev/updates/5-files.md`).
 
-Текстура вдали занимает несколько точек; если брать её в полном размере, она рябит. Поэтому к каждой текстуре
-заранее делают копии в 1/2, 1/4, 1/8… размера, и видеокарта берёт подходящую.
+## 2. Картинка: файл → текстура с уменьшенными копиями
 
-### Шейдеры: перестановки
+`PG.Rendering/Assets/TextureLoader.cs`:
 
-Один материал Stride — это не один шейдер, а **перестановка**: с тенями или без, с костями или без, с туманом, с
-картой нормалей… Каждая перестановка собирается отдельно при **первом показе**. Поэтому первые кадры долгие: это
-не загрузка файлов, а сборка шейдеров. Готовые кладут в кэш, следующий запуск их берёт.
+```csharp
+public static Texture Load(GraphicsDevice device, ReadOnlySpan<byte> file, bool linear = false, TextureSettings? settings = null)
+{
+    settings ??= new TextureSettings();
+    var image = ImageResult.FromMemory(file.ToArray(), ColorComponents.RedGreenBlueAlpha);       // (1)
+    if (image.Width > MaxSize || image.Height > MaxSize)
+        throw new InvalidDataException($"image is larger than {MaxSize} pixels");                // (2)
+    var made = FromPixels(device, image.Data, image.Width, image.Height,
+                          linear || settings.Linear, settings.MaxSize, settings.Mipmaps);        // (3)
+    ...
+}
+```
 
-### Когда загружать
+1. PNG, JPEG, BMP, TGA распаковывает **StbImageSharp** в массив RGBA — по 4 байта на точку.
+2. Больше 8192 — нельзя (память видеокарты). Исключение поймает `FileCache` (раздел 1, пункт 6).
+3. `linear` — в картинке **данные**, а не цвет (карта нормалей): без поправки sRGB.
 
-- **Всё при входе в сцену** — долго ждать сначала, потом ровно.
-- **Потоком по мере надобности** (streaming) — сразу играешь, подгружается по ходу; нужна заглушка, пока не готово
-  (простая форма, серый материал, мутная текстура), и работа в фоне, не в кадре.
+Уменьшенные копии (mipmaps) — каждая вдвое меньше прошлой, пока не останется 1 точка:
 
-Что медленно при загрузке — почти всегда: чтение и распаковка картинок, перевод моделей, сборка шейдеров, построение
-того, что «посчитать заранее» (свет, упрощённые сетки).
+```csharp
+private static List<(byte[] Pixels, int Width, int Height)> Mips(byte[] pixels, int width, int height)
+{
+    var result = new List<(byte[], int, int)> { (pixels, width, height) };
+    while (width > 1 || height > 1)
+    {
+        int w = Math.Max(1, width / 2), h = Math.Max(1, height / 2);
+        var small = new byte[w * h * 4];
+        for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+        {
+            int x0 = Math.Min(x * 2, width - 1), x1 = Math.Min(x0 + 1, width - 1),
+                y0 = Math.Min(y * 2, height - 1), y1 = Math.Min(y0 + 1, height - 1);      // (1)
+            for (int c = 0; c < 4; c++)
+                small[(y * w + x) * 4 + c] = (byte)((pixels[(y0 * width + x0) * 4 + c] + pixels[(y0 * width + x1) * 4 + c]
+                                                    + pixels[(y1 * width + x0) * 4 + c] + pixels[(y1 * width + x1) * 4 + c] + 2) / 4);   // (2)
+        }
+        result.Add((small, w, h));
+        (pixels, width, height) = (small, w, h);
+    }
+    return result;
+}
+```
 
-### Перечитать после правки
+1. Четыре точки большой картинки (2 × 2) → одна точка маленькой. `Math.Min` — у нечётного края не выйти за картинку.
+2. Среднее четырёх по каждому каналу (R, G, B, A); `+ 2` — округление, а не отбрасывание дробной части. Байты
+   усредняются как есть.
 
-Файл пересохранили в Blender или Krita — движок замечает по времени файла, забывает старое и показывает заново.
+Зачем: дерево вдали — 30 точек экрана, а текстура 2048. Без копий каждая точка экрана берёт одну случайную точку
+текстуры — рябь. С копиями видеокарта берёт подходящую по размеру.
 
-## Как это у нас
+Цена: всё это — процессор при загрузке. 8 картинок 4096² — секунды. Это одна из причин долгой первой загрузки.
 
-| Что | У нас | Где |
-|---|---|---|
-| все ассеты проекта | `AssetLibrary`: модели, картинки, материалы, графы, VFX, префабы, клипы, видео | `PG.Rendering/Assets/AssetLibrary.cs` |
-| имена файлов | путь от `Assets`: «Models/Pony.glb» | `Assets/ProjectFiles.cs` |
-| уже загруженное | `FileCache` помнит файл и его время; `Refresh` забывает поменявшиеся | `Assets/FileCache.cs` |
-| модели | формат движка — **glTF** (`.glb`), читает SharpGLTF (MIT); у каждой части уровни подробности | `Assets/ModelLoader.cs` |
-| импорт FBX и OBJ | **свой код** переводит в `.glb`: сетки, материалы, кости, скин, анимации (её решение 16.12: без Blender) | `PG.Import/Fbx/`, `PG.Import/ObjModels/` |
-| `.blend` и текстовый FBX | через установленный **Blender** без окна (его формат больше никто не читает); готовый `.glb` — рядом, новее исходника — берётся готовый | `PG.Import/Blender.cs`, `Models.cs` |
-| картинки | PNG, JPEG, BMP, TGA читает **StbImageSharp**; уменьшенные копии строятся при загрузке; больше 8192 — нельзя; карта нормалей — без поправки цвета | `Assets/TextureLoader.cs`, настройки — `TextureSettings.cs` |
-| упрощённые сетки | при загрузке модели, meshoptimizer | `Assets/MeshSimplifier.cs` |
-| шейдеры | готовые — `Library/Shaders/<система>` проекта, имя файла — отпечаток содержимого; общий запас — `~/.local/share/pg-engine/Shaders`; собранная игра — свои в папке игры | `PG.EditorHost/ShaderCache.cs` |
-| перечитать | редактор стал активным → `refresh` → `AssetLibrary.Refresh` → показать заново компоненты с этими файлами | `docs/dev/updates/5-files.md` |
-| импорт сцен Unity | префабы, сцены, материалы, компоненты | `PG.Import/Unity/` |
+## 3. Модель
 
-**Загрузка сцены целиком при старте**: редактор присылает `reset` со всей сценой (`HostGame.Reset`): сначала части
-проекта (шейдеры, VFX, материалы, модели, текстуры, клипы, контроллеры, управление, префабы, микшер), потом все
-объекты (`SceneView.Apply`). Сколько уходит на каждую часть и на каждый вид компонентов — журнал движка строкой
-`reset: …` (с 17.12). Замер 17.12 на её Main в энергосбережении: загрузка сцены ~33 с, первый шаг мира 10 с, сборка
-шейдеров в первых кадрах ~7 с. Заглушек на время загрузки пока нет — следующая работа.
+Формат движка — **glTF** (`.glb`), читает SharpGLTF (`PG.Rendering/Assets/ModelLoader.cs`). Модель из файла:
 
-## Как поменять и проверить
+```csharp
+public sealed record ModelPart(Mesh[] Levels, Material Material, string MaterialName, ShapeBuffer? Shapes);   // часть с одним материалом
+public sealed record LoadedModel(IReadOnlyList<ModelPart> Parts, Vector3 Min, Vector3 Max, PoseBank? Poses);   // вся модель
+```
 
-- **Новый тип файла** — загрузчик в `PG.Rendering/Assets` по образцу `FileCache` (чтобы работало «перечитать»), строка в
-  `AssetLibrary` и в `AssetLibrary.Refresh`.
-- **Долгая загрузка** — сначала журнал `reset: …` и `first frame N: …`: что именно долго. Дальше — кэш готового на диске,
-  перенос в фон с заглушкой, или меньше работы (не строить то, чего не видно).
-- **Проверить**: те же строки журнала до и после; второй запуск должен быть быстрее первого (кэш работает).
+- `Levels` — полная сетка и упрощённые (`MeshSimplifier`, meshoptimizer, строятся при загрузке) — для LOD (глава 6).
+- `Min`, `Max` — коробка модели: отсечение, импостор, тень.
+- `Poses` — кадры анимации, если есть кости (глава 9).
+
+**Импорт.** FBX и OBJ переводит в `.glb` наш код (`PG.Import/Fbx/`, `PG.Import/ObjModels/`): сетки, материалы, кости,
+скин, анимации. `.blend` и текстовый FBX — через установленный **Blender** без окна (`PG.Import/Blender.cs`): готовый
+`.glb` кладётся рядом и берётся, пока он новее исходника.
+
+## 4. Шейдеры: готовые на диске
+
+`PG.EditorHost/ShaderCache.cs`:
+
+```csharp
+public static string Platform => $"{(OperatingSystem.IsWindows() ? "windows" : ...)}-{архитектура}-{Graphics}";   // (1)
+
+public static void Use(string? project)
+{
+    var folder = project is null ? Shared : Path.Combine(ProjectFolders.Library(project), "Shaders", Platform);   // (2)
+    if (folder == current) return;
+    try
+    {
+        Directory.CreateDirectory(folder);
+        if (!Fresh) Copy(Stock ?? Shared, folder, Linked && Stock is null);         // (3)
+        VirtualFileSystem.RemountFileSystem(Mount, folder);                          // (4)
+        current = folder;
+    }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine($"shader cache: {e.Message}");                       // (5)
+    }
+}
+```
+
+1. Готовые шейдеры свои у каждой системы и графического API: SPIR-V у Vulkan, DXBC у Direct3D — например
+   `linux-x64-vulkan`.
+2. Папка: `Library/Shaders/<платформа>` проекта; без проекта — общий запас `~/.local/share/pg-engine/Shaders`.
+3. Скопировать в проект общий запас: новый проект не собирает шейдеры движка заново.
+4. Сказать Stride: «твой кэш шейдеров — здесь» (папка `/cache` его виртуальной файловой системы).
+5. Нет прав или места — кэш останется прежним, движок не падает.
+
+Имя файла в кэше — **отпечаток содержимого** шейдера, а не время: пересборка движка кэш не сбрасывает. Шейдер, которого
+в кэше нет, собирается при **первом показе** материала — отсюда долгие первые кадры.
+
+## 5. Загрузка сцены целиком
+
+`PG.EditorHost/HostGame.cs`, `Reset` — когда редактор присылает всю сцену (открытие, Play):
+
+```csharp
+private void Reset(JsonElement m)
+{
+    ...
+    SceneView.Clear();                                                       // (1)
+    UseSettings(m);
+    if (m.TryGetProperty("project", out var project) && project.GetString() is { } folder)
+    {
+        Assets.Open(folder);                                                 // (2)
+        ShaderCache.Use(Assets.Folder);
+    }
+    Note("open");
+    foreach (var part in Parts)                                              // (3)
+    {
+        commands.Run(part, m);
+        Note(part);
+    }
+    SceneView.ShowTimes = [];
+    SceneView.Apply(m.GetProperty("entities"));                              // (4)
+    Note("entities");
+    ...
+    Console.Error.WriteLine("reset: " + string.Join(", ", steps) + "; components: " + ...);   // (5)
+}
+```
+
+1. Убрать прошлую сцену.
+2. Папка проекта, кэш шейдеров.
+3. Части проекта по порядку: `shaders, vfx, materials, models, textures, clips, controllers, actions, prefabs, mixer`.
+4. Все объекты: каждому компоненту — его вид `Show` (глава 4). Здесь грузятся модели и картинки (`FileCache.Get`).
+5. **Сколько заняла каждая часть** — в журнал движка (с 17.12). Вид строки:
+   `reset: open <мс> ms, shaders <мс> ms, …, entities <мс> ms; components: <компонент> <мс> ms, …` — компоненты дольше
+   50 мс, от долгого к быстрому. Сразу видно, кто грузится долго.
+
+Замер 17.12 на её Main, энергосбережение: загрузка сцены ~33 с, первый шаг мира 10 с, сборка шейдеров в первых кадрах
+~7 с (журнал `first frame N: …`). Заглушек на время загрузки (простая форма, пока модель не готова) пока нет.
+
+## Как сделать своё
+
+- **Новый тип файла**: `FileCache<Твой>` в `AssetLibrary` с функцией загрузки, строка в `AssetLibrary.Refresh`
+  (`… | твои.ForgetChanged()`) — тогда «перечитать после правки» работает само.
+- **Долгая загрузка**: журнал `reset: …` — какая часть, какой компонент. Дальше — кэш готового на диске (как
+  `ShaderCache`, `ClusterCache`), загрузка в фоне с заглушкой или не грузить то, чего не видно.
+- **Испорченный файл** не должен ронять движок: исключение внутри `load` ловит `FileCache`.
+
+## Проверить
+
+- Журнал: `reset: …` до и после; второй запуск быстрее первого — кэш работает.
+- Пересохранить картинку снаружи, переключиться в редактор — объект показывает новую.
