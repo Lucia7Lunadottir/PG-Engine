@@ -157,6 +157,9 @@ public sealed class SceneDrawing
         View.ShowWorld();
     }
 
+    /// <summary>Кадр для «Сцены» в игре: камера редактора, глубину игры не трогать и по ней не судить.</summary>
+    public bool EditorCamera { set => occlusion.Aside = value; }
+
     private void HideBehindWalls() => occlusion.Enabled = inGame && Quality.Now.HideBehindWalls;
 
     /// <summary>Тени считаем не каждый кадр.</summary>

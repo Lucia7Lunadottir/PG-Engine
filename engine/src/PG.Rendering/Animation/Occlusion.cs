@@ -46,6 +46,13 @@ public sealed class Occlusion
     /// <summary>Глубина прошлого кадра есть.</summary>
     public bool Ready { get; private set; }
 
+    /// <summary>
+    /// Этот кадр — для другой камеры (в игре «Сцена» смотрит камерой редактора). Глубина игры к ней не подходит: судить по
+    /// ней — значит прятать видимое и рисовать невидимое (её 16.12: в Play треугольников то 300 000, то 1 100 000). Такой кадр
+    /// рисуется без отсечения за стенами и пирамиду игры не трогает: следующий кадр Game найдёт её своей.
+    /// </summary>
+    public bool Aside { get; set; }
+
     /// <summary>Откуда смотрела камера в прошлом кадре.</summary>
     public Matrix Past { get; private set; }
 
@@ -63,6 +70,7 @@ public sealed class Occlusion
     /// <param name="past">Откуда смотрели; null — вид, который сейчас рисуется (у зеркала проекция своя, подрезанная).</param>
     public void Keep(RenderDrawContext context, Texture? depth, Matrix? past = null)
     {
+        if (Aside) return;
         Ready = false;
         if (!Enabled || depth is null || depth.IsMultiSampled || !depth.IsShaderResource) return;
         var list = Depths(context.GraphicsDevice);

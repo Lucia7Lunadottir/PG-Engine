@@ -221,6 +221,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         // и в игре «Сцена» смотрит в этот же мир (её 16.12: «два мира вместо одного»). Мир шагает по кадру любого окна:
         // шаг — по настоящему времени с прошлого кадра, так что игра не идёт быстрее, а со скрытым Game не стоит
         sceneView = EditorView.Wants(request);
+        Drawing.EditorCamera = sceneView;
         if (sceneView) tools?.Look(request);
         float delta = Math.Min((float)clock.Elapsed.TotalSeconds, LongestStep), wall = delta;
         clock.Restart();

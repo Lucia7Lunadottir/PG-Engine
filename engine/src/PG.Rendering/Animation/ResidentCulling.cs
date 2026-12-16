@@ -86,7 +86,7 @@ public sealed class ResidentCulling
 
     /// <summary>Есть ли по чему судить, кто за стеной.</summary>
     public bool HidesFrom(RenderView view) =>
-        Sights.TryGetValue(view, out var own) ? own.Ready : Occlusion is { Enabled: true, Ready: true } && !Occlusion.Strangers.Contains(view);
+        Sights.TryGetValue(view, out var own) ? own.Ready : Occlusion is { Enabled: true, Ready: true, Aside: false } && !Occlusion.Strangers.Contains(view);
 
     public long Frame => frame;
 
