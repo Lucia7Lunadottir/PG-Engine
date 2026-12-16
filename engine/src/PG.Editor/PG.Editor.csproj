@@ -10,6 +10,10 @@
     <ProjectReference Include="../PG.Core/PG.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- таблица заготовок меню «Создать» и элементов интерфейса: данные, а не код (core/presets.py, ui_presets.py) -->
+    <EmbeddedResource Include="Core/Presets.json" LogicalName="PG.Editor.Core.Presets.json" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- JSON как у Python-редактора и паспорта файлов — общие с импортом: PG.Core -->
     <Using Include="PG.Core" />
   </ItemGroup>

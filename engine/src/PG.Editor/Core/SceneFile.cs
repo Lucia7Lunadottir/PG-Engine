@@ -23,8 +23,11 @@ public static class SceneFile
         }
         if (root is not JsonObject raw || !(raw["format"] is JsonValue f && f.TryGetValue<int>(out var format) && format == Format))
             throw new FormatException("unknown scene format");
-        if (raw["ui"] is JsonObject && raw["scene"] is JsonObject)
-            throw new FormatException("scene of the old kind (separate ui section): open and save it once in the Python editor");
+        if (raw["ui"] is JsonObject ui && raw["scene"] is JsonObject oldScene)          // до 08.12.2026 интерфейс лежал отдельно от сцены
+        {
+            var merged = Records.Merge(oldScene, UiPresets.FromOld(ui, oldScene.Count));
+            raw = Records.With(raw, ("scene", merged));
+        }
         var data = new Dictionary<string, JsonObject>();
         foreach (var (name, section) in Sections.All)
         {
