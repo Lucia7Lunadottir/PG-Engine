@@ -83,3 +83,17 @@ def test_project_components_are_filled_by_csharp_too(tmp_path, monkeypatch):
         sharp.undo.close()
     finally:
         schema.set_project_components({})
+
+
+@built
+def test_record_put_past_the_document_is_restored_by_undo(monkeypatch):
+    """Открытый клип редактор кладёт в копию мимо правки. C# его не знал: правка падала, а потом Ctrl+Z удалял клип вместо
+    прежнего. Теперь запись подкладывается без шага истории (seed), и отмена возвращает её."""
+    monkeypatch.setattr(doc_link, "ENABLED", True)
+    doc = Document()
+    doc.data["clips"]["Walk.pganim"] = {"length": 1.0, "tracks": []}              # как открывают файл: мимо правки
+    doc.patch("key", "clips", "Walk.pganim", ["length"], 2.0)
+    assert doc.data["clips"]["Walk.pganim"]["length"] == 2.0 and doc.undo.count() == 1
+    doc.undo.undo()
+    assert doc.data["clips"]["Walk.pganim"] == {"length": 1.0, "tracks": []}
+    doc.undo.close()

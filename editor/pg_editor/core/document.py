@@ -115,7 +115,12 @@ class Document(QObject):
                     if steps:
                         deltas[i] = steps
             if whole or deltas or force:
-                self.link.call(do="edit", text=str(text), section=section, changes=whole, deltas=deltas, merge=merge, force=True)
+                try:
+                    self.link.call(do="edit", text=str(text), section=section, changes=whole, deltas=deltas, merge=merge, force=True)
+                except doc_link.Missing as missing:     # запись лежала в копии мимо правки: в C# её нет —
+                    # подложить прежнюю без шага истории (Ctrl+Z вернёт её, а не удалит) и повторить правку
+                    self.link.call(do="seed", section=section, records={i: before[i] for i in missing.ids})
+                    self.link.call(do="edit", text=str(text), section=section, changes=whole, deltas=deltas, merge=merge, force=True)
                 self._write(section, after)
         elif before != after or force:          # порядок ключей Python при сравнении не замечает
             self.undo.push(_Edit(self, str(text), section, before, after, merge))

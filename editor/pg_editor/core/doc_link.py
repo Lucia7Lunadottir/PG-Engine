@@ -14,6 +14,14 @@ from PyQt6.QtCore import QObject, pyqtSignal
 ENABLED = os.environ.get("PG_CSHARP_DOC") == "1"
 
 
+class Missing(Exception):
+    """Документ на C# не знает этих записей (редактор положил их в копию мимо правки): прислать целиком."""
+
+    def __init__(self, ids):
+        super().__init__(ids)
+        self.ids = ids
+
+
 class DocError(ValueError):
     """Документ на C# отказал (испорченный файл — тоже): ValueError, как у прежней проверки файла."""
 
@@ -104,8 +112,9 @@ class UndoLink(QObject):
     def __init__(self, doc):
         super().__init__(doc)
         self.doc = doc
+        log = os.environ.get("PG_DOC_LOG")             # куда писать ошибки процесса документа (для разбора); иначе — никуда
         self.process = subprocess.Popen(["dotnet", _host(), "--document", _generated()], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        stderr=subprocess.DEVNULL, text=True, encoding="utf-8", bufsize=1)
+                                        stderr=open(log, "a") if log else subprocess.DEVNULL, text=True, encoding="utf-8", bufsize=1)
         self._clean, self._count, self._can_undo, self._can_redo = True, 0, False, False
 
     def call(self, **message):
@@ -117,6 +126,8 @@ class UndoLink(QObject):
             raise DocError("C# document process is gone")
         reply = json.loads(line)
         if not reply["ok"]:
+            if "missing" in reply:
+                raise Missing(reply["missing"])
             raise DocError(reply["error"])
         for section, values in reply["writes"]:
             self.doc._write(section, values)

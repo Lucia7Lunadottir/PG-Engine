@@ -112,6 +112,19 @@ public sealed class Document
         if (kept.Count != Selection[section].Count) Select(section, kept);
     }
 
+    /// <summary>
+    /// Подложить записи без шага истории и без событий: их Python-редактор положил в свою копию мимо правки (открытый клип,
+    /// контроллер, материал). Следующая правка тогда помнит их как «до» — и Ctrl+Z вернёт их, а не удалит.
+    /// </summary>
+    public void Seed(string section, IReadOnlyDictionary<string, JsonObject?> records)
+    {
+        foreach (var (id, record) in records)
+        {
+            if (record is null) Data[section].Remove(id);
+            else Data[section][id] = record.Parent is null ? record : record.DeepClone();
+        }
+    }
+
     // --- много правок разом -------------------------------------------------------------------------
     /// <summary>Дальше пойдёт много правок: окна узнают о них разом, в Release.</summary>
     public void Hold() => quiet = true;

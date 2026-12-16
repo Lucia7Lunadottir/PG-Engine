@@ -39,9 +39,11 @@ public sealed class DocService(TextReader input, TextWriter output, IRecordRules
                 editing = what == "edit";
                 reply = Do(what, m);
             }
-            catch (Exception e) when (e is JsonException or FormatException or KeyNotFoundException or InvalidOperationException or IOException or ArgumentException or UnauthorizedAccessException)
+            catch (Exception e) when (e is not OutOfMemoryException)
             {
-                reply = new JsonObject { ["ok"] = false, ["error"] = e.Message };
+                // ошибка одной просьбы — ответом, а не падением процесса: иначе редактор теряет документ целиком
+                Console.Error.WriteLine($"document: {e}");
+                reply = new JsonObject { ["ok"] = false, ["error"] = $"{e.GetType().Name}: {e.Message}" };
             }
             if ((bool)reply["ok"]!)
             {
@@ -68,10 +70,22 @@ public sealed class DocService(TextReader input, TextWriter output, IRecordRules
                 sent.Clear();                   // записи отцеплены от просьбы: документ возьмёт их без копии
                 var section = (string)m["section"]!;
                 if (m["deltas"] is JsonObject deltas)
+                {
+                    // запись, которую редактор положил в свою копию мимо правки (открытый файл): разницу не к чему приложить —
+                    // пусть пришлёт целиком, а не падать
+                    var missing = deltas.Select(d => d.Key).Where(id => !doc.Data[section].ContainsKey(id)).ToList();
+                    if (missing.Count > 0) return new JsonObject { ["ok"] = false, ["error"] = "missing records", ["missing"] = new JsonArray([.. missing.Select(i => (JsonNode)i)]) };
                     foreach (var (id, steps) in deltas) changes[id] = Apply(doc.Copy(section, id), steps!.AsArray());
+                }
                 var stamp = Stamp();
                 doc.Edit((string?)m["text"] ?? "", section, changes, m["merge"] is { } merge ? merge.ToJsonString() : null, (bool?)m["force"] ?? false);
                 ok["pushed"] = Stamp() != stamp;
+                break;
+            case "seed":
+                var seeded = m["records"]!.AsObject();
+                var records = seeded.ToDictionary(c => c.Key, c => c.Value as JsonObject);
+                seeded.Clear();
+                doc.Seed((string)m["section"]!, records);
                 break;
             case "undo": doc.Undo.Undo(); break;
             case "redo": doc.Undo.Redo(); break;
