@@ -334,6 +334,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
             garbage_types = garbageTypes.Take(),
             // чего в спокойной игре быть не должно: пересборка света, досчёт точек света, сколько объектов в рисовании
             light = new { remakes = Interlocked.Exchange(ref ClusterLight.Remakes, 0), portions = Interlocked.Exchange(ref ClusterLight.Portions, 0), remaking = ClusterLight.RemakingNow },
+            land_rebuilds = Interlocked.Exchange(ref PG.Rendering.Views.TerrainView.Rebuilds, 0),
             render_objects = SceneSystem.SceneInstance?.VisibilityGroups.Sum(g => g.RenderObjects.Count) ?? 0,
         });
     }

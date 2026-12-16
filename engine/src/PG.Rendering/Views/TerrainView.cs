@@ -126,12 +126,19 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
     }
 
     /// <summary>Какие куски нужны с этого места: кусок, которого хватает, — сам; иначе — четыре помельче под ним.</summary>
-    private static void Pick(Land land, int at, Vector3 eye, float pixels, List<int> into)
+    /// <remarks>
+    /// С запасом (Calm), как у деревьев: кусок, который рисуется сейчас, делится, только когда его не хватает и с запасом;
+    /// поделённый собирается обратно, только когда его хватает с запасом. Без запаса камера у границы (идёт за героем)
+    /// переключала кусок туда-обратно каждый кадр, а каждое переключение — новая модель из сотен кусков: Stride заново
+    /// готовит их все (CreateObjectNodes, PrepareEffectPermutations; её профайлер 16.12).
+    /// </remarks>
+    private static void Pick(Land land, int at, Vector3 eye, float pixels, List<int> into, HashSet<int> drawn)
     {
         var chunk = land.Chunks[at];
-        if (land.Children[at] is { } smaller && !chunk.Enough(eye, pixels, land.Grid!.Step))
+        float wanted = drawn.Contains(at) ? pixels / Calm : pixels * Calm;
+        if (land.Children[at] is { } smaller && !chunk.Enough(eye, wanted, land.Grid!.Step))
         {
-            foreach (int child in smaller) Pick(land, child, eye, pixels, into);
+            foreach (int child in smaller) Pick(land, child, eye, pixels, into, drawn);
             return;
         }
         chunk.Choose(eye, pixels, land.Grid!.Step);
@@ -139,6 +146,11 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
     }
 
     private readonly List<int> picked = [];
+    private readonly HashSet<int> drawnNow = [];
+    private const float Calm = 1.25f;
+
+    /// <summary>Для профайлера: сколько раз модель земли собрана заново. В покое — 0.</summary>
+    public static int Rebuilds;
 
     /// <summary>Мазок кистью: та же модель и те же массивы, перестраиваются только задетые куски.</summary>
     private void Patched(Entity entity, Land land, TerrainGrid known, ModelComponent shown, ComponentReader c, bool[] touched)
@@ -263,10 +275,13 @@ public sealed class TerrainView(GraphicsDevice device, Assets.AssetLibrary asset
             }
             picked.Clear();
             var from = eye - entity.Transform.WorldMatrix.TranslationVector;
-            foreach (int root in land.Roots) Pick(land, root, from, pixels, picked);
+            drawnNow.Clear();
+            drawnNow.UnionWith(land.Drawn);
+            foreach (int root in land.Roots) Pick(land, root, from, pixels, picked, drawnNow);
             if (System.Runtime.InteropServices.CollectionsMarshal.AsSpan(picked).SequenceEqual(land.Drawn)) continue;
             land.Drawn = [.. picked];                               // камера ушла: теперь нужны другие куски
             land.Model.Model = ModelOf(land);
+            Interlocked.Increment(ref Rebuilds);
         }
     }
 
