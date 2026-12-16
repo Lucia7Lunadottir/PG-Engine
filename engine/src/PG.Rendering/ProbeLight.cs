@@ -183,8 +183,14 @@ public sealed class ProbeLightFeature(ProbeLight light, LiveLight live) : SubRen
 
     protected override void InitializeCore() => group = ((RootEffectRenderFeature)RootRenderFeature).CreateViewLogicalGroup("PgBaked");
 
+    /// <summary>Для профайлера: виды этого кадра и сколько объектов в каждом («Main 120, Shadow×4 300»). Пишется посреди кадра: потом Stride список очищает.</summary>
+    public static string Views { get; private set; } = "";
+
     public override void Prepare(RenderDrawContext context)
     {
+        if (PG.Rendering.GpuParts.Detailed)
+            Views = string.Join(", ", RenderSystem.Views.GroupBy(v => v.GetType().Name.Replace("RenderView", "") is { Length: > 0 } n ? n : "Main")
+                .Select(g => $"{g.Key}×{g.Count()} {g.Sum(v => v.RenderObjects.Count)}"));
         light.Upload(context.CommandList);
         live.Run(context);
         foreach (var view in RenderSystem.Views)
