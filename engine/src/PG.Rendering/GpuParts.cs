@@ -69,19 +69,88 @@ public sealed class GpuParts
         if (on)
         {
             mainThread = Environment.CurrentManagedThreadId;
-            StrideProfiler.EnableAll();
+            EnableShown();
             events = StrideProfiler.Subscribe();
             return;
         }
+        foreach (var key in enabled) StrideProfiler.Disable(key);
+        enabled.Clear();
         StrideProfiler.Unsubscribe(events!);
         StrideProfiler.DisableAll();
         events = null;
+    }
+
+    private readonly HashSet<ProfilingKey> enabled = [];
+    private int sinceScan;
+
+    /// <summary>
+    /// Включить только то, что профайлер показывает: два верхних уровня Stride, части видеокарты из Shown и наши PG.*.
+    /// Раньше включалось всё (EnableAll): каждая мелкая часть рисования на каждом потоке писала событие — 28 МБ мусора
+    /// ProfilingEvent[] за отчёт и лишние миллисекунды в тех самых цифрах, по которым ищем ошибки (её 16.12).
+    /// Ключи Stride — статические поля; вложенные заводятся по ходу и висят в Children родителя: их подбираем обходом.
+    /// </summary>
+    private void EnableShown()
+    {
+        roots ??= FindRoots();
+        foreach (var key in roots) Visit(key, 0);
+        foreach (var key in detailed.Values) Walk(key);
+    }
+
+    private static List<ProfilingKey>? roots;
+
+    private static object? Value(System.Reflection.FieldInfo field)
+    {
+        try { return field.GetValue(null); }
+        catch (Exception e) when (e is TypeInitializationException or NotSupportedException or InvalidOperationException) { return null; }
+    }
+
+    /// <summary>Верхние ключи Stride и наши — один раз, отражением: это долго, на каждом обходе нельзя.</summary>
+    private static List<ProfilingKey> FindRoots()
+    {
+        var found = new HashSet<ProfilingKey>();
+        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            string name = assembly.GetName().Name ?? "";
+            if (!name.StartsWith("Stride", StringComparison.Ordinal) && !name.StartsWith("PG", StringComparison.Ordinal)) continue;
+            Type[] types;
+            try { types = assembly.GetTypes(); }
+            catch (System.Reflection.ReflectionTypeLoadException e) { types = [.. e.Types.OfType<Type>()]; }
+            foreach (var type in types)
+                foreach (var field in type.GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                    if (field.FieldType == typeof(ProfilingKey) && !type.ContainsGenericParameters && Value(field) is ProfilingKey key)
+                    {
+                        var top = key;
+                        while (top.Parent is not null) top = top.Parent;
+                        found.Add(top);
+                    }
+        }
+        return [.. found];
+    }
+
+    private void Walk(ProfilingKey key)
+    {
+        for (var root = key; root is not null; root = root.Parent) key = root;      // с самого верха: дети вешаются на родителя
+        Visit(key, 0);
+    }
+
+    private void Visit(ProfilingKey key, int depth)
+    {
+        bool shown = depth <= 1 || Shown.ContainsKey(key.Name) || key.Name.StartsWith("PG.", StringComparison.Ordinal);
+        if (shown && enabled.Add(key)) StrideProfiler.Enable(key);
+        List<ProfilingKey> children;
+        lock (key.Children) children = [.. key.Children];
+        foreach (var child in children) Visit(child, depth + 1);
     }
 
     /// <summary>Пришедшие замеры видеокарты — в профайлер: «gpu/grass», «gpu/shadows», «gpu/total»…</summary>
     public void Collect(Action<string, double> add)
     {
         if (events is null) return;
+        if (++sinceScan >= 120)             // новые вложенные ключи (непрозрачное, тени у новых видов) заводятся по ходу
+        {
+            sinceScan = 0;
+            EnableShown();
+        }
         while (events.TryRead(out var e))
         {
             if (e.Type != ProfilingMessageType.End) continue;
