@@ -230,7 +230,8 @@ class Document(QObject):
     def load(self, path):
         """Сначала полностью проверяем файл и только потом заменяем открытую сцену."""
         if self.link:                           # проверяет и чинит файл C# (SchemaRules) — так же, как validate
-            self._replace(self.link.call(do="load", path=str(path))["data"], str(path))
+            from . import schema                # компоненты из кода её проекта: C# заполнит их поля так же
+            self._replace(self.link.call(do="load", path=str(path), project=schema.PROJECT_RAW)["data"], str(path))
             return
         with open(path, encoding="utf-8") as f:
             raw = json.load(f)

@@ -19,16 +19,18 @@ public sealed class SchemaRules : IRecordRules
         ["Vector3"] = ("vec3", new JsonArray(0, 0, 0)), ["Color"] = ("color", "#ffffff"),
     };
 
-    private readonly Dictionary<string, JsonObject> components;
+    private readonly Dictionary<string, JsonObject> components, builtIn;
+    private readonly JsonObject assets;
     private readonly Dictionary<string, Dictionary<string, JsonObject>> nodes = [];
 
     public SchemaRules(string generated)
     {
         JsonObject Load(string name) => (JsonObject)JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(generated, name)))!;
-        components = Load("components.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
+        builtIn = Load("components.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
+        components = new Dictionary<string, JsonObject>(builtIn);
         nodes["shader"] = Load("shader_nodes.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
         nodes["vfx"] = Load("vfx_nodes.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
-        var assets = Load("assets.json");
+        assets = Load("assets.json");
         var logic = Load("logic_constructs.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
         var builtin = System.IO.Path.Combine(generated, "builtin_nodes.json");
         if (File.Exists(builtin))
@@ -48,6 +50,31 @@ public sealed class SchemaRules : IRecordRules
             else if (LogicField.TryGetValue(kind, out var f)) fields[name] = new JsonObject { ["kind"] = f.Kind, ["default"] = p.ContainsKey("default") ? p["default"]?.DeepClone() : f.Default?.DeepClone() };
         }
         return new JsonObject { ["fields"] = fields, ["builtin"] = true };
+    }
+
+    /// <summary>
+    /// Компоненты из C#-кода её проекта (editor schema.set_project_components): прежние забываются, встроенные главнее.
+    /// Поле-ассет (вид из assets.json) — выбор файла: kind file, по умолчанию "".
+    /// </summary>
+    public void UseProject(JsonObject project)
+    {
+        foreach (var name in components.Keys.Where(n => !builtIn.ContainsKey(n)).ToList()) components.Remove(name);
+        foreach (var (name, node) in project)
+        {
+            if (builtIn.ContainsKey(name) || node is not JsonObject fields) continue;
+            var own = new JsonObject();
+            foreach (var (field, spec) in fields)
+            {
+                var copy = (JsonObject)spec!.DeepClone();
+                if ((string?)copy["kind"] is { } kind && assets.ContainsKey(kind))
+                {
+                    copy["kind"] = "file";
+                    copy["default"] = "";
+                }
+                own[field] = copy;
+            }
+            components[name] = own;
+        }
     }
 
     public void Migrate(JsonObject item) => Migrations.SplitHero(item);

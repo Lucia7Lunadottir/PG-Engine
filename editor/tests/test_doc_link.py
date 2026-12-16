@@ -62,3 +62,24 @@ def test_csharp_document_keeps_the_same_copy_undo_and_file(tmp_path, monkeypatch
     sharp.load(tmp_path / "py.pgscene")
     assert sharp.data["scene"] == plain.data["scene"] and sharp.undo.count() == 0
     sharp.undo.close()
+
+
+@built
+def test_project_components_are_filled_by_csharp_too(tmp_path, monkeypatch):
+    """Компонент из кода её проекта: C# заполняет недостающие поля так же, как Python (schema.PROJECT_RAW)."""
+    from pg_editor.core import schema
+    schema.set_project_components({"Mover": {"Speed": {"kind": "float", "default": 2.5}, "Clip": {"kind": "asset:AudioClip", "default": "x"},
+                                             "Name": {"kind": "str", "default": "go"}}})
+    try:
+        (tmp_path / "s.pgscene").write_text(json.dumps({"format": 1, "scene": {"m": {"name": "M", "components": {"Mover": {"Speed": "fast"}}}}}))
+        monkeypatch.setattr(doc_link, "ENABLED", True)
+        sharp = Document()
+        monkeypatch.setattr(doc_link, "ENABLED", False)
+        plain = Document()
+        sharp.load(tmp_path / "s.pgscene")
+        plain.load(tmp_path / "s.pgscene")
+        assert sharp.data["scene"] == plain.data["scene"]
+        assert plain.data["scene"]["m"]["components"]["Mover"] == {"Speed": 2.5, "Clip": "", "Name": "go"}
+        sharp.undo.close()
+    finally:
+        schema.set_project_components({})

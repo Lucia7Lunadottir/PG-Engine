@@ -84,6 +84,7 @@ public sealed class DocService(TextReader input, TextWriter output, IRecordRules
                 break;
             case "load":
                 var path = (string)m["path"]!;
+                if (m["project"] is JsonObject project && rules is SchemaRules schema) schema.UseProject(project);
                 doc.Load(path);
                 var all = new JsonObject();
                 foreach (var (name, items) in doc.Data) all[name] = items.DeepClone();
