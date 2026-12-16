@@ -47,9 +47,28 @@ public sealed class SchemaRules : IRecordRules
         nodes["logic"] = logic;
     }
 
-    /// <summary>Узел из метода C# [LogicNode]: поля — входы с видом поля (editor builtin_nodes.spec_of).</summary>
+    /// <summary>Тип «Логики» → кружок: массивы — array, ассет — свой (asset:Timeline), остальное по таблице (builtin_nodes.port).</summary>
+    private static string Port(string kind, JsonObject assets) =>
+        kind.EndsWith("[]") ? "array" : assets.ContainsKey(kind) ? kind
+            : kind switch { "float" or "int" => "float", "bool" => "bool", "Text" => "string", "Vector3" => "vector3", "Color" => "color", "Object" => "object", _ => "any" };
+
+    /// <summary>Узел из метода C# [LogicNode]: поля — входы с видом поля, кружки — параметры и результат (editor builtin_nodes.spec_of).</summary>
     private static JsonObject Builtin(JsonObject about, JsonObject assets)
     {
+        var ins = new JsonObject();
+        foreach (var p in about["params"]!.AsArray().OfType<JsonObject>()) ins[(string)p["name"]!] = Port((string)p["kind"]!, assets);
+        var returns = (string?)about["returns"] ?? "none";
+        JsonObject inputs, outputs;
+        if (returns == "none")
+        {
+            inputs = Records.Merge(new JsonObject { ["Do"] = "flow" }, ins);
+            outputs = new JsonObject { ["Then"] = "flow" };
+        }
+        else
+        {
+            inputs = ins;
+            outputs = new JsonObject { [(string?)about["out"] ?? "Result"] = Port(returns, assets) };
+        }
         var fields = new JsonObject();
         foreach (var p in about["params"]!.AsArray().OfType<JsonObject>())
         {
@@ -58,7 +77,7 @@ public sealed class SchemaRules : IRecordRules
             else if (p["options"] is JsonArray options) fields[name] = new JsonObject { ["kind"] = "enum", ["default"] = p["default"]?.DeepClone() ?? options[0]?.DeepClone() };
             else if (LogicField.TryGetValue(kind, out var f)) fields[name] = new JsonObject { ["kind"] = f.Kind, ["default"] = p.ContainsKey("default") ? p["default"]?.DeepClone() : f.Default?.DeepClone() };
         }
-        return new JsonObject { ["fields"] = fields, ["builtin"] = true };
+        return new JsonObject { ["fields"] = fields, ["builtin"] = true, ["in"] = inputs, ["out"] = outputs };
     }
 
     /// <summary>
@@ -93,6 +112,15 @@ public sealed class SchemaRules : IRecordRules
     }
 
     public void Migrate(JsonObject item) => Migrations.SplitHero(item);
+
+    /// <summary>Описание узла графа (in, out, fields); неизвестный — null.</summary>
+    public JsonObject? Node(string section, string type) => nodes.TryGetValue(section, out var all) && all.TryGetValue(type, out var spec) ? spec : null;
+
+    /// <summary>Вид ассета «asset:Timeline» по короткому имени Timeline (как у Python ports.PORT); не ассет — null.</summary>
+    public string? AssetKind(string kind) => assets.ContainsKey("asset:" + kind) ? "asset:" + kind : null;
+
+    /// <summary>Имена компонентов (встроенных и из кода проекта).</summary>
+    public IEnumerable<string> ComponentNames => components.Keys;
 
     /// <summary>Поля класса данных .pgdata; неизвестный класс — без полей.</summary>
     public JsonObject DataFields(string type) => data.TryGetValue(type, out var fields) ? fields : [];

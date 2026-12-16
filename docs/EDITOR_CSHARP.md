@@ -1170,6 +1170,7 @@ Unity: ручка никогда не отстаёт от картинки, а �
 | `Ramps.cs` | цвет света по температуре (`Kelvin`, в двойной точности) и кривые и градиенты «за жизнь» с правками ключей (перенос `core/kelvin.py`, `core/ramps.py`). Сверка: `Data/ramps.python.json` |
 | `ProjectSettings.cs` | настройки проекта `Settings.pgsettings` по страницам `[SettingsPage]` и профили сборки `Build.pgbuild` (`BuildSettings`): старый формат, API графики, что едет в игру (перенос `core/project_settings.py`, `build_settings.py`). Сверка: `Data/build_settings.python.json` |
 | `AudioMixer.cs` | микшер: группы звуков, эффекты, круги родителей, правки в документе, `Audio.pgmixer` (перенос `core/audio_mixer.py`). Сверка: `Data/audio_mixer.python.json` |
+| `LogicCatalog.cs`, `LogicPorts.cs` | что «Логика» знает о проекте — свои типы (.pgtype и из кода), интерфейсы, методы чужих графов и скриптов — одним объектом вместо глобальных словарей Python; кружки узлов по нему (перенос `core/logic/types.py`, `interfaces.py`, `ports.py`). Сверка: `Data/logic.python.json` |
 | `Records.cs` | записи как словари Python: `{**a, **b}` с тем же порядком ключей; `PathOrder` — пути по частям, как `sorted()` у Python |
 | `SceneFile.cs` | чтение с проверкой (испорченный файл не заменяет открытую сцену), запись через временный файл |
 | `PyJson.cs` | JSON как у Python (`indent=1`, числа как в файле, `repr` для новых дробных) — файлы C# и Python совпадают байт в байт |
