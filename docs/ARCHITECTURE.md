@@ -140,3 +140,49 @@ public readonly struct AnimationClipLink(string path) : IAssetLink { … }
 `python3 engine/tools/one_per_line.py engine/src` (C#: инициализаторы и условия) и
 `python3 editor/tools/one_per_line.py editor/pg_editor` (Python: кортежные присваивания). Без `--write`
 только показывают, сколько строк разнесут.
+
+## Проверка 16.12.2026: где порядок, где нет
+
+Её вопрос: «понять, где спагетти, где нет». Итог — по тестам и по коду.
+
+**Порядок (тесты зелёные):**
+
+- Редактор на Python — `editor/tests/test_architecture.py`: 334 проверки (файл ≤ 300 строк, функция ≤ 40, класс ≤ 25 методов,
+  кто кого не знает). 16.12 сама же и сломала два файла («Игра», «Сцена») — разделены: `scene/game_screens.py`,
+  `scene/viewport_source.py`.
+- Окна редактора на C# — `ArchitectureTests`: файл ≤ 300 строк, каждое окно на `EditorWindow`.
+- Весь движок — `ArchitectureTests.NoEngineFileIsADump` (добавлен 16.12): раньше никто не сторожил.
+  В `PG.Core`, `PG.LogicGraph`, `PG.Audio`, `PG.Devices`, `PG.Generators` длинных файлов нет совсем.
+- Карта движка `docs/map` — `MapTests`: каждый файл описан.
+
+**Долги — длинные файлы** (записаны в тестах, новые не добавлять; разделил — вычеркни):
+
+- окна редактора (10): `EditorStyle.cs` 582, `ExtensionHost.cs` 411, `FileGrid.cs`, `TimelineWindow.cs`, `InputWindow.cs`,
+  `BuildWindow.cs`, `KeyStrips.cs`, `InputForms.cs`, `EditorFields.cs`, `HierarchyList.cs`;
+- движок (18): `UIElements/Controls.cs` 520, `World.cs` 494, `ModelBatches.cs` 463, `UiDocument.cs` 446, `LiveLight.cs` 424,
+  `Emitter.cs` 398, `SceneAnimators.cs`, `AssetLibrary.cs`, `HostGame.cs`, `CameraRig.cs`, `UiPainter.cs`, `Navigator.cs`,
+  `UnityParticles.cs`, `Materials.cs`, `PlayGame.cs`, `TerrainView.cs`, `PhysicsWorld.cs`, `PlayUi.cs`.
+
+**Две системы на одно — главный риск.** Редактор на Python, движок на C#: где оба читают один формат или считают одну
+формулу, код написан дважды. Совпадение двух половин между собой **не проверяет ни один тест** — каждая проверена только
+у себя. Поменял одну — поменяй и вторую, и проверь обе на одних данных.
+
+| Что | Python | C# |
+|---|---|---|
+| форма дорог и рек на земле | `core/land/land_splines.py` (numpy) | `PG.Core/Terrains/LandSplines.cs` |
+| строки высот и краски земли, высота в точке | `core/land/terrain.py` | `PG.Core/TerrainData.cs`, `Terrains/TerrainBrush.cs` |
+| строка леса (места деревьев) | `core/land/trees.py` | `PG.Core/Terrains/TreeData.cs` |
+| кривые и цвет «за жизнь» | `core/ramps.py` | `PG.Particles/Ramps.cs` |
+| превью нод Shader Graph | `core/assets/graph_preview.py` | шейдер `ShaderGraph.cs`, `PgGraphBase.sdsl` (на процессоре — приближённо) |
+| мех и контур на превью материала | `core/assets/preview_extras.py` | `Fur/FurShells.cs`, контур в `Materials.cs` (приближённо) |
+| поля шейдера кодом (`Properties`) | `core/assets/shader_code.py` | `PG.Core/Graphs/ShaderCode.cs` |
+| таблицы переводов (CSV) | `core/texts.py` | `PG.Core/Languages/LocalizationTable.cs` |
+| имя компонента из имени графа | `core/logic/names.py` | `PG.LogicGraph/Names.cs` |
+| размер кадров видео | `core/video_pack.py` | `VideoStream.Open` |
+
+Это не спагетти внутри одной стороны, а цена двух языков. Убирается только переездом по плану, где каждый шаг удаляет
+свою Python-половину (16.12 копия ядра на C# сделала наоборот — добавила третью копию; откачена). Пока — тест на
+совпадение двух половин для самых рискованных: земля (сплайны, высоты) и лес.
+
+**Не спагетти** (граница, а не двойник): «окно на C#, данные и правки на Python» — `app/*_link.py`, `remote_*.py` ↔
+`engine/src/PG.Editor/*`. Окно не считает данные само, а спрашивает: одна система, две стороны.

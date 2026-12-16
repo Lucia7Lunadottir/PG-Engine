@@ -53,6 +53,37 @@ public sealed class ArchitectureTests
         Assert.True(paid.Count == 0, $"уже не длинные, убери из Debts: {string.Join(", ", paid)}");
     }
 
+    /// <summary>
+    /// Весь движок, не только окна редактора (проверка 16.12: 18 файлов длиннее 300 строк никто не сторожил). Долги — файлы,
+    /// которые уже были длинными в тот день; новых сюда не добавлять, разделил — убери.
+    /// </summary>
+    private static readonly string[] EngineDebts =
+    [
+        "PG.Ui/UIElements/Controls.cs", "PG.Game/Core/World.cs", "PG.Rendering/Animation/ModelBatches.cs", "PG.Ui/UiDocument.cs",
+        "PG.Rendering/LiveLight.cs", "PG.Particles/Emitter.cs", "PG.EditorHost/Scene/SceneAnimators.cs", "PG.Rendering/Assets/AssetLibrary.cs",
+        "PG.EditorHost/HostGame.cs", "PG.Game/Cameras/CameraRig.cs", "PG.Ui/UiPainter.cs", "PG.Navigation/Navigator.cs",
+        "PG.Import/Unity/UnityParticles.cs", "PG.Rendering/Materials.cs", "PG.EditorHost/Play/PlayGame.cs", "PG.Rendering/Views/TerrainView.cs",
+        "PG.Physics/PhysicsWorld.cs", "PG.EditorHost/Play/PlayUi.cs",
+    ];
+
+    private static string Engine([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "../../src"));
+
+    private static IEnumerable<string> EngineFiles() =>
+        Directory.EnumerateFiles(Engine(), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains("/obj/") && !path.Contains("/bin/") && !path.Contains("/PG.Editor/"));
+
+    [Fact]
+    public void NoEngineFileIsADump()
+    {
+        var files = EngineFiles().ToList();
+        Assert.True(files.Count > 500, "исходники движка не найдены");
+        string Rel(string path) => Path.GetRelativePath(Engine(), path).Replace('\\', '/');
+        var tooLong = files.Where(path => File.ReadLines(path).Count() > MostLines).Select(Rel).Except(EngineDebts).ToList();
+        Assert.True(tooLong.Count == 0, $"длиннее {MostLines} строк: {string.Join(", ", tooLong)}");
+        var paid = EngineDebts.Where(name => File.ReadLines(Path.Combine(Engine(), name)).Count() <= MostLines).ToList();
+        Assert.True(paid.Count == 0, $"уже не длинные, убери из EngineDebts: {string.Join(", ", paid)}");
+    }
+
     [Fact]
     public void EveryWindowStandsOnEditorWindow()
     {
