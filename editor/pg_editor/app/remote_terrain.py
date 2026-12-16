@@ -7,7 +7,7 @@ from PyQt6.QtGui import QImage
 
 from ..core.land import terrain, terrain_layers
 from ..kit import tr
-from ..widgets.brush_icon import shape_icon
+from ..widgets.brush_icon import SHAPES, shape_icon
 from . import heightmap_files
 from .remote_base import RemoteError, command, edit
 
@@ -38,7 +38,7 @@ class TerrainCommands:
         """[[shape, picture file]]: white is full strength."""
         ICONS.mkdir(parents=True, exist_ok=True)
         result = []
-        for shape in terrain.SHAPES:
+        for shape in SHAPES:
             path = ICONS / f"{shape}.png"
             if not path.exists():
                 shape_icon(shape, 48).pixmap(48, 48).toImage().convertToFormat(QImage.Format.Format_ARGB32).save(str(path))

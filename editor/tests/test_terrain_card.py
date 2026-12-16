@@ -5,9 +5,12 @@ import numpy as np
 import pytest
 from PyQt6.QtGui import QVector3D
 
-from helpers import drag, run
+from helpers import drag, run, spotted
 from pg_editor.core import presets
 from pg_editor.core.land import terrain as tr
+from test_engine import built
+from test_input import live                                     # noqa: F401
+from test_terrain import sculpted, stroke                         # noqa: F401
 from test_tools import screen
 
 
@@ -47,32 +50,23 @@ def test_palette_picks_the_layer_and_edits_it(land):
     assert win.viewport.tool.values["Brush"] == "Paint" and win.viewport.tool.values["Layer"] == 3
     run(win, "set", id=win.land, component="Terrain", field="Tiling3", value=9.0)
     assert values(win)["Tiling3"] == 9.0
-    drag(win.viewport, screen(win, QVector3D(-2, 0, 0)), screen(win, QVector3D(2, 0, 0)))
+    win.doc.patch("x", "scene", win.land, ["components", "Terrain"], spotted(values(win), QVector3D(), QVector3D(0, 0, 0), 3, 2))   # мазок кисти — движок
     paint = tr.paint_of(values(win)["Paint"])
     assert paint[64, 64, 2] > 100                                   # покрасили третьим слоем
 
 
-def test_set_height_and_flatten_all(land):
-    win = land
-    brush(win, "SetHeight", Height=3.0, Strength=2.0)
+@built
+def test_set_height_and_flatten_all(sculpted):             # noqa: F811
+    """Кисть «Поставить высоту» считает движок (её выбор 16.12); «Выровнять всё» — команда карточки."""
+    win = sculpted
+    win.viewport.tool.values["Height"] = 3.0               # ровная земля на высоте 0 — к 3
     for _ in range(4):
-        drag(win.viewport, screen(win, QVector3D(-1, 0, 0)), screen(win, QVector3D(1, 0, 0)))
+        stroke(win, "SetHeight", (-1, 0, 0), (1, 0, 0), 2.0)
     middle = tr.heights_of(values(win)["Heights"])[64, 64]
     assert 1.5 < middle <= 3.01                                      # тянется к высоте 3, выше не уходит
     count = win.doc.undo.count()
     run(win, "terrain_flatten", id=win.land, height=3.0)
     assert np.allclose(tr.heights_of(values(win)["Heights"]), 3.0) and win.doc.undo.count() == count + 1
-
-
-def test_brush_shapes_differ(win):
-    t = tr.Terrain({"Size": 100, "Heights": "", "Paint": "", "Resolution": "129"}, QVector3D())
-    window = t.window(0, 0, 10)
-    soft, hard, noise = (t.falloff(0, 0, 10, window, s) for s in ("Soft", "Hard", "Noise"))
-    assert hard.sum() > soft.sum() > noise.sum() > 0
-    assert hard.max() == pytest.approx(1) and soft.max() == pytest.approx(1)
-    from pathlib import Path
-    shapes = dict(run(win, "brush_shapes"))                      # картинки форм для палитры карточки
-    assert {"Soft", "Hard", "Noise"} <= set(shapes) and all(Path(p).is_file() for p in shapes.values())
 
 
 # --- до восьми слоёв ---------------------------------------------------------------------------------------
@@ -84,8 +78,7 @@ def test_layers_are_added_painted_and_removed(land):
         run(win, "terrain_layer", id=win.land, what="add")
     assert values(win)["LayerCount"] == 7
     run(win, "set", id=win.land, component="Terrain", field="Layer6", value="#ff0000")
-    brush(win, "Paint", Layer=6)                                # шестой слой
-    drag(win.viewport, screen(win, QVector3D(-2, 0, 0)), screen(win, QVector3D(2, 0, 0)))
+    win.doc.patch("x", "scene", win.land, ["components", "Terrain"], spotted(values(win), QVector3D(), QVector3D(0, 0, 0), 3, 5))   # шестой слой
     low, high = tr.paint_of(values(win)["Paint"]), tr.paint_of(values(win)["Paint2"], first=False)
     assert high[64, 64, 1] > 100 and low[64, 64, 0] < 150     # шестой — это второй в Paint2
     count = win.doc.undo.count()

@@ -1,4 +1,4 @@
-"""Соседние ландшафты: поставить рядом и держать края вместе."""
+"""Соседние ландшафты: поставить рядом новый. Края после мазка сшивает движок: engine/src/PG.Core/Terrains/LandWeld.cs."""
 import numpy as np
 
 from . import terrain
@@ -58,23 +58,3 @@ def made(scene, sample, place):
     values["Heights"] = terrain.encoded(heights.astype("<f4"))
     transform = {**old["components"]["Transform"], "Position": list(place)}
     return {**old, "components": {**old["components"], "Transform": transform, "Terrain": values}}
-
-
-def welded(scene, changed):
-    """Изменённые ландшафты {id: значения} — с краями, общими с соседями. Соседи могут добавиться в ответ."""
-    lands = {i: terrain.Terrain(changed.get(i, e["components"]["Terrain"]), tf.origin(scene, i)) for i, e in scene.items() if "Terrain" in e["components"] and tf.visible(scene, i)}
-    heights = {i: t.heights for i, t in lands.items()}
-    touched = set()
-    for i in changed:
-        for other, t in lands.items():
-            where = side_of(lands[i], t) if other != i else None
-            if where is None:
-                continue
-            mine, yours = EDGES[where]
-            mean = (heights[i][mine] + heights[other][yours]) / 2
-            for key, edge in ((i, mine), (other, yours)):
-                if not np.array_equal(heights[key][edge], mean):
-                    heights[key] = heights[key].copy()
-                    heights[key][edge] = mean
-                    touched.add(key)
-    return {i: {**changed.get(i, scene[i]["components"]["Terrain"]), **({"Heights": terrain.encoded(heights[i])} if i in touched else {})} for i in {*changed, *touched}}

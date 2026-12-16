@@ -1,13 +1,13 @@
-import time
-
 import numpy as np
 import pytest
 from PyQt6.QtCore import QPoint
-from PyQt6.QtGui import QPixmap, QVector3D
+from PyQt6.QtGui import QVector3D
 
 from helpers import drag
 from pg_editor.core.land import ground, terrain as tr
 from pg_editor.core import presets, scene_ops as so
+from test_engine import built, wait
+from test_input import live                                     # noqa: F401
 from test_tools import at, place, screen
 
 
@@ -22,21 +22,53 @@ def heights(win):
     return tr.heights_of(win.doc.data["scene"][win.land]["components"]["Terrain"]["Heights"])
 
 
+@pytest.fixture
+def sculpted(live):                                             # noqa: F811
+    """Земля в «Сцене», которую рисует движок: мазок кисти считает он (SceneTools/Brushes, её выбор 16.12)."""
+    win = live
+    win.resize(1200, 800)
+    win.show()
+    win.tabs.setCurrentWidget(win.scene_page)
+    win.land = presets.create(win.doc, "terrain")
+    win.doc.select("scene", [win.land])
+    win.scene_page.use("terrain")
+    wait(lambda: win.viewport.image is not None and (win.viewport.told_tool or {}).get("anchor") == win.land, 60000)
+    return win
+
+
 def stroke(win, brush, a=(-2, 0, 0), b=(2, 0, 0), strength=.3):
+    """Мазок мышью от a до b; движок присылает его частями — ждём, пока последняя запишется."""
     win.viewport.tool.values.update(Brush=brush, Strength=strength)
+    win.viewport.update()
+    wait(lambda: (win.viewport.told_tool or {}).get("brush") == brush and win.viewport.told_tool.get("strength") == strength, 20000)
+    before = win.doc.undo.count()
     drag(win.viewport, screen(win, QVector3D(*a)), screen(win, QVector3D(*b)))
+    wait(lambda: win.doc.undo.count() > before, 20000)
+    calm = [None, 0]
+
+    def settled():                                          # части мазка перестали приходить
+        now = win.doc.data["scene"][win.land]["components"]["Terrain"]
+        text = now["Heights"] + now["Paint"] + now.get("Paint2", "")
+        calm[1] = calm[1] + 1 if text == calm[0] else 0
+        calm[0] = text
+        return calm[1] >= 8
+    wait(settled, 20000)
 
 
 def hill(win, height=5.0):
-    """Ровный купол в центре."""
+    """Ровный купол в центре (высоты пишутся прямо, без кисти)."""
     values = win.doc.data["scene"][win.land]["components"]["Terrain"]
-    t = ground.terrains(win.doc.data["scene"])[win.land]
-    new = tr.brushed(values, t, "Raise", QVector3D(0, 0, 0), 10, height, 0, 0)
-    win.doc.patch("x", "scene", win.land, ["components", "Terrain"], new)
+    side = tr.side_of(values)
+    line = np.linspace(-values["Size"] / 2, values["Size"] / 2, side)
+    d2 = (line[None, :] ** 2 + line[:, None] ** 2) / 100
+    old = tr.heights_of(values["Heights"], side)
+    dome = old + np.clip(1 - d2, 0, 1) ** 2 * height
+    win.doc.patch("x", "scene", win.land, ["components", "Terrain"], {**values, "Heights": tr.encoded(dome.astype("<f4"))})
 
 
-def test_sculpt_is_one_undo_and_survives_save(land, tmp_path):
-    win, count = land, land.doc.undo.count()
+@built
+def test_sculpt_is_one_undo_and_survives_save(sculpted, tmp_path):
+    win, count = sculpted, sculpted.doc.undo.count()
     stroke(win, "Raise")
     assert heights(win).max() > .5 and heights(win)[0, 0] == 0 and win.doc.undo.count() == count + 1
     saved = heights(win).copy()
@@ -45,14 +77,18 @@ def test_sculpt_is_one_undo_and_survives_save(land, tmp_path):
     assert (heights(win) == saved).all()
 
 
-def test_undo_restores_flat(land):
+@built
+def test_undo_restores_flat(sculpted):
+    land = sculpted
     stroke(land, "Lower")
     assert heights(land).min() < -.5
     land.doc.undo.undo()
     assert not heights(land).any()
 
 
-def test_smooth_and_flatten(land):
+@built
+def test_smooth_and_flatten(sculpted):
+    land = sculpted
     land.viewport.camera.pitch = 60.0
     hill(land)
     rough = np.abs(np.diff(heights(land), axis=0)).max()
@@ -67,7 +103,9 @@ def test_smooth_and_flatten(land):
     assert np.ptp(centre) < .1
 
 
-def test_paint_layer(land):
+@built
+def test_paint_layer(sculpted):
+    land = sculpted
     land.viewport.tool.values["Layer"] = 3
     for _ in range(3):
         stroke(land, "Paint", strength=1.0)
@@ -120,22 +158,6 @@ def test_no_terrain_no_crash(win):
     assert win.doc.undo.count() == count
 
 
-def test_speed(land):
-    """Лепить должно быть приятно: касание кисти вместе с перерисовкой."""
-    hill(land)
-    pixmap = QPixmap(land.viewport.size())
-    best = min(_timed(land, pixmap) for _ in range(5))
-    print(f"\nкасание + кадр: {best * 1000:.0f} мс")
-    assert best < .12
-
-
-def _timed(win, pixmap):
-    start = time.perf_counter()
-    hill(win, .2)
-    win.viewport.render(pixmap)
-    return time.perf_counter() - start
-
-
 @pytest.mark.parametrize("side", tr.SIDES)
 def test_resolution_keeps_shape(land, side):
     hill(land)
@@ -145,39 +167,3 @@ def test_resolution_keeps_shape(land, side):
     assert abs(ground.height_at(scene, 0, 0) - 5) < .01
     hill(land, 1.0)
     assert abs(ground.height_at(land.doc.data["scene"], 0, 0) - 6) < .01
-
-
-def test_brush_outside_changes_nothing(land):
-    values = land.doc.data["scene"][land.land]["components"]["Terrain"]
-    t = ground.terrains(land.doc.data["scene"])[land.land]
-    new = tr.brushed(values, t, "Smooth", QVector3D(500, 0, -500), 10, 1, 0, 0)
-    assert not tr.heights_of(new["Heights"]).any()
-
-
-def test_brush_repacks_only_touched_bands(land):
-    for _ in range(2):
-        hill(land)
-    values = land.doc.data["scene"][land.land]["components"]["Terrain"]
-    before = tr._encode(tr.heights_of(values["Heights"]))
-    corner = tr.brushed({**values, "Heights": before}, ground.terrains(land.doc.data["scene"])[land.land], "Raise",
-                        QVector3D(-40, 0, -40), 5, 1, 0, 0)["Heights"]
-    was, now = before.split(","), corner.split(",")
-    assert was[0] != now[0] and was[1:] == now[1:]
-    assert tr.heights_of(corner).max() > 9 and tr.heights_of(tr._pack(tr.heights_of(corner))).max() > 9    # и старый вид читается
-
-
-def test_height_brush_does_not_gather_all_paint_and_reuses_its_heights():
-    """Её 14.12: лепка земли лагала на урезанной частоте. На каждый шаг кисти склеивались все 8 слоёв краски
-    (1025 × 1025 × 8) и только что сделанная сетка высот распаковывалась обратно: 11 мс на шаг, стало 2,4."""
-    from PyQt6.QtGui import QVector3D
-    from pg_editor.core import schema
-    from pg_editor.core.land import terrain as land
-    values = {**schema.defaults(schema.COMPONENTS["Terrain"]), "Resolution": "513", "Size": 200.0}
-    ground = land.Terrain(values, QVector3D(0, 0, 0))
-    raised = land.brushed(values, ground, "Raise", QVector3D(0, 0, 0), 6, .5, 0, 0)
-    assert "paint" not in ground.__dict__                              # краска целиком не собиралась
-    fresh = land.heights_of(raised["Heights"], 513)
-    honest = land._heights_decoded(raised["Heights"], 513)
-    assert fresh is not honest and (fresh == honest).all() and fresh.max() > 0
-    painted = land.brushed(values, ground, "Paint", QVector3D(0, 0, 0), 6, 1, 0, 1)
-    assert painted["Paint"] != values["Paint"]                         # кисть краски по-прежнему красит

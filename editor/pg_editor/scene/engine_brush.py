@@ -68,8 +68,8 @@ class EngineBrush:
             self.ctx.doc.edit("tool.terrain", "scene", items, self.merge)
 
     def release(self, pos):
-        self.waiting = False
-        self.gesture = None
+        """Отпустили. Ответы движка на этот мазок (взял, части мазка) могут прийти и после: движок отвечает по порядку,
+        поэтому мазок не забываем — его закроет следующее нажатие. Иначе быстрая короткая черта терялась бы."""
         self._mouse("up", pos)
 
     def cancel(self):

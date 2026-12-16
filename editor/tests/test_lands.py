@@ -4,7 +4,7 @@ import pytest
 from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QVector3D
 
-from helpers import drag
+from helpers import raised, drag
 from pg_editor.core.land import ground, neighbors, terrain as tr, trees
 from pg_editor.core import presets
 from pg_editor.scene.camera import OrbitCamera
@@ -64,7 +64,7 @@ def test_neighbor_is_placed_next_and_edges_stay_together(land):          # noqa:
     win, doc = land, land.doc
     doc.patch("x", "scene", win.land, ["components", "Terrain", "Layer1"], "#123456")
     old = ground.terrains(doc.data["scene"])[win.land]
-    doc.patch("x", "scene", win.land, ["components", "Terrain"], tr.brushed(doc.data["scene"][win.land]["components"]["Terrain"], old, "Raise", QVector3D(50, 0, 0), 12, 4.0, 0, 0))
+    doc.patch("x", "scene", win.land, ["components", "Terrain"], raised(doc.data["scene"][win.land]["components"]["Terrain"], old.center, QVector3D(50, 0, 0), 12, 4.0))
     assert neighbors.free_place(doc.data["scene"], QVector3D(10, 0, 10)) is None and neighbors.free_place(doc.data["scene"], QVector3D(900, 0, 0)) is None
     sample, place = neighbors.free_place(doc.data["scene"], QVector3D(70, 0, 10))
     assert sample == win.land and place == (100, 0, 0)
@@ -73,16 +73,7 @@ def test_neighbor_is_placed_next_and_edges_stay_together(land):          # noqa:
     a, b = both[win.land].heights, both[new].heights
     assert np.allclose(a[:, -1], b[:, 0], atol=1e-5) and a[:, -1].max() > 3 and abs(b[:, -1]).max() < 1e-6
     assert doc.data["scene"][new]["components"]["Terrain"]["Layer1"] == "#123456"
-    # кисть на стыке меняет обоих, и края остаются вместе
-    tool = win.viewport.tool
-    tool.values.update(Brush="Smooth", Radius=10.0, Strength=1.0)
-    tool.brush, tool.target_id, tool.level, tool.merge = "Smooth", win.land, 0, ("t", 1)
-    tool.ctx.ground = lambda _pos, snap=True: QVector3D(50, 0, 3)
-    for _ in range(5):
-        tool.move(None)
-    both = ground.terrains(doc.data["scene"])
-    assert np.allclose(both[win.land].heights[:, -1], both[new].heights[:, 0], atol=1e-5)
-    assert not np.allclose(both[new].heights, b)
+    # кисть на стыке меняет обоих, и края остаются вместе — это теперь движок: engine/tests/PG.Core.Tests (TerrainBrushTests)
     far = neighbors.made(doc.data["scene"], new, (200, 0, 0))           # третий в ряд
     assert tr.side_of(far["components"]["Terrain"]) == 129
 

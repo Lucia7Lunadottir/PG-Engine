@@ -1,8 +1,8 @@
-"""Ландшафт: сетка высот и четыре слоя краски.
+"""Ландшафт: сетка высот и восемь слоёв краски — чтение и запись строк поля Terrain, высота земли в точке.
 
-Сетки хранятся в сцене одной сжатой строкой, поэтому отмена и сохранение работают как обычно.
+Сетки хранятся в сцене одной сжатой строкой, поэтому отмена и сохранение работают как обычно. Кисть (лепка и краска) —
+в движке: engine/src/PG.Core/Terrains/TerrainBrush.cs (её выбор 16.12, ядро по частям на C#).
 """
-from abc import ABC, abstractmethod
 import base64
 from functools import cached_property, lru_cache
 import json
@@ -78,24 +78,9 @@ def _fit(array, side):
     return (np.rint(result) if array.dtype.kind == "u" else result).astype(array.dtype)
 
 
-_fresh = {}                 # строка высот → сетка, которую только что сделала кисть: не распаковывать её обратно
-
-
 def heights_of(text, side=RES):
-    """Сетка высот (side × side) из строки поля Heights. Только что нарисованная кистью — готовая, без распаковки."""
-    made = _fresh.get(text)
-    if made is not None and len(made) == side:
-        return made
+    """Сетка высот (side × side) из строки поля Heights."""
     return _heights_decoded(text, side)
-
-
-def _remember(text, heights):
-    """Запомнить сетку для строки, которую сделали из неё сами (держим только последние 4)."""
-    heights = np.ascontiguousarray(heights, "<f4")
-    heights.setflags(write=False)
-    _fresh[text] = heights
-    while len(_fresh) > 4:
-        _fresh.pop(next(iter(_fresh)))
 
 
 @lru_cache(maxsize=32)
@@ -106,6 +91,15 @@ def _heights_decoded(text, side):
     array = _fit(array, side)[..., 0]
     array.setflags(write=False)
     return array
+
+
+def painted(values, weights, rows=None):
+    """Значения Terrain с новой краской (side, side, 8). Paint2 пишется, только если слои 5–8 где-то есть."""
+    low, high = (np.ascontiguousarray(weights[..., n:n + PER_FIELD]).astype("u1") for n in (0, PER_FIELD))
+    result = {**values, "Paint": _encode(low, values["Paint"], rows)}
+    if high.any() or values.get("Paint2"):
+        result["Paint2"] = _encode(high, values.get("Paint2", ""), rows)
+    return result
 
 
 @lru_cache(maxsize=32)
@@ -139,16 +133,9 @@ class Terrain:
 
     @cached_property
     def paint(self):
-        """Доли всех восьми слоёв, (side, side, 8). Собирается только кистью краски."""
+        """Доли всех восьми слоёв, (side, side, 8): для удаления слоя и картинки земли без движка."""
         low, high = self._paint
         return np.concatenate([paint_of(low, self.cells + 1), paint_of(high, self.cells + 1, False)], -1)
-
-    def paint_window(self, window):
-        """Доли восьми слоёв только под кистью. Склеивать всю краску (1025 × 1025 × 8 байт) на каждый шаг кисти
-        стоило 8 мс — на урезанной частоте процессора это и были лаги кисти (её 14.12)."""
-        low, high = self._paint
-        side = self.cells + 1
-        return np.concatenate([paint_of(low, side)[window], paint_of(high, side, False)[window]], -1)
 
     @property
     def step(self):
@@ -173,118 +160,3 @@ class Terrain:
         low = h[iz + 1, ix] * (1 - fx) + h[iz + 1, ix + 1] * fx
         return np.where(inside, top * (1 - fz) + low * fz + self.center.y(), np.nan)
 
-    def window(self, x, z, radius):
-        """Часть сетки, которую задевает кисть, с запасом в две точки."""
-        def part(at, center):
-            low, high = ((at - center + sign * radius) / self.step + self.cells / 2 for sign in (-1, 1))
-            return slice(max(0, int(low) - 2), max(0, min(self.cells + 1, int(high) + 4)))
-        return part(z, self.center.z()), part(x, self.center.x())
-
-    def falloff(self, x, z, radius, window, shape="Soft"):
-        """Сила кисти в точках окна: 1 в центре, 0 за радиусом. shape — форма кисти (SHAPES)."""
-        xs, zs = self.axes()
-        gx = xs[window[1]][None, :]
-        gz = zs[window[0]][:, None]
-        d2 = ((gx - x) ** 2 + (gz - z) ** 2) / radius ** 2
-        return SHAPES.get(shape, SHAPES["Soft"])(d2, gx, gz, radius)
-
-
-def _hash(x, z):
-    h = (x * 374761393 + z * 668265263) & 0xFFFFFFFF
-    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
-    return (h ^ (h >> 16)) / 0xFFFFFFFF
-
-
-def _noise(x, z):
-    """Гладкий шум 0…1 по координатам мира."""
-    ix = np.floor(x).astype(np.int64)
-    iz = np.floor(z).astype(np.int64)
-    fx = x - ix
-    fz = z - iz
-    fx, fz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
-    a = _hash(ix, iz)
-    b = _hash(ix + 1, iz)
-    c = _hash(ix, iz + 1)
-    d = _hash(ix + 1, iz + 1)
-    return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz
-
-
-# формы кисти, как набор кистей у Terrain: d2 — квадрат расстояния в радиусах
-SHAPES = {
-    "Soft": lambda d2, x, z, r: np.clip(1 - d2, 0, 1) ** 2,
-    "Hard": lambda d2, x, z, r: np.clip((1 - np.sqrt(d2)) / .15, 0, 1),
-    "Noise": lambda d2, x, z, r: np.clip(1 - d2, 0, 1) ** 2 * _noise(x * 6 / r, z * 6 / r),
-}
-
-
-# --- кисти ------------------------------------------------------------------------
-class TerrainBrush(ABC):
-    """Меняет сетки; force — falloff, умноженный на силу. Ничего не знает о мыши."""
-
-    @abstractmethod
-    def stroke(self, heights, paint, force, target, layer):
-        """Возвращает (высоты, краску)."""
-
-
-class Raise(TerrainBrush):
-    sign = 1
-
-    def stroke(self, heights, paint, force, target, layer):
-        return heights + force * self.sign, paint
-
-
-class Lower(Raise):
-    sign = -1
-
-
-class Smooth(TerrainBrush):
-    def stroke(self, heights, paint, force, target, layer):
-        rows, columns = heights.shape
-        p = np.pad(heights, 1, mode="edge")
-        mean = sum(p[1 + dz:rows + 1 + dz, 1 + dx:columns + 1 + dx] for dz in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
-        return heights + (mean - heights) * np.clip(force, 0, 1), paint
-
-
-class Flatten(TerrainBrush):
-    """Выровнять по высоте, с которой начали мазок."""
-    def stroke(self, heights, paint, force, target, layer):
-        return heights + (target - heights) * np.clip(force, 0, 1), paint
-
-
-class Paint(TerrainBrush):
-    def stroke(self, heights, paint, force, target, layer):
-        goal = np.zeros(LAYERS)
-        goal[layer] = 255
-        k = np.clip(force, 0, 1)[..., None]
-        return heights, paint + np.where(k > 0, np.copysign(np.ceil(np.abs((goal - paint) * k)), goal - paint), 0)
-
-
-BRUSHES = {"Raise": Raise(), "Lower": Lower(), "Smooth": Smooth(), "Flatten": Flatten(), "SetHeight": Flatten(), "Paint": Paint()}
-
-
-def painted(values, weights, rows=None):
-    """Значения Terrain с новой краской (side, side, 8). Paint2 пишется, только если слои 5–8 где-то есть."""
-    low, high = (np.ascontiguousarray(weights[..., n:n + PER_FIELD]).astype("u1") for n in (0, PER_FIELD))
-    result = {**values, "Paint": _encode(low, values["Paint"], rows)}
-    if high.any() or values.get("Paint2"):
-        result["Paint2"] = _encode(high, values.get("Paint2", ""), rows)
-    return result
-
-
-def brushed(values, terrain, brush, point, radius, strength, target, layer, shape="Soft"):
-    """Значения компонента Terrain после одного касания кисти."""
-    window = terrain.window(point.x(), point.z(), radius)
-    force = terrain.falloff(point.x(), point.z(), radius, window, shape) * strength
-    if not force.size:
-        return values               # мимо земли
-    under = terrain.paint_window(window).astype("f8")
-    heights, paint = BRUSHES[brush].stroke(terrain.heights[window].astype("f8"), under, force, target - terrain.center.y(), layer)
-    if brush == "Paint":
-        result = terrain.paint.copy()
-        result[window] = np.clip(np.rint(paint), 0, 255)
-        return painted(values, result, window[0])
-    result = terrain.heights.copy()
-    result[window] = heights
-    text = _encode(result, values["Heights"], window[0])
-    _remember(text, result)
-    return {**values, "Heights": text}

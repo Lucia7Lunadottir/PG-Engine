@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 from PyQt6.QtGui import QColor, QVector3D
 
+from helpers import raised, spotted
 from pg_editor.core.land import ground, terrain as tr
 from pg_editor.core import presets
 from pg_editor.scene.camera import OrbitCamera
@@ -306,7 +307,8 @@ def test_brush_patch_draws_the_same_as_a_fresh_read(real, ruled):     # noqa: F8
     center = QVector3D(10, 0, -20)
     for brush, k in (("Raise", 0), ("Raise", 1), ("Paint", 2), ("Smooth", 3)):
         land_now = ground.terrains(real.doc.data["scene"])["t"]
-        values = tr.brushed(real.doc.data["scene"]["t"]["components"]["Terrain"], land_now, brush, center + QVector3D(k * 6, 0, 0), 12, 3, 0, 1)
+        now, at = real.doc.data["scene"]["t"]["components"]["Terrain"], center + QVector3D(k * 6, 0, 0)
+        values = spotted(now, land_now.center, at, 12, 1) if brush == "Paint" else raised(now, land_now.center, at, 12, 3 if brush == "Raise" else .5)
         real.doc.patch("x", "scene", "t", ["components", "Terrain"], values)
         shoot(real, camera, 4)
     patched = shoot(real, camera, 6)

@@ -172,3 +172,27 @@ def bare_scene(win):
     Их рисует движок поверх кадра (её решение 16.12), а тесты, которые считают точки мира, их видеть не должны."""
     for kind in ("axes", "hints", "names", "lights", "cameras", "handles"):
         win.viewport.gizmos.set(kind, False)
+
+
+def raised(values, center, point, radius, height):
+    """Земля с холмом в точке мира point (прямо в сетке высот, без кисти — кисть в движке): для подготовки тестов."""
+    import numpy as np
+    from pg_editor.core.land import terrain as tr
+    side = tr.side_of(values)
+    line = np.linspace(-values["Size"] / 2, values["Size"] / 2, side)
+    d2 = ((line[None, :] + center.x() - point.x()) ** 2 + (line[:, None] + center.z() - point.z()) ** 2) / radius ** 2
+    heights = tr.heights_of(values["Heights"], side) + np.clip(1 - d2, 0, 1) ** 2 * height
+    return {**values, "Heights": tr.encoded(heights.astype("<f4"))}
+
+
+def spotted(values, center, point, radius, layer):
+    """Земля с пятном краски слоя layer (с нуля) в точке мира point — без кисти, для подготовки тестов."""
+    import numpy as np
+    from pg_editor.core.land import terrain as tr
+    land = tr.Terrain(values, center)
+    xs, zs = land.axes()
+    inside = (xs[None, :] - point.x()) ** 2 + (zs[:, None] - point.z()) ** 2 <= radius ** 2
+    weights = land.paint.copy()
+    weights[inside] = 0
+    weights[inside, layer] = 255
+    return tr.painted(values, weights)

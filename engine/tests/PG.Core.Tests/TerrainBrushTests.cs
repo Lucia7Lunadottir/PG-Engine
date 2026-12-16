@@ -40,4 +40,34 @@ public class TerrainBrushTests
         var text = TerrainBrush.HeightsText(a, "", new BrushWindow(0, 129, 0, 129));
         Assert.Equal(a.Heights, TerrainData.Heights(text, 129));
     }
+
+    [Fact]
+    public void Brush_outside_changes_nothing()
+    {
+        var land = Flat();
+        Assert.True(TerrainBrush.Touch(land, "Smooth", 500, -500, 10, 1, 0, 0, "Soft").IsEmpty);
+        Assert.All(land.Heights, h => Assert.Equal(0, h));
+    }
+
+    [Fact]
+    public void Only_touched_bands_are_repacked_and_old_text_is_read()
+    {
+        var land = new LandGrid(new float[257 * 257], new byte[257 * 257 * TerrainData.Layers], 257, 100, 0, 0, 0);
+        var before = TerrainBrush.HeightsText(land, "", new BrushWindow(0, 257, 0, 257));
+        var w = TerrainBrush.Touch(land, "Raise", -45, -45, 3, 10, 0, 0, "Soft");      // угол: только первая полоса
+        var after = TerrainBrush.HeightsText(land, before, w);
+        var (was, now) = (before.Split(','), after.Split(','));
+        Assert.NotEqual(was[0], now[0]);
+        Assert.Equal(was[1..], now[1..]);
+        Assert.True(TerrainData.Heights(after, 257).Max() > 9);
+    }
+
+    [Fact]
+    public void Shapes_differ()
+    {
+        var land = Flat();
+        var w = TerrainBrush.Window(land, 0, 0, 10);
+        double Sum(string shape) => TerrainBrush.Falloff(land, 0, 0, 10, w, shape).Sum();
+        Assert.True(Sum("Hard") > Sum("Soft") && Sum("Soft") > Sum("Noise") && Sum("Noise") > 0);
+    }
 }
