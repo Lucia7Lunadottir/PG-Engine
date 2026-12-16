@@ -205,9 +205,14 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     private void Change(JsonElement m)
     {
         if (!FollowsEditor) return;
-        SceneView.Apply(m.GetProperty("entities"));
+        long start = Profiler.Start();
+        var again = new List<string>();
+        var entities = LandBands.Whole(m.GetProperty("entities"), SceneView, again);      // земля приходит полосами
+        if (again.Count > 0) messages.Send(new { type = "land_again", ids = again });
+        SceneView.Apply(entities);
+        Profiler.End("changes", start);            // правки из редактора: кисть земли шлёт их до 20 раз в секунду
         drawing.Light.SceneChanged();
-        SceneChanged(m.GetProperty("entities").EnumerateObject().Select(e => e.Name));
+        SceneChanged(entities.EnumerateObject().Select(e => e.Name));
     }
 
     /// <summary>Файлы проекта могли пересохранить в других программах.</summary>
@@ -247,8 +252,11 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     // --- кадр -------------------------------------------------------------------------------------------
     private int lane;       // какому окну кадр: 0 — «Сцене», 1 — Game
 
+    private long frameAsked;
+
     private void BeginFrame(ComponentReader request)
     {
+        frameAsked = Profiler.Start();
         lane = request.Text("view", "scene") == "game" ? 1 : 0;
         Profiler.Begin();
         Resize(request);
@@ -290,6 +298,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         else
         {
             sender.Send(GraphicsContext.CommandList, back, Streams, lane);
+            Profiler.End("frame/asked-to-sent", frameAsked);      // вся работа кадра: от просьбы редактора до отправки картинки
             Profiler.End("gpu", start);
             TellProfile();
             sender.Tell(back);

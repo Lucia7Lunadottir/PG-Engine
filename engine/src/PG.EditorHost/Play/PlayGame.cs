@@ -156,7 +156,10 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
 
     protected override void SceneChanged(IEnumerable<string> ids)
     {
+        long t = Profiler.Start();
         editor?.SceneChanged(ids);
+        Profiler.End("changed/editor", t);
+        t = Profiler.Start();
         foreach (var id in ids)
         {
             world?.Put(id, SceneView.Records.IsActive(id) ? SceneView.Records.All.GetValueOrDefault(id) : null);
@@ -164,9 +167,12 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
             physics?.Update(id);
             animators?.Update(id);
         }
+        Profiler.End("changed/objects", t);
+        t = Profiler.Start();
         lands?.Changed();
         nav?.Changed();
         cameras?.Find();
+        Profiler.End("changed/lands", t);
     }
 
     private PlaySpawner Spawner => spawner ??= new PlaySpawner(() => Assets.Folder, Messages);

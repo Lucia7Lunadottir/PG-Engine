@@ -176,3 +176,16 @@ def test_engine_sends_only_changed_bands():
     from pg_editor.scene.engine_brush import spliced
     assert spliced("2:a,b,c", {"count": 3, "bands": {"1": "B"}}) == "2:a,B,c"
     assert spliced("old-one-piece", {"count": 2, "bands": {"0": "x", "1": "y"}}) == "2:x,y"      # старая строка — все полосы
+
+
+def test_editor_sends_land_to_the_engine_as_changed_bands():
+    """Её 16.12 «лаги»: правка земли уходила движку целиком (земля 1025 — 5 МБ) — теперь только изменившиеся полосы.
+    Первый раз и после «пришли целиком» (land_again) — вся строка."""
+    from pg_editor.engine.scene_sync import LandBands
+    lands = LandBands()
+    item = {"components": {"Terrain": {"Heights": "2:a,b,c", "Paint": "", "Size": 50}}}
+    assert lands.thin("t", item)["components"]["Terrain"]["Heights"] == "2:a,b,c"          # первый раз — целиком
+    changed = {"components": {"Terrain": {"Heights": "2:a,B,c", "Paint": "", "Size": 50}}}
+    assert lands.thin("t", changed)["components"]["Terrain"]["Heights"] == {"$bands": 3, "bands": {"1": "B"}}
+    lands.forget("t")
+    assert lands.thin("t", changed)["components"]["Terrain"]["Heights"] == "2:a,B,c"       # после land_again — снова целиком

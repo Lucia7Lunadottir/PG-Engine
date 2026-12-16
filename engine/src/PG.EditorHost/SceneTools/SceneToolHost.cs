@@ -16,7 +16,7 @@ namespace PG.EditorHost.SceneTools;
 /// Запись в сцену (с Ctrl+Z) делает редактор. Сообщения — docs/PROTOCOL.md.
 /// </para>
 /// </summary>
-public sealed class SceneToolHost(SceneView view, Messages messages, Func<string?> folder)
+public sealed class SceneToolHost(SceneView view, Messages messages, Func<string?> folder, Profiler? profiler = null)
 {
     /// <summary>Пометки поверх «Сцены», по порядку рисования: значки объектов, имя, потом ручки, рамка выбора, кубик, подсказка.</summary>
     private static readonly Marks.ISceneMark[] under =
@@ -114,8 +114,15 @@ public sealed class SceneToolHost(SceneView view, Messages messages, Func<string
                 }
                 break;
             case "move" when painting && brush is not null:
+                long touch = profiler?.Start() ?? 0;
                 brush.Move(at, lens);
-                if (sent.ElapsedMilliseconds >= SendEvery) Flush();
+                profiler?.End("brush/touch", touch);
+                if (sent.ElapsedMilliseconds >= SendEvery)
+                {
+                    long pack = profiler?.Start() ?? 0;
+                    Flush();
+                    profiler?.End("brush/pack", pack);
+                }
                 break;
             case "down":
                 Down(at);

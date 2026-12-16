@@ -24,6 +24,8 @@ class SceneSync(EngineProcess):
         self.doc = doc
         self.project = project
         self.pending = set()
+        self._lands = LandBands()           # землю шлём движку только изменившимися полосами
+        self.land_again.connect(self._land_again)
         self.clips = set()
         doc.changed.connect(self._changed)
         doc.loaded.connect(self._reset)
@@ -39,8 +41,16 @@ class SceneSync(EngineProcess):
         """Файлы могли пересохранить в Blender или другой программе."""
         self.send(type="refresh")
 
+    def _land_again(self, message):
+        """Движку некуда подставить полосы: прислать эти земли целиком."""
+        for item_id in message.get("ids", []):
+            self._lands.forget(item_id)
+            self.pending.add(item_id)
+        self.flush()
+
     def _reset(self):
         self.pending.clear()
+        self._lands.forget()
         self.send(type="reset", **whole(self.doc, self.project), **({"project": self.project} if self.project else {}))
 
     def send(self, **message):
@@ -64,7 +74,8 @@ class SceneSync(EngineProcess):
             if land_splines.touches(scene, ids):            # сплайн или его точку сдвинули: земля под ним другая
                 ids |= {i for i, e in scene.items() if "Terrain" in e["components"]}
             found = land_splines.splines(scene)
-            self.send(type="change", entities={i: land_splines.with_splines(scene, i, scene.get(i), found) for i in ids})
+            entities = {i: land_splines.with_splines(scene, i, scene.get(i), found) for i in ids}
+            self.send(type="change", entities={i: self._lands.thin(i, e) for i, e in entities.items()})
 
     def request(self, channel="scene", **view):
         self.flush()
@@ -105,3 +116,40 @@ class SceneSync(EngineProcess):
             self.doc.changed.disconnect(self._changed)
             self.doc.loaded.disconnect(self._reset)
         super().stop()
+
+
+class LandBands:
+    """Земля в правке для движка — только изменившиеся полосы строк (её 16.12: «завис при рисовании»; земля 1025 — 5 МБ,
+    и кисть отправляла её целиком до 20 раз в секунду). Движок подставляет полосы в то, что у него есть
+    (engine/src/PG.EditorHost/LandBands.cs). Что отправлено — помним; движок перезапустился (reset) — забываем."""
+    FIELDS = ("Heights", "Paint", "Paint2")
+
+    def __init__(self):
+        self.sent = {}
+
+    def forget(self, item_id=None):
+        if item_id is None:
+            return self.sent.clear()
+        for field in self.FIELDS:
+            self.sent.pop((item_id, field), None)
+
+    def thin(self, item_id, entity):
+        values = (entity or {}).get("components", {}).get("Terrain") if entity else None
+        if not values:
+            self.forget(item_id)                    # землю убрали: созданную заново пришлём целиком
+            return entity
+        thin = dict(values)
+        for field in self.FIELDS:
+            now = values.get(field, "")
+            was = self.sent.get((item_id, field))
+            self.sent[(item_id, field)] = now
+            if was is None or was == now or not (now.startswith("2:") and was.startswith("2:")):
+                if was == now:
+                    thin[field] = {"$bands": now.count(",") + 1, "bands": {}}      # не поменялось — движок оставит своё
+                continue
+            old, new = was[2:].split(","), now[2:].split(",")
+            if len(old) != len(new):
+                continue
+            thin[field] = {"$bands": len(new), "bands": {str(n): b for n, (a, b) in enumerate(zip(old, new)) if a != b}}
+        return {**entity, "components": {**entity["components"], "Terrain": thin}}
+
