@@ -50,6 +50,9 @@ public sealed class TerrainMaterial(GraphicsDevice device)
             MicroSurface = new MaterialGlossinessMapFeature(new ComputeFloat(.1f)),
             Specular = new MaterialMetalnessMapFeature(new ComputeFloat(0f)),
             SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
+            // с обеих сторон: отражение смотрит на сушу снизу, из-под воды, — изнанка земли должна загораживать то,
+            // что за берегом (иначе трава и деревья видны в воде сквозь землю и рисуются зря; её 16.12)
+            CullMode = CullMode.None,
         },
     });
 

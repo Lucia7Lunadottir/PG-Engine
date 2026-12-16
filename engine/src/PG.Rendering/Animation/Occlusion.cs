@@ -60,7 +60,8 @@ public sealed class Occlusion
     }
 
     /// <summary>Картинка готова: запомнить её глубину.</summary>
-    public void Keep(RenderDrawContext context, Texture? depth)
+    /// <param name="past">Откуда смотрели; null — вид, который сейчас рисуется (у зеркала проекция своя, подрезанная).</param>
+    public void Keep(RenderDrawContext context, Texture? depth, Matrix? past = null)
     {
         Ready = false;
         if (!Enabled || depth is null || depth.IsMultiSampled || !depth.IsShaderResource) return;
@@ -80,7 +81,7 @@ public sealed class Occlusion
             context.CommandList.UnorderedAccessBarrier(list);
         }
         context.CommandList.ResourceBarrierTransition(list, BarrierLayout.ShaderResource);
-        Past = context.RenderContext.RenderView.ViewProjection;
+        Past = past ?? context.RenderContext.RenderView.ViewProjection;
         Ready = true;
     }
 }

@@ -31,6 +31,7 @@ public sealed class MirrorPass(GraphicsDevice device, Scene scene, GraphicsCompo
 
     protected override void Ready(RenderDrawContext context, Texture screen, Texture? depth)
     {
+        sight.Keep(context, depth, View.View * cut);
         var commands = context.CommandList;
         if (picture is null || picture.Width != screen.Width || picture.Height != screen.Height || picture.Format != screen.Format)
             Freed.Swap(ref picture, Texture.New2D(Device, screen.Width, screen.Height, screen.Format, TextureFlags.ShaderResource | TextureFlags.RenderTarget));
@@ -100,11 +101,15 @@ public sealed class MirrorPass(GraphicsDevice device, Scene scene, GraphicsCompo
 
     private Matrix crop = Matrix.Identity;
 
+    /// <summary>Своя глубина прошлого кадра: отсечение по перекрытию для отражения (Animation.ResidentCulling.Sights).</summary>
+    private readonly Animation.Occlusion sight = new() { Enabled = true };
+
     public override void Bend()
     {
         View.Projection = cut;
         View.ViewProjection = View.View * cut;
         Animation.ResidentCulling.Windows[View] = View.ViewProjection * crop;      // трава и деревья — тоже только в окне
+        Animation.ResidentCulling.Sights[View] = sight;
     }
 
     /// <summary>Растянуть кусок экрана [left, right] × [bottom, top] (NDC) на весь: его конус уже, а предметы те же.</summary>

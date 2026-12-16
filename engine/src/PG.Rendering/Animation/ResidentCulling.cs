@@ -79,8 +79,14 @@ public sealed class ResidentCulling
     /// <summary>Видам, которые видны только сквозь окно (зеркало, вода), — конус этого окна вместо всего вида.</summary>
     public static Dictionary<RenderView, Matrix> Windows { get; } = [];
 
+    /// <summary>У отражений своя глубина прошлого кадра: кто за холмом для зеркала, того в нём не рисуем (её 16.12).</summary>
+    public static Dictionary<RenderView, Occlusion> Sights { get; } = [];
+
+    private Occlusion SightOf(RenderView view) => Sights.TryGetValue(view, out var own) ? own : Occlusion;
+
     /// <summary>Есть ли по чему судить, кто за стеной.</summary>
-    public bool HidesFrom(RenderView view) => Occlusion is { Enabled: true, Ready: true } && !Occlusion.Strangers.Contains(view);
+    public bool HidesFrom(RenderView view) =>
+        Sights.TryGetValue(view, out var own) ? own.Ready : Occlusion is { Enabled: true, Ready: true } && !Occlusion.Strangers.Contains(view);
 
     public long Frame => frame;
 
@@ -97,8 +103,9 @@ public sealed class ResidentCulling
         to.Set(PgSightKeys.Side3, Side(frustum.BottomPlane));
         to.Set(PgSightKeys.Side4, shadow ? Vector4.UnitW : Side(frustum.NearPlane));      // тень бросает и тот, кто между светом и кадром
         to.Set(PgSightKeys.Side5, shadow ? Vector4.UnitW : Side(frustum.FarPlane));
-        to.Set(PgSightKeys.Past, Occlusion.Past);
-        to.Set(PgSightKeys.Depths, Occlusion.Depths(device));
+        var sight = SightOf(view);
+        to.Set(PgSightKeys.Past, sight.Past);
+        to.Set(PgSightKeys.Depths, sight.Depths(device));
     }
 
     private void Describe(ParameterCollection to, ResidentSet set, RenderView view, GraphicsDevice device)
