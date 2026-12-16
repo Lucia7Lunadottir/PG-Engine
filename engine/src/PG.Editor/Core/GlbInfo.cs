@@ -96,4 +96,72 @@ public static class GlbInfo
             ["shapes"] = new JsonArray([.. Shapes(path).Select(c => (JsonNode)c)]),
         };
     }
+
+    /// <summary>Материал модели: имя, значения для .pgmat (без картинки), номер картинки цвета или null.</summary>
+    public sealed record GlbMaterial(string Name, JsonObject Values, int? Image);
+
+    private static readonly Dictionary<string, string> ImageSuffix = new() { ["image/png"] = ".png", ["image/jpeg"] = ".jpg" };
+
+    /// <summary>Цвет glTF линейный, а «#rrggbb» — нет.</summary>
+    private static string Hex(JsonArray rgb) =>
+        "#" + string.Concat(rgb.Take(3).Select(v =>
+        {
+            double c = Math.Min(1, Math.Max(0, Section.Number(v) ?? 0));
+            double s = c <= .0031308 ? c * 12.92 : 1.055 * Math.Pow(c, 1 / 2.4) - .055;
+            return ((int)Math.Round(255 * s, MidpointRounding.ToEven)).ToString("x2", System.Globalization.CultureInfo.InvariantCulture);
+        }));
+
+    /// <summary>Модель целиком: материалы и встроенные картинки (номер → расширение и байты). Испорчена — FormatException.</summary>
+    public static (List<GlbMaterial> Materials, Dictionary<int, (string Suffix, byte[] Data)> Images) Read(string path)
+    {
+        var data = File.ReadAllBytes(path);
+        if (data.Length < 12 || BitConverter.ToUInt32(data, 0) != 0x46546C67 || BitConverter.ToUInt32(data, 8) > data.Length) throw new FormatException("not a .glb file");
+        int size = (int)BitConverter.ToUInt32(data, 8), at = 12;
+        byte[]? json = null, binary = null;
+        while (at + 8 <= size)
+        {
+            int length = (int)BitConverter.ToUInt32(data, at);
+            uint kind = BitConverter.ToUInt32(data, at + 4);
+            var chunk = data.AsSpan(at + 8, Math.Min(length, data.Length - at - 8)).ToArray();
+            if (kind == JsonChunk) json ??= chunk;
+            else if (kind == 0x004E4942) binary ??= chunk;
+            at += 8 + length;
+        }
+        try
+        {
+            var tree = JsonNode.Parse(json ?? throw new FormatException("bad .glb"))!.AsObject();
+            var images = new Dictionary<int, (string, byte[])>();
+            foreach (var (image, number) in (tree["images"] as JsonArray ?? []).Select((x, n) => (x, n)))
+            {
+                if (image?["bufferView"] is not { } viewAt || Records.Text(image["mimeType"]) is not { } mime || !ImageSuffix.TryGetValue(mime, out var suffix)) continue;
+                var view = tree["bufferViews"]![(int)viewAt]!;
+                int start = (int)(Section.Number(view["byteOffset"]) ?? 0), length = (int)Section.Number(view["byteLength"])!;
+                images[number] = (suffix, (binary ?? [])[start..(start + length)]);
+            }
+            var materials = new List<GlbMaterial>();
+            foreach (var (material, number) in (tree["materials"] as JsonArray ?? []).Select((x, n) => (x!.AsObject(), n)))
+            {
+                var look = material["pbrMetallicRoughness"] as JsonObject ?? [];
+                var color = look["baseColorFactor"] as JsonArray ?? new JsonArray(1, 1, 1, 1);
+                var glow = material["emissiveFactor"] as JsonArray ?? new JsonArray(0, 0, 0);
+                var values = new JsonObject
+                {
+                    ["Color"] = Hex(color), ["Metallic"] = Section.Number(look["metallicFactor"]) ?? 1.0, ["Roughness"] = Section.Number(look["roughnessFactor"]) ?? 1.0,
+                    ["Opacity"] = Records.Text(material["alphaMode"]) == "BLEND" ? Section.Number(color[3]) ?? 1.0 : 1.0,
+                };
+                if (glow.Any(g => (Section.Number(g) ?? 0) != 0))
+                {
+                    values["Emission"] = Hex(glow);
+                    values["EmissionPower"] = 1.0;
+                }
+                int? picture = look["baseColorTexture"] is JsonObject texture ? (int?)Section.Number(tree["textures"]![(int)Section.Number(texture["index"])!]!["source"]) : null;
+                materials.Add(new GlbMaterial(Records.Text(material["name"]) is { Length: > 0 } name ? name : $"Material {number + 1}", values, picture));
+            }
+            return (materials, images);
+        }
+        catch (Exception e) when (e is InvalidOperationException or NullReferenceException or IndexOutOfRangeException or ArgumentException or System.Text.Json.JsonException)
+        {
+            throw new FormatException($"bad .glb: {e.Message}", e);
+        }
+    }
 }
