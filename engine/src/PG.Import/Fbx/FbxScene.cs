@@ -36,6 +36,9 @@ public sealed class FbxScene
     public IEnumerable<(FbxNode Node, string Property)> Below(long id, string kind) =>
         (children.GetValueOrDefault(id) ?? []).Where(c => Objects.TryGetValue(c.Child, out var o) && o.Name == kind).Select(c => (Objects[c.Child], c.Property));
 
+    /// <summary>К чему прицеплен объект (вверх) и через какое свойство («Lcl Translation» у кривых анимации).</summary>
+    public IEnumerable<(long Parent, string Property)> Above(long id) => parents.GetValueOrDefault(id) ?? [];
+
     /// <summary>Родитель-модель объекта; 0 — корень сцены.</summary>
     public long ParentModel(long id) =>
         (parents.GetValueOrDefault(id) ?? []).Select(p => p.Parent).FirstOrDefault(p => p == 0 || Objects.TryGetValue(p, out var o) && o.Name == "Model");

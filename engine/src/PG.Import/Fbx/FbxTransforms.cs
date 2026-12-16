@@ -10,18 +10,21 @@ namespace PG.Import.Fbx;
 /// </summary>
 public static class FbxTransforms
 {
-    public static Matrix4x4 Local(FbxProperties p)
+    public static Matrix4x4 Local(FbxProperties p) => Local(p, null, null, null);
+
+    /// <summary>То же, но сдвиг, поворот и масштаб — свои (кадр анимации); null — как в файле.</summary>
+    public static Matrix4x4 Local(FbxProperties p, Vector3? translation, Vector3? rotation, Vector3? scaling)
     {
-        var t = Matrix4x4.CreateTranslation(p.Vector("Lcl Translation"));
+        var t = Matrix4x4.CreateTranslation(translation ?? p.Vector("Lcl Translation"));
         var roff = Matrix4x4.CreateTranslation(p.Vector("RotationOffset"));
         var rp = Matrix4x4.CreateTranslation(p.Vector("RotationPivot"));
         int order = (int)p.Number("RotationOrder");
         var pre = Euler(p.Vector("PreRotation"), 0);
-        var r = Euler(p.Vector("Lcl Rotation"), order);
+        var r = Euler(rotation ?? p.Vector("Lcl Rotation"), order);
         var post = Euler(p.Vector("PostRotation"), 0);
         var soff = Matrix4x4.CreateTranslation(p.Vector("ScalingOffset"));
         var sp = Matrix4x4.CreateTranslation(p.Vector("ScalingPivot"));
-        var s = Matrix4x4.CreateScale(p.Vector("Lcl Scaling", Vector3.One));
+        var s = Matrix4x4.CreateScale(scaling ?? p.Vector("Lcl Scaling", Vector3.One));
         Matrix4x4.Invert(post, out var postInverse);
         Matrix4x4.Invert(rp, out var rpInverse);
         Matrix4x4.Invert(sp, out var spInverse);

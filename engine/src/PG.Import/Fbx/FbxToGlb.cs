@@ -7,18 +7,17 @@ namespace PG.Import.Fbx;
 /// <summary>
 /// FBX → .glb своим кодом (без Blender): узлы с их положением, сетки по материалам, материалы с цветом и картинкой.
 /// Оси и единицы FBX (GlobalSettings) переводятся в glTF (Y вверх, метры) на корневом узле — как делает Blender.
-/// Кости и скин — тоже (FbxSkin, BindPose). Анимации — следующий шаг (см. docs/plan/STATUS.md «FBX без Blender»).
+/// Кости и скин — тоже (FbxSkin, BindPose), анимации — покадрово (FbxAnimation).
 /// </summary>
 public static class FbxToGlb
 {
-    /// <summary>Умеет ли свой код эту модель: сетки, материалы, кости и скин — да; анимации (AnimationCurveNode) — пока нет.</summary>
+    /// <summary>Умеет ли свой код эту модель: любой двоичный FBX (сетки, материалы, кости, скин, анимации). Текстовый — нет.</summary>
     public static bool CanConvert(string source)
     {
         try
         {
-            var (root, _) = FbxReader.Read(source);
-            var objects = root.Child("Objects")?.Children ?? [];
-            return !objects.Any(o => o.Name == "AnimationCurveNode");
+            FbxReader.Read(source);
+            return true;
         }
         catch (Exception e) when (e is IOException or InvalidDataException)
         {
@@ -50,7 +49,40 @@ public static class FbxToGlb
             })]);
             node.Skin = glb;
         }
+        foreach (var take in FbxAnimation.Takes(scene)) Animate(model, scene, made, take, FbxAnimation.FrameRate(scene.Settings));
         model.SaveGLB(target);
+    }
+
+    /// <summary>
+    /// Одна анимация FBX → анимация glTF: каждый анимированный узел снимается покадрово (частота файла), его положение в кадре —
+    /// по формуле FBX с кадровыми сдвигом, поворотом и масштабом; время — от начала дубля.
+    /// </summary>
+    private static void Animate(ModelRoot model, FbxScene scene, Made made, FbxAnimation.Take take, double fps)
+    {
+        int frames = Math.Max(2, (int)Math.Round((take.Stop - take.Start) * fps) + 1);
+        var animation = model.CreateAnimation(take.Name);
+        foreach (var (id, curves) in take.Nodes)
+        {
+            if (!made.Nodes.TryGetValue(id, out var node)) continue;
+            var properties = FbxProperties.Of(scene.Objects[id]);
+            var (moves, turns, sizes) = (new Dictionary<float, Vector3>(), new Dictionary<float, Quaternion>(), new Dictionary<float, Vector3>());
+            var previous = Quaternion.Identity;
+            for (int f = 0; f < frames; f++)
+            {
+                double time = take.Start + f / fps;
+                var local = FbxTransforms.Local(properties, curves.GetValueOrDefault("Lcl Translation")?.At(time),
+                                                curves.GetValueOrDefault("Lcl Rotation")?.At(time), curves.GetValueOrDefault("Lcl Scaling")?.At(time));
+                if (!Matrix4x4.Decompose(local, out var size, out var turn, out var move)) continue;
+                if (Quaternion.Dot(turn, previous) < 0) turn = -turn;          // без скачка через полный оборот между кадрами
+                previous = turn;
+                float at = (float)(f / fps);
+                (moves[at], turns[at], sizes[at]) = (move, Quaternion.Normalize(turn), size);
+            }
+            if (moves.Count < 2) continue;
+            animation.CreateTranslationChannel(node, moves);
+            animation.CreateRotationChannel(node, turns);
+            animation.CreateScaleChannel(node, sizes);
+        }
     }
 
     /// <summary>
