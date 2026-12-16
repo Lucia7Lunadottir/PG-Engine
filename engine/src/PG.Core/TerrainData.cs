@@ -11,7 +11,7 @@ public static class TerrainData
 
     /// <summary>Слоёв в одном поле краски.</summary>
     public const int PerField = 4;
-    private static readonly int[] Sides = [129, 257, 513, 1025];
+    public static readonly int[] Sides = [129, 257, 513, 1025];         // какие размеры земли бывают (и в редакторе: TerrainLayers)
 
     /// <summary>Сколько точек по стороне выбрано в «Свойствах».</summary>
     public static int Side(ComponentReader c) => int.TryParse(c.Text("Resolution", ""), out int side) && Sides.Contains(side) ? side : Resolution;
