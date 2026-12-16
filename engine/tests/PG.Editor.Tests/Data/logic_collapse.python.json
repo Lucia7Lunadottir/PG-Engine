@@ -1,0 +1,685 @@
+{
+ "turn_in": [
+  "Degrees"
+ ],
+ "var_out": [
+  "Value"
+ ],
+ "items": {
+  "up": {
+   "type": "OnUpdate",
+   "x": 0.0,
+   "y": 0.0,
+   "file": "g",
+   "values": {}
+  },
+  "t1": {
+   "type": "Turn",
+   "x": 300.0,
+   "y": 0.0,
+   "file": "g",
+   "values": {
+    "Degrees": [
+     0,
+     90,
+     0
+    ]
+   }
+  },
+  "t2": {
+   "type": "Turn",
+   "x": 600.0,
+   "y": 40.0,
+   "file": "g",
+   "values": {
+    "Degrees": [
+     0,
+     90,
+     0
+    ]
+   }
+  },
+  "t3": {
+   "type": "Turn",
+   "x": 900.0,
+   "y": 0.0,
+   "file": "g",
+   "values": {
+    "Degrees": [
+     0,
+     90,
+     0
+    ]
+   }
+  },
+  "var": {
+   "type": "Variable",
+   "x": 300.0,
+   "y": 200.0,
+   "file": "g",
+   "values": {
+    "Name": "Speed",
+    "Type": "float",
+    "Float": 2,
+    "Bool": false,
+    "Vector": [
+     0,
+     0,
+     0
+    ],
+    "Color": "#ffffff",
+    "Text": ""
+   }
+  },
+  "l1": {
+   "type": "link",
+   "from": [
+    "up",
+    "Do"
+   ],
+   "to": [
+    "t1",
+    "Do"
+   ],
+   "file": "g"
+  },
+  "l2": {
+   "type": "link",
+   "from": [
+    "t1",
+    "Then"
+   ],
+   "to": [
+    "t2",
+    "Do"
+   ],
+   "file": "g"
+  },
+  "l3": {
+   "type": "link",
+   "from": [
+    "t2",
+    "Then"
+   ],
+   "to": [
+    "t3",
+    "Do"
+   ],
+   "file": "g"
+  },
+  "l4": {
+   "type": "link",
+   "from": [
+    "var",
+    "Value"
+   ],
+   "to": [
+    "t1",
+    "Degrees"
+   ],
+   "file": "g"
+  },
+  "l5": {
+   "type": "link",
+   "from": [
+    "var",
+    "Value"
+   ],
+   "to": [
+    "t2",
+    "Degrees"
+   ],
+   "file": "g"
+  },
+  "l8": {
+   "type": "link",
+   "from": [
+    "var",
+    "Value"
+   ],
+   "to": [
+    "t2",
+    "Degrees"
+   ],
+   "file": "g"
+  }
+ },
+ "items2": {
+  "up": {
+   "type": "OnUpdate",
+   "x": 0.0,
+   "y": 0.0,
+   "file": "g",
+   "values": {}
+  },
+  "t1": {
+   "type": "Turn",
+   "x": 300.0,
+   "y": 0.0,
+   "file": "g",
+   "values": {
+    "Degrees": [
+     0,
+     90,
+     0
+    ]
+   }
+  },
+  "t2": {
+   "type": "Turn",
+   "x": 600.0,
+   "y": 40.0,
+   "file": "g",
+   "values": {
+    "Degrees": [
+     0,
+     90,
+     0
+    ]
+   }
+  },
+  "t3": {
+   "type": "Turn",
+   "x": 900.0,
+   "y": 0.0,
+   "file": "g",
+   "values": {
+    "Degrees": [
+     0,
+     90,
+     0
+    ]
+   }
+  },
+  "var": {
+   "type": "Variable",
+   "x": 300.0,
+   "y": 200.0,
+   "file": "g",
+   "values": {
+    "Name": "Speed",
+    "Type": "float",
+    "Float": 2,
+    "Bool": false,
+    "Vector": [
+     0,
+     0,
+     0
+    ],
+    "Color": "#ffffff",
+    "Text": ""
+   }
+  },
+  "l1": {
+   "type": "link",
+   "from": [
+    "up",
+    "Do"
+   ],
+   "to": [
+    "t1",
+    "Do"
+   ],
+   "file": "g"
+  },
+  "l2": {
+   "type": "link",
+   "from": [
+    "t1",
+    "Then"
+   ],
+   "to": [
+    "t2",
+    "Do"
+   ],
+   "file": "g"
+  },
+  "l3": {
+   "type": "link",
+   "from": [
+    "t2",
+    "Then"
+   ],
+   "to": [
+    "t3",
+    "Do"
+   ],
+   "file": "g"
+  },
+  "l4": {
+   "type": "link",
+   "from": [
+    "var",
+    "Value"
+   ],
+   "to": [
+    "t1",
+    "Degrees"
+   ],
+   "file": "g"
+  },
+  "l5": {
+   "type": "link",
+   "from": [
+    "var",
+    "Value"
+   ],
+   "to": [
+    "t2",
+    "Degrees"
+   ],
+   "file": "g"
+  },
+  "l8": {
+   "type": "link",
+   "from": [
+    "var",
+    "Value"
+   ],
+   "to": [
+    "t2",
+    "Degrees"
+   ],
+   "file": "g"
+  },
+  "l6": {
+   "type": "link",
+   "from": [
+    "up",
+    "Do"
+   ],
+   "to": [
+    "t2",
+    "Do"
+   ],
+   "file": "g"
+  }
+ },
+ "items3": {
+  "up": {
+   "type": "OnUpdate",
+   "x": 0.0,
+   "y": 0.0,
+   "file": "g",
+   "values": {}
+  },
+  "t1": {
+   "type": "Turn",
+   "x": 300.0,
+   "y": 0.0,
+   "file": "g",
+   "values": {
+    "Degrees": [
+     0,
+     90,
+     0
+    ]
+   }
+  },
+  "t2": {
+   "type": "Turn",
+   "x": 600.0,
+   "y": 40.0,
+   "file": "g",
+   "values": {
+    "Degrees": [
+     0,
+     90,
+     0
+    ]
+   }
+  },
+  "t3": {
+   "type": "Turn",
+   "x": 900.0,
+   "y": 0.0,
+   "file": "g",
+   "values": {
+    "Degrees": [
+     0,
+     90,
+     0
+    ]
+   }
+  },
+  "var": {
+   "type": "Variable",
+   "x": 300.0,
+   "y": 200.0,
+   "file": "g",
+   "values": {
+    "Name": "Speed",
+    "Type": "float",
+    "Float": 2,
+    "Bool": false,
+    "Vector": [
+     0,
+     0,
+     0
+    ],
+    "Color": "#ffffff",
+    "Text": ""
+   }
+  },
+  "l1": {
+   "type": "link",
+   "from": [
+    "up",
+    "Do"
+   ],
+   "to": [
+    "t1",
+    "Do"
+   ],
+   "file": "g"
+  },
+  "l2": {
+   "type": "link",
+   "from": [
+    "t1",
+    "Then"
+   ],
+   "to": [
+    "t2",
+    "Do"
+   ],
+   "file": "g"
+  },
+  "l3": {
+   "type": "link",
+   "from": [
+    "t2",
+    "Then"
+   ],
+   "to": [
+    "t3",
+    "Do"
+   ],
+   "file": "g"
+  },
+  "l4": {
+   "type": "link",
+   "from": [
+    "var",
+    "Value"
+   ],
+   "to": [
+    "t1",
+    "Degrees"
+   ],
+   "file": "g"
+  },
+  "l5": {
+   "type": "link",
+   "from": [
+    "var",
+    "Value"
+   ],
+   "to": [
+    "t2",
+    "Degrees"
+   ],
+   "file": "g"
+  },
+  "l8": {
+   "type": "link",
+   "from": [
+    "var",
+    "Value"
+   ],
+   "to": [
+    "t2",
+    "Degrees"
+   ],
+   "file": "g"
+  },
+  "l7": {
+   "type": "link",
+   "from": [
+    "var",
+    "Value"
+   ],
+   "to": [
+    "t3",
+    "Degrees"
+   ],
+   "file": "g"
+  },
+  "l9": {
+   "type": "link",
+   "from": [
+    "t1",
+    "Then"
+   ],
+   "to": [
+    "t3",
+    "Do"
+   ],
+   "file": "g"
+  }
+ },
+ "collapse": {
+  "id0000000002": {
+   "type": "link",
+   "from": [
+    "var",
+    "Value"
+   ],
+   "to": [
+    "id0000000001",
+    "Degrees"
+   ],
+   "file": "g"
+  },
+  "l4": null,
+  "id0000000003": {
+   "type": "link",
+   "from": [
+    "id0000000000",
+    "Degrees"
+   ],
+   "to": [
+    "t1",
+    "Degrees"
+   ],
+   "file": "g"
+  },
+  "l5": null,
+  "id0000000004": {
+   "type": "link",
+   "from": [
+    "id0000000000",
+    "Degrees"
+   ],
+   "to": [
+    "t2",
+    "Degrees"
+   ],
+   "file": "g"
+  },
+  "l8": null,
+  "id0000000005": {
+   "type": "link",
+   "from": [
+    "id0000000000",
+    "Degrees"
+   ],
+   "to": [
+    "t2",
+    "Degrees"
+   ],
+   "file": "g"
+  },
+  "l1": {
+   "type": "link",
+   "from": [
+    "up",
+    "Do"
+   ],
+   "to": [
+    "id0000000001",
+    "Do"
+   ],
+   "file": "g"
+  },
+  "id0000000006": {
+   "type": "link",
+   "from": [
+    "id0000000000",
+    "Do"
+   ],
+   "to": [
+    "t1",
+    "Do"
+   ],
+   "file": "g"
+  },
+  "l3": {
+   "type": "link",
+   "from": [
+    "id0000000001",
+    "Then"
+   ],
+   "to": [
+    "t3",
+    "Do"
+   ],
+   "file": "g"
+  },
+  "id0000000000": {
+   "type": "Method",
+   "x": 40.0,
+   "y": 0.0,
+   "file": "g",
+   "values": {
+    "Name": "Spinit",
+    "Params": [
+     {
+      "Name": "Degrees",
+      "Type": "Vector3"
+     }
+    ],
+    "Returns": "none",
+    "Takes": "none"
+   }
+  },
+  "id0000000001": {
+   "type": "Call",
+   "x": 260.0,
+   "y": 0.0,
+   "file": "g",
+   "values": {
+    "Name": "Spinit"
+   }
+  },
+  "id0000000007": {
+   "type": "Comment",
+   "x": 10.0,
+   "y": -60.0,
+   "file": "g",
+   "values": {
+    "Text": "Spinit",
+    "Color": "#8aadf4",
+    "Width": 830.0,
+    "Height": 270.0
+   }
+  }
+ },
+ "reason": "",
+ "fails": [
+  "logic.collapse_nothing",
+  "logic.collapse_events",
+  "logic.collapse_entries",
+  "logic.collapse_exits"
+ ],
+ "raw": {
+  "node:Pay": {
+   "params": [
+    [
+     "Who",
+     "Object"
+    ],
+    [
+     "Sum",
+     "int"
+    ],
+    [
+     "List",
+     "float[]"
+    ]
+   ],
+   "returns": "bool",
+   "call": "global::Bank.Pay",
+   "category": "",
+   "tip": "плати"
+  },
+  "node:Log": {
+   "params": [
+    [
+     "Text",
+     "Text"
+    ]
+   ],
+   "returns": "none",
+   "call": "global::Debug.Say",
+   "category": "Debug"
+  },
+  "nodeproblems:x": {
+   "a": "bad method"
+  },
+  "other": {}
+ },
+ "specs": {
+  "Pay": {
+   "category": "Project",
+   "tip": "плати",
+   "project": true,
+   "fields": {
+    "Sum": {
+     "kind": "int",
+     "default": 0
+    }
+   },
+   "in": {
+    "Who": "object",
+    "Sum": "float",
+    "List": "array"
+   },
+   "out": {
+    "Result": "bool"
+   },
+   "expr": "global::Bank.Pay($Who, (int)($Sum), $List)"
+  },
+  "Log": {
+   "category": "Debug",
+   "tip": "",
+   "project": true,
+   "fields": {
+    "Text": {
+     "kind": "str",
+     "default": ""
+    }
+   },
+   "in": {
+    "Do": "flow",
+    "Text": "string"
+   },
+   "out": {
+    "Then": "flow"
+   },
+   "code": "global::Debug.Say($Text);"
+  }
+ },
+ "problems": [],
+ "stale": {
+  "category": "Missing",
+  "missing": true,
+  "in": {
+   "Do": "flow",
+   "A": "any"
+  },
+  "out": {
+   "Then": "flow"
+  }
+ }
+}

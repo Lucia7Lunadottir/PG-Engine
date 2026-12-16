@@ -23,6 +23,9 @@ public interface IRecordRules
 
     /// <summary>Провод цел: у узлов такие кружки есть.</summary>
     bool LinkFits(string section, JsonObject items, JsonObject link);
+
+    /// <summary>Узел «Логики», которого нет (метод удалили, проект не собран): запомнить пустышку с кружками по его проводам.</summary>
+    void UnknownNode(string section, string type, IEnumerable<string> inputs, IEnumerable<string> outputs) { }
 }
 
 /// <summary>Правила «ничего не менять»: содержимое записей — как в файле.</summary>

@@ -113,6 +113,22 @@ public sealed class SchemaRules : IRecordRules
 
     public void Migrate(JsonObject item) => Migrations.SplitHero(item);
 
+    private readonly HashSet<string> projectNodes = [];
+
+    /// <summary>Добавить узел «Логики» из кода проекта (или пустышку пропавшего): его заменит следующая сборка.</summary>
+    public void AddLogicNode(string name, JsonObject spec)
+    {
+        projectNodes.Add(name);
+        nodes["logic"][name] = spec;
+    }
+
+    /// <summary>Забыть узлы из кода проекта и пустышки: пришла новая сборка.</summary>
+    public void ForgetProjectNodes()
+    {
+        foreach (var name in projectNodes) nodes["logic"].Remove(name);
+        projectNodes.Clear();
+    }
+
     /// <summary>Описания узлов «Логики» (конструкции и методы [LogicNode]).</summary>
     public IReadOnlyDictionary<string, JsonObject> LogicSpecs => nodes["logic"];
 
@@ -174,6 +190,11 @@ public sealed class SchemaRules : IRecordRules
         if (all.TryGetValue(type, out var spec)) return Fill(values, spec["fields"] as JsonObject ?? []);
         if (section != "logic") throw new FormatException($"unknown {section} node: {type}");
         return Fill(values, []);
+    }
+
+    public void UnknownNode(string section, string type, IEnumerable<string> inputs, IEnumerable<string> outputs)
+    {
+        if (section == "logic" && Node(section, type) is null) LogicProjectNodes.Stale(this, type, inputs, outputs);
     }
 
     public bool LinkFits(string section, JsonObject items, JsonObject link)

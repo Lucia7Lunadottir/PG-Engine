@@ -1172,6 +1172,7 @@ Unity: ручка никогда не отстаёт от картинки, а �
 | `AudioMixer.cs` | микшер: группы звуков, эффекты, круги родителей, правки в документе, `Audio.pgmixer` (перенос `core/audio_mixer.py`). Сверка: `Data/audio_mixer.python.json` |
 | `LogicCatalog.cs`, `LogicPorts.cs` | что «Логика» знает о проекте — свои типы (.pgtype и из кода), интерфейсы, методы чужих графов и скриптов — одним объектом вместо глобальных словарей Python; кружки узлов по нему (перенос `core/logic/types.py`, `interfaces.py`, `ports.py`). Сверка: `Data/logic.python.json` |
 | `LogicFiles.cs`, `LogicRenames.cs` | графы `.pglogic` на диске, ошибка сборки C# → узел графа, переименования переменных, методов, типов, значений, интерфейсов со ссылками в документе и файлах (перенос `core/logic/files.py`, `errors.py`, `rename.py`, `type_rename.py`, `interface_rename.py`). Сверка: `Data/logic_renames.python.json` |
+| `LogicCollapse.cs`, `LogicProjectNodes.cs` | «Свернуть в метод» (Collapse to Function) одной правкой и узлы «Логики» из кода проекта, пустышки пропавших узлов (перенос `core/logic/collapse.py`, `project_nodes.py`). Сверка: `Data/logic_collapse.python.json` |
 | `Records.cs` | записи как словари Python: `{**a, **b}` с тем же порядком ключей; `PathOrder` — пути по частям, как `sorted()` у Python |
 | `SceneFile.cs` | чтение с проверкой (испорченный файл не заменяет открытую сцену), запись через временный файл |
 | `PyJson.cs` | JSON как у Python (`indent=1`, числа как в файле, `repr` для новых дробных) — файлы C# и Python совпадают байт в байт |

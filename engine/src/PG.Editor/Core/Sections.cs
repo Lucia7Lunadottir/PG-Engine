@@ -211,6 +211,17 @@ public sealed class GraphSection(string section) : ShiftedSection
             var item = Obj(node);
             item["type"] = rules.NodeType(Text(item["type"]) ?? throw new FormatException("node without type"));
         }
+        if (section == "logic")             // узел, которого нет: пустышка с кружками по его проводам — граф откроется, провода целы
+        {
+            var links = items.Select(e => Obj(e.Value)).Where(IsLink).ToList();
+            foreach (var (id, node) in items)
+            {
+                var item = Obj(node);
+                if (IsLink(item)) continue;
+                rules.UnknownNode(section, Text(item["type"])!, links.Where(l => End(l["to"]).Node == id).Select(l => End(l["to"]).Port).Distinct(),
+                    links.Where(l => End(l["from"]).Node == id).Select(l => End(l["from"]).Port).Distinct());
+            }
+        }
         foreach (var (_, node) in items)
         {
             var item = Obj(node);
