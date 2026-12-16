@@ -23,7 +23,10 @@ public sealed class EditorShell(string project) : Game
     private readonly ShellLayout layout = new();
     private Dictionary<string, string> titles = [];
     private string? dragging;                           // край раскладки, который тянут
-    private static readonly Vector4 Back = new(.16f, .13f, .14f, 1), Head = new(.21f, .18f, .19f, 1), Title = new(.9f, .87f, .88f, 1);
+    // цвета — тема персонажа, как у редактора на Qt (equestria_kit): фон, полоски вкладок, текст
+    private Vector4 Back = new(.16f, .13f, .14f, 1), Head = new(.21f, .18f, .19f, 1), Title = new(.9f, .87f, .88f, 1), Gutter = new(.1f, .08f, .09f, 1);
+
+    private static Vector4 Color(string hex) => new(Convert.ToInt32(hex[1..3], 16) / 255f, Convert.ToInt32(hex[3..5], 16) / 255f, Convert.ToInt32(hex[5..7], 16) / 255f, 1);
 
     private UiRenderer? renderer;
     private ExtensionHost? host;
@@ -63,9 +66,17 @@ public sealed class EditorShell(string project) : Game
         var inspector = new ShellInspector(Scene, keys => ShellAnswers.Translate(keys));
         inspector.Teach(answers);
         Put(inspector.Schema(Scene.GeneratedFolder));      // описание компонентов — окнам до того, как они откроются
+        var theme = EquestriaThemes.Current("pg-engine");
+        (Back, Head, Title, Gutter) = (Color(theme["base"]), Color(theme["mantle"]), Color(theme["text"]), Color(theme["crust"]));
+        // окнам — те же переменные CSS, что присылает Python (panels/extensions/view.py THEME)
+        var colors = new Dictionary<string, string> { ["text"] = theme["text"], ["dim"] = theme["subtext"], ["field"] = theme["crust"], ["button"] = theme["mantle"], ["accent"] = theme["accent"], ["back"] = theme["base"] };
         foreach (var region in layout.All)
             foreach (var (view, _) in region.Tabs)
-                if (!NotWindows.Contains(view)) Put(new { type = "open", name = view, view });
+                if (!NotWindows.Contains(view))
+                {
+                    Put(new { type = "open", name = view, view });
+                    Put(new { type = "theme", view, colors });
+                }
         titles = ShellAnswers.Translate(layout.All.SelectMany(r => r.Tabs.Select(t => t.Title)).Append("shell.middle_later"));
         if (Environment.GetEnvironmentVariable("PG_SHOT") is { Length: > 0 } && Scene?.Doc.Ordered("scene").FirstOrDefault(r => r.Record["components"]?["Light"] is not null) is { Id: { } first })
             Scene.Doc.Select("scene", [first]);         // для проверки без окна: что-то выделено — «Свойствам» есть что показать
@@ -189,10 +200,11 @@ public sealed class EditorShell(string project) : Game
     {
         base.Draw(time);
         var target = GraphicsDevice.Presenter.BackBuffer;
-        GraphicsContext.CommandList.Clear(target, new Stride.Core.Mathematics.Color4(Back.X, Back.Y, Back.Z, 1));
+        GraphicsContext.CommandList.Clear(target, new Stride.Core.Mathematics.Color4(Gutter.X, Gutter.Y, Gutter.Z, 1));
         var draws = new List<UiDraw>();
-        foreach (var region in layout.All)                 // полоски вкладок и фон областей
+        foreach (var region in layout.All)                 // фон областей и полоски вкладок
         {
+            draws.Add(new UiDraw(region.Box, region.Box, Back));
             var strip = new UiBox(region.Box.X, region.Box.Y, region.Box.Width, ShellLayout.Tabs);
             draws.Add(new UiDraw(strip, strip, Head));
         }
