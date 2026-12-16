@@ -48,7 +48,7 @@ public static class TextTables
     /// <summary>Таблицы переводов проекта: {файл: таблица}; скрытые папки не смотрим.</summary>
     public static SortedDictionary<string, JsonObject> Files(string? project)
     {
-        var result = new SortedDictionary<string, JsonObject>(StringComparer.Ordinal);
+        var result = new SortedDictionary<string, JsonObject>(Records.PathOrder);
         if (string.IsNullOrEmpty(project)) return result;
         foreach (var path in Directory.EnumerateFiles(project, "*", SearchOption.AllDirectories))
         {

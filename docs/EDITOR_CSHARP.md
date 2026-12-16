@@ -1164,7 +1164,8 @@ Unity: ручка никогда не отстаёт от картинки, а �
 | `InputModel.cs`, `InputBindings.cs` | управление игрой: действия, `Input.pginput` (старые ключи — в списки обработки и жестов), код `GameInput.g.cs`, назначения и их виды, Action/Control Type, выбор кнопки (перенос `core/input`). Сверка: `Data/input.python.json` |
 | `AnimController.cs`, `AnimGroups.cs` | контроллер аниматора `.pgcontroller`: слои, состояния, стрелки, параметры, группы состояний (Sub-State Machine) — перенос `core/anim/controller.py`, `controller_groups.py`. Сверка: `Data/anim_controller.python.json`, 15 шагов |
 | `AnimClip.cs` | клип `.pganim`: чтение с проверкой, поставить, сдвинуть, убрать ключ, вид кривой, значение в момент — кривые общие с окном «Анимация» (`Animation/ClipCurves.cs`); перенос `core/anim/anim_clip.py`. Сверка: `Data/anim_clip.python.json` |
-| `Records.cs` | записи как словари Python: `{**a, **b}` с тем же порядком ключей |
+| `GlbInfo.cs`, `ProjectClips.cs` | оглавление `.glb` (клипы, фигуры мимики) без чтения модели и список клипов проекта (перенос `core/assets/glb.py`, `core/anim/clips.py`). Сверка на её PG Test Project: 82 клипа (`Data/project_clips.python.json`) |
+| `Records.cs` | записи как словари Python: `{**a, **b}` с тем же порядком ключей; `PathOrder` — пути по частям, как `sorted()` у Python |
 | `SceneFile.cs` | чтение с проверкой (испорченный файл не заменяет открытую сцену), запись через временный файл |
 | `PyJson.cs` | JSON как у Python (`indent=1`, числа как в файле, `repr` для новых дробных) — файлы C# и Python совпадают байт в байт |
 

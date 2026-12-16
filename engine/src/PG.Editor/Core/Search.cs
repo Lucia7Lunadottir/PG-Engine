@@ -41,7 +41,7 @@ public static class Search
     /// <summary>Файлы проекта (скрытые папки не смотрим); clipsOf — клипы внутри модели, отдельными строками.</summary>
     public static IEnumerable<Found> AssetItems(string project, Func<string, IEnumerable<string>>? clipsOf = null)
     {
-        var paths = Directory.EnumerateFiles(project, "*", SearchOption.AllDirectories).Select(p => Path.GetRelativePath(project, p).Replace('\\', '/')).Order(StringComparer.Ordinal);
+        var paths = Directory.EnumerateFiles(project, "*", SearchOption.AllDirectories).Select(p => Path.GetRelativePath(project, p).Replace('\\', '/')).Order(Records.PathOrder);
         foreach (var inside in paths)
         {
             var suffix = Path.GetExtension(inside).TrimStart('.').ToLowerInvariant();
