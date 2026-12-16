@@ -1,24 +1,21 @@
 """Окно «Игра»: идущая игра, а пока она стоит — то, что видит камера."""
 import time
 
-from PyQt6.QtCore import QSettings, QElapsedTimer, QEvent, QPoint, QRect, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QElapsedTimer, QEvent, QPoint, QRect, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QPainter
-from PyQt6.QtWidgets import QComboBox, QWidget
+from PyQt6.QtWidgets import QWidget
 
-from ..kit import call, qt, tr
+from ..kit import qt, tr
 from ..widgets.keys import button_name, key_name
 from . import camera_guides
 from .game_keys import GameKeys
+from .game_screens import SCREENS, ScreenChoice  # noqa: F401 — SCREENS отсюда берут тесты
 from .gizmo_buttons import GameGizmos
 from .input_monitor import InputMonitor
 from .mute_button import MuteButton
 from .mouse_grab import MouseGrab
 
-INACTIVE_FPS = 10                   # редактор не в фокусе: игра идёт, картинка — изредка
 MAX_FPS = 240
-# название -> (ширина, высота); None — по размеру окна
-SCREENS = {"free": None, "Steam Deck 1280×800": (1280, 800), "HD 1280×720": (1280, 720), "Full HD 1920×1080": (1920, 1080),
-           "2K 2560×1440": (2560, 1440), "Android 2400×1080": (2400, 1080)}
 FPS_PERIOD = 500
 TYPED = {Qt.Key.Key_Backspace: "Backspace", Qt.Key.Key_Delete: "Delete", Qt.Key.Key_Left: "Left", Qt.Key.Key_Right: "Right", Qt.Key.Key_Home: "Home",
          Qt.Key.Key_End: "End", Qt.Key.Key_Return: "Enter", Qt.Key.Key_Enter: "Enter", Qt.Key.Key_Escape: "Escape"}
@@ -54,7 +51,7 @@ class GameView(QWidget):
         self.over_ui = False
         self.cursor_free = False
         self.hero = None
-        self.screen_size, self.grab_mouse = None, MouseGrab(self)
+        self.grab_mouse = MouseGrab(self)
         self.camera_shown = lambda: None        # настройки выделенной виртуальной камеры
         self.wants_mouse = lambda: False        # есть ли в игре герой, который смотрит мышью
         self.clock, self.pace, self.timer = QElapsedTimer(), QElapsedTimer(), QTimer(self)
@@ -65,10 +62,7 @@ class GameView(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
         self.setMinimumSize(160, 120)
-        self.screens = QComboBox(self)
-        for name in SCREENS:
-            (call(self.screens.addItem, tr("play.free"), name) if name == "free" else self.screens.addItem(name, name))
-        self.screens.setFocusPolicy(Qt.FocusPolicy.NoFocus)     # клавиши должны оставаться у игры
+        self.screens = ScreenChoice(self, self.use_screen)
         self.screens.move(10, 10)
         self.monitor = InputMonitor(self)
         self.monitor.move(self.screens.sizeHint().width() + 28, 10)
@@ -76,12 +70,6 @@ class GameView(QWidget):
         self.mute.move(self.screens.sizeHint().width() + 76, 10)
         self.gizmos = GameGizmos(self)
         self.gizmos.move(self.screens.sizeHint().width() + 124, 10)
-        self.screens.activated.connect(lambda i: self.use_screen(self.screens.itemData(i)))
-        # выбранное разрешение помнится между запусками (её 16.12: «заебало не запоминать разрешение, которое я ставила»)
-        remembered = QSettings("PG Engine", "Editor").value("game/screen", "free")
-        if remembered in SCREENS:
-            self.screens.setCurrentIndex(self.screens.findData(remembered))
-            self.screen_size = SCREENS[remembered]
         self.keys = GameKeys(self)          # щёлкнули в игру — клавиши её, куда бы ни ушёл фокус
 
     def show_session(self, session, playing=True):
@@ -116,16 +104,15 @@ class GameView(QWidget):
 
     def use_screen(self, name):
         """Разрешение, в котором рисуется игра."""
-        self.screen_size = SCREENS[name]
-        QSettings("PG Engine", "Editor").setValue("game/screen", name)
+        self.screens.use(name)
         self.wake()
         self.update()
 
     def area(self):
         """Где на виджете картинка: пропорции не искажаются, по краям поля."""
-        if not self.screen_size:
+        if not self.screens.size:
             return self.rect()
-        size = QSize(*self.screen_size).scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio)
+        size = QSize(*self.screens.size).scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio)
         area = QRect(QPoint(0, 0), size)
         area.moveCenter(self.rect().center())
         return area
@@ -139,21 +126,15 @@ class GameView(QWidget):
         """Попросить у движка следующий кадр: пока игра идёт, или недавно что-то поменялось, или кадр задолжали."""
         if not self.session or self.session.waiting or not self.isVisible():
             return
-        if (self.playing or self.owed > 0 or time.monotonic() < self.busy_until) and self.pace.elapsed() >= 1000 // self._limit():
+        rate = 1 if self.window().isMinimized() else MAX_FPS        # свёрнут — изредка, только чтобы мир шагал
+        wanted = self.playing or self.owed > 0 or time.monotonic() < self.busy_until
+        if wanted and self.pace.elapsed() >= 1000 // rate:
             self.pace.restart()
             scale = self.devicePixelRatioF()
-            w, h = self.screen_size or (round(self.width() * scale), round(self.height() * scale))
+            w, h = self.screens.size or (round(self.width() * scale), round(self.height() * scale))
             area = self.area()
             shown = [max(16, round(area.width() * scale)), max(16, round(area.height() * scale))]
             self.session.request(width=w, height=h, shown=shown)      # рисовать в w×h, а прислать — размером с окно на экране
-
-    def _limit(self):
-        """Сколько кадров в секунду просить. Редактор не в фокусе (её 16.12: «окно редактора не было активно») — мир идёт,
-        но картинку никто не смотрит: 10 кадров. Свёрнут — кадры не нужны совсем, просим редко, только чтобы мир шагал."""
-        window = self.window()
-        if window.isMinimized():
-            return 1
-        return MAX_FPS          # по фокусу не урезать: игра с захваченной мышью или в отдельном окне — «не в фокусе» (её 16.12: 8–14 FPS)
 
     def _show(self, image):
         """Пришёл кадр: показать и пересчитать FPS в углу."""
@@ -296,7 +277,7 @@ class GameView(QWidget):
         p.setPen(qt.theme_color("white"))
         corner = area.adjusted(14, 10, -14, -10)
         # разрешение, в котором рисует игра; присылают уменьшенную до окна копию (её 16.12: «надеюсь, рендерится в Full HD»)
-        drawn = self.screen_size or (round(self.width() * self.devicePixelRatioF()), round(self.height() * self.devicePixelRatioF()))
+        drawn = self.screens.size or (round(self.width() * self.devicePixelRatioF()), round(self.height() * self.devicePixelRatioF()))
         text = f"{drawn[0]}×{drawn[1]}   {self.fps} FPS" if self.playing else str(tr("play.preview"))
         p.drawText(corner, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight, text)
         self.monitor.paint(p, area)

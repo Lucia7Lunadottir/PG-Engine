@@ -6,7 +6,7 @@ from PyQt6.QtGui import QPainter, QVector3D
 from PyQt6.QtWidgets import QWidget
 
 from ..core import transforms as tf
-from ..engine.editor_channel import EditorChannel
+from .viewport_source import ViewportSource
 from ..kit import qt, tr
 from . import rails
 from .camera import OrbitCamera
@@ -63,44 +63,7 @@ class Viewport(QWidget):
         doc.changed.connect(lambda section, _ids: section == "scene" and self._scene_changed())
         doc.selected.connect(lambda _section: self._scene_changed())
         doc.loaded.connect(self._reset)
-        self.home = engine                      # свой движок «Сцены»; в игре смотрим в движок игры (watch)
-        self.playing = False
-        self._links = []
-        if engine:
-            self._link(engine)
-
-    def _link(self, engine):
-        links = [(engine.frame, self._show_frame),
-                 (engine.ready, lambda _device: (forget_told(self), self._scene_changed())),
-                 (engine.again, lambda m: QTimer.singleShot(15 if m.get("soon") else 150, self.refresh)),
-                 (engine.lost, lambda _reason: self._show_frame(None)),
-                 (engine.tool_grab, lambda m: hasattr(self.tool, "engine") and self.tool.engine.grabbed(m)),
-                 (engine.tool_change, lambda m: hasattr(self.tool, "engine") and self.tool.engine.changed(m))]
-        for signal, slot in links:
-            signal.connect(slot)
-        self._links = links
-
-    def watch(self, session):
-        """Игра идёт — «Сцена» показывает её живой мир (тот же процесс, что и Game); None — снова свой движок.
-        Один мир на два окна, как в Unity: что двигает игра, видно и здесь."""
-        if (session is None) == (not self.playing):
-            return
-        if self.playing:
-            self.engine.close()
-        engine = EditorChannel(session) if session else self.home
-        for signal, slot in self._links:
-            try:
-                signal.disconnect(slot)
-            except TypeError:
-                pass                            # процесс уже ушёл
-        self.tool.cancel()
-        self.engine = self.context.engine = engine
-        self.playing = session is not None
-        self.image, self.requested = None, None
-        forget_told(self)
-        if engine:
-            self._link(engine)
-        self._scene_changed()
+        self.source = ViewportSource(self, engine)      # свой движок или, пока идёт игра, мир игры
 
     def _reset(self):
         """Открыли другую сцену: бросить начатое действие инструмента, перерисовать."""
@@ -120,7 +83,7 @@ class Viewport(QWidget):
     def _show_frame(self, image):
         """Движок прислал кадр (QImage) или потерялся (None — тогда рисуется набросок)."""
         self.image = image
-        if self.playing and image is not None and self.isVisible():
+        if self.source.playing and image is not None and self.isVisible():
             self.version += 1                   # мир игры движется сам: следующий кадр нужен всегда
         self.update()
 

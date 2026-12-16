@@ -194,7 +194,7 @@ class MainWindow(QMainWindow):
     def play_changed(self):
         """Игру запустили, собирают или остановили: кнопки, «Профайлер», «Микшер», окно «Игры», «Консоль» при сборке."""
         self.menus.show_play(self.play)
-        self.viewport.watch(self.play.session)
+        self.viewport.source.watch(self.play.session)      # «Сцена» в игре — тот же живой мир (scene/viewport_source.py)
         self.profiler.use(self.play.session)
         self.mixer.use(self.play.session)
         if self.play.playing:

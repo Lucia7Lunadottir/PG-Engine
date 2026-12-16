@@ -1,0 +1,34 @@
+"""Разрешение окна «Игра»: выпадающий список и память выбора между запусками (её 16.12: «заебало не запоминать разрешение»)."""
+from PyQt6.QtCore import QSettings, Qt
+from PyQt6.QtWidgets import QComboBox
+
+from ..kit import call, tr
+
+# название -> (ширина, высота); None — по размеру окна
+SCREENS = {"free": None, "Steam Deck 1280×800": (1280, 800), "HD 1280×720": (1280, 720), "Full HD 1920×1080": (1920, 1080),
+           "2K 2560×1440": (2560, 1440), "Android 2400×1080": (2400, 1080)}
+KEY = "game/screen"
+
+
+class ScreenChoice(QComboBox):
+    """Список разрешений. size — выбранное (ширина, высота) или None — по размеру окна."""
+
+    def __init__(self, parent, chosen):
+        super().__init__(parent)
+        for name in SCREENS:
+            (call(self.addItem, tr("play.free"), name) if name == "free" else self.addItem(name, name))
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)     # клавиши должны оставаться у игры
+        remembered = QSettings("PG Engine", "Editor").value(KEY, "free")
+        self.name = remembered if remembered in SCREENS else "free"
+        self.setCurrentIndex(self.findData(self.name))
+        self.activated.connect(lambda i: chosen(self.itemData(i)))
+
+    @property
+    def size(self):
+        return SCREENS[self.name]
+
+    def use(self, name):
+        """Выбрать и запомнить."""
+        self.name = name
+        self.setCurrentIndex(self.findData(name))
+        QSettings("PG Engine", "Editor").setValue(KEY, name)

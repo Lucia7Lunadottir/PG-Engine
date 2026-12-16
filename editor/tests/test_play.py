@@ -411,7 +411,7 @@ def test_scene_shows_the_live_game_world(game):
     viewport = game.viewport
     home = viewport.engine
     play(game)
-    assert viewport.playing and viewport.engine is not home
+    assert viewport.source.playing and viewport.engine is not home
     game.tabs.setCurrentWidget(game.scene_page)
     shown = []
     viewport.engine.frame.connect(shown.append)
@@ -422,5 +422,5 @@ def test_scene_shows_the_live_game_world(game):
     second = pony_pixel(viewport.image)
     assert first and second and second > first + 10, (first, second)
     game.play.toggle()
-    assert not viewport.playing and viewport.engine is home
+    assert not viewport.source.playing and viewport.engine is home
     assert not errors(game), errors(game)
