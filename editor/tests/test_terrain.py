@@ -167,3 +167,12 @@ def test_resolution_keeps_shape(land, side):
     assert abs(ground.height_at(scene, 0, 0) - 5) < .01
     hill(land, 1.0)
     assert abs(ground.height_at(land.doc.data["scene"], 0, 0) - 6) < .01
+
+
+def test_engine_sends_only_changed_bands():
+    """Её 16.12: «завис при рисовании, утечка памяти». Движок слал целые строки высот (~6 МБ) на каждое движение мыши —
+    теперь только изменившиеся полосы, не чаще 20 раз в секунду (замер: 1200 движений по земле 1025 — память движка держится
+    около 700 МБ, а было 1200 МБ уже на 400 и росло). Редактор подставляет полосы в свою строку."""
+    from pg_editor.scene.engine_brush import spliced
+    assert spliced("2:a,b,c", {"count": 3, "bands": {"1": "B"}}) == "2:a,B,c"
+    assert spliced("old-one-piece", {"count": 2, "bands": {"0": "x", "1": "y"}}) == "2:x,y"      # старая строка — все полосы

@@ -50,6 +50,7 @@ public sealed class LandBrushTool(SceneView view) : ISceneBrush
     public bool Down(Vector2 at, SceneLens lens, bool additive)
     {
         lands = Lands();
+        dirty.Clear();
         if (GroundRay.Hit(lens.Eye, lens.Direction(at), [.. lands.Values.Select(l => l.Land)]) is not { } point) return false;
         target = lands.ContainsKey(anchor) ? anchor
             : lands.FirstOrDefault(l => Math.Abs(point.X - l.Value.Land.CenterX) <= l.Value.Land.Size / 2 && Math.Abs(point.Z - l.Value.Land.CenterZ) <= l.Value.Land.Size / 2).Key ?? "";
@@ -59,9 +60,12 @@ public sealed class LandBrushTool(SceneView view) : ISceneBrush
         return true;
     }
 
-    public Dictionary<string, object>? Move(Vector2 at, SceneLens lens)
+    /// <summary>Задетые с прошлой отправки: земля → (ряды с, по; краска ли).</summary>
+    private readonly Dictionary<string, (int Row0, int Row1)> dirty = [];
+
+    public void Move(Vector2 at, SceneLens lens)
     {
-        if (!lands.ContainsKey(target) || GroundRay.Hit(lens.Eye, lens.Direction(at), [.. lands.Values.Select(l => l.Land)]) is not { } point) return null;
+        if (!lands.ContainsKey(target) || GroundRay.Hit(lens.Eye, lens.Direction(at), [.. lands.Values.Select(l => l.Land)]) is not { } point) return;
         var own = lands[target].Land;
         var windows = new Dictionary<string, BrushWindow>();
         foreach (var (id, (land, _)) in lands)
@@ -71,23 +75,49 @@ public sealed class LandBrushTool(SceneView view) : ISceneBrush
             var w = TerrainBrush.Touch(land, brush, point.X, point.Z, radius, strength, level, layer - 1, shape);
             if (!w.IsEmpty) windows[id] = w;
         }
-        if (windows.Count == 0) return null;
-        var welded = brush == "Paint" ? [] : LandWeld.Weld(lands.ToDictionary(l => l.Key, l => l.Value.Land), windows.Keys);
-        var result = new Dictionary<string, object>();
+        var welded = brush == "Paint" || windows.Count == 0 ? [] : LandWeld.Weld(lands.ToDictionary(l => l.Key, l => l.Value.Land), windows.Keys);
         foreach (var id in windows.Keys.Union(welded))
         {
-            var (land, text) = lands[id];
-            var w = windows.GetValueOrDefault(id, new BrushWindow(0, land.Side, 0, land.Side));
-            if (welded.Contains(id)) w = new BrushWindow(0, land.Side, 0, land.Side);           // край сшит — строку целиком
-            if (brush == "Paint")
-            {
-                var (paint, paint2) = TerrainBrush.PaintText(land, text["Paint"], text["Paint2"], w);
-                text["Paint"] = paint;
-                if (paint2 is not null) text["Paint2"] = paint2;
-            }
-            else text["Heights"] = TerrainBrush.HeightsText(land, text["Heights"], w);
-            result[id] = new Dictionary<string, string>(text);
+            var side = lands[id].Land.Side;
+            var w = welded.Contains(id) ? new BrushWindow(0, side, 0, side) : windows[id];      // край сшит — все ряды
+            dirty[id] = dirty.TryGetValue(id, out var was) ? (Math.Min(was.Row0, w.Row0), Math.Max(was.Row1, w.Row1)) : (w.Row0, w.Row1);
         }
+    }
+
+    /// <summary>
+    /// Изменившиеся полосы строк задетых земель: {land: {field: {"count": полос, "bands": {номер: полоса}}}}. Редактор
+    /// подставляет их в свою строку поля (scene/engine_brush.py) — целиком строки высот по сети не ходят.
+    /// </summary>
+    public Dictionary<string, object>? Take()
+    {
+        if (dirty.Count == 0) return null;
+        var result = new Dictionary<string, object>();
+        foreach (var (id, (row0, row1)) in dirty)
+        {
+            var (land, text) = lands[id];
+            var w = new BrushWindow(row0, row1, 0, land.Side);
+            var fields = brush == "Paint" ? Paint(land, text, w) : new() { ["Heights"] = TerrainBrush.HeightsText(land, text["Heights"], w) };
+            var changed = new Dictionary<string, object>();
+            foreach (var (field, now) in fields)
+            {
+                var (was, fresh) = (TerrainData.Bands(text[field]) ?? [], TerrainData.Bands(now)!);
+                var bands = new Dictionary<string, string>();
+                for (int n = 0; n < fresh.Length; n++)
+                    if (n >= was.Length || was[n] != fresh[n]) bands[n.ToString(System.Globalization.CultureInfo.InvariantCulture)] = fresh[n];
+                text[field] = now;
+                changed[field] = new Dictionary<string, object> { ["count"] = fresh.Length, ["bands"] = bands };
+            }
+            result[id] = changed;
+        }
+        dirty.Clear();
         return new Dictionary<string, object> { ["lands"] = result };
+    }
+
+    private static Dictionary<string, string> Paint(LandGrid land, Dictionary<string, string> text, BrushWindow w)
+    {
+        var (paint, paint2) = TerrainBrush.PaintText(land, text["Paint"], text["Paint2"], w);
+        var fields = new Dictionary<string, string> { ["Paint"] = paint };
+        if (paint2 is not null) fields["Paint2"] = paint2;
+        return fields;
     }
 }

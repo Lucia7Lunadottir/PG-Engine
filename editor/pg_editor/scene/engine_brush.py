@@ -60,7 +60,8 @@ class EngineBrush:
         for i, fields in message["change"].get("lands", {}).items():
             if i in scene and "Terrain" in scene[i]["components"]:
                 item = self.ctx.doc.copy("scene", i)
-                item["components"]["Terrain"] = {**item["components"]["Terrain"], **fields}
+                values = item["components"]["Terrain"]
+                item["components"]["Terrain"] = {**values, **{field: spliced(values.get(field, ""), part) for field, part in fields.items()}}
                 items[i] = item
         if items:
             if not self.ctx.doc.selection["scene"] or not set(self.ctx.doc.selection["scene"]) & set(items):
@@ -76,3 +77,15 @@ class EngineBrush:
         self.waiting, self.gesture = False, None
         if self.ctx.engine is not None:
             self.ctx.engine.send(type="tool_mouse", kind="up", x=0, y=0)
+
+
+def spliced(old, part):
+    """Строка поля Terrain с присланными полосами: движок шлёт только изменившиеся полосы ({"count", "bands": {номер: полоса}}),
+    а не всю строку (её 16.12: на большой земле целые строки по ~6 МБ на каждое движение — зависание и рост памяти).
+    Старая строка не полосами или другого размера — движок прислал все полосы."""
+    count = part["count"]
+    bands = old[2:].split(",") if old.startswith("2:") and old.count(",") == count - 1 else [""] * count
+    for n, band in part["bands"].items():
+        bands[int(n)] = band
+    return "2:" + ",".join(bands)
+

@@ -43,6 +43,19 @@ public sealed class SceneToolHost(SceneView view, Messages messages, Func<string
     private readonly Dictionary<string, Brushes.ISceneBrush> brushes = new Brushes.ISceneBrush[] { new Brushes.LandBrushTool(view) }.ToDictionary(b => b.Name);
     private Brushes.ISceneBrush? brush;
     private bool painting;
+
+    /// <summary>
+    /// Мазок уходит редактору не на каждое движение мыши, а не чаще раза в SendEvery мс и только изменившимися полосами
+    /// строк (её 16.12: «завис при рисовании, утечка памяти» — на каждое движение шли целые строки высот по ~6 МБ).
+    /// </summary>
+    private const int SendEvery = 50;
+    private readonly System.Diagnostics.Stopwatch sent = System.Diagnostics.Stopwatch.StartNew();
+
+    private void Flush()
+    {
+        if (brush?.Take() is { } change) messages.Send(new { type = "tool_change", tool = brush.Name, change, gesture });
+        sent.Restart();
+    }
     private string anchor = "";
     private bool shown;
     private float scale = 1;
@@ -94,10 +107,15 @@ public sealed class SceneToolHost(SceneView view, Messages messages, Func<string
                 gesture++;
                 painting = brush.Down(at, lens, r.Bool("additive", false));
                 messages.Send(new { type = "tool_grab", handle = painting ? "brush" : "", gesture });
-                if (painting && brush.Move(at, lens) is { } first) messages.Send(new { type = "tool_change", tool = brush.Name, change = first, gesture });
+                if (painting)
+                {
+                    brush.Move(at, lens);
+                    Flush();
+                }
                 break;
             case "move" when painting && brush is not null:
-                if (brush.Move(at, lens) is { } stroke) messages.Send(new { type = "tool_change", tool = brush.Name, change = stroke, gesture });
+                brush.Move(at, lens);
+                if (sent.ElapsedMilliseconds >= SendEvery) Flush();
                 break;
             case "down":
                 Down(at);
@@ -107,6 +125,7 @@ public sealed class SceneToolHost(SceneView view, Messages messages, Func<string
                 break;
             case "up":
                 drag = null;
+                if (painting) Flush();                          // последний кусок мазка — сразу
                 painting = false;
                 break;
         }
