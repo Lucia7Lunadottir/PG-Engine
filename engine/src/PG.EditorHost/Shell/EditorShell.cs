@@ -31,6 +31,9 @@ public sealed class EditorShell(string project, IReadOnlyList<string> windows) :
 
     public ShellAnswers Answers => answers;
 
+    /// <summary>Открытая сцена (документ ядра на C#).</summary>
+    public ShellScene? Scene { get; private set; }
+
     /// <summary>Папка ассетов проекта (как workspace.project у Python): Assets внутри, если есть.</summary>
     private string? Assets => Directory.Exists(Path.Combine(project, "Assets")) ? Path.Combine(project, "Assets") : Directory.Exists(project) ? project : null;
 
@@ -45,11 +48,25 @@ public sealed class EditorShell(string project, IReadOnlyList<string> windows) :
         Window.Title = "PG Engine";
         Window.AllowUserResizing = true;
         new PG.Rendering.ShaderSources(EffectSystem).AddBuiltIn();
-        renderer = new UiRenderer(GraphicsDevice, EffectSystem, _ => null);
+        renderer = new UiRenderer(GraphicsDevice, EffectSystem, Picture);
         renderer.UseFonts(new UiFonts(() => project).Read);
         host = new ExtensionHost(null, new Bridge(answers), project, new Painter(renderer));
         new ShellLayers(() => Assets, () => Put(new { type = "changed" })).Teach(answers);
+        Scene = new ShellScene(Assets, Environment.GetEnvironmentVariable("PG_SCENE"), () => Put(new { type = "changed" }));
+        new ShellHierarchy(Scene).Teach(answers);
         foreach (var name in windows) Put(new { type = "open", name, view = name });
+    }
+
+    private readonly Dictionary<string, Texture?> pictures = [];
+
+    /// <summary>Картинка по пути файла (значки строк, превью): загружается в видеокарту один раз.</summary>
+    private Texture? Picture(string path)
+    {
+        if (pictures.TryGetValue(path, out var known)) return known;
+        Texture? made = null;
+        if (File.Exists(path) && PG.Import.Pictures.Read(path) is { } p)
+            made = Texture.New2D(GraphicsDevice, p.Width, p.Height, PixelFormat.R8G8B8A8_UNorm_SRgb, p.Rgba);
+        return pictures[path] = made;
     }
 
     /// <summary>Сообщение окнам — как его прислал бы Python.</summary>
