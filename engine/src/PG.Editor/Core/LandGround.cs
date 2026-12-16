@@ -144,4 +144,19 @@ public static class LandGround
         }
         return null;
     }
+
+    // --- строки поля Terrain ----------------------------------------------------------------------------
+    /// <summary>Строка для поля Heights (полосами, как пишет кисть движка).</summary>
+    public static string EncodedHeights(float[] heights, int side) =>
+        TerrainBrush.Encode(System.Runtime.InteropServices.MemoryMarshal.AsBytes(heights.AsSpan()), side, 4);
+
+    /// <summary>Значения Terrain с новой краской (side × side × 8). Paint2 пишется, только если слои 5–8 где-то есть.</summary>
+    public static JsonObject Painted(JsonObject values, byte[] weights, int side)
+    {
+        var (low, high) = PG.Core.TerrainData.Split(weights);
+        var result = Records.With(values, ("Paint", TerrainBrush.Encode(low, side, 4, Records.Text(values["Paint"]) ?? "")));
+        if (high.Any(b => b != 0) || !string.IsNullOrEmpty(Records.Text(values["Paint2"])))
+            result["Paint2"] = TerrainBrush.Encode(high, side, 4, Records.Text(values["Paint2"]) ?? "");
+        return result;
+    }
 }
