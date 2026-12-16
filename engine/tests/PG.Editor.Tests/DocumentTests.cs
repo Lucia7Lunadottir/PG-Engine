@@ -188,5 +188,46 @@ public class DocumentTests
         foreach (var text in texts) Assert.Equal(text, SceneFile.Text(SceneFile.Read(text, KeepAsIs.Rules)));
     }
 
+    /// <summary>
+    /// Исходные файлы её сцен (PG_SCENES/sources) C# чинит по описаниям движка (SchemaRules) и пишет — так же, как это
+    /// сделал Python (PG_SCENES/*.pgscene с тем же именем): миграции, поля по умолчанию, порядок ключей, числа.
+    /// </summary>
+    [Fact]
+    public void Her_original_scenes_are_repaired_like_python_does()
+    {
+        var folder = Environment.GetEnvironmentVariable("PG_SCENES");
+        if (folder is not { Length: > 0 } || !Directory.Exists(System.IO.Path.Combine(folder, "sources"))) return;
+        var rules = new SchemaRules(Generated());
+        var files = Directory.GetFiles(System.IO.Path.Combine(folder, "sources"), "*.pgscene");
+        Assert.NotEmpty(files);
+        foreach (var source in files)
+        {
+            var expected = File.ReadAllText(System.IO.Path.Combine(folder, System.IO.Path.GetFileName(source)));
+            var actual = SceneFile.Text(SceneFile.Read(File.ReadAllText(source), rules));
+            if (expected != actual)
+            {
+                int at = Enumerable.Range(0, Math.Min(expected.Length, actual.Length)).FirstOrDefault(k => expected[k] != actual[k]);
+                Assert.Fail($"{System.IO.Path.GetFileName(source)}: с {at}: python «{expected.Substring(Math.Max(0, at - 150), Math.Min(300, expected.Length - Math.Max(0, at - 150)))}» c# «{actual.Substring(Math.Max(0, at - 150), Math.Min(300, actual.Length - Math.Max(0, at - 150)))}»");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Нарочно старая сцена (Data/old_scene.pgscene: старые камера, герои, частицы, лес, свет, звук, испорченные поля,
+    /// потерянный родитель, переименованный и неизвестный узлы, провода к пропавшему) и как её сохранил Python 16.12
+    /// (old_scene.python.pgscene). C# чинит её так же байт в байт.
+    /// </summary>
+    [Fact]
+    public void Old_scene_is_repaired_like_python_did()
+    {
+        string Here(string name) => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Generated())!, "../../../engine/tests/PG.Editor.Tests/Data", name);
+        var rules = new SchemaRules(Generated());
+        Assert.Equal(File.ReadAllText(Here("old_scene.python.pgscene")), SceneFile.Text(SceneFile.Read(File.ReadAllText(Here("old_scene.pgscene")), rules)));
+        Assert.Throws<FormatException>(() => SceneFile.Read("{\"format\": 1, \"shader\": {\"a\": {\"type\": \"NoSuchNode\", \"x\": 0, \"y\": 0}}}", rules));
+    }
+
+    private static string Generated([System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
+        System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(here)!, "../../../editor/pg_editor/data/generated"));
+
     private const string Sample = "{\n \"format\": 1,\n \"scene\": {\n  \"a\": {\n   \"name\": \"Пони\",\n   \"parent\": null,\n   \"active\": true,\n   \"order\": 0,\n   \"folder\": false,\n   \"components\": {\n    \"Transform\": {\n     \"Position\": [\n      1.5,\n      0,\n      -2.0\n     ]\n    }\n   }\n  }\n },\n \"prefabs\": {},\n \"shader\": {},\n \"vfx\": {},\n \"logic\": {}\n}";
 }

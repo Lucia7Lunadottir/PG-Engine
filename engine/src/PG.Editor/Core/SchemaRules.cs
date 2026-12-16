@@ -1,0 +1,121 @@
+using System.Text.Json.Nodes;
+
+namespace PG.Editor.Core;
+
+/// <summary>
+/// Правила содержимого по описаниям, которые пишет сборка движка (data/generated: components.json, shader_nodes.json,
+/// vfx_nodes.json, logic_constructs.json, builtin_nodes.json, assets.json) — то же, чем чинит файл Python (schema.fill).
+/// Провода «Логики» проверяются не здесь: их кружки зависят от других узлов и файлов (её типы, интерфейсы) — такой
+/// провод остаётся, как и в Python для «свободных» узлов.
+/// </summary>
+public sealed class SchemaRules : IRecordRules
+{
+    private static readonly string[] Stateless = ["header", "button"];
+
+    /// <summary>Вид поля и значение по умолчанию у входа узла «Логики» (editor builtin_nodes.FIELD).</summary>
+    private static readonly Dictionary<string, (string Kind, JsonNode? Default)> LogicField = new()
+    {
+        ["float"] = ("float", 0), ["int"] = ("int", 0), ["bool"] = ("bool", false), ["Text"] = ("str", ""),
+        ["Vector3"] = ("vec3", new JsonArray(0, 0, 0)), ["Color"] = ("color", "#ffffff"),
+    };
+
+    private readonly Dictionary<string, JsonObject> components;
+    private readonly Dictionary<string, Dictionary<string, JsonObject>> nodes = [];
+
+    public SchemaRules(string generated)
+    {
+        JsonObject Load(string name) => (JsonObject)JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(generated, name)))!;
+        components = Load("components.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
+        nodes["shader"] = Load("shader_nodes.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
+        nodes["vfx"] = Load("vfx_nodes.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
+        var assets = Load("assets.json");
+        var logic = Load("logic_constructs.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
+        var builtin = System.IO.Path.Combine(generated, "builtin_nodes.json");
+        if (File.Exists(builtin))
+            foreach (var (name, about) in Load("builtin_nodes.json")) logic[name] = Builtin((JsonObject)about!, assets);
+        nodes["logic"] = logic;
+    }
+
+    /// <summary>Узел из метода C# [LogicNode]: поля — входы с видом поля (editor builtin_nodes.spec_of).</summary>
+    private static JsonObject Builtin(JsonObject about, JsonObject assets)
+    {
+        var fields = new JsonObject();
+        foreach (var p in about["params"]!.AsArray().OfType<JsonObject>())
+        {
+            var (name, kind) = ((string)p["name"]!, (string?)p["field"] ?? "");
+            if (assets.ContainsKey(kind)) fields[name] = new JsonObject { ["kind"] = "file", ["default"] = "" };
+            else if (p["options"] is JsonArray options) fields[name] = new JsonObject { ["kind"] = "enum", ["default"] = p["default"]?.DeepClone() ?? options[0]?.DeepClone() };
+            else if (LogicField.TryGetValue(kind, out var f)) fields[name] = new JsonObject { ["kind"] = f.Kind, ["default"] = p.ContainsKey("default") ? p["default"]?.DeepClone() : f.Default?.DeepClone() };
+        }
+        return new JsonObject { ["fields"] = fields, ["builtin"] = true };
+    }
+
+    public void Migrate(JsonObject item) => Migrations.SplitHero(item);
+
+    public JsonNode? Component(string name, JsonNode? values) =>
+        components.TryGetValue(name, out var fields) ? Fill(Migrations.Upgrade(name, values), fields) : null;
+
+    public string NodeType(string type) => Migrations.RenamedNodes.GetValueOrDefault(type, type);
+
+    /// <summary>Неизвестный узел шейдера или VFX — файл испорчен (как в Python); в «Логике» — пустышка (метод удалили, проект не собран).</summary>
+    public JsonObject? NodeValues(string section, string type, JsonNode? values)
+    {
+        if (!nodes.TryGetValue(section, out var all)) return null;
+        if (all.TryGetValue(type, out var spec)) return Fill(values, spec["fields"] as JsonObject ?? []);
+        if (section != "logic") throw new FormatException($"unknown {section} node: {type}");
+        return Fill(values, []);
+    }
+
+    public bool LinkFits(string section, JsonObject items, JsonObject link)
+    {
+        if (section == "logic" || !nodes.TryGetValue(section, out var all)) return true;
+        var (from, to) = ((JsonArray)link["from"]!, (JsonArray)link["to"]!);
+        bool Has(JsonArray end, string side) =>
+            items[(string)end[0]!] is JsonObject node && all.TryGetValue((string?)node["type"] ?? "", out var spec) && spec[side] is JsonObject ports && ports.ContainsKey((string)end[1]!);
+        return Has(from, "out") && Has(to, "in");
+    }
+
+    /// <summary>Недостающие и неправильные значения — на значения по умолчанию (editor field_rules.fill). Порядок: что было, потом новое.</summary>
+    public static JsonObject Fill(JsonNode? values, JsonObject fields)
+    {
+        var result = values is JsonObject o ? (JsonObject)o.DeepClone() : new JsonObject();
+        foreach (var (name, node) in fields)
+        {
+            var field = (JsonObject)node!;
+            var kind = (string?)field["kind"] ?? "";
+            if (Stateless.Contains(kind) || Valid(result[name], kind, field["default"])) continue;
+            result[name] = field["default"]?.DeepClone();
+        }
+        return result;
+    }
+
+    /// <summary>Тип значения, как его видит Python после json.loads: int и float различаются по записи числа.</summary>
+    private static string PyType(JsonNode? node) => node switch
+    {
+        null => "none",
+        JsonObject => "dict",
+        JsonArray => "list",
+        JsonValue v => v.GetValueKind() switch
+        {
+            System.Text.Json.JsonValueKind.String => "str",
+            System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False => "bool",
+            System.Text.Json.JsonValueKind.Number => v.ToJsonString().IndexOfAny(['.', 'e', 'E']) >= 0 || IsFloat(v) ? "float" : "int",
+            _ => "none",
+        },
+        _ => "none",
+    };
+
+    private static bool IsFloat(JsonValue v) => v.TryGetValue<double>(out _) && !v.TryGetValue<long>(out _) && !v.TryGetValue<int>(out _);
+
+    /// <summary>Подходит ли значение к полю (editor field_rules.valid). Нет значения — как null (у поля с null по умолчанию — подходит).</summary>
+    private static bool Valid(JsonNode? value, string kind, JsonNode? fallback)
+    {
+        string type = PyType(value);
+        bool number = type is "int" or "float";
+        if (kind is "vec2" or "vec3")
+            return value is JsonArray a && a.Count == kind[^1] - '0' && a.All(n => PyType(n) is "int" or "float");
+        if (kind == "list") return type == "list";
+        if (kind == "float") return number;
+        return type == PyType(fallback);
+    }
+}
