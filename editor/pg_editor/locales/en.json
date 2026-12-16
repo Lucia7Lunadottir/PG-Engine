@@ -1519,5 +1519,8 @@
  "prefab.stage_title": "Prefab “{}” is open. Ctrl+S saves it",
  "prefab.stage_back": "Back to the Scene",
  "project.path_type": "Type a path (Enter to go, Esc to cancel)",
- "project.thumbs_rebuild": "Rebuild Previews"
+ "project.thumbs_rebuild": "Rebuild Previews",
+ "profiler.churn": "Light: table rebuilds {0}, point portions {1}, rebuilding: {2} · render objects {3}",
+ "profiler.yes": "yes",
+ "profiler.no": "no"
 }

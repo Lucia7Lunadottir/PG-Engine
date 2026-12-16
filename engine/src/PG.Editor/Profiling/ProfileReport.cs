@@ -39,6 +39,9 @@ public sealed record ProfileReport(double[] Frames, Dictionary<string, (double A
         string text = EditorWords.Format("profiler.memory", Fixed(Number("memory") / Megabyte, 0), Fixed(Number("heap") / Megabyte, 0),
             Fixed(Number("garbage") / 1024, 1), collections, Fixed((Number("buffers") + Number("textures")) / Megabyte, 0),
             (long)Number("draws"), triangles, (long)Number("objects"));
+        if (Raw.TryGetProperty("light", out var light))         // чего в спокойной игре быть не должно (её 16.12: «смотри на формулы»)
+            text += "\n" + EditorWords.Format("profiler.churn", light.GetProperty("remakes").GetInt32(), light.GetProperty("portions").GetInt32(),
+                EditorWords.Of(light.GetProperty("remaking").GetBoolean() ? "profiler.yes" : "profiler.no"), (long)Number("render_objects"));
         if (!Raw.TryGetProperty("garbage_types", out var types) || types.GetArrayLength() == 0) return text;
         var names = types.EnumerateArray().Take(5).Select(t => $"{t[0].GetString()} {t[1]}");
         return text + "\n" + EditorWords.Format("profiler.garbage_types", string.Join(", ", names));
@@ -62,7 +65,7 @@ public static class ProfileMath
     private static readonly string[] Known = ["input", "objects", "physics", "navigation", "animation", "placing", "cameras", "sound", "culling", "draw", "gpu"];
 
     /// <summary>Слова, которые нужны профайлеру всегда; подписи частей видеокарты спрашиваются, когда встретятся.</summary>
-    public static IEnumerable<string> Words => ["profiler.freeze", "profiler.part", "profiler.average", "profiler.worst", "profiler.start", "profiler.head",
+    public static IEnumerable<string> Words => ["profiler.freeze", "profiler.churn", "profiler.yes", "profiler.no", "profiler.part", "profiler.average", "profiler.worst", "profiler.start", "profiler.head",
         "profiler.memory", "profiler.bound", "profiler.bound_gpu", "profiler.bound_cpu", "profiler.bound_both", "profiler.on_gpu", "profiler.garbage_types",
         "profiler.model_land", "profiler.model_other", "profiler.gpu_rest", .. Known.Select(k => $"profiler.{k}")];
 
