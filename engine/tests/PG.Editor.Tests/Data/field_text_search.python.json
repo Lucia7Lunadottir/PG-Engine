@@ -1,0 +1,677 @@
+{
+ "fields": {
+  "float": {
+   "kind": "float",
+   "default": 1.0,
+   "min": 0,
+   "max": 10
+  },
+  "int": {
+   "kind": "int",
+   "default": 3,
+   "min": -5,
+   "max": 5
+  },
+  "vec3": {
+   "kind": "vec3",
+   "default": [
+    0,
+    0,
+    0
+   ]
+  },
+  "vec2": {
+   "kind": "vec2",
+   "default": [
+    0,
+    0
+   ]
+  },
+  "bool": {
+   "kind": "bool",
+   "default": false
+  },
+  "enum": {
+   "kind": "enum",
+   "default": "Box",
+   "options": [
+    "Box",
+    "Sphere"
+   ]
+  },
+  "color": {
+   "kind": "color",
+   "default": "#ffffff"
+  },
+  "file": {
+   "kind": "file",
+   "default": "",
+   "options": [
+    "png",
+    "jpg"
+   ]
+  },
+  "str": {
+   "kind": "str",
+   "default": ""
+  },
+  "list": {
+   "kind": "list",
+   "default": []
+  },
+  "dict": {
+   "kind": "hidden",
+   "default": {}
+  }
+ },
+ "texts": [
+  "5",
+  "12",
+  "-7.6",
+  "2,5",
+  " 3.5 ",
+  "abc",
+  "1e2",
+  "Vector3(1, 2, 3)",
+  "(1;2;3)",
+  "[1 2]",
+  "1, 2, 3, 4",
+  "true",
+  "FALSE",
+  "yes",
+  "Box",
+  "box",
+  "#ff00aa",
+  "#ff00aa80",
+  "#fff",
+  "pic.PNG",
+  "pic.gif",
+  "",
+  "[1, 2]",
+  "{\"a\": 1}",
+  "nan",
+  "Vector2(1, inf)"
+ ],
+ "reads": {
+  "float": {
+   "5": 5.0,
+   "12": 10,
+   "-7.6": 0,
+   "2,5": 2.5,
+   " 3.5 ": 3.5,
+   "abc": null,
+   "1e2": 10,
+   "Vector3(1, 2, 3)": null,
+   "(1;2;3)": null,
+   "[1 2]": null,
+   "1, 2, 3, 4": null,
+   "true": null,
+   "FALSE": null,
+   "yes": null,
+   "Box": null,
+   "box": null,
+   "#ff00aa": null,
+   "#ff00aa80": null,
+   "#fff": null,
+   "pic.PNG": null,
+   "pic.gif": null,
+   "": null,
+   "[1, 2]": null,
+   "{\"a\": 1}": null,
+   "nan": null,
+   "Vector2(1, inf)": null
+  },
+  "int": {
+   "5": 5,
+   "12": 5,
+   "-7.6": -5,
+   "2,5": 2,
+   " 3.5 ": 4,
+   "abc": null,
+   "1e2": 5,
+   "Vector3(1, 2, 3)": null,
+   "(1;2;3)": null,
+   "[1 2]": null,
+   "1, 2, 3, 4": null,
+   "true": null,
+   "FALSE": null,
+   "yes": null,
+   "Box": null,
+   "box": null,
+   "#ff00aa": null,
+   "#ff00aa80": null,
+   "#fff": null,
+   "pic.PNG": null,
+   "pic.gif": null,
+   "": null,
+   "[1, 2]": null,
+   "{\"a\": 1}": null,
+   "nan": null,
+   "Vector2(1, inf)": null
+  },
+  "vec3": {
+   "5": null,
+   "12": null,
+   "-7.6": null,
+   "2,5": null,
+   " 3.5 ": null,
+   "abc": null,
+   "1e2": null,
+   "Vector3(1, 2, 3)": [
+    1.0,
+    2.0,
+    3.0
+   ],
+   "(1;2;3)": [
+    1.0,
+    2.0,
+    3.0
+   ],
+   "[1 2]": null,
+   "1, 2, 3, 4": null,
+   "true": null,
+   "FALSE": null,
+   "yes": null,
+   "Box": null,
+   "box": null,
+   "#ff00aa": null,
+   "#ff00aa80": null,
+   "#fff": null,
+   "pic.PNG": null,
+   "pic.gif": null,
+   "": null,
+   "[1, 2]": null,
+   "{\"a\": 1}": null,
+   "nan": null,
+   "Vector2(1, inf)": null
+  },
+  "vec2": {
+   "5": null,
+   "12": null,
+   "-7.6": null,
+   "2,5": [
+    2.0,
+    5.0
+   ],
+   " 3.5 ": null,
+   "abc": null,
+   "1e2": null,
+   "Vector3(1, 2, 3)": null,
+   "(1;2;3)": null,
+   "[1 2]": [
+    1.0,
+    2.0
+   ],
+   "1, 2, 3, 4": null,
+   "true": null,
+   "FALSE": null,
+   "yes": null,
+   "Box": null,
+   "box": null,
+   "#ff00aa": null,
+   "#ff00aa80": null,
+   "#fff": null,
+   "pic.PNG": null,
+   "pic.gif": null,
+   "": null,
+   "[1, 2]": [
+    1.0,
+    2.0
+   ],
+   "{\"a\": 1}": null,
+   "nan": null,
+   "Vector2(1, inf)": null
+  },
+  "bool": {
+   "5": null,
+   "12": null,
+   "-7.6": null,
+   "2,5": null,
+   " 3.5 ": null,
+   "abc": null,
+   "1e2": null,
+   "Vector3(1, 2, 3)": null,
+   "(1;2;3)": null,
+   "[1 2]": null,
+   "1, 2, 3, 4": null,
+   "true": true,
+   "FALSE": false,
+   "yes": null,
+   "Box": null,
+   "box": null,
+   "#ff00aa": null,
+   "#ff00aa80": null,
+   "#fff": null,
+   "pic.PNG": null,
+   "pic.gif": null,
+   "": null,
+   "[1, 2]": null,
+   "{\"a\": 1}": null,
+   "nan": null,
+   "Vector2(1, inf)": null
+  },
+  "enum": {
+   "5": null,
+   "12": null,
+   "-7.6": null,
+   "2,5": null,
+   " 3.5 ": null,
+   "abc": null,
+   "1e2": null,
+   "Vector3(1, 2, 3)": null,
+   "(1;2;3)": null,
+   "[1 2]": null,
+   "1, 2, 3, 4": null,
+   "true": null,
+   "FALSE": null,
+   "yes": null,
+   "Box": "Box",
+   "box": null,
+   "#ff00aa": null,
+   "#ff00aa80": null,
+   "#fff": null,
+   "pic.PNG": null,
+   "pic.gif": null,
+   "": null,
+   "[1, 2]": null,
+   "{\"a\": 1}": null,
+   "nan": null,
+   "Vector2(1, inf)": null
+  },
+  "color": {
+   "5": null,
+   "12": null,
+   "-7.6": null,
+   "2,5": null,
+   " 3.5 ": null,
+   "abc": null,
+   "1e2": null,
+   "Vector3(1, 2, 3)": null,
+   "(1;2;3)": null,
+   "[1 2]": null,
+   "1, 2, 3, 4": null,
+   "true": null,
+   "FALSE": null,
+   "yes": null,
+   "Box": null,
+   "box": null,
+   "#ff00aa": "#ff00aa",
+   "#ff00aa80": "#ff00aa80",
+   "#fff": null,
+   "pic.PNG": null,
+   "pic.gif": null,
+   "": null,
+   "[1, 2]": null,
+   "{\"a\": 1}": null,
+   "nan": null,
+   "Vector2(1, inf)": null
+  },
+  "file": {
+   "5": null,
+   "12": null,
+   "-7.6": null,
+   "2,5": null,
+   " 3.5 ": null,
+   "abc": null,
+   "1e2": null,
+   "Vector3(1, 2, 3)": null,
+   "(1;2;3)": null,
+   "[1 2]": null,
+   "1, 2, 3, 4": null,
+   "true": null,
+   "FALSE": null,
+   "yes": null,
+   "Box": null,
+   "box": null,
+   "#ff00aa": null,
+   "#ff00aa80": null,
+   "#fff": null,
+   "pic.PNG": "pic.PNG",
+   "pic.gif": null,
+   "": "",
+   "[1, 2]": null,
+   "{\"a\": 1}": null,
+   "nan": null,
+   "Vector2(1, inf)": null
+  },
+  "str": {
+   "5": "5",
+   "12": "12",
+   "-7.6": "-7.6",
+   "2,5": "2,5",
+   " 3.5 ": "3.5",
+   "abc": "abc",
+   "1e2": "1e2",
+   "Vector3(1, 2, 3)": "Vector3(1, 2, 3)",
+   "(1;2;3)": "(1;2;3)",
+   "[1 2]": "[1 2]",
+   "1, 2, 3, 4": "1, 2, 3, 4",
+   "true": "true",
+   "FALSE": "FALSE",
+   "yes": "yes",
+   "Box": "Box",
+   "box": "box",
+   "#ff00aa": "#ff00aa",
+   "#ff00aa80": "#ff00aa80",
+   "#fff": "#fff",
+   "pic.PNG": "pic.PNG",
+   "pic.gif": "pic.gif",
+   "": "",
+   "[1, 2]": "[1, 2]",
+   "{\"a\": 1}": "{\"a\": 1}",
+   "nan": "nan",
+   "Vector2(1, inf)": "Vector2(1, inf)"
+  },
+  "list": {
+   "5": null,
+   "12": null,
+   "-7.6": null,
+   "2,5": null,
+   " 3.5 ": null,
+   "abc": null,
+   "1e2": null,
+   "Vector3(1, 2, 3)": null,
+   "(1;2;3)": null,
+   "[1 2]": null,
+   "1, 2, 3, 4": null,
+   "true": null,
+   "FALSE": null,
+   "yes": null,
+   "Box": null,
+   "box": null,
+   "#ff00aa": null,
+   "#ff00aa80": null,
+   "#fff": null,
+   "pic.PNG": null,
+   "pic.gif": null,
+   "": null,
+   "[1, 2]": [
+    1,
+    2
+   ],
+   "{\"a\": 1}": null,
+   "nan": null,
+   "Vector2(1, inf)": null
+  },
+  "dict": {
+   "5": null,
+   "12": null,
+   "-7.6": null,
+   "2,5": null,
+   " 3.5 ": null,
+   "abc": null,
+   "1e2": null,
+   "Vector3(1, 2, 3)": null,
+   "(1;2;3)": null,
+   "[1 2]": null,
+   "1, 2, 3, 4": null,
+   "true": null,
+   "FALSE": null,
+   "yes": null,
+   "Box": null,
+   "box": null,
+   "#ff00aa": null,
+   "#ff00aa80": null,
+   "#fff": null,
+   "pic.PNG": null,
+   "pic.gif": null,
+   "": null,
+   "[1, 2]": null,
+   "{\"a\": 1}": {
+    "a": 1
+   },
+   "nan": null,
+   "Vector2(1, inf)": null
+  }
+ },
+ "writes": [
+  "слово",
+  "Vector3(1, 2.5, 0.0)",
+  "Vector2(1e+06, 3)",
+  "[1, true]",
+  "[]",
+  "{\"a\": [1, 2]}",
+  "5",
+  "2.5",
+  "null",
+  "true"
+ ],
+ "scene": {
+  "f": {
+   "name": "Лес",
+   "parent": null,
+   "active": true,
+   "folder": true,
+   "order": 0,
+   "components": {}
+  },
+  "a": {
+   "name": "Свет солнца",
+   "parent": "f",
+   "active": true,
+   "folder": false,
+   "order": 1,
+   "components": {
+    "Transform": {},
+    "Light": {}
+   }
+  },
+  "b": {
+   "name": "Light Probe",
+   "parent": null,
+   "active": true,
+   "folder": false,
+   "order": 2,
+   "components": {
+    "Transform": {},
+    "LightProbes": {}
+   }
+  },
+  "c": {
+   "name": "Pony",
+   "parent": null,
+   "active": true,
+   "folder": false,
+   "order": 3,
+   "components": {
+    "Transform": {},
+    "MeshRenderer": {}
+   },
+   "source": {
+    "prefab": "P.pgprefab",
+    "id": "x"
+   }
+  },
+  "d": {
+   "name": "lightning",
+   "parent": "a",
+   "active": true,
+   "folder": false,
+   "order": 4,
+   "components": {
+    "Transform": {}
+   }
+  }
+ },
+ "files": [
+  ".hidden/x.png",
+  "Models/Light.png",
+  "Models/Tree.glb",
+  "Scripts/Mover.cs",
+  "Sounds/light.wav",
+  "a.png",
+  "readme.txt"
+ ],
+ "queries": [
+  "light",
+  "t:light",
+  "t:Mesh",
+  "in:models",
+  "-solar свет",
+  "light -probe",
+  "t:prefab",
+  "LIGHT t:audio",
+  "zzz",
+  "",
+  "t:"
+ ],
+ "found": {
+  "light": [
+   [
+    "asset",
+    "Models/Light.png"
+   ],
+   [
+    "asset",
+    "Sounds/light.wav"
+   ],
+   [
+    "scene",
+    "b"
+   ],
+   [
+    "scene",
+    "d"
+   ]
+  ],
+  "t:light": [
+   [
+    "scene",
+    "a"
+   ],
+   [
+    "scene",
+    "b"
+   ]
+  ],
+  "t:Mesh": [
+   [
+    "scene",
+    "c"
+   ]
+  ],
+  "in:models": [
+   [
+    "asset",
+    "Models/Light.png"
+   ],
+   [
+    "asset",
+    "Models/Tree.glb"
+   ]
+  ],
+  "-solar свет": [
+   [
+    "scene",
+    "a"
+   ],
+   [
+    "scene",
+    "d"
+   ]
+  ],
+  "light -probe": [
+   [
+    "asset",
+    "Models/Light.png"
+   ],
+   [
+    "asset",
+    "Sounds/light.wav"
+   ],
+   [
+    "scene",
+    "d"
+   ]
+  ],
+  "t:prefab": [
+   [
+    "scene",
+    "c"
+   ]
+  ],
+  "LIGHT t:audio": [
+   [
+    "asset",
+    "Sounds/light.wav"
+   ]
+  ],
+  "zzz": [],
+  "": [
+   [
+    "scene",
+    "a"
+   ],
+   [
+    "scene",
+    "b"
+   ],
+   [
+    "scene",
+    "c"
+   ],
+   [
+    "scene",
+    "d"
+   ],
+   [
+    "asset",
+    "Models/Light.png"
+   ],
+   [
+    "asset",
+    "Models/Tree.glb"
+   ],
+   [
+    "asset",
+    "Scripts/Mover.cs"
+   ],
+   [
+    "asset",
+    "Sounds/light.wav"
+   ],
+   [
+    "asset",
+    "a.png"
+   ]
+  ],
+  "t:": [
+   [
+    "scene",
+    "a"
+   ],
+   [
+    "scene",
+    "b"
+   ],
+   [
+    "scene",
+    "c"
+   ],
+   [
+    "scene",
+    "d"
+   ],
+   [
+    "asset",
+    "Models/Light.png"
+   ],
+   [
+    "asset",
+    "Models/Tree.glb"
+   ],
+   [
+    "asset",
+    "Scripts/Mover.cs"
+   ],
+   [
+    "asset",
+    "Sounds/light.wav"
+   ],
+   [
+    "asset",
+    "a.png"
+   ]
+  ]
+ }
+}

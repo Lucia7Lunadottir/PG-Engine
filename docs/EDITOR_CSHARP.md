@@ -1159,6 +1159,8 @@ Unity: ручка никогда не отстаёт от картинки, а �
 | `Several.cs` | правка нескольких выделенных: меняется только тронутая ось (перенос `core/several.py`) |
 | `TextTables.cs` | переводы игры: таблицы CSV и TSV, правки ячеек, ключей, языков (перенос `core/texts.py`); читает тот же разбор, что игра (`PG.Core/Languages/LocalizationTable.cs`). Сверка: `Data/texts.python.json` |
 | `ProjectLayers.cs` | слои и теги проекта: файл `Layers.pglayers` (испорченный — пустой список), столкновения слоёв, код `GameLayers.g.cs` (перенос `core/layers.py`). Сверка: `Data/layers.python.json` |
+| `FieldText.cs` | значение поля текстом и обратно — копировать и вставить поле (перенос `core/field_text.py`) |
+| `Search.cs` | поиск по сцене и файлам: `t:`, `in:`, `-слово`, порядок как у Python (перенос `core/search.py`). Сверка полей и поиска: `Data/field_text_search.python.json` |
 | `SceneFile.cs` | чтение с проверкой (испорченный файл не заменяет открытую сцену), запись через временный файл |
 | `PyJson.cs` | JSON как у Python (`indent=1`, числа как в файле, `repr` для новых дробных) — файлы C# и Python совпадают байт в байт |
 
