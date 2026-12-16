@@ -39,6 +39,9 @@ public sealed class SchemaRules : IRecordRules
         .Select(c => calls.TryGetValue(c.Key, out var own) ? KeyValuePair.Create(c.Key, own) : c);
 
     /// <summary>Имена видов ассетов для списка типов «Логики»: Timeline, Scene…</summary>
+    /// <summary>Поля настроек импорта ассета (asset:Texture → поля паспорта); нет настроек — пусто.</summary>
+    public JsonObject ImportFields(string kind) => assets[kind]?["settings"] as JsonObject ?? [];
+
     public IEnumerable<string> AssetNames => assets.Select(a => a.Key["asset:".Length..]);
 
     /// <summary>Поля компонента со значением (без заголовков и кнопок); неизвестный — пусто.</summary>
