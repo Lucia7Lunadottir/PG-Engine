@@ -1,7 +1,7 @@
 """Окно «Игра»: идущая игра, а пока она стоит — то, что видит камера."""
 import time
 
-from PyQt6.QtCore import QElapsedTimer, QEvent, QPoint, QRect, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QSettings, QElapsedTimer, QEvent, QPoint, QRect, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QPainter
 from PyQt6.QtWidgets import QComboBox, QWidget
 
@@ -77,6 +77,11 @@ class GameView(QWidget):
         self.gizmos = GameGizmos(self)
         self.gizmos.move(self.screens.sizeHint().width() + 124, 10)
         self.screens.activated.connect(lambda i: self.use_screen(self.screens.itemData(i)))
+        # выбранное разрешение помнится между запусками (её 16.12: «заебало не запоминать разрешение, которое я ставила»)
+        remembered = QSettings("PG Engine", "Editor").value("game/screen", "free")
+        if remembered in SCREENS:
+            self.screens.setCurrentIndex(self.screens.findData(remembered))
+            self.screen_size = SCREENS[remembered]
         self.keys = GameKeys(self)          # щёлкнули в игру — клавиши её, куда бы ни ушёл фокус
 
     def show_session(self, session, playing=True):
@@ -112,6 +117,7 @@ class GameView(QWidget):
     def use_screen(self, name):
         """Разрешение, в котором рисуется игра."""
         self.screen_size = SCREENS[name]
+        QSettings("PG Engine", "Editor").setValue("game/screen", name)
         self.wake()
         self.update()
 

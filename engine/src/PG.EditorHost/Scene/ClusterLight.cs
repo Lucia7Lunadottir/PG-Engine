@@ -223,8 +223,7 @@ public sealed class ClusterLight(ProbeLight probes)
         token.ThrowIfCancellationRequested();
         if (first) (scene, solver, area, spare, rows, built, shown) = (made, next, (low, high), around, ready, from, plan);
         Fill(ready, made, plan, eye, first, token);
-        if (Times)
-            Console.Error.WriteLine($"cluster times: make {makeTime:F0} ms, links {linkTime:F0} ms, points {clock.Elapsed.TotalMilliseconds - makeTime - linkTime:F0} ms, clusters {made.Count}, triangles {from.Points.Length / 3}");
+        Console.Error.WriteLine($"cluster times: make {makeTime:F0} ms, links {linkTime:F0} ms, points {clock.Elapsed.TotalMilliseconds - makeTime - linkTime:F0} ms, clusters {made.Count}, triangles {from.Points.Length / 3}");
         token.ThrowIfCancellationRequested();        // пока строили, сцену поправили: эта таблица уже не про неё
         if (!first)
             (scene, solver, area, spare, rows, built, shown, fresh) = (made, next, (low, high), around, ready, from, plan, true);

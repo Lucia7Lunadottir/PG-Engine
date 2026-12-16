@@ -35,7 +35,13 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
     }
 
     /// <summary>Сцену поправили.</summary>
-    public void SceneChanged() => changed = clock.Elapsed.TotalSeconds;
+    public void SceneChanged()
+    {
+        changed = clock.Elapsed.TotalSeconds;
+        why = new System.Diagnostics.StackTrace(1, false).GetFrame(0)?.GetMethod() is { } m ? $"{m.DeclaringType?.Name}.{m.Name}" : "?";
+    }
+
+    private string why = "";            // кто сказал «сцена изменилась»: в консоль при пересборке света (её 16.12: пересобирается на паузе)
 
     /// <summary>В «Настройках» могли выключить живой свет.</summary>
     public void QualityChanged()
@@ -71,7 +77,7 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         glow.Show(baker.Emitters);
         live.Quick = !alive;            // в редакторе кадры редки: свету надо успеть за несколько
         double now = clock.Elapsed.TotalSeconds;
-        if (baked.Changed) changed = now - Calm;
+        if (baked.Changed) (changed, why) = (now - Calm, "LightProbes shown or quality");
         baked.Changed = false;
         box.Entity.Transform.UpdateWorldMatrix();
         var size = SceneBaker.SizeOf(box.Settings);
@@ -102,6 +108,7 @@ public sealed class SceneLight(SceneView view, AssetLibrary assets, TerrainView 
         live.MoversOnly = !clusters.Remaking;
         if (edited || scene is null)
         {
+            if (edited) Console.Error.WriteLine($"light: walls collected again — {why}");
             scene = baker.Collect();
             changed = null;
         }
