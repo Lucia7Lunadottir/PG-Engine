@@ -41,7 +41,8 @@ public sealed record ProfileReport(double[] Frames, Dictionary<string, (double A
             (long)Number("draws"), triangles, (long)Number("objects"));
         if (Raw.TryGetProperty("light", out var light))         // чего в спокойной игре быть не должно (её 16.12: «смотри на формулы»)
             text += "\n" + EditorWords.Format("profiler.churn", light.GetProperty("remakes").GetInt32(), light.GetProperty("portions").GetInt32(),
-                EditorWords.Of(light.GetProperty("remaking").GetBoolean() ? "profiler.yes" : "profiler.no"), (long)Number("render_objects"), (long)Number("land_rebuilds"));
+                EditorWords.Of(light.GetProperty("remaking").GetBoolean() ? "profiler.yes" : "profiler.no"), (long)Number("render_objects"), (long)Number("land_rebuilds"))
+                + (Raw.TryGetProperty("views", out var views) && views.GetString() is { Length: > 0 } v ? " · " + v : "");
         if (!Raw.TryGetProperty("garbage_types", out var types) || types.GetArrayLength() == 0) return text;
         var names = types.EnumerateArray().Take(5).Select(t => $"{t[0].GetString()} {t[1]}");
         return text + "\n" + EditorWords.Format("profiler.garbage_types", string.Join(", ", names));

@@ -319,6 +319,14 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     private readonly PG.Rendering.GpuParts gpuParts = new();
     private readonly GarbageTypes garbageTypes = new();
 
+    /// <summary>Сколько видов рисуется и сколько объектов в каждом: «Main 120, Shadow 300…» — кто лишний (её 16.12: «смотри на формулы»).</summary>
+    private string ViewsLine()
+    {
+        if (SceneSystem.GraphicsCompositor?.RenderSystem is not { } render) return "";
+        return string.Join(", ", render.Views.GroupBy(v => v.GetType().Name.Replace("RenderView", "") is { Length: > 0 } n ? n : "Main")
+            .Select(g => $"{g.Key}×{g.Count()} {g.Sum(v => v.RenderObjects.Count)}"));
+    }
+
     private void TellProfile()
     {
         gpuParts.Collect(Profiler.Add);
@@ -334,6 +342,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
             garbage_types = garbageTypes.Take(),
             // чего в спокойной игре быть не должно: пересборка света, досчёт точек света, сколько объектов в рисовании
             light = new { remakes = Interlocked.Exchange(ref ClusterLight.Remakes, 0), portions = Interlocked.Exchange(ref ClusterLight.Portions, 0), remaking = ClusterLight.RemakingNow },
+            views = ViewsLine(),
             land_rebuilds = Interlocked.Exchange(ref PG.Rendering.Views.TerrainView.Rebuilds, 0),
             render_objects = SceneSystem.SceneInstance?.VisibilityGroups.Sum(g => g.RenderObjects.Count) ?? 0,
         });
