@@ -23,6 +23,8 @@ public sealed class ProfilerWindow : EditorWindow
     private readonly Label memory = new();
     private readonly Button freeze = new();
     private int run = -1;
+    private long counted;                                               // сколько отчётов пришло за этот запуск
+    private readonly Dictionary<long, ProfileReport> past = [];          // история: отчёты кадров, что ещё на графике
 
     /// <summary>«Заморозить»: новые отчёты не показываются, можно спокойно рассмотреть числа.</summary>
     public bool Paused { get; private set; }
@@ -50,7 +52,9 @@ public sealed class ProfilerWindow : EditorWindow
         {
             Paused = !Paused;
             freeze.EnableInClassList("an-on", Paused);
+            if (!Paused) graph.Release();
         };
+        graph.Picked += Look;
         top.Add(head);
         top.Add(freeze);
         root.Add(top);
@@ -88,6 +92,8 @@ public sealed class ProfilerWindow : EditorWindow
     private void Reset()
     {
         graph.Forget();
+        past.Clear();
+        counted = 0;
         rows.Clear();
         table.Clear();
         head.text = EditorWords.Of("profiler.start");
@@ -118,8 +124,26 @@ public sealed class ProfilerWindow : EditorWindow
     /// <summary>Показать отчёт. На «Заморозить» — пропустить.</summary>
     public void Show(ProfileReport report)
     {
-        if (Paused || report.Frames.Length == 0) return;
-        graph.Add(report.Frames);
+        if (report.Frames.Length == 0) return;
+        long number = ++counted;
+        past[number] = report;                                          // история пишется и на паузе: потом можно посмотреть
+        while (past.Count > FrameGraph.History) past.Remove(past.Keys.Min());
+        graph.Add(report.Frames, number);
+        if (Paused) return;
+        Display(report);
+    }
+
+    /// <summary>Щёлкнули по кадру на графике: его отчёт, и всё стоит, пока не нажмут «Заморозить» ещё раз.</summary>
+    private void Look(long number)
+    {
+        if (!past.TryGetValue(number, out var report)) return;
+        Paused = true;
+        freeze.EnableInClassList("an-on", true);
+        Display(report);
+    }
+
+    private void Display(ProfileReport report)
+    {
         head.text = report.Head();
         rows.Show(report.Parts);
         memory.text = report.Memory();

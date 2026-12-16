@@ -286,6 +286,7 @@ public static class EditorStyle
         .pf-head { flex-grow: 1; margin: 0; white-space: pre-wrap }
         .pf-graph { position: relative; overflow: hidden; flex-grow: 1; min-height: 90px; background: var(--field); border-radius: 4px }
         .pf-bar { background: var(--accent); opacity: .7 }
+        .pf-chosen { background: var(--text); opacity: .18 }
         .pf-line { background: var(--dim); opacity: .6 }
         .pf-table { flex-grow: 2; min-height: 60px; display: flex; flex-direction: column; background: var(--back) }
         .pf-row { min-height: 22px; gap: 8px; padding: 0 8px 0 6px }
