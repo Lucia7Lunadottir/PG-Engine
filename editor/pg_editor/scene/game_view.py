@@ -14,6 +14,7 @@ from .input_monitor import InputMonitor
 from .mute_button import MuteButton
 from .mouse_grab import MouseGrab
 
+INACTIVE_FPS = 10                   # редактор не в фокусе: игра идёт, картинка — изредка
 MAX_FPS = 240
 # название -> (ширина, высота); None — по размеру окна
 SCREENS = {"free": None, "Steam Deck 1280×800": (1280, 800), "HD 1280×720": (1280, 720), "Full HD 1920×1080": (1920, 1080),
@@ -132,11 +133,21 @@ class GameView(QWidget):
         """Попросить у движка следующий кадр: пока игра идёт, или недавно что-то поменялось, или кадр задолжали."""
         if not self.session or self.session.waiting or not self.isVisible():
             return
-        if (self.playing or self.owed > 0 or time.monotonic() < self.busy_until) and self.pace.elapsed() >= 1000 // MAX_FPS:
+        if (self.playing or self.owed > 0 or time.monotonic() < self.busy_until) and self.pace.elapsed() >= 1000 // self._limit():
             self.pace.restart()
             scale = self.devicePixelRatioF()
             w, h = self.screen_size or (round(self.width() * scale), round(self.height() * scale))
-            self.session.request(width=w, height=h)
+            area = self.area()
+            shown = [max(16, round(area.width() * scale)), max(16, round(area.height() * scale))]
+            self.session.request(width=w, height=h, shown=shown)      # рисовать в w×h, а прислать — размером с окно на экране
+
+    def _limit(self):
+        """Сколько кадров в секунду просить. Редактор не в фокусе (её 16.12: «окно редактора не было активно») — мир идёт,
+        но картинку никто не смотрит: 10 кадров. Свёрнут — кадры не нужны совсем, просим редко, только чтобы мир шагал."""
+        window = self.window()
+        if window.isMinimized():
+            return 1
+        return MAX_FPS if window.isActiveWindow() else INACTIVE_FPS
 
     def _show(self, image):
         """Пришёл кадр: показать и пересчитать FPS в углу."""

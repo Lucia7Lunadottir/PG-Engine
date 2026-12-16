@@ -1,3 +1,4 @@
+using Stride.Rendering;
 using System.Text.Json;
 using PG.Core;
 using PG.Rendering;
@@ -253,11 +254,15 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     private int lane;       // какому окну кадр: 0 — «Сцене», 1 — Game
 
     private long frameAsked;
+    private (int Width, int Height)? shown;          // окно на экране меньше картинки — прислать уменьшенную
+    private RenderDrawContext? sendContext;
 
     private void BeginFrame(ComponentReader request)
     {
         frameAsked = Profiler.Start();
         lane = request.Text("view", "scene") == "game" ? 1 : 0;
+        shown = request.Json("shown") is { ValueKind: System.Text.Json.JsonValueKind.Array } size && size.GetArrayLength() == 2
+            ? (size[0].GetInt32(), size[1].GetInt32()) : null;
         Profiler.Begin();
         Resize(request);
         Prepare(request);
@@ -297,7 +302,8 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         if (sender is null) WindowShot.Take(GraphicsContext.CommandList, back);      // собранная игра: картинку показывает её собственное окно
         else
         {
-            sender.Send(GraphicsContext.CommandList, back, Streams, lane);
+            sendContext ??= new RenderDrawContext(Services, RenderContext.GetShared(Services), GraphicsContext);
+            sender.Send(GraphicsContext.CommandList, back, Streams, lane, shown, sendContext);
             Profiler.End("frame/asked-to-sent", frameAsked);      // вся работа кадра: от просьбы редактора до отправки картинки
             Profiler.End("gpu", start);
             TellProfile();
