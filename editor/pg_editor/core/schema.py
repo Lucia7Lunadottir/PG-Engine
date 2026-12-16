@@ -167,7 +167,7 @@ def set_project_components(raw):
     for name in set(COMPONENTS) - _BUILT_IN:
         del COMPONENTS[name]
     COMPONENTS.update(new)
-    PROJECT_RAW = own
+    PROJECT_RAW = {**own, **{name: fields for name, fields in raw.items() if name.startswith(_DATA)}}       # и классы данных .pgdata
     CALLS.clear()
     CALLS.update(BUILT_IN_CALLS | calls)
     DATA.clear()

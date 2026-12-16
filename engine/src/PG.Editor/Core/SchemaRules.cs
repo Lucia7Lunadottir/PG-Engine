@@ -22,6 +22,7 @@ public sealed class SchemaRules : IRecordRules
     private readonly Dictionary<string, JsonObject> components, builtIn;
     private readonly JsonObject assets;
     private readonly JsonObject needs;
+    private readonly Dictionary<string, JsonObject> data = [];
     private readonly Dictionary<string, Dictionary<string, JsonObject>> nodes = [];
 
     public SchemaRules(string generated)
@@ -61,8 +62,14 @@ public sealed class SchemaRules : IRecordRules
     public void UseProject(JsonObject project)
     {
         foreach (var name in components.Keys.Where(n => !builtIn.ContainsKey(n)).ToList()) components.Remove(name);
+        data.Clear();
         foreach (var (name, node) in project)
         {
+            if (node is JsonObject own0 && name.StartsWith("data:"))
+            {
+                data[name["data:".Length..]] = (JsonObject)own0.DeepClone();         // класс данных .pgdata (ScriptableObject)
+                continue;
+            }
             if (builtIn.ContainsKey(name) || node is not JsonObject fields) continue;
             var own = new JsonObject();
             foreach (var (field, spec) in fields)
@@ -80,6 +87,18 @@ public sealed class SchemaRules : IRecordRules
     }
 
     public void Migrate(JsonObject item) => Migrations.SplitHero(item);
+
+    /// <summary>Поля класса данных .pgdata; неизвестный класс — без полей.</summary>
+    public JsonObject DataFields(string type) => data.TryGetValue(type, out var fields) ? fields : [];
+
+    /// <summary>Значения по умолчанию по полям (без заголовков и кнопок).</summary>
+    public static JsonObject DefaultsOf(JsonObject fields)
+    {
+        var result = new JsonObject();
+        foreach (var (field, node) in fields)
+            if (!Stateless.Contains((string?)node!["kind"] ?? "")) result[field] = node["default"]?.DeepClone();
+        return result;
+    }
 
     /// <summary>Есть ли такой компонент (встроенный или из кода проекта).</summary>
     public bool Knows(string name) => components.ContainsKey(name);
