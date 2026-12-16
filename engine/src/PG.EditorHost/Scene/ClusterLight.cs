@@ -229,7 +229,9 @@ public sealed class ClusterLight(ProbeLight probes)
             makeTime = clock.Elapsed.TotalMilliseconds;
             links = ClusterLinks.Between(made, LinkRays, token, threads);
             token.ThrowIfCancellationRequested();
-            ClusterCache.Save(key, made, links);
+            // на диск — только первая таблица запуска: она и нужна следующему Play. После правок (кисть земли, спавн в игре)
+            // таблица пересобирается, но писать по 96 МБ на каждую правку незачем — такие почти никогда не пригодятся
+            if (solver is null) ClusterCache.Save(key, made, links);
         }
         var next = new ClusterSolver(made, links);
         var linkTime = clock.Elapsed.TotalMilliseconds - makeTime;
