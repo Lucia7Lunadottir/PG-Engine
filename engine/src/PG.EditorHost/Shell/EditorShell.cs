@@ -54,7 +54,12 @@ public sealed class EditorShell(string project, IReadOnlyList<string> windows) :
         new ShellLayers(() => Assets, () => Put(new { type = "changed" })).Teach(answers);
         Scene = new ShellScene(Assets, Environment.GetEnvironmentVariable("PG_SCENE"), () => Put(new { type = "changed" }));
         new ShellHierarchy(Scene).Teach(answers);
+        var inspector = new ShellInspector(Scene, keys => ShellAnswers.Translate(keys));
+        inspector.Teach(answers);
+        Put(inspector.Schema(Scene.GeneratedFolder));      // описание компонентов — окнам до того, как они откроются
         foreach (var name in windows) Put(new { type = "open", name, view = name });
+        if (Environment.GetEnvironmentVariable("PG_SHOT") is { Length: > 0 } && Scene?.Doc.Ordered("scene").FirstOrDefault(r => r.Record["components"]?["Light"] is not null) is { Id: { } first })
+            Scene.Doc.Select("scene", [first]);         // для проверки без окна: что-то выделено — «Свойствам» есть что показать
     }
 
     private readonly Dictionary<string, Texture?> pictures = [];

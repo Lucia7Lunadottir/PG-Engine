@@ -65,6 +65,9 @@ public sealed class ShellAnswers : IEditorAnswers
     /// Слова редактора: editor/pg_editor/locales/&lt;язык&gt;.json рядом с движком. Язык — системный (LANG), нет такого — английский;
     /// нет слова — английское, нет и его — сам ключ (как tr у Python).
     /// </summary>
+    /// <summary>Слова редактора по ключам — и окнам через translate, и хозяину (заголовки групп, наборы).</summary>
+    public static Dictionary<string, string> Translate(IEnumerable<string> keys) => Words.Of(keys);
+
     private static class Words
     {
         private static readonly Lazy<(Dictionary<string, string> Own, Dictionary<string, string> English)> Tables = new(Load);

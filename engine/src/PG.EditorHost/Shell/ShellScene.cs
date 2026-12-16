@@ -12,6 +12,9 @@ public sealed class ShellScene
     public Document Doc { get; }
     public string? Assets { get; }
 
+    /// <summary>Папка data/generated (описания, которые пишет сборка движка).</summary>
+    public string GeneratedFolder { get; } = Generated() ?? "";
+
     public ShellScene(string? assets, string? scene, Action changed)
     {
         Rules = new SchemaRules(Generated() ?? throw new DirectoryNotFoundException("editor/pg_editor/data/generated"));
