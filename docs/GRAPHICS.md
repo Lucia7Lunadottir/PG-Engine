@@ -173,7 +173,7 @@ using (GpuParts.Measure(context, GpuParts.Grass)) shader.Draw(context);     // �
 состояние видеокарты для каждого рисуемого предмета. Образцы: `SceneLook.cs` (каркас в «Сцене»), `OnTop.cs` (гизмо сквозь стены).
 
 **Новый компонент, который виден**: класс-вид в `PG.Rendering/Views` (интерфейс `IComponentView`: `Component`, `Show`),
-строка в списке видов в `SceneDrawing`, поля — struct с `[AddComponentMenu]` в `engine/src/PG.Game/Components/`. Подробнее — `docs/dev/RENDERING.md`.
+строка в списке видов в `SceneDrawing`, поля — struct с `[AddComponentMenu]` в `engine/src/PG.Game/Components/`. Подробнее — `docs/dev/engine/4-frame.md`, «Новый компонент, который рисуется».
 
 
 ## 5. Если не работает
