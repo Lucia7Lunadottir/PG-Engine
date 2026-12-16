@@ -1,92 +1,251 @@
 # 2. Объекты и компоненты: как движок хранит мир
 
-## Как это устроено вообще
+Мир игры — тысячи объектов. У нас они хранятся как **ECS** (библиотека Friflo.Engine.ECS, исходники в `engine/vendor`):
+объект — номер, компонент — `struct` с данными, система — правило «для всех, у кого есть эти компоненты». Почему так:
+компоненты одного вида лежат подряд в памяти, цикл по ним идёт без промахов кэша и легко делится по ядрам.
 
-В мире игры тысячи вещей: герой, деревья, пули, лампы. Движку надо их **хранить** и каждый кадр **обходить**. Есть два
-главных способа.
+Ниже — путь от твоего `struct` до вызова каждый кадр, по коду.
 
-### Способ 1. Объекты с поведением (ООП, как GameObject в Unity)
+## 1. Что пишешь ты
 
-Каждая вещь — объект класса; у объекта список компонентов-классов, у каждого свой `Update()`:
+```csharp
+public partial struct Chaser : IComponent              // (1)
+{
+    public ObjectLink Target;                           // (2)
+    [Range(0, 10)] public float Speed = 4f;             // (3)
 
+    void Update(ref Transform transform, in Time time)  // (4)
+    {
+        if (!Target.Exists) return;
+        var way = Target.Position - transform.Position;
+        transform.Position += Vector3.Normalize(way) * Speed * time.Delta;
+    }
+}
 ```
-для каждого объекта:
-    для каждого его компонента:
-        компонент.Update()
+
+1. `IComponent` (`PG.Game/Core/IComponent.cs`) — пометка «это компонент»; внутри это `Friflo.Engine.ECS.IComponent`.
+   `partial` — генератор допишет в этот же тип свой метод.
+2. `ObjectLink` — ссылка на другой объект (`PG.Game/Core/ObjectLink.cs`): номер сущности + id из сцены.
+3. Поле видно в «Свойствах»; атрибут — ползунок от 0 до 10.
+4. `ref` — этот компонент **меняю**, `in` — только **читаю**. По этим словам генератор знает, что передать.
+
+## 2. Что из этого пишет генератор
+
+Генератор (`PG.Generators`, генератор исходников Roslyn) запускается **при сборке**, находит такие `struct` и пишет
+класс системы. Шаблон — `PG.Generators/SystemModel.cs`, метод `Write`. Для `Chaser` выйдет (имя класса сокращено):
+
+```csharp
+internal sealed class System_Chaser_Update : global::PG.ISystem
+{
+    public string Name => "Chaser.Update";                                       // (1)
+    public int Order => 0;                                                        // (2)
+    private global::Friflo.Engine.ECS.QueryJob<global::Chaser, global::PG.Transform> job = null!;
+    public void Run() => job.RunParallel();                                       // (3)
+    public void Start(global::PG.World world)
+    {
+        job = world.Store.Query<global::Chaser, global::PG.Transform>().ForEach((c0, c1, entities) =>   // (4)
+        {
+            var s0 = c0.Span;                                                     // (5)
+            var s1 = c1.Span;
+            for (int i = 0; i < s0.Length; i++) global::Chaser.PgUpdate(ref s0[i], ref s1[i], in world.Time);   // (6)
+        });
+    }
+}
 ```
 
-Просто и понятно. Но медленно на тысячах: объекты разбросаны по памяти, процессор каждый раз ждёт, пока данные
-приедут из памяти (промах кэша — сотни тактов), и вызов через виртуальный метод на каждый компонент.
+1. Имя — строка в «Профайлере» и в «Консоли», если система упадёт.
+2. Порядок: `[System(Order = …)]`, меньше — раньше.
+3. `RunParallel` — Friflo делит объекты на куски и считает их на нескольких ядрах.
+4. **Запрос**: все сущности, у которых есть и `Chaser`, и `Transform`. Friflo держит их сгруппированными (архетипы),
+   поэтому это не поиск, а готовые массивы.
+5. `Span` — массив компонентов куска подряд в памяти.
+6. Вызов твоего `Update` для каждого: `ref s0[i]` — сам компонент по ссылке, без копирования. `PgUpdate` — обёртка,
+   которую генератор дописал в твой `partial struct` (поэтому `partial` обязателен).
 
-### Способ 2. ECS — сущности, компоненты, системы
+Как генератор решает, что передать в параметр (`SystemModel.From`):
 
-- **Сущность** (entity) — просто номер. Ничего не умеет.
-- **Компонент** — только **данные** (`struct`): `Position`, `Speed`, `Health`. Без методов-поведения.
-- **Система** — **правило** для всех сущностей, у которых есть нужные компоненты: «у кого есть Position и Speed —
-  сдвинуть».
+```csharp
+if (p.RefKind != RefKind.Ref && p.RefKind != RefKind.In)                 // без ref/in — ошибка сборки
+{
+    problems.Add(Diagnostic.Create(Problems.NoRef, p.Locations[0], p.Type.Name));
+    return null;
+}
+var word = p.RefKind == RefKind.Ref ? "ref" : "in";
+if (isTime) arguments.Add("in world.Time");                                // Time — общее время мира
+else if (isInput) arguments.Add($"in global::PG.InputValue<{...}>.Current");   // управление
+else
+{
+    arguments.Add($"{word} s{components.Count}[i]");                       // компонент — из запроса
+    components.Add(full_);
+}
+```
 
-Компоненты одного вида лежат **подряд в памяти** (массивами), сгруппированные по набору компонентов (это называется
-архетип). Система идёт по массиву от начала до конца — процессор заранее подтягивает следующие данные, промахов почти
-нет. На 10 000 объектах это в разы быстрее ООП-способа, и системы легко раздать по ядрам.
+Ошибки генератора (`PG.Generators/Problems.cs`) — это ошибки **сборки** в «Консоли» с файлом и строкой, а не падение
+игры. Компонентов в одной системе — не больше 5 (`MaxComponents`).
 
-Цена ECS: неудобно хранить связи «этот объект — дочерний к тому» и писать единичную логику («эта дверь открывается»).
-Поэтому многие движки — смесь: ECS для массы, удобная обёртка для человека.
+Методы с особыми именами генератор зовёт не каждый кадр, а по событию (`SystemModel.Calls`):
 
-### Жизнь объекта
+```csharp
+["OnTriggerEnter"] = "Enter, true", ["OnCollisionEnter"] = "Enter, false", ...   // касания из физики
+["OnAnimationEvent"] = Animation,
+["Awake"] = Life, ["OnEnable"] = Life, ["Start"] = Life, ["OnDisable"] = Life, ["OnDestroy"] = Life,
+```
 
-У любого движка один и тот же порядок:
+Для касаний он пишет не запрос, а обход списка касаний физики:
 
-1. **Создан** (`Awake`) — все поля на месте, можно найти другие объекты.
-2. **Включён** (`OnEnable`).
-3. **Перед первым кадром** (`Start`) — все остальные тоже уже прошли `Awake`.
-4. Каждый кадр — `Update`.
-5. **Выключен** (`OnDisable`), **уничтожен** (`OnDestroy`).
+```csharp
+if (world.Physics is not { } physics) return;
+foreach (var e in physics.Contacts(global::PG.ContactKind.Enter))
+{
+    var self = e.Self;
+    if (self.IsNull || !self.HasComponent<...>()) continue;
+    ...вызов OnCollisionEnter...
+}
+```
 
-Создавать и удалять объекты **посреди обхода** нельзя: массив, по которому идёт система, сдвинется. Поэтому просьбы
-«создай» и «удали» копятся и выполняются **между** системами — обычно в конце шага.
+## 3. Жизнь объекта: Awake, OnEnable, Start
 
-### Пул копий
+`PG.Game/Core/Life.cs`, `Welcome` — в начале каждого `World.Step`, до систем:
 
-Пуля живёт полсекунды. Создавать и удалять тысячу пуль в секунду — это мусор в памяти и паузы на его сборку.
-Поэтому убранную копию **не удаляют, а прячут** и отдают следующей просьбе «создай» (пул, pool).
+```csharp
+public void Welcome()
+{
+    foreach (var (entity, part) in added.ToArray())            // (1) компонент добавили к живому объекту
+    {
+        if (entity.IsNull || born.Contains(entity)) continue;
+        For = part;                                             //     только этому компоненту
+        Run(LifeKind.Awake, [entity]);
+        if (entity.Enabled) Run(LifeKind.OnEnable, [entity]);
+        Run(LifeKind.Start, [entity]);
+        For = null;
+    }
+    added.Clear();
+    if (born.Count == 0) return;
+    batch.Clear();
+    foreach (var entity in born)                                // (2) новые объекты — все разом
+        if (!entity.IsNull) batch.Add(entity);
+    born.Clear();
+    Run(LifeKind.Awake, batch);                                 // (3) сначала Awake у всех
+    Run(LifeKind.OnEnable, batch.Where(e => !e.IsNull && e.Enabled).ToList());
+    Run(LifeKind.Start, batch.Where(e => !e.IsNull).ToList());  // (4) потом Start у всех
+}
+```
 
-## Как это у нас
+1. `ObjectLink.Add` на живом объекте — `Awake`/`Start` получает **только новый компонент**, а не весь объект заново.
+2. Объекты, появившиеся за прошлый кадр.
+3–4. Сначала `Awake` у **всех** новых, потом `Start` у всех: поэтому в `Start` уже можно найти любой объект — все
+   прошли `Awake`.
 
-Мы сделали **смесь**: внутри — ECS (библиотека **Friflo.Engine.ECS**, MIT; исходники лежат у нас в `engine/vendor`), а пишется код как в Unity.
+## 4. Почему создание и удаление — в конце кадра
 
-| Что | Где | Как |
-|---|---|---|
-| хранилище мира | `PG.Game/Core/World.cs`, поле `Store` | `EntityStore` из Friflo; компоненты — массивами по архетипам |
-| компонент | `struct` с `IComponent` (`PG.Game/Core/IComponent.cs`) | только данные; поля видны в «Свойствах» |
-| поведение | метод `Update(ref …, in …)` прямо в компоненте или `[System]` в `static class` | `ref` — меняю, `in` — только читаю (`FIRST_CODE.md`) |
-| системы | **пишет генератор** `PG.Generators` при сборке | находит `struct … : IComponent` и методы с `[System]`, пишет классы `ISystem`, которые обходят нужные сущности |
-| порядок систем | `[System(Order = …)]` | меньше — раньше |
-| ссылка на объект | `ObjectLink` (`PG.Game/Core/ObjectLink.cs`) | номер сущности + id из сцены; `Exists`, `Find`, `Parent` |
-| жизнь | `PG.Game/Core/Life.cs` | новые копятся; в начале кадра `Awake` → `OnEnable` → `Start`; `OnDisable`/`OnDestroy` — сразу, пока компоненты на месте |
-| создать и удалить | `World.Step`: `SpawnAsked`, `DestroyDoomed` | после всех систем и корутин, до физики |
-| пул | `PG.Game/Core/PrefabCopies.cs` | убранная копия префаба ждёт следующего `Instantiate`: стрельба без мусора |
+Системы идут в нескольких потоках (`RunParallel`). Если бы `Destroy` удалял сразу, другой поток в этот момент мог бы
+читать этот же массив. Поэтому всё, что меняет состав мира, **кладётся в очередь** и выполняется после систем, в одном
+потоке. `PG.Game/Core/World.cs`:
 
-**Почему «в конце кадра».** Системы идут в нескольких потоках. Если бы `Destroy`, `AddComponent` или вызов метода
-другого объекта срабатывали сразу, два потока меняли бы одно и то же. Поэтому всё, что меняет состав мира,
-складывается в потокобезопасные очереди (`ConcurrentQueue`) и выполняется после систем, в одном потоке (`World.Step`,
-шаги 5–8 — глава 1). Новое, что меняет мир из кода игры, делай так же: метод кладёт просьбу в очередь (`World.Later`),
-шаг кадра её выполняет. Поэтому объект исчезает «не сразу», а добавленный компонент появляется в следующем кадре — так
-задумано.
+```csharp
+private readonly ConcurrentQueue<Entity> doomed = new();      // системы работают в нескольких потоках
+public void Destroy(Entity entity) => doomed.Enqueue(entity); // убрать — в конце кадра
 
-Почему генератор, а не поиск по коду при запуске: поиск (reflection) медленный и не работает на консолях и Android
-после урезания кода. Генератор пишет обычный C# при сборке — быстро и везде. Смотрит только на `struct` с
-`IComponent` и методы с `[System]`: обходить весь код большого проекта слишком долго (замер 07.12: +4 с к сборке на
-135 тыс. строк).
+private readonly ConcurrentQueue<Action> later = new();
+public void Later(Action change) => later.Enqueue(change);    // добавить/убрать компонент — в конце кадра
 
-**Сцена на диске** — не ECS, а JSON: объекты с id, родителем и компонентами (`docs/FORMATS.md`). При Play движок
-читает её и заводит сущности (`World.Load` в `PG.Game/Core/World.cs`; зовёт `PlayGame`). Рисование — отдельно: компоненты сцены
-превращаются в модели Stride (`PG.Rendering/Views`, глава 4).
+public void Spawn(SpawnOrder order) => spawns.Enqueue(order); // Instantiate — в конце кадра
+```
 
-## Как поменять и проверить
+`ConcurrentQueue` — очередь, в которую безопасно класть из многих потоков сразу. В `World.Step` после систем:
 
-- **Новый компонент для всех игр** (как `Trees`, `Water`) — `PG.Game/Components`, `struct` с атрибутами полей; урок —
-  `docs/ENGINE.md`, «Урок 2».
-- **Новое правило движка над компонентами** — система в движке так же, как в игре: `[System]`; генератор подключит.
-- **Объект, которого много** (пули, частицы-объекты) — через пул: `Instantiate`/`Destroy` уже берут его.
-- **Проверить**: «Профайлер» — строка своей системы и «Объекты» (создание и удаление); «мусор за кадр» внизу — у пулов он
-  должен быть около 0.
+```csharp
+SpawnAsked();
+while (later.TryDequeue(out var change)) change();
+DestroyDoomed();
+```
+
+Поэтому объект после `Destroy` исчезает «не сразу», а добавленный компонент появляется в следующем кадре. Так задумано.
+
+### Образец своего кода в том же стиле
+
+`PG.Game/Cameras/CameraImpulse.cs` — толчок камеры. Код игры зовёт `CameraImpulse.At(place, 1f)` из любой системы, в
+любом потоке:
+
+```csharp
+private static readonly ConcurrentQueue<Wave> Fresh = new();   // (1) сюда кладут из систем
+private static readonly List<Wave> Waves = [];                  // (2) здесь живут — читает один поток
+
+public static void At(Vector3 place, float force, float radius = 30, float time = .5f)
+{
+    if (force > 0 && radius > 0 && time > 0) Fresh.Enqueue(new Wave(place, force, radius, time));   // (3)
+}
+
+internal static (Vector3 Shift, Quaternion Turn) Feel(Vector3 eye, float delta)    // (4) зовут камеры, один поток
+{
+    while (Fresh.TryDequeue(out var wave)) Waves.Add(wave);    // (5)
+    float power = 0, time = 0;
+    for (int i = Waves.Count - 1; i >= 0; i--)                  // (6)
+    {
+        var w = Waves[i];
+        w.Age += delta;
+        if (w.Age >= w.Time)
+        {
+            Waves.RemoveAt(i);
+            continue;
+        }
+        float near = Math.Clamp(1 - Vector3.Distance(eye, w.Place) / w.Radius, 0, 1), fade = 1 - w.Age / w.Time;
+        power += w.Force * near * fade * fade;                  // (7)
+        time = Math.Max(time, w.Age);
+    }
+    ...
+}
+```
+
+1–2. Две коллекции: потокобезопасная — «положить», обычная — «жить».
+3. Проверка входа: нулевой силы или времени не бывает.
+4. `internal` — код игры этого не видит, зовёт только движок.
+5. Перенос из очереди в список — в одном потоке.
+6. Обход **с конца**: `RemoveAt(i)` сдвигает только уже пройденное.
+7. Сила: дальше от взрыва — слабее (`near` от 1 до 0), к концу — слабее (`fade²` — гаснет плавно, а не обрывается).
+
+## 5. Пул копий
+
+`PG.Game/Core/PrefabCopies.cs`: убранная копия префаба не удаляется, а ждёт следующего `Instantiate`:
+
+```csharp
+internal string Take(string prefab)
+{
+    if (waiting.TryGetValue(prefab, out var queue) && queue.TryDequeue(out var ready)) return ready;   // есть спящая — её
+    var id = Guid.NewGuid().ToString("N")[..12];                                                       // нет — новая
+    ...
+}
+```
+
+Поэтому стрельба не создаёт мусора в памяти и пауз на его сборку.
+
+## 6. Компонент движка для всех игр
+
+Компоненты, которые нужны всем играм, — `engine/src/PG.Game/Components/`. Пример — `Water.cs`:
+
+```csharp
+[AddComponentMenu("render")]              // раздел в меню «Добавить компонент»
+public struct Water
+{
+    [Default("#3fc2c9")]                  // значение у нового компонента
+    [Tooltip("цвет на мелководье")]       // подсказка в «Свойствах»
+    public Color Shallow;
+
+    [Default(3f)]
+    [Min(0.05f)]
+    [Max(100f)]                           // ползунок от 0,05 до 100
+    [Tooltip("на сколько метров видно дно")]
+    public float Clarity;
+    ...
+}
+```
+
+Это **только описание полей** для «Свойств»: рисует воду вид `PG.Rendering/Views/WaterView.cs`, который читает
+компонент из сцены по именам полей (глава 4, «Новый компонент, который рисуется»). Полный урок — `docs/ENGINE.md`,
+«Урок 2».
+
+## Проверить
+
+- «Профайлер» — строка системы по её `Name` (`Chaser.Update`) и «Объекты» (создание и удаление).
+- Ошибка генератора — ошибка сборки в «Консоли». Тесты генератора — `engine/tests/PG.Game.Tests/GeneratorTests.cs`.
+- «Мусор за кадр» внизу профайлера у пулов — около 0.
