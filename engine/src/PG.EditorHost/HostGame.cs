@@ -332,6 +332,9 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
             draws = GraphicsDevice.FrameDrawCalls, triangles = GraphicsDevice.FrameTriangleCount / 3,      // Stride считает вершины
             buffers = (long)GraphicsDevice.BuffersMemory, textures = (long)GraphicsDevice.TextureMemory, sounds = TimelineSounds,
             garbage_types = garbageTypes.Take(),
+            // чего в спокойной игре быть не должно: пересборка света, досчёт точек света, сколько объектов в рисовании
+            light = new { remakes = Interlocked.Exchange(ref ClusterLight.Remakes, 0), portions = Interlocked.Exchange(ref ClusterLight.Portions, 0), remaking = ClusterLight.RemakingNow },
+            render_objects = SceneSystem.SceneInstance?.VisibilityGroups.Sum(g => g.RenderObjects.Count) ?? 0,
         });
     }
 }

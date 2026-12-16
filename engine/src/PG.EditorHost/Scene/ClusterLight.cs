@@ -20,6 +20,9 @@ public sealed class ClusterLight(ProbeLight probes)
 
     private ProbeRows rows = new();
 
+    /// <summary>Для профайлера: сколько раз таблицу кластеров строили заново и сколько порций точек досчитали. В спокойной игре — 0.</summary>
+    public static int Remakes, Portions;
+
     /// <summary>PG_LIGHT_TIMES=1 — печатать, сколько длится каждый шаг пересборки (для замеров).</summary>
     private static readonly bool Times = Environment.GetEnvironmentVariable("PG_LIGHT_TIMES") == "1";
     private BakeScene? built;
@@ -53,7 +56,11 @@ public sealed class ClusterLight(ProbeLight probes)
     }
 
     /// <summary>Таблица строится заново после правки сцены: пока она не готова, свет догоняют лучи (LiveLight целиком).</summary>
-    public bool Remaking { get; private set; }
+    public bool Remaking { get => remakingNow; private set => remakingNow = value; }
+    private static volatile bool remakingNow;
+
+    /// <summary>Для профайлера: таблица сейчас строится заново (тогда лучи видеокарты считают весь свет).</summary>
+    public static bool RemakingNow => remakingNow;
 
     /// <summary>Записать свет в точки заново (их меняли лучи возле движущихся предметов).</summary>
     public void Rewrite() => fresh |= solver is not null;
@@ -194,6 +201,7 @@ public sealed class ClusterLight(ProbeLight probes)
     /// </summary>
     private void Remake(BakeScene from, Cascade[] plan, Vector3 eye, bool hurry, CancellationToken token)
     {
+        Interlocked.Increment(ref Remakes);
         int threads = hurry ? -1 : ProbeRows.Threads.MaxDegreeOfParallelism;
         var far = plan[^1];
         var around = far.Size * Room + new Vector3(far.Step * 2);
@@ -226,6 +234,7 @@ public sealed class ClusterLight(ProbeLight probes)
         filled = start;
         foreach (var portion in into.Missing(plan, eye, Portion, filled))
         {
+            Interlocked.Increment(ref Portions);
             into.Add(portion, ClusterLinks.ForPoints(made, portion.Select(c => c.Place).ToArray(), PointRays, token, ProbeRows.Threads.MaxDegreeOfParallelism));
             fresh |= show;
         }

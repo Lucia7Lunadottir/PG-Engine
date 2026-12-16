@@ -70,7 +70,10 @@ public static class ProfileMath
     public static (double Gpu, double Cpu, string Side)? Verdict(IReadOnlyDictionary<string, (double Average, double Worst)> parts)
     {
         if (!parts.TryGetValue(GpuTotal, out var total)) return null;
-        double cpu = parts.Where(p => !p.Key.StartsWith(Gpu, StringComparison.Ordinal) && p.Key != Wait).Sum(p => p.Value.Average);
+        // процессор — сумма своих частей. Не считать: видеокарту, ожидание её, весь кадр (frame/…: он и так сумма всего)
+        // и строки внутри «Рисования» (draw/…: они уже в нём) — иначе выходило 2386 мс при кадре в 90 (её 16.12)
+        double cpu = parts.Where(p => !p.Key.StartsWith(Gpu, StringComparison.Ordinal) && p.Key != Wait
+            && !p.Key.StartsWith("frame/", StringComparison.Ordinal) && !p.Key.StartsWith("draw/", StringComparison.Ordinal)).Sum(p => p.Value.Average);
         string side = total.Average > cpu * 1.1 ? "gpu" : cpu > total.Average * 1.1 ? "cpu" : "both";
         return (total.Average, cpu, side);
     }

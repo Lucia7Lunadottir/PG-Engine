@@ -55,6 +55,7 @@ public sealed class GpuParts
     private const string Nested = "PG.In/";
 
     private ChannelReader<ProfilingEvent>? events;
+    private int mainThread;
 
     public bool On => events is not null;
 
@@ -67,6 +68,7 @@ public sealed class GpuParts
         Detailed = on;
         if (on)
         {
+            mainThread = Environment.CurrentManagedThreadId;
             StrideProfiler.EnableAll();
             events = StrideProfiler.Subscribe();
             return;
@@ -87,7 +89,9 @@ public sealed class GpuParts
             {
                 // процессор: из чего состоит «Рисование» (её 16.12: 274 мс одной строкой — не понять, что резать).
                 // Только два верхних уровня Stride: глубже — те же миллисекунды, посчитанные ещё раз
-                if (e.Key.Parent?.Parent is null && !e.Key.Name.StartsWith("PG.", StringComparison.Ordinal))
+                // только главный поток: рабочие потоки (ThreadPool, Dispatcher) идут параллельно, их время к кадру не прибавляется
+                if (e.ThreadId == mainThread && e.Key.Parent?.Parent is null && !e.Key.Name.StartsWith("PG.", StringComparison.Ordinal)
+                    && !e.Key.Name.StartsWith("ThreadPool", StringComparison.Ordinal) && !e.Key.Name.StartsWith("Dispatcher", StringComparison.Ordinal))
                     add(CpuPrefix + e.Key.Name, e.ElapsedTime.TotalMilliseconds);
                 continue;
             }
