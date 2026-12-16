@@ -31,6 +31,7 @@
 | Дизайнер страниц HTML на вкладке «Интерфейс» | C# | `engine/src/PG.Editor/PageDesigner` |
 | Полоса «что открыто / ＋ / экран» над холстом и страницей | C# | `engine/src/PG.Editor/UiCanvas/InterfaceBar.cs` |
 | Элементы интерфейса (кнопки, поля, раскладка, события) | C# | `engine/src/PG.Ui` |
+| Ядро документа: разделы, правки, отмена со склейкой и пачками, выделение, удаление с детьми, копии, файл сцены | C# (готово, редактор пока на Python-документе) | `engine/src/PG.Editor/Core` |
 | Главное окно, панели, сцена, документ, отмена | **Python** | `editor/pg_editor` (около 37 тысяч строк) |
 | Прослойка, которая показывает C#-окна внутри Python-редактора | **Python** | `editor/pg_editor/panels/extensions` |
 
@@ -1135,6 +1136,23 @@ Unity: ручка никогда не отстаёт от картинки, а �
 | Импорт из Unity: контроллер анимации | вместе с ядром анимации (`core/anim`) | позже |
 | Кисть земли: счёт мазка, сшивка соседей, упаковка полосами | `PG.Core/Terrains/TerrainBrush.cs`, `LandWeld.cs`; инструмент — `PG.EditorHost/SceneTools/Brushes` | перенесено и сверено (18 мазков всеми режимами и формами — сетки совпали точно); мазок считает движок; Python-кисть удалена (без движка кисть не рисует). Тесты мазков — на настоящем движке (`test_terrain.py`, `test_terrain_card.py`), счёт и сшивка — `PG.Core.Tests/TerrainBrushTests`. На Python остались чтение строк земли, высота под точкой (`ground`, её зовут многие инструменты) и «Соседняя земля» |
 | Кисть леса: посадка по весам видов, зазор, вырубка (Ctrl) | `PG.Core/Terrains/TreeData.cs` (`Plant`); инструмент — `PG.EditorHost/SceneTools/Brushes/TreeBrushTool.cs` | перенесено 16.12; старая кисть — 14,8 мс Python на движение при 50 000 деревьев |
+
+## Ядро документа на C#
+
+`engine/src/PG.Editor/Core` — перенос `editor/pg_editor/core/document.py` и `sections.py` один к одному (её 16.12: «работать без Python»).
+
+| Файл | Что |
+|---|---|
+| `Document.cs` | данные `{раздел: {id: запись}}`, `Edit`/`Patch`/`Copy`, `Select`, `Hold`/`Release`, `Delete` (с детьми), `Duplicate`, `Load`/`Save`; события `Changed`, `Selected`, `Loaded`, `PathChanged` |
+| `UndoStack.cs` | история Ctrl+Z как у `QUndoStack`: склейка правок с одной меткой (перетаскивание), пачки `BeginMacro`/`EndMacro`, `IsClean` (в сохранённое не склеивает) |
+| `Sections.cs` | правила разделов: сцена (дети, починка из файла), графы (провода), префабы, разделы со своими файлами. Новый раздел — класс + строка в `Sections.All` |
+| `RecordRules.cs` | что ядро само не знает: компоненты, узлы, миграции — `IRecordRules`; `KeepAsIs` — ничего не менять |
+| `SceneFile.cs` | чтение с проверкой (испорченный файл не заменяет открытую сцену), запись через временный файл |
+| `PyJson.cs` | JSON как у Python (`indent=1`, числа как в файле, `repr` для новых дробных) — файлы C# и Python совпадают байт в байт |
+
+Проверено: `DocumentTests` (27), в том числе её 4 сцены (Main и Forest из PG Test Project, Main и Menu из её игры), сохранённые
+Python, C# читает и пишет байт в байт так же (`PG_SCENES=папка dotnet test engine/tests/PG.Editor.Tests --filter DocumentTests`).
+Ещё не перенесено: правила компонентов и узлов для починки (`IRecordRules` по описаниям), сцены старого вида с отдельным разделом `ui`.
 
 ## Что осталось перенести
 
