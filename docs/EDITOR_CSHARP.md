@@ -1155,6 +1155,8 @@ Unity: ручка никогда не отстаёт от картинки, а �
 | `SceneOps.cs` | действия со сценой (перенос `core/scene_ops.py`): дерево, папки, включение, выравнивание, распределение, буфер обмена. Сверка: `Data/scene_ops.python.json` — 10 шагов, как у Python байт в байт (`SceneOpsTests`) |
 | `ComponentOps.cs` | операции с компонентами (перенос `core/component_ops.py`): включить, добавить с нужными ([RequireComponent]), убрать, записать, сбросить, переставить, буфер обмена. Сверка: `Data/component_ops.python.json`, 13 шагов (`ComponentOpsTests`) |
 | `ComponentRename.cs` | переименовать компонент и всё, что его называет (перенос `core/component_rename.py`): данные, файлы проекта, объявление `struct`, имя графа «Логики». Сверка: `Data/component_rename.python.json` |
+| `ProjectLayout.cs` | папки проекта Assets / ProjectSettings / Library, перенос старого проекта с откатом при сбое, свободное имя файла (перенос `core/layout.py`, `free_name.py`) |
+| `Several.cs` | правка нескольких выделенных: меняется только тронутая ось (перенос `core/several.py`) |
 | `SceneFile.cs` | чтение с проверкой (испорченный файл не заменяет открытую сцену), запись через временный файл |
 | `PyJson.cs` | JSON как у Python (`indent=1`, числа как в файле, `repr` для новых дробных) — файлы C# и Python совпадают байт в байт |
 
