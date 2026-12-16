@@ -46,6 +46,9 @@ public sealed class SchemaRules : IRecordRules
         components.TryGetValue(name, out var fields) ? fields.Where(f => !Stateless.Contains((string?)f.Value!["kind"] ?? "")).Select(f => f.Key) : [];
     private readonly Dictionary<string, JsonObject> settings = [];
 
+    /// <summary>Поля настроек импорта модели (страница model в settings.json).</summary>
+    public JsonObject ModelFields { get; private set; } = [];
+
     /// <summary>Страницы настроек проекта (struct с [SettingsPage("project/…")]): страница → поля, по порядку.</summary>
     public IReadOnlyDictionary<string, JsonObject> SettingsPages => settings;
     private readonly Dictionary<string, Dictionary<string, JsonObject>> nodes = [];
@@ -60,6 +63,7 @@ public sealed class SchemaRules : IRecordRules
         assets = Load("assets.json");
         foreach (var (page, fields) in Load("settings.json"))
             if (page.StartsWith("project/")) settings[page["project/".Length..]] = (JsonObject)fields!;
+            else if (page == "model") ModelFields = (JsonObject)fields!;
         needs = Load("component_needs.json");
         var logic = Load("logic_constructs.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
         var builtin = System.IO.Path.Combine(generated, "builtin_nodes.json");

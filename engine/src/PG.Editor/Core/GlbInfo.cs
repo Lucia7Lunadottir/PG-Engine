@@ -45,4 +45,55 @@ public static class GlbInfo
         }
         return [.. names.Distinct()];
     }
+
+    /// <summary>[(кость, родитель или null)], родитель всегда раньше ребёнка.</summary>
+    public static List<(string Bone, string? Parent)> Bones(string path)
+    {
+        var tree = Tree(path);
+        var nodes = tree["nodes"] as JsonArray ?? [];
+        var joints = (tree["skins"] as JsonArray ?? []).SelectMany(s => s!["joints"]!.AsArray().Select(j => (int)j!)).ToHashSet();
+        var above = new Dictionary<int, int>();
+        for (int n = 0; n < nodes.Count; n++)
+            foreach (var child in nodes[n]?["children"] as JsonArray ?? []) above[(int)child!] = n;
+        var names = joints.ToDictionary(j => j, j => Records.Text(nodes[j]!["name"]) is { Length: > 0 } name ? name : $"Bone {j}");
+        var result = new List<(string, string?)>();
+        var line = joints.Order().Where(j => !above.TryGetValue(j, out var a) || !joints.Contains(a)).ToList();
+        while (line.Count > 0)
+        {
+            int j = line[0];
+            line.RemoveAt(0);
+            result.Add((names[j], above.TryGetValue(j, out var parent) ? names.GetValueOrDefault(parent) : null));
+            line = [.. (nodes[j]!["children"] as JsonArray ?? []).Select(c => (int)c!).Where(joints.Contains), .. line];
+        }
+        return result;
+    }
+
+    /// <summary>Узлы с деталями без материала (ствол дерева из FBX): им материал дают слотом по имени узла.</summary>
+    private static List<string> Bare(JsonObject tree)
+    {
+        var meshes = tree["meshes"] as JsonArray ?? [];
+        var nodes = tree["nodes"] as JsonArray ?? [];
+        return [.. nodes.Select((node, n) => (node, n)).Where(p => p.node?["mesh"] is { } m && meshes[(int)m]!["primitives"]!.AsArray().Any(x => !x!.AsObject().ContainsKey("material")))
+            .Select(p => Records.Text(p.node!["name"]) is { Length: > 0 } name ? name : $"Node {p.n}")];
+    }
+
+    /// <summary>Что внутри модели: для паспорта и «Свойств» (меши и их треугольники, материалы, кости, детали без материала, клипы, мимика).</summary>
+    public static JsonObject Contents(string path)
+    {
+        var tree = Tree(path);
+        var accessors = tree["accessors"] as JsonArray;
+        long Size(JsonNode? p) => (long)accessors![(int)(p!["indices"] ?? p["attributes"]!["POSITION"])!]!["count"]! / 3;
+        var meshes = new JsonObject();
+        foreach (var (m, n) in (tree["meshes"] as JsonArray ?? []).Select((m, n) => (m, n)))
+            meshes[Records.Text(m!["name"]) is { Length: > 0 } name ? name : $"Mesh {n + 1}"] = m["primitives"]!.AsArray().Sum(Size);
+        return new JsonObject
+        {
+            ["meshes"] = meshes,
+            ["materials"] = new JsonArray([.. (tree["materials"] as JsonArray ?? []).Select((m, n) => (JsonNode)(Records.Text(m?["name"]) is { Length: > 0 } name ? name : $"Material {n + 1}"))]),
+            ["bones"] = (tree["skins"] as JsonArray ?? []).Select(s => s!["joints"]!.AsArray().Count).DefaultIfEmpty(0).Max(),
+            ["bare"] = new JsonArray([.. Bare(tree).Select(b => (JsonNode)b)]),
+            ["clips"] = new JsonArray([.. Animations(path).Select(c => (JsonNode)c)]),
+            ["shapes"] = new JsonArray([.. Shapes(path).Select(c => (JsonNode)c)]),
+        };
+    }
 }
