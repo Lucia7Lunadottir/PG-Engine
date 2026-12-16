@@ -113,6 +113,9 @@ public sealed class SchemaRules : IRecordRules
 
     public void Migrate(JsonObject item) => Migrations.SplitHero(item);
 
+    /// <summary>Описания узлов «Логики» (конструкции и методы [LogicNode]).</summary>
+    public IReadOnlyDictionary<string, JsonObject> LogicSpecs => nodes["logic"];
+
     /// <summary>Описание узла графа (in, out, fields); неизвестный — null.</summary>
     public JsonObject? Node(string section, string type) => nodes.TryGetValue(section, out var all) && all.TryGetValue(type, out var spec) ? spec : null;
 

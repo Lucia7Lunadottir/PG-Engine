@@ -182,21 +182,19 @@ public sealed partial class LogicCatalog
         string.Join("\n", [$"// Собрано из интерфейса «Логики» {name}{InterfaceSuffix} — правь его на вкладке «Логика», а не этот файл.", "using PG;", "",
             $"public interface {ComponentRename.NameOf(name)}", "{", .. methods.Select(m => $"    {Head((string)m!["Name"]!, (string)m["Takes"]!)};"), "}", ""]);
 
-    /// <summary>Каждый тип и интерфейс → Scripts/Logic/Имя.cs (тот же текст — не трогать). Возвращает собранные пути.</summary>
-    public List<string> CompileAll(string project)
+    private static string Put(string project, string name, string text)
     {
-        var written = new List<string>();
-        void Put(string name, string text)
-        {
-            var path = Path.Combine(project, CodeFolder, name + ".cs");
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            if (!File.Exists(path) || File.ReadAllText(path) != text) File.WriteAllText(path, text);
-            written.Add(path);
-        }
-        foreach (var (name, data) in TypesIn(project)) Put(name, TypeCode(name, data));
-        foreach (var (name, methods) in InterfacesIn(project)) Put(name, InterfaceCode(name, methods));
-        return written;
+        var path = Path.Combine(project, CodeFolder, name + ".cs");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        if (!File.Exists(path) || File.ReadAllText(path) != text) File.WriteAllText(path, text);       // тот же текст — не трогать: лишняя пересборка
+        return path;
     }
+
+    /// <summary>Каждый тип → Scripts/Logic/Имя.cs. Возвращает собранные пути.</summary>
+    public List<string> CompileTypes(string project) => [.. TypesIn(project).Select(t => Put(project, t.Key, TypeCode(t.Key, t.Value)))];
+
+    /// <summary>Каждый интерфейс → Scripts/Logic/Имя.cs. Возвращает собранные пути.</summary>
+    public List<string> CompileInterfaces(string project) => [.. InterfacesIn(project).Select(f => Put(project, f.Key, InterfaceCode(f.Key, f.Value)))];
 
     // --- методы чужих графов и скриптов -------------------------------------------------------------
     /// <summary>Методы скриптов проекта (присылает движок после сборки); прежние забыть. Логика с тем же именем главнее.</summary>
