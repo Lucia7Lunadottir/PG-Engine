@@ -124,12 +124,11 @@ public sealed class ProfilerWindow : EditorWindow
     /// <summary>Показать отчёт. На «Заморозить» — пропустить.</summary>
     public void Show(ProfileReport report)
     {
-        if (report.Frames.Length == 0) return;
+        if (Paused || report.Frames.Length == 0) return;               // «Заморозить»: стоит всё, и график тоже
         long number = ++counted;
-        past[number] = report;                                          // история пишется и на паузе: потом можно посмотреть
+        past[number] = report;
         while (past.Count > FrameGraph.History) past.Remove(past.Keys.Min());
         graph.Add(report.Frames, number);
-        if (Paused) return;
         Display(report);
     }
 
