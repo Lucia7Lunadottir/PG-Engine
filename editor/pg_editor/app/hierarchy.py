@@ -5,7 +5,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QSize, QTimer, pyqtSignal
 
 from ..widgets.component_icons import COMPONENTS, _PLAIN
-from ..widgets.icons import picture
+from ..widgets.icons import file as icon_file
 from .window_place import WindowPlace
 
 VIEW = "builtin:hierarchy"          # имя окна «Иерархия» у окон на C# (app/extension_windows.py)
@@ -57,17 +57,12 @@ class HierarchyLink(QObject):
 
     # --- что показывать ------------------------------------------------------------------------------
     def icon(self, entity):
-        """Файл картинки значка объекта (в цвете темы); рисуется один раз."""
+        """Файл картинки значка объекта (в цвете темы); рисуется один раз на значок и цвет.
+        Раньше в имени был cacheKey() иконки Qt — новый при каждом запуске: 1,5 млн картинок, 5,9 ГБ в ~/.cache (16.12)."""
         name, color = icon_of(entity)
-        shown = picture(name, color)
-        key = (name, color, shown.cacheKey())
-        if key not in self.files:
-            ICONS.mkdir(parents=True, exist_ok=True)
-            path = ICONS / f"{name}-{color.lstrip('#')}-{shown.cacheKey()}.png"
-            if not path.exists():
-                shown.pixmap(QSize(SIDE, SIDE)).save(str(path))
-            self.files[key] = str(path)
-        return self.files[key]
+        if (name, color) not in self.files:
+            self.files[name, color] = icon_file(name, color)
+        return self.files[name, color]
 
     def rows(self):
         """Строки для окна: объекты в порядке сцены — имя, родитель, работает ли, папка ли, копия ли префаба, значок."""

@@ -9,7 +9,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QSize, pyqtSignal
 
 from ..core.log import log
-from ..widgets.icons import picture
+from ..widgets.icons import file as icon_file, picture
 from .window_place import WindowPlace
 
 LIMIT = 3000                # сколько сообщений помним
@@ -82,16 +82,10 @@ class ConsoleLink(QObject):
         return [line["text"] for line in self.lines]
 
     def icon(self, kind):
-        """Файл картинки значка вида сообщения (в цвете темы); рисуется один раз."""
-        shown = picture(*KINDS[kind])
-        key = (kind, shown.cacheKey())
-        if key not in self.icons:
-            ICONS.mkdir(parents=True, exist_ok=True)
-            path = ICONS / f"console-{kind}-{shown.cacheKey()}.png"
-            if not path.exists():
-                shown.pixmap(QSize(32, 32)).save(str(path))
-            self.icons[key] = str(path)
-        return self.icons[key]
+        """Файл картинки значка вида сообщения (в цвете темы); рисуется один раз. Без cacheKey() в имени: он новый каждый запуск."""
+        if kind not in self.icons:
+            self.icons[kind] = icon_file(*KINDS[kind])
+        return self.icons[kind]
 
     def shown(self, kinds, search):
         """Что показать окну: последние SHOWN сообщений выбранных видов, в которых есть search; счётчики — по всем."""
