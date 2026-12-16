@@ -16,6 +16,7 @@ import uuid
 from PyQt6.QtCore import QIODevice, QObject, QSaveFile, pyqtSignal
 from PyQt6.QtGui import QUndoCommand, QUndoStack
 
+from . import doc_link
 from .sections import SECTIONS
 
 FORMAT = 1
@@ -83,7 +84,9 @@ class Document(QObject):
 
     def __init__(self):
         super().__init__()
-        self.undo = QUndoStack(self)                  # история Ctrl+Z (готовый класс Qt)
+        # история Ctrl+Z: на C# (PG_CSHARP_DOC=1, core/doc_link.py) или готовый класс Qt
+        self.link = doc_link.UndoLink(self) if doc_link.ENABLED else None
+        self.undo = self.link or QUndoStack(self)
         self.quiet = False                            # True между hold() и release()
         self.unsaid_changes = {}                      # {раздел: ids} — правки, о которых ещё не сказали
         self.unsaid_selection = set()                 # разделы, где выделение поменялось молча
@@ -100,7 +103,21 @@ class Document(QObject):
         items = self.data[section]
         before = {i: items.get(i) for i in changes}
         after = dict(changes)
-        if before != after or force:            # порядок ключей Python при сравнении не замечает
+        if self.link:                           # документ на C#: помнит он; ему — только что поменялось (doc_link.delta)
+            whole, deltas = {}, {}
+            for i, record in after.items():
+                if before[i] is None or record is None:
+                    if before[i] is not record:
+                        whole[i] = record
+                else:
+                    steps = []
+                    doc_link.delta(before[i], record, [], steps)
+                    if steps:
+                        deltas[i] = steps
+            if whole or deltas or force:
+                self.link.call(do="edit", text=str(text), section=section, changes=whole, deltas=deltas, merge=merge, force=True)
+                self._write(section, after)
+        elif before != after or force:          # порядок ключей Python при сравнении не замечает
             self.undo.push(_Edit(self, str(text), section, before, after, merge))
 
     def patch(self, text, section, item_id, keys, value, merge=None):
@@ -194,7 +211,14 @@ class Document(QObject):
     # --- файл ---------------------------------------------------------
     def reset(self, data=None, path=None):
         """Заменить всё открытое: новая сцена (data=None) или загруженная. История отмены очищается."""
-        self.undo.clear()
+        if self.link:
+            self.link.call(do="reset", data=data or {}, path=str(path) if path else None)
+        else:
+            self.undo.clear()
+        self._replace(data, path)
+
+    def _replace(self, data, path):
+        """Положить новые данные в копию и сказать всем окнам (без истории: её уже очистили)."""
         self.data = {s: {} for s in SECTIONS} | (data or {})
         self.selection = {s: [] for s in SECTIONS}
         self.path = path
@@ -205,12 +229,20 @@ class Document(QObject):
 
     def load(self, path):
         """Сначала полностью проверяем файл и только потом заменяем открытую сцену."""
+        if self.link:                           # проверяет и чинит файл C# (SchemaRules) — так же, как validate
+            self._replace(self.link.call(do="load", path=str(path))["data"], str(path))
+            return
         with open(path, encoding="utf-8") as f:
             raw = json.load(f)
         self.reset(validate(raw), str(path))
 
     def save(self, path):
         """Записать сцену в файл .pgscene. Разделы, которые живут в своих файлах (материалы…), сюда не идут."""
+        if self.link:
+            self.link.call(do="save", path=str(path))
+            self.path = str(path)
+            self.path_changed.emit()
+            return
         raw = {"format": FORMAT}
         for name, items in self.data.items():
             section = SECTIONS[name]

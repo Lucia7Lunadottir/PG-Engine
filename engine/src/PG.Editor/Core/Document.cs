@@ -51,6 +51,10 @@ public sealed class Document
     /// <summary>Сохранили под другим именем или открыли файл: заголовок окна.</summary>
     public event Action? PathChanged;
 
+    /// <summary>Записи легли в раздел (правка, отмена, повтор) — ровно что записано: так копия документа у Python-редактора
+    /// повторяет его шаг в шаг (DocService).</summary>
+    public event Action<string, IReadOnlyDictionary<string, JsonObject?>>? Written;
+
     private static Dictionary<string, JsonObject> Empty() => Sections.All.Keys.ToDictionary(s => s, _ => new JsonObject());
 
     // --- правки -------------------------------------------------------------------------------------
@@ -92,8 +96,12 @@ public sealed class Document
         foreach (var (id, value) in values)
         {
             items.Remove(id);
-            if (value is not null) items[id] = value.DeepClone();
+            // запись из истории кладётся та же, без копии (5 МБ земли — на каждую правку кисти): записи не меняют на месте,
+            // правят через Copy; узел, ещё сидящий в другом JSON (просьба редактора), — отцепляется или копируется
+            if (value is null) continue;
+            items[id] = value.Parent is null ? value : value.DeepClone();
         }
+        Written?.Invoke(section, values);
         TellChanged(section, [.. values.Keys]);
         var kept = Selection[section].Where(items.ContainsKey).ToList();
         if (kept.Count != Selection[section].Count) Select(section, kept);

@@ -156,6 +156,17 @@ public class DocumentTests
         Assert.False(doc.Data["shader"].ContainsKey("l2"));
     }
 
+    [Fact]
+    public void Delta_from_the_python_editor_sets_removes_and_cuts_long_text()
+    {
+        var record = Obj("""{"name": "A", "components": {"Terrain": {"Heights": "2:aaaa,bbbb,cccc", "Size": 50}, "Old": {}}}""");
+        var steps = (JsonArray)JsonNode.Parse("""[["cut", ["components", "Terrain", "Heights"], 7, 11, "BBBB"], ["del", ["components", "Old"]], ["set", ["components", "Terrain", "Size"], 60.0], ["set", ["tags"], ["x"]]]""")!;
+        var after = DocService.Apply(record, steps);
+        Assert.Equal("2:aaaa,BBBB,cccc", (string?)after["components"]!["Terrain"]!["Heights"]);
+        Assert.False(after["components"]!.AsObject().ContainsKey("Old"));
+        Assert.Equal("{\"name\": \"A\", \"components\": {\"Terrain\": {\"Heights\": \"2:aaaa,BBBB,cccc\", \"Size\": 60.0}}, \"tags\": [\"x\"]}", PyJson.Line(after));
+    }
+
     [Theory]
     [InlineData(1.0, "1.0")]
     [InlineData(0.1, "0.1")]

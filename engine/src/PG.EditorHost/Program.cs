@@ -7,6 +7,7 @@ using Stride.Games;
 // PG.EditorHost <файл картинки> --play <игра>   — запустить игру
 // PG.EditorHost --describe <игра>               — перечислить компоненты игры
 // PG.EditorHost --editor <расширения> <проект> — расширения редактора на C#
+// PG.EditorHost --document <data/generated>      — документ редактора на C# (правки, отмена, файл сцены)
 // PG.EditorHost --pages                         — раскладывать страницы HTML для дизайнера
 // PG.EditorHost --sound                         — послушать файл звука
 // PG.EditorHost --player <папка Data> [--check] — собранная игра; без слов тоже, если Data рядом
@@ -122,6 +123,10 @@ switch (args)
         return fieldProblems.Count == 0 ? 0 : 1;
     case ["--describe", var path]:
         answers.WriteLine(Describer.Describe(LoadGame(path, Scripts())));
+        return 0;
+    case ["--document", var generated]:
+        // документ редактора на C# (PG.Editor/Core/DocService.cs): Python-редактор шлёт правки, отмену, загрузку, сохранение
+        new PG.Editor.Core.DocService(Console.In, answers, Directory.Exists(generated) ? new PG.Editor.Core.SchemaRules(generated) : PG.Editor.Core.KeepAsIs.Rules).Run();
         return 0;
     case ["--editor", var path, var folder]:
         Console.SetOut(new ConsoleToEditor(answers));       // Console.WriteLine расширения — в «Консоль»

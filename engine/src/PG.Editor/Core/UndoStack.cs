@@ -70,16 +70,17 @@ public sealed class UndoStack
         Tell(wasClean);
     }
 
-    /// <summary>Начать пачку: всё до EndMacro — одна отмена (её текст — text). Пачки вкладываются.</summary>
-    public void BeginMacro(string text) => open.Push(new Macro(text));
-
-    public void EndMacro()
+    /// <summary>
+    /// Начать пачку: всё до EndMacro — одна отмена (её текст — text). Пачки вкладываются. Как у QUndoStack: пачка ложится
+    /// в историю сразу (Count растёт уже сейчас), и пустая пачка тоже остаётся шагом.
+    /// </summary>
+    public void BeginMacro(string text)
     {
-        var macro = open.Pop();
-        if (macro.Steps.Count == 0) return;
+        var macro = new Macro(text);
         if (open.TryPeek(out var outer))
         {
             outer.Steps.Add(macro);
+            open.Push(macro);
             return;
         }
         bool wasClean = IsClean;
@@ -90,8 +91,11 @@ public sealed class UndoStack
         }
         steps.Add(macro);
         index++;
+        open.Push(macro);
         Tell(wasClean);
     }
+
+    public void EndMacro() => open.Pop();
 
     public void Undo()
     {

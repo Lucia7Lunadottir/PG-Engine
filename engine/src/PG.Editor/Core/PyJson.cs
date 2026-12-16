@@ -19,6 +19,14 @@ public static class PyJson
         return text.ToString();
     }
 
+    /// <summary>В одну строку (как json.dumps без indent): для разговора строками JSON.</summary>
+    public static string Line(JsonNode? node)
+    {
+        var text = new StringBuilder();
+        Put(text, node, -1);
+        return text.ToString();
+    }
+
     private static void Put(StringBuilder text, JsonNode? node, int depth)
     {
         switch (node)
@@ -32,18 +40,20 @@ public static class PyJson
                     text.Append("{}");
                     break;
                 }
-                text.Append("{\n");
+                bool flat = depth < 0;
+                text.Append(flat ? "{" : "{\n");
                 bool first = true;
                 foreach (var (key, value) in map)
                 {
-                    if (!first) text.Append(",\n");
+                    if (!first) text.Append(flat ? ", " : ",\n");
                     first = false;
-                    text.Append(' ', depth + 1);
+                    if (!flat) text.Append(' ', depth + 1);
                     String(text, key);
                     text.Append(": ");
-                    Put(text, value, depth + 1);
+                    Put(text, value, flat ? -1 : depth + 1);
                 }
-                text.Append('\n').Append(' ', depth).Append('}');
+                if (flat) text.Append('}');
+                else text.Append('\n').Append(' ', depth).Append('}');
                 break;
             case JsonArray list:
                 if (list.Count == 0)
@@ -51,14 +61,16 @@ public static class PyJson
                     text.Append("[]");
                     break;
                 }
-                text.Append("[\n");
+                bool line = depth < 0;
+                text.Append(line ? "[" : "[\n");
                 for (int i = 0; i < list.Count; i++)
                 {
-                    if (i > 0) text.Append(",\n");
-                    text.Append(' ', depth + 1);
-                    Put(text, list[i], depth + 1);
+                    if (i > 0) text.Append(line ? ", " : ",\n");
+                    if (!line) text.Append(' ', depth + 1);
+                    Put(text, list[i], line ? -1 : depth + 1);
                 }
-                text.Append('\n').Append(' ', depth).Append(']');
+                if (line) text.Append(']');
+                else text.Append('\n').Append(' ', depth).Append(']');
                 break;
             case JsonValue value:
                 Value(text, value);

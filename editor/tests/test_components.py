@@ -178,7 +178,7 @@ def test_fields_are_shown_by_their_rules(win):
 def test_scene_draw_list_asks_engine(win):
     """Список «Обычно / Каркас / Без теней» над «Сценой»: движок получает выбранное в просьбе о кадре."""
     page, asked = win.scene_page, []
-    page.viewport.engine = type("Engine", (), {"request": lambda _self, **view: asked.append(view)})()
+    page.viewport.engine = type("Engine", (), {"request": lambda _self, **view: asked.append(view), "alive": False, "send": lambda _self, **_m: None})()
     assert [page.draws.itemData(i) for i in range(page.draws.count())] == ["Shaded", "Wireframe", "ShadedWireframe", "NoShadows"]
     page.draws.activated.emit(1)
     page.viewport._request_frame()
