@@ -1,0 +1,137 @@
+{
+ "raw": {
+  "layers": [
+   "Enemy",
+   "Enemy",
+   "bad",
+   "Default",
+   5,
+   "Water",
+   "Player"
+  ],
+  "ignore": [
+   [
+    "Enemy",
+    "Water"
+   ],
+   [
+    "Enemy",
+    "Nope"
+   ],
+   [
+    "Default",
+    "Player"
+   ],
+   "x",
+   [
+    "A"
+   ]
+  ],
+  "tags": [
+   "Player",
+   "Player",
+   "lower",
+   "Boss"
+  ]
+ },
+ "load": {
+  "layers": [
+   "Enemy",
+   "Water",
+   "Player"
+  ],
+  "ignore": [
+   [
+    "Enemy",
+    "Water"
+   ],
+   [
+    "Default",
+    "Player"
+   ]
+  ],
+  "tags": [
+   "Player",
+   "Boss"
+  ]
+ },
+ "all": [
+  "Default",
+  "Enemy",
+  "Water",
+  "Player"
+ ],
+ "collides": [
+  false,
+  true
+ ],
+ "set_off": {
+  "layers": [
+   "Enemy",
+   "Water",
+   "Player"
+  ],
+  "ignore": [
+   [
+    "Enemy",
+    "Water"
+   ],
+   [
+    "Default",
+    "Player"
+   ],
+   [
+    "Player",
+    "Water"
+   ]
+  ],
+  "tags": [
+   "Player",
+   "Boss"
+  ]
+ },
+ "set_on": {
+  "layers": [
+   "Enemy",
+   "Water",
+   "Player"
+  ],
+  "ignore": [
+   [
+    "Default",
+    "Player"
+   ]
+  ],
+  "tags": [
+   "Player",
+   "Boss"
+  ]
+ },
+ "remove": {
+  "layers": [
+   "Water",
+   "Player"
+  ],
+  "ignore": [
+   [
+    "Default",
+    "Player"
+   ]
+  ],
+  "tags": [
+   "Player",
+   "Boss"
+  ]
+ },
+ "csharp": "// Написано редактором: «Правка → Слои и теги». Не править: файл перезаписывается.\n\n/// <summary>Слои: <c>Physics.Raycast(from, way, out var hit, 10, Layers.Enemy)</c></summary>\npublic static class Layers\n{\n    public static readonly PG.Layer Default = new(\"Default\");\n    public static readonly PG.Layer Enemy = new(\"Enemy\");\n    public static readonly PG.Layer Water = new(\"Water\");\n    public static readonly PG.Layer Player = new(\"Player\");\n}\n\n/// <summary>Метки: <c>if (other.HasTag(Tags.Player))</c></summary>\npublic static class Tags\n{\n    public static readonly PG.Tag Player = new(\"Player\");\n    public static readonly PG.Tag Boss = new(\"Boss\");\n}\n",
+ "valid": [
+  true,
+  false,
+  false,
+  true,
+  false,
+  false
+ ],
+ "saved_file": "{\n \"layers\": [\n  \"Enemy\",\n  \"Water\",\n  \"Player\"\n ],\n \"ignore\": [\n  [\n   \"Enemy\",\n   \"Water\"\n  ],\n  [\n   \"Default\",\n   \"Player\"\n  ],\n  [\n   \"Player\",\n   \"Water\"\n  ]\n ],\n \"tags\": [\n  \"Player\",\n  \"Boss\"\n ]\n}",
+ "code_file": "// Написано редактором: «Правка → Слои и теги». Не править: файл перезаписывается.\n\n/// <summary>Слои: <c>Physics.Raycast(from, way, out var hit, 10, Layers.Enemy)</c></summary>\npublic static class Layers\n{\n    public static readonly PG.Layer Default = new(\"Default\");\n    public static readonly PG.Layer Enemy = new(\"Enemy\");\n    public static readonly PG.Layer Water = new(\"Water\");\n    public static readonly PG.Layer Player = new(\"Player\");\n}\n\n/// <summary>Метки: <c>if (other.HasTag(Tags.Player))</c></summary>\npublic static class Tags\n{\n    public static readonly PG.Tag Player = new(\"Player\");\n    public static readonly PG.Tag Boss = new(\"Boss\");\n}\n"
+}
