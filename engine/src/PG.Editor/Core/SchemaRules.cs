@@ -46,6 +46,9 @@ public sealed class SchemaRules : IRecordRules
         components.TryGetValue(name, out var fields) ? fields.Where(f => !Stateless.Contains((string?)f.Value!["kind"] ?? "")).Select(f => f.Key) : [];
     private readonly Dictionary<string, JsonObject> settings = [];
 
+    /// <summary>Размеры готовых форм (PG.Rendering/Primitives.cs): имя → размер коробки.</summary>
+    public Dictionary<string, (float X, float Y, float Z)> Meshes { get; } = [];
+
     /// <summary>Поля материала .pgmat (страница material в settings.json).</summary>
     public JsonObject MaterialFields { get; private set; } = [];
 
@@ -69,6 +72,8 @@ public sealed class SchemaRules : IRecordRules
             else if (page == "model") ModelFields = (JsonObject)fields!;
             else if (page == "material") MaterialFields = (JsonObject)fields!;
         needs = Load("component_needs.json");
+        foreach (var (name, size) in Load("meshes.json"))
+            Meshes[name] = ((float)Section.Number(size![0])!, (float)Section.Number(size[1])!, (float)Section.Number(size[2])!);
         var logic = Load("logic_constructs.json").ToDictionary(c => c.Key, c => (JsonObject)c.Value!);
         var builtin = System.IO.Path.Combine(generated, "builtin_nodes.json");
         if (File.Exists(builtin))

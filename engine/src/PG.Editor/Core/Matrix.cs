@@ -14,7 +14,7 @@ public readonly struct Matrix : IEquatable<Matrix>
 
     public static Matrix Identity => new([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
-    private float this[int row, int column] => m[column * 4 + row];
+    public float this[int row, int column] => m[column * 4 + row];
 
     public static Matrix operator *(Matrix a, Matrix b)
     {
