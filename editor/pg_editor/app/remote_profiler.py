@@ -19,7 +19,10 @@ class ProfilerCommands:
 
     @command
     def show_tab(self, name):
-        """Show and raise a dock tab of the editor window by its id (profiler, console, project, animation, mixer, texts, scene, game…)."""
+        """Show and raise a dock tab of the editor window by its id (profiler, console, project, animation, mixer, texts…); game or scene — the middle tab."""
+        if name in ("game", "scene"):
+            self.window.tabs.setCurrentWidget(self.window.game_view if name == "game" else self.window.scene_page)
+            return sorted(self.window.docks)
         dock = self.window.docks[name]
         dock.show()
         dock.raise_()
