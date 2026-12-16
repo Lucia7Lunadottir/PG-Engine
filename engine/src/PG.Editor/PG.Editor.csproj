@@ -9,4 +9,8 @@
     <!-- окно Timeline считает переходы клипов теми же формулами, что игра: PG.Core/Timeline -->
     <ProjectReference Include="../PG.Core/PG.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- JSON как у Python-редактора и паспорта файлов — общие с импортом: PG.Core -->
+    <Using Include="PG.Core" />
+  </ItemGroup>
 </Project>

@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace PG.Editor.Core;
+namespace PG.Core;
 
 /// <summary>
 /// JSON так же, как пишет Python-редактор (json.dumps(indent=1, ensure_ascii=False)): файлы сцен, сохранённые C# и

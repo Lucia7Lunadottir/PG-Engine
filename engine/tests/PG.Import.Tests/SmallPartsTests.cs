@@ -104,11 +104,11 @@ public class SmallPartsTests : IDisposable
         var model = Path.Combine(root, "Pine.glb");
         File.WriteAllText(model, "glb");
         Assert.True(UnityLods.Apply(model, [.25, .125]));
-        var settings = PG.Import.AssetMeta.Read(model)["import"]!;
+        var settings = PG.Core.AssetMeta.Read(model)["import"]!;
         Assert.Equal(("Screen", 25.0, 12.5), ((string?)settings["LodMode"], (double)settings["Lod0"]!, (double)settings["Lod1"]!));
         settings["Lod0"] = 50;                                   // её правка (LodMode уже не Auto) — второй перенос не трогает
-        PG.Import.AssetMeta.Write(model, new Dictionary<string, JsonNode?> { ["import"] = settings });
+        PG.Core.AssetMeta.Write(model, new Dictionary<string, JsonNode?> { ["import"] = settings });
         Assert.False(UnityLods.Apply(model, [.1]));
-        Assert.Equal(50, (double)PG.Import.AssetMeta.Read(model)["import"]!["Lod0"]!);
+        Assert.Equal(50, (double)PG.Core.AssetMeta.Read(model)["import"]!["Lod0"]!);
     }
 }

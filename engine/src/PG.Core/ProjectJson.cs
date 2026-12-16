@@ -1,25 +1,20 @@
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace PG.Import;
+namespace PG.Core;
 
 /// <summary>
 /// Наши JSON-файлы проекта (.pgmat, .pgprefab, .pgscene, паспорта .meta) так же, как их пишет редактор
-/// (document.write_file): отступ в один пробел, русские буквы как есть. Пишется рядом и подменяется — сбой не портит старый.
+/// (document.write_file) — байт в байт, через <see cref="PyJson"/>: отступ в один пробел, русские буквы как есть, 1.0 остаётся 1.0.
+/// Пишется рядом и подменяется — сбой не портит старый. Общий у импорта Unity и ядра редактора.
 /// </summary>
 public static class ProjectJson
 {
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        WriteIndented = true, IndentSize = 1, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
-
     public static void Write(string path, JsonNode value)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var temp = path + ".saving";
-        File.WriteAllText(temp, value.ToJsonString(Options));
+        File.WriteAllText(temp, PyJson.Write(value), new System.Text.UTF8Encoding(false));
         File.Move(temp, path, overwrite: true);
     }
 

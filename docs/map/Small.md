@@ -137,6 +137,5 @@
 | `Blender.cs` | модель .fbx, .obj, .blend → .glb через установленный Blender, без окна. **Её 16.12: о Blender она не знала — FBX и OBJ переводим своим кодом (`Fbx/`), Blender остаётся запасным, пока свой не догонит; .blend — только Blender** |
 | `Pictures.cs` | картинки при переносе: чтение (StbImageSharp, TIFF — LibTiff.NET под BSD; ImageSharp не берём: не бесплатна для коммерции), запись PNG, вырезка чёрного фона |
 | `ComponentSchema.cs` | поля компонентов из `components.json`, который пишет движок |
-| `ProjectJson.cs` | наши JSON-файлы проекта (как пишет редактор) и паспорта `.meta` (`AssetMeta`) |
 | `FieldDefaults.cs` | значения по умолчанию страницы схемы (из `settings.json`, который пишет движок): недостающее дополнить |
 
