@@ -147,7 +147,7 @@ class GameView(QWidget):
         window = self.window()
         if window.isMinimized():
             return 1
-        return MAX_FPS if window.isActiveWindow() else INACTIVE_FPS
+        return MAX_FPS          # по фокусу не урезать: игра с захваченной мышью или в отдельном окне — «не в фокусе» (её 16.12: 8–14 FPS)
 
     def _show(self, image):
         """Пришёл кадр: показать и пересчитать FPS в углу."""
