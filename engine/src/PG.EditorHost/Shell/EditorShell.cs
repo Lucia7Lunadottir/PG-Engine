@@ -59,6 +59,7 @@ public sealed class EditorShell(string project) : Game
         new ShellLayers(() => Assets, () => Put(new { type = "changed" })).Teach(answers);
         Scene = new ShellScene(Assets, Environment.GetEnvironmentVariable("PG_SCENE"), () => Put(new { type = "changed" }));
         new ShellHierarchy(Scene).Teach(answers);
+        new ShellProject(() => Assets, () => Put(new { type = "changed" }), _ => { }).Teach(answers);
         var inspector = new ShellInspector(Scene, keys => ShellAnswers.Translate(keys));
         inspector.Teach(answers);
         Put(inspector.Schema(Scene.GeneratedFolder));      // описание компонентов — окнам до того, как они откроются
