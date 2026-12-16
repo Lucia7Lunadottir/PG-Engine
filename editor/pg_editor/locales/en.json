@@ -1522,5 +1522,6 @@
  "project.thumbs_rebuild": "Rebuild Previews",
  "profiler.churn": "Light: table rebuilds {0}, point portions {1}, rebuilding: {2} · render objects {3} · land rebuilds {4}",
  "profiler.yes": "yes",
- "profiler.no": "no"
+ "profiler.no": "no",
+ "shell.middle_later": "Scene and Game move into the C# editor next: the engine frame right here."
 }

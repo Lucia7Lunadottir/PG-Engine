@@ -157,9 +157,9 @@ switch (args)
     case ["--gamepads"]:
         GamepadWatch.Run(Console.In, answers);
         return 0;
-    case ["--shell", var project, .. var shown]:          // хозяин окон редактора на C#, без Python (docs/plan/CSHARP_SHELL.md)
+    case ["--shell", var project]:          // хозяин окон редактора на C#, без Python (docs/plan/CSHARP_SHELL.md)
     {
-        using var shell = new PG.EditorHost.Shell.EditorShell(Path.GetFullPath(project), shown.Length > 0 ? shown : ["profiler"]);
+        using var shell = new PG.EditorHost.Shell.EditorShell(Path.GetFullPath(project));
         if (Environment.GetEnvironmentVariable("PG_SHOT") is { Length: > 0 })        // проверка без окна: кадр в файл и выход
         {
             shell.ExitAfter = 160;

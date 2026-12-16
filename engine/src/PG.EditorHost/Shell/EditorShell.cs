@@ -18,15 +18,20 @@ namespace PG.EditorHost.Shell;
 /// <para>Версия 1: окна из командной строки полосами по вертикали. Дальше — доки, вкладки, меню, «Сцена» и «Игра»
 /// (план: docs/plan/CSHARP_SHELL.md).</para>
 /// </summary>
-public sealed class EditorShell(string project, IReadOnlyList<string> windows) : Game
+public sealed class EditorShell(string project) : Game
 {
-    private const float Bar = 26;                     // строка заголовка окна
+    private readonly ShellLayout layout = new();
+    private Dictionary<string, string> titles = [];
+    private string? dragging;                           // край раскладки, который тянут
     private static readonly Vector4 Back = new(.16f, .13f, .14f, 1), Head = new(.21f, .18f, .19f, 1), Title = new(.9f, .87f, .88f, 1);
 
     private UiRenderer? renderer;
     private ExtensionHost? host;
     private readonly ShellAnswers answers = new();
     private readonly Dictionary<string, UiBox> places = [];
+
+    /// <summary>Окна-«не C#» в середине: их показ — следующие шаги (кадр движка в «Сцене» и «Игре»).</summary>
+    private static readonly HashSet<string> NotWindows = ["scene", "game"];
     private string? pressedIn;                          // кнопку мыши нажали в этом окне — ему и отпускание, где бы ни отпустили
 
     public ShellAnswers Answers => answers;
@@ -57,7 +62,10 @@ public sealed class EditorShell(string project, IReadOnlyList<string> windows) :
         var inspector = new ShellInspector(Scene, keys => ShellAnswers.Translate(keys));
         inspector.Teach(answers);
         Put(inspector.Schema(Scene.GeneratedFolder));      // описание компонентов — окнам до того, как они откроются
-        foreach (var name in windows) Put(new { type = "open", name, view = name });
+        foreach (var region in layout.All)
+            foreach (var (view, _) in region.Tabs)
+                if (!NotWindows.Contains(view)) Put(new { type = "open", name = view, view });
+        titles = ShellAnswers.Translate(layout.All.SelectMany(r => r.Tabs.Select(t => t.Title)).Append("shell.middle_later"));
         if (Environment.GetEnvironmentVariable("PG_SHOT") is { Length: > 0 } && Scene?.Doc.Ordered("scene").FirstOrDefault(r => r.Record["components"]?["Light"] is not null) is { Id: { } first })
             Scene.Doc.Select("scene", [first]);         // для проверки без окна: что-то выделено — «Свойствам» есть что показать
     }
@@ -87,21 +95,57 @@ public sealed class EditorShell(string project, IReadOnlyList<string> windows) :
         while (answers.Posted.TryDequeue(out var message)) Tell(message);
     }
 
-    /// <summary>Окна полосами сверху вниз; поменялся размер — окну новый размер.</summary>
+    private Vector2 Screen => new(GraphicsDevice.Presenter.BackBuffer.Width, GraphicsDevice.Presenter.BackBuffer.Height);
+
+    /// <summary>Разложить по областям; окну, у которого поменялось место, — новый размер; невыбранной вкладке — ноль (не рисуется).</summary>
     private void Layout()
     {
-        var screen = new Vector2(GraphicsDevice.Presenter.BackBuffer.Width, GraphicsDevice.Presenter.BackBuffer.Height);
-        float each = screen.Y / Math.Max(1, windows.Count);
-        for (int i = 0; i < windows.Count; i++)
-        {
-            var place = new UiBox(0, i * each + Bar, screen.X, each - Bar);
-            if (places.TryGetValue(windows[i], out var was) && was == place) continue;
-            places[windows[i]] = place;
-            Put(new { type = "size", view = windows[i], width = place.Width, height = place.Height });
-        }
+        layout.Fit(Screen);
+        foreach (var region in layout.All)
+            foreach (var (view, _) in region.Tabs)
+            {
+                if (NotWindows.Contains(view)) continue;
+                var place = layout.PlaceOf(view) ?? default;
+                if (places.TryGetValue(view, out var was) && was == place) continue;
+                places[view] = place;
+                Put(new { type = "size", view, width = place.Width, height = place.Height });
+            }
     }
 
-    private string? Under(Vector2 at) => places.FirstOrDefault(p => p.Value.Has(at)).Key;
+    private string? Under(Vector2 at) => places.FirstOrDefault(p => p.Value.Width > 0 && p.Value.Has(at)).Key;
+
+    private string TitleOf(string key) => titles.GetValueOrDefault(key, key);
+
+    private float TextWidth(string key) => TitleOf(key).Sum(c => renderer!.Advance(c, 13, true, ""));
+
+    /// <summary>Заголовки вкладок и края раскладки: щелчок — выбрать вкладку, тянуть промежуток — край.</summary>
+    private bool Chrome(Vector2 at, bool pressed, bool held)
+    {
+        if (dragging is not null)
+        {
+            if (held) layout.Drag(dragging, at, Screen);
+            else
+            {
+                dragging = null;
+                layout.Save();
+            }
+            return true;
+        }
+        if (!pressed) return false;
+        if (layout.EdgeAt(at, Screen) is { } edge)
+        {
+            dragging = edge;
+            return true;
+        }
+        foreach (var (region, index, box) in layout.Headers(TextWidth))
+            if (box.Has(at))
+            {
+                region.Active = index;
+                layout.Save();
+                return true;
+            }
+        return false;
+    }
 
     /// <summary>Мышь и клавиши — окну под мышью (нажатие — до отпускания тому, где нажали).</summary>
     private void Feed()
@@ -109,6 +153,7 @@ public sealed class EditorShell(string project, IReadOnlyList<string> windows) :
         var size = new Vector2(GraphicsDevice.Presenter.BackBuffer.Width, GraphicsDevice.Presenter.BackBuffer.Height);
         var at = new Vector2(Input.MousePosition.X * size.X, Input.MousePosition.Y * size.Y);
         bool held = Input.IsMouseButtonDown(MouseButton.Left);
+        if (pressedIn is null && Chrome(at, Input.IsMouseButtonPressed(MouseButton.Left), held)) return;
         var view = held && pressedIn is not null ? pressedIn : Under(at);
         if (Input.IsMouseButtonPressed(MouseButton.Left)) pressedIn = view;
         if (!held) pressedIn = null;
@@ -145,12 +190,23 @@ public sealed class EditorShell(string project, IReadOnlyList<string> windows) :
         var target = GraphicsDevice.Presenter.BackBuffer;
         GraphicsContext.CommandList.Clear(target, new Stride.Core.Mathematics.Color4(Back.X, Back.Y, Back.Z, 1));
         var draws = new List<UiDraw>();
+        foreach (var region in layout.All)                 // полоски вкладок и фон областей
+        {
+            var strip = new UiBox(region.Box.X, region.Box.Y, region.Box.Width, ShellLayout.Tabs);
+            draws.Add(new UiDraw(strip, strip, Head));
+        }
+        foreach (var (region, index, box) in layout.Headers(TextWidth))
+        {
+            bool on = region.Active == index;
+            if (on) draws.Add(new UiDraw(box, box, Back) { Radius = 4 });
+            draws.Add(new UiDraw(new UiBox(box.X + 12, box.Y + 6, box.Width - 12, ShellLayout.Tabs - 8), box, on ? Title : Title with { W = .55f })
+                { Text = TitleOf(region.Tabs[index].Title), FontSize = 13, Bold = on });
+        }
+        if (layout.Middle.Shown is { } middle && NotWindows.Contains(middle) && layout.PlaceOf(middle) is { } empty)
+            draws.Add(new UiDraw(new UiBox(empty.X + 20, empty.Y + 20, empty.Width - 40, 40), empty, Title with { W = .6f }) { Text = TitleOf("shell.middle_later"), FontSize = 14 });
         foreach (var shown in host!.Frame())
         {
-            if (!places.TryGetValue(shown.Name, out var place)) continue;
-            var bar = new UiBox(place.X, place.Y - Bar, place.Width, Bar);
-            draws.Add(new UiDraw(bar, bar, Head));
-            draws.Add(new UiDraw(new UiBox(bar.X + 10, bar.Y + 5, bar.Width - 20, Bar - 8), bar, Title) { Text = shown.Title, FontSize = 13, Bold = true });
+            if (!places.TryGetValue(shown.Name, out var place) || place.Width < 1) continue;
             foreach (var d in shown.Draws)
                 draws.Add(d with { Box = Moved(d.Box, place), Clip = Cut(Moved(d.Clip, place), place) });
         }
