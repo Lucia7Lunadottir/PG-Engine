@@ -1,0 +1,2653 @@
+{
+ "scene": {
+  "a": {
+   "name": "A",
+   "parent": null,
+   "active": true,
+   "folder": false,
+   "order": 0,
+   "components": {
+    "Transform": {
+     "Position": [
+      1.5,
+      0,
+      2
+     ],
+     "Rotation": [
+      0,
+      30,
+      0
+     ],
+     "Scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   }
+  },
+  "b": {
+   "name": "B",
+   "parent": null,
+   "active": true,
+   "folder": false,
+   "order": 1,
+   "components": {
+    "Transform": {
+     "Position": [
+      4,
+      1,
+      -3
+     ],
+     "Rotation": [
+      10,
+      0,
+      0
+     ],
+     "Scale": [
+      2,
+      2,
+      2
+     ]
+    }
+   }
+  },
+  "c": {
+   "name": "C",
+   "parent": null,
+   "active": true,
+   "folder": false,
+   "order": 2,
+   "components": {
+    "Transform": {
+     "Position": [
+      -2,
+      0.5,
+      7
+     ],
+     "Rotation": [
+      0,
+      0,
+      0
+     ],
+     "Scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   }
+  },
+  "d": {
+   "name": "D",
+   "parent": null,
+   "active": true,
+   "folder": false,
+   "order": 3,
+   "components": {
+    "Transform": {
+     "Position": [
+      0.25,
+      3,
+      1
+     ],
+     "Rotation": [
+      0,
+      0,
+      0
+     ],
+     "Scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   }
+  },
+  "other": {
+   "name": "Other",
+   "parent": null,
+   "active": true,
+   "folder": false,
+   "order": 4,
+   "components": {
+    "Transform": {
+     "Position": [
+      3,
+      2,
+      1
+     ],
+     "Rotation": [
+      15,
+      45,
+      5
+     ],
+     "Scale": [
+      1.5,
+      0.5,
+      2
+     ]
+    }
+   }
+  },
+  "child": {
+   "name": "Child",
+   "parent": "b",
+   "active": true,
+   "folder": false,
+   "order": 5,
+   "components": {
+    "Transform": {
+     "Position": [
+      0.5,
+      0.25,
+      -1
+     ],
+     "Rotation": [
+      0,
+      90,
+      0
+     ],
+     "Scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   }
+  },
+  "canvas": {
+   "name": "Canvas",
+   "parent": null,
+   "active": true,
+   "folder": false,
+   "order": 6,
+   "components": {
+    "Canvas": {
+     "Reference": [
+      1920,
+      1080
+     ]
+    }
+   }
+  },
+  "panel": {
+   "name": "Panel",
+   "parent": "canvas",
+   "active": true,
+   "folder": false,
+   "order": 7,
+   "components": {
+    "RectTransform": {
+     "AnchorMin": [
+      0.5,
+      0.5
+     ],
+     "AnchorMax": [
+      0.5,
+      0.5
+     ],
+     "Pivot": [
+      0.5,
+      0.5
+     ],
+     "Position": [
+      100,
+      -50
+     ],
+     "Size": [
+      400,
+      300
+     ]
+    }
+   }
+  },
+  "button": {
+   "name": "Button",
+   "parent": "canvas",
+   "active": true,
+   "folder": false,
+   "order": 8,
+   "components": {
+    "RectTransform": {
+     "AnchorMin": [
+      0,
+      1
+     ],
+     "AnchorMax": [
+      0,
+      1
+     ],
+     "Pivot": [
+      0,
+      1
+     ],
+     "Position": [
+      30,
+      -40
+     ],
+     "Size": [
+      160,
+      30
+     ]
+    }
+   }
+  }
+ },
+ "states": [
+  [
+   "reparent child into other",
+   {
+    "a": {
+     "name": "A",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        1.5,
+        0,
+        2
+       ],
+       "Rotation": [
+        0,
+        30,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "b": {
+     "name": "B",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 1,
+     "components": {
+      "Transform": {
+       "Position": [
+        4,
+        1,
+        -3
+       ],
+       "Rotation": [
+        10,
+        0,
+        0
+       ],
+       "Scale": [
+        2,
+        2,
+        2
+       ]
+      }
+     }
+    },
+    "c": {
+     "name": "C",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 2,
+     "components": {
+      "Transform": {
+       "Position": [
+        -2,
+        0.5,
+        7
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "d": {
+     "name": "D",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 3,
+     "components": {
+      "Transform": {
+       "Position": [
+        0.25,
+        3,
+        1
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "other": {
+     "name": "Other",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 4,
+     "components": {
+      "Transform": {
+       "Position": [
+        3,
+        2,
+        1
+       ],
+       "Rotation": [
+        15,
+        45,
+        5
+       ],
+       "Scale": [
+        1.5,
+        0.5,
+        2
+       ]
+      }
+     }
+    },
+    "child": {
+     "name": "Child",
+     "parent": "other",
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        3.65156,
+        -2.6959,
+        -1.30525
+       ],
+       "Rotation": [
+        -6.9318,
+        46.52469,
+        -4.22564
+       ],
+       "Scale": [
+        1.20556,
+        3.96261,
+        1.27361
+       ]
+      }
+     }
+    },
+    "canvas": {
+     "name": "Canvas",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 6,
+     "components": {
+      "Canvas": {
+       "Reference": [
+        1920,
+        1080
+       ]
+      }
+     }
+    },
+    "panel": {
+     "name": "Panel",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 7,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0.5,
+        0.5
+       ],
+       "AnchorMax": [
+        0.5,
+        0.5
+       ],
+       "Pivot": [
+        0.5,
+        0.5
+       ],
+       "Position": [
+        100,
+        -50
+       ],
+       "Size": [
+        400,
+        300
+       ]
+      }
+     }
+    },
+    "button": {
+     "name": "Button",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 8,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0,
+        1
+       ],
+       "AnchorMax": [
+        0,
+        1
+       ],
+       "Pivot": [
+        0,
+        1
+       ],
+       "Position": [
+        30,
+        -40
+       ],
+       "Size": [
+        160,
+        30
+       ]
+      }
+     }
+    }
+   }
+  ],
+  [
+   "align x by b",
+   {
+    "a": {
+     "name": "A",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.0,
+        2.0
+       ],
+       "Rotation": [
+        0,
+        30,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "b": {
+     "name": "B",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 1,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        1.0,
+        -3.0
+       ],
+       "Rotation": [
+        10,
+        0,
+        0
+       ],
+       "Scale": [
+        2,
+        2,
+        2
+       ]
+      }
+     }
+    },
+    "c": {
+     "name": "C",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 2,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.5,
+        7.0
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "d": {
+     "name": "D",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 3,
+     "components": {
+      "Transform": {
+       "Position": [
+        0.25,
+        3,
+        1
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "other": {
+     "name": "Other",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 4,
+     "components": {
+      "Transform": {
+       "Position": [
+        3,
+        2,
+        1
+       ],
+       "Rotation": [
+        15,
+        45,
+        5
+       ],
+       "Scale": [
+        1.5,
+        0.5,
+        2
+       ]
+      }
+     }
+    },
+    "child": {
+     "name": "Child",
+     "parent": "other",
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        3.65156,
+        -2.6959,
+        -1.30525
+       ],
+       "Rotation": [
+        -6.9318,
+        46.52469,
+        -4.22564
+       ],
+       "Scale": [
+        1.20556,
+        3.96261,
+        1.27361
+       ]
+      }
+     }
+    },
+    "canvas": {
+     "name": "Canvas",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 6,
+     "components": {
+      "Canvas": {
+       "Reference": [
+        1920,
+        1080
+       ]
+      }
+     }
+    },
+    "panel": {
+     "name": "Panel",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 7,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0.5,
+        0.5
+       ],
+       "AnchorMax": [
+        0.5,
+        0.5
+       ],
+       "Pivot": [
+        0.5,
+        0.5
+       ],
+       "Position": [
+        100,
+        -50
+       ],
+       "Size": [
+        400,
+        300
+       ]
+      }
+     }
+    },
+    "button": {
+     "name": "Button",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 8,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0,
+        1
+       ],
+       "AnchorMax": [
+        0,
+        1
+       ],
+       "Pivot": [
+        0,
+        1
+       ],
+       "Position": [
+        30,
+        -40
+       ],
+       "Size": [
+        160,
+        30
+       ]
+      }
+     }
+    }
+   }
+  ],
+  [
+   "distribute z",
+   {
+    "a": {
+     "name": "A",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.0,
+        3.66667
+       ],
+       "Rotation": [
+        0,
+        30,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "b": {
+     "name": "B",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 1,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        1.0,
+        -3.0
+       ],
+       "Rotation": [
+        10,
+        0,
+        0
+       ],
+       "Scale": [
+        2,
+        2,
+        2
+       ]
+      }
+     }
+    },
+    "c": {
+     "name": "C",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 2,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.5,
+        7.0
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "d": {
+     "name": "D",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 3,
+     "components": {
+      "Transform": {
+       "Position": [
+        0.25,
+        3.0,
+        0.33333
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "other": {
+     "name": "Other",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 4,
+     "components": {
+      "Transform": {
+       "Position": [
+        3,
+        2,
+        1
+       ],
+       "Rotation": [
+        15,
+        45,
+        5
+       ],
+       "Scale": [
+        1.5,
+        0.5,
+        2
+       ]
+      }
+     }
+    },
+    "child": {
+     "name": "Child",
+     "parent": "other",
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        3.65156,
+        -2.6959,
+        -1.30525
+       ],
+       "Rotation": [
+        -6.9318,
+        46.52469,
+        -4.22564
+       ],
+       "Scale": [
+        1.20556,
+        3.96261,
+        1.27361
+       ]
+      }
+     }
+    },
+    "canvas": {
+     "name": "Canvas",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 6,
+     "components": {
+      "Canvas": {
+       "Reference": [
+        1920,
+        1080
+       ]
+      }
+     }
+    },
+    "panel": {
+     "name": "Panel",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 7,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0.5,
+        0.5
+       ],
+       "AnchorMax": [
+        0.5,
+        0.5
+       ],
+       "Pivot": [
+        0.5,
+        0.5
+       ],
+       "Position": [
+        100,
+        -50
+       ],
+       "Size": [
+        400,
+        300
+       ]
+      }
+     }
+    },
+    "button": {
+     "name": "Button",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 8,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0,
+        1
+       ],
+       "AnchorMax": [
+        0,
+        1
+       ],
+       "Pivot": [
+        0,
+        1
+       ],
+       "Position": [
+        30,
+        -40
+       ],
+       "Size": [
+        160,
+        30
+       ]
+      }
+     }
+    }
+   }
+  ],
+  [
+   "folder F with a, b",
+   {
+    "a": {
+     "name": "A",
+     "parent": "id0000000000",
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.0,
+        3.66667
+       ],
+       "Rotation": [
+        0,
+        30,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "b": {
+     "name": "B",
+     "parent": "id0000000000",
+     "active": true,
+     "folder": false,
+     "order": 1,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        1.0,
+        -3.0
+       ],
+       "Rotation": [
+        10,
+        0,
+        0
+       ],
+       "Scale": [
+        2,
+        2,
+        2
+       ]
+      }
+     }
+    },
+    "c": {
+     "name": "C",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 2,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.5,
+        7.0
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "d": {
+     "name": "D",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 3,
+     "components": {
+      "Transform": {
+       "Position": [
+        0.25,
+        3.0,
+        0.33333
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "other": {
+     "name": "Other",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 4,
+     "components": {
+      "Transform": {
+       "Position": [
+        3,
+        2,
+        1
+       ],
+       "Rotation": [
+        15,
+        45,
+        5
+       ],
+       "Scale": [
+        1.5,
+        0.5,
+        2
+       ]
+      }
+     }
+    },
+    "child": {
+     "name": "Child",
+     "parent": "other",
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        3.65156,
+        -2.6959,
+        -1.30525
+       ],
+       "Rotation": [
+        -6.9318,
+        46.52469,
+        -4.22564
+       ],
+       "Scale": [
+        1.20556,
+        3.96261,
+        1.27361
+       ]
+      }
+     }
+    },
+    "canvas": {
+     "name": "Canvas",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 6,
+     "components": {
+      "Canvas": {
+       "Reference": [
+        1920,
+        1080
+       ]
+      }
+     }
+    },
+    "panel": {
+     "name": "Panel",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 7,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0.5,
+        0.5
+       ],
+       "AnchorMax": [
+        0.5,
+        0.5
+       ],
+       "Pivot": [
+        0.5,
+        0.5
+       ],
+       "Position": [
+        100,
+        -50
+       ],
+       "Size": [
+        400,
+        300
+       ]
+      }
+     }
+    },
+    "button": {
+     "name": "Button",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 8,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0,
+        1
+       ],
+       "AnchorMax": [
+        0,
+        1
+       ],
+       "Pivot": [
+        0,
+        1
+       ],
+       "Position": [
+        30,
+        -40
+       ],
+       "Size": [
+        160,
+        30
+       ]
+      }
+     }
+    },
+    "id0000000000": {
+     "name": "F",
+     "parent": null,
+     "active": true,
+     "folder": true,
+     "order": 9,
+     "components": {}
+    }
+   }
+  ],
+  [
+   "ungroup F",
+   {
+    "a": {
+     "name": "A",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 5,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.0,
+        3.66667
+       ],
+       "Rotation": [
+        0,
+        30,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "b": {
+     "name": "B",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 6,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        1.0,
+        -3.0
+       ],
+       "Rotation": [
+        10,
+        0,
+        0
+       ],
+       "Scale": [
+        2,
+        2,
+        2
+       ]
+      }
+     }
+    },
+    "c": {
+     "name": "C",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.5,
+        7.0
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "d": {
+     "name": "D",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 1,
+     "components": {
+      "Transform": {
+       "Position": [
+        0.25,
+        3.0,
+        0.33333
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "other": {
+     "name": "Other",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 2,
+     "components": {
+      "Transform": {
+       "Position": [
+        3,
+        2,
+        1
+       ],
+       "Rotation": [
+        15,
+        45,
+        5
+       ],
+       "Scale": [
+        1.5,
+        0.5,
+        2
+       ]
+      }
+     }
+    },
+    "child": {
+     "name": "Child",
+     "parent": "other",
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        3.65156,
+        -2.6959,
+        -1.30525
+       ],
+       "Rotation": [
+        -6.9318,
+        46.52469,
+        -4.22564
+       ],
+       "Scale": [
+        1.20556,
+        3.96261,
+        1.27361
+       ]
+      }
+     }
+    },
+    "canvas": {
+     "name": "Canvas",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 3,
+     "components": {
+      "Canvas": {
+       "Reference": [
+        1920,
+        1080
+       ]
+      }
+     }
+    },
+    "panel": {
+     "name": "Panel",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 7,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0.5,
+        0.5
+       ],
+       "AnchorMax": [
+        0.5,
+        0.5
+       ],
+       "Pivot": [
+        0.5,
+        0.5
+       ],
+       "Position": [
+        100,
+        -50
+       ],
+       "Size": [
+        400,
+        300
+       ]
+      }
+     }
+    },
+    "button": {
+     "name": "Button",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 8,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0,
+        1
+       ],
+       "AnchorMax": [
+        0,
+        1
+       ],
+       "Pivot": [
+        0,
+        1
+       ],
+       "Position": [
+        30,
+        -40
+       ],
+       "Size": [
+        160,
+        30
+       ]
+      }
+     }
+    }
+   }
+  ],
+  [
+   "toggle a, c",
+   {
+    "a": {
+     "name": "A",
+     "parent": null,
+     "active": false,
+     "folder": false,
+     "order": 5,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.0,
+        3.66667
+       ],
+       "Rotation": [
+        0,
+        30,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "b": {
+     "name": "B",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 6,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        1.0,
+        -3.0
+       ],
+       "Rotation": [
+        10,
+        0,
+        0
+       ],
+       "Scale": [
+        2,
+        2,
+        2
+       ]
+      }
+     }
+    },
+    "c": {
+     "name": "C",
+     "parent": null,
+     "active": false,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.5,
+        7.0
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "d": {
+     "name": "D",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 1,
+     "components": {
+      "Transform": {
+       "Position": [
+        0.25,
+        3.0,
+        0.33333
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "other": {
+     "name": "Other",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 2,
+     "components": {
+      "Transform": {
+       "Position": [
+        3,
+        2,
+        1
+       ],
+       "Rotation": [
+        15,
+        45,
+        5
+       ],
+       "Scale": [
+        1.5,
+        0.5,
+        2
+       ]
+      }
+     }
+    },
+    "child": {
+     "name": "Child",
+     "parent": "other",
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        3.65156,
+        -2.6959,
+        -1.30525
+       ],
+       "Rotation": [
+        -6.9318,
+        46.52469,
+        -4.22564
+       ],
+       "Scale": [
+        1.20556,
+        3.96261,
+        1.27361
+       ]
+      }
+     }
+    },
+    "canvas": {
+     "name": "Canvas",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 3,
+     "components": {
+      "Canvas": {
+       "Reference": [
+        1920,
+        1080
+       ]
+      }
+     }
+    },
+    "panel": {
+     "name": "Panel",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 7,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0.5,
+        0.5
+       ],
+       "AnchorMax": [
+        0.5,
+        0.5
+       ],
+       "Pivot": [
+        0.5,
+        0.5
+       ],
+       "Position": [
+        100,
+        -50
+       ],
+       "Size": [
+        400,
+        300
+       ]
+      }
+     }
+    },
+    "button": {
+     "name": "Button",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 8,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0,
+        1
+       ],
+       "AnchorMax": [
+        0,
+        1
+       ],
+       "Pivot": [
+        0,
+        1
+       ],
+       "Position": [
+        30,
+        -40
+       ],
+       "Size": [
+        160,
+        30
+       ]
+      }
+     }
+    }
+   }
+  ],
+  [
+   "button into panel",
+   {
+    "a": {
+     "name": "A",
+     "parent": null,
+     "active": false,
+     "folder": false,
+     "order": 5,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.0,
+        3.66667
+       ],
+       "Rotation": [
+        0,
+        30,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "b": {
+     "name": "B",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 6,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        1.0,
+        -3.0
+       ],
+       "Rotation": [
+        10,
+        0,
+        0
+       ],
+       "Scale": [
+        2,
+        2,
+        2
+       ]
+      }
+     }
+    },
+    "c": {
+     "name": "C",
+     "parent": null,
+     "active": false,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.5,
+        7.0
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "d": {
+     "name": "D",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 1,
+     "components": {
+      "Transform": {
+       "Position": [
+        0.25,
+        3.0,
+        0.33333
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "other": {
+     "name": "Other",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 2,
+     "components": {
+      "Transform": {
+       "Position": [
+        3,
+        2,
+        1
+       ],
+       "Rotation": [
+        15,
+        45,
+        5
+       ],
+       "Scale": [
+        1.5,
+        0.5,
+        2
+       ]
+      }
+     }
+    },
+    "child": {
+     "name": "Child",
+     "parent": "other",
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        3.65156,
+        -2.6959,
+        -1.30525
+       ],
+       "Rotation": [
+        -6.9318,
+        46.52469,
+        -4.22564
+       ],
+       "Scale": [
+        1.20556,
+        3.96261,
+        1.27361
+       ]
+      }
+     }
+    },
+    "canvas": {
+     "name": "Canvas",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 3,
+     "components": {
+      "Canvas": {
+       "Reference": [
+        1920,
+        1080
+       ]
+      }
+     }
+    },
+    "panel": {
+     "name": "Panel",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 7,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0.5,
+        0.5
+       ],
+       "AnchorMax": [
+        0.5,
+        0.5
+       ],
+       "Pivot": [
+        0.5,
+        0.5
+       ],
+       "Position": [
+        100,
+        -50
+       ],
+       "Size": [
+        400,
+        300
+       ]
+      }
+     }
+    },
+    "button": {
+     "name": "Button",
+     "parent": "panel",
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0,
+        1
+       ],
+       "AnchorMax": [
+        0,
+        1
+       ],
+       "Pivot": [
+        0,
+        1
+       ],
+       "Position": [
+        -830.0,
+        400.0
+       ],
+       "Size": [
+        160.0,
+        30.0
+       ]
+      }
+     }
+    }
+   }
+  ],
+  [
+   "d above a",
+   {
+    "a": {
+     "name": "A",
+     "parent": null,
+     "active": false,
+     "folder": false,
+     "order": 4,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.0,
+        3.66667
+       ],
+       "Rotation": [
+        0,
+        30,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "b": {
+     "name": "B",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 5,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        1.0,
+        -3.0
+       ],
+       "Rotation": [
+        10,
+        0,
+        0
+       ],
+       "Scale": [
+        2,
+        2,
+        2
+       ]
+      }
+     }
+    },
+    "c": {
+     "name": "C",
+     "parent": null,
+     "active": false,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.5,
+        7.0
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "d": {
+     "name": "D",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 3,
+     "components": {
+      "Transform": {
+       "Position": [
+        0.25,
+        3.0,
+        0.33333
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "other": {
+     "name": "Other",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 1,
+     "components": {
+      "Transform": {
+       "Position": [
+        3,
+        2,
+        1
+       ],
+       "Rotation": [
+        15,
+        45,
+        5
+       ],
+       "Scale": [
+        1.5,
+        0.5,
+        2
+       ]
+      }
+     }
+    },
+    "child": {
+     "name": "Child",
+     "parent": "other",
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        3.65156,
+        -2.6959,
+        -1.30525
+       ],
+       "Rotation": [
+        -6.9318,
+        46.52469,
+        -4.22564
+       ],
+       "Scale": [
+        1.20556,
+        3.96261,
+        1.27361
+       ]
+      }
+     }
+    },
+    "canvas": {
+     "name": "Canvas",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 2,
+     "components": {
+      "Canvas": {
+       "Reference": [
+        1920,
+        1080
+       ]
+      }
+     }
+    },
+    "panel": {
+     "name": "Panel",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 7,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0.5,
+        0.5
+       ],
+       "AnchorMax": [
+        0.5,
+        0.5
+       ],
+       "Pivot": [
+        0.5,
+        0.5
+       ],
+       "Position": [
+        100,
+        -50
+       ],
+       "Size": [
+        400,
+        300
+       ]
+      }
+     }
+    },
+    "button": {
+     "name": "Button",
+     "parent": "panel",
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0,
+        1
+       ],
+       "AnchorMax": [
+        0,
+        1
+       ],
+       "Pivot": [
+        0,
+        1
+       ],
+       "Position": [
+        -830.0,
+        400.0
+       ],
+       "Size": [
+        160.0,
+        30.0
+       ]
+      }
+     }
+    }
+   }
+  ],
+  [
+   "copy paste c",
+   {
+    "a": {
+     "name": "A",
+     "parent": null,
+     "active": false,
+     "folder": false,
+     "order": 4,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.0,
+        3.66667
+       ],
+       "Rotation": [
+        0,
+        30,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "b": {
+     "name": "B",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 5,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        1.0,
+        -3.0
+       ],
+       "Rotation": [
+        10,
+        0,
+        0
+       ],
+       "Scale": [
+        2,
+        2,
+        2
+       ]
+      }
+     }
+    },
+    "c": {
+     "name": "C",
+     "parent": null,
+     "active": false,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.5,
+        7.0
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "d": {
+     "name": "D",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 3,
+     "components": {
+      "Transform": {
+       "Position": [
+        0.25,
+        3.0,
+        0.33333
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "other": {
+     "name": "Other",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 1,
+     "components": {
+      "Transform": {
+       "Position": [
+        3,
+        2,
+        1
+       ],
+       "Rotation": [
+        15,
+        45,
+        5
+       ],
+       "Scale": [
+        1.5,
+        0.5,
+        2
+       ]
+      }
+     }
+    },
+    "child": {
+     "name": "Child",
+     "parent": "other",
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        3.65156,
+        -2.6959,
+        -1.30525
+       ],
+       "Rotation": [
+        -6.9318,
+        46.52469,
+        -4.22564
+       ],
+       "Scale": [
+        1.20556,
+        3.96261,
+        1.27361
+       ]
+      }
+     }
+    },
+    "canvas": {
+     "name": "Canvas",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 2,
+     "components": {
+      "Canvas": {
+       "Reference": [
+        1920,
+        1080
+       ]
+      }
+     }
+    },
+    "panel": {
+     "name": "Panel",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 7,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0.5,
+        0.5
+       ],
+       "AnchorMax": [
+        0.5,
+        0.5
+       ],
+       "Pivot": [
+        0.5,
+        0.5
+       ],
+       "Position": [
+        100,
+        -50
+       ],
+       "Size": [
+        400,
+        300
+       ]
+      }
+     }
+    },
+    "button": {
+     "name": "Button",
+     "parent": "panel",
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0,
+        1
+       ],
+       "AnchorMax": [
+        0,
+        1
+       ],
+       "Pivot": [
+        0,
+        1
+       ],
+       "Position": [
+        -830.0,
+        400.0
+       ],
+       "Size": [
+        160.0,
+        30.0
+       ]
+      }
+     }
+    },
+    "id0000000001": {
+     "name": "C",
+     "parent": null,
+     "active": false,
+     "folder": false,
+     "order": 8,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.5,
+        7.0
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    }
+   }
+  ],
+  [
+   "two undos",
+   {
+    "a": {
+     "name": "A",
+     "parent": null,
+     "active": false,
+     "folder": false,
+     "order": 5,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.0,
+        3.66667
+       ],
+       "Rotation": [
+        0,
+        30,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "b": {
+     "name": "B",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 6,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        1.0,
+        -3.0
+       ],
+       "Rotation": [
+        10,
+        0,
+        0
+       ],
+       "Scale": [
+        2,
+        2,
+        2
+       ]
+      }
+     }
+    },
+    "c": {
+     "name": "C",
+     "parent": null,
+     "active": false,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        4.0,
+        0.5,
+        7.0
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "d": {
+     "name": "D",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 1,
+     "components": {
+      "Transform": {
+       "Position": [
+        0.25,
+        3.0,
+        0.33333
+       ],
+       "Rotation": [
+        0,
+        0,
+        0
+       ],
+       "Scale": [
+        1,
+        1,
+        1
+       ]
+      }
+     }
+    },
+    "other": {
+     "name": "Other",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 2,
+     "components": {
+      "Transform": {
+       "Position": [
+        3,
+        2,
+        1
+       ],
+       "Rotation": [
+        15,
+        45,
+        5
+       ],
+       "Scale": [
+        1.5,
+        0.5,
+        2
+       ]
+      }
+     }
+    },
+    "child": {
+     "name": "Child",
+     "parent": "other",
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "Transform": {
+       "Position": [
+        3.65156,
+        -2.6959,
+        -1.30525
+       ],
+       "Rotation": [
+        -6.9318,
+        46.52469,
+        -4.22564
+       ],
+       "Scale": [
+        1.20556,
+        3.96261,
+        1.27361
+       ]
+      }
+     }
+    },
+    "canvas": {
+     "name": "Canvas",
+     "parent": null,
+     "active": true,
+     "folder": false,
+     "order": 3,
+     "components": {
+      "Canvas": {
+       "Reference": [
+        1920,
+        1080
+       ]
+      }
+     }
+    },
+    "panel": {
+     "name": "Panel",
+     "parent": "canvas",
+     "active": true,
+     "folder": false,
+     "order": 7,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0.5,
+        0.5
+       ],
+       "AnchorMax": [
+        0.5,
+        0.5
+       ],
+       "Pivot": [
+        0.5,
+        0.5
+       ],
+       "Position": [
+        100,
+        -50
+       ],
+       "Size": [
+        400,
+        300
+       ]
+      }
+     }
+    },
+    "button": {
+     "name": "Button",
+     "parent": "panel",
+     "active": true,
+     "folder": false,
+     "order": 0,
+     "components": {
+      "RectTransform": {
+       "AnchorMin": [
+        0,
+        1
+       ],
+       "AnchorMax": [
+        0,
+        1
+       ],
+       "Pivot": [
+        0,
+        1
+       ],
+       "Position": [
+        -830.0,
+        400.0
+       ],
+       "Size": [
+        160.0,
+        30.0
+       ]
+      }
+     }
+    }
+   }
+  ]
+ ]
+}

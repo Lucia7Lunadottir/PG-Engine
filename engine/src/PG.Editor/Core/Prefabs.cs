@@ -129,8 +129,7 @@ public static class Prefabs
         }
         var root = ids[Text(content["root"])!];
         var top = changes[root]!;
-        double order = doc.NextOrder("scene");
-        top["order"] = order % 1 == 0 ? (long)order : order;
+        top["order"] = Document.OrderValue(doc.NextOrder("scene"), doc.WholeOrders("scene"));
         if (position is not null)
             top["components"]!["Transform"]!["Position"] = new JsonArray([.. position.Select(v => (JsonNode)Math.Round(v, 5))]);
         doc.Undo.BeginMacro("prefab.place");

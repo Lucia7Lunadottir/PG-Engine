@@ -95,10 +95,15 @@ public sealed class Document
         var items = Data[section];
         foreach (var (id, value) in values)
         {
-            items.Remove(id);
+            if (value is null)
+            {
+                items.Remove(id);
+                continue;
+            }
             // запись из истории кладётся та же, без копии (5 МБ земли — на каждую правку кисти): записи не меняют на месте,
-            // правят через Copy; узел, ещё сидящий в другом JSON (просьба редактора), — отцепляется или копируется
-            if (value is null) continue;
+            // правят через Copy; узел, ещё сидящий в другом JSON (просьба редактора), — копируется.
+            // Как у словаря Python: старая запись меняется на своём месте (порядок объектов в файле тот же), новая — в конец
+            if (ReferenceEquals(items[id], value)) continue;
             items[id] = value.Parent is null ? value : value.DeepClone();
         }
         Written?.Invoke(section, values);
@@ -153,6 +158,12 @@ public sealed class Document
     /// <summary>order для новой записи: в самый конец списка.</summary>
     public double NextOrder(string section) => (Data[section].Count == 0 ? 0 : Data[section].Max(e => Order(e.Value))) + 1;
 
+    /// <summary>Число order так, как его записал бы Python: целое, если все order целые (max(...) + 1), иначе дробное.</summary>
+    public static JsonNode OrderValue(double order, bool whole) => whole ? JsonValue.Create((long)order) : JsonValue.Create(order);
+
+    /// <summary>Все ли order раздела целые (тогда и следующие целые).</summary>
+    public bool WholeOrders(string section) => Data[section].All(e => e.Value?["order"] is not JsonValue v || v.ToJsonString().IndexOfAny(['.', 'e', 'E']) < 0);
+
     /// <summary>Удалить записи вместе с зависимыми (у объекта сцены — с детьми). Одна отмена на всё.</summary>
     public void Delete(string text, string section, IEnumerable<string> ids)
     {
@@ -168,9 +179,10 @@ public sealed class Document
     {
         var (copies, mapping) = Sections.All[section].Clone(items, ids, NewId);
         double order = NextOrder(section);
+        bool whole = WholeOrders(section) && order % 1 == 0;
         foreach (var (_, item) in copies.OrderBy(c => Order(c.Value)).ToList())
         {
-            item!["order"] = order % 1 == 0 && order < long.MaxValue ? (long)order : order;
+            item!["order"] = OrderValue(order, whole);
             order++;
         }
         Edit(text, section, copies.ToDictionary(c => c.Key, c => (JsonObject?)c.Value!.DeepClone()));
@@ -179,7 +191,10 @@ public sealed class Document
     }
 
     /// <summary>Новый id записи: 12 случайных букв и цифр (как GUID в Unity, только короче).</summary>
-    public static string NewId() => Guid.NewGuid().ToString("N")[..12];
+    public static string NewId() => MakeId();
+
+    /// <summary>Откуда берутся id: в сверке с Python-редактором — те же по порядку.</summary>
+    public static Func<string> MakeId { get; set; } = () => Guid.NewGuid().ToString("N")[..12];
 
     // --- файл ---------------------------------------------------------------------------------------
     /// <summary>Заменить всё открытое: новая сцена (data = null) или загруженная. История отмены очищается.</summary>

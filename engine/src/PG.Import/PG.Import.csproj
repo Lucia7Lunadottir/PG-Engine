@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Перенос чужого в проект PG Engine: сцены и префабы Unity (папка Unity). Файл на входе — наш файл на выходе. -->
   <ItemGroup>
+    <ProjectReference Include="../PG.Core/PG.Core.csproj" />
     <PackageReference Include="System.IO.Hashing" Version="9.0.0" />
     <PackageReference Include="StbImageSharp" Version="2.30.16" />
     <!-- запись .glb из FBX: та же библиотека, которой движок читает модели (MIT) -->
