@@ -2,13 +2,16 @@ using System.Text;
 
 namespace PG;
 
-/// <summary>Таблица переводов: файл CSV (или TSV), первый столбец — key, остальные — языки.</summary>
+/// <summary>Таблица переводов: файл CSV (или TSV), первый столбец — key, остальные — языки. Общая у игры и редактора (TextTables).</summary>
 public sealed class LocalizationTable
 {
     public const string KeyHeader = "key";
 
     public List<string> Languages { get; } = [];
     public List<(string Key, string[] Values)> Rows { get; } = [];
+
+    /// <summary>Чем разделены столбцы: запятая (CSV) или табуляция (TSV) — редактор пишет файл обратно тем же.</summary>
+    public char Mark { get; private set; } = ',';
 
     /// <summary>null — это не таблица переводов.</summary>
     public static LocalizationTable? Parse(string text)
@@ -18,7 +21,7 @@ public sealed class LocalizationTable
         var lines = Split(text.TrimStart('﻿'), tabs ? '\t' : ',');
         if (lines.Count == 0 || !lines[0][0].Trim().Equals(KeyHeader, StringComparison.OrdinalIgnoreCase))
             return null;
-        var table = new LocalizationTable();
+        var table = new LocalizationTable { Mark = tabs ? '\t' : ',' };
         table.Languages.AddRange(lines[0].Skip(1).Select(l => l.Trim()));
         foreach (var line in lines.Skip(1).Where(l => l[0].Trim().Length > 0))
             table.Rows.Add((line[0].Trim(), [.. Enumerable.Range(1, table.Languages.Count).Select(i => i < line.Count ? line[i] : "")]));

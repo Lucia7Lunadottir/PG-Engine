@@ -1157,6 +1157,7 @@ Unity: ручка никогда не отстаёт от картинки, а �
 | `ComponentRename.cs` | переименовать компонент и всё, что его называет (перенос `core/component_rename.py`): данные, файлы проекта, объявление `struct`, имя графа «Логики». Сверка: `Data/component_rename.python.json` |
 | `ProjectLayout.cs` | папки проекта Assets / ProjectSettings / Library, перенос старого проекта с откатом при сбое, свободное имя файла (перенос `core/layout.py`, `free_name.py`) |
 | `Several.cs` | правка нескольких выделенных: меняется только тронутая ось (перенос `core/several.py`) |
+| `TextTables.cs` | переводы игры: таблицы CSV и TSV, правки ячеек, ключей, языков (перенос `core/texts.py`); читает тот же разбор, что игра (`PG.Core/Languages/LocalizationTable.cs`). Сверка: `Data/texts.python.json` |
 | `SceneFile.cs` | чтение с проверкой (испорченный файл не заменяет открытую сцену), запись через временный файл |
 | `PyJson.cs` | JSON как у Python (`indent=1`, числа как в файле, `repr` для новых дробных) — файлы C# и Python совпадают байт в байт |
 

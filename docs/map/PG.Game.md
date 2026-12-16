@@ -201,7 +201,6 @@
 | Файл | Что в нём |
 |---|---|
 | `Localization.cs` (111) | текущий язык, `Localization.Get("menu.start")`, смена языка |
-| `LocalizationTable.cs` | таблица переводов (файл с колонками языков) |
 | `LanguageComponents.cs` | `LocalizeText`, `LocalizeImage`, `LanguageList` — компоненты для холста |
 
 ---
