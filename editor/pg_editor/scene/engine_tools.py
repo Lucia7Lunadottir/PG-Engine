@@ -151,7 +151,7 @@ def tell_tool(viewport):
     Поменялось — нужен новый кадр (версия сцены растёт)."""
     if not viewport.engine.alive:
         return                                      # не запомнили — скажем, когда движок запустится
-    handles = getattr(viewport.tool, "engine", None)
+    handles = getattr(viewport.tool, "engine", None)         # ручки (EngineHandles) или кисть (engine_brush.EngineBrush)
     state = handles.state() if handles is not None and handles.active() else dict(IDLE)
     state["scale"] = viewport.devicePixelRatioF()
     if state != viewport.told_tool:

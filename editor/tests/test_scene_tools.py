@@ -5,7 +5,7 @@
 import os
 
 from PyQt6.QtCore import QPointF, Qt
-from PyQt6.QtGui import QColor, QMouseEvent
+from PyQt6.QtGui import QColor, QMouseEvent, QVector3D
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
@@ -315,3 +315,33 @@ def test_prefab_mode_is_lit(live, tmp_path):                    # noqa: F811
     cube_light = sum(QColor(image.pixel(int(spot.x()) + dx, int(spot.y()) + dy)).lightness() for dx in range(-10, 11, 5) for dy in range(-10, 11, 5)) / 25
     assert cube_light > 80, cube_light            # без своего света куб почти чёрный (замер 16.12: 8 против 154)
     assert len(doc.data["scene"]) == 1
+
+
+@built
+def test_terrain_brush_is_counted_by_the_engine(live):          # noqa: F811
+    """Ядро по частям (её выбор 16.12): кисть земли считает движок (SceneTools/Brushes), редактор пишет мазок одной отменой."""
+    from pg_editor.core.land import terrain
+    view, cube = opened(live)
+    doc = live.doc
+    doc.delete("x", "scene", [cube])
+    land = presets.create(doc, "terrain")
+    doc.patch("x", "scene", land, ["components", "Transform", "Position"], [0.0, 0.0, 0.0])
+    doc.select("scene", [land])
+    live.scene_page.use("terrain")
+    tool = view.tool
+    tool.values.update(Brush="Raise", Radius=6.0, Strength=1.0, Shape="Soft")
+    wait(lambda: (view.told_tool or {}).get("tool") == "terrain" and view.told_tool.get("anchor") == land, 20000)
+    before = terrain.heights_of(doc.data["scene"][land]["components"]["Terrain"]["Heights"]).copy()
+    middle = view.context.projector().point(QVector3D(0, 0, 0))
+    press(view, middle)
+    assert tool.engine.gesture is not None                      # движок взял: под мышью земля
+    for k in range(6):
+        move(view, middle + QPointF(k * 4, 0))
+        pause(30)
+    wait(lambda: terrain.heights_of(doc.data["scene"][land]["components"]["Terrain"]["Heights"]).max() > before.max() + .5, 20000)
+    QTest.mouseRelease(view, LEFT, pos=middle.toPoint())
+    after = terrain.heights_of(doc.data["scene"][land]["components"]["Terrain"]["Heights"])
+    centre = len(after) // 2
+    assert after[centre, centre] > before[centre, centre] + .5 and after[0, 0] == before[0, 0]      # подняло под кистью, край — нет
+    doc.undo.undo()                                             # весь мазок — одна отмена
+    assert (terrain.heights_of(doc.data["scene"][land]["components"]["Terrain"]["Heights"]) == before).all()

@@ -26,6 +26,13 @@ class TerrainTool(Tool):
     def __init__(self, context):
         super().__init__(context)
         self.cursor = self.target_id = None
+        from ..engine_brush import EngineBrush
+        self.engine = EngineBrush(self)                 # пока движок рисует «Сцену», мазок считает он (SceneTools/Brushes)
+
+    def chosen(self):
+        """Выделенная земля (движку: на какой рисовать); "" — не выделена: возьмёт ту, что под курсором."""
+        found = ground.terrains(self.ctx.scene)
+        return next((i for i in reversed(self.ctx.doc.selection["scene"]) if i in found), "")
 
     def _choose(self, point):
         """Выделенный ландшафт, а если не выделен — тот, что под курсором."""
@@ -36,6 +43,9 @@ class TerrainTool(Tool):
         return next(iter(chosen or under), None)
 
     def press(self, pos, additive):
+        if self.engine.active():
+            self.cursor = self.ctx.ground(pos, snap=False)
+            return self.engine.press(pos, additive)
         point = self.ctx.ground(pos, snap=False)
         if self.values["Brush"] == NEIGHBOR:
             return self._grow(point)
@@ -53,6 +63,8 @@ class TerrainTool(Tool):
 
     def move(self, pos):
         self.cursor = self.ctx.ground(pos, snap=False)
+        if self.engine.active():
+            return self.engine.move(pos)
         if self.cursor is None or self.target_id not in self.ctx.scene:
             return
         radius = self.values["Radius"]
@@ -78,10 +90,13 @@ class TerrainTool(Tool):
             record = neighbors.made(self.ctx.scene, *place)
             presets.add(self.ctx.doc, {**record, "order": self.ctx.doc.next_order("scene")})
 
-    def release(self, _pos):
+    def release(self, pos):
+        if self.engine.active():
+            self.engine.release(pos)
         self.target_id = None
 
     def cancel(self):
+        self.engine.cancel()
         self.cursor = self.target_id = None
 
     def shapes(self, out):

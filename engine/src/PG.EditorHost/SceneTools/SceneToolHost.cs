@@ -38,6 +38,11 @@ public sealed class SceneToolHost(SceneView view, Messages messages, Func<string
 
     private readonly SceneLens lens = new();
     private ISceneTool? tool;
+
+    /// <summary>Кисти движка (инструменты без ручек). Новая — класс с <see cref="Brushes.ISceneBrush"/> и строка здесь.</summary>
+    private readonly Dictionary<string, Brushes.ISceneBrush> brushes = new Brushes.ISceneBrush[] { new Brushes.LandBrushTool(view) }.ToDictionary(b => b.Name);
+    private Brushes.ISceneBrush? brush;
+    private bool painting;
     private string anchor = "";
     private bool shown;
     private float scale = 1;
@@ -67,6 +72,9 @@ public sealed class SceneToolHost(SceneView view, Messages messages, Func<string
     public void Use(ComponentReader r)
     {
         tool = tools.GetValueOrDefault(r.Text("tool", ""));
+        brush = brushes.GetValueOrDefault(r.Text("tool", ""));
+        brush?.Use(r);
+        if (brush is null) painting = false;
         anchor = r.Text("anchor", "");
         shown = r.Bool("shown", true);
         scale = Math.Max(.25f, r.Float("scale", 1));
@@ -82,6 +90,15 @@ public sealed class SceneToolHost(SceneView view, Messages messages, Func<string
         var at = new Vector2(r.Float("x", 0), r.Float("y", 0)) * scale;
         switch (r.Text("kind", ""))
         {
+            case "down" when brush is not null:
+                gesture++;
+                painting = brush.Down(at, lens, r.Bool("additive", false));
+                messages.Send(new { type = "tool_grab", handle = painting ? "brush" : "", gesture });
+                if (painting && brush.Move(at, lens) is { } first) messages.Send(new { type = "tool_change", tool = brush.Name, change = first, gesture });
+                break;
+            case "move" when painting && brush is not null:
+                if (brush.Move(at, lens) is { } stroke) messages.Send(new { type = "tool_change", tool = brush.Name, change = stroke, gesture });
+                break;
             case "down":
                 Down(at);
                 break;
@@ -90,6 +107,7 @@ public sealed class SceneToolHost(SceneView view, Messages messages, Func<string
                 break;
             case "up":
                 drag = null;
+                painting = false;
                 break;
         }
     }
