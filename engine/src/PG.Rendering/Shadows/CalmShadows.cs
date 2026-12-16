@@ -121,10 +121,17 @@ public sealed class CalmShadows(ShadowMapRenderer inner) : IShadowMapRenderer
     }
 
     /// <summary>Зовёт каждый, кто рисует; сама карта одна на кадр.</summary>
+    /// <summary>Для профайлера: сколько кадров перерисовали карту теней и была ли она в последнем.</summary>
+    public int Redrawn { get; set; }
+
+    public bool LastRedrawn { get; private set; }
+
     public void Draw(RenderDrawContext drawContext)
     {
+        LastRedrawn = fresh && main is not null;
         if (!fresh || drawn || main is null) return;
         drawn = true;
+        Redrawn++;
         using (drawContext.RenderContext.PushRenderViewAndRestore(main)) inner.Draw(drawContext);
     }
 

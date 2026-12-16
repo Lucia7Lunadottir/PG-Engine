@@ -43,6 +43,11 @@ public sealed class Occlusion
     /// <summary>Чужие взгляды — из отражений. Кто за стеной для камеры, тот в отражении может быть виден.</summary>
     public HashSet<RenderView> Strangers { get; } = [];
 
+    /// <summary>Для профайлера: сколько раз глубина сохранилась и почему нет (её 16.12: «то 1 100 000 треугольников, то 300 000»).</summary>
+    public int Kept { get; set; }
+
+    public Dictionary<string, int> Skips { get; } = [];
+
     /// <summary>Глубина прошлого кадра есть.</summary>
     public bool Ready { get; private set; }
 
@@ -70,20 +75,27 @@ public sealed class Occlusion
     /// <param name="past">Откуда смотрели; null — вид, который сейчас рисуется (у зеркала проекция своя, подрезанная).</param>
     public void Keep(RenderDrawContext context, Texture? depth, Matrix? past = null)
     {
-        if (Aside) return;
+        string? skipped = Aside ? "aside" : !Enabled ? "off" : depth is null ? "no depth" : depth.IsMultiSampled ? "msaa" : !depth.IsShaderResource ? "not readable" : null;
+        if (skipped is not null)
+        {
+            Skips[skipped] = Skips.GetValueOrDefault(skipped) + 1;
+            if (Aside) return;
+            Ready = false;
+            return;
+        }
         Ready = false;
-        if (!Enabled || depth is null || depth.IsMultiSampled || !depth.IsShaderResource) return;
+        var picture = depth!;                   // проверено выше: есть, без сглаживания, читается
         var list = Depths(context.GraphicsDevice);
         using var _ = context.PushRenderTargetsAndRestore();        // пока глубину пишут, читать её нельзя
         context.CommandList.SetRenderTarget(null, null);
         shader ??= new ComputeEffectShader(context.RenderContext) { ShaderSourceName = "PgDepth", ThreadNumbers = new Int3(GroupSize, GroupSize, 1) };
-        shader.Parameters.Set(PgDepthKeys.Source, depth);
+        shader.Parameters.Set(PgDepthKeys.Source, picture);
         shader.Parameters.Set(PgDepthKeys.Depths, list);
         for (int level = 0; level < Levels; level++)
         {
             int width = Width >> level, height = Height >> level;
             shader.ThreadGroupCounts = new Int3((width + GroupSize - 1) / GroupSize, (height + GroupSize - 1) / GroupSize, 1);
-            shader.Parameters.Set(PgDepthKeys.Sizes, new Vector4(width, height, depth.ViewWidth, depth.ViewHeight));
+            shader.Parameters.Set(PgDepthKeys.Sizes, new Vector4(width, height, picture.ViewWidth, picture.ViewHeight));
             shader.Parameters.Set(PgDepthKeys.Starts, new Vector4(Start(level), level == 0 ? -1 : Start(level - 1), 0, 0));
             using (GpuParts.Measure(context, GpuParts.Occlusion)) shader.Draw(context);
             context.CommandList.UnorderedAccessBarrier(list);
@@ -91,6 +103,7 @@ public sealed class Occlusion
         context.CommandList.ResourceBarrierTransition(list, BarrierLayout.ShaderResource);
         Past = past ?? context.RenderContext.RenderView.ViewProjection;
         Ready = true;
+        Kept++;
     }
 }
 

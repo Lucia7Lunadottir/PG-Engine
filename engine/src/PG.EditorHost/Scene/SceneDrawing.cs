@@ -160,6 +160,16 @@ public sealed class SceneDrawing
     /// <summary>Кадр для «Сцены» в игре: камера редактора, глубину игры не трогать и по ней не судить.</summary>
     public bool EditorCamera { set => occlusion.Aside = value; }
 
+    /// <summary>Для профайлера: состояние отсечения за стенами за отчёт; счётчики обнуляются.</summary>
+    public object TakeOcclusion()
+    {
+        var said = new { enabled = occlusion.Enabled, ready = occlusion.Ready, kept = occlusion.Kept, skipped = new Dictionary<string, int>(occlusion.Skips), shadows = shadows.Redrawn, shadows_last = shadows.LastRedrawn };
+        shadows.Redrawn = 0;
+        occlusion.Kept = 0;
+        occlusion.Skips.Clear();
+        return said;
+    }
+
     private void HideBehindWalls() => occlusion.Enabled = inGame && Quality.Now.HideBehindWalls;
 
     /// <summary>Тени считаем не каждый кадр.</summary>
