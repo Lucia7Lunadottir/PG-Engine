@@ -56,11 +56,15 @@ public sealed class ClusterLight(ProbeLight probes)
     }
 
     /// <summary>Таблица строится заново после правки сцены: пока она не готова, свет догоняют лучи (LiveLight целиком).</summary>
-    public bool Remaking { get => remakingNow; private set => remakingNow = value; }
-    private static volatile bool remakingNow;
+    /// Это сама задача, а не флаг: флаг ставили при запуске и снимали, только если её не отменили, — а отменяют её и Stop()
+    /// (сцену перезагрузили, запуск Play), и следующая стройка. Флаг залипал навсегда, лучи видеокарты считали весь мир:
+    /// Plasma 106 мс на кадр в игре, хотя таблица давно готова (её профайлер 16.12: «пересборок 0, пересборка идёт: да»).
+    public bool Remaking => remakeTask is { IsCompleted: false };
+    private Task? remakeTask;
+    private static ClusterLight? last;
 
     /// <summary>Для профайлера: таблица сейчас строится заново (тогда лучи видеокарты считают весь свет).</summary>
-    public static bool RemakingNow => remakingNow;
+    public static bool RemakingNow => last?.Remaking ?? false;
 
     /// <summary>Записать свет в точки заново (их меняли лучи возле движущихся предметов).</summary>
     public void Rewrite() => fresh |= solver is not null;
@@ -128,7 +132,7 @@ public sealed class ClusterLight(ProbeLight probes)
     {
         stop?.Cancel();
         remakeStop?.Cancel();
-        (scene, solver, building, remaking, solving, fresh, shown, built, written) = (null, null, null, null, null, false, [], null, -1);
+        (scene, solver, building, remaking, solving, fresh, shown, built, written, remakeTask) = (null, null, null, null, null, false, [], null, -1, null);
         rows = new ProbeRows();
     }
 
@@ -142,7 +146,7 @@ public sealed class ClusterLight(ProbeLight probes)
             remaking = null;
         }
         var token = (stop = new CancellationTokenSource()).Token;
-        Remaking |= changed;            // просто улетели далеко — прежний свет ещё годится, лучи видеокарты не нужны
+        last = this;
         building = Task.Run(() =>
         {
             try
@@ -160,11 +164,9 @@ public sealed class ClusterLight(ProbeLight probes)
             {
                 Console.Error.WriteLine($"cluster light: {e.Message}");
             }
-            finally
-            {
-                if (!token.IsCancellationRequested) Remaking = false;
-            }
         }, token);
+        if (whole && changed) remakeTask = building;      // просто улетели далеко — прежний свет ещё годится, лучи видеокарты не нужны
+        else if (whole) remakeTask = null;                // прежнюю пересборку только что отменили
     }
 
     private const float Early = .5f;                // начинать новую таблицу, когда слои прошли такую долю запаса области
