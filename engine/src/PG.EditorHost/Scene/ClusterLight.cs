@@ -213,9 +213,24 @@ public sealed class ClusterLight(ProbeLight probes)
         var high = plan.Select(c => c.Start + c.Size).Aggregate(Vector3.Max) + around;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         float size = Math.Max(Smallest, plan[0].Step * PerStep);
-        var made = ClusterScene.Make(from, low, high, size, threads);
-        var makeTime = clock.Elapsed.TotalMilliseconds;
-        var links = ClusterLinks.Between(made, LinkRays, token, threads);
+        var key = ClusterCache.Key(from, low, high, size, LinkRays);
+        ClusterScene made;
+        ClusterLinks links;
+        double makeTime;
+        bool fromDisk = false;
+        if (ClusterCache.Load(from, key) is { } saved)          // эти стены и это место уже считали: с диска, без 30 с постройки
+        {
+            (made, links, fromDisk) = (saved.Scene, saved.Links, true);
+            makeTime = clock.Elapsed.TotalMilliseconds;
+        }
+        else
+        {
+            made = ClusterScene.Make(from, low, high, size, threads);
+            makeTime = clock.Elapsed.TotalMilliseconds;
+            links = ClusterLinks.Between(made, LinkRays, token, threads);
+            token.ThrowIfCancellationRequested();
+            ClusterCache.Save(key, made, links);
+        }
         var next = new ClusterSolver(made, links);
         var linkTime = clock.Elapsed.TotalMilliseconds - makeTime;
         var ready = new ProbeRows();
@@ -223,7 +238,7 @@ public sealed class ClusterLight(ProbeLight probes)
         token.ThrowIfCancellationRequested();
         if (first) (scene, solver, area, spare, rows, built, shown) = (made, next, (low, high), around, ready, from, plan);
         Fill(ready, made, plan, eye, first, token);
-        Console.Error.WriteLine($"cluster times: make {makeTime:F0} ms, links {linkTime:F0} ms, points {clock.Elapsed.TotalMilliseconds - makeTime - linkTime:F0} ms, clusters {made.Count}, triangles {from.Points.Length / 3}");
+        Console.Error.WriteLine($"cluster times ({(fromDisk ? "from disk" : "built")}): make {makeTime:F0} ms, links {linkTime:F0} ms, points {clock.Elapsed.TotalMilliseconds - makeTime - linkTime:F0} ms, clusters {made.Count}, triangles {from.Points.Length / 3}");
         token.ThrowIfCancellationRequested();        // пока строили, сцену поправили: эта таблица уже не про неё
         if (!first)
             (scene, solver, area, spare, rows, built, shown, fresh) = (made, next, (low, high), around, ready, from, plan, true);

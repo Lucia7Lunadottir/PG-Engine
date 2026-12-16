@@ -8,7 +8,7 @@ namespace PG.Core.Baking;
 /// а не случайно: у соседних точек нет случайного разброса, значит, нет и пятен.
 /// Вес — четыре числа: для точки сетки это доли L1 (как у Probe), для кластера важно только последнее.
 /// </summary>
-public sealed class ClusterLinks
+public sealed partial class ClusterLinks
 {
     public const int Budget = 24;                   // столько мелких кластеров на строку; остальное — их крупным родителям
     private const float Infinity = 1e5f, Skin = 2e-3f;

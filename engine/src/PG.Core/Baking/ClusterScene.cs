@@ -8,7 +8,7 @@ namespace PG.Core.Baking;
 /// У каждого кластера есть «родитель» — кластер вчетверо крупнее: в него уходят слабые связи, чтобы таблица была маленькой,
 /// а свет при этом не терялся.
 /// </summary>
-public sealed class ClusterScene
+public sealed partial class ClusterScene
 {
     public const int Samples = 4;                   // из скольких точек кластера смотрят лучи таблицы
     public const int LightSamples = 12;             // сколько точек кластера освещают лампы: прожектор задевает его краем
