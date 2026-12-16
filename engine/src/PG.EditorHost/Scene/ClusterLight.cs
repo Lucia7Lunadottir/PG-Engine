@@ -66,6 +66,9 @@ public sealed class ClusterLight(ProbeLight probes)
     /// <summary>Для профайлера: таблица сейчас строится заново (тогда лучи видеокарты считают весь свет).</summary>
     public static bool RemakingNow => last?.Remaking ?? false;
 
+    /// <summary>Для профайлера: сколько раз таблицу начинали строить заново (17.12: «пересборка идёт» долго при 0 готовых).</summary>
+    public static int Restarts;
+
     /// <summary>Записать свет в точки заново (их меняли лучи возле движущихся предметов).</summary>
     public void Rewrite() => fresh |= solver is not null;
 
@@ -147,6 +150,7 @@ public sealed class ClusterLight(ProbeLight probes)
         }
         var token = (stop = new CancellationTokenSource()).Token;
         last = this;
+        if (whole) Interlocked.Increment(ref Restarts);
         building = PG.Core.BackgroundWork.Run(() =>
         {
             try

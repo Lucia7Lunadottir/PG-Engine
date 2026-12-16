@@ -201,6 +201,7 @@ public sealed class ProbeLightFeature(ProbeLight light, LiveLight live) : SubRen
         if (PG.Rendering.GpuParts.Detailed)
             Views = string.Join(", ", RenderSystem.Views.GroupBy(v => v.GetType().Name.Replace("RenderView", "") is { Length: > 0 } n ? n : "Main")
                 .Select(g => $"{g.Key}×{g.Count()} {g.Sum(v => v.RenderObjects.Count)}"))
+                + " [" + string.Join(" ", RenderSystem.Views.Select(v => (Mirrors.SidePass.AllViews.Contains(v) ? "отр" : "") + v.RenderObjects.Count)) + "]"
                 + ShadowCasters();
         light.Upload(context.CommandList);
         live.Run(context);

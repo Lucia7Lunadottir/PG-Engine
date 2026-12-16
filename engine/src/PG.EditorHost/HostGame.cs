@@ -189,6 +189,9 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
 
     private void Reset(JsonElement m)
     {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var steps = new List<string>();
+        void Note(string step) { steps.Add($"{step} {clock.ElapsedMilliseconds} ms"); clock.Restart(); }
         SceneView.Clear();
         UseSettings(m);
         if (m.TryGetProperty("project", out var project) && project.GetString() is { } folder)
@@ -196,12 +199,26 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
             Assets.Open(folder);
             ShaderCache.Use(Assets.Folder);
         }
+        Note("open");
         SceneName = new ComponentReader(m).Text("scene", "");
         Language = new ComponentReader(m).Text("language", "");
-        foreach (var part in Parts) commands.Run(part, m);
+        foreach (var part in Parts)
+        {
+            commands.Run(part, m);
+            Note(part);
+        }
+        SceneView.ShowTimes = [];
         SceneView.Apply(m.GetProperty("entities"));
+        Note("entities");
+        var times = SceneView.ShowTimes;
+        SceneView.ShowTimes = null;
         stage.AfterReset();
+        Note("after reset");
         SceneLoaded();
+        Note("loaded");
+        // её 17.12: Play «бесконечно грузится» — на что уходит загрузка сцены, в журнал
+        Console.Error.WriteLine("reset: " + string.Join(", ", steps) + "; components: "
+            + string.Join(", ", times.Where(t => t.Value >= 50).OrderByDescending(t => t.Value).Select(t => $"{t.Key} {t.Value} ms")));
     }
 
     private void Change(JsonElement m)
@@ -265,11 +282,15 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         shown = request.Json("shown") is { ValueKind: System.Text.Json.JsonValueKind.Array } size && size.GetArrayLength() == 2
             ? (size[0].GetInt32(), size[1].GetInt32()) : null;
         Profiler.Begin();
+        var first = FirstFrames.Start();
         Resize(request);
+        first.Note("resize");
         Prepare(request);
+        first.Note("prepare (world step)");
         long start = Profiler.Start();
         Clock.Step();
         drawing.Update(Camera, GraphicsDevice.Presenter.BackBuffer, Alive, Passed(), Clock.Now);
+        first.Note("drawing.Update");
         Profiler.End("culling", start);
         drawStarted = Profiler.Start();
         asked = true;
@@ -295,6 +316,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
 
     protected override void EndDraw(bool present)
     {
+        FirstFrames.Current.Note("draw (Stride: shaders, prepare, draw)");
         Profiler.End("draw", drawStarted);
         long start = Profiler.Start();
         var back = GraphicsDevice.Presenter.BackBuffer;
@@ -311,6 +333,8 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
             sender.Tell(back);
         }
         base.EndDraw(present);
+        FirstFrames.Current.Note("send");
+        FirstFrames.Current.Done();
         Shown = true;
     }
 
@@ -342,7 +366,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
             buffers = (long)GraphicsDevice.BuffersMemory, textures = (long)GraphicsDevice.TextureMemory, sounds = TimelineSounds,
             garbage_types = garbageTypes.Take(),
             // чего в спокойной игре быть не должно: пересборка света, досчёт точек света, сколько объектов в рисовании
-            light = new { remakes = Interlocked.Exchange(ref ClusterLight.Remakes, 0), portions = Interlocked.Exchange(ref ClusterLight.Portions, 0), remaking = ClusterLight.RemakingNow },
+            light = new { remakes = Interlocked.Exchange(ref ClusterLight.Remakes, 0), portions = Interlocked.Exchange(ref ClusterLight.Portions, 0), remaking = ClusterLight.RemakingNow, restarts = Interlocked.Exchange(ref ClusterLight.Restarts, 0) },
             views = PG.Rendering.ProbeLightFeature.Views,
             occlusion = drawing.TakeOcclusion(),
             land_rebuilds = Interlocked.Exchange(ref PG.Rendering.Views.TerrainView.Rebuilds, 0),

@@ -50,6 +50,9 @@ public class SidePass
 
         protected override void CollectCore(RenderContext context)
         {
+            // Stride зовёт сбор и у выключенного: Enabled он смотрит только при рисовании. Без этой строки 4 вида
+            // отражений каждый кадр собирали и готовили все объекты, даже с выключенными отражениями (замер 17.12).
+            if (!Enabled) return;
             using (context.SaveViewportAndRestore())
             {
                 context.ViewportState = new ViewportState { Viewport0 = new Viewport(0, 0, owner.Width, owner.Height) };
@@ -86,6 +89,7 @@ public class SidePass
         Camera = new CameraComponent { UseCustomViewMatrix = true, UseCustomProjectionMatrix = true, Slot = slot.ToSlotId() };
         scene.Entities.Add(new Entity("Side camera") { Camera });
         compositor.Game = new SceneRendererCollection { small, compositor.Game };
+        AllViews.Add(camera.RenderView);
     }
 
     protected GraphicsDevice Device { get; }
@@ -93,6 +97,9 @@ public class SidePass
     public CameraComponent Camera { get; }
 
     public RenderView View => camera.RenderView;
+
+    /// <summary>Для профайлера: виды всех проходов со стороны (отметить их в строке видов).</summary>
+    public static readonly HashSet<RenderView> AllViews = [];
 
     public int Width { get; set; } = 256;
     public int Height { get; set; } = 256;
@@ -104,6 +111,7 @@ public class SidePass
         {
             small.Enabled = value;
             own.MSAALevel = main.MSAALevel;
+            if (!value) camera.RenderView?.RenderObjects.Clear(false);     // старый список не готовить заново
         }
     }
 

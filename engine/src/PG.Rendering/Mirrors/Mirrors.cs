@@ -96,6 +96,9 @@ public sealed class Mirrors
     /// <summary>Что видно в отражениях: тех, кто за спиной у камеры, выкидывать нельзя.</summary>
     public Animation.CameraCone[]? Cones { get; private set; }
 
+    /// <summary>Для профайлера: сколько проходов отражений рисуется в этом кадре (17.12).</summary>
+    public string Busy => $"плоскостей {panes.Count(p => p.Pass.Enabled)}, снимок {(capture.Enabled ? 1 : 0)}";
+
     /// <summary>Снимок ещё не весь: нужен новый кадр.</summary>
     public bool Unfinished { get; private set; }
 

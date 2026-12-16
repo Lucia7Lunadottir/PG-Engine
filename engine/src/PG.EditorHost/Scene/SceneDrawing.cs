@@ -163,7 +163,7 @@ public sealed class SceneDrawing
     /// <summary>Для профайлера: состояние отсечения за стенами за отчёт; счётчики обнуляются.</summary>
     public object TakeOcclusion()
     {
-        var said = new { enabled = occlusion.Enabled, ready = occlusion.Ready, kept = occlusion.Kept, skipped = new Dictionary<string, int>(occlusion.Skips), shadows = shadows.Redrawn, shadows_last = shadows.LastRedrawn };
+        var said = new { enabled = occlusion.Enabled, ready = occlusion.Ready, kept = occlusion.Kept, skipped = new Dictionary<string, int>(occlusion.Skips), shadows = shadows.Redrawn, shadows_last = shadows.LastRedrawn, mirrors = mirrors.Busy };
         shadows.Redrawn = 0;
         occlusion.Kept = 0;
         occlusion.Skips.Clear();

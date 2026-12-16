@@ -183,11 +183,17 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
                 }
             if (!record.Components.TryGetValue(view.Component, out var values)) continue;
             var before = entity.Components.ToHashSet();
+            long began = System.Diagnostics.Stopwatch.GetTimestamp();
             view.Show(entity, new ComponentReader(values));
+            if (ShowTimes is { } times)
+                times[view.Component] = times.GetValueOrDefault(view.Component) + (long)System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
             parts[(id, view)] = entity.Components.Where(c => !before.Contains(c)).ToArray();
         }
         shown[id] = record;
     }
+
+    /// <summary>Пока не null — сколько миллисекунд ушло на показ каждого компонента (загрузка сцены, 17.12).</summary>
+    public Dictionary<string, long>? ShowTimes { get; set; }
 
     private static bool Same(EntityRecord a, EntityRecord b, string component)
     {
