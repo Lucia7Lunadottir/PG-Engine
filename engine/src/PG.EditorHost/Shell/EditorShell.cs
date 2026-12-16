@@ -31,6 +31,9 @@ public sealed class EditorShell(string project, IReadOnlyList<string> windows) :
 
     public ShellAnswers Answers => answers;
 
+    /// <summary>Папка ассетов проекта (как workspace.project у Python): Assets внутри, если есть.</summary>
+    private string? Assets => Directory.Exists(Path.Combine(project, "Assets")) ? Path.Combine(project, "Assets") : Directory.Exists(project) ? project : null;
+
     /// <summary>Проверка без окна: выйти после стольких кадров (0 — работать).</summary>
     public int ExitAfter { get; set; }
     private int frames;
@@ -45,6 +48,7 @@ public sealed class EditorShell(string project, IReadOnlyList<string> windows) :
         renderer = new UiRenderer(GraphicsDevice, EffectSystem, _ => null);
         renderer.UseFonts(new UiFonts(() => project).Read);
         host = new ExtensionHost(null, new Bridge(answers), project, new Painter(renderer));
+        new ShellLayers(() => Assets, () => Put(new { type = "changed" })).Teach(answers);
         foreach (var name in windows) Put(new { type = "open", name, view = name });
     }
 

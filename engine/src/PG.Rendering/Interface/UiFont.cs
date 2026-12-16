@@ -69,7 +69,40 @@ public sealed unsafe class UiFont(GraphicsDevice device)
         if (Face(face, bold) is { } own && stbtt_FindGlyphIndex(own, letter) != 0) return own;
         var usual = fonts[bold ? 1 : 0];
         if (stbtt_FindGlyphIndex(usual, letter) != 0) return usual;
-        return Array.Find(spare.Value, f => stbtt_FindGlyphIndex(f, letter) != 0) ?? usual;
+        return Array.Find(spare.Value, f => stbtt_FindGlyphIndex(f, letter) != 0) ?? FromSystem(letter) ?? usual;
+    }
+
+    private readonly Dictionary<char, stbtt_fontinfo?> system = [];
+    private readonly Dictionary<string, stbtt_fontinfo?> systemFiles = [];
+
+    /// <summary>
+    /// Буквы нет ни в одном своём шрифте («＋» у окон редактора, иероглифы): спросить систему, как Qt, — fontconfig знает, какой шрифт
+    /// её содержит. Ответ на букву помнится. Нет fontconfig (Windows) или такого шрифта — null.
+    /// </summary>
+    private stbtt_fontinfo? FromSystem(char letter)
+    {
+        if (system.TryGetValue(letter, out var known)) return known;
+        stbtt_fontinfo? found = null;
+        try
+        {
+            var start = new global::System.Diagnostics.ProcessStartInfo("fc-match", ["-f", "%{file}", $":charset={(int)letter:x}"]) { RedirectStandardOutput = true, RedirectStandardError = true };
+            using var run = global::System.Diagnostics.Process.Start(start);
+            var file = run?.StandardOutput.ReadToEnd().Trim() ?? "";
+            run?.WaitForExit(2000);
+            if (file.Length > 0 && File.Exists(file))
+            {
+                if (!systemFiles.TryGetValue(file, out found))
+                {
+                    var bytes = File.ReadAllBytes(file);
+                    int offset;
+                    fixed (byte* at = bytes) offset = stbtt_GetFontOffsetForIndex(at, 0);      // .ttc — несколько шрифтов в файле: первый
+                    systemFiles[file] = found = offset >= 0 ? CreateFont(bytes, offset) : null;
+                }
+                if (found is not null && stbtt_FindGlyphIndex(found, letter) == 0) found = null;
+            }
+        }
+        catch (Exception e) when (e is global::System.ComponentModel.Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException or IndexOutOfRangeException) { }
+        return system[letter] = found;
     }
 
     public float Advance(char letter, float size, bool bold, string face)

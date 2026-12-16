@@ -37,6 +37,22 @@ public sealed class ShellAnswers : IEditorAnswers
 
     public void Post(object message) => Posted.Enqueue(message);
 
+    /// <summary>Строка из вопроса окна; нет — пусто.</summary>
+    public static string Text(Dictionary<string, object?> with, string name) => with.GetValueOrDefault(name) switch
+    {
+        JsonElement { ValueKind: JsonValueKind.String } json => json.GetString() ?? "",
+        null => "",
+        var other => other.ToString() ?? "",
+    };
+
+    /// <summary>Да/нет из вопроса окна.</summary>
+    public static bool Flag(Dictionary<string, object?> with, string name) => with.GetValueOrDefault(name) switch
+    {
+        bool b => b,
+        JsonElement { ValueKind: JsonValueKind.True } => true,
+        _ => false,
+    };
+
     private static IEnumerable<string> Strings(Dictionary<string, object?> with, string name) => with.GetValueOrDefault(name) switch
     {
         IEnumerable<string> list => list,
