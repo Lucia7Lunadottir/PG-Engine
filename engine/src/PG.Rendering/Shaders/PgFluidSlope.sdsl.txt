@@ -1,0 +1,13 @@
+// Наклон поверхности Fluid — нормаль в осях сетки (для NormalMap): по разнице высот соседних столбиков.
+shader PgFluidSlope : PgFluidSurface
+{
+    override float4 Compute()
+    {
+        float2 uv = streams.TexCoord;
+        float d = PgFluidFoam.w;
+        float sx = At(uv + float2(d, 0)).x - At(uv - float2(d, 0)).x;
+        float sz = At(uv + float2(0, d)).x - At(uv - float2(0, d)).x;
+        float3 n = normalize(float3(-sx, -sz, 2 * d * PgFluidMode.x));
+        return float4(n * 0.5f + 0.5f, 1);
+    }
+};

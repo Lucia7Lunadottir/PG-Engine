@@ -1,0 +1,22 @@
+// Поверхность воды Fluid: высота и пена — из текстуры, которую каждый кадр строит PgFluid (шаги 7–9). Fluid/FluidSurface.cs.
+// Сетка плоская, по ней — UV столбиков. Общее; вершину поднимает PgFluidHeight, цвет — PgFluidPaint, наклон — PgFluidSlope.
+shader PgFluidSurface : ComputeColor, Texturing
+{
+    cbuffer PerMaterial
+    {
+        stage float4 PgFluidWater;      // цвет воды, прозрачность
+        stage float4 PgFluidFoam;       // цвет пены; w — шаг столбика в UV
+        stage float4 PgFluidMode;       // x — метров в столбике / шаг UV (для наклона)
+    }
+
+    rgroup PerMaterial
+    {
+        stage Texture2D PgFluidMap;
+    }
+
+    float2 At(float2 uv)
+    {
+        return PgFluidMap.SampleLevel(LinearSampler, uv, 0).xy;
+    }
+
+};

@@ -33,6 +33,9 @@ public static class PgFluidKeys
     public static readonly ObjectParameterKey<Buffer> Counts = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Lists = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Particles = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Tops = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Texture> Surface = ParameterKeys.NewObject<Texture>();
+    public static readonly ValueParameterKey<Vector4> Columns = ParameterKeys.NewValue<Vector4>();
 }
 
 /// <summary>Что задано в компоненте Fluid — в единицах симуляции.</summary>
@@ -40,20 +43,21 @@ public sealed record FluidSetup(Vector3 Size, float Spacing, float Fill, bool So
 
 /// <summary>
 /// Вода в коробке на видеокарте (компонент Fluid; шейдер PgFluid — там шаги): частицы-капли и несжимаемость по плотности.
-/// Каждый кадр — до <see cref="MostSteps"/> подшагов по 1/120 с, в каждом <see cref="Iterations"/> поправок плотности.
+/// Каждый кадр — до <see cref="MostSteps"/> подшагов по 1/120 с (до 20 кадров в секунду вода идёт в своём времени; с 1/60 капли слипались — проверено 17.12), в каждом <see cref="Iterations"/> поправок плотности.
 /// Рисуется готовым показом частиц (ParticlePart): таблица «4 строки на каплю» пишется последним шагом.
 /// </summary>
 public sealed class FluidSim : ParticlePart
 {
     private const float StepTime = 1f / 120;
-    private const int MostSteps = 4, Iterations = 3, Group = 64, PerCell = 24;
+    private const int MostSteps = 6, Iterations = 3, Group = 64, PerCell = 24;
     private const float Spread = 2f;                    // радиус ядра h — столько расстояний между каплями
 
     private readonly FluidSetup setup;
     private readonly float h, rest, softness;
     private readonly Int3 cells;
     private readonly Buffer places, speeds, guesses, moved, lambdas, counts, lists;
-    private readonly ComputeEffectShader?[] shaders = new ComputeEffectShader?[7];      // по одному на шаг: поля одного шейдера между запусками в кадре не обновляются
+    private readonly FluidSurface surface;
+    private readonly ComputeEffectShader?[] shaders = new ComputeEffectShader?[10];      // по одному на шаг: поля одного шейдера между запусками в кадре не обновляются
     private Matrix place;
     private float pending, time, emitted;
     private int alive, spawnFrom, spawnTo;
@@ -78,6 +82,7 @@ public sealed class FluidSim : ParticlePart
         lambdas = Buffer.New(device, new float[setup.Most], flags, GraphicsResourceUsage.Default);
         counts = Buffer.New(device, new uint[cells.X * cells.Y * cells.Z], flags, GraphicsResourceUsage.Default);
         lists = Buffer.New(device, new uint[cells.X * cells.Y * cells.Z * PerCell], flags, GraphicsResourceUsage.Default);
+        surface = new FluidSurface(device, scene, setup.Size, setup.Spacing * 1.5f, setup.Color, setup.Foam);
     }
 
     /// <summary>Сколько капель сейчас: для профайлера и проверок.</summary>
@@ -136,6 +141,7 @@ public sealed class FluidSim : ParticlePart
         var low = at.TranslationVector - setup.Size * .5f;
         Around(low - new Vector3(1), low + setup.Size + new Vector3(setup.Outlet ? 30 : 1));
         Shown = alive > 0;
+        surface.Place(BoxToWorld(), alive > 0);
     }
 
     private bool broken;
@@ -198,6 +204,12 @@ public sealed class FluidSim : ParticlePart
                 Run(context, 6, alive);
             }
         if (steps == 0) Run(context, 6, 0);
+        // поверхность: верх воды по столбикам → сглаженная карта (её читает материал сетки)
+        int columns = surface.Columns.X * surface.Columns.Y;
+        Run(context, 7, columns);
+        Run(context, 8, alive);
+        Run(context, 9, columns);
+        commands.ResourceBarrierTransition(surface.Map, BarrierLayout.ShaderResource);
         // PG_FLUID_DEBUG=1 — раз в 30 кадров в журнал: центр воды, высота, сбежавшие из коробки, испорченные числа
         if (Environment.GetEnvironmentVariable("PG_FLUID_DEBUG") == "1" && (debugFrame++ % 30 == 0 || debugFrame < 5)) Tell(commands);
         commands.ResourceBarrierTransition(Orders, BarrierLayout.IndirectArgument);
@@ -210,7 +222,15 @@ public sealed class FluidSim : ParticlePart
         var shader = shaders[pass]!;
         shader.ThreadGroupCounts = new Int3((threads + Group - 1) / Group, 1, 1);
         shader.Draw(context);
-        foreach (var b in (Buffer[])[places, speeds, guesses, moved, lambdas, counts, lists]) context.CommandList.UnorderedAccessBarrier(b);
+        foreach (var b in (Buffer[])[places, speeds, guesses, moved, lambdas, counts, lists, surface.Tops]) context.CommandList.UnorderedAccessBarrier(b);
+    }
+
+    /// <summary>Угол коробки и её оси (без масштаба: размер задаёт Size).</summary>
+    private Matrix BoxToWorld()
+    {
+        var (x, y, z) = (Vector3.Normalize(place.Row1.XYZ()), Vector3.Normalize(place.Row2.XYZ()), Vector3.Normalize(place.Row3.XYZ()));
+        var corner = place.TranslationVector - (x * setup.Size.X + y * setup.Size.Y + z * setup.Size.Z) * .5f;
+        return new Matrix(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, corner.X, corner.Y, corner.Z, 1);
     }
 
     private void Bind(ParameterCollection to, Buffer rows)
@@ -237,6 +257,9 @@ public sealed class FluidSim : ParticlePart
         to.Set(PgFluidKeys.Counts, counts);
         to.Set(PgFluidKeys.Lists, lists);
         to.Set(PgFluidKeys.Particles, rows);
+        to.Set(PgFluidKeys.Tops, surface.Tops);
+        to.Set(PgFluidKeys.Surface, surface.Map);
+        to.Set(PgFluidKeys.Columns, new Vector4(surface.Columns.X, surface.Columns.Y, surface.Column, 0));
     }
 
     private int debugFrame;
@@ -262,5 +285,6 @@ public sealed class FluidSim : ParticlePart
     {
         base.Dispose();
         foreach (var b in (Buffer[])[places, speeds, guesses, moved, lambdas, counts, lists]) b.Dispose();
+        surface.Dispose();
     }
 }

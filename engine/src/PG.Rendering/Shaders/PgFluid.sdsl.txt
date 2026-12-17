@@ -4,7 +4,8 @@
 //   0 предсказать: скорость += тяжесть·dt, место += скорость·dt, о стенки; новые капли — у источника
 //   1 очистить сетку соседей   2 разложить капли по клеткам сетки (до K в клетке)
 //   3 λ: плотность вокруг капли и насколько её поправить   4 поправка места (с anti-clumping s_corr), о стенки
-//   5 принять поправку   6 скорость = сдвиг / dt, вытекла — снова в источник; строки для рисования
+//   5 принять поправку   6 скорость = сдвиг / dt, вытекла — снова в источник; строки для рисования (только брызги)
+// Поверхность (раз в кадр): 7 очистить столбики, 8 капли поднимают верх столбика, 9 сгладить в текстуру Surface
 // Места — в осях коробки: от угла (0,0,0) до Box.xyz; в мир переводят AxisX/Y/Z.
 shader PgFluid : ComputeShaderBase
 {
@@ -34,6 +35,9 @@ shader PgFluid : ComputeShaderBase
     stage RWStructuredBuffer<uint> Counts;      // капель в клетке
     stage RWStructuredBuffer<uint> Lists;       // номера капель клетки, по K
     stage RWStructuredBuffer<Row> Particles;    // по четыре строки на каплю — для рисования (ParticlePart)
+    stage RWStructuredBuffer<uint> Tops;        // поверхность: по столбику — верх воды и самая быстрая капля (биты float)
+    stage RWTexture2D<float4> Surface;          // x — высота воды в столбике (−1 — пусто), y — пена; её читает PgFluidSurface
+    stage float4 Columns;                       // столбиков по x, по z, размер столбика
 
     float Hash(uint v)
     {
@@ -99,6 +103,53 @@ shader PgFluid : ComputeShaderBase
         uint count = (uint)(Step.y + 0.5f);
         float dt = Step.x;
         uint K = (uint)(Cells.w + 0.5f);
+        if (phase == 7)
+        {
+            if (i < (uint)(Columns.x * Columns.y + 0.5f))
+            {
+                Tops[i * 2] = 0;
+                Tops[i * 2 + 1] = 0;
+            }
+            return;
+        }
+        if (phase == 9)
+        {
+            uint cx = (uint)(Columns.x + 0.5f);
+            uint cz = (uint)(Columns.y + 0.5f);
+            if (i >= cx * cz)
+            {
+                return;
+            }
+            int2 at = int2(i % cx, i / cx);
+            float sum = 0;
+            float weight = 0;
+            float foam = 0;
+            for (int oz = -2; oz <= 2; oz++)
+            {
+                for (int ox = -2; ox <= 2; ox++)
+                {
+                    int2 n = at + int2(ox, oz);
+                    if (any(n < 0) || n.x >= (int)cx || n.y >= (int)cz)
+                    {
+                        continue;
+                    }
+                    uint k = (uint)n.y * cx + (uint)n.x;
+                    uint top = Tops[k * 2];
+                    if (top == 0)
+                    {
+                        continue;
+                    }
+                    float w = 1.0f / (1.0f + ox * ox + oz * oz);
+                    sum += asfloat(top) * w;
+                    weight += w;
+                    foam = max(foam, asfloat(Tops[k * 2 + 1]) * w * 2);
+                }
+            }
+            bool own = Tops[i * 2] != 0;
+            float height = weight > 0 && (own || weight > 1.2f) ? sum / weight : -1;
+            Surface[at] = float4(height, saturate(foam), 0, 1);
+            return;
+        }
         if (phase == 1)
         {
             if (i < (uint)(Cells.x * Cells.y * Cells.z + 0.5f))
@@ -211,6 +262,15 @@ shader PgFluid : ComputeShaderBase
             }
             return;
         }
+        if (phase == 8)
+        {
+            // капля поднимает верх своего столбика; оторвавшаяся (над соседями выше ядра) — брызги, её решает рисование
+            int2 col = clamp((int2)floor(guess.xz / Columns.z), int2(0, 0), (int2)Columns.xy - 1);
+            uint k = (uint)col.y * (uint)(Columns.x + 0.5f) + (uint)col.x;
+            InterlockedMax(Tops[k * 2], asuint(max(guess.y + Look.w * 0.3f, 1e-4f)));
+            InterlockedMax(Tops[k * 2 + 1], asuint(saturate(length(Speeds[i].V.xyz) / max(Froth.w, 0.01f))));
+            return;
+        }
         if (phase == 5)
         {
             Guesses[i].V = Moved[i].V;
@@ -238,7 +298,9 @@ shader PgFluid : ComputeShaderBase
         Speeds[i].V = float4(speed, 0);
         float3 world = place.x * AxisX.xyz + place.y * AxisY.xyz + place.z * AxisZ.xyz + float3(AxisX.w, AxisY.w, AxisZ.w);
         float froth = saturate(length(speed) / max(Froth.w, 0.01f));
-        Particles[i * 4].V = float4(world, Look.w);
+        // в толще воды капля не видна — её рисует поверхность; точкой остаётся только брызг: быстрая или в полёте
+        bool spray = froth > 0.55f || speed.y < -2.5f;
+        Particles[i * 4].V = float4(spray ? world : float3(0, -1000, 0), spray ? Look.w * 0.6f : 0);
         Particles[i * 4 + 1].V = float4(lerp(Look.rgb, Froth.rgb, froth * froth), 1);
         Particles[i * 4 + 2].V = float4(0, 0, 1, 1);
         Particles[i * 4 + 3].V = float4(0, 0, 0, 0);

@@ -1,0 +1,8 @@
+// Высота поверхности Fluid над дном коробки: её берёт Displacement. Пусто — уходит под дно.
+shader PgFluidHeight : PgFluidSurface
+{
+    override float4 Compute()
+    {
+        return At(streams.TexCoord).x;
+    }
+};

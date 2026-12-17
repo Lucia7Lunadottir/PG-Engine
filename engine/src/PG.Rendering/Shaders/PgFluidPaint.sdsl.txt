@@ -1,0 +1,9 @@
+// Цвет поверхности Fluid: вода, а где быстро — пена.
+shader PgFluidPaint : PgFluidSurface
+{
+    override float4 Compute()
+    {
+        float2 here = At(streams.TexCoord);
+        return float4(lerp(PgFluidWater.rgb, PgFluidFoam.rgb, saturate(here.y * 1.4f)), 1);
+    }
+};

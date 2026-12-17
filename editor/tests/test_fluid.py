@@ -17,16 +17,16 @@ def test_dam_break_runs_across_the_box(live):                    # noqa: F811
     win.resize(900, 600)
     win.tabs.setCurrentWidget(win.scene_page)
     box = place(win, "empty", 0, 1, 0)
+    cam = win.viewport.camera
+    cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(0, 0.5, 0), 30, 35, 4.5
+    _warm(win)                                                   # сначала шейдеры сцены, потом наливаем воду
     win.doc.patch("x", "scene", box, ["components", "Fluid"], {"Size": [4, 2, 2], "Spacing": 0.08, "Fill": 0.6, "Source": False,
                                                                "SourceWidth": 0.6, "Outlet": False, "Color": "#2f8fc9", "Foam": "#f4fbff", "MaxParticles": 60000})
     win.doc.select("scene", [])
-    cam = win.viewport.camera
-    cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(0, 1, 0), 25, 25, 7
-    _warm(win)
     win.scene_page.clock.set_always(True)
     shots = os.environ.get("PG_SHOT")
     for k in range(6):
-        pause(700)
+        pause(int(os.environ.get("PG_FLUID_PAUSE", "400")))
         if shots:
             win.viewport.image.save(f"{shots}-{k}.png")
     win.scene_page.clock.set_always(False)
