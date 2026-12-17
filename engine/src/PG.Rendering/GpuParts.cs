@@ -23,7 +23,7 @@ public sealed class GpuParts
         Culling = new("PG.Culling"),
         Mirrors = new("PG.Mirrors"),
         Upscale = new("PG.Upscale"),
-        Gizmos = new("PG.Gizmos"), FogRays = new("PG.FogRays"), Water = new("PG.Water");
+        Gizmos = new("PG.Gizmos"), FogRays = new("PG.FogRays"), Water = new("PG.Water"), Fluid = new("PG.Fluid");
 
     /// <summary>
     /// Что показывать: замеры Stride вложены друг в друга (кадр → рендерер → тени), поэтому берём только конечные части —
@@ -34,7 +34,7 @@ public sealed class GpuParts
         ["GraphicsCompositor"] = "total", ["ShadowMapRenderer"] = "shadows", ["Compositing.Opaque"] = "opaque",
         ["Compositing.Transparent"] = "transparent", ["Compositing.MSAA Resolve"] = "msaa", ["PostProcessingEffects"] = "post",
         ["PG.Plasma"] = "plasma", ["PG.Grass"] = "grass", ["PG.Particles"] = "particles", ["PG.Vfx"] = "vfx", ["PG.Occlusion"] = "occlusion",
-        ["PG.Culling"] = "culling", ["PG.Mirrors"] = "mirrors", ["PG.Upscale"] = "upscale", ["PG.Gizmos"] = "gizmos", ["PG.Depth"] = "depth", ["PG.FogRays"] = "fog", ["PG.Water"] = "water",
+        ["PG.Culling"] = "culling", ["PG.Mirrors"] = "mirrors", ["PG.Upscale"] = "upscale", ["PG.Gizmos"] = "gizmos", ["PG.Depth"] = "depth", ["PG.FogRays"] = "fog", ["PG.Water"] = "water", ["PG.Fluid"] = "fluid",
     };
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Stride.Engine.ModelComponent, string> names = [];

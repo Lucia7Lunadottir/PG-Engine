@@ -32,6 +32,7 @@ public sealed class SceneDrawing
     private readonly Upscaler upscaler;
     private readonly ParticleLamps sparks;
     private readonly WaterView water;
+    private readonly PG.Rendering.Fluid.FluidView fluids;
     private readonly PG.Rendering.Water.WaterRipples ripples;
     private readonly bool inGame;
 
@@ -65,6 +66,7 @@ public sealed class SceneDrawing
             baked,
             new SkyView(device, probes, fog, assets.Find),
             water = new WaterView(primitives, assets.Materials, ripples = new PG.Rendering.Water.WaterRipples(device)),
+            fluids = new PG.Rendering.Fluid.FluidView(device, scene),
         ]);
         Particles.Find = id => View.Find(id);
         faces = new SceneFaces(View);
@@ -102,6 +104,7 @@ public sealed class SceneDrawing
     public TreesView Trees { get; }
     public GroundMarks Marks { get; }
     public TerrainView Lands => lands;
+    public PG.Rendering.Fluid.FluidView Fluids => fluids;
     public GraphicsCompositor Compositor { get; }
 
     private SceneDraw drawn;
@@ -125,6 +128,7 @@ public sealed class SceneDrawing
         lands.Update(eye, camera.VerticalFieldOfView, picture.Height);
         faces.Update();
         water.Step(View, eye.ToNumerics(), passed);           // рябь: кто в воде (Water/WaterRipples.cs)
+        fluids.Update(passed);                                // настоящая вода в коробках (Fluid/FluidSim.cs)
         shadows.Every = alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие
         shadows.Distance = Math.Min(Quality.Now.ShadowDistance, fog.Veil);
         (occlusion.Veil, effects.Mist) = (fog.Veil, fog.Mist);

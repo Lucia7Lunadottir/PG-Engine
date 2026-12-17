@@ -55,6 +55,12 @@ public struct Water
     [Max(0.3f)]
     public float Refraction;
 
+    [Default(1f)]
+    [Min(0f)]
+    [Max(3f)]
+    [Tooltip("рябь от тех, кто в воде: круги, след, всплески (0 — вода их не замечает)")]
+    public float Wakes;
+
     [Header("Shore")]
     [Default("#f4fbff")]
     public Color Foam;

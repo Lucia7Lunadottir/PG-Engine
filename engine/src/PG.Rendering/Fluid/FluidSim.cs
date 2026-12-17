@@ -1,0 +1,266 @@
+using PG.Rendering.Animation;
+using PG.Rendering.Views;
+using Stride.Core.Mathematics;
+using Stride.Engine;
+using Stride.Graphics;
+using Stride.Rendering;
+using Stride.Rendering.ComputeEffect;
+using Buffer = Stride.Graphics.Buffer;
+using SVector4 = System.Numerics.Vector4;
+
+namespace PG.Rendering.Fluid;
+
+/// <summary>Поля шейдера PgFluid.</summary>
+public static class PgFluidKeys
+{
+    public static readonly ValueParameterKey<Vector4> Pass = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Box = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Cells = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Step = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Kern = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Flow = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Spawn = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Look = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> Froth = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> AxisX = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> AxisY = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> AxisZ = ParameterKeys.NewValue<Vector4>();
+    public static readonly ObjectParameterKey<Buffer> Places = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Speeds = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Guesses = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Moved = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Lambdas = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Counts = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Lists = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Particles = ParameterKeys.NewObject<Buffer>();
+}
+
+/// <summary>Что задано в компоненте Fluid — в единицах симуляции.</summary>
+public sealed record FluidSetup(Vector3 Size, float Spacing, float Fill, bool Source, float SourceWidth, bool Outlet, Color3 Color, Color3 Foam, int Most);
+
+/// <summary>
+/// Вода в коробке на видеокарте (компонент Fluid; шейдер PgFluid — там шаги): частицы-капли и несжимаемость по плотности.
+/// Каждый кадр — до <see cref="MostSteps"/> подшагов по 1/120 с, в каждом <see cref="Iterations"/> поправок плотности.
+/// Рисуется готовым показом частиц (ParticlePart): таблица «4 строки на каплю» пишется последним шагом.
+/// </summary>
+public sealed class FluidSim : ParticlePart
+{
+    private const float StepTime = 1f / 120;
+    private const int MostSteps = 4, Iterations = 3, Group = 64, PerCell = 24;
+    private const float Spread = 2f;                    // радиус ядра h — столько расстояний между каплями
+
+    private readonly FluidSetup setup;
+    private readonly float h, rest, softness;
+    private readonly Int3 cells;
+    private readonly Buffer places, speeds, guesses, moved, lambdas, counts, lists;
+    private readonly ComputeEffectShader?[] shaders = new ComputeEffectShader?[7];      // по одному на шаг: поля одного шейдера между запусками в кадре не обновляются
+    private Matrix place;
+    private float pending, time, emitted;
+    private int alive, spawnFrom, spawnTo;
+
+    public FluidSim(GraphicsDevice device, Scene scene, FluidSetup setup, Material material)
+        : base(device, scene, ParticleStyle.Billboard, Square(device), material)
+    {
+        this.setup = setup;
+        h = setup.Spacing * Spread;
+        cells = new Int3(Math.Max(1, (int)MathF.Ceiling(setup.Size.X / h)), Math.Max(1, (int)MathF.Ceiling(setup.Size.Y / h)), Math.Max(1, (int)MathF.Ceiling(setup.Size.Z / h)));
+        (rest, softness) = Rest(setup.Spacing, h);
+        var start = Start(setup);
+        alive = start.Length;
+        var flags = BufferFlags.UnorderedAccess | BufferFlags.ShaderResource | BufferFlags.StructuredBuffer;
+        var initial = new SVector4[setup.Most];
+        start.CopyTo(initial, 0);
+        places = Buffer.New(device, initial, flags, GraphicsResourceUsage.Default);
+        // все — с нулями: без начальных данных в буфере мусор из памяти видеокарты, капли разлетались с первого шага (17.12)
+        speeds = Buffer.New(device, new SVector4[setup.Most], flags, GraphicsResourceUsage.Default);
+        guesses = Buffer.New(device, initial, flags, GraphicsResourceUsage.Default);
+        moved = Buffer.New(device, new SVector4[setup.Most], flags, GraphicsResourceUsage.Default);
+        lambdas = Buffer.New(device, new float[setup.Most], flags, GraphicsResourceUsage.Default);
+        counts = Buffer.New(device, new uint[cells.X * cells.Y * cells.Z], flags, GraphicsResourceUsage.Default);
+        lists = Buffer.New(device, new uint[cells.X * cells.Y * cells.Z * PerCell], flags, GraphicsResourceUsage.Default);
+    }
+
+    /// <summary>Сколько капель сейчас: для профайлера и проверок.</summary>
+    public int Alive => alive;
+
+    /// <summary>
+    /// Плотность покоя ρ0 и мягкость λ: как у капли внутри ровной решётки с этим шагом. Считается тем же ядром, что в шейдере,
+    /// поэтому вода в покое не сжимается и не разлетается; мягкость — доля типичного знаменателя λ (её мало — дрожит, много — сжимается).
+    /// </summary>
+    private static (float Density, float Softness) Rest(float spacing, float h)
+    {
+        float poly = 315f / (64 * MathF.PI * MathF.Pow(h, 9)), spiky = -45f / (MathF.PI * MathF.Pow(h, 6));
+        float density = 0, grads = 0;
+        int reach = (int)MathF.Ceiling(h / spacing);
+        for (int z = -reach; z <= reach; z++)
+        for (int y = -reach; y <= reach; y++)
+        for (int x = -reach; x <= reach; x++)
+        {
+            var d = new Vector3(x, y, z) * spacing;
+            float r2 = d.LengthSquared(), r = MathF.Sqrt(r2);
+            if (r2 >= h * h) continue;
+            density += poly * MathF.Pow(h * h - r2, 3);
+            if (r > 1e-6f) grads += MathF.Pow(spiky * (h - r) * (h - r), 2);
+        }
+        return (density, .01f * grads / (density * density));
+    }
+
+    /// <summary>Вода вначале: решётка капель у края -X, высотой Fill коробки, — как прорванная плотина, побежит волна.</summary>
+    private static SVector4[] Start(FluidSetup s)
+    {
+        if (s.Fill <= 0) return [];
+        var all = new List<SVector4>();
+        float r = s.Spacing * .5f;
+        for (float y = r; y < s.Size.Y * s.Fill && all.Count < s.Most; y += s.Spacing)
+        for (float z = r; z < s.Size.Z - r && all.Count < s.Most; z += s.Spacing)
+        for (float x = r; x < s.Size.X * .45f && all.Count < s.Most; x += s.Spacing)
+            all.Add(new SVector4(x, y, z, 1));
+        return [.. all];
+    }
+
+    /// <summary>Перед кадром: где коробка и сколько прошло; источник добавляет капли, пока их меньше Most.</summary>
+    public void Step(in Matrix at, float delta)
+    {
+        place = at;
+        time += Math.Max(0, delta);
+        pending = Math.Min(pending + Math.Max(0, delta), MostSteps * StepTime);
+        (spawnFrom, spawnTo) = (alive, alive);
+        if (setup.Source && alive < setup.Most)
+        {
+            // струя: сечение SourceWidth × половина, скорость ~2 м/с — столько капель в секунду
+            emitted += delta * setup.SourceWidth * setup.SourceWidth * .5f * 2f / MathF.Pow(setup.Spacing, 3);
+            int now = Math.Min((int)emitted, setup.Most - alive);
+            emitted -= now;
+            spawnTo = alive += now;
+        }
+        var low = at.TranslationVector - setup.Size * .5f;
+        Around(low - new Vector3(1), low + setup.Size + new Vector3(setup.Outlet ? 30 : 1));
+        Shown = alive > 0;
+    }
+
+    private bool broken;
+
+    /// <summary>
+    /// k у s_corr (не слипаться на поверхности). В статье 0,1 — при её единицах; у нас λ ~ c / Σ|∇C|², поэтому k — та же
+    /// доля от λ: 0,1 / Σ|∇C|² в покое (= softness · 100). С голым 0,1 капли вылетали с поверхности на 20 м/с (17.12).
+    /// </summary>
+    private float Clump => .001f / softness;
+
+    /// <summary>Доля земной тяжести; для проверок (PG_FLUID_GRAVITY).</summary>
+    private static readonly float Gravity = float.TryParse(Environment.GetEnvironmentVariable("PG_FLUID_GRAVITY"), System.Globalization.CultureInfo.InvariantCulture, out var g) ? g : 1;
+
+    /// <summary>
+    /// Сломанный шейдер воды не должен ронять движок (17.12: ошибка в PgFluid закрывала весь процесс «Сцены»): ошибка — в журнал
+    /// (её видно в «Консоли»), вода выключается до правки компонента.
+    /// </summary>
+    protected override void Fill(RenderDrawContext context)
+    {
+        if (broken) return;
+        try
+        {
+            Simulate(context);
+        }
+        catch (Exception e) when (e is InvalidOperationException or AggregateException)
+        {
+            broken = true;
+            Shown = false;
+            Console.Error.WriteLine($"fluid: {e.InnerException?.Message ?? e.Message}");
+        }
+    }
+
+    private void Simulate(RenderDrawContext context)
+    {
+        var commands = context.CommandList;
+        var rows = Table(setup.Most);
+        Orders.SetData(commands, (ReadOnlySpan<uint>)[(uint)Corners, (uint)alive, 0, 0, 0]);
+        if (alive == 0) return;
+        for (int k = 0; k < shaders.Length; k++)
+        {
+            shaders[k] ??= new ComputeEffectShader(context.RenderContext) { ShaderSourceName = "PgFluid", ThreadNumbers = new Int3(Group, 1, 1) };
+            Bind(shaders[k]!.Parameters, rows);
+            shaders[k]!.Parameters.Set(PgFluidKeys.Pass, new Vector4(k, Gravity, 0, 0));
+        }
+        int steps = Environment.GetEnvironmentVariable("PG_FLUID_DEBUG") == "1" && debugFrame < 5 ? 1 : (int)(pending / StepTime);
+        pending -= steps * StepTime;
+        using (GpuParts.Measure(context, GpuParts.Fluid))
+            for (int s = 0; s < steps; s++)
+            {
+                shaders[0]!.Parameters.Set(PgFluidKeys.Spawn, s == 0 ? new Vector4(spawnFrom, spawnTo, 0, 0) : Vector4.Zero);
+                Run(context, 0, alive);
+                Run(context, 1, cells.X * cells.Y * cells.Z);
+                Run(context, 2, alive);
+                for (int k = 0; k < Iterations; k++)
+                {
+                    Run(context, 3, alive);
+                    Run(context, 4, alive);
+                    Run(context, 5, alive);
+                }
+                Run(context, 6, alive);
+            }
+        if (steps == 0) Run(context, 6, 0);
+        // PG_FLUID_DEBUG=1 — раз в 30 кадров в журнал: центр воды, высота, сбежавшие из коробки, испорченные числа
+        if (Environment.GetEnvironmentVariable("PG_FLUID_DEBUG") == "1" && (debugFrame++ % 30 == 0 || debugFrame < 5)) Tell(commands);
+        commands.ResourceBarrierTransition(Orders, BarrierLayout.IndirectArgument);
+        commands.ResourceBarrierTransition(rows, BarrierLayout.ShaderResource);
+    }
+
+    private void Run(RenderDrawContext context, int pass, int threads)
+    {
+        if (threads <= 0) return;
+        var shader = shaders[pass]!;
+        shader.ThreadGroupCounts = new Int3((threads + Group - 1) / Group, 1, 1);
+        shader.Draw(context);
+        foreach (var b in (Buffer[])[places, speeds, guesses, moved, lambdas, counts, lists]) context.CommandList.UnorderedAccessBarrier(b);
+    }
+
+    private void Bind(ParameterCollection to, Buffer rows)
+    {
+        var (x, y, z) = (Vector3.Normalize(place.Row1.XYZ()), Vector3.Normalize(place.Row2.XYZ()), Vector3.Normalize(place.Row3.XYZ()));
+        var corner = place.TranslationVector - (x * setup.Size.X + y * setup.Size.Y + z * setup.Size.Z) * .5f;
+        to.Set(PgFluidKeys.Box, new Vector4(setup.Size, h));
+        to.Set(PgFluidKeys.Cells, new Vector4(cells.X, cells.Y, cells.Z, PerCell));
+        to.Set(PgFluidKeys.Step, new Vector4(StepTime, alive, rest, softness));
+        float wq = 315f / (64 * MathF.PI * MathF.Pow(h, 9)) * MathF.Pow(h * h * (1 - .04f), 3);       // W(Δq), Δq = 0,2 h
+        to.Set(PgFluidKeys.Kern, new Vector4(315f / (64 * MathF.PI * MathF.Pow(h, 9)), -45f / (MathF.PI * MathF.Pow(h, 6)), Clump, wq));
+        to.Set(PgFluidKeys.Flow, new Vector4(setup.Source ? 1 : 0, setup.SourceWidth, setup.Outlet ? 1 : 0, time));
+        to.Set(PgFluidKeys.Look, new Vector4(setup.Color.R, setup.Color.G, setup.Color.B, setup.Spacing * 1.7f));
+        to.Set(PgFluidKeys.Froth, new Vector4(setup.Foam.R, setup.Foam.G, setup.Foam.B, 3.5f));
+        // строки матрицы «из осей коробки в мир»: x, y, z — оси, w — угол коробки
+        to.Set(PgFluidKeys.AxisX, new Vector4(x.X, x.Y, x.Z, corner.X));
+        to.Set(PgFluidKeys.AxisY, new Vector4(y.X, y.Y, y.Z, corner.Y));
+        to.Set(PgFluidKeys.AxisZ, new Vector4(z.X, z.Y, z.Z, corner.Z));
+        to.Set(PgFluidKeys.Places, places);
+        to.Set(PgFluidKeys.Speeds, speeds);
+        to.Set(PgFluidKeys.Guesses, guesses);
+        to.Set(PgFluidKeys.Moved, moved);
+        to.Set(PgFluidKeys.Lambdas, lambdas);
+        to.Set(PgFluidKeys.Counts, counts);
+        to.Set(PgFluidKeys.Lists, lists);
+        to.Set(PgFluidKeys.Particles, rows);
+    }
+
+    private int debugFrame;
+
+    private void Tell(CommandList commands)
+    {
+        var all = places.GetData<SVector4>(commands).AsSpan(0, alive).ToArray().Where(p => p.W > .5f).ToArray();
+        int bad = all.Count(p => !float.IsFinite(p.X + p.Y + p.Z));
+        var ok = all.Where(p => float.IsFinite(p.X + p.Y + p.Z)).ToArray();
+        int outside = ok.Count(p => p.X < -.01f || p.Y < -.01f || p.Z < -.01f || (!setup.Outlet && p.X > setup.Size.X + .01f) || p.Y > setup.Size.Y + .01f || p.Z > setup.Size.Z + .01f);
+        if (ok.Length == 0)
+        {
+            Console.Error.WriteLine($"FLUID t={time:F1} alive={alive} none");
+            return;
+        }
+        Console.Error.WriteLine($"FLUID t={time:F1} alive={alive} live={all.Length} meanX={ok.Average(p => p.X):F2} top={ok.Max(p => p.Y):F2} meanY={ok.Average(p => p.Y):F2} outside={outside} nan={bad}");
+        var inCells = counts.GetData<uint>(commands);
+        var λ = lambdas.GetData<float>(commands).AsSpan(0, alive).ToArray();
+        Console.Error.WriteLine($"FLUIDGRID cells={inCells.Length} binned={inCells.Sum(c => (long)c)} fullest={inCells.Max()} over={inCells.Count(c => c > PerCell)} λmin={λ.Min():G3} λmean={λ.Average():G3} rest={rest:G4} soft={softness:G3} h={h}");
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        foreach (var b in (Buffer[])[places, speeds, guesses, moved, lambdas, counts, lists]) b.Dispose();
+    }
+}

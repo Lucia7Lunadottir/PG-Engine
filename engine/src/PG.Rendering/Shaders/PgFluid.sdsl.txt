@@ -1,0 +1,246 @@
+// Настоящая вода в коробке (компонент Fluid, Fluid/FluidSim.cs): Position Based Fluids (Macklin, Müller 2013; так NVIDIA Flex).
+// Частица — капля; несжимаемость — через плотность: где капель теснее, чем в покое, их раздвигает (λ — сила поправки).
+// Шаги одного подшага (Pass.x):
+//   0 предсказать: скорость += тяжесть·dt, место += скорость·dt, о стенки; новые капли — у источника
+//   1 очистить сетку соседей   2 разложить капли по клеткам сетки (до K в клетке)
+//   3 λ: плотность вокруг капли и насколько её поправить   4 поправка места (с anti-clumping s_corr), о стенки
+//   5 принять поправку   6 скорость = сдвиг / dt, вытекла — снова в источник; строки для рисования
+// Места — в осях коробки: от угла (0,0,0) до Box.xyz; в мир переводят AxisX/Y/Z.
+shader PgFluid : ComputeShaderBase
+{
+    struct Row
+    {
+        float4 V;
+    };
+
+    stage float4 Pass;      // x — шаг 0…6, y — доля тяжести (1 — земная)
+    stage float4 Box;       // размер коробки, радиус ядра h
+    stage float4 Cells;     // клеток по x, y, z, мест в клетке K
+    stage float4 Step;      // dt, сколько капель живёт, плотность покоя ρ0, ε (мягкость λ)
+    stage float4 Kern;      // коэффициент poly6, коэффициент spiky, k s_corr, W(Δq)
+    stage float4 Flow;      // источник 0/1, ширина струи, сток 0/1, время
+    stage float4 Spawn;     // новые капли: номера с x до y
+    stage float4 Look;      // цвет воды, размер капли
+    stage float4 Froth;     // цвет пены, скорость, с которой вода белая
+    stage float4 AxisX;
+    stage float4 AxisY;
+    stage float4 AxisZ;
+
+    stage RWStructuredBuffer<Row> Places;       // место капли, w: 1 — живая
+    stage RWStructuredBuffer<Row> Speeds;
+    stage RWStructuredBuffer<Row> Guesses;      // предсказанное место
+    stage RWStructuredBuffer<Row> Moved;        // место с поправкой (шаг 4 → 5)
+    stage RWStructuredBuffer<float> Lambdas;
+    stage RWStructuredBuffer<uint> Counts;      // капель в клетке
+    stage RWStructuredBuffer<uint> Lists;       // номера капель клетки, по K
+    stage RWStructuredBuffer<Row> Particles;    // по четыре строки на каплю — для рисования (ParticlePart)
+
+    float Hash(uint v)
+    {
+        v = v * 747796405u + 2891336453u;
+        v = ((v >> ((v >> 28) + 4u)) ^ v) * 277803737u;
+        return ((v >> 22) ^ v) / 4294967295.0f;
+    }
+
+    float3 Wall(float3 p)
+    {
+        float r = Box.w * 0.25f;
+        float3 high = Box.xyz - r;
+        if (Flow.z > 0.5f)
+        {
+            high.x = 1e6f;          // сток: у +X стенки нет
+        }
+        return clamp(p, float3(r, r, r), high);
+    }
+
+    float3 SourcePlace(uint i)
+    {
+        float w = Flow.y;
+        float3 jitter = float3(Hash(i * 3u + (uint)(Flow.w * 60)), Hash(i * 3u + 1u), Hash(i * 3u + 2u + (uint)(Flow.w * 60)));
+        return float3(Box.w + jitter.x * w * 0.5f, Box.y - Box.w - jitter.y * Box.w, Box.z * 0.5f + (jitter.z - 0.5f) * w);
+    }
+
+    int3 CellOf(float3 p)
+    {
+        return clamp((int3)floor(p / Box.w), int3(0, 0, 0), (int3)Cells.xyz - 1);
+    }
+
+    uint Index(int3 c)
+    {
+        return ((uint)c.z * (uint)Cells.y + (uint)c.y) * (uint)Cells.x + (uint)c.x;
+    }
+
+    float Poly6(float r2)
+    {
+        float h2 = Box.w * Box.w;
+        if (r2 >= h2)
+        {
+            return 0;
+        }
+        float d = h2 - r2;
+        return Kern.x * d * d * d;
+    }
+
+    float3 Spiky(float3 d)
+    {
+        float r = length(d);
+        if (r >= Box.w || r < 1e-6f)
+        {
+            return float3(0, 0, 0);
+        }
+        float t = Box.w - r;
+        return Kern.y * t * t * (d / r);        // уже со знаком: к капле i от соседа
+    }
+
+    override void Compute()
+    {
+        uint i = streams.DispatchThreadId.x;
+        int phase = (int)(Pass.x + 0.5f);
+        uint count = (uint)(Step.y + 0.5f);
+        float dt = Step.x;
+        uint K = (uint)(Cells.w + 0.5f);
+        if (phase == 1)
+        {
+            if (i < (uint)(Cells.x * Cells.y * Cells.z + 0.5f))
+            {
+                Counts[i] = 0;
+            }
+            return;
+        }
+        if (i >= count)
+        {
+            return;
+        }
+        if (phase == 0)
+        {
+            float4 p = Places[i].V;
+            float4 v = Speeds[i].V;
+            if (i >= (uint)(Spawn.x + 0.5f) && i < (uint)(Spawn.y + 0.5f))
+            {
+                p = float4(SourcePlace(i), 1);
+                v = float4(1.2f, -0.5f, 0, 0);
+            }
+            Places[i].V = p;
+            if (p.w < 0.5f)
+            {
+                Guesses[i].V = p;
+                return;
+            }
+            v.y -= 9.81f * Pass.y * dt;
+            Speeds[i].V = v;
+            Guesses[i].V = float4(Wall(p.xyz + v.xyz * dt), 1);
+            return;
+        }
+        float4 guess = Guesses[i].V;
+        if (guess.w < 0.5f)
+        {
+            if (phase == 6)
+            {
+                Particles[i * 4].V = float4(0, -1000, 0, 0);
+                Particles[i * 4 + 1].V = float4(0, 0, 0, 0);
+                Particles[i * 4 + 2].V = float4(0, 0, 1, 1);
+                Particles[i * 4 + 3].V = float4(0, 0, 0, 0);
+            }
+            return;
+        }
+        if (phase == 2)
+        {
+            uint c = Index(CellOf(guess.xyz));
+            uint slot;
+            InterlockedAdd(Counts[c], 1, slot);
+            if (slot < K)
+            {
+                Lists[c * K + slot] = i;
+            }
+            return;
+        }
+        if (phase == 3 || phase == 4)
+        {
+            int3 home = CellOf(guess.xyz);
+            float density = 0;
+            float3 own = float3(0, 0, 0);
+            float sumGrad = 0;
+            float3 shift = float3(0, 0, 0);
+            float li = Lambdas[i];
+            for (int dz = -1; dz <= 1; dz++)
+            {
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int3 c = home + int3(dx, dy, dz);
+                        if (any(c < 0) || any(c >= (int3)Cells.xyz))
+                        {
+                            continue;
+                        }
+                        uint at = Index(c);
+                        uint n = min(Counts[at], K);
+                        for (uint k = 0; k < n; k++)
+                        {
+                            uint j = Lists[at * K + k];
+                            float3 d = guess.xyz - Guesses[j].V.xyz;
+                            if (phase == 3)
+                            {
+                                density += Poly6(dot(d, d));
+                                if (j != i)
+                                {
+                                    float3 g = Spiky(d) / Step.z;
+                                    own += g;
+                                    sumGrad += dot(g, g);
+                                }
+                            }
+                            else if (j != i)
+                            {
+                                float w = Poly6(dot(d, d)) / Kern.w;
+                                float corr = -Kern.z * w * w * w * w;          // s_corr: не слипаться комками на поверхности
+                                shift += (li + Lambdas[j] + corr) * Spiky(d);
+                            }
+                        }
+                    }
+                }
+            }
+            if (phase == 3)
+            {
+                float c = density / Step.z - 1;
+                sumGrad += dot(own, own);
+                Lambdas[i] = c > 0 ? -c / (sumGrad + Step.w) : 0;        // только сжатие: разрежение (поверхность) не тянет
+            }
+            else
+            {
+                Moved[i].V = float4(Wall(guess.xyz + shift / Step.z), 1);
+            }
+            return;
+        }
+        if (phase == 5)
+        {
+            Guesses[i].V = Moved[i].V;
+            return;
+        }
+        // 6: скорость из сдвига, сток и источник, строки для рисования
+        float4 before = Places[i].V;
+        float3 speed = (guess.xyz - before.xyz) / max(dt, 1e-5f) * 0.999f;
+        float3 place = guess.xyz;
+        if (Flow.z > 0.5f && place.x > Box.x + Box.w)
+        {
+            if (Flow.x > 0.5f)
+            {
+                place = SourcePlace(i + (uint)(Flow.w * 977));
+                speed = float3(1.2f, -0.5f, 0);
+            }
+            else
+            {
+                Places[i].V = float4(place, 0);
+                Speeds[i].V = float4(0, 0, 0, 0);
+                return;
+            }
+        }
+        Places[i].V = float4(place, 1);
+        Speeds[i].V = float4(speed, 0);
+        float3 world = place.x * AxisX.xyz + place.y * AxisY.xyz + place.z * AxisZ.xyz + float3(AxisX.w, AxisY.w, AxisZ.w);
+        float froth = saturate(length(speed) / max(Froth.w, 0.01f));
+        Particles[i * 4].V = float4(world, Look.w);
+        Particles[i * 4 + 1].V = float4(lerp(Look.rgb, Froth.rgb, froth * froth), 1);
+        Particles[i * 4 + 2].V = float4(0, 0, 1, 1);
+        Particles[i * 4 + 3].V = float4(0, 0, 0, 0);
+    }
+};
