@@ -31,6 +31,8 @@ public sealed class SceneDrawing
     private readonly FogRays rays;
     private readonly Upscaler upscaler;
     private readonly ParticleLamps sparks;
+    private readonly WaterView water;
+    private readonly PG.Rendering.Water.WaterRipples ripples;
     private readonly bool inGame;
 
     /// <summary>inGame — идёт игра: не рисовать тех, кто за стеной, и увеличивать картинку через FSR.</summary>
@@ -62,7 +64,7 @@ public sealed class SceneDrawing
             Effects,
             baked,
             new SkyView(device, probes, fog, assets.Find),
-            new WaterView(primitives, assets.Materials),
+            water = new WaterView(primitives, assets.Materials, ripples = new PG.Rendering.Water.WaterRipples(device)),
         ]);
         Particles.Find = id => View.Find(id);
         faces = new SceneFaces(View);
@@ -77,6 +79,8 @@ public sealed class SceneDrawing
         gizmos.AddTo(Compositor);
         prepass.AddTo(Compositor);
         rays.AddTo(Compositor);
+        foreach (var feature in Compositor.RenderFeatures.OfType<MeshRenderFeature>())
+            feature.RenderFeatures.Add(new PG.Rendering.Water.RippleFeature(ripples));        // шаги ряби — в кадре, до рисования
         var forward = (ForwardRenderer)Compositor.SingleView;
         effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos, rays);
         forward.PostEffects = effects;
@@ -120,6 +124,7 @@ public sealed class SceneDrawing
         rays.Update(eye, camera.FarClipPlane, fog.HasRays);
         lands.Update(eye, camera.VerticalFieldOfView, picture.Height);
         faces.Update();
+        water.Step(View, eye.ToNumerics(), passed);           // рябь: кто в воде (Water/WaterRipples.cs)
         shadows.Every = alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие
         shadows.Distance = Math.Min(Quality.Now.ShadowDistance, fog.Veil);
         (occlusion.Veil, effects.Mist) = (fog.Veil, fog.Mist);

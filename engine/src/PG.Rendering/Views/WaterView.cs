@@ -10,7 +10,7 @@ namespace PG.Rendering.Views;
 /// шейдер Shaders/Water.pgsl; его Properties — поля компонента: цвет мелководья и глубины, волны, рябь, пена.
 /// Размер — масштабом объекта (10 × 10 м при масштабе 1).
 /// </summary>
-public sealed class WaterView(Primitives primitives, Materials materials) : IComponentView
+public sealed class WaterView(Primitives primitives, Materials materials, Water.WaterRipples ripples) : IComponentView
 {
     private static readonly Lazy<ShaderGraph> Shader = new(() =>
     {
@@ -25,14 +25,61 @@ public sealed class WaterView(Primitives primitives, Materials materials) : ICom
         var graph = Shader.Value;
         var values = graph.Values.Select(v => v.IsColor ? Linear(c.Color(v.Name, new System.Numerics.Vector3(v.Value.X, v.Value.Y, v.Value.Z))) : new Vector4(c.Float(v.Name, v.Value.X))).ToArray();
         // EmissionPower 1: дно сквозь воду и отражение — её Emission; с нулём (по умолчанию) их не было видно вовсе (11.12)
-        var look = new MaterialLook { Graph = new GraphLook(graph, values, []), Style = "Lit", Blend = "Transparent", Roughness = .05f, EmissionPower = 1 };
+        int map = graph.Pictures.ToList().FindIndex(p => p.Name == "RippleMap");
+        var pictures = new Stride.Graphics.Texture?[Math.Max(0, map + 1)];
+        if (map >= 0) pictures[map] = ripples.Map;          // сетка ряби: движок обновляет её каждый кадр
+        var graphLook = new GraphLook(graph, values, pictures);
+        var look = new MaterialLook { Graph = graphLook, Style = "Lit", Blend = "Transparent", Roughness = .05f, EmissionPower = 1 };
         var model = new Model();
         var mesh = new Mesh(primitives.Get("Water")) { MaterialIndex = 0 };
         model.Meshes.Add(mesh);
         var material = materials.Create(look);
         model.Materials.Add(material);
+        int Slot(string name) => graph.Values.ToList().FindIndex(v => v.Name == name);
+        if (map >= 0 && Slot("RippleArea") >= 0)
+        {
+            ripples.Use(material, graphLook.Copy(), Slot("RippleX"), Slot("RippleZ"), Slot("RippleArea"));
+            ripples.Picture(material, map);
+        }
         // в снимок отражения сама вода не попадает: иначе она отражала бы себя (SidePass не рисует слой Glass)
         entity.Add(new ModelComponent(model) { IsShadowCaster = false, RenderGroup = Mirrors.SidePass.Glass });
+    }
+
+    /// <summary>
+    /// Перед кадром: где вода и кто в ней — рябь (Water/WaterRipples.cs). Кто может тронуть воду — объекты с MeshRenderer: ноги
+    /// и размер — по коробке модели, у кого её нет (герой пачкой) — по месту и обычному росту.
+    /// </summary>
+    public void Step(SceneView view, System.Numerics.Vector3 eye, float delta)
+    {
+        surfaces.Clear();
+        foreach (var (id, _) in view.Records.With("Water"))
+            if (view.Records.IsActive(id) && view.Find(id) is { } water)
+            {
+                water.Transform.UpdateWorldMatrix();
+                var m = water.Transform.WorldMatrix;
+                surfaces.Add((m.TranslationVector, m.TranslationVector.Y, new Vector2(m.Row1.XYZ().Length(), m.Row3.XYZ().Length()) * 5));
+            }
+        if (surfaces.Count == 0) return;
+        ripples.Look(new Vector3(eye.X, eye.Y, eye.Z), delta, surfaces, Movers(view));
+    }
+
+    private readonly List<(Vector3 Center, float Y, Vector2 Half)> surfaces = [];
+
+    private static IEnumerable<(string Id, Vector3 Feet, float Height, float Radius)> Movers(SceneView view)
+    {
+        foreach (var (id, _) in view.Records.With("MeshRenderer"))
+        {
+            if (!view.Records.IsActive(id) || view.Find(id) is not { } entity) continue;
+            entity.Transform.UpdateWorldMatrix();           // Stride пересчитает мир только при рисовании — а нам нужно сейчас
+            var world = entity.Transform.WorldMatrix;
+            if (entity.Get<ModelComponent>()?.Model is { Meshes.Count: > 0 } model)
+            {
+                var local = model.Meshes.Select(m => m.BoundingBox).Aggregate(BoundingBox.Merge);     // у фигур общей коробки модели нет — по сеткам
+                BoundingBox.Transform(ref local, ref world, out var box);
+                yield return (id, new Vector3(box.Center.X, box.Minimum.Y, box.Center.Z), box.Maximum.Y - box.Minimum.Y, Math.Max(box.Extent.X, box.Extent.Z));
+            }
+            else yield return (id, world.TranslationVector, 1.5f, .4f);
+        }
     }
 
     private static Vector4 Linear(System.Numerics.Vector3 srgb)

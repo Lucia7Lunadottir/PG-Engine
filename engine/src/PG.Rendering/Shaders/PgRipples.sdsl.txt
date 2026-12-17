@@ -1,0 +1,47 @@
+// Рябь на воде: один шаг волнового уравнения на сетке вокруг камеры (Water/WaterRipples.cs).
+// В клетке — высота сейчас (x) и на прошлом шаге (y). Новая = (сумма четырёх соседей / 2 − прошлая) · затухание: волна
+// бежит на клетку за шаг и гаснет. Толчки (Pushes) — кто в воде: вдавливают поверхность кругом с мягким краем.
+shader PgRipples : ComputeShaderBase
+{
+    stage float4 Sizes;         // x — клеток по стороне, y — затухание, zw — на сколько клеток сдвинулась сетка за камерой
+    stage float4 Count;         // x — сколько толчков
+    stage Texture2D<float2> Before;
+    stage RWTexture2D<float2> After;
+    stage StructuredBuffer<float4> Pushes;      // клетка x, клетка y, радиус в клетках, сила
+
+    float2 Read(int2 cell)
+    {
+        int n = (int)(Sizes.x + 0.5f);
+        if (cell.x < 0 || cell.y < 0 || cell.x >= n || cell.y >= n)
+        {
+            return float2(0, 0);                // за краем — спокойная вода: волна уходит, а не отражается от края сетки
+        }
+        return Before.Load(int3(cell, 0));
+    }
+
+    override void Compute()
+    {
+        int2 p = (int2)streams.DispatchThreadId.xy;
+        int n = (int)(Sizes.x + 0.5f);
+        if (p.x >= n || p.y >= n)
+        {
+            return;
+        }
+        int2 from = p + (int2)Sizes.zw;         // сетка уехала за камерой: та же точка мира была в другой клетке
+        float2 here = Read(from);
+        float sum = Read(from + int2(1, 0)).x + Read(from - int2(1, 0)).x + Read(from + int2(0, 1)).x + Read(from - int2(0, 1)).x;
+        float next = (sum * 0.5f - here.y) * Sizes.y;
+        int count = (int)(Count.x + 0.5f);
+        for (int i = 0; i < count; i++)
+        {
+            float4 push = Pushes[i];
+            float d = distance(float2(p), push.xy);
+            if (d < push.z)
+            {
+                float t = 1 - d / push.z;
+                next -= push.w * t * t;
+            }
+        }
+        After[p] = float2(clamp(next, -4, 4), here.x);
+    }
+};
