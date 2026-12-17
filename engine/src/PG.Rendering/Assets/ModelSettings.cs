@@ -35,9 +35,30 @@ public sealed record ModelSettings
             Rotation = Quaternion.CreateFromYawPitchRoll(turn.Y, turn.X, turn.Z),
             LodLevels = Math.Clamp((int)c.Float("LodLevels", 3), 0, 5),
             LodQuality = Math.Clamp(c.Float("LodQuality", .5f), .1f, .9f),
-            Lod = c.Text("LodMode", "Auto") == "Screen" ? new LodScreens(Screens(c)) : LodScreens.Auto,
+            Lod = Plan(c) ?? (c.Text("LodMode", "Auto") == "Screen" ? new LodScreens(Screens(c)) : LodScreens.Auto),
             Materials = links,
             Chains = PG.Core.Animation.RigMap.Chains.Where(n => c.Text(n, "").Trim().Length > 0).ToDictionary(n => n, n => c.Text(n, "")),
+        };
+    }
+
+    /// <summary>Список уровней (Lods) — до четырёх строк по порядку, пороги в процентах убывают; нет списка — null.</summary>
+    private static LodScreens? Plan(ComponentReader c)
+    {
+        if (c.Json("Lods") is not { ValueKind: JsonValueKind.Array } rows) return null;
+        var (edges, shares) = (new List<float>(), new List<float>());
+        foreach (var row in rows.EnumerateArray().Take(4))
+        {
+            var r = new ComponentReader(row);
+            float edge = Math.Clamp(r.Float("Screen", 0), 0, 100) / 100;
+            if (edge <= 0 || (edges.Count > 0 && edge >= edges[^1])) break;
+            edges.Add(edge);
+            shares.Add(edges.Count == 1 ? 1 : Math.Clamp(r.Float("Triangles", 50), 1, 100) / 100);     // первая строка — полная модель
+        }
+        if (edges.Count == 0) return null;
+        return new LodScreens([.. edges])
+        {
+            Planned = true, Triangles = [.. shares], Impostor = c.Bool("Impostor", true),
+            Cull = Math.Clamp(c.Float("Cull", 0), 0, 100) / 100,
         };
     }
 
@@ -57,6 +78,6 @@ public sealed record ModelSettings
     /// <summary>Изменилось то, из-за чего модель надо читать заново.</summary>
     public bool SameShape(ModelSettings other) =>
         Scale == other.Scale && Rotation == other.Rotation && LodLevels == other.LodLevels && LodQuality == other.LodQuality
-        && Lod.Edges.SequenceEqual(other.Lod.Edges)
+        && Lod.Edges.SequenceEqual(other.Lod.Edges) && Lod.Triangles.SequenceEqual(other.Lod.Triangles)
         && Chains.Count == other.Chains.Count && Chains.All(p => other.Chains.TryGetValue(p.Key, out var v) && v == p.Value);
 }

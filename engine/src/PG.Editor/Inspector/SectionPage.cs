@@ -65,6 +65,7 @@ public sealed class SectionPage : VisualElement
                     continue;
                 }
                 into.Add(FieldMakers.Make(f, Slot(owner, [.. path, f.Name], f)));
+                if (section == "models" && ids.Length == 1 && f.Name == "Cull") into.Add(new LodBar(ids[0]));     // полоса уровней — под полями LOD
             }
             Add(card);
         }

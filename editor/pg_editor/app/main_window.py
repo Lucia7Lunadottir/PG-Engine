@@ -17,6 +17,7 @@ from ..core.document import Document
 from ..core.prefabs import PrefabError
 from ..kit import qt, tr
 from ..core.log import log
+from ..engine.lod_preview import LodPreview
 from .animation import AnimationActions
 from .animator import AnimatorActions
 from .assets import AssetActions
@@ -90,6 +91,8 @@ class MainWindow(QMainWindow):
         self.settings_window = SettingsActions(self)
         self.search = SearchActions(self)
         self.extensions = Extensions(self)
+        self.lod_preview = LodPreview()                     # снимки уровней LOD для «Свойств» модели (Inspector/LodBar.cs)
+        self.lod_preview.ready.connect(self.extensions.note_changed)
         self.builds = BuildActions(self)
         self.menus = Menus(self)
         self.maximizer = Maximizer(self)

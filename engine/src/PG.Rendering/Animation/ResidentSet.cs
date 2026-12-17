@@ -72,6 +72,16 @@ public sealed class ResidentSet : IDisposable
 
     /// <summary>Пороги LOD модели в долях Radius (LodScreens): их сравнивает шейдер отбора. Пусто — по треугольникам.</summary>
     public float[] Screens => screens ??= File.Lod.InParts(Radius, File.Max - File.Min);
+
+    /// <summary>Ниже этой доли (в долях Radius) не рисовать — по списку уровней; без списка — ниже последнего порога.</summary>
+    public float Cull => File.Lod.CullIn(Radius, File.Max - File.Min);
+
+    /// <summary>
+    /// Ниже какой доли — импостор (0 — нет): по списку уровней — ниже последней строки, если в настройках «Импостор»; без
+    /// списка — прежний общий порог <see cref="Impostors.Impostors.Part"/>.
+    /// </summary>
+    public float ImpostorPart => Impostor is not { Part: > 0 } ? 0 : !File.Lod.Planned ? Impostor.Part
+        : File.Lod.Impostor && Screens.Length > 0 ? Screens[^1] : 0;
     private float[]? screens;
     public int Count => given ?? models.Count;
     public int Capacity => data.Length;

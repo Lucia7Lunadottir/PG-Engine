@@ -6,9 +6,9 @@ using System.Text.RegularExpressions;
 namespace PG.Import.Unity;
 
 /// <summary>
-/// Пороги LOD из Unity → настройки нашей модели (LodMode = Screen, Lod0…Lod3 в процентах; движок — LodScreens.cs).
+/// Пороги LOD из Unity → настройки нашей модели (список Lods, Impostor, Cull в процентах; движок — LodScreens.cs).
 /// У модели FBX — из её .meta (lODScreenPercentages: 0.25, 0.125, 0.01 у деревьев WWT), у префаба — из LODGroup
-/// (screenRelativeHeight каждого уровня). Настройки, которые она уже поменяла сама (LodMode не Auto), не трогаются.
+/// (screenRelativeHeight каждого уровня). Настройки, которые она уже поменяла сама (свой список Lods), не трогаются.
 /// Python-предшественник: core/unity/unity_lods.py.
 /// </summary>
 public static partial class UnityLods
@@ -51,10 +51,17 @@ public static partial class UnityLods
         var links = stored["Materials"] as JsonObject;
         var settings = defaults?.Fill(stored) ?? stored;
         if (links is not null || defaults is not null) settings["Materials"] = links?.DeepClone() ?? new JsonObject();
-        if (UnityYaml.Text(settings["LodMode"], "Auto") != "Auto") return false;
+        if (stored["Lods"] is JsonArray { Count: > 0 } || UnityYaml.Text(stored["LodMode"], "Auto") is not ("Auto" or "")) return false;    // её LOD уже свой
         settings = (JsonObject)settings.DeepClone();       // как model_import.read_settings / write_settings
-        settings["LodMode"] = "Screen";
-        for (int k = 0; k < Most; k++) settings[$"Lod{k}"] = k < kept.Count ? Math.Round(kept[k] * 100, 4) : 0;
+        // с 17.12 — списком Lods, как LOD Group: последний порог Unity — «не рисовать ниже» (Cull), выше него — импостор;
+        // доли треугольников — 100, 50, 25 % (тот же перевод, что editor/pg_editor/core/assets/model_import.py, lods_from_old)
+        var rows = new JsonArray();
+        var shown = kept.Count > 1 ? kept.Take(kept.Count - 1).ToList() : kept;
+        for (int k = 0; k < shown.Count; k++)
+            rows.Add(new JsonObject { ["Screen"] = Math.Round(shown[k] * 100, 4), ["Triangles"] = Math.Round(100 * Math.Pow(.5, k), 1) });
+        settings["Lods"] = rows;
+        settings["Impostor"] = true;
+        settings["Cull"] = kept.Count > 1 ? Math.Round(kept[^1] * 100, 4) : 0;
         AssetMeta.Write(model, new Dictionary<string, JsonNode?> { ["import"] = settings });
         return true;
     }

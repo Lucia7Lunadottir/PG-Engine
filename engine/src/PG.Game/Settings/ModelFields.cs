@@ -18,43 +18,55 @@ public struct ModelFields
     [Choice("None", "Box", "Sphere", "Capsule", "Cylinder", "Mesh")]
     public string Collider;
 
-    [Default(3)]
+    [Header("LOD")]
+    [Tooltip("Уровни подробности, как LOD Group в Unity: уровень рисуется, пока модель занимает на экране не меньше Screen % высоты. Triangles — сколько треугольников от полной модели (у первого всегда полная; свои сетки _LOD1, _LOD2 в модели берутся вместо упрощения). До четырёх уровней")]
+    public LodsRow[] Lods;
+
+    [Default(true)]
+    [Tooltip("Ниже последнего уровня — импостор: снимки модели со всех сторон на одном квадрате. Выключено — последний уровень")]
+    public bool Impostor;
+
     [Min(0f)]
-    [Max(5f)]
+    [Max(100f)]
+    [Tooltip("Ниже этой доли экрана, %, модель не рисуется вовсе (Culled); 0 — рисуется всегда")]
+    public float Cull;
+
+    /// <summary>Строка списка Lods: один уровень подробности.</summary>
+    public struct LodsRow
+    {
+        [Default(25f)]
+        [Min(0f)]
+        [Max(100f)]
+        [Tooltip("Уровень рисуется, пока модель занимает на экране не меньше этой доли высоты, %")]
+        public float Screen;
+
+        [Default(50f)]
+        [Min(1f)]
+        [Max(100f)]
+        [Tooltip("Сколько треугольников от полной модели, %")]
+        public float Triangles;
+    }
+
+    // до 17.12: прежние настройки LOD; переводятся в Lods (editor/pg_editor/core/assets/model_import.py, lods_from_old)
+    [Kind("hidden")]
     public int LodLevels;
 
-    [Default(0.5f)]
-    [Min(0.1f)]
-    [Max(0.9f)]
+    [Kind("hidden")]
     public float LodQuality;
 
-    [Choice("Auto", "Screen")]
-    [Tooltip("Auto — уровни по числу треугольников. Screen — как LOD Group в Unity: пороги доли высоты экрана")]
+    [Kind("hidden")]
     public string LodMode;
 
-    [Default(25f)]
-    [Min(0f)]
-    [Max(100f)]
-    [ShowIf("LodMode", "Screen")]
-    [Tooltip("LOD0 — пока модель выше этой доли экрана, %")]
+    [Kind("hidden")]
     public float Lod0;
 
-    [Default(12.5f)]
-    [Min(0f)]
-    [Max(100f)]
-    [ShowIf("LodMode", "Screen")]
+    [Kind("hidden")]
     public float Lod1;
 
-    [Default(1f)]
-    [Min(0f)]
-    [Max(100f)]
-    [ShowIf("LodMode", "Screen")]
-    [Tooltip("ниже последнего порога модель не рисуется (Culled); 0 — порога нет")]
+    [Kind("hidden")]
     public float Lod2;
 
-    [Min(0f)]
-    [Max(100f)]
-    [ShowIf("LodMode", "Screen")]
+    [Kind("hidden")]
     public float Lod3;
 
     [Header("Skeleton")]

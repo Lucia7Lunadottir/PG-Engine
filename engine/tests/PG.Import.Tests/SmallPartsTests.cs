@@ -105,10 +105,11 @@ public class SmallPartsTests : IDisposable
         File.WriteAllText(model, "glb");
         Assert.True(UnityLods.Apply(model, [.25, .125]));
         var settings = PG.Core.AssetMeta.Read(model)["import"]!;
-        Assert.Equal(("Screen", 25.0, 12.5), ((string?)settings["LodMode"], (double)settings["Lod0"]!, (double)settings["Lod1"]!));
-        settings["Lod0"] = 50;                                   // её правка (LodMode уже не Auto) — второй перенос не трогает
+        // с 17.12 — списком Lods: последний порог Unity — «не рисовать ниже», выше него — импостор
+        Assert.Equal((25.0, true, 12.5), ((double)settings["Lods"]![0]!["Screen"]!, (bool)settings["Impostor"]!, (double)settings["Cull"]!));
+        settings["Lods"]![0]!["Screen"] = 50;                    // её правка (свой список) — второй перенос не трогает
         PG.Core.AssetMeta.Write(model, new Dictionary<string, JsonNode?> { ["import"] = settings });
         Assert.False(UnityLods.Apply(model, [.1]));
-        Assert.Equal(50, (double)PG.Core.AssetMeta.Read(model)["import"]!["Lod0"]!);
+        Assert.Equal(50, (double)PG.Core.AssetMeta.Read(model)["import"]!["Lods"]![0]!["Screen"]!);
     }
 }

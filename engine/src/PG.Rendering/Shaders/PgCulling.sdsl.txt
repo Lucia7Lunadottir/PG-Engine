@@ -21,7 +21,7 @@ shader PgCulling : PgSight
     stage float4 ScreenRule;    // x — сколько порогов (0 — уровни по треугольникам); y — меньше этого impostor (0 — нет); z — его уровень;
                                 // w — ширина полосы плавного перехода модель ↔ impostor, доля порога (0 — резко)
 
-    stage float4 Veil;      // x — дальше этого, метров, всё скрыл туман
+    stage float4 Veil;      // x — дальше этого, метров, всё скрыл туман; y — тень карточками; z — ниже этой доли не рисовать
 
     stage StructuredBuffer<Row> All;
     stage RWStructuredBuffer<uint> Visible;
@@ -83,9 +83,13 @@ shader PgCulling : PgSight
                     level = min(k, last);
                 }
             }
+            if (level < 0 && part < Veil.z)
+            {
+                return;             // ниже порога «не рисовать» (Veil.z; без списка уровней — ниже последнего порога) — Culled
+            }
             if (level < 0)
             {
-                return;             // ниже последнего порога — не рисуется (Culled)
+                level = last;       // по списку уровней: ниже последней строки — последний уровень (или импостор ниже)
             }
         }
         else

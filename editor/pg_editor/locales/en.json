@@ -1523,5 +1523,14 @@
  "profiler.churn": "Light: table rebuilds {0}, point portions {1}, rebuilding: {2} · render objects {3} · land rebuilds {4}",
  "profiler.yes": "yes",
  "profiler.no": "no",
- "shell.middle_later": "Scene and Game move into the C# editor next: the engine frame right here."
+ "shell.middle_later": "Scene and Game move into the C# editor next: the engine frame right here.",
+ "lod.title": "Levels of detail",
+ "lod.busy": "Building the levels…",
+ "lod.failed": "Could not build the levels — see the Console",
+ "lod.level": "LOD {}",
+ "lod.triangles": "{} tris",
+ "lod.from": "from {} %",
+ "lod.impostor": "Impostor",
+ "lod.culled": "Culled",
+ "lod.tip": "Like Unity's LOD Group: left — the model is large on screen, right — small. Thresholds are the share of screen height the model takes"
 }

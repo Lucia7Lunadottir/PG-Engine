@@ -129,7 +129,7 @@ public sealed class ResidentCulling
         to.Set(PgCullingKeys.Eye, new Vector4(home.TranslationVector, 1 / main.Projection.M22));
         to.Set(PgCullingKeys.Ahead, new Vector4(-home.M31, -home.M32, -home.M33, shadow ? CameraCone.ShadowRoom : 0));
         // тень — чуть дальше: самого дерева за туманом не видно, а тень его может лежать ближе
-        to.Set(PgCullingKeys.Veil, new Vector4(shadow ? Occlusion.Veil + ShadowBehindVeil : Occlusion.Veil, shadow && ShadowCards ? 1 : 0, 0, 0));
+        to.Set(PgCullingKeys.Veil, new Vector4(shadow ? Occlusion.Veil + ShadowBehindVeil : Occlusion.Veil, shadow && ShadowCards ? 1 : 0, Math.Min(set.Cull, 1e6f), 0));
         to.Set(PgCullingKeys.Shape, new Vector4(set.Center, set.Radius));
         to.Set(PgCullingKeys.Rules, new Vector4(set.Count, set.File.LevelCount, set.ViewOf(view).Capacity, set.File.Parts.Count));
         to.Set(PgCullingKeys.Mode, new Vector4(shadow ? BatchGroup.ShadowSkip : 0, shadow ? BatchGroup.ShadowFrom : 0, BatchGroup.Detail * 1080 * 1080, !shadow && HidesFrom(view) ? 1 : 0));
@@ -139,7 +139,7 @@ public sealed class ResidentCulling
         var edges = set.Screens;                    // пороги LOD модели, как у LOD Group (LodScreens); нет — по треугольникам
         float Edge(int k) => k < edges.Length ? edges[k] : 0;
         to.Set(PgCullingKeys.Screens, new Vector4(Edge(0), Edge(1), Edge(2), Edge(3)));
-        to.Set(PgCullingKeys.ScreenRule, new Vector4(edges.Length, set.Impostor?.Part ?? 0, set.Impostor?.Level ?? 0, Impostors.Impostors.Blend));
+        to.Set(PgCullingKeys.ScreenRule, new Vector4(edges.Length, set.ImpostorPart, set.Impostor?.Level ?? 0, Impostors.Impostors.Blend));
     }
 }
 

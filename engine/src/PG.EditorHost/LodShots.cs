@@ -9,50 +9,80 @@ namespace PG.EditorHost;
 
 /// <summary>
 /// Снимки уровней подробности модели — без окна и без видеокарты (программный рендер импостора):
-/// <c>PG.EditorHost --lod-shots модель.glb папка [уровней] [качество]</c> → <c>lod0.png</c>, <c>lod1.png</c>… сбоку и сверху,
-/// и в журнал — сколько треугольников на каждом. Её 17.12: «LOD у деревьев кривые» — смотреть глазами, а не гадать.
+/// <c>PG.EditorHost --lod-shots модель.glb папка [настройки.json]</c> → снимки уровней и строка «LODS {…}» (треугольники, пороги).
+/// Его зовёт полоса уровней в «Свойствах» модели (Inspector/LodBar.cs, команда редактора lod_preview). Её 17.12: «LOD у деревьев кривые» — смотреть глазами, а не гадать.
 /// Уровни строит тот же <see cref="MeshSimplifier.Levels"/>, что и движок при загрузке.
 /// </summary>
 public static class LodShots
 {
-    private const int Size = 512;
+    private const int Size = 256;
 
-    public static int Run(string model, string folder, int levels = 3, float quality = .5f)
+    /// <summary>
+    /// settings — файл JSON с настройками модели (как «import» в её .meta; редактор кладёт туда и несохранённые правки); пусто —
+    /// обычные. В stdout — строка «LODS {…}»: уровни (треугольники, снимок), пороги, импостор, «не рисовать ниже».
+    /// </summary>
+    public static int Run(string model, string folder, string settings = "")
     {
+        var looks = settings.Length > 0 && File.Exists(settings)
+            ? ModelSettings.Read(System.Text.Json.JsonDocument.Parse(File.ReadAllText(settings)).RootElement) : new ModelSettings();
         var file = SharpGLTF.Schema2.ModelRoot.Load(model);
         var scene = file.DefaultScene ?? file.LogicalScenes[0];
-        var parts = new List<(MeshShape Shape, BakePicture? Picture, bool Cutout, float Cutoff, List<int[]> Levels)>();
-        foreach (var node in SharpGLTF.Schema2.Node.Flatten(scene))
-            foreach (var primitive in node.Mesh?.Primitives ?? [])
-                if (MeshShape.Read(primitive, node, null, System.Numerics.Matrix4x4.Identity) is { } shape)
-                {
-                    var material = primitive.Material;
-                    var levelsOf = MeshSimplifier.Levels(shape.Vertices, shape.Indices, levels, quality, crowd: true);
-                    parts.Add((shape, Picture(material), material?.Alpha == SharpGLTF.Schema2.AlphaMode.MASK, material?.AlphaCutoff ?? .5f,
-                               [shape.Indices, .. levelsOf]));
-                }
-        if (parts.Count == 0)
+        var adjust = System.Numerics.Matrix4x4.CreateScale(looks.Scale) * System.Numerics.Matrix4x4.CreateFromQuaternion(looks.Rotation);
+        var pieces = SharpGLTF.Schema2.Node.Flatten(scene)
+            .SelectMany(n => (n.Mesh?.Primitives ?? []).Select((p, i) => (Shape: MeshShape.Read(p, n, null, adjust), Node: n.Name ?? "", Index: i, Material: p.Material)))
+            .Where(p => p.Shape is not null).Select(p => new AuthoredLods.Piece(p.Shape!, p.Material, p.Node, p.Index)).ToList();
+        if (pieces.Count == 0)
         {
             Console.Error.WriteLine($"{model}: no meshes");
             return 1;
         }
+        var parts = AuthoredLods.Has(pieces)                    // свои уровни в модели — как в движке, без упрощения
+            ? [.. AuthoredLods.Groups(pieces).Select(g => Part(g.Levels[0], [.. g.Levels.Select(l => l.Shape.Indices)], g.Levels.Select(l => l.Shape).ToList()))]
+            : pieces.Select(p => Part(p, [p.Shape.Indices, .. Simpler(p.Shape, looks)], null)).ToList();
         Directory.CreateDirectory(folder);
         int most = parts.Max(p => p.Levels.Count);
+        var (min, max) = Box(parts);
+        var stamp = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(model + (settings.Length > 0 && File.Exists(settings) ? File.ReadAllText(settings) : ""))))[..12];
+        var levels = new List<object>();
+        for (int level = 0; level < most; level++)
+        {
+            var surfaces = parts.Select(p => p.Surface(Math.Min(level, p.Levels.Count - 1))).ToList();
+            var picture = ImpostorBaker.Picture(surfaces, min, max, new SVector3(.35f, .2f, 1), new SVector3(.4f, .8f, .5f), Size);
+            var path = Path.Combine(folder, $"{stamp}-lod{level}.png");
+            Png(path, picture, Size, Size);
+            levels.Add(new { triangles = surfaces.Sum(s => s.Indices.Length / 3), image = path });
+        }
+        var lod = looks.Lod;
+        Console.WriteLine("LODS " + System.Text.Json.JsonSerializer.Serialize(new
+        {
+            levels, planned = lod.Planned, screens = lod.Edges, impostor = lod.Planned ? lod.Impostor : true, cull = lod.Cull,
+        }));
+        return 0;
+    }
+
+    private sealed record ShotPart(MeshShape Shape, BakePicture? Picture, bool Cutout, float Cutoff, List<int[]> Levels, List<MeshShape>? Own)
+    {
+        public BakeSurface Surface(int level) =>
+            Own is { } own ? LodShots.Surface(own[level], own[level].Indices, Picture, Cutout, Cutoff) : LodShots.Surface(Shape, Levels[level], Picture, Cutout, Cutoff);
+    }
+
+    private static ShotPart Part(AuthoredLods.Piece p, List<int[]> levels, List<MeshShape>? own) =>
+        new(p.Shape, Picture(p.Material), p.Material?.Alpha == SharpGLTF.Schema2.AlphaMode.MASK, p.Material?.AlphaCutoff ?? .5f, levels, own);
+
+    /// <summary>Упрощённые уровни — тем же путём, что движок при загрузке (ModelLoader.Build).</summary>
+    private static List<int[]> Simpler(MeshShape shape, ModelSettings looks) => looks.Lod.Planned
+        ? MeshSimplifier.Shares(shape.Vertices, shape.Indices, looks.Lod.Triangles[1..])
+        : MeshSimplifier.Levels(shape.Vertices, shape.Indices, looks.LodLevels, looks.LodQuality, crowd: true);
+
+    private static (SVector3 Min, SVector3 Max) Box(List<ShotPart> parts)
+    {
         var min = new SVector3(float.MaxValue);
         var max = new SVector3(float.MinValue);
         foreach (var p in parts)
-            foreach (var v in p.Shape.Vertices)
-                (min, max) = (SVector3.Min(min, Of(v.Position)), SVector3.Max(max, Of(v.Position)));
-        for (int level = 0; level < most; level++)
-        {
-            var surfaces = parts.Select(p => Surface(p.Shape, p.Levels[Math.Min(level, p.Levels.Count - 1)], p.Picture, p.Cutout, p.Cutoff)).ToList();
-            int triangles = surfaces.Sum(s => s.Indices.Length / 3);
-            var side = ImpostorBaker.Picture(surfaces, min, max, new SVector3(0, .25f, 1), new SVector3(.4f, .8f, .5f), Size);
-            var top = ImpostorBaker.Picture(surfaces, min, max, new SVector3(0, 1, .05f), new SVector3(.4f, .8f, .5f), Size);
-            Png(Path.Combine(folder, $"lod{level}.png"), Beside(side, top), Size * 2, Size);
-            Console.WriteLine($"lod{level}: {triangles} triangles");
-        }
-        return 0;
+            foreach (var shape in p.Own ?? [p.Shape])
+                foreach (var v in shape.Vertices)
+                    (min, max) = (SVector3.Min(min, Of(v.Position)), SVector3.Max(max, Of(v.Position)));
+        return (min, max);
     }
 
     private static BakeSurface Surface(MeshShape shape, int[] indices, BakePicture? picture, bool cutout, float cutoff) =>
@@ -67,17 +97,6 @@ public static class LodShots
         if (bytes is null) return null;
         var image = ImageResult.FromMemory(bytes, ColorComponents.RedGreenBlueAlpha);
         return new BakePicture(image.Width, image.Height, image.Data);
-    }
-
-    private static byte[] Beside(byte[] left, byte[] right)
-    {
-        var all = new byte[Size * 2 * Size * 4];
-        for (int y = 0; y < Size; y++)
-        {
-            Buffer.BlockCopy(left, y * Size * 4, all, y * Size * 8, Size * 4);
-            Buffer.BlockCopy(right, y * Size * 4, all, y * Size * 8 + Size * 4, Size * 4);
-        }
-        return all;
     }
 
     /// <summary>RGBA → PNG: заголовок, строки со своим фильтром 0, сжатие zlib, контрольные суммы.</summary>

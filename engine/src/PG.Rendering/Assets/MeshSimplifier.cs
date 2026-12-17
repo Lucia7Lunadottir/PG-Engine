@@ -26,6 +26,31 @@ public static unsafe partial class MeshSimplifier
     private static partial nuint meshopt_simplifySloppy(uint* result, uint* indices, nuint count, float* positions, nuint vertices, nuint stride,
                                                         byte* locked, nuint target, float error, float* resultError);
 
+    /// <summary>
+    /// Уровни по списку из настроек модели: каждый — своя доля треугольников от полной модели (0,5 — половина). Ровно столько
+    /// уровней, сколько долей: пороги экрана строк ложатся на них один к одному. Упрощение сохраняет края сетки; не выходит
+    /// до нужной доли — сколько вышло (это видно в полосе уровней «Свойств»).
+    /// </summary>
+    public static List<int[]> Shares(VertexPositionNormalTexture[] vertices, int[] indices, IReadOnlyList<float> shares)
+    {
+        var result = new List<int[]>();
+        foreach (float share in shares)
+        {
+            var buffer = new int[indices.Length];
+            nuint count;
+            fixed (VertexPositionNormalTexture* v = vertices)
+            fixed (int* from = indices, to = buffer)
+                count = meshopt_simplify((uint*)to, (uint*)from, (nuint)indices.Length, (float*)v, (nuint)vertices.Length,
+                    (nuint)Unsafe.SizeOf<VertexPositionNormalTexture>(), (nuint)(indices.Length * share / 3) * 3, 1f, 0, null);
+            int target = (int)(indices.Length * share / 3) * 3;
+            var made = count == 0 ? (result.Count > 0 ? result[^1] : indices) : buffer[..(int)count];
+            // вершины разрезаны по швам — обычное упрощение их не стянет: грубое, но в пределе формы (RoughError)
+            if (made.Length > target * 3 / 2 && Rough(vertices, indices, target) is { } rough && rough.Length < made.Length) made = rough;
+            result.Add(made);
+        }
+        return result;
+    }
+
     /// <summary>Наборы треугольников от почти полного к самому простому. Самого полного среди них нет.</summary>
     public static List<int[]> Levels(VertexPositionNormalTexture[] vertices, int[] indices, int levels, float quality, bool crowd = false)
     {

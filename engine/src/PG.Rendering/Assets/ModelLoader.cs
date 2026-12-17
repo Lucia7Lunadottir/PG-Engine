@@ -236,7 +236,8 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         if (shape.Skin is { } skin)
             streams.Add(new(Buffer.Vertex.New(device, skin), SkinVertex.Layout, skin.Length));
         using var timed = LoadTimes.Simplify();
-        var simpler = simplify ? MeshSimplifier.Levels(shape.Vertices, shape.Indices, settings.LodLevels, settings.LodQuality, crowd: true) : [];
+        var simpler = !simplify ? [] : settings.Lod.Planned ? MeshSimplifier.Shares(shape.Vertices, shape.Indices, settings.Lod.Triangles[1..])
+            : MeshSimplifier.Levels(shape.Vertices, shape.Indices, settings.LodLevels, settings.LodQuality, crowd: true);
         return simpler.Prepend(shape.Indices).Select(level =>
         {
             var mesh = new Mesh

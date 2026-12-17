@@ -121,7 +121,7 @@
 | `RigReader.cs` | скелет модели; деталь без костей — сама «кость» (двери, колёса) |
 | `MeshSimplifier.cs` | упрощение модели для дали (meshoptimizer) |
 | `AuthoredLods.cs` | свои уровни LOD внутри модели («_LOD0», «_LOD1») |
-| `LodScreens.cs` | пороги LOD, как LOD Group |
+| `LodScreens.cs` | уровни LOD из настроек модели, как LOD Group: пороги строк, доли треугольников, импостор ниже, «не рисовать ниже» |
 | `TextureLoader.cs` | картинка → текстура с уменьшенными копиями |
 | `TextureSettings.cs` | настройки картинки из её `.meta` |
 | `MovingPictures.cs` | GIF: каждый кадр — своя текстура |

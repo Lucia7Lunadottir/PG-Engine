@@ -24,9 +24,9 @@ def test_import_writes_her_thresholds(tmp_path):
     unity.bring(tmp_path, PINE)
     unity.bring(tmp_path, GRASS)
     pine = model_import.read_settings(tmp_path / MODEL)
-    assert (pine["LodMode"], pine["Lod0"], pine["Lod1"], pine["Lod2"], pine["Lod3"]) == ("Screen", 25, 12.5, 1, 0)
+    assert ([r["Screen"] for r in pine["Lods"]], pine["Impostor"], pine["Cull"]) == ([25, 12.5], True, 1)     # с 17.12 — списком
     grass = model_import.read_settings(tmp_path / "Plugins/CartoonStyleFantasyEnvironment/Models/Grass/grass_1_ALL_LOD.glb")
-    assert grass["LodMode"] == "Screen" and abs(grass["Lod0"] - 2.9283) < .001
+    assert abs(grass["Lods"][0]["Screen"] - 2.9283) < .001
     # «её правка главнее: второй перенос не трогает» — engine/tests/PG.Import.Tests (Her_own_lod_settings_stay)
 
 
@@ -38,7 +38,8 @@ def _green(win):
 
 def _look(win, mode):
     path = Path(win.workspace.project) / MODEL
-    model_import.write_settings(path, {**model_import.read_settings(path), "LodMode": mode, "Lod0": 25, "Lod1": 15, "Lod2": 10, "Lod3": 0})
+    old = {"LodMode": mode, "Lod0": 25, "Lod1": 15, "Lod2": 10, "Lod3": 0}          # с 17.12 — списком Lods (тем же переводом)
+    model_import.write_settings(path, {**model_import.read_settings(path), **old, **model_import.lods_from_old(old)})
     win.engine.refresh_files()
     for _ in range(6):                  # модель перечитывается в движке: несколько кадров
         win.viewport.refresh()

@@ -339,7 +339,7 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
     private int LevelFor(float part, int now)
     {
         screens ??= file.Lod.InParts(radius, file.Max - file.Min);
-        if (screens.Length > 0) return LodScreens.Level(screens, part, levels.Length, now);
+        if (screens.Length > 0) return LodScreens.Level(screens, part, levels.Length, now, file.Lod.CullIn(radius, file.Max - file.Min));
         float wanted = Detail * (part * 1080) * (part * 1080);
         int level = levels.Length - 1;
         while (level > 0 && file.Triangles[level] < wanted * (level < now ? 1 / Calm : 1)) level--;

@@ -43,7 +43,30 @@ def read_settings(model):
     raw = raw if isinstance(raw, dict) else {}
     links = raw.get("Materials")
     links = {str(k): v for k, v in links.items() if isinstance(v, str)} if isinstance(links, dict) else {}
+    if not isinstance(raw.get("Lods"), list):
+        raw = {**raw, **lods_from_old(raw)}
     return {**schema.fill({k: v for k, v in raw.items() if k != "Materials"}, schema.MODEL), "Materials": links}
+
+
+def lods_from_old(raw):
+    """До 17.12 LOD задавали LodLevels, LodQuality, LodMode и Lod0…Lod3 (её: «LOD настроить невозможно») — теперь списком
+    Lods, как LOD Group в Unity. Пороги Screen-режима переходят как были: последний — «не рисовать ниже», выше него — импостор; Auto — пороги
+    по умолчанию 50, 25, 10 % с импостором ниже. Доли треугольников — как строил движок: LodQuality в степени номера уровня."""
+    quality = min(max(float(raw.get("LodQuality", .5) or .5), .1), .9)
+    count = min(max(int(raw.get("LodLevels", 3) or 0), 0), 3) + 1
+    shares = [round(100 * quality ** k, 1) for k in range(count)]
+    if raw.get("LodMode") == "Screen":
+        edges = []
+        for k in range(4):
+            edge = float(raw.get(f"Lod{k}", 0) or 0)
+            if edge <= 0 or (edges and edge >= edges[-1]):
+                break
+            edges.append(edge)
+        if len(edges) > 1:      # последний порог был «ниже — не рисовать»; между ним и строками — импостор, как раньше (10 %)
+            rows = [{"Screen": e, "Triangles": shares[min(k, len(shares) - 1)]} for k, e in enumerate(edges[:-1])]
+            return {"Lods": rows, "Impostor": True, "Cull": edges[-1]}
+    rows = [{"Screen": e, "Triangles": t} for e, t in zip((50.0, 25.0, 10.0, 5.0), shares)]
+    return {"Lods": rows, "Impostor": True, "Cull": 0.0}
 
 
 def import_model(project, model):

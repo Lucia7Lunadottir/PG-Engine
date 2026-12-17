@@ -45,3 +45,12 @@ class ModelCommands:
         except (OSError, ValueError) as error:
             raise RemoteError(str(error)) from error
         self.doc.patch("model.extract", "models", id, ["Materials"], model_import.read_settings(model)["Materials"])
+
+    @command
+    def lod_preview(self, id):
+        """LOD levels of a model as its settings are now (with unsaved edits): {levels: [{triangles, image}], screens, impostor, cull} or {busy: true} while the engine renders them."""
+        project, record = self._model_record(id)
+        preview = self.window.lod_preview
+        answer = preview.get(project / id, {k: v for k, v in record.items() if k != "Materials"})
+        return answer if answer is not None else {"busy": True}
+
