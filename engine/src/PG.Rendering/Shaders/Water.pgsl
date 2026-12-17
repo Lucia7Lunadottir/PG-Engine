@@ -17,7 +17,7 @@ Properties
     Color Shallow = #3fc2c9;        // цвет на мелководье
     Color Deep = #0a3552;           // цвет в глубине
     Float Clarity = 3;              // на сколько метров видно дно
-    Float Caustics = 0.6;           // блики на дне от волн (видны на мелководье)
+    Float Caustics = 0.3;           // блики на дне от волн (видны на мелководье)
     Float WaveHeight = 0.25;        // высота волн, метры
     Float WaveLength = 9;           // длина волны, метры
     Float WaveSpeed = 1;
@@ -107,10 +107,14 @@ Surface
     float3 through = exp(-depth * float3(2.2f, 0.7f, 0.45f) / max(Clarity, 0.05));
     float3 bottom = SceneColor(Normal.xy * Refraction * saturate(depth));
     // каустика: волны собирают солнце на дне в светлую сетку; видна на мелком, гаснет с глубиной
-    float2 cp = pf * 1.7f + ripple * 0.15f;
-    float wave = sin(cp.x + sin(cp.y * 1.3f + t * 1.1f)) * sin(cp.y + sin(cp.x * 1.1f - t * 0.9f));
-    float caustic = pow(saturate(1 - abs(wave)), 6) * Caustics * through.g * saturate(depth * 3) * (1 - steep);
-    bottom *= 1 + caustic * 2.5f;
+    // два слоя разного масштаба и направления: их сумма не складывается в ровную плитку
+    float2 cp = pf * 1.3f + ripple * 0.15f;
+    float2 cq = float2(pf.x * 0.8f - pf.y * 0.6f, pf.x * 0.6f + pf.y * 0.8f) * 2.3f;
+    float waveA = sin(cp.x + sin(cp.y * 1.3f + t * 1.1f)) * sin(cp.y + sin(cp.x * 1.1f - t * 0.9f));
+    float waveB = sin(cq.x + sin(cq.y * 0.7f - t * 0.8f)) * sin(cq.y + sin(cq.x * 1.4f + t * 1.2f));
+    float caustic = pow(saturate(1 - abs(waveA)), 5) * pow(saturate(1 - abs(waveB) * 0.7f), 3);
+    caustic *= Caustics * through.g * saturate(depth * 3) * (1 - steep);
+    bottom *= 1 + caustic;
     float3 body = lerp(Deep, Shallow, clear);
     float foam = saturate(1 - depth / max(FoamWidth, 0.01));
     // пятна пены: два слоя шума и мягкий край — резкий порог (step) на шуме даёт квадраты
