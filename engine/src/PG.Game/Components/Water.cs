@@ -67,6 +67,12 @@ public struct Water
     [Tooltip("рябь от тех, кто в воде: круги, след, всплески (0 — вода их не замечает)")]
     public float Wakes;
 
+    [Default(1f)]
+    [Min(0f)]
+    [Max(8f)]
+    [Tooltip("сколько капель в всплеске: 1 — обычно, 4 — вчетверо больше (0 — без брызг)")]
+    public float SplashDrops;
+
     [Header("Flow")]
     [Default(0f)]
     [Min(0f)]

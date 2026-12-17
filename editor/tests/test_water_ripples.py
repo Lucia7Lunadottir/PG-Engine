@@ -72,6 +72,8 @@ def test_falling_in_splashes(live):                              # noqa: F811
     win.create("water")
     water = win.doc.selection["scene"][-1]
     win.doc.patch("x", "scene", water, ["components", "Transform", "Scale"], [4, 1, 4])
+    if os.environ.get("PG_DROPS"):                                # сколько капель: SplashDrops (1 — обычно)
+        win.doc.patch("x", "scene", water, ["components", "Water", "SplashDrops"], float(os.environ["PG_DROPS"]))
     stone = place(win, "cube", 0, 4, 0)
     win.doc.select("scene", [])
     cam = win.viewport.camera

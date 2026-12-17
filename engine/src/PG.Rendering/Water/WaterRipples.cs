@@ -40,7 +40,7 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
     private readonly Vector4[] said = new Vector4[MostPushes];
 
     /// <summary>Всплески этого кадра — где, высота воды, насколько сильно, ширина вошедшего: их берут брызги (SplashSpray).</summary>
-    public List<(Vector3 Place, float Surface, float Strength, float Size)> Splashes { get; } = [];
+    public List<(Vector3 Place, float Surface, float Strength, float Size, float Drops)> Splashes { get; } = [];
     private readonly Dictionary<string, Vector3> before = [];
     private readonly List<(Material Material, Vector4[] Values, int X, int Z, int Size)> waters = [];
     private ComputeEffectShader? shader;
@@ -67,7 +67,7 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
     /// Перед кадром: сетка едет за камерой; кто в воде и как быстро — толчки. surfaces — вода: высота и половины сторон
     /// по X и Z; movers — кто может её тронуть: id, место ног, высота, радиус.
     /// </summary>
-    public void Look(Vector3 eye, float delta, IReadOnlyList<(Vector3 Center, float Y, Vector2 Half)> surfaces,
+    public void Look(Vector3 eye, float delta, IReadOnlyList<(Vector3 Center, float Y, Vector2 Half, float Drops)> surfaces,
                      IEnumerable<Views.Mover> movers)
     {
         var center = new Int2((int)MathF.Floor(eye.X / Cell), (int)MathF.Floor(eye.Z / Cell));
@@ -82,7 +82,7 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
             var last = before.GetValueOrDefault(id, feet);
             before[id] = feet;
             if (delta <= 0 || count >= MostPushes) continue;
-            foreach (var (middle, y, half) in surfaces)
+            foreach (var (middle, y, half, many) in surfaces)
             {
                 if (Math.Abs(feet.X - middle.X) > half.X || Math.Abs(feet.Z - middle.Z) > half.Y) continue;
                 bool inside = feet.Y <= y && feet.Y + height >= y, was = last.Y <= y && last.Y + height >= y;
@@ -90,7 +90,7 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
                 var speed = (feet - last) / delta;
                 float across = new Vector2(speed.X, speed.Z).Length();
                 float strength = Math.Min(2.5f, across * .4f) + (inside != was && Math.Abs(speed.Y) > Splash ? 3f : 0);
-                if (inside != was && Math.Abs(speed.Y) > Splash) Splashes.Add((feet, y, Math.Abs(speed.Y), radius * 2));
+                if (inside != was && Math.Abs(speed.Y) > Splash) Splashes.Add((feet, y, Math.Abs(speed.Y), radius * 2, many));
                 if (strength <= .01f) continue;
                 said[count++] = new Vector4((feet.X / Cell) - (origin.X - Cells / 2), (feet.Z / Cell) - (origin.Y - Cells / 2),
                     Math.Max(2, radius / Cell) * (strength > 2 ? 2 : 1), strength * .2f);

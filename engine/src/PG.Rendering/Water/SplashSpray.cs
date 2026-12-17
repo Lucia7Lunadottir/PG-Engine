@@ -14,7 +14,7 @@ namespace PG.Rendering.Water;
 public sealed class SplashSpray(GraphicsDevice device, Scene scene)
     : ParticlePart(device, scene, ParticleStyle.Billboard, Square(device), Paint(device, false, null, ParticleStyle.Billboard))
 {
-    public const int Most = 1024;
+    public const int Most = 8192;
 
     private struct Drop
     {
@@ -34,11 +34,11 @@ public sealed class SplashSpray(GraphicsDevice device, Scene scene)
     /// Всплеск в place на поверхности высотой surface. strength — насколько быстро вошли (м/с поперёк воды): капель больше и
     /// летят выше; size — ширина того, кто вошёл, метры (капли — по кругу такого размера).
     /// </summary>
-    public void Burst(Vector3 place, float surface, float strength, float size)
+    public void Burst(Vector3 place, float surface, float strength, float size, float many = 1)
     {
         float up = Math.Clamp(strength * .9f, 1.5f, 7f);
         float wide = Math.Max(.2f, size);
-        int count = (int)Math.Clamp(strength * 14, 10, 120);
+        int count = (int)(Math.Clamp(strength * 14, 10, 120) * Math.Clamp(many, 0, 8));
         // венец: тонкая стенка капель по кругу, крупные летят ниже, мелкие — выше и дальше
         for (int k = 0; k < count; k++)
         {
