@@ -26,7 +26,12 @@ shader PgGraphBase : Transformation, PositionStream4, NormalStream, Texturing
 
     stage float PgRandom(float2 p)
     {
-        return frac(sin(dot(p, float2(127.1f, 311.7f))) * 43758.5453f);
+        // без sin: sin от больших чисел (мировые координаты) теряет точность — шум рассыпается на квадраты (её 17.12).
+        // Клетка по кругу 289 — числа малые; хеш Хоскинса — только умножения и frac
+        p = p - 289.0f * floor(p / 289.0f);
+        float3 q = frac(float3(p.xyx) * 0.1031f);
+        q += dot(q, q.yzx + 33.33f);
+        return frac((q.x + q.y) * q.z);
     }
 
     stage float PgNoise(float2 p)
