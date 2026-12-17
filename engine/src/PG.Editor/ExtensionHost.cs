@@ -350,6 +350,7 @@ public sealed class ExtensionHost
     /// <summary>После каждого события: разложить окна и отправить те, что выглядят иначе. Плавные переходы идут по "tick".</summary>
     private void Flush()
     {
+        Try(PG.Pages.UiLater.Run);                  // отложенные дела окон (ползунок мимики пишет, когда постоял)
         foreach (var (name, view) in views)
         {
             if (view.Widgets)

@@ -13,6 +13,9 @@ public sealed class ShapesField : VisualElement
     private readonly Dictionary<string, (float Weight, DateTime When)> mine = [];
     private bool held;
 
+    /// <summary>Держат ползунок и не двигают столько — вес уходит в модель, не дожидаясь отпускания.</summary>
+    private static readonly TimeSpan Still = TimeSpan.FromMilliseconds(250);
+
     public ShapesField(FieldSlot slot)
     {
         this.slot = slot;
@@ -35,11 +38,16 @@ public sealed class ShapesField : VisualElement
             slider.RegisterCallback<PointerUpEvent>(_ =>
             {
                 held = false;
+                PG.Pages.UiLater.Cancel(slider);
                 Write(name, slider.value);
             });
             slider.RegisterValueChangedCallback(e =>
             {
                 if (!held) Write(name, e.newValue);
+                else PG.Pages.UiLater.After(slider, Still, () =>
+                {
+                    if (held) Write(name, slider.value);            // держит, но не двигает — применить
+                });
             });
             sliders[name] = slider;
             Add(slider);
