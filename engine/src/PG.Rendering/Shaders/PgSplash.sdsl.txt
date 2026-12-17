@@ -1,0 +1,134 @@
+// Брызги на видеокарте (Water/GpuSplash.cs): то же, что SplashSpray на процессоре, но капель — до ста тысяч.
+// Шаг 0 (Phase.x = 0): рождение — поток k новых капель; всплеск (из списка Bursts) выбирается по его началу.
+// Шаг 1: капли летят (тяжесть, воздух), гаснут у воды; строки для рисования (ParticlePart).
+shader PgSplash : ComputeShaderBase
+{
+    struct Row
+    {
+        float4 V;
+    };
+
+    stage float4 Phase;     // x — шаг; y — dt; z — первое место в кольце для новых; w — мест всего
+    stage float4 Counts;    // x — всплесков; y — новых капель всего; z — время (для случайных чисел)
+
+    stage StructuredBuffer<Row> Bursts;         // по две строки: место + высота воды; сила, ширина, начало, сколько
+    stage RWStructuredBuffer<Row> Drops;        // по три строки: место + жить; скорость + размер; вода, ждать, воздух, жизнь
+    stage RWStructuredBuffer<Row> Particles;    // по четыре строки на каплю
+
+    float Hash(uint v)
+    {
+        v = v * 747796405u + 2891336453u;
+        v = ((v >> ((v >> 28) + 4u)) ^ v) * 277803737u;
+        return ((v >> 22) ^ v) / 4294967295.0f;
+    }
+
+    float3 Side(uint seed)
+    {
+        float angle = Hash(seed) * 6.2831853f;
+        return float3(cos(angle), 0, sin(angle));
+    }
+
+    override void Compute()
+    {
+        uint i = streams.DispatchThreadId.x;
+        int phase = (int)(Phase.x + 0.5f);
+        uint most = (uint)(Phase.w + 0.5f);
+        if (phase == 0)
+        {
+            if (i >= (uint)(Counts.y + 0.5f))
+            {
+                return;
+            }
+            int n = (int)(Counts.x + 0.5f);
+            int which = 0;
+            for (int b = 1; b < n; b++)
+            {
+                if ((float)i >= Bursts[b * 2 + 1].V.z)
+                {
+                    which = b;
+                }
+            }
+            float4 a = Bursts[which * 2].V;
+            float4 c = Bursts[which * 2 + 1].V;
+            uint k = i - (uint)(c.z + 0.5f);
+            // в c.w — сколько венца и столба: (венец · 65536 + столб); остальное — пыль
+            uint packed = (uint)(c.w + 0.5f);
+            uint crown = packed >> 16;
+            uint column = packed & 65535u;
+            float up = clamp(c.x * 0.9f, 1.5f, 7.0f);
+            float wide = max(0.2f, c.y);
+            uint seed = i * 9781u + (uint)(Counts.z * 977.0f);
+            float3 at = float3(a.x, a.w, a.z);
+            float3 side = Side(seed);
+            float3 speed;
+            float size;
+            float wait = 0;
+            float drag;
+            float life = 3;
+            if (k < crown)
+            {
+                float big = Hash(seed + 1u);
+                big *= big;
+                at += side * wide * 0.5f;
+                speed = side * up * (0.3f + 0.25f * Hash(seed + 2u)) + float3(0, up * (0.55f + 0.35f * (1 - big)), 0);
+                size = 0.025f + 0.09f * big * min(1.0f, wide);
+                drag = 0.4f;
+            }
+            else if (k < crown + column)
+            {
+                at += side * wide * 0.08f;
+                speed = Side(seed + 3u) * 0.25f + float3(0, up * (1.1f + 0.5f * Hash(seed + 4u)), 0);
+                size = 0.05f + 0.05f * Hash(seed + 5u);
+                wait = 0.18f + 0.1f * Hash(seed + 6u);
+                drag = 0.3f;
+            }
+            else
+            {
+                at += side * wide * 0.4f * Hash(seed + 7u) + float3(0, 0.05f, 0);
+                speed = Side(seed + 8u) * up * 0.5f * Hash(seed + 9u) + float3(0, up * 0.5f * Hash(seed + 10u), 0);
+                size = 0.012f + 0.015f * Hash(seed + 11u);
+                drag = 3.5f;
+                life = 1.2f;
+            }
+            uint slot = ((uint)(Phase.z + 0.5f) + i) % most;
+            Drops[slot * 3].V = float4(at, life);
+            Drops[slot * 3 + 1].V = float4(speed, size);
+            Drops[slot * 3 + 2].V = float4(a.w, wait, drag, life);
+            return;
+        }
+        if (i >= most)
+        {
+            return;
+        }
+        float dt = Phase.y;
+        float4 p = Drops[i * 3].V;
+        float4 v = Drops[i * 3 + 1].V;
+        float4 e = Drops[i * 3 + 2].V;
+        bool waiting = false;
+        if (p.w > 0 && e.y > 0)
+        {
+            e.y -= dt;
+            waiting = true;
+        }
+        else if (p.w > 0)
+        {
+            v.y -= 9.81f * dt;
+            v.xyz *= max(0.0f, 1 - e.z * dt);
+            p.xyz += v.xyz * dt;
+            p.w -= dt;
+            if (p.y < e.x && v.y < 0)
+            {
+                p.w = 0;
+            }
+        }
+        Drops[i * 3].V = p;
+        Drops[i * 3 + 1].V = v;
+        Drops[i * 3 + 2].V = e;
+        bool on = p.w > 0 && !waiting;
+        float fade = on ? saturate(p.w / min(e.w, 0.6f)) : 0;
+        Particles[i * 4].V = on ? float4(p.xyz, v.w) : float4(0, -1000, 0, 0);
+        Particles[i * 4 + 1].V = float4(0.92f, 0.97f, 1, (v.w < 0.03f ? 0.45f : 0.85f) * fade);
+        Particles[i * 4 + 2].V = float4(0, 0, 1, 1);
+        Particles[i * 4 + 3].V = float4(v.xyz * 0.02f, 0);
+    }
+};

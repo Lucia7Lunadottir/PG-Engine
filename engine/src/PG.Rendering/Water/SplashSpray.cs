@@ -12,7 +12,7 @@ namespace PG.Rendering.Water;
 /// <see cref="Most"/>), поэтому считает их процессор, а рисует готовый показ частиц (ParticlePart).
 /// </summary>
 public sealed class SplashSpray(GraphicsDevice device, Scene scene)
-    : ParticlePart(device, scene, ParticleStyle.Billboard, Square(device), Paint(device, false, null, ParticleStyle.Billboard))
+    : ParticlePart(device, scene, ParticleStyle.Billboard, Square(device), Paint(device, false, null, ParticleStyle.Billboard)), ISplash
 {
     public const int Most = 8192;
 
@@ -34,11 +34,11 @@ public sealed class SplashSpray(GraphicsDevice device, Scene scene)
     /// Всплеск в place на поверхности высотой surface. strength — насколько быстро вошли (м/с поперёк воды): капель больше и
     /// летят выше; size — ширина того, кто вошёл, метры (капли — по кругу такого размера).
     /// </summary>
-    public void Burst(Vector3 place, float surface, float strength, float size, float many = 1)
+    public void Burst(Vector3 place, float surface, float strength, float size, float many)
     {
-        float up = Math.Clamp(strength * .9f, 1.5f, 7f);
+        float up = SplashShape.Up(strength);
         float wide = Math.Max(.2f, size);
-        int count = (int)(Math.Clamp(strength * 14, 10, 120) * Math.Clamp(many, 0, 8));
+        var (count, column, mist) = SplashShape.Counts(strength, many);
         // венец: тонкая стенка капель по кругу, крупные летят ниже, мелкие — выше и дальше
         for (int k = 0; k < count; k++)
         {
@@ -50,13 +50,12 @@ public sealed class SplashSpray(GraphicsDevice device, Scene scene)
                 .025f + .09f * big * Math.Min(1, wide), surface, 0, .4f);
         }
         // столб (струя Уортингтона): поднимается из ямки чуть позже венца, узкий, капли крупные
-        int column = count / 5;
         for (int k = 0; k < column; k++)
             Add(new Vector3(place.X, surface, place.Z) + Side() * wide * .08f,
                 Side() * .25f + Vector3.UnitY * up * (1.1f + .5f * (float)random.NextDouble()),
                 .05f + .05f * (float)random.NextDouble(), surface, .18f + .1f * (float)random.NextDouble(), .3f);
         // водяная пыль: много мелких, быстро тормозит воздухом и тает
-        for (int k = 0; k < count; k++)
+        for (int k = 0; k < mist; k++)
             Add(new Vector3(place.X, surface + .05f, place.Z) + Side() * wide * .4f * (float)random.NextDouble(),
                 Side() * up * .5f * (float)random.NextDouble() + Vector3.UnitY * up * .5f * (float)random.NextDouble(),
                 .012f + .015f * (float)random.NextDouble(), surface, 0, 3.5f, 1.2f);

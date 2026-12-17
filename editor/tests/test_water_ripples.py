@@ -74,6 +74,8 @@ def test_falling_in_splashes(live):                              # noqa: F811
     win.doc.patch("x", "scene", water, ["components", "Transform", "Scale"], [4, 1, 4])
     if os.environ.get("PG_DROPS"):                                # сколько капель: SplashDrops (1 — обычно)
         win.doc.patch("x", "scene", water, ["components", "Water", "SplashDrops"], float(os.environ["PG_DROPS"]))
+    if os.environ.get("PG_SPLASH_GPU"):                           # брызги на видеокарте
+        win.doc.patch("x", "scene", water, ["components", "Water", "SplashOnGpu"], True)
     stone = place(win, "cube", 0, 4, 0)
     win.doc.select("scene", [])
     cam = win.viewport.camera
@@ -87,7 +89,7 @@ def test_falling_in_splashes(live):                              # noqa: F811
         pause(50)
         if shots and step in (7, 9, 11):
             win.viewport.image.save(f"{shots}-splash-{step}.png")
-    pause(300)
+    pause(int(os.environ.get("PG_SPLASH_WAIT", 1500)))            # капли в воздухе: кадры успевают нарисоваться
     if shots:
         win.viewport.image.save(f"{shots}-splash-after.png")
     win.scene_page.clock.set_always(False)

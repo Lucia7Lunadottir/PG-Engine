@@ -10,7 +10,7 @@ namespace PG.Rendering.Views;
 /// шейдер Shaders/Water.pgsl; его Properties — поля компонента: цвет мелководья и глубины, волны, рябь, пена.
 /// Размер — масштабом объекта (10 × 10 м при масштабе 1).
 /// </summary>
-public sealed class WaterView(Primitives primitives, Materials materials, Water.WaterRipples ripples, Water.SplashSpray spray) : IComponentView
+public sealed class WaterView(Primitives primitives, Materials materials, Water.WaterRipples ripples, Water.SplashSpray spray, Water.GpuSplash gpuSpray) : IComponentView
 {
     private static readonly Lazy<ShaderGraph> Shader = new(() =>
     {
@@ -23,7 +23,8 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
     public void Show(Entity entity, ComponentReader c)
     {
         var graph = Shader.Value;
-        drops[entity] = Math.Clamp(c.Float("SplashDrops", 1), 0, 8);
+        drops[entity] = (Math.Clamp(c.Float("SplashDrops", 1), 0, 50), c.Bool("SplashOnGpu", false));
+        if (drops[entity].Gpu) gpuSpray.Warm(entity.Transform.Position);
         var values = graph.Values.Select(v => v.IsColor ? Linear(c.Color(v.Name, new System.Numerics.Vector3(v.Value.X, v.Value.Y, v.Value.Z))) : new Vector4(c.Float(v.Name, v.Value.X))).ToArray();
         // EmissionPower 1: дно сквозь воду и отражение — её Emission; с нулём (по умолчанию) их не было видно вовсе (11.12)
         int map = graph.Pictures.ToList().FindIndex(p => p.Name == "RippleMap");
@@ -58,17 +59,18 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
             {
                 water.Transform.UpdateWorldMatrix();
                 var m = water.Transform.WorldMatrix;
-                surfaces.Add((m.TranslationVector, m.TranslationVector.Y, new Vector2(m.Row1.XYZ().Length(), m.Row3.XYZ().Length()) * 5, drops.GetValueOrDefault(water, 1)));
+                surfaces.Add((m.TranslationVector, m.TranslationVector.Y, new Vector2(m.Row1.XYZ().Length(), m.Row3.XYZ().Length()) * 5, drops.GetValueOrDefault(water, (1, false))));
             }
         if (surfaces.Count > 0) ripples.Look(new Vector3(eye.X, eye.Y, eye.Z), delta, surfaces, Movers(view));
         else ripples.Splashes.Clear();
-        foreach (var (place, surface, strength, size, many) in ripples.Splashes) spray.Burst(place, surface, strength, size, many);
+        foreach (var (place, surface, strength, size, (many, gpu)) in ripples.Splashes) ((Water.ISplash)(gpu ? gpuSpray : spray)).Burst(place, surface, strength, size, many);
         spray.Step(delta);
+        gpuSpray.Step(delta);
         foreach (var (place, size) in spray.Landed) ripples.Drip(place, size);
     }
 
-    private readonly List<(Vector3 Center, float Y, Vector2 Half, float Drops)> surfaces = [];
-    private readonly Dictionary<Entity, float> drops = [];
+    private readonly List<(Vector3 Center, float Y, Vector2 Half, (float Many, bool Gpu) Drops)> surfaces = [];
+    private readonly Dictionary<Entity, (float Many, bool Gpu)> drops = [];
 
     /// <summary>Кто может тронуть воду: и рябь, и вода в коробке (Fluid/FluidView.cs) берут их отсюда.</summary>
     public static IEnumerable<Mover> Movers(SceneView view)

@@ -40,7 +40,7 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
     private readonly Vector4[] said = new Vector4[MostPushes];
 
     /// <summary>Всплески этого кадра — где, высота воды, насколько сильно, ширина вошедшего: их берут брызги (SplashSpray).</summary>
-    public List<(Vector3 Place, float Surface, float Strength, float Size, float Drops)> Splashes { get; } = [];
+    public List<(Vector3 Place, float Surface, float Strength, float Size, (float Many, bool Gpu) Drops)> Splashes { get; } = [];
     private readonly Dictionary<string, Vector3> before = [];
     private readonly List<(Material Material, Vector4[] Values, int X, int Z, int Size)> waters = [];
     private ComputeEffectShader? shader;
@@ -67,7 +67,7 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
     /// Перед кадром: сетка едет за камерой; кто в воде и как быстро — толчки. surfaces — вода: высота и половины сторон
     /// по X и Z; movers — кто может её тронуть: id, место ног, высота, радиус.
     /// </summary>
-    public void Look(Vector3 eye, float delta, IReadOnlyList<(Vector3 Center, float Y, Vector2 Half, float Drops)> surfaces,
+    public void Look(Vector3 eye, float delta, IReadOnlyList<(Vector3 Center, float Y, Vector2 Half, (float Many, bool Gpu) Drops)> surfaces,
                      IEnumerable<Views.Mover> movers)
     {
         var center = new Int2((int)MathF.Floor(eye.X / Cell), (int)MathF.Floor(eye.Z / Cell));
