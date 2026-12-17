@@ -226,7 +226,7 @@ public class VisualElement
             if (on) Send(new PointerEnterEvent());
             else Send(new PointerLeaveEvent());
         };
-        Node.Pointer += (kind, at) =>
+        Action<string, System.Numerics.Vector2> point = (kind, at) =>
         {
             var local = at - new System.Numerics.Vector2(Node.Box.X, Node.Box.Y);
             var keys = PG.Pages.UiKeys.Now;
@@ -248,6 +248,10 @@ public class VisualElement
                     break;
             }
         };
+        Node.Pointer += point;
+        // у поля мышь ловит само поле (полоска ползунка): нажали на нём — ему же и «отпустили»; без этого PointerUpEvent
+        // до поля не доходил (её 17.12: мимика должна меняться по отпусканию)
+        if (InputNode != Node) InputNode.Pointer += point;
     }
 
     public override string ToString() => $"{GetType().Name} {name}";

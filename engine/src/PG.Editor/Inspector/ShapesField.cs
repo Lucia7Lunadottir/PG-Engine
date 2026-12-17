@@ -11,6 +11,7 @@ public sealed class ShapesField : VisualElement
     // что поставила она и когда: пока документ не дошёл до этого веса, его старые ответы ползунок не двигают — иначе ползунок
     // прыгал назад и «ехал» по запоздавшим своим же записям (её 17.12)
     private readonly Dictionary<string, (float Weight, DateTime When)> mine = [];
+    private bool held;
 
     public ShapesField(FieldSlot slot)
     {
@@ -29,7 +30,17 @@ public sealed class ShapesField : VisualElement
         foreach (var (name, _) in names)
         {
             var slider = new Slider(name, 0, 1);
-            slider.RegisterValueChangedCallback(e => Write(name, e.newValue));
+            // тянут — только ползунок; в документ (и в модель) — когда отпустили. Без мыши (стрелки, число в поле) — сразу
+            slider.RegisterCallback<PointerDownEvent>(_ => held = true);
+            slider.RegisterCallback<PointerUpEvent>(_ =>
+            {
+                held = false;
+                Write(name, slider.value);
+            });
+            slider.RegisterValueChangedCallback(e =>
+            {
+                if (!held) Write(name, e.newValue);
+            });
             sliders[name] = slider;
             Add(slider);
         }
@@ -47,6 +58,7 @@ public sealed class ShapesField : VisualElement
     private void Load()
     {
         var now = Read();
+        if (held) return;                       // тянут: ползунок — у неё в руке
         foreach (var (name, slider) in sliders)
         {
             float stored = now.GetValueOrDefault(name);
