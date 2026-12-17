@@ -78,7 +78,6 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
 {
     /// <summary>Анимация выводит модель за её коробку: иначе поднятая нога пропадала бы у края экрана.</summary>
     private const float Reach = 1.5f;
-
     public LoadedModel Load(string path, ModelSettings settings)
     {
         using var timed = LoadTimes.Models();
@@ -109,10 +108,12 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
             if (!made.TryGetValue(key, out var found)) made[key] = found = Convert(s.Material, textures);
             return found;
         }
-        // свои уровни в файле (узлы Ветки_LOD0, _LOD1… — как у моделей Unity): рисуются по очереди, а не все сразу, и движок их не упрощает
-        var parts = AuthoredLods.Has(shapes)
-            ? AuthoredLods.Groups(shapes).Select(g => new ModelPart([.. g.Levels.Select(l => Build(l.Shape, settings, min, max, simplify: false)[0])],
-                  MaterialOf(g.Levels[0]), NameOf(g.Levels[0]), Upload(g.Levels[0].Shape, names)) { Node = g.Node, Look = LookOf(g.Levels[0]), Slot = SlotOf(g.Levels[0], g.Node) }).ToList()
+        bool own = AuthoredLods.Has(shapes);            // детали без _LOD: у модели со своими уровнями — как есть, иначе упрощаются
+        var levels = new Dictionary<AuthoredLods.Piece, Mesh[]>();     // упрощённые уровни детали строятся один раз на все уровни модели
+        Mesh At(AuthoredLods.Piece p, int k) => (levels.TryGetValue(p, out var m) ? m : levels[p] = Build(p.Shape, settings, min, max, simplify: !own))[Math.Min(k, levels[p].Length - 1)];
+        var parts = own || settings.Lod.HasParts
+            ? AuthoredLods.Groups(shapes, settings.Lod.HasParts ? settings.Lod.Parts : null).Select(g => new ModelPart(AuthoredLods.Meshes(g, (l, k) => At(l, AuthoredLods.Of(l.Node) is null ? k : 0)),
+                  MaterialOf(g.First), NameOf(g.First), Upload(g.First.Shape, names)) { Node = g.Node, Look = LookOf(g.First), Slot = SlotOf(g.First, g.Node) }).ToList()
             : [.. shapes.Select(s => new ModelPart(Build(s.Shape, settings, min, max), MaterialOf(s), NameOf(s), Upload(s.Shape, names)) { Node = s.Node, Look = LookOf(s), Slot = SlotOf(s, s.Node) })];
         return new LoadedModel(parts, min, max, new PoseBank(device, rig)) { Name = Path.GetFileNameWithoutExtension(path), Lod = settings.Lod, Shapes = names, Textures = [.. textures.Values.OfType<Texture>()], Moves = RigReader.Moves(scene), Solid = new(() => ReadSolid(path, settings)),
                  Surfaces = new(() => ReadSurfaces(path, settings)), Pieces = new(() => ReadPieces(path, settings).Shapes) };
@@ -169,7 +170,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         var reader = RigReader.For(scene);
         var pieces = SharpGLTF.Schema2.Node.Flatten(scene).SelectMany(n => (n.Mesh?.Primitives ?? []).Select((p, i) => (Shape: MeshShape.Read(p, n, reader, adjust), Node: n.Name ?? "", Index: i)))
             .Where(p => p.Shape is not null).Select(p => new AuthoredLods.Piece(p.Shape!, null, p.Node, p.Index)).ToList();
-        var shapes = AuthoredLods.Has(pieces) ? AuthoredLods.Groups(pieces).Select(g => g.Levels[0].Shape).ToList() : pieces.Select(p => p.Shape).ToList();
+        var shapes = AuthoredLods.Fullest(pieces, settings.Lod);
         return (shapes, reader.Build(adjust).Rest());
     }
 
@@ -223,7 +224,6 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
 
     /// <summary>Ключ слота: номер материала в файле, у детали без материала — её узел.</summary>
     private static string SlotOf(AuthoredLods.Piece s, string node) => s.Material is { } material ? $"#{material.LogicalIndex}" : node;
-
     private static string NameOf(AuthoredLods.Piece s) => s.Material?.Name ?? $"Material {(s.Material?.LogicalIndex ?? -1) + 1}";
 
     private Mesh[] Build(MeshShape shape, ModelSettings settings, Vector3 min, Vector3 max, bool simplify = true)

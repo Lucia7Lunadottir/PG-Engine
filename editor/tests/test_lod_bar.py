@@ -14,7 +14,7 @@ from test_play import errors, game                               # noqa: F401
 def test_old_lod_settings_become_a_list():
     """Старые настройки (Screen) переходят списком: последний порог — «не рисовать ниже», выше него — импостор."""
     old = {"LodLevels": 3, "LodQuality": .5, "LodMode": "Screen", "Lod0": 25, "Lod1": 12.5, "Lod2": 1, "Lod3": 0}
-    assert model_import.lods_from_old(old) == {"Lods": [{"Screen": 25.0, "Triangles": 100.0}, {"Screen": 12.5, "Triangles": 50.0}],
+    assert model_import.lods_from_old(old) == {"Lods": [{"Screen": 25.0, "Triangles": 100.0, "Parts": ""}, {"Screen": 12.5, "Triangles": 50.0, "Parts": ""}],
                                                "Impostor": True, "Cull": 1.0}
     auto = model_import.lods_from_old({})
     assert [r["Screen"] for r in auto["Lods"]] == [50.0, 25.0, 10.0, 5.0] and auto["Impostor"] and auto["Cull"] == 0.0
@@ -46,6 +46,10 @@ def test_model_page_shows_the_levels(game, painted_glb):         # noqa: F811
     win.doc.patch("x", "models", key, ["Lods"], rows)                          # правка списка — полоса другая
     win.doc.patch("x", "models", key, ["Impostor"], False)
     wait(lambda: "Импостор" not in texts(win) and "от 20 %" in texts(win), 60000)
+    assert "Sphere" in texts(win) and "Sphere.001" in texts(win)                # галочки деталей в строках уровней
+    rows = [{"Screen": 40.0, "Triangles": 100.0, "Parts": ""}, {"Screen": 20.0, "Triangles": 100.0, "Parts": "Sphere"}]
+    win.doc.patch("x", "models", key, ["Lods"], rows)                          # на LOD 1 — только одна деталь, как Renderers в Unity
+    wait(lambda: "12032 треуг." in texts(win) and "6016 треуг." in texts(win), 60000)
     if os.environ.get("PG_SHOT"):
         win.extensions.windows.views[VIEW].grab().save(os.environ["PG_SHOT"])
     assert not errors(win), errors(win)

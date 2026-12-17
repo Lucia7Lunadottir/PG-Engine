@@ -2,7 +2,7 @@
 для всех её объектов и «Достать материалы» (материалы из файла модели — отдельными .pgmat)."""
 from pathlib import Path
 
-from ..core.assets import mesh_materials, model_import
+from ..core.assets import glb, mesh_materials, model_import
 from .remote_base import RemoteError, command, edit
 
 
@@ -53,4 +53,16 @@ class ModelCommands:
         preview = self.window.lod_preview
         answer = preview.get(project / id, {k: v for k, v in record.items() if k != "Materials"})
         return answer if answer is not None else {"busy": True}
+
+    @command
+    def model_nodes(self, id=""):
+        """Parts (mesh nodes) of a model for the LOD rows: the given model, or the model the Inspector shows now."""
+        panel = self.window.inspector
+        if not id and panel.section == "models":
+            id = panel.item_id or ""
+        project, _record = self._model_record(id)
+        try:
+            return glb.mesh_nodes(project / id)
+        except (OSError, ValueError) as error:
+            raise RemoteError(str(error)) from error
 

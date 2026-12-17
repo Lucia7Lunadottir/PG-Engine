@@ -36,8 +36,14 @@ public static class LodShots
             Console.Error.WriteLine($"{model}: no meshes");
             return 1;
         }
-        var parts = AuthoredLods.Has(pieces)                    // свои уровни в модели — как в движке, без упрощения
-            ? [.. AuthoredLods.Groups(pieces).Select(g => Part(g.Levels[0], [.. g.Levels.Select(l => l.Shape.Indices)], g.Levels.Select(l => l.Shape).ToList()))]
+        bool own = AuthoredLods.Has(pieces);
+        var parts = own || looks.Lod.HasParts                 // как в движке (ModelLoader): детали по уровням, без _LOD — упрощаются, если своих уровней нет
+            ? [.. AuthoredLods.Groups(pieces, looks.Lod.HasParts ? looks.Lod.Parts : null).Select(g =>
+              {
+                  var simpler = own ? null : new[] { g.First.Shape.Indices }.Concat(Simpler(g.First.Shape, looks)).ToList();
+                  var indices = g.Levels.Select((l, k) => l is null ? [] : AuthoredLods.Of(l.Node) is not null || simpler is null ? l.Shape.Indices : simpler[Math.Min(k, simpler.Count - 1)]).ToList();
+                  return Part(g.First, indices, [.. g.Levels.Select(l => l?.Shape ?? g.First.Shape)]);
+              })]
             : pieces.Select(p => Part(p, [p.Shape.Indices, .. Simpler(p.Shape, looks)], null)).ToList();
         Directory.CreateDirectory(folder);
         int most = parts.Max(p => p.Levels.Count);
@@ -63,7 +69,7 @@ public static class LodShots
     private sealed record ShotPart(MeshShape Shape, BakePicture? Picture, bool Cutout, float Cutoff, List<int[]> Levels, List<MeshShape>? Own)
     {
         public BakeSurface Surface(int level) =>
-            Own is { } own ? LodShots.Surface(own[level], own[level].Indices, Picture, Cutout, Cutoff) : LodShots.Surface(Shape, Levels[level], Picture, Cutout, Cutoff);
+            LodShots.Surface(Own is { } own ? own[level] : Shape, Levels[level], Picture, Cutout, Cutoff);
     }
 
     private static ShotPart Part(AuthoredLods.Piece p, List<int[]> levels, List<MeshShape>? own) =>

@@ -186,7 +186,7 @@ internal sealed class LaterMaker : IFieldMaker
 
 public static class FieldMakers
 {
-    public static readonly IFieldMaker[] All = [new NumberMaker(), new SimpleMaker(), new VectorMaker(), new LinkMaker(), new ChoiceMaker(), new EventMaker(), new ShapesMaker(), new StripMaker(), new ListMaker(), new MaterialsMaker(), new ButtonMaker()];
+    public static readonly IFieldMaker[] All = [new NumberMaker(), new SimpleMaker(), new VectorMaker(), new LinkMaker(), new ChoiceMaker(), new EventMaker(), new ShapesMaker(), new StripMaker(), new ListMaker(), new MaterialsMaker(), new PartsMaker(), new ButtonMaker()];
 
     private static readonly IFieldMaker Later = new LaterMaker();
 

@@ -45,6 +45,10 @@ public struct ModelFields
         [Max(100f)]
         [Tooltip("Сколько треугольников от полной модели, %")]
         public float Triangles;
+
+        [Kind("parts")]
+        [Tooltip("Какие детали модели рисуются на этом уровне, как Renderers у LOD Group в Unity. Ничего не отмечено — по именам: деталь «…_LOD2» — на уровне 2, деталь без _LOD — на всех")]
+        public string Parts;
     }
 
     // до 17.12: прежние настройки LOD; переводятся в Lods (editor/pg_editor/core/assets/model_import.py, lods_from_old)

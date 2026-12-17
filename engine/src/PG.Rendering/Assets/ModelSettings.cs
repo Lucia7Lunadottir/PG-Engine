@@ -45,7 +45,7 @@ public sealed record ModelSettings
     private static LodScreens? Plan(ComponentReader c)
     {
         if (c.Json("Lods") is not { ValueKind: JsonValueKind.Array } rows) return null;
-        var (edges, shares) = (new List<float>(), new List<float>());
+        var (edges, shares, parts) = (new List<float>(), new List<float>(), new List<string[]>());
         foreach (var row in rows.EnumerateArray().Take(4))
         {
             var r = new ComponentReader(row);
@@ -53,11 +53,12 @@ public sealed record ModelSettings
             if (edge <= 0 || (edges.Count > 0 && edge >= edges[^1])) break;
             edges.Add(edge);
             shares.Add(edges.Count == 1 ? 1 : Math.Clamp(r.Float("Triangles", 50), 1, 100) / 100);     // первая строка — полная модель
+            parts.Add(r.Text("Parts", "").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         }
         if (edges.Count == 0) return null;
         return new LodScreens([.. edges])
         {
-            Planned = true, Triangles = [.. shares], Impostor = c.Bool("Impostor", true),
+            Planned = true, Triangles = [.. shares], Parts = [.. parts], Impostor = c.Bool("Impostor", true),
             Cull = Math.Clamp(c.Float("Cull", 0), 0, 100) / 100,
         };
     }
@@ -79,5 +80,6 @@ public sealed record ModelSettings
     public bool SameShape(ModelSettings other) =>
         Scale == other.Scale && Rotation == other.Rotation && LodLevels == other.LodLevels && LodQuality == other.LodQuality
         && Lod.Edges.SequenceEqual(other.Lod.Edges) && Lod.Triangles.SequenceEqual(other.Lod.Triangles)
+        && Lod.Parts.Length == other.Lod.Parts.Length && Lod.Parts.Zip(other.Lod.Parts).All(p => p.First.SequenceEqual(p.Second))
         && Chains.Count == other.Chains.Count && Chains.All(p => other.Chains.TryGetValue(p.Key, out var v) && v == p.Value);
 }

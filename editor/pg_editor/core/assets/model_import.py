@@ -63,9 +63,9 @@ def lods_from_old(raw):
                 break
             edges.append(edge)
         if len(edges) > 1:      # последний порог был «ниже — не рисовать»; между ним и строками — импостор, как раньше (10 %)
-            rows = [{"Screen": e, "Triangles": shares[min(k, len(shares) - 1)]} for k, e in enumerate(edges[:-1])]
+            rows = [{"Screen": e, "Triangles": shares[min(k, len(shares) - 1)], "Parts": ""} for k, e in enumerate(edges[:-1])]
             return {"Lods": rows, "Impostor": True, "Cull": edges[-1]}
-    rows = [{"Screen": e, "Triangles": t} for e, t in zip((50.0, 25.0, 10.0, 5.0), shares)]
+    rows = [{"Screen": e, "Triangles": t, "Parts": ""} for e, t in zip((50.0, 25.0, 10.0, 5.0), shares)]
     return {"Lods": rows, "Impostor": True, "Cull": 0.0}
 
 

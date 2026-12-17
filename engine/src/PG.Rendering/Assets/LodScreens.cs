@@ -30,6 +30,11 @@ public sealed record LodScreens(float[] Edges)
 
     public float Cull { get; init; }
 
+    /// <summary>Детали (узлы модели) каждой строки, как Renderers у LOD Group; пусто — по именам _LODn (AuthoredLods).</summary>
+    public string[][] Parts { get; init; } = [];
+
+    public bool HasParts => Parts.Any(p => p.Length > 0);
+
     /// <summary>
     /// Пороги в долях, которыми мерит движок: радиус / (расстояние · tg). radius — каким радиусом мерит место вызова
     /// (у копий он с запасом на анимацию), extent — наибольший размер модели.

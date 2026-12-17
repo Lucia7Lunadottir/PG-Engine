@@ -1532,5 +1532,6 @@
  "lod.from": "from {} %",
  "lod.impostor": "Impostor",
  "lod.culled": "Culled",
- "lod.tip": "Like Unity's LOD Group: left — the model is large on screen, right — small. Thresholds are the share of screen height the model takes"
+ "lod.tip": "Like Unity's LOD Group: left — the model is large on screen, right — small. Thresholds are the share of screen height the model takes",
+ "lod.parts_by_names": "nothing checked — by names: a part “…_LOD2” on level 2, one without _LOD on every level"
 }

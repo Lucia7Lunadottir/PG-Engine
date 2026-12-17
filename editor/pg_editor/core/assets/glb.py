@@ -110,6 +110,15 @@ def contents(path):
         raise ValueError(f"bad .glb: {error!r}") from error
 
 
+def mesh_nodes(path):
+    """Узлы модели, у которых есть сетка, — в порядке файла (детали для уровней LOD)."""
+    tree = _tree(path)
+    try:
+        return [n.get("name") or f"Node {i + 1}" for i, n in enumerate(tree.get("nodes", [])) if "mesh" in n]
+    except (KeyError, TypeError, AttributeError) as error:
+        raise ValueError(f"bad .glb: {error!r}") from error
+
+
 def bones(path):
     """[(кость, родитель или None)], родитель всегда раньше."""
     tree = _tree(path)
