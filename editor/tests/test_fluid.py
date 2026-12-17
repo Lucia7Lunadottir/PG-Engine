@@ -30,3 +30,25 @@ def test_dam_break_runs_across_the_box(live):                    # noqa: F811
         if shots:
             win.viewport.image.save(f"{shots}-{k}.png")
     win.scene_page.clock.set_always(False)
+
+
+@built
+def test_waterfall_pours_and_flows_out(live):                    # noqa: F811
+    """Водопад: Fill 0, струя сверху у −X, у +X сток — вода льётся, бежит по дну и уходит (и снова льётся сверху)."""
+    win = live
+    win.resize(900, 600)
+    win.tabs.setCurrentWidget(win.scene_page)
+    box = place(win, "empty", 0, 2, 0)
+    cam = win.viewport.camera
+    cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(0, 1.5, 0), 30, 20, 6
+    _warm(win)
+    win.doc.patch("x", "scene", box, ["components", "Fluid"], {"Size": [3, 4, 2], "Spacing": 0.08, "Fill": 0, "Source": True,
+                                                               "SourceWidth": 0.6, "Outlet": True, "Color": "#2f8fc9", "Foam": "#f4fbff", "MaxParticles": 30000})
+    win.doc.select("scene", [])
+    win.scene_page.clock.set_always(True)
+    shots = os.environ.get("PG_SHOT")
+    for k in range(6):
+        pause(int(os.environ.get("PG_FLUID_PAUSE", "400")))
+        if shots:
+            win.viewport.image.save(f"{shots}-fall-{k}.png")
+    win.scene_page.clock.set_always(False)

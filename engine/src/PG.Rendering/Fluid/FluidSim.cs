@@ -33,6 +33,7 @@ public static class PgFluidKeys
     public static readonly ObjectParameterKey<Buffer> Counts = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Lists = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Particles = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Free = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Tops = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Texture> Surface = ParameterKeys.NewObject<Texture>();
     public static readonly ValueParameterKey<Vector4> Columns = ParameterKeys.NewValue<Vector4>();
@@ -49,7 +50,7 @@ public sealed record FluidSetup(Vector3 Size, float Spacing, float Fill, bool So
 public sealed class FluidSim : ParticlePart
 {
     private const float StepTime = 1f / 120;
-    private const int MostSteps = 6, Iterations = 3, Group = 64, PerCell = 24;
+    private const int MostSteps = 6, Iterations = 3, Group = 64, PerCell = 64;       // в клетке в покое ~8 капель; при 24 лишних не видели, и они слипались дальше (водопад 17.12)
     private const float Spread = 2f;                    // радиус ядра h — столько расстояний между каплями
 
     private readonly FluidSetup setup;
@@ -57,10 +58,12 @@ public sealed class FluidSim : ParticlePart
     private readonly Int3 cells;
     private readonly Buffer places, speeds, guesses, moved, lambdas, counts, lists;
     private readonly FluidSurface surface;
-    private readonly ComputeEffectShader?[] shaders = new ComputeEffectShader?[10];      // по одному на шаг: поля одного шейдера между запусками в кадре не обновляются
+    private readonly ComputeEffectShader?[] shaders = new ComputeEffectShader?[12];      // по одному на шаг: поля одного шейдера между запусками в кадре не обновляются
     private Matrix place;
-    private float pending, time, emitted;
-    private int alive, spawnFrom, spawnTo;
+    private float pending, time, layersDue;
+    private readonly int alive, perX, perZ;
+    private int layers;
+    private readonly Buffer free;
 
     public FluidSim(GraphicsDevice device, Scene scene, FluidSetup setup, Material material)
         : base(device, scene, ParticleStyle.Billboard, Square(device), material)
@@ -70,7 +73,9 @@ public sealed class FluidSim : ParticlePart
         cells = new Int3(Math.Max(1, (int)MathF.Ceiling(setup.Size.X / h)), Math.Max(1, (int)MathF.Ceiling(setup.Size.Y / h)), Math.Max(1, (int)MathF.Ceiling(setup.Size.Z / h)));
         (rest, softness) = Rest(setup.Spacing, h);
         var start = Start(setup);
-        alive = start.Length;
+        alive = setup.Most;           // видеокарта считает все места: мёртвые (w = 0) пропускает; кто жив, знает только она
+        perX = Math.Max(1, (int)MathF.Round(setup.SourceWidth * .5f / setup.Spacing));
+        perZ = Math.Max(1, (int)MathF.Round(setup.SourceWidth / setup.Spacing));
         var flags = BufferFlags.UnorderedAccess | BufferFlags.ShaderResource | BufferFlags.StructuredBuffer;
         var initial = new SVector4[setup.Most];
         start.CopyTo(initial, 0);
@@ -82,6 +87,9 @@ public sealed class FluidSim : ParticlePart
         lambdas = Buffer.New(device, new float[setup.Most], flags, GraphicsResourceUsage.Default);
         counts = Buffer.New(device, new uint[cells.X * cells.Y * cells.Z], flags, GraphicsResourceUsage.Default);
         lists = Buffer.New(device, new uint[cells.X * cells.Y * cells.Z * PerCell], flags, GraphicsResourceUsage.Default);
+        var counters = new uint[setup.Most + 4];
+        counters[2] = (uint)start.Length;
+        free = Buffer.New(device, counters, flags, GraphicsResourceUsage.Default);
         surface = new FluidSurface(device, scene, setup.Size, setup.Spacing * 1.5f, setup.Color, setup.Foam);
     }
 
@@ -129,19 +137,19 @@ public sealed class FluidSim : ParticlePart
         place = at;
         time += Math.Max(0, delta);
         pending = Math.Min(pending + Math.Max(0, delta), MostSteps * StepTime);
-        (spawnFrom, spawnTo) = (alive, alive);
-        if (setup.Source && alive < setup.Most)
+        layers = 0;
+        if (setup.Source)
         {
-            // струя: сечение SourceWidth × половина, скорость ~2 м/с — столько капель в секунду
-            emitted += delta * setup.SourceWidth * setup.SourceWidth * .5f * 2f / MathF.Pow(setup.Spacing, 3);
-            int now = Math.Min((int)emitted, setup.Most - alive);
-            emitted -= now;
-            spawnTo = alive += now;
+            // слой за слоем: струя вниз 1,5 м/с — новый слой, когда прошлый ушёл на шаг решётки
+            layersDue += Math.Max(0, delta) * 1.5f / setup.Spacing;
+            layers = Math.Min((int)layersDue, 8);
+            layersDue -= (int)layersDue;
         }
         var low = at.TranslationVector - setup.Size * .5f;
         Around(low - new Vector3(1), low + setup.Size + new Vector3(setup.Outlet ? 30 : 1));
-        Shown = alive > 0;
-        surface.Place(BoxToWorld(), alive > 0);
+        bool any = setup.Source || setup.Fill > 0;
+        Shown = any;
+        surface.Place(BoxToWorld(), any);
     }
 
     private bool broken;
@@ -188,10 +196,18 @@ public sealed class FluidSim : ParticlePart
         }
         int steps = Environment.GetEnvironmentVariable("PG_FLUID_DEBUG") == "1" && debugFrame < 5 ? 1 : (int)(pending / StepTime);
         pending -= steps * StepTime;
+        if (steps > 0 && layers > 0)
+        {
+            var spawn = new Vector4(layers * perX * perZ, perX, perZ, layers);
+            shaders[10]!.Parameters.Set(PgFluidKeys.Spawn, spawn);
+            shaders[11]!.Parameters.Set(PgFluidKeys.Spawn, spawn);
+            Run(context, 10, layers * perX * perZ);
+            Run(context, 11, 1);
+            layers = 0;
+        }
         using (GpuParts.Measure(context, GpuParts.Fluid))
             for (int s = 0; s < steps; s++)
             {
-                shaders[0]!.Parameters.Set(PgFluidKeys.Spawn, s == 0 ? new Vector4(spawnFrom, spawnTo, 0, 0) : Vector4.Zero);
                 Run(context, 0, alive);
                 Run(context, 1, cells.X * cells.Y * cells.Z);
                 Run(context, 2, alive);
@@ -222,7 +238,7 @@ public sealed class FluidSim : ParticlePart
         var shader = shaders[pass]!;
         shader.ThreadGroupCounts = new Int3((threads + Group - 1) / Group, 1, 1);
         shader.Draw(context);
-        foreach (var b in (Buffer[])[places, speeds, guesses, moved, lambdas, counts, lists, surface.Tops]) context.CommandList.UnorderedAccessBarrier(b);
+        foreach (var b in (Buffer[])[places, speeds, guesses, moved, lambdas, counts, lists, surface.Tops, free]) context.CommandList.UnorderedAccessBarrier(b);
     }
 
     /// <summary>Угол коробки и её оси (без масштаба: размер задаёт Size).</summary>
@@ -258,6 +274,7 @@ public sealed class FluidSim : ParticlePart
         to.Set(PgFluidKeys.Lists, lists);
         to.Set(PgFluidKeys.Particles, rows);
         to.Set(PgFluidKeys.Tops, surface.Tops);
+        to.Set(PgFluidKeys.Free, free);
         to.Set(PgFluidKeys.Surface, surface.Map);
         to.Set(PgFluidKeys.Columns, new Vector4(surface.Columns.X, surface.Columns.Y, surface.Column, 0));
     }
@@ -276,6 +293,9 @@ public sealed class FluidSim : ParticlePart
             return;
         }
         Console.Error.WriteLine($"FLUID t={time:F1} alive={alive} live={all.Length} meanX={ok.Average(p => p.X):F2} top={ok.Max(p => p.Y):F2} meanY={ok.Average(p => p.Y):F2} outside={outside} nan={bad}");
+        var bands = Enumerable.Range(0, 8).Select(b => ok.Count(p => (int)(p.Y / setup.Size.Y * 8) == b)).ToArray();
+        var vs = speeds.GetData<SVector4>(commands).AsSpan(0, alive).ToArray();
+        Console.Error.WriteLine($"FLUIDY bands(низ→верх)={string.Join(",", bands)} meanVy={vs.Average(v => v.Y):F2} meanVx={vs.Average(v => v.X):F2} xbands={string.Join(",", Enumerable.Range(0, 6).Select(b => ok.Count(p => (int)(p.X / setup.Size.X * 6) == b)))}");
         var inCells = counts.GetData<uint>(commands);
         var λ = lambdas.GetData<float>(commands).AsSpan(0, alive).ToArray();
         Console.Error.WriteLine($"FLUIDGRID cells={inCells.Length} binned={inCells.Sum(c => (long)c)} fullest={inCells.Max()} over={inCells.Count(c => c > PerCell)} λmin={λ.Min():G3} λmean={λ.Average():G3} rest={rest:G4} soft={softness:G3} h={h}");
@@ -286,5 +306,6 @@ public sealed class FluidSim : ParticlePart
         base.Dispose();
         foreach (var b in (Buffer[])[places, speeds, guesses, moved, lambdas, counts, lists]) b.Dispose();
         surface.Dispose();
+        free.Dispose();
     }
 }

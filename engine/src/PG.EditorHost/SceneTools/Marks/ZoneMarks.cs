@@ -158,3 +158,46 @@ public sealed class RailMark(string component, string kind) : KindMark(component
         return result;
     }
 }
+
+/// <summary>
+/// Вода Fluid: коробка, где она считается (голубая), уровень, до которого налита (Fill), стрелка струи водопада у −X и
+/// открытая сторона стока у +X. Повернуть объект — повернуть всё это вместе с ним.
+/// </summary>
+public sealed class FluidMark() : KindMark("Fluid", "zones")
+{
+    protected override Vector4 Own(ComponentReader values) => Colors.Hex("#4aa3e0");
+
+    protected override void Draw(MarkScene scene, List<UiDraw> into, Pose pose, ComponentReader values, Vector4 color, float thick, bool chosen)
+    {
+        var size = values.Vector("Size", new Vector3(4, 2, 4));
+        var own = Own(values);
+        var world = Unscaled(World);            // вода масштаб объекта не берёт: размер — только Size
+        scene.Box(into, MarkScene.Corners(world, size), color, own with { W = 14 / 255f }, chosen ? 2 : 1.6f);
+        Vector3 At(float x, float y, float z)
+        {
+            var p = Stride.Core.Mathematics.Vector3.TransformCoordinate(new Stride.Core.Mathematics.Vector3(size.X * (x - .5f), size.Y * (y - .5f), size.Z * (z - .5f)), world);
+            return new Vector3(p.X, p.Y, p.Z);
+        }
+        float fill = Math.Clamp(values.Float("Fill", .3f), 0, 1);
+        if (fill > 0)            // налито у края −X, до 45 % длины
+            foreach (var (a, b) in new[] { ((0f, 0f), (.45f, 0f)), ((.45f, 0f), (.45f, 1f)), ((.45f, 1f), (0f, 1f)), ((0f, 1f), (0f, 0f)) })
+                scene.Line(into, At(a.Item1, fill, a.Item2), At(b.Item1, fill, b.Item2), 1.6f, own);
+        if (values.Bool("Source", false))
+        {
+            float w = Math.Min(values.Float("SourceWidth", .6f) / Math.Max(size.Z, .01f), 1) * .5f;
+            var top = At(.06f, 1, .5f);
+            scene.Line(into, top, At(.06f, .6f, .5f), 2.5f, own);                        // струя вниз
+            scene.Line(into, At(.06f, 1, .5f - w), At(.06f, 1, .5f + w), 2.5f, own);      // её ширина
+        }
+        if (values.Bool("Outlet", false))         // открытая сторона +X — пунктир крест-накрест
+            for (int i = 0; i < 6; i += 2)
+                scene.Line(into, At(1, i / 6f, 0), At(1, (i + 1) / 6f, 1), 1.4f, own);
+    }
+
+    private static Stride.Core.Mathematics.Matrix Unscaled(Stride.Core.Mathematics.Matrix m)
+    {
+        var (x, y, z) = (Stride.Core.Mathematics.Vector3.Normalize(new Stride.Core.Mathematics.Vector3(m.Row1.X, m.Row1.Y, m.Row1.Z)), Stride.Core.Mathematics.Vector3.Normalize(new Stride.Core.Mathematics.Vector3(m.Row2.X, m.Row2.Y, m.Row2.Z)), Stride.Core.Mathematics.Vector3.Normalize(new Stride.Core.Mathematics.Vector3(m.Row3.X, m.Row3.Y, m.Row3.Z)));
+        var t = m.TranslationVector;
+        return new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, t.X, t.Y, t.Z, 1);
+    }
+}

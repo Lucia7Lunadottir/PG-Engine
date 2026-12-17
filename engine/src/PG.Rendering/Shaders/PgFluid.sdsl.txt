@@ -1,10 +1,11 @@
 // Настоящая вода в коробке (компонент Fluid, Fluid/FluidSim.cs): Position Based Fluids (Macklin, Müller 2013; так NVIDIA Flex).
 // Частица — капля; несжимаемость — через плотность: где капель теснее, чем в покое, их раздвигает (λ — сила поправки).
 // Шаги одного подшага (Pass.x):
-//   0 предсказать: скорость += тяжесть·dt, место += скорость·dt, о стенки; новые капли — у источника
+//   0 предсказать: скорость += тяжесть·dt, место += скорость·dt, о стенки
+//   10 источник (раз в кадр): слои капель по решётке; 11 счёт свободных мест
 //   1 очистить сетку соседей   2 разложить капли по клеткам сетки (до K в клетке)
 //   3 λ: плотность вокруг капли и насколько её поправить   4 поправка места (с anti-clumping s_corr), о стенки
-//   5 принять поправку   6 скорость = сдвиг / dt, вытекла — снова в источник; строки для рисования (только брызги)
+//   5 принять поправку   6 скорость = сдвиг / dt, вытекла — место свободно; строки для рисования (только брызги)
 // Поверхность (раз в кадр): 7 очистить столбики, 8 капли поднимают верх столбика, 9 сгладить в текстуру Surface
 // Места — в осях коробки: от угла (0,0,0) до Box.xyz; в мир переводят AxisX/Y/Z.
 shader PgFluid : ComputeShaderBase
@@ -20,7 +21,7 @@ shader PgFluid : ComputeShaderBase
     stage float4 Step;      // dt, сколько капель живёт, плотность покоя ρ0, ε (мягкость λ)
     stage float4 Kern;      // коэффициент poly6, коэффициент spiky, k s_corr, W(Δq)
     stage float4 Flow;      // источник 0/1, ширина струи, сток 0/1, время
-    stage float4 Spawn;     // новые капли: номера с x до y
+    stage float4 Spawn;     // источник в этом кадре: x — мест (слоёв × решётка), y — решётка по x, z — по z, w — слоёв
     stage float4 Look;      // цвет воды, размер капли
     stage float4 Froth;     // цвет пены, скорость, с которой вода белая
     stage float4 AxisX;
@@ -35,6 +36,7 @@ shader PgFluid : ComputeShaderBase
     stage RWStructuredBuffer<uint> Counts;      // капель в клетке
     stage RWStructuredBuffer<uint> Lists;       // номера капель клетки, по K
     stage RWStructuredBuffer<Row> Particles;    // по четыре строки на каплю — для рисования (ParticlePart)
+    stage RWStructuredBuffer<uint> Free;        // 0 — ушло в сток всего, 1 — взято назад, 2 — следующий новый номер; с 4 — кольцо номеров
     stage RWStructuredBuffer<uint> Tops;        // поверхность: по столбику — верх воды и самая быстрая капля (биты float)
     stage RWTexture2D<float4> Surface;          // x — высота воды в столбике (−1 — пусто), y — пена; её читает PgFluidSurface
     stage float4 Columns;                       // столбиков по x, по z, размер столбика
@@ -55,13 +57,6 @@ shader PgFluid : ComputeShaderBase
             high.x = 1e6f;          // сток: у +X стенки нет
         }
         return clamp(p, float3(r, r, r), high);
-    }
-
-    float3 SourcePlace(uint i)
-    {
-        float w = Flow.y;
-        float3 jitter = float3(Hash(i * 3u + (uint)(Flow.w * 60)), Hash(i * 3u + 1u), Hash(i * 3u + 2u + (uint)(Flow.w * 60)));
-        return float3(Box.w + jitter.x * w * 0.5f, Box.y - Box.w - jitter.y * Box.w, Box.z * 0.5f + (jitter.z - 0.5f) * w);
     }
 
     int3 CellOf(float3 p)
@@ -103,6 +98,47 @@ shader PgFluid : ComputeShaderBase
         uint count = (uint)(Step.y + 0.5f);
         float dt = Step.x;
         uint K = (uint)(Cells.w + 0.5f);
+        if (phase == 10)
+        {
+            // источник: слои капель по решётке с шагом покоя — не внутри друг друга (случайные места взрывались облаком, 17.12).
+            // Номера: сначала ушедшие в сток (кольцо Free), потом новые до Most
+            uint slots = (uint)(Spawn.x + 0.5f);
+            if (i >= slots)
+            {
+                return;
+            }
+            uint most = (uint)(Step.y + 0.5f);
+            uint avail = Free[0] - Free[1];
+            uint idx = i < avail ? Free[4 + (Free[1] + i) % most] : Free[2] + (i - avail);
+            if (idx >= most)
+            {
+                return;
+            }
+            uint nx = (uint)(Spawn.y + 0.5f);
+            uint nz = (uint)(Spawn.z + 0.5f);
+            uint layer = i / (nx * nz);
+            uint r = i % (nx * nz);
+            float s = Look.w / 1.7f;
+            float jitter = (Hash(idx * 31u + (uint)(Flow.w * 60)) - 0.5f) * s * 0.1f;
+            float3 at = float3(Box.w + (r % nx + 0.5f) * s + jitter, Box.y - Box.w - (Spawn.w - 1 - layer) * s,
+                               Box.z * 0.5f - Flow.y * 0.5f + (r / nx + 0.5f) * s - jitter);
+            Places[idx].V = float4(at, 1);
+            Guesses[idx].V = float4(at, 1);
+            Speeds[idx].V = float4(1.0f, -1.5f, 0, 0);
+            return;
+        }
+        if (phase == 11)
+        {
+            if (i == 0)
+            {
+                uint slots = (uint)(Spawn.x + 0.5f);
+                uint avail = Free[0] - Free[1];
+                uint take = min(slots, avail);
+                Free[1] += take;
+                Free[2] = min(Free[2] + (slots - take), (uint)(Step.y + 0.5f));
+            }
+            return;
+        }
         if (phase == 7)
         {
             if (i < (uint)(Columns.x * Columns.y + 0.5f))
@@ -166,11 +202,6 @@ shader PgFluid : ComputeShaderBase
         {
             float4 p = Places[i].V;
             float4 v = Speeds[i].V;
-            if (i >= (uint)(Spawn.x + 0.5f) && i < (uint)(Spawn.y + 0.5f))
-            {
-                p = float4(SourcePlace(i), 1);
-                v = float4(1.2f, -0.5f, 0, 0);
-            }
             Places[i].V = p;
             if (p.w < 0.5f)
             {
@@ -230,6 +261,12 @@ shader PgFluid : ComputeShaderBase
                         {
                             uint j = Lists[at * K + k];
                             float3 d = guess.xyz - Guesses[j].V.xyz;
+                            if (j != i && dot(d, d) < 1e-8f)
+                            {
+                                // совпали (их прижала стенка в одну точку): в одной точке не понять, куда расталкивать,
+                                // и угол копил сотни капель (17.12) — у каждой пары своё направление
+                                d = (float3(Hash(i * 7u + j), Hash(i * 13u + j * 3u), Hash(j * 5u + i)) - 0.5f) * Box.w * 0.01f;
+                            }
                             if (phase == 3)
                             {
                                 density += Poly6(dot(d, d));
@@ -264,7 +301,12 @@ shader PgFluid : ComputeShaderBase
         }
         if (phase == 8)
         {
-            // капля поднимает верх своего столбика; оторвавшаяся (над соседями выше ядра) — брызги, её решает рисование
+            // капля поднимает верх своего столбика; брызги и падающая струя — нет (их рисуют точками, шаг 6)
+            float3 v = Speeds[i].V.xyz;
+            if (saturate(length(v) / max(Froth.w, 0.01f)) > 0.55f || v.y < -0.8f)
+            {
+                return;
+            }
             int2 col = clamp((int2)floor(guess.xz / Columns.z), int2(0, 0), (int2)Columns.xy - 1);
             uint k = (uint)col.y * (uint)(Columns.x + 0.5f) + (uint)col.x;
             InterlockedMax(Tops[k * 2], asuint(max(guess.y + Look.w * 0.3f, 1e-4f)));
@@ -282,25 +324,24 @@ shader PgFluid : ComputeShaderBase
         float3 place = guess.xyz;
         if (Flow.z > 0.5f && place.x > Box.x + Box.w)
         {
-            if (Flow.x > 0.5f)
-            {
-                place = SourcePlace(i + (uint)(Flow.w * 977));
-                speed = float3(1.2f, -0.5f, 0);
-            }
-            else
-            {
-                Places[i].V = float4(place, 0);
-                Speeds[i].V = float4(0, 0, 0, 0);
-                return;
-            }
+            // ушла в сток: место свободно, источник возьмёт его снова
+            Places[i].V = float4(place, 0);
+            Guesses[i].V = float4(place, 0);
+            Speeds[i].V = float4(0, 0, 0, 0);
+            uint n;
+            InterlockedAdd(Free[0], 1, n);
+            Free[4 + n % (uint)(Step.y + 0.5f)] = i;
+            Particles[i * 4].V = float4(0, -1000, 0, 0);
+            Particles[i * 4 + 1].V = float4(0, 0, 0, 0);
+            return;
         }
         Places[i].V = float4(place, 1);
         Speeds[i].V = float4(speed, 0);
         float3 world = place.x * AxisX.xyz + place.y * AxisY.xyz + place.z * AxisZ.xyz + float3(AxisX.w, AxisY.w, AxisZ.w);
         float froth = saturate(length(speed) / max(Froth.w, 0.01f));
         // в толще воды капля не видна — её рисует поверхность; точкой остаётся только брызг: быстрая или в полёте
-        bool spray = froth > 0.55f || speed.y < -2.5f;
-        Particles[i * 4].V = float4(spray ? world : float3(0, -1000, 0), spray ? Look.w * 0.6f : 0);
+        bool spray = froth > 0.55f || speed.y < -0.8f;          // то же правило, что у столбиков (шаг 8)
+        Particles[i * 4].V = float4(spray ? world : float3(0, -1000, 0), spray ? Look.w * 1.5f : 0);      // крупнее шага: струя читается потоком, а не точками
         Particles[i * 4 + 1].V = float4(lerp(Look.rgb, Froth.rgb, froth * froth), 1);
         Particles[i * 4 + 2].V = float4(0, 0, 1, 1);
         Particles[i * 4 + 3].V = float4(0, 0, 0, 0);
