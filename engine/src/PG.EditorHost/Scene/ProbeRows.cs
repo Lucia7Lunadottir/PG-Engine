@@ -43,6 +43,30 @@ public sealed class ProbeRows
     {
         for (int i = 0; i < cells.Count; i++)
             known[(cells[i].Layer, cells[i].X, cells[i].Y, cells[i].Z)] = (batch, i);
+        if (Recording)
+            lock (recorded) recorded.Add(new PointCache.Batch([.. cells.Select(c => (c.Layer, c.X, c.Y, c.Z))], [.. cells.Select(c => c.Place)], batch));
+    }
+
+    /// <summary>Запоминать порции для диска (<see cref="PointCache"/>): только первые точки запуска, у места старта.</summary>
+    public bool Recording { get; set; }
+
+    private readonly List<PointCache.Batch> recorded = [];
+
+    /// <summary>Посчитанные с начала записи порции — вместе с теми, что пришли с диска.</summary>
+    public List<PointCache.Batch> Recorded()
+    {
+        lock (recorded) return [.. recorded];
+    }
+
+    /// <summary>Точки с диска: те же клетки и строки, считать их лучами не нужно. Возвращает, сколько точек.</summary>
+    public int Restore(List<PointCache.Batch> batches)
+    {
+        foreach (var b in batches)
+        {
+            for (int i = 0; i < b.Cells.Length; i++) known[b.Cells[i]] = (b.Links, i);
+            if (Recording) lock (recorded) recorded.Add(b);
+        }
+        return batches.Sum(b => b.Cells.Length);
     }
 
     /// <summary>

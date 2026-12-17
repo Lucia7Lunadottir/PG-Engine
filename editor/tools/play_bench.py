@@ -72,3 +72,6 @@ if os.environ.get("PG_DUMP"):
     print("VIEWS", m.get("views"))
     for k, v in sorted(m["parts"].items(), key=lambda kv: -kv[1][0])[:40]: print("  ", k, v)
 for t, m in reports[-40::5]: print("V", round(t), m.get("views","")[:90])
+if os.environ.get("PG_LIGHT"):
+    for t, m in reports[::max(1, len(reports) // 25)]:
+        print(f"L {t:6.1f} {m.get('light')} views={str(m.get('views'))[:40]}")

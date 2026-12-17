@@ -243,16 +243,22 @@ public sealed class ClusterLight(ProbeLight probes)
         bool first = solver is null;
         token.ThrowIfCancellationRequested();
         if (first) (scene, solver, area, spare, rows, built, shown) = (made, next, (low, high), around, ready, from, plan);
-        Fill(ready, made, plan, eye, first, token);
-        Console.Error.WriteLine($"cluster times ({(fromDisk ? "from disk" : "built")}): make {makeTime:F0} ms, links {linkTime:F0} ms, points {clock.Elapsed.TotalMilliseconds - makeTime - linkTime:F0} ms, clusters {made.Count}, triangles {from.Points.Length / 3}");
+        var pointKey = PointCache.Key(key, plan, PointRays);
+        ready.Recording = first;
+        int restored = first && PointCache.Load(pointKey) is { } points ? ready.Restore(points) : 0;
+        fresh |= restored > 0;
+        if (Fill(ready, made, plan, eye, first, token) > 0 && first) PointCache.Save(pointKey, ready.Recorded());   // досчитали новое — на диск
+        ready.Recording = false;
+        Console.Error.WriteLine($"cluster times ({(fromDisk ? "from disk" : "built")}): make {makeTime:F0} ms, links {linkTime:F0} ms, points {clock.Elapsed.TotalMilliseconds - makeTime - linkTime:F0} ms ({restored} from disk), clusters {made.Count}, triangles {from.Points.Length / 3}");
         token.ThrowIfCancellationRequested();        // пока строили, сцену поправили: эта таблица уже не про неё
         if (!first)
             (scene, solver, area, spare, rows, built, shown, fresh) = (made, next, (low, high), around, ready, from, plan, true);
     }
 
     /// <summary>Досчитать строки точек, ближние к камере первыми; show — каждую порцию сразу в свет.</summary>
-    private void Fill(ProbeRows into, ClusterScene made, Cascade[] plan, Vector3 eye, bool show, CancellationToken token)
+    private int Fill(ProbeRows into, ClusterScene made, Cascade[] plan, Vector3 eye, bool show, CancellationToken token)
     {
+        int done = 0;
         fresh |= show;
         into.Forget(plan);
         filled = start;
@@ -261,7 +267,9 @@ public sealed class ClusterLight(ProbeLight probes)
             Interlocked.Increment(ref Portions);
             into.Add(portion, ClusterLinks.ForPoints(made, portion.Select(c => c.Place).ToArray(), PointRays, token, ProbeRows.Threads.MaxDegreeOfParallelism));
             fresh |= show;
+            done++;
         }
+        return done;
     }
 
     /// <summary>Та же геометрия и те же цвета: сцену поправили, но таблице это безразлично (передвинули лампу, сменили её силу).</summary>
