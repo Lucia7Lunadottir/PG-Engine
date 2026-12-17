@@ -33,6 +33,7 @@ public sealed class SceneDrawing
     private readonly ParticleLamps sparks;
     private readonly WaterView water;
     private readonly PG.Rendering.Fluid.FluidView fluids;
+    private readonly PG.Rendering.Water.SplashSpray spray;
     private readonly PG.Rendering.Water.WaterRipples ripples;
     private readonly bool inGame;
 
@@ -65,7 +66,7 @@ public sealed class SceneDrawing
             Effects,
             baked,
             new SkyView(device, probes, fog, assets.Find),
-            water = new WaterView(primitives, assets.Materials, ripples = new PG.Rendering.Water.WaterRipples(device)),
+            water = new WaterView(primitives, assets.Materials, ripples = new PG.Rendering.Water.WaterRipples(device), spray = new PG.Rendering.Water.SplashSpray(device, scene)),
             fluids = new PG.Rendering.Fluid.FluidView(device, scene),
         ]);
         Particles.Find = id => View.Find(id);

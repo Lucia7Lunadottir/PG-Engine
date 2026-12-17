@@ -38,6 +38,9 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
     private readonly Texture[] states = [New(device), New(device)];
     private readonly Buffer pushes = Buffer.Structured.New<Vector4>(device, MostPushes);
     private readonly Vector4[] said = new Vector4[MostPushes];
+
+    /// <summary>Всплески этого кадра — где, высота воды, насколько сильно, ширина вошедшего: их берут брызги (SplashSpray).</summary>
+    public List<(Vector3 Place, float Surface, float Strength, float Size)> Splashes { get; } = [];
     private readonly Dictionary<string, Vector3> before = [];
     private readonly List<(Material Material, Vector4[] Values, int X, int Z, int Size)> waters = [];
     private ComputeEffectShader? shader;
@@ -73,6 +76,7 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
         pending = Math.Min(pending + Math.Max(0, delta) * StepsPerSecond, MostSteps);
         steps = (int)pending;
         pending -= steps;                               // толчки копятся до ближайшего шага: в кадре без шага они не пропадают
+        Splashes.Clear();
         foreach (var (id, feet, height, radius, _) in movers)
         {
             var last = before.GetValueOrDefault(id, feet);
@@ -86,6 +90,7 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
                 var speed = (feet - last) / delta;
                 float across = new Vector2(speed.X, speed.Z).Length();
                 float strength = Math.Min(1.5f, across * .12f) + (inside != was && Math.Abs(speed.Y) > Splash ? 3f : 0);
+                if (inside != was && Math.Abs(speed.Y) > Splash) Splashes.Add((feet, y, Math.Abs(speed.Y), radius * 2));
                 if (strength <= .01f) continue;
                 said[count++] = new Vector4((feet.X / Cell) - (origin.X - Cells / 2), (feet.Z / Cell) - (origin.Y - Cells / 2),
                     Math.Max(2, radius / Cell) * (strength > 2 ? 2 : 1), strength * .2f);

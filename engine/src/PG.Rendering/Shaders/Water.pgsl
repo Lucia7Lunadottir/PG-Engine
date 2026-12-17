@@ -6,6 +6,9 @@
 //             SceneDepth — сколько метров до дна: у берега вода прозрачная и бирюзовая, на глубине тёмная.
 //             SceneColor — дно сквозь воду, чуть сдвинутое рябью (преломление). У самого берега — пена.
 //             SceneReflection — предметы над водой отражаются (снимок плоскости, как у зеркал; Mirrors.cs).
+//   Глубина — свет гаснет по цветам (красный первым): мелко — видно дно с бликами-каустикой, глубже — синее и мутнее.
+//   Течение — FlowSpeed и FlowAngle: рябь и пена плывут по течению, быстрая вода в полосах пены. Наклонённая вода
+//             (повернуть объект) течёт сама — вниз по склону; круто — водопад: белые полосы бегут вниз.
 //   RippleMap — рябь от тех, кто в воде: сетку вокруг камеры считает движок (Water/WaterRipples.cs, шейдер PgRipples),
 //             отсюда высота (Vertex), наклон и пена на гребнях (Surface).
 
@@ -14,6 +17,7 @@ Properties
     Color Shallow = #3fc2c9;        // цвет на мелководье
     Color Deep = #0a3552;           // цвет в глубине
     Float Clarity = 3;              // на сколько метров видно дно
+    Float Caustics = 0.6;           // блики на дне от волн (видны на мелководье)
     Float WaveHeight = 0.25;        // высота волн, метры
     Float WaveLength = 9;           // длина волны, метры
     Float WaveSpeed = 1;
@@ -24,6 +28,8 @@ Properties
     Float FoamWidth = 0.5;          // ширина пены у берега, метры
     Float Smoothness = 0.95;        // гладкость: насколько вода зеркалит небо и солнце (1 — зеркало, 0 — матовая)
     Float Reflect = 1;              // отражение предметов: берег, деревья, герой (0 — только небо); нужны «Отражения» в Post Processing
+    Float FlowSpeed = 0;            // течение, м/с (0 — стоячая); у наклонённой воды — вниз по склону, у водопада не меньше 3
+    Float FlowAngle = 0;            // куда течёт ровная вода, градусы: 0 — к +X, 90 — к +Z
     Float Wakes = 1;                // рябь от тех, кто в воде: круги, след, всплески (0 — вода их не замечает)
     Texture RippleMap;              // ставит движок: сетка ряби вокруг камеры (Water/WaterRipples.cs)
     Float RippleX = 0;              // ставит движок: где центр сетки, метры
@@ -49,14 +55,25 @@ Vertex
     float2 ruv = (p - float2(RippleX, RippleZ)) / max(RippleArea, 0.001) + 0.5;
     float rim = RippleArea > 0 ? saturate(min(min(ruv.x, 1 - ruv.x), min(ruv.y, 1 - ruv.y)) * 8) : 0;
     float wake = RippleMap.Sample(ruv).r * rim * Wakes;
-    Offset = float3(0, h * WaveHeight + wake * 0.12, 0);
+    float level = saturate((WorldNormal.y - 0.9f) * 10);     // наклонённая вода (водопад) вверх-вниз не качается
+    Offset = float3(0, (h * WaveHeight + wake * 0.12) * level, 0);
 }
 
 Surface
 {
-    float2 p = WorldPosition.xz;
     float k = 6.2831 / max(WaveLength, 0.1);
     float t = Time * WaveSpeed;
+    // течение: свои оси на поверхности. Ровная — X и Z мира, течёт по FlowAngle. Наклонённая — вниз по склону
+    float3 up = normalize(WorldNormal);
+    float steep = saturate((0.97f - up.y) * 6);
+    float3 down = normalize(float3(0, -1, 0) + up * up.y + float3(0.0001f, 0, 0));
+    float3 side = normalize(cross(up, down));
+    float angle = FlowAngle * 0.017453f;
+    float2 p = steep > 0.5f ? float2(dot(WorldPosition, side), -dot(WorldPosition, down)) : WorldPosition.xz;
+    float2 flow = steep > 0.5f ? float2(0, -1) : float2(cos(angle), sin(angle));
+    float speed = steep > 0.5f ? max(FlowSpeed, 3) : FlowSpeed;
+    float2 drift = flow * Time * speed;                     // рябь и пена плывут с водой
+    float2 pf = p - drift;
     // наклон тех же волн, что в Vertex: производная синуса — косинус
     float2 a = float2(0.96, 0.28), b = float2(-0.39, 0.92), c = float2(0.6, -0.8);
     float2 slope = a * k * cos(dot(p, a) * k + t * 1.3) * 0.5
@@ -71,7 +88,7 @@ Surface
         float angle = i * 2.39996 + 0.7;                    // золотой угол: направления не повторяются
         float2 dir = float2(cos(angle), sin(angle));
         float scale = rk * (1 + i * 0.37);
-        ripple += dir * cos(dot(p, dir) * scale + t * (1.6 + i * 0.45) + i * 1.7) / (1 + i * 0.5);
+        ripple += dir * cos(dot(pf, dir) * scale + t * (1.6 + i * 0.45) + i * 1.7) / (1 + i * 0.5);
     }
     slope += ripple * Ripples * 0.15;
     // рябь от тех, кто в воде: наклон — разница высот соседних клеток сетки
@@ -86,19 +103,36 @@ Surface
 
     float depth = SceneDepth;
     float clear = exp(-depth / max(Clarity, 0.05));                 // 1 — дно видно как есть, 0 — не видно
+    // свет в воде гаснет по цветам: красный — вчетверо быстрее зелёного, синий дольше всех (Бер — Ламберт)
+    float3 through = exp(-depth * float3(2.2f, 0.7f, 0.45f) / max(Clarity, 0.05));
     float3 bottom = SceneColor(Normal.xy * Refraction * saturate(depth));
+    // каустика: волны собирают солнце на дне в светлую сетку; видна на мелком, гаснет с глубиной
+    float2 cp = pf * 1.7f + ripple * 0.15f;
+    float wave = sin(cp.x + sin(cp.y * 1.3f + t * 1.1f)) * sin(cp.y + sin(cp.x * 1.1f - t * 0.9f));
+    float caustic = pow(saturate(1 - abs(wave)), 6) * Caustics * through.g * saturate(depth * 3) * (1 - steep);
+    bottom *= 1 + caustic * 2.5f;
     float3 body = lerp(Deep, Shallow, clear);
     float foam = saturate(1 - depth / max(FoamWidth, 0.01));
     // пятна пены: два слоя шума и мягкий край — резкий порог (step) на шуме даёт квадраты
     float spots = Noise(p * 1.3 + float2(t * 0.2, 0)) * 0.6 + Noise(p * 3.1 - float2(0, t * 0.25)) * 0.4;
     foam *= smoothstep(0.3, 0.6, spots + foam * 0.4) * 0.85;
     foam = max(foam, smoothstep(0.6, 1.6, abs(wake)) * smoothstep(0.25, 0.6, spots) * 0.8);     // пена на гребнях ряби и в всплеске
+    // течение: полосы пены вдоль воды — у быстрой реки редкие, у водопада почти сплошь
+    float2 across = float2(-flow.y, flow.x);
+    float2 sp = float2(dot(p, across) * 2.2f, dot(pf, flow) * 0.5f);
+    float streak = Noise(sp) * 0.65f + Noise(sp * float2(2.3f, 1.7f) + 7.1f) * 0.35f;
+    float rushing = max(saturate(speed / 4) * (1 - steep) * 0.6f, steep);
+    foam = max(foam, smoothstep(0.45f - steep * 0.2f, 0.85f, streak) * rushing * 0.9f);
+    foam = max(foam, steep * (0.35f + streak * 0.3f));     // водопад весь в белой воде: тёмной стены воды не бывает
     float edge = Fresnel(5);
-    Color = lerp(body * (1 - clear * 0.7), Foam, foam);
+    Color = lerp(body * (1 - through.g * 0.7), Foam, foam);
     // отражение предметов (её 11.12: «у воды нельзя включить отражения»): снимок сцены из-под воды, рябь чуть гнёт его
     float4 mirrored = SceneReflection(Normal.xy * Refraction * 0.5);
     float mirror = mirrored.a * Reflect * lerp(0.15, 1, edge) * (1 - foam);
-    Emission = bottom * lerp(Shallow, float3(1, 1, 1), clear) * clear * (1 - edge) * (1 - foam) + mirrored.rgb * mirror;
+    // гребни просвечивают: свет проходит сквозь тонкую воду у верха волны
+    float crest = pow(saturate(dot(slope, slope) * 0.6f + wake * 0.3f), 2) * saturate(WaveHeight * 4) * (1 - steep);
+    Emission = bottom * through * (1 - edge) * (1 - foam) * (1 - steep * 0.7f) + mirrored.rgb * mirror + Shallow * crest * 0.35f * (1 - edge)
+             + Foam * foam * steep * 0.45f;                    // падающая вода — в пузырьках, светлая и в тени
     Roughness = lerp(1 - Smoothness, 0.7, foam);
     Metallic = 0;
 }

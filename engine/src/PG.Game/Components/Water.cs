@@ -23,6 +23,12 @@ public struct Water
     [Tooltip("на сколько метров видно дно")]
     public float Clarity;
 
+    [Default(0.6f)]
+    [Min(0f)]
+    [Max(3f)]
+    [Tooltip("блики на дне от волн — видны на мелководье")]
+    public float Caustics;
+
     [Header("Waves")]
     [Default(0.25f)]
     [Min(0f)]
@@ -60,6 +66,19 @@ public struct Water
     [Max(3f)]
     [Tooltip("рябь от тех, кто в воде: круги, след, всплески (0 — вода их не замечает)")]
     public float Wakes;
+
+    [Header("Flow")]
+    [Default(0f)]
+    [Min(0f)]
+    [Max(20f)]
+    [Tooltip("течение, м/с: рябь и пена плывут, быстрая вода в полосах пены. Наклонённая вода течёт сама вниз по склону; круто — водопад")]
+    public float FlowSpeed;
+
+    [Default(0f)]
+    [Min(-360f)]
+    [Max(360f)]
+    [Tooltip("куда течёт ровная вода, градусы: 0 — к +X, 90 — к +Z")]
+    public float FlowAngle;
 
     [Header("Shore")]
     [Default("#f4fbff")]

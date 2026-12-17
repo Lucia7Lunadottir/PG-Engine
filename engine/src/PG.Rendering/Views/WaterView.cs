@@ -10,7 +10,7 @@ namespace PG.Rendering.Views;
 /// шейдер Shaders/Water.pgsl; его Properties — поля компонента: цвет мелководья и глубины, волны, рябь, пена.
 /// Размер — масштабом объекта (10 × 10 м при масштабе 1).
 /// </summary>
-public sealed class WaterView(Primitives primitives, Materials materials, Water.WaterRipples ripples) : IComponentView
+public sealed class WaterView(Primitives primitives, Materials materials, Water.WaterRipples ripples, Water.SplashSpray spray) : IComponentView
 {
     private static readonly Lazy<ShaderGraph> Shader = new(() =>
     {
@@ -59,8 +59,10 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
                 var m = water.Transform.WorldMatrix;
                 surfaces.Add((m.TranslationVector, m.TranslationVector.Y, new Vector2(m.Row1.XYZ().Length(), m.Row3.XYZ().Length()) * 5));
             }
-        if (surfaces.Count == 0) return;
-        ripples.Look(new Vector3(eye.X, eye.Y, eye.Z), delta, surfaces, Movers(view));
+        if (surfaces.Count > 0) ripples.Look(new Vector3(eye.X, eye.Y, eye.Z), delta, surfaces, Movers(view));
+        else ripples.Splashes.Clear();
+        foreach (var (place, surface, strength, size) in ripples.Splashes) spray.Burst(place, surface, strength, size);
+        spray.Step(delta);
     }
 
     private readonly List<(Vector3 Center, float Y, Vector2 Half)> surfaces = [];

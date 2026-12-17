@@ -59,3 +59,33 @@ def test_a_thing_moving_through_water_leaves_ripples(live):      # noqa: F811
     moved = _difference(calm, wake)
     win.scene_page.clock.set_always(False)
     assert moved > still * 4 + 2000, (still, moved)
+
+
+@built
+def test_falling_in_splashes(live):                              # noqa: F811
+    """Брызги (её 17.12: «брызг должен быть»): куб падает в воду — вверх летят капли (PG_SPLASH_DEBUG пишет их число)."""
+    win = live
+    win.resize(900, 600)
+    win.tabs.setCurrentWidget(win.scene_page)
+    bottom = place(win, "cube", 0, -3, 0)
+    win.doc.patch("x", "scene", bottom, ["components", "Transform", "Scale"], [60, 1, 60])
+    win.create("water")
+    water = win.doc.selection["scene"][-1]
+    win.doc.patch("x", "scene", water, ["components", "Transform", "Scale"], [4, 1, 4])
+    stone = place(win, "cube", 0, 4, 0)
+    win.doc.select("scene", [])
+    cam = win.viewport.camera
+    cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(0, 0.5, 0), 20, 15, 9
+    _warm(win)
+    win.scene_page.clock.set_always(True)
+    pause(500)
+    shots = os.environ.get("PG_SHOT")
+    for step in range(12):                                        # падает: 0,6 м за 50 мс — 12 м/с
+        win.doc.patch("x", "scene", stone, ["components", "Transform", "Position"], [0, 4 - step * 0.6, 0], merge="stone")
+        pause(50)
+        if shots and step in (7, 9, 11):
+            win.viewport.image.save(f"{shots}-splash-{step}.png")
+    pause(300)
+    if shots:
+        win.viewport.image.save(f"{shots}-splash-after.png")
+    win.scene_page.clock.set_always(False)
