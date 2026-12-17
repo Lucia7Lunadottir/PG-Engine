@@ -1,0 +1,227 @@
+// Мелкая вода в коробке (компонент Fluid, Fluid/FluidSim.cs): сетка клеток, «виртуальные трубы» (Mei, Decaudin, Hu 2007) —
+// у клетки глубина воды и высота дна; по четырём трубам вода течёт к соседу, чей уровень (дно + вода) ниже. Предметы
+// поднимают дно — вода обтекает и выталкивается; с обрыва срывается водопадом брызг. Цена — от числа клеток, не от воды.
+// Шаги (Pass.x):
+//   0 дно: предметы; источник подливает у края −X; сток у +X выпускает
+//   1 трубы: сколько уходит к каждому соседу   2 глубина и скорость, пена
+//   3 карта поверхности (её читает PgFluidSurface) и рождение брызг   4 брызги летят; строки для рисования
+// Места — в осях коробки, от угла (0,0,0); в мир — AxisX/Y/Z.
+shader PgShallow : ComputeShaderBase
+{
+    struct Row
+    {
+        float4 V;
+    };
+
+    stage float4 Pass;      // x — шаг; y — dt
+    stage float4 Grid;      // клеток по x, по z; размер клетки; сколько мест у брызг
+    stage float4 Box;       // размер коробки; время
+    stage float4 Flow;      // источник 0/1, ширина струи, сток 0/1, сколько подливать, м/с
+    stage float4 Look;      // цвет брызг; размер брызга
+    stage float4 AxisX;
+    stage float4 AxisY;
+    stage float4 AxisZ;
+    stage float4 SolidCount;
+
+    stage StructuredBuffer<Row> Solids;         // по две строки: середина и половины сторон, в осях коробки
+    stage RWStructuredBuffer<Row> Water;        // x — глубина, y — дно, z w — скорость по x и z
+    stage RWStructuredBuffer<Row> Pipes;        // сколько уходит: к −x, +x, −z, +z (м³/с)
+    stage RWStructuredBuffer<float> Foam;
+    stage RWTexture2D<float4> Surface;          // x — уровень над дном коробки (−1 — сухо), y — пена
+    stage RWStructuredBuffer<Row> Spray;        // по две строки: место (w — сколько жить), скорость
+    stage RWStructuredBuffer<uint> SprayNext;   // следующее место у брызг (по кругу)
+    stage RWStructuredBuffer<Row> Particles;    // по четыре строки на брызг — для рисования (ParticlePart)
+
+    float Hash(uint v)
+    {
+        v = v * 747796405u + 2891336453u;
+        v = ((v >> ((v >> 28) + 4u)) ^ v) * 277803737u;
+        return ((v >> 22) ^ v) / 4294967295.0f;
+    }
+
+    uint Cell(int x, int z)
+    {
+        int nx = (int)(Grid.x + 0.5f);
+        int nz = (int)(Grid.y + 0.5f);
+        return (uint)(clamp(z, 0, nz - 1) * nx + clamp(x, 0, nx - 1));
+    }
+
+    float Level(int x, int z)
+    {
+        float4 w = Water[Cell(x, z)].V;
+        return w.x + w.y;
+    }
+
+    void Emit(float3 at, float3 speed, uint seed)
+    {
+        uint slot;
+        InterlockedAdd(SprayNext[0], 1, slot);
+        slot = slot % (uint)(Grid.w + 0.5f);
+        float3 kick = float3(Hash(seed) - 0.5f, Hash(seed + 7u), Hash(seed + 13u) - 0.5f);
+        Spray[slot * 2].V = float4(at, 0.4f + Hash(seed + 3u) * 0.5f);
+        Spray[slot * 2 + 1].V = float4(speed + kick * float3(1.2f, 1.5f, 1.2f), 0);
+    }
+
+    override void Compute()
+    {
+        uint i = streams.DispatchThreadId.x;
+        int phase = (int)(Pass.x + 0.5f);
+        float dt = Pass.y;
+        float l = Grid.z;
+        int nx = (int)(Grid.x + 0.5f);
+        int nz = (int)(Grid.y + 0.5f);
+        if (phase == 4)
+        {
+            if (i >= (uint)(Grid.w + 0.5f))
+            {
+                return;
+            }
+            float4 p = Spray[i * 2].V;
+            float4 v = Spray[i * 2 + 1].V;
+            if (p.w > 0)
+            {
+                v.y -= 9.81f * dt;
+                p.xyz += v.xyz * dt;
+                p.w -= dt;
+                float2 c = p.xz / l;
+                if (p.y < Level((int)c.x, (int)c.y) && v.y < 0)
+                {
+                    p.w = 0;                // упал в воду
+                }
+                Spray[i * 2].V = p;
+                Spray[i * 2 + 1].V = v;
+            }
+            float3 world = p.x * AxisX.xyz + p.y * AxisY.xyz + p.z * AxisZ.xyz + float3(AxisX.w, AxisY.w, AxisZ.w);
+            float alive = p.w > 0 ? 1 : 0;
+            Particles[i * 4].V = float4(alive > 0 ? world : float3(0, -1000, 0), Look.w * alive * (0.5f + saturate(p.w)));
+            Particles[i * 4 + 1].V = float4(Look.rgb, 0.8f * saturate(p.w * 2));
+            Particles[i * 4 + 2].V = float4(0, 0, 1, 1);
+            Particles[i * 4 + 3].V = float4(v.xyz * 0.03f, 0);
+            return;
+        }
+        if (i >= (uint)(nx * nz))
+        {
+            return;
+        }
+        int x = (int)(i % (uint)nx);
+        int z = (int)(i / (uint)nx);
+        float3 middle = float3((x + 0.5f) * l, 0, (z + 0.5f) * l);
+        if (phase == 0)
+        {
+            float4 w = Water[i].V;
+            float bottom = 0;
+            uint n = (uint)(SolidCount.x + 0.5f);
+            for (uint k = 0; k < n; k++)
+            {
+                float3 c = Solids[k * 2].V.xyz;
+                float3 reach = Solids[k * 2 + 1].V.xyz;
+                if (abs(middle.x - c.x) < reach.x && abs(middle.z - c.z) < reach.z)
+                {
+                    bottom = max(bottom, c.y + reach.y);
+                }
+            }
+            w.y = min(bottom, Box.y);
+            if (Flow.x > 0.5f && x < 2 && abs(middle.z - Box.z * 0.5f) < Flow.y * 0.5f)
+            {
+                w.x += Flow.w * dt / l;                     // струя: столько метров воды в секунду через край
+            }
+            if (Flow.z > 0.5f && x == nx - 1)
+            {
+                w.x *= 0.9f;                                // сток: у +X вода уходит
+            }
+            Water[i].V = w;
+            return;
+        }
+        if (phase == 1)
+        {
+            float4 w = Water[i].V;
+            float here = w.x + w.y;
+            float4 flow = Pipes[i].V * 0.995f;
+            float g = 9.81f * dt * l;                       // площадь трубы l² · g / длина l
+            flow.x = x > 0 ? max(0, flow.x + g * (here - Level(x - 1, z))) : 0;
+            flow.y = x < nx - 1 ? max(0, flow.y + g * (here - Level(x + 1, z))) : 0;
+            flow.z = z > 0 ? max(0, flow.z + g * (here - Level(x, z - 1))) : 0;
+            flow.w = z < nz - 1 ? max(0, flow.w + g * (here - Level(x, z + 1))) : 0;
+            float total = (flow.x + flow.y + flow.z + flow.w) * dt;
+            if (total > w.x * l * l)
+            {
+                flow *= w.x * l * l / max(total, 1e-6f);     // не отдать больше, чем есть
+            }
+            Pipes[i].V = flow;
+            return;
+        }
+        if (phase == 2)
+        {
+            float4 w = Water[i].V;
+            float4 flow = Pipes[i].V;
+            float inLeft = x > 0 ? Pipes[Cell(x - 1, z)].V.y : 0;
+            float inRight = x < nx - 1 ? Pipes[Cell(x + 1, z)].V.x : 0;
+            float inBack = z > 0 ? Pipes[Cell(x, z - 1)].V.w : 0;
+            float inFront = z < nz - 1 ? Pipes[Cell(x, z + 1)].V.z : 0;
+            float before = w.x;
+            w.x = max(0, w.x + dt * (inLeft + inRight + inBack + inFront - flow.x - flow.y - flow.z - flow.w) / (l * l));
+            float depth = max((before + w.x) * 0.5f, 0.01f);
+            w.z = (inLeft - flow.x + flow.y - inRight) * 0.5f / (l * depth);
+            w.w = (inBack - flow.z + flow.w - inFront) * 0.5f / (l * depth);
+            Water[i].V = w;
+            // пена: быстрая вода и вода, что падает с уступа (сосед ниже на 0,3 м и больше)
+            float drop = max(max(w.y - Water[Cell(x + 1, z)].V.y, w.y - Water[Cell(x - 1, z)].V.y),
+                             max(w.y - Water[Cell(x, z + 1)].V.y, w.y - Water[Cell(x, z - 1)].V.y));
+            float speed = length(w.zw);
+            float wild = w.x > 0.01f ? saturate((speed - 1.2f) * 0.5f) + (drop > 0.3f ? 0.5f : 0) : 0;
+            Foam[i] = saturate(Foam[i] * (1 - dt * 0.6f) + wild * dt * 4);
+            return;
+        }
+        // 3: поверхность и брызги
+        float4 w = Water[i].V;
+        float wet = w.x > 0.004f ? 1 : 0;
+        float level = w.x + w.y;
+        if (wet < 0.5f)
+        {
+            // сухо: уровень — как у мокрых соседей (край воды ровный, без стенок вниз), а видно его не будет (z = 0)
+            float sum = 0;
+            float count = 0;
+            for (int oz = -1; oz <= 1; oz++)
+            {
+                for (int ox = -1; ox <= 1; ox++)
+                {
+                    float4 n = Water[Cell(x + ox, z + oz)].V;
+                    if (n.x > 0.004f)
+                    {
+                        sum += n.x + n.y;
+                        count += 1;
+                    }
+                }
+            }
+            level = count > 0 ? sum / count : -1;
+        }
+        Surface[int2(x, z)] = float4(level, Foam[i], wet, 1);
+        if (wet > 0)
+        {
+            uint seed = i * 9781u + (uint)(Box.w * 977.0f);
+            float speed = length(w.zw);
+            // со уступа: туда, где дно ниже на 0,3 м — водопад
+            for (int d = 0; d < 4; d++)
+            {
+                int2 dir = d < 2 ? int2(d == 0 ? 1 : -1, 0) : int2(0, d == 2 ? 1 : -1);
+                int2 n2 = int2(x, z) + dir;
+                if (n2.x < 0 || n2.y < 0 || n2.x >= nx || n2.y >= nz)
+                {
+                    continue;
+                }
+                float fall = w.y - Water[Cell(n2.x, n2.y)].V.y;
+                float4 pipe = Pipes[i].V;
+                float over = d == 0 ? pipe.y : d == 1 ? pipe.x : d == 2 ? pipe.w : pipe.z;     // сколько уходит через этот край, м³/с
+                if (fall > 0.3f && Hash(seed + (uint)d) < saturate(over * 60))
+                {
+                    float3 edge = float3(middle.x + dir.x * l * 0.5f, w.y + w.x * 0.5f, middle.z + dir.y * l * 0.5f);
+                    Emit(edge, float3(dir.x, 0, dir.y) * max(speed, 0.8f) * 0.7f, seed + 17u * (uint)d);
+                }
+            }
+            if (speed > 3.0f && Hash(seed + 99u) < (speed - 3.0f) * 0.01f)
+            {
+                Emit(float3(middle.x, w.x + w.y, middle.z), float3(w.z, 1.0f, w.w) * 0.6f, seed + 101u);
+            }
+        }
+    }
+};

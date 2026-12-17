@@ -32,10 +32,10 @@ public sealed class FluidView(GraphicsDevice device, Scene scene) : IComponentVi
     {
         var size = c.Vector("Size", new System.Numerics.Vector3(4, 2, 4));
         var setup = new FluidSetup(new Vector3(Math.Max(.2f, size.X), Math.Max(.2f, size.Y), Math.Max(.2f, size.Z)),
-            Math.Clamp(c.Float("Spacing", .08f), .03f, .5f), Math.Clamp(c.Float("Fill", .3f), 0, 1), c.Bool("Source", false),
+            Math.Clamp(c.Float("Spacing", .1f), .03f, 1f), Math.Clamp(c.Float("Fill", .3f), 0, 1), c.Bool("Source", false),
             Math.Clamp(c.Float("SourceWidth", .6f), .05f, 5), c.Bool("Outlet", false),
             Linear(c.Color("Color", new System.Numerics.Vector3(.18f, .56f, .79f))), Linear(c.Color("Foam", new System.Numerics.Vector3(.96f, .98f, 1))),
-            (int)Math.Clamp(c.Float("MaxParticles", 60000), 1000, 400000));
+            (int)Math.Clamp(c.Float("MaxParticles", 4000), 256, 50000));
         var mark = new FluidMark(new FluidSim(device, scene, setup, ParticlePart.Paint(device, false, null, ParticleStyle.Billboard)));
         entity.Add(mark);
         live.Add(mark);

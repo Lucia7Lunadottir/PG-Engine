@@ -19,8 +19,8 @@ public static class PgFluidSurfaceKeys
 }
 
 /// <summary>
-/// Гладкая поверхность воды Fluid (её 17.12: «вода пока не выглядит»): капли не рисуются точками — видеокарта каждый кадр
-/// строит по ним карту «верх воды в столбике + пена» (шейдер PgFluid, шаги 7–9), а плоская сетка поднимается по этой
+/// Гладкая поверхность воды Fluid (её 17.12: «вода пока не выглядит»): видеокарта каждый кадр пишет карту «уровень воды в
+/// клетке + пена» (шейдер PgShallow, шаг 3), а плоская сетка поднимается по этой
 /// карте (Displacement), наклон — по разнице соседей. Точками остаются только брызги.
 /// </summary>
 public sealed class FluidSurface : IDisposable
@@ -40,13 +40,12 @@ public sealed class FluidSurface : IDisposable
     private readonly Entity entity;
     private readonly Mesh mesh;
 
-    public FluidSurface(GraphicsDevice device, Scene scene, Vector3 size, float column, Color3 water, Color3 foam)
+    public FluidSurface(GraphicsDevice device, Scene scene, Vector3 size, Int2 columns, float column, Color3 water, Color3 foam)
     {
-        Columns = new Int2(Math.Max(2, (int)MathF.Ceiling(size.X / column)), Math.Max(2, (int)MathF.Ceiling(size.Z / column)));
+        Columns = columns;
         Column = column;
-        Map = Texture.New2D(device, Columns.X, Columns.Y, PixelFormat.R32G32B32A32_Float, new byte[Columns.X * Columns.Y * 16],
+        Map = Texture.New2D(device, Columns.X, Columns.Y, PixelFormat.R32G32B32A32_Float, new byte[Columns.X * Columns.Y * 16],      // x — уровень, y — пена, z — мокро
             TextureFlags.ShaderResource | TextureFlags.UnorderedAccess);
-        Tops = Buffer.New(device, new uint[Columns.X * Columns.Y * 2], BufferFlags.UnorderedAccess | BufferFlags.ShaderResource | BufferFlags.StructuredBuffer, GraphicsResourceUsage.Default);
         mesh = Grid(device, size, Columns);
         var model = new Model { mesh };
         model.Materials.Add(Paint(device, water, foam));
@@ -58,11 +57,9 @@ public sealed class FluidSurface : IDisposable
     public Int2 Columns { get; }
     public float Column { get; }
 
-    /// <summary>x — высота воды над дном коробки (−1 — пусто), y — пена. Пишет PgFluid, читает материал.</summary>
+    /// <summary>x — высота воды над дном коробки (−1 — пусто), y — пена. Пишет PgShallow, читает материал.</summary>
     public Texture Map { get; }
 
-    /// <summary>Верх и пена по столбикам — копятся каплями (InterlockedMax), потом сглаживаются в Map.</summary>
-    public Buffer Tops { get; }
 
     /// <summary>Перед кадром: сетка — в углу коробки, по её осям.</summary>
     public void Place(in Matrix boxToWorld, bool shown)
@@ -120,7 +117,7 @@ public sealed class FluidSurface : IDisposable
                 ScaleAndBias = false,
                 Intensity = new ComputeFloat(1),
             },
-            Transparency = new MaterialTransparencyBlendFeature { Alpha = new ComputeFloat(.82f) },
+            Transparency = new MaterialTransparencyBlendFeature { Alpha = new ComputeShaderClassScalar { MixinReference = "PgFluidAlpha" } },
             CullMode = CullMode.None,
         };
         var material = Material.New(device, new MaterialDescriptor { Attributes = parts });
@@ -139,6 +136,5 @@ public sealed class FluidSurface : IDisposable
     {
         entity.Scene = null;
         Map.Dispose();
-        Tops.Dispose();
     }
 }

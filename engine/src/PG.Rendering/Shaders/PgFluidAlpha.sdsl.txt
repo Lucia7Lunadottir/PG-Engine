@@ -1,0 +1,8 @@
+// Прозрачность поверхности Fluid: сухие клетки не видны (карта: z — мокро), край воды мягкий.
+shader PgFluidAlpha : PgFluidSurface
+{
+    override float4 Compute()
+    {
+        return PgFluidWater.w * saturate(PgFluidMap.SampleLevel(LinearSampler, streams.TexCoord, 0).z * 2);
+    }
+};

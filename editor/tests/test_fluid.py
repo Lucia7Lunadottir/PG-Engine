@@ -20,8 +20,8 @@ def test_dam_break_runs_across_the_box(live):                    # noqa: F811
     cam = win.viewport.camera
     cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(0, 0.5, 0), 30, 35, 4.5
     _warm(win)                                                   # сначала шейдеры сцены, потом наливаем воду
-    win.doc.patch("x", "scene", box, ["components", "Fluid"], {"Size": [4, 2, 2], "Spacing": 0.08, "Fill": 0.6, "Source": False,
-                                                               "SourceWidth": 0.6, "Outlet": False, "Color": "#2f8fc9", "Foam": "#f4fbff", "MaxParticles": 60000})
+    win.doc.patch("x", "scene", box, ["components", "Fluid"], {"Size": [4, 2, 2], "Spacing": 0.1, "Fill": 0.6, "Source": False,
+                                                               "SourceWidth": 0.6, "Outlet": False, "Color": "#2f8fc9", "Foam": "#f4fbff", "MaxParticles": 4000})
     win.doc.select("scene", [])
     win.scene_page.clock.set_always(True)
     shots = os.environ.get("PG_SHOT")
@@ -34,16 +34,18 @@ def test_dam_break_runs_across_the_box(live):                    # noqa: F811
 
 @built
 def test_waterfall_pours_and_flows_out(live):                    # noqa: F811
-    """Водопад: Fill 0, струя сверху у −X, у +X сток — вода льётся, бежит по дну и уходит (и снова льётся сверху)."""
+    """Водопад: источник на уступе (куб 1,6 × 1,5 м вплотную к краю −X), вода бежит к краю и срывается брызгами вниз, у +X уходит."""
     win = live
     win.resize(900, 600)
     win.tabs.setCurrentWidget(win.scene_page)
-    box = place(win, "empty", 0, 2, 0)
+    box = place(win, "empty", 0, 1, 0)
+    cliff = place(win, "cube", -1.2, 0.75, 0)
+    win.doc.patch("x", "scene", cliff, ["components", "Transform", "Scale"], [1.6, 1.5, 2.0])
     cam = win.viewport.camera
-    cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(0, 1.5, 0), 30, 20, 6
+    cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(0, 0.8, 0), 35, 25, 6
     _warm(win)
-    win.doc.patch("x", "scene", box, ["components", "Fluid"], {"Size": [3, 4, 2], "Spacing": 0.08, "Fill": 0, "Source": True,
-                                                               "SourceWidth": 0.6, "Outlet": True, "Color": "#2f8fc9", "Foam": "#f4fbff", "MaxParticles": 30000})
+    win.doc.patch("x", "scene", box, ["components", "Fluid"], {"Size": [4, 2, 2], "Spacing": 0.1, "Fill": 0, "Source": True,
+                                                               "SourceWidth": 1.2, "Outlet": True, "Color": "#2f8fc9", "Foam": "#f4fbff", "MaxParticles": 4000})
     win.doc.select("scene", [])
     win.scene_page.clock.set_always(True)
     shots = os.environ.get("PG_SHOT")
@@ -66,8 +68,8 @@ def test_water_flows_around_a_block(live):                       # noqa: F811
     cam = win.viewport.camera
     cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(0, 0.5, 0), 30, 35, 4.5
     _warm(win)
-    win.doc.patch("x", "scene", box, ["components", "Fluid"], {"Size": [4, 2, 2], "Spacing": 0.08, "Fill": 0.6, "Source": False,
-                                                               "SourceWidth": 0.6, "Outlet": False, "Color": "#2f8fc9", "Foam": "#f4fbff", "MaxParticles": 60000})
+    win.doc.patch("x", "scene", box, ["components", "Fluid"], {"Size": [4, 2, 2], "Spacing": 0.1, "Fill": 0.6, "Source": False,
+                                                               "SourceWidth": 0.6, "Outlet": False, "Color": "#2f8fc9", "Foam": "#f4fbff", "MaxParticles": 4000})
     win.doc.select("scene", [])
     win.scene_page.clock.set_always(True)
     shots = os.environ.get("PG_SHOT")

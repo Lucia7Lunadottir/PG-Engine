@@ -66,20 +66,21 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
     private readonly List<(Vector3 Center, float Y, Vector2 Half)> surfaces = [];
 
     /// <summary>Кто может тронуть воду: и рябь, и вода в коробке (Fluid/FluidView.cs) берут их отсюда.</summary>
-    public static IEnumerable<(string Id, Vector3 Feet, float Height, float Radius)> Movers(SceneView view)
+    public static IEnumerable<Mover> Movers(SceneView view)
     {
         foreach (var (id, _) in view.Records.With("MeshRenderer"))
         {
             if (!view.Records.IsActive(id) || view.Find(id) is not { } entity) continue;
             entity.Transform.UpdateWorldMatrix();           // Stride пересчитает мир только при рисовании — а нам нужно сейчас
             var world = entity.Transform.WorldMatrix;
-            if (entity.Get<ModelComponent>()?.Model is { Meshes.Count: > 0 } model)
+            // габариты — общим SceneView.BoxOf: он знает и модели пачкой на видеокарте (у них нет своей ModelComponent —
+            // без этого каждый предмет был заглушкой 0,8 × 1,5 м, 17.12)
+            if (view.BoxOf(id) is { } local)
             {
-                var local = model.Meshes.Select(m => m.BoundingBox).Aggregate(BoundingBox.Merge);     // у фигур общей коробки модели нет — по сеткам
                 BoundingBox.Transform(ref local, ref world, out var box);
-                yield return (id, new Vector3(box.Center.X, box.Minimum.Y, box.Center.Z), box.Maximum.Y - box.Minimum.Y, Math.Max(box.Extent.X, box.Extent.Z));
+                yield return new(id, new Vector3(box.Center.X, box.Minimum.Y, box.Center.Z), box.Maximum.Y - box.Minimum.Y, Math.Max(box.Extent.X, box.Extent.Z), new Vector2(box.Extent.X, box.Extent.Z));
             }
-            else yield return (id, world.TranslationVector, 1.5f, .4f);
+            else yield return new(id, world.TranslationVector, 1.5f, .4f, new Vector2(.4f));
         }
     }
 
@@ -89,3 +90,6 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
         return new Vector4(c.R, c.G, c.B, 1);
     }
 }
+
+/// <summary>Кто в воде: где ноги, рост, радиус (для ряби) и половины коробки по X и Z в мире (для воды Fluid).</summary>
+public readonly record struct Mover(string Id, Vector3 Feet, float Height, float Radius, Vector2 Half);

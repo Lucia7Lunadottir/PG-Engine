@@ -160,7 +160,7 @@ public sealed class RailMark(string component, string kind) : KindMark(component
 }
 
 /// <summary>
-/// Вода Fluid: коробка, где она считается (голубая), уровень, до которого налита (Fill), стрелка струи водопада у −X и
+/// Вода Fluid: коробка, где она считается (голубая), уровень, до которого налита (Fill), источник у −X и
 /// открытая сторона стока у +X. Повернуть объект — повернуть всё это вместе с ним.
 /// </summary>
 public sealed class FluidMark() : KindMark("Fluid", "zones")
@@ -185,9 +185,8 @@ public sealed class FluidMark() : KindMark("Fluid", "zones")
         if (values.Bool("Source", false))
         {
             float w = Math.Min(values.Float("SourceWidth", .6f) / Math.Max(size.Z, .01f), 1) * .5f;
-            var top = At(.06f, 1, .5f);
-            scene.Line(into, top, At(.06f, .6f, .5f), 2.5f, own);                        // струя вниз
-            scene.Line(into, At(.06f, 1, .5f - w), At(.06f, 1, .5f + w), 2.5f, own);      // её ширина
+            scene.Line(into, At(0, .05f, .5f), At(.15f, .05f, .5f), 2.5f, own);          // вода прибывает у −X (на дно или на то, что там стоит)
+            scene.Line(into, At(0, .05f, .5f - w), At(0, .05f, .5f + w), 2.5f, own);      // ширина источника
         }
         if (values.Bool("Outlet", false))         // открытая сторона +X — пунктир крест-накрест
             for (int i = 0; i < 6; i += 2)

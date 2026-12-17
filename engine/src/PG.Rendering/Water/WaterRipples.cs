@@ -65,7 +65,7 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
     /// по X и Z; movers — кто может её тронуть: id, место ног, высота, радиус.
     /// </summary>
     public void Look(Vector3 eye, float delta, IReadOnlyList<(Vector3 Center, float Y, Vector2 Half)> surfaces,
-                     IEnumerable<(string Id, Vector3 Feet, float Height, float Radius)> movers)
+                     IEnumerable<Views.Mover> movers)
     {
         var center = new Int2((int)MathF.Floor(eye.X / Cell), (int)MathF.Floor(eye.Z / Cell));
         shift += center - origin;
@@ -73,7 +73,7 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
         pending = Math.Min(pending + Math.Max(0, delta) * StepsPerSecond, MostSteps);
         steps = (int)pending;
         pending -= steps;                               // толчки копятся до ближайшего шага: в кадре без шага они не пропадают
-        foreach (var (id, feet, height, radius) in movers)
+        foreach (var (id, feet, height, radius, _) in movers)
         {
             var last = before.GetValueOrDefault(id, feet);
             before[id] = feet;
