@@ -13,7 +13,7 @@ from test_water import _warm
 
 def _calm_waves(win, water):
     """Свои синусоидные волны и рябь воды — в ноль: видно только то, что сделали предметы."""
-    for name in ("WaveHeight", "Ripples"):
+    for name in ("WaveHeight", "Ripples", "Caustics", "FoamWidth"):
         win.doc.patch("x", "scene", water, ["components", "Water", name], 0.0)
     win.doc.patch("x", "scene", water, ["components", "Water", "Clarity"], 0.3)        # мутная: видно поверхность, а не дно
 

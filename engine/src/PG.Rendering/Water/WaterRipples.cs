@@ -32,7 +32,7 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
     private const float Cell = Area / Cells;
     private const float StepsPerSecond = 24;            // шагов уравнения в секунду: волна бежит Cell · 24 ≈ 3 м/с
     private const float Damping = .97f;                 // доля волны, что остаётся за шаг: за секунду — половина
-    private const int MostPushes = 32, MostSteps = 4, Group = 8;
+    private const int MostPushes = 64, MostSteps = 4, Group = 8;
     private const float Splash = 2.5f;                  // м/с поперёк поверхности — всплеск
 
     private readonly Texture[] states = [New(device), New(device)];
@@ -89,7 +89,7 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
                 if (!inside && !was) continue;
                 var speed = (feet - last) / delta;
                 float across = new Vector2(speed.X, speed.Z).Length();
-                float strength = Math.Min(1.5f, across * .12f) + (inside != was && Math.Abs(speed.Y) > Splash ? 3f : 0);
+                float strength = Math.Min(2.5f, across * .4f) + (inside != was && Math.Abs(speed.Y) > Splash ? 3f : 0);
                 if (inside != was && Math.Abs(speed.Y) > Splash) Splashes.Add((feet, y, Math.Abs(speed.Y), radius * 2));
                 if (strength <= .01f) continue;
                 said[count++] = new Vector4((feet.X / Cell) - (origin.X - Cells / 2), (feet.Z / Cell) - (origin.Y - Cells / 2),
@@ -104,6 +104,13 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
             values[size] = new Vector4(Area, 0, 0, 0);
             foreach (var pass in material.Passes) pass.Parameters.Set(PgGraphBaseKeys.PgValues, values);
         }
+    }
+
+    /// <summary>Капля упала в воду (SplashSpray.Landed): маленький круг. Звать после Look.</summary>
+    public void Drip(Vector3 place, float size)
+    {
+        if (count >= MostPushes) return;
+        said[count++] = new Vector4((place.X / Cell) - (origin.X - Cells / 2), (place.Z / Cell) - (origin.Y - Cells / 2), 1.5f, Math.Min(.25f, size * 3));
     }
 
     /// <summary>В кадре, до рисования: шаги уравнения на видеокарте.</summary>

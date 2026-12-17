@@ -63,6 +63,7 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
         else ripples.Splashes.Clear();
         foreach (var (place, surface, strength, size) in ripples.Splashes) spray.Burst(place, surface, strength, size);
         spray.Step(delta);
+        foreach (var (place, size) in spray.Landed) ripples.Drip(place, size);
     }
 
     private readonly List<(Vector3 Center, float Y, Vector2 Half)> surfaces = [];
