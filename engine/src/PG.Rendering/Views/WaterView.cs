@@ -10,7 +10,7 @@ namespace PG.Rendering.Views;
 /// шейдер Shaders/Water.pgsl; его Properties — поля компонента: цвет мелководья и глубины, волны, рябь, пена.
 /// Размер — масштабом объекта (10 × 10 м при масштабе 1).
 /// </summary>
-public sealed class WaterView(Primitives primitives, Materials materials, Water.WaterRipples ripples, Water.SplashSpray spray, Water.GpuSplash gpuSpray) : IComponentView
+public sealed class WaterView(Primitives primitives, Materials materials, Water.WaterRipples ripples, Water.SplashSpray spray, Water.GpuSplash gpuSpray, Water.Bubbles bubbles) : IComponentView
 {
     private static readonly Lazy<ShaderGraph> Shader = new(() =>
     {
@@ -67,14 +67,19 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
                 var reach = new Vector2(m.Row1.XYZ().Length(), m.Row3.XYZ().Length()) * 5;
                 if (eye.Y < middle.Y - .02f && MathF.Abs(eye.X - middle.X) < reach.X && MathF.Abs(eye.Z - middle.Z) < reach.Y
                     && looks.TryGetValue(water, out var look))
-                    Under = (look.Color, 1.6f / look.Clarity);
+                    (Under, UnderLevel) = ((look.Color, 1.6f / look.Clarity), middle.Y);
                 surfaces.Add((m.TranslationVector, m.TranslationVector.Y, new Vector2(m.Row1.XYZ().Length(), m.Row3.XYZ().Length()) * 5, drops.GetValueOrDefault(water, (1, false))));
             }
         if (surfaces.Count > 0) ripples.Look(new Vector3(eye.X, eye.Y, eye.Z), delta, surfaces, Movers(view));
         else ripples.Splashes.Clear();
-        foreach (var (place, surface, strength, size, (many, gpu)) in ripples.Splashes) ((Water.ISplash)(gpu ? gpuSpray : spray)).Burst(place, surface, strength, size, many);
+        foreach (var (place, surface, strength, size, (many, gpu)) in ripples.Splashes)
+        {
+            ((Water.ISplash)(gpu ? gpuSpray : spray)).Burst(place, surface, strength, size, many);
+            bubbles.Burst(place, surface, strength, size);
+        }
         spray.Step(delta);
         gpuSpray.Step(delta);
+        bubbles.Step(new Vector3(eye.X, eye.Y, eye.Z), Under is null ? null : UnderLevel, delta);
         foreach (var (place, size) in spray.Landed) ripples.Drip(place, size);
     }
 
@@ -87,6 +92,9 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
     /// камера над водой. Густота — от Clarity: на стольких метрах видна примерно пятая часть.
     /// </summary>
     public (System.Numerics.Vector3 Color, float Density)? Under { get; private set; }
+
+    /// <summary>Высота поверхности воды, под которой камера.</summary>
+    public float UnderLevel { get; private set; }
 
     /// <summary>Кто может тронуть воду: и рябь, и вода в коробке (Fluid/FluidView.cs) берут их отсюда.</summary>
     public static IEnumerable<Mover> Movers(SceneView view)

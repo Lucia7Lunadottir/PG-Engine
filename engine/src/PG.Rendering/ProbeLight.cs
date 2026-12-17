@@ -97,6 +97,19 @@ public sealed class ProbeLight(GraphicsDevice device)
     }
 
     /// <summary>
+    /// Камера под водой (FogView.Underwater): всё ниже поверхности level получает каустику — бегущие блики от волн сверху
+    /// (MaterialSurfacePixelStageCompositor). null — над водой, бликов нет.
+    /// </summary>
+    public void ShowUnderwater(float? level)
+    {
+        float flag = level is null ? 0 : 1, at = level ?? 0;
+        if (flag == underFlag && at == underLevel) return;
+        (underFlag, underLevel, headChanged) = (flag, at, true);
+    }
+
+    private float underFlag, underLevel;
+
+    /// <summary>
     /// Точки слоя layer, посчитанные процессором (свет по кластерам): по RowsPerProbe строк на точку, в порядке памяти слоя.
     /// plan — для каких слоёв считали: решётка с тех пор другая — строки уже не к месту, их не пишем.
     /// </summary>
@@ -149,10 +162,10 @@ public sealed class ProbeLight(GraphicsDevice device)
 
     private void Describe(Vector4[] rows)
     {
-        rows[0] = new Vector4(layers.Length, power, fogStart, 0);
+        rows[0] = new Vector4(layers.Length, power, fogStart, underFlag);
         rows[1] = fog;
         rows[VolumeRow] = volume;
-        rows[AlbedoRow] = albedo;
+        rows[AlbedoRow] = new Vector4(albedo.X, albedo.Y, albedo.Z, underLevel);
         sky.CopyTo(rows, SkyRow);
         for (int i = 0; i < layers.Length; i++)
         {

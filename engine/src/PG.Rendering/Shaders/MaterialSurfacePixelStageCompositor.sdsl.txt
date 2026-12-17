@@ -4,7 +4,7 @@
 // Лучи (God Rays) — отдельно, один раз на экран: PgFogRays.
 namespace Stride.Rendering.Materials
 {
-    shader MaterialSurfacePixelStageCompositor : ShadingBase, Transformation, PositionStream, MaterialPixelShadingStream, DirectLightGroupArray, EnvironmentLightArray, PgProbeData, PgMaterialKind, ShadowStream
+    shader MaterialSurfacePixelStageCompositor : ShadingBase, Transformation, PositionStream, MaterialPixelShadingStream, DirectLightGroupArray, EnvironmentLightArray, PgProbeData, PgMaterialKind, ShadowStream, Global
     {
         compose IMaterialSurface materialPixelStage;
         compose IStreamInitializer streamInitializerPixelStage;
@@ -16,6 +16,24 @@ namespace Stride.Rendering.Materials
             streamInitializerPixelStage.ResetStream();
             materialPixelStage.Compute();
             float4 color = float4(streams.shadingColor, streams.shadingColorAlpha);
+            // камера под водой (строка 0.w = 1, высота воды — строка 6.w): на всём ниже поверхности бегут блики от волн сверху
+            if (PgProbes[0].V.w > 0.5f && PgSolid > 0.5f)
+            {
+                float below = PgProbes[6].V.w - streams.PositionWS.y;
+                if (below > 0)
+                {
+                    float t = Time * 1.6f;
+                    float2 cp = streams.PositionWS.xz * 4.5f;            // сетка бликов ~1,4 м — как у волн на мелководье
+                    float2 cq = float2(cp.x * 0.8f - cp.y * 0.6f, cp.x * 0.6f + cp.y * 0.8f) * 1.8f;
+                    float a = sin(cp.x + sin(cp.y * 1.3f + t * 1.1f)) * sin(cp.y + sin(cp.x * 1.1f - t * 0.9f));
+                    float b = sin(cq.x + sin(cq.y * 0.7f - t * 0.8f)) * sin(cq.y + sin(cq.x * 1.4f + t * 1.2f));
+                    float caustic = pow(saturate(1 - abs(a)), 3) * pow(saturate(1 - abs(b) * 0.6f), 2);
+                    float3 face = normalize(cross(ddx(streams.PositionWS.xyz), ddy(streams.PositionWS.xyz)));     // нормаль из самой геометрии: поток нормали здесь бывает пуст
+                    float up = abs(face.y);                                  // светит сверху: на полу ярко, на стенах слабо
+                    // прибавка, а не умножение: светлый пол от умножения упирался в белое, и бликов не было видно
+                    color.rgb = color.rgb * (1 - caustic * 0.25f * up) + caustic * 0.9f * up * exp(-below * 0.25f) * color.a;
+                }
+            }
             float density = PgProbes[1].V.w;                // туман: строка 1 — цвет и густота, строка 0.z — откуда начинается
             if (density > 0)
             {

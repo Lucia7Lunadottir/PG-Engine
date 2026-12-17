@@ -66,7 +66,7 @@ public sealed class SceneDrawing
             Effects,
             baked,
             new SkyView(device, probes, fog, assets.Find),
-            water = new WaterView(primitives, assets.Materials, ripples = new PG.Rendering.Water.WaterRipples(device), spray = new PG.Rendering.Water.SplashSpray(device, scene), new PG.Rendering.Water.GpuSplash(device, scene)),
+            water = new WaterView(primitives, assets.Materials, ripples = new PG.Rendering.Water.WaterRipples(device), spray = new PG.Rendering.Water.SplashSpray(device, scene), new PG.Rendering.Water.GpuSplash(device, scene), new PG.Rendering.Water.Bubbles(device, scene)),
             fluids = new PG.Rendering.Fluid.FluidView(device, scene),
         ]);
         Particles.Find = id => View.Find(id);
@@ -128,7 +128,7 @@ public sealed class SceneDrawing
         lands.Update(eye, camera.VerticalFieldOfView, picture.Height);
         faces.Update();
         water.Step(View, eye.ToNumerics(), passed);           // рябь: кто в воде (Water/WaterRipples.cs)
-        fog.Underwater(water.Under);                                // камера под водой — туман толщи воды
+        fog.Underwater(water.Under, water.UnderLevel);                                // камера под водой — туман толщи воды
         rays.Update(eye, camera.FarClipPlane, fog.HasRays);
         fluids.Update(View, passed);                                // настоящая вода в коробках (Fluid/FluidSim.cs)
         shadows.Every = alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие

@@ -19,8 +19,9 @@ public sealed class FogView(ProbeLight probes) : IWorldView
     /// Камера под водой (WaterView.Under): туман — толща воды её цвета, небо закрыто, свет сверху — лучами. null — снова обычный
     /// туман сцены (VolumetricFog или никакого).
     /// </summary>
-    public void Underwater((System.Numerics.Vector3 Color, float Density)? water)
+    public void Underwater((System.Numerics.Vector3 Color, float Density)? water, float level = 0)
     {
+        probes.ShowUnderwater(water is null ? null : level);
         if (water == under) return;
         under = water;
         Paint(covered);

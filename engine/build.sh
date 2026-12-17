@@ -8,7 +8,7 @@ generator=""; command -v ninja >/dev/null && generator="-G Ninja"
 cmake -S native -B native/build $generator >/dev/null
 cmake --build native/build >/dev/null
 dotnet restore packages/Fetch.csproj -v quiet
-dotnet build src/PG.EditorHost -c Release -v quiet --nologo
+dotnet build src/PG.EditorHost -c Release -v quiet --nologo -nodeReuse:false     # без этого после сборки висят процессы MSBuild (18.12: 13,5 ГБ памяти)
 # встроенные узлы «Логики» (методы с [LogicNode] в PG.Game/Logic/Nodes) → описание для редактора; руками не править
 dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --nodes ../editor/pg_editor/data/generated/builtin_nodes.json
 # встроенные компоненты (struct с [AddComponentMenu]) → поля «Свойств» для редактора; руками не править
