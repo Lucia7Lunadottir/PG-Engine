@@ -14,7 +14,16 @@ public sealed class ScenePhysics(World world, SceneView view)
     public void Start()
     {
         world.Physics = physics;
-        foreach (var id in view.Records.All.Keys) UpdateBody(id);
+        var slow = new List<(long Ms, string Id)>();
+        foreach (var id in view.Records.All.Keys)
+        {
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            UpdateBody(id);
+            slow.Add(((long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds, id));
+        }
+        // её 17.12: запуск физики 2 с — кто именно долго (в журнал движка)
+        Console.Error.WriteLine("physics start: " + string.Join(", ", slow.OrderByDescending(s => s.Ms).Take(5)
+            .Select(s => $"{view.Records.All[s.Id].Name} [{string.Join(" ", view.Records.All[s.Id].Components.Keys)}] {s.Ms} ms")));
         foreach (var id in view.Records.All.Keys) Connect(id);          // когда тела есть у всех
     }
 

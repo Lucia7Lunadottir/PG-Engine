@@ -159,6 +159,18 @@ public static class LandShape
         return (heights, paint);
     }
 
+    /// <summary>
+    /// Только форма: лепка и сплайны (дорога ровная), без краски. Физике краска не нужна, а её разбор и правила раскраски —
+    /// лишняя работа (17.12). Тело земли при запуске Play её Main — ~1,2 с: высоты 0,35 с, остальное — высотное поле Box3D.
+    /// </summary>
+    public static float[] ReadHeights(ComponentReader c)
+    {
+        int side = TerrainData.Side(c);
+        var heights = TerrainData.Heights(c.Text("Heights", ""), side);
+        LandSpline.Shape(heights, side, c.Float("Size", 100f), LandSpline.Read(c.Json("Splines")));
+        return heights;
+    }
+
     /// <summary>Есть ли у земли сплайны или правила: без них форма — это просто лепка и краска.</summary>
     public static bool Plain(ComponentReader c) => LandSpline.Read(c.Json("Splines")).Count == 0 && PaintRule.Read(c.Json("Rules")).Count == 0;
 
