@@ -8,6 +8,9 @@ public sealed class ShapesField : VisualElement
 {
     private readonly FieldSlot slot;
     private readonly Dictionary<string, Slider> sliders = [];
+    // что поставила она и когда: пока документ не дошёл до этого веса, его старые ответы ползунок не двигают — иначе ползунок
+    // прыгал назад и «ехал» по запоздавшим своим же записям (её 17.12)
+    private readonly Dictionary<string, (float Weight, DateTime When)> mine = [];
 
     public ShapesField(FieldSlot slot)
     {
@@ -44,7 +47,17 @@ public sealed class ShapesField : VisualElement
     private void Load()
     {
         var now = Read();
-        foreach (var (name, slider) in sliders) slider.SetValueWithoutNotify(now.GetValueOrDefault(name));
+        foreach (var (name, slider) in sliders)
+        {
+            float stored = now.GetValueOrDefault(name);
+            if (mine.TryGetValue(name, out var set))
+            {
+                bool arrived = MathF.Abs(stored - set.Weight) < .0001f;
+                if (!arrived && DateTime.UtcNow - set.When < TimeSpan.FromSeconds(2)) continue;     // ещё в пути
+                mine.Remove(name);
+            }
+            slider.SetValueWithoutNotify(stored);
+        }
     }
 
     private void Write(string name, float weight)
@@ -55,6 +68,7 @@ public sealed class ShapesField : VisualElement
         float rounded = MathF.Round(weight, 2);
         if (all.TryGetValue(name, out var was) && MathF.Abs(was - rounded) < .0001f) return;
         all[name] = rounded;
+        mine[name] = (rounded, DateTime.UtcNow);
         slot.Continue(all);
     }
 }
