@@ -23,7 +23,7 @@ public struct Water
     [Tooltip("на сколько метров видно дно")]
     public float Clarity;
 
-    [Default(0.6f)]
+    [Default(0.3f)]
     [Min(0f)]
     [Max(3f)]
     [Tooltip("блики на дне от волн — видны на мелководье")]
