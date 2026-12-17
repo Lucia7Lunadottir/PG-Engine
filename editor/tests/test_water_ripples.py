@@ -72,7 +72,7 @@ def test_falling_in_splashes(live):                              # noqa: F811
     win.create("water")
     water = win.doc.selection["scene"][-1]
     win.doc.patch("x", "scene", water, ["components", "Transform", "Scale"], [4, 1, 4])
-    if os.environ.get("PG_DROPS"):                                # сколько капель: SplashDrops (1 — обычно)
+    if os.environ.get("PG_DROPS"):                                # сколько капель в самом сильном всплеске: SplashDrops
         win.doc.patch("x", "scene", water, ["components", "Water", "SplashDrops"], float(os.environ["PG_DROPS"]))
     if os.environ.get("PG_SPLASH_GPU"):                           # брызги на видеокарте
         win.doc.patch("x", "scene", water, ["components", "Water", "SplashOnGpu"], True)

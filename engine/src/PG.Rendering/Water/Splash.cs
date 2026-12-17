@@ -35,6 +35,23 @@ public static class SplashShape
         return (crown, column, mist);
     }
 
+    /// <summary>Поле SplashDrops — капель в самом сильном всплеске — в долю обычного (у обычного их <see cref="Full"/>).</summary>
+    public static float Many(float drops)
+    {
+        if (drops <= 0) return 0;
+        float low = 0, high = 1000;
+        for (int k = 0; k < 40; k++)
+        {
+            float mid = (low + high) / 2;
+            var (a, b, c) = Counts(9, mid);
+            if (a + b + c < drops) low = mid; else high = mid;
+        }
+        return high;
+    }
+
+    /// <summary>Капель в самом сильном обычном всплеске.</summary>
+    public static int Full => Counts(9, 1) is var (a, b, c) ? a + b + c : 0;
+
     /// <summary>Как высоко летят: от силы входа.</summary>
     public static float Up(float strength) => Math.Clamp(strength * .9f, 1.5f, 7f);
 }

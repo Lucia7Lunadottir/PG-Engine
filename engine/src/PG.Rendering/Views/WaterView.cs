@@ -23,7 +23,7 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
     public void Show(Entity entity, ComponentReader c)
     {
         var graph = Shader.Value;
-        drops[entity] = (Math.Clamp(c.Float("SplashDrops", 1), 0, 50), c.Bool("SplashOnGpu", false));
+        drops[entity] = (Water.SplashShape.Many(Math.Clamp(c.Float("SplashDrops", 300), 0, 30000)), c.Bool("SplashOnGpu", false));
         if (drops[entity].Gpu) gpuSpray.Warm(entity.Transform.Position);
         var values = graph.Values.Select(v => v.IsColor ? Linear(c.Color(v.Name, new System.Numerics.Vector3(v.Value.X, v.Value.Y, v.Value.Z))) : new Vector4(c.Float(v.Name, v.Value.X))).ToArray();
         // EmissionPower 1: дно сквозь воду и отражение — её Emission; с нулём (по умолчанию) их не было видно вовсе (11.12)
