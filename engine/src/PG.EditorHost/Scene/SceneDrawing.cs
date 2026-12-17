@@ -125,10 +125,11 @@ public sealed class SceneDrawing
         sparks.Update();
         Light.Follow(alive, eye.ToNumerics());
         fog.Light(Light.Around);
-        rays.Update(eye, camera.FarClipPlane, fog.HasRays);
         lands.Update(eye, camera.VerticalFieldOfView, picture.Height);
         faces.Update();
         water.Step(View, eye.ToNumerics(), passed);           // рябь: кто в воде (Water/WaterRipples.cs)
+        fog.Underwater(water.Under);                                // камера под водой — туман толщи воды
+        rays.Update(eye, camera.FarClipPlane, fog.HasRays);
         fluids.Update(View, passed);                                // настоящая вода в коробках (Fluid/FluidSim.cs)
         shadows.Every = alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие
         shadows.Distance = Math.Min(Quality.Now.ShadowDistance, fog.Veil);

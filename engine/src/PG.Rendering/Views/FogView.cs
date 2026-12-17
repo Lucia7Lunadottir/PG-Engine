@@ -12,6 +12,19 @@ public sealed class FogView(ProbeLight probes) : IWorldView
     private System.Numerics.Vector3 color, light = System.Numerics.Vector3.One;
     private float density, start, scattering, anisotropy, reach, ambient = 1;
     private int painted = -1;
+    private bool covered;
+    private (System.Numerics.Vector3 Color, float Density)? under;
+
+    /// <summary>
+    /// Камера под водой (WaterView.Under): туман — толща воды её цвета, небо закрыто, свет сверху — лучами. null — снова обычный
+    /// туман сцены (VolumetricFog или никакого).
+    /// </summary>
+    public void Underwater((System.Numerics.Vector3 Color, float Density)? water)
+    {
+        if (water == under) return;
+        under = water;
+        Paint(covered);
+    }
 
     public string Component => "VolumetricFog";
 
@@ -19,13 +32,13 @@ public sealed class FogView(ProbeLight probes) : IWorldView
     public Vector3? Sky { get; private set; }
 
     /// <summary>В тумане видны лучи света: тогда работает проход FogRays.</summary>
-    public bool HasRays => density > 0 && scattering > 0 && Quality.Now.FogSteps > 0;
+    public bool HasRays => (under is not null || density > 0 && scattering > 0) && Quality.Now.FogSteps > 0;
 
     /// <summary>Дальше этого, метров, за туманом ничего не видно (осталась тысячная доля). Небо не закрыто — силуэты на нём видны всегда.</summary>
-    public float Veil => density > 0 && Sky is not null ? start + 7 / density : float.MaxValue;
+    public float Veil => under is { } w ? 7 / w.Density : density > 0 && Sky is not null ? start + 7 / density : float.MaxValue;
 
     /// <summary>Для затенения (AmbientOcclusion): густота и откуда начинается.</summary>
-    public Vector4 Mist => new(density, start, 0, 0);
+    public Vector4 Mist => under is { } w ? new(w.Density, 0, 0, 0) : new(density, start, 0, 0);
 
     /// <summary>Туман или его небо поменялись.</summary>
     public event Action? Changed;
@@ -61,6 +74,22 @@ public sealed class FogView(ProbeLight probes) : IWorldView
 
     private void Paint(bool cover)
     {
+        covered = cover;
+        if (under is { } w)
+        {
+            var deep = new Color3(w.Color.X, w.Color.Y, w.Color.Z).ToLinear();
+            var tint = new System.Numerics.Vector3(deep.R, deep.G, deep.B);
+            var glow = tint * light;
+            painted = Quality.Now.FogSteps;
+            int raySteps = painted;
+            probes.ShowFog(glow, w.Density, 0, new Vector4(raySteps > 0 ? 1.5f : 0, .7f, 30, raySteps), tint / Math.Max(.001f, Math.Max(tint.X, Math.Max(tint.Y, tint.Z))));
+            var sea = new Color3(glow.X, glow.Y, glow.Z).ToSRgb();
+            var below = new Vector3(Step(sea.R), Step(sea.G), Step(sea.B));
+            if (below == Sky) return;
+            Sky = below;
+            Changed?.Invoke();
+            return;
+        }
         var lit = color * light * (HasRays ? ambient : 1);      // с лучами туман светится и сам по себе слабее: его место занимает свет источников
         painted = Quality.Now.FogSteps;
         int steps = scattering > 0 ? painted : 0;

@@ -23,6 +23,9 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
     public void Show(Entity entity, ComponentReader c)
     {
         var graph = Shader.Value;
+        var deep = c.Color("Deep", new System.Numerics.Vector3(.04f, .21f, .32f));
+        var shallow = c.Color("Shallow", new System.Numerics.Vector3(.25f, .76f, .79f));
+        looks[entity] = (System.Numerics.Vector3.Lerp(deep, shallow, .35f), Math.Max(.05f, c.Float("Clarity", 3)));
         drops[entity] = (Water.SplashShape.Many(Math.Clamp(c.Float("SplashDrops", 300), 0, 30000)), c.Bool("SplashOnGpu", false));
         if (drops[entity].Gpu) gpuSpray.Warm(entity.Transform.Position);
         var values = graph.Values.Select(v => v.IsColor ? Linear(c.Color(v.Name, new System.Numerics.Vector3(v.Value.X, v.Value.Y, v.Value.Z))) : new Vector4(c.Float(v.Name, v.Value.X))).ToArray();
@@ -31,7 +34,7 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
         var pictures = new Stride.Graphics.Texture?[Math.Max(0, map + 1)];
         if (map >= 0) pictures[map] = ripples.Map;          // сетка ряби: движок обновляет её каждый кадр
         var graphLook = new GraphLook(graph, values, pictures);
-        var look = new MaterialLook { Graph = graphLook, Style = "Lit", Blend = "Transparent", Roughness = .05f, EmissionPower = 1 };
+        var look = new MaterialLook { Graph = graphLook, Style = "Lit", Blend = "Transparent", Roughness = .05f, EmissionPower = 1, TwoSided = true };     // снизу (камера под водой) поверхность тоже видна
         var model = new Model();
         var mesh = new Mesh(primitives.Get("Water")) { MaterialIndex = 0 };
         model.Meshes.Add(mesh);
@@ -54,11 +57,17 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
     public void Step(SceneView view, System.Numerics.Vector3 eye, float delta)
     {
         surfaces.Clear();
+        Under = null;
         foreach (var (id, _) in view.Records.With("Water"))
             if (view.Records.IsActive(id) && view.Find(id) is { } water)
             {
                 water.Transform.UpdateWorldMatrix();
                 var m = water.Transform.WorldMatrix;
+                var middle = m.TranslationVector;
+                var reach = new Vector2(m.Row1.XYZ().Length(), m.Row3.XYZ().Length()) * 5;
+                if (eye.Y < middle.Y - .02f && MathF.Abs(eye.X - middle.X) < reach.X && MathF.Abs(eye.Z - middle.Z) < reach.Y
+                    && looks.TryGetValue(water, out var look))
+                    Under = (look.Color, 1.6f / look.Clarity);
                 surfaces.Add((m.TranslationVector, m.TranslationVector.Y, new Vector2(m.Row1.XYZ().Length(), m.Row3.XYZ().Length()) * 5, drops.GetValueOrDefault(water, (1, false))));
             }
         if (surfaces.Count > 0) ripples.Look(new Vector3(eye.X, eye.Y, eye.Z), delta, surfaces, Movers(view));
@@ -71,6 +80,13 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
 
     private readonly List<(Vector3 Center, float Y, Vector2 Half, (float Many, bool Gpu) Drops)> surfaces = [];
     private readonly Dictionary<Entity, (float Many, bool Gpu)> drops = [];
+    private readonly Dictionary<Entity, (System.Numerics.Vector3 Color, float Clarity)> looks = [];
+
+    /// <summary>
+    /// Камера под водой: цвет толщи (sRGB) и густота — их берёт туман (FogView.Underwater): вдаль всё тонет в синеве. null —
+    /// камера над водой. Густота — от Clarity: на стольких метрах видна примерно пятая часть.
+    /// </summary>
+    public (System.Numerics.Vector3 Color, float Density)? Under { get; private set; }
 
     /// <summary>Кто может тронуть воду: и рябь, и вода в коробке (Fluid/FluidView.cs) берут их отсюда.</summary>
     public static IEnumerable<Mover> Movers(SceneView view)
