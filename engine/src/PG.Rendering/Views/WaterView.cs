@@ -65,7 +65,8 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
 
     private readonly List<(Vector3 Center, float Y, Vector2 Half)> surfaces = [];
 
-    private static IEnumerable<(string Id, Vector3 Feet, float Height, float Radius)> Movers(SceneView view)
+    /// <summary>Кто может тронуть воду: и рябь, и вода в коробке (Fluid/FluidView.cs) берут их отсюда.</summary>
+    public static IEnumerable<(string Id, Vector3 Feet, float Height, float Radius)> Movers(SceneView view)
     {
         foreach (var (id, _) in view.Records.With("MeshRenderer"))
         {

@@ -36,6 +36,8 @@ shader PgFluid : ComputeShaderBase
     stage RWStructuredBuffer<uint> Counts;      // капель в клетке
     stage RWStructuredBuffer<uint> Lists;       // номера капель клетки, по K
     stage RWStructuredBuffer<Row> Particles;    // по четыре строки на каплю — для рисования (ParticlePart)
+    stage StructuredBuffer<Row> Solids;         // предметы: по две строки — середина и половины сторон, в осях коробки
+    stage float4 SolidCount;
     stage RWStructuredBuffer<uint> Free;        // 0 — ушло в сток всего, 1 — взято назад, 2 — следующий новый номер; с 4 — кольцо номеров
     stage RWStructuredBuffer<uint> Tops;        // поверхность: по столбику — верх воды и самая быстрая капля (биты float)
     stage RWTexture2D<float4> Surface;          // x — высота воды в столбике (−1 — пусто), y — пена; её читает PgFluidSurface
@@ -56,7 +58,32 @@ shader PgFluid : ComputeShaderBase
         {
             high.x = 1e6f;          // сток: у +X стенки нет
         }
-        return clamp(p, float3(r, r, r), high);
+        p = clamp(p, float3(r, r, r), high);
+        // из предметов — к ближайшей стороне
+        uint n = (uint)(SolidCount.x + 0.5f);
+        for (uint k = 0; k < n; k++)
+        {
+            float3 c = Solids[k * 2].V.xyz;
+            float3 reach = Solids[k * 2 + 1].V.xyz + r;
+            float3 d = p - c;
+            float3 deep = reach - abs(d);
+            if (all(deep > 0))
+            {
+                if (deep.x < deep.y && deep.x < deep.z)
+                {
+                    p.x = c.x + (d.x < 0 ? -reach.x : reach.x);
+                }
+                else if (deep.y < deep.z)
+                {
+                    p.y = c.y + (d.y < 0 ? -reach.y : reach.y);
+                }
+                else
+                {
+                    p.z = c.z + (d.z < 0 ? -reach.z : reach.z);
+                }
+            }
+        }
+        return p;
     }
 
     int3 CellOf(float3 p)

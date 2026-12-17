@@ -52,3 +52,27 @@ def test_waterfall_pours_and_flows_out(live):                    # noqa: F811
         if shots:
             win.viewport.image.save(f"{shots}-fall-{k}.png")
     win.scene_page.clock.set_always(False)
+
+
+@built
+def test_water_flows_around_a_block(live):                       # noqa: F811
+    """Предмет в воде: волна обвала плотины обтекает куб — капель внутри него нет (PG_FLUID_DEBUG пишет FLUIDSOLID)."""
+    win = live
+    win.resize(900, 600)
+    win.tabs.setCurrentWidget(win.scene_page)
+    box = place(win, "empty", 0, 1, 0)
+    block = place(win, "cube", 0.8, 0.5, 0)
+    win.doc.patch("x", "scene", block, ["components", "Transform", "Scale"], [0.6, 1, 0.6])
+    cam = win.viewport.camera
+    cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(0, 0.5, 0), 30, 35, 4.5
+    _warm(win)
+    win.doc.patch("x", "scene", box, ["components", "Fluid"], {"Size": [4, 2, 2], "Spacing": 0.08, "Fill": 0.6, "Source": False,
+                                                               "SourceWidth": 0.6, "Outlet": False, "Color": "#2f8fc9", "Foam": "#f4fbff", "MaxParticles": 60000})
+    win.doc.select("scene", [])
+    win.scene_page.clock.set_always(True)
+    shots = os.environ.get("PG_SHOT")
+    for k in range(6):
+        pause(int(os.environ.get("PG_FLUID_PAUSE", "400")))
+        if shots:
+            win.viewport.image.save(f"{shots}-block-{k}.png")
+    win.scene_page.clock.set_always(False)

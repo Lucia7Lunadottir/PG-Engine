@@ -33,6 +33,8 @@ public static class PgFluidKeys
     public static readonly ObjectParameterKey<Buffer> Counts = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Lists = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Particles = ParameterKeys.NewObject<Buffer>();
+    public static readonly ObjectParameterKey<Buffer> Solids = ParameterKeys.NewObject<Buffer>();
+    public static readonly ValueParameterKey<Vector4> SolidCount = ParameterKeys.NewValue<Vector4>();
     public static readonly ObjectParameterKey<Buffer> Free = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Buffer> Tops = ParameterKeys.NewObject<Buffer>();
     public static readonly ObjectParameterKey<Texture> Surface = ParameterKeys.NewObject<Texture>();
@@ -63,7 +65,10 @@ public sealed class FluidSim : ParticlePart
     private float pending, time, layersDue;
     private readonly int alive, perX, perZ;
     private int layers;
-    private readonly Buffer free;
+    private readonly Buffer free, solids;
+    private readonly SVector4[] solidRows = new SVector4[MostSolids * 2];
+    private int solidCount;
+    private const int MostSolids = 16;
 
     public FluidSim(GraphicsDevice device, Scene scene, FluidSetup setup, Material material)
         : base(device, scene, ParticleStyle.Billboard, Square(device), material)
@@ -90,6 +95,7 @@ public sealed class FluidSim : ParticlePart
         var counters = new uint[setup.Most + 4];
         counters[2] = (uint)start.Length;
         free = Buffer.New(device, counters, flags, GraphicsResourceUsage.Default);
+        solids = Buffer.Structured.New<SVector4>(device, MostSolids * 2);
         surface = new FluidSurface(device, scene, setup.Size, setup.Spacing * 1.5f, setup.Color, setup.Foam);
     }
 
@@ -132,9 +138,10 @@ public sealed class FluidSim : ParticlePart
     }
 
     /// <summary>Перед кадром: где коробка и сколько прошло; источник добавляет капли, пока их меньше Most.</summary>
-    public void Step(in Matrix at, float delta)
+    public void Step(in Matrix at, float delta, IReadOnlyList<(string Id, Vector3 Feet, float Height, float Radius)> movers)
     {
         place = at;
+        Solids(movers);
         time += Math.Max(0, delta);
         pending = Math.Min(pending + Math.Max(0, delta), MostSteps * StepTime);
         layers = 0;
@@ -196,6 +203,7 @@ public sealed class FluidSim : ParticlePart
         }
         int steps = Environment.GetEnvironmentVariable("PG_FLUID_DEBUG") == "1" && debugFrame < 5 ? 1 : (int)(pending / StepTime);
         pending -= steps * StepTime;
+        solids.SetData(commands, (ReadOnlySpan<SVector4>)solidRows);
         if (steps > 0 && layers > 0)
         {
             var spawn = new Vector4(layers * perX * perZ, perX, perZ, layers);
@@ -241,6 +249,29 @@ public sealed class FluidSim : ParticlePart
         foreach (var b in (Buffer[])[places, speeds, guesses, moved, lambdas, counts, lists, surface.Tops, free]) context.CommandList.UnorderedAccessBarrier(b);
     }
 
+    /// <summary>
+    /// Предметы в воде (те же, что тревожат рябь: WaterView.Movers) — коробками в осях воды: капли выталкиваются из них, а
+    /// двинулся предмет — сдвинул воду, и у неё появилась скорость (PBF берёт скорость из сдвига). Не больше MostSolids.
+    /// </summary>
+    private void Solids(IReadOnlyList<(string Id, Vector3 Feet, float Height, float Radius)> movers)
+    {
+        var toBox = BoxToWorld();
+        toBox.Invert();
+        solidCount = 0;
+        foreach (var (_, feet, height, radius) in movers)
+        {
+            if (solidCount == MostSolids) break;
+            var middle = Vector3.TransformCoordinate(feet + new Vector3(0, height * .5f, 0), toBox);
+            var half = new Vector3(radius, height * .5f, radius);
+            if (middle.X + half.X < 0 || middle.Z + half.Z < 0 || middle.Y + half.Y < 0 || middle.X - half.X > setup.Size.X ||
+                middle.Z - half.Z > setup.Size.Z || middle.Y - half.Y > setup.Size.Y) continue;      // не в коробке
+            if (half.X * 2 > setup.Size.X * 1.5f && half.Z * 2 > setup.Size.Z * 1.5f) continue;     // земля и пол шире коробки: дно у неё своё
+            solidRows[solidCount * 2] = new SVector4(middle.X, middle.Y, middle.Z, 0);
+            solidRows[solidCount * 2 + 1] = new SVector4(half.X, half.Y, half.Z, 0);
+            solidCount++;
+        }
+    }
+
     /// <summary>Угол коробки и её оси (без масштаба: размер задаёт Size).</summary>
     private Matrix BoxToWorld()
     {
@@ -275,6 +306,8 @@ public sealed class FluidSim : ParticlePart
         to.Set(PgFluidKeys.Particles, rows);
         to.Set(PgFluidKeys.Tops, surface.Tops);
         to.Set(PgFluidKeys.Free, free);
+        to.Set(PgFluidKeys.Solids, solids);
+        to.Set(PgFluidKeys.SolidCount, new Vector4(solidCount, 0, 0, 0));
         to.Set(PgFluidKeys.Surface, surface.Map);
         to.Set(PgFluidKeys.Columns, new Vector4(surface.Columns.X, surface.Columns.Y, surface.Column, 0));
     }
@@ -296,6 +329,9 @@ public sealed class FluidSim : ParticlePart
         var bands = Enumerable.Range(0, 8).Select(b => ok.Count(p => (int)(p.Y / setup.Size.Y * 8) == b)).ToArray();
         var vs = speeds.GetData<SVector4>(commands).AsSpan(0, alive).ToArray();
         Console.Error.WriteLine($"FLUIDY bands(низ→верх)={string.Join(",", bands)} meanVy={vs.Average(v => v.Y):F2} meanVx={vs.Average(v => v.X):F2} xbands={string.Join(",", Enumerable.Range(0, 6).Select(b => ok.Count(p => (int)(p.X / setup.Size.X * 6) == b)))}");
+        int inSolid = ok.Count(p => Enumerable.Range(0, solidCount).Any(k =>
+            Math.Abs(p.X - solidRows[k * 2].X) < solidRows[k * 2 + 1].X && Math.Abs(p.Y - solidRows[k * 2].Y) < solidRows[k * 2 + 1].Y && Math.Abs(p.Z - solidRows[k * 2].Z) < solidRows[k * 2 + 1].Z));
+        Console.Error.WriteLine($"FLUIDSOLID solids={solidCount} inside={inSolid}");
         var inCells = counts.GetData<uint>(commands);
         var λ = lambdas.GetData<float>(commands).AsSpan(0, alive).ToArray();
         Console.Error.WriteLine($"FLUIDGRID cells={inCells.Length} binned={inCells.Sum(c => (long)c)} fullest={inCells.Max()} over={inCells.Count(c => c > PerCell)} λmin={λ.Min():G3} λmean={λ.Average():G3} rest={rest:G4} soft={softness:G3} h={h}");
@@ -307,5 +343,6 @@ public sealed class FluidSim : ParticlePart
         foreach (var b in (Buffer[])[places, speeds, guesses, moved, lambdas, counts, lists]) b.Dispose();
         surface.Dispose();
         free.Dispose();
+        solids.Dispose();
     }
 }

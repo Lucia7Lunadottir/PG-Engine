@@ -42,8 +42,9 @@ public sealed class FluidView(GraphicsDevice device, Scene scene) : IComponentVi
     }
 
     /// <summary>Перед кадром: каждая вода шагает; убранная — освобождается.</summary>
-    public void Update(float delta)
+    public void Update(SceneView view, float delta)
     {
+        var movers = live.Count > 0 ? WaterView.Movers(view).ToList() : [];
         for (int i = live.Count - 1; i >= 0; i--)
         {
             var mark = live[i];
@@ -54,7 +55,7 @@ public sealed class FluidView(GraphicsDevice device, Scene scene) : IComponentVi
                 continue;
             }
             entity.Transform.UpdateWorldMatrix();
-            mark.Sim.Step(entity.Transform.WorldMatrix, delta);
+            mark.Sim.Step(entity.Transform.WorldMatrix, delta, movers);
             if (!entity.InScene()) mark.Sim.Shown = false;          // объект выключен — воды не видно
         }
     }

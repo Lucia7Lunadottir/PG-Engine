@@ -128,7 +128,7 @@ public sealed class SceneDrawing
         lands.Update(eye, camera.VerticalFieldOfView, picture.Height);
         faces.Update();
         water.Step(View, eye.ToNumerics(), passed);           // рябь: кто в воде (Water/WaterRipples.cs)
-        fluids.Update(passed);                                // настоящая вода в коробках (Fluid/FluidSim.cs)
+        fluids.Update(View, passed);                                // настоящая вода в коробках (Fluid/FluidSim.cs)
         shadows.Every = alive ? 1000.0 / Quality.Now.ShadowsPerSecond : 0;     // в редакторе кадры редки: там всегда свежие
         shadows.Distance = Math.Min(Quality.Now.ShadowDistance, fog.Veil);
         (occlusion.Veil, effects.Mist) = (fog.Veil, fog.Mist);
