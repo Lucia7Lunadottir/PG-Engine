@@ -37,7 +37,7 @@ namespace Stride.Rendering.Materials
             float density = PgProbes[1].V.w;                // туман: строка 1 — цвет и густота, строка 0.z — откуда начинается
             if (density > 0)
             {
-                float far = max(0, distance(Eye.xyz, streams.PositionWS.xyz) - PgProbes[0].V.z);
+                float far = PgFogPath(Eye.xyz, streams.PositionWS.xyz);
                 float clear = exp(-far * density);
                 // у листа прозрачность — из картинки и меньше единицы: по ней тумана доставалось мало, и лес темнел сквозь туман (11.12)
                 float cover = PgSolid > 0.5f ? 1 : color.a;

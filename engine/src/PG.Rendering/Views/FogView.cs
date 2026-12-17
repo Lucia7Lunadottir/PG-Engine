@@ -19,9 +19,9 @@ public sealed class FogView(ProbeLight probes) : IWorldView
     /// Камера под водой (WaterView.Under): туман — толща воды её цвета, небо закрыто, свет сверху — лучами. null — снова обычный
     /// туман сцены (VolumetricFog или никакого).
     /// </summary>
-    public void Underwater((System.Numerics.Vector3 Color, float Density)? water, float level = 0)
+    public void Underwater((System.Numerics.Vector3 Color, float Density)? water, float level = 0, Vector2 middle = default, Vector2 half = default)
     {
-        probes.ShowUnderwater(water is null ? null : level);
+        probes.ShowUnderwater(water is null ? null : level, middle, half);
         if (water == under) return;
         under = water;
         Paint(covered);
@@ -36,7 +36,7 @@ public sealed class FogView(ProbeLight probes) : IWorldView
     public bool HasRays => (under is not null || density > 0 && scattering > 0) && Quality.Now.FogSteps > 0;
 
     /// <summary>Дальше этого, метров, за туманом ничего не видно (осталась тысячная доля). Небо не закрыто — силуэты на нём видны всегда.</summary>
-    public float Veil => under is { } w ? 7 / w.Density : density > 0 && Sky is not null ? start + 7 / density : float.MaxValue;
+    public float Veil => under is not null ? float.MaxValue : density > 0 && Sky is not null ? start + 7 / density : float.MaxValue;
 
     /// <summary>Для затенения (AmbientOcclusion): густота и откуда начинается.</summary>
     public Vector4 Mist => under is { } w ? new(w.Density, 0, 0, 0) : new(density, start, 0, 0);
@@ -84,10 +84,9 @@ public sealed class FogView(ProbeLight probes) : IWorldView
             painted = Quality.Now.FogSteps;
             int raySteps = painted;
             probes.ShowFog(glow, w.Density, 0, new Vector4(raySteps > 0 ? 1.5f : 0, .7f, 30, raySteps), tint / Math.Max(.001f, Math.Max(tint.X, Math.Max(tint.Y, tint.Z))));
-            var sea = new Color3(glow.X, glow.Y, glow.Z).ToSRgb();
-            var below = new Vector3(Step(sea.R), Step(sea.G), Step(sea.B));
-            if (below == Sky) return;
-            Sky = below;
+            // небо не закрываем: оно над водой, его и так закрывает поверхность снизу (окно Снелла видит его сквозь воду)
+            if (Sky is null) return;
+            Sky = null;
             Changed?.Invoke();
             return;
         }

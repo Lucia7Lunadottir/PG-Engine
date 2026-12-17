@@ -149,7 +149,7 @@ Surface
         float up = -ViewDirection.y + (slope.x + slope.y) * 0.08f + wake * 0.05f;      // рябь дрожит краем окна
         float window = smoothstep(0.62f, 0.7f, up);
         float3 above = SceneColor(Normal.xy * Refraction * 4);
-        float3 inside = Deep * 0.5f + Shallow * 0.12f;
+        float3 inside = lerp(Deep, Shallow, 0.35f) * 0.85f;               // толща отражается в себе: тот же цвет, что вода вокруг (туман под водой)
         float rim = exp(-pow((up - 0.66f) * 18, 2));
         Color = 0;
         Emission = lerp(inside * (0.8f + 0.4f * saturate(dot(slope, slope) * 4)), above * 1.1f, window) + Shallow * rim * 0.5f + Foam * foam * 0.4f;

@@ -11,4 +11,26 @@ shader PgProbeData
         stage StructuredBuffer<PgProbeRow> PgProbes;
         stage StructuredBuffer<PgProbeRow> PgSight;      // по две строки на точку: свободно до стены по +XYZ и −XYZ, w = 1 — известно (ProbeLight.Sight)
     }
+
+    // Сколько метров взгляда от eye до at идёт сквозь туман. Обычно — всё расстояние без начала тумана (строка 0.z). Камера под
+    // водой (строка 0.w = 1, высота воды — строка 6.w): туман — сама вода, считается только путь ниже поверхности; что над
+    // водой, видно сквозь неё по её толщине, а не по всему расстоянию (её 18.12: «это просто эффект экрана»)
+    stage float PgFogPath(float3 eye, float3 at)
+    {
+        float whole = distance(eye, at);
+        if (PgProbes[0].V.w < 0.5f) return max(0, whole - PgProbes[0].V.z);
+        float level = PgProbes[6].V.w;
+        if (eye.y >= level) return 0;
+        float3 way = (at - eye) / max(whole, 0.0001f);
+        // путь до выхода из воды: через поверхность (через направление, не делением расстояний: небо «на бесконечности» давало
+        // ∞/∞ = NaN, кадр чернел) или через стенку бокса — за боксом тумана воды нет (её 18.12: «эффект экрана, а не бокса»)
+        float path = at.y > level ? (level - eye.y) / max(way.y, 0.0001f) : whole;
+        float packed = PgProbes[0].V.w - 1;
+        float2 side = float2(floor(packed / 4096), packed - floor(packed / 4096) * 4096) * 0.5f;
+        float2 middle = float2(PgProbes[3].V.w, PgProbes[4].V.w);
+        float2 from = eye.xz - middle;
+        float2 dir = way.xz;
+        float2 exits = float2(abs(dir.x) > 0.0001f ? (sign(dir.x) * side.x - from.x) / dir.x : 1e9f, abs(dir.y) > 0.0001f ? (sign(dir.y) * side.y - from.y) / dir.y : 1e9f);
+        return clamp(min(min(whole, path), min(exits.x, exits.y)), 0, whole);
+    }
 };

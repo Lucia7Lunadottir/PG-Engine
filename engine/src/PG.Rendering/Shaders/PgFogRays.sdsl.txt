@@ -39,7 +39,7 @@ namespace Stride.Rendering.Materials
             float3 ray = target - Eye.xyz;
             float length = max(sqrt(dot(ray, ray)), 0.001f);
             float3 direction = ray / length;
-            float reach = min(length, volume.z);
+            float reach = min(PgProbes[0].V.w > 0.5f ? PgFogPath(Eye.xyz, target) : length, volume.z);     // под водой — только путь в воде
             float step = reach / steps;
             // сдвиг шагов от точки к точке экрана: вместо полос от шагов — мелкое зерно, которое глаз сглаживает
             float2 pixel = streams.ShadingPosition.xy;

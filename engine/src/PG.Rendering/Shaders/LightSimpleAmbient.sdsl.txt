@@ -237,7 +237,7 @@ namespace Stride.Rendering.Lights
                 return;
             }
             // в густом тумане отсюда до глаза доходит пара сотых цвета: какой здесь отражённый свет, не видно — не читаем
-            float mist = PgProbes[1].V.w * max(0, distance(Eye.xyz, streams.PositionWS.xyz) - PgProbes[0].V.z);
+            float mist = PgProbes[1].V.w * PgFogPath(Eye.xyz, streams.PositionWS.xyz);
             if (mist > 4)
             {
                 streams.envLightDiffuseColor = AmbientLight * streams.matAmbientOcclusion;

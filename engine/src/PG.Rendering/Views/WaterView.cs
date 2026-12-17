@@ -67,7 +67,7 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
                 var reach = new Vector2(m.Row1.XYZ().Length(), m.Row3.XYZ().Length()) * 5;
                 if (eye.Y < middle.Y - .02f && MathF.Abs(eye.X - middle.X) < reach.X && MathF.Abs(eye.Z - middle.Z) < reach.Y
                     && looks.TryGetValue(water, out var look))
-                    (Under, UnderLevel) = ((look.Color, 1.6f / look.Clarity), middle.Y);
+                    (Under, UnderLevel, UnderBox) = ((look.Color, 1.6f / look.Clarity), middle.Y, (new Vector2(middle.X, middle.Z), reach));
                 surfaces.Add((m.TranslationVector, m.TranslationVector.Y, new Vector2(m.Row1.XYZ().Length(), m.Row3.XYZ().Length()) * 5, drops.GetValueOrDefault(water, (1, false))));
             }
         if (surfaces.Count > 0) ripples.Look(new Vector3(eye.X, eye.Y, eye.Z), delta, surfaces, Movers(view));
@@ -95,6 +95,9 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
 
     /// <summary>Высота поверхности воды, под которой камера.</summary>
     public float UnderLevel { get; private set; }
+
+    /// <summary>Бокс воды, под которой камера: середина и половины по X и Z.</summary>
+    public (Vector2 Middle, Vector2 Half) UnderBox { get; private set; }
 
     /// <summary>Кто может тронуть воду: и рябь, и вода в коробке (Fluid/FluidView.cs) берут их отсюда.</summary>
     public static IEnumerable<Mover> Movers(SceneView view)

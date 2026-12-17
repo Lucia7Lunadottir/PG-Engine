@@ -4,6 +4,7 @@ using Stride.Graphics;
 using Stride.Rendering;
 using Buffer = Stride.Graphics.Buffer;
 using Vector4 = System.Numerics.Vector4;
+using Vector2 = Stride.Core.Mathematics.Vector2;
 
 namespace PG.Rendering;
 
@@ -100,14 +101,17 @@ public sealed class ProbeLight(GraphicsDevice device)
     /// Камера под водой (FogView.Underwater): всё ниже поверхности level получает каустику — бегущие блики от волн сверху
     /// (MaterialSurfacePixelStageCompositor). null — над водой, бликов нет.
     /// </summary>
-    public void ShowUnderwater(float? level)
+    public void ShowUnderwater(float? level, Vector2 middle = default, Vector2 half = default)
     {
-        float flag = level is null ? 0 : 1, at = level ?? 0;
-        if (flag == underFlag && at == underLevel) return;
-        (underFlag, underLevel, headChanged) = (flag, at, true);
+        // строка 0.w: 0 — над водой; иначе 1 + половины бокса по X и Z (шагом 0,5 м, по 12 бит) — туман только внутри бокса
+        float flag = level is null ? 0 : 1 + MathF.Round(Math.Clamp(half.X, 0, 2000) * 2) * 4096 + MathF.Round(Math.Clamp(half.Y, 0, 2000) * 2);
+        float at = level ?? 0;
+        if (flag == underFlag && at == underLevel && middle == underMiddle) return;
+        (underFlag, underLevel, underMiddle, headChanged) = (flag, at, middle, true);
     }
 
     private float underFlag, underLevel;
+    private Vector2 underMiddle;
 
     /// <summary>
     /// Точки слоя layer, посчитанные процессором (свет по кластерам): по RowsPerProbe строк на точку, в порядке памяти слоя.
@@ -167,6 +171,7 @@ public sealed class ProbeLight(GraphicsDevice device)
         rows[VolumeRow] = volume;
         rows[AlbedoRow] = new Vector4(albedo.X, albedo.Y, albedo.Z, underLevel);
         sky.CopyTo(rows, SkyRow);
+        (rows[SkyRow + 1].W, rows[SkyRow + 2].W) = (underMiddle.X, underMiddle.Y);     // середина бокса воды (w у неба не читают)
         for (int i = 0; i < layers.Length; i++)
         {
             var c = layers[i];
