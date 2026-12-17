@@ -11,6 +11,13 @@ public static unsafe partial class MeshSimplifier
     private static readonly float[] CrowdParts = [.06f, .02f, .006f];    // доли от полной модели
     private const float FirstError = .01f;      // насколько можно исказить форму: доля размера модели
 
+    /// <summary>
+    /// Грубым уровням для толпы — тоже предел искажения, доля размера модели. Без него (было float.MaxValue) сосна её проекта
+    /// сжималась до 16 треугольников — косые плоскости на палке (её 17.12: «LOD у деревьев кривые»). Не выходит в пределе —
+    /// уровня не будет, дальше дерево сменит импостор.
+    /// </summary>
+    private const float RoughError = .03f;
+
     [LibraryImport("pgmesh")]
     private static partial nuint meshopt_simplify(uint* result, uint* indices, nuint count, float* positions, nuint vertices, nuint stride,
                                                   nuint target, float error, uint options, float* resultError);
@@ -52,7 +59,7 @@ public static unsafe partial class MeshSimplifier
         fixed (VertexPositionNormalTexture* v = vertices)
         fixed (int* from = indices, to = buffer)
             count = meshopt_simplifySloppy((uint*)to, (uint*)from, (nuint)indices.Length, (float*)v, (nuint)vertices.Length,
-                (nuint)Unsafe.SizeOf<VertexPositionNormalTexture>(), null, (nuint)Math.Max(target, 12), float.MaxValue, null);
+                (nuint)Unsafe.SizeOf<VertexPositionNormalTexture>(), null, (nuint)Math.Max(target, 12), RoughError, null);
         return count == 0 ? null : buffer[..(int)count];
     }
 }

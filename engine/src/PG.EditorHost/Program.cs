@@ -149,6 +149,8 @@ switch (args)
     case ["--sound"]:
         SoundServer.Run(Console.In, answers);
         return 0;
+    case ["--lod-shots", var model, var folder, ..var rest]:          // снимки уровней подробности модели: LodShots
+        return LodShots.Run(model, folder, rest.Length > 0 ? int.Parse(rest[0]) : 3, rest.Length > 1 ? float.Parse(rest[1], System.Globalization.CultureInfo.InvariantCulture) : .5f);
     case ["--gamepads"]:
         GamepadWatch.Run(Console.In, answers);
         return 0;
