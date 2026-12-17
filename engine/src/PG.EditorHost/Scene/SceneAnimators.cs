@@ -64,6 +64,15 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     /// <summary>Модель без Animator, но с пружинящими костями: цепочка, вывеска.</summary>
     private static bool Springy(EntityRecord record) => RigComponents.Names.Any(record.Components.ContainsKey) && record.Components.TryGetValue("MeshRenderer", out var mesh) && new ComponentReader(mesh).Text("Model", "").Length > 0;
 
+    /// <summary>Для журнала первых кадров (17.12): мс на подключение скриптов контроллеров, подготовку клипов, проигрывание.</summary>
+    public static long AttachMs, PrepareMs, PlayMs;
+
+    private readonly ref struct Timed(ref long into, long started)
+    {
+        private readonly ref long into = ref into;
+        public void Dispose() => into += (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+    }
+
     public void Step(float delta)
     {
         ready.Clear();
@@ -77,6 +86,8 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
                 if (code is not null && !actor.Attached && !actor.Entity.IsNull && actor.Controller is { } c)
                 {
                     actor.Attached = true;
+                    long attachStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+                    using var _ = new Timed(ref AttachMs, attachStarted);
                     c.Attach(actor.Entity.GetComponent<Animator>().Parameters, new ObjectLink(actor.Entity), code, Missing, (name, e) => Failed?.Invoke(name, e));
                 }
             }
@@ -87,13 +98,21 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
                 MoveObject(actor, delta);
                 continue;
             }
-            if (actor.Pose?.Bank != pose.Bank) Prepare(actor, pose);
+            if (actor.Pose?.Bank != pose.Bank) fresh.Add((actor, pose));
             actor.Pose = pose;
             ready.Add(actor);
         }
+        if (fresh.Count > 0)
+        {
+            long prepareStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+            PrepareAll();
+            PrepareMs += (long)System.Diagnostics.Stopwatch.GetElapsedTime(prepareStarted).TotalMilliseconds;
+        }
+        long playStarted = System.Diagnostics.Stopwatch.GetTimestamp();
         if (ready.Count < Many)
             foreach (var actor in ready) Play(actor, delta);
         else Parallel.For(0, ready.Count, Threads, i => Play(ready[i], delta));
+        PlayMs += (long)System.Diagnostics.Stopwatch.GetElapsedTime(playStarted).TotalMilliseconds;
         foreach (var actor in ready) ShowFields(actor);
         if (!told && missing.Count > 0) Problem?.Invoke("anim.no_script", string.Join(", ", missing.Order()));
         told = true;
@@ -315,6 +334,27 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
     }
 
     /// <summary>Клипы сразу готовятся все, чтобы игра не вздрогнула на первом прыжке. Не подошли — сказать об этом.</summary>
+    private readonly List<(Actor Actor, SkinPose Pose)> fresh = [];
+
+    /// <summary>
+    /// Подготовить клипы новых персонажей. Сопоставление клипа со скелетом (с переносом со скелета на скелет) — самое долгое и
+    /// у разных клипов независимое: считается на всех ядрах (Rig.Known — потокобезопасный кэш). Чтение файлов — по очереди:
+    /// кэш файлов не потокобезопасен. При запуске Play её Main это было 1,2 с в один поток (17.12).
+    /// </summary>
+    private void PrepareAll()
+    {
+        var pairs = new List<(Rig Rig, Clip Clip)>();
+        foreach (var (actor, pose) in fresh)
+            foreach (var name in ClipNames(actor))
+                if (assets.Clip(name) is { } clip) pairs.Add((pose.Bank.Rig, clip));
+        Parallel.ForEach(pairs.DistinctBy(p => (p.Rig, p.Clip)), p => p.Rig.MovesBones(p.Clip));
+        foreach (var (actor, pose) in fresh) Prepare(actor, pose);
+        fresh.Clear();
+    }
+
+    private static IEnumerable<string> ClipNames(Actor actor) =>
+        actor.Controller is { } controller ? controller.Player.Controller.Clips : actor.Settings.Clips.Values;
+
     private void Prepare(Actor actor, SkinPose pose)
     {
         if (actor.Controller is { } controller)

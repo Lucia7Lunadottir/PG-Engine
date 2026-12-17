@@ -39,7 +39,9 @@ public static class ShaderCache
     /// <summary>project — папка файлов игры; null — проекта ещё нет.</summary>
     public static void Use(string? project)
     {
-        var folder = project is null ? Shared : Path.Combine(ProjectFolders.Library(project), "Shaders", Platform);
+        // PG_SHADER_CACHE — своя папка для замеров: не дописывать шейдеры в Library чужого проекта (17.12)
+        var folder = Environment.GetEnvironmentVariable("PG_SHADER_CACHE") is { Length: > 0 } own ? Path.Combine(own, Platform)
+            : project is null ? Shared : Path.Combine(ProjectFolders.Library(project), "Shaders", Platform);
         if (folder == current) return;
         try
         {

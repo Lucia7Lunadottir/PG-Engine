@@ -54,7 +54,7 @@ public sealed partial class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigB
     /// <summary>Все кадры клипа подряд, в каждом — матрицы всех костей.</summary>
     public Matrix4x4[] Bake(Clip clip)
     {
-        var bound = Bind(clip);
+        var bound = Known(clip);                // из кэша: тот же Bind, что у Matches и MovesBones (17.12)
         var result = new Matrix4x4[clip.Frames * bones.Count];
         for (int frame = 0; frame < clip.Frames; frame++)
             Pose(bound, frame, result.AsSpan(frame * bones.Count, bones.Count));
@@ -65,7 +65,7 @@ public sealed partial class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigB
     public Matrix4x4[] Bake(Clip clip, int frame)
     {
         var result = new Matrix4x4[bones.Count];
-        Pose(Bind(clip), Math.Clamp(frame, 0, clip.Frames - 1), result);
+        Pose(Known(clip), Math.Clamp(frame, 0, clip.Frames - 1), result);     // из кэша: окно «Анимация» зовёт это на каждом шаге прокрутки
         return result;
     }
 
@@ -146,7 +146,7 @@ public sealed partial class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigB
     }
 
     /// <summary>Сколько дорожек клипа нашли себе кость.</summary>
-    public int Matches(Clip clip) => Bind(clip).Count;
+    public int Matches(Clip clip) => Known(clip).Count;      // из кэша: Bind заново (с переносом со скелета на скелет) стоил 1,9 с при запуске Play её Main (17.12)
 
     private Local[] RestLocals() =>
         nodes.Select(n => new Local { Position = n.Position, Rotation = n.Rotation, Scale = n.Scale }).ToArray();

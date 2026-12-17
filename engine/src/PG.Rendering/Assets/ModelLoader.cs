@@ -81,6 +81,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
 
     public LoadedModel Load(string path, ModelSettings settings)
     {
+        using var timed = LoadTimes.Models();
         var file = Open(path);
         var scene = file.DefaultScene ?? file.LogicalScenes.FirstOrDefault() ?? throw new InvalidDataException("no scene in the model");
         var adjust = Matrix4x4.CreateScale(settings.Scale) * Matrix4x4.CreateFromQuaternion(settings.Rotation);
@@ -234,6 +235,7 @@ public sealed class ModelLoader(GraphicsDevice device, Materials materials)
         var streams = new List<VertexBufferBinding> { new(Buffer.Vertex.New(device, shape.Vertices), VertexPositionNormalTexture.Layout, shape.Vertices.Length) };
         if (shape.Skin is { } skin)
             streams.Add(new(Buffer.Vertex.New(device, skin), SkinVertex.Layout, skin.Length));
+        using var timed = LoadTimes.Simplify();
         var simpler = simplify ? MeshSimplifier.Levels(shape.Vertices, shape.Indices, settings.LodLevels, settings.LodQuality, crowd: true) : [];
         return simpler.Prepend(shape.Indices).Select(level =>
         {

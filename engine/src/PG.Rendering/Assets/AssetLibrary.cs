@@ -221,11 +221,16 @@ public sealed class AssetLibrary
     public void EditClip(string name, JsonElement values) => editedClips[name] = skeletons.Own(PgClip.Read(name, values));
 
     /// <summary>«Animations/Walk.anim» или «Models/Pony.glb#Walk»; без названия — первый клип файла.</summary>
+    /// <summary>Для журнала первых кадров: мс на чтение клипов (вместе с уже прочитанными — почти 0) (17.12).</summary>
+    public static long ClipMs;
+
     public Clip? Clip(string name)
     {
         if (editedClips.TryGetValue(name, out var now)) return now;
         int cut = name.LastIndexOf('#');
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
         var list = clips.Get(cut < 0 ? name : name[..cut]);
+        Interlocked.Add(ref ClipMs, (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         return cut < 0 ? list?.FirstOrDefault() : list?.FirstOrDefault(c => c.Name == name[(cut + 1)..]);
     }
 

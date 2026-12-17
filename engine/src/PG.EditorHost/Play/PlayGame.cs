@@ -74,8 +74,12 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
 
     protected override void SceneLoaded()
     {
+        var loading = System.Diagnostics.Stopwatch.StartNew();
+        var said = new List<string>();
+        void Note(string step) { said.Add($"{step} {loading.ElapsedMilliseconds} ms"); loading.Restart(); }
         world?.Dispose();
         world = World.Current = new World(code);
+        Note("world");
         LogicTrace.Enabled = true;                   // редактор подсвечивает сработавшие узлы «Логики»
         world.Failed += (system, e) => Messages.Send(new { type = "error", text = $"{system}: {e.Message}\n{UserLines(e)}" });
         world.Destroyed += Gone;
@@ -93,9 +97,11 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         world.Input.Load(actions);
         if (!preview) input.Start(world.Input, Assets.Folder);
         world.Load(SceneView.Records);
+        Note("world.Load");
         foreach (var id in SceneView.Records.All.Keys) ScenePhysics.MeasureCharacter(world, SceneView, id);
         placing = new PlayPlacing(world, SceneView);
         scenes.Start(SceneName);
+        Note("measure+placing+scenes");
         Time.Scale = 1;                 // прошлый запуск мог оставить игру замедленной
         physics = null;
         sound?.Dispose();
@@ -108,10 +114,12 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         if (!preview)
         {
             nav = new PlayNav(world, SceneView, Assets.Folder);
+            Note("particles+vfx+nav");
             sound = new PlaySound(world, SceneView, Assets, Messages) { Muted = muted, Watched = metered };
             sound.UseMixer(mixer);
             physics = new ScenePhysics(world, SceneView);
             physics.Start();
+            Note("sound+physics");
             lands = new PlayLands(world, Drawing, physics, nav.Changed);
             nav.Dug = lands.HeightsOf;
             tracks = new PlayTracks(world, Drawing.Marks, Drawing.Lands);
@@ -127,10 +135,13 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         if (!preview)
             animators.Problem += (key, file) => Messages.Send(new { type = "error", key, text = file });
         animators.Load();
+        Note("lands+fields+animators");
         instances?.Clear();
         instances = new PlayInstances(world, Batches, Assets, name => Messages.Send(new { type = "error", key = "play.no_model", text = name }));
         languages = new PlayLanguages(SceneView);
         languages.Load(Assets.Folder, Language);
+        Note("instances+languages");
+        Console.Error.WriteLine("scene loaded: " + string.Join(", ", said));
         uiRenderer ??= new PG.Rendering.Interface.UiRenderer(GraphicsDevice, EffectSystem, Picture);
         Ui.CursorFree = false;
         world.Pages = ui = new PlayUi(world, SceneView, Assets, uiRenderer, name => Messages.Send(new { type = "error", key = "play.no_page", text = name }));
@@ -242,6 +253,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         {
             input.Begin();
             world.Step(delta, real);
+            FirstFrames.Current.Note("  world.Step");
             languages?.Step();
             long started = Profiler.Start();
             nav?.Step(delta);
@@ -250,13 +262,16 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
             lands?.Step();
             timelines?.Step(delta);
             renderer?.Step();
+            FirstFrames.Current.Note("  nav..renderer");
         }
         cameras?.Listen((float)GraphicsDevice.Presenter.BackBuffer.Width / GraphicsDevice.Presenter.BackBuffer.Height, !preview && !paused, real);
         if (!paused || preview) ui?.Step(splashing ? wall : runs ? real : passed);
         if (runs) video?.Step(wall, input.NewPress());
         if (runs || paused) TellCursor();
         long start = Profiler.Start();
+        FirstFrames.Current.Note("  cameras+ui");
         animators?.Step(delta);
+        FirstFrames.Current.Note($"  animators (clips read {PG.Rendering.Assets.AssetLibrary.ClipMs} ms, baked {PG.Rendering.Animation.PoseBank.Baked} clips in {PG.Rendering.Animation.PoseBank.BakeMs} ms; match {PG.Rendering.Animation.PoseBank.MatchMs}, attach {SceneAnimators.AttachMs}, prepare {SceneAnimators.PrepareMs}, play {SceneAnimators.PlayMs})");
         if (camerasMoved) cameras?.Find();
         camerasMoved = false;
         Profiler.End("animation", start);

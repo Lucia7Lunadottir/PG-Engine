@@ -35,7 +35,14 @@ public sealed class PoseBank : IDisposable
 
     public Buffer Buffer => buffer ??= Buffer.Structured.New(device, rows.ToArray());
 
-    public int Matches(Clip clip) => rig.MovesBones(clip) ? rig.Matches(clip) : 0;
+    public int Matches(Clip clip)
+    {
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        try { return rig.MovesBones(clip) ? rig.Matches(clip) : 0; }
+        finally { Interlocked.Add(ref MatchMs, (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds); }
+    }
+
+    public static long MatchMs;
 
     // --- позы, которые каждый кадр считает процессор -----------------------------------------------
     private Vector4[] mixed = [];
@@ -124,11 +131,17 @@ public sealed class PoseBank : IDisposable
         mixedBuffer!.SetData(commands, (ReadOnlySpan<Vector4>)mixed);
     }
 
+    /// <summary>Для журнала первых кадров: сколько клипов запечено и за сколько мс (17.12).</summary>
+    public static long BakeMs, Baked;
+
     public ClipRange Get(Clip clip)
     {
         if (ranges.TryGetValue(clip, out var known)) return known;
         var range = new ClipRange(rows.Count / 3 / Bones, clip.Frames, clip.Length, clip.Loop);
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
         Append(rig.Bake(clip));
+        Interlocked.Add(ref BakeMs, (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        Interlocked.Increment(ref Baked);
         Freed.Swap(ref buffer, null);
         return ranges[clip] = range;
     }

@@ -22,9 +22,23 @@ public static class TextureLoader
     public static Stride.Core.Mathematics.Color3 Average(Texture texture) => Averages.TryGetValue(texture, out var found) ? (Stride.Core.Mathematics.Color3)found : new(1f, 1f, 1f);
 
     /// <summary>Картинка из файла по её настройкам: карта нормалей — без поправки цвета, интерфейс — без уменьшенных копий, крупнее MaxSize — уменьшенной.</summary>
+    /// <summary>Для журнала загрузки сцены: мс и число картинок, прочитанных из файлов (17.12).</summary>
+    public static long LoadMs, Loaded;
+
+    private readonly struct Timed(long started) : IDisposable
+    {
+        public void Dispose()
+        {
+            Interlocked.Add(ref LoadMs, (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            Interlocked.Increment(ref Loaded);
+        }
+    }
+
     public static Texture Load(GraphicsDevice device, ReadOnlySpan<byte> file, bool linear = false, TextureSettings? settings = null)
     {
         settings ??= new TextureSettings();
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        using var _ = new Timed(started);
         var image = ImageResult.FromMemory(file.ToArray(), ColorComponents.RedGreenBlueAlpha);
         if (image.Width > MaxSize || image.Height > MaxSize)
             throw new InvalidDataException($"image is larger than {MaxSize} pixels");
@@ -65,14 +79,22 @@ public static class TextureLoader
         {
             int w = Math.Max(1, width / 2), h = Math.Max(1, height / 2);
             var small = new byte[w * h * 4];
-            for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
+            var (big, bigWidth, bigHeight) = (pixels, width, height);
+            // строки независимы — на всех ядрах; мелкие уровни — в один поток (раздать дороже, чем посчитать). 17.12: 20 картинок
+            // её Main грузились 1,7 с в один поток
+            void Row(int y)
             {
-                int x0 = Math.Min(x * 2, width - 1), x1 = Math.Min(x0 + 1, width - 1), y0 = Math.Min(y * 2, height - 1), y1 = Math.Min(y0 + 1, height - 1);
-                for (int c = 0; c < 4; c++)
-                    small[(y * w + x) * 4 + c] = (byte)((pixels[(y0 * width + x0) * 4 + c] + pixels[(y0 * width + x1) * 4 + c]
-                                                        + pixels[(y1 * width + x0) * 4 + c] + pixels[(y1 * width + x1) * 4 + c] + 2) / 4);
+                int y0 = Math.Min(y * 2, bigHeight - 1), y1 = Math.Min(y0 + 1, bigHeight - 1);
+                for (int x = 0; x < w; x++)
+                {
+                    int x0 = Math.Min(x * 2, bigWidth - 1), x1 = Math.Min(x0 + 1, bigWidth - 1);
+                    for (int c = 0; c < 4; c++)
+                        small[(y * w + x) * 4 + c] = (byte)((big[(y0 * bigWidth + x0) * 4 + c] + big[(y0 * bigWidth + x1) * 4 + c]
+                                                            + big[(y1 * bigWidth + x0) * 4 + c] + big[(y1 * bigWidth + x1) * 4 + c] + 2) / 4);
+                }
             }
+            if (w * h >= 128 * 128) Parallel.For(0, h, Row);
+            else for (int y = 0; y < h; y++) Row(y);
             result.Add((small, w, h));
             (pixels, width, height) = (small, w, h);
         }

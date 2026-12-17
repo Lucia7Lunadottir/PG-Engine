@@ -217,6 +217,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         SceneLoaded();
         Note("loaded");
         // её 17.12: Play «бесконечно грузится» — на что уходит загрузка сцены, в журнал
+        Console.Error.WriteLine($"reset models: load {PG.Rendering.Assets.LoadTimes.ModelMs} ms, of it simplify {PG.Rendering.Assets.LoadTimes.SimplifyMs} ms; pictures {PG.Rendering.Assets.TextureLoader.Loaded} in {PG.Rendering.Assets.TextureLoader.LoadMs} ms");
         Console.Error.WriteLine("reset: " + string.Join(", ", steps) + "; components: "
             + string.Join(", ", times.Where(t => t.Value >= 50).OrderByDescending(t => t.Value).Select(t => $"{t.Key} {t.Value} ms")));
     }
