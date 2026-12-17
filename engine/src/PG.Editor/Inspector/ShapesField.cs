@@ -49,9 +49,13 @@ public sealed class ShapesField : VisualElement
 
     private void Write(string name, float weight)
     {
+        // тянут ползунок — правки одной отменой (как у обычных чисел), а не отдельной записью на каждый шаг мыши: иначе они
+        // вставали в очередь и мимика потом «плавно догоняла» ползунок (её 17.12). Тот же вес — не пишем вовсе
         var all = Read();
-        all[name] = MathF.Round(weight, 3);
-        slot.Write(all);
+        float rounded = MathF.Round(weight, 2);
+        if (all.TryGetValue(name, out var was) && MathF.Abs(was - rounded) < .0001f) return;
+        all[name] = rounded;
+        slot.Continue(all);
     }
 }
 
