@@ -234,6 +234,8 @@ def test_her_settings_screen_mode_and_resolution(game, tmp_path):            # n
     maximizer = game.maximizer
     press(Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Return)                  # «Настройки», выбор на вкладке «Графика»
     press(Qt.Key.Key_Down)                                                       # «Режим экрана»
+    if os.environ.get("PG_MENU_SHOTS"):
+        view.image.save(f"{os.environ['PG_MENU_SHOTS']}/graphics.png")
     row = view.image.pixelColor(int(view.image.width() * .45), int(view.image.height() * .355))
     assert row.blue() > row.red() + 10, row.name()                               # выбранная строка синеет
     press(Qt.Key.Key_Right)                                                      # «Окно»
@@ -273,3 +275,20 @@ def test_her_menu_hover_is_smooth(game, tmp_path):            # noqa: F811
     between = {value for value in seen if min(before, after) < value < max(before, after)}
     assert after != before
     assert between, (before, after, sorted(set(seen)))          # были промежуточные кадры, а не скачок
+
+
+@built
+def test_her_settings_checkbox_has_a_box(game, tmp_path):            # noqa: F811
+    """18.12: у галочки настроек была видна только «✓», без квадрата. Теперь квадрат со светлой рамкой виден и у снятой."""
+    import os
+    import pytest
+    if not os.path.exists(MENU):
+        pytest.skip("нет её проекта Peace in the Abyss PG")
+    view, press = _her_menu_playing(game, tmp_path)
+    press(Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Return)                  # «Настройки»
+    press(Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Return)  # «Вертикальная синхронизация» — снять
+    image = view.image
+    if os.environ.get("PG_MENU_SHOTS"):
+        image.save(f"{os.environ['PG_MENU_SHOTS']}/unchecked.png")
+    edge = max(image.pixelColor(int(image.width() * x / 1000), int(image.height() * .483)).lightness() for x in range(905, 935))
+    assert edge > 150                                                            # светлая рамка квадрата на месте

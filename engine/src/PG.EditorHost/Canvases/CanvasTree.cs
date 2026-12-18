@@ -185,6 +185,9 @@ public sealed class CanvasTree
     }
 
     // --- вид --------------------------------------------------------------------------------------------
+    // галочка холста без своих картинок: тёмный квадрат со светлой рамкой
+    private static readonly Vector4 BoxFill = new(.11f, .14f, .2f, .9f), BoxEdge = new(1, 1, 1, .7f);
+
     private static Vector4 Paint(Vector3 color, float alpha) => new(color, Math.Clamp(alpha, 0, 1));
 
     private static UiStyle Style(Node node)
@@ -205,6 +208,8 @@ public sealed class CanvasTree
             Clips = p.Mask || p.Scroll, Scrolls = p.Scroll, Scale = p.Rect.Scale.X * grow, Turn = -p.Rect.Rotation, Transition = p.HasButton ? p.Fade : p.LookFade,
             OwnLook = control && (p.Fill is { Length: > 0 } || p.Handle is { Length: > 0 } || p.Mark is { Length: > 0 }),
         };
+        if (p.Control == "toggle" && !s.OwnLook && p.Image is null)
+            s = s with { Background = BoxFill, Border = new UiEdges(2, 2, 2, 2), BorderColor = new UiBorderColors(BoxEdge, BoxEdge, BoxEdge, BoxEdge), Radius = 6 };     // квадрат, как Background у Toggle в Unity
         if (p.Image is { } image)
         {
             if (swap.Length > 0) image = image with { Sprite = new TextureLink(swap) };          // своя картинка на это состояние
