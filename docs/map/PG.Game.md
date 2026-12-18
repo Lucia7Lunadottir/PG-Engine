@@ -111,6 +111,7 @@
 | `Graphics.cs` (173) | `Image` (простая, растянутая по краям, заливкой), `Text`, `Shadow`, `Outline`, `Mask` |
 | `Controls.cs` (208) | кнопка (`OnClick`), `Toggle`, `Slider`, `InputField`, `Dropdown` (у них `OnChange`), вкладки `TabBar`, прокрутка `ScrollRect` |
 | `MenuParts.cs` | для меню и настроек из Unity: `Scrollbar` (полоса прокрутки у `ScrollRect`), `EventTrigger` (наведение, выбор, Submit, Cancel), `MenuCursor` (курсор, пока меню открыто), списки `ScreenModeList` и `ResolutionList` |
+| `PauseMenu.cs` | **меню паузы**: действие Pause (или Esc и Start) открывает страницу паузы, время стоит, курсор свободен; вызовы `PauseMenu.Resume/Open/Toggle` |
 | `ButtonLooks.cs` | вид кнопки по состояниям (обычная, под мышью, выбрана, нажата, выключена), как аниматор кнопки в Unity |
 | `Layouts.cs` (130) | группы раскладки: ряд, столбик, сетка (`LayoutGroup`) |
 

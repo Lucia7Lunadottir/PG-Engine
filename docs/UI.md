@@ -2,6 +2,29 @@
 
 Три способа, можно вместе. Внутри это один и тот же интерфейс: страницы, холсты и элементы UI Toolkit — узлы одного дерева.
 
+## 0. Готовое меню за один щелчок
+
+**＋ → Интерфейс → Главное меню** или **Меню паузы**. Появляются объекты в сцене и файлы в папке проекта `Interface`:
+
+| Файл | Что это |
+|---|---|
+| `Главное меню.html` | «Играть», «Настройки», «Выход» |
+| `Пауза.html` | «Продолжить», «Настройки», «В главное меню», «Выход» |
+| `Настройки.html` | вкладки «Графика», «Качество», «Звук», «Язык» |
+| `Меню.css` | общий вид: цвета — в `:root` в начале файла |
+| `Interface.csv` | слова на 13 языках, ключи `interface.…`; правятся в окне «Языки» |
+
+Что делает каждая кнопка, видно у объекта `… – Страница` в «Свойствах», поле **Events** компонента UI Document. Кода нет.
+
+- **Играть** открывает первую сцену проекта, в имени которой нет «menu»/«меню». **В главное меню** — первую, в имени
+  которой есть. Не та — выбери другую сцену в Events.
+- **Пауза**: Esc или Start на геймпаде. Время игры стоит, курсор свободен. Esc в настройках закрывает только настройки,
+  следующий Esc — паузу. Делает это компонент **PauseMenu** на объекте «Меню паузы», подробнее — ниже, «Пауза».
+- Второй раз шаблон файлы не перезаписывает: твои правки в `Interface` остаются.
+- Название игры — в `Главное меню.html`, строка `<h1 …>`, и в `Interface.csv`, ключ `interface.title`.
+
+Код шаблона: `editor/pg_editor/core/ui_templates.py`. Проверка: `editor/tests/test_ui_templates.py`.
+
 ## 1. Холст, как UGUI
 
 **Создать → Интерфейс** (или «＋ Добавить» на вкладке «Интерфейс»). Canvas появится сам. Элементы — обычные объекты:
@@ -72,6 +95,7 @@ EventTrigger — `EventTrigger` (наведение, выбор, Submit, Cancel)
 | `VersionSelector` | `VersionText`: «{company}» и «{ver}» в надписи — со страницы Game настроек проекта |
 | `AudioSettings.On…SoundChange` (ползунок −60…0 дБ) | `Settings.MasterVolumeDecibels`, `Music…`, `Effects…`, `Voice…`, `Environment…` |
 | `GraphicsSettings.OnShadowQualityChange`, `OnShadowDistanceChange`, `OnLODChange`, `OnRenderScaleChange`, `OnPostProcessingChange`, `OnVSyncChange`, `OnTextureResolutionChange` | `Settings.ShadowLevel`, `ShadowDistanceLevel`, `Detail`, `RenderScale`, `PostProcessing`, `VSync`, `TextureQuality` |
+| — (своё у нас) | `Settings.ReflectionLevel`, `GrassLevel`, `WaterLevel`, `FogLevel`, `LightingLevel` — номер уровня, таблица в `SETTINGS.md`, «Качество для игрока» |
 | `OnFullscreenDropdown`, `OnResolutionDropdown`, смена языка в списке | сам список: `ScreenModeList`, `ResolutionList`, `LanguageList` |
 
 Что игрок выбрал, движок кладёт поверх «Настроек» проекта (`PlayerOptions` в коде). `TextureQuality` пока только
@@ -231,6 +255,21 @@ Ui.Find("#title")?.SetClass("red", true);
 `onchange` вызывает метод с новым значением: `public void Volume(float v)`, `Music(bool on)`, `Name(string text)`.
 Список листается щелчком слева и справа. Из кода: `Ui.Find("#volume")!.Get("value")`, событие `Changed`.
 
+**Значение и слово у строки списка — разные**, как в обычном HTML:
+
+```html
+<select onchange="Settings.WaterLevel">
+  <option value="0" data-key="interface.low">Низкое</option>
+  <option value="2" data-key="interface.high" selected>Высокое</option>
+</select>
+```
+
+В `onchange` уходит `value` (номер), игрок видит слово, `data-key` переводит слово. Нет `value` — уходит само слово.
+
+**Страница помнит выбор игрока.** Выключенная страница закрывается целиком. Открыли снова — поля с `id` показывают то,
+что игрок выбрал, а не то, что написано в HTML. Помнит до выхода из игры. После нового запуска поля снова показывают
+значения из HTML: выбор игрока движок между запусками пока не хранит.
+
 ## Геймпад и стрелки
 
 Меню слушается геймпада, если `Ui.CursorFree = true` или у кнопки стоит `autofocus`. Крестовина и стик — выбрать,
@@ -244,6 +283,7 @@ Ui.Find("#title")?.SetClass("red", true);
 | Окно, из которого фокус не выходит | атрибут `modal`: пока окно видно, выбор только в нём; закрылось — выбор вернулся туда, где был |
 | Свой порядок | `nav-up`, `nav-down`, `nav-left`, `nav-right` = id соседа, как Navigation у Selectable: `<button nav-down="quit">` |
 | Вкладки бамперами | атрибут `tabs` на ряду кнопок: LB/RB (L1/R1, на клавиатуре Q/E) нажимают соседнюю вкладку; текущая получает класс `selected` |
+| Вкладки без кода | у кнопки вкладки `data-show="#sound"`: щелчок или бампер показывает `#sound` и прячет разделы соседних вкладок. Спрятанные с начала разделы — `style="display: none"` |
 | Повернуть | `transform: rotate(15deg)` (ещё `turn`, `rad`), плавно — с `transition` и в `@keyframes` |
 | Подсказка кнопки | `<span data-prompt="submit"></span>` — «A», «✕», «B» или «Enter» под то, чем играют; ещё `back`, `tab-left`, `tab-right` или путь управления (`Pad/North`) |
 | Свои картинки кнопок | на корне страницы класс `device-xbox`, `device-playstation`, `device-nintendo`, `device-steamdeck`, `device-keyboard`: `.device-playstation .xbox-only { display: none }` |
@@ -256,6 +296,26 @@ Ui.Find("#title")?.SetClass("red", true);
   <p><span data-prompt="back"></span> — назад</p>
 </div>
 ```
+
+## Пауза
+
+Компонент **PauseMenu** (группа «Интерфейс»). Кладут его не на саму страницу паузы, а на включённый объект рядом:
+выключенный объект ничего не слушает.
+
+| Поле | Что это |
+|---|---|
+| `Page` | страница или холст паузы. В начале выключен |
+| `StopTime` | пока пауза открыта, время игры стоит (`Time.Scale = 0`) |
+
+- Открывает и закрывает действие **Pause** из «Управления». Нет такого действия — Esc и Start.
+- Пока страница паузы открыта, Esc — это её «Назад». Чтобы Esc закрывал паузу, дай странице событие `Back` с вызовом
+  `PauseMenu.Resume` (шаблон так и делает).
+- Вызовы для кнопок: `PauseMenu.Resume`, `PauseMenu.Open`, `PauseMenu.Toggle`. Из кода: `PauseMenu.IsOpen`.
+
+**Кому достаётся Esc.** Одно нажатие — одному хозяину. Открыто меню, которое принимает «Назад», — Esc получает меню, а
+игра его не видит. Меню нет — Esc получает игра. Если меню открылось от этого же нажатия, оно ждёт, пока клавишу
+отпустят: иначе пауза закрылась бы тем же Esc, которым её открыли. Код: `engine/src/PG.EditorHost/Play/BackGuard.cs`
+и `UiPad.cs`, метод `Remember`.
 
 ## Плавность
 
@@ -279,4 +339,4 @@ button:hover { background: #8244c5; transform: scale(1.05) }
 
 Размеры — для экрана высотой 800 точек (Steam Deck); на других экранах всё растёт само.
 
-**Пока нет:** JavaScript (и не будет), `@media`, `grid`, `clip-path`, поворотов.
+**Пока нет:** JavaScript (и не будет), `@media`, `grid`, `clip-path`, селекторов по атрибуту (`[tabs]`).
