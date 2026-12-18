@@ -161,8 +161,10 @@ public sealed partial class UiDocument
     /// <summary>Верхний элемент под точкой. Сам по себе body прозрачен для щелчков.</summary>
     public UiElement? At(Vector2 at) => Under(Root, at) is { } found && found != Root ? found : null;
 
+    /// <summary>at — в координатах родителя e; transform элемента снимается, чтобы мышь попадала туда, где его видно.</summary>
     private static UiElement? Under(UiElement e, Vector2 at)
     {
+        at = UiTransform.Undo(e, at);
         if (e.Style.Hidden || (e.Style.Clips && !e.Box.Has(at))) return null;
         for (int i = e.Children.Count - 1; i >= 0; i--)
             if (Under(e.Children[i], at) is { } inner) return inner;
@@ -304,6 +306,7 @@ public sealed partial class UiDocument
 
     private void Pull(UiElement slider, Vector2 at)
     {
+        at = UiTransform.Local(slider, at);
         if (!slider.Disabled && UiControls.SetPart(slider, (at.X - slider.Box.X - 9) / Math.Max(1, slider.Box.Width - 18)))
             Tell(slider);
     }
@@ -369,7 +372,7 @@ public sealed partial class UiDocument
         }
         else if (UiControls.DropsDown(e)) popup.Show(e);
         else if (UiControls.IsList(e))
-            Turn(e, mouse.X < e.Box.X + e.Box.Width / 2 && over is not null ? -1 : 1);
+            Turn(e, UiTransform.Local(e, mouse).X < e.Box.X + e.Box.Width / 2 && over is not null ? -1 : 1);
     }
 
     private bool Turn(UiElement e, int way)

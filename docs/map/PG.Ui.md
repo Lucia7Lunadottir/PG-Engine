@@ -26,6 +26,7 @@
 | `UiLayout.cs` (257) | **раскладка**: flex, абсолютное место, размеры, перенос текста. → сюда, когда «элемент не там» |
 | `UiRect.cs` | место элемента холста: якоря, как RectTransform (у HTML его нет) |
 | `UiPainter.cs` (331) | **что нарисовать**: фон, рамки, тени, текст, поля, полосы прокрутки; готовая чужая картинка (`Picture`) |
+| `UiTransform.cs` | CSS transform (сдвиг, масштаб, поворот) для мыши: точка экрана → разметка элемента, тем же расчётом, что у отрисовки |
 | `UiGradient.cs` | `linear-gradient`, `radial-gradient` |
 | `UiMotion.cs` | `transition` и `@keyframes` |
 | `UiPseudo.cs` | `:before` и `:after` становятся настоящими детьми |

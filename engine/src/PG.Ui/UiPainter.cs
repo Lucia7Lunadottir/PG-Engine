@@ -55,12 +55,12 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
         if (s.Hidden || a.Opacity <= 0) return;
         if (s.Scale != 1 || s.Move != default)
         {
-            var middle = Middle(e);
+            var middle = UiTransform.Middle(e);
             a = a with { Scale = a.Scale * s.Scale, Move = a.Move + a.Scale * (middle * (1 - s.Scale) + s.Move) };
         }
         if (s.Turn != 0)
         {
-            var pin = Middle(e) * a.Scale + a.Move;
+            var pin = UiTransform.Middle(e) * a.Scale + a.Move;
             var turn = Matrix3x2.CreateRotation(s.Turn * MathF.PI / 180, pin);
             a = a with { Turn = a.Turn is { } up ? turn * up : turn };
         }
@@ -114,12 +114,6 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
     }
 
     /// <summary>Вокруг чего элемент растёт и вращается.</summary>
-    private static Vector2 Middle(UiElement e)
-    {
-        var pivot = e.Rect?.Pivot ?? new Vector2(.5f);
-        return new(e.Box.X + e.Box.Width * pivot.X, e.Box.Y + e.Box.Height * (1 - pivot.Y));
-    }
-
     /// <summary>Картинка целиком внутри рамки, не искажаясь.</summary>
     private UiBox Fit(UiStyle s, UiBox box)
     {

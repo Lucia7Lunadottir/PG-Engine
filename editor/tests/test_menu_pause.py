@@ -10,7 +10,8 @@ SRC = "/mnt/Main/Git Projects/Peace in the Abyss PG/Assets"
 @built
 def test_her_pause_esc_closes_settings_first(game, tmp_path):          # noqa: F811
     """18.12: пауза «Бездна» её графом Pause (действие Pause = Esc). Esc в открытых из паузы настройках закрывал и
-    настройки, и паузу сразу: один Esc видели и меню, и игра. Теперь «Назад» достаётся меню, если оно его принимает."""
+    настройки, и паузу сразу: один Esc видели и меню, и игра. Теперь «Назад» достаётся меню, если оно его принимает. И hover: у страницы .box сдвинут transform, мышь искала
+    кнопки там, где они были бы без сдвига."""
     import os
     import pytest
     if not os.path.exists(f"{SRC}/Scripts/Logic/Pause.cs") or not os.path.exists(f"{SRC}/Pages/Пауза.html"):
@@ -62,6 +63,14 @@ def test_her_pause_esc_closes_settings_first(game, tmp_path):          # noqa: F
     open_sky = sky()
     press(Qt.Key.Key_Escape)
     assert sky() < open_sky - 40                                          # пауза: мир в глубине
+    from PyQt6.QtCore import QPoint
+    settings_button = lambda: view.image.pixelColor(int(view.image.width() * .42), int(view.image.height() * .46)).blue()   # noqa: E731
+    before = settings_button()
+    QTest.mouseMove(view, QPoint(int(view.width() * .5), int(view.height() * .455)))   # мышь на «Настройки»
+    pause(800)
+    assert settings_button() > before + 40                                # hover: .box сдвинут transform, мышь всё равно попадает
+    QTest.mouseMove(view, QPoint(int(view.width() * .5), int(view.height() * .9)))
+    pause(500)
     press(Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Return)          # «Настройки»
     press(Qt.Key.Key_Escape)                                              # закрыть настройки
     assert sky() < open_sky - 40                                          # пауза осталась

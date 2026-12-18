@@ -360,6 +360,17 @@ public sealed class UiTests
     }
 
     [Fact]
+    public void MouseFindsButtonWhereTransformMovedIt()
+    {
+        // 18.12 её пауза: .box { left: 50%; transform: translate(-210px, 0) } — кнопки видно по центру, а мышь искала их
+        // на 210 пикселей правее, и hover не работал
+        var doc = Open("<div id=box><button id=b>Продолжить</button></div>",
+            "#box { position: absolute; left: 300px; top: 0; width: 200px; transform: translate(-200px, 0) } #b { width: 200px; height: 40px }");
+        Assert.Equal("b", doc.At(new(150, 20))!.Id);              // там, где её видно
+        Assert.Null(doc.At(new(450, 20)));                        // там, где она была бы без transform
+    }
+
+    [Fact]
     public void GhostLetsClicksThrough()
     {
         var doc = Open("<button id=b style='width:100px;height:40px'></button><div style='position:absolute;inset:0;background:#0008;pointer-events:none'></div>");
