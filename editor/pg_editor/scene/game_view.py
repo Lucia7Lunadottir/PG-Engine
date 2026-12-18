@@ -29,7 +29,7 @@ def mouse_place(view):
     if view.mouse is None or view.grab_mouse.active or not area.width() or not area.height():
         return {}
     return {"x": (view.mouse.x() - area.x()) / area.width(), "y": (view.mouse.y() - area.y()) / area.height()}
-
+from .frame_truth import FrameTruth
 
 class GameView(QWidget):
     """Вкладка «Игра». Кадры присылает движок (session.frame), окно их только показывает; клавиши и мышь,
@@ -44,6 +44,7 @@ class GameView(QWidget):
         self.image = None
         self.fps = 0
         self.count = 0
+        self.truth = FrameTruth()           # сколько кадров пришло и сколько нарисовано на самом деле: pgctl game_frames
         self.busy_until = 0.0
         self.owed = 0                   # сколько кадров ещё надо показать после правки
         self.pressed = set()
@@ -132,7 +133,10 @@ class GameView(QWidget):
         """Попросить у движка следующий кадр: пока игра идёт, или недавно что-то поменялось, или кадр задолжали."""
         if not self.session or self.session.waiting or not self.isVisible():
             return
-        rate = 1 if self.window().isMinimized() else MAX_FPS        # свёрнут — изредка, только чтобы мир шагал
+        screen = self.screen()
+        shown = round(screen.refreshRate()) if screen and screen.refreshRate() > 1 else MAX_FPS
+        # не чаще, чем экран показывает: лишние кадры никто не увидит, а слабый ноутбук на них тратит силы, нужные для вывода
+        rate = 1 if self.window().isMinimized() else min(MAX_FPS, shown)        # свёрнут — изредка, только чтобы мир шагал
         wanted = self.playing or self.owed > 0 or time.monotonic() < self.busy_until
         if wanted and self.pace.elapsed() >= 1000 // rate:
             self.pace.restart()
@@ -144,6 +148,7 @@ class GameView(QWidget):
 
     def _show(self, image):
         """Пришёл кадр: показать и пересчитать FPS в углу."""
+        self.truth.received()
         self.image = image
         self.owed -= 1
         self.count += 1
@@ -267,6 +272,7 @@ class GameView(QWidget):
 
     def paintEvent(self, _event):
         """Нарисовать кадр игры (или подсказку, пока кадра нет) и FPS."""
+        self.truth.painted()
         painter = QPainter(self)
         if not self.image:
             painter.fillRect(self.rect(), qt.theme_color("crust"))
