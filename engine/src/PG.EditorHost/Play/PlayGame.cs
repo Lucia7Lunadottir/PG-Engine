@@ -25,6 +25,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     private Timeline.PlayTimelines? timelines;
     private PlayUi? ui;
     private PG.Rendering.Interface.UiRenderer? uiRenderer;
+    private PlayStoryboard? storyboard;
     private bool uiBusy, cursorFree, heroHere;
     private float passed;
 
@@ -170,6 +171,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         timelines = preview ? null : new Timeline.PlayTimelines(world, SceneView, timelineFiles, players);
         editTimeline = preview ? new Timeline.EditTimeline(world, players, Touch, PutBack) : null;
         cameras = new PlayCameras(world, SceneView, Camera) { Solo = solo };
+        storyboard = new PlayStoryboard(SceneView, ui, uiRenderer);
         if (!cameras.Any && !preview && !Characters.Any(world))
             Messages.Send(new { type = "error", key = "play.no_camera" });
         clock.Restart();
@@ -311,6 +313,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         }
         var screen = GraphicsDevice.Presenter.BackBuffer;
         cameras?.Listen((float)screen.Width / screen.Height, !preview && !paused, real);
+        if (cameras is not null) storyboard?.Step(cameras.Shown, new System.Numerics.Vector2(screen.Width, screen.Height));
         world.ViewPixels = new System.Numerics.Vector2(screen.Width, screen.Height);
         if (!paused || preview) ui?.Step(splashing ? wall : runs ? real : passed);
         if (runs) video?.Step(wall, input.NewPress());

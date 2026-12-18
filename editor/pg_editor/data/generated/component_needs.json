@@ -12,6 +12,9 @@
   "Ragdoll": [
     "Animator"
   ],
+  "Storyboard": [
+    "VirtualCamera"
+  ],
   "ThirdPersonMovement": [
     "CharacterController",
     "GravityCharacter",

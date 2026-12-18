@@ -113,3 +113,33 @@ def test_camera_track_in_timeline_takes_over(game, tmp_path, directed):       # 
     seen = [text for _level, text in game.lines if text.startswith("CAM ")]
     assert seen[-1] == ("CAM -20" if directed else "CAM 20"), seen
     assert not errors(game), errors(game)
+
+
+def reds(image):
+    """Доля красных точек кадра."""
+    points = [image.pixelColor(x, y) for x in range(0, image.width(), 8) for y in range(0, image.height(), 8)]
+    return sum(color.red() > 150 and color.green() < 80 and color.blue() < 80 for color in points) / max(1, len(points))
+
+
+@built
+@pytest.mark.parametrize("board", [True, False])
+def test_storyboard_lays_its_picture_over_the_live_camera(game, tmp_path, board):    # noqa: F811
+    """Раскадровка: красная картинка поверх кадра живой камеры, без неё кадр — обычный."""
+    from PyQt6.QtGui import QColor, QImage
+    from test_engine import wait
+    picture = QImage(64, 36, QImage.Format.Format_RGB32)
+    picture.fill(QColor("#ff0000"))
+    picture.save(str(tmp_path / "Board.png"))
+    camera = presets.create(game.doc, "vcam")
+    game.doc.patch("x", "scene", camera, ["components", "VirtualCamera", "Priority"], 50)
+    if board:
+        game.doc.select("scene", [camera])
+        game.inspector.add_component("Storyboard")
+        for field, value in (("Image", "Board.png"), ("Alpha", 1.0), ("SplitView", 0.0)):
+            game.doc.patch("x", "scene", camera, ["components", "Storyboard", field], value)
+    play(game)
+    wait(lambda: game.game_view.image is not None, 20000)
+    pause(800)
+    share = reds(game.game_view.image)
+    assert not errors(game), errors(game)
+    assert (.3 < share < .7) if board else share < .05, share        # шторка 0: красное только на левой половине

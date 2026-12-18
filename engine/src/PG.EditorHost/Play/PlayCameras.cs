@@ -15,6 +15,9 @@ public sealed class PlayCameras
     private readonly CameraComponent lens;
     private readonly CameraWorld eyes;
     private readonly CameraDirector director;
+
+    /// <summary>Какие виртуальные камеры сейчас в кадре и с какой долей.</summary>
+    public IEnumerable<(string Id, float Weight)> Shown => director.Shown();
     private string? main;               // объект с компонентом Camera
     private float yaw, pitch;
 

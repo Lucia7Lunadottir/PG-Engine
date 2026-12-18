@@ -86,6 +86,15 @@ public sealed class CameraDirector(CameraWorld world)
         return output with { Position = output.Position + Vector3.Transform(shift, output.Rotation), Rotation = Quaternion.Normalize(output.Rotation * turn) };
     }
 
+    /// <summary>Какие камеры сейчас в кадре и с какой долей: во время перехода — обе.</summary>
+    public IEnumerable<(string Id, float Weight)> Shown()
+    {
+        if (Main is null) yield break;
+        float part = blend >= 1 ? 1 : Ease(blendStyle, blend);
+        yield return (Main.Id, part);
+        if (part < 1 && before is not null) yield return (before, 1 - part);
+    }
+
     private VirtualCamera? Pick(float delta)
     {
         if (Solo.Length > 0 && cameras.FirstOrDefault(c => c.Id == Solo && poses.ContainsKey(c.Id)) is { } alone)

@@ -43,6 +43,9 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
     /// <summary>Страница поверх всего (заставка): пока она есть, остальные не видны и мышь не получают.</summary>
     public UiDocument? Cover { get; set; }
 
+    /// <summary>Под всеми страницами игры, мышь не слышит: раскадровка камеры (Storyboard).</summary>
+    public UiDocument? Under { get; set; }
+
     /// <summary>Страница не от объекта (заставка): её onclick никого не зовут.</summary>
     public UiDocument? OpenPage(string file) => Open("", file, new PageListeners());
 
@@ -284,7 +287,7 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
 
     public void Draw(Stride.Graphics.GraphicsContext context, Stride.Graphics.Texture target)
     {
-        var all = Cover is { } cover ? [cover] : Order().ToList();
+        List<UiDocument> all = Cover is { } cover ? [cover] : [.. Under is { } under ? [under] : Array.Empty<UiDocument>(), .. Order()];
         if (all.Count == 0) return;
         float scale = target.Height / Height;
         size = new Vector2(target.Width, target.Height) / scale;

@@ -80,6 +80,7 @@
   "Slider": "interface",
   "SpringBone": "hero",
   "SpringCollider": "hero",
+  "Storyboard": "cameras",
   "TabBar": "interface",
   "TargetGroup": "render",
   "Terrain": "render",
