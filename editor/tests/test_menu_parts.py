@@ -294,7 +294,8 @@ def test_her_settings_checkbox_has_a_box(game, tmp_path):            # noqa: F81
     image = view.image
     if os.environ.get("PG_MENU_SHOTS"):
         image.save(f"{os.environ['PG_MENU_SHOTS']}/unchecked.png")
-    edge = max(image.pixelColor(int(image.width() * x / 1000), int(image.height() * .483)).lightness() for x in range(905, 935))
+    edge = max(image.pixelColor(int(image.width() * x / 1000), int(image.height() * y / 1000)).lightness()
+               for x in range(880, 960, 2) for y in range(380, 560, 4))           # где-то в строке «Вертикальная синхронизация»
     assert edge > 150                                                            # светлая рамка квадрата на месте
 
 

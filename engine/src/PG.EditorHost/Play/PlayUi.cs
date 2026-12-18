@@ -170,6 +170,9 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         }
     }
 
+    /// <summary>Открытое меню само примет «Назад» (закроет панель): игре эту клавишу не отдавать (BackGuard).</summary>
+    public bool TakesBack() => Order().Reverse().FirstOrDefault(d => (Ui.CursorFree || d.IsMenu) && d.CanNavigate) is { Typing: false } menu && menu.CanBack();
+
     /// <summary>Геймпад и стрелки: работают на верхней странице, если открыто меню (Ui.CursorFree или autofocus).</summary>
     private void Pad(float delta)
     {

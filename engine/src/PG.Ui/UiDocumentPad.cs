@@ -28,6 +28,15 @@ public sealed partial class UiDocument
     /// элемента или его родителей, а если их нет — у последнего видимого окна с onback (открытое меню, диалог).
     /// false — «Назад» тут нечего делать: пусть услышит игра (например, открыть меню паузы).
     /// </summary>
+    /// <summary>Есть ли тут кому принять «Назад» (то же, что проверит Back, но ничего не вызывает).</summary>
+    public bool CanBack()
+    {
+        if (popup.Field is not null) return true;
+        for (var e = focus.Now; e is not null; e = e.Parent)
+            if (e.Attributes.ContainsKey("onback")) return true;
+        return Root.Everyone().Any(e => e.Attributes.ContainsKey("onback") && Visible(e));
+    }
+
     public bool Back()
     {
         if (popup.Field is not null)

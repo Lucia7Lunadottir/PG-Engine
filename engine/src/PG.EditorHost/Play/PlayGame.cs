@@ -16,6 +16,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     private const float LongestStep = .1f;      // после зависания мир не прыгает далеко вперёд
     private readonly Stopwatch clock = new();
     private readonly PlayInput input = new(messages);
+    private readonly BackGuard back = new();
     private World? world;
     private ScenePhysics? physics;
     private SceneAnimators? animators;
@@ -274,7 +275,9 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         if (runs)
         {
             input.Begin();
+            back.Hide(world.Input.Now, ui?.TakesBack() == true);
             world.Step(delta, real);
+            back.Restore(world.Input.Now);
             FirstFrames.Current.Note("  world.Step");
             languages?.Step();
             long started = Profiler.Start();
