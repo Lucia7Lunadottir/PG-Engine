@@ -146,7 +146,11 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         Console.Error.WriteLine("scene loaded: " + string.Join(", ", said));
         uiRenderer ??= new PG.Rendering.Interface.UiRenderer(GraphicsDevice, EffectSystem, Picture);
         Ui.CursorFree = false;
-        PG.Settings.PlayerOptions.Reset();
+        if (!optionsFresh)                  // выбор игрока — на всю игру: смена сцены его не стирает
+        {
+            PG.Settings.PlayerOptions.Reset();
+            optionsFresh = true;
+        }
         world.Pages = ui = new PlayUi(world, SceneView, Assets, uiRenderer, name => Messages.Send(new { type = "error", key = "play.no_page", text = name }));
         StartSplash();
         StartVideo();
@@ -190,6 +194,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     }
 
     private PlaySpawner Spawner => spawner ??= new PlaySpawner(() => Assets.Folder, Messages);
+
+    private bool optionsFresh;
 
     private void TellQuit() => Messages.Send(new { type = "quit" });
 

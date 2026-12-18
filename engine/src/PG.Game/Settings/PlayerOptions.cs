@@ -97,6 +97,9 @@ public static class PlayerOptions
     /// Каким экран уже есть, без «поменялось»: окно Game редактора не развёрнуто и рисует картинку такого размера.
     /// Меню настроек покажет правду, а не «Полный экран» и самое большое разрешение.
     /// </summary>
+    /// <summary>Окно само сменило режим (Alt+Enter): меню показывает правду, «поменялось» не звучит.</summary>
+    public static void Know(bool fullscreen) => Fullscreen = fullscreen;
+
     public static void Assume(bool? fullscreen, (int Width, int Height)? resolution)
     {
         Fullscreen ??= fullscreen;

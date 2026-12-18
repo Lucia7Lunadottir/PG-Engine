@@ -27,18 +27,19 @@ public static class PlayerRun
             messages.Asleep = !setup.InBackground && !controls.Active;
             return true;
         };
-        var screen = game.GraphicsDeviceManager;
-        (screen.PreferredBackBufferWidth, screen.PreferredBackBufferHeight, screen.SynchronizeWithVerticalRetrace) = (setup.Width, setup.Height, setup.VSync);
+        var device = game.GraphicsDeviceManager;
+        (device.PreferredBackBufferWidth, device.PreferredBackBufferHeight, device.SynchronizeWithVerticalRetrace) = (setup.Width, setup.Height, setup.VSync);
+        var screen = new PlayerScreen(game, window);
         game.WindowCreated += (_, _) =>
         {
             (game.Window.Title, game.Window.AllowUserResizing, game.Window.FullscreenIsBorderlessWindow) = (setup.Name, true, true);
             game.Window.PreferredWindowedSize = new(setup.Width, setup.Height);
             if (setup.Icon is { } icon) controls.Show(icon);
-            if (setup.Fullscreen) game.Window.IsFullscreen = true;
+            screen.Start(setup.Width, setup.Height, setup.Fullscreen);
         };
-        controls.FullscreenAsked += () => game.Window.IsFullscreen = !game.Window.IsFullscreen;
+        controls.FullscreenAsked += screen.Toggle;
         PG.Settings.PlayerOptions.Resolutions = Resolutions();
-        PG.Settings.PlayerOptions.ScreenChanged += () => UseScreen(game);
+        PG.Settings.PlayerOptions.ScreenChanged += screen.UseOptions;
         Application.Quitting += game.Exit;
         try
         {
@@ -68,21 +69,6 @@ public static class PlayerRun
         var fitting = usual.Where(r => r.Width <= wide && r.Height <= tall).ToList();
         if (!fitting.Contains((wide, tall))) fitting.Add((wide, tall));
         return fitting;
-    }
-
-    /// <summary>Игрок выбрал в меню полный экран, размер окна или VSync (PlayerOptions).</summary>
-    private static void UseScreen(PlayGame game)
-    {
-        var options = PG.Settings.PlayerOptions.Resolution;
-        var screen = game.GraphicsDeviceManager;
-        if (options is { } size)
-        {
-            (screen.PreferredBackBufferWidth, screen.PreferredBackBufferHeight) = (size.Width, size.Height);
-            game.Window.PreferredWindowedSize = new(size.Width, size.Height);
-        }
-        if (PG.Settings.PlayerOptions.VSync is { } vsync) screen.SynchronizeWithVerticalRetrace = vsync;
-        if (PG.Settings.PlayerOptions.Fullscreen is { } full && game.Window.IsFullscreen != full) game.Window.IsFullscreen = full;
-        screen.ApplyChanges();
     }
 
     /// <summary>Без окна, для окна «Сборка»: пройти все сцены, проверить, что игра жива, и собрать шейдеры, которые ей нужны.</summary>
