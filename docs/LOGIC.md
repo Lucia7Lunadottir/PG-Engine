@@ -426,13 +426,24 @@ public static partial class ObjectsNodes
 
 - **Узлом:** «Circle Around» (кто, вокруг кого, радиус в метрах, скорость в м/с, по часовой) и «Stop Circling».
   Для своих расчётов — «Point On Circle» (точка на круге по углу) и «Angle On Circle».
-- **В коде одной строкой:**
+- **В коде.** Нужны две ссылки на объекты (`ObjectLink`): кто кружит и вокруг кого. Кто кружит — сам объект со скриптом,
+  его движок передаёт в `Start` как `self`. Вокруг кого — поле `ObjectLink`: в «Свойствах» в него перетаскивают героя.
 
 ```csharp
-wolf.CircleAround(hero, 4, 3);      // кружить вокруг героя: 4 метра, 3 м/с
-wolf.StopCircling();                // перестать
+public partial struct Wolf : IComponent
+{
+    public ObjectLink Prey;          // в «Свойствах» перетащи сюда героя
+    public float Radius = 4f;        // метров от героя
+    public float Speed = 3f;         // метров в секунду
 
-transform.Position = Circle.Point(center, 5, angle);    // сам: точка на круге радиусом 5 м
+    // Start — один раз, когда объект появился в игре; self — этот волк
+    void Start(ObjectLink self) => self.CircleAround(Prey, Radius, Speed);
+}
 ```
+
+  Повесь скрипт на каждого волка — все кружат вокруг героя и сами расходятся по кругу.
+  Перестать: `self.StopCircling();` (например, когда волк бросается в атаку).
+  Найти героя без поля: `var hero = ObjectLink.Find("Hero");` или `Tags.Player.Find()`.
+  Своя точка на круге: `Circle.Point(центр, радиус, угол)`.
 
 - **Без кода:** компонент «CircleMotion» в «Свойствах» (раздел «Персонаж»): Center, Radius, Speed, Clockwise, Height.
