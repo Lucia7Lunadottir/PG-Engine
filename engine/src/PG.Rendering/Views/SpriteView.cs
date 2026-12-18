@@ -44,7 +44,7 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
         var cell = new SpriteCell(column, row, Math.Max(1, columns), Math.Max(1, rows));
         if (mark.Cell == cell) return;
         mark.Cell = cell;
-        var shape = ShapeOf(mark.Values, mark.Picture, cell);
+        var shape = ShapeOf(mark.Values, mark.Picture, cell, SliceOf(mark.Values));
         if (!meshes.TryGetValue(shape, out var mesh)) meshes[shape] = mesh = Build(shape);
         model.Meshes[0].Draw = mesh.Draw;
         model.Meshes[0].BoundingBox = mesh.BoundingBox;
@@ -55,7 +55,7 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
     {
         var picture = assets.Picture(values.Text("Sprite", ""));
         var whole = picture is null ? new System.Numerics.Vector2(100, 100) : new System.Numerics.Vector2(picture.Width, picture.Height);
-        var shape = ShapeOf(values, whole, null);
+        var shape = ShapeOf(values, whole, null, SliceOf(values));
         if (!meshes.TryGetValue(shape, out var mesh)) meshes[shape] = mesh = Build(shape);
         var look = new MaterialLook
         {
@@ -73,11 +73,19 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
         entity.Add(new SpriteMark { Values = values, Picture = whole });
     }
 
-    /// <summary>Сетка спрайта по его полям; cell — клетка листа для анимации кадрами.</summary>
-    private static Shape ShapeOf(ComponentReader values, System.Numerics.Vector2 whole, SpriteCell? cell)
+    /// <summary>Спрайт из «Редактора спрайтов», который выбран в поле Slice; null — не выбран или такого уже нет.</summary>
+    private SpriteSlice? SliceOf(ComponentReader values)
     {
-        var corner = values.Vector2("RectPosition", System.Numerics.Vector2.Zero);
-        var size = values.Vector2("RectSize", System.Numerics.Vector2.Zero);
+        string name = values.Text("Slice", "");
+        if (name.Length == 0) return null;
+        return assets.TextureSettingsOf(values.Text("Sprite", "")).Sprites.TryGetValue(name, out var slice) ? slice : null;
+    }
+
+    /// <summary>Сетка спрайта по его полям; cell — клетка листа для анимации кадрами; slice — вырезанный спрайт вместо Rect и Pivot.</summary>
+    private static Shape ShapeOf(ComponentReader values, System.Numerics.Vector2 whole, SpriteCell? cell, SpriteSlice? slice)
+    {
+        var corner = slice?.Position ?? values.Vector2("RectPosition", System.Numerics.Vector2.Zero);
+        var size = slice?.Size ?? values.Vector2("RectSize", System.Numerics.Vector2.Zero);
         if (size.X <= 0 || size.Y <= 0) (corner, size) = (System.Numerics.Vector2.Zero, whole);
         if (cell is { } c)
         {
@@ -85,7 +93,7 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
             corner += size * new System.Numerics.Vector2(c.Column, c.Row);
         }
         float perUnit = Math.Max(.01f, values.Float("PixelsPerUnit", 100));
-        var pivot = values.Vector2("Pivot", new System.Numerics.Vector2(.5f));
+        var pivot = slice?.Pivot ?? values.Vector2("Pivot", new System.Numerics.Vector2(.5f));
         var part = new System.Numerics.Vector4(corner / whole, size.X / whole.X, size.Y / whole.Y);
         return new Shape(part, size / perUnit, pivot, values.Bool("FlipX", false), values.Bool("FlipY", false), (int)values.Float("SortingOrder", 0) * OrderStep);
     }

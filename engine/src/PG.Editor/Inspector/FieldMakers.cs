@@ -110,7 +110,7 @@ internal sealed class LinkMaker : IFieldMaker
 /// </summary>
 internal sealed class ChoiceMaker : IFieldMaker
 {
-    public IReadOnlyCollection<string> Kinds => ["clip", "bone", "bones", "audio_group", "sound", "page_element"];
+    public IReadOnlyCollection<string> Kinds => ["clip", "bone", "bones", "audio_group", "sound", "page_element", "sprite_slice"];
 
     public VisualElement Make(SchemaField f, FieldSlot slot)
     {

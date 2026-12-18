@@ -64,6 +64,7 @@
 | `TextureLink.cs` | картинку |
 | `ComputeShaderLink.cs` | файл вычисления на видеокарте `.pgcompute` |
 | `TextureImport.cs` | настройки картинки в «Свойствах» (как Texture Import Settings) |
+| `SpriteSliceRow.cs` | спрайт, вырезанный из картинки в «Редакторе спрайтов»: имя, кусок, опора (в её `.meta`) |
 | `AudioClipLink.cs` | звук |
 | `VideoLink.cs` | ролик |
 | `FontLink.cs` | шрифт |

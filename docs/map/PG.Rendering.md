@@ -147,6 +147,7 @@
 | `LodScreens.cs` | уровни LOD из настроек модели, как LOD Group: пороги строк, доли треугольников, импостор ниже, «не рисовать ниже» |
 | `TextureLoader.cs` | картинка → текстура с уменьшенными копиями |
 | `TextureSettings.cs` | настройки картинки из её `.meta` |
+| `SpriteSlice.cs` | вырезанные спрайты картинки по именам (поле Slice у SpriteRenderer) |
 | `MovingPictures.cs` | GIF: каждый кадр — своя текстура |
 | `ClipFiles.cs` | анимации из `.anim` (Unity) и glb |
 | `ClipSkeletons.cs` | клипу Unity без скелета находим скелет сами |

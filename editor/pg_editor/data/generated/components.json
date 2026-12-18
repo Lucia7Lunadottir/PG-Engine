@@ -4587,6 +4587,11 @@
         "tga"
       ]
     },
+    "Slice": {
+      "kind": "sprite_slice",
+      "default": "",
+      "tip": "кусок картинки, вырезанный в «Редакторе спрайтов»; пусто — кусок задают поля ниже"
+    },
     "Color": {
       "kind": "color",
       "default": "#ffffff"
@@ -4596,21 +4601,36 @@
       "default": [
         0,
         0
-      ]
+      ],
+      "when": {
+        "Slice": [
+          ""
+        ]
+      }
     },
     "RectSize": {
       "kind": "vec2",
       "default": [
         0,
         0
-      ]
+      ],
+      "when": {
+        "Slice": [
+          ""
+        ]
+      }
     },
     "Pivot": {
       "kind": "vec2",
       "default": [
         0.5,
         0.5
-      ]
+      ],
+      "when": {
+        "Slice": [
+          ""
+        ]
+      }
     },
     "PixelsPerUnit": {
       "kind": "float",

@@ -22,6 +22,9 @@ public sealed record TextureSettings
     /// <summary>Repeat — плиткой по кругу (земля, стены); Clamp — край тянется (небо, интерфейс); Mirror — плиткой с отражением.</summary>
     public string Wrap { get; init; } = "Repeat";
 
+    /// <summary>Спрайты, вырезанные из картинки в «Редакторе спрайтов», по именам.</summary>
+    public IReadOnlyDictionary<string, SpriteSlice> Sprites { get; init; } = new Dictionary<string, SpriteSlice>();
+
     public bool Linear => Type == "NormalMap";
 
     public bool Mipmaps => Type != "UI";
@@ -45,6 +48,7 @@ public sealed record TextureSettings
             MaxSize = Math.Clamp(size, 32, 8192),
             Filter = c.Text("Filter", "Smooth"),
             Wrap = c.Text("Wrap", "Repeat"),
+            Sprites = SpriteSlice.ReadAll(c),
         };
     }
 }

@@ -36,6 +36,9 @@ public sealed class TexturePreview : VisualElement
         about.text = found.GetProperty("line").GetString() ?? "";
         about.AddToClassList("pg-hint");
         Add(about);
+        var slice = new Button(() => ExtensionHost.Current.Bridge.Call("sprites_open", new() { ["picture"] = id })) { text = EditorWords.Of("sprites.open") };
+        slice.AddToClassList("pg-texture-slice");
+        Add(slice);
         Bindings.Watch(this, () => Retell(id));        // поменяли MaxSize — строка «→ 256 × 128» сразу другая
     }
 

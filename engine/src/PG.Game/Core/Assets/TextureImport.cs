@@ -22,4 +22,8 @@ public struct TextureImport
     [Choice("Repeat", "Clamp", "Mirror")]
     [Tooltip("Repeat — плиткой по кругу (земля, стены); Clamp — край тянется (небо, интерфейс); Mirror — плиткой с отражением")]
     public string Wrap;
+
+    /// <summary>Спрайты, вырезанные из картинки в «Редакторе спрайтов» (окно на C#: PG.Editor/Sprites).</summary>
+    [HideInInspector]
+    public SpriteSliceRow[] Sprites;
 }

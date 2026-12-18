@@ -194,6 +194,18 @@ public static class EditorStyle
         .tp-cell { width: 56px; height: 56px; padding: 3px; margin: 0; flex-shrink: 0; background: var(--field); border: 2px solid var(--line); border-radius: 4px }
         .tp-cell img { width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none }
         .tp-on, .tp-on:hover { border-color: var(--accent); background: var(--accent) }
+        .se-window { height: 100%; display: flex; flex-direction: row; gap: 12px; padding: 12px }
+        .se-left { flex-grow: 1; min-width: 0 }
+        .se-stage { position: relative; flex-shrink: 0; background: #7a7a7a }
+        .se-picture { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none }
+        .se-frame { padding: 0; margin: 0; background: transparent; border: 1px solid #8bd5ca; border-radius: 0 }
+        .se-frame:hover { background: #8bd5ca40 }
+        .se-chosen, .se-chosen:hover { border: 2px solid var(--accent); background: #8b5cd640 }
+        .se-side { width: 280px; flex-shrink: 0; display: flex; flex-direction: column; gap: 6px }
+        .se-title { margin: 0; font-weight: bold; font-size: 15px; white-space: nowrap; overflow: hidden }
+        .se-hint { margin: 0; color: var(--dim); white-space: normal }
+        .se-action { justify-content: center }
+        .se-chosen-part { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px }
         .ly-window { height: 100%; position: relative }
         .ly-list { position: absolute; top: 14px; bottom: 14px; width: 22%; display: flex; flex-direction: column; gap: 8px }      /* точные края: списки прокручиваются сами */
         .ly-first { left: 16px }

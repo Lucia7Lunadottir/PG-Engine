@@ -11,17 +11,25 @@ public struct SpriteRenderer
 {
     public TextureLink Sprite;
 
+    /// <summary>Спрайт, вырезанный из картинки в «Редакторе спрайтов»: его кусок и опора вместо RectPosition, RectSize, Pivot.</summary>
+    [Kind("sprite_slice")]
+    [Tooltip("кусок картинки, вырезанный в «Редакторе спрайтов»; пусто — кусок задают поля ниже")]
+    public string Slice;
+
     [Default("#ffffff")]
     public Color Color;
 
     /// <summary>Кусок листа спрайтов: левый верхний угол в пикселях (x вправо, y вниз).</summary>
+    [ShowIf("Slice", "")]
     public Vector2 RectPosition;
 
     /// <summary>Ширина и высота куска в пикселях; нули — вся картинка.</summary>
+    [ShowIf("Slice", "")]
     public Vector2 RectSize;
 
     /// <summary>Точка опоры в долях куска: (0.5, 0.5) — середина, (0.5, 0) — низ по центру.</summary>
     [Default(0.5f, 0.5f)]
+    [ShowIf("Slice", "")]
     public Vector2 Pivot;
 
     [Default(100f)]
